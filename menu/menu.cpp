@@ -2797,6 +2797,8 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // update check through ViceMenu (B34; with ViceHookTest.asi loaded, Fine.asi and its manifest, and updates-fixture\
 // 0x000NULL-vicehook.json in the mods folder: ViceHook answers from that file and goes nowhere online). "camangles" gun
 // mode Push and Fly against the way the camera really looks (needs the run script when the camera starts out north).
+// "loadreport" the load report on the Mods page (B68; with nodll.asi, old32.asi, broken.asi, newer.asi, off.asi.off and
+// the Lua mod badscript in the mods folder).
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -2906,6 +2908,38 @@ void stShowPage(const char* name, int page) {
     g_open = wasOpen;
     g_stack = stack;
     WAIT(0);
+}
+// The load report on the Mods page (B68): each bad mod the run put in the mods folder has its row, its state and its
+// reason. Every row and reason is written to the log. A mod that isn't there is the run's setup, and its line says so.
+void selftestLoadReport() {
+    struct Want { const char *row, *state, *why; };
+    static const Want wants[] = {
+        {"nodll.asi", "refused", "Needs fixdep.dll"},
+        {"old32.asi", "refused", "Is a 32-bit file"},
+        {"broken.asi", "refused", "Isn't a complete plugin file"},
+        {"newer.asi", "refused", "Needs ViceHook 99.0.0"},
+        {"off.asi", "off", ""},
+        {"badscript", "error", "main.lua"},
+        {"ViceMenu.asi", "ms", ""},  // the control: a plugin that did load
+    };
+    buildModList();
+    int nodll = -1;
+    for (const Want& w : wants) {
+        std::string label, page;
+        int at = -1;
+        for (auto& it : g_pages[MODLIST_P].items)
+            if (it.page >= 0 && it.label.rfind(w.row, 0) == 0) label = it.label, at = it.page;
+        if (at >= 0)
+            for (auto& it : g_pages[at].items) page += (page.empty() ? "" : " ") + it.label;
+        if (!strcmp(w.row, "nodll.asi")) nodll = at;
+        const std::string end = std::string(strcmp(w.state, "ms") ? tr(w.state) : "ms");
+        const bool state = label.size() > end.size() && label.compare(label.size() - end.size(), end.size(), end) == 0;
+        const std::string what = std::string("load report: ") + w.row + " on the Mods page";
+        const std::string d = at < 0 ? "SETUP: it isn't in the mods folder" : label + " | " + page;
+        check(what.c_str(), at >= 0 && state && page.find(w.why) != std::string::npos, d.c_str());
+    }
+    stShowPage("loadreport-mods", MODLIST_P);
+    if (nodll >= 0) stShowPage("loadreport-reason", nodll);
 }
 // The last line: what a compatibility report quotes (docs/COMPAT.md). PART names a partial run.
 void selftestDone(const char* part = "") {
@@ -5389,6 +5423,11 @@ void selftest() {
     if (selftestOnly("gamepic")) {
         selftestPreview();
         selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("loadreport")) {
+        selftestLoadReport();
+        selftestDone("(loadreport)");
         return;
     }
     if (selftestOnly("noplay")) {
