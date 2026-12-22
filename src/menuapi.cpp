@@ -64,6 +64,12 @@ void runCall(void* p) {
 
 }  // namespace
 
+void menuPageDrop(int id) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    const size_t before = g_pages.size();
+    g_pages.erase(std::remove_if(g_pages.begin(), g_pages.end(), [&](const MPage& p) { return p.id == id; }), g_pages.end());
+    if (g_pages.size() != before) g_version++;
+}
 void menuDrop(HMODULE module) {
     std::lock_guard<std::mutex> lock(g_lock);
     const size_t before = g_pages.size();

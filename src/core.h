@@ -84,6 +84,7 @@ void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe
 void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1
 std::string settingsTabLine();  // pause.cpp: the console's SETTINGSTAB: the Settings screen's tabs of plugins on one line
 std::string pauseRowLine(int id);  // pause.cpp: the console's PAUSEROW: a row's state on one line
+void menuPageDrop(int id);          // one page
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
 // textlabel.cpp: text labels at run time. OWNER null is ViceHook's own (its labels stay through a reload).
