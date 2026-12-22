@@ -35,7 +35,7 @@ inline PresentGaps presentGaps(const std::vector<double>& at, double from, doubl
     else if (at.back() < to + 1000) snprintf(b, sizeof(b), "not measured: no Present came 1 s or more after the add");
     else if (g.during > limit && g.during <= 2 * g.longestBefore) snprintf(b, sizeof(b), "not measured: the picture stuttered as much before the add");
     else if (g.during > limit) g.verdict = PresentGaps::Froze, snprintf(b, sizeof(b), "the picture froze for %.1f ms", g.during);
-    else g.verdict = PresentGaps::NoFreeze, snprintf(b, sizeof(b), "the picture did not freeze");
+    else g.verdict = PresentGaps::NoFreeze, snprintf(b, sizeof(b), "no freeze over %.1f ms", limit);
     g.says = b;
     snprintf(b, sizeof(b), "; the add took %.1f ms; longest gap between two Presents %.1f ms during it, %.1f ms later in the second after it; before it %.1f ms normally, %.1f ms at most, over %d gaps; a freeze is over %.1f ms",
              to - from, g.during, g.after, g.normal, g.longestBefore, g.before, std::max(limit, 2 * g.longestBefore));

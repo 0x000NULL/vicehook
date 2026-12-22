@@ -10640,12 +10640,13 @@ void selftestRadioRow() {
     const bool saw = wheel(&list[0], &many[0], &room[0]);
     int watch = 0;
     double from = 0, to = 0;
-    auto watchStart = [&] {  // 1.5 s of the game as it is, the control
+    auto watchStart = [&] {  // the game as it is, the control: 1.5 s, longer at a low frame rate, until 40 gaps are in
         g_presentTimes = 0;
         watch = presentRegister(presentTime, nullptr);
         WAIT(500);  // the callback's own start isn't part of it
         g_presentTimes = 0;
-        WAIT(1500);
+        const double t = qpcMs();
+        while (qpcMs() < t + 1500 || (watch && g_presentTimes.load() < 41 && qpcMs() < t + 10000)) WAIT(0);
     };
     auto timedAdd = [&] {
         from = qpcMs();
