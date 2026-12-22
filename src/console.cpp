@@ -1020,7 +1020,7 @@ void run(const std::string& line) {
     }
     if (cmd == "MODS") {  // mods [on FILE]: the plugins the crash guard set aside
         if (t.size() == 1) {
-            if (modGuardSafeMode()) print("safe mode: no plugin and no Lua mod is loaded in this run", kOk);
+            if (modGuardSafeMode()) print("safe mode: ViceHook loads no plugin and no Lua mod in this run", kOk);
             const std::vector<std::string> aside = modGuardList();
             for (const std::string& s : aside) print(s, kOk);
             return print(aside.empty() ? "no plugin is set aside" : "mods on FILE turns one back on", kOk);

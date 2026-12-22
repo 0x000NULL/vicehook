@@ -1,5 +1,5 @@
 // The culprit search (src/culprit.h) over made-up mod sets: every mod in turn at fault, none at fault, a pair that only
-// fails together, and a problem that never comes back. build/Release/culprittest.exe
+// fails together, a pair that each fail alone, and a problem that never comes back. build/Release/culprittest.exe
 #include <algorithm>
 #include <cstdio>
 #include <functional>
@@ -16,7 +16,7 @@ void expect(bool ok, const std::string& what) {
 using Mods = std::vector<std::string>;
 bool has(const Mods& m, const std::string& s) { return std::find(m.begin(), m.end(), s) != m.end(); }
 
-struct Run { Culprit c; int launches = 0; bool fits = true; };
+struct Run { Culprit c; int launches = 0; bool fits = true; size_t lastOn = 0; };
 // Plays a search to its end. FAILS says whether the problem shows with the mods that are on. The state goes through the
 // text of its file between launches, as in the game.
 Run play(const Mods& mods, const std::function<bool(const Mods&)>& fails) {
@@ -29,6 +29,7 @@ Run play(const Mods& mods, const std::function<bool(const Mods&)>& fails) {
             if (!culpritHolds(r.c, m)) on.push_back(m);
         for (const std::string& m : r.c.cleared) r.fits &= has(on, m);
         r.launches++;
+        r.lastOn = on.size();
         culpritAnswer(r.c, fails(on));
     }
     r.fits &= r.launches <= most && r.c.end != CulpritEnd::searching;
@@ -37,7 +38,8 @@ Run play(const Mods& mods, const std::function<bool(const Mods&)>& fails) {
 
 int main() {
     int longest = 0;
-    bool each = true, none = true, never = true, pair = true;
+    bool each = true, none = true, never = true, pair = true, either = true;
+    int eitherWrong = 0, eitherAll = 0;
     for (int n = 1; n <= 33; n++) {
         Mods mods;
         for (int i = 0; i < n; i++) mods.push_back(i % 2 ? "scripts\\mod " + std::to_string(i) : "Mod" + std::to_string(i) + ".asi");
@@ -47,13 +49,17 @@ int main() {
             longest = (std::max)(longest, r.launches);
         }
         Run r = play(mods, [](const Mods&) { return true; });
-        none &= r.fits && r.c.end == CulpritEnd::noMod;
+        none &= r.fits && r.c.end == CulpritEnd::noMod && r.lastOn == 0;
         r = play(mods, [](const Mods&) { return false; });
         never &= r.fits && r.c.end == (n == 1 ? CulpritEnd::found : CulpritEnd::notAgain);
         for (int a = 0; a < n; a++)
             for (int b = a + 1; b < n; b++) {
                 r = play(mods, [&](const Mods& on) { return has(on, mods[a]) && has(on, mods[b]); });
                 pair &= r.fits && r.c.end == CulpritEnd::found && (r.c.suspects[0] == mods[a] || r.c.suspects[0] == mods[b]);
+                r = play(mods, [&](const Mods& on) { return has(on, mods[a]) || has(on, mods[b]); });
+                const bool ok = r.fits && r.c.end == CulpritEnd::found && (r.c.suspects[0] == mods[a] || r.c.suspects[0] == mods[b]);
+                either &= ok;
+                if (n == 8) eitherAll++, eitherWrong += !ok;
             }
     }
     printf("  1 to 33 mods: at most %d launches\n", longest);
@@ -61,6 +67,8 @@ int main() {
     expect(none, "a problem that is there with every mod off is pinned on no mod");
     expect(never, "a problem that never comes back is pinned on no mod");
     expect(pair, "of two mods that only fail together, one of the two is named");
+    printf("  8 mods, two that each fail alone: %d of %d pairs end wrong\n", eitherWrong, eitherAll);
+    expect(either, "of two mods that each fail alone, one of the two is named");
     expect(longest <= 7, "33 mods take at most 7 launches");
 
     Culprit c = culpritBegin({"A.asi", "B.asi", "C.asi", "D.asi"});

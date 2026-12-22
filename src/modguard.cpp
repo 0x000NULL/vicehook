@@ -1,6 +1,7 @@
 // The crash guard, safe mode and the culprit search (src/modguard.h).
 #include "modguard.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <mutex>
@@ -191,15 +192,27 @@ bool setAside(const Line& l) {
 
 // ---- B67: the culprit search. The rules are src/culprit.h's; here are its file and its words. Call with the lock held.
 constexpr const char* kAnswer = "Look for the problem, then type \"culprit bad\" in the console if it happened, or "
-                                "\"culprit good\" if it didn't. A crash counts as bad by itself.";
+                                "\"culprit good\" if it didn't. A crash with a crash report counts as bad by itself.";
+
+std::string g_safeKeyName = "F8";  // "" when safe_key=none
+
+// How to get to the next start: with [safe] mode=1 that one would be in safe mode again, and the search would stand still
+std::string restart() {
+    return GetPrivateProfileIntW(L"safe", L"mode", 0, iniPath().c_str())
+               ? "Type \"mods safe off\" first, then close the game and start it again"
+               : "Close the game and start it again";
+}
 
 std::string count(size_t n, const char* one, const char* more) { return std::to_string(n) + " " + (n == 1 ? one : more); }
 
 bool saveSearch(const Culprit& c) {
-    FILE* f = _wfopen(searchPath().c_str(), L"wb");
+    const std::wstring path = searchPath(), fresh = path + L".new";  // a game that dies in here leaves the old file whole
+    FILE* f = _wfopen(fresh.c_str(), L"wb");
     if (!f) return false;
     const bool ok = fputs(culpritText(c).c_str(), f) >= 0;
-    return fclose(f) == 0 && ok;
+    if (fclose(f) == 0 && ok && MoveFileExW(fresh.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    DeleteFileW(fresh.c_str());
+    return false;
 }
 
 void endSearch() {
@@ -213,7 +226,7 @@ std::string closeSearch(const Culprit& c, const std::string& start) {
     endSearch();
     if (c.end == CulpritEnd::noMod)
         return "The culprit search is over: the problem happens with all of these mods off too, so none of them is at fault. "
-               "ViceMenu, ViceHook and the game itself are what is left.";
+               "What is left is ViceMenu, ViceHook, the game itself, or a plugin that another ASI loader loads.";
     if (c.end == CulpritEnd::notAgain)
         return "The culprit search is over: the problem never came back, so it names no mod. Type \"culprit start\" when it "
                "happens again.";
@@ -226,7 +239,8 @@ std::string closeSearch(const Culprit& c, const std::string& start) {
         return "The culprit search is over: it is " + mod + ". ViceHook-setaside.txt in the mods folder can't be written, so "
                "ViceHook can't leave it out: switch it off yourself.";
     return "The culprit search is over: it is " + mod + ". " + start + " leaves it out and has every other mod back. To turn it "
-           "back on: ViceMenu's Mods page, or \"mods on " + mod + "\" in the console.";
+           "back on: ViceMenu's Mods page, or \"mods on " + mod + "\" in the console. If the problem still happens, type "
+           "\"culprit start\" again: a second mod may cause it too.";
 }
 
 // A line that really keeps its mod off (a host that crashed stays on, unless the search found it).
@@ -261,7 +275,19 @@ std::vector<std::string> searchable() {
     return out;
 }
 
-size_t offNow(const Culprit& c) { return c.suspects.size() - culpritOn(c).size(); }
+size_t offNow(const Culprit& c) { return c.suspects.size() - culpritOn(c).size() + c.dropped.size(); }
+
+bool gone(const std::string& mod) {  // the player removed it, or switched it off
+    return GetFileAttributesW((g_guardDir + L"\\" + widen(mod)).c_str()) == INVALID_FILE_ATTRIBUTES;
+}
+
+// In safe mode the search stands still, but the start before it may still need its answer.
+std::string waitingSearch() {
+    const Culprit c = culpritRead(slurp(searchPath()));
+    if (!c.round || c.ran < c.round || c.crashed == c.round) return "";
+    return "The culprit search waits for an answer about start " + std::to_string(c.round) + ". Type \"culprit bad\" in the "
+           "console if the problem happened, or if the game hung or closed by itself. Type \"culprit good\" if it didn't.";
+}
 
 // This start's round. Returns what to tell the player.
 std::string runSearch() {
@@ -281,10 +307,15 @@ std::string runSearch() {
         culpritAnswer(c, true);
         say = "The last start crashed, so it counts as bad. ";
         if (c.end != CulpritEnd::searching) return say + closeSearch(c, "This start");
+    } else if (c.ran == c.round) {  // the same mods again: a hang or a closed game answers nothing by itself
+        say = "The last start got no answer, so this one runs the same mods. If the game hung or closed by itself, " +
+              (g_safeKeyName.empty() ? std::string("set mode=1 under [safe] in ViceHook.ini, start the game")
+                                     : "hold " + g_safeKeyName + " while the game starts") +
+              " and type \"culprit bad\". ";
     }
-    for (size_t i = 0; i < c.suspects.size(); i++)  // the player removed it, or switched it off
-        if (GetFileAttributesW((g_guardDir + L"\\" + widen(c.suspects[i])).c_str()) == INVALID_FILE_ATTRIBUTES)
-            c.suspects.erase(c.suspects.begin() + i--);
+    for (const std::string& mod : searchable())  // added since the search began: off, or it could hide what is at fault
+        if (!has(c.suspects, mod) && !has(c.cleared, mod) && !has(c.dropped, mod)) c.dropped.push_back(mod);
+    for (auto* list : {&c.suspects, &c.dropped}) list->erase(std::remove_if(list->begin(), list->end(), gone), list->end());
     if (c.suspects.empty()) {
         endSearch();
         return say + "The culprit search stopped: the mods it still had to try are gone from the mods folder.";
@@ -314,7 +345,7 @@ std::string modGuardStart(const std::wstring& dir, const std::wstring& copies, H
     g_round = {};
     g_roundLive = 0;
     if (dir.empty()) g_safe = false;
-    return dir.empty() || g_safe ? "" : runSearch();
+    return dir.empty() ? "" : g_safe ? waitingSearch() : runSearch();
 }
 
 bool modGuardSafeLook(const std::wstring& ini, int key, bool (*down)(int)) {
@@ -331,6 +362,8 @@ bool modGuardSafeLook(const std::wstring& ini, int key, bool (*down)(int)) {
 }
 
 bool modGuardSafeMode() { return g_safe; }
+
+void modGuardSafeKey(const std::string& name) { g_safeKeyName = name; }
 
 std::string modGuardSafeSet(bool on) {
     if (g_guardDir.empty()) return "safe mode isn't ready yet";
@@ -351,7 +384,7 @@ std::string modGuardCulprit(const std::string& word) {
         c = culpritBegin(mods);
         if (!saveSearch(c)) return "ViceHook-culprit.txt couldn't be written in the mods folder: no search";
         return "looking through " + count(mods.size(), "mod", "mods") + ", at most " +
-               count(static_cast<size_t>(culpritLeft(c)), "start", "starts") + ". Close the game and start it again: it says what to do";
+               count(static_cast<size_t>(culpritLeft(c)), "start", "starts") + ". " + restart() + ": it says what to do";
     }
     if (!c.round) return "no search is going: \"culprit start\" looks for the mod behind a problem by leaving half of them out of each start";
     if (word == "stop") {
@@ -360,13 +393,16 @@ std::string modGuardCulprit(const std::string& word) {
     }
     const bool bad = word == "bad";
     if (c.ran < c.round)
-        return bad || word == "good" ? "that start is answered already: start the game again first"
+        return bad || word == "good" ? "that start is answered already. " + restart()
                                      : "start " + std::to_string(c.round) + " is next, at most " +
-                                           count(static_cast<size_t>(culpritLeft(c)), "start", "starts") + " to go: start the game again";
+                                           count(static_cast<size_t>(culpritLeft(c)), "start", "starts") + " to go. " + restart();
+    if (c.crashed == c.round && word.empty())
+        return "start " + std::to_string(c.round) + " crashed, so it counts as bad. " + restart();
     if (!bad && word != "good") {
         std::string off;
-        for (const std::string& m : c.suspects)
-            if (culpritHolds(c, m)) off += (off.empty() ? "" : ", ") + m;
+        for (const auto* list : {&c.suspects, &c.dropped})
+            for (const std::string& m : *list)
+                if (culpritHolds(c, m)) off += (off.empty() ? "" : ", ") + m;
         return "start " + std::to_string(c.round) + ", with these off: " + (off.empty() ? "none" : off) + ". " + kAnswer;
     }
     culpritAnswer(c, bad);
@@ -374,7 +410,7 @@ std::string modGuardCulprit(const std::string& word) {
     if (c.end != CulpritEnd::searching) return closeSearch(c, "The next start");
     if (!saveSearch(c)) return "ViceHook-culprit.txt couldn't be written in the mods folder: try that again";
     return "noted: " + count(c.suspects.size(), "mod", "mods") + " left, at most " +
-           count(static_cast<size_t>(culpritLeft(c)), "start", "starts") + " to go. Close the game and start it again";
+           count(static_cast<size_t>(culpritLeft(c)), "start", "starts") + " to go. " + restart();
 }
 
 std::string modGuardCrash(const void* at) {

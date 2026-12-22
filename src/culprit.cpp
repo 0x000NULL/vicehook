@@ -28,7 +28,8 @@ std::vector<std::string> culpritOn(const Culprit& c) {
 }
 
 bool culpritHolds(const Culprit& c, const std::string& mod) {
-    return c.round && c.end == CulpritEnd::searching && in(c.suspects, mod) && !in(culpritOn(c), mod);
+    if (!c.round || c.end != CulpritEnd::searching) return false;
+    return in(c.dropped, mod) || (in(c.suspects, mod) && !in(culpritOn(c), mod));
 }
 
 void culpritAnswer(Culprit& c, bool happened) {
@@ -43,6 +44,7 @@ void culpritAnswer(Culprit& c, bool happened) {
     }
     const std::ptrdiff_t half = static_cast<std::ptrdiff_t>(c.suspects.size() / 2);
     if (happened) {
+        c.dropped.insert(c.dropped.end(), c.suspects.begin() + half, c.suspects.end());
         c.suspects.erase(c.suspects.begin() + half, c.suspects.end());
     } else {
         c.cleared.insert(c.cleared.end(), c.suspects.begin(), c.suspects.begin() + half);
@@ -65,6 +67,7 @@ std::string culpritText(const Culprit& c) {
                     std::to_string(c.crashed) + "\ngood|" + (c.good ? "1" : "0") + "\nbad|" + (c.bad ? "1" : "0") + "\n";
     for (const std::string& m : c.suspects) s += "suspect|" + m + "\n";
     for (const std::string& m : c.cleared) s += "cleared|" + m + "\n";
+    for (const std::string& m : c.dropped) s += "dropped|" + m + "\n";
     return s;
 }
 
@@ -86,6 +89,7 @@ Culprit culpritRead(const std::string& text) {
         else if (k == "bad") c.bad = v == "1";
         else if (k == "suspect") c.suspects.push_back(v);
         else if (k == "cleared") c.cleared.push_back(v);
+        else if (k == "dropped") c.dropped.push_back(v);
     }
     if (c.round < 1 || c.suspects.empty()) return {};
     return c;

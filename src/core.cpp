@@ -1538,8 +1538,11 @@ size_t loadPlugins() {
             }
             vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
             std::string why;
-            if (const ModAside aside = modGuardCheck(fd.cFileName, why); aside == ModAside::aside || aside == ModAside::held)
+            if (const ModAside aside = modGuardCheck(fd.cFileName, why); aside == ModAside::aside || aside == ModAside::held) {
                 vhLog("plugin %s should stay out (%s), but something else loaded it, so ViceHook can't leave it out", name, why.c_str());
+                showNotification((std::string(name) + " is still on: another ASI loader loaded it, so ViceHook can't leave it out. "
+                                  "Move it out of that loader's folder to play without it.").c_str());
+            }
             continue;
         }
         std::string why;
@@ -1942,13 +1945,14 @@ DWORD WINAPI start(void*) {
     }
     AddDllDirectory(g_dir.c_str());
     safeLook();
+    modGuardSafeKey(g_safeKey ? keyName(g_safeKey) : "");
     if (const std::string search = modGuardStart(g_dir, g_shadowRoot, g_self, g_modNameW); !search.empty()) {
         vhLog("%s", search.c_str());
         showNotification(search.c_str());
     }
     if (modGuardSafeMode()) {
         const bool ini = GetPrivateProfileIntW(L"safe", L"mode", 0, hookIniPath().c_str()) != 0;
-        const std::string say = std::string("Safe mode: no plugin and no Lua mod is loaded. ") +
+        const std::string say = std::string("Safe mode: ViceHook loads no plugin and no Lua mod. ") +
                                 (ini ? "To leave it, type \"mods safe off\" in the console and start the game again."
                                      : "Start the game again without the key to leave it.");
         vhLog("%s", say.c_str());

@@ -574,7 +574,8 @@ ViceHook switched it off after its code faulted three times	ViceHook lo desactiv
 set aside	apartado
 Set aside by ViceHook: %s	Apartado por ViceHook: %s
 off for this start	desactivado en este inicio
-Off for this start: %s	Desactivado en este inicio: %s
+Safe mode is on	El modo seguro está activado
+The culprit search has it off for this start	La búsqueda del mod culpable lo desactiva en este inicio
 ViceMenu itself: remove ViceMenu.asi to stop it	El propio ViceMenu: quita ViceMenu.asi para detenerlo
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zips en Descargas y junto a ViceMenu.asi. Aquí se instala un mod de Lua o un paquete sin datos del juego.
 not loaded	no cargado

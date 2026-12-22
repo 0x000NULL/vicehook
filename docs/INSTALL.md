@@ -449,21 +449,38 @@ set there carry over.
 Since next you can hold F8 while the game starts, and no plugin and no Lua mod is loaded for that start. ViceMenu is a
 plugin, so it is off too. ViceHook and its console stay on.
 
-- `safe_key` under `[keys]` picks another key, or `none` for no key.
+- `safe_key` under `[keys]` picks another key, or `none` for no key. The key counts in whichever window is in front,
+  because the game has no window yet when ViceHook looks. If F8 is a key of another program you use while the game
+  starts, pick another one.
 - `mode=1` under `[safe]` starts every time in safe mode, until you set it to 0. `mods safe on` and `mods safe off` in
   the console write that line for you.
 
-No mod file is changed. ViceHook can't stop a plugin that another ASI loader has loaded. `ViceHook.log` names it.
+No mod file is changed. ViceHook can't stop a plugin that another ASI loader has loaded. It tells you which one, and
+`ViceHook.log` names it. Safe mode doesn't turn off vicerpf's file mods in `mods\rpf` either.
 
 ### Find the mod behind a problem
 
-Since next the console can find it for you. Type `culprit start`, then close the game and start it again. Each start
-leaves out half of the mods that could be at fault, plugins and Lua mods alike. Look for the problem, then type
-`culprit bad` if it happened or `culprit good` if it didn't, and start the game again. A crash counts as bad by itself.
+Since next the console can find it for you:
+
+1. Open the console and type `culprit start`. If the game doesn't get that far with your mods on, hold F8 while it
+   starts, then type it there.
+2. Close the game and start it again, without F8. Each start leaves out about half of the mods that could be at fault,
+   plugins and Lua mods alike.
+3. Look for the problem. Type `culprit bad` if it happened or `culprit good` if it didn't.
+4. Do steps 2 and 3 again until it names a mod.
+
+A crash that ViceHook writes a crash report for counts as bad by itself. If the game hangs, or closes with no crash
+report, ViceHook can't count it and the next start runs the same mods again. Hold F8 while the game starts, type
+`culprit bad`, then start the game again without F8. If safe mode is on in `ViceHook.ini`, type `mods safe off` first.
 
 At the end ViceHook names the mod and sets it aside. Every other mod is back on. Turn the mod on again on ViceMenu's
-Mods page, or with `mods on Name.asi`. `culprit` alone says how far it is, and `culprit stop` ends it. It can't name two
-mods that only fail together. The search is kept in `ViceHook-culprit.txt` in the mods folder.
+Mods page, or with `mods on Name.asi`. `culprit` alone says how far it is, and `culprit stop` ends it.
+
+- A half that was off in a bad start stays off until the end, and so does a mod you add during the search.
+- When two mods cause the problem on their own, it names one of them. Type `culprit start` again for the other one.
+- When two mods only fail together, it names one of the two.
+- It can't leave out ViceMenu, a plugin that another ASI loader has loaded, or vicerpf's file mods.
+- The search is kept in `ViceHook-culprit.txt` in the mods folder.
 
 ### A pad combo as a key
 
