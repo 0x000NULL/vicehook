@@ -98,8 +98,10 @@ struct FakeGame : lh::Game {
     bool hasPad = false;
     VhPad padState{};
     bool pad(VhPad* out) override { return hasPad && (*out = padState, true); }
+    float mouseX = 0.25f, mouseY = 1.5f;
+    int mouseButtons = 5;
     bool mouse(float* x, float* y, bool* inside, int* buttons) override {
-        return *x = 0.25f, *y = 1.5f, *inside = false, *buttons = 5, true;
+        return *x = mouseX, *y = mouseY, *inside = mouseY < 1, *buttons = mouseButtons, true;
     }
     std::vector<std::pair<uint32_t, int>> blocks;
     void block(uint32_t what, int vk) override { blocks.push_back({what, vk}); }
@@ -3654,6 +3656,33 @@ vh.notify("api " .. table.concat(names, " "))
         ph.loadAll(perfDir);
         check("perf: the memory cap setting turns off a mod over it (16 MB here)",
               !ph.find("quick")->on && ph.find("quick")->error.find("not enough memory") != std::string::npos, ph.find("quick")->error);
+    }
+
+    // ---- vh.ui.same_line: two widgets on one row, and a press is for the one under the mouse
+    CreateDirectoryW((g_root + L"\\sameline").c_str(), nullptr);
+    put(L"sameline\\cfg\\main.lua", R"(
+vh.on_frame(function()
+  vh.ui.window("T", 0, 0, 0.4, function()
+    if vh.ui.button("Left") then vh.notify("hit left") end
+    vh.ui.same_line()
+    if vh.ui.button("Right") then vh.notify("hit right") end
+  end)
+end)
+)");
+    {
+        FakeGame sg;
+        lh::Host sh(sg);
+        sg.mouseButtons = 0;
+        sh.loadAll(g_root + L"\\sameline");
+        auto click = [&](float x) {
+            sg.notes.clear();
+            sg.mouseX = x, sg.mouseY = 0.048f;  // the first row under the title
+            for (int b : {0, 1, 0}) sg.mouseButtons = b, sg.now += 16, sh.frame();
+        };
+        click(0.3f);
+        check("ui: a press on the right half of a same_line row is the right widget's alone", sg.noted("hit right") && !sg.noted("hit left"));
+        click(0.1f);
+        check("ui: and one on the left half the left one's", sg.noted("hit left") && !sg.noted("hit right"));
     }
 
     // ---- vh.settings and vh.ui come from menu/vh.lua, built into the host

@@ -30,11 +30,11 @@ return function(vh)
       w.x, w.width = w.x0 + w.width0 / 2, w.width0 / 2
     else
       w.rows = w.rows + 1
-      w.x, w.width = w.x0, w.width0
+      w.x, w.width = w.x0, s.split[i] and w.width0 / 2 or w.width0  -- only half if same_line followed it last frame
     end
     local y = w.y + (w.rows - 1) * ROW
     local m = w.m
-    local over = m and m.inside and m.x >= w.x and m.x <= w.x + w.width and m.y >= y and m.y < y + ROW or false
+    local over = m and m.inside and m.x >= w.x and m.x < w.x + w.width and m.y >= y and m.y < y + ROW or false
     if over and focusable and w.moved then s.hot = i end
     local hot = focusable and s.hot == i and (w.focused or over)
     if hot then vh.draw.rect(w.x, y, w.width, ROW, C.hot) end
@@ -54,7 +54,7 @@ return function(vh)
     if type(title) ~= "string" or type(fn) ~= "function" then error("vh.ui.window(title, x, y, width, fn)", 2) end
     local s = windows[title]
     if not s then
-      s = {x = x, y = y, hot = 1, n = 0, items = {}, pad = {}}
+      s = {x = x, y = y, hot = 1, n = 0, items = {}, split = {}, pad = {}}
       windows[title] = s
     end
     focus = focus or title
@@ -90,10 +90,10 @@ return function(vh)
     vh.draw.rect(s.x, s.y, width, barH, focused and C.accent or C.bar)
     vh.draw.text(title, s.x + PAD, s.y + (barH - SIZE) / 2, SIZE, C.text)
     w = {s = s, title = title, x = s.x, y = s.y + barH, width = width, x0 = s.x, width0 = width, rows = 0, i = 0,
-         items = {}, m = m, moved = moved,
+         items = {}, split = {}, m = m, moved = moved,
          click = click, focused = focused, enter = a, left = lft, right = rgt}
     local ok, err = pcall(fn)
-    s.n, s.rows, s.items = w.i, w.rows, w.items
+    s.n, s.rows, s.items, s.split = w.i, w.rows, w.items, w.split
     if s.n > 0 and not s.items[s.hot] then s.hot = nextRow(s, s.hot, 1) end
     w = nil
     if not ok then error(err, 0) end
@@ -113,7 +113,7 @@ return function(vh)
   -- The next widget goes in the right half of the row before it: best after a short label or a button.
   function ui.same_line()
     if not w then error("vh.ui widgets go inside vh.ui.window's function", 2) end
-    w.same = true
+    w.same, w.split[w.i] = true, true
   end
 
   -- One of the colours (bg, bar, hot, accent, text, dim, box) for what is drawn after, until pop_color.
