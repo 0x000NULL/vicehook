@@ -3127,7 +3127,8 @@ VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint
 }
 
 VH_API void clipBegin(float x, float y, float w, float h) {
-    if (!allFinite({x, y, w, h})) return;
+    // clips nothing, wherever layerDraw moves it, so its clipEnd doesn't close the clip around it
+    if (!allFinite({x, y, w, h})) x = y = -1000, w = h = 2001;
     build({CLIP_ON_, x, y, std::max(0.f, w), std::max(0.f, h), 0, 0, {}});
 }
 VH_API void clipEnd() { build({CLIP_OFF_, 0, 0, 0, 0, 0, 0, {}}); }

@@ -351,7 +351,8 @@ VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_
 // fractions of the window's height). W and H must be over 0. clipBegin keeps what is drawn after it inside the
 // rectangle X, Y, W, H until its clipEnd, for a list that scrolls inside a panel. Clips nest and work with masks; a
 // clipEnd closes the innermost clip still open (and a mask opened inside it), one left open ends with the frame's
-// list, and a clipEnd without a clipBegin does nothing. Inside a layer a clip moves with layerDraw's offset.
+// list, and a clipEnd without a clipBegin does nothing. A clipBegin with a
+// number that isn't finite clips nothing and still takes its clipEnd (since next). Inside a layer a clip moves with layerDraw's offset.
 // drawImageAdd draws nothing inside a clip. A reusable canvas is a layer: record it once with layerBegin and
 // layerEnd, then layerDraw it each frame. Any thread. Since 0.24.0.
 VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float radius,

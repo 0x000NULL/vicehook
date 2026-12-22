@@ -554,6 +554,15 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
          {{{8, 16}, 0}, {{20, 16}, 0xFFFFFFFF}, {{40, 16}, 0}}, "nested clips: only where both rectangles meet");
     both(listOf([&] {
              clipBegin(0, 0, 0.5f, 1);
+             clipBegin(NAN, 0, 1, 1);  // refused
+             drawRect(0, 0, 0.25f, 1, 0xFFFFFFFF);
+             clipEnd();  // its own
+             drawRect(0.25f, 0, 0.75f, 1, 0xFFFFFFFF);
+             clipEnd();
+         }),
+         {{{8, 16}, 0xFFFFFFFF}, {{24, 16}, 0xFFFFFFFF}, {{40, 16}, 0}}, "a refused clipBegin hides nothing, and its clipEnd leaves the clip around it open");
+    both(listOf([&] {
+             clipBegin(0, 0, 0.5f, 1);
              beginMask(zeros, 2, 2);
              clipEnd();  // closes the mask opened inside it too
              drawRect(0, 0, 1, 1, 0xFFFFFFFF);
