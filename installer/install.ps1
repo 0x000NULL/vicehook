@@ -682,11 +682,18 @@ foreach ($z in $Mod) {
     $full = (Resolve-Path -LiteralPath $z).Path
     # Nerr's .vmod has the same name as VISE's but no published format: only VISE's is read
     $nerr = "$z is a .vmod that isn't VISE's (no vmod.json with schema vise.vmod.v1), as Nerr's are. Those can't be installed yet."
+    $unpacking = $false
     try {
         $zip = [IO.Compression.ZipFile]::OpenRead($full)
-        try { $all = @($zip.Entries | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
+        try {
+            $all = @($zip.Entries | ForEach-Object { $_.FullName })
+            # Unpack every file to nowhere first: a file that can't be unpacked empties the one it replaces
+            $unpacking = $true
+            foreach ($e in $zip.Entries) { $s = $e.Open(); try { $s.CopyTo([IO.Stream]::Null) } finally { $s.Dispose() } }
+        } finally { $zip.Dispose() }
     } catch {
         $e = $_.Exception.GetBaseException()
+        if ($unpacking) { Write-Host "$z can't be unpacked: $($e.Message) Download it again. If that doesn't help, unzip it, zip the same files again in Explorer (Compress to, ZIP File), and give install.bat that one. Nothing was changed."; exit 1 }
         Write-Host $(if ($z -like '*.vmod') { $nerr }
             elseif ($z -match '\.(asi|dll)$') { "$z is a plugin, not a zip. If you trust who made it, copy it into the mods folder yourself (docs\INSTALL.md says where that is). Nothing was changed." }
             elseif ($z -notlike '*.zip') { "$z is not a zip, and install.bat only takes zips. Look on the mod's page for a zip, or for its own install steps. Nothing was changed." }
@@ -1128,7 +1135,7 @@ function Install-Package([string]$dir, $m) {
                         New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null
                         [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $out, $true)
                     }
-                } catch { $state = 'NOT installed (a file in use?)'; $ok = $false }
+                } catch { $state = "NOT installed (a file in use?): $($_.Exception.GetBaseException().Message)"; $ok = $false }
             }
             Write-Host ("  scripts\{0,-18} {1}" -f $m.Id, $(if ($state -like "NOT*") { $state } else { "$would$state" }))
             if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi')) -and -not (Test-Path -LiteralPath (Join-Path $dir 'ViceLua.asi'))) { Write-Host "  No ViceMenu.asi or ViceLua.asi here: double-click install.bat to install ViceHook too, or the Lua part won't run" }
@@ -1152,7 +1159,7 @@ function Install-Package([string]$dir, $m) {
                         $record.loose += [ordered]@{ file = $f; sha256 = (Get-FileSha256 $out) }
                     }
                 }
-            } catch { $state = 'NOT installed (a file in use?)'; $ok = $false }
+            } catch { $state = "NOT installed (a file in use?): $($_.Exception.GetBaseException().Message)"; $ok = $false }
             $what = if ($state -like 'NOT*') { $state } else { "$would$state, $($m.Loose.Count) files read in place of the game's" }
             Write-Host ("  loose\{0,-18} {1}" -f $m.Id, $what)
             if (-not [IO.File]::Exists((Join-Path $dir 'vicerpf_mods.dll'))) {
@@ -1432,7 +1439,7 @@ foreach ($dir in @($targets.Keys)) {
                     [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $out, $true)
                 }
                 $did = $true
-            } catch { $state = 'NOT installed (a file in use?)'; $failed++ } finally { $zip.Dispose() }
+            } catch { $state = "NOT installed (a file in use?): $($_.Exception.GetBaseException().Message)"; $failed++ } finally { $zip.Dispose() }
         }
         Write-Host ("  scripts\{0,-18} {1} ({2} files)" -f $m.Id, $state, $m.Count)
         if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi')) -and -not (Test-Path -LiteralPath (Join-Path $dir 'ViceLua.asi'))) { Write-Host "  No ViceMenu.asi or ViceLua.asi here: double-click install.bat to install ViceHook too, or the mod won't run" }

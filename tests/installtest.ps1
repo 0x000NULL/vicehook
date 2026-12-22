@@ -614,6 +614,35 @@ foreach ($kind in 'package', 'Lua mod zip') {
          [IO.File]::ReadAllText("$r\$mods\scripts\demo\lib\store.json") -eq 'new')
 }
 
+# A zip Windows can list but not unpack (LZMA): refused, and the installed mod stays as it was
+$lzma = @{
+    'Lua mod zip' = 'UEsDBD8AAgAOAAAAIVxuCNoeFwAAAAQAAAAVAAAAc2NyaXB0cy9kZW1vL21haW4ubHVhCQQFAF0AAIAAABbgfGUH/////4AAAABQSwECPwA/AAIADgAAACFc' +
+        'bgjaHhcAAAAEAAAAFQAAAAAAAAAAAAAAgAEAAAAAc2NyaXB0cy9kZW1vL21haW4ubHVhUEsFBgAAAAABAAEAQwAAAEoAAAAAAA=='
+    'package' = 'UEsDBBQAAAAAAAAAIVzyB+z8LQAAAC0AAAAMAAAAdmljZW1vZC5qc29ueyJpZCI6ImRlbW8iLCJuYW1lIjoiRGVtbyIsInZlcnNpb24iOiIyLjAuMCJ9UEsD' +
+        'BD8AAgAOAAAAIVxuCNoeFwAAAAQAAAAVAAAAc2NyaXB0cy9kZW1vL21haW4ubHVhCQQFAF0AAIAAABbgfGUH/////4AAAABQSwMEPwACAA4AAAAhXA2+1RoU' +
+        'AAAAAQAAABwAAABkYXRhL2NvbW1vbi9kYXRhL3ZlcnNpb24udHh0CQQFAF0AAIAAABlB+////+AAAABQSwECFAAUAAAAAAAAACFc8gfs/C0AAAAtAAAADAAA' +
+        'AAAAAAAAAAAAgAEAAAAAdmljZW1vZC5qc29uUEsBAj8APwACAA4AAAAhXG4I2h4XAAAABAAAABUAAAAAAAAAAAAAAIABVwAAAHNjcmlwdHMvZGVtby9tYWlu' +
+        'Lmx1YVBLAQI/AD8AAgAOAAAAIVwNvtUaFAAAAAEAAAAcAAAAAAAAAAAAAACAAaEAAABkYXRhL2NvbW1vbi9kYXRhL3ZlcnNpb24udHh0UEsFBgAAAAADAAMA' +
+        'xwAAAO8AAAAAAA=='
+}
+foreach ($kind in $lzma.Keys) {
+    $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+    $in = @{ 'scripts/demo/main.lua' = '-- 1' }
+    if ($kind -eq 'package') { $in['vicemod.json'] = $manifest; $in['data/common/data/version.txt'] = '1' }
+    $one = New-Zip "$t\one-$($kind.Length).zip" $in
+    Invoke-Install $r @('-Mod', $one, '-NoPrompt', '-GameProcess', 'no-such-game')
+    $files = { @(Get-ChildItem -LiteralPath $r -Recurse -Force -File | ForEach-Object { "$($_.FullName) $((Get-FileHash -LiteralPath $_.FullName).Hash)" }) -join "`n" }
+    $was = & $files
+    [IO.File]::WriteAllBytes("$t\lzma.zip", [Convert]::FromBase64String($lzma[$kind]))
+    Invoke-Install $r @('-Mod', "$t\lzma.zip", '-NoPrompt', '-GameProcess', 'no-such-game')
+    Assert-Run "a $kind that can't be unpacked: refused, the installed mod as it was" 1 "lzma\.zip can't be unpacked: .+ Nothing was changed\.$" `
+        ((& $files) -eq $was -and [IO.File]::ReadAllText("$r\$mods\scripts\demo\main.lua") -eq '-- 1')
+    $in['scripts/demo/main.lua'] = '-- 2'
+    $two = New-Zip "$t\two-$($kind.Length).zip" $in
+    Invoke-Install $r @('-Mod', $two, '-NoPrompt', '-GameProcess', 'no-such-game')
+    Assert-Run "a $kind that can be: updates it" 0 '^  scripts\\demo +updated' ([IO.File]::ReadAllText("$r\$mods\scripts\demo\main.lua") -eq '-- 2')
+}
+
 # VIctory with VICTORY_HOME set keeps its data there, not in %LOCALAPPDATA%\victory
 $r = New-Tree
 New-Item -ItemType Directory -Force -Path "$r\VictoryData" | Out-Null
