@@ -1037,7 +1037,9 @@ Ui::Rect uiCut(const Ui& u, Ui::Rect r) {  // R as far as the clip box in force 
 }
 int uiClip(lua_State* L) {
     constexpr int kGrid = 512;
-    auto px = [&](double v, int whole) { return static_cast<int>(std::clamp(v / whole, 0.0, 1.0) * kGrid + 0.5); };
+    auto px = [&](double v, int whole) {
+        return v > 0 ? static_cast<int>(std::min(v / whole, 1.0) * kGrid + 0.5) : 0;  // not a number is 0 too
+    };
     const double x = luaL_checknumber(L, 1), y = luaL_checknumber(L, 2), w = luaL_checknumber(L, 3), h = luaL_checknumber(L, 4);
     const int x0 = px(x, ui(L).w), y0 = px(y, ui(L).h), x1 = px(x + w, ui(L).w), y1 = px(y + h, ui(L).h);
     std::vector<uint8_t> grid(kGrid * kGrid, 0);
@@ -1106,7 +1108,7 @@ Place uiPlace(lua_State* L, double width) {
     const double y = at.y + at.row++ * kRow;
     gameOf(L).drawRect(fx(L, at.x), fy(L, y), fx(L, at.width), fy(L, kRow), uiColor(L, 0, 0x101418E8));
     Ui::Box& box = u.boxes[at.box];
-    box.r.y1 = uiCut(u, {at.x, y, at.x + at.width, y + kRow}).y1;
+    box.r.y1 = std::max(box.r.y1, uiCut(u, {at.x, y, at.x + at.width, y + kRow}).y1);  // a clipped row hides none above it
     return {at.x + 4, y};
 }
 double uiTextWidth(lua_State* L, const char* s) { return gameOf(L).textWidth(s, fy(L, kText)) * ui(L).w; }

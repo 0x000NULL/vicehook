@@ -64,8 +64,10 @@ Since next, for this whole section.
 
 - **A click goes to one widget.** It is the one under the mouse, in the window on top. A button that was already down
   when the window opened is not a click. Widgets are the size they are drawn, so a click beside a button does nothing.
+  Buttons are as wide as their text. A window is known by its title or its place, so keep one of them the same from
+  frame to frame. One that changes both every frame gets no clicks.
 - **A slider follows the mouse** from the press on it until you let go, also past its ends.
-- **The game doesn't get the mouse buttons** while the mouse is on a window that has a button, checkbox or slider. A window
+- **The game doesn't get the mouse buttons or the wheel** while the mouse is on a window that has a button, checkbox or slider. A window
   with only text lets clicks through.
 - **`same_line()`** puts the next widget to the right of the last one, in the same row. If it doesn't fit there, it gets a
   new row. Twice in a row is the same as once, and before the first widget it does nothing.

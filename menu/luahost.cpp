@@ -2690,7 +2690,7 @@ int drawClipL(lua_State* L) {
     m.maskClips = true;
     ++m.clips;
     static constexpr int kGrid = 512;
-    auto px = [](double v) { return static_cast<int>(std::clamp(v, 0.0, 1.0) * kGrid + 0.5); };
+    auto px = [](double v) { return v > 0 ? static_cast<int>(std::min(v, 1.0) * kGrid + 0.5) : 0; };  // not a number is 0 too
     const int x0 = px(num(L, 1)), y0 = px(num(L, 2)), x1 = px(num(L, 1) + num(L, 3)), y1 = px(num(L, 2) + num(L, 4));
     std::vector<uint8_t> grid(kGrid * kGrid, 0);
     for (int y = y0; y < y1; y++) memset(grid.data() + y * kGrid + x0, 255, static_cast<size_t>(std::max(0, x1 - x0)));

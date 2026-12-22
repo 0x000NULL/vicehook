@@ -25,8 +25,9 @@ return function(vh)
     w.i = w.i + 1
     local i, s = w.i, w.s
     w.items[i] = focusable or false
-    if w.same then  -- vh.ui.same_line: the right half of the row before
-      w.same = false
+    w.pair = w.same and not w.pair and w.rows > 0  -- vh.ui.same_line: the right half of the row before, if it is free
+    w.same = false
+    if w.pair then
       w.x, w.width = w.x0 + w.width0 / 2, w.width0 / 2
     else
       w.rows = w.rows + 1
@@ -54,7 +55,7 @@ return function(vh)
     if type(title) ~= "string" or type(fn) ~= "function" then error("vh.ui.window(title, x, y, width, fn)", 2) end
     local s = windows[title]
     if not s then
-      s = {x = x, y = y, hot = 1, n = 0, items = {}, split = {}, pad = {}}
+      s = {x = x, y = y, hot = 1, n = 0, items = {}, split = {}, pad = {}, left = true}  -- a button already down is no click
       windows[title] = s
     end
     focus = focus or title
@@ -110,10 +111,12 @@ return function(vh)
     vh.draw.rect(w.x + PAD, y + ROW / 2, w.width - 2 * PAD, 0.002, C.box)
   end
 
-  -- The next widget goes in the right half of the row before it: best after a short label or a button.
+  -- The next widget goes in the right half of the row before it: best after a short label or a button. A row holds two,
+  -- so a third one starts a new row.
   function ui.same_line()
     if not w then error("vh.ui widgets go inside vh.ui.window's function", 2) end
-    w.same, w.split[w.i] = true, true
+    w.same = true
+    if not w.pair then w.split[w.i] = true end
   end
 
   -- One of the colours (bg, bar, hot, accent, text, dim, box) for what is drawn after, until pop_color.

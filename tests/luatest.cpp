@@ -3660,6 +3660,8 @@ vh.on_frame(function()
     if vh.ui.button("Left") then vh.notify("hit left") end
     vh.ui.same_line()
     if vh.ui.button("Right") then vh.notify("hit right") end
+    vh.ui.same_line()
+    if vh.ui.button("Third") then vh.notify("hit third") end
   end)
 end)
 )");
@@ -3668,15 +3670,21 @@ end)
         lh::Host sh(sg);
         sg.mouseButtons = 0;
         sh.loadAll(g_root + L"\\sameline");
-        auto click = [&](float x) {
+        sg.mouseX = 0.3f, sg.mouseY = 0.048f, sg.mouseButtons = 1;  // down since before the window opened
+        sg.now += 16, sh.frame(), sg.now += 16, sh.frame();
+        check("ui: a button held when a window opens is not a click", !sg.noted("hit right"));
+        auto click = [&](float x, float y = 0.048f) {  // the first row under the title
             sg.notes.clear();
-            sg.mouseX = x, sg.mouseY = 0.048f;  // the first row under the title
+            sg.mouseX = x, sg.mouseY = y;
             for (int b : {0, 1, 0}) sg.mouseButtons = b, sg.now += 16, sh.frame();
         };
         click(0.3f);
         check("ui: a press on the right half of a same_line row is the right widget's alone", sg.noted("hit right") && !sg.noted("hit left"));
         click(0.1f);
         check("ui: and one on the left half the left one's", sg.noted("hit left") && !sg.noted("hit right"));
+        check("ui: a third same_line widget is not on the second one", !sg.noted("hit third"));
+        click(0.1f, 0.08f);
+        check("ui: it has a row of its own", sg.noted("hit third") && !sg.noted("hit left") && !sg.noted("hit right"));
     }
 
     // ---- vh.settings and vh.ui come from menu/vh.lua, built into the host
@@ -3803,6 +3811,8 @@ n("pixels " .. tostring(tex) .. " " .. tostring(vh.pixels(string.rep("\0", 4), 1
 local w, h = vh.screen()
 n("screen " .. w .. " " .. h)
 vh.draw.clip(0, 0, 0.5, 0.5)
+vh.draw.clip()
+vh.draw.clip(0/0, 0/0, 0/0, 0/0)  -- not a number: nothing shown, and no crash
 vh.draw.clip()
 local m = vh.missions()[1]
 n(string.format("missions %d %s %s %d %s", #vh.missions(), m.title, m.id, m.order, tostring(m.self_start)))
