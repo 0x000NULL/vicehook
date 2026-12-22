@@ -459,6 +459,54 @@ int wmain(int argc, wchar_t** argv) {
         expect(line.empty() && modGuardCheck(L"Bad one.asi", line) == ModAside::no && modGuardList().empty(),
                "crash guard: a plugin reload in the same run tries a stopped script again");
 
+        // the same on a new start, which modGuardStart is
+        runScriptMain(&script);
+        modGuardStart(g_dir, g_shadowRoot, nullptr, g_modNameW);
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        why[0] = 0;
+        getPluginNeeds(at, why, sizeof(why));
+        expect(at >= 0 && err == VH_PLUGIN_SET_ASIDE && !codeOf(at) && strstr(why, "its script stopped on a crash at Bad one.asi+0x"),
+               "crash guard: a stopped script leaves the plugin out of the next start");
+
+        // a list that can't be written: turned back on, the plugin loads in this run all the same
+        SetFileAttributesW(aside.c_str(), FILE_ATTRIBUTE_READONLY);
+        expect(turnPluginOn("Bad one.asi") == 2 && modGuardList().empty() && turnPluginOn("Bad one.asi") == 0,
+               "crash guard: with a read-only list it is turned on for this run only, and that is said");
+        for (int i = 0; i < 2; i++) reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && !err && codeOf(at), "crash guard: with a read-only list it loads, at each reload");
+        modGuardStart(g_dir, g_shadowRoot, nullptr, g_modNameW);
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && err == VH_PLUGIN_SET_ASIDE, "crash guard: with a read-only list the next start leaves it out again");
+        SetFileAttributesW(aside.c_str(), FILE_ATTRIBUTE_NORMAL);
+        expect(turnPluginOn("Bad one.asi") == 1, "crash guard: with a list that can be written again it is turned on for good");
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+
+        // three faults in a handler: switched off, and left out of the next start too
+        HMODULE faulty = nullptr;
+        for (Plugin& p : g_plugins)
+            if (static_cast<int>(p.entry) == at) faulty = p.module;
+        for (int i = 0; i < 2; i++) pluginFault(faulty, "an event handler");
+        expect(faulty && modGuardList().empty(), "crash guard: two faults in a handler set nothing aside");
+        pluginFault(faulty, "an event handler");
+        expect(modGuardList().size() == 1 &&
+                   modGuardList()[0].find("Bad one.asi: it was switched off after three faults, the last in an event handler (") == 0,
+               "crash guard: a plugin switched off after three faults is set aside");
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && !err && modGuardList().empty(), "crash guard: a plugin reload in the same run tries it again");
+        for (Plugin& p : g_plugins)
+            if (static_cast<int>(p.entry) == at) faulty = p.module;
+        for (int i = 0; i < 3; i++) pluginFault(faulty, "an event handler");
+        modGuardStart(g_dir, g_shadowRoot, nullptr, g_modNameW);
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && err == VH_PLUGIN_SET_ASIDE, "crash guard: three faults leave it out of the next start");
+        turnPluginOn("Bad one.asi");
+
         at = find("ViceLua.asi", &err);
         modGuardCrash(reinterpret_cast<const void*>(codeOf(at)));
         expect(modGuardList().size() == 1, "crash guard: a crash in ViceLua itself is noted");

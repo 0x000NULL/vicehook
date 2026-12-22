@@ -519,7 +519,7 @@ add_dependencies(loadertest loaderhost ViceHookLoader fakehook_lean proxyhost pr
 # build/Release/ViceHook.dll [vise_core.dll]. CI also runs it on 0.26.0's ViceHook.dll, which must fail (#87).
 add_executable(earlyhost tests/earlyhost.cpp)
 target_compile_options(earlyhost PRIVATE /W4)
-add_dependencies(earlyhost ViceHook)
+add_dependencies(earlyhost ViceHook testplugin)
 
 # The site's native database page, build/natives.html: made again whenever the NativeDB or the script changes.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

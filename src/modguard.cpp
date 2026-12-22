@@ -19,7 +19,8 @@ std::wstring g_guardDir, g_guardCopies;
 HMODULE g_guardSelf;
 DWORD(WINAPI* g_guardName)(HMODULE, LPWSTR, DWORD);
 std::mutex g_guardLock;                // never taken in the crash filter, which only appends to the file
-std::vector<std::string> g_guardRun;   // files whose script faulted in this run: a plugin reload tries them again
+std::vector<std::string> g_guardRun;   // files whose code faulted in this run: a plugin reload tries them again
+std::vector<std::string> g_guardOn;    // turned back on, but their line couldn't be taken out of the file: on for this run
 
 std::string narrow(const std::wstring& w) {
     std::string s(WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr), 0);
@@ -83,15 +84,30 @@ std::vector<Line> readLines() {
     return out;
 }
 
-void writeLines(const std::vector<Line>& lines) {
+bool writeLines(const std::vector<Line>& lines) {
+    bool ok = true;
     if (lines.empty()) {
-        DeleteFileW(listPath().c_str());
-        return;
+        ok = DeleteFileW(listPath().c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND;
+    } else if (FILE* f = _wfopen(listPath().c_str(), L"wb")) {
+        for (const Line& l : lines) ok = fputs(textOf(l).c_str(), f) >= 0 && ok;
+        ok = fclose(f) == 0 && ok;
+    } else {
+        ok = false;
     }
-    if (FILE* f = _wfopen(listPath().c_str(), L"wb")) {
-        for (const Line& l : lines) fputs(textOf(l).c_str(), f);
-        fclose(f);
-    }
+    if (!ok) vhLog("ViceHook-setaside.txt can't be written: is it read-only, or open in another program?");
+    return ok;
+}
+
+bool take(std::vector<std::string>& names, const std::string& file) {  // out of the list; false when it wasn't in it
+    const size_t before = names.size();
+    for (size_t i = 0; i < names.size(); i++)
+        if (same(names[i], file)) names.erase(names.begin() + i--);
+    return names.size() != before;
+}
+bool has(const std::vector<std::string>& names, const std::string& file) {
+    for (const std::string& n : names)
+        if (same(n, file)) return true;
+    return false;
 }
 
 bool drop(std::vector<Line>& lines, const std::string& file) {
@@ -101,7 +117,18 @@ bool drop(std::vector<Line>& lines, const std::string& file) {
 }
 
 std::string whyOf(const Line& l) {
-    return (l.kind == "crash" ? "it crashed the game at " : "its script stopped on a crash at ") + l.where + " (" + l.time + ")";
+    return (l.kind == "crash"    ? "it crashed the game at "
+            : l.kind == "faults" ? "it was switched off after three faults, the last in "
+                                 : "its script stopped on a crash at ") +
+           l.where + " (" + l.time + ")";
+}
+
+std::string timeNow() {
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char s[32];
+    snprintf(s, sizeof(s), "%04d-%02d-%02d %02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute);
+    return s;
 }
 
 // The plugin whose own code AT is in. Only a .asi loaded from the mods folder, or from a copy of it, is one: an address
@@ -122,13 +149,10 @@ bool blame(const void* at, const char* kind, Line& out) {
     if (_wcsicmp(dir.c_str(), g_guardDir.c_str()) &&
         (g_guardCopies.empty() || _wcsnicmp(dir.c_str(), copies.c_str(), copies.size())))
         return false;
-    SYSTEMTIME t;
-    GetLocalTime(&t);
-    char when[32], off[32];
-    snprintf(when, sizeof(when), "%04d-%02d-%02d %02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute);
+    char off[32];
     snprintf(off, sizeof(off), "+0x%llX", static_cast<unsigned long long>(static_cast<const uint8_t*>(at) - reinterpret_cast<uint8_t*>(m)));
     const std::string file = narrow(path.substr(slash + 1));
-    out = {file, stampOf(path), kind, when, file + off};
+    out = {file, stampOf(path), kind, timeNow(), file + off};
     return true;
 }
 
@@ -138,10 +162,25 @@ bool append(const Line& l) {
     const bool ok = fputs(textOf(l).c_str(), f) >= 0;
     return fclose(f) == 0 && ok;
 }
+
+// Its line goes in for the next start; a plugin reload in this run tries it again
+bool setAside(const Line& l) {
+    std::lock_guard<std::mutex> lock(g_guardLock);
+    std::vector<Line> lines = readLines();
+    drop(lines, l.file);
+    lines.push_back(l);
+    take(g_guardOn, l.file);
+    take(g_guardRun, l.file);
+    g_guardRun.push_back(l.file);
+    return writeLines(lines);
+}
 }  // namespace
 
 void modGuardStart(const std::wstring& dir, const std::wstring& copies, HMODULE self,
                    DWORD(WINAPI* name)(HMODULE, LPWSTR, DWORD)) {
+    std::lock_guard<std::mutex> lock(g_guardLock);
+    g_guardRun.clear();
+    g_guardOn.clear();
     g_guardCopies = copies;
     g_guardSelf = self;
     g_guardName = name;
@@ -160,27 +199,25 @@ std::string modGuardCrash(const void* at) {
 
 bool modGuardFault(const void* at) {
     Line l;
-    if (!blame(at, "script", l) || isHost(l.file)) return false;
-    std::lock_guard<std::mutex> lock(g_guardLock);
-    std::vector<Line> lines = readLines();
-    drop(lines, l.file);
-    lines.push_back(l);
-    writeLines(lines);
-    g_guardRun.push_back(l.file);
-    return true;
+    return blame(at, "script", l) && !isHost(l.file) && setAside(l);
+}
+
+bool modGuardStrikes(const std::wstring& file, const char* what) {
+    const std::string name = narrow(file);
+    if (g_guardDir.empty() || name.empty() || isHost(name)) return false;
+    return setAside({name, stampOf(g_guardDir + L"\\" + file), "faults", timeNow(), what});
 }
 
 ModAside modGuardCheck(const std::wstring& file, std::string& why) {
     if (g_guardDir.empty()) return ModAside::no;
     const std::string name = narrow(file);
     std::lock_guard<std::mutex> lock(g_guardLock);
+    if (has(g_guardOn, name)) return ModAside::no;
     std::vector<Line> lines = readLines();
     for (const Line& l : lines) {
         if (!same(l.file, name)) continue;
         const Line found = l;
-        bool again = false;
-        for (size_t i = 0; i < g_guardRun.size(); i++)
-            if (same(g_guardRun[i], name)) g_guardRun.erase(g_guardRun.begin() + i--), again = true;
+        const bool again = take(g_guardRun, name);
         const bool changed = found.stamp != stampOf(g_guardDir + L"\\" + file), host = isHost(name);
         if (!again && !changed && !host) return why = whyOf(found), ModAside::aside;
         drop(lines, name);
@@ -192,20 +229,25 @@ ModAside modGuardCheck(const std::wstring& file, std::string& why) {
     return ModAside::no;
 }
 
-bool modGuardTurnOn(const std::string& file) {
-    if (g_guardDir.empty()) return false;
+int modGuardTurnOn(const std::string& file) {
+    if (g_guardDir.empty()) return 0;
     std::lock_guard<std::mutex> lock(g_guardLock);
     std::vector<Line> lines = readLines();
-    if (!drop(lines, file)) return false;
-    writeLines(lines);
-    vhLog("plugin %s turned back on: the next plugin load tries it again", file.c_str());
-    return true;
+    if (has(g_guardOn, file) || !drop(lines, file)) return 0;
+    if (writeLines(lines)) {
+        vhLog("plugin %s turned back on: the next plugin load tries it again", file.c_str());
+        return 1;
+    }
+    g_guardOn.push_back(file);
+    vhLog("plugin %s turned back on for this run only: the next start leaves it out again", file.c_str());
+    return 2;
 }
 
 std::vector<std::string> modGuardList() {
     std::vector<std::string> out;
     if (g_guardDir.empty()) return out;
     std::lock_guard<std::mutex> lock(g_guardLock);
-    for (const Line& l : readLines()) out.push_back(l.file + ": " + whyOf(l));
+    for (const Line& l : readLines())
+        if (!has(g_guardOn, l.file)) out.push_back(l.file + ": " + whyOf(l));
     return out;
 }
