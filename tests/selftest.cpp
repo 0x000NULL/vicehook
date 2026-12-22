@@ -981,6 +981,38 @@ void standIni(const char* text) {
     if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fputs(text, f), fclose(f);
     WritePrivateProfileStringW(nullptr, nullptr, nullptr, hookIniPath().c_str());  // Windows' own copy of it dropped
 }
+// An undo while the start is still in setCall: the call is written, and the start's closing VirtualProtect is held until
+// the undo has opened the page too (g_cutAt 1) or has written and wants to close it (2), or is back. Every turn hits it.
+decltype(&VirtualProtect) g_realProtect;
+uint8_t* g_cutCall;  // null: nothing is held
+int g_cutAt, g_cutStart, g_cutUndo;
+DWORD g_cutStarter;
+HANDLE g_cutWritten, g_cutGo, g_cutClosed;
+bool g_cutLate;  // someone waited until the time ran out
+BOOL WINAPI cutProtect(void* p, SIZE_T n, DWORD to, DWORD* was) {
+    if (!g_cutCall || p != g_cutCall || n != 5) return g_realProtect(p, n, to, was);
+    if (GetCurrentThreadId() == g_cutStarter) {
+        if (++g_cutStart != 2) return g_realProtect(p, n, to, was);
+        SetEvent(g_cutWritten);
+        if (WaitForSingleObject(g_cutGo, 5000) != WAIT_OBJECT_0) g_cutLate = true;
+        const BOOL ok = g_realProtect(p, n, to, was);
+        SetEvent(g_cutClosed);
+        return ok;
+    }
+    const bool cut = ++g_cutUndo == g_cutAt;
+    const BOOL ok = cut && g_cutAt == 2 ? TRUE : g_realProtect(p, n, to, was);
+    if (!cut) return ok;
+    SetEvent(g_cutGo);
+    if (WaitForSingleObject(g_cutClosed, 5000) != WAIT_OBJECT_0) g_cutLate = true;
+    return g_cutAt == 2 ? g_realProtect(p, n, to, was) : ok;
+}
+int cutUndo(bool unload) {  // -1: it faulted
+    __try {
+        return unload ? DllMain(nullptr, DLL_PROCESS_DETACH, nullptr), 3 : tickCallUndo();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
 void tickCallTests() {
     g_stand = static_cast<uint8_t*>(VirtualAlloc(nullptr, kStandSize, MEM_RESERVE, PAGE_NOACCESS));
     uint8_t* fn = g_stand + kStandFn;
@@ -1201,6 +1233,47 @@ void tickCallTests() {
     why = tickHook(fn, file, g_stand, kStandSize, true, &st);
     expect(why && st == MH_OK && fn[0] == 0xE9 && standTicks() && MH_DisableHook(fn) == MH_OK && MH_RemoveHook(fn) == MH_OK && same(),
            "B82: a changed shape has the tick on the first bytes instead");
+
+    // B82: undo while the start is writing
+    g_cutWritten = CreateEventW(nullptr, FALSE, FALSE, nullptr), g_cutGo = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_cutClosed = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    void* protect = reinterpret_cast<void*>(&VirtualProtect);
+    ok = MH_CreateHook(protect, reinterpret_cast<void*>(&cutProtect), reinterpret_cast<void**>(&g_realProtect)) == MH_OK && MH_EnableHook(protect) == MH_OK;
+    expect(ok, "B82: VirtualProtect can be held for the next checks");
+    auto cut = [&](int at, bool unload, const char* what) {
+        g_cutAt = at, g_cutStart = g_cutUndo = 0, g_cutLate = false, g_cutStarter = GetCurrentThreadId();
+        int undone = -2;
+        bool quiet = false;
+        std::thread undo([&] {
+            WaitForSingleObject(g_cutWritten, 5000);
+            const int t = g_standTicks;
+            const bool live = standCall(fn) && g_standTicks == t + 1;  // the call is in, and ticks
+            undone = cutUndo(unload);
+            quiet = live && standCall(fn) && g_standTicks == t + 1;    // the start is still held: no tick after the undo
+            SetEvent(g_cutGo);
+        });
+        g_cutCall = fn + 0x1A;
+        const char* w = start();
+        undo.join();
+        g_cutCall = nullptr;
+        ResetEvent(g_cutGo), ResetEvent(g_cutClosed);
+        MEMORY_BASIC_INFORMATION mb{};
+        VirtualQuery(fn, &mb, sizeof(mb));
+        const bool back = same(), shut = mb.Protect == PAGE_EXECUTE_READ, none = !standTicks(1) && standCall(fn);
+        const int again = tickCallUndo();
+        printf("     (undo %d%s, its VirtualProtects %d, start %s, call %s, page 0x%lX, %s%s)\n", undone, undone == -1 ? ": it FAULTED" : "", g_cutUndo,
+               w ? w : "ok", back ? "back" : "NOT back", mb.Protect, quiet && none ? "no tick after" : "TICKS after", g_cutLate ? ", someone WAITED" : "");
+        expect(undone == 3 && !g_cutUndo && !w && back && shut && quiet && none && !again && !g_cutLate, what);
+        if (!back) setCall(fn + 0x1A, callTarget(fn + 0x1A), g_stand + 0x4B40);
+        VirtualProtect(fn, 0x59, PAGE_EXECUTE_READ, &old);
+    };
+    cut(1, false, "B82: undo while the start is writing: the page is closed before the undo's write");
+    cut(2, false, "B82: undo while the start is writing: the page is closed after the undo's write");
+    cut(1, true, "B82: ViceHook unloaded while the start is writing: the unload doesn't wait, and the start takes the call out");
+    MH_DisableHook(protect), MH_RemoveHook(protect);
+    CloseHandle(g_cutWritten), CloseHandle(g_cutGo), CloseHandle(g_cutClosed);
+    ok = !start() && standTicks() && tickCallUndo() == 1 && same();
+    expect(ok, "B82: and after that it goes in and out as before");
 
     // in and out, many times, with threads in it all the while
     std::atomic<bool> stop{false}, bad{false};

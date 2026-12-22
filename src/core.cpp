@@ -2350,7 +2350,9 @@ VH_API int getHookBuild(char* out, int cap) {
 }
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void* exiting) {
-    if (reason == DLL_PROCESS_DETACH && !exiting) tickCallUndo();  // unloaded: the game must not call into a DLL that is gone
+    // unloaded: the game must not call into a DLL that is gone. This never waits for the start thread: that would hang here,
+    // under the loader lock.
+    if (reason == DLL_PROCESS_DETACH && !exiting) tickCallUndo();
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     g_self = inst;
     DisableThreadLibraryCalls(inst);
