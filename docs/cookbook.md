@@ -1411,3 +1411,31 @@ if (moneyAdd(VH_MONEY_CHECKING, -500)) {
     for (int i = 0; i < 30 && moneyGet(VH_MONEY_CHECKING) != before - 500; i++) WAIT(100);
 }
 ```
+
+## 74. Pose a ped with one call
+
+`vh.bones` changes many bones in the same frame. This one bends both elbows and makes the hands bigger. F16 turns it on and
+off. Since next.
+
+```lua
+local posed = false
+
+vh.hotkey("F16", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  if posed then
+    vh.bone_rotation_clear(me)
+    vh.bone_transform_clear(me)
+    posed = false
+    return
+  end
+  local done, refused = vh.bones(me, {
+    {bone = "SKEL_L_FOREARM", rot = {0, 0, 80}},
+    {bone = "SKEL_R_FOREARM", rot = {0, 0, 80}},
+    {bone = "SKEL_L_HAND", scale = {2, 2, 2}},
+    {bone = "SKEL_R_HAND", scale = {2, 2, 2}},
+  })
+  if not done then return vh.notify("No bones here: " .. refused) end
+  posed = done > 0
+  vh.notify("Set " .. done .. " bones, refused " .. #refused)
+end)
+```

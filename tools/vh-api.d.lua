@@ -383,6 +383,7 @@ function vh.marker_colour(id, colour) end
 function vh.marker_scale(id, scale) end
 ---@return {style: integer, sprite: integer, category: integer, scale: number}?
 function vh.marker_info(id) end
+---Puts a tile on the phone's home screen. false when it was not added, also with `[phone] tiles=0` in ViceHook.ini.
 ---@return boolean
 function vh.phone_app_add(id, icon) end
 ---Takes out a tile this mod added. false for any other.
@@ -639,7 +640,8 @@ function vh.pixels(data, w, h, texture) end
 ---The game window's size in pixels.
 ---@return integer? w, integer? h
 function vh.screen() end
----The text the game shows for a label (a hash or its name), up to 511 bytes, until vh.text_label_clear or the mod closes.
+---The text the game shows for a label (a hash or its name), up to 511 bytes, until vh.text_label_clear or the mod closes. false when it
+---was not set: all mods and plugins together have room for 896 labels, and `[text] labels=0` in ViceHook.ini turns them off.
 ---@return boolean
 function vh.text_label(label, text) end
 ---Gives the game's text back, when this mod set the label last.
@@ -700,7 +702,7 @@ function vh.bone_rotation(ped, bone, x, y, z) end
 function vh.bone_rotation_clear(ped, bone) end
 ---Moves and scales a bone on top of its animation, every frame, until cleared: `(tx, ty, tz)` metres are added to its place in its parent's
 ---frame and its scale is multiplied by `(sx, sy, sz)`; the bones under it follow. An offset is at most 1 m each way and a scale 0.1 to 4:
----false for more, for a bone the ped hasn't, or for 64 bones changed already. A bone is its tag or its name ("SKEL_HEAD"). A bone's turn
+---false for more, for a bone the ped hasn't, or for 512 bones changed already. A bone is its tag or its name ("SKEL_HEAD"). A bone's turn
 ---(`vh.bone_rotation`) and its transform are separate. nil and a reason without that in this ViceHook (since 0.28.1).
 ---@param bone string|integer
 ---@return boolean?, string?
@@ -709,6 +711,15 @@ function vh.bone_transform(ped, bone, tx, ty, tz, sx, sy, sz) end
 ---@param bone? string|integer
 ---@return boolean
 function vh.bone_transform_clear(ped, bone) end
+---Changes many bones of one ped in one call: all of them change in the same frame. An entry names its `bone` and has a turn (`rot`, as
+---`vh.bone_rotation`), a transform (`pos` and `scale`, as `vh.bone_transform`; one left out is 0 or 1) or both. `clear = true` gives back
+---what this mod set on that bone. Each bone is in the list once, and the list has at most 1024. Returns how many were done and the bones
+---that were refused, as the list names them: no such bone, a number that is not allowed, or 512 bones changed already. nil and a reason
+---without that in this ViceHook. Since next.
+---@param ped userdata
+---@param list {bone: string|integer, rot?: number[], pos?: number[], scale?: number[], clear?: boolean}[]
+---@return integer? done, (string|integer)[]|string refused
+function vh.bones(ped, list) end
 ---The on-foot camera's view: 0 third person, 2 first person. nil and a reason when the game's camera isn't caught yet (the first call starts
 ---catching it: ask again in a few frames), when this game build isn't known or another mod has changed the game's camera call, or without
 ---that in this ViceHook (since 0.29.2).

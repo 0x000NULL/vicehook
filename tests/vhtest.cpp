@@ -38,7 +38,9 @@
 // with ViceHook.ini [debug] tick_call_drill=1, and with tick_entry=1 for the rates of the old hook), "playerfree" gameState
 // in the load, free play, the phone, the pause menu and the map (B83; needs the run script, and the Lua mod "garage" for the
 // Lua half), "weaponlist" the weapon list and a text's height, from C++ and Lua (B93; with ViceLua.asi and
-// scripts\vh-fields, needs vicerpf and a copied save: it gives a weapon), "hold" no checks (for the console and the pipe).
+// scripts\vh-fields, needs vicerpf and a copied save: it gives a weapon), "limits" many bones and
+// labels, and the tile and label switches (B91; without ViceMenu.asi and ViceLua.asi; it writes ViceHook.ini and reloads the plugins),
+// "hold" no checks (for the console and the pipe).
 // With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <bcrypt.h>
@@ -1411,6 +1413,7 @@ void selftestRadioFreshOff();
 void selftestBoneGone();
 void selftestBoneXform();
 void selftestBonePerf();
+void selftestLimits();
 void selftestAmmo();
 void selftestWStats();
 void selftestCamView();
@@ -2201,7 +2204,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"limits", selftestLimits}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"bankout", selftestBankOut}};
     for (const Part& part : kParts)
@@ -8024,6 +8027,353 @@ void selftestBonePerf() {
     check("N22: four bones held turned add less than one VirtualQuery call a frame", idle.calls >= 0 && held.calls >= 0 && b < a + 1, d);
 }
 
+// ---- part "limits": B91, many bones in one call, the label table's size, and the switches [phone] tiles and [text] labels.
+// On foot, with no ViceMenu.asi and no ViceLua.asi (their labels would count too). First with both keys on, which is the control:
+// 20 of the player's bones and one that doesn't exist in one pedBonesSet call (the left elbow turns and the upper arm doubles, eight
+// pairs as in parts bone and bonexform), the bone table filled with changes that change nothing until it refuses, and labels until the
+// 897th is refused, the last one read back with textLabelGet. Times go to the log as INFO: a look-up with no, one and all labels, a pose
+// pass with none and all bones. Then the part writes tiles=0 to ViceHook.ini and reloads the plugins, then labels=0 in its place, then
+// neither, and asks for a tile and a label each time. ViceHookTest.limits beside the plugin says where it is and what the keys were
+// (with the game's process id: one left by an earlier game only gives the keys back). It reloads by itself, no run script is needed.
+namespace limitspart {
+constexpr int kBonesMost = 512, kLabelsMost = 896;  // 1,024 labels, 128 of them kept for ViceHook's own
+constexpr uint32_t kTile = 0x56485401, kFirstLabel = 0x56480000;
+const char kOurs[] = "VICEHOOK LAST LABEL";
+struct Keep {
+    int phase = 0;
+    std::string tiles, labels;  // the keys as they were, empty: not in the file
+    std::string stock;          // the game's own text of the pause list's Settings row
+};
+void setup(const std::string& why) { logLine(("SETUP limits: " + why).c_str()); }
+std::wstring markerPath() { return besideMe(L"ViceHookTest.limits"); }
+std::string keyText(const wchar_t* section, const wchar_t* name) {
+    wchar_t w[64] = L"";
+    GetPrivateProfileStringW(section, name, L"", w, 64, besideMe(L"ViceHook.ini").c_str());
+    return narrow(w);
+}
+bool keySet(const wchar_t* section, const wchar_t* name, const std::string& value) {  // empty: the key is taken out
+    const std::wstring ini = besideMe(L"ViceHook.ini"), w(value.begin(), value.end());
+    WritePrivateProfileStringW(section, name, value.empty() ? nullptr : w.c_str(), ini.c_str());
+    WritePrivateProfileStringW(nullptr, nullptr, nullptr, ini.c_str());
+    return keyText(section, name) == value;
+}
+bool keysSet(const std::string& tiles, const std::string& labels) {
+    const bool a = keySet(L"phone", L"tiles", tiles), b = keySet(L"text", L"labels", labels);
+    return a && b;
+}
+bool keepRead(Keep* k, bool* thisGame) {
+    bool ok = false;
+    std::istringstream in(readFileText(markerPath(), &ok));
+    std::string pid, phase;
+    if (!ok || !std::getline(in, pid) || !std::getline(in, phase) || !std::getline(in, k->tiles) || !std::getline(in, k->labels)) return false;
+    std::getline(in, k->stock);
+    k->phase = atoi(phase.c_str());
+    *thisGame = pid == std::to_string(GetCurrentProcessId());
+    return true;
+}
+// The keys written, then the plugins reloaded into PHASE. It only comes back when that didn't work: the keys are as they were then.
+void reloadInto(Keep k, int phase, const std::string& tiles, const std::string& labels) {
+    k.phase = phase;
+    std::string why = "ViceHookTest.limits can't be written";
+    if (FILE* f = _wfopen(markerPath().c_str(), L"wb")) {
+        fprintf(f, "%lu\n%d\n%s\n%s\n%s\n", GetCurrentProcessId(), k.phase, k.tiles.c_str(), k.labels.c_str(), k.stock.c_str());
+        fclose(f);
+        why = "ViceHook.ini can't be written";
+        if (keysSet(tiles, labels)) {
+            char d[200];
+            snprintf(d, sizeof(d), "selftest: limits: reloading the plugins for step %d ([phone] tiles=%s, [text] labels=%s)", phase,
+                     tiles.empty() ? "(none)" : tiles.c_str(), labels.empty() ? "(none)" : labels.c_str());
+            logLine(d);
+            carryOverReload();
+            requestPluginReload();  // this instance goes; the next one goes on in selftestLimits
+            pump(60000);
+            g_stCarry = false;
+            why = "the plugins didn't reload within 60 s";
+        }
+    }
+    keysSet(k.tiles, k.labels);
+    DeleteFileW(markerPath().c_str());
+    setup(why + "; the switches were not tested further");
+}
+std::string logFrom(const char* mark) {  // the log after the last line with MARK
+    const std::string log = logSinceLoad(true);
+    const size_t at = log.rfind(mark);
+    return at == std::string::npos ? std::string() : log.substr(at);
+}
+std::string labelText(uint32_t label) {
+    char t[600] = "";
+    textLabelGet(label, t, sizeof(t));
+    return t;
+}
+
+// A tile and a label asked for, and what getHookFeature says of each.
+struct Answers {
+    bool tile, label;
+    int tileFeature, labelFeature;
+    std::string text;
+};
+Answers ask(std::string* said) {
+    Answers a{};
+    a.tile = phoneAppAdd(kTile, 0x7F76BAFA77B67264ull) != FALSE;  // the game's placeholder icon
+    a.label = textLabelSet(kSettingsLabel, kOurs) != FALSE;
+    a.text = labelText(kSettingsLabel);
+    a.tileFeature = getHookFeature("phoneAppAdd"), a.labelFeature = getHookFeature("textLabelSet");
+    char d[900];
+    snprintf(d, sizeof(d), "phoneAppAdd %d (getHookFeature %d), textLabelSet %d (getHookFeature %d), the Settings row reads '%s'", a.tile, a.tileFeature,
+             a.label, a.labelFeature, a.text.c_str());
+    *said = d;
+    return a;
+}
+
+// The tags PED has a bone for, 1 to 0xFFFF, and in NONE one it hasn't.
+std::vector<int> tagsOf(Ped ped, int* none = nullptr) {
+    std::vector<int> tags;
+    for (int tag = 1; tag <= 0xFFFF; tag++) {
+        if (PED::GET_PED_BONE_INDEX(ped, tag) >= 0) tags.push_back(tag);
+        else if (none) *none = tag;
+        if (tag % 4096 == 0) WAIT(0);
+    }
+    return tags;
+}
+VhBonePose entry(int tag, int flags) {  // a transform that changes nothing, unless the caller writes another one
+    VhBonePose b{};
+    b.tag = tag, b.flags = flags;
+    b.scale[0] = b.scale[1] = b.scale[2] = 1.f;
+    b.result = -1;
+    return b;
+}
+int setAll(Ped ped, std::vector<VhBonePose>& list) { return pedBonesSet(ped, list.data(), static_cast<int>(list.size()), sizeof(VhBonePose)); }
+void frames(int n) {
+    for (int i = 0; i < n; i++) WAIT(0);
+}
+// ViceHook's own line on the pose pass, the second one with COUNT bones set: the first can hold passes from before.
+std::string passLine(int count) {
+    char mark[80], want[80];
+    snprintf(mark, sizeof(mark), "selftest: limits: timing the pose pass with %d bones", count);
+    snprintf(want, sizeof(want), "bone poses: %d bones set;", count);
+    logLine(mark);
+    for (ULONGLONG end = GetTickCount64() + 35000; GetTickCount64() < end;) {
+        pump(1000);
+        const std::string log = logFrom(mark);
+        const size_t one = log.find(want), two = one == std::string::npos ? one : log.find(want, one + 1);
+        if (two != std::string::npos) return log.substr(two, log.find_first_of("\r\n", two) - two);
+    }
+    return "no line within 35 s";
+}
+
+void bones() {
+    char d[900];
+    Ped p = me();
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+    pump(1000);
+    int none = 0;
+    const std::vector<int> tags = tagsOf(p, &none);
+    auto has = [&](int tag) { return std::find(tags.begin(), tags.end(), tag) != tags.end(); };
+    if (tags.size() < 20 || !none || !has(kUpperArm) || !has(kForearm) || !has(kHand)) {
+        snprintf(d, sizeof(d), "the player's ped answers for %zu bones, and 20 with the left arm's are needed; the bones were not tested", tags.size());
+        return setup(d);
+    }
+
+    // 20 bones and one that doesn't exist, in one call
+    std::string said;
+    const float plus = turnPairs(80.f, &said), minus = turnPairs(-80.f, &said);
+    pedBoneRotationClear(p, 0);
+    std::vector<VhBonePose> list{entry(kForearm, VH_BONE_ROTATION), entry(none, VH_BONE_TRANSFORM), entry(kUpperArm, VH_BONE_TRANSFORM)};
+    list[0].rot[2] = plus >= minus ? 80.f : -80.f;
+    for (float& s : list[2].scale) s = 2.f;
+    for (size_t i = 0; i < tags.size() && list.size() < 21; i++)
+        if (tags[i] != kForearm && tags[i] != kUpperArm && tags[i] != kHand) list.push_back(entry(tags[i], VH_BONE_TRANSFORM));
+    std::vector<float> turned, longer;
+    bool counts = list.size() == 21;
+    int got = 0;
+    double ms = 0;
+    float angle0 = 0, long0 = 0;
+    for (int i = 0; i < 8; i++) {
+        pedBoneRotationClear(p, 0), pedBoneTransformClear(p, 0);
+        frames(3);
+        angle0 = elbowAngle(), long0 = dist3(boneAt(kUpperArm), boneAt(kForearm));
+        LARGE_INTEGER t;
+        QueryPerformanceCounter(&t);
+        got = setAll(p, list);
+        ms = msSince(t);
+        for (size_t k = 0; k < list.size(); k++) counts = counts && list[k].result == (k == 1 ? 0 : 1);
+        counts = counts && got == 20;
+        frames(3);
+        turned.push_back(fabsf(elbowAngle() - angle0));
+        longer.push_back(long0 > 0 ? dist3(boneAt(kUpperArm), boneAt(kForearm)) / long0 : 0.f);
+    }
+    snprintf(d, sizeof(d), "%zu entries, the last call gave %d in %.3f ms; the entry for tag 0x%X, which the ped hasn't, got %d", list.size(), got, ms, none, list[1].result);
+    check("B91: pedBonesSet does 20 bones in one call and marks the one that doesn't exist", counts, d);
+    const float mt = middleOf(turned), ml = middleOf(longer);
+    snprintf(d, sizeof(d), "the elbow turned %.0f degrees, the shoulder-to-elbow distance times %.2f (middle of eight pairs)", mt, ml);
+    check("B91: the bones of one call show in the game (the elbow over 30 degrees, the upper arm 1.5 to 2.6 times as long)", mt > 30.f && ml > 1.5f && ml < 2.6f, d);
+
+    std::vector<VhBonePose> off = list;
+    off.erase(off.begin() + 1);
+    for (VhBonePose& b : off) b.flags = VH_BONE_CLEAR;
+    const int cleared = setAll(p, off);
+    frames(3);
+    const float angle1 = elbowAngle(), long1 = dist3(boneAt(kUpperArm), boneAt(kForearm));
+    snprintf(d, sizeof(d), "%d cleared; elbow angle %.0f before and %.0f after, shoulder to elbow %.3f m and %.3f m", cleared, angle0, angle1, long0, long1);
+    check("B91: VH_BONE_CLEAR in a list gives the bones back", cleared == 20 && fabsf(angle1 - angle0) < 15.f && fabsf(long1 - long0) < 0.2f * long0, d);
+
+    setPerfLog(TRUE);
+    stInfo("B91 pose pass, no bone set", passLine(0).c_str());
+
+    // the table filled, on the player and as many peds as it takes, then one bone more
+    const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    std::vector<Entity> peds;
+    auto another = [&] {
+        Entity e = m ? spawnModel(SPAWN_PED, *m) : Entity{};
+        if (e.valid()) peds.push_back(e), pump(2500);
+        return e;
+    };
+    auto fill = [](Ped ped, const std::vector<int>& of) {
+        std::vector<VhBonePose> all;
+        for (int tag : of) all.push_back(entry(tag, VH_BONE_TRANSFORM));
+        return all.empty() ? 0 : setAll(ped, all);
+    };
+    int made = fill(p, tags), onPlayer = made;
+    while (made < kBonesMost && peds.size() < 8) {
+        const Entity e = another();
+        if (!e.valid()) break;
+        made += std::max(0, fill(e, tagsOf(e)));
+    }
+    const size_t filled = peds.size();
+    const Entity last = made == kBonesMost ? another() : Entity{};
+    if (made < kBonesMost || !last.valid()) {
+        snprintf(d, sizeof(d), "%d bones set, %d of them the player's, with %zu peds made; the full table was not tested", made, onPlayer, peds.size());
+        setup(d);
+    } else {
+        std::vector<VhBonePose> one{entry(kForearm, VH_BONE_TRANSFORM)};
+        const bool lastHas = PED::GET_PED_BONE_INDEX(last, kForearm) >= 0;
+        const int more = setAll(last, one);
+        const bool logged = logSinceLoad().find("pedBonesSet: 512 bones are changed already") != std::string::npos;
+        snprintf(d, sizeof(d), "%d set, %d of them the player's and the rest on %zu peds; one more on another ped gave %d (it has that bone: %d), ViceHook.log says so: %d", made,
+                 onPlayer, filled, more, lastHas, logged);
+        check("B91: 512 bones fit and the next one is refused, with a line in the log", made == kBonesMost && lastHas && more == 0 && one[0].result == 0 && logged, d);
+        stInfo("B91 pose pass, all bones set", passLine(kBonesMost).c_str());
+        if (filled) {  // peds deleted with their bones still set: the places are free again
+            for (size_t i = 0; i < filled; i++) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&peds[i]));
+            pump(1000);
+            const int again = setAll(last, one);
+            snprintf(d, sizeof(d), "%zu peds deleted, the bone that was refused before gave %d", filled, again);
+            check("B91: the bones of a ped that is gone make room for others", again == 1, d);
+        } else {
+            setup("the player's bones filled the table alone; the bones of a ped that is gone were not tested");
+        }
+    }
+    setPerfLog(GetPrivateProfileIntW(L"debug", L"perf_log", 0, besideMe(L"ViceHook.ini").c_str()) != 0);  // as the ini has it
+    pedBoneTransformClear(p, 0);
+    for (Entity& e : peds)
+        if (e.valid()) pedBoneTransformClear(e, 0), ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
+    pump(500);
+}
+
+// One textLabelGet in microseconds: the best of five rounds of 2,000.
+double lookUp(uint32_t label) {
+    char t[600];
+    double best = 1e9;
+    for (int round = 0; round < 5; round++) {
+        LARGE_INTEGER a;
+        QueryPerformanceCounter(&a);
+        for (int i = 0; i < 2000; i++) textLabelGet(label, t, sizeof(t));
+        best = std::min(best, msSince(a) / 2.0);
+        WAIT(0);
+    }
+    return best;
+}
+void labels(const std::string& stock) {
+    char d[900], t[64];
+    const double before = lookUp(kSettingsLabel);
+    textLabelSet(kFirstLabel, "one");
+    const double one = lookUp(kSettingsLabel);
+    textLabelClear(kFirstLabel);
+    const double empty = lookUp(kSettingsLabel);
+    int n = 0;
+    for (; n <= 1024; n++) {
+        snprintf(t, sizeof(t), "label %d", n);
+        if (!textLabelSet(kFirstLabel + n, t)) break;
+    }
+    // the first one gives its place to the Settings row, so that is the last one in
+    textLabelClear(kFirstLabel);
+    const bool last = textLabelSet(kSettingsLabel, kOurs) != FALSE;
+    const std::string read = labelText(kSettingsLabel), other = labelText(kFirstLabel + 1);
+    const bool more = textLabelSet(kFirstLabel, "one more") != FALSE;
+    const bool logged = logSinceLoad().find("text labels: full, label") != std::string::npos;
+    snprintf(d, sizeof(d), "%d taken; the last one, on the Settings row, %d and reads '%s'; the second one reads '%s'; one more %d; ViceHook.log says so: %d", n, last, read.c_str(),
+             other.c_str(), more, logged);
+    check("B91: a plugin gets 896 labels, the last one shows, and the next is refused with a line in the log",
+          n == kLabelsMost && last && read == kOurs && other == "label 1" && !more && logged, d);
+    const double found = lookUp(kSettingsLabel);
+    textLabelClear(kSettingsLabel);
+    const std::string back = labelText(kSettingsLabel);
+    check("B91: clearing it gives the game's own text back", back == stock, back.c_str());
+    const double full = lookUp(kSettingsLabel);
+    // a label whose low 12 bits are the row's own: the short way out doesn't work then, and every look-up of the row goes through the table
+    const uint32_t alike = kFirstLabel | (kSettingsLabel & 0xFFF);
+    textLabelSet(alike, "alike");
+    const double walk = lookUp(kSettingsLabel);
+    textLabelClear(alike);
+    snprintf(d, sizeof(d), "microseconds a textLabelGet of the Settings row: %.3f before the first label, %.3f with none, %.3f with 1, %.3f with %d, %.3f with one alike among them, %.3f when the row has "
+             "a label", before, empty, one, full, n - 1, walk, found);
+    stInfo("B91 label look-ups", d);
+}
+}  // namespace limitspart
+
+void selftestLimits() {
+    using namespace limitspart;
+    if (lacks("pedBonesSet")) return check("B91: this ViceHook has pedBonesSet", false, "an older ViceHook.dll");
+    Keep k;
+    bool thisGame = false;
+    std::string said;
+    if (keepRead(&k, &thisGame) && !thisGame) {
+        logLine("selftest: limits: an earlier game ended in this part; its keys go back in ViceHook.ini");
+        const bool back = keysSet(k.tiles, k.labels);
+        DeleteFileW(markerPath().c_str());
+        return setup(back ? "ViceHook.ini is as it was before that game; start the part again in a new one" : "ViceHook.ini can't be written");
+    }
+    if (!k.phase) {
+        k.tiles = keyText(L"phone", L"tiles"), k.labels = keyText(L"text", L"labels");
+        if (GetPrivateProfileIntW(L"phone", L"tiles", 1, besideMe(L"ViceHook.ini").c_str()) == 0 || GetPrivateProfileIntW(L"text", L"labels", 1, besideMe(L"ViceHook.ini").c_str()) == 0)
+            return setup("[phone] tiles or [text] labels is 0 in ViceHook.ini already; nothing was tested");
+        if (GetModuleHandleW(L"ViceMenu.asi") || GetModuleHandleW(L"ViceLua.asi")) return setup("ViceMenu.asi or ViceLua.asi is loaded, and its labels count too; nothing was tested");
+        if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return setup("the player is in a vehicle; nothing was tested");
+        for (const char* call : {"pedBonesSet", "textLabelSet", "phoneAppAdd"})
+            if (getHookFeature(call) != 1) return setup(std::string("getHookFeature(\"") + call + "\") isn't 1 on this build; nothing was tested");
+        k.stock = labelText(kSettingsLabel);
+        if (k.stock.empty()) return setup("the pause list's Settings row has no text; nothing was tested");
+        bones();
+        labels(k.stock);
+        const Answers a = ask(&said);
+        check("B91: with both switches on a tile and a label are taken (the control)", a.tile && a.tileFeature == 1 && a.label && a.labelFeature == 1 && a.text == kOurs, said.c_str());
+        if (!a.tile || !a.label) return setup("the switches were not tested, as the control failed");
+        return reloadInto(k, 1, "0", k.labels);
+    }
+    const std::string log = logFrom("selftest: limits: reloading the plugins for step");
+    if (k.phase == 1) {
+        const std::string text = labelText(kSettingsLabel);
+        check("B91: a plugin reload takes all its labels out (the Settings row has the game's text)", text == k.stock, text.c_str());
+        const Answers a = ask(&said);
+        const bool logged = logFrom("selftest: limits: reloading the plugins for step").find("phone: tiles from plugins are off") != std::string::npos;
+        said += logged ? "; ViceHook.log says tiles are off" : "; ViceHook.log doesn't say tiles are off";
+        check("B91: [phone] tiles=0 refuses a tile, and a label still works", !a.tile && a.tileFeature == 0 && a.label && a.labelFeature == 1 && a.text == kOurs && logged, said.c_str());
+        return reloadInto(k, 2, k.tiles, "0");
+    }
+    if (k.phase == 2) {
+        const Answers a = ask(&said);
+        const bool logged = log.find("text labels: off") != std::string::npos;
+        said += logged ? "; ViceHook.log says labels are off" : "; ViceHook.log doesn't say labels are off";
+        check("B91: [text] labels=0 refuses a label, and a tile still works", !a.label && a.labelFeature == 0 && a.text == k.stock && a.tile && a.tileFeature == 1 && logged, said.c_str());
+        return reloadInto(k, 3, k.tiles, k.labels);
+    }
+    DeleteFileW(markerPath().c_str());
+    const Answers a = ask(&said);
+    check("B91: with the keys as they were a reload brings both back", a.tile && a.tileFeature == 1 && a.label && a.labelFeature == 1 && a.text == kOurs, said.c_str());
+    textLabelClear(kSettingsLabel);
+    phoneAppRemove(kTile);
+}
+
 // ---- part "camview": B38, the on-foot camera's view mode (cameraViewMode, cameraViewModeSet). B45 first: nothing has touched the game's
 // camera call (it is the game's own E8 to the view switch) and ViceHook.log has no "camera view mode:" line, as nothing has asked. Then the
 // refusal: the call's rel32 is pointed at a stub of this part's own (a jump on to the switch, as another mod's redirect would be), and a
@@ -13614,18 +13964,20 @@ void selftestRadioTune2() {
 // and scripts\vh-kept (tests/luamods) in -Extra. The part writes scripts\vh-kept\stage.lua and the host reloads the mod. Stage 1: the first load that sets the eight
 // things (a label, a weapon stat, a wheel item, the camera view, a bone, an item key, its price, a shop item). Stages 2 and 3: good saves. Stage 4 sets all eight and then
 // fails, so stage 3's must be back. With no stage.lua the mod sets nothing, and all eight must read as the game's own again: the control. Every reading asks the
-// game. The bone is read by counting ViceHook's 64 bone slots (tests/bonecount.h): 63 free is one turn on, 64 free is none. How the arm
+// game. The bone is read by counting ViceHook's bone slots (tests/bonecount.h): spare peds take 448 of the 512 first, then 63 free is one turn on, 64 free is none. How the arm
 // looks is not judged. Anything that isn't as it must be before the first good save, a counter that doesn't show the part's own turn, a save that
 // never reached the mod or that the mod says was refused, and a bone the player no longer has are SETUP, not FAIL. 33 checks, and only
 // 33 PASS with no SETUP line is a pass.
 namespace kept {
 constexpr uint32_t kStat = 0x298D4E30u, kItem = 0xB54F0001u, kShop = 0x15812A9Bu, kShopItem = 0xF591E1D5u, kShopCat = 0x11A918CAu;
 constexpr const char* kNames[8] = {"label", "weapon stat", "wheel item", "camera view", "bone", "item key", "price", "shop item"};
-// is: as the stage set it (or, for stage 0, as the game has it). boneRead: the counter's bones are all still there; if not, is[4] means nothing.
+// is: as the stage set it (or, for stage 0, as the game has it). boneRead: the counter's bones and the spare peds' are all still there; if not, is[4] means nothing.
 struct Now { bool is[8]; std::string said[8]; bool boneRead; };
 std::string g_label;           // the game's own text
 float g_stat = 0;              // the game's own stat
 std::vector<int> g_boneTags;   // the 64 bones the counter uses, without the forearm
+struct Spare { Entity ped; std::vector<VhBonePose> bones; };
+std::vector<Spare> g_spares;   // the peds that take the other slots, with a move of 0, 0, 0 on each bone
 size_t g_at = 0;
 std::wstring file(const wchar_t* name) { return besideMe(L"scripts\\vh-kept\\") + name; }
 std::string label() {
@@ -13645,6 +13997,31 @@ std::vector<int> freeBones(const Tags& tags) {
                             [](int tag) { pedBoneRotationClear(me(), tag); });
 }
 int freeSlots() { return static_cast<int>(freeBones(g_boneTags).size()); }
+// Sets the spare peds' bones, once more for the ones that have them: how many slots they hold. Fewer than before when one of the peds is gone.
+int sparesHold() {
+    int n = 0;
+    for (Spare& s : g_spares) n += std::max(0, pedBonesSet(s.ped, s.bones.data(), static_cast<int>(s.bones.size()), sizeof(VhBonePose)));
+    return n;
+}
+// Makes the spare peds and takes kFill slots with their bones. How many were taken.
+int sparesMake() {
+    const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    int left = bonecount::kFill;
+    for (int i = 0; m && left > 0 && i < 8; i++) {
+        Spare s;
+        s.ped = spawnModel(SPAWN_PED, *m);
+        if (!s.ped.valid()) break;
+        pump(2500);
+        for (const int tag : limitspart::tagsOf(s.ped))
+            if (tag && left > 0) s.bones.push_back(limitspart::entry(tag, VH_BONE_TRANSFORM)), left--;
+        g_spares.push_back(std::move(s));
+    }
+    return sparesHold();
+}
+void sparesGone() {
+    for (Spare& s : g_spares) pedBoneTransformClear(s.ped, 0), ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&s.ped));
+    g_spares.clear();
+}
 // The counter's bones the player no longer has: a turn on one is refused as well, and that is no slot left on.
 int bonesGone() {
     int n = 0;
@@ -13666,9 +14043,9 @@ Now read(int stage) {
     for (int i = 0; i < 50 && (bat != FALSE) != (stage != 0); i++) pump(100), bat = wheelItemHas(kWheelBat);
     n.is[2] = (bat != FALSE) == (stage != 0), n.said[2] = "the bat in the wheel " + std::to_string(bat);
     n.is[3] = viewIs(stage ? 2 : 0), n.said[3] = "the view reads " + std::to_string(cameraViewMode());
-    const int gone = bonesGone(), slots = freeSlots(), wantSlots = bonecount::kSlots - (stage ? 1 : 0);
-    snprintf(d, sizeof(d), "%d bone slots free, want %d; %d of the counter's bones gone; the elbow at %.1f (not judged)", slots, wantSlots, gone, elbowAngle());
-    n.boneRead = gone == 0, n.is[4] = slots == wantSlots, n.said[4] = d;
+    const int gone = bonesGone(), spare = sparesHold(), slots = freeSlots(), wantSlots = bonecount::kSlots - (stage ? 1 : 0);
+    snprintf(d, sizeof(d), "%d bone slots free, want %d; %d of the counter's bones gone; the spare peds hold %d; the elbow at %.1f (not judged)", slots, wantSlots, gone, spare, elbowAngle());
+    n.boneRead = gone == 0 && spare == bonecount::kFill, n.is[4] = slots == wantSlots, n.said[4] = d;
     const BOOL item = itemInfoHas(kItem), price = itemPriceHas(kItem);
     n.is[5] = (item != FALSE) == (stage != 0), n.said[5] = "the game finds the item " + std::to_string(item);
     n.is[6] = (price != FALSE) == (stage != 0), n.said[6] = "the game finds its price " + std::to_string(price);
@@ -13719,7 +14096,7 @@ bool save(int stage, uint32_t clone) {
 void checks(const char* when, const Now& n) {
     for (int i = 0; i < 8; i++) {
         if (i == 4 && !n.boneRead)
-            stInfo("luakept SETUP", (std::string("the bone ") + when + " was not tested, the player has lost bones the counter uses: " + n.said[i]).c_str());
+            stInfo("luakept SETUP", (std::string("the bone ") + when + " was not tested, bones the counter needs are gone: " + n.said[i]).c_str());
         else
             check((std::string("lua kept: ") + when + ": the " + kNames[i]).c_str(), n.is[i], n.said[i].c_str());
     }
@@ -13734,7 +14111,7 @@ void run() {
     const auto setup = [](const std::string& why) { stInfo("luakept SETUP", (why + ": nothing was tested").c_str()); };
     if (!GetModuleHandleW(L"ViceLua.asi") || GetModuleHandleW(L"ViceMenu.asi")) return setup("it needs ViceLua.asi and no ViceMenu.asi");
     if (GetFileAttributesW(file(L"main.lua").c_str()) == INVALID_FILE_ATTRIBUTES) return setup("scripts\\vh-kept isn't in the mods folder");
-    for (const char* f : {"textLabelSet", "weaponStatSet", "wheelItemAdd", "cameraViewMode", "pedBoneRotationSet", "itemInfoAdd", "itemPriceAdd", "shopItemAdd"})
+    for (const char* f : {"textLabelSet", "weaponStatSet", "wheelItemAdd", "cameraViewMode", "pedBoneRotationSet", "itemInfoAdd", "itemPriceAdd", "shopItemAdd", "pedBonesSet"})
         if (getHookFeature(f) != 1) return setup(std::string(f) + " isn't known on this build");
     TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
     pump(1000);
@@ -13750,10 +14127,12 @@ void run() {
     const bool third = viewIs(0);
     if (!first || !third) return setup("the camera view didn't go to 2 and back to 0 for the part itself");
     // the bone counter: 64 slots free, one fewer with the part's own turn on, 64 again when it is given back
+    if (const int spare = sparesMake(); spare != bonecount::kFill)
+        return setup("the spare peds took " + std::to_string(spare) + " of " + std::to_string(bonecount::kFill) + " bone slots, so the counter can't be used");
     g_boneTags = freeBones(bonecount::kTags);
     const int empty = static_cast<int>(g_boneTags.size());
     if (empty != bonecount::kSlots)
-        return setup("only " + std::to_string(empty) + " of 64 bone slots could be taken, so another turn is on or the player lacks bones");
+        return setup("only " + std::to_string(empty) + " of the last 64 bone slots could be taken, so another turn is on or the player lacks bones");
     const BOOL own = pedBoneRotationSet(me(), kForearm, 0.f, 0.f, 80.f);
     const int with = freeSlots();
     pedBoneRotationClear(me(), kForearm);
@@ -13790,6 +14169,7 @@ void selftestLuaKept() {
     pump(2000);
     kept::g_at = g_luaEvents.size();
     kept::run();
+    kept::sparesGone();
     DeleteFileW(kept::file(L"stage.lua").c_str());
     DeleteFileW(kept::file(L"stage.tmp").c_str());
 }

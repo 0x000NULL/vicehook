@@ -480,19 +480,43 @@ VH_API BOOL vehicleSirenTraffic(Vehicle vehicle, BOOL on);
 // Z degrees about the bone's own axes, after the animation's rotation, and the bones under it follow (a turned elbow
 // carries the hand). BONETAG is the game's bone tag, as GET_PED_BONE_INDEX takes it: (ElfHash of the upper-case
 // name % 0xFE8F) + 0x170, so SKEL_HEAD is 21030 (0x5226), SKEL_R_FOREARM 0xD3AB. Setting the same bone again
-// replaces its turn. FALSE for no such ped or bone, 64 bones turned already, or a build ViceHook can't find the pose
-// code in (getHookFeature). pedBoneRotationClear gives a bone back to its animation (BONETAG 0: all of that ped's).
+// replaces its turn. FALSE for no such ped or bone, 512 bones changed already, or a build ViceHook can't find the pose
+// code in (getHookFeature). Since next there is room for 512 changed bones, 64 before. pedBoneRotationClear gives a bone back to its
+// animation (BONETAG 0: all of that ped's, other plugins' too).
 VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z);
 VH_API void pedBoneRotationClear(Ped ped, int boneTag);
 // A ped's bone moved and scaled on top of its animation, every frame until it is cleared or the plugins reload (newer than
 // 0.28.0). Script thread. (TX, TY, TZ) is added to the bone's own place in its parent's frame, in metres, and the bone's scale is
 // multiplied by (SX, SY, SZ); the bones under it follow, as they follow a turn. An offset is at most 1 m each way and a scale 0.1 to
-// 4, and FALSE for a value outside that, no such ped or bone, 64 bones changed already, or a build ViceHook can't find the pose code
+// 4, and FALSE for a value outside that, no such ped or bone, 512 bones changed already, or a build ViceHook can't find the pose code
 // in (getHookFeature "pedBoneTransformSet"). A bone's turn and its transform are separate: setting one leaves the other, and
-// pedBoneRotationClear gives back only the turn, pedBoneTransformClear only the transform (BONETAG 0: all of that ped's). The pose
+// pedBoneRotationClear gives back only the turn, pedBoneTransformClear only the transform (BONETAG 0: all of that ped's, other plugins' too). The pose
 // code is hooked only when the first bone is set, so a plugin that never sets one leaves the game's own code as it is.
 VH_API BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float tz, float sx, float sy, float sz);
 VH_API void pedBoneTransformClear(Ped ped, int boneTag);
+// Many bones of one ped in one call, which all change in the same frame. Script thread. Since next (GetProcAddress).
+// BONES is N entries of STRIDE bytes each: pass sizeof(VhBonePose). An entry names a bone by its TAG and says in FLAGS what it gets:
+// VH_BONE_ROTATION its turn (ROT, as pedBoneRotationSet), VH_BONE_TRANSFORM its place and size (POS and SCALE, as
+// pedBoneTransformSet, with the same limits), or both. VH_BONE_CLEAR takes those parts off that one bone, both when it is the only
+// flag; here TAG 0 is the root bone and not "all". RESULT is written into each entry: 1 done, 0 no such bone, a number that is not
+// allowed, no flag, or no room (512 changed bones in all). Every number is looked at before the first bone changes, and a refused
+// entry does not stop the others. A clear always counts as done, and the room it gives back is there from the next call. Returns how
+// many were done, 0 also for a bad argument (N over 1,024 too: then no RESULT is written), or -1 off the script thread, on a build
+// ViceHook can't bend bones in (getHookFeature "pedBonesSet") and when the pose hook didn't go in: then nothing changed. On a ped
+// without a skeleton only the clears are done.
+// What it sets stays until it is cleared, by any of the calls here, or the plugins reload.
+#define VH_BONE_ROTATION 1
+#define VH_BONE_TRANSFORM 2
+#define VH_BONE_CLEAR 4
+typedef struct VhBonePose {
+    int tag;
+    int flags;       // VH_BONE_*
+    float rot[3];    // X, Y, Z in degrees
+    float pos[3];    // metres, at most 1 each way
+    float scale[3];  // 0.1 to 4; 1 is the bone's own size
+    int result;      // written by the call
+} VhBonePose;
+VH_API int pedBonesSet(Ped ped, VhBonePose* bones, int n, int stride);
 // The on-foot camera's view mode (since 0.29.2). Script thread. cameraViewMode gives the view the game is in now: 0 third person, 2
 // first person; -1 when it can't tell yet (the camera component isn't caught: the first call starts catching it and it is there a few frames
 // later, once the on-foot camera updates); -2 when this build is not one ViceHook knows or another mod has already changed the game's camera
@@ -879,7 +903,9 @@ VH_API BOOL hudPromptShown(int handle);
 VH_API void hudPromptDelete(int handle);
 // Text labels: the text the game shows for a label, by the label's 32-bit hash. textLabelSet gives it TEXT (UTF-8, up to
 // 511 bytes) wherever the game shows that label, its own labels included, and can change it while it shows; FALSE when
-// the text is too long, 256 labels are set already, or this game build's text lookup wasn't found (getHookFeature).
+// the text is too long, the labels are full, the player turned them off (ViceHook.ini [text] labels=0) or this game build's text
+// lookup wasn't found (getHookFeature is 0 for the last two). Since next there is room for 1,024 labels, 256 before: plugins
+// can set 896 in all, and 128 are kept for ViceHook's own, which are the pause rows, its pages and the radio names.
 // textLabelClear gives the game's own text back. A plugin's labels are cleared when it is reloaded. textLabelGet copies
 // the text the game would show for LABEL now (a plugin's or the game's own) into OUT, and returns its length, 0 for a
 // label the game doesn't have. Any thread; since 0.16.0 (look them up with GetProcAddress).
@@ -1292,7 +1318,8 @@ VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* a
 // nothing unless the plugin (or a UI mod) reacts to the focus and select events itself. Adding an id again changes
 // its icon. Up to 14 tiles: the home screen shows 24 (four a row, six rows) and does not scroll, and the game puts 10 of
 // its own, so a tile after the 24th would be in the list but off the screen and is left out. FALSE when ID is 0, 14
-// are added, or this game build lacks what it needs. A reload removes every tile: add again from ScriptMain. This
+// are added, the player turned tiles off (ViceHook.ini [phone] tiles=0; getHookFeature is 0 then), or this game build lacks
+// what it needs. A reload removes every tile: add again from ScriptMain. This
 // creates objects in the game's script memory when the phone opens; if the game's list is not as ViceHook expects,
 // nothing is added and ViceHook.log says so once. Script thread only (from a script fiber; off it FALSE); phoneAppRemove
 // and phoneAppShown any thread. Since ViceHook

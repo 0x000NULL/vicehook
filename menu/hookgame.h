@@ -378,6 +378,12 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::pedBoneTransformSet)>("pedBoneTransformSet");
         return fn ? fn(ped, tag, t[0], t[1], t[2], s[0], s[1], s[2]) != FALSE : -1;
     }
+    int bonesSet(Entity ped, VhBonePose* bones, int n) override {
+        static auto fn = hookProc<decltype(::pedBonesSet)>("pedBonesSet");
+        if (!fn) return -1;
+        const int r = fn(ped, bones, n, sizeof(VhBonePose));
+        return r < 0 ? -2 : r;
+    }
     int weaponStatGet(uint32_t weapon, const char* stat, double* v) override {
         static auto fn = hookProc<decltype(::weaponStatGet)>("weaponStatGet");
         if (!fn) return -3;

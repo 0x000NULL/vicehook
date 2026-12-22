@@ -5,6 +5,8 @@
 #include "../src/core.cpp"
 #include "../src/shoplist.h"
 #include "../src/modfiles.h"
+#include "../src/bonetable.h"
+#include "../src/labeltable.h"
 
 #include <algorithm>
 #include <cmath>
@@ -3498,11 +3500,301 @@ void stallTests() {
            "a script that doesn't wait is named in the log at 2 s, 15 s and 25 s, once each, with the time left");
 }
 
+// src/bonetable.h with made-up skeletons: what pedBonesSet writes and what the pose hooks read of it.
+static void boneTableTests() {
+    static BoneTable table;
+    struct Made : BoneLookup {
+        std::map<uint64_t, const void*> peds;  // a ped's skeleton, null: none now. A ped that isn't in here is gone
+        uint64_t shape = 1;
+        uint8_t rows[1024] = {};  // a bone's record is the byte at its tag
+        void* entity(const Entity& ped) override {
+            const auto it = peds.find(ped.a);
+            return it == peds.end() ? nullptr : &it->second;
+        }
+        const void* skeleton(void* at, uint64_t* s) override { return *s = shape, *static_cast<const void**>(at); }
+        const void* record(const Entity&, const void*, int tag) override { return tag < 1000 ? rows + tag : nullptr; }
+    };
+    static Made look;
+    static int skelA, skelB, skelC;
+    const HMODULE one = reinterpret_cast<HMODULE>(0x1000ull), two = reinterpret_cast<HMODULE>(0x2000ull);
+    const Ped a{1, 1}, b{2, 1};
+    look.peds[a.a] = &skelA, look.peds[b.a] = &skelB;
+    auto turns = [&](int first, int n, float x) {  // N bones from tag FIRST, each turned by X
+        std::vector<BoneChange> c(n);
+        for (int i = 0; i < n; i++) c[i].tag = first + i, c[i].set = kBoneRot, c[i].q[0] = x, c[i].record = look.rows + first + i;
+        return c;
+    };
+    auto put = [&](Ped ped, const void* skel, std::vector<BoneChange>& c, HMODULE owner) {
+        return table.apply(ped, skel, look.shape, c.data(), static_cast<int>(c.size()), owner);
+    };
+    auto shown = [&](const void* skel) {  // the bones the pose hook would find for SKEL
+        std::vector<BoneView::Bone> out;
+        int view = 0;
+        const BoneView::Group* g = nullptr;
+        if (const BoneView* v = table.acquire(skel, &view, &g)) {
+            out.assign(v->bones + g->first, v->bones + g->first + g->count);
+            table.release(view);
+        }
+        return out;
+    };
+
+    expect(table.used() == 0 && shown(&skelA).empty(), "bone table: empty, no skeleton has an entry");
+    auto many = turns(1, 300, 0.25f), others = turns(1, 212, 0.5f);
+    const int manyDone = put(a, &skelA, many, one), othersDone = put(b, &skelB, others, one);
+    auto seenA = shown(&skelA), seenB = shown(&skelB);
+    const bool sorted = std::is_sorted(seenA.begin(), seenA.end(), [](const auto& x, const auto& y) { return x.record < y.record; });
+    const bool ownA = std::all_of(seenA.begin(), seenA.end(), [](const auto& x) { return x.q[0] == 0.25f && x.parts == kBoneRot; }),
+               ownB = std::all_of(seenB.begin(), seenB.end(), [](const auto& x) { return x.q[0] == 0.5f; });
+    expect(manyDone == 300 && othersDone == 212 && table.used() == kMaxBones && seenA.size() == 300 && seenB.size() == 212 && sorted && ownA && ownB &&
+               shown(&skelC).empty(),
+           "bone table: 512 bones on two skeletons, each skeleton with its own in the order of their records; another skeleton has none");
+    auto mixed = turns(5, 3, 0.75f);
+    mixed[1].tag = 900, mixed[1].record = look.rows + 900;
+    const int mixedDone = put(a, &skelA, mixed, one);
+    seenA = shown(&skelA);
+    const auto at = [&](int tag) {
+        const auto it = std::find_if(seenA.begin(), seenA.end(), [&](const auto& x) { return x.record == look.rows + tag; });
+        return it == seenA.end() ? -1.f : it->q[0];
+    };
+    expect(mixedDone == 2 && mixed[0].done && !mixed[1].done && mixed[2].done && table.used() == kMaxBones && at(5) == 0.75f && at(7) == 0.75f &&
+               at(6) == 0.25f && at(900) == -1.f,
+           "bone table: the 513th bone is refused and marked, and the two of that call that were set already change");
+
+    // the slot of a bone taken off is free in the next call, and a bone set again after a clear in one call stays
+    std::vector<BoneChange> swap(2);
+    swap[0].tag = 5, swap[0].clear = kBoneRot | kBoneXform;
+    swap[1].tag = 7, swap[1].clear = kBoneRot;
+    const int swapDone = put(a, &skelA, swap, one);
+    auto fresh = turns(900, 2, 1.f);
+    const int freshDone = put(a, &skelA, fresh, one);
+    seenA = shown(&skelA);
+    expect(swapDone == 2 && freshDone == 2 && at(5) == -1.f && at(7) == -1.f && at(900) == 1.f && at(901) == 1.f && table.used() == kMaxBones,
+           "bone table: two bones cleared in one call make room for two others");
+
+    // a ped without a skeleton keeps its bones, a new model is looked at again, and a ped that is gone gives its slots back
+    look.peds[a.a] = nullptr;
+    table.tick(look);
+    const bool away = shown(&skelA).empty() && table.used() == kMaxBones && shown(&skelB).size() == 212;
+    look.peds[a.a] = &skelC, look.shape = 2;
+    table.tick(look);
+    const bool back = shown(&skelC).size() == 300 && shown(&skelA).empty();
+    look.peds.erase(a.a);
+    table.tick(look);
+    const bool gone = shown(&skelC).empty() && table.used() == 212;
+    look.peds[a.a] = &skelA;
+    auto room = turns(1, 300, 0.25f);
+    expect(away && back && gone && put(a, &skelA, room, one) == 300,
+           "bone table: bones wait while their ped has no skeleton, go on with its next one, and their slots are free once the ped is gone");
+
+    // a turn and a transform of two plugins on one bone, and what goes when one of them is switched off
+    table.dropAll();
+    auto turn = turns(5, 1, 0.75f);
+    std::vector<BoneChange> move(1);
+    move[0].tag = 5, move[0].set = kBoneXform, move[0].pos[1] = 0.5f, move[0].scale[2] = 2.f, move[0].record = look.rows + 5;
+    put(a, &skelA, turn, one), put(a, &skelA, move, two);
+    seenA = shown(&skelA);
+    const bool both = seenA.size() == 1 && seenA[0].parts == (kBoneRot | kBoneXform) && seenA[0].pos[1] == 0.5f && seenA[0].scale[2] == 2.f && at(5) == 0.75f;
+    table.dropOwner(one);
+    seenA = shown(&skelA);
+    const bool left = seenA.size() == 1 && seenA[0].parts == kBoneXform;
+    table.dropOwner(two);
+    expect(both && left && table.used() == 0 && shown(&skelA).empty(), "bone table: a plugin that is switched off loses its own part of a bone, not another's");
+    auto first = turns(1, 3, 1.f), second = turns(1, 3, 1.f);
+    put(a, &skelA, first, one), put(b, &skelB, second, one);
+    table.clear(a, 2, kBoneXform);
+    const bool kept = shown(&skelA).size() == 3;
+    table.clear(a, 2, kBoneRot);
+    const bool less = shown(&skelA).size() == 2;
+    table.clear(a, 0, kBoneRot);
+    expect(kept && less && shown(&skelA).empty() && shown(&skelB).size() == 3, "bone table: a clear takes that part of that bone, and with tag 0 of all of that ped's");
+
+    // a pose thread that reads while a call is made sees the old bones or the new ones
+    int viewOld = 0, viewNew = 0;
+    const BoneView::Group *gOld = nullptr, *gNew = nullptr;
+    const BoneView* vOld = table.acquire(&skelB, &viewOld, &gOld);
+    auto next = turns(1, 3, 2.f);
+    put(b, &skelB, next, one);
+    const BoneView* vNew = table.acquire(&skelB, &viewNew, &gNew);
+    auto third = turns(1, 3, 3.f), last = turns(1, 3, 4.f);
+    put(b, &skelB, third, one);  // the last view that nothing reads
+    put(b, &skelB, last, one);   // both others are read: the tick shows it
+    const bool held = vOld && vNew && vOld->bones[gOld->first].q[0] == 1.f && vNew->bones[gNew->first].q[0] == 2.f && shown(&skelB)[0].q[0] == 3.f;
+    if (vOld) table.release(viewOld);
+    if (vNew) table.release(viewNew);
+    table.tick(look);
+    expect(held && shown(&skelB).size() == 3 && shown(&skelB)[0].q[0] == 4.f,
+           "bone table: a view that is being read stays as it is, and a change that found none free shows with the next tick");
+    std::atomic<bool> stop{false};
+    std::atomic<int> torn{0}, reads{0};
+    auto reader = [&] {
+        while (!stop) {
+            const auto s = shown(&skelB);
+            reads++;
+            if (s.size() != 40 || std::any_of(s.begin(), s.end(), [&](const auto& x) { return x.q[0] != s[0].q[0]; })) torn++;
+        }
+    };
+    auto start = turns(1, 40, 0.f);
+    put(b, &skelB, start, one);
+    std::thread r1(reader), r2(reader);
+    for (int i = 1; i <= 2000 || (reads < 2000 && i < 2000000); i++) {
+        auto c = turns(1, 40, static_cast<float>(i));
+        put(b, &skelB, c, one);
+    }
+    stop = true;
+    r1.join(), r2.join();
+    printf("  %d reads during the changes\n", reads.load());
+    expect(torn == 0 && reads > 0, "bone table: two threads that read all the time never see half of a call");
+    table.dropAll();
+}
+
+// src/labeltable.h: what textLabelSet writes and what the game's text lookup gets.
+static void labelTableTests() {
+    static LabelTable table;
+    const HMODULE one = reinterpret_cast<HMODULE>(0x1000ull), two = reinterpret_cast<HMODULE>(0x2000ull);
+    constexpr int kTheirs = kLabels - kLabelsKept;
+    auto hash = [](int i) { return 0x10000000u + static_cast<uint32_t>(i) * 7919u; };
+    auto text = [&](uint32_t h) {
+        TextEntry* e = table.find(h);
+        return e ? std::string(e->text.load()) : std::string("-");
+    };
+    auto fill = [&](int from, int n, HMODULE owner, bool own) {  // how many were taken
+        int took = 0;
+        for (int i = from; i < from + n; i++) took += table.set(owner, own, hash(i), ("text " + std::to_string(i)).c_str()) == LabelTable::kSet;
+        return took;
+    };
+    auto right = [&](int from, int n) {
+        for (int i = from; i < from + n; i++)
+            if (text(hash(i)) != "text " + std::to_string(i)) return false;
+        return true;
+    };
+    expect(!table.find(hash(1)) && !table.find(0) && table.asked(hash(1)) == 0, "label table: empty, nothing is found, and label 0 never is");
+    const int halfOne = fill(0, kTheirs / 2, one, false), halfTwo = fill(kTheirs / 2, kTheirs - kTheirs / 2, two, false);
+    const bool refused = table.set(one, false, hash(5000), "x") == LabelTable::kFull && !table.find(hash(5000));
+    const bool changed = table.set(one, false, hash(3), "changed") == LabelTable::kSet && text(hash(3)) == "changed" &&
+                         table.set(one, false, hash(3), "text 3") == LabelTable::kSet;
+    expect(halfOne + halfTwo == kTheirs && refused && changed, "label table: plugins get 896 labels, the next is refused, and one that is set can still change");
+    const int own = fill(kTheirs, kLabelsKept - 1, nullptr, true) + fill(kLabels - 1, 1, two, true);  // the last as a plugin's radio station
+    expect(own == kLabelsKept && right(0, kLabels) && table.set(nullptr, true, hash(5000), "x") == LabelTable::kFull,
+           "label table: ViceHook's own 128 still fit, each of the 1,024 labels has its own text, and the next is refused");
+    expect(!table.find(hash(0) + 4096) && !table.find(hash(0) + 1), "label table: a label that was not set isn't found, also one whose low bits are those of one that was");
+    table.clear(hash(7));
+    const bool reused = !table.find(hash(7)) && fill(5000, 1, one, false) == 1 && right(5000, 1) && table.set(one, false, hash(5001), "x") == LabelTable::kFull;
+    expect(reused, "label table: one cleared makes room for one");
+    table.dropOwner(two);
+    expect(right(0, 7) && right(8, kTheirs / 2 - 8) && right(5000, 1) && !table.find(hash(kTheirs / 2)) && !table.find(hash(kTheirs - 1)) &&
+               !table.find(hash(kLabels - 1)) && right(kTheirs, kLabelsKept - 1),
+           "label table: a plugin that is switched off loses its labels and its radio names, the others stay");
+    table.dropOwner(one);
+    const int again = fill(0, kTheirs + 5, one, false);
+    expect(again == kTheirs, "label table: the count of plugins' labels is right after that, 896 fit again");
+    table.dropAll();
+    expect(!table.find(hash(0)) && !table.find(hash(kTheirs)), "label table: all of them dropped");
+
+    // the text a reader still holds: it stays through two changes and after a clear, until the other free slots were used
+    table.set(one, false, 0x11, "first");
+    TextEntry* entry = table.find(0x11);
+    const char* shown = entry ? entry->text.load() : "";
+    table.set(one, false, 0x11, "second"), table.set(one, false, 0x11, "third");
+    uint8_t record[0x20] = {};
+    const char* handed = nullptr;
+    const bool gave = entry && reinterpret_cast<bool (*)(const TextEntry*, int, void*)>(const_cast<void*>(entry->vtable[1]))(entry, 0, record);
+    memcpy(&handed, record + 0x18, sizeof(handed));
+    expect(gave && !strcmp(shown, "first") && table.find(0x11) == entry && handed && !strcmp(handed, "third"),
+           "label table: two quick changes leave the text that was shown, and the entry hands out the last one at +0x18");
+    table.clear(0x11);
+    const int rest = fill(0, kTheirs, one, false) + fill(kTheirs, kLabelsKept - 1, nullptr, true);
+    const bool untouched = !strcmp(handed ? handed : "", "third");
+    const bool then = table.set(nullptr, true, 0x12, "new") == LabelTable::kSet && table.find(0x12) == entry;
+    expect(rest == kLabels - 1 && untouched && then, "label table: a cleared slot is used after all the others that are free");
+    TextEntry *cleared1 = table.find(hash(20)), *cleared2 = table.find(hash(10));
+    table.clear(hash(20)), table.clear(hash(10));
+    fill(6000, 2, one, false);
+    expect(cleared1 && cleared2 && table.find(hash(6000)) == cleared1 && table.find(hash(6001)) == cleared2, "label table: of two cleared slots the one cleared first goes first");
+
+    uint32_t asked = 0;
+    table.find(hash(6000), &asked), table.find(hash(6000), &asked);
+    const std::string longest(kTextMax - 1, 'a');
+    expect(asked == 2 && table.asked(hash(6000)) == 2 && table.asked(hash(6001)) == 0 && table.set(one, false, hash(6000), longest.c_str()) == LabelTable::kSet &&
+               text(hash(6000)) == longest && table.set(one, false, hash(6000), (longest + "a").c_str()) == LabelTable::kTooLong && text(hash(6000)) == longest,
+           "label table: the game's look-ups are counted, 511 bytes fit, and a longer text changes nothing");
+    table.dropAll();
+}
+
+// ViceHook.ini [text] labels=0 and [phone] tiles=0: each turns off its own call, says so once, and is read again after a reload.
+static void switchTests() {
+    const std::wstring wasDir = g_dir;
+    const HMODULE self = g_self;
+    const auto build = g_build;
+    g_dir = scratch(L"vh-switchtest");
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    g_self = GetModuleHandleW(nullptr), g_build = 1794606036;
+    static uint8_t there;
+    const EnginePattern need[] = {P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_NEWOBJ, P_YOUNG_SPACE};
+    std::vector<uint8_t*> was;
+    for (EnginePattern p : need) was.push_back(pattern(p).at), const_cast<PatternResult&>(pattern(p)).at = &there;
+    auto start = [](const char* text) {  // the file, then a plugin reload
+        if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fputs(text, f), fclose(f);
+        iniSwitchesReload();
+    };
+    auto said = [](const char* line) {
+        std::lock_guard<std::mutex> lock(g_logLock);
+        return std::count_if(g_logHistory.begin(), g_logHistory.end(), [line](const auto& l) { return l.second.rfind(line, 0) == 0; });
+    };
+    const char *noLabels = "text labels: off ([text] labels=0", *noTiles = "phone: tiles from plugins are off ([phone] tiles=0";
+    auto labels = [] { return getHookFeature("textLabelSet"); };
+    auto tiles = [] { return getHookFeature("phoneAppAdd"); };
+    const auto labels0 = said(noLabels), tiles0 = said(noTiles);
+    start("");
+    expect(labels() == 1 && tiles() == 1 && said(noLabels) == labels0 && said(noTiles) == tiles0, "switches: with neither key in ViceHook.ini labels and tiles are on, and the log says nothing");
+    start("[phone]\r\nread=0\r\n[text]\r\nlabels=1\r\n");
+    expect(labels() == 1 && tiles() == 1, "switches: [phone] read=0 leaves tiles on");
+    start("[text]\r\nlabels=0\r\n");
+    const bool noText = !textLabelSet(0x2226FB22, "x") && !textLabelSetFor(nullptr, 0x2226FB23, "x", true) && !textLabelSet(0x2226FB24, "x");
+    const bool textSaid = said(noLabels) == labels0 + 1;  // counted before getHookFeature, which reads the switch too: the refused calls said it
+    expect(noText && textSaid && labels() == 0 && getHookFeature("textLabelGet") == 1 && tiles() == 1 && said(noLabels) == labels0 + 1 && said(noTiles) == tiles0,
+           "switches: [text] labels=0 refuses a plugin's text and ViceHook's own, says so once, and tiles stay on");
+    start("[phone]\r\ntiles=0\r\n");
+    const bool noTile = !phoneAppAdd(0x1234, 1) && !phoneAppAdd(0x1235, 1);
+    const bool tileSaid = said(noTiles) == tiles0 + 1;  // the same
+    expect(noTile && tileSaid && tiles() == 0 && labels() == 1 && said(noTiles) == tiles0 + 1 && said(noLabels) == labels0 + 1,
+           "switches: [phone] tiles=0 refuses a tile, says so once, and labels stay on");
+    if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fputs("[phone]\r\ntiles=1\r\n", f), fclose(f);
+    const bool still = tiles() == 0;
+    iniSwitchesReload();
+    expect(still && tiles() == 1, "switches: a changed key counts after the next plugin reload");
+    DeleteFileW(hookIniPath().c_str());
+    iniSwitchesReload();
+    for (size_t i = 0; i < was.size(); i++) const_cast<PatternResult&>(pattern(need[i])).at = was[i];
+
+    // pedBonesSet without the game: the result of each entry is written, also when nothing can be done
+    VhBonePose pose[2] = {};
+    for (VhBonePose& p : pose) p.tag = 0x5226, p.flags = VH_BONE_ROTATION, p.result = 7;
+    const int off = pedBonesSet(Ped{1, 1}, pose, 2, sizeof(VhBonePose));
+    const bool cleared = !pose[0].result && !pose[1].result;
+    OnScriptThread on;
+    expect(off == -1 && cleared && pedBonesSet(Ped{1, 1}, pose, 2, sizeof(VhBonePose)) == -1 && getHookFeature("pedBonesSet") == 0 &&
+               pedBonesSet(Ped{1, 1}, nullptr, 2, sizeof(VhBonePose)) == 0 && pedBonesSet(Ped{1, 1}, pose, 0, sizeof(VhBonePose)) == 0 &&
+               pedBonesSet(Ped{1, 1}, pose, 2, sizeof(VhBonePose) - 4) == 0 && pedBonesSet(Ped{1, 1}, pose, 2, sizeof(VhBonePose) + 2) == 0,
+           "pedBonesSet: -1 off the script thread and without the pose patterns, 0 for no list, no entries or a wrong stride");
+    std::vector<VhBonePose> many(1025);
+    for (VhBonePose& p : many) p.result = 7;
+    const int over = pedBonesSet(Ped{1, 1}, many.data(), 1025, sizeof(VhBonePose));
+    const bool kept = std::all_of(many.begin(), many.end(), [](const VhBonePose& p) { return p.result == 7; });
+    expect(over == 0 && kept && pedBonesSet(Ped{1, 1}, many.data(), 1024, sizeof(VhBonePose)) == -1 && !many[1023].result && many[1024].result == 7,
+           "pedBonesSet: 1,024 entries are taken, with more it gives 0 and writes to none");
+    g_self = self, g_build = build;
+    RemoveDirectoryW(g_dir.c_str());
+    g_dir = wasDir;
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
     buildTests();
     hookIniTests();
+    boneTableTests();
+    labelTableTests();
+    switchTests();
     consoleKeyTests();
     parserTests();
     offThreadTests();

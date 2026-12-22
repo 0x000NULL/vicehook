@@ -261,6 +261,9 @@ struct Game {
     // such ped or bone, or a value out of range), -1 not in this ViceHook. pedBoneTransformClear gives the transform back.
     virtual int boneTransformSet(Entity, int, const float[3], const float[3]) { return -1; }
     virtual void boneTransformClear(Entity, int) {}
+    // B91: pedBonesSet (N entries, one per bone; the call writes each entry's result): how many were done, -1 not in this ViceHook, -2 this
+    // game build isn't known.
+    virtual int bonesSet(Entity, VhBonePose*, int) { return -1; }
     // B38: the on-foot camera's view mode. cameraViewMode: 0 third person, 2 first person, -1 can't tell yet, -2 refused (an unknown build or
     // another mod's change of the game's call), -3 not in this ViceHook. cameraViewModeSet(-1 gives it back): 1 done, 0 refused, -3 not in this ViceHook.
     virtual int cameraViewMode() { return -3; }
@@ -428,7 +431,7 @@ struct NamedThings {
     std::vector<std::pair<uint32_t, uint32_t>> prices;        // vh.item_price_add: item, the one whose price it copied
     int cameraView = -1;                    // vh.camera_view_mode_set: the view it asked for, -1 none
     struct Bone { Entity ped; int tag; bool rot, xform; float r[3], t[3], s[3]; };
-    std::vector<Bone> bones;                // vh.bone_rotation and vh.bone_transform: one per (ped, tag)
+    std::vector<Bone> bones;                // vh.bone_rotation, vh.bone_transform and vh.bones: one per (ped, tag)
 };
 
 struct Mod : NamedThings {  // the named things are given back when the mod closes, reloads or is turned off

@@ -2641,6 +2641,151 @@ vh.bone_transform(me, "SKEL_L_FOREARM", 0.1, 0, 0, 1, 1, 1)
               xg.did.empty() ? "" : xg.did.back());
     }
 
+    // ---- many bones in one call (B91): vh.bones reads the whole list first, sends it as one call, says which bones were refused, clears
+    // only the mod's own, and what is still set when the mod closes is given back
+    struct BonesGame : XformGame {
+        int answer = 0;  // -1: not in this ViceHook, -2: this game build isn't known
+        int bonesSet(Entity e, VhBonePose* b, int n) override {
+            if (answer) return answer;
+            std::string line = "bones " + std::to_string(e.a);
+            int done = 0;
+            for (int i = 0; i < n; i++) {
+                line += " " + std::to_string(b[i].tag) + ":" + std::to_string(b[i].flags) + ":" + std::to_string(int(b[i].rot[2])) + ":" +
+                        std::to_string(int(b[i].pos[0] * 100)) + ":" + std::to_string(int(b[i].scale[2] * 100));
+                b[i].result = b[i].tag == 0xD1AB || b[i].tag == 0x93F1 || b[i].tag == 0x872E;
+                done += b[i].result != 0;
+            }
+            did.push_back(line);
+            return done;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\bonesx").c_str(), nullptr);
+    put(L"bonesx\\b\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local n, no = vh.bones(me, {
+  {bone = "SKEL_L_FOREARM", rot = {0, 0, 80}},
+  {bone = 0x93F1, pos = {0.5, 0, 0}},
+  {bone = 0x1234, rot = {1, 2, 3}, scale = {1, 1, 2}},
+  {bone = 0x1235, clear = true},
+  {bone = "NO_SUCH_BONE", rot = {0, 0, 1}},
+})
+vh.notify(string.format("bones %s %d %s %s", tostring(n), #no, tostring(no[1]), tostring(no[2])))
+n, no = vh.bones(me, {{bone = 0xD1AB, clear = true}, {bone = 0x872E, rot = {0, 0, 7}}})
+vh.notify(string.format("then %s %d", tostring(n), #no))
+n, no = vh.bones(me, {})
+vh.notify(string.format("none %s %d", tostring(n), #no))
+local many = {}
+for i = 1, 1025 do many[i] = {bone = i, rot = {0, 0, 0}} end
+local good = {bone = 1, rot = {0, 0, 0}}
+local wrong = {
+  {{good, 5}, "bone 2 is not a table"},
+  {{good, {rot = {0, 0, 0}}}, "bone 2 has no bone tag or name"},
+  {{good, {bone = "SKEL_HEAD", rot = {0, 0, 0}}, {bone = 1, rot = {0, 0, 0}}}, "bone 3 is the same bone as bone 1"},
+  {{good, {bone = 2, rot = {0, 0}}}, "bone 2: rot is a table of three numbers"},
+  {{good, {bone = 2, pos = 5}}, "bone 2: pos is a table of three numbers"},
+  {{good, {bone = 2, scale = {1, 1, 1}, clear = true}}, "bone 2 has clear and also rot, pos or scale"},
+  {{good, {bone = 2}}, "bone 2 needs rot, pos, scale or clear"},
+  {{good, {bone = 70000, rot = {0, 0, 0}}}, "bone 2: not a bone tag"},
+  {{good, {bone = 1.5, rot = {0, 0, 0}}}, "bone 2: not a bone tag"},
+  {many, "at most 1024 bones"},
+}
+local said = 0
+for _, w in ipairs(wrong) do
+  local ok, err = pcall(vh.bones, me, w[1])
+  if not ok and tostring(err):find(w[2], 1, true) then said = said + 1 else vh.notify("wrong: " .. w[2] .. " / " .. tostring(err)) end
+end
+vh.notify("errors " .. said .. " of " .. #wrong)
+)");
+    CreateDirectoryW((g_root + L"\\bonesx2").c_str(), nullptr);
+    put(L"bonesx2\\b\\main.lua", R"(
+local n, why = vh.bones(vh.native("PLAYER::PLAYER_PED_ID"), {{bone = 1, rot = {0, 0, 0}}})
+vh.notify(string.format("%s|%s", tostring(n), tostring(why)))
+)");
+    {
+        BonesGame bg;
+        bg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host bh(bg);
+        bh.loadAll(g_root + L"\\bonesx");
+        auto line = [](const std::vector<std::string>& v, size_t i) { return i < v.size() ? v[i] : std::string(); };
+        check("bones: vh.bones returns how many were done and the refused ones as the list names them; a clear of a bone the mod never set is done",
+              line(bg.notes, 0) == "bones 3 2 4660 NO_SUCH_BONE" && line(bg.notes, 1) == "then 2 0" && line(bg.notes, 2) == "none 0 0",
+              line(bg.notes, 0) + " / " + line(bg.notes, 1) + " / " + line(bg.notes, 2));
+        check("bones: a list with a mistake in it is an error that names the entry", line(bg.notes, 3) == "errors 10 of 10", line(bg.notes, 3));
+        const std::string all = "bones 5 53675:1:80:0:100 37873:2:0:50:100 4660:3:3:0:200 ";
+        check("bones: the list reaches the game in one call, a pos without a scale has scale 1, and a list with a mistake doesn't reach it",
+              bg.did.size() == 2 && bg.did[0].rfind(all, 0) == 0 && bg.did[1] == "bones 5 53675:5:0:0:100 34606:1:7:0:100",
+              line(bg.did, 0) + " / " + line(bg.did, 1) + " / " + line(bg.did, 2));
+        bg.did.clear();
+        bh.close();
+        std::sort(bg.did.begin(), bg.did.end());
+        check("bones: what is still set when the mod closes is given back, and nothing else", bg.did == std::vector<std::string>{"unturn 5 34606", "unxform 5 37873"},
+              line(bg.did, 0) + " / " + line(bg.did, 1) + " / " + line(bg.did, 2));
+    }
+    // Two mods on one ped, one of them on the root bone, whose tag is 0: the plain clears take 0 as every bone, whoever set it
+    struct RootGame : FakeGame {
+        std::set<std::string> set;
+        bool lists = true;  // false: a ViceHook without pedBonesSet
+        static std::string key(const char* what, int tag) { return what + std::to_string(tag); }
+        void drop(const std::string& what, int tag) {
+            for (auto it = set.begin(); it != set.end();) it = !it->rfind(what, 0) && (!tag || *it == what + std::to_string(tag)) ? set.erase(it) : std::next(it);
+        }
+        int boneSet(Entity, int tag, float, float, float) override { return set.insert(key("turn", tag)), 1; }
+        int boneTransformSet(Entity, int tag, const float*, const float*) override { return set.insert(key("move", tag)), 1; }
+        void boneClear(Entity, int tag) override { drop("turn", tag); }
+        void boneTransformClear(Entity, int tag) override { drop("move", tag); }
+        int bonesSet(Entity, VhBonePose* b, int n) override {
+            if (!lists) return -1;
+            for (int i = 0; i < n; i++) {
+                if (b[i].flags & VH_BONE_CLEAR && b[i].flags & VH_BONE_ROTATION) set.erase(key("turn", b[i].tag));
+                if (b[i].flags & VH_BONE_CLEAR && b[i].flags & VH_BONE_TRANSFORM) set.erase(key("move", b[i].tag));
+                b[i].result = 1;
+            }
+            return n;
+        }
+        std::string all() const {
+            std::string t;
+            for (const auto& s : set) t += s + " ";
+            return t;
+        }
+    };
+    {
+        RootGame rg;
+        rg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        rg.results[0xD1F0E9882BD42914ull] = {1};  // DOES_ENTITY_EXIST
+        const std::string bend = "local ped = vh.native('PLAYER::PLAYER_PED_ID')\nvh.bone_rotation(ped, TAG, 1, 0, 0)\nvh.bone_transform(ped, TAG, 0.1, 0, 0, 1, 1, 1)\n";
+        CreateDirectoryW((g_root + L"\\bonesroot").c_str(), nullptr);
+        put(L"bonesroot\\a\\main.lua", "TAG = 0\n" + bend);
+        put(L"bonesroot\\b\\main.lua", "TAG = 5\n" + bend);
+        lh::Host rh(rg);
+        rh.loadAll(g_root + L"\\bonesroot");
+        const std::string both = rg.all();
+        put(L"bonesroot\\a\\main.lua", "-- nothing\n");
+        rh.reloadMod(0);
+        check("bones: a mod that bent the root bone (tag 0) and stops leaves another mod's bones on that ped", both == "move0 move5 turn0 turn5 " && rg.all() == "move5 turn5 ",
+              both + "/ " + rg.all());
+        put(L"bonesroot\\a\\main.lua", "TAG = 0\n" + bend + "vh.notify(tostring(vh.bone_rotation_clear(ped, 0)))\n");
+        rh.reloadMod(0);
+        const std::string turned = rg.all();
+        put(L"bonesroot\\a\\main.lua", "TAG = 0\n" + bend + "vh.notify(tostring(vh.bone_transform_clear(ped)))\n");
+        rh.reloadMod(0);
+        check("bones: the clears of the root bone, by its tag and by no bone, leave them too",
+              turned == "move0 move5 turn5 " && rg.all() == "move5 turn0 turn5 " && rg.noted("true") && !rg.noted("false"), turned + "/ " + rg.all());
+        rg.lists = false;
+        put(L"bonesroot\\a\\main.lua", "-- nothing\n");
+        rh.reloadMod(0);
+        check("bones: a ViceHook without the list call still takes the root bone's turn back", !rg.set.count("turn0"), rg.all());
+    }
+    const std::pair<int, const char*> no[] = {{-1, "nil|needs a newer ViceHook"}, {-2, "nil|not on this game build"}};
+    for (const auto& [answer, want] : no) {
+        BonesGame bg;
+        bg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        bg.answer = answer;
+        lh::Host bh(bg);
+        bh.loadAll(g_root + L"\\bonesx2");
+        const std::string told = bg.notes.empty() ? "" : bg.notes[0];
+        check("bones: nil and the reason when this ViceHook or this game build can't do it", told == want, told);
+    }
+
     // ---- a ped's pieces with their keys (B38): {item, category, key}, the key a 12-byte string and absent for a piece with none; nil and
     // the reason when ViceHook can't tell (-1) or has no export (-2)
     struct WornKeyGame : FakeGame {
@@ -5703,6 +5848,15 @@ vh.notify("ask " .. tostring(ok) .. " " .. tostring(why))
                 return put("move" + num(t), num(o[0]) + num(o[1]) + num(o[2]) + num(s[0]) + num(s[1]) + num(s[2]));
             }
             void boneTransformClear(Entity, int t) override { take("move" + num(t)); }
+            int bonesSet(Entity, VhBonePose* b, int n) override {
+                for (int i = 0; i < n; i++) {
+                    if (b[i].flags & VH_BONE_ROTATION) put("rot" + num(b[i].tag), num(b[i].rot[0]) + num(b[i].rot[1]) + num(b[i].rot[2]));
+                    if (b[i].flags & VH_BONE_TRANSFORM)
+                        put("move" + num(b[i].tag), num(b[i].pos[0]) + num(b[i].pos[1]) + num(b[i].pos[2]) + num(b[i].scale[0]) + num(b[i].scale[1]) + num(b[i].scale[2]));
+                    b[i].result = 1;
+                }
+                return n;
+            }
             int64_t mapSpriteAdd(const std::string& d, const std::string& t) override { return put("sprite900", d + "/" + t), 900; }
             int mapSpriteSwap(uint32_t s, const std::string& d, const std::string& t) override { return put("sprite" + num(s), d + "/" + t); }
             void mapSpriteRestore(uint32_t s) override { take("sprite" + num(s)); }
@@ -5734,6 +5888,7 @@ vh.weapon_stat_set(81, "recoil", V)
 vh.camera_view_mode_set(V == 1 and 2 or 0)
 vh.bone_rotation(ped, 5, V, 0, 0)
 vh.bone_transform(ped, 5, V, 0, 0, 1, 1, 1)
+vh.bones(ped, {{bone = 6, rot = {V, 0, 0}}, {bone = 7, pos = {V, 0, 0}}})
 vh.map_sprite("dict", "new" .. V)
 vh.map_sprite_swap(91, "dict", "tex" .. V)
 vh.ui_picture_swap(92, "dict", "pic" .. V)
@@ -5746,7 +5901,7 @@ vh.weapon_stat_set(81, "recoil", V + 10)
         nh.loadAll(g_root + L"\\named");
         const std::string first = ng.all();
         check("named things: a name set twice has the second value", ng.set["label31"] == "text 1 again" && ng.set["stat81recoil"] == "11", first);
-        check("named things: the first version sets them all", nh.mods()[0]->on && ng.set.size() == 14 && ng.shop == std::vector<uint32_t>{51, 8},
+        check("named things: the first version sets them all", nh.mods()[0]->on && ng.set.size() == 16 && ng.shop == std::vector<uint32_t>{51, 8},
               nh.mods()[0]->error + " " + first);
         put(L"named\\w\\main.lua", ("V = 2\n" + sets + "error('late mistake')\n").c_str());
         const bool bad = nh.reloadMod(0);
@@ -5758,7 +5913,7 @@ vh.weapon_stat_set(81, "recoil", V + 10)
         std::string want = first;
         const std::pair<const char*, const char*> now[] = {{"text 1", "text 2"}, {"time41=1", "time41=2"}, {"=501", "=502"}, {"/601", "/602"},
             {"=701", "=702"}, {"=101", "=102"}, {"recoil=11", "recoil=12"}, {"camera=2", "camera=0"}, {"rot5=100", "rot5=200"},
-            {"move5=100111", "move5=200111"}, {"new1", "new2"}, {"tex1", "tex2"}, {"pic1", "pic2"}};
+            {"move5=100111", "move5=200111"}, {"rot6=100", "rot6=200"}, {"move7=100111", "move7=200111"}, {"new1", "new2"}, {"tex1", "tex2"}, {"pic1", "pic2"}};
         for (const auto& [a, b] : now)
             if (const size_t at = want.find(a); at != std::string::npos) want.replace(at, strlen(a), b);
         check("named things: after a good edit the game has what the new version set", good && want != first && ng.all() == want, ng.all());

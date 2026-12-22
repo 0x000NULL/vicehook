@@ -405,6 +405,19 @@ each place.
 (`phoneHomeApps`, `phoneHomeStatus`, `phoneFocusedApp`; added in 0.26.0), and `ViceHook.log` then says "phone:
 reading the home screen". With this line those give nothing back. Plugins' own phone apps (`phoneAppAdd`) still work.
 
+`[phone] tiles=0` keeps plugins and Lua mods from adding tiles to the phone's home screen (`phoneAppAdd`,
+`vh.phone_app_add`). Reading the home screen still works, and `read=0` does not stop tiles. (Since next.)
+
+`[text] labels=0` keeps ViceHook from changing the game's texts. Plugins and Lua mods then can't set one (`textLabelSet`,
+`vh.text_label`), and ViceHook doesn't hook the game's text lookup. The text of the rows and pages plugins add to the pause menu,
+of their tabs and rows in Settings, and the names of added radio stations go through the same hook, so those are missing too.
+(Since next.)
+
+ViceHook reads `tiles` and `labels` when a plugin first uses them, and again after each plugin reload. `ViceHook.log` says
+when one is off. A tile that is already on the phone stays there until the plugins reload. A text hook that is already in stays
+in until the game restarts, but it changes no text. A pause menu row that a plugin added without a function stays through a plugin
+reload, so after `labels=0` and back to `1` it has no text until the game restarts.
+
 `[saves] backup=0` turns off the copy ViceHook makes of your saves at startup. `folder=` in the same part names the
 runner's data folder, for a runner ViceHook doesn't know. See [Copies of your saves](#copies-of-your-saves). (Since next.)
 

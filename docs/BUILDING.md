@@ -26,7 +26,7 @@ None of these need the game.
   whole repaint. It does that for the kind of changes a menu makes.
 - `build\Release\dirtytest.exe` checks the overlay's changed-part logic (`src/overlay_dirty.h`). It runs random draw
   lists against whole repaints.
-- `build\Release\bonetest.exe` checks the table of changed bones (`src/boneslots.h`). It fills all 64 slots, and it checks the counter that the game part `luakept` uses (`tests/bonecount.h`).
+- `build\Release\bonetest.exe` checks the table of changed bones (`src/bonetable.h`). It fills all 512 slots, and it checks the counter that the game part `luakept` uses (`tests/bonecount.h`).
 - `build\Release\settingstest.exe` tests ViceMenu's ini reading and writing, key names and search matching.
 - `build\Release\luatest.exe` tests Lua mods without the game: loading, reloading, a failing mod getting turned off
   by itself, and the sandbox. `build\Release\lua.exe tools/test.lua` runs those mods' own tests. Run it in

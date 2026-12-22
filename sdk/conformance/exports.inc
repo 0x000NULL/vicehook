@@ -80,6 +80,7 @@ inline const ExportLine kExports[] = {
     {"pedBoneRotationClear", "0.20.0"},
     {"pedBoneTransformSet", "0.28.1"},
     {"pedBoneTransformClear", "0.28.1"},
+    {"pedBonesSet", "next"},
     {"cameraViewMode", "0.29.2"},
     {"cameraViewModeSet", "0.29.2"},
     {"raycast", "next"},

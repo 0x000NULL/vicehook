@@ -31,6 +31,31 @@ test("bones: names hash to the game's tags, a mod's turn is cleared by tag or fo
   fails(function() vh.bone_rotation(me, 1.5, 0, 0, 0) end, "not a bone tag")
   fails(function() vh.bone_rotation(me, "SKEL_HEAD", 0, 0) end, "x, y and z")
 end)
+test("many bones: one call sets and clears a list, says which were refused, and a list with a mistake changes nothing", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local me = fake.player
+  fake.bones = {[0xD1AB] = true, [0x93F1] = true}
+  local done, refused = vh.bones(me, {
+    {bone = "SKEL_L_FOREARM", rot = {0, 0, 80}},
+    {bone = 0x93F1, rot = {10, 0, 0}, pos = {0, 0.1, 0}},
+    {bone = "SKEL_HEAD", scale = {2, 2, 2}},
+  })
+  eq(done, 2, "two of three")
+  eq(#refused, 1, "one refused")
+  eq(refused[1], "SKEL_HEAD", "as the list names it")
+  eq(fake.bone_set[me][0xD1AB][3], 80, "the turn")
+  eq(fake.bone_xform[me][0x93F1][2], 0.1, "the offset")
+  eq(fake.bone_xform[me][0x93F1][6], 1, "a scale left out is 1")
+  done, refused = vh.bones(me, {{bone = "SKEL_L_FOREARM", clear = true}, {bone = 0x93F1, scale = {1, 1, 5}}})
+  eq(done, 1, "the clear")
+  eq(refused[1], 0x93F1, "a scale is at most 4")
+  eq(fake.bone_set[me][0xD1AB], nil, "cleared")
+  fails(function() vh.bones(me, {{bone = 0xD1AB, rot = {0, 0, 1}}, {bone = "SKEL_L_FOREARM", rot = {0, 0, 2}}}) end, "the same bone as bone 1")
+  fails(function() vh.bones(me, {{bone = 0xD1AB, rot = {0, 0, 1}}, {bone = 0x93F1}}) end, "needs rot, pos, scale or clear")
+  fails(function() vh.bones(me, {{bone = 0xD1AB, rot = {0, 0, 1}}, {bone = 70000, rot = {0, 0, 1}}}) end, "bone 2: not a bone tag")
+  eq(fake.bone_set[me][0xD1AB], nil, "nothing set by a list with a mistake")
+end)
 test("atlas sizes: a table says its font and size, the glyph is looked up in it, a table from elsewhere is an error", function()
   fake.load("mod")
   local vh = fake.mod_vh

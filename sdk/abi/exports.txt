@@ -79,6 +79,7 @@ pedBoneRotationSet  0.20.0  BOOL pedBoneRotationSet(Ped ped, int boneTag, float 
 pedBoneRotationClear  0.20.0  void pedBoneRotationClear(Ped ped, int boneTag)
 pedBoneTransformSet  0.28.1  BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float tz, float sx, float sy, float sz)
 pedBoneTransformClear  0.28.1  void pedBoneTransformClear(Ped ped, int boneTag)
+pedBonesSet  next  int pedBonesSet(Ped ped, VhBonePose* bones, int n, int stride)
 cameraViewMode  0.29.2  int cameraViewMode()
 cameraViewModeSet  0.29.2  BOOL cameraViewModeSet(int mode)
 raycast  next  int raycast(const Vector3* from, const Vector3* to, int flags, Entity ignore, int options, VhRayHit* hit)

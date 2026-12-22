@@ -1,15 +1,17 @@
-// Counts the free bone slots of ViceHook (src/boneslots.h): it sets a turn of 0, 0, 0 on up to 64 bones, counts the ones that were taken and
+// Counts free bone slots of ViceHook (src/bonetable.h): it sets a turn of 0, 0, 0 on up to 64 bones, counts the ones that were taken and
 // gives each of those back. A turn of 0, 0, 0 takes a slot and moves nothing. The game part "luakept" (tests/vhtest.cpp) and the offline
 // test (tests/bonetest.cpp) both run this code. Limit: it can't see a turn left on one of its own bones, since that turn shares the slot. So the
-// bone under test must not be in the list.
+// bone under test must not be in the list. The table has more slots than one ped has bones, so the caller first takes kFill of them on other
+// peds and keeps them. Then 64 are left.
 #pragma once
-#include "../src/boneslots.h"
+#include "../src/bonetable.h"
 
 #include <vector>
 
 namespace bonecount {
 
-constexpr int kSlots = boneslots::kMaxBones;
+constexpr int kSlots = 64;                  // what the counter counts up to
+constexpr int kFill = kMaxBones - kSlots;  // the slots the caller takes first
 
 // Bones of the male story skeleton. Never put tag 0 here (SKEL_ROOT): clearing it clears every bone of the ped. The forearm the test
 // itself turns (53675, 0xD1AB) is not here either. There are more than 64, so a bone the ped lacks is passed over.

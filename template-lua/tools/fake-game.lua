@@ -1924,6 +1924,62 @@ local function api()
     mine[tag] = nil
     return had
   end
+  -- Many bones in one call; they go in fake.bone_set and fake.bone_xform as the calls above put them there
+  function vh.bones(ped, list)
+    if type(list) ~= "table" then fail("vh.bones: a ped and a list of bones") end
+    if #list > 1024 then fail("vh.bones: at most 1024 bones") end
+    local function three(i, e, key)
+      local v = e[key]
+      if v == nil then return nil end
+      local n = type(v) == "table" and {tonumber(v[1]), tonumber(v[2]), tonumber(v[3])} or {}
+      if not (n[1] and n[2] and n[3]) then fail("vh.bones: bone " .. i .. ": " .. key .. " is a table of three numbers") end
+      return n
+    end
+    local todo, seen = {}, {}
+    for i = 1, #list do
+      local e = list[i]
+      if type(e) ~= "table" then fail("vh.bones: bone " .. i .. " is not a table") end
+      if type(e.bone) ~= "string" and type(e.bone) ~= "number" then fail("vh.bones: bone " .. i .. " has no bone tag or name") end
+      if type(e.bone) == "number" and (not math.tointeger(e.bone) or e.bone < 0 or e.bone > 0xFFFF) then
+        fail("vh.bones: bone " .. i .. ": not a bone tag (0 to 0xFFFF)")
+      end
+      local tag = boneTag(type(e.bone) == "number" and math.tointeger(e.bone) or e.bone)
+      if seen[tag] then fail("vh.bones: bone " .. i .. " is the same bone as bone " .. seen[tag]) end
+      seen[tag] = i
+      local rot, pos, scale = three(i, e, "rot"), three(i, e, "pos"), three(i, e, "scale")
+      if e.clear and (rot or pos or scale) then fail("vh.bones: bone " .. i .. " has clear and also rot, pos or scale") end
+      if not (e.clear or rot or pos or scale) then fail("vh.bones: bone " .. i .. " needs rot, pos, scale or clear") end
+      todo[i] = {tag = tag, rot = rot, pos = pos, scale = scale, clear = e.clear}
+    end
+    local done, refused = 0, {}
+    for i, t in ipairs(todo) do
+      local ok = t.clear or (isEntity(ped) and ped.kind == "ped" and (not fake.bones or fake.bones[t.tag]))
+      local move = (t.pos or t.scale) and {0, 0, 0, 1, 1, 1}
+      for k = 1, move and 3 or 0 do
+        if t.pos then move[k] = t.pos[k] end
+        if t.scale then move[k + 3] = t.scale[k] end
+        if math.abs(move[k]) > 1 or move[k + 3] < 0.1 or move[k + 3] > 4 then ok = false end
+      end
+      if not ok then
+        refused[#refused + 1] = list[i].bone
+      else
+        done = done + 1
+        if t.clear then
+          if fake.bone_set[ped] then fake.bone_set[ped][t.tag] = nil end
+          if fake.bone_xform[ped] then fake.bone_xform[ped][t.tag] = nil end
+        end
+        if t.rot then
+          fake.bone_set[ped] = fake.bone_set[ped] or {}
+          fake.bone_set[ped][t.tag] = {t.rot[1], t.rot[2], t.rot[3]}
+        end
+        if move then
+          fake.bone_xform[ped] = fake.bone_xform[ped] or {}
+          fake.bone_xform[ped][t.tag] = move
+        end
+      end
+    end
+    return done, refused
+  end
   -- A spawned car's plate is drawn fake.plate_ms after it is made (a car from fake.vehicle has none to wait for). Until then
   -- the text can be set, after that a set returns false, as in the game. A plate nobody set reads fake.plate.
   local function plateDrawn(v) return fake.now - (v.made or -math.huge) >= fake.plate_ms end
@@ -2400,7 +2456,7 @@ function fake.restart(noLoad)
   fake.screen, fake.missions, fake.anims, fake.playing = {1280, 720}, {}, {}, {}
   fake.game_text, fake.text_set = {}, {}
   fake.game_timecycle, fake.timecycle_set = {}, {}
-  fake.bones, fake.bone_set = nil, {}
+  fake.bones, fake.bone_set, fake.bone_xform = nil, {}, {}
   fake.plate_ms, fake.plate = 1000, "FAKE  01"
   fake.thumbs, fake.next_thumb = {}, nil
   fake.weapon_list = {{key = "63701876", name = "Duke 1922 Pistol"}, {key = "796a1f2a", name = "Hawk & Little Morgan"}}
@@ -2435,7 +2491,7 @@ end
 function fake.reload()
   for i = #fake.unloadFns, 1, -1 do fake.unloadFns[i]("reload") end
   if fake.mod_vh then fake.mod_vh.shop_clear() end  -- the mod's shop changes go back, as in the game
-  fake.text_set, fake.timecycle_set, fake.bone_set = {}, {}, {}
+  fake.text_set, fake.timecycle_set, fake.bone_set, fake.bone_xform = {}, {}, {}, {}
   fake.phone_layer = nil  -- the mod's layers go, so its screen on the phone does
   fake.map_swaps, fake.ui_swaps = {}, {}
   for i = #fake.owners, 1, -1 do if fake.owners[i].mine then table.remove(fake.owners, i) end end

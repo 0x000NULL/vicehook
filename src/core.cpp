@@ -830,6 +830,21 @@ void pollKeyboard() {
 // waits (its stack objects are not destroyed, as in Script Hook V).
 }  // namespace
 
+static std::atomic<unsigned> g_iniReading{1};  // counted up when the plugins reload
+bool IniSwitch::off() {
+    const unsigned now = g_iniReading.load();
+    if (read_.load() == now) return off_;
+    static std::mutex lock;
+    std::lock_guard<std::mutex> hold(lock);
+    if (read_.load() == now) return off_;  // another thread just read it
+    const bool off = GetPrivateProfileIntW(section_, key_, 1, hookIniPath().c_str()) == 0;
+    off_ = off;
+    read_ = now;
+    if (off) vhLog("%s", said_);
+    return off;
+}
+void iniSwitchesReload() { g_iniReading++; }
+
 std::string keyName(int vk) { return keyText(vk); }
 
 bool scriptKill(void (*main)()) {
@@ -1616,6 +1631,8 @@ void reloadPlugins() {
     costDrop();
     asScript(picturesDrop);
     asScript(handlingDrop);
+    iniSwitchesReload();
+    textLabelsReload();
     purgeDead();
     modFilesReread();
     for (auto& p : g_plugins) FreeLibrary(p.module);
@@ -2175,7 +2192,7 @@ void pluginFault(HMODULE module, const char* what) {
                 return a >= p.lo && a < p.hi;
             }), g_keyboard.end());
         }
-        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module), texturesDrop(module), radioDrop(module), pauseDrop(module), animScenesDrop(module);
+        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module), bonePosesDropFor(module), texturesDrop(module), radioDrop(module), pauseDrop(module), animScenesDrop(module);
         std::wstring file;
         {
             std::lock_guard<std::mutex> lock(g_pluginListLock);
@@ -2412,11 +2429,13 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "settingsRow", 11))
         return found({P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD, P_SETTINGS_GROUP_SHOWN,
                       P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY});
+    if (!strcmp(name, "phoneAppAdd") && phoneTilesOff()) return 0;
     if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
     if (!strcmp(name, "giveItem")) return knownBuild() && found({P_PIN, P_UNPIN});
     if (!strcmp(name, "holdPauseSave") || !strcmp(name, "pauseSavesRefused")) return found({P_PAUSE_SAVE});
     if (!strcmp(name, "outfitApply")) return found({P_OUTFIT_REQUEST});
+    if (!strcmp(name, "textLabelSet") && textLabelsOff()) return 0;
     if (!strncmp(name, "textLabel", 9)) return found({P_TEXT_LOOKUP, P_TEXT_OF_LABEL});
     if (!strcmp(name, "spawnPedOutfit")) return knownBuild() && found({P_PIN, P_UNPIN, P_OUTFIT_REQUEST});
     if (!strcmp(name, "moneyGet")) return knownBuild() != nullptr;

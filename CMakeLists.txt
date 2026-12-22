@@ -438,7 +438,7 @@ target_compile_options(overlaytest PRIVATE /EHa)
 
 # The overlay's changed-part logic on its own (src/overlay_dirty.h), on random draw lists: build/Release/dirtytest.exe
 add_executable(dirtytest tests/dirtytest.cpp)
-# The table of changed bones and the counter of its free slots (src/boneslots.h, tests/bonecount.h): build/Release/bonetest.exe
+# The table of changed bones and the counter of its free slots (src/bonetable.h, tests/bonecount.h): build/Release/bonetest.exe
 add_executable(bonetest tests/bonetest.cpp)
 target_compile_options(bonetest PRIVATE /W4 /EHsc /utf-8)
 

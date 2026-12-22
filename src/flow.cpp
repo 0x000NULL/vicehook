@@ -1617,8 +1617,12 @@ std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::str
     return out;
 }
 
+// ViceHook.ini [phone] tiles=0: no tile is added. Reading the home screen is a switch of its own ([phone] read, below).
+static IniSwitch g_tilesSwitch(L"phone", L"tiles", "phone: tiles from plugins are off ([phone] tiles=0 in ViceHook.ini)");
+bool phoneTilesOff() { return g_tilesSwitch.off(); }
+
 VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon) {
-    if (!id || !storyLayoutKnown() || !patternNeed({P_NEWOBJ, P_YOUNG_SPACE}).empty()) return FALSE;  // the phone list's layout
+    if (!id || phoneTilesOff() || !storyLayoutKnown() || !patternNeed({P_NEWOBJ, P_YOUNG_SPACE}).empty()) return FALSE;  // the phone list's layout
     std::lock_guard<std::mutex> lock(g_phoneMx);
     for (int a = 0; a < g_phoneAppN; a++)
         if (g_phoneApps[a].id == id) return g_phoneApps[a].icon = icon, TRUE;

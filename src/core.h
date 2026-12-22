@@ -103,8 +103,25 @@ std::string settingsTabLine();  // pause.cpp: the console's SETTINGSTAB: the Set
 std::string pauseRowLine(int id);  // pause.cpp: the console's PAUSEROW: a row's state on one line
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
-// textlabel.cpp: text labels at run time. OWNER null is ViceHook's own (its labels stay through a reload).
-bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text);
+// A switch of ViceHook.ini that turns one thing off: SECTION KEY=0. It is read at the first use, and again at the first use after
+// each plugin reload. SAID goes to the log each time it is read as off.
+class IniSwitch {
+public:
+    IniSwitch(const wchar_t* section, const wchar_t* key, const char* said) : section_(section), key_(key), said_(said) {}
+    bool off();  // any thread
+private:
+    const wchar_t *section_, *key_;
+    const char* said_;
+    std::atomic<unsigned> read_{0};  // which reading OFF_ is of
+    std::atomic<bool> off_{false};
+};
+void iniSwitchesReload();          // the switches are read again at their next use
+// textlabel.cpp: text labels at run time. OWNER null is ViceHook itself (its labels stay through a reload). OWN: one of ViceHook's own
+// texts, also when it goes with a plugin (a radio station's name): these may use the slots kept for them.
+bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text, bool own);
+bool textLabelsOff();                 // ViceHook.ini [text] labels=0
+void textLabelsReload();              // after iniSwitchesReload
+bool phoneTilesOff();                 // flow.cpp: ViceHook.ini [phone] tiles=0
 void textLabelClearFor(uint32_t hash);
 void textLabelsDrop(HMODULE module);  // a plugin's labels, when it is unloaded
 void texturesDrop(HMODULE module);    // a plugin's texture swaps, when it is unloaded
@@ -382,6 +399,7 @@ void pedDressTick();       // peddress.cpp, script thread: the peds the game dre
 void pedDressOwn(uint64_t pedA, uint64_t pedB);  // peddress.cpp: around ViceHook's own outfitApply of a ped (its handle), so it isn't counted
 void updatesTick();           // updates.cpp, each frame: the update check, when the player said yes
 void bonePosesDrop();      // pose.cpp: every turned bone back to its animation, on reload
+void bonePosesDropFor(HMODULE module);  // pose.cpp: the bones a plugin set, when it is switched off
 void handlingDrop();       // handling.cpp, script thread: every vehicle back on its model's handling, on reload
 void handlingTick();       // handling.cpp, script thread: set masses written again each frame
 // selftest: stands in for the game's lookup, component and DOES_ENTITY_EXIST (a null lookup undoes it)

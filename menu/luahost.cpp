@@ -3083,6 +3083,16 @@ bool pedExists(Game& g, Entity e) {
     std::string why;
     return e.valid() && g.native(0xD1F0E9882BD42914ull, c, 2, r, &why) && (r[0] & 0xFF) != 0;  // DOES_ENTITY_EXIST
 }
+// Gives one bone's turn (ROT) or transform back. ViceHook's plain clears take tag 0 as every bone of the ped, other mods' too, so the root
+// bone, whose tag is 0, goes through the list call. An older ViceHook has no list call, and there tag 0 is still all of them.
+void boneGiveBack(Game& g, Entity ped, int tag, bool rot) {
+    if (!tag) {
+        VhBonePose b{};
+        b.flags = VH_BONE_CLEAR | (rot ? VH_BONE_ROTATION : VH_BONE_TRANSFORM);
+        if (g.bonesSet(ped, &b, 1) >= 0) return;
+    }
+    rot ? g.boneClear(ped, tag) : g.boneTransformClear(ped, tag);
+}
 int vhBoneRotation(lua_State* L) {
     const Entity ped = checkEntity(L, 1);
     const int tag = boneArg(L, 2);
@@ -3110,7 +3120,7 @@ int boneClearWhat(lua_State* L, bool rot) {
     bool any = false;
     for (auto it = mine.begin(); it != mine.end();) {
         if (it->ped != ped || (!all && it->tag != tag) || !(rot ? it->rot : it->xform)) { ++it; continue; }
-        if (pedExists(g, ped)) rot ? g.boneClear(ped, it->tag) : g.boneTransformClear(ped, it->tag);
+        if (pedExists(g, ped)) boneGiveBack(g, ped, it->tag, rot);
         (rot ? it->rot : it->xform) = false, any = true;
         it = it->rot || it->xform ? it + 1 : mine.erase(it);
     }
@@ -3191,6 +3201,107 @@ int vhBoneTransform(lua_State* L) {
         if (!had) claim(modOf(L), [&](auto& n) { n.bones.push_back({ped, tag, false, true}); });
     }
     return lua_pushboolean(L, r), 1;
+}
+// Field KEY of the bone table at the top of the stack, three numbers. False when it isn't there.
+bool boneNumbers(lua_State* L, int entry, const char* key, float* out) {
+    const int type = lua_getfield(L, -1, key);
+    if (type != LUA_TNIL && type != LUA_TTABLE) luaL_error(L, "vh.bones: bone %d: %s is a table of three numbers", entry, key);
+    for (int i = 0; type == LUA_TTABLE && i < 3; i++) {
+        int is = 0;
+        lua_geti(L, -1, i + 1);
+        out[i] = static_cast<float>(lua_tonumberx(L, -1, &is));
+        if (!is) luaL_error(L, "vh.bones: bone %d: %s is a table of three numbers", entry, key);
+        lua_pop(L, 1);
+    }
+    return lua_pop(L, 1), type == LUA_TTABLE;
+}
+// vh.bones (B91): many bones of one ped in one call, which change in the same frame. Every entry is read before the first one changes.
+int vhBones(lua_State* L) {
+    constexpr lua_Integer kMost = 1024;
+    const Entity ped = checkEntity(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    lua_settop(L, 2);
+    const lua_Integer len = luaL_len(L, 2);
+    luaL_argcheck(L, len <= kMost, 2, "at most 1024 bones");
+    const int n = static_cast<int>(len);
+    // memory of Lua's, so an error on the way leaves nothing behind
+    auto* bones = static_cast<VhBonePose*>(lua_newuserdatauv(L, sizeof(VhBonePose) * static_cast<size_t>(n + 1), 0));
+    for (int i = 0; i < n; i++) {
+        VhBonePose& b = bones[i];
+        b = VhBonePose{};
+        b.scale[0] = b.scale[1] = b.scale[2] = 1;
+        if (lua_geti(L, 2, i + 1) != LUA_TTABLE) return luaL_error(L, "vh.bones: bone %d is not a table", i + 1);
+        const int type = lua_getfield(L, -1, "bone");
+        if (type != LUA_TNUMBER && type != LUA_TSTRING) return luaL_error(L, "vh.bones: bone %d has no bone tag or name", i + 1);
+        if (type == LUA_TNUMBER) {
+            int whole = 0;
+            const lua_Integer tag = lua_tointegerx(L, -1, &whole);
+            if (!whole || tag < 0 || tag > 0xFFFF) return luaL_error(L, "vh.bones: bone %d: not a bone tag (0 to 0xFFFF)", i + 1);
+        }
+        b.tag = boneArg(L, lua_gettop(L));
+        lua_pop(L, 1);
+        for (int k = 0; k < i; k++)
+            if (bones[k].tag == b.tag) return luaL_error(L, "vh.bones: bone %d is the same bone as bone %d", i + 1, k + 1);
+        if (boneNumbers(L, i + 1, "rot", b.rot)) b.flags |= VH_BONE_ROTATION;
+        if (boneNumbers(L, i + 1, "pos", b.pos)) b.flags |= VH_BONE_TRANSFORM;
+        if (boneNumbers(L, i + 1, "scale", b.scale)) b.flags |= VH_BONE_TRANSFORM;
+        lua_getfield(L, -1, "clear");
+        if (lua_toboolean(L, -1)) {
+            if (b.flags) return luaL_error(L, "vh.bones: bone %d has clear and also rot, pos or scale", i + 1);
+            b.flags = VH_BONE_CLEAR;
+        }
+        if (!b.flags) return luaL_error(L, "vh.bones: bone %d needs rot, pos, scale or clear", i + 1);
+        lua_pop(L, 2);
+    }
+    auto& mine = modOf(L).bones;
+    const auto own = [&](int tag) { return std::find_if(mine.begin(), mine.end(), [&](const Mod::Bone& b) { return b.ped == ped && b.tag == tag; }); };
+    std::vector<VhBonePose> asked;
+    std::vector<int> from;  // the entry each one is of
+    int done = 0;
+    for (int i = 0; i < n; i++) {
+        VhBonePose b = bones[i];
+        if (b.flags == VH_BONE_CLEAR) {  // only what this mod set goes
+            const auto it = own(b.tag);
+            if (it == mine.end()) {
+                bones[i].result = 1, done++;
+                continue;
+            }
+            b.flags |= (it->rot ? VH_BONE_ROTATION : 0) | (it->xform ? VH_BONE_TRANSFORM : 0);
+        }
+        asked.push_back(b), from.push_back(i);
+    }
+    const int r = asked.empty() ? 0 : gameOf(L).bonesSet(ped, asked.data(), static_cast<int>(asked.size()));
+    if (r == -1) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "not on this game build"), 2;
+    std::vector<Mod::Bone> fresh;  // parts the mod had not set yet
+    for (size_t i = 0; i < asked.size(); i++) {
+        const VhBonePose& b = asked[i];
+        bones[from[i]].result = b.result;
+        if (!b.result) continue;
+        done++;
+        auto it = own(b.tag);
+        if (b.flags & VH_BONE_CLEAR) {
+            if (it != mine.end()) mine.erase(it);
+            continue;
+        }
+        if (it == mine.end()) it = mine.insert(mine.end(), Mod::Bone{ped, b.tag});
+        const bool rot = (b.flags & VH_BONE_ROTATION) != 0, xform = (b.flags & VH_BONE_TRANSFORM) != 0;
+        if ((rot && !it->rot) || (xform && !it->xform)) fresh.push_back({ped, b.tag, rot && !it->rot, xform && !it->xform});
+        if (rot) it->rot = true, std::copy(b.rot, b.rot + 3, it->r);
+        if (xform) it->xform = true, std::copy(b.pos, b.pos + 3, it->t), std::copy(b.scale, b.scale + 3, it->s);
+    }
+    if (!fresh.empty()) claim(modOf(L), [&](auto& names) { names.bones.insert(names.bones.end(), fresh.begin(), fresh.end()); });
+    lua_pushinteger(L, done);
+    lua_newtable(L);  // the refused ones, as the list named them
+    lua_Integer refused = 0;
+    for (int i = 0; i < n; i++) {
+        if (bones[i].result) continue;
+        lua_geti(L, 2, i + 1);
+        lua_getfield(L, -1, "bone");
+        lua_remove(L, -2);
+        lua_seti(L, -2, ++refused);
+    }
+    return 2;
 }
 
 // vh.vehicle_plate and vh.vehicle_plate_set (W23). The game draws a plate once, about a second after the car is made,
@@ -4079,7 +4190,7 @@ void openApi(lua_State* L, Mod& m) {
         {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {"bone_rotation", vhBoneRotation}, {"bone_rotation_clear", vhBoneRotationClear},
-        {"bone_transform", vhBoneTransform}, {"bone_transform_clear", vhBoneTransformClear},
+        {"bone_transform", vhBoneTransform}, {"bone_transform_clear", vhBoneTransformClear}, {"bones", vhBones},
         {"camera_view_mode", vhCameraViewMode}, {"camera_view_mode_set", vhCameraViewModeSet},
         {"weapon_stat", vhWeaponStat}, {"weapon_stat_set", vhWeaponStatSet}, {"weapon_stat_clear", vhWeaponStatClear},
         {"vehicle_plate", vhVehiclePlate}, {"vehicle_plate_set", vhVehiclePlateSet}, {"paint_nearest", vhPaintNearest}, {"vehicle_paint_nearest", vhVehiclePaintNearest}, {"thumb", vhThumb},
@@ -4381,8 +4492,8 @@ void Host::dropNamed(Mod& m) {
         if (std::find(m.keptItems.begin(), m.keptItems.end(), *it) == m.keptItems.end()) game_.itemInfoRemove(it->first);
     for (auto& b : m.bones)
         if (pedExists(game_, b.ped)) {
-            if (b.rot) game_.boneClear(b.ped, b.tag);
-            if (b.xform) game_.boneTransformClear(b.ped, b.tag);
+            if (b.rot) boneGiveBack(game_, b.ped, b.tag, true);
+            if (b.xform) boneGiveBack(game_, b.ped, b.tag, false);
         }
     static_cast<NamedThings&>(m) = {};
 }

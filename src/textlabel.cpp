@@ -2,55 +2,28 @@
 // shows, and clears it to give the game's own text back. One hook on the game's text lookup (text_lookup): for a
 // label set here it returns an entry of ours, which hands the game our text the way the game's own entries do
 // (slot 1 writes the text pointer to the record's +0x18; seen in game with the pause rows). The game keeps the text
-// pointer while the label shows, so each label has two fixed buffers and a set writes the one not shown: nothing is
-// moved or freed while the game may read it. textLabelGet reads through the game's own reader (text_of_label), so it
-// gives what the game would show, ours or its own.
+// pointer while the label shows, so nothing is moved or freed while the game may read it: the table is in src/labeltable.h.
+// ViceHook.ini [text] labels=0 keeps every label off, ViceHook's own too: the hook isn't put in then. textLabelGet reads
+// through the game's own reader (text_of_label), so it gives what the game would show, ours or its own.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
+#include "labeltable.h"
 
 #include <MinHook.h>
 #include <intrin.h>
 
 #include <atomic>
-#include <cstring>
 #include <mutex>
 
 namespace {
 
-constexpr int kLabels = 256;
-constexpr size_t kTextMax = 512;                       // bytes with the NUL, UTF-8
 constexpr uint64_t kAnyTable = 0xFFFFFFFEA5B67FD4ull;  // the text table id the game takes as "any", for its found
 constexpr uint64_t kAskAny = 0xFFFFFFFF00000000ull;    // what the game passes to ask any table (its exists check)
 
-struct TextEntry {
-    const void* const* vtable;
-    std::atomic<const char*> text;
-};
-bool entryNo(const TextEntry*, int, void*) { return false; }
-bool entryGet(const TextEntry* self, int, void* record) {
-    *reinterpret_cast<const char**>(static_cast<uint8_t*>(record) + 0x18) = self->text.load();
-    return true;
-}
-const void* const kEntryVtable[16] = {
-    reinterpret_cast<const void*>(&entryNo), reinterpret_cast<const void*>(&entryGet), reinterpret_cast<const void*>(&entryNo),
-    reinterpret_cast<const void*>(&entryNo), reinterpret_cast<const void*>(&entryNo), reinterpret_cast<const void*>(&entryNo),
-    reinterpret_cast<const void*>(&entryNo), reinterpret_cast<const void*>(&entryNo), reinterpret_cast<const void*>(&entryNo),
-    reinterpret_cast<const void*>(&entryNo), reinterpret_cast<const void*>(&entryNo), reinterpret_cast<const void*>(&entryNo),
-    reinterpret_cast<const void*>(&entryNo), reinterpret_cast<const void*>(&entryNo), reinterpret_cast<const void*>(&entryNo),
-    reinterpret_cast<const void*>(&entryNo)};
-
-struct Label {
-    std::atomic<uint32_t> hash{0};  // 0: free
-    HMODULE owner = nullptr;        // null: ViceHook's own (the pause rows)
-    TextEntry entry{kEntryVtable, nullptr};
-    char text[2][kTextMax] = {};
-    int shown = 0;
-    std::atomic<uint32_t> asked{0};  // the game's lookups of it
-};
-Label g_labels[kLabels];
-std::atomic<int> g_used{0};
-std::mutex g_lock;
+LabelTable g_labels;
+std::atomic<bool> g_saidFull{false};  // the full table is said once until the plugins reload
+IniSwitch g_switch(L"text", L"labels", "text labels: off ([text] labels=0 in ViceHook.ini): no plugin's text, and none for ViceHook's own pause rows and radio names");
 
 using LookupFn = void* (*)(uint64_t*, uint32_t, uint8_t, uint64_t*);
 using TextOfFn = const char* (*)(uint64_t*, uint32_t, uint8_t);
@@ -59,20 +32,13 @@ std::atomic<bool> g_hooked{false};
 ULONGLONG g_hookTried;
 std::mutex g_hookLock;
 
-Label* find(uint32_t hash) {
-    for (Label& l : g_labels)
-        if (l.hash.load(std::memory_order_acquire) == hash) return &l;
-    return nullptr;
-}
-
 void* hkLookup(uint64_t* table, uint32_t hash, uint8_t exact, uint64_t* found) {
-    if (hash && g_used.load(std::memory_order_relaxed)) {
-        if (Label* l = find(hash)) {
-            if (l->asked++ == 0) vhLog("text labels: the game asked for label %08X", hash);
-            if (table) *table = kAnyTable;
-            if (found) *found = kAnyTable;
-            return &l->entry;
-        }
+    uint32_t asked = 0;
+    if (TextEntry* e = g_labels.find(hash, &asked)) {
+        if (asked == 1) vhLog("text labels: the game asked for label %08X", hash);
+        if (table) *table = kAnyTable;
+        if (found) *found = kAnyTable;
+        return e;
     }
     return g_lookup(table, hash, exact, found);
 }
@@ -99,61 +65,33 @@ bool ensureHook() {
 
 }  // namespace
 
-bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text) {
-    if (!hash || !text) return false;
-    const size_t n = strlen(text);
-    if (n >= kTextMax || !ensureHook()) return false;
-    std::lock_guard<std::mutex> lock(g_lock);
-    Label* l = find(hash);
-    if (!l) {
-        for (Label& f : g_labels)
-            if (!f.hash.load()) {
-                l = &f;
-                break;
-            }
-        if (!l) return false;  // all 256 in use
-        l->owner = owner;
-        l->asked = 0;
-        memcpy(l->text[0], text, n + 1);
-        l->shown = 0;
-        l->entry.text = l->text[0];
-        l->hash.store(hash, std::memory_order_release);
-        g_used++;
-        return true;
-    }
-    // the game may be reading the shown buffer: write the other one, then show it
-    const int next = l->shown ^ 1;
-    memcpy(l->text[next], text, n + 1);
-    l->entry.text = l->text[next];
-    l->shown = next;
-    l->owner = owner;
-    return true;
+bool textLabelsOff() { return g_switch.off(); }
+
+bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text, bool own) {
+    if (!hash || !text || strlen(text) >= kTextMax || textLabelsOff() || !ensureHook()) return false;
+    const LabelTable::Result got = g_labels.set(owner, own, hash, text);
+    if (got == LabelTable::kFull && !g_saidFull.exchange(true))
+        vhLog("text labels: full, label %08X was refused (%d labels, %d of them kept for ViceHook's own)", hash, kLabels, kLabelsKept);
+    return got == LabelTable::kSet;
 }
 
-void textLabelClearFor(uint32_t hash) {
-    std::lock_guard<std::mutex> lock(g_lock);
-    if (Label* l = find(hash)) {
-        l->hash.store(0, std::memory_order_release);  // the entry's text stays as it was for a reader still holding it
-        g_used--;
-    }
+void textLabelClearFor(uint32_t hash) { g_labels.clear(hash); }
+
+void textLabelsDrop(HMODULE module) { g_labels.dropOwner(module); }
+
+// The switch was read again: a hook that is in stays in, so with labels=0 the table is emptied.
+void textLabelsReload() {
+    g_saidFull = false;
+    if (textLabelsOff()) g_labels.dropAll();
 }
 
-void textLabelsDrop(HMODULE module) {
-    std::lock_guard<std::mutex> lock(g_lock);
-    for (Label& l : g_labels)
-        if (l.hash.load() && l.owner == module) l.hash.store(0, std::memory_order_release), g_used--;
-}
-
-uint32_t textLabelAsked(uint32_t hash) {
-    Label* l = find(hash);
-    return l ? l->asked.load() : 0;
-}
+uint32_t textLabelAsked(uint32_t hash) { return g_labels.asked(hash); }
 
 VH_API BOOL textLabelSet(uint32_t label, const char* text) {
     HMODULE owner = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        reinterpret_cast<LPCWSTR>(_ReturnAddress()), &owner);
-    return textLabelSetFor(owner, label, text) ? TRUE : FALSE;
+    return textLabelSetFor(owner, label, text, false) ? TRUE : FALSE;
 }
 
 VH_API void textLabelClear(uint32_t label) { textLabelClearFor(label); }
