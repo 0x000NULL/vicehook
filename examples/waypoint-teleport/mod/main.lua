@@ -4,6 +4,7 @@ local GROUND_Z = 0x9CE61954D5D63565  -- MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COO
 local HIGH = 300.0                   -- m: where you wait for the ground
 local WAIT_MS = 5000                 -- the longest wait for the ground to load
 local busy = false
+local undo                           -- set while you hang in the air: lets you go and puts you back
 
 local function put(e, p) vh.native("ENTITY::SET_ENTITY_COORDS", e, p, false, false, false, false, -1.0) end
 
@@ -22,24 +23,38 @@ local function go()
   local from = vh.native("ENTITY::GET_ENTITY_COORDS", mover, true)
   busy = true
   vh.after(0, function()
-    vh.native("ENTITY::FREEZE_ENTITY_POSITION", mover, true)
-    put(mover, {x = to.x, y = to.y, z = HIGH})
-    local waited = 0
-    while not vh.native("ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY", mover) and waited < WAIT_MS do
-      vh.wait(100)
-      waited = waited + 100
+    local function letGo()
+      undo = nil
+      vh.native("ENTITY::FREEZE_ENTITY_POSITION", mover, false)
     end
-    local z = groundZ(to.x, to.y)
-    if z then
+    undo = function()
+      letGo()
+      put(mover, from)
+    end
+    local ok, z = pcall(function()
+      vh.native("ENTITY::FREEZE_ENTITY_POSITION", mover, true)
+      put(mover, {x = to.x, y = to.y, z = HIGH})
+      local waited = 0
+      while not vh.native("ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY", mover) and waited < WAIT_MS do
+        vh.wait(100)
+        waited = waited + 100
+      end
+      return groundZ(to.x, to.y)
+    end)
+    busy = false
+    if not undo then return end  -- a reload put you back meanwhile
+    if ok and z then
+      letGo()
       put(mover, {x = to.x, y = to.y, z = z + 1.0})
     else
-      put(mover, from)
-      vh.notify("No ground found there, so you're back where you were")
+      undo()
+      if not ok then vh.log(z) end
+      vh.notify(ok and "No ground found there, so you're back where you were" or "That didn't work, see ViceHook.log")
     end
-    vh.native("ENTITY::FREEZE_ENTITY_POSITION", mover, false)
-    busy = false
   end)
 end
+
+vh.on_unload(function() if undo then undo() end end)
 
 vh.page("Waypoint teleport"):action("Go to the waypoint", go)
 vh.hotkey("PAGEUP", go)
