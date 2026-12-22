@@ -96,6 +96,8 @@ struct SaveSignals {
 };
 std::vector<std::string> saveSignalFind(SaveSignals* out);  // a reason for each part that is left out
 std::vector<std::string> saveSignalInstall();               // the same, with the hooks in
+std::string saveNotReadLine(const std::string& why);        // the log's line for each of those
+std::string saveNativesLine(int on);                        // and for how many of the 4 natives are watched
 SaveFn saveLogOriginalForTest(SaveHook which, SaveFn original);  // set before any thread calls the hook; gives the old one
 uint64_t saveLogCallForTest(SaveHook which, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
 void saveLogOnForTest(bool on);  // as if the hooks were in, for the native watches

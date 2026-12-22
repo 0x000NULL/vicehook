@@ -2953,7 +2953,11 @@ void saveHookTests() {
     expect(has(saveLogDrainForTest(), "rule: a refused read"), "save log: a refused story save changes nothing");
     for (int i = 0; i < 700; i++) saveLogCallForTest(kSaveMemoryFlag, 0, 1, 0, 0);
     lines = saveLogDrainForTest();
-    expect(lines.size() == 513 && has(lines, "188 lines were dropped"), "save log: a full log drops lines and counts them, it never waits");
+    expect(lines.size() == 513 && has(lines, "savelog SETUP: 188 lines were dropped"),
+           "save log: a full log drops lines and counts them, it never waits, and the run is SETUP");
+    expect(saveNotReadLine("x") == "savelog SETUP: not read, x" && saveNativesLine(3).rfind("savelog SETUP: 3 of 4", 0) == 0 &&
+               saveNativesLine(4).rfind("savelog: 4 of 4", 0) == 0,
+           "save log: a signal that can't be read or a native that isn't watched is SETUP");
     // The rule at the hooks, from several threads at once: every line comes out whole
     std::vector<std::thread> threads;
     for (int t = 0; t < 4; t++)
@@ -3090,8 +3094,9 @@ void saveFolderLineTests() {
     const std::vector<SaveHome> homes{{own, L"test", true}, {other, L"another layer", false}};
     std::vector<uint8_t> first = fakeBlob(5000, 41), second = fakeBlob(5000, 42), object(0x800);
     std::error_code e;
+    std::wstring slot = L"SARC0015";
     const auto put = [&](const std::wstring& home, const std::vector<uint8_t>* blob) {  // null: no save there
-        const std::wstring title = home + L"\\7952987A\\saves\\1\\title", dir = title + L"\\SARC0015~0123456789abcdef\\v1";
+        const std::wstring title = home + L"\\7952987A\\saves\\1\\title", dir = title + L"\\" + slot + L"~0123456789abcdef\\v1";
         fs::remove_all(title, e);
         if (!blob) return;
         fs::create_directories(dir, e);
@@ -3155,6 +3160,20 @@ void saveFolderLineTests() {
         saveLogOriginalForTest(kSaveWrite, &fakeSaveFn);
     });
     expect(hasLine(lines, "savelog SETUP:") && !hasLine(lines, "written again"), "save folder line: a write the game didn't hand over is no newer save");
+    // The player's and the settings' saves are counted too, each by itself
+    const auto named = [&](const char* n) { slot.assign(n, n + strlen(n)), memcpy(object.data() + 0x3D8, n, strlen(n) + 1); };
+    for (const char* n : {"Player", "SettingsProfileSettings"}) {
+        named(n);
+        put(own, &first);
+        write(first);
+        lines = look(again);
+        expect(hasLine(lines, "the slot was written again since") && !hasLine(lines, "SETUP"),
+               "save folder line: a player or settings save that a newer one replaced is not SETUP");
+        put(own, nullptr);
+        write(first);
+        lines = look([&] { named(n[0] == 'P' ? "SettingsProfileSettings" : "Player"), write(second), named(n); });
+        expect(hasLine(lines, "savelog SETUP:"), "save folder line: a write to the other one of them doesn't hide a missing save");
+    }
     fs::remove_all(own, e), fs::remove_all(other, e);
 }
 
