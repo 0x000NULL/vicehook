@@ -952,8 +952,12 @@ bool elected(int64_t frame, int64_t thread) {
     return g_chosen == thread;
 }
 
+std::atomic<bool> g_loadedOnce{false};  // the first loadPlugins() has returned: until then g_plugins is the load thread's
 std::atomic<bool> g_reload{false};
 void reloadPlugins();
+void reloadAsked() {
+    if (g_loadedOnce && g_reload.exchange(false)) reloadPlugins();
+}
 
 // The game thread's share, timed with perf_log: keys and pads, the plugins' scripts, and ViceHook's end of the frame
 // (notifications, publishing the draw list). Logged every 10 s.
@@ -1071,7 +1075,7 @@ void onTick() {
     entityOwnersTick();
     const double t1 = perf ? perfMs() : 0;
     runScripts();
-    if (g_reload.exchange(false)) reloadPlugins();
+    reloadAsked();
     const double t2 = perf ? perfMs() : 0;
     traceTick();
     flowTick();
@@ -1349,6 +1353,7 @@ size_t loadPlugins() {
         ~Publish() {
             std::lock_guard<std::mutex> lock(g_pluginListLock);
             g_pluginList.swap(list);
+            g_loadedOnce = true;
         }
     } publish{list};
     WIN32_FIND_DATAW fd;
@@ -1942,25 +1947,33 @@ VH_API void* getGameBase() { return g_base; }
 // switched off: its scripts end, and its key handlers, event subscriptions, menu pages and hooks go. The DLL stays
 // loaded until the next reload. getPluginInfo then reports VH_PLUGIN_SWITCHED_OFF for it.
 std::mutex g_laterLock;
-std::vector<HMODULE> g_faultedLater;  // watchers' faults, from the game's worker threads
-void pluginFaultLater(HMODULE module) {
+struct LaterFault {
+    HMODULE module;
+    std::string what;
+};
+std::vector<LaterFault> g_faultedLater;  // watchers' faults, from the game's worker threads, and those during the first load
+void faultLater(HMODULE module, const char* what) {
     std::lock_guard<std::mutex> lock(g_laterLock);
-    if (g_faultedLater.size() < 64) g_faultedLater.push_back(module);
+    if (g_faultedLater.size() < 64) g_faultedLater.push_back({module, what});
 }
+void pluginFaultLater(HMODULE module) { faultLater(module, "a native watcher"); }
 void pluginFaultsDrain() {
-    std::vector<HMODULE> m;
+    if (!g_loadedOnce) return;
+    std::vector<LaterFault> m;
     {
         std::lock_guard<std::mutex> lock(g_laterLock);
         m.swap(g_faultedLater);
     }
-    for (HMODULE h : m) pluginFault(h, "a native watcher");
+    for (const LaterFault& f : m) pluginFault(f.module, f.what.c_str());
 }
 
 void pluginTime(HMODULE module, double ms) {
+    if (!g_loadedOnce) return;
     for (auto& p : g_plugins)
         if (p.module == module) return void(p.frameMs += ms);
 }
 void keyTime(KeyboardHandler h, double ms) {
+    if (!g_loadedOnce) return;
     auto a = reinterpret_cast<uintptr_t>(h);
     for (auto& p : g_plugins)
         if (a >= p.lo && a < p.hi) return void(p.frameMs += ms);
@@ -1968,6 +1981,7 @@ void keyTime(KeyboardHandler h, double ms) {
 
 // The end of a tick: each plugin's time in it goes into its average; one over 5 ms a tick is named once.
 void pluginTimesTick() {
+    if (!g_loadedOnce) return;
     const ULONGLONG now = GetTickCount64();
     std::lock_guard<std::mutex> lock(g_pluginListLock);
     for (auto& p : g_plugins) {
@@ -2026,6 +2040,7 @@ std::string pluginTimesText() {  // the console's perf
 }
 
 void pluginFault(HMODULE module, const char* what) {
+    if (!g_loadedOnce) return faultLater(module, what);
     for (auto& p : g_plugins) {
         if (p.module != module || p.off) continue;
         if (++p.faults < 3) {
