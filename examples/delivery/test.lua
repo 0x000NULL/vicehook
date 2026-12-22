@@ -177,5 +177,14 @@ log = {}
 fake.reload()
 check("a reload with no mission calls nothing", said() == "")
 
+mission = lib()
+ok, why = nil, nil
+mission.start{mission.step("a", never, {stop = function()
+  ok, why = pcall(mission.start, {mission.reach("b", {x = 5, y = 0, z = 0}), mission.step("c", never, hooks("c"))})
+end})}
+fake.reload()
+check("a reload: the step's stop() can't start another mission", ok == false and why:find("the mod is closing", 1, true)
+  and markers() == 0)
+
 print(string.format("%s: %d passed, %d failed", failed == 0 and "PASS" or "FAIL", passed, failed))
 os.exit(failed == 0 and 0 or 1)

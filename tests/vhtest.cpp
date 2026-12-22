@@ -7136,9 +7136,17 @@ void selftestItemInfo() {
     check("B54: the last item is taken out, the table is the game's again", itemInfoRemove(kInfoKeyB) && !itemInfoHas(kInfoKeyB) && itemInfoHas(clone), "");
     check("B54: one is added again and left for the reload", itemInfoAdd(kInfoKeyA, clone) && itemInfoHas(kInfoKeyA), "");
 }
-// part "mission": B71, examples/delivery as it ships, under ViceLua. F15 (through the run script) starts it. Standing still must leave it on
-// step 1. Then the player is put at the parcel, waits the 3 s and is put at the drop. The mission is read in the mod's own state
-// (vicehook.lua.run), where its on_done and on_fail are wrapped so the end is known. Then F15 starts it again and stops it.
+// part "mission": B71, examples/delivery as it ships, under ViceLua. The player is taken outdoors to a place with ground 15 m and 40 m
+// ahead. F15 (through the run script) starts the mission. Standing still must leave it on step 1. Then the player is put at the parcel,
+// waits the 3 s and is put at the drop. The mission is read in the mod's own state (vicehook.lua.run), where its on_done and on_fail and
+// vh.marker_add are wrapped, so the end and each marker's id are known. GET_BLIP_COORDS says whether a marker is there (0, 0, 0: no). Then
+// F15 starts it again and stops it. What the mission code can't help (F15 never came, a fall, a push, a death) is SETUP, not FAIL.
+int spriteOutdoors();
+int g_missionKeys;  // F15 presses that reached this plugin, so a key the pipe lost is known
+bool g_missionDied;
+void missionKeys(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
+    if (vk == VK_F15 && !isUpNow) g_missionKeys++;
+}
 std::string missionLua(const char* code) {  // CODE in the delivery mod: its first value, or "error: ..."
     static int id = 71000;
     char b[1400];
@@ -7170,17 +7178,104 @@ bool missionWait(const char* step, int ms, std::string* last) {
         if (GetTickCount64() >= end) return false;
     }
 }
-void selftestMission() {
-    char d[500];
-    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("mission SETUP", "no ViceLua.asi: nothing was tested");
-    if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES)
-        return stInfo("mission SETUP", "no run script to press F15: nothing was tested");
-    eventSubscribe(g_module, "vicehook.lua.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
-    std::string s = missionStep();
-    if (s != "none") return stInfo("mission SETUP", ("the delivery mod should be loaded with no mission: " + s).c_str());
+// The player died: nothing after that says anything about the steps.
+bool missionDead(const char* when) {
+    if (!g_missionDied && !ENTITY::IS_ENTITY_DEAD(me())) return false;
+    stInfo("mission SETUP", (std::string("the player died ") + when + ": the steps from here on were not tested").c_str());
+    return true;
+}
+// Presses F15 and waits for step WANT: 1 it came, 0 the mod had the key and it didn't, -1 SETUP (logged).
+int missionF15(const char* which, const char* want, std::string* s) {
+    const int before = g_missionKeys;
+    if (!press("F15")) return stInfo("mission SETUP", (std::string("the run script did not send the ") + which + " F15").c_str()), -1;
+    if (missionWait(want, 5000, s)) return 1;
+    if (missionLost(*s) || missionDead(("at the " + std::string(which) + " F15").c_str())) return -1;
+    if (g_missionKeys == before)  // the run script answers even when its pipe failed
+        return stInfo("mission SETUP", (std::string("the ") + which + " F15 did not reach the plugins, the run script's pipe may have failed").c_str()), -1;
+    return 0;
+}
+// Puts the player at TO and waits for step WANT: 1 it came, 0 it didn't though the player stood there, -1 SETUP (logged).
+int missionPlace(const char* what, Vector3 to, const char* want, int ms, std::string* s) {
     const Ped p = me();
-    // The game can still move the player early in a run: wait until he has stood still for 10 s
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, to, FALSE, FALSE, FALSE, 0.f);
+    ULONGLONG inside = 0, last = GetTickCount64();
+    bool was = false;
+    Vector3 at{};
+    for (const ULONGLONG end = last + ms; GetTickCount64() < end;) {
+        WAIT(0);
+        at = ENTITY::GET_ENTITY_COORDS(p, TRUE);
+        const bool in = drive::flat(at, to) <= 2.9f && fabsf(at.z - to.z) <= 5.f;  // well within the step's 3 m and 10 m
+        const ULONGLONG t = GetTickCount64();
+        if (in && was) inside += t - last;
+        was = in, last = t;
+        if ((*s = missionStep()) == want) return 1;
+        if (s->rfind("error: ", 0) == 0) break;
+    }
+    if (missionLost(*s) || missionDead((std::string("at the ") + what).c_str())) return -1;
+    if (s->rfind("error: ", 0) == 0 || inside >= 1000) return 0;
+    char d[300];
+    snprintf(d, sizeof(d), "the player stood at the %s for only %llu ms (put at %.1f %.1f %.1f, now at %.1f %.1f %.1f): it was not tested", what, inside,
+             to.x, to.y, to.z, at.x, at.y, at.z);
+    return stInfo("mission SETUP", d), -1;
+}
+// The ground under AT, looked for from 2 m above it, then from 8 m; false when there is none within 5 m of a standing player's feet.
+bool missionGround(Vector3 at, float* z) {
+    for (const float up : {2.f, 8.f}) {
+        bool hit = false;
+        probeDown(vec(at.x, at.y, at.z + up), up + 7.f, z, &hit);
+        if (hit && fabsf(*z - (at.z - 1.f)) <= 5.f) return true;
+    }
+    return false;
+}
+// The id vh.marker_add gave the mod last (0: none; -1: no answer, logged as SETUP), and whether the game has that marker.
+int missionMarker() {
+    const std::string id = missionLua("return tostring(MISSION_MARKER)");
+    return missionLost(id) ? -1 : atoi(id.c_str());
+}
+bool missionGone(int id) {
+    return waitUntil([&] { const Vector3 b = HUD::GET_BLIP_COORDS(id); return b.x == 0 && b.y == 0 && b.z == 0; }, 1000);
+}
+bool missionMarked(int id, Vector3 at, char* d, size_t cap) {
+    const bool there = id && waitUntil([&] { return drive::flat(HUD::GET_BLIP_COORDS(id), at) < 2.f; }, 1000);
+    const Vector3 b = HUD::GET_BLIP_COORDS(id);
+    snprintf(d, cap, "marker %d at %.1f %.1f %.1f, wanted %.1f %.1f", id, b.x, b.y, b.z, at.x, at.y);
+    return there;
+}
+void missionRun() {
+    char d[500];
+    std::string s;
+    // Which library: the mod's folder wins over scripts\lib, and that over the built-in one, as in vhRequire
+    auto isFile = [](const wchar_t* f) { return GetFileAttributesW(besideMe(f).c_str()) != INVALID_FILE_ATTRIBUTES; };
+    const std::string from = missionLua("return tostring(select(2, pcall(require('mission').step, 'x', print, 5)))");  // its error names the file
+    if (missionLost(from)) return;
+    const char* lib = isFile(L"scripts\\delivery\\mission.lua") ? "scripts\\delivery\\mission.lua"
+                      : isFile(L"scripts\\lib\\mission.lua")    ? "scripts\\lib\\mission.lua"
+                      : from.rfind("lib/mission.lua:", 0) == 0  ? "built-in" : "unknown";
+    stInfo("mission library", (std::string(lib) + ", " + from).c_str());
+    if (strcmp(lib, "built-in")) return stInfo("mission SETUP", "the mod did not load the built-in mission library: nothing was tested");
+    const std::string watch = missionLua("MISSION_ADD = vh.marker_add vh.marker_add = function(...) MISSION_MARKER = MISSION_ADD(...) return MISSION_MARKER end return 'ok'");
+    if (watch != "ok") return stInfo("mission SETUP", ("could not watch the mod's markers: " + watch).c_str());
+    const Ped p = me();
+    const int moves = spriteOutdoors();  // the save starts on the penthouse stool, with no floor 15 m ahead
     Vector3 at = ENTITY::GET_ENTITY_COORDS(p, TRUE);
+    snprintf(d, sizeof(d), "%d moves, at %.1f %.1f %.1f", moves, at.x, at.y, at.z);
+    stInfo("mission: outdoors", d);
+    if (drive::flat(at, kRoad) > 50.f) return stInfo("mission SETUP", "the player did not get outdoors: nothing was tested");
+    auto ahead = [&](float m) { return ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, m, 0)); };
+    float best = 1e9f, facing = 0, z1 = 0, z2 = 0;
+    for (int i = 0; i < 8; i++) {  // the way with the most level ground
+        ENTITY::SET_ENTITY_HEADING(p, i * 45.f);
+        pump(300);
+        at = ENTITY::GET_ENTITY_COORDS(p, TRUE);
+        if (!missionGround(ahead(15), &z1) || !missionGround(ahead(40), &z2)) continue;
+        const float off = std::max(fabsf(z1 - (at.z - 1.f)), fabsf(z2 - (at.z - 1.f)));
+        if (off < best) best = off, facing = i * 45.f;
+    }
+    if (best > 1e8f) return stInfo("mission SETUP", "no ground 15 m and 40 m ahead in any of 8 directions: nothing was tested");
+    ENTITY::SET_ENTITY_HEADING(p, facing);
+    pump(500);
+    // The game can still move the player early in a run: wait until he has stood still for 10 s
+    at = ENTITY::GET_ENTITY_COORDS(p, TRUE);
     auto metres = [&](Vector3 a) {
         const Vector3 c = ENTITY::GET_ENTITY_COORDS(p, TRUE);
         return sqrtf((c.x - a.x) * (c.x - a.x) + (c.y - a.y) * (c.y - a.y) + (c.z - a.z) * (c.z - a.z));
@@ -7191,54 +7286,94 @@ void selftestMission() {
         if (metres(at) < 0.3f) still++;
         else still = 0, at = ENTITY::GET_ENTITY_COORDS(p, TRUE);
     }
+    if (missionDead("before the start")) return;
     if (still < 20) return stInfo("mission SETUP", "the player did not stand still for 10 s in 2 minutes: nothing was tested");
-    const Vector3 parcel = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, 15, 0)),
-                  drop = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, 40, 0));
-    if (!press("F15")) return stInfo("mission SETUP", "the run script did not send F15: nothing was tested");
-    const bool on = missionWait("1", 5000, &s);
-    if (missionLost(s)) return;
-    check("mission: F15 starts the delivery on step 1", on, ("step " + s).c_str());
+    Vector3 parcel = ahead(15), drop = ahead(40);
+    if (!missionGround(parcel, &z1) || !missionGround(drop, &z2))
+        return stInfo("mission SETUP", "no ground at the parcel or the drop: nothing was tested");
+    snprintf(d, sizeof(d), "heading %.0f, player at %.1f %.1f %.1f, parcel %.1f %.1f ground %.1f, drop %.1f %.1f ground %.1f", facing, at.x, at.y, at.z,
+             parcel.x, parcel.y, z1, drop.x, drop.y, z2);
+    stInfo("mission: places", d);
+    const int on = missionF15("first", "1", &s);
+    if (on < 0) return;
+    check("mission: F15 starts the delivery on step 1", on > 0, ("step " + s).c_str());
     if (!on) return;
+    if (drive::flat(ahead(15), parcel) > 1.f || drive::flat(ahead(40), drop) > 1.f)  // the mod took its places at the press
+        return stInfo("mission SETUP", "the player moved or turned at the first F15: the steps were not tested");
+    parcel.z = z1 + 1.f, drop.z = z2 + 1.f;  // on the ground there
     const std::string wrapped = missionLua(
         "local m = require('mission').current() local d, f = m.on_done, m.on_fail MISSION_END = 'open' "
         "m.on_done = function() MISSION_END = 'done' d() end m.on_fail = function(w) MISSION_END = 'failed: ' .. w f(w) end return 'ok'");
     if (wrapped != "ok") return stInfo("mission SETUP", ("could not watch the mission's end: " + wrapped).c_str());
+    const int m1 = missionMarker();
+    if (m1 < 0) return;
+    const bool marked1 = missionMarked(m1, parcel, d, sizeof(d));
+    check("mission: the parcel's marker is on the map in step 1", marked1, d);
     shot("mission-step1", "overlay");
     pump(3000);
     s = missionStep();
-    if (missionLost(s)) return;
+    if (missionLost(s) || missionDead("during the control")) return;
     const float moved = metres(at);
-    if (moved > 5.f) {
-        missionLua("require('mission').current():stop() return 'ok'");
-        return stInfo("mission SETUP", "the game moved the player during the control: the steps were not tested");
-    }
+    if (moved > 5.f) return stInfo("mission SETUP", "the game moved the player during the control: the steps were not tested");
     snprintf(d, sizeof(d), "step %s, %.1f m from the start", s.c_str(), moved);
     check("mission: standing still leaves it on step 1 (the control)", s == "1", d);
-    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, parcel, FALSE, FALSE, FALSE, 0.f);
-    const bool two = missionWait("2", 2500, &s);
-    if (missionLost(s)) return;
+    if (s != "1") return;
+    const int two = missionPlace("parcel", parcel, "2", 5000, &s);
+    if (two < 0) return;
     snprintf(d, sizeof(d), "step %s, %.1f m from the parcel", s.c_str(), metres(parcel));
-    check("mission: at the parcel it goes on to the wait", two, d);
+    check("mission: at the parcel it goes on to the wait", two > 0, d);
+    if (!two) return;
     const ULONGLONG t = GetTickCount64();
+    const bool gone1 = marked1 && missionGone(m1);
+    check("mission: the parcel's marker is gone in step 2", gone1, marked1 ? "" : "it was never there");
     const bool three = missionWait("3", 15000, &s);
-    if (missionLost(s)) return;
-    snprintf(d, sizeof(d), "step %s after %llu ms", s.c_str(), GetTickCount64() - t);
-    check("mission: after the wait it goes on to the drop", three && GetTickCount64() - t >= 2000, d);
+    const ULONGLONG took = GetTickCount64() - t;
+    if (missionLost(s) || missionDead("during the wait")) return;
+    snprintf(d, sizeof(d), "step %s after %llu ms", s.c_str(), took);
+    check("mission: after the wait it goes on to the drop", three && took >= 2000, d);
+    if (!three) return;
+    const int m3 = missionMarker();
+    if (m3 < 0) return;
+    const bool marked3 = missionMarked(m3, drop, d, sizeof(d));
+    check("mission: the drop's marker is on the map in step 3", marked3, d);
     shot("mission-step3", "overlay");
-    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, drop, FALSE, FALSE, FALSE, 0.f);
-    const bool over = missionWait("none", 5000, &s);
+    const int over = missionPlace("drop", drop, "none", 5000, &s);
+    if (over < 0) return;
     const std::string how = missionLua("return MISSION_END");
-    if (missionLost(s) || missionLost(how)) return;
+    if (missionLost(how) || (how != "done" && missionDead("at the drop"))) return;
     snprintf(d, sizeof(d), "step %s, %.1f m from the drop, end: %s", s.c_str(), metres(drop), how.c_str());
-    check("mission: at the drop it ends as done", over && how == "done", d);
-    if (!press("F15")) return stInfo("mission SETUP", "the run script did not send the second F15: the stop was not tested");
-    const bool again = missionWait("1", 5000, &s);
-    if (missionLost(s)) return;
-    const std::string first = s;
-    const bool sent = press("F15");
-    const bool stopped = missionWait("none", 5000, &s);
-    if (missionLost(s)) return;
-    check("mission: F15 starts it again and F15 stops it", again && sent && stopped, ("step " + first + ", then " + s).c_str());
+    check("mission: at the drop it ends as done", over > 0 && how == "done", d);
+    if (!over) return;
+    const bool gone3 = marked3 && missionGone(m3);
+    check("mission: the drop's marker is gone after the end", gone3, marked3 ? "" : "it was never there");
+    const int again = missionF15("second", "1", &s);
+    if (again < 0) return;
+    check("mission: F15 starts it again", again > 0, ("step " + s).c_str());
+    if (!again) return;
+    const int m4 = missionMarker();
+    if (m4 < 0) return;
+    const bool marked4 = m4 && !missionGone(m4);
+    const int stopped = missionF15("third", "none", &s);
+    if (stopped < 0) return;
+    check("mission: F15 stops it", stopped > 0, ("step " + s).c_str());
+    const bool gone4 = marked4 && missionGone(m4);
+    check("mission: the stopped mission's marker is gone", gone4, marked4 ? "" : "it was never there");
+}
+void selftestMission() {
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("mission SETUP", "no ViceLua.asi: nothing was tested");
+    if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return stInfo("mission SETUP", "no run script to press F15: nothing was tested");
+    eventSubscribe(g_module, "vicehook.lua.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    const std::string s = missionStep();
+    if (s != "none") return stInfo("mission SETUP", ("the delivery mod should be loaded with no mission: " + s).c_str());
+    g_missionDied = false;
+    const int died = eventSubscribe(g_module, "player_died", [](const char*, const char*, void*) { g_missionDied = true; }, nullptr);
+    keyboardHandlerRegister(missionKeys);
+    missionRun();
+    keyboardHandlerUnregister(missionKeys);
+    eventUnsubscribe(died);
+    // The mod as it was, whatever ended the part
+    missionLua("if MISSION_ADD then vh.marker_add = MISSION_ADD end local m = require('mission').current() if m then m:stop() end return 'ok'");
 }
 // part "iteminfolua": the same from a Lua mod under ViceLua (scripts\\vh-fields). The mod leaves one item added; the reload that follows must give it back
 // (part "iteminfoafter", with the key the Lua mod used).

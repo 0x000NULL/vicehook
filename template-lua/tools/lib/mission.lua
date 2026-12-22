@@ -9,6 +9,7 @@
 --   }
 local mission = {}
 local current  -- the running mission, or nil
+local closing  -- true once the mod unloads
 
 -- A step: done() is asked every frame, and true moves on. opts: start(), stop() and limit (ms of game time).
 function mission.step(text, done, opts)
@@ -92,6 +93,7 @@ function Mission:fail(why) return finish(self, self.on_fail, why or "failed") en
 
 -- Starts the mission: spec is the steps in order, with title, on_done() and on_fail(why). One already running stops.
 function mission.start(spec)
+  assert(not closing, "mission.start: the mod is closing, so no mission can start")
   assert(type(spec) == "table" and #spec > 0, "mission.start: give at least one step")
   for i = 1, #spec do
     assert(type(spec[i]) == "table" and type(spec[i].done) == "function", "mission.start: step " .. i ..
@@ -130,8 +132,10 @@ vh.on("player_died", function()
   if current then current:fail("you died") end
 end)
 
--- The mod closes: the running step's stop() puts back what the step changed.
+-- The mod closes: the running step's stop() puts back what the step changed. It can't start another mission, whose own
+-- stop() would never be called.
 vh.on_unload(function()
+  closing = true
   if current then current:stop() end
 end)
 
