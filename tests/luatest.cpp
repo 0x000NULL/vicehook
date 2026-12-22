@@ -5009,6 +5009,38 @@ vh.notify("dict " .. tostring(vh.anim.exists("dict@a")) .. " " .. tostring(vh.an
               dg.noted("dict true true false false") && dg.asked == std::vector<uint64_t>{a, a, b}, dg.notes.empty() ? "" : dg.notes[0]);
     }
 
+    // vh.anim's blends: nan and infinity ask the game nothing
+    {
+        FakeGame bg;
+        bg.results[0x6471F11FF69D8A77ull] = {5, 6};  // PLAYER_PED_ID
+        bg.results[0xFF64BF35D8009017ull] = {1};     // HAS_ANIM_DICT_LOADED
+        CreateDirectoryW((g_root + L"\\blends").c_str(), nullptr);
+        put(L"blends\\b\\main.lua", R"(
+local ped = vh.native("PLAYER::PLAYER_PED_ID")
+local refused, why = 0
+for _, bad in ipairs({0/0, 1/0, -1/0, 1e300}) do
+  for _, name in ipairs({"blend_in", "blend_out"}) do
+    local ok, reason = vh.anim.play(ped, "dict@a", "clip", {[name] = bad})
+    if ok == false then refused, why = refused + 1, reason end
+  end
+  if vh.anim.stop(ped, "dict@a", "clip", bad) == false then refused = refused + 1 end
+end
+vh.notify("refused " .. refused .. " " .. tostring(why))
+)");
+        put(L"blends\\c\\main.lua", R"(
+local ped = vh.native("PLAYER::PLAYER_PED_ID")
+vh.notify("good " .. tostring(vh.anim.play(ped, "dict@a", "clip", {blend_in = 0.5, blend_out = 0})) .. " " ..
+  tostring(vh.anim.stop(ped, "dict@a", "clip", 2)))
+)");
+        lh::Host bh(bg);
+        bh.loadAll(g_root + L"\\blends");
+        auto count = [&](uint64_t id) { return std::count_if(bg.calls.begin(), bg.calls.end(), [id](const auto& c) { return c.first == id; }); };
+        // REQUEST_ANIM_DICT, CLEAR_PED_TASKS, PLAY_ENTITY_SCRIPTED_ANIM, STOP_ANIM_TASK: once each, for the good calls
+        check("anim: a blend that is nan or infinite is false and why, and the game isn't asked; a good one plays and stops",
+              bg.noted("refused 12 blend_in and blend_out need finite numbers") && bg.noted("good true true") && count(0xCDE06B4B579D5D52ull) == 1 &&
+                  count(0xE9500D321E10C3EDull) == 1 && count(0xB818030E885E113Aull) == 1 && count(0x2BF15FF56800C95Eull) == 1);
+    }
+
     // vh.hud.choices: up to 4 prompts on A, B, X and Y (hudPromptFor), the one pressed, and clear
     {
         struct ChoiceGame : HudGame {

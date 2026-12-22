@@ -45,6 +45,7 @@ const NativeInfo* nativeByName(const std::string& upper);
 const NativeInfo* nativeTable(size_t* count);
 void* nativeHandler(uint64_t id);  // the bound handler (hooks may sit in front of it), or null
 bool scriptCanWait();               // a script fiber runs on the tick thread (not an unload handler)
+bool finiteFor(const char* what, std::initializer_list<double> v);  // no NaN and no infinity in V; else false, and WHAT's log line once
 bool scriptCanCall();               // natives run here: the tick thread with a script current (fiber, unload handler, asScript)
 bool onScriptThread();              // the tick thread: a script fiber, a keyboard handler, ViceHook's own tick work
 HMODULE callbackModule();           // the plugin whose row function, or on the tick thread whose script or handler, runs now; null for none, or inside a native

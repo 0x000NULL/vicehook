@@ -74,7 +74,7 @@ Plugin* pluginOf(void* ctx) { return static_cast<Plugin*>(ctx); }
 vise_handle_t handle(uint32_t id) { return {id, 1}; }
 std::string text(vise_str_view_t v) { return v.data && v.len ? std::string(v.data, v.len) : std::string(); }
 uint32_t rgba(float r, float g, float b, float a) {
-    auto c = [](float f) { return static_cast<uint32_t>(std::clamp(f, 0.0f, 1.0f) * 255.0f + 0.5f); };
+    auto c = [](float f) { return f > 0 ? static_cast<uint32_t>(std::min(f, 1.0f) * 255.0f + 0.5f) : 0u; };  // a NaN is 0
     return c(r) << 24 | c(g) << 16 | c(b) << 8 | c(a);
 }
 bool callbackGone(std::vector<Callback>& list, uint32_t id) {

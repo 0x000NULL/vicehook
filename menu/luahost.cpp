@@ -4088,6 +4088,7 @@ int animPlay(lua_State* L) {
         if (lua_getfield(L, 4, "duration") != LUA_TNIL) ms = static_cast<int32_t>(luaL_checkinteger(L, -1));
         lua_pop(L, 3);
     }
+    if (!std::isfinite(in) || !std::isfinite(out)) return lua_pushboolean(L, 0), lua_pushstring(L, "blend_in and blend_out need finite numbers"), 2;
     callNative(L, "STREAMING::REQUEST_ANIM_DICT", {d});
     if (!dictLoaded(L, d)) return lua_pushboolean(L, 0), lua_pushstring(L, "loading"), 2;
     // The native reads this block from +8 (ViceMenu's playClip, from the native's handler): dictionary, clip, rate,
@@ -4108,6 +4109,7 @@ int animStop(lua_State* L) {  // with no dictionary: every task of the ped
     const Entity e = checkEntity(L, 1);
     if (lua_isnoneornil(L, 2)) return lua_pushboolean(L, callNative(L, "TASK::CLEAR_PED_TASKS", {e.a, e.b, 1, 0})), 1;
     float blend = static_cast<float>(luaL_optnumber(L, 4, 1));
+    if (!std::isfinite(blend)) return lua_pushboolean(L, 0), 1;
     uint64_t f = 0;
     memcpy(&f, &blend, 4);
     return lua_pushboolean(L, callNative(L, "TASK::STOP_ANIM_TASK", {e.a, e.b, animKey(L, 2), animKey(L, 3), f})), 1;

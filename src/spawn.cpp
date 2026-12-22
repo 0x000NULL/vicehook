@@ -333,7 +333,7 @@ uint64_t vhTypeRecord(uint32_t token) {
 
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
     const char* what = "spawnObject";
-    if (!out || !ready(what)) return FALSE;
+    if (!out || !finiteFor(what, {pos.x, pos.y, pos.z}) || !ready(what)) return FALSE;
     uint32_t token = tokenFor(kObjectTask);
     if (!token) return vhLog("%s: no object task type in this script program", what), FALSE;
     // the game's own calls: model, position, false, true, (unread), false, false, 0, cancel token, type token
@@ -346,7 +346,7 @@ VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
 
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
     const char* what = "spawnPed";
-    if (!out || !ready(what) || atScriptLimit(VH_WORLD_PEDS, what)) return FALSE;
+    if (!out || !finiteFor(what, {pos.x, pos.y, pos.z, heading}) || !ready(what) || atScriptLimit(VH_WORLD_PEDS, what)) return FALSE;
     uint32_t token = tokenFor(kPedTask);
     if (!token) return vhLog("%s: no ped task type in this script program", what), FALSE;
     // The game's own calls: model, position, heading, true, false, true, (unread), a per-call u64 (0 works),
@@ -367,7 +367,7 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
 
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) {
     const char* what = "spawnVehicle";
-    if (!out || !ready(what) || atScriptLimit(VH_WORLD_VEHICLES, what)) return FALSE;
+    if (!out || !finiteFor(what, {pos.x, pos.y, pos.z, heading}) || !ready(what) || atScriptLimit(VH_WORLD_VEHICLES, what)) return FALSE;
     uint32_t token = tokenFor(kVehicleTask);
     if (!token) return vhLog("%s: no vehicle task type in this script program", what), FALSE;
     // The 96-byte block as the game's own calls fill it: model at +0x00, -1 at +0x1C, position at +0x20,
@@ -517,6 +517,7 @@ VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32
 }
 
 VH_API BOOL timecycleSet(uint32_t modifier, float strength) {
+    if (!finiteFor("timecycleSet", {strength})) return FALSE;
     nativeInit(kTransitionTimecycle), nativePush64(modifier), nativePush64(f32(0.0f)), nativeCall();
     nativeInit(kTimecycleStrength), nativePush64(f32(strength)), nativeCall();
     if (!scriptCanWait()) return TRUE;  // can't see yet: the game takes it on in a frame or two
@@ -570,6 +571,7 @@ VH_API BOOL timecycleVarGet(uint32_t var, float* value) {
 }
 
 VH_API BOOL timecycleVarSet(uint32_t var, float value) {
+    if (!finiteFor("timecycleVarSet", {value})) return FALSE;
     if (std::string off = patternNeed({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH}); !off.empty()) return vhLog("timecycleVarSet: %s", off.c_str()), FALSE;
     if (tcPlace(var) < 0) return vhLog("timecycleVarSet: no time-cycle variable 0x%08X in this game", var), FALSE;
     std::lock_guard<std::mutex> lock(g_tcLock);
@@ -1881,7 +1883,7 @@ int markerAdd(const char* what, Vector3 pos, uint32_t style, Entity on) {
 
 // Off the script thread they return 0/FALSE: the natives would be refused, and g_markers is the script thread's.
 VH_API int mapMarkerAdd(Vector3 pos, uint32_t style) {
-    if (!scriptCanCall()) return 0;
+    if (!finiteFor("mapMarkerAdd", {pos.x, pos.y, pos.z}) || !scriptCanCall()) return 0;
     return markerAdd("mapMarkerAdd", pos, style, Entity{});
 }
 
@@ -1892,7 +1894,7 @@ VH_API int mapMarkerAddForEntity(Entity entity, uint32_t style) {
 }
 
 VH_API BOOL mapMarkerMove(int id, Vector3 pos) {
-    if (!scriptCanCall()) return FALSE;
+    if (!finiteFor("mapMarkerMove", {pos.x, pos.y, pos.z}) || !scriptCanCall()) return FALSE;
     auto it = markerFind(id);
     if (it == g_markers.end()) return FALSE;
     it->on = Entity{};  // it stays where the caller puts it

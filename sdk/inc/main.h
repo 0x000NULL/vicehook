@@ -635,8 +635,9 @@ VH_API int vehicleWheels(Ped vehicle, VhWheel* out, int cap);
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls
 // scriptWait. Model keys are the game's 64-bit keys (GET_ENTITY_MODEL in the console shows one), not 32-bit
-// hashes. FALSE when the game refused it or this game build is unknown; ViceHook.log says why. spawnPed shows the new
-// ped (SET_ENTITY_VISIBLE): the game creates it hidden.
+// hashes. FALSE when the game refused it or this game build is unknown; ViceHook.log says why. A position or a heading
+// that is NaN or infinite is FALSE too, and the game isn't asked. spawnPed shows the new ped (SET_ENTITY_VISIBLE): the
+// game creates it hidden.
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
@@ -646,7 +647,8 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
 // the pin; the four below were seen drawn on the map and the minimap (2026-12-15), and a style can make a marker
 // that is not drawn (BLIP_STYLE_ENEMY, BLIP_STYLE_PLAYER_VISIBLE did). mapMarkerMove (which ends following) and
 // mapMarkerRemove take only ids these two returned and say FALSE otherwise. A plugin reload removes every marker.
-// Called anywhere else, all five do nothing and return 0/FALSE.
+// Called anywhere else, all five do nothing and return 0/FALSE. So do mapMarkerAdd and mapMarkerMove for a position that
+// is NaN or infinite.
 // Since ViceHook 0.10.0 (GetProcAddress for older ones).
 #define VH_MARKER_WAYPOINT 0x85C4987Bu   // BLIP_STYLE_WAYPOINT: a green pin
 #define VH_MARKER_FRIENDLY 0xFAAB68A9u   // BLIP_STYLE_FRIENDLY: a small blue dot
@@ -976,7 +978,8 @@ VH_API BOOL settingsRowRemove(int id);
 // but we have not seen it play a ped.
 // animSceneState gives bit 0 loaded, bit 1 started and bit 2 playing, and STATE (may be null) the current state's hash; -1
 // for no such scene. animSceneSet and animSceneGet take a variable by hash and its KIND (VH_SCENE_BOOL, _INT, _FLOAT or
-// _HASH; a hash goes as a whole number). animSceneList gives every held scene's id (the count, as the other lists).
+// _HASH; a hash goes as a whole number). A NaN or an infinity in an origin or a value is refused (0 or FALSE).
+// animSceneList gives every held scene's id (the count, as the other lists).
 // Script thread only. Since 0.30.0 (GetProcAddress; getHookFeature says if this game build is supported).
 #define VH_SCENE_BOOL 1
 #define VH_SCENE_INT 2
@@ -1085,12 +1088,14 @@ VH_API BOOL pedBodySet(Ped ped, uint32_t id, float value);
 // The game's time-cycle modifier (the look of a place or an effect: joaat of its name, such as "EquipmentNightVision")
 // at STRENGTH (1 is full), over the weather, until timecycleClear. From a script fiber it waits until the game has taken
 // it on (a frame or two) and is FALSE when the game has no modifier of that name; off one it is TRUE at once.
+// A STRENGTH that is NaN or infinite is FALSE and changes nothing.
 VH_API BOOL timecycleSet(uint32_t modifier, float strength);
 VH_API void timecycleClear();
 // One time-cycle variable (joaat of its name, as in GTA V's timecycle files: "postfx_exposure", "light_dir_mult"):
 // timecycleVarGet reads this frame's value; timecycleVarSet holds a variable at VALUE every frame, over the weather and
 // the modifiers, until timecycleVarClear (0 clears them all) or a reload of the plugins. FALSE for a name this game
-// doesn't have, or a build where ViceHook can't find the time cycle (getHookFeature). Since 0.18.0.
+// doesn't have, a VALUE that is NaN or infinite, or a build where ViceHook can't find the time cycle (getHookFeature).
+// Since 0.18.0.
 VH_API BOOL timecycleVarGet(uint32_t var, float* value);
 VH_API BOOL timecycleVarSet(uint32_t var, float value);
 VH_API void timecycleVarClear(uint32_t var);
@@ -1534,6 +1539,7 @@ VH_API void* getGameImage(size_t* size);
 // and returns 1, or 0 with the reason when this build's code differs ("unavailable: ..."), or -1 for a name that isn't
 // a field. Any thread. gameFieldGet and gameFieldSet read and write it in entity E (a vehicle or a ped, as its name
 // says); FALSE when the field is unavailable or E isn't one. A write is the raw field: the game's own checks don't run.
+// gameFieldSet is FALSE for a NaN or an infinity, and writes nothing.
 // A field of the world ("weather.snow_level") belongs to no entity: E is ignored, give Entity{}.
 // Script thread (they call the game's lookups).
 VH_API void* gameFn(const char* name);

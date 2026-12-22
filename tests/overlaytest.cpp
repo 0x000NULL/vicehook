@@ -440,6 +440,27 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     });
     expect(refused.empty(), "bad input to drawPoly, drawLine, drawTextFont and drawImageAdd adds nothing (NaN, "
                             "infinity, past 1e6, and the rest)");
+    // The three oldest calls: a NaN in any place draws nothing, a good call and one past 1e6 are listed
+    const auto nans = listOf([&] {
+        for (int i = 0; i < 5; i++) {
+            float v[5] = {0, 0, 1, 1, 1};
+            v[i] = nan;
+            if (i < 4) drawRect(v[0], v[1], v[2], v[3], 0xFFFFFFFF);
+            if (i < 3) drawText("x", v[0], v[1], v[2], 0xFFFFFFFF, 0);
+            drawImage(0, v[0], v[1], v[2], v[3], v[4]);
+        }
+        drawImagePart(0, 0, 0, 1, 1, 0, 0, 1, 1, nan);
+        drawImageFrame(0, 0, 0, 0, 1, 1, nan);
+    });
+    const auto good = listOf([&] {
+        drawRect(0, 0, 2e6f, 1, 0xFFFFFFFF);
+        drawText("x", 0, 0, 1, 0xFFFFFFFF, 0);
+        for (float o : {0.5f, 7.f, INFINITY, -1.f, -INFINITY}) drawImage(0, 0, 0, 1, 1, o);  // the last two: not drawn
+        drawImagePart(0, 0, 0, 1, 1, 0, 0, 1, 1, 0.5f);
+        drawImageFrame(0, 0, 0, 0, 1, 1, 0.5f);
+    });
+    expect(nans.empty() && good.size() == 7 && good[2].rgba == 128 && good[3].rgba == 255 && good[4].rgba == 255 && good[5].rgba == 128 && good[6].rgba == 128,
+           "drawRect, drawText and the pictures with a NaN in any place add nothing; the opacity is kept from 0 to 1");
     const uint8_t one = 255, zero = 0;
     const auto marks = listOf([&] {
         beginMask(&one, 513, 1);

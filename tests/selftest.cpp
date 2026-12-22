@@ -740,6 +740,84 @@ void markerThreadTests() {
     g_tickThread = 0;
 }
 
+int g_finiteCalls;     // natives that finiteTests' calls reached
+Vector3 g_finiteMoved;  // where the marker was put last
+
+// NaN and infinity: each call that hands a number to the game refuses them in every place, asks the game nothing and logs it once.
+// WORKS: with good numbers the call succeeds here; the others need the game, so for them the log line is what tells.
+void finiteTests() {
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    Script* const before = std::exchange(g_current, &standIn);
+    const std::pair<uint64_t, Handler> fakes[] = {
+        {0x09692FFDAAB262ACull, [](NativeContext* c) { g_finiteCalls++, c->ret[0] = 5; }},                                        // BLIP_ADD_FOR_COORDS
+        {0x1DC2B631B0098B0Aull, [](NativeContext* c) { g_finiteCalls++, memcpy(&g_finiteMoved, c->args + 1, 12), c->ret[0] = 1; }},  // SET_BLIP_COORDS
+        {0xD1F0E9882BD42914ull, [](NativeContext* c) { c->ret[0] = 1; }},                                                          // DOES_ENTITY_EXIST
+        {0x6C660BB25792A0F9ull, [](NativeContext* c) { const float at[4] = {7, 8, 9}; memcpy(c->ret, at, 16); }},                  // GET_ENTITY_COORDS
+        {0x0B7E27F3006D85F6ull, [](NativeContext*) { g_finiteCalls++; }},  // the two that timecycleSet calls
+        {0x3AB3C0C80248B363ull, [](NativeContext*) { g_finiteCalls++; }},
+        {0xB8555AB50D3C3625ull, &fakeRemoveBlip}};
+    for (auto& [id, fn] : fakes) g_natives[id] = reinterpret_cast<void*>(fn);
+    const int marker = mapMarkerAddForEntity(Entity{1, 1}, 0);
+
+    static Entity made;
+    static int marked;
+    marked = marker;
+    struct Row { const char* name; int numbers; bool works; bool (*call)(const float*); };
+    const Row rows[] = {
+        {"spawnObject", 3, false, [](const float* v) { return spawnObject(1, Vector3{v[0], v[1], v[2]}, &made) != FALSE; }},
+        {"spawnPed", 4, false, [](const float* v) { return spawnPed(1, Vector3{v[0], v[1], v[2]}, v[3], &made) != FALSE; }},
+        {"spawnVehicle", 4, false, [](const float* v) { return spawnVehicle(1, Vector3{v[0], v[1], v[2]}, v[3], &made) != FALSE; }},
+        {"timecycleSet", 1, true, [](const float* v) { return timecycleSet(1, v[0]) != FALSE; }},
+        {"timecycleVarSet", 1, false, [](const float* v) { return timecycleVarSet(1, v[0]) != FALSE; }},
+        {"mapMarkerAdd", 3, true, [](const float* v) { return mapMarkerAdd(Vector3{v[0], v[1], v[2]}, 0) != 0; }},
+        {"mapMarkerMove", 3, true, [](const float* v) { return mapMarkerMove(marked, Vector3{v[0], v[1], v[2]}) != FALSE; }},
+        {"gameFieldSet", 1, false, [](const float* v) { return gameFieldSet(Entity{}, "weather.snow_level", v[0]) != FALSE; }},
+        {"animSceneMake", 4, false, [](const float* v) { return animSceneMake(1, v) != 0; }},
+        {"animSceneSet", 1, false, [](const float* v) { return animSceneSet(1, 1, VH_SCENE_FLOAT, v[0]) != FALSE; }},
+        {"animSceneSet", 1, false, [](const float* v) { return animSceneSet(1, 1, VH_SCENE_INT, v[0]) != FALSE; }},
+    };
+    auto said = [](const char* name) {
+        const std::string line = std::string(name) + ": a number is NaN or infinite, refused";
+        std::lock_guard<std::mutex> lock(g_logLock);
+        return std::count_if(g_logHistory.begin(), g_logHistory.end(), [&](const auto& l) { return l.second.find(line) != std::string::npos; });
+    };
+    // The marker follows an entity until a move that is taken: a refused one leaves it following
+    auto follows = [] { return g_finiteMoved = Vector3{}, mapMarkersTick(), g_finiteMoved.x == 7 && g_finiteMoved.z == 9; };
+    const bool before1 = marker == 5 && follows();
+    bool after1 = false;
+    for (const Row& r : rows) {
+        auto forget = [] { std::lock_guard<std::mutex> lock(g_notFiniteLock); g_notFinite.clear(); };
+        const int calls = g_finiteCalls;
+        bool refused = true, once = true;  // each number alone: refused, one line, and none for the same again
+        for (float bad : {NAN, INFINITY, -INFINITY})
+            for (int i = 0; i < r.numbers; i++) {
+                float v[4] = {1, 1, 1, 1};
+                v[i] = bad;
+                forget();
+                const auto lines = said(r.name);
+                refused = refused && !r.call(v) && said(r.name) == lines + 1;
+                once = once && !r.call(v) && said(r.name) == lines + 1;
+            }
+        const bool quiet = g_finiteCalls == calls;
+        if (!strcmp(r.name, "mapMarkerMove")) after1 = follows();
+        forget();
+        const auto lines = said(r.name);
+        const float good[4] = {1, 1, 1, 1};
+        const bool taken = r.call(good) == r.works && said(r.name) == lines && (!r.works || g_finiteCalls > calls);
+        expect(refused && quiet && once && taken, (std::string(r.name) + ": NaN and infinity are refused in every place, the game isn't asked, and the log says it once").c_str());
+    }
+    expect(before1 && after1 && !follows(), "mapMarkerMove: a refused place leaves the marker following its entity; a good one ends that");
+    { std::lock_guard<std::mutex> lock(g_notFiniteLock); g_notFinite.clear(); }
+    const auto big = said("gameFieldSet"), bigScene = said("animSceneSet");
+    expect(!gameFieldSet(Entity{}, "weather.snow_level", 1e300) && !animSceneSet(1, 1, VH_SCENE_FLOAT, 1e300) && said("gameFieldSet") == big + 1 &&
+               said("animSceneSet") == bigScene + 1,
+           "gameFieldSet, animSceneSet: a number too large for a float is refused, as it would become infinity");
+    mapMarkerRemove(marker);
+    for (auto& [id, fn] : fakes) g_natives.erase(id);
+    g_current = before;
+}
+
 // B85: a made-up entity pool, 64 slots of 0x110 bytes. It starts 0xC8 into a page, so slot 14 has its type in page 0 and
 // its place in page 1, slot 20 is all in page 1, and slot 44's place starts in page 2 and ends in page 3.
 struct FakePool {  // the game's header
@@ -1728,6 +1806,8 @@ void buildTests() {
         expect(pushed.empty(), "timecycleTick: nothing listed while nothing is set");
         expect(timecycleVarSet(names[1], -3.f) && timecycleVarSet(names[2], 0.5f) && timecycleVarSet(names[1], -2.f) &&
                    !timecycleVarSet(0x12345678u, 1.f), "timecycleVarSet: TRUE for known names, a second set replaces the first");
+        expect(!timecycleVarSet(names[1], NAN) && !timecycleVarSet(names[1], INFINITY) && !timecycleVarSet(names[0], NAN),
+               "timecycleVarSet: FALSE for NaN and infinity (the next check: the value that was set stays, and no row is added)");
         timecycleTick();
         expect(pushed.size() == 1 && pushed[0] == std::vector<float>{1, -2.f, -2.f, 2, 0.5f, 0.5f, 1.f} && prio == -1,
                "timecycleTick: one modifier, a row per set variable (place, the value twice), strength 1");
@@ -4216,6 +4296,10 @@ void animSceneTests() {
         };
         const int id = animSceneMake(0x1234, nullptr);
         expect(id > 0 && g_scenePins == 1 && g_sceneCalls.empty() && !animSceneMake(0x9999, nullptr), "animSceneMake: a scene held by its strong handle, and 0 for one the game doesn't make");
+        const float nowhere[4] = {1, 2, 3, NAN};
+        expect(!animSceneMake(0x1234, nowhere) && g_scenePins == 1 && !animSceneSet(id, 1, VH_SCENE_FLOAT, NAN) && !animSceneSet(id, 1, VH_SCENE_BOOL, NAN) &&
+                   g_sceneCalls.empty() && animSceneSet(id, 1, VH_SCENE_FLOAT, 0.5) && std::exchange(g_sceneCalls, {}).size() == 1,
+               "anim scenes: an origin or a value that is NaN calls nothing of the scene; a good value calls its method");
         g_sceneReply = 0;
         expect(animSceneBind(id, 0xCAFE0001, ped) && bound(0), "animSceneBind: the bind method gets the object, the entry and the ped's whole handle");
         g_sceneReply = 1;
@@ -4253,7 +4337,7 @@ int wmain(int argc, wchar_t** argv) {
     tracerTests();
     saveHoldTests();
     pauseSaveTests();
-    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    worldNearTests();    raycastTests();    wheelRemoveTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    finiteTests();    worldNearTests();    raycastTests();    wheelRemoveTests();
     keyIsDownTests();
     eventTests();
     memoryTests();

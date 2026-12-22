@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <deque>
@@ -1836,6 +1837,20 @@ DWORD WINAPI start(void*) {
 }
 
 }  // namespace
+
+// A NaN or an infinity stays out of the game. Some calls run every frame, so each one's reason is logged once.
+std::mutex g_notFiniteLock;
+std::vector<std::string> g_notFinite;  // the calls that logged it
+bool finiteFor(const char* what, std::initializer_list<double> v) {
+    if (std::all_of(v.begin(), v.end(), [](double d) { return std::isfinite(d); })) return true;
+    {
+        std::lock_guard<std::mutex> lock(g_notFiniteLock);
+        if (std::find(g_notFinite.begin(), g_notFinite.end(), what) != g_notFinite.end()) return false;
+        g_notFinite.push_back(what);
+    }
+    vhLog("%s: a number is NaN or infinite, refused", what);
+    return false;
+}
 
 bool scriptCanWait() { return GetCurrentThreadId() == g_tickThread && g_current && g_current->fiber; }
 bool scriptCanCall() { return GetCurrentThreadId() == g_tickThread && g_current; }
