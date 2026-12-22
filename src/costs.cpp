@@ -16,28 +16,19 @@
 #include <vector>
 
 namespace {
-constexpr uint32_t kRecAt = 0x30, kCountAt = 0x38, kRec2At = 0x48, kCount2At = 0x50, kRec = 0x28, kHashAt = 0x10, kSlack = 8;
+constexpr uint32_t kRecAt = 0x30, kCountAt = 0x38, kCapAt = 0x3A, kRec2At = 0x48, kCount2At = 0x50, kRec = 0x28, kHashAt = 0x10, kSlack = 8;
 using CostFn = uint8_t* (*)(uint32_t item, int variant);
 
 struct Added {
     uint32_t item, like;
 };
-uint8_t* g_origBase;
-uint16_t g_origCount;
+TableSwap g_swap{"price", kRecAt, kCountAt, kCapAt};
 std::vector<Added> g_added;
 unsigned g_swaps;
 
 bool rd(const void* at, void* out, size_t n) {
     __try {
         memcpy(out, at, n);
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
-}
-bool wr(void* at, const void* in, size_t n) {
-    __try {
-        memcpy(at, in, n);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -51,16 +42,13 @@ uint8_t* callLookup(CostFn f, uint32_t item) {
         return nullptr;
     }
 }
-bool ready(const char* what) {
-    const std::string why = patternNeed({P_COST_LOOKUP, P_COST_MGR});
+bool ready(const char* what, bool adding) {
+    const std::string why = adding ? patternNeed({P_COST_LOOKUP, P_COST_MGR, P_ITEM_INFO_MGR, P_CATALOG_READY, P_COST_CAPACITY}) : patternNeed({P_COST_LOOKUP, P_COST_MGR});
     if (!why.empty()) return vhLog("%s: unavailable on this build: %s", what, why.c_str()), false;
     return true;
 }
 uint8_t* manager() { return get<uint8_t*>(pattern(P_COST_MGR).at); }
 
-bool publish(uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows) {
-    return grows ? wr(mgr + kRecAt, &arr, sizeof(arr)) && wr(mgr + kCountAt, &count, sizeof(count)) : wr(mgr + kCountAt, &count, sizeof(count)) && wr(mgr + kRecAt, &arr, sizeof(arr));
-}
 // The record of ITEM in the sorted table BASE (COUNT records): its bytes into OUT. False when there is none.
 bool findIn(const uint8_t* base, uint32_t count, uint32_t item, uint8_t* out) {
     uint32_t lo = 0, hi = count;
@@ -105,25 +93,22 @@ VH_API BOOL itemPriceAdd(uint32_t item, uint32_t like) {
     const char* what = "itemPriceAdd";
     if (!item || !like) return vhLog("%s: a key can't be 0", what), FALSE;
     if (!onScriptThread()) return vhLog("%s: refused: script thread only", what), FALSE;
-    if (!ready(what)) return FALSE;
+    if (!ready(what, true)) return FALSE;
     uint8_t* mgr = manager();
-    if (!mgr) return vhLog("%s: the cost table is not there yet", what), FALSE;
+    if (const std::string why = swapBegin(g_swap, mgr); !why.empty()) return vhLog("%s: refused: %s", what, why.c_str()), FALSE;
+    if (!g_swap.ours) g_added.clear();  // the game loaded its catalogue again: what was added went with the old table
     const CostFn look = reinterpret_cast<CostFn>(pattern(P_COST_LOOKUP).at);
     if (!itemInfoSwapAllowed(g_swaps)) return vhLog("%s: refused: %u table swaps this session already (each keeps an array of the whole table)", what, g_swaps), FALSE;
     if (callLookup(look, item)) return vhLog("%s: the game already has a price for 0x%08X", what, item), FALSE;
-    uint8_t* base = nullptr;
-    uint16_t count = 0;
-    if (!rd(mgr + kRecAt, &base, sizeof(base)) || !rd(mgr + kCountAt, &count, sizeof(count)) || !base || !count) return vhLog("%s: the cost table could not be read", what), FALSE;
-    if (!g_origBase) g_origBase = base, g_origCount = count;
     std::vector<Added> add = g_added;
     add.push_back({item, like});
     uint16_t n = 0;
-    uint8_t* arr = build(mgr, g_origBase, g_origCount, add, &n);
+    uint8_t* arr = build(mgr, g_swap.origBase, g_swap.origCount, add, &n);
     if (!arr) return vhLog("%s: could not make the new table (the game has no price for 0x%08X, or memory)", what, like), FALSE;
-    if (!publish(mgr, arr, n, true)) return free(arr), vhLog("%s: the table could not be swapped in", what), FALSE;
+    if (!swapPublish(g_swap, mgr, arr, n, true)) return free(arr), vhLog("%s: the table could not be swapped in", what), FALSE;
     g_swaps++;
     g_added = add;
-    vhLog("%s: item 0x%08X now has the price of 0x%08X (%u records, were %u)", what, item, like, n, g_origCount);
+    vhLog("%s: item 0x%08X now has the price of 0x%08X (%u records, were %u)", what, item, like, n, g_swap.origCount);
     return callLookup(look, item) != nullptr;
 }
 
@@ -131,22 +116,25 @@ VH_API BOOL itemPriceAdd(uint32_t item, uint32_t like) {
 VH_API BOOL itemPriceRemove(uint32_t item) {
     const char* what = "itemPriceRemove";
     if (!onScriptThread()) return vhLog("%s: refused: script thread only", what), FALSE;
-    if (!ready(what)) return FALSE;
+    if (!ready(what, false)) return FALSE;
+    uint8_t* mgr = manager();
+    swapLost(g_swap, mgr);
+    if (!g_swap.ours) g_added.clear();
     auto it = std::find_if(g_added.begin(), g_added.end(), [&](const Added& a) { return a.item == item; });
     if (it == g_added.end()) return vhLog("%s: 0x%08X was not added by itemPriceAdd", what, item), FALSE;
-    uint8_t* mgr = manager();
-    if (!mgr) return FALSE;
     if (!itemInfoSwapAllowed(g_swaps) && g_added.size() > 1) return vhLog("%s: refused: %u table swaps this session already (the last price can still be taken out)", what, g_swaps), FALSE;
     std::vector<Added> keep = g_added;
     keep.erase(keep.begin() + (it - g_added.begin()));
-    uint16_t n = g_origCount;
-    uint8_t* arr = keep.empty() ? g_origBase : build(mgr, g_origBase, g_origCount, keep, &n);
+    uint16_t n = g_swap.origCount;
+    uint8_t* arr = keep.empty() ? g_swap.origBase : build(mgr, g_swap.origBase, g_swap.origCount, keep, &n);
     if (!arr) return vhLog("%s: could not make the smaller table", what), FALSE;
-    if (!publish(mgr, arr, n, false)) return vhLog("%s: the table could not be swapped in", what), FALSE;
-    if (arr != g_origBase) g_swaps++;
+    if (!swapPublish(g_swap, mgr, arr, n, false)) {
+        if (!keep.empty()) free(arr);
+        return vhLog("%s: the table could not be swapped in", what), FALSE;
+    }
+    if (!keep.empty()) g_swaps++;
     g_added = keep;
     vhLog("%s: 0x%08X is out; the table has %u records%s", what, item, n, keep.empty() ? " (the game's own again)" : "");
-    if (keep.empty()) g_origBase = nullptr, g_origCount = 0;
     return TRUE;
 }
 
@@ -158,7 +146,6 @@ VH_API BOOL itemPriceHas(uint32_t item) {
 
 // On reload: the game's own table back. Our arrays stay allocated.
 void costDrop() {
-    if (g_origBase && patternNeed({P_COST_MGR}).empty())
-        if (uint8_t* mgr = manager()) publish(mgr, g_origBase, g_origCount, false);
-    g_added.clear(), g_origBase = nullptr, g_origCount = 0;
+    if (g_swap.ours) swapPublish(g_swap, manager(), g_swap.origBase, g_swap.origCount, false);
+    swapForget(g_swap), g_added.clear();
 }

@@ -18,7 +18,7 @@
 #include <vector>
 
 namespace {
-constexpr uint32_t kRecAt = 0x18, kCountAt = 0x20, kRow = 0x70, kSlack = 8;
+constexpr uint32_t kRecAt = 0x18, kCountAt = 0x20, kCapAt = 0x22, kRow = 0x70, kSlack = 8;
 constexpr uint32_t kNode = 0x30;
 using LookupFn = uint8_t* (*)(uint8_t* mgr, uint32_t hash);
 
@@ -27,22 +27,13 @@ struct Added {
     uint8_t* tree;    // its item node, made once and kept (never freed) while the award is in
     uint8_t* unlock;  // its second list: the one entry at +0 and its three flag records at +0x30, made once like the tree
 };
-uint8_t* g_origBase;
-uint16_t g_origCount;
+TableSwap g_swap{"award", kRecAt, kCountAt, kCapAt};
 std::vector<Added> g_added;
 unsigned g_swaps;
 
 bool rd(const void* at, void* out, size_t n) {
     __try {
         memcpy(out, at, n);
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
-}
-bool wr(void* at, const void* in, size_t n) {
-    __try {
-        memcpy(at, in, n);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -55,8 +46,8 @@ uint8_t* callLookup(LookupFn f, uint8_t* mgr, uint32_t hash) {
         return nullptr;
     }
 }
-bool ready(const char* what) {
-    const std::string why = patternNeed({P_AWARD_LOOKUP, P_AWARD_MGR, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR});
+bool ready(const char* what, bool adding) {
+    const std::string why = adding ? patternNeed({P_AWARD_LOOKUP, P_AWARD_MGR, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_CATALOG_READY, P_AWARD_CAPACITY}) : patternNeed({P_AWARD_LOOKUP, P_AWARD_MGR, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR});
     if (!why.empty()) return vhLog("%s: unavailable on this build: %s", what, why.c_str()), false;
     return true;
 }
@@ -66,10 +57,6 @@ uint8_t* manager() {
     return m;
 }
 template <class T> T get(const void* at) { T v{}; rd(at, &v, sizeof(v)); return v; }
-
-bool publish(uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows) {
-    return grows ? wr(mgr + kRecAt, &arr, sizeof(arr)) && wr(mgr + kCountAt, &count, sizeof(count)) : wr(mgr + kCountAt, &count, sizeof(count)) && wr(mgr + kRecAt, &arr, sizeof(arr));
-}
 
 // The first node in the table SRC (COUNT rows) whose item is LIKE: its second word, the row it is in (0x70 bytes) and, when that row's second list has an entry for LIKE (or any entry), the entry's 24 bytes
 // and the 36 bytes of flag records it points at (ENTRY and FLAGS, HAS says whether they were read). False when no award gives LIKE.
@@ -147,26 +134,23 @@ VH_API BOOL awardAdd(uint32_t newKey, uint32_t item, uint32_t like) {
     const char* what = "awardAdd";
     if (!newKey || !item || !like) return vhLog("%s: a key can't be 0", what), FALSE;
     if (!onScriptThread()) return vhLog("%s: refused: script thread only", what), FALSE;
-    if (!ready(what)) return FALSE;
+    if (!ready(what, true)) return FALSE;
     uint8_t* mgr = manager();
-    if (!mgr) return vhLog("%s: the awards manager is not there yet", what), FALSE;
+    if (const std::string why = swapBegin(g_swap, mgr); !why.empty()) return vhLog("%s: refused: %s", what, why.c_str()), FALSE;
+    if (!g_swap.ours) g_added.clear();  // the game loaded its catalogue again: what was added went with the old table
     const LookupFn look = reinterpret_cast<LookupFn>(pattern(P_AWARD_LOOKUP).at);
     if (!itemInfoSwapAllowed(g_swaps)) return vhLog("%s: refused: %u table swaps this session already (each keeps an array of the whole table)", what, g_swaps), FALSE;
     if (callLookup(look, mgr, newKey)) return vhLog("%s: the game already has award 0x%08X", what, newKey), FALSE;
     if (!itemInfoHas(item)) return vhLog("%s: the game's item table has no item 0x%08X", what, item), FALSE;
-    uint8_t* base = nullptr;
-    uint16_t count = 0;
-    if (!rd(mgr + kRecAt, &base, sizeof(base)) || !rd(mgr + kCountAt, &count, sizeof(count)) || !base || !count) return vhLog("%s: the awards table could not be read", what), FALSE;
-    if (!g_origBase) g_origBase = base, g_origCount = count;
     std::vector<Added> add = g_added;
     add.push_back({newKey, item, like, nullptr, nullptr});
     uint16_t n = 0;
-    uint8_t* arr = build(g_origBase, g_origCount, add, &n);
+    uint8_t* arr = build(g_swap.origBase, g_swap.origCount, add, &n);
     if (!arr) return free(add.back().tree), free(add.back().unlock), vhLog("%s: could not make the new table (no award of the game gives item 0x%08X, or memory)", what, like), FALSE;
-    if (!publish(mgr, arr, n, true)) return free(arr), free(add.back().tree), free(add.back().unlock), vhLog("%s: the table could not be swapped in", what), FALSE;
+    if (!swapPublish(g_swap, mgr, arr, n, true)) return free(arr), free(add.back().tree), free(add.back().unlock), vhLog("%s: the table could not be swapped in", what), FALSE;
     g_swaps++;
     g_added = add;
-    vhLog("%s: award 0x%08X now in the game's table, putting item 0x%08X in the wardrobe where 0x%08X goes (%u records, were %u)", what, newKey, item, like, n, g_origCount);
+    vhLog("%s: award 0x%08X now in the game's table, putting item 0x%08X in the wardrobe where 0x%08X goes (%u records, were %u)", what, newKey, item, like, n, g_swap.origCount);
     return callLookup(look, mgr, newKey) != nullptr;
 }
 
@@ -174,25 +158,25 @@ VH_API BOOL awardAdd(uint32_t newKey, uint32_t item, uint32_t like) {
 VH_API BOOL awardRemove(uint32_t key) {
     const char* what = "awardRemove";
     if (!onScriptThread()) return vhLog("%s: refused: script thread only", what), FALSE;
-    if (!ready(what)) return FALSE;
+    if (!ready(what, false)) return FALSE;
+    uint8_t* mgr = manager();
+    swapLost(g_swap, mgr);
+    if (!g_swap.ours) g_added.clear();
     auto it = std::find_if(g_added.begin(), g_added.end(), [&](const Added& a) { return a.key == key; });
     if (it == g_added.end()) return vhLog("%s: 0x%08X was not added by awardAdd", what, key), FALSE;
-    uint8_t* mgr = manager();
-    if (!mgr) return FALSE;
     if (!itemInfoSwapAllowed(g_swaps) && g_added.size() > 1) return vhLog("%s: refused: %u table swaps this session already (the last award can still be taken out)", what, g_swaps), FALSE;
     std::vector<Added> keep = g_added;
     keep.erase(keep.begin() + (it - g_added.begin()));
-    uint16_t n = g_origCount;  // the awards kept already have their trees: build() makes none
-    uint8_t* arr = keep.empty() ? g_origBase : build(g_origBase, g_origCount, keep, &n);
+    uint16_t n = g_swap.origCount;  // the awards kept already have their trees: build() makes none
+    uint8_t* arr = keep.empty() ? g_swap.origBase : build(g_swap.origBase, g_swap.origCount, keep, &n);
     if (!arr) return vhLog("%s: could not make the smaller table", what), FALSE;
-    if (!publish(mgr, arr, n, false)) {
-        if (arr != g_origBase) free(arr);
+    if (!swapPublish(g_swap, mgr, arr, n, false)) {
+        if (!keep.empty()) free(arr);
         return vhLog("%s: the table could not be swapped in", what), FALSE;
     }
-    if (arr != g_origBase) g_swaps++;
+    if (!keep.empty()) g_swaps++;
     g_added = keep;
     vhLog("%s: 0x%08X is out; the table has %u records%s", what, key, n, keep.empty() ? " (the game's own again)" : "");
-    if (keep.empty()) g_origBase = nullptr, g_origCount = 0;
     return TRUE;
 }
 
@@ -205,7 +189,6 @@ VH_API BOOL awardHas(uint32_t key) {
 
 // On reload: the game's own table back. Our arrays and item trees stay allocated.
 void awardDrop() {
-    if (g_origBase && patternNeed({P_AWARD_MGR}).empty())
-        if (uint8_t* mgr = manager()) publish(mgr, g_origBase, g_origCount, false);
-    g_added.clear(), g_origBase = nullptr, g_origCount = 0;
+    if (g_swap.ours) swapPublish(g_swap, manager(), g_swap.origBase, g_swap.origCount, false);
+    swapForget(g_swap), g_added.clear();
 }

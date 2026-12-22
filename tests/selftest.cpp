@@ -1411,6 +1411,7 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x1A67930, 0xAA00F0, 0x4224439, 0x19E4DD0, 0x7A0E80,
                                           0x81790, 0xC91A15, 0xB1D72C, 0xC918BC, 0xC9182C,
                                           0xABBE940, 0x65FB960, 0x4D9F7C0, 0x4EC2D10, 0x5299A50, 0xB1ED80, 0xABB75A0, 0xC7FF90, 0x2AED210, 0x312600, 0xABB81F8, 0x1907320, 0xABB9AA8,
+                                          0x52D3CD0, 0x57B4581, 0x57A93D2, 0x57B1B5C,
                                           0x23A5590, 0x23A5790, 0x1943A10, 0x6DC9BC0,
                                           0x239D470, 0x239E120, 0x239E1F0, 0x239C710, 0x230F020, 0x5A0ECA0, 0x23ACCD0, 0x23ACD20, 0x98C4848};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
@@ -1737,6 +1738,44 @@ int wmain(int argc, wchar_t** argv) {
         for (unsigned swaps = 0; swaps < 60; swaps++) allowed += itemInfoSwapAllowed(swaps);
         expect(allowed == 40 && itemInfoSwapAllowed(39) && !itemInfoSwapAllowed(40) && !itemInfoSwapAllowed(41), "B54: 40 item table swaps are allowed and the 41st is refused");
     }
+    // B54: the swap of a catalogue table, on a made-up table object: no add while the catalogue loads, the capacity 0 while our array is in and back after, and a table the game replaced is left alone
+    {
+        alignas(8) uint8_t mgr[0x80] = {}, root[8] = {};
+        uint8_t game[4], ours[4], ours2[4], fresh[4];
+        auto put = [&](uint8_t* base, uint16_t count, uint16_t cap) { memcpy(mgr + 0x58, &base, 8), memcpy(mgr + 0x60, &count, 2), memcpy(mgr + 0x62, &cap, 2); };
+        auto is = [&](uint8_t* base, uint16_t count, uint16_t cap) {
+            uint8_t* b;
+            uint16_t n, c;
+            memcpy(&b, mgr + 0x58, 8), memcpy(&n, mgr + 0x60, 2), memcpy(&c, mgr + 0x62, 2);
+            return b == base && n == count && c == cap;
+        };
+        const CatalogReadyFn yes = [](uint8_t*) { return true; }, no = [](uint8_t*) { return false; };
+        TableSwap s{"item", 0x58, 0x60, 0x62};
+        put(game, 100, 120);
+        const std::string why = swapBeginAt(s, mgr, no, root);
+        expect(why.find("still loading") != std::string::npos && !s.origBase && !swapPublish(s, mgr, ours, 101, true) && is(game, 100, 120), "B54: an add while the item catalogue loads is refused, nothing saved or written");
+        expect(!catalogReadyAt(nullptr, root) && !catalogReadyAt(yes, nullptr) && catalogReadyAt(yes, root), "B54: the catalogue is not ready without the game's test or its root");
+        expect(swapBeginAt(s, mgr, yes, root).empty() && swapPublish(s, mgr, ours, 101, true) && is(ours, 101, 0), "B54: our array goes in with a capacity of 0");
+        expect(swapBeginAt(s, mgr, yes, root).empty() && s.origBase == game && s.origCap == 120 && swapPublish(s, mgr, ours2, 102, true) && is(ours2, 102, 0), "B54: a second add keeps the game's own values and the 0");
+        expect(swapPublish(s, mgr, s.origBase, s.origCount, false) && is(game, 100, 120) && !s.ours, "B54: the game's array comes back with its count and capacity");
+        // the game clears the catalogue and loads it again while ours is in
+        expect(swapBeginAt(s, mgr, yes, root).empty() && swapPublish(s, mgr, ours, 101, true), "B54: ours in before the reload");
+        put(fresh, 90, 95);
+        TableSwap t = s;
+        expect(!swapPublish(t, mgr, t.origBase, t.origCount, false) && is(fresh, 90, 95) && !t.origBase && !t.ours, "B54: a table the game replaced is not written, and the saved values are forgotten");
+        t = s;
+        expect(swapLost(t, mgr) && !t.origBase && !swapLost(t, mgr) && is(fresh, 90, 95), "B54: the replaced table is noticed once");
+        t = s;
+        expect(swapLost(t, nullptr) && !t.origBase, "B54: a table object that is gone counts as replaced");
+        expect(swapBeginAt(s, mgr, yes, root).empty() && s.origBase == fresh && s.origCount == 90 && s.origCap == 95 && !s.ours, "B54: the next add starts from the table the game loaded");
+        // begun, not published (a refused add), then a reload: the values saved then are not used either
+        put(game, 100, 120);
+        expect(!swapPublish(s, mgr, ours, 91, true) && is(game, 100, 120), "B54: a table replaced between the save and the swap is not written");
+        expect(swapBeginAt(s, mgr, yes, root).empty() && s.origBase == game, "B54: an add after a refused one saves the table again");
+        TableSwap u{"item", 0x58, 0x60, 0x62};
+        put(game, 100, 50);
+        expect(!swapBeginAt(u, mgr, yes, root).empty() && !u.origBase, "B54: a capacity below the count is refused: the field is not what it was");
+    }
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",
@@ -1744,7 +1783,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 132 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 136 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -2232,7 +2271,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "132 of 132 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "136 of 136 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {

@@ -666,7 +666,7 @@ function vh.ped_ammo_set(ped, weapon, rounds, total) end
 function vh.vehicle_pedal(vehicle, pedal, value, ms) end
 ---Gives the game an item it didn't have, as a copy of another item's info (since 0.29.2): `new_key` is a name (hashed with vh.joaat) or the hash of the new item's id, `clone_key` the id of an item
 ---the game has. The game's own lookup finds the new key afterwards, `vh.give_item` does not give the player such an item: the game's give is a weapon give and turns it down, so give it through `vh.award_add` and `vh.item_award`. It only makes the item known: its model, its place in the wardrobe and its price are not
----set. true when the game's lookup finds it, false for a key the game already has, an item to copy it doesn't have or a game build ViceHook can't read, nil and a reason in a ViceHook without it. The
+---set. true when the game's lookup finds it, false for a key the game already has, an item to copy it doesn't have, a game build ViceHook can't read or while the game's item catalogue is still loading (try again), nil and a reason in a ViceHook without it. The
 ---mod's items are taken out when it closes or reloads.
 ---@param new_key integer|string
 ---@param clone_key integer|string
@@ -784,7 +784,7 @@ function vh.anim_scene.get_hash(id, var) end
 ---Gives the game an award that puts an item in the player's wardrobe (Since 0.29.2): `new_key` is a name (hashed with vh.joaat) or the hash of the new award's id, `item` the id of an item the game's
 ---item table has (one of its own or one `vh.item_info_add` made), `like` the id of a clothing piece some award of the game gives, of the kind `item` is. The new award is that piece's award with its list
 ---reduced to `item`, placed in the wardrobe where `like` goes and given the flags it sets. Grant it with `vh.item_award(new_key)`. true when the game's own lookup finds it, false for a key the game
----already has, an item or a like it doesn't have, or a game build ViceHook can't read, nil and a reason in a ViceHook without it. A made item does not survive a save and a load (the game drops an item it doesn't know), so grant it again each session. The mod's awards are taken
+---already has, an item or a like it doesn't have, a game build ViceHook can't read or while the game's item catalogue is still loading (try again), nil and a reason in a ViceHook without it. A made item does not survive a save and a load (the game drops an item it doesn't know), so grant it again each session. The mod's awards are taken
 ---out when it closes or reloads.
 ---@param new_key integer|string
 ---@param item integer|string
@@ -804,7 +804,7 @@ function vh.award_remove(key) end
 function vh.award_has(key) end
 ---Gives the store a price for an item (Since 0.29.2): `item` is a name (hashed with vh.joaat) or the hash of an item the game knows (one of its own or one `vh.item_info_add` made), `like` the id of an item the game's
 ---acquire-cost table has, such as a clothing piece: `item` gets `like`'s price record, so it costs what `like` costs. It only makes the price known: the store's list (`vh.shop_item_add`) and the fit check are
----separate. true when the game's own lookup finds a price for `item`, false for an item the game already has a price for, a `like` it has none for or a game build ViceHook can't read, nil and a reason in a
+---separate. true when the game's own lookup finds a price for `item`, false for an item the game already has a price for, a `like` it has none for, a game build ViceHook can't read or while the game's item catalogue is still loading (try again), nil and a reason in a
 ---ViceHook without it. The mod's prices are taken out when it closes or reloads.
 ---@param item integer|string
 ---@param like integer|string
