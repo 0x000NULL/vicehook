@@ -1,6 +1,7 @@
 -- ViceHookTest's "luadelete" part (tests/vhtest.cpp) sends "vhdelete.start". The mod spawns a ped, a car and a cone, and a
 -- second cone it leaves alone as the control. It deletes the first three with vh.delete_entity, waits 1.5 s and answers
--- "vhdelete.result" with what was there before and after. The control is deleted last, so nothing is left behind.
+-- "vhdelete.result" with what was there before and after. Then it deletes the control, so nothing is left behind, and
+-- last asks to delete the player's own ped, which vh.delete_entity has to refuse.
 local function there(e) return e ~= nil and vh.native("ENTITY::DOES_ENTITY_EXIST", e) == true end
 local function ahead(x, y)
   return vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", vh.native("PLAYER::PLAYER_PED_ID"), {x = x, y = y, z = 0})
@@ -22,6 +23,11 @@ vh.on("vhdelete.start", function()
     for _, k in ipairs({"ped", "car", "prop", "control"}) do r[k .. "_after"] = there(made[k]) end
     r.again = vh.delete_entity(made.car)
     vh.delete_entity(made.control)
+    local me = vh.native("PLAYER::PLAYER_PED_ID")
+    r.own_before = there(me)
+    r.own_deleted = vh.delete_entity(me)
+    vh.wait(500)
+    r.own_after = there(me)
     vh.emit("vhdelete.result", r)
   end)
 end)

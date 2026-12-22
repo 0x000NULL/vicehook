@@ -9664,7 +9664,8 @@ void selftestEntityOwner() {
 
 // ---- part "luadelete": B79. The Lua mod scripts\vh-delete spawns a ped, a car and two cones, deletes all but the second
 // cone with vh.delete_entity and answers with what was there before and after. The second cone is the control: it has to
-// be there still. When one of the four never spawned there was nothing to test, and the part says SETUP.
+// be there still. Last it asks to delete the player's own ped, which has to be refused. When one of the four never
+// spawned there was nothing to test, and the part says SETUP.
 void selftestLuaDelete() {
     if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B79: SETUP", "no ViceLua.asi, so nothing was tested");
     eventSubscribe(g_module, "vhdelete.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
@@ -9673,13 +9674,15 @@ void selftestLuaDelete() {
     std::string got;
     if (!luaEvent("vhdelete.result", &at, 60000, &got)) return stInfo("B79: SETUP", "no answer from scripts\\vh-delete in 60 s, so nothing was tested");
     auto is = [&](const std::string& key, bool want) { return got.find("\"" + key + (want ? "\":true" : "\":false")) != std::string::npos; };
-    if (!is("ped_before", true) || !is("car_before", true) || !is("prop_before", true) || !is("control_before", true))
+    if (!is("ped_before", true) || !is("car_before", true) || !is("prop_before", true) || !is("control_before", true) ||
+        !is("own_before", true))
         return stInfo("B79: SETUP", ("something never spawned, so nothing was tested: " + got).c_str());
     check("B79: the control, a cone the Lua mod left alone, is still there", is("control_after", true), got.c_str());
     for (const char* k : {"ped", "car", "prop"})
         check((std::string("B79: vh.delete_entity deletes the ") + k + " a Lua mod spawned").c_str(),
               is(std::string(k) + "_deleted", true) && is(std::string(k) + "_after", false), got.c_str());
     check("B79: vh.delete_entity says false for the car that is gone", is("again", false), got.c_str());
+    check("B79: vh.delete_entity refuses the player's own ped, and it is still there", is("own_deleted", false) && is("own_after", true), got.c_str());
 }
 
 // ---- part "manifest": B33, a plugin's manifest. The run puts two copies of a stand-in plugin in the mods folder:
