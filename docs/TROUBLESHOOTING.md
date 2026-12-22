@@ -103,9 +103,12 @@ too. Another mod may have changed the same function. Try step 3 above, then open
 
 The installer asks which menu you want, and Enter picks Kerosene. So look for the one you have:
 `plugin Kerosene.asi loaded` or `plugin ViceMenu.asi loaded`. If neither is there, run `install.bat -Menu Kerosene` or
-`install.bat -Menu ViceMenu`. That puts one menu in and turns the other off, so you don't get two at once.
+`install.bat -Menu ViceMenu`.
 
-Some steps on this page use ViceMenu's own pages, like Mods, Time per frame and About. Kerosene doesn't have those.
+Keep only one menu on. `-Menu Kerosene` turns ViceMenu off. `-Menu ViceMenu` leaves Kerosene as it is, so if
+`Kerosene.asi` is in the mods folder too, run `install.bat -Toggle Kerosene.asi` once. A second run turns it back on.
+
+Some steps on this page use ViceMenu's own pages, like Mods, Time per frame and About. You need ViceMenu for those.
 
 Try the menu with a save loaded and your character on the street. If you have Kerosene,
 [its page](https://github.com/ACDevkit/Kerosene) says which key opens it. ViceMenu opens with **F4**, or
@@ -145,9 +148,10 @@ A plugin is an `.asi` file. It goes beside `ViceHook.dll`, and gets one of these
 | `plugin ... is already loaded (by the layer or an ASI loader): not loaded again` | Nothing. It's running. |
 | `plugin ... switched off: it faulted 3 times (the last in ...); reload plugins to try it again` | The mod crashed three times. Update it, or send its author the log. |
 
-A Lua mod is a folder of its own, `scripts\<name>\main.lua`, beside `ViceHook.dll`. If the log doesn't name your mod at
-all, `main.lua` isn't directly in `scripts\<name>`. A common mistake is one folder too many after unzipping, like
-`scripts\<name>\<name>\main.lua`. Move the inner folder up one. If the log does name it, look for:
+A Lua mod is a folder of its own, `scripts\<name>\main.lua`, beside `ViceHook.dll`. First check that
+`main.lua` is directly in `scripts\<name>`. A folder without it is skipped, and the log doesn't say so. A common mistake
+is one folder too many after unzipping, like `scripts\<name>\<name>\main.lua`. Move the inner folder up one. Then look
+for:
 
 `Lua mod ... turned off: ...`
 
@@ -219,7 +223,8 @@ If you have it too, these tests help find it. Do one at a time:
 
 1. Take Kerosene and any other ViceHook plugins out of the mods folder. `ViceMenu.asi` can stay. Play for a few minutes.
 2. If it still crashes, put them back and add `file_bytes=0` under `[natives]` in `ViceHook.ini`.
-   Check that the log doesn't say `stays off`, because then ViceHook isn't running and the test says nothing.
+   Check that the log doesn't say `ViceHook stays off`, because then ViceHook isn't running and the test
+   says nothing.
 3. If it still crashes, take that line out and add `storage_hook=0` under `[textures]`. This needs 0.28.1 or newer. Mods
    can't swap textures while it's there.
 
@@ -279,7 +284,8 @@ ViceMenu: the save is done: the model again
 In a vehicle, or while you're dead, it waits. A save from the pause menu doesn't wait for this, so change back to your own
 character before you save there.
 
-If the first line is there and the second one never comes, open an issue with the log.
+If the first line is there and the second one never comes, and you didn't pick another model or start a mission, open an
+issue with the log.
 
 ## F5 opens an SDK panel
 
