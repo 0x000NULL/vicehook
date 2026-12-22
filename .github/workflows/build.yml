@@ -4,6 +4,11 @@ on:
   pull_request:
 permissions:
   contents: read
+# A newer push to a branch or pull request ends its older run. On main and tags each run is a group of its own, so none is
+# ever ended for a newer one, also not while it waits to start.
+concurrency:
+  group: build-${{ (github.ref == 'refs/heads/main' || github.ref_type == 'tag') && github.run_id || github.ref }}
+  cancel-in-progress: true
 jobs:
   # installer/install.sh against made-up Wine and Proton prefixes (Steam, Lutris, Heroic, Bottles, umu) and a WinMac
   # folder, on Linux and on macOS (no sha256sum there)
