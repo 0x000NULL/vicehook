@@ -41,6 +41,8 @@ in each other's way.
 - `vise.input`: keys by code or name, the pad's buttons by Xbox or PlayStation names, sticks, triggers, pad type.
 - `vise.events` (on ViceHook's event bus, so plugins and Lua mods hear them too; an emit with no payload sends `null`),
   `vise.timer`, `vise.storage` (kept in `scripts\.data\<script>.json`).
+  Since next, a file there that isn't a JSON object is kept as `<script>.json.bad` and the store starts empty. One that can't
+  be read (another program has it open) is left as it is: each `vise.storage` call is an error until it can be read.
 - `vise.ini.read("mymod.ini")`, ViceHook's own, not VISE's. It reads an `.ini` in your mod's folder: the package's
   folder, or `scripts` for a plain script. You get `t.Section.key`, always as text, so use `tonumber` for a number.
   Keys above the first `[Section]` are in `t[""]`. Names match by exact case, and the last of two equal keys wins.

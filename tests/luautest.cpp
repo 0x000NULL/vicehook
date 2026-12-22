@@ -238,6 +238,55 @@ int wmain(int argc, wchar_t** argv) {
     }
     check("storage: kept in .data\\<script>.json", text.find("\"k\":{\"a\":1}") != std::string::npos, text);
 
+    // A store file that is broken is kept beside it; one another program holds is never saved over
+    {
+        const std::wstring dir = g_root + L"\\st\\scripts", file = dir + L"\\.data\\keep.json";
+        auto read = [](const std::wstring& path) {
+            std::string s;
+            if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+                char b[256];
+                s.assign(b, fread(b, 1, sizeof(b), f));
+                fclose(f);
+            }
+            return s;
+        };
+        put(L"st\\scripts\\keep.luau", R"(
+vise.on_tick(function()
+  local ok, why = pcall(vise.storage.set, "n", 1)
+  vise.log("set " .. tostring(ok) .. " " .. tostring(why))
+  vise.log("clear " .. tostring(pcall(vise.storage.clear)) .. " get " .. tostring((pcall(vise.storage.get, "old"))))
+end)
+)");
+        put(L"st\\scripts\\.data\\keep.json", "{\"old\": 41, broken");
+        FakeGame bg;
+        lu::Host bh(bg);
+        bh.loadAll(dir);
+        bg.now += 16, bh.frame();
+        check("storage: a broken file is kept as .json.bad, and the log says so", read(file + L".bad") == "{\"old\": 41, broken" &&
+              bg.logged("keep.json could not be read (not a JSON object): kept as keep.json.bad") && bg.logged("set true true"));
+        put(L"st\\scripts\\.data\\keep.json", "{\"old\":41}");
+        FakeGame lg;
+        lu::Host lh2(lg);
+        lh2.loadAll(dir);
+        HANDLE held = CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        lg.now += 16, lh2.frame();
+        CloseHandle(held);
+        check("storage: a file another program has open is an error in the script, and stays as it was",
+              held != INVALID_HANDLE_VALUE && read(file) == "{\"old\":41}" && lg.logged("another program has it open") &&
+                  lg.logged("clear false get false"), read(file));
+        put(L"st\\scripts\\keep.luau", "vise.on_tick(function() pcall(vise.storage.set, 'n', 1) end)\n");
+        FakeGame ag;
+        lu::Host ah(ag);
+        ah.loadAll(dir);
+        held = CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        ag.now += 16, ah.frame();
+        CloseHandle(held);
+        ag.now += 16, ah.frame();
+        const std::string after = read(file);
+        check("storage: once the file can be read again, the next call reads it and keeps what it had",
+              after.find("\"old\":41") != std::string::npos && after.find("\"n\":1") != std::string::npos, after);
+    }
+
     // VISE packages (packages\<id>\vise.mod.json beside scripts\): the entry loads after the plain scripts, require("@/x")
     // reads the package's own scripts\lib, a bare require the shared one, vise.mod names it; bad ones are left out
     {

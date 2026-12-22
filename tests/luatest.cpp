@@ -698,6 +698,45 @@ vh.notify("store errors " .. tostring(pcall(vh.store.set, "f", print)) .. " " ..
         sh2.loadAll(stDir);
         check("store: a store.json that is not an object is set aside too", runs(sg).rfind("runs 1 ", 0) == 0, runs(sg));
     }
+    // another program has store.json open: every call is an error, nothing is saved over it, and a later call reads it
+    {
+        const std::wstring lkDir = g_root + L"\\storelock", file = lkDir + L"\\held\\store.json";
+        CreateDirectoryW(lkDir.c_str(), nullptr);
+        put(L"storelock\\held\\main.lua", R"(
+function try()
+  local ok, why = pcall(vh.store.set, "new", 1)
+  vh.notify("set " .. tostring(ok) .. " " .. tostring(why) .. " get " .. tostring((pcall(vh.store.get, "old", 0))) ..
+    " clear " .. tostring((pcall(vh.store.clear))))
+end
+function again() vh.store.set("new", 2) vh.notify("again " .. tostring(vh.store.get("old"))) end
+local n = 0
+vh.on_frame(function() n = n + 1 if n == 1 then try() elseif n == 2 then again() end end)
+)");
+        put(L"storelock\\held\\store.json", "{\"old\":41}");
+        auto read = [&] {
+            std::string s;
+            if (FILE* f = _wfopen(file.c_str(), L"rb")) {
+                char b[256];
+                s.assign(b, fread(b, 1, sizeof(b), f));
+                fclose(f);
+            }
+            return s;
+        };
+        FakeGame kg;
+        lh::Host kh(kg);
+        kh.loadAll(lkDir);
+        HANDLE held = CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        kh.frame();
+        CloseHandle(held);
+        check("store: a store.json another program has open is an error that says so, and stays as it was",
+              held != INVALID_HANDLE_VALUE && read() == "{\"old\":41}" && kg.noted("set false") &&
+                  kg.noted("another program has it open") && kg.noted("get false clear false"),
+              read() + " / " + (kg.notes.empty() ? "" : kg.notes[0]) + " / " + kh.mods()[0]->error);
+        kh.frame();
+        const std::string after = read();
+        check("store: the next call reads it again and keeps what it had", kg.noted("again 41") &&
+              after.find("\"old\":41") != std::string::npos && after.find("\"new\":2") != std::string::npos, after);
+    }
 
     // ---- require (the mod's folder, then scripts\lib) and vh.exports / vh.import between mods
     std::wstring rqDir = g_root + L"\\require";

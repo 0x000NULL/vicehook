@@ -450,6 +450,7 @@ struct Mod {
     struct EventSub { int id; std::string name; int fn; };  // vh.on ("*": every event)
     std::vector<EventSub> eventSubs;
     int store = -2;                         // vh.store: its table in the registry, read from store.json on first use
+    bool storeBlocked = false;              // store.json is there but could not be read at the last try: log it once
     int modules = -2;                       // require: what each module returned, by name (a table in the registry)
     std::vector<std::pair<std::string, int>> exports;  // vh.exports.<name> = function
     size_t mem = 0;

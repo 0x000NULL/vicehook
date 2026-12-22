@@ -18,6 +18,7 @@
 
 #include "../menu/luanatives.h"
 #include "../menu/settings.h"
+#include "../menu/wholefile.h"
 
 // luaL_error never returns (l_noret in Luau): this makes "return LERR(...)" read as the Lua 5.4 code does
 #define LERR(L, ...) (luaL_error(L, __VA_ARGS__), 0)
@@ -785,14 +786,37 @@ int timerClear(lua_State* L) {
     return lua_pushnumber(L, static_cast<double>(n)), 1;
 }
 std::wstring storePath(Script& s) { return s.host->dir() + L"\\.data\\" + wide(s.name) + L".json"; }
+// Pushes the script's store, reading its file the first time. A file that isn't a JSON object is kept as <name>.json.bad
+// and the store starts empty. One that is there but can't be read is an error in the script and nothing is kept, so the
+// next call reads it again and no save goes over data not yet seen.
 void pushStore(lua_State* L) {
     Script& s = scriptOf(L);
     if (s.store < 0) {
-        std::string text;
-        if (!(readAll(storePath(s), &text) && decode(L, text) && lua_istable(L, -1))) {
-            lua_settop(L, lua_gettop(L));
-            lua_newtable(L);
+        const int top = lua_gettop(L);
+        const std::wstring path = storePath(s);
+        const std::string file = s.name + ".json";
+        std::string text, why;
+        bool ok = false;
+        vm::FileRead got = vm::readWhole(path, &text, 8u << 20, s.storeBlocked ? 1 : 10, &why);
+        if (got == vm::FileRead::Read) {
+            ok = decode(L, text) && lua_istable(L, -1);
+            if (!ok && MoveFileExW(path.c_str(), (path + L".bad").c_str(), MOVEFILE_REPLACE_EXISTING)) {
+                s.host->game().log("Luau " + s.name + ": .data\\" + file + " could not be read (not a JSON object): kept as " +
+                                   file + ".bad, the store starts empty");
+            } else if (!ok) {
+                why = "not a JSON object, and it could not be renamed to " + file + ".bad";
+                got = vm::FileRead::Unreadable;
+            }
         }
+        if (got == vm::FileRead::Unreadable) {
+            if (!s.storeBlocked)
+                s.host->game().log("Luau " + s.name + ": .data\\" + file + " could not be read (" + why +
+                                   "): left as it is, vise.storage gives an error until it can be read");
+            s.storeBlocked = true;
+            luaL_error(L, "vise.storage: .data\\%s could not be read (%s), so nothing was read or saved", file.c_str(), why.c_str());
+        }
+        s.storeBlocked = false;
+        if (!ok) lua_settop(L, top), lua_newtable(L);
         s.store = lua_ref(L, -1);
         lua_pop(L, 1);
     }
