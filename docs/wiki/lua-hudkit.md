@@ -130,7 +130,7 @@ Sizes are parts of the window's height. So a piece has the same shape in a 4:3, 
 
 - Timers and toasts use the game's clock, so they stop while the game is paused.
 - **Keep values short.** The value of a counter or a timer stays on one line. A long one leaves less room for the text, and can make the piece wider than `wrap`.
-- A wrong argument, option or theme name is an error on the line where you wrote it.
+- A wrong argument, option or theme name is an error. `ViceHook.log` shows the line in your script.
 - Everything goes away when the mod reloads or closes.
 - A `hudkit.lua` of your own, in the mod's folder or in `scripts\lib`, is used instead of ours.
 

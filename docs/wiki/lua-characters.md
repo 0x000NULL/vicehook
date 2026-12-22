@@ -202,7 +202,7 @@ vh.on_unload(clear)
 | `lost` | `gone`, `dead`, `left the vehicle` | The ped was deleted or died, or it isn't driving the vehicle now. |
 | `stopped` | none, `replaced` | `trip:stop()`, a reload, or a new trip for the same ped. |
 
-A trip that can't start gives nil and a reason: `"no such ped"`, `"the ped is dead"`, `"no such vehicle"`, `"not driving that vehicle"`, `"no road near there"`, `"another trip is starting"` or `"the mod is closing"`. With `"no such vehicle"`, `"not driving that vehicle"` or `"no road near there"`, a trip the ped was already on goes on. `"another trip is starting"` means an `on_end` started a trip for a ped that was getting a new one already.
+A trip that can't start gives nil and a reason: `"no such ped"`, `"the ped is dead"`, `"no such vehicle"`, `"not driving that vehicle"`, `"no road near there"`, `"another trip is starting"` or `"the mod is closing"`. With `"no such vehicle"`, `"not driving that vehicle"` or `"no road near there"`, a trip the ped was already on goes on. The exception is an `on_end` of the old trip that takes the ped out of the car: that trip has ended by then. `"another trip is starting"` means an `on_end` started a trip for a ped that was getting a new one already.
 
 - **Far places:** the game loads roads near the player only. So a far place can give `"no road near there"`.
 - **Paused game:** all times are game time, so they stop with it.
