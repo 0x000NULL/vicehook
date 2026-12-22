@@ -66,7 +66,7 @@ larp uses **F5 to F10** itself. F10 is its Controls page.
 
 ## VODKA
 
-[VODKA](https://github.com/skuza-oss/vodka) is a fork of larp.
+VODKA is a fork of larp.
 
 1. Start the game once and close it.
 2. Run `install.bat`. It looks for `vodka.exe`, VODKA's own folder, and the extra mods folder set in its launcher.

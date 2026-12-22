@@ -1,4 +1,4 @@
-VODKA 1891845 (github.com/skuza-oss/vodka, built from source), 2026-12-13, two runs; ViceHook 0.9.1 release build a9b78a4; vicerpf 0.3.3 main build; NVIDIA GPU, Windows 11. In both, VODKA reported the GPU device removed before the self-test's last line, at a different step each time.
+VODKA 1891845 (built from source), 2026-12-13, two runs; ViceHook 0.9.1 release build a9b78a4; vicerpf 0.3.3 main build; NVIDIA GPU, Windows 11. In both, VODKA reported the GPU device removed before the self-test's last line, at a different step each time.
 
 == Run 1 (20261213-193254)
 
