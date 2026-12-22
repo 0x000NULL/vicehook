@@ -1123,7 +1123,7 @@ std::string asksAgain(const Queue& q, const Options& opt) {
     const std::string s = utf8(q.again.empty() ? q.stamp : q.again);
     const std::string rest = "The copy " + q.backup + " was queued on " + s.substr(0, 4) + "-" + s.substr(4, 2) + "-" + s.substr(6, 2) +
                              " at " + s.substr(9, 2) + ":" + s.substr(11, 2);
-    const std::string end = ". Nothing is changed. Queue the same copy again (type saves restore in the console) to put it in, or cancel it (saves cancel)";
+    const std::string end = ". Nothing is changed. Queue the same copy again (type saves restore " + q.backup + " in the console) to put it in, or cancel it (saves cancel)";
     const uint64_t now = utcNow(opt);
     if (!q.queued || now < q.queued)
         return "the PC's clock was set back, or the time of the queue is lost, so the saves may be newer. " + rest + end;
