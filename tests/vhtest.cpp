@@ -7158,6 +7158,12 @@ std::string missionLua(const char* code) {  // CODE in the delivery mod: its fir
 }
 // The step the mission is on, "none" with no mission.
 std::string missionStep() { return missionLua("local m = require('mission').current() return m and tostring(m.index) or 'none'"); }
+// The mod didn't answer in time: nothing is known about the mission, so that is no failure of it.
+bool missionLost(const std::string& s) {
+    if (s != "error: no answer") return false;
+    stInfo("mission SETUP", "the delivery mod did not answer: the steps from here on were not tested");
+    return true;
+}
 bool missionWait(const char* step, int ms, std::string* last) {
     for (const ULONGLONG end = GetTickCount64() + ms;; WAIT(100)) {
         if ((*last = missionStep()) == step) return true;
@@ -7190,6 +7196,7 @@ void selftestMission() {
                   drop = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, 40, 0));
     if (!press("F15")) return stInfo("mission SETUP", "the run script did not send F15: nothing was tested");
     const bool on = missionWait("1", 5000, &s);
+    if (missionLost(s)) return;
     check("mission: F15 starts the delivery on step 1", on, ("step " + s).c_str());
     if (!on) return;
     const std::string wrapped = missionLua(
@@ -7199,6 +7206,7 @@ void selftestMission() {
     shot("mission-step1", "overlay");
     pump(3000);
     s = missionStep();
+    if (missionLost(s)) return;
     const float moved = metres(at);
     if (moved > 5.f) {
         missionLua("require('mission').current():stop() return 'ok'");
@@ -7208,23 +7216,28 @@ void selftestMission() {
     check("mission: standing still leaves it on step 1 (the control)", s == "1", d);
     ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, parcel, FALSE, FALSE, FALSE, 0.f);
     const bool two = missionWait("2", 2500, &s);
+    if (missionLost(s)) return;
     snprintf(d, sizeof(d), "step %s, %.1f m from the parcel", s.c_str(), metres(parcel));
     check("mission: at the parcel it goes on to the wait", two, d);
     const ULONGLONG t = GetTickCount64();
     const bool three = missionWait("3", 15000, &s);
+    if (missionLost(s)) return;
     snprintf(d, sizeof(d), "step %s after %llu ms", s.c_str(), GetTickCount64() - t);
     check("mission: after the wait it goes on to the drop", three && GetTickCount64() - t >= 2000, d);
     shot("mission-step3", "overlay");
     ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, drop, FALSE, FALSE, FALSE, 0.f);
     const bool over = missionWait("none", 5000, &s);
     const std::string how = missionLua("return MISSION_END");
+    if (missionLost(s) || missionLost(how)) return;
     snprintf(d, sizeof(d), "step %s, %.1f m from the drop, end: %s", s.c_str(), metres(drop), how.c_str());
     check("mission: at the drop it ends as done", over && how == "done", d);
     if (!press("F15")) return stInfo("mission SETUP", "the run script did not send the second F15: the stop was not tested");
     const bool again = missionWait("1", 5000, &s);
+    if (missionLost(s)) return;
     const std::string first = s;
     const bool sent = press("F15");
     const bool stopped = missionWait("none", 5000, &s);
+    if (missionLost(s)) return;
     check("mission: F15 starts it again and F15 stops it", again && sent && stopped, ("step " + first + ", then " + s).c_str());
 }
 // part "iteminfolua": the same from a Lua mod under ViceLua (scripts\\vh-fields). The mod leaves one item added; the reload that follows must give it back

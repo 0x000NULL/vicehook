@@ -55,5 +55,127 @@ fake.press("F15")
 fake.frame()
 check("F15 again stops it quietly", markers() == 0 and texts() == "" and #fake.notes == before)
 
+-- The library by itself, through the test-lib mod. LOG has the calls in order.
+local log
+local function lib()
+  fake.reset()
+  fake.load("test-lib")
+  fake.player.pos, log = {x = 0, y = 0, z = 0}, {}
+  return fake.mod_vh.exports.mission
+end
+local function say(what) return function(why) log[#log + 1] = why and what .. " " .. why or what end end
+local function said() return table.concat(log, ", ") end
+local function now() return true end
+local function never() return false end
+local function at(x, y, z) fake.player.pos = {x = x, y = y, z = z} fake.frame() end
+-- One place 5 m wide at (100, 0, 20): whether standing at X, Y, Z reaches it
+local function reached(x, y, z, opts)
+  local mission = lib()
+  local m = mission.start{mission.reach("Go", {x = 100, y = 0, z = 20}, 5, opts)}
+  at(x, y, z)
+  return not m:running()
+end
+
+check("reach: just inside the radius", reached(104.9, 0, 20) and reached(100, -4.9, 20))
+check("reach: just outside the radius", not reached(105.1, 0, 20) and not reached(100, -5.1, 20) and not reached(104, 4, 20))
+check("reach: on a slope, up to 10 m above or below", reached(104, 0, 29.9) and reached(104, 0, 10.1))
+check("reach: not from a floor over 10 m above or below", not reached(100, 0, 30.1) and not reached(100, 0, 9.9))
+check("reach: opts.height", reached(100, 0, 22.9, {height = 3}) and not reached(100, 0, 23.1, {height = 3}))
+
+local function hooks(name, more)
+  local o = {start = say(name .. " start"), stop = say(name .. " stop")}
+  for k, v in pairs(more or {}) do o[k] = v end
+  return o
+end
+local far = {x = 500, y = 0, z = 0}
+
+local mission = lib()
+mission.start{
+  mission.step("one", now, hooks("one")),
+  mission.reach("two", {x = 9, y = 0, z = 0}, 3, hooks("two")),
+  mission.wait("three", 1000, hooks("three")),
+  on_done = say("done"),
+}
+fake.frame()
+at(9, 0, 0)
+seconds(1)
+check("opts.start and opts.stop run once for each step, in order",
+  said() == "one start, one stop, two start, two stop, three start, three stop, done")
+
+mission = lib()
+local a = mission.start{mission.reach("a", far, 3, hooks("a")), on_done = say("a done"), on_fail = say("a fail")}
+local b = mission.start{title = "B", mission.reach("b", far, 3, hooks("b"))}
+fake.frame()
+check("start while one runs stops it first, without on_done or on_fail",
+  said() == "a start, a stop, b start" and not a:running() and mission.current() == b and markers() == 1 and texts() == "B|b")
+check("stop and fail on one that is over do nothing", not a:stop() and not a:fail("x") and said() == "a start, a stop, b start")
+
+-- done() ends or replaces the mission. DONE gets the mission and the library; drawn has the texts of that frame
+local drawn
+local function fromDone(done)
+  local mission, m = lib()
+  m = mission.start{mission.step("one", function() return done(m, mission) end, hooks("one")),
+    mission.reach("two", far, 3, hooks("two")), on_done = say("done"), on_fail = say("fail")}
+  fake.frame()
+  drawn = texts()
+  fake.frame()
+  return mission.current()
+end
+check("done() stops it: the next step doesn't start",
+  not fromDone(function(m) m:stop() return true end) and said() == "one start, one stop" and markers() == 0 and texts() == "")
+check("done() stops it and returns false: nothing is drawn",
+  not fromDone(function(m) m:stop() end) and said() == "one start, one stop" and drawn == "")
+check("done() fails it", not fromDone(function(m) m:fail("no") return true end) and said() == "one start, one stop, fail no")
+local c = fromDone(function(_, mission) mission.start{title = "C", mission.reach("c", far, 3, hooks("c"))} return true end)
+check("done() starts another: that one runs",
+  c and c.title == "C" and said() == "one start, one stop, c start" and markers() == 1 and texts() == "C|c")
+
+-- The same from stop(), when the step is over. LAST: it is the mission's last step
+local function fromStop(stop, last)
+  local mission, m = lib()
+  m = mission.start{
+    mission.step("one", now, {stop = function() log[#log + 1] = "one stop" stop(m, mission) end}),
+    not last and mission.reach("two", far, 3, hooks("two")) or nil, on_done = say("done"), on_fail = say("fail")}
+  fake.frame()
+  fake.frame()
+  return mission.current()
+end
+check("stop() stops it: called once, and the next step doesn't start",
+  not fromStop(function(m) m:stop() end) and said() == "one stop" and markers() == 0 and texts() == "")
+check("stop() of the last step stops it: no on_done", not fromStop(function(m) m:stop() end, true) and said() == "one stop")
+check("stop() fails it: called once, then on_fail",
+  not fromStop(function(m) m:fail("no") end) and said() == "one stop, fail no" and markers() == 0)
+local function startC(_, mission) mission.start{title = "C", mission.reach("c", far, 3, hooks("c"))} end
+c = fromStop(startC)
+check("stop() starts another: that one runs", c and c.title == "C" and said() == "one stop, c start" and markers() == 1 and texts() == "C|c")
+c = fromStop(startC, true)
+check("stop() of the last step starts another: that one runs", c and c.title == "C" and said() == "one stop, c start" and markers() == 1)
+
+mission = lib()
+mission.start{mission.step("a", never, {stop = function() startC(nil, mission) end})}
+local ok, why = pcall(mission.start, {title = "D", mission.reach("d", far, 3, hooks("d"))})
+fake.frame()
+check("start: an error when the old step's stop() started another, which runs on",
+  not ok and why:find("started another mission", 1, true) and mission.current().title == "C" and said() == "c start" and markers() == 1)
+
+mission = lib()
+a = mission.start{mission.step("a", never, hooks("a"))}
+ok, why = pcall(mission.start, {mission.step("one", now), "walk there"})
+check("start: a step that isn't a table is named", not ok and why:find("step 2 is not a step", 1, true))
+ok, why = pcall(mission.start, {5})
+check("start: a number is named too", not ok and why:find("step 1 is not a step", 1, true))
+ok, why = pcall(mission.start, {{text = "one"}, mission.step("two", now)})
+check("start: a step with no done is named", not ok and why:find("step 1 is not a step", 1, true))
+check("start: no steps is an error", not pcall(mission.start, {title = "none"}))
+check("start: after these errors the old mission runs on", mission.current() == a and said() == "a start")
+
+mission = lib()
+mission.start{mission.step("a", never, hooks("a")), on_done = say("done"), on_fail = say("fail")}
+fake.reload()
+check("a reload calls the running step's stop()", said() == "a start, a stop")
+log = {}
+fake.reload()
+check("a reload with no mission calls nothing", said() == "")
+
 print(string.format("%s: %d passed, %d failed", failed == 0 and "PASS" or "FAIL", passed, failed))
 os.exit(failed == 0 and 0 or 1)

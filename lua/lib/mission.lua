@@ -19,16 +19,18 @@ function mission.step(text, done, opts)
   return step
 end
 
--- Done when the player is within radius metres of pos. The place is on the map while the step runs.
+-- Done when the player is within radius metres of pos on the map, and at most opts.height metres (10) above or below it.
+-- The place is on the map while the step runs.
 function mission.reach(text, pos, radius, opts)
   assert(pos and pos.x and pos.y and pos.z, "mission.reach: pos must be {x, y, z}")
   radius = radius or 3
+  local height = opts and opts.height or 10
   local marker
   local step = mission.step(text, function()
     local me = vh.native("PLAYER::PLAYER_PED_ID")
     local at = vh.native("ENTITY::GET_ENTITY_COORDS", me, true)
     local x, y, z = at.x - pos.x, at.y - pos.y, at.z - pos.z
-    return x * x + y * y + z * z <= radius * radius
+    return x * x + y * y <= radius * radius and math.abs(z) <= height
   end, opts)
   local start, stop = step.start, step.stop
   step.start = function()
@@ -59,18 +61,25 @@ local Mission = {}
 Mission.__index = Mission
 
 local function enter(m, i)
-  m.index = i
+  m.index, m.left = i, false
   local step = m.steps[i]
   m.till = step.limit and vh.game_time() + step.limit or nil
   if step.start then step.start() end
+end
+
+-- Calls the running step's stop(), once: stop() may itself stop the mission or start another.
+local function leave(m)
+  if m.left then return end
+  m.left = true
+  local step = m.steps[m.index]
+  if step.stop then step.stop() end
 end
 
 -- Ends the step that runs, then calls the mission's own function, if it has one.
 local function finish(m, callback, ...)
   if current ~= m then return false end
   current = nil
-  local step = m.steps[m.index]
-  if step.stop then step.stop() end
+  leave(m)
   if callback then callback(...) end
   return true
 end
@@ -83,9 +92,14 @@ function Mission:fail(why) return finish(self, self.on_fail, why or "failed") en
 
 -- Starts the mission: spec is the steps in order, with title, on_done() and on_fail(why). One already running stops.
 function mission.start(spec)
-  assert(type(spec) == "table" and spec[1], "mission.start: give at least one step")
+  assert(type(spec) == "table" and #spec > 0, "mission.start: give at least one step")
+  for i = 1, #spec do
+    assert(type(spec[i]) == "table" and type(spec[i].done) == "function", "mission.start: step " .. i ..
+      " is not a step, make it with mission.step, mission.reach or mission.wait")
+  end
   local m = setmetatable({steps = {table.unpack(spec)}, title = spec.title, on_done = spec.on_done, on_fail = spec.on_fail}, Mission)
   if current then current:stop() end
+  assert(not current, "mission.start: the stop() of the step that ran started another mission, so this one can't start")
   current = m
   enter(m, 1)
   return m
@@ -99,8 +113,8 @@ vh.on_frame(function()
   local step = m.steps[m.index]
   if m.till and vh.game_time() >= m.till then return m:fail("out of time") end
   if step.done(step) then
-    if current ~= m then return end  -- done() stopped or replaced it
-    if step.stop then step.stop() end
+    leave(m)
+    if current ~= m then return end  -- done() or stop() stopped or replaced it
     if m.index < #m.steps then return enter(m, m.index + 1) end
     current = nil
     if m.on_done then m.on_done() end
@@ -114,6 +128,11 @@ end)
 
 vh.on("player_died", function()
   if current then current:fail("you died") end
+end)
+
+-- The mod closes: the running step's stop() puts back what the step changed.
+vh.on_unload(function()
+  if current then current:stop() end
 end)
 
 return mission

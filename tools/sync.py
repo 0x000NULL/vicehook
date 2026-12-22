@@ -36,6 +36,7 @@ COPIES = [
     ("sdk/sim", "template/SDK/sim"),
     ("data/LICENSE-nativedb", "template/SDK/LICENSE-nativedb"),
     ("menu/vh.lua", "template-lua/tools/vh.lua"),
+    ("lua/lib", "template-lua/tools/lib"),
     ("template-lua/tools", "examples/garage/tools"),
     ("template-lua/mod", "vscode/templates/lua"),
     ("examples/js/spawn-car.js", "vscode/templates/js/spawn-car.js"),
