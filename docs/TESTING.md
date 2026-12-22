@@ -88,3 +88,28 @@ Reports from players on them are welcome.
 A crash a player reports gets a check that fails on the build with the crash and passes on the fix, before the fix
 ships. It's a CI test when it can run without the game, else a self-test part in the release pass. The release
 note's line for the fix names the check.
+
+## Known issues in a release
+
+The release pass boots the game twice in each of its five setups: ViceHook alone, with Kerosene, with ViceMenu, a list
+of ViceHookTest parts, and VODKA. A release with failed checks can still go out, if each one is a known issue:
+
+1. Put the exact name of every failed check in the draft's text on GitHub. A failed part is `part <name>`.
+2. Run `pwsh tools/release.ps1 <version> -Finish -Pass <file> -KnownIssues "<check>","<check>"` with the same names.
+
+A check that failed in one of the two runs counts the same as one that failed in both. The pass record has the names, on
+its `failed check (1 of 2 runs): <name>` lines.
+
+These always stop the release, named or not:
+
+- a crash, or a crash file
+- a run that did not reach its end, a setup with fewer than two runs, or a setup that is missing (`-PassWaived` lets only VODKA
+  be left out)
+- a changed real save folder
+- a DLL or `.asi` that is not signed (`vicerpf_mods.dll` is not checked here, the installer has its SHA-256)
+- a failed part that is not in `$olderParts` in `tools/release.ps1`. Those are `shop`, `shopkeep`, `shopreload`,
+  `worn`, `body`, `massreload`, `pipe` and `helpers`. Every other part tests a headline feature, and a new part counts
+  as one until it is added there.
+
+The script knows headline features only in the parts setup. For a failed check in another setup, you decide if it breaks
+a headline feature or a save before you name it.

@@ -79,7 +79,9 @@ it. A tag `vX.Y.Z` that already exists, here or on origin, must be on HEAD. Then
 waits for the workflow, downloads the draft's files and checks each one's attestation and `.sha256`. Those files
 then get tested in game, in the release pass ([TESTING.md](TESTING.md)). After that, `-Finish -Pass <file>` takes
 that pass's record. It refuses unless the record is for the draft zip's ViceHook.dll, with every setup clean and no
-crash file. Then it publishes the draft and adds the two SHA-256 to `installer/install.ps1` on main. It pushes each template to its template repo as one commit, "From ViceHook X.Y.Z".
+crash file, and every DLL and `.asi` in the zips is signed. A pass with failed checks can go out with `-KnownIssues`
+([TESTING.md](TESTING.md#known-issues-in-a-release)). Then it publishes the draft and adds the two SHA-256 to
+`installer/install.ps1` on main. It pushes each template to its template repo as one commit, "From ViceHook X.Y.Z".
 The repos are made on first use. The originals live here, so change the templates in ViceHook and never in their
 repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
 
