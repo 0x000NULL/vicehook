@@ -24,6 +24,8 @@ bool stationErase(uint8_t** arr, int32_t& count, int32_t& unlocked, const uint8_
 bool wheelListTake(uint8_t* mgr);
 void wheelListErase(uint8_t* mgr, uint32_t hash);
 bool wheelListGiveBack(uint8_t* mgr);
+bool radioStationStreams(uint64_t added, uint64_t now);
+bool radioFileEnded(bool heard, size_t& failed, size_t tracks);
 
 namespace {
 constexpr uint32_t kSymphony = 0x52D5C2C4;  // joaat("radio_symphony_fm"): the record ours are copies of
@@ -38,6 +40,7 @@ struct Station {
     uint8_t* record;
     uint32_t title;   // the row's title label: the playing file's name ("" until one plays)
     uint64_t icon;    // the wheel's, kept so the entry can be made again
+    uint64_t added;   // GetTickCount64 then: radioStationStreams
 };
 std::mutex g_lock;  // the list; the game's structures are touched on the script thread only
 std::vector<Station> g_stations;
@@ -48,10 +51,12 @@ uint16_t g_gameRoom;
 // (A request of our own put in its list made the game hit a breakpoint when the car's menu switched the radio, with any
 // station in it: B13, homePC b13c and three runs on this PC, 2026-12-19.)
 struct Tuned { uint8_t* radio; uint8_t* request; uint8_t* was; uint8_t* object; } g_tuned;
+uint32_t g_held;  // a station of ours tuned before it has its stream: radioTick tunes it once it has
 int g_sound;
+bool g_heard;  // g_sound decoded and played: a file that never does counts as failed
 size_t g_track;
 uint32_t g_hearing;
-size_t g_failed;        // files in a row that didn't start
+size_t g_failed;        // files in a row that didn't play
 ULONGLONG g_nextStart;  // no file starts before this: one that ends or fails at once can't start another every frame
 // The car radio row's track text: the game's scripts read the title and the artist through two natives on the car
 // (game+0x4C0BC70 / +0x4C0BDA0 on the station's current track). Ours streams Symphony FM's tracks, turned down, so
@@ -141,6 +146,22 @@ void untune() {
         memcpy(data, &g_tuned.was, 8);
     g_tuned = {};
 }
+// A car's radio takes the first request of its list (+0x294 count, +0x298 data, 0x18 bytes each, the station pointer
+// first): its own one is retuned in place. RETUNE false only looks whether that would work. After untune.
+bool tuneLocked(uint8_t* mgr, uint32_t station, bool retune) {
+    uint8_t* object = objectOf(mgr, station);
+    uint8_t* radio = radioOf(mgr);
+    if (!object || !radio) return vhLog("radioStationTune: %s", object ? "no radio playing for the player" : "no such station"), false;
+    uint32_t count = 0;
+    uint8_t* data = nullptr;
+    uint8_t* was = nullptr;
+    if (!memRead(radio + 0x294, &count, 4) || !memRead(radio + 0x298, &data, 8) || !count || !data || !memRead(data, &was, 8))
+        return vhLog("radioStationTune: the car's radio has no request of its own to retune"), false;
+    if (!retune) return true;
+    memcpy(data, &object, 8);
+    g_tuned = {radio, data, was, object};
+    return true;
+}
 uint8_t* wheelEntry(uint8_t* mgr, uint32_t hash) {  // in the list the game uses now, ours or its own
     uint8_t* list = *reinterpret_cast<uint8_t**>(mgr + 0x08);
     for (int i = 0; list && i < *reinterpret_cast<uint16_t*>(mgr + 0x10); i++)
@@ -165,13 +186,14 @@ bool wheelReady(uint8_t* mgr) {
 }
 void stopSound() {
     if (g_sound) audioStop(g_sound);
-    g_sound = 0, g_hearing = 0, g_track = 0, g_failed = 0, g_nextStart = 0;
+    g_sound = 0, g_heard = false, g_hearing = 0, g_track = 0, g_failed = 0, g_nextStart = 0;
 }
 // MGR null: the radio is gone, so only our own side is cleared
 bool removeLocked(uint8_t* mgr, uint32_t hash) {
     auto it = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == hash; });
     if (it == g_stations.end()) return false;
     if (g_tuned.radio && g_tuned.object == it->object) untune();
+    if (g_held == hash) g_held = 0;
     if (g_hearing == hash) stopSound();
     if (g_rowArtist == hash) g_rowTitle = 0, g_rowArtist = 0;
     if (mgr) {
@@ -187,6 +209,16 @@ bool removeLocked(uint8_t* mgr, uint32_t hash) {
     return true;
 }
 }  // namespace
+
+// Whether a station of ours added at ADDED has its stream by NOW (ms). One picked within about 10 s of the add got no
+// stream and the game switched the radio off; one picked after 60 s streamed (B13). Where between is not known.
+bool radioStationStreams(uint64_t added, uint64_t now) { return now - added >= 60000; }
+// A file of a station's TRACKS ended, HEARD or not; FAILED counts the ones in a row that weren't. False once a whole
+// round of them failed: the station then starts no more files until the radio leaves it.
+bool radioFileEnded(bool heard, size_t& failed, size_t tracks) {
+    failed = heard ? 0 : failed + 1;
+    return failed < tracks;
+}
 
 // The game's station array (+0x40) holds its unlocked stations first, UNLOCKED of them (+0x964): STATION goes in at the
 // end of those, so every unlocked one keeps its place, and stationErase takes it out and puts the order back exactly
@@ -300,7 +332,7 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     textLabelSetFor(module, hash, name);
     const uint32_t title = joaatLower("vh_radio_title_" + std::to_string(hash));
     textLabelSetFor(module, title, "");
-    g_stations.push_back({hash, module, tracksIn(folder), object, record, title, icon});
+    g_stations.push_back({hash, module, tracksIn(folder), object, record, title, icon, GetTickCount64()});
     vhLog("radioStationAdd: %s (0x%08X) \"%s\", %zu tracks, row place %u", id, hash, name, g_stations.back().tracks.size(), order);
     return hash;
 }
@@ -329,19 +361,12 @@ VH_API BOOL radioStationTune(uint32_t station) {
     uint8_t* mgr = manager();
     std::lock_guard<std::mutex> lock(g_lock);
     untune();
+    g_held = 0;
     if (!station) return TRUE;
-    uint8_t* object = objectOf(mgr, station);
-    uint8_t* radio = radioOf(mgr);
-    if (!object || !radio) return vhLog("radioStationTune: %s", object ? "no radio playing for the player" : "no such station"), FALSE;
-    // A car's radio takes the first request of its list (+0x294 count, +0x298 data, 0x18 bytes each, the station
-    // pointer first): its own one, retuned in place
-    uint32_t count = 0;
-    uint8_t* data = nullptr;
-    uint8_t* was = nullptr;
-    if (!memRead(radio + 0x294, &count, 4) || !memRead(radio + 0x298, &data, 8) || !count || !data || !memRead(data, &was, 8))
-        return vhLog("radioStationTune: the car's radio has no request of its own to retune"), FALSE;
-    memcpy(data, &object, 8);
-    g_tuned = {radio, data, was, object};
+    auto it = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == station; });
+    const bool streams = it == g_stations.end() || radioStationStreams(it->added, GetTickCount64());
+    if (!tuneLocked(mgr, station, streams)) return FALSE;
+    if (!streams) g_held = station, vhLog("radioStationTune: 0x%08X has no stream yet, tuned a minute after its add", station);
     return TRUE;
 }
 
@@ -373,25 +398,59 @@ void radioTick() {
     }
     const ULONGLONG t = GetTickCount64();
     static ULONGLONG watched;  // a plugin reload drops every watcher, ours too: put them back now and then
-    if (t - watched > 1000) watched = t, nativeWatch(kRowTitle, &rowTitle), nativeWatch(kRowArtist, &rowArtist);
+    if (t - watched > 1000) {
+        watched = t;
+        static bool failed;
+        const bool title = nativeWatch(kRowTitle, &rowTitle), artist = nativeWatch(kRowArtist, &rowArtist);
+        if (!(title && artist) && !failed) vhLog("radio: the radio row's %s native can't be watched, so the row shows the game's own text", title ? "artist" : "title");
+        failed = !(title && artist);
+    }
     const bool on = radioOn();
     const uint32_t now = on ? radioStationNow() : 0;
     std::lock_guard<std::mutex> lock(g_lock);
+    if (g_held) {
+        auto h = std::find_if(g_stations.begin(), g_stations.end(), [](const Station& s) { return s.hash == g_held; });
+        if (h == g_stations.end()) g_held = 0;
+        else if (radioStationStreams(h->added, t)) {
+            const uint32_t station = g_held;
+            g_held = 0;
+            uint8_t* mgr = manager();  // the radio the player has now, which may be another car's
+            if (mgr && tuneLocked(mgr, station, true)) vhLog("radioStationTune: 0x%08X tuned now", station);
+            else vhLog("radioStationTune: 0x%08X given up, a minute after its add", station);
+        }
+    }
     auto it = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == now; });
     if (it == g_stations.end()) g_rowTitle = 0, g_rowArtist = 0;
     else g_rowArtist = it->hash, g_rowTitle = it->title;  // the station's name label; the playing file's, set below
     if (it == g_stations.end() || it->tracks.empty()) {
-        if (g_sound) vhLog("radio: 0x%08X stops (%s)", g_hearing, on ? "another station" : "the radio is off");
+        if (g_hearing) vhLog("radio: 0x%08X stops (%s)", g_hearing, on ? "another station" : "the radio is off");
         return stopSound();
     }
     if (g_hearing != now) stopSound(), g_hearing = now;
-    if ((g_sound && audioPlaying(g_sound) == 1) || t < g_nextStart) return;
-    const std::wstring& file = it->tracks[g_track++ % it->tracks.size()];
-    g_sound = audioPlay(file.c_str(), 1.0f, FALSE);
+    const size_t count = it->tracks.size();
+    // One file ended or failed. Stops with one line after a whole round of failures, until the radio leaves the station.
+    auto ended = [&](bool heard, const std::wstring& file) {
+        if (!heard) vhLog("radio: %ls won't play on 0x%08X", file.c_str(), now);
+        if (!radioFileEnded(heard, g_failed, count)) vhLog("radio: none of 0x%08X's %zu files plays, so it stays quiet until it is picked again", now, count);
+    };
+    if (g_sound) {
+        const std::wstring& file = it->tracks[(g_track - 1) % count];
+        uint64_t samples = 0;
+        if (!g_heard && audioState(g_sound, &samples, nullptr) && samples) {  // decoded, and playing for real
+            g_heard = true;
+            textLabelSetFor(it->module, it->title, titleOf(file).c_str());
+            vhLog("radio: %ls plays on 0x%08X", file.c_str(), now);
+        }
+        if (audioPlaying(g_sound) == 1) return;
+        audioStop(g_sound);  // frees the decoded file, about 10 MB a minute
+        g_sound = 0;
+        ended(g_heard, file);
+    }
+    if (g_failed >= count || t < g_nextStart) return;
+    const std::wstring& file = it->tracks[g_track++ % count];
+    g_sound = audioPlay(file.c_str(), 1.0f, FALSE), g_heard = false;
     g_nextStart = t + (g_sound ? 1000 : 5000);
-    textLabelSetFor(it->module, it->title, g_sound ? titleOf(file).c_str() : "");
-    if (g_sound) g_failed = 0, vhLog("radio: %ls plays on 0x%08X", file.c_str(), now);
-    else if (g_failed++ < it->tracks.size()) vhLog("radio: %ls didn't start on 0x%08X, the next file in 5 s", file.c_str(), now);
+    if (!g_sound) ended(false, file);
 }
 
 // A plugin's stations go when it is unloaded (on the script thread, through the tick: see core.cpp)
@@ -406,6 +465,7 @@ void radioDrop(HMODULE module) {
 void radioStandDown() {
     uint8_t* mgr = manager();
     std::lock_guard<std::mutex> lock(g_lock);
+    g_held = 0;
     untune();  // it may be on one of the game's stations, which no removal gives back
     while (!g_stations.empty()) removeLocked(mgr, g_stations.back().hash);
     stopSound();

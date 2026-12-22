@@ -1,0 +1,31 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the car menu's row names (VEHICLE, RADIO, ON DEMAND)",
+   "box": [
+    0.255,
+    0.03,
+    0.052,
+    0.105
+   ],
+   "expect": "colour",
+   "colour": "#FFFFFF",
+   "tol": 60,
+   "min": 0.05
+  },
+  {
+   "name": "the white frame's top edge on the picked radio tile",
+   "box": [
+    0.475,
+    0.0293,
+    0.05,
+    0.0042
+   ],
+   "expect": "colour",
+   "colour": "#FFFFFF",
+   "tol": 60,
+   "min": 0.3
+  }
+ ]
+}

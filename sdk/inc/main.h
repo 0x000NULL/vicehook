@@ -719,9 +719,9 @@ VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
 // (since 0.27.0; before that they also played with it off). radioStationNow is the selected station, on or off.
 // Since next: a station can be picked on the car's radio row with the pad, and the row shows the playing file's name with
 // the station's name under it. The game only keeps a station on the row while it streams music, so ours plays Symphony FM
-// turned down by 60 dB under ViceHook's files. A station is ready about a minute after it is added: picked sooner, the
-// game finds no stream and switches the radio off (A switches it back on). Stations are off on a game build ViceHook
-// doesn't know (getHookFeature("radioStationAdd")).
+// turned down by 60 dB under ViceHook's files. A station is ready a minute after it is added: picked on the row sooner,
+// the game finds no stream and switches the radio off, and a radioStationTune sooner waits until then, with the car's own
+// station on. Stations are off on a game build ViceHook doesn't know (getHookFeature("radioStationAdd")).
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder);
 VH_API BOOL radioStationRemove(uint32_t station);
 VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon);
