@@ -14,6 +14,8 @@
 
 #include "../lua/luauhost.h"
 
+#include "lua.h"
+
 namespace {
 
 int g_pass, g_fail;
@@ -694,21 +696,21 @@ end)
         FakeGame fg;
         lu::Host fh(fg);
         fh.loadAll(g_root + L"\\full");
+        const int before = lua_gettop(fh.find("bank")->L);
         goes(fg, fh);
         std::string all;
         for (auto& e : fg.logs) all += e + " | ";
-        check("exports: an exporter with no memory left gives its caller an error, and both stay on",
-              fg.logged("take false") && fh.find("bank")->on && fh.find("shop")->on, all);
+        check("exports: an exporter with no memory left gives its caller an error, and nothing stays on its stack",
+              fg.logged("take false") && lua_gettop(fh.find("bank")->L) == before && fh.find("bank")->on && fh.find("shop")->on, all);
     }
 
     // A tick handler that adds others while it runs
     put(L"ticks\\more.luau", R"(
 local n = 0
 vise.on_tick(function()
-  for _ = 1, 7 do vise.on_tick(function() n += 1 vise.wait(60000) end) end
-  vise.wait(0)
-  vise.log("ticks " .. n)
+  for _ = 1, 7 do vise.on_tick(function() n += 1 vise.log("ticks " .. n) vise.wait(60000) end) end
   vise.wait(60000)
+  vise.log("too early")
 end)
 )");
     {
@@ -716,7 +718,7 @@ end)
         lu::Host th(tg);
         th.loadAll(g_root + L"\\ticks");
         for (int i = 0; i < 3; i++) tg.now += 16, th.frame();
-        check("ticks: a handler can add others while it runs", tg.logged("ticks 7") && th.find("more")->on, last(tg));
+        check("ticks: a handler can add others while it runs", tg.logged("ticks 7") && !tg.logged("too early") && th.find("more")->on, last(tg));
     }
 
     // A store from before the limit, over 64 KiB, gets smaller one key at a time.
@@ -731,6 +733,20 @@ vise.log("over " .. tostring(s.set("d", 1)) .. " " .. tostring(s.remove("a")) ..
         lu::Host vh(vg);
         vh.loadAll(g_root + L"\\over");
         check("storage: a store over 64 KiB can shrink one key at a time", vg.logged("over false true true true 1"), last(vg));
+    }
+
+    // The deepest value a store can read back is saved, and one table more is refused.
+    put(L"deep\\deep.luau", R"(
+local s = vise.storage
+local function nest(n) local t = 5 for _ = 1, n do t = {t} end return t end
+vise.log("deep " .. tostring(s.get("keep")) .. " " .. tostring(s.set("keep", 1)) .. " " .. tostring(s.set("a", nest(31))) ..
+  " " .. tostring(s.set("b", nest(32))))
+)");
+    for (const char* want : {"deep nil true true false", "deep 1 true true false"}) {
+        FakeGame dg;
+        lu::Host dh(dg);
+        dh.loadAll(g_root + L"\\deep");
+        check((std::string("storage: what is saved can be read back: ") + want).c_str(), dg.logged(want), last(dg));
     }
 
     // tests/luaumods/vh-luautest.luau, the script the self-test's "luau" part drives in the game, on the stand-in

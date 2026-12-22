@@ -10,7 +10,9 @@
 - **Lua: mods close more safely.** Every mod is off before the first one closes, so a cleanup function can't call into
   another one.
 - **Luau exports can pass nil.** An exported function can return `nil, "why"`, and a nil at the end is counted.
-- **Luau: a result that can't be copied is an error.** An export that returned a number that is not finite, or a table
-  that holds itself, gave its caller nothing at all. Now the error says which result it was.
-- **Luau: `vise.on_tick` works inside a tick handler.** Adding one there could crash the game.
+- **Luau: a result that can't be copied is an error.** An export that returns something that can't be copied, such as a
+  function, is now an error for its caller, and it says which result it was. Before, the caller got nil or nothing.
+- **Luau: `vise.on_tick` works inside a tick handler.**
+- **Luau: `vise.storage` refuses a value it could not read back.** With tables nested 32 deep, the next load started
+  with an empty store and kept the old file as `.json.bad`. `set` now gives `false`.
 - **Luau: a store over 64 KiB can shrink.** `vise.storage.remove` now works on it one key at a time.

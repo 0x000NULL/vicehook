@@ -171,7 +171,7 @@ bool encode(lua_State* L, int i, std::string& out, int depth, std::string* why) 
         return fits(out, why);
     }
     case LUA_TTABLE: {
-        if (depth > 32) return *why = "tables nested deeper than 32", false;
+        if (depth >= 32) return *why = "tables nested deeper than 32", false;  // so what is in the last one is still read back
         const int n = lua_objlen(L, i);
         int count = 0;
         bool strings = true;
@@ -467,7 +467,7 @@ int crossOver(lua_State* T) {  // a protected call in that script's state: it ca
     c.results = "[";
     for (int k = 1; k <= c.got; k++) {
         if (k > 1) c.results += ',';
-        if (std::string why; !encode(T, 1 + k, c.results, 0, &why) || !fits(c.results, &why))
+        if (std::string why; !encode(T, 1 + k, c.results, 1, &why) || !fits(c.results, &why))
             return c.why = "vise.exports.call: result " + std::to_string(k) + ": " + why, 0;
     }
     c.results += ']';
@@ -485,7 +485,7 @@ int exportsCall(lua_State* L) {
     c.args = "[";
     for (int i = 1; i <= c.n; i++) {
         if (i > 1) c.args += ',';
-        if (!encode(L, i + 1, c.args, 0, &c.why)) return LERR(L, "vise.exports.call: argument %d: %s", i, c.why.c_str());
+        if (!encode(L, i + 1, c.args, 1, &c.why)) return LERR(L, "vise.exports.call: argument %d: %s", i, c.why.c_str());
     }
     c.args += ']';
     // The call runs on what is left of the caller's instructions, and what it used comes off them. In this order: both can be

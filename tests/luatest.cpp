@@ -4984,6 +4984,7 @@ vh.settings({
   {key = "plain", label = "Plain", default = 5, min = 0, max = 10},
   {key = "text", label = "Text", default = 2, min = 0, max = 5, step = "2"},
   {key = "many", label = "Many", default = 49, min = 0, max = 50000, step = 1},
+  {key = "even", label = "Even", default = 0, min = 0, max = 169, step = 0.0169},
 }, function(k, v) vh.notify(k .. " in range " .. tostring(v <= (k == "tenth" and 0.3 or 10))) end)
 for _, step in ipairs({0, -1, "x", "0"}) do
   local ok, why = pcall(vh.settings, {{key = "x", label = "X", default = 1, min = 0, max = 2, step = step}})
@@ -5001,6 +5002,7 @@ odd("whole", math.mininteger, math.maxinteger, 1)
 odd("small", 0, 2, 1e-4)
 odd("fine", 0, 10000, 1)
 odd("none", 0, 1e300, 1e-300)
+odd("almost", 0, 1e-320, 1)
 )");
     {
         FakeGame sg;
@@ -5009,7 +5011,7 @@ odd("none", 0, 1e300, 1e-300)
         lh::Mod* cm = sh.find("cfg");
         auto shown = [&](int item) {
             std::string s;
-            if (!cm || cm->pages.empty() || cm->pages[0].items.size() != 5) return s;
+            if (!cm || cm->pages.empty() || cm->pages[0].items.size() != 6) return s;
             for (auto& o : cm->pages[0].items[item].options) s += o + " ";
             return s + "at " + std::to_string(*cm->pages[0].items[item].value);
         };
@@ -5025,10 +5027,12 @@ odd("none", 0, 1e300, 1e-300)
               cm->error);
         check("settings: an endless step is an error",
               sg.noted("odd huge false") && sg.noted("odd nan false") && sg.noted("odd endless false") && sg.noted("odd whole false") &&
-                  sg.noted("odd tiny true") && sg.noted("odd none false") && sg.noted("odd small true") && sg.noted("odd fine true"),
+                  sg.noted("odd tiny true") && sg.noted("odd none false") && sg.noted("odd small true") && sg.noted("odd fine true") && sg.noted("odd almost true"),
               cm->error);
         check("settings: over 10000 steps the page shows every fifth one", shown(4).rfind("0 5 10 15 ", 0) == 0 &&
               shown(4).find(" 49995 50000 at 10") != std::string::npos, shown(4).substr(0, 40));
+        check("settings: 10000 steps that round to a hair more are all on the page", shown(5).rfind("0.00 0.02 0.03 0.05 ", 0) == 0,
+              shown(5).substr(0, 40));
         check("settings: a step can be a string that is a number over 0", shown(3) == "0 2 4 at 1" && sg.noted("step 0 false"), shown(3));
     }
 

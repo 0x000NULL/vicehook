@@ -314,7 +314,8 @@ return function(vh)
           page:toggle(it.label, v, function(on) set(key, on) end)
         elseif type(it.default) == "number" then
           local step = tonumber(it.step) or (it.max - it.min) / 10
-          step = step * math.ceil((it.max - it.min) / step / 10000)  -- each step is a choice on the page: 10000 at most
+          -- Each step is a choice on the page: 10000 at most. The 1e-9 is for a range that is 10000 steps but for the rounding.
+          step = step * math.max(1, math.ceil((it.max - it.min) / step / 10000 - 1e-9))
           local steps, at = {}, 1
           for k = 0, math.floor((it.max - it.min) / step + 1e-6) do
             local n = math.min(it.min + k * step, it.max)
