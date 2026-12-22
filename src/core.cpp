@@ -1191,7 +1191,9 @@ void hkPlayerPedId(NativeContext* ctx) {  // the old way in: a MinHook hook on t
 // the game's. When that can't be used, or with ViceHook.ini [debug] tick_entry=1, it is a MinHook hook on those first
 // bytes: then the reason is returned, and ST says how that hook went. ON false (tick_drill): made, but left off.
 // [debug] tick_call_drill=1 (B82's test) first puts a counting jump on the first bytes, as another mod's hook.
+const void* g_tickTarget;  // PLAYER_PED_ID in the game's code: hookInstall refuses it (hooks.cpp)
 const char* tickHook(uint8_t* handler, const uint8_t* file, const uint8_t* base, size_t size, bool on, MH_STATUS* st) {
+    g_tickTarget = handler;
     if (GetPrivateProfileIntW(L"debug", L"tick_call_drill", 0, hookIniPath().c_str()))
         vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] tick_call_drill=1): a counting jump %s PLAYER_PED_ID's first bytes. For ViceHook's own tests only: take that line out of ViceHook.ini",
               file && countJumpIn(handler, file) ? "is on" : "could NOT be put on");
@@ -1798,6 +1800,7 @@ bool scriptsStarted() { return g_scriptsStarted.load(); }
 // ---------------------------------------------------------------------------
 void requestReload() { g_reload = true; }
 bool nativeHooked(uint64_t id) { return id == kPlayerPedId; }
+bool tickTarget(const void* p) { return p && p == g_tickTarget; }
 
 VH_API void scriptRegister(HMODULE module, void (*main)()) {
     if (!main) return;  // its fiber would run address 0

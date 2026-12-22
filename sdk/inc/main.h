@@ -1399,9 +1399,10 @@ VH_API BOOL memWrite(void* address, const void* in, size_t size);
 // Hooks: hookInstall puts DETOUR in front of the function at TARGET (MinHook's inline detour) and sets *ORIGINAL to a
 // pointer that calls the function as it was. With EXPECTED (up to 64 bytes) the hook is made only when the bytes at
 // TARGET are those: a check that the game build is the one the plugin knows. Returns an id over 0, or 0: refused
-// while ViceHook stands down, a bad argument, the bytes differ, or TARGET is already hooked through this function.
-// hookRemove takes one away. A plugin's hooks are removed when it is unloaded (a reload), before its DLL goes. Any
-// thread. patternFind looks for PATTERN ("48 8B 05 ? ? ? ? C3": two hex digits a byte, ? or ?? for any byte, at least
+// while ViceHook stands down, a bad argument, the bytes differ, TARGET is already hooked through this function, or it
+// is PLAYER_PED_ID (ViceHook's tick runs inside it: loop with WAIT(0) in a script to run code each frame). hookRemove
+// takes one away. A plugin's hooks are removed when it is unloaded (a reload), before its DLL goes. Any thread.
+// patternFind looks for PATTERN ("48 8B 05 ? ? ? ? C3": two hex digits a byte, ? or ?? for any byte, at least
 // 4 fixed bytes, at most 256) in the game image's code and returns the first match, or null; COUNT (may be null) gets
 // how many (up to 16). getGameImage gives the game image's start and, in SIZE, its size. Since ViceHook 0.12.0.
 VH_API int hookInstall(HMODULE module, void* target, void* detour, void** original, const void* expected, int expectedSize);

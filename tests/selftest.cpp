@@ -1202,6 +1202,24 @@ void tickCallTests() {
     expect(!why && diff && !outside, "B82: the tick goes in on the lock call; only that call's 4 bytes differ, bytes 0 to 26 are the file's");
     expect(standTicks(), "B82: every game call ticks once, locks once, unlocks once and gets its answer");
     {
+        void* orig = nullptr;
+        uint8_t was[32];
+        memcpy(was, fn, 32);
+        std::vector<std::pair<uint64_t, std::string>> lines;
+        const uint64_t before = logHistory(0, &lines);
+        const int id = hookInstall(GetModuleHandleW(nullptr), fn, reinterpret_cast<void*>(&standOther), &orig, nullptr, 0);
+        const int checked = hookInstall(GetModuleHandleW(nullptr), fn, reinterpret_cast<void*>(&standOther), &orig, kPedBytes, 16);
+        const bool untouched = memcmp(was, fn, 32) == 0;
+        if (id) hookRemove(id);
+        if (checked) hookRemove(checked);
+        lines.clear();
+        logHistory(before, &lines);
+        int said = 0;
+        for (auto& l : lines) said += l.second.find("asked for a hook on PLAYER_PED_ID: refused") != std::string::npos;
+        expect(!id && !checked && !orig && untouched && standTicks(), "B82: a plugin can't hook PLAYER_PED_ID: the tick runs inside it, so a reload would crash");
+        expect(said == 2, "B82: ViceHook.log says each time that the hook on PLAYER_PED_ID was refused");
+    }
+    {
         MEMORY_BASIC_INFORMATION mb{};
         VirtualQuery(fn, &mb, sizeof(mb));
         expect(mb.Protect == PAGE_EXECUTE_READ, "B82: the code page has its protection back");
