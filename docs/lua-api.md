@@ -386,8 +386,9 @@ end)
 
 - Keys: Up and Down move the highlight, Enter uses it, Left and Right move a slider, Escape or Backspace backs out.
   The pad: the d-pad, A and B. The mouse: a widget under it is highlighted and a click uses it.
-- Since next, the press that gives a window the keys (`vh.ui.focus` from a button, a click, another window closing) isn't
-  a press in that window. Where two windows of a mod overlap, only the one drawn last takes the mouse.
+- Since next, a key or pad press that gives a window of a mod the keys isn't a press in that window too. A click on a
+  widget still uses it. Where two windows of a mod overlap, only the one drawn last takes the mouse. Windows of two mods
+  don't know of each other: one press can work in both.
 - While a window has the keys, the arrow keys, Enter, Escape, Backspace and the pad's d-pad, A and B don't reach the
   game. Call `vh.ui.focus(nil)` when you hide it, so they do again.
 - [examples/settings-window](../examples/settings-window) is a whole settings window, with offline tests for all three
@@ -889,7 +890,7 @@ uncaught error turns the mod off without that, and the ped keeps its last task.
 | `vh.ticks() -> ms` | Milliseconds since Windows started (an integer). |
 | `vh.version() -> "0.9.0"` | ViceHook's version. |
 | `vh.platform() -> "windows" or "linux"` | Since 0.16.0. `"linux"` under Wine or Proton. |
-| `vh.stats() -> table` | Since 0.16.0. `mods` and `running` (how many mods, how many on), and this mod's `frame_fns`, `timers`, `handlers` (`vh.on`), `memory` and `memory_cap` in bytes. |
+| `vh.stats() -> table` | Since 0.16.0. `mods` and `running` (how many mods, how many on), and this mod's `frame_fns` (one of them is ViceMenu's own, for `vh.ui`), `timers`, `handlers` (`vh.on`), `memory` and `memory_cap` in bytes. |
 | `vh.mod` | The mod's manifest: `vh.mod.folder`, `.name`, `.version`, `.author`. |
 
 ## Files

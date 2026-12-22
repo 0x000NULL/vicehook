@@ -10,7 +10,8 @@ return function(vh)
   local focus         -- the title of the window the keys and the pad steer
   local typed = {}    -- answers from vh.ask_text, by window and row, until the widget picks them up
   local w             -- the window being built
-  local frame         -- counts frames once the mod has a window, so one that was not drawn for a while is known
+  local frame = 0     -- counts frames, so a window that was not drawn for a while is known
+  vh.on_frame(function() frame = frame + 1 end)  -- added before the mod's own, so all of them see the same number
   local boxes, boxFrame = {}, nil  -- where this frame's windows are, in the order they are drawn, and which frame it is
   local top           -- the window the mouse is on: the last one drawn there in the frame before
 
@@ -63,10 +64,6 @@ return function(vh)
       s = {x = x, y = y, hot = 1, n = 0, items = {}, split = {}}
       windows[title] = s
     end
-    if not frame then
-      frame = 0
-      vh.on_frame(function() frame = frame + 1 end)
-    end
     local opened = not s.frame or frame - s.frame > 1  -- the first time, or not drawn in the frame before
     s.frame = frame
     focus = focus or title
@@ -91,6 +88,7 @@ return function(vh)
     click = click and reach
     local function padEdge(b) local e = p[b] and not s.pad[b] s.pad[b] = p[b] return e end
     local barH = ROW
+    if not left then s.slide = nil end  -- also when the slider isn't drawn now, such as on another tab
     -- The title bar: a click takes the keys, a drag moves the window
     if click and inside(m, s.x, s.y, width, barH) then s.drag = {m.x - s.x, m.y - s.y} end
     if s.drag and left then s.x, s.y = m.x - s.drag[1], m.y - s.drag[2] elseif not left then s.drag = nil end
