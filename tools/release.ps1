@@ -23,12 +23,18 @@
 #                                            can't run on a Remote Desktop session). Every setup that ran must still be
 #                                            clean, and the reason goes into the installer commit's message
 #
+#   pwsh tools/release.ps1 0.28.2 -Publish -Commit <full SHA>, then -Finish -Commit <the same> -Pass <file>
+#                                            a fix release of an older line, while main has gone on: the tag goes on that
+#                                            commit instead of HEAD. It must be a commit of main with build.yml passed on
+#                                            it, and its own version, notes and tag are checked. The templates stay as
+#                                            they are, since main's have a newer SDK
+#
 # A dry run of the release workflow itself, from main, with no tag: gh workflow run release.yml -f version=0.6.0. It
 # makes the draft dryrun-v0.6.0, titled DRY RUN, to delete after a look.
 #
 # Needs: Visual Studio 2022 (C++), CMake, Python, git, and gh signed in (a plain run reads the published releases). The
 # site mirror is not done here: the steps for projects.ethanaldrich.net are printed at the end.
-param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish, [string]$Pass, [string]$PassWaived, [switch]$Prebuilt)
+param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish, [string]$Pass, [string]$PassWaived, [switch]$Prebuilt, [string]$Commit)
 $ErrorActionPreference = 'Stop'
 # -Pass as given, from the folder this was started in: the line after moves to the repository
 if ($Pass) { $Pass = [IO.Path]::GetFullPath($Pass, (Get-Location).Path) }
@@ -44,15 +50,37 @@ function Run {
     if ($LASTEXITCODE) { throw "$what failed ($LASTEXITCODE)" }
 }
 
+# The parts setup's list in a pass record. A version before 0.29 lacks some parts' functions, so its record may leave
+# parts out; from 0.29 on every part has to have run. Gives the reason to refuse, or nothing.
+function Get-PartsFault([string[]]$record, [string]$version) {
+    $ran = @($record | Where-Object { $_ -match '^  parts run: \S' })
+    $left = @($record | Where-Object { $_ -match '^  parts left out: \S' })
+    if ($ran.Count -ne 1 -or $left.Count -ne 1) { return "does not name the parts that ran and the parts left out" }
+    if ($left[0] -ne '  parts left out: none' -and [version]$version -ge [version]'0.29.0') {
+        return "left parts out ($($left[0].Substring(18))): only a version before 0.29 may"
+    }
+}
+
 if ($Publish -and $Finish) { throw "-Publish, test the files in the game, then -Finish: one at a time" }
 if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)$') { throw "the version is X.Y.Z, such as 0.6.0" }
 $hex = '0x{0:X2}{1:X2}{2:X2}' -f [int]$Matches[1], [int]$Matches[2], [int]$Matches[3]
-if (-not (Select-String -Path src/core.cpp -SimpleMatch -Quiet "kHookVersion = $hex;")) {
-    throw "src/core.cpp: kHookVersion is not $hex ($Version)"
+if ($Commit) {
+    if (-not ($Publish -or $Finish)) { throw "-Commit goes with -Publish or -Finish" }
+    if ($Commit -cnotmatch '^[0-9a-f]{40}$') { throw "-Commit needs the full SHA of a commit of main" }
+    Run git fetch origin main
+    git merge-base --is-ancestor $Commit origin/main
+    if ($LASTEXITCODE) { throw "$Commit is not a commit of origin/main" }
+}
+$core = if ($Commit) { Run git show "${Commit}:src/core.cpp" 6>$null } else { Get-Content src/core.cpp }
+if (-not ($core | Select-String -SimpleMatch -Quiet "kHookVersion = $hex;")) {
+    throw "src/core.cpp$(if ($Commit) { " of $Commit" }): kHookVersion is not $hex ($Version)"
 }
 if (git status --porcelain --untracked-files=no) { throw "commit or stash the changes first: a release is built from a commit" }
 $notes = "docs/release-notes/$Version.md"
-if ($Publish -and -not (Test-Path $notes)) { throw "write $notes first (the GitHub release text)" }
+if ($Publish) {
+    $has = if ($Commit) { git cat-file -e "${Commit}:$notes" 2>$null; -not $LASTEXITCODE } else { Test-Path $notes }
+    if (-not $has) { throw "write $notes first (the GitHub release text)" }
+}
 $zip = "ViceHook-$Version-windows-x64.zip"
 $draft = "build\release-v$Version"  # -Publish downloads the draft's files here; -Finish publishes only these
 
@@ -284,18 +312,19 @@ if ($Publish) {
     Run git fetch origin main
     $sha = git rev-parse HEAD
     if ($sha -ne (git rev-parse origin/main)) { throw "HEAD is not origin/main: push main, or pull it, and wait for build.yml" }
+    if ($Commit) { $sha = $Commit }
     $ci = Run gh run list --workflow build.yml --commit $sha --limit 1 --json 'status,conclusion' | ConvertFrom-Json | Select-Object -First 1
     if (-not $ci) { throw "build.yml has no run on ${sha}: wait for it to start and pass" }
     if ($ci.status -ne 'completed') { throw "build.yml is still running on ${sha}: wait for it to pass" }
     if ($ci.conclusion -ne 'success') { throw "build.yml ended in $($ci.conclusion) on ${sha}: fix main first" }
     # On origin already only if an earlier -Publish of this same commit stopped while waiting
     $remote = (Run git ls-remote --tags origin "refs/tags/v$Version" "refs/tags/v$Version^{}" | Select-Object -Last 1) -replace '\s.*'
-    if ($remote -and $remote -ne $sha) { throw "origin has v$Version on $remote, not on HEAD ($sha)" }
+    if ($remote -and $remote -ne $sha) { throw "origin has v$Version on $remote, not on $(if ($Commit) { '-Commit' } else { 'HEAD' }) ($sha)" }
     if (git tag -l "v$Version") {
         $local = git rev-parse "refs/tags/v$Version^{commit}"
-        if ($local -ne $sha) { throw "the tag v$Version here is on $local, not on HEAD (${sha}): delete it (git tag -d v$Version)" }
+        if ($local -ne $sha) { throw "the tag v$Version here is on $local, not on $(if ($Commit) { '-Commit' } else { 'HEAD' }) (${sha}): delete it (git tag -d v$Version)" }
     } else {
-        Run git tag -a "v$Version" -m "ViceHook $Version"
+        Run git tag -a "v$Version" -m "ViceHook $Version" $sha
     }
     # A new push starts a new run: not one of an earlier tag of this name
     $since = if ($remote) { [datetimeoffset]::MinValue } else { [datetimeoffset]::UtcNow.AddMinutes(-2) }
@@ -338,9 +367,10 @@ if ($Finish) {
     if ((git config user.email) -ne (git log -1 --format=%ae "v$Version")) {
         throw "git config user.email here is not the tagged commit's author ($(git log -1 --format=%ae "v$Version")): set it in this clone first"
     }
+    if ($Commit -and (git rev-parse "refs/tags/v$Version^{commit}") -ne $Commit) { throw "the tag v$Version is not on $Commit" }
     if (-not (Test-Path "$draft\$zip")) { throw "no $draft\${zip}: run tools/release.ps1 $Version -Publish first" }
     # Only files that passed the in-game release pass go out (docs/TESTING.md). Its record says which ViceHook.dll it
-    # ran, each setup's two runs and every crash file; it must be for this zip's ViceHook.dll, with all four setups clean.
+    # ran, each setup's two runs and every crash file; it must be for this zip's ViceHook.dll, with all five setups clean.
     if (-not $Pass) { throw "-Finish needs -Pass <file>: the release pass's record of these files (docs/TESTING.md)" }
     if (-not (Test-Path $Pass)) { throw "no pass file $Pass" }
     $record = @(Get-Content $Pass)
@@ -364,10 +394,12 @@ if ($Finish) {
     foreach ($line in "release pass: ViceHook $Version", "ViceHook.dll sha256: $dll", 'crash files: 0', $result) {
         if ($record -notcontains $line) { throw "the pass file $Pass lacks '$line': -Finish publishes only files whose release pass was clean" }
     }
-    foreach ($setup in 'nomenu', 'kerosene', 'menu', 'vodka') {
+    foreach ($setup in 'nomenu', 'kerosene', 'menu', 'parts', 'vodka') {
         if ($setup -in $notRun) { continue }
         if (-not ($record -match "^setup ${setup}: clean; runs 2,")) { throw "the pass file $Pass has no clean '$setup' setup with 2 runs" }
     }
+    $fault = Get-PartsFault $record $Version
+    if ($fault) { throw "the pass file $Pass $fault" }
     $waived = if ($notRun) { " (release pass: $($notRun -join ', ') not run: $($PassWaived.Trim()))" } else { '' }
     # Only what was tested goes out: a re-run of the workflow puts new bytes in the draft.
     $id = Run gh release view "v$Version" --json databaseId -q .databaseId
@@ -442,9 +474,13 @@ if ($Finish) {
         }
         Remove-Item $tmp -Recurse -Force
     }
-    Publish-Template template vicehook-plugin-template 'Start a C++ plugin (.asi) for ViceHook, the GTA VI script hook: builds as it is, with a one-item menu.'
-    Publish-Template template-lua vicehook-lua-template 'Start a Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI), with offline tests against a stand-in game.'
-    Publish-Template template-rust vicehook-rust-template 'Start a Rust plugin (.asi) for ViceHook, the GTA VI script hook: builds as it is, F7 puts a car in front of you.'
+    if ($Commit) {
+        Write-Host "The template repos stay as they are: main's templates have a newer SDK than $Version"
+    } else {
+        Publish-Template template vicehook-plugin-template 'Start a C++ plugin (.asi) for ViceHook, the GTA VI script hook: builds as it is, with a one-item menu.'
+        Publish-Template template-lua vicehook-lua-template 'Start a Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI), with offline tests against a stand-in game.'
+        Publish-Template template-rust vicehook-rust-template 'Start a Rust plugin (.asi) for ViceHook, the GTA VI script hook: builds as it is, F7 puts a car in front of you.'
+    }
 }
 
 Write-Host @"

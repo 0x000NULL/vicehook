@@ -24,15 +24,18 @@ Before a release is published, its own files run in the game, two fresh boots pe
 | ViceHook's self-test, no ViceMenu | larp |
 | The same with Kerosene beside it | larp |
 | ViceMenu's full self-test | larp |
+| 23 named parts of ViceHook's self-test, in a row (items, shop, awards, clothing, ammo, camera, weapon wheel, plugin reload) | larp |
 | ViceHook's self-test, no ViceMenu | VODKA 0.8.1 |
 
 A run fails on any FAIL line, on a result that differs between the two boots, and on any `ViceHook-crash.txt` it
 leaves behind. A release goes out only when every run is clean.
+The pass record names the parts that ran and the parts left out. Only a version before 0.29 may leave parts out, since
+it lacks the functions they test.
 
 VODKA can't draw on a Remote Desktop session. With no frame, the game's own hang watchdog ends it after 30 s: an
 access violation writing address 0 at the game image's +0x2215C35. That looks like a crash but says nothing about
 ViceHook. So on Remote Desktop the VODKA setup is not run. A release can still go out then,
-but only when the other three setups are clean, and the installer commit's message says VODKA wasn't run and why.
+but only when the other four setups are clean, and the installer commit's message says VODKA wasn't run and why.
 A setup that ran and failed always holds the release back.
 
 ## Which setup is checked by what

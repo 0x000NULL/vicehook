@@ -37,12 +37,23 @@ $dllHash = (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::U
 # Release pass records (layers' releasepass.ps1 writes them): a clean one, and ones -Finish must refuse
 function Pass([string]$name, [string[]]$drop, [hashtable]$swap) {
     $lines = @('release pass: ViceHook 9.9.9', "ViceHook.dll sha256: $dllHash", 'bin: x')
-    foreach ($s in 'nomenu', 'kerosene', 'menu', 'vodka') { $lines += "setup ${s}: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0" }
+    foreach ($s in 'nomenu', 'kerosene', 'menu', 'parts', 'vodka') {
+        $lines += "setup ${s}: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0"
+        if ($s -eq 'parts') { $lines += '  parts run: shop, ammo', '  parts left out: none' }
+    }
     $lines += 'crash files: 0', 'result: CLEAN', 'finished: now'
     $lines = $lines | Where-Object { $l = $_; -not ($drop | Where-Object { $l -like "$_*" }) } | ForEach-Object { if ($swap -and $swap[$_]) { $swap[$_] } else { $_ } }
     Set-Content "$global:root\pass-$name.txt" $lines
     "$global:root\pass-$name.txt"
 }
+# The parts line's rule, run alone
+$def = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-PartsFault' }, $false)
+. ([scriptblock]::Create($def.Extent.Text))
+$short = '  parts run: shop', '  parts left out: ammo, wheel'
+Check 'parts left out: taken for 0.28.2' (-not (Get-PartsFault $short '0.28.2'))
+Check 'parts left out: refused for 0.29.0 and 0.100.0' ((Get-PartsFault $short '0.29.0') -and (Get-PartsFault $short '0.100.0'))
+Check 'every part ran: taken for 0.29.2' (-not (Get-PartsFault @('  parts run: shop, ammo', '  parts left out: none') '0.29.2'))
+Check 'no parts lines: refused for 0.28.2 too' ([bool](Get-PartsFault @('setup parts: clean; runs 2,') '0.28.2'))
 Set-Content "$draft\ViceHook-9.9.9-windows-x64.zip.sha256" 'its hash'
 
 # Each call is logged. The first pattern that matches the command line gives the answer; a script block runs with
@@ -98,6 +109,23 @@ Stops 'CI running' @('^gh run list --workflow build\.yml', '[{"conclusion":"","s
 Stops 'CI failed' @('^gh run list --workflow build\.yml', '[{"conclusion":"failure","status":"completed"}]') 'ended in failure'
 Stops 'tag on origin elsewhere' @('^git ls-remote', "$other`trefs/tags/v9.9.9") 'origin has v9\.9\.9 on b{40}'
 Stops 'local tag elsewhere' @('^git tag -l', 'v9.9.9', '^git rev-parse refs/tags/v9\.9\.9\^\{commit\}$', $other) 'the tag v9\.9\.9 here is on b{40}'
+# -Commit: a fix release of an older line, tagged on a commit of main that isn't HEAD
+$fix = 'c' * 40
+$older = @("^git show c{40}:src/core\.cpp$", 'constexpr uint32_t kHookVersion = 0x090909;'
+    '^gh run list --workflow build\.yml --commit c{40} ', '[{"conclusion":"success","status":"completed"}]'
+    '^gh run list --workflow release\.yml -e push -c c{40} ', { "[{`"databaseId`":7,`"headBranch`":`"v9.9.9`",`"createdAt`":`"$([datetime]::UtcNow.ToString('o'))`"}]" })
+Test-Release '-Publish -Commit' @{ Publish = $true; Commit = $fix } ($older + $publish) 'the release workflow failed'
+Check '-Publish -Commit: tags that commit' ([bool]($global:said -match "^git tag -a v9\.9\.9 .* $fix$"))
+function StopsFix([string]$name, [object[]]$answers, [string]$want, [string]$commit = $fix) {
+    Test-Release "-Publish -Commit, $name" @{ Publish = $true; Commit = $commit } ($answers + $older + $publish) $want
+    Check "-Publish -Commit, ${name}: no tag made or pushed" (-not ($global:said -match $tagged))
+}
+StopsFix 'not on main' @('^git merge-base --is-ancestor', { $global:LASTEXITCODE = 1 }) 'is not a commit of origin/main'
+StopsFix 'a short SHA' @() 'needs the full SHA' 'ccccccc'
+StopsFix 'another version' @('^git show c{40}', 'constexpr uint32_t kHookVersion = 0x090908;') 'kHookVersion is not 0x090909'
+StopsFix 'no notes' @('^git cat-file -e', { $global:LASTEXITCODE = 1 }) 'write docs/release-notes/9\.9\.9\.md first'
+StopsFix 'no CI run' @('^gh run list --workflow build\.yml', '[]') 'build\.yml has no run'
+StopsFix 'CI failed' @('^gh run list --workflow build\.yml', '[{"conclusion":"failure","status":"completed"}]') 'ended in failure'
 # An earlier -Publish pushed the tag and stopped: the run it started is the one to wait for, however old
 $old = { "[{`"databaseId`":7,`"headBranch`":`"v9.9.9`",`"createdAt`":`"$([datetime]::UtcNow.AddHours(-1).ToString('o'))`"}]" }
 Test-Release '-Publish again' @{ Publish = $true } (@(
@@ -119,6 +147,9 @@ $check = Join-Path ([IO.Path]::GetTempPath()) 'vicehook-draft-v9.9.9'
 $good = Pass 'good'
 Test-Release '-Finish, no pass file' @{ Finish = $true } $finish 'needs -Pass'
 Test-Release '-Finish, a pass of other files' @{ Finish = $true; Pass = (Pass 'other' -swap @{ "ViceHook.dll sha256: $dllHash" = "ViceHook.dll sha256: $('0' * 64)" }) } $finish "lacks 'ViceHook\.dll sha256"
+Test-Release '-Finish, parts left out' @{ Finish = $true; Pass = (Pass 'short' -swap @{ '  parts left out: none' = '  parts left out: ammo' }) } $finish 'left parts out \(ammo\)'
+Test-Release '-Finish, no parts boots' @{ Finish = $true; Pass = (Pass 'noparts' -drop 'setup parts') } $finish "no clean 'parts' setup"
+Test-Release '-Finish -Commit, the tag elsewhere' @{ Finish = $true; Pass = $good; Commit = $fix } (@('^git rev-parse refs/tags/v9\.9\.9\^\{commit\}$', $other) + $older + $finish) 'the tag v9\.9\.9 is not on c{40}'
 Test-Release '-Finish, a pass not clean' @{ Finish = $true; Pass = (Pass 'notclean' -swap @{ 'result: CLEAN' = 'result: NOT CLEAN' }) } $finish "lacks 'result: CLEAN'"
 Test-Release '-Finish, a crash file in the pass' @{ Finish = $true; Pass = (Pass 'crash' -swap @{ 'crash files: 0' = 'crash files: 1' }) } $finish "lacks 'crash files: 0'"
 Test-Release '-Finish, no VODKA boots' @{ Finish = $true; Pass = (Pass 'novodka' -drop 'setup vodka') } $finish "no clean 'vodka' setup"
