@@ -404,6 +404,7 @@ void buildModList() {
         char state[64];
         if (a.off) snprintf(state, sizeof(state), "%s", tr("off"));
         else if (a.error == VH_PLUGIN_SWITCHED_OFF) snprintf(state, sizeof(state), "%s", tr("switched off by ViceHook"));
+        else if (a.error == VH_PLUGIN_SET_ASIDE) snprintf(state, sizeof(state), "%s", tr("set aside"));
         else if (a.error) snprintf(state, sizeof(state), "%s", tr("not loaded"));
         else if (avg >= 0) snprintf(state, sizeof(state), "%.2f ms", avg);
         else snprintf(state, sizeof(state), "%s", tr("on"));
@@ -411,9 +412,14 @@ void buildModList() {
             p.items.push_back(info("ViceMenu itself: remove ViceMenu.asi to stop it"));
         } else if (reload) {
             bool& flag = g_modListFlags["asi:" + a.file];
-            flag = !a.off;
+            flag = !a.off && a.error != VH_PLUGIN_SET_ASIDE;
             const std::string file = a.file;
             p.items.push_back(toggle("On", &flag, [file](bool v) {
+                static auto turnOn = hookProc<decltype(::turnPluginOn)>("turnPluginOn");
+                if (v && turnOn && turnOn(file.c_str()) && GetFileAttributesW(besideMe(std::wstring(file.begin(), file.end()).c_str()).c_str()) != INVALID_FILE_ATTRIBUTES) {
+                    notifyf("%s on: plugins reload", file.c_str());
+                    return modNote("", false, true);
+                }
                 const std::wstring w = besideMe(std::wstring(file.begin(), file.end()).c_str()), off = w + L".off";
                 if (!MoveFileExW(v ? off.c_str() : w.c_str(), v ? w.c_str() : off.c_str(), 0))
                     return notifyf("%s: not switched (a file in use?)", file.c_str());
@@ -422,7 +428,12 @@ void buildModList() {
             }));
         }
         if (a.error == VH_PLUGIN_SWITCHED_OFF) p.items.push_back(info("ViceHook switched it off after its code faulted three times"));
-        else if (a.error) p.items.push_back(info(trf("Not loaded: Windows error %u (ViceHook.log)", a.error)));
+        else if (a.error == VH_PLUGIN_SET_ASIDE) {
+            static auto needs = hookProc<decltype(::getPluginNeeds)>("getPluginNeeds");
+            char why[400] = "";
+            if (needs) needs(a.index, why, sizeof(why));
+            p.items.push_back(info(trf("Set aside by ViceHook: %s", why)));
+        } else if (a.error) p.items.push_back(info(trf("Not loaded: Windows error %u (ViceHook.log)", a.error)));
         else if (avg >= 0) p.items.push_back(info(trf("Time per frame: %.2f ms, at most %.2f ms", avg, most)));
         if (!self && reload) {
             const std::string file = a.file + (a.off ? ".off" : "");

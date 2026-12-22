@@ -391,6 +391,84 @@ int wmain(int argc, wchar_t** argv) {
         DeleteFileW(needs.c_str());
         reloadPlugins();
     }
+
+    // B66: a plugin whose own code crashed is left out by the next load, with the reason, until it is turned back on or
+    // its file changes. What a crash filter would do is done here by calling modGuardCrash with an address in the plugin.
+    {
+        const std::wstring bad = g_dir + L"\\Bad one.asi", host = g_dir + L"\\ViceLua.asi", aside = g_dir + L"\\ViceHook-setaside.txt",
+                           sub = g_dir + L"\\ViceHookModules", inSub = sub + L"\\feature.asi";
+        auto find = [](const char* file, uint32_t* err) {  // its place in the plugin list, -1 when it isn't there
+            char name[64];
+            for (int i = 0; i < getPluginCount(); i++)
+                if (getPluginInfo(i, name, sizeof(name), err) > 0 && !strcmp(name, file)) return i;
+            return -1;
+        };
+        auto codeOf = [](int entry) {
+            for (Plugin& p : g_plugins)
+                if (static_cast<int>(p.entry) == entry) return reinterpret_cast<void (*)()>(GetProcAddress(p.module, "crashNow"));
+            return static_cast<void (*)()>(nullptr);
+        };
+        CopyFileW(argv[1], bad.c_str(), FALSE);
+        CopyFileW(argv[1], host.c_str(), FALSE);
+        CreateDirectoryW(sub.c_str(), nullptr);
+        CopyFileW(argv[1], inSub.c_str(), FALSE);
+        modGuardStart(g_dir, g_shadowRoot, nullptr, g_modNameW);  // g_self is freed by now, and a plugin may be at its address
+        reloadPlugins();
+        uint32_t err = 1;
+        int at = find("Bad one.asi", &err);
+        expect(at >= 0 && !err && find("feature.asi", &err) < 0, "crash guard: with nothing set aside the plugin loads, and mods\\ViceHookModules isn't looked into");
+        expect(modGuardCrash(reinterpret_cast<const void*>(&reloadPlugins)).empty() &&
+                   modGuardCrash(reinterpret_cast<const void*>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtClose"))).empty() &&
+                   modGuardCrash(nullptr).empty() && GetFileAttributesW(aside.c_str()) == INVALID_FILE_ATTRIBUTES,
+               "crash guard: a crash in the exe, in Windows or at no known place blames nobody");
+        const std::string said = modGuardCrash(reinterpret_cast<const void*>(codeOf(at)));
+        expect(said.find("sets Bad one.asi aside") != std::string::npos, ("crash guard: the report says so: " + said).c_str());
+        reloadPlugins();
+        char why[256] = "";
+        at = find("Bad one.asi", &err);
+        const size_t without = g_plugins.size();
+        getPluginNeeds(at, why, sizeof(why));
+        printf("  Bad one.asi: error 0x%08X, %s\n", err, why);
+        expect(at >= 0 && err == VH_PLUGIN_SET_ASIDE && !codeOf(at) && strstr(why, "it crashed the game at Bad one.asi+0x"),
+               "crash guard: the next load leaves it out and says what it did");
+        expect(modGuardList().size() == 1 && !turnPluginOn("testplugin.asi") && turnPluginOn("bad ONE.asi") && !turnPluginOn("Bad one.asi"),
+               "crash guard: it is turned back on by its name, once");
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && !err && g_plugins.size() == without + 1, "crash guard: turned back on it loads");
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && !err, "crash guard: the old crash doesn't set it aside again");
+
+        modGuardCrash(reinterpret_cast<const void*>(codeOf(at)));
+        HANDLE f = CreateFileW(bad.c_str(), GENERIC_READ | FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        FILETIME t{};
+        if (f != INVALID_HANDLE_VALUE) GetFileTime(f, nullptr, nullptr, &t), t.dwHighDateTime++, SetFileTime(f, nullptr, nullptr, &t), CloseHandle(f);
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && !err && modGuardList().empty(), "crash guard: a new version of its file loads again by itself");
+
+        Script script{};
+        script.main = codeOf(at);
+        expect(script.main && !runScriptMain(&script) && modGuardList().size() == 1 &&
+                   modGuardList()[0].find("Bad one.asi: its script stopped on a crash at ") == 0,
+               "crash guard: a script that faults in its plugin's code sets the plugin aside too");
+        std::string line;
+        modGuardCheck(L"other.asi", line);
+        expect(line.empty() && modGuardCheck(L"Bad one.asi", line) == ModAside::no && modGuardList().empty(),
+               "crash guard: a plugin reload in the same run tries a stopped script again");
+
+        at = find("ViceLua.asi", &err);
+        modGuardCrash(reinterpret_cast<const void*>(codeOf(at)));
+        expect(modGuardList().size() == 1, "crash guard: a crash in ViceLua itself is noted");
+        reloadPlugins();
+        at = find("ViceLua.asi", &err);
+        expect(at >= 0 && !err && modGuardList().empty(), "crash guard: ViceLua is named, but stays on");
+        for (const std::wstring& p : {bad, host, inSub, aside}) DeleteFileW(p.c_str());
+        RemoveDirectoryW(sub.c_str());
+        reloadPlugins();
+        modGuardStart(L"", L"", nullptr, nullptr);
+    }
     sweepShadows();
     RemoveDirectoryW(g_dir.c_str());
     RemoveDirectoryW(g_shadowRoot.c_str());
