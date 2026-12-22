@@ -38,10 +38,45 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0  # every commit and the release tags: tools/doccheck.py checks the Newer than versions against them
+      # A step with background: true runs beside the steps after it, and the job fails at its wait step when it failed.
+      # VISE's core, for earlyhost below. VISE (MIT) is built here from its source at a fixed commit (its overlay fetches
+      # Dear ImGui's source, pinned by SHA-256); no VISE binary is downloaded. In build/, which doccheck leaves out.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: letilav0/VISE
+          ref: 9fea479fcf67e9f4b1d04b67640e50acb59873b8
+          path: build/vise-src
+      - name: VISE core
+        id: vise
+        background: true
+        env:
+          CL: /MP
+        run: |
+          cmake -S build\vise-src -B build\vise-src\build -G "Visual Studio 17 2022" -A x64 -DVISE_BUILD_ADAPTERS=ON -DVISE_BUILD_MENU_PLUGIN=OFF
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build\vise-src\build --config Release --target vise_core_dll
+      # Zig 0.17.1 (its zip checked against ziglang.org's SHA-256), for the Zig example below
+      - name: Zig
+        id: zig
+        background: true
+        run: |
+          Invoke-WebRequest https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip -OutFile zig.zip
+          if ((Get-FileHash zig.zip -Algorithm SHA256).Hash -ne 'B03F477A1943673E02ACA0F570E8030DFFD536CE1F45CBC4D3326EC31159562E') { throw 'zig.zip: wrong SHA-256' }
+          Expand-Archive zig.zip -DestinationPath $env:RUNNER_TEMP
       - name: Configure
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
       - name: Build
-        run: cmake --build build --config Release
+        run: cmake --build build --config Release --parallel
+      # The two slowest tests, beside the ones after them. Both work in temp folders of their own.
+      - name: live selftest
+        id: live
+        background: true
+        run: python tools/live.py selftest
+      # The installer as install.bat runs it (Windows PowerShell 5.1), on made-up mods folders with stand-in DLLs.
+      - name: installtest
+        id: installtest
+        background: true
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
       # The tests that need no game: console parser, tracer and fault cutoff; hot reload; the overlay's drawing.
       - name: selftest
         run: build\Release\selftest.exe
@@ -68,8 +103,6 @@ jobs:
         run: python tools/shotcheck.py selftest
       - name: runsummary selftest
         run: python tools/runsummary.py selftest
-      - name: live selftest
-        run: python tools/live.py selftest
       - name: mcp selftest
         run: python tools/mcp.py selftest
       - name: jobcheck selftest
@@ -116,9 +149,6 @@ jobs:
       # glbthumb (thumbGet's drawing) on a .glb made in the test: tests/thumbtest.cpp
       - name: thumbtest
         run: build\Release\thumbtest.exe
-      # The installer as install.bat runs it (Windows PowerShell 5.1), on made-up mods folders with stand-in DLLs.
-      - name: installtest
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
       # The optional loader (xinput1_4.dll) under a host that imports it: XInput passed on, the system's ordinals,
       # ViceHook.dll loaded from mods, nothing with none; and it is not in build\Release.
       - name: loadertest
@@ -131,22 +161,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: pwsh -NoProfile -File tests\earlyold.ps1 0.26.0 build\Release\earlyhost.exe
-      # The same with VISE's core beside ViceHook and loaded first, as VISE's loader does. VISE (MIT) is built here
-      # from its source at a fixed commit (its overlay fetches Dear ImGui's source, pinned by SHA-256); no VISE binary
-      # is downloaded.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          repository: letilav0/VISE
-          ref: 9fea479fcf67e9f4b1d04b67640e50acb59873b8
-          path: vise-src
-      - name: VISE core
-        run: |
-          cmake -S vise-src -B vise-src\build -G "Visual Studio 17 2022" -A x64 -DVISE_BUILD_ADAPTERS=ON -DVISE_BUILD_MENU_PLUGIN=OFF
-          if ($LASTEXITCODE) { exit 1 }
-          cmake --build vise-src\build --config Release --target vise_core_dll
+      # The same with VISE's core (built above) beside ViceHook and loaded first, as VISE's loader does.
+      - name: wait for VISE core
+        wait: vise
       - name: earlyhost beside VISE
         run: |
-          $core = Get-ChildItem vise-src\build -Recurse -Filter vise_core.dll | Select-Object -First 1
+          $core = Get-ChildItem build\vise-src\build -Recurse -Filter vise_core.dll | Select-Object -First 1
           if (-not $core) { throw "vise_core.dll was not built" }
           build\Release\earlyhost.exe build\Release\ViceHook.dll $core.FullName
       # tools/release.ps1 with stand-ins for git and gh: Run passes flags on; -Publish and -Finish stop on their checks.
@@ -242,13 +262,12 @@ jobs:
           cargo test --manifest-path sdk/rust/vicehook/Cargo.toml
           # the template gets the crate from GitHub; here it builds against this commit's crate
           cargo build --release --manifest-path template-rust/Cargo.toml --config 'patch."https://github.com/0x000NULL/vicehook".vicehook.path="sdk/rust/vicehook"'
-      # Zig 0.17.1 (its zip checked against ziglang.org's SHA-256): main.h through translate-c, the example builds.
+      # main.h through Zig's translate-c, and the example builds.
+      - name: wait for Zig
+        wait: zig
       - name: Zig example
         shell: pwsh
         run: |
-          Invoke-WebRequest https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip -OutFile zig.zip
-          if ((Get-FileHash zig.zip -Algorithm SHA256).Hash -ne 'B03F477A1943673E02ACA0F570E8030DFFD536CE1F45CBC4D3326EC31159562E') { throw 'zig.zip: wrong SHA-256' }
-          Expand-Archive zig.zip -DestinationPath $env:RUNNER_TEMP
           $zig = "$env:RUNNER_TEMP\zig-x86_64-windows-0.17.1\zig.exe"
           & $zig translate-c -target x86_64-windows-gnu -lc sdk/inc/main.h | Set-Content -Encoding utf8 examples/zig/main.zig
           & $zig build-lib -dynamic -O ReleaseSafe -target x86_64-windows-gnu -lc -L build/Release -lViceHook examples/zig/spawn-car.zig --name spawn-car-zig
@@ -322,6 +341,8 @@ jobs:
           python tools/nativenames.py selftest
           python tools/nativenames.py check
           python tools/abi.py check build\Release\ViceHook.dll
+      - name: wait for live selftest and installtest
+        wait: [live, installtest]
   # The test-mod action (.github/actions/test-mod) on Linux, as a mod's own repository would use it: on a new Lua mod
   mod-action:
     runs-on: ubuntu-24.04
