@@ -31,7 +31,7 @@ With the ViceHook release zip, `.\vh.bat new lua "My Mod"` copies this folder an
 2. Write the mod in `mod/main.lua`. Pages, hotkeys, saved files and natives are all `vh.` functions
    ([docs/lua-api.md](https://github.com/0x000NULL/vicehook/blob/main/docs/lua-api.md)).
 3. Write tests in `tests/` and run them with `lua tools/test.lua`. You don't need the game for this. Any Lua 5.4
-   works. Since next the ViceHook release zip has one, `lua.exe`. `fake-game.lua` checks native names against
+   works. Since 0.31.0 the ViceHook release zip has one, `lua.exe`. `fake-game.lua` checks native names against
    `tools/natives.lua` and rejects bad file names, the same way ViceHook does.
 4. Make the zip with `powershell -ExecutionPolicy Bypass -File tools\package.ps1`. It runs the tests first and then
    writes `dist/<id>-<version>.zip`. If `lua` isn't on PATH, add `-Lua <path>`.

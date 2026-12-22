@@ -5,7 +5,7 @@ ViceHook's templates, runs its tests, packs it the way `install.bat -Mod` instal
 
 ## Your first Lua mod
 
-You need the unzipped ViceHook release and nothing else. Since next the zip has `lua.exe`, and `vh deploy` finds your
+You need the unzipped ViceHook release and nothing else. Since 0.31.0 the zip has `lua.exe`, and `vh deploy` finds your
 mods folder.
 
 1. Open a terminal in the unzipped folder. If ViceMenu isn't in your game yet, install it. Pick ViceMenu, because your
@@ -43,7 +43,7 @@ PowerShell then picks `vh.ps1`, and Windows blocks scripts by default.
 
        .\vh.bat test my-mod
 
-   A Lua mod runs its own tests against the stand-in game. It uses the `lua.exe` beside `vh.bat`. Since next that file
+   A Lua mod runs its own tests against the stand-in game. It uses the `lua.exe` beside `vh.bat`. Since 0.31.0 that file
    is in the zip. Older releases need Lua 5.4 on PATH. `-Lua path\to\lua.exe` names another one. A C++ mod builds with
    CMake and a Rust one with cargo. A `.js` script gets a syntax check with Node. C# scripts are compiled when the
    game starts, so there's nothing to check offline.
@@ -58,7 +58,7 @@ PowerShell then picks `vh.ps1`, and Windows blocks scripts by default.
 
        .\vh.bat deploy my-mod
 
-   It looks in the same places as `install.bat` and uses the mods folder that has `ViceHook.dll`. Since next. If more
+   It looks in the same places as `install.bat` and uses the mods folder that has `ViceHook.dll`. Since 0.31.0. If more
    than one has it, `vh` lists them and writes nothing. Pick one with `-Mods "C:\path\to\mods"`, which also skips the
    search. Older releases always need `-Mods`.
 

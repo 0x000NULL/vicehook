@@ -1,5 +1,303 @@
 # Changelog
 
+## 0.31.0 (2026-12-22)
+
+- **Mods that add items too early while the game loads are now told to wait.** This fixes two faults with added items,
+  awards and prices. If a mod added one before the game's item catalogue was loaded, the game could load the catalogue
+  again and ViceHook could put a freed table back. The add is now refused until the catalogue is ready, and ViceHook.log
+  says so. If the game loads the catalogue again later, ViceHook leaves the new table alone, and the mod has to add its
+  items again. The game also no longer tries to free ViceHook's copy of a table when it clears the catalogue. Found by
+  reading the code, not seen in game.
+
+- **Four more natives have names.** `GET_VEHICLE_DOOR_ANGLE_RATIO` and `GET_VEHICLE_DIRT_LEVEL` read a number from 0 to 1,
+  `TASK_GOTO_ENTITY_OFFSET_XY` sends a ped to a spot beside an entity and `SET_CINEMATIC_CAM_SHAKE_AMPLITUDE` sets how
+  hard the cinematic camera shakes. The names come from the game's code and scripts. None of the four was run in the game
+  yet. The old `_0x` names still work. `docs/NATIVE-NAMES.md` says how a name is checked.
+
+- **The installers find the VODKA that AmericasLauncher built.** The files go in `mods` beside that `vodka.exe`, not in
+  `release` or `release\deps`. If ViceHook is in the installed VODKA's `mods` folder too, both are updated. Checked on
+  made-up folders and against the public source of both, not in the game yet.
+
+- **Copies of your saves.** ViceHook copies your saves once each time it starts, and keeps the last 10 copies in
+  `%LOCALAPPDATA%\ViceHook\save-backups`. It only reads the save folder, and the game doesn't wait for it. `[saves] backup=0` in
+  `ViceHook.ini` turns it off, and `folder=` names the data folder of a runner ViceHook doesn't know. Putting a copy back is by hand for
+  now, with the game closed. docs/INSTALL.md has the steps.
+
+- **The installers know more runners.** `install.bat` and `install.sh` now find larp-more-better, ReVIctory, MiniXS,
+  Kovak, Vodka-RDNA, Larp-AMD, Bogdy's VIctory, and what AmericasLauncher and VILauncher installed. If a runner
+  they know loads no mods, like Vesper, they tell you what to do. They leave a `mods` folder that is Keystone's alone,
+  unless ViceHook is already in it. [docs/INSTALL.md](docs/INSTALL.md) lists the runners they know. Checked on made-up
+  folders, not in the game.
+
+- **See your mod's places in the world.** `require("debugdraw")` lets a Lua mod draw lines, boxes, spheres and labels in the world, and a
+  label with a box over a ped, a car or an object. It starts off, so you can leave the calls in your mod. `examples/xray` shows it, and
+  the cookbook has a recipe.
+
+- **Missions in a few lines.** `require("mission")` gives a Lua mod a list of steps: go somewhere, wait, or any check of your own, with a
+  time limit, an objective on screen and a marker on the map. It fails when you die or run out of time. `examples/delivery` shows one, and
+  the cookbook has a recipe.
+
+- **Send a ped or a car somewhere.** `require("nav")` lets a Lua mod send a ped on foot or in a car to a place, and tells it when the ped
+  is there, got stuck, died or left the car. It gives the task again when the ped is stuck, and it can put a marker on the map.
+  You can also set the longest time a trip may take.
+  `examples/errand` sends a car to your waypoint, and the cookbook has a recipe.
+
+- **Put characters in your mod.** `require("npc")` lets a Lua mod spawn peds that take orders: stay, go somewhere, follow you, guard a place,
+  fight or leave. It tells the mod when one dies, arrives or gets near you, and removes them all when the mod reloads. `examples/lookout`
+  puts two lookouts on guard ahead of you, and the cookbook has a recipe for a bodyguard.
+
+- **Put a HUD in your mod with a few lines.** `require("hudkit")` gives a Lua mod labels, counters, bars, timers, checklists, short
+  messages and yes/no questions. Pieces at one place stack, fit any window shape and share one theme you can change.
+  `examples/getaway` shows them, and the cookbook has a recipe.
+
+- **A troubleshooting page.** docs/TROUBLESHOOTING.md goes by what you see, like no menu, a mod that doesn't load, or a crash at boot. Each one
+  has the line to look for in `ViceHook.log` and what to do. `ViceHook-crash.txt` has its address, and ViceMenu > About can copy it.
+
+- **You can write your first Lua mod with only the ViceHook zip.** `lua.exe` is in it now, so `.\vh.bat test` works without installing Lua. `.\vh.bat deploy`
+  finds your mods folder by itself, in the same places as `install.bat`. If ViceHook is in more than one, it lists them and you pick one with `-Mods`.
+  Every `vh` error now says what to do next. The steps are in [docs/vh.md](docs/vh.md).
+
+- `vh test` works when your Windows user name has letters like Ł or Ж. One test of a new Lua mod failed there.
+- `vh deploy` says when a zip is damaged, and puts nothing in. It said "deployed".
+- `vh package` says what a version can be when `manifest.ini` has one like `1/2`.
+- The link to the Lua API in `docs/vh.md` works in the ViceHook zip.
+
+- **`memRead` and `memWrite` are fast in a big heap.** A small copy in a 64 MB region took 44 us to 0.2 ms and now takes about 0.35 us.
+  That is for copies of up to 16 pages of memory already in RAM. Longer copies, memory Windows moved out of RAM and large pages take as long as
+  before. They refuse the same bad addresses as before.
+
+- **A plugin can keep chosen gamepad buttons, triggers and sticks from the game.** `blockGamePad(module, owner, mask)`
+  holds them for one frame, so call it every frame. The rest of the pad still reaches the game, and `getPadState` sees
+  all of it. A plugin that unloads, faults or stops asking lets go by the next frame. A button that is still down then
+  stays held back until it is let go. START can't be held, so the pause menu always opens. On the control pipe,
+  `pad HOLDS` lists who keeps what and `pad FREE` gives the game the whole pad. `[input] pad_holds=0` in `ViceHook.ini`
+  turns it off. The pipe's `pad` line also takes `LS` and `RS`, the stick clicks. Pads that the game reads itself, not
+  through xinput1_4.dll or SDL, aren't held.
+
+- **ViceHook now reads a DualShock 4 over Bluetooth.** Its reads were too short for the pad's Bluetooth reports, so the
+  buttons never arrived. A DualSense's short Bluetooth reports can't be mistaken for USB ones now either. This was tested
+  with made-up reports. No real pad has tried it yet. If a pad doesn't work, `ViceHook.log` has the longest report length
+  it gives, the error if its reads stop, and the ID and length of the first report ViceHook doesn't take.
+
+- **Buttons in a Luau script's window work past the first one.** In a `vise.ui` window only the first button, checkbox
+  or slider saw a click. Now the one under the mouse gets it, and only that one. A slider follows the mouse until you let
+  go. A click on a window with buttons no longer reaches the game. Checked offline, not in the game.
+- **`vise.ui.same_line` puts widgets side by side.** The second one was drawn over the first. It now goes to the right of
+  it, or in a new row if there is no room.
+- **`vise.ui.canvas_update` works without a stride, and canvases are given back.** It did nothing without one. A buffer
+  that is too small gives `false`. `canvas_destroy` frees the pixels, and so does the end of the script. `canvas_draw`
+  takes the opacity from its last argument, `a`.
+- **`vise.ui` follows a change of window size.** It kept the size from its first use. Colours and clip boxes a script
+  leaves on are put back after each call.
+- **`vh.ui.same_line` gives a click to one widget.** A click on the right one also pressed the left one. A row holds two
+  widgets, and a third one starts a new row. It was drawn over the second.
+- **The press that opens a `vh.ui` window is not a click in it.** The mouse, a pad's A or Enter also pressed what came up
+  under the mouse or the highlighted row. Now it counts once you let go and press again.
+
+- **ViceHook no longer writes over the first bytes of `PLAYER_PED_ID`.** Every plugin's tick starts there, and another mod that checks or hooks
+  those bytes could refuse to start or stop working beside ViceHook. The tick now comes from a call inside the function. If the function or the
+  call isn't the one ViceHook knows, it hooks the first bytes as before, and the `tick on PLAYER_PED_ID` line in `ViceHook.log` says why.
+  `[debug] tick_entry=1` in `ViceHook.ini` brings the old way back. The new tick was tested beside a jump of our own
+  tests, not beside a real mod. A plugin still can't hook `PLAYER_PED_ID` with `hookInstall`, and `ViceHook.log` now says why.
+
+- **Asking the game for the ground's height works from Lua, Luau and the console.** The cookbook's waypoint teleport said
+  "No ground found there" every time. Memory from `vh.buffer`, a `buf` argument of `vise.native.call` and the console's `&0`
+  to `&7` now start on a 16-byte boundary. Natives that write a vector failed before, and
+  `PATHFIND::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING` could crash the game. Put vectors at offsets that divide by 16.
+
+- **The console opens with the key left of 1 on French, German and most other keyboards.** That's
+  `²` on a French one and `^` on a German one. Before, ViceHook looked for the US `` ` `` key, which is `ù` or `ö`
+  there. A `console_key` line in `ViceHook.ini` works as before. A hotkey or a plugin that already uses that key stops getting it.
+  `keyToText` now uses the keyboard layout of the game's window, for every plugin that calls it.
+
+- **The console's `spawn` puts things in front of you.** It read your heading in the wrong unit, so they came up 3 m
+  north of you.
+
+- **A Lua mod can delete what it spawned.** `vh.delete_entity(entity)` deletes a vehicle, ped or object, and
+  `buf:set_entity(offset, entity)` writes a handle into a `vh.buffer` for the other natives that take a pointer to one.
+  Before, a mod had no way to give `ENTITY::DELETE_ENTITY` what it needs.
+  It leaves the player's own ped and the car they're using alone. Cookbook recipe 63 shows it.
+
+- **Saving an edit to a Lua mod no longer removes what the new version just set.** Text labels, weapon stats, wheel items, phone apps, the
+  camera view, bones and time cycle values the mod set went away on each save, and item keys, awards, prices and shop items on every other
+  one. The old version's go first now. When the edit doesn't load, they are set again for the version that keeps running.
+  An item key the new version adds again stays in the game, so edits no longer use up the 40 item changes the game takes a run. When two mods
+  set the same name, an edit of one no longer replaces what the other set last. `vh.text_label_clear`, `vh.phone_app_remove`,
+  `vh.wheel_item_remove` and `vh.camera_view_mode_set(-1)` take out only what the mod set itself, so a mod's `vh.on_unload` leaves the other
+  mod's alone. An edit that drops an item other items of the same mod were copied from no longer blocks item changes for the mod's other
+  items. `vh.item_info_remove` returns `false` while another item of the mod was copied from that one, and `vh.award_add` returns `false`
+  for an item the last version made and the edit has not added yet.
+
+- **ViceMenu no longer wipes your settings when ViceMenu.ini can't be read at start.** When another program had the file open, ViceMenu took it
+  for a first start and could save the defaults over your settings, garage and hotkeys. It now tries for 3 seconds, then starts with the
+  defaults, saves nothing and keeps trying. ViceHook.log says when it can't read the file and when it can again.
+
+- **Insert lets Lua mods clean up first.** `vh.on_unload` ran when a mod's files changed and on Reload Lua mods, but not when Insert
+  reloaded the plugins. So whatever a mod had changed in the game stayed changed. It runs then too now, with `"reload"`.
+  ViceLua and ViceLuau do the same.
+
+- **A mod loader update that stopped halfway is finished the next time.** If only an older `vicerpf_mods.dll.new` was left in the
+  mods folder, the installer left you with no loader. Now it puts in the one from the zip. It keeps a file it doesn't know
+  and says so.
+- **The installer's note about larp is right when larp has its own mods folder.** It used to say you had no mods folder, after it
+  put ViceHook in the one in AppData. Now it names that one, and still says what to do if your build loads no mods.
+- **A VODKA that a portable AmericasLauncher names is found every time.** The installer could skip it when it came across VODKA
+  first.
+- **`install.bat` takes a zip from a shared folder.** A zip on `\\server\share` could not be opened.
+- **A zip with two Lua mods in it gets a clear answer.** The installer names them and says to get each mod's own zip, or copy the
+  folders in yourself.
+
+- **Lua mods can add a radio station.** `vh.radio.add("my_station", "My Station FM", "music")` makes a station from the music
+  in one folder of the mod, and `vh.radio.tune` tunes the player's car to it. `vh.radio.icon`, `vh.radio.now` and
+  `vh.radio.remove` go with it. The stations go away with the mod. You can't pick one on the car's radio row yet.
+- **Fixed: the car stayed on a plugin's station after the plugin was unloaded.** When a plugin put the car on one of the
+  game's stations with `radioStationTune`, the car now gets its own station back when that plugin is unloaded or reloaded.
+
+- **`tools/live.py` says SETUP when a part could not test something.** A part logs `selftest SETUP: WHAT (WHY)` for that. It used to end as PASS. The MCP server's `run_part` shows that line, and `tools/results.py` counts it.
+
+- **The installer finishes a mod loader swap that stopped halfway.** If an earlier run left only `vicerpf_mods.dll.new` in
+  a mods folder, the next `install.bat` from the same zip renames it to `vicerpf_mods.dll` and says so.
+
+- **Lua exports can pass nil.** An exported function can return `nil, "why"`, and a call can have a nil before a later
+  argument. Both were an error that turned the calling mod off.
+
+- **`vh.wait(0)` and `vh.after(0)` always wait for the next frame.** The first `vh.wait(0)` in a timer went on in the
+  same frame. So did a `vh.after(0)` called in a menu item, a hotkey, or an event or key handler.
+  A `vh.after(0)` made while the mod loads now runs after the first `vh.on_frame`, not before it. If `on_frame` needs
+  something set there, set it while the mod loads.
+
+- **`vh.settings` no longer offers a number past `max`.** With min 0, max 10 and step 4 it offered 12, and the mod went back
+  to the default at the next load. A step of 0 or less is an error now.
+
+- **`vh.store` keeps the old value when a new one can't be saved.** After a value past 4 MB, `vh.store.get` gave the
+  refused value and every later `set` failed too. A `delete` or `clear` that can't be written keeps the values too.
+- **`vh.store.get` gives a copy of a table.** A change to it was in the store before `vh.store.set`, and a refused `set`
+  still kept it. Call `vh.store.set` after you change the table, or the change is lost. If another part of the mod sets
+  the same key, get the table again before you change it.
+
+- **Fixed two crashes from Lua values.** An event with a payload that a mod has no memory left for closed the game, and so did
+  a console line with a value whose `__tostring` fails. The mod is turned off now, and the console shows the error.
+
+- **Fixed a crash when a Lua export's arguments or results can't be copied.** That happened when the other mod had no
+  memory left for them, or when a result's `__len` failed. The calling mod now gets an error naming the export.
+
+- **Lua and Luau: copies have a size limit.** A value passed through an export, an event or the mod's saved data can be
+  at most as long as the mod's memory limit as JSON, 64 MB for Lua and 16 MB for Luau. Past it is an error the mod can
+  catch. Events and saved data keep their own smaller limits: 32 KiB for an event, 4 MB for `vh.store` and 64 KiB for
+  `vise.storage`.
+- **Lua and Luau: an export uses its caller's instructions.** A call to another mod's export runs on what is left of the
+  caller's limit, so two mods can't keep each other going forever. A Luau script also can't get more by catching the
+  error.
+- **Lua and Luau: at most 32 export calls inside each other,** over all mods. One more is an error the mod can catch.
+- **Lua: the name of an export has to be a string.** Anything else is an error the mod can catch.
+- **Lua: mods close more safely.** Every mod is off before the first one closes, so a cleanup function can't call into
+  another one.
+- **Luau exports can pass nil.** An exported function can return `nil, "why"`, and a nil at the end is counted.
+- **Luau: a result that can't be copied is an error.** An export that returns something that can't be copied, such as a
+  function, is now an error for its caller, and it says which result it was. Before, the caller got nil or nothing.
+- **Luau: `vise.on_tick` works inside a tick handler.**
+- **Luau: `vise.storage` refuses a value it could not read back.** With tables nested 32 deep, the next load started
+  with an empty store and kept the old file as `.json.bad`. `set` now gives `false`.
+- **Luau: a store over 64 KiB can shrink.** `vise.storage.remove` now works on it one key at a time.
+
+- **Fixed a crash when a Lua export returns very many values.** Thousands of values now come back whole. If there are
+  more than Lua can hold, the calling mod gets an error naming the mod and the export.
+
+- **`vh.settings` checks its numbers.** An endless `min`, `max` or `step` is an error that names the setting. A `step`
+  that makes more than 10000 steps still loads, and the page shows every second one, every third one and so on.
+- **The fake game runs timers when the real one does.** A `vh.after(0)` made while the mod loads, or in a menu item or a
+  key handler, runs in the frame after the next one. A test that expects it after one `fake.frame()` needs
+  `fake.frame(2)`.
+
+- **Lua and Luau: a mod that is out of memory is turned off.** ViceHook says so in the log. The game goes on when the
+  memory runs out while ViceHook hands the mod a key, a timer, an event or a text.
+
+- **ViceMenu no longer deletes `memory_mb` from ViceMenu.ini.** The first save of any setting removed the line under `[lua]`, so Lua mods were
+  back to 64 MB at the next start. Taking the line out while the game runs now also goes back to 64 MB.
+
+- **The Lua editor types ask for an entity where the function takes one.** `vh.ped_worn`, `vh.ped_ammo`,
+  `vh.vehicle_wheels`, `vh.game_field` and 9 more said a number, which is an error in the game.
+  `vh.vehicle_paint_nearest` said `Entity`, a class that does not exist.
+- The help for `vh.item_info_add` named `vh.give_item`, which does not exist. It is `vh.give_weapon`.
+
+- **Two Lua mods can't take each other's name page any more.** When a mod called `vh.ask_text` while another mod's name page was open, the
+  second took the page over and the first never got an answer. Now the first keeps its page, and the second gets `false` and
+  "another mod's name page is open", so it can ask again later. A page
+  the player closed the menu over gives way. `vh.ui.text_input` and a settings page show the reason. Without ViceMenu the reason is
+  "there is no menu to ask with". `vh.ask_text` returns `true` when the page is on its way.
+- **The player's wardrobe as a list in Lua: `vh.wardrobe`.** `vh.wardrobe(ped)` gives the keys of the items in the player's wardrobe,
+  as `vh.item_count` takes them, in the game's order. Items a mod granted are in it too. It gives nil and the reason for any other ped
+  and for a wardrobe the game hasn't filled yet.
+- **Editors know more of the Lua API.** `vh.pad` lists `kind` (`"xbox"`, `"playstation"` or `"other"`), and the lists from `vh.ped_worn`,
+  `vh.ped_worn_keys` and `vh.ped_body` show their fields.
+- **The Lua docs say what `vh.thumb` and `vh.award_add` answer.** `vh.thumb` also takes `"ped"` for animals and gives nil and the reason for
+  a person. A refused `vh.award_add` gives `false`, and ViceHook.log has the reason.
+
+- **ViceMenu asks about the update check only when you haven't answered.** On a first start with no ViceMenu.ini it asked again, even
+  when ViceHook.ini already had an answer.
+
+- **A ViceLuau script can read its own `.ini`.** `vise.ini.read("mymod.ini")` gives a table of the sections and their
+  keys. The file has to be in the mod's own folder.
+
+- **Luau: a storage value that is too big doesn't block later saves.** `vise.storage.set` gives `false` and the old value
+  stays. `remove` and `clear` also give `false` and change nothing when the file can't be written.
+
+- **Push and Fly go where the camera points.** Gun mode Push and Fly for vehicles read the camera's radians as degrees, so both went almost straight north whichever way you looked.
+- **A ped from the Spawner faces you.** ViceMenu added 180 to a heading that is in radians, so the ped faced some other way.
+
+- **The cookbook shows how to keep a value on a ped.** Recipe 62 sets, reads and removes one on the ped's blackboard with the game's own
+  natives. The same natives passed in a game run of the test plugin.
+
+- **Two games on one PC can each have their own control pipe.** Set `name = ViceHook-2` under `[pipe]` in one game's `ViceHook.ini`.
+  `tools/live.py --pipe NAME`, or `VICEHOOK_PIPE` for it and the MCP server, picks the game.
+  `tools/live.py` stops before it writes anything when the game on the pipe has another mods folder, or when it can't tell.
+  `--any-folder` runs without the check on a ViceHook older than 0.16.0, or when the game's folder can't be seen from here.
+
+- **A save that fails no longer ruins a prop set you saved before.** ViceMenu now writes the set to a new file and puts it in place when it is
+  complete, as it does with its settings. A full disk or a crash in the middle used to leave the old set cut short.
+
+- **The installer replaces an older mod loader.** Running `install.bat` from this zip replaces an older `vicerpf_mods.dll` of ours
+  in your mods folder, and copies the old one to `ViceHook-backup` first. It keeps a build it doesn't know. `install.bat -Update`
+  from 0.30.0 or older does not do this, so run it from this zip.
+
+- **A Lua mod's or Luau script's saved values are no longer lost when their file can't be read.** ViceLuau used to replace a broken
+  `scripts\.data\<script>.json` with an empty one. It now keeps it as `<script>.json.bad` and says so in ViceHook.log. When another program has
+  that file, or a Lua mod's `store.json`, open at the first read, `vise.storage` and `vh.store` now give an error and try again on the next
+  call. Before, the mod started with an empty store and its next save wiped the file. A Lua mod that reads its store as it loads is loaded
+  again when the file can be read within 5 seconds. After that it needs Reload Lua mods. A full disk no longer leaves a Luau script with a
+  cut store.
+
+- **Typing in a mod's text field no longer opens it again.** `vh.ui.text_input` asks for the text on ViceMenu's name page. The mod's
+  window took the Enter or A that saved the text as a press on its own row, so the page came straight back. Backspace, Esc and the
+  arrows moved its rows too. A mod's window now reads no keys, pad or mouse while the page is open. `vh.asking()` tells a mod that
+  reads keys itself. If the menu was closed before, it closes again with the page. The page also gets the keys when the mod has
+  them to itself with `vh.input_owner`.
+
+- **A ped spawned by name faces you.** ViceMenu added 180 to a heading that is in radians, so the ped faced some other way.
+
+- **`install.bat -Uninstall` removes the files you turned off too.** If a file was off during an update, uninstall used to leave
+  ViceHook there and lose its list. Now it takes out every file it installed, on or off, and the menu you had before you
+  switched. A file you changed is still kept, and the list keeps it until it is gone.
+- **The installer's list of files survives a stopped install.** It used to write over `ViceHook-installed.json`, so a stop
+  halfway left half a list. Now it writes a new file and swaps it in. If a list can't be read, uninstall says so and removes
+  nothing. If a list can't be written, the installer says so, goes on to the next mods folder and exits with an error.
+
+- **One press no longer works in two windows of a Lua mod.** Enter, a click or a pad button that closes or picks a window
+  used to press a button in the next one too. Where two windows overlap, only the one on top takes the click.
+- **Sliders in Lua mods don't jump when their window opens.** The click that opened the window could move one.
+- **`vh.stats().frame_fns` is one higher.** ViceMenu now has a frame function of its own in each mod, for `vh.ui`.
+
+- **The vicerpf in the zip is 0.9.9.** It was 0.9.8. The installer downloads the same version when a mod needs vicerpf and the PC has none.
+
+- **The wanted example gives your stars back.** After a reload with "Never wanted" on, you got no stars until you switched it on
+  and off again. Now a reload gives back the game's own number, and the police notice you again. It needs 0.16.0 or newer now.
+
+- **The waypoint example always lets you go.** After an error or a reload in mid-air it could leave you frozen 300 m up.
+  Now it lets you go and puts you back where you started. It needs 0.16.0 or newer now, for `vh.on_unload`.
+
+- **The weather example's weather stays.** It now sets the weather the way ViceMenu does. It also has "Back to normal",
+  which gives the weather back to the game in about a minute. "Forget my picks" does that too.
+
 ## 0.30.0 (2026-12-22)
 
 - **A car's own brake bias: `VH_HANDLING_BRAKE_BIAS` for `vehicleHandlingSet` and `vehicleHandlingGet`.** The split of the brakes

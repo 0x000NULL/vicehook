@@ -1,2 +1,0 @@
-- **Push and Fly go where the camera points.** Gun mode Push and Fly for vehicles read the camera's radians as degrees, so both went almost straight north whichever way you looked.
-- **A ped from the Spawner faces you.** ViceMenu added 180 to a heading that is in radians, so the ped faced some other way.
