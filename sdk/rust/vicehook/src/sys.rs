@@ -639,4 +639,16 @@ extern "C" {
     pub fn rpfModJobOutput(job: i32, out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.13.0.
     pub fn rpfModInfo(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn savesState() -> i32;
+    /// Since ViceHook next.
+    pub fn savesInfo(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn savesList(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn savesBackup() -> i32;
+    /// Since ViceHook next.
+    pub fn savesRestore(id: *const c_char) -> i32;
+    /// Since ViceHook next.
+    pub fn savesCancel() -> i32;
 }

@@ -1,8 +1,10 @@
-// Copies the player's saves once when ViceHook starts and keeps the last 10 copies (B69). core.cpp calls startSaveBackup
-// and nothing else. The rest is here so tests/savebackuptest.cpp can run it on a made-up folder tree: nothing below
-// reads the environment, the clock or the disk's free space except through what the caller passes in.
+// Copies the player's saves once when ViceHook starts and keeps the last 10 copies, and puts a copy back at the next start
+// (B69). core.cpp calls applySavedRestore and startSaveBackup, console.cpp the commands at the end. The rest is here so
+// tests/savebackuptest.cpp can run it on a made-up folder tree: it reads the environment, the clock and the disk's free
+// space only through what the caller passes in.
 //
-// The save folder is only ever listed and read. Everything written or deleted is under our own
+// Nothing in the save folder is ever written or deleted. A restore renames the whole folder, only in applyRestore and
+// only before the runner has read it. The copies are under our own
 // <LOCALAPPDATA>\ViceHook\save-backups\<8 hex of the save folder's path>.
 #pragma once
 
@@ -10,7 +12,9 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
+#include <vector>
 
 namespace savebackup {
 
@@ -38,6 +42,7 @@ struct Options {
     std::function<bool(HANDLE, const void*, DWORD)> write;                // empty: WriteFile
     std::function<void(const std::wstring&)> whileOpen;                   // tests: a save file is open and not yet read
     std::function<void(const std::wstring&)> beforeRename;                // tests: the .partial folder is whole
+    std::function<void(const char*)> step;                                // tests: something on the disk just changed
     DWORD onlineWaitMs = 60000;                                           // how long files kept online only get to arrive
     DWORD retryMs = 250;                                                  // the wait before a save is read again
 };
@@ -45,7 +50,59 @@ struct Options {
 enum class Result { Made, Same, None };  // None: no backup, and the log says why
 Result backUp(const std::wstring& saves, const Options& opt);
 
-// Starts the one backup on a thread of its own and returns at once. ini is ViceHook.ini's path.
+struct Backup {
+    std::string id, stamp;           // before-<stamp> for one from before a restore, else the stamp
+    bool before = false;
+    std::string runner;
+    uint64_t bytes = 0;
+    std::vector<std::string> saves;  // SARC0015 and so on
+};
+std::vector<Backup> listBackups(const std::wstring& saves, const Options& opt);  // the newest first
+
+// Tells whether another ViceHook uses this save folder. It holds the name until it is deleted.
+struct InUse {
+    explicit InUse(const std::wstring& folder);
+    ~InUse();
+    InUse(const InUse&) = delete;
+    InUse& operator=(const InUse&) = delete;
+    std::wstring saves;
+    HANDLE handle = nullptr;
+    bool alone = false;
+};
+
+// The steps of a restore. mods is the folder ViceHook.dll is in. Those that give text give why not, or nothing.
+std::string noRestoreHere(const Host& host, const std::wstring& mods);  // a runner that may read a save before us
+std::string queueRestore(const std::wstring& mods, const std::wstring& saves, const std::string& id, const Options& opt);
+std::string cancelRestore(const std::wstring& mods, const Options& opt);
+std::string queuedRestore(const std::wstring& mods);  // the queued copy's id, or nothing
+
+struct Applied {
+    // Kept: waits for another start. CalledOff: the saves are as they were. Stuck: they are still set aside
+    enum Outcome { None, Kept, CalledOff, Done, Stuck } outcome = None;
+    std::string text;
+};
+Applied applyRestore(const std::wstring& mods, const Host& host, std::unique_ptr<InUse>& use, const Options& opt);
+void finishRestore(const std::wstring& mods, const std::wstring& saves, const Applied& applied, const Options& opt);
+std::wstring iniFolder(const std::wstring& ini);  // [saves] folder= without the profile calls, which read the registry
+
+// ---- The running game ----
+
+// Puts a queued copy in. Only from DllMain: later the runner may have read a save. Without a queued one it asks Windows
+// for one file name and returns.
+void applySavedRestore(const std::wstring& mods, void (*log)(const char* fmt, ...));
+
+// Starts the start-up copy, and the end of a restore, on a thread of its own and returns at once. ini is ViceHook.ini's path.
 void startSaveBackup(const std::wstring& ini, void (*log)(const char* fmt, ...));
+
+struct Status {
+    enum { Off = -1, Idle, Busy, Pending } state = Off;
+    std::string saves, queued, last;  // the folder, the queued copy's id, what the last command or start did
+};
+Status status();
+std::vector<Backup> listNow();
+// Each runs on a thread of its own. They give why it did not start, or nothing; status().last then has the result.
+std::string backUpNow();
+std::string restoreNext(const std::string& id);
+std::string cancelNow();
 
 }  // namespace savebackup

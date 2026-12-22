@@ -1,4 +1,4 @@
-// savebackuptest: the start-up copy of the saves (src/savebackup.cpp), on made-up folders in %TEMP%. The environment, the
+// savebackuptest: the start-up copy of the saves and putting one back (src/savebackup.cpp), on made-up folders in %TEMP%. The environment, the
 // save folder and LOCALAPPDATA are all handed in, so it never looks at this PC's saves or its real ViceHook folder.
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -10,6 +10,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -592,6 +593,407 @@ static void pruning() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// A restore. Every start here is what DllMain and the worker do: applyRestore, the start-up copy, finishRestore.
+
+using Files = std::map<std::wstring, std::string>;
+static Files contents(const fs::path& p) {  // files only, the paths inside p
+    Files m;
+    if (fs::exists(p))
+        for (const auto& e : fs::recursive_directory_iterator(p))
+            if (!e.is_directory()) m[e.path().wstring().substr(p.wstring().size() + 1)] = get(e.path());
+    return m;
+}
+
+struct Restore : Pc {  // one copy with the first saves in it, and newer saves in place
+    fs::path mods;
+    std::string first;  // the copy's id
+    Files older, newer;
+    std::unique_ptr<InUse> use;
+    int contains = 0;
+    std::wstring exe = L"larp.exe", folder;
+    explicit Restore(const char* name, const wchar_t* deeper = L"") : Pc(name) {
+        if (*deeper) {
+            const fs::path to = base / deeper / L"data\\7952987A";
+            fs::create_directories(to);
+            fs::rename(saves, to / L"saves");
+            saves = to / L"saves";
+        }
+        folder = saves.parent_path().parent_path().wstring().substr(4);
+        mods = base / L"mods";
+        fs::create_directories(mods);
+        older = contents(saves);
+        check(run() == Result::Made, "the first copy failed");
+        first = listBackups(root(), opt).at(0).id;
+        put(saves / kPlayer / L"v1\\0", "played on");
+        save(kIds + L"SARC0016~00000000000000aa", 2, "a later save");
+        newer = contents(saves);
+        put(saves.parent_path() / L"storage\\x", "not ours");
+        log.clear();
+    }
+    std::wstring m() const { return mods.wstring().substr(4); }
+    Host host() {
+        Host h;
+        h.exe = m() + L"\\" + exe;
+        h.cwd = m();
+        h.folder = folder;
+        h.env = [](const wchar_t*) { return std::wstring(); };
+        h.exeContains = [this](const std::string&) { return contains; };
+        return h;
+    }
+    std::string queue(const std::string& id) { return queueRestore(m(), root(), id, opt); }
+    Applied apply() {
+        use.reset();
+        return applyRestore(m(), host(), use, opt);
+    }
+    Applied start(bool copy = true) {
+        const Applied a = apply();
+        if (a.outcome == Applied::Stuck) return a;
+        if (copy) backUp(root(), opt);
+        finishRestore(m(), root(), a, opt);
+        return a;
+    }
+    std::vector<std::wstring> beside(const wchar_t* start = L"vicehook-") const {
+        std::vector<std::wstring> v;
+        for (const auto& e : fs::directory_iterator(saves.parent_path()))
+            if (e.path().filename().wstring().rfind(start, 0) == 0) v.push_back(e.path().filename().wstring());
+        return v;
+    }
+    bool clean() const { return beside().empty() && fs::is_empty(mods); }
+    // Somewhere on the disk these files are whole: in place, set aside, or in a finished copy
+    bool somewhere(const Files& f) const {
+        if (contents(saves) == f) return true;
+        for (const wchar_t* n : {L"vicehook-before-", L"vicehook-old-"})
+            for (const auto& b : beside(n))
+                if (contents(saves.parent_path() / b) == f) return true;
+        for (const fs::path& all : {own(), own() / L"before-restore"}) {
+            if (!fs::exists(all)) continue;
+            for (const auto& c : fs::directory_iterator(all))  // a name with a dot is not finished
+                if (!c.path().has_extension() && fs::exists(c.path() / L"backup.json") && contents(c.path() / L"saves") == f) return true;
+        }
+        return false;
+    }
+    bool storage() const { return get(saves.parent_path() / L"storage\\x") == "not ours"; }
+    std::string beforeId() {
+        for (const Backup& b : listBackups(root(), opt))
+            if (b.before) return b.id;
+        return {};
+    }
+};
+
+static std::string said(const Applied& a) { return std::to_string(a.outcome) + " " + a.text; }
+
+static void restoring() {
+    {
+        Restore r("restore and undo");
+        const auto live = picture(r.saves);
+        const std::string why = r.queue(r.first);
+        check(why.empty(), "not queued: " + why);
+        check(picture(r.saves) == live, "queueing changed the save folder");
+        check(queuedRestore(r.m()) == r.first, "the queue gives no id");
+        check(r.queue(r.first).find("queued already") != std::string::npos, "a second one was queued");
+        Applied a = r.start();
+        check(a.outcome == Applied::Done, "not put in: " + said(a));
+        check(contents(r.saves) == r.older, "the saves are not the copy's");
+        check(r.clean() && r.storage(), "something is left beside the saves, or storage changed");
+        check(hasIn(r.log, "storage"), "the log doesn't name storage");
+        check(r.somewhere(r.newer), "the saves from before are not kept");
+        check(r.start().outcome == Applied::None && contents(r.saves) == r.older, "the next start did something");
+
+        const std::string undo = r.beforeId();
+        check(undo.rfind("before-", 0) == 0, "no before restore copy is listed");
+        check(r.queue(undo).empty(), "the undo was not queued");
+        a = r.start();
+        check(a.outcome == Applied::Done && contents(r.saves) == r.newer, "the undo didn't bring them back: " + said(a));
+        check(r.clean() && r.somewhere(r.older), "the undo left something, or lost the older ones");
+    }
+    {
+        Restore r("before copies are counted apart");
+        for (int i = 0; i < 5; i++) {
+            put(r.saves / kAuto / L"v7\\1", "round " + std::to_string(i));
+            check(r.queue(r.first).empty(), "not queued");
+            check(r.start(false).outcome == Applied::Done, "not put in");
+        }
+        int before = 0, plain = 0;
+        for (const Backup& b : listBackups(r.root(), r.opt)) (b.before ? before : plain)++;
+        check(before == 3 && plain == 1, "kept " + std::to_string(before) + " and " + std::to_string(plain));
+        for (int i = 0; i < 12; i++) check(r.next(), "a later copy failed");
+        before = plain = 0;
+        for (const Backup& b : listBackups(r.root(), r.opt)) (b.before ? before : plain)++;
+        check(before == 3 && plain == 10, "then kept " + std::to_string(before) + " and " + std::to_string(plain));
+    }
+    {
+        Restore r("no save folder in place");
+        check(r.queue(r.first).empty(), "not queued");
+        fs::remove_all(r.saves);
+        check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.clean(), "not put in");
+    }
+    {
+        Restore r("a long path", (std::wstring(120, L'a') + L"\\" + std::wstring(120, L'b')).c_str());
+        check(r.root().size() > 260, "the path is not long");
+        const std::string why = r.queue(r.first);
+        const Applied a = r.start();
+        check(why.empty() && a.outcome == Applied::Done && contents(r.saves) == r.older && r.clean(), "not put in: " + why + said(a));
+        check(r.somewhere(r.newer), "the saves from before are not kept");
+    }
+    {
+        Restore r("cancel");
+        const auto live = picture(r.saves);
+        check(!cancelRestore(r.m(), r.opt).empty(), "nothing to cancel gave no reason");
+        check(r.queue(r.first).empty() && cancelRestore(r.m(), r.opt).empty(), "not cancelled");
+        check(r.clean() && picture(r.saves) == live, "the cancel left something");
+        check(r.start().outcome == Applied::None && picture(r.saves) == live, "the next start did something");
+        check(r.queue(r.first).empty() && r.apply().outcome == Applied::Done, "not put in");
+        check(cancelRestore(r.m(), r.opt).find("too late") != std::string::npos, "a begun one was cancelled");
+        check(contents(r.saves) == r.older && r.somewhere(r.newer), "the late cancel lost saves");
+    }
+}
+
+// The start touched nothing and the restore still waits, or it is called off and cleaned up. Then nothing is lost
+static void untouched(Restore& r, Applied::Outcome want, const std::string& why, const Files& live) {
+    const Applied a = r.start(false);
+    check(a.outcome == want && a.text.find(why) != std::string::npos, "it says: " + said(a));
+    check(contents(r.saves) == live, "the saves changed");
+    check((want == Applied::Kept) == fs::exists(r.mods / L"ViceHook-restore.json"), "the queue is wrong after it");
+}
+
+static void refusing() {
+    {
+        Restore r("another root");
+        check(r.queue(r.first).empty(), "not queued");
+        const std::wstring right = r.folder;
+        const fs::path other = r.base / L"other";
+        fs::create_directories(other / L"7952987A");
+        fs::copy(r.saves, other / L"7952987A\\saves", fs::copy_options::recursive);
+        r.folder = other.wstring().substr(4);
+        untouched(r, Applied::Kept, "it is for the saves at", r.newer);
+        check(contents(other / L"7952987A\\saves") == r.newer, "the other root changed");
+        r.folder = right;
+        check(r.start().outcome == Applied::Done && contents(r.saves) == r.older, "the right root doesn't take it");
+    }
+    {
+        Restore r("a second game");
+        check(r.queue(r.first).empty(), "not queued");
+        auto game = std::make_unique<InUse>(r.root());
+        check(game->alone, "the first game is not alone");
+        untouched(r, Applied::Kept, "another game", r.newer);
+        r.use.reset();
+        game.reset();
+        check(r.start().outcome == Applied::Done, "not put in once it is closed");
+    }
+    {
+        Restore r("a runner that isn't checked");
+        check(r.queue(r.first).empty(), "not queued");
+        for (const wchar_t* n : {L"darner.exe", L"other.exe"}) {
+            r.exe = n;
+            untouched(r, Applied::Kept, "not checked", r.newer);
+        }
+        r.exe = L"larp.exe";
+        r.contains = 1;
+        untouched(r, Applied::Kept, "GIMZZY", r.newer);
+        r.contains = -1;
+        untouched(r, Applied::Kept, "can't tell", r.newer);
+        check(noRestoreHere(r.host(), L"C:\\x\\loader").find("loader") != std::string::npos, "a loader folder is fine");
+    }
+    {
+        Restore r("a bad hash in the copy");
+        const fs::path f = r.own() / r.first / L"saves" / kAuto / L"v7\\0";
+        std::string t = get(f);
+        t[0] ^= 1;  // the same size
+        put(f, t);
+        const std::string why = r.queue(r.first);
+        check(why.find("no use") != std::string::npos, "it says: " + why);
+        check(r.clean() && contents(r.saves) == r.newer, "something is left");
+        check(!r.queue("20200101-000000").empty() && !r.queue("..\\x").empty() && !r.queue("").empty(), "a wrong id was queued");
+    }
+    {
+        Restore r("a file that isn't a save");
+        const fs::path stray = r.saves / L"0009000000000001\\notes.txt";
+        put(stray, "mine");
+        check(r.queue(r.first).find("not part of a save") != std::string::npos, "queued beside a stray file");
+        fs::remove(stray);
+        check(r.clean() && r.queue(r.first).empty(), "not queued");
+        put(stray, "mine");
+        Files live = r.newer;
+        live[L"0009000000000001\\notes.txt"] = "mine";
+        untouched(r, Applied::CalledOff, "not part of a save", live);
+        check(r.clean(), "the stage stays");
+    }
+    {
+        Restore r("a changed stage");
+        check(r.queue(r.first).empty(), "not queued");
+        const fs::path extra = r.saves.parent_path() / r.beside().at(0) / L"0009000000000001\\extra";
+        put(extra, "mine");
+        untouched(r, Applied::CalledOff, "was not staged", r.newer);
+        check(get(extra) == "mine", "a file that isn't ours was deleted");
+    }
+    {
+        Restore r("a link for a folder");
+        const fs::path kept = r.base / L"kept";
+        check(r.queue(r.first).empty(), "not queued");
+        fs::rename(r.saves, kept);
+        check(junction(r.saves, kept), "no junction");
+        untouched(r, Applied::CalledOff, "a link or a file", r.newer);
+        check(contents(kept) == r.newer, "the folder behind the link changed");
+        check(r.queue(r.first).find("link") != std::string::npos, "queued through a link");
+        fs::remove(r.saves);
+        fs::rename(kept, r.saves);
+        check(r.queue(r.first).empty(), "not queued again");
+        const fs::path stage = r.saves.parent_path() / r.beside().at(0);
+        const fs::path real = r.base / L"real";
+        fs::rename(stage, real);
+        check(junction(stage, real), "no junction for the stage");
+        untouched(r, Applied::CalledOff, "a link or a file", r.newer);
+        check(contents(real) == r.older, "the folder behind the stage's link was emptied");
+        fs::remove(stage);
+    }
+    {
+        Restore r("a full disk");
+        r.opt.freeBytes = [](const std::wstring&) { return 100ull; };
+        check(r.queue(r.first).find("free space") != std::string::npos, "queued without the room");
+        r.opt.freeBytes = nullptr;
+        for (int at = 0; at < 8; at++) {  // the disk fills up at each file in turn: the plan, then the staged ones
+            int n = 0;
+            r.opt.write = [&](HANDLE f, const void* d, DWORD size) {
+                DWORD done = 0;
+                if (n++ == at) return SetLastError(ERROR_DISK_FULL), false;
+                return WriteFile(f, d, size, &done, nullptr) && done == size;
+            };
+            const std::string why = r.queue(r.first);
+            if (n <= at) break;
+            check(!why.empty() && r.clean() && contents(r.saves) == r.newer, "write " + std::to_string(at) + " left something: " + why);
+            check(at < 7, "it never ran without a full disk");
+        }
+        r.opt.write = nullptr;
+        check(!queuedRestore(r.m()).empty(), "not queued with the room back");
+    }
+    {
+        Restore r("a rename that fails");
+        const auto hold = [](const fs::path& p) {
+            return CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        };
+        check(r.queue(r.first).empty(), "not queued");
+        HANDLE h = hold(r.saves / kPlayer / L"v1\\0");
+        untouched(r, Applied::CalledOff, "in use", r.newer);
+        CloseHandle(h);
+        check(r.clean() && r.queue(r.first).empty(), "not queued again");
+        h = hold(r.saves.parent_path() / r.beside().at(0) / kPlayer / L"v1\\0");  // the second rename
+        const Applied a = r.apply();
+        check(a.outcome == Applied::CalledOff && a.text.find("staged copy is in use") != std::string::npos, "it says: " + said(a));
+        check(contents(r.saves) == r.newer && r.beside(L"vicehook-before-").empty(), "the first rename was not taken back");
+        CloseHandle(h);
+        finishRestore(r.m(), r.root(), a, r.opt);
+        check(r.clean(), "the stage stays");
+    }
+    {
+        Restore r("neither rename can be taken back");
+        check(r.queue(r.first).empty(), "not queued");
+        HANDLE stage = CreateFileW((r.saves.parent_path() / r.beside().at(0) / kPlayer / L"v1\\0").c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                   nullptr, OPEN_EXISTING, 0, nullptr), aside = INVALID_HANDLE_VALUE;
+        r.opt.step = [&](const char* what) {
+            if (std::string(what) == "set aside")
+                aside = CreateFileW((r.saves.parent_path() / r.beside(L"vicehook-before-").at(0) / kPlayer / L"v1\\0").c_str(),
+                                    GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        };
+        const Applied a = r.start();
+        r.opt.step = nullptr;
+        CloseHandle(stage);
+        CloseHandle(aside);
+        check(a.outcome == Applied::Stuck && r.somewhere(r.newer), "it says: " + said(a));
+        check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.somewhere(r.newer) && r.clean(), "the next start");
+    }
+    {
+        Restore r("new saves after a stop");
+        check(r.queue(r.first).empty(), "not queued");
+        const fs::path before = r.saves.parent_path() / (L"vicehook-before-" + r.beside().at(0).substr(17));
+        fs::rename(r.saves, before);  // stopped between the renames, then a start without ViceHook made a save
+        r.save(kPlayer, 1, "a new game");
+        const Files made = contents(r.saves);
+        untouched(r, Applied::CalledOff, "made new saves", made);
+        check(r.clean() && r.somewhere(r.newer), "the older saves are not kept");
+    }
+    {
+        Restore r("a broken record");
+        check(r.queue(r.first).empty(), "not queued");
+        for (const auto& e : fs::directory_iterator(r.mods)) put(e.path(), "{ \"stamp\": \"..\\\\..\\\\x\"");
+        untouched(r, Applied::Kept, "can't start", r.newer);
+        check(r.beside().size() == 1 && cancelRestore(r.m(), r.opt).empty() && fs::is_empty(r.mods), "not cancelled");
+    }
+    {
+        g_case = "folder= without the profile calls";
+        const fs::path ini = g_root / L"ini" / L"ViceHook.ini";
+        const std::wstring plain = ini.wstring().substr(4);
+        const auto same = [&](const std::string& text) {
+            put(ini, text);
+            wchar_t v[600] = {};
+            GetPrivateProfileStringW(L"saves", L"folder", L"", v, 600, plain.c_str());
+            check(iniFolder(plain) == v, "Windows reads " + narrow(v) + ", we read " + narrow(iniFolder(plain)));
+        };
+        same("");
+        same("[saves]\r\nfolder=D:\\a b\r\n");
+        same("[other]\nfolder=D:\\no\n[SAVES]\n;folder=D:\\no\n Folder = \"D:\\q r\" \nfolder=D:\\late");
+        same("[saves]\r\nbackup=0\r\n[x]\r\nfolder=D:\\no\r\n[saves]\r\nfolder=D:\\second\r\n");
+        same("[saves]\r\nfolder=D:\\a;b\r\n");
+        same(std::string("\xFF\xFE", 2) + std::string("[\0s\0a\0v\0e\0s\0]\0\n\0f\0o\0l\0d\0e\0r\0=\0D\0:\0\\\0\xE9\0\n\0", 40));
+    }
+}
+
+// The PC stops right after each change in turn, in queueing, applying and finishing. After every one the disk is looked at,
+// then the next start runs, and once more. The saves in place are always a whole set: the older or the newer.
+static void stopped() {
+    struct Leg { const char* name; int leg; };
+    for (const Leg& l : {Leg{"stopped while queueing", 0}, Leg{"stopped while applying", 1}, Leg{"stopped while finishing", 2},
+                         Leg{"stopped while cancelling", 3}}) {
+        int steps = 0;
+        for (int cut = 0; cut == 0 || cut < steps; cut++) {
+            Restore r(l.name);
+            const fs::path snap = g_root / L"snap";
+            fs::remove_all(snap);
+            std::string at;
+            int n = 0;
+            if (l.leg) check(r.queue(r.first).empty(), "not queued");
+            Applied a;
+            if (l.leg == 2) a = r.apply();
+            r.opt.step = [&](const char* what) {
+                if (n++ == cut) at = what, fs::copy(r.base, snap, fs::copy_options::recursive);
+            };
+            if (l.leg == 0) check(r.queue(r.first).empty(), "not queued");
+            if (l.leg == 1) r.apply();
+            if (l.leg == 2) finishRestore(r.m(), r.root(), a, r.opt);
+            if (l.leg == 3) check(cancelRestore(r.m(), r.opt).empty(), "not cancelled");
+            r.opt.step = nullptr;
+            steps = n;
+            if (n <= cut) {
+                check(false, "no steps at all");
+                break;
+            }
+            r.use.reset();
+            fs::remove_all(r.base);
+            fs::rename(snap, r.base);
+
+            const std::string where = "step " + std::to_string(cut) + ", " + at + ": ";
+            Files now = contents(r.saves);
+            check(now == r.older || now == r.newer || (!fs::exists(r.saves) && l.leg == 1), where + "the saves in place are not whole");
+            check(r.somewhere(r.older) && r.somewhere(r.newer), where + "a set of saves is gone");
+            const bool queued = !queuedRestore(r.m()).empty();
+            r.log.clear();
+            a = r.apply();
+            now = contents(r.saves);
+            check(now == (l.leg == 1 || l.leg == 2 || (l.leg == 0 && queued) ? r.older : r.newer) ||
+                      (l.leg == 3 && now == r.older && queued),
+                  where + "the game would read the wrong saves, " + said(a));
+            backUp(r.root(), r.opt);
+            finishRestore(r.m(), r.root(), a, r.opt);
+            check(contents(r.saves) == now, where + "finishing changed the saves");
+            check(r.somewhere(r.older) && r.somewhere(r.newer), where + "a set of saves is gone after the next start");
+            r.start();
+            check(contents(r.saves) == now && r.clean() && r.storage(),
+                  where + "the start after it is not clean" + (r.log.empty() ? "" : ": " + r.log.back()));
+        }
+        printf("%s: %d steps\n", l.name, steps);
+    }
+}
+
 int main() {
     std::error_code e;
     g_root = lng((fs::temp_directory_path() / (L"savebackuptest-" + std::to_wstring(GetCurrentProcessId()))).wstring());
@@ -601,6 +1003,9 @@ int main() {
         copying();
         ownFolder();
         pruning();
+        restoring();
+        refusing();
+        stopped();
     } catch (const std::exception& x) {
         check(false, x.what());
     }
