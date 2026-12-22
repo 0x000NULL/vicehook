@@ -2832,6 +2832,53 @@ vh.on("btune", function() vh.radio.tune("my_station") end)
         rh.close();
         check("radio: a mod's close gives the car back and takes off its station, once each",
               rg.stations.empty() && rg.did == std::vector<std::string>{"tune 0", "remove My_Station"}, std::to_string(rg.did.size()).c_str());
+        // Another mod's tune outlives a failed load and a good save
+        for (const wchar_t* d : {L"\\radio2", L"\\radio2\\a", L"\\radio2\\a\\music", L"\\radio2\\b", L"\\radio2\\c"}) CreateDirectoryW((g_root + d).c_str(), nullptr);
+        put(L"radio2\\a\\music\\one.wav", "x");
+        const std::string adds = "vh.radio.add('My_Station', 'My Station FM', 'music')\nvh.on('adie', function() error('x') end)\n";
+        put(L"radio2\\a\\main.lua", adds);
+        put(L"radio2\\b\\main.lua", "vh.radio.tune(0x1234)\nvh.on('bstock', function() vh.radio.tune(0x1234) end)\nvh.on('bmine', function() vh.radio.tune('my_station') end)\n");
+        put(L"radio2\\c\\main.lua", "vh.radio.tune('my_station')\nerror('x')\n");
+        RadioGame tg;
+        lh::Host th(tg);
+        th.loadAll(g_root + L"\\radio2");
+        const uint32_t theirs = tg.stations.empty() ? 0 : tg.stations.begin()->first;
+        const auto send = [&](const char* e) { th.event(e, "{}"); th.frame(); tg.did.clear(); };
+        check("radio: a mod that tunes and fails its first load gives the car back to the mod that had it",
+              theirs && tg.now == 0x1234 && tg.did.back() == "tune other", tg.did.back().c_str());
+        tg.did.clear();
+        th.reloadMod(2);
+        check("radio: so does an edit of a mod that was off", tg.now == 0x1234 && tg.count("tune My_Station") == 1 && tg.did.back() == "tune other", tg.did.back().c_str());
+        put(L"radio2\\c\\main.lua", "error('x')\n");
+        tg.did.clear();
+        th.reloadMod(2);
+        check("radio: a load that fails without a tune doesn't touch the radio", tg.did.empty() && tg.now == 0x1234, "");
+        send("bmine");
+        th.reloadMod(0);
+        check("radio: a good edit gives another mod its tune to the mod's station back",
+              tg.now == theirs && tg.did == std::vector<std::string>{"remove My_Station", "add My_Station", "tune My_Station"}, std::to_string(tg.did.size()).c_str());
+        put(L"radio2\\a\\main.lua", adds + "vh.on_unload(function() vh.radio.tune(0) end)\n");
+        th.reloadMod(0);
+        send("bstock");
+        th.reloadMod(0);
+        check("radio: a vh.on_unload that tunes to 0 doesn't end another mod's tune", tg.now == 0x1234 && tg.did.back() == "tune other", tg.did.back().c_str());
+        put(L"radio2\\a\\main.lua", adds);
+        th.reloadMod(0);
+        send("bmine");
+        tg.now = 0x777;
+        th.reloadMod(0);
+        check("radio: a good edit doesn't tune the car again when the player has picked another station", tg.did.back() == "add My_Station", tg.did.back().c_str());
+        send("bmine");
+        put(L"radio2\\a\\main.lua", adds + "vh.radio.tune(0)\n");
+        th.reloadMod(0);
+        check("radio: a new version that tunes the car itself has the last word", tg.now == 0 && tg.did.back() == "tune 0", tg.did.back().c_str());
+        put(L"radio2\\a\\main.lua", adds);
+        send("bmine");
+        th.reloadMod(0);
+        tg.did.clear();
+        th.event("adie", "{}");
+        th.frame();
+        check("radio: a tune that was given back is still the other mod's", tg.did == std::vector<std::string>{"remove My_Station"}, std::to_string(tg.did.size()).c_str());
         RadioGame og;
         og.mode = -1;
         put(L"radio\\a\\main.lua", R"(
