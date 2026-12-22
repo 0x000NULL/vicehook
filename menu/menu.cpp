@@ -5677,22 +5677,25 @@ void selftest() {
             if (OpenClipboard(nullptr)) return CloseClipboard(), false;
             return GetLastError() == ERROR_ACCESS_DENIED;
         };
+        for (ULONGLONG end = GetTickCount64() + 3000; held() && GetTickCount64() < end;) WAIT(250);
         std::string before = clip();
         g_open = true;
         g_stack = {0, ABOUT_P};
         std::string copied, heldBy;
-        // Presses the row until the clipboard starts with WANT, for 3 s. It is emptied before each press, so text from an
-        // earlier copy never counts. heldBy stays set only when the clipboard was never free.
+        // Presses the row until the clipboard starts with WANT, for 3 s. Windows counts every write to the clipboard, so text
+        // that was there before the press never counts. heldBy stays set only when the clipboard was never free.
         auto pressCopy = [&](int row, const std::string& want) {
             g_cursor[ABOUT_P] = row;
             copied.clear(), heldBy.clear();
             bool wasFree = false;
             for (ULONGLONG end = GetTickCount64() + 3000;;) {
-                if (OpenClipboard(nullptr)) EmptyClipboard(), CloseClipboard();
+                if (!held()) wasFree = true;
+                const DWORD writes = GetClipboardSequenceNumber();
                 InterlockedIncrement(&g_pressed[K_SELECT]);
                 handleInput();
-                copied = clip();
-                if (copied.rfind(want, 0) == 0) break;
+                const bool written = GetClipboardSequenceNumber() != writes;
+                copied = written ? clip() : "";
+                if (written && copied.rfind(want, 0) == 0) break;
                 if (held()) heldBy = holder();
                 else wasFree = true;
                 if (GetTickCount64() >= end) break;
@@ -5712,9 +5715,9 @@ void selftest() {
                       onLink && (linkHeld || copied == link),
                       d, linkHeld ? linkWhy.c_str() : nullptr);
         bool onCopy = g_pages[ABOUT_P].items[last].label == tr("Copy for bug report");
-        pressCopy(last, "ViceHook " + hookBuild() + " / Game build: ");
+        pressCopy(last, "ViceHook " + hookBuild() + "\r\nGame build: ");
         bool clipHeld = copied.empty() && !heldBy.empty();
-        if (!before.empty()) copyText(before);
+        for (ULONGLONG end = GetTickCount64() + 3000; !before.empty() && !copyText(before) && GetTickCount64() < end;) WAIT(250);
         g_open = false;
         for (size_t at; (at = copied.find("\r\n")) != std::string::npos;) copied.replace(at, 2, " / ");
         logLine(("selftest: clipboard after Copy for bug report: " + copied).c_str());
