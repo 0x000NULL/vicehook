@@ -127,8 +127,10 @@ runner() {
     done
     if [ -z "$first" ] && [ "${2:-}" = loads ]; then first=$make; fi
     # larp loads larp/mods in AppData too: with ViceHook in that one (mods_of names it), a second would never load
+    own=""
     if [ $has -eq 0 ] && [ "${layer#larp}" != "$layer" ]; then
         for m in "$pfx"/drive_c/users/*/AppData/Local/larp/mods "$pfx"/drive_c/users/*/"Local Settings/Application Data"/larp/mods; do
+            if [ -d "$m" ]; then own=$m; fi
             if [ -f "$m/ViceHook.dll" ] || [ -f "$m/ViceMenu.ini" ]; then has=1; fi
         done
     fi
@@ -136,7 +138,8 @@ runner() {
     if [ -z "$make" ]; then return 0; fi  # only Keystone's
     if [ -z "$first" ]; then
         case "$layer" in
-            larp*) note "Found larp at $exe, with no mods folder. Make a \`mods\` folder beside it and run this again. If your build loads no mods (GIMZZY, the original CNF-Larp), also put ViceHook's \`xinput1_4.dll\` beside \`larp.exe\`. That is not tested on the original CNF-Larp." ;;
+            larp*) if [ -n "$own" ]; then note "Found larp at $exe. It has no \`mods\` folder beside it, so larp uses its own, $own. If your build loads no mods (GIMZZY, the original CNF-Larp), make a \`mods\` folder beside it, run this again, and put ViceHook's \`xinput1_4.dll\` beside \`larp.exe\`. That is not tested on the original CNF-Larp."; return 0; fi
+                note "Found larp at $exe, with no mods folder. Make a \`mods\` folder beside it and run this again. If your build loads no mods (GIMZZY, the original CNF-Larp), also put ViceHook's \`xinput1_4.dll\` beside \`larp.exe\`. That is not tested on the original CNF-Larp." ;;
             Kovak)
                 for m in "$pfx"/drive_c/users/*/AppData/Roaming/app.kovak/mods "$pfx"/drive_c/users/*/"Application Data"/app.kovak/mods; do
                     if [ -d "$m" ]; then return 0; fi
