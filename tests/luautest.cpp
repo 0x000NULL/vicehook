@@ -23,6 +23,7 @@ void check(const char* what, bool ok, const std::string& detail = "") {
 struct FakeGame : lh::Game {
     std::vector<std::string> logs, notes;
     uint64_t now = 1000;
+    uint64_t deleted[2] = {};  // the handle DELETE_ENTITY's pointer led to
     bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
         if (id == 0x6471F11FF69D8A77ull) return ret[0] = 7, ret[1] = 9, true;  // PLAYER::PLAYER_PED_ID
         if (id == 0x6C660BB25792A0F9ull && n == 3) {                         // ENTITY::GET_ENTITY_COORDS
@@ -32,6 +33,10 @@ struct FakeGame : lh::Game {
         if (id == 0xB0Full) {  // counts its buffers' first bytes up and says how far past a 16-byte boundary the last is
             for (int i = 0; i < n; i++) ++*reinterpret_cast<uint8_t*>(cells[i]);
             return ret[0] = cells[n - 1] % 16, true;
+        }
+        if (id == 0x42E65B68B32C7387ull && n == 1) {  // ENTITY::DELETE_ENTITY: a pointer to the 16-byte handle
+            memcpy(deleted, reinterpret_cast<const void*>(cells[0]), 16);
+            return true;
         }
         if (id == 0x1111ull) return *why = "not in this game", false;
         return ret[0] = 0, true;
@@ -146,6 +151,7 @@ local twice = buffer.create(16)
 vise.native.call("0xB0F", "buf,buf->", twice, twice)
 vise.log("buffers " .. off .. " " .. count .. " " .. buffer.readu8(twice, 0) .. " " ..
     vise.native.call("0xB0F", "sbuf->i32", buffer.create(16)))
+vise.native.call("ENTITY::DELETE_ENTITY", "buf->", buffer.fromstring(vise.native.call("PLAYER::PLAYER_PED_ID", "->h")))
 vise.native.call("VISE::_SET_TEXT_LABEL", "u32,str->b", 0x2226FB22, "Ours")
 local key = vise.gameui.text_key("Keyed")
 vise.log("labels " .. vise.native.call("VISE::_GET_TEXT_LABEL", "u32->str", 0x2226FB22) .. " " .. tostring(key > 0))
@@ -199,6 +205,7 @@ int wmain(int argc, wchar_t** argv) {
     check("natives: h,b->v3 passes the handle and gives three numbers", g.logged("coords 1.0 2.0 3.0"));
     check("natives: a buffer reaches the native on a 16-byte boundary (an sbuf 8 past) and what it writes comes back",
           g.logged("buffers 0 8 2 8"));
+    check("natives: a handle in a buffer is the pointer DELETE_ENTITY wants", g.deleted[0] == 7 && g.deleted[1] == 9);
     check("natives: an unknown name is an error a script can pcall", g.logged("unknown native false"));
     check("hashes: joaat, and mm3_64 gives the game's model key", g.logged("hash 3253274834 0x4892BE1F9E76DE37"));
     check("storage: set and get a copy, keys", g.logged("storage 1 1"));

@@ -21,7 +21,8 @@
 // with ViceLua.asi and scripts\vh-textstyle for the Lua half), "layers" cached layers and blur (B29; the blur with
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
-// entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
+// entity owners (B32; with ViceLua.asi and scripts\vh-owner), "luadelete" a Lua mod deleting what it spawned (B79; with
+// ViceLua.asi and scripts\vh-delete), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
@@ -1430,6 +1431,7 @@ void selftestShapes();
 void selftestFramegen();
 void selftestOwners();
 void selftestEntityOwner();
+void selftestLuaDelete();
 void selftestManifest();
 void selftestStream();
 void selftestAnim();
@@ -2149,7 +2151,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -9658,6 +9660,26 @@ void selftestEntityOwner() {
     const int left = entitiesOwnedBy(nullptr, nullptr, 0), after = entityOwnerGet(car, owner, sizeof(owner));
     snprintf(d, sizeof(d), "%d tagged left, the car's tag %d bytes", left, after);
     check("B32: the car deleted, its tag is gone", left == 0 && after == 0, d);
+}
+
+// ---- part "luadelete": B79. The Lua mod scripts\vh-delete spawns a ped, a car and two cones, deletes all but the second
+// cone with vh.delete_entity and answers with what was there before and after. The second cone is the control: it has to
+// be there still. When one of the four never spawned there was nothing to test, and the part says SETUP.
+void selftestLuaDelete() {
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B79: SETUP", "no ViceLua.asi, so nothing was tested");
+    eventSubscribe(g_module, "vhdelete.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    size_t at = g_luaEvents.size();
+    eventEmit("vhdelete.start", "{}");
+    std::string got;
+    if (!luaEvent("vhdelete.result", &at, 60000, &got)) return stInfo("B79: SETUP", "no answer from scripts\\vh-delete in 60 s, so nothing was tested");
+    auto is = [&](const std::string& key, bool want) { return got.find("\"" + key + (want ? "\":true" : "\":false")) != std::string::npos; };
+    if (!is("ped_before", true) || !is("car_before", true) || !is("prop_before", true) || !is("control_before", true))
+        return stInfo("B79: SETUP", ("something never spawned, so nothing was tested: " + got).c_str());
+    check("B79: the control, a cone the Lua mod left alone, is still there", is("control_after", true), got.c_str());
+    for (const char* k : {"ped", "car", "prop"})
+        check((std::string("B79: vh.delete_entity deletes the ") + k + " a Lua mod spawned").c_str(),
+              is(std::string(k) + "_deleted", true) && is(std::string(k) + "_after", false), got.c_str());
+    check("B79: vh.delete_entity says false for the car that is gone", is("again", false), got.c_str());
 }
 
 // ---- part "manifest": B33, a plugin's manifest. The run puts two copies of a stand-in plugin in the mods folder:

@@ -26,10 +26,18 @@ struct FakeGame : lh::Game {
     std::vector<std::pair<uint64_t, std::vector<uint64_t>>> calls;
     std::map<uint64_t, std::vector<uint64_t>> results;  // native id -> result cells
     std::vector<uint64_t> spawned;
+    std::vector<std::pair<uint64_t, uint64_t>> deleted;  // the handles DELETE_ENTITY's pointer led to
+    bool deletedAligned = true;
     uint64_t now = 1000;
     bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
         if (id == 0x1111111111111111ull) return *why = "not in this game", false;
         if (id == 0xF111EDull && n >= 1 && cells[n - 1]) memcpy(reinterpret_cast<void*>(cells[n - 1]), "\x2A\0\0\0", 4);  // fills its pointer argument with 42
+        if (id == 0x42E65B68B32C7387ull && n == 1 && cells[0]) {  // DELETE_ENTITY: a pointer to the 16-byte handle
+            std::pair<uint64_t, uint64_t> e;
+            memcpy(&e, reinterpret_cast<const void*>(cells[0]), 16);
+            deleted.push_back(e);
+            deletedAligned = deletedAligned && cells[0] % 16 == 0;
+        }
         calls.push_back({id, std::vector<uint64_t>(cells, cells + n)});
         auto r = results.find(id);
         for (int i = 0; i < 4; i++) ret[i] = r != results.end() && i < static_cast<int>(r->second.size()) ? r->second[i] : 0;
@@ -804,11 +812,22 @@ vh.notify("buf errors " .. tostring(pcall(buf.i32, buf, 13)) .. " " .. tostring(
 vh.notify(string.format("api %d has %s %s %s %s", vh.api, tostring(vh.has("draw.rect")), tostring(vh.has("api")),
   tostring(vh.has("nope.x")), tostring(vh.has("draw.nope"))))
 vh.notify(string.format("joaat %d %d %d", vh.joaat("banshee"), vh.joaat("BANSHEE"), vh.model_hash("PLAYER_ZERO")))
+local car = vh.spawn_vehicle(0xABCDEF0123, {x = 1, y = 2, z = 3}, 0)
+local held = vh.buffer(32)
+held:set_entity(16, car)
+vh.notify(string.format("handle %d %d %d back %s", held:i64(0), held:i64(16), held:i64(24), tostring(held:entity(16) == car)))
+vh.native("ENTITY::DELETE_ENTITY", held)
+held:set_entity(16, nil)
+vh.notify(string.format("handle nil %d %s errors %s %s", held:i64(16), tostring(held:entity(16)), tostring(pcall(held.set_entity, held, 17, car)),
+  tostring(pcall(held.set_entity, held, 0, 5))))
+vh.notify("deleted " .. tostring(vh.delete_entity(car)) .. " nil " .. tostring(vh.delete_entity(nil)) .. " number " ..
+  tostring(pcall(vh.delete_entity, 5)))
 )");
     {
         FakeGame ag;
         ag.results[0xF111EDull] = {7};
         ag.results[0x6471F11FF69D8A77ull] = {5, 6};
+        ag.results[0xD1F0E9882BD42914ull] = {1};  // DOES_ENTITY_EXIST
         lh::Host ah(ag);
         ah.loadAll(apiDir);
         check("api: a mod that needs a newer Lua API is not run, and says so",
@@ -831,6 +850,19 @@ vh.notify(string.format("joaat %d %d %d", vh.joaat("banshee"), vh.joaat("BANSHEE
         check("buffer: the first and the last byte are the mod's, one past either end is an error", ag.noted("buf ends 12"));
         check("buffer: set and read back f32, i64, u8, u32", ag.noted("buf 1.5 -2 255 255"));
         check("buffer: reads past it, a negative offset, sizes 0 and over 64 KiB are errors", ag.noted("buf errors false false false false"));
+        check("buffer: set_entity writes the 16-byte handle and entity reads it back", ag.noted("handle 0 7 9 back true"));
+        check("buffer: set_entity takes nil as the empty handle; past the end and a number are errors", ag.noted("handle nil 0 nil errors false false"));
+        const std::pair<uint64_t, uint64_t> none{0, 0}, car{7, 9};
+        int mission = 0;
+        for (auto& c : ag.calls) mission += c.first == 0xF7D1A79123E63D77ull && c.second == std::vector<uint64_t>{7, 9, 1, 1};
+        check("vh.delete_entity: DELETE_ENTITY gets an aligned pointer to the handle, once it is a mission entity; nil is false, a number an error",
+              ag.noted("deleted true nil false number false") && ag.deleted.size() == 2 && ag.deleted[0] == none && ag.deleted[1] == car &&
+                  ag.deletedAligned && mission == 1, std::to_string(ag.deleted.size()) + " deleted, " + std::to_string(mission) + " made mission entities");
+        FakeGame gone;  // the entity is gone already: false, and no DELETE_ENTITY
+        lh::Host gh(gone);
+        gh.loadAll(apiDir);
+        check("vh.delete_entity: false for an entity that is gone, and the native isn't called",
+              gone.noted("deleted false nil false number false") && gone.deleted.size() == 1);
         check("api: vh.api is 2; vh.has finds functions and values, not what isn't there",
               ag.noted("api 2 has true true false false"));
         check("hash: vh.joaat lowercases (banshee 0xC1E908D2), vh.model_hash the same", ag.noted("joaat 3253274834 3253274834 225514697"));

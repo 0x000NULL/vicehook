@@ -205,6 +205,12 @@ int bufEntity(lua_State* L) {
     pushEntity(L, e);
     return 1;
 }
+int bufSetEntity(lua_State* L) {  // nil writes the empty handle
+    Buffer* b = checkBuffer(L, 1);
+    const Entity e = checkEntity(L, 3);
+    memcpy(at(L, b, sizeof(Entity)), &e, sizeof(Entity));
+    return 0;
+}
 int bufVector(lua_State* L) {
     float f[3];
     memcpy(f, at(L, checkBuffer(L, 1), 12), 12);
@@ -3415,6 +3421,14 @@ bool callNative(lua_State* L, const char* name, std::vector<uint64_t> cells, uin
     if (ret) *ret = r[0];
     return ok;
 }
+// vh.delete_entity(entity) -> bool: DELETE_ENTITY takes a pointer to the handle. A mission entity is a script's to delete.
+int vhDeleteEntity(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    if (!pedExists(gameOf(L), e)) return lua_pushboolean(L, false), 1;
+    alignas(16) Entity gone = e;
+    callNative(L, "ENTITY::SET_ENTITY_AS_MISSION_ENTITY", {e.a, e.b, 1, 1});
+    return lua_pushboolean(L, callNative(L, "ENTITY::DELETE_ENTITY", {reinterpret_cast<uint64_t>(&gone)})), 1;
+}
 bool dictLoaded(lua_State* L, uint64_t d) {
     uint64_t r = 0;
     return callNative(L, "STREAMING::HAS_ANIM_DICT_LOADED", {d}, &r) && static_cast<uint32_t>(r) != 0;
@@ -3518,6 +3532,7 @@ void openApi(lua_State* L, Mod& m) {
         {"notify", vhNotify},         {"log", vhLog},             {"ticks", vhTicks},
         {"version", vhVersion},       {"read_file", vhReadFile},  {"write_file", vhWriteFile},
         {"spawn_vehicle", vhSpawnVehicle}, {"spawn_ped", vhSpawnPed}, {"spawn_object", vhSpawnObject},
+        {"delete_entity", vhDeleteEntity},
         {"model_key", vhModelKey},    {"model_name", vhModelName}, {"find_model", vhFindModel},
         {"change_model", vhChangeModel}, {"back_to_own", vhBackToOwn},
         {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {"remove_part", vhRemovePart},
@@ -3616,7 +3631,7 @@ void openApi(lua_State* L, Mod& m) {
     static const luaL_Reg buffer[] = {{"i32", bufGet<int32_t>}, {"u32", bufGet<uint32_t>}, {"i64", bufGet<int64_t>},
                                       {"f32", bufGet<float>},   {"u8", bufGet<uint8_t>},   {"set_i32", bufSet<int32_t>},
                                       {"set_u32", bufSet<uint32_t>}, {"set_i64", bufSet<int64_t>}, {"set_f32", bufSet<float>},
-                                      {"set_u8", bufSet<uint8_t>}, {"entity", bufEntity}, {"vector", bufVector},
+                                      {"set_u8", bufSet<uint8_t>}, {"entity", bufEntity}, {"set_entity", bufSetEntity}, {"vector", bufVector},
                                       {"string", bufString},    {"size", bufSize},         {nullptr, nullptr}};
     luaL_newmetatable(L, kBuffer);
     luaL_newlib(L, buffer);

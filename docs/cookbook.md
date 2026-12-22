@@ -1056,3 +1056,29 @@ page:action("Remove it", function()
   vh.native("PED::_REMOVE_PED_BLACKBOARD_FLOAT", vh.native("PLAYER::PLAYER_PED_ID"), KEY)
 end)
 ```
+
+## 62. Delete what you spawned
+
+`vh.delete_entity` deletes a car, a ped or an object. Keep what you spawn in a list, so you only delete your own.
+
+```lua
+local cones = {}
+local page = vh.page("My cones")
+
+page:action("Place a cone", function()
+  local key = vh.find_model("prop_am_light_cone_01a")
+  if not key then return vh.notify("No cone in the spawn lists") end
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local at = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 3, z = 0})
+  cones[#cones + 1] = vh.spawn_object(key, at)
+end)
+
+page:action("Delete my cones", function()
+  local gone = 0
+  for _, cone in ipairs(cones) do
+    if vh.delete_entity(cone) then gone = gone + 1 end
+  end
+  cones = {}
+  vh.notify("Deleted " .. gone .. " cones")
+end)
+```

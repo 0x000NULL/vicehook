@@ -252,6 +252,16 @@ local function api()
     end
   end
   vh.spawn_vehicle, vh.spawn_ped, vh.spawn_object = spawn("vehicle"), spawn("ped"), spawn("object")
+  function vh.delete_entity(e)
+    if e ~= nil and not isEntity(e) then fail("delete_entity takes an entity") end
+    if e == nil or e.deleted then return false end
+    e.deleted = true
+    for i, other in ipairs(fake.entities) do
+      if other == e then table.remove(fake.entities, i) break end
+    end
+    if fake.player_vehicle == e then fake.player_vehicle = nil end
+    return true
+  end
   function vh.model_key(e)
     if e ~= nil and not isEntity(e) then fail("model_key takes an entity") end
     return e and e.model or 0
@@ -1236,6 +1246,14 @@ local function api()
   end
   Buffer.i32, Buffer.u32, Buffer.i64, Buffer.f32, Buffer.u8 = getter("<i4", 4), getter("<I4", 4), getter("<i8", 8), getter("<f", 4), getter("B", 1)
   Buffer.set_i32, Buffer.set_u32, Buffer.set_i64, Buffer.set_f32, Buffer.set_u8 = setter("<i4", 4), setter("<I4", 4), setter("<i8", 8), setter("<f", 4), setter("B", 1)
+  local held = setmetatable({}, {__mode = "v"})  -- a handle here is the entity's id and 0
+  function Buffer.entity(b, off) span(b, off, 16) return held[(string.unpack("<i8", b.bytes, off + 1))] end
+  function Buffer.set_entity(b, off, e)
+    if e ~= nil and not isEntity(e) then fail("set_entity takes an entity or nil") end
+    span(b, off, 16)
+    if e then held[e.id] = e end
+    b.bytes = b.bytes:sub(1, off) .. string.pack("<i8i8", e and e.id or 0, 0) .. b.bytes:sub(off + 17)
+  end
   function Buffer.vector(b, off) span(b, off, 12) local x, y, z = string.unpack("<fff", b.bytes, off + 1) return {x = x, y = y, z = z} end
   function Buffer.string(b, off) span(b, off, 0) return (b.bytes:sub(off + 1):match("^[^%z]*")) end
   function Buffer.size(b) return #b.bytes end

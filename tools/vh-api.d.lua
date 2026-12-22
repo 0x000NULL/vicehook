@@ -28,6 +28,7 @@
 ---@field set_f32 fun(self: vh.Buffer, offset: integer, v: number)
 ---@field set_u8 fun(self: vh.Buffer, offset: integer, v: integer)
 ---@field entity fun(self: vh.Buffer, offset: integer): vh.Entity?
+---@field set_entity fun(self: vh.Buffer, offset: integer, entity: vh.Entity?)
 ---@field vector fun(self: vh.Buffer, offset: integer): vh.Vector
 ---@field string fun(self: vh.Buffer, offset: integer): string
 ---@field size fun(self: vh.Buffer): integer
@@ -85,6 +86,9 @@ function vh.spawn_vehicle(model, at, heading) end
 function vh.spawn_ped(model, at, heading) end
 ---@return vh.Entity?
 function vh.spawn_object(model, at) end
+---@param entity vh.Entity?
+---@return boolean
+function vh.delete_entity(entity) end
 ---@return integer
 function vh.model_key(entity) end
 ---@return string?, string?

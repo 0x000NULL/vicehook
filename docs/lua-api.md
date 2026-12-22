@@ -160,6 +160,7 @@ Since 0.12.0. Memory of `size` bytes (1 to 65,536), zeroed, for a native's point
 | `buf:i32(offset)`, `buf:u32(offset)`, `buf:i64(offset)`, `buf:f32(offset)`, `buf:u8(offset)` | Reads a number at the byte offset. |
 | `buf:set_i32(offset, v)`, `set_u32`, `set_i64`, `set_f32`, `set_u8` | Writes one. |
 | `buf:entity(offset)`, `buf:vector(offset)` | Reads an entity (16 bytes) or a vector (three floats). |
+| `buf:set_entity(offset, entity)` | Since next. Writes an entity's 16-byte handle, for a native that takes a pointer to one, like `ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED`. nil writes the empty handle. |
 | `buf:string(offset)` | The text from the offset up to a 0 byte. |
 | `buf:size()` | Its size. |
 
@@ -788,6 +789,7 @@ local now = bank.deposit(500)
 | `vh.vehicle_paint_nearest(vehicle, slot, rgb) -> part, colour, distance` | Since 0.27.0. As `vh.paint_nearest`, and puts that part on the car, as `vh.add_part` does. Slot 1 colours the body; what the other slots colour is not named. nil and `"the game would not put that part on this vehicle"` when it won't. |
 | `vh.spawn_ped(model, at, heading) -> entity or nil` | The same for a ped. |
 | `vh.spawn_object(model, at) -> entity or nil` | The same for an object. |
+| `vh.delete_entity(entity) -> bool` | Since next. Deletes a vehicle, ped or object. True when it was there and the game was told to delete it, false for nil or an entity that's gone. It deletes what other mods and the game made too, so check `vh.entity_owner` first for one you didn't spawn. |
 | `vh.model_key(entity) -> key` | The entity's 64-bit model key. natives.h types `GET_ENTITY_MODEL` as a 32-bit Hash; this gives the whole key. |
 | `vh.model_name(key) -> name, kind` | The name in ViceMenu's spawn lists and `"vehicle"`, `"ped"` or `"object"`. nil when the key is in no list. |
 | `vh.find_model(name) -> key, kind` | The reverse: a spawn-list name such as `"banshee"` to its key. |
