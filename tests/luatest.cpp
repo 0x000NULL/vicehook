@@ -844,6 +844,14 @@ for _, n in ipairs({1, 4, 7, 8, 12, 16, 17, 24, 40, 100, 4096, 65536}) do
      not pcall(b.i32, b, n - 3) and not pcall(b.u8, b, -1) then ends = ends + 1 end
 end
 vh.notify("buf ends " .. ends)
+local b2 = vh.buffer(16)
+b2:set_i32(0, -1) b2:set_u32(4, 4294967295) b2:set_i32(12, -7)
+vh.notify(string.format("buf wide %d %d %d %d %d %d", b2:i32(0), b2:u32(0), b2:i32(4), b2:u32(4), b2:u32(8), b2:i32(12)))
+b2:set_f32(4, 1.5) b2:set_f32(8, -2.25) b2:set_f32(12, 64)
+local bv = b2:vector(4)
+vh.notify(string.format("buf vector %.2f %.2f %.2f", bv.x, bv.y, bv.z))
+vh.notify("buf past " .. tostring(pcall(b2.set_i32, b2, 13, 1)) .. " " .. tostring(pcall(b2.set_u32, b2, 13, 1)) .. " " ..
+  tostring(pcall(b2.vector, b2, 5)) .. " " .. tostring(pcall(b2.set_u32, b2, -1, 1)) .. " " .. b2:f32(12))
 vh.notify("buf errors " .. tostring(pcall(buf.i32, buf, 13)) .. " " .. tostring(pcall(buf.i32, buf, -1)) .. " " ..
   tostring(pcall(vh.buffer, 0)) .. " " .. tostring(pcall(vh.buffer, 70000)))
 vh.notify(string.format("api %d has %s %s %s %s", vh.api, tostring(vh.has("draw.rect")), tostring(vh.has("api")),
@@ -887,6 +895,10 @@ vh.notify("deleted player " .. tostring(vh.delete_entity(vh.native("PLAYER::PLAY
         check("buffer: its memory starts on a 16-byte boundary, whatever its size", buffers == 12 && aligned == 12, std::to_string(aligned));
         check("buffer: the first and the last byte are the mod's, one past either end is an error", ag.noted("buf ends 12"));
         check("buffer: set and read back f32, i64, u8, u32", ag.noted("buf 1.5 -2 255 255"));
+        check("buffer: set_i32 and set_u32 keep all 32 bits, read back signed and unsigned, and only their own bytes",
+              ag.noted("buf wide -1 4294967295 -1 4294967295 0 -7"));
+        check("buffer: vector reads three floats from its offset", ag.noted("buf vector 1.50 -2.25 64.00"));
+        check("buffer: set_i32, set_u32 and vector one byte past the end are errors and write nothing", ag.noted("buf past false false false false 64.0"));
         check("buffer: reads past it, a negative offset, sizes 0 and over 64 KiB are errors", ag.noted("buf errors false false false false"));
         check("buffer: set_entity writes the 16-byte handle and entity reads it back", ag.noted("handle 0 7 9 back true"));
         check("buffer: set_entity takes nil as the empty handle; past the end and a number are errors", ag.noted("handle nil 0 nil errors false false"));
