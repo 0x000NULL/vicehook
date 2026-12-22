@@ -1526,21 +1526,6 @@ function Install-Package([string]$dir, $m) {
             $top = @($m.Files.Keys | ForEach-Object { $_.Split('\')[0] } | Sort-Object -Unique) -join ', '
             Write-Host ($row -f $top, "$would$changedFiles of $n $(if ($n -eq 1) { 'file' } else { 'files' }) written$(if ($changedFiles -lt $n) { ' (the rest already these files)' })")
         }
-        # An update takes out what the last version put here and this one doesn't have
-        $now = @($m.Asi) + @(if ($m.Files) { $m.Files.Keys })
-        $left = @(Remove-OldFiles $dir $prev.asi $now)
-        if ($left) { $record.asi += $left; $ok = $false }
-        $left = @(Remove-OldFiles $dir $prev.files $now)
-        if ($left) { $record.files = @($record.files | Where-Object { $_ }) + $left; $ok = $false }
-        $to = Join-Path $dir "scripts\$($m.Id)"
-        if (-not $m.Scripts -and $prev.scripts -and (Test-Dir $to)) {
-            # with what the mod saved, so it is moved to the backups and not deleted
-            $aside = Join-Path $bak ('scripts-{0}-{1:yyyyMMdd-HHmmss}' -f $m.Id, [DateTime]::Now)
-            try {
-                if (-not $DryRun) { New-Item -ItemType Directory -Force -Path $bak | Out-Null; [IO.Directory]::Move($to, $aside) }
-                Write-Host ("  scripts\{0,-18} {1}moved to {2}: the new version doesn't have it" -f $m.Id, $would, $aside)
-            } catch { Write-Host ("  scripts\{0,-18} NOT moved (a file in use?): the new version doesn't have it" -f $m.Id); $record.scripts = $true; $ok = $false }
-        }
         if ($m.Scripts) {
             $to = Join-Path $dir "scripts\$($m.Id)"
             $state = if (Test-Dir $to) { 'updated (its saved files kept)' } else { 'added' }
@@ -1558,14 +1543,6 @@ function Install-Package([string]$dir, $m) {
             if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi')) -and -not (Test-Path -LiteralPath (Join-Path $dir 'ViceLua.asi'))) { Write-Host "  No ViceMenu.asi or ViceLua.asi here: double-click install.bat to install ViceHook too, or the Lua part won't run" }
         }
         $here = Test-Dir (Join-Path $dir "loose\$($m.Id)")
-        if (@($prev.loose | Where-Object { $_ })) {
-            $res = Remove-LooseFiles $dir $m.Id $prev.loose $m.Loose
-            if ($res.Removed) { Write-Host ("  loose\{0,-18} {1}{2} of the last version's files removed: the new version doesn't have them" -f $m.Id, $would, $res.Removed) }
-            if (-not $res.Ok) {
-                Write-Host ("  loose\{0,-18} NOT all of the last version's files removed (a file in use?)" -f $m.Id); $ok = $false
-                $record.loose = @($prev.loose | Where-Object { $_ -and $m.Loose -notcontains "$($_.file)" })
-            }
-        }
         if ($m.Loose) {
             # loose files: copied to loose\<id>\<mount>\<path>; vicerpf_mods.dll reads them in place of the game's, nothing
             # rebuilt
@@ -1583,7 +1560,7 @@ function Install-Package([string]$dir, $m) {
             } catch {
                 $state = "NOT installed (a file in use?): $($_.Exception.GetBaseException().Message)"; $ok = $false
                 $done = @($record.loose | ForEach-Object { "$($_.file)" })
-                $record.loose += @($prev.loose | Where-Object { $_ -and $done -notcontains "$($_.file)" })
+                $record.loose += @($prev.loose | Where-Object { $_ -and $done -notcontains "$($_.file)" -and $m.Loose -contains "$($_.file)" })
             }
             $what = if ($state -like 'NOT*') { $state } else { "$would$state, $($m.Loose.Count) files read in place of the game's" }
             Write-Host ("  loose\{0,-18} {1}" -f $m.Id, $what)
@@ -1591,16 +1568,50 @@ function Install-Package([string]$dir, $m) {
                 Write-Host "  No vicerpf_mods.dll here: loose files need vicerpf's mod loader, 0.2.0 or newer (github.com/0x000NULL/vicerpf-modloader)"
             }
         }
+        # An update takes out what the last version put here and this one doesn't have, once all of this one is in. Until
+        # then the old parts stay, and stay in the record.
+        $allIn = $ok
+        $now = @($m.Asi) + @(if ($m.Files) { $m.Files.Keys })
+        $oldAsi, $oldFiles = foreach ($lines in $prev.asi, $prev.files) { , @($lines | Where-Object { $_ -and $now -notcontains "$($_.file)" }) }
+        $oldLoose = @($prev.loose | Where-Object { $_ -and $m.Loose -notcontains "$($_.file)" })
+        $oldScripts = -not $m.Scripts -and $prev.scripts -and (Test-Dir (Join-Path $dir "scripts\$($m.Id)"))
+        if (-not $allIn) {
+            if ($oldAsi -or $oldFiles -or $oldLoose -or $oldScripts) { Write-Host "  What the last version had and this one doesn't stays, because not all of this one went in" }
+            if ($oldAsi) { $record.asi += $oldAsi }
+            if ($oldFiles) { $record.files = @($record.files | Where-Object { $_ }) + $oldFiles }
+            if ($oldLoose) { $record.loose += $oldLoose }
+            if ($oldScripts) { $record.scripts = $true }
+        } else {
+            $left = @(Remove-OldFiles $dir $oldAsi $now)
+            if ($left) { $record.asi += $left; $ok = $false }
+            $left = @(Remove-OldFiles $dir $oldFiles $now)
+            if ($left) { $record.files = @($record.files | Where-Object { $_ }) + $left; $ok = $false }
+            if ($oldScripts) {
+                # with what the mod saved, so it is moved to the backups and not deleted
+                $aside = Join-Path $bak ('scripts-{0}-{1:yyyyMMdd-HHmmss}' -f $m.Id, [DateTime]::Now)
+                try {
+                    if (-not $DryRun) { New-Item -ItemType Directory -Force -Path $bak | Out-Null; [IO.Directory]::Move((Join-Path $dir "scripts\$($m.Id)"), $aside) }
+                    Write-Host ("  scripts\{0,-18} {1}moved to {2}: the new version doesn't have it" -f $m.Id, $would, $aside)
+                } catch { Write-Host ("  scripts\{0,-18} NOT moved (a file in use?): the new version doesn't have it" -f $m.Id); $record.scripts = $true; $ok = $false }
+            }
+            if ($oldLoose) {
+                $res = Remove-LooseFiles $dir $m.Id $oldLoose
+                if ($res.Removed) { Write-Host ("  loose\{0,-18} {1}{2} of the last version's files removed: the new version doesn't have them" -f $m.Id, $would, $res.Removed) }
+                if (-not $res.Ok) { Write-Host ("  loose\{0,-18} NOT all of the last version's files removed (a file in use?)" -f $m.Id); $ok = $false; $record.loose += $oldLoose }
+            }
+        }
         # The last version's data, when this one has none or another one. While it can't be taken out it stays in the
         # record, and nothing else goes in beside it.
         $dataWas = if ("$($prev.data)" -and (Test-DataName "$($prev.data)")) { "$($prev.data)" }
-        $dataLeft = $dataWas -and $dataWas -ne $m.Data -and -not (Remove-Data $dir $dataWas)
+        $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($dir))
+        $free = if ($m.Data) { [math]::Floor((New-Object IO.DriveInfo $root).AvailableFreeSpace / 1GB) } else { 0 }
+        $noRoom = $m.Data -and $free -lt $MinFreeGB
+        $dataLeft = $dataWas -and $dataWas -ne $m.Data -and ($noRoom -or -not $allIn -or -not (Remove-Data $dir $dataWas))
+        if ($dataLeft -and -not $noRoom -and -not $allIn) { Write-Host ($row -f 'data', "the last version's stays ($dataWas), because not all of this one went in") }
         if ($dataLeft) { $ok = $false } elseif ($dataWas -ne $m.Data) { $dataWas = $null }
         if ($dataLeft) { $record.data = $dataWas }
-        elseif ($m.Data) {
-            $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($dir))
-            $free = [math]::Floor((New-Object IO.DriveInfo $root).AvailableFreeSpace / 1GB)
-            if ($free -lt $MinFreeGB) {
+        if ($m.Data -and ($noRoom -or -not $dataLeft)) {
+            if ($noRoom) {
                 Write-Host ($row -f 'data', "NOT installed: $free GB free on $root, and a rebuild can need $MinFreeGB GB (-MinFreeGB)")
                 $record.data = $dataWas
                 $ok = $false
@@ -1630,7 +1641,7 @@ function Install-Package([string]$dir, $m) {
     if (-not $DryRun) {
         $rec = Join-Path $dir 'ViceHook-mods'
         New-Item -ItemType Directory -Force -Path $rec | Out-Null
-        [IO.File]::WriteAllText((Join-Path $rec "$($m.Id).json"), ($record | ConvertTo-Json -Depth 4))
+        Write-Whole (Join-Path $rec "$($m.Id).json") ($record | ConvertTo-Json -Depth 4)
     }
     $ok
 }
@@ -1728,13 +1739,10 @@ function Read-Installed([string]$dir) {
     })
     [pscustomobject]@{ version = $null; menu = $null; kerosene = $null; files = $list; outside = 0 }
 }
-# Written to a file beside it, then swapped in: a write that stops halfway leaves the old list whole. Throws when the list
-# can't be replaced (read-only, in use).
-function Write-Installed([string]$dir, $version, $menu, $kerosene, $list) {
-    $rec = [ordered]@{ version = $version; menu = $menu; files = @($list) }
-    if ($kerosene) { $rec.kerosene = $kerosene }
-    $bytes = [Text.Encoding]::UTF8.GetBytes(($rec | ConvertTo-Json -Depth 3))
-    $to = Join-Path $dir 'ViceHook-installed.json'
+# TEXT in the file TO: written to a file beside it, then swapped in, so a write that stops halfway leaves the old one
+# whole. Throws when TO can't be replaced (read-only, in use).
+function Write-Whole([string]$to, [string]$text) {
+    $bytes = [Text.Encoding]::UTF8.GetBytes($text)
     $temp = "$to.new"
     $had = [IO.File]::Exists($to)
     try {
@@ -1749,6 +1757,11 @@ function Write-Installed([string]$dir, $version, $menu, $kerosene, $list) {
         if (-not $had -or [IO.File]::Exists($to)) { try { [IO.File]::Delete($temp) } catch { } }
         throw
     }
+}
+function Write-Installed([string]$dir, $version, $menu, $kerosene, $list) {
+    $rec = [ordered]@{ version = $version; menu = $menu; files = @($list) }
+    if ($kerosene) { $rec.kerosene = $kerosene }
+    Write-Whole (Join-Path $dir 'ViceHook-installed.json') ($rec | ConvertTo-Json -Depth 3)
 }
 
 # What this installer put in the mods folder DIR, taken out again: the files Read-Installed lists, on or turned off, whose

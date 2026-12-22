@@ -665,7 +665,9 @@ foreach ($kind in $lzma.Keys) {
 $oem = [int](Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage').OEMCP
 if ($oem -eq 65001) { $oem = 437 }
 $cafe = "caf$([char]0xE9).lua"
-$z = [IO.Compression.ZipFile]::Open("$t\explorer.zip", 'Create', [Text.Encoding]::GetEncoding($oem))
+$enc = [Text.Encoding]::GetEncoding($oem)
+if ($enc.GetString($enc.GetBytes($cafe)) -ne $cafe) { $cafe = 'cafe.lua' }  # a code page without that letter
+$z = [IO.Compression.ZipFile]::Open("$t\explorer.zip", 'Create', $enc)
 try {
     foreach ($n in 'main.lua', $cafe) { $w = New-Object IO.StreamWriter($z.CreateEntry("scripts/demo/$n").Open()); try { $w.Write('-- hi') } finally { $w.Dispose() } }
 } finally { $z.Dispose() }
@@ -797,8 +799,6 @@ $asiOnly = New-Zip "$t\asi-only.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.as
 Invoke-Install $r (@('-Mod', $asiOnly) + $pkg)
 Assert-Run "a package's .asi turned off in VODKA's launcher stays off" 0 "^  Demo\.asi +kept off \(turned off in VODKA's launcher\)$" `
     (-not (Test-Path "$r\$mods\Demo.asi"))
-Invoke-Install $r (@('-Mod', $asiOnly) + $pkg)
-$rec = [IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json
 $next = $manifest.Replace('1.0.0', '2.0.0')
 $renamed = New-Zip "$t\renamed.zip" @{ 'vicemod.json' = $next; 'asi/New.asi' = 'the new plugin' }
 
@@ -829,6 +829,31 @@ Assert-Run "a package's update: the Lua part the new version doesn't have goes t
      (Get-ChildItem (Join-Path (Split-Path "$r\$mods") 'ViceHook-backup\scripts-demo-*\store.json')))
 Assert-Run "a package's update: the data the new version doesn't have goes through vicerpf" 0 '^  data +removed by vicerpf \(demo-data\)$' `
     ($calls -match '(?m)^mod uninstall .* demo-data --mods ' -and -not $rec.data)
+
+# An update that can't put all of its files in leaves the last version's, and the next run finishes it
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $full, '-MinFreeGB', '0') + $pkg)
+[IO.File]::WriteAllText("$r\$mods\New.asi", 'in the way')
+(Get-Item -LiteralPath "$r\$mods\New.asi").IsReadOnly = $true
+Remove-Item -LiteralPath "$t\vicerpf\calls.txt" -ErrorAction SilentlyContinue
+Invoke-Install $r (@('-Mod', $renamed) + $pkg)
+$rec = [IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json
+Assert-Run "a package's update whose plugin can't be written: the last version's parts stay, here and in the record" 1 "^  What the last version had and this one doesn't stays" `
+    ((Test-Path "$r\$mods\Demo.asi") -and (Test-Path "$r\$mods\scripts\demo\main.lua") -and -not (Test-Path "$t\vicerpf\calls.txt") -and
+     "$($rec.asi.file)" -eq 'Demo.asi' -and $rec.scripts -and $rec.data -eq 'demo-data')
+(Get-Item -LiteralPath "$r\$mods\New.asi").IsReadOnly = $false
+Invoke-Install $r (@('-Mod', $renamed) + $pkg)
+$rec = [IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json
+Assert-Run "a package's update run again once it can: the last version's parts go" 0 "^  Demo\.asi +removed: the new version doesn't have it$" `
+    (-not (Test-Path "$r\$mods\Demo.asi") -and -not (Test-Path "$r\$mods\scripts\demo") -and "$($rec.asi.file)" -eq 'New.asi' -and -not $rec.data)
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $full, '-MinFreeGB', '0') + $pkg)
+Remove-Item -LiteralPath "$t\vicerpf\calls.txt" -ErrorAction SilentlyContinue
+$otherData = New-Zip "$t\other-data.zip" @{ 'vicemod.json' = $next; 'data/vicerpf-mod.json' = '{"name": "other-data", "version": "2.0.0"}'; 'data/common.rpf/a.txt' = 'a' }
+Invoke-Install $r (@('-Mod', $otherData, '-MinFreeGB', '1000000') + $pkg)
+$rec = [IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json
+Assert-Run "a package's update with no room for its data: the last version's data stays" 1 '^  data +NOT installed: \d+ GB free' `
+    (-not (Test-Path "$t\vicerpf\calls.txt") -and $rec.data -eq 'demo-data')
 
 # A plugin turned off goes too, and one the player changed stays
 $r = New-Tree

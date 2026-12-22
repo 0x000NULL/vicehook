@@ -105,8 +105,8 @@ themselves are not checked by ViceHook.
   the mods folder. A rule never puts `ViceHook.dll`, `ViceMenu.asi`, `xinput1_4.dll`, `vicerpf_mods.dll`,
   `Kerosene.asi` or another loader there.
 - `install.bat -RemoveMod <id>` takes it out again. A file you changed since is kept.
-- A copy rule can't put a file in `ViceHook-mods`. Only `install.bat` writes there. It also can't use a short name like
-  `VICEHO~1.DLL`, write the whole name. A name Windows keeps for a device, like `nul.txt`, doesn't work either.
+- A copy rule can't put a file in `ViceHook-mods`. Only `install.bat` writes there. Write
+  whole file names in a rule. A name Windows keeps for a device, like `nul.txt`, doesn't work either.
 
 `list.json`, schema 1:
 
