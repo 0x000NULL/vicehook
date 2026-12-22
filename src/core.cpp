@@ -2608,7 +2608,8 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "timecycleVarSet")) return found({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH});
     if (!strcmp(name, "itemCount")) return knownBuild() != nullptr;
     if (!strcmp(name, "wardrobeItems")) return knownBuild() && found({P_LOCAL_INVENTORY});
-    if (!strncmp(name, "shopItem", 8)) return found({P_SHOP_CATALOG});
+    if (!strcmp(name, "shopItems")) return found({P_SHOP_CATALOG, P_CATALOG_READY, P_ITEM_INFO_MGR});
+    if (!strncmp(name, "shopItem", 8)) return found({P_SHOP_CATALOG, P_CATALOG_READY, P_ITEM_INFO_MGR}) && shopCapacityKnown();
     if (!strcmp(name, "vehiclePedal")) return found({P_VEH_CONTROL, P_PEDAL_WRITE});
     if (!strcmp(name, "itemInfoAdd")) return found({P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_CATALOG_READY, P_ITEM_CAPACITY});
     if (!strcmp(name, "itemInfoRemove") || !strcmp(name, "itemInfoHas")) return found({P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR});

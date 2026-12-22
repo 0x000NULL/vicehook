@@ -133,7 +133,7 @@ private:
                 *s = *known;
                 return "";
             }
-            swapLost(known->swap, rec);  // for its line in the log
+            if (known->swap.ours) vhLog("shop 0x%08X: the game has loaded its item catalogue again, so what was changed in the old list is gone; change it again", shop);
             shops_.erase(known);
         }
         *s = Shop{};

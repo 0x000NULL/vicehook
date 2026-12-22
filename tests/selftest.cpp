@@ -56,6 +56,15 @@ struct OnScriptThread {
     ~OnScriptThread() { g_tickThread = was; }
 };
 
+// f(), or -99 when it faults: a missing guard is then a FAIL and not the end of the selftest.
+template <class F> int guarded(F f) {
+    __try {
+        return f();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -99;
+    }
+}
+
 void fakeWatcher(uint64_t, const uint64_t* args, int argc, const uint64_t* ret);
 
 // The lists behind shopItemAdd (src/shoplist.h) on made-up shop records.
@@ -1668,6 +1677,14 @@ void buildTests() {
         put(recs + 24, 0x15812A9Bu), put(recs + 32, gunList), put(recs + 40, uint16_t{2});
         put(mgr + 0x20, recs), put(mgr + 0x28, uint16_t{2});
         const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = reinterpret_cast<uint8_t*>(&mgrPtr);
+        static bool loaded = true;  // what the game's own "is the catalogue loaded" says
+        static uint8_t root[0xC88] = {};
+        const_cast<PatternResult&>(pattern(P_CATALOG_READY)).at = reinterpret_cast<uint8_t*>(static_cast<CatalogReadyFn>([](uint8_t* r) { return r == root && loaded; }));
+        const_cast<PatternResult&>(pattern(P_ITEM_INFO_MGR)).at = root + 0xC80;
+        static uint8_t clear[0x1C] = {};  // the game's clear, of which only its test of the capacity is read
+        const uint8_t test[6] = {0x66, 0x83, 0x7C, 0x1E, 0x12, 0x00};
+        memcpy(clear + 0x16, test, 6);
+        const_cast<PatternResult&>(pattern(P_SHOP_CAPACITY)).at = clear;
         expect(shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA) == FALSE && shopItems(0x15812A9B, nullptr, 0) == -1,
                "shopItemAdd, shopItems: refused off the script thread");
         OnScriptThread on;
@@ -1687,20 +1704,162 @@ void buildTests() {
         shopItemsDrop();
         memcpy(&now, recs + 32, 8);
         expect(now == gunList && shopItems(0x15812A9B, got, 4) == 2 && got[0] == 0x01B42DD9, "shopItemsDrop (a reload): the game's list back");
-        // Another item in and out each time until the session's lists are used up (0x111 stays in, so the game's own list isn't due back): an add then says why in the log
-        unsigned rounds = 0;
-        shopItemAdd(0x15812A9B, 0x111, 0x222);
-        while (rounds <= shoplist::kMaxLists && shopItemAdd(0x15812A9B, 0x1000 + rounds, 0x222) && shopItemRemove(0x15812A9B, 0x1000 + rounds, 0)) rounds++;
-        const int full = shopItems(0x15812A9B, nullptr, 0);
-        const BOOL more = shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA);
-        std::vector<std::pair<uint64_t, std::string>> lines;
-        logHistory(0, &lines);
-        expect(!more && rounds > 1000 && rounds < shoplist::kMaxLists && !lines.empty() && lines.back().second.find("shopItemAdd: item 0xF591E1D5 not added to shop 0x15812A9B: this session has made as many changes") == 0 &&
-                   shopItems(0x15812A9B, nullptr, 0) == full,
-               "B90: shopItemAdd at the cap: FALSE, the reason in the log, and the list as it was");
+        // the game's clear frees a record's list when the u16 at +0x12 (its room) isn't 0, and a load makes the records again
+        const uint32_t kGun = 0x15812A9B, kItem = 0xF591E1D5, kCat = 0x11A918CA;
+        static uint32_t fresh[2] = {0xAAAA0001, 0xAAAA0002};
+        auto fill = [&](uint8_t* rec, uint32_t key, uint32_t* list, uint16_t count, uint16_t cap) { put(rec, key), put(rec + 8, list), put(rec + 0x10, count), put(rec + 0x12, cap); };
+        auto has = [](const uint8_t* rec, const uint32_t* list, uint16_t count, uint16_t cap) {
+            uint32_t* l;
+            uint16_t n, c;
+            memcpy(&l, rec + 8, 8), memcpy(&n, rec + 0x10, 2), memcpy(&c, rec + 0x12, 2);
+            return l == list && n == count && c == cap;
+        };
+        auto room = [](const uint8_t* rec) {
+            uint16_t c;
+            memcpy(&c, rec + 0x12, 2);
+            return c;
+        };
+        uint8_t* gun = recs + 24;
+        fill(gun, kGun, gunList, 2, 4);
+        expect(shopItemAdd(kGun, kItem, kCat) && room(gun) == 0 && shopItemAdd(kGun, kItem, 0x77) && room(gun) == 0 && shopItems(kGun, got, 4) == 4,
+               "shop lists: the list's room is 0 while ours is in, so the game's clear doesn't free it");
         shopItemsDrop();
-        expect(shopItems(0x15812A9B, got, 4) == 2 && got[0] == 0x01B42DD9, "B90: shopItemsDrop at the cap: the game's list back");
-        const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = nullptr;
+        expect(has(gun, gunList, 2, 4), "shop lists: the game's list goes back with its count and room");
+        expect(shopItemRemove(kGun, 0x01B42DD9, 0) && shopItemRemove(kGun, 0x3FD1CE52, 0) && shopItems(kGun, got, 4) == 0 && room(gun) == 0, "shop lists: a shop emptied by a mod");
+        shopItemsDrop();
+        expect(has(gun, gunList, 2, 4), "shop lists: an emptied shop gets the game's list back");
+        loaded = false;
+        expect(!shopItemAdd(kGun, kItem, kCat) && !shopItemRemove(kGun, 0x01B42DD9, 0) && has(gun, gunList, 2, 4), "shop lists: a change while the item catalogue loads is refused, nothing written");
+        loaded = true;
+        shopItemsDrop(), fill(gun, kGun, gunList, 2, 4);
+        // loaded again at the same address, with a list of its own
+        expect(shopItemAdd(kGun, kItem, kCat), "shop lists: ours in before the first reload");
+        fill(gun, kGun, fresh, 1, 1);
+        expect(shopItemAdd(kGun, kItem, 0x77) && shopItems(kGun, got, 4) == 2 && got[0] == 0xAAAA0001 && got[2] == kItem && got[3] == 0x77, "shop lists: after a reload the next add starts from the game's new list");
+        shopItemsDrop();
+        expect(has(gun, fresh, 1, 1), "shop lists: after a reload and an add the new list goes back, not the old one");
+        fill(gun, kGun, gunList, 2, 4);
+        expect(shopItemAdd(kGun, kItem, kCat), "shop lists: ours in before the second reload");
+        fill(gun, kGun, fresh, 1, 1);
+        shopItemsDrop();
+        expect(has(gun, fresh, 1, 1), "shop lists: a drop after a reload leaves the game's new list alone");
+        // loaded again somewhere else: the old records are freed memory
+        fill(gun, kGun, gunList, 2, 4);
+        expect(shopItemAdd(kGun, kItem, kCat), "shop lists: ours in before the records move");
+        static uint8_t moved[24] = {}, dead[48];
+        fill(moved, kGun, fresh, 1, 1), put(mgr + 0x20, moved), put(mgr + 0x28, uint16_t{1});
+        memset(recs, 0xDD, sizeof(recs)), memset(dead, 0xDD, sizeof(dead));
+        shopItemsDrop();
+        expect(!memcmp(recs, dead, sizeof(recs)) && has(moved, fresh, 1, 1), "shop lists: a drop writes nothing through a record the game freed");
+        // cleared and not loaded again
+        expect(shopItemAdd(kGun, kItem, kCat), "shop lists: ours in before the clear");
+        mgrPtr = nullptr, memset(moved, 0xDD, sizeof(moved));
+        shopItemsDrop();
+        expect(!memcmp(moved, dead, sizeof(moved)), "shop lists: a drop with no catalogue loaded writes nothing");
+        // what can't be read or written. Memory that goes between the check and the copy needs the game's own thread, so it isn't made here
+        auto reset = [&] {
+            mgrPtr = mgr, loaded = true, put(mgr + 0x20, recs), put(mgr + 0x28, uint16_t{2});
+            fill(recs, 0x10, otherList, 1, 1), fill(gun, kGun, gunList, 2, 4);
+        };
+        auto only = [&](uint8_t* rec) { put(mgr + 0x20, rec), put(mgr + 0x28, uint16_t{1}); };
+        auto add = [&] { return guarded([&] { return shopItemAdd(kGun, kItem, kCat); }); };
+        auto remove = [&] { return guarded([&] { return shopItemRemove(kGun, 0x01B42DD9, 0); }); };
+        auto drop = [&] { return guarded([] { return shopItemsDrop(), 1; }); };
+        std::vector<std::pair<uint64_t, std::string>> lines;
+        uint64_t seen = logHistory(0, &lines);
+        auto said = [&](const char* text) {  // in the log since the last time it was asked
+            lines.clear();
+            seen = logHistory(seen, &lines);
+            return std::any_of(lines.begin(), lines.end(), [&](const auto& l) { return l.second.find(text) != std::string::npos; });
+        };
+        auto* page = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+        DWORD old = 0;
+        reset(), only(page), fill(page, kGun, gunList, 2, 4);
+        VirtualProtect(page, 0x1000, PAGE_READONLY, &old);
+        int a = add(), r = remove();
+        expect(a == 0 && r == 0 && has(page, gunList, 2, 4) && said("the shop's list could not be swapped in"), "shop lists: a record that can't be written refuses an add and a remove, and the log says so");
+        VirtualProtect(page, 0x1000, PAGE_READWRITE, &old);
+        drop(), fill(page, kGun, gunList, 2, 4);
+        a = add();
+        VirtualProtect(page, 0x1000, PAGE_READONLY, &old);
+        r = drop();
+        expect(a == 1 && r == 1 && room(page) == 0 && said("shop lists: 1 left as they are on the reload"), "shop lists: a drop that can't write the record doesn't fault, the room stays 0, and the log says so");
+        VirtualProtect(page, 0x1000, PAGE_READWRITE, &old);
+        fill(page, kGun, fresh, 1, 1);
+        expect(drop() == 1 && has(page, fresh, 1, 1), "shop lists: that shop is forgotten after the failed drop");
+        uint8_t* split = page + 0x1000 - 0x10;  // key and list on the first page, count and room on the second
+        only(split), fill(split, kGun, gunList, 2, 4);
+        VirtualProtect(page, 0x1000, PAGE_READONLY, &old);
+        a = add();
+        expect(a == 0 && has(split, gunList, 2, 4), "shop lists: an add whose list can't be written gives the count and the room back");
+        r = remove();
+        expect(r == 0 && has(split, gunList, 2, 4), "shop lists: a remove whose list can't be written gives the count and the room back");
+        VirtualProtect(page, 0x1000, PAGE_READWRITE, &old);
+        drop(), reset();
+        a = add();
+        VirtualProtect(page, 0x1000, PAGE_NOACCESS, &old);
+        uint8_t held[24];
+        memcpy(held, gun, 24);
+        for (int i = 0; i < 2; i++) {
+            if (i) only(page);
+            else const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = page;
+            const int n = guarded([&] { return shopItems(kGun, got, 4); }), b = add();
+            r = remove();
+            expect(a == 1 && n == -1 && b == 0 && r == 0 && !memcmp(held, gun, 24), i ? "shop lists: records that can't be read: -1, and changes are refused" : "shop lists: a manager that can't be read: -1, and changes are refused");
+            if (i) r = drop();
+            const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = reinterpret_cast<uint8_t*>(&mgrPtr);
+        }
+        expect(r == 1 && !memcmp(held, gun, 24), "shop lists: a drop with records that can't be read writes nothing");
+        VirtualFree(page, 0, MEM_RELEASE);
+        // the catalogue not loaded
+        drop(), reset(), said("");
+        a = add(), memcpy(held, gun, 24), loaded = false;
+        expect(a == 1 && shopItems(kGun, got, 4) == -1, "shopItems: -1 while the item catalogue loads");
+        expect(!shopItemAdd(kGun, kItem, 0x77) && !shopItemRemove(kGun, kItem, kCat) && !memcmp(held, gun, 24), "shop lists: a change refused while ours is in leaves the record as it is");
+        loaded = true;
+        expect(shopItems(kGun, got, 4) == 3 && got[4] == kItem && got[5] == kCat, "shop lists: ours is still in after the refused change");
+        loaded = false;
+        expect(drop() == 1 && !memcmp(held, gun, 24) && said("shop lists: 1 left as they are on the reload"), "shop lists: a drop while the item catalogue loads writes nothing, and the log says so");
+        loaded = true, fill(gun, kGun, fresh, 1, 1);
+        expect(drop() == 1 && has(gun, fresh, 1, 1), "shop lists: that shop is forgotten after the drop");
+        reset();
+        expect(shopItemAdd(0x10, kItem, kCat) && shopItemAdd(kGun, kItem, kCat) && room(recs) == 0 && room(gun) == 0, "shop lists: two shops changed at once");
+        shopItemsDrop();
+        expect(has(recs, otherList, 1, 1) && has(gun, gunList, 2, 4), "shop lists: a drop gives both shops their lists back");
+        a = add(), said(""), fill(gun, kGun, fresh, 1, 1);
+        expect(a == 1 && !shopItemRemove(kGun, kItem, kCat) && has(gun, fresh, 1, 1) && said("shop 0x15812A9B: the game has loaded its item catalogue again"),
+               "shop lists: after a reload the added item isn't there to remove, and the log says why");
+        // a build where the capacity is somewhere else, or something isn't found
+        reset(), clear[0x1A] = 0x10;
+        expect(!shopItemAdd(kGun, kItem, kCat) && !shopItemRemove(kGun, 0x01B42DD9, 0) && has(gun, gunList, 2, 4) && said("where ViceHook writes it") && getHookFeature("shopItemAdd") == 0 && getHookFeature("shopItems") == 1,
+               "shop lists: changes are off when the game's clear doesn't read the room where ViceHook writes it; reading a list still works");
+        clear[0x1A] = 0x12;
+        bool features = getHookFeature("shopItemAdd") == 1 && getHookFeature("shopItemRemove") == 1 && getHookFeature("shopItems") == 1;
+        for (EnginePattern p : {P_SHOP_CATALOG, P_CATALOG_READY, P_ITEM_INFO_MGR, P_SHOP_CAPACITY}) {
+            uint8_t* was = pattern(p).at;
+            const_cast<PatternResult&>(pattern(p)).at = nullptr;
+            features = features && getHookFeature("shopItemAdd") == 0 && getHookFeature("shopItemRemove") == 0 && getHookFeature("shopItems") == (p == P_SHOP_CAPACITY);
+            features = features && !shopItemAdd(kGun, kItem, kCat) && has(gun, gunList, 2, 4);
+            const_cast<PatternResult&>(pattern(p)).at = was;
+        }
+        expect(features, "getHookFeature: the shop calls are off without each pattern they need, and an add is refused");
+        reset();
+        {
+            // Another item in and out each time until the session's lists are used up (0x111 stays in, so the game's own list isn't due back): an add then says why in the log
+            unsigned rounds = 0;
+            shopItemAdd(0x15812A9B, 0x111, 0x222);
+            while (rounds <= shoplist::kMaxLists && shopItemAdd(0x15812A9B, 0x1000 + rounds, 0x222) && shopItemRemove(0x15812A9B, 0x1000 + rounds, 0)) rounds++;
+            const int full = shopItems(0x15812A9B, nullptr, 0);
+            const BOOL more = shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA);
+            std::vector<std::pair<uint64_t, std::string>> all;
+            logHistory(0, &all);
+            expect(!more && rounds > 1000 && rounds < shoplist::kMaxLists && !all.empty() && all.back().second.find("shopItemAdd: item 0xF591E1D5 not added to shop 0x15812A9B: this session has made as many changes") == 0 &&
+                       shopItems(0x15812A9B, nullptr, 0) == full,
+                   "B90: shopItemAdd at the cap: FALSE, the reason in the log, and the list as it was");
+            shopItemsDrop();
+            expect(shopItems(0x15812A9B, got, 4) == 2 && got[0] == 0x01B42DD9, "B90: shopItemsDrop at the cap: the game's list back");
+        }
+        for (EnginePattern p : {P_SHOP_CATALOG, P_CATALOG_READY, P_ITEM_INFO_MGR, P_SHOP_CAPACITY}) const_cast<PatternResult&>(pattern(p)).at = nullptr;
     }
     {
         // single time-cycle variables against a made-up table (3 rows), manager and push function
@@ -2891,7 +3050,7 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x1A67930, 0xAA00F0, 0x4224439, 0x19E4DD0, 0x7A0E80,
                                           0x81790, 0xC91A15, 0xB1D72C, 0xC918BC, 0xC9182C,
                                           0xABBE940, 0x65FB960, 0x4D9F7C0, 0x4EC2D10, 0x5299A50, 0xB1ED80, 0xABB75A0, 0xC7FF90, 0x2AED210, 0x312600, 0xABB81F8, 0x1907320, 0xABB9AA8,
-                                          0x52D3CD0, 0x57B4581, 0x57A93D2, 0x57B1B5C,
+                                          0x52D3CD0, 0x57B4581, 0x57A93D2, 0x57B1B5C, 0x14A5010,
                                           0x23A5590, 0x23A5790, 0x1943A10, 0x6DC9BC0,
                                           0x239D470, 0x239E120, 0x239E1F0, 0x239C710, 0x230F020, 0x5A0ECA0, 0x23ACCD0, 0x23ACD20, 0x98C4848,
                                           0x5B7D380, 0xABBE2E0, 0xABBE2E1, 0x7446278, 0x7453ED0,
@@ -4404,7 +4563,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 143 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 144 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
         char cut[8] = {'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'}, one[2] = {'x', 'x'}, none[1] = {'x'};
         const int whole = getPatterns(nullptr, 0);
         expect(whole > 255 && getPatterns(nullptr, 100) == whole && getPatterns(cut, 5) == whole && !strcmp(cut, "0 of") && cut[5] == 'x' &&
@@ -5160,7 +5319,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "143 of 143 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "144 of 144 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both
         {

@@ -730,12 +730,12 @@ VH_API uint32_t itemAwardGrant(uint32_t award);
 // A shop's item list, as the game answers whether a shop offers an item: SHOP is the joaat key of a shop in
 // catalog_shop_sp (the gun counter 0x15812A9B), ITEM a catalogue item key, CATEGORY the key of the shop category it is
 // listed under. shopItemAdd puts an item in the list, shopItemRemove takes it out (CATEGORY 0: under any), until the
-// plugins reload, when the list goes back to the game's. When the game loads its shop lists again, the changes made
-// before are gone: make them again. Each new list stays in memory until the game closes, and a session has room for 4096
-// over all shops. Then shopItemAdd is FALSE when it needs a new one, with the reason in ViceHook.log, and taking out
-// still works. The same item in and out again uses the same lists. shopItems copies the list into OUT as (item,
-// category) pairs, CAP pairs at most, and returns how many the list holds (-1 for no such shop). Script thread. Since
-// 0.19.0.
+// plugins reload, when the list goes back to the game's, or until the game loads its item catalogue again (make the
+// changes again then; shopItems shows whether they are in). Both are FALSE while the catalogue is still loading. Each new
+// list stays in memory until the game closes, and a session has room for 4096 over all shops. Then shopItemAdd is FALSE
+// when it needs a new one, with the reason in ViceHook.log, and taking out still works. The same item in and out again
+// uses the same lists. shopItems copies the list into OUT as (item, category) pairs, CAP pairs at most, and returns how
+// many the list holds (-1 for no such shop, or while the catalogue is still loading). Script thread. Since 0.19.0.
 VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category);
 VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category);
 VH_API int shopItems(uint32_t shop, uint32_t* out, int cap);
