@@ -290,14 +290,14 @@ int hookCase(const std::wstring& name, const std::wstring& stub) {
         loadPlugins();
         expect(g_plugins.size() == 1 && stubPark(), "loaded in place, a thread is in the detour");
         reloadPlugins();
-        expect(g_plugins.empty() && logged(kKept) == 1 && logged("needs a game restart to reload") == 1, "its file is still in use: not loaded again, and the log says to restart");
+        expect(g_plugins.empty() && logged(kKept) == 1 && logged("hookstub.asi needs a game restart to reload") == 1, "its file is still in use: not loaded again, and the log says to restart");
         char listed[64] = "";
         uint32_t error = 0;
         expect(getPluginCount() == 1 && getPluginInfo(0, listed, sizeof(listed), &error) >= 0 && !_stricmp(listed, "hookstub.asi") && error == VH_PLUGIN_NEEDS,
                "and the plugin list has it, with why");
         expect(parked() == 117 && g_hookedFn(100) == 107, "the parked thread comes back, the hook is out");
         reloadPlugins();
-        expect(g_plugins.empty() && logged("needs a game restart to reload") == 2, "the next reload says it again");
+        expect(g_plugins.empty() && logged("hookstub.asi needs a game restart to reload") == 2, "the next reload says it again");
     } else if (is(L"refused")) {
         // ViceHook's own late hooks (the bone poses, pedsDressed, the pictures) on a function a plugin has hooked
         int (*volatile ten)(int) = addTen;
@@ -664,7 +664,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     // The game's tick can run while the first load is still going: it leaves the plugin list alone until that is done.
     Plugin early{};
-    early.module = reinterpret_cast<HMODULE>(static_cast<uintptr_t>(0x52000));
+    early.module = reinterpret_cast<HMODULE>(static_cast<uintptr_t>(0x54000));  // no script above has it: their faults wait too
     g_plugins.push_back(early);
     pluginTime(early.module, 7), pluginFault(early.module, "a test"), pluginFaultsDrain();
     expect(g_plugins[0].frameMs == 0 && g_plugins[0].faults == 0, "before the first load ended: no plugin time or fault is counted");
