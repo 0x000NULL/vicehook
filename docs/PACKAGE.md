@@ -58,7 +58,8 @@ powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.jso
 3. `scripts/<id>/`: as for a Lua mod. Files the mod saved there stay.
 4. `data/`: `vicerpf mod install <game folder> <data> --mods <mods folder>`, with `vicerpf_mods.dll` put in the mods
    folder when it isn't there. It needs:
-   - vicerpf: `-Vicerpf <vicerpf.exe>`, else on PATH, else beside install.bat. With none, it offers to download
+   - vicerpf: `-Vicerpf <vicerpf.exe>`, else on PATH, else the newer of the one beside install.bat and the one
+     your last install or update put in `%LOCALAPPDATA%\ViceHook\vicerpf`. With none, it offers to download
      the vicerpf release the installer is pinned to from GitHub and checks the zip's SHA-256 before using it (`-GetVicerpf` downloads without asking).
    - the game folder: `-GameDir <folder>`, asked once and remembered in `%LOCALAPPDATA%\ViceHook\installer.json`.
    - 40 GB free on the mods folder's drive (`-MinFreeGB`), since a rebuild of a big archive can write tens of GB.
