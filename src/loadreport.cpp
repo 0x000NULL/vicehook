@@ -1,8 +1,10 @@
 // B68: the load report (loadreport.h).
 #include "loadreport.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 
@@ -31,9 +33,9 @@ public:
         HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                                OPEN_EXISTING, 0, nullptr);
         if (h == INVALID_HANDLE_VALUE) return;
-        opened = true;
         LARGE_INTEGER size{};
-        if (GetFileSizeEx(h, &size) && size.QuadPart > 0 && size.QuadPart < (512ll << 20)) {
+        opened = GetFileSizeEx(h, &size) && size.QuadPart <= kMaxFile;
+        if (opened && size.QuadPart > 0) {
             bytes_.resize(static_cast<size_t>(size.QuadPart));
             DWORD got = 0;
             if (!ReadFile(h, bytes_.data(), static_cast<DWORD>(bytes_.size()), &got, nullptr)) got = 0;
@@ -54,6 +56,7 @@ public:
         count_ = sections_ ? head->NumberOfSections : 0;
     }
 
+    static constexpr long long kMaxFile = 64ll << 20;  // up to 9 are held at once, a bigger one counts as not opened
     bool opened = false;
     WORD machine = 0;  // 0: not a program file
 
@@ -111,12 +114,13 @@ private:
         const size_t from = offset(at);
         if (from >= bytes_.size()) return {};
         auto* s = reinterpret_cast<const char*>(bytes_.data() + from);
-        return std::string(s, strnlen(s, bytes_.size() - from));
+        return std::string(s, strnlen(s, (std::min)(kMaxName, bytes_.size() - from)));
     }
     DWORD directory(int which) const {
         return nt_ && static_cast<DWORD>(which) < nt_->NumberOfRvaAndSizes ? nt_->DataDirectory[which].VirtualAddress : 0;
     }
 
+    static constexpr size_t kMaxName = 512;
     std::vector<uint8_t> bytes_;
     const IMAGE_OPTIONAL_HEADER64* nt_ = nullptr;
     const IMAGE_SECTION_HEADER* sections_ = nullptr;
@@ -139,20 +143,10 @@ std::wstring folderOf(HMODULE m) {
     return s.substr(0, s.find_last_of(L'\\') == std::wstring::npos ? 0 : s.find_last_of(L'\\'));
 }
 
-std::string missingAdvice(const std::string& dll) {
-    std::string low = dll;
-    for (char& c : low) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-    const bool runtime = !low.rfind("vcruntime", 0) || !low.rfind("msvcp", 0) || !low.rfind("concrt", 0) || !low.rfind("ucrtbase", 0);
-    const size_t dot = low.rfind('.');
-    if (runtime && dot && dot != std::string::npos && low[dot - 1] == 'd')
-        return "That is a file only developers have, so tell the mod's author to send out a release build";
-    if (runtime) return "Install the Microsoft Visual C++ Redistributable (x64) from microsoft.com, then start the game again";
-    return "Put " + dll + " in the mods folder. It usually comes in the mod's own download";
-}
-
 struct Search {
     std::vector<std::wstring> dirs;
     std::wstring system;
+    bool exports;  // look for missing functions too, not only missing files
     std::vector<std::string> seen;
 };
 
@@ -171,14 +165,14 @@ std::string dependencyFault(const PeFile& pe, Search& s, int depth) {
         if (here) path = folderOf(here) + L"\\" + name;
         for (size_t i = 0; !here && path.empty() && i < s.dirs.size(); i++)
             if (exists(s.dirs[i] + L"\\" + name)) path = s.dirs[i] + L"\\" + name;
-        if (path.empty()) return "needs " + im.dll + ", which isn't on this PC. " + missingAdvice(im.dll);
+        if (path.empty()) return "needs " + im.dll + ", which isn't on this PC. " + loadreport::dllAdvice(im.dll);
         const PeFile dll(path);
         if (!dll.opened) continue;
         if (dll.machine != IMAGE_FILE_MACHINE_AMD64)
             return "needs " + im.dll + ", but the one here " +
                    (dll.machine ? std::string("is ") + machineName(dll.machine) : "is damaged") +
                    ". Get the 64-bit " + im.dll + " and put it in the mods folder";
-        for (const auto& f : im.names)
+        for (const auto& f : s.exports ? im.names : std::vector<std::string>())
             if (!f.empty() && !dll.exports(f))
                 return "needs " + f + " from " + im.dll + ", and the " + im.dll + " here doesn't have it. Get the " + im.dll +
                        " that comes with the mod, or update both";
@@ -198,7 +192,8 @@ std::string readWhy(const std::wstring& dir, const std::wstring& file, DWORD err
     if (error == ERROR_MOD_NOT_FOUND || error == ERROR_PROC_NOT_FOUND || error == ERROR_BAD_EXE_FORMAT) {
         wchar_t sys[MAX_PATH] = L"";
         GetSystemDirectoryW(sys, MAX_PATH);
-        Search s{{dir, folderOf(nullptr), sys}, sys, {}};
+        // Windows looks for every file before any function, so a function missing here isn't why a file wasn't found
+        Search s{{dir, folderOf(nullptr), sys}, sys, error == ERROR_PROC_NOT_FOUND, {}};
         if (std::string why = dependencyFault(pe, s, 0); !why.empty()) return why;
     }
     switch (error) {
@@ -224,9 +219,27 @@ std::string readWhy(const std::wstring& dir, const std::wstring& file, DWORD err
 
 namespace loadreport {
 
+std::string dllAdvice(const std::string& dll) {
+    std::string low = dll;
+    for (char& c : low) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    // The Visual C++ runtime's files carry its version: msvcp140_1.dll, mfc120u.dll
+    int version = !low.rfind("ucrtbase", 0) ? 140 : 0;
+    for (const char* name : {"vcruntime", "msvcp", "msvcr", "concrt", "vcomp", "vccorlib", "mfcm", "mfc"})
+        if (!version && !low.rfind(name, 0)) version = atoi(low.c_str() + strlen(name));
+    const char* year = version == 100 ? "2010 " : version == 110 ? "2012 " : version == 120 ? "2013 " : "";
+    if (*year || version == 140) {
+        const size_t dot = low.rfind('.');
+        if (dot && dot != std::string::npos && low[dot - 1] == 'd')
+            return "That is a file only developers have, so tell the mod's author to send out a release build";
+        return std::string("Install the Microsoft Visual C++ ") + year +
+               "Redistributable (x64) from microsoft.com, then start the game again";
+    }
+    return "Put " + dll + " in the mods folder. It usually comes in the mod's own download";
+}
+
 void loaded(const std::wstring& file) { g_lines.push_back({"Loaded", narrow(file), {}}); }
 
-std::string refused(const std::wstring& dir, const std::wstring& file, DWORD error, const std::string& known) {
+std::string refused(const std::wstring& dir, const std::wstring& file, DWORD error, const std::string& known) try {
     std::string why = known;
     if (why.empty()) why = readWhy(dir, file, error);
     else if (why.find("this ViceHook") != std::string::npos)
@@ -237,28 +250,38 @@ std::string refused(const std::wstring& dir, const std::wstring& file, DWORD err
     why += '.';
     g_lines.push_back({"Refused", narrow(file), why});
     return why;
+} catch (...) {  // no memory, or a file that broke the reading of it: the launch goes on
+    const std::string why = "was refused by Windows (error " + std::to_string(error) + ").";
+    try {
+        g_lines.push_back({"Refused", narrow(file), why});
+    } catch (...) {
+    }
+    return why;
 }
 
 std::string skipped(const std::wstring& file, const std::string& why) {
-    g_lines.push_back({"Skipped", narrow(file),
-                       why.empty() ? "was left out because safe mode is on. Start the game without safe mode to use it." : why});
+    g_lines.push_back({"Skipped", narrow(file), why});
     return g_lines.back().why;
 }
 
-void write(const std::wstring& dir) {
+void write(const std::wstring& dir) {  // never throws: it runs in a destructor
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW((dir + L"\\*.asi.off").c_str(), &fd);
-    for (BOOL more = h != INVALID_HANDLE_VALUE; more; more = FindNextFileW(h, &fd)) {
-        const std::wstring f = fd.cFileName;
-        skipped(f.substr(0, f.size() - 4), "is switched off. Switch it on again on the Mods page.");
-    }
+    for (BOOL more = h != INVALID_HANDLE_VALUE; more; more = FindNextFileW(h, &fd)) try {
+            const std::wstring f = fd.cFileName;
+            skipped(f.substr(0, f.size() - 4), "is switched off. Switch it on again on the Mods page.");
+        } catch (...) {  // no memory for this line: the others still go in the log
+        }
     if (h != INVALID_HANDLE_VALUE) FindClose(h);
     if (g_lines.empty()) return;
     int n[3] = {};
     for (auto& l : g_lines) n[*l.state == 'L' ? 0 : *l.state == 'R' ? 1 : 2]++;
-    vhLog("load report, plugins: %d loaded, %d refused, %d skipped", n[0], n[1], n[2]);
-    for (auto& l : g_lines)
-        vhLog("  %s  %s%s%s", l.state, l.file.c_str(), l.why.empty() ? "" : ": it ", l.why.c_str());
+    try {
+        vhLog("load report, plugins: %d loaded, %d refused, %d skipped", n[0], n[1], n[2]);
+        for (auto& l : g_lines)
+            vhLog("  %s  %s%s%s", l.state, l.file.c_str(), l.why.empty() ? "" : ": it ", l.why.c_str());
+    } catch (...) {
+    }
     g_lines.clear();
 }
 
