@@ -362,12 +362,15 @@ An unknown name is an error.
 | `vh.pad() -> table or nil` | The pad: `a`, `b`, `x`, `y`, `lb`, `rb`, `up`, `down`, `left`, `right`, `start`, `back`, `ls`, `rs` as booleans, the sticks `lx`, `ly`, `rx`, `ry` from -1 to 1 (up and right positive), the triggers `lt`, `rt` from 0 to 1, and `buttons`, the raw bits. Since 0.16.0 also `kind`: `"xbox"`, `"playstation"` or `"other"`, the pad used last, for button prompts. Xbox pads, and PlayStation pads under larp. nil without a pad. |
 | `vh.mouse() -> table or nil` | The cursor: `x`, `y` in 0 to 1 of the game window (outside it they go past), `inside`, and `left`, `right`, `middle` held. nil while the game window is not in front. |
 | `vh.block_input(what)` | Keeps input from the game for this frame: `"keyboard"` (every key), `"pad"` (the d-pad, A and B), `"mouse"` (clicks and the wheel over the game's window; since 0.12.0) or one key by name. Call it every frame you need it. |
-| `vh.block_pad(name, ...) -> true, or nil and why` | Since next. Keeps single parts of the pad from the game for this frame, and the rest still reaches it: `vh.block_pad("rs", "lb")`. The names are the ones in `vh.pad()`, plus `"lstick"` and `"rstick"` for the sticks. Call it every frame you need it. An unknown name is an error, and so is `"start"`, so the pause menu always opens. nil and `"needs a newer ViceHook"` on a ViceHook without it. |
+| `vh.block_pad(name, ...) -> true, or nil and why` | Since next. Keeps single parts of the pad from the game for this frame, and the rest still reaches it: `vh.block_pad("rs", "lb")`. The names are the button and trigger names in `vh.pad()`, plus `"lstick"` and `"rstick"` for the sticks. Call it every frame you need it. An unknown name is an error, and so is `"start"`, so the pause menu always opens. nil and `"needs a newer ViceHook"` on a ViceHook without it. |
 
 - The game still gets a key a mod reads, unless the mod blocks it.
 - `vh.pad()` still sees what `vh.block_pad` keeps from the game. When a mod stops calling it, a stick reaches the game
   again at once. A button or trigger that is still down reaches it with its next press.
-- `pad HOLDS` in the console lists which mod keeps what, and `pad FREE` gives the game the whole pad. Pads that the game
+- All Lua mods run in one script. While a call in any of them waits for the game (`vh.spawn_vehicle` takes a few frames),
+  no mod's `vh.on_frame` runs, so the game gets what the mods were keeping from it until the call is done.
+- `pad HOLDS` in the console lists which mod keeps what, and `pad FREE` gives the game the whole pad. After that, and with
+  `pad_holds=0` under `[input]` in ViceHook.ini, `vh.block_pad` still gives true but keeps nothing. Pads that the game
   reads itself, not through xinput1_4.dll or SDL, aren't held.
 - `vh.mouse()` still sees clicks kept from the game with `"mouse"`. A `vh.ui` window keeps clicks over it from the
   game by itself.
