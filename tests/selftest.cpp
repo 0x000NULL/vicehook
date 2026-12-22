@@ -4461,8 +4461,61 @@ void fakeUnpin(uint64_t* holder, void*) { holder[0] = 0, g_sceneStrong[2][0] = 0
 uint64_t g_sceneObject[2][8];  // the scene's object, and where it is after it moved
 void fakeMakeScene(NativeContext* c) { c->ret[0] = c->args[0] == 0x1234 ? reinterpret_cast<uint64_t>(g_sceneObject[0]) : 0; }
 
+// vhGameBlock: BLOCK is this thread's made-up game block, in the self-test's own TLS slot
 extern "C" unsigned long _tls_index;     // this program's own TLS slot
 thread_local uint8_t t_gameBlock[0x3000];  // zero but while animSceneTests runs
+
+void gameBlockTests(uint8_t* block) {
+    const int own = static_cast<int>(_tls_index), before = gameSlotForTest(-1);
+    expect(vhGameBlock() == block && gameSlotForTest(own) == own, "vhGameBlock: finds the slot whose block has the script context");
+    bool found = true;
+    for (int wrong = 0; wrong < 128; wrong += 9)
+        if (wrong != own) gameSlotForTest(wrong), found = vhGameBlock() == block && gameSlotForTest(own) == own && found;
+    expect(found, "vhGameBlock: a slot that doesn't answer is looked for again");
+    uint8_t* other = block;
+    int kept = -1;
+    std::thread([&] { other = vhGameBlock(), kept = gameSlotForTest(own); }).join();
+    expect(!other && kept == own, "vhGameBlock: null on a thread without a script context, and the slot stays");
+    LARGE_INTEGER hz, t0, t1;
+    QueryPerformanceFrequency(&hz);
+    auto lookup = [](void*) { return vhGameBlock(); };
+    auto query = [](void* slots) {  // what the lookup did before it checked: one query, one read
+        MEMORY_BASIC_INFORMATION mi;
+        return regionQuery(slots, &mi) ? static_cast<uint8_t**>(slots)[_tls_index] : nullptr;
+    };
+    void* const slots = reinterpret_cast<void*>(__readgsqword(0x58));
+    auto cost = [&](uint8_t* (*call)(void*), int n, double* us) {  // the memory queries of one call, and the best time of one over 20 batches
+        bool same = true;
+        const uint64_t from = g_regionQueries.load();
+        *us = 1e9;
+        for (int batch = 0; batch < 20; batch++) {
+            QueryPerformanceCounter(&t0);
+            uint8_t* const first = call(slots);
+            for (int i = 1; i < n; i++) same = call(slots) == first && same;
+            QueryPerformanceCounter(&t1);
+            *us = std::min(*us, static_cast<double>(t1.QuadPart - t0.QuadPart) * 1e6 / static_cast<double>(hz.QuadPart) / n);
+        }
+        return same ? static_cast<double>(g_regionQueries.load() - from) / (20.0 * n) : -1.0;
+    };
+    double hit = 0, miss = 0, bare = 0;
+    const double bareAsks = cost(query, 500, &bare), hitAsks = cost(lookup, 500, &hit);
+    uint64_t context = 0;
+    memcpy(&context, block + 0x1478, 8), memset(block + 0x1478, 0, 8);
+    expect(!vhGameBlock(), "vhGameBlock: null while no block has a script context");
+    expect(vhThreadBlock() == block, "vhThreadBlock: the block, also without a script context");
+    const double missAsks = cost(lookup, 5, &miss);  // in the second after that search
+    memcpy(block + 0x1478, &context, 8);
+    char what[260];
+    snprintf(what, sizeof(what), "vhGameBlock: one memory query a call, and one search a second when no block has a context (%.2f, %.2f us; without the check %.2f us; with no context %.2f, %.2f us)", hitAsks, hit, bare, missAsks, miss);
+    expect(bareAsks == 1 && hitAsks == 1 && missAsks < 10 && vhGameBlock() == block, what);
+    gameSlotForTest(own ? 0 : 1);  // the wrong slot, and a search that finds none
+    memset(block + 0x1478, 0, 8);
+    const bool none = !vhGameBlock();
+    memcpy(block + 0x1478, &context, 8);
+    Sleep(1100);
+    expect(none && vhGameBlock() == block, "vhGameBlock: a second after a search that found none it looks again");
+    gameSlotForTest(before);
+}
 
 void animSceneTests() {
     constexpr uint32_t kToken = 101, kFirst = 5, kMethods = 17;
@@ -4531,6 +4584,14 @@ void animSceneTests() {
         const uint64_t held = std::exchange(g_sceneStrong[2][0], 0);
         expect(!animSceneBind(id, 0xCAFE0001, ped) && g_sceneCalls.empty(), "animSceneBind: FALSE once the game has let the object go");
         g_sceneStrong[2][0] = held;
+        bool refused = false;
+        std::thread([&] {  // it has the script context too, as a game thread can: only the thread is wrong
+            t_gameBlock[0] = 0;  // Windows makes the thread's block at the first use
+            memcpy(reinterpret_cast<uint8_t**>(__readgsqword(0x58))[_tls_index] + 0x1470, block + 0x1470, 16);
+            refused = !animSceneMake(0x1234, nullptr) && !animSceneBind(id, 0xCAFE0001, ped);
+        }).join();
+        expect(refused && g_scenePins == 1 && g_sceneCalls.empty(), "animSceneMake and animSceneBind: 0 and FALSE off the script thread, and nothing is called");
+        gameBlockTests(block);
         expect(animSceneRelease(id) && !g_scenePins && !animSceneBind(id, 0xCAFE0001, ped) && !animSceneRelease(id) && g_sceneCalls.empty(),
                "animSceneRelease: lets the object go, and the scene can't be bound after it");
         g_current = before;
