@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace vm {
@@ -30,6 +31,90 @@ inline std::string jsonField(const std::string& text, const std::string& key) {
         return out;
     }
     return "";
+}
+
+// What a package's record, ViceHook-mods\<id>.json, says the last version put there. READ false: TEXT isn't a record.
+struct RecordedMod {
+    bool read = false, scripts = false, data = false;
+    bool other = false;                                     // loose files, or files outside asi/ and scripts/<id>/
+    std::vector<std::pair<std::string, std::string>> asi;  // file, SHA-256
+};
+
+// A JSON text's strings, numbers and words, each given to LEAF with where it is (".asi[].file").
+template <class Leaf>
+struct JsonWalk {
+    const std::string& s;
+    Leaf leaf;
+    size_t p = 0;
+    void space() { while (p < s.size() && strchr(" \t\r\n", s[p]) && s[p]) p++; }
+    bool take(char c) { return space(), p < s.size() && s[p] == c && ++p; }
+    bool str(std::string* out) {
+        if (!take('"')) return false;
+        unsigned high = 0;
+        for (; p < s.size() && s[p] != '"'; p++) {
+            if (s[p] != '\\') { *out += s[p]; continue; }
+            if (++p >= s.size()) return false;
+            if (s[p] != 'u') {
+                const char* at = strchr("b\bf\fn\nr\rt\t", s[p]);
+                *out += at && islower(static_cast<unsigned char>(s[p])) ? at[1] : s[p];
+                continue;
+            }
+            unsigned c = 0;
+            for (int i = 0; i < 4; i++) {
+                if (++p >= s.size() || !isxdigit(static_cast<unsigned char>(s[p]))) return false;
+                c = c * 16 + static_cast<unsigned>(isdigit(static_cast<unsigned char>(s[p])) ? s[p] - '0' : (s[p] | 32) - 'a' + 10);
+            }
+            if (c >= 0xD800 && c < 0xDC00) { high = c; continue; }  // the first half of a pair
+            if (c >= 0xDC00 && c < 0xE000 && high) c = 0x10000 + ((high - 0xD800) << 10) + (c - 0xDC00);
+            high = 0;
+            if (c < 0x80) *out += static_cast<char>(c);
+            else if (c < 0x800) *out += static_cast<char>(0xC0 | c >> 6);
+            else if (c < 0x10000) *out += static_cast<char>(0xE0 | c >> 12), *out += static_cast<char>(0x80 | (c >> 6 & 63));
+            else *out += static_cast<char>(0xF0 | c >> 18), *out += static_cast<char>(0x80 | (c >> 12 & 63)), *out += static_cast<char>(0x80 | (c >> 6 & 63));
+            if (c >= 0x80) *out += static_cast<char>(0x80 | (c & 63));
+        }
+        return p++ < s.size();
+    }
+    bool value(const std::string& path, int depth = 0) {
+        if (depth > 16) return false;
+        if (take('{')) {
+            if (take('}')) return true;
+            do {
+                std::string key;
+                space();
+                if (!str(&key) || !take(':') || !value(path + "." + key, depth + 1)) return false;
+            } while (take(','));
+            return take('}');
+        }
+        if (take('[')) {
+            if (take(']')) return true;
+            do {
+                if (!value(path + "[]", depth + 1)) return false;
+            } while (take(','));
+            return take(']');
+        }
+        std::string v;
+        space();
+        if (p < s.size() && s[p] == '"') return str(&v) && (leaf(path, v), true);
+        while (p < s.size() && (isalnum(static_cast<unsigned char>(s[p])) || strchr("+-.", s[p])) && s[p]) v += s[p++];
+        return !v.empty() && (leaf(path, v == "null" || v == "false" ? "" : v), true);
+    }
+};
+
+inline RecordedMod recordedMod(const std::string& text) {
+    RecordedMod m;
+    auto leaf = [&](const std::string& path, const std::string& v) {
+        auto in = [&](const char* list) { return path.rfind(list, 0) == 0 && strchr(".[", path[strlen(list)]) && path.back() != '.'; };
+        if (path == ".scripts") m.scripts = !v.empty();
+        else if (path == ".data" || in(".data")) m.data = m.data || !v.empty();
+        else if (in(".loose") || in(".files")) m.other = m.other || !v.empty();
+        else if (path == ".asi[].file" || path == ".asi.file") m.asi.push_back({v, ""});
+        else if ((path == ".asi[].sha256" || path == ".asi.sha256") && !m.asi.empty()) m.asi.back().second = v;
+        else if (path == ".version") m.read = !v.empty();
+    };
+    JsonWalk<decltype(leaf)&> walk{text, leaf, text.compare(0, 3, "\xEF\xBB\xBF") == 0 ? size_t{3} : size_t{0}};
+    if (!walk.value("")) return {};
+    return m;
 }
 
 // The first a.b.c in S ("v1.2.0", "garage-1.2.0") as 0xAABBCC, or 0 when there is none.

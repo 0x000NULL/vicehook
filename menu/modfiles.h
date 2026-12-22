@@ -5,6 +5,10 @@
 #include <windows.h>
 
 #include <string>
+#include <utility>
+#include <vector>
+
+#include "modlist.h"
 
 namespace vm {
 
@@ -75,6 +79,32 @@ inline bool moveTree(const std::wstring& from, const std::wstring& to, bool top 
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     return ok;
+}
+
+// The plugins in DIR that WAS, the last version's record, names and the new version (NOW, file names) doesn't have,
+// deleted, turned off or not, when HASHOF says they are still the ones it put there. ANY: something was deleted. Gives
+// back the lines of those that are in use.
+template <class HashOf>
+std::vector<std::pair<std::string, std::string>> removeOldPlugins(const std::wstring& dir, const RecordedMod& was,
+                                                                  const std::vector<std::string>& now, HashOf hashOf, bool* any) {
+    std::vector<std::pair<std::string, std::string>> left;
+    for (const auto& x : was.asi) {
+        const std::wstring w = wideName(x.first);
+        bool keep = !plainPart(x.first) || x.first.find('/') != std::string::npos || !pluginFile(x.first) || x.second.empty(), stuck = false;
+        for (const std::string& n : now) keep = keep || _wcsicmp(wideName(n).c_str(), w.c_str()) == 0;
+        if (keep) continue;
+        for (const wchar_t* off : {L"", L".off", L".disabled"}) {
+            const std::wstring p = dir + L"\\" + w + off;
+            const DWORD at = GetFileAttributesW(p.c_str());
+            if (at == INVALID_FILE_ATTRIBUTES || (at & FILE_ATTRIBUTE_DIRECTORY)) continue;
+            const std::string h = hashOf(p);
+            if (!h.empty() && _stricmp(h.c_str(), x.second.c_str()) != 0) continue;  // the player changed it
+            if (!h.empty() && removeTree(p)) *any = true;
+            else stuck = true;
+        }
+        if (stuck) left.push_back(x);
+    }
+    return left;
 }
 
 }  // namespace vm

@@ -370,7 +370,40 @@ int main() {
             check(MoveFileExW((t + L"\\" + wide).c_str(), (fresh + L"\\" + wide).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) &&
                       get(fresh + L"\\Caf\u00E9.asi") == "plugin",
                   "mod files: a plugin with an accent in its name is moved");
+            // An update takes out the plugins the new version doesn't have, when they are still the ones it put there.
+            CreateDirectoryW(to.c_str(), nullptr);
+            put(to + L"\\Old.asi", "aa"), put(to + L"\\Off.asi.off", "bb"), put(to + L"\\Mine.asi", "changed"), put(to + L"\\Same.asi", "dd");
+            put(to + L"\\Busy.dll", "ee"), put(to + L"\\ViceMenu.asi", "ff"), put(t + L"\\Up.asi", "gg");
+            vm::RecordedMod was;
+            was.asi = {{"Old.asi", "AA"}, {"Off.asi", "BB"}, {"Mine.asi", "CC"}, {"same.asi", "DD"}, {"Busy.dll", "EE"}, {"ViceMenu.asi", "FF"},
+                       {"../Up.asi", "GG"}, {"Gone.asi", "HH"}};
+            HANDLE held = CreateFileW((to + L"\\Busy.dll").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+            bool any = false;
+            const auto stuck = vm::removeOldPlugins(to, was, {"Same.asi"}, get, &any);
+            CloseHandle(held);
+            check(any && get(to + L"\\Old.asi").empty() && get(to + L"\\Off.asi.off").empty(), "a package's update: old plugins go, one turned off too");
+            check(get(to + L"\\Mine.asi") == "changed" && get(to + L"\\Same.asi") == "dd", "a package's update: a changed plugin and one it still has stay");
+            check(get(to + L"\\ViceMenu.asi") == "ff" && get(t + L"\\Up.asi") == "gg", "a package's update: only a mod's own plugins");
+            check(stuck.size() == 1 && stuck[0].first == "Busy.dll" && get(to + L"\\Busy.dll") == "ee", "a package's update: a plugin in use is kept track of");
             check(vm::removeTree(t) && GetFileAttributesW(t.c_str()) == INVALID_FILE_ATTRIBUTES, "mod files: the test's folder is removed");
+        }
+
+        // What a package's record says, as install.ps1 and ViceMenu write it.
+        {
+            const vm::RecordedMod ps = vm::recordedMod(
+                "\xEF\xBB\xBF{\r\n  \"id\": \"demo\", \"name\": \"a \\\"b\\\" [\", \"version\": \"1.0.0\",\r\n  \"asi\": [ { \"file\": \"Caf\\u00e9.asi\", \"sha256\": \"AB\" },"
+                " { \"file\": \"it\\u0027s.dll\", \"sha256\": \"cd\" } ],\r\n \"scripts\": true, \"data\": \"demo-data\", \"loose\": [] }");
+            check(ps.read && ps.scripts && ps.data && !ps.other && ps.asi.size() == 2 && ps.asi[0].first == "Caf\xC3\xA9.asi" &&
+                      ps.asi[0].second == "AB" && ps.asi[1].first == "it's.dll" && ps.asi[1].second == "cd",
+                  "a package's record: install.bat's");
+            const vm::RecordedMod ours = vm::recordedMod(R"({"id":"demo","name":"x","version":"1","asi":[],"scripts":false,"data":null})");
+            check(ours.read && !ours.scripts && !ours.data && !ours.other && ours.asi.empty(), "a package's record: ViceMenu's");
+            check(vm::recordedMod(R"({"version":"1","data":null,"loose":[{"file":"a","sha256":"b"}]})").other &&
+                      vm::recordedMod(R"({"version":"1","files":{"file":"a","sha256":"b"}})").other,
+                  "a package's record: loose and other files");
+            check(!vm::recordedMod("").read && !vm::recordedMod(R"({"version":"1","asi":[{"file":"x.asi")").read &&
+                      !vm::recordedMod(std::string(5000, '[')).read && !vm::recordedMod("[1]").read,
+                  "a package's record: one that is cut short isn't one");
         }
 
         // M10: what the Mods page installs from a zip, and the versions it reads.

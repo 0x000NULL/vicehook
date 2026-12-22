@@ -560,13 +560,16 @@ page:
 - **Remove** puts the mod's folder or the .asi in the Recycle Bin, so you can get it back.
 
 **Install from a zip** lists the zips in your Downloads folder and beside ViceMenu.asi, newest first. Select one to
-install it. ViceMenu checks every file in it first, with the same rules as install.bat. Then Windows' tar.exe takes it
-apart. A Lua mod goes to `scripts\<id>\` (files the mod saved there are kept). A package's plugins go beside
+install it. ViceMenu checks every file in it first, with the same rules as install.bat. It unpacks the zip itself, and
+only uses Windows' tar.exe for a zip it can't read. A Lua mod goes to `scripts\<id>\` (files the mod saved there are kept). A package's plugins go beside
 ViceMenu.asi, and a file they replace is backed up in `ViceHook-backup` next to the mods folder. A package also gets
 its record in `ViceHook-mods\<id>.json`, so `install.bat -RemoveMod <id>` takes it out again.
+An update takes out the plugins the new version doesn't have, unless you changed them. A Lua part it doesn't have goes to
+`ViceHook-backup`.
 
 A package with game data (a `data/` folder) is not installed here. vicerpf rebuilds the game's files for it, and it
-can't do that while the game has them open. Use `install.bat -Mod` with the game closed. Data mods put here by
+can't do that while the game has them open. Use `install.bat -Mod` with the game closed. The same goes for a mod whose last version
+had game data or loose files. Data mods put here by
 install.bat are listed at the bottom of Mods.
 
 ## Profiles

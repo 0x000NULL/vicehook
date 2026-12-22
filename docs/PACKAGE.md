@@ -63,6 +63,10 @@ powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.jso
    - 40 GB free on the mods folder's drive (`-MinFreeGB`), since a rebuild of a big archive can write tens of GB.
 5. It writes what it put there to `ViceHook-mods\<id>.json` in the mods folder.
 
+An update takes out what the last version had and the new one doesn't: plugins, loose files, and data through
+`vicerpf mod uninstall`. The mod's `scripts\<id>` folder goes to `ViceHook-backup` beside the mods folder, with what the
+mod saved in it. A file you changed since stays, and a plugin you turned off stays off.
+
 ### Loose files
 
 `data/` can also hold plain files instead of a vicerpf mod folder: `data/<mount>/<path>`, with no
@@ -78,10 +82,9 @@ file that moves a billboard, and a walk clip made with vicerpf's clip import pla
 dictionary under a new name loads, but its clips don't play yet, so for now a clip has to replace one of the game's
 dictionaries.
 
-`-RemoveMod` takes out the loose files that are still the ones it put there. A file you changed since stays. An update
-takes out the old version's files that the new one doesn't have.
+`-RemoveMod` takes out the loose files that are still the ones it put there. A file you changed since stays.
 
-`-RemoveMod <id>` reads that file. It removes the `asi/` files that are still the ones it put there, the
+`-RemoveMod <id>` reads that file. It removes the `asi/` files that are still the ones it put there, turned off or not, the
 `scripts\<id>` folder with what the mod saved in it, and the data through `vicerpf mod uninstall`.
 
 `-DryRun` says what either would do, and changes nothing.

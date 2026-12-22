@@ -1369,6 +1369,41 @@ function Install-Kerosene([string]$dir, $k, [bool]$on) {
     , $placed
 }
 
+# The record of package ID in the mods folder DIR, as its last install wrote it; an empty one when there is none to read
+function Read-Record([string]$dir, [string]$id) {
+    $r = try { [IO.File]::ReadAllText((Join-Path $dir "ViceHook-mods\$id.json")) | ConvertFrom-Json } catch { $null }
+    if ($r -is [pscustomobject]) { $r } else { [pscustomobject]@{} }
+}
+# The files that LINES of the last version's record name and the new version ($KEEP) doesn't have, taken out when they
+# are still the ones it put there, turned off or not. Gives back the lines of those that are in use.
+function Remove-OldFiles([string]$dir, $lines, [string[]]$keep) {
+    $would = if ($DryRun) { 'would be ' } else { '' }
+    foreach ($x in @($lines | Where-Object { $_ })) {
+        $f = "$($x.file)"
+        if ($keep -contains $f -or -not (Test-Inside $dir $f)) { continue }
+        $left = $false
+        foreach ($p in @(Get-OnOrOff (Join-Path $dir $f))) {
+            $h = Get-FileSha256 $p
+            if ($h -and $h -ne "$($x.sha256)") { Write-Host ($row -f $f, "kept: the new version doesn't have it, but it changed since the package put it there"); continue }
+            try {
+                if (-not $h) { throw 'in use' }
+                if (-not $DryRun) { Remove-Item -LiteralPath $p -Force }
+                Write-Host ($row -f $f, "${would}removed: the new version doesn't have it")
+            } catch { Write-Host ($row -f $f, "NOT removed (in use?): the new version doesn't have it"); $left = $true }
+        }
+        if ($left) { [ordered]@{ file = $f; sha256 = "$($x.sha256)" } } elseif (-not $DryRun) { Remove-EmptyUp $dir $f }
+    }
+}
+# The data mod NAME, taken out of the mods folder DIR by vicerpf. Returns $false when it could not be.
+function Remove-Data([string]$dir, [string]$name) {
+    if ($DryRun) { Write-Host ($row -f 'data', "would be removed by vicerpf mod uninstall ($name)"); return $true }
+    $out = & (Get-Vicerpf) mod uninstall $GameDir $name --mods $dir 2>&1
+    $code = $LASTEXITCODE
+    foreach ($l in $out) { Write-Host "    $l" }
+    if ($code -ne 0) { Write-Host ($row -f 'data', "NOT removed: vicerpf mod uninstall failed (exit $code)"); return $false }
+    Write-Host ($row -f 'data', "removed by vicerpf ($name)")
+    $true
+}
 # A package's three parts into the mods folder DIR, and its record ViceHook-mods\<id>.json there. Returns $false when a
 # part was not installed.
 function Install-Package([string]$dir, $m) {
@@ -1378,13 +1413,21 @@ function Install-Package([string]$dir, $m) {
     $bak = if ($parent) { Join-Path $parent 'ViceHook-backup' } else { Join-Path $LocalAppData 'ViceHook-backup' }
     Write-Host "  $($m.Name) $($m.Version) ($($m.Id)):"
     $record = [ordered]@{ id = $m.Id; name = $m.Name; version = $m.Version; asi = @(); scripts = $m.Scripts; data = $m.Data; loose = @() }
+    $prev = Read-Record $dir $m.Id
+    # What the last install wrote about FILE, for a file this one can't write: -RemoveMod still has to know it
+    function Get-OldLine($lines, [string]$file) { foreach ($x in $lines) { if ($x -and "$($x.file)" -eq $file) { return [ordered]@{ file = $file; sha256 = "$($x.sha256)" } } } }
     $zip = [IO.Compression.ZipFile]::OpenRead($m.Path)
     try {
         foreach ($a in $m.Asi) {
             $to = Join-Path $dir $a
-            if ([IO.File]::Exists("$to.disabled") -or [IO.File]::Exists("$to.off")) { Write-Host ($row -f $a, "kept off (turned off in VODKA's launcher)"); continue }
             $b = Get-EntryBytes $zip $(if ($m.AsiFrom) { $m.AsiFrom[$a] } else { "asi/$a" })
             $h = Get-Sha256 $b
+            $was = Get-OldLine $prev.asi $a
+            if ([IO.File]::Exists("$to.disabled") -or [IO.File]::Exists("$to.off")) {
+                Write-Host ($row -f $a, "kept off (turned off in VODKA's launcher)")
+                $record.asi += $(if ($was) { $was } else { [ordered]@{ file = $a; sha256 = $h } })
+                continue
+            }
             $old = Read-Bytes $to
             $state = 'added'
             try {
@@ -1395,7 +1438,7 @@ function Install-Package([string]$dir, $m) {
                     $state = "$would$state"
                 }
                 $record.asi += [ordered]@{ file = $a; sha256 = $h }
-            } catch { $state = 'NOT installed (in use? no access?)'; $ok = $false }
+            } catch { $state = 'NOT installed (in use? no access?)'; $ok = $false; if ($was) { $record.asi += $was } }
             Write-Host ($row -f $a, "$state (not checked by ViceHook; SHA-256 $h)")
         }
         if ($m.Files -and $m.Files.Count) {
@@ -1415,10 +1458,29 @@ function Install-Package([string]$dir, $m) {
                     }
                     $record.files += [ordered]@{ file = $f; sha256 = $h }
                     $n++
-                } catch { Write-Host ($row -f $f, 'NOT installed (in use? no access?)'); $ok = $false }
+                } catch {
+                    Write-Host ($row -f $f, 'NOT installed (in use? no access?)'); $ok = $false
+                    $was = Get-OldLine $prev.files $f
+                    if ($was) { $record.files += $was }
+                }
             }
             $top = @($m.Files.Keys | ForEach-Object { $_.Split('\')[0] } | Sort-Object -Unique) -join ', '
             Write-Host ($row -f $top, "$would$changedFiles of $n $(if ($n -eq 1) { 'file' } else { 'files' }) written$(if ($changedFiles -lt $n) { ' (the rest already these files)' })")
+        }
+        # An update takes out what the last version put here and this one doesn't have
+        $now = @($m.Asi) + @(if ($m.Files) { $m.Files.Keys })
+        $left = @(Remove-OldFiles $dir $prev.asi $now)
+        if ($left) { $record.asi += $left; $ok = $false }
+        $left = @(Remove-OldFiles $dir $prev.files $now)
+        if ($left) { $record.files = @($record.files | Where-Object { $_ }) + $left; $ok = $false }
+        $to = Join-Path $dir "scripts\$($m.Id)"
+        if (-not $m.Scripts -and $prev.scripts -and (Test-Dir $to)) {
+            # with what the mod saved, so it is moved to the backups and not deleted
+            $aside = Join-Path $bak ('scripts-{0}-{1:yyyyMMdd-HHmmss}' -f $m.Id, [DateTime]::Now)
+            try {
+                if (-not $DryRun) { New-Item -ItemType Directory -Force -Path $bak | Out-Null; [IO.Directory]::Move($to, $aside) }
+                Write-Host ("  scripts\{0,-18} {1}moved to {2}: the new version doesn't have it" -f $m.Id, $would, $aside)
+            } catch { Write-Host ("  scripts\{0,-18} NOT moved (a file in use?): the new version doesn't have it" -f $m.Id); $record.scripts = $true; $ok = $false }
         }
         if ($m.Scripts) {
             $to = Join-Path $dir "scripts\$($m.Id)"
@@ -1436,16 +1498,20 @@ function Install-Package([string]$dir, $m) {
             Write-Host ("  scripts\{0,-18} {1}" -f $m.Id, $(if ($state -like "NOT*") { $state } else { "$would$state" }))
             if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi')) -and -not (Test-Path -LiteralPath (Join-Path $dir 'ViceLua.asi'))) { Write-Host "  No ViceMenu.asi or ViceLua.asi here: double-click install.bat to install ViceHook too, or the Lua part won't run" }
         }
+        $here = Test-Dir (Join-Path $dir "loose\$($m.Id)")
+        if (@($prev.loose | Where-Object { $_ })) {
+            $res = Remove-LooseFiles $dir $m.Id $prev.loose $m.Loose
+            if ($res.Removed) { Write-Host ("  loose\{0,-18} {1}{2} of the last version's files removed: the new version doesn't have them" -f $m.Id, $would, $res.Removed) }
+            if (-not $res.Ok) {
+                Write-Host ("  loose\{0,-18} NOT all of the last version's files removed (a file in use?)" -f $m.Id); $ok = $false
+                $record.loose = @($prev.loose | Where-Object { $_ -and $m.Loose -notcontains "$($_.file)" })
+            }
+        }
         if ($m.Loose) {
             # loose files: copied to loose\<id>\<mount>\<path>; vicerpf_mods.dll reads them in place of the game's, nothing
-            # rebuilt. An update first takes out the last version's files it no longer has.
+            # rebuilt
             $to = Join-Path $dir "loose\$($m.Id)"
-            $state = if (Test-Dir $to) { 'updated' } else { 'added' }
-            $old = Join-Path $dir "ViceHook-mods\$($m.Id).json"
-            if ([IO.File]::Exists($old)) {
-                try { $prev = @(([IO.File]::ReadAllText($old) | ConvertFrom-Json).loose) } catch { $prev = @() }
-                if ($prev) { $null = Remove-LooseFiles $dir $m.Id $prev $m.Loose }
-            }
+            $state = if ($here) { 'updated' } else { 'added' }
             try {
                 foreach ($f in $m.Loose) {
                     $out = Join-Path $to ($f.Replace('/', '\'))
@@ -1455,19 +1521,29 @@ function Install-Package([string]$dir, $m) {
                         $record.loose += [ordered]@{ file = $f; sha256 = (Get-FileSha256 $out) }
                     }
                 }
-            } catch { $state = "NOT installed (a file in use?): $($_.Exception.GetBaseException().Message)"; $ok = $false }
+            } catch {
+                $state = "NOT installed (a file in use?): $($_.Exception.GetBaseException().Message)"; $ok = $false
+                $done = @($record.loose | ForEach-Object { "$($_.file)" })
+                $record.loose += @($prev.loose | Where-Object { $_ -and $done -notcontains "$($_.file)" })
+            }
             $what = if ($state -like 'NOT*') { $state } else { "$would$state, $($m.Loose.Count) files read in place of the game's" }
             Write-Host ("  loose\{0,-18} {1}" -f $m.Id, $what)
             if (-not [IO.File]::Exists((Join-Path $dir 'vicerpf_mods.dll'))) {
                 Write-Host "  No vicerpf_mods.dll here: loose files need vicerpf's mod loader, 0.2.0 or newer (github.com/0x000NULL/vicerpf-modloader)"
             }
         }
-        if ($m.Data) {
+        # The last version's data, when this one has none or another one. While it can't be taken out it stays in the
+        # record, and nothing else goes in beside it.
+        $dataWas = if ("$($prev.data)" -and (Test-DataName "$($prev.data)")) { "$($prev.data)" }
+        $dataLeft = $dataWas -and $dataWas -ne $m.Data -and -not (Remove-Data $dir $dataWas)
+        if ($dataLeft) { $ok = $false } elseif ($dataWas -ne $m.Data) { $dataWas = $null }
+        if ($dataLeft) { $record.data = $dataWas }
+        elseif ($m.Data) {
             $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($dir))
             $free = [math]::Floor((New-Object IO.DriveInfo $root).AvailableFreeSpace / 1GB)
             if ($free -lt $MinFreeGB) {
                 Write-Host ($row -f 'data', "NOT installed: $free GB free on $root, and a rebuild can need $MinFreeGB GB (-MinFreeGB)")
-                $record.data = $null
+                $record.data = $dataWas
                 $ok = $false
             } elseif ($DryRun) { Write-Host ($row -f 'data', "would be installed by vicerpf mod install ($($m.Data))") }
             else {
@@ -1487,7 +1563,7 @@ function Install-Package([string]$dir, $m) {
                 $code = $LASTEXITCODE
                 foreach ($l in $out) { Write-Host "    $l" }
                 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
-                if ($code -ne 0) { Write-Host ($row -f 'data', "NOT installed: vicerpf mod install failed (exit $code)"); $record.data = $null; $ok = $false }
+                if ($code -ne 0) { Write-Host ($row -f 'data', "NOT installed: vicerpf mod install failed (exit $code)"); $record.data = $dataWas; $ok = $false }
                 else { Write-Host ($row -f 'data', "installed by vicerpf ($($m.Data))") }
             }
         }
@@ -1521,12 +1597,15 @@ function Remove-Package([string]$dir, [string]$id) {
         })
     }
     foreach ($a in $asi) {
-        $to = Join-Path $dir $a.file
-        $b = Read-Bytes $to
-        if ($null -eq $b) { Write-Host ($row -f $a.file, 'already gone'); continue }
-        if ((Get-Sha256 $b) -ne $a.sha256) { Write-Host ($row -f $a.file, 'kept: it changed since the package put it there'); continue }
-        try { if (-not $DryRun) { Remove-Item -LiteralPath $to -Force }; Write-Host ($row -f $a.file, "${would}removed") }
-        catch { Write-Host ($row -f $a.file, 'NOT removed (in use?)'); $ok = $false }
+        $there = @(Get-OnOrOff (Join-Path $dir $a.file))
+        if (-not $there) { Write-Host ($row -f $a.file, 'already gone'); continue }
+        foreach ($to in $there) {
+            $name = Split-Path $to -Leaf
+            $h = Get-FileSha256 $to
+            if ($h -and $h -ne $a.sha256) { Write-Host ($row -f $name, 'kept: it changed since the package put it there'); continue }
+            try { if (-not $h) { throw 'in use' }; if (-not $DryRun) { Remove-Item -LiteralPath $to -Force }; Write-Host ($row -f $name, "${would}removed") }
+            catch { Write-Host ($row -f $name, 'NOT removed (in use?)'); $ok = $false }
+        }
     }
     if ($files) {
         $gone = 0; $kept = 0
@@ -1551,16 +1630,7 @@ function Remove-Package([string]$dir, [string]$id) {
         else { Write-Host ("  loose\{0,-18} {1}{2} files removed" -f $id, $would, $res.Removed) }
     }
     if ($dataName -and -not $dataOk) { Write-Host ($row -f 'data', "left alone: vicerpf has no mod named $dataName") }
-    if ($dataOk) {
-        if ($DryRun) { Write-Host ($row -f 'data', "would be removed by vicerpf mod uninstall ($dataName)") }
-        else {
-            $out = & (Get-Vicerpf) mod uninstall $GameDir $dataName --mods $dir 2>&1
-            $code = $LASTEXITCODE
-            foreach ($l in $out) { Write-Host "    $l" }
-            if ($code -ne 0) { Write-Host ($row -f 'data', "NOT removed: vicerpf mod uninstall failed (exit $code)"); $ok = $false }
-            else { Write-Host ($row -f 'data', "removed by vicerpf ($dataName)") }
-        }
-    }
+    if ($dataOk -and -not (Remove-Data $dir $dataName)) { $ok = $false }
     if ($ok -and -not $DryRun) { Remove-Item -LiteralPath $file -Force }
     $ok
 }
@@ -1793,6 +1863,11 @@ $failed = 0
 $problems = 0
 $newer = $false  # a folder keeps a newer ViceHook
 $kept = @()      # folders kept as they are, with a ViceHook.dll the new ViceMenu.asi can't run on
+# A package whose last version had data that this one doesn't: vicerpf takes it out, so it's found before anything changes
+$oldData = @(foreach ($m in @($mods | Where-Object { $_.Package })) {
+    foreach ($dir in @($targets.Keys)) { $d = "$((Read-Record $dir $m.Id).data)"; if ($d -and $d -ne $m.Data -and (Test-DataName $d)) { $d } }
+})
+if ($oldData) { $null = Get-Vicerpf; $GameDir = Get-GameDir }
 foreach ($dir in @($targets.Keys)) {
     Write-Host ""
     Write-Host "$($targets[$dir] -join ', '): $dir"

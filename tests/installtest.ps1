@@ -766,6 +766,65 @@ $asiOnly = New-Zip "$t\asi-only.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.as
 Invoke-Install $r (@('-Mod', $asiOnly) + $pkg)
 Assert-Run "a package's .asi turned off in VODKA's launcher stays off" 0 "^  Demo\.asi +kept off \(turned off in VODKA's launcher\)$" `
     (-not (Test-Path "$r\$mods\Demo.asi"))
+Invoke-Install $r (@('-Mod', $asiOnly) + $pkg)
+$rec = [IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json
+$next = $manifest.Replace('1.0.0', '2.0.0')
+$renamed = New-Zip "$t\renamed.zip" @{ 'vicemod.json' = $next; 'asi/New.asi' = 'the new plugin' }
+
+# An update takes out what the last version had and the new one doesn't: here all of it, for an .asi with a new name
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $full, '-MinFreeGB', '0') + $pkg)
+[IO.File]::WriteAllText("$r\$mods\scripts\demo\store.json", 'saved')
+Remove-Item -LiteralPath "$t\vicerpf\calls.txt" -ErrorAction SilentlyContinue
+$env:FAKE_VICERPF_EXIT = '1'
+try { Invoke-Install $r (@('-Mod', $renamed) + $pkg) } finally { $env:FAKE_VICERPF_EXIT = '0' }
+$rec = [IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json
+Assert-Run "a package's update: data vicerpf can't take out stays in the record" 1 '.' ($rec.data -eq 'demo-data')
+Remove-Item -LiteralPath $r -Recurse -Force
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $full, '-MinFreeGB', '0') + $pkg)
+[IO.File]::WriteAllText("$r\$mods\scripts\demo\store.json", 'saved')
+Remove-Item -LiteralPath "$t\vicerpf\calls.txt" -ErrorAction SilentlyContinue
+Invoke-Install $r (@('-Mod', $renamed, '-DryRun') + $pkg)
+Assert-Run "a package's update: a dry run says what would go and takes nothing out" 0 "^  Demo\.asi +would be removed: the new version doesn't have it$" `
+    ((Test-Path "$r\$mods\Demo.asi") -and (Test-Path "$r\$mods\scripts\demo\main.lua") -and -not (Test-Path "$t\vicerpf\calls.txt"))
+Invoke-Install $r (@('-Mod', $renamed) + $pkg)
+$calls = if (Test-Path "$t\vicerpf\calls.txt") { [IO.File]::ReadAllText("$t\vicerpf\calls.txt") } else { '' }
+$rec = [IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json
+Assert-Run "a package's update: the plugin the new version doesn't have goes" 0 "^  Demo\.asi +removed: the new version doesn't have it$" `
+    (-not (Test-Path "$r\$mods\Demo.asi") -and (Test-Path "$r\$mods\New.asi") -and "$($rec.asi.file)" -eq 'New.asi')
+Assert-Run "a package's update: the Lua part the new version doesn't have goes to ViceHook-backup" 0 "^  scripts\\demo +moved to .*: the new version doesn't have it$" `
+    (-not (Test-Path "$r\$mods\scripts\demo") -and -not $rec.scripts -and
+     (Get-ChildItem (Join-Path (Split-Path "$r\$mods") 'ViceHook-backup\scripts-demo-*\store.json')))
+Assert-Run "a package's update: the data the new version doesn't have goes through vicerpf" 0 '^  data +removed by vicerpf \(demo-data\)$' `
+    ($calls -match '(?m)^mod uninstall .* demo-data --mods ' -and -not $rec.data)
+
+# A plugin turned off goes too, and one the player changed stays
+$r = New-Tree
+$twoAsi = New-Zip "$t\two-asi.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin'; 'asi/Other.asi' = 'the other plugin' }
+Invoke-Install $r (@('-Mod', $twoAsi) + $pkg)
+Rename-Item -LiteralPath "$r\$mods\Demo.asi" 'Demo.asi.off'
+[IO.File]::WriteAllText("$r\$mods\Other.asi", 'changed by the player')
+Invoke-Install $r (@('-Mod', $renamed) + $pkg)
+Assert-Run "a package's update: an old plugin that is turned off goes, a changed one stays" 0 "^  Other\.asi +kept: the new version doesn't have it, but it changed since the package put it there$" `
+    (-not (Test-Path "$r\$mods\Demo.asi.off") -and [IO.File]::ReadAllText("$r\$mods\Other.asi") -eq 'changed by the player')
+
+$r = New-Tree
+Invoke-Install $r @('-Mod', $looseZip, '-NoPrompt', '-GameProcess', 'no-such-game')
+Invoke-Install $r (@('-Mod', $renamed) + $pkg)
+Assert-Run "a package's update: the loose files go when the new version has none" 0 "^  loose\\demo +2 of the last version's files removed: the new version doesn't have them$" `
+    (-not (Test-Path "$r\$mods\loose\demo"))
+
+# A plugin turned off after the install: an update keeps it off and still knows it, so -RemoveMod takes it out
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $asiOnly) + $pkg)
+Rename-Item -LiteralPath "$r\$mods\Demo.asi" 'Demo.asi.off'
+Invoke-Install $r (@('-Mod', $asiOnly) + $pkg)
+$rec = [IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json
+Assert-Run "a package's plugin turned off: an update keeps it off and in the record" 0 '^  Demo\.asi +kept off' `
+    ((Test-Path "$r\$mods\Demo.asi.off") -and -not (Test-Path "$r\$mods\Demo.asi") -and "$($rec.asi.file)" -eq 'Demo.asi')
+Invoke-Install $r (@('-RemoveMod', 'demo') + $pkg)
+Assert-Run '-RemoveMod takes out a plugin that is turned off' 0 '^  Demo\.asi\.off +removed$' (-not (Test-Path "$r\$mods\Demo.asi.off"))
 }
 
 if ($Part -eq 'others') {

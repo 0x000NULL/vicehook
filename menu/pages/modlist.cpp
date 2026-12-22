@@ -138,6 +138,12 @@ bool installZip(const std::wstring& zip) {
     if (!plan.ok) return modNote(name + ": not installed (" + plan.why + ")"), false;
     if (plan.data) return modNote(name + ": it changes game data: install it with install.bat -Mod, with the game closed"), false;
     const std::wstring dir = modsDir(), tmp = dir + L"\\ViceHook-install-tmp";
+    const std::wstring rec = dir + L"\\ViceHook-mods\\" + vm::wideName(plan.id) + L".json";
+    bool isRec = false;
+    vm::RecordedMod was;
+    if (plan.package) was = vm::recordedMod(readFileText(rec, &isRec));
+    if (was.data || was.other)  // what only install.bat can take out again
+        return modNote(name + ": the version you have has files only install.bat can update: use install.bat -Mod, with the game closed"), false;
     vm::removeTree(tmp);
     if (!CreateDirectoryW(tmp.c_str(), nullptr))
         return modNote(name + ": not installed (ViceHook-install-tmp in the mods folder is in use)"), false;
@@ -186,16 +192,26 @@ bool installZip(const std::wstring& zip) {
     }
     vm::removeTree(tmp);
     if (!ok) return modNote(name + ": not all of it was installed (a file in use?)", plan.scripts, !plan.asi.empty()), false;
+    bool lua = plan.scripts, plugins = !plan.asi.empty(), left = false;
     if (plan.package) {
-        CreateDirectoryW((dir + L"\\ViceHook-mods").c_str(), nullptr);
-        const std::wstring rec = dir + L"\\ViceHook-mods\\" + vm::wideName(plan.id) + L".json";
-        if (FILE* f = _wfopen(rec.c_str(), L"wb")) {
-            fprintf(f, "{\"id\":%s,\"name\":%s,\"version\":%s,\"asi\":[%s],\"scripts\":%s,\"data\":null}\n", jsonText(plan.id).c_str(),
-                    jsonText(plan.name).c_str(), jsonText(plan.version).c_str(), record.c_str(), plan.scripts ? "true" : "false");
-            fclose(f);
+        // What the last version had and this one doesn't goes, as install.ps1 does it. What can't go stays in the record.
+        for (const auto& x : vm::removeOldPlugins(dir, was, plan.asi, sha256Of, &plugins))
+            record += std::string(record.empty() ? "" : ",") + "{\"file\":" + jsonText(x.first) + ",\"sha256\":" + jsonText(x.second) + "}", left = true;
+        bool scripts = plan.scripts;
+        const std::wstring id = vm::wideName(plan.id), had = dir + L"\\scripts\\" + id;
+        if (was.scripts && !scripts && GetFileAttributesW(had.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            const std::wstring bak = dir.substr(0, dir.find_last_of(L"\\/")) + L"\\ViceHook-backup";
+            CreateDirectoryW(bak.c_str(), nullptr);
+            lua = MoveFileExW(had.c_str(), (bak + L"\\scripts-" + id + L"-" + std::to_wstring(GetTickCount64())).c_str(), 0);
+            if (!lua) scripts = left = true;
         }
+        CreateDirectoryW((dir + L"\\ViceHook-mods").c_str(), nullptr);
+        if (!vm::writeWhole(rec, "{\"id\":" + jsonText(plan.id) + ",\"name\":" + jsonText(plan.name) + ",\"version\":" + jsonText(plan.version) +
+                                   ",\"asi\":[" + record + "],\"scripts\":" + (scripts ? "true" : "false") + ",\"data\":null}\n", 10))
+            return modNote(plan.name + ": installed, but ViceHook-mods could not be written, so install.bat -RemoveMod can't take it out", lua, plugins), false;
     }
-    modNote(plan.name + (plan.version.empty() ? "" : " " + plan.version) + " installed", plan.scripts, !plan.asi.empty());
+    modNote(plan.name + (plan.version.empty() ? "" : " " + plan.version) + " installed" +
+                (left ? ", but files of the version before are in use: install it again after a restart" : ""), lua, plugins);
     return true;
 }
 
