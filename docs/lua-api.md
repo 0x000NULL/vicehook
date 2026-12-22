@@ -743,8 +743,8 @@ for `<name>.lua` in the mod's own folder, then in `scripts\lib\` beside the mods
 are folders: `require("ui.list")` loads `ui\list.lua`. A name is letters, digits, `_` and `-` in parts joined by
 dots, so a module can't be loaded from outside those two folders. The module gets its name as `...`.
 
-Since next, a name found in neither folder can be a library built into ViceHook. There are three: `mission`,
-`debugdraw` and `nav`, all below.
+Since next, a name found in neither folder can be a library built into ViceHook. There are four: `mission`,
+`debugdraw`, `nav` and `hudkit`, all below.
 
 A mod offers functions to other mods with `vh.exports`, and calls another mod's with `vh.import`:
 
@@ -878,6 +878,82 @@ The library never deletes a ped or a car, so your mod removes what it made. When
 uncaught error turns the mod off without that, and the ped keeps its last task.
 
 [examples/errand](../examples/errand) sends a car to your waypoint.
+
+## Pieces for your HUD
+
+Since next. `require("hudkit")` makes the pieces a mod's HUD usually needs: labels, bars, timers, checklists, short messages and
+yes/no questions. Make a piece once and change it when something changes. The library draws it every frame. It is built into
+ViceLua and ViceMenu; a `hudkit.lua` in the mod's folder or in `scripts\lib` is used instead. For a window with buttons and
+sliders, use `vh.ui`.
+
+```lua
+local hudkit = require("hudkit")
+local heat = hudkit.bar("Heat", 0.2, {at = "top right"})
+heat:set(0.5)
+hudkit.toast("The alarm is on")
+```
+
+| Function | What it makes |
+|---|---|
+| `hudkit.label(text, opts)` | A line of text. A long one wraps. |
+| `hudkit.counter(text, value, opts)` | Text with a value on its right. |
+| `hudkit.bar(text, value, opts)` | Text over a bar. `value` is how full it is, 0 to 1. A value outside that is drawn as empty or full. |
+| `hudkit.timer(text, seconds, fn, opts)` | A clock that counts down, goes away at 0 and calls `fn`. The last 10 seconds are red. With nil for `seconds` it counts up, and has no `fn`. |
+| `hudkit.checklist(text, items, opts)` | A list of things to do, each with a box to tick. `items` is a list of texts. |
+| `hudkit.toast(text, seconds, opts)` | A message that fades and goes away, after 4 seconds by default. One place shows 5 at most, and the oldest goes first. |
+| `hudkit.ask(text, fn, opts)` | A yes/no question. `fn(true)` or `fn(false)` is called once with the answer. `opts` also takes `yes` and `no`, the words for the two answers. |
+| `hudkit.clear()` | Removes every piece this mod made. No `fn` is called. |
+
+Every function but `clear` returns the piece. All pieces have these:
+
+| Method | What it does |
+|---|---|
+| `piece:show()`, `piece:hide()`, `piece:shown()` | Shows it, hides it, or says whether it is up. A hidden timer still runs. |
+| `piece:remove()` | Takes it away for good. |
+| `piece:text(text)` | Changes the text. |
+| `piece:color(color)` | Changes the colour, `0xRRGGBBAA`. |
+| `piece:move(at)` | Moves it to another place. |
+
+Some have more:
+
+| Method | What it does |
+|---|---|
+| `counter:set(value)`, `bar:set(value)` | Changes the value. |
+| `timer:seconds()` | The seconds left, or the seconds counted when it counts up. |
+| `timer:add(seconds)` | Adds seconds. A negative number takes them away. |
+| `timer:stop()`, `timer:start()` | Holds the clock, and lets it run again. |
+| `checklist:check(i, on)` | Ticks item `i`, or clears it when `on` is false. |
+| `checklist:ticked(i)` | Whether item `i` is ticked. |
+| `checklist:add(text) -> i` | Adds an item and returns its number. |
+| `checklist:done()` | Whether every item is ticked. |
+
+`opts` can have `at`, `color` and `width`. `at` is one of nine places: `"top left"`, `"top"`, `"top right"`, `"left"`, `"middle"`,
+`"right"`, `"bottom left"`, `"bottom"` and `"bottom right"`. Toasts start at the top, questions at the bottom and the rest on the
+right. Pieces at one place stack in the order you made them. At the bottom, the first one is the lowest.
+
+Sizes are parts of the window's height, so a piece has the same shape in a 4:3, 16:9 or 21:9 window. `hudkit.theme` has the
+colours and sizes all pieces use, and you can change it at any time:
+
+| Name | What it is |
+|---|---|
+| `text`, `dim` | Colours of the text, and of finished items and a question's keys. |
+| `accent`, `good`, `bad` | Colours of a bar, of a ticked box, and of a timer's last 10 seconds. |
+| `box`, `track` | Colours behind a piece, and of the empty part of a bar or a box that isn't ticked. |
+| `size`, `bar` | How tall the text and a bar are, 0.022 and 0.012. |
+| `width`, `wrap` | How wide a counter, bar, timer or checklist is at least, 0.3, and where text wraps, 0.7. |
+| `margin`, `gap`, `pad` | The room to the window's edge, between pieces, and inside a piece. |
+| `fade` | How long a toast fades, in seconds, 0.4. |
+
+Timers and toasts use the game's clock, so they stop while the game is paused.
+
+A question takes Enter or A as yes, and Backspace, Esc or B as no. The game doesn't get those keys, or the pad, while it is up.
+A key you already hold doesn't count until you let go. With a menu open over it, the question waits. Two questions are asked one
+after the other.
+
+A wrong argument, option or theme name is an error where you wrote it. Everything a mod made goes when the mod is reloaded or
+closed. Each mod has its own pieces and theme, so two mods that use the same place draw over each other.
+
+[examples/getaway](../examples/getaway) uses most of it.
 
 ## Messages and time
 

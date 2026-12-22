@@ -25,7 +25,7 @@
 // ViceLua.asi and scripts\vh-delete), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
-// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
+// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "luakept" what a Lua mod set over good and bad saves of its files (with ViceLua.asi and
@@ -1448,6 +1448,7 @@ void selftestManifest();
 void selftestMission();
 void selftestDebugDraw();
 void selftestNav();
+void selftestHudKit();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -2168,7 +2169,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -7998,6 +7999,102 @@ void selftestNav() {
     modLua("errand",
            "if NAV then for _, t in pairs(NAV.t) do if t.trip then t.trip:stop() end end "
            "for _, e in ipairs(NAV.all) do vh.delete_entity(e) end end NAV = nil return 'ok'");
+}
+// part "hudkit": B71, the built-in hudkit library, in the mod examples/getaway. A yellow bar is put at the top right and a magenta one at the
+// bottom left, one of them hidden, and then the other: each picture is the control of the other. A 2 s timer has to call its function
+// once and not before. A question is answered by Enter and then by Backspace through the run script, and by nothing before that. A key
+// that never came, or a game clock that stands still, is SETUP.
+int g_hudKitKeys[2];  // Enter and Backspace presses that reached this plugin
+void hudKitKeys(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
+    if (!isUpNow && (vk == VK_RETURN || vk == VK_BACK)) g_hudKitKeys[vk == VK_BACK]++;
+}
+bool hudKitAnswered(const std::string& s) {  // false: SETUP or FAIL is logged and the part is over
+    if (s == "error: no answer") return stInfo("hudkit SETUP", "the getaway mod did not answer: the checks from here on were not run"), false;
+    if (s.rfind("error: ", 0) == 0) return check("hudkit: the mod runs without an error", false, s.c_str()), false;
+    return true;
+}
+void hudKitRun() {
+    char d[200];
+    auto lua = [](const char* code) { return modLua("getaway", code); };
+    for (const wchar_t* own : {L"scripts\\getaway\\hudkit.lua", L"scripts\\lib\\hudkit.lua"})
+        if (GetFileAttributesW(besideMe(own).c_str()) != INVALID_FILE_ATTRIBUTES)
+            return stInfo("hudkit SETUP", "a hudkit.lua in the scripts folder is used instead of the built-in one: nothing was tested");
+    const std::string from = lua(
+        "local bad = setmetatable({}, {__index = function() error('here', 2) end}) "
+        "return (select(2, pcall(require('hudkit').label, 'x', bad)):match('^[^:]+'))");
+    if (!hudKitAnswered(from)) return;
+    check("hudkit: the library is the built-in one", from == "lib/hudkit.lua", from.c_str());
+
+    // The pictures
+    std::string got = lua(
+        "local kit = require('hudkit') kit.clear() K_BAR = kit.theme.bar kit.theme.bar = 0.05 "
+        "K_RIGHT = kit.bar('RIGHT', 1, {at = 'top right', color = 0xFFFF00FF}) "
+        "K_LEFT = kit.bar('LEFT', 1, {at = 'bottom left', color = 0xFF00FFFF}) K_LEFT:hide() return 'ok'");
+    if (!hudKitAnswered(got)) return;
+    pump(500);
+    if (!shot("hudkit-right", "overlay")) stInfo("hudkit SETUP", "no overlay picture");
+    if (!hudKitAnswered(lua("K_RIGHT:hide() K_LEFT:show() return 'ok'"))) return;
+    pump(500);
+    if (!shot("hudkit-left", "overlay")) stInfo("hudkit SETUP", "no overlay picture");
+
+    // The timer, against the game's clock
+    got = lua(
+        "local kit = require('hudkit') kit.clear() kit.theme.bar = K_BAR K_CALLS, K_FROM = 0, vh.game_time() "
+        "K_TIMER = kit.timer('Timer', 2, function() K_CALLS = K_CALLS + 1 K_AT = K_AT or vh.game_time() - K_FROM end) return 'ok'");
+    if (!hudKitAnswered(got)) return;
+    pump(1000);
+    got = lua("return string.format('%d %.0f %.0f', K_CALLS, vh.game_time() - K_FROM, K_TIMER:seconds() * 1000)");
+    if (!hudKitAnswered(got)) return;
+    int calls = -1, passed = 0, left = 0;
+    sscanf_s(got.c_str(), "%d %d %d", &calls, &passed, &left);
+    snprintf(d, sizeof(d), "%d calls, %d ms of game time passed, %d ms left", calls, passed, left);
+    if (passed < 200 || passed > 1700) {
+        stInfo("hudkit SETUP", (std::string("the game's clock did not move about a second: the timer was not tested, ") + d).c_str());
+    } else {
+        check("hudkit: a 2 s timer waits and follows the game's clock", calls == 0 && abs(passed + left - 2000) <= 250, d);
+        for (const ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end;) {
+            got = lua("return tostring(K_CALLS)");
+            if (!hudKitAnswered(got)) return;
+            if (got != "0") break;
+            pump(100);
+        }
+        pump(1000);
+        got = lua("return string.format('%d %.0f %s', K_CALLS, K_AT or -1, tostring(K_TIMER:shown()))");
+        if (!hudKitAnswered(got)) return;
+        int at = -1;
+        sscanf_s(got.c_str(), "%d %d", &calls, &at);
+        check("hudkit: the timer calls its function once, at 2 s, and goes away", calls == 1 && at >= 1900 && at <= 3000 && got.find(" false") != std::string::npos,
+              (got + " (calls, ms, still shown)").c_str());
+    }
+
+    // The question. The run script answers a press even when its pipe failed, so the key is counted here too
+    for (int k = 0; k < 2; k++) {
+        const char *key = k ? "BACK" : "ENTER", *want = k ? "false" : "true";
+        got = lua("K_SAID = 'nothing' require('hudkit').ask('TEST QUESTION', function(yes) K_SAID = tostring(yes) end) return 'ok'");
+        if (!hudKitAnswered(got)) return;
+        pump(1000);
+        const std::string before = lua("return K_SAID");
+        if (!hudKitAnswered(before)) return;
+        const int had = g_hudKitKeys[k];
+        const bool sent = press(key);
+        pump(300);
+        const std::string said = lua("return K_SAID");
+        if (!hudKitAnswered(said)) return;
+        snprintf(d, sizeof(d), "%s before the key, %s after it, %d presses of %s seen", before.c_str(), said.c_str(), g_hudKitKeys[k] - had, key);
+        if (!sent || g_hudKitKeys[k] == had) return stInfo("hudkit SETUP", (std::string("the key never came: the question was not tested, ") + d).c_str());
+        check(k ? "hudkit: Backspace answers a question with no" : "hudkit: Enter answers a question with yes", before == "nothing" && said == want, d);
+    }
+}
+void selftestHudKit() {
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("hudkit SETUP", "no ViceLua.asi: nothing was tested");
+    if (GetFileAttributesW(besideMe(L"scripts\\getaway\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return stInfo("hudkit SETUP", "the getaway mod is not installed: nothing was tested");
+    eventSubscribe(g_module, "vicehook.lua.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    keyboardHandlerRegister(hudKitKeys);
+    hudKitRun();
+    keyboardHandlerUnregister(hudKitKeys);
+    // The mod as it was, whatever ended the part
+    modLua("getaway", "local kit = require('hudkit') kit.clear() kit.theme.bar = K_BAR or kit.theme.bar return 'ok'");
 }
 // part "iteminfolua": the same from a Lua mod under ViceLua (scripts\\vh-fields). The mod leaves one item added; the reload that follows must give it back
 // (part "iteminfoafter", with the key the Lua mod used).
