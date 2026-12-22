@@ -932,7 +932,10 @@ void buildTests() {
     set(P_NEWOBJ, true), set(P_YOUNG_SPACE, true);
     const bool phone = getHookFeature("phoneAppAdd") == 1;
     g_build = 1;
-    for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE}) set(p, true);
+    for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE, P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER, P_RADIO_INIT}) set(p, true);
+    expect(getHookFeature("radioStationAdd") == 0 && radioStationAdd("x", "x", L"") == 0 && !radioStationTune(1) && !radioStationRemove(1) &&
+               !radioStationIcon(1, 1) && radioStationNow() == 0,
+           "radioStation: off on an unknown build with every pattern found, and each call refuses");
     expect(getHookFeature("itemCount") == 0 && itemCount(Ped{1, 1}, 0x279FB9DF) == -1, "itemCount: 0 and -1 on an unknown build");
     expect(getHookFeature("itemAwardGrant") == 0 && itemAwardGrant(0xA7328FCC) == 0, "itemAwardGrant: off on an unknown build, and 0 off the script thread");
     expect(streamFiles(0, nullptr, 0) == -1 && streamFiles(VH_STREAM_CLIP_DICTIONARY, nullptr, 0) == -1, "streamFiles: -1 without vicerpf_mods.dll");
@@ -1850,6 +1853,8 @@ bool stationErase(uint8_t** arr, int32_t& count, int32_t& unlocked, const uint8_
 bool wheelListTake(uint8_t* mgr);
 void wheelListErase(uint8_t* mgr, uint32_t hash);
 bool wheelListGiveBack(uint8_t* mgr);
+bool radioStationStreams(uint64_t added, uint64_t now);
+bool radioFileEnded(bool heard, size_t& failed, size_t tracks);
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
@@ -2345,6 +2350,16 @@ int wmain(int argc, wchar_t** argv) {
         ok = ok && now == list && n == 3 && room == 3 && !memcmp(list, was, sizeof(was));
         ok = ok && !wheelListGiveBack(mgr);  // the game's own already
         expect(ok, "radio: the wheel's list is ours while a station is in, and the game's own list, count and room come back after");
+    }
+    expect(!radioStationStreams(1000, 1000) && !radioStationStreams(1000, 60999) && radioStationStreams(1000, 61000),
+           "radio: a tune in a station's first minute is held, and goes through from 60 s on");
+    {
+        size_t failed = 0;
+        bool ok = radioFileEnded(false, failed, 3) && radioFileEnded(false, failed, 3) && !radioFileEnded(false, failed, 3);
+        failed = 0;
+        ok = ok && radioFileEnded(false, failed, 3) && radioFileEnded(false, failed, 3) && radioFileEnded(true, failed, 3) && failed == 0;
+        ok = ok && radioFileEnded(false, failed, 3) && !radioFileEnded(false, failed = 0, 1);
+        expect(ok, "radio: a round of files that won't play stops the station, one that plays starts the count again");
     }
     if (argc >= 2) {
         // #87: under a layer the first scan can be of the layer's own exe, before the game is mapped. That scan maps
