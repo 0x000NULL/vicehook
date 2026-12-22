@@ -1129,7 +1129,7 @@ void onTick() {
     pollKeyboard();
     pluginFaultsDrain();
     eventsTick(true);
-    entityOwnersTick();
+    asScript(entityOwnersTick);
     const double t1 = perf ? perfMs() : 0;
     runScripts();
     if (g_reload.exchange(false)) reloadPlugins();

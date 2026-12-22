@@ -1484,6 +1484,56 @@ void tickCallTests() {
     RemoveDirectoryW(g_dir.c_str());
     g_dir = dir, g_frameCount = frame, g_stoodDown = stood, g_acCheckedAt = ac;
 }
+// B32: a tag stays while its entity is there. The tick asks the game about each tag once a second, and that call needs a
+// script current: without one it is refused, answers 0, and every tag goes. Whole ticks run here, on a thread of their
+// own (runScripts makes its thread a fiber), with no plugin loaded and one made-up native.
+void entityOwnerTickTests() {
+    static bool s_there;
+    static int s_asked;
+    constexpr uint64_t kExists = 0xD1F0E9882BD42914ull;  // DOES_ENTITY_EXIST
+    const auto natives = g_natives;
+    g_natives[kExists] = reinterpret_cast<void*>(+[](NativeContext* c) { s_asked++, c->ret[0] = s_there; });
+    const Handler frame = g_frameCount, thread = g_thisThread;
+    const int64_t chosen = g_chosen, seen = g_chosenSeen, last = g_lastFrame;
+    const bool stood = g_stoodDown, ticked = g_everTicked;
+    const ULONGLONG ac = g_acCheckedAt;
+    void* const fiber = g_tickFiber;
+    static int64_t s_frame;
+    s_frame = 100;
+    g_frameCount = [](NativeContext* c) { c->ret[0] = static_cast<uint64_t>(s_frame); };
+    g_thisThread = [](NativeContext* c) { c->ret[0] = 7; };
+    g_chosen = 7, g_chosenSeen = 100, g_stoodDown = false;
+    auto tick = [&] { g_acCheckedAt = GetTickCount64(), s_frame++, s_asked = 0, onTick(); };
+    auto owner = [&] {
+        OnScriptThread on;
+        char out[32] = "";
+        asScriptOf(nullptr, [](void* p) { entityOwnerGet(Entity{0x123, 0x456}, static_cast<char*>(p), 32); }, out);
+        return std::string(out);
+    };
+    bool set = false, ran = false, kept = false, gone = false;
+    std::thread([&] {
+        s_there = true;
+        {
+            OnScriptThread on;
+            asScriptOf(nullptr, [](void* p) { *static_cast<bool*>(p) = entityOwnerSet(Entity{0x123, 0x456}, "selftest"); }, &set);
+        }
+        Sleep(1100);  // the tags are looked at once a second
+        tick();
+        ran = g_lastFrame == s_frame && s_asked == 1;
+        kept = owner() == "selftest";
+        s_there = false;
+        Sleep(1100);
+        tick();
+        s_there = true;  // so only the tick can have dropped it, not the read
+        gone = owner().empty();
+        ConvertFiberToThread();
+    }).join();
+    expect(set && ran && kept, "B32: a tag is still there after the tick's look, which reaches the game");
+    expect(gone, "B32: the entity gone, the tick drops its tag");
+    g_natives = natives;
+    g_frameCount = frame, g_thisThread = thread, g_chosen = chosen, g_chosenSeen = seen, g_lastFrame = last;
+    g_stoodDown = stood, g_everTicked = ticked, g_acCheckedAt = ac, g_tickFiber = fiber;
+}
 }  // namespace
 
 // What loadPlugins says a plugin that fails with Windows error 127 needs: hookImports on SpawnLab.asi, built beside
@@ -3205,6 +3255,7 @@ int wmain(int argc, wchar_t** argv) {
                              "is a guard page" + (bad.empty() ? std::string() : ": " + bad)).c_str());
     }
     tickCallTests();
+    entityOwnerTickTests();
     importTests();
     twoCopiesTests();  // last: it leaves ViceHook copies loaded
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
