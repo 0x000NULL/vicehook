@@ -94,11 +94,11 @@ function Set-BadCrc([string]$path) {  # the zip's CRC-32 of its first file, chan
     [IO.File]::WriteAllBytes($path, $b)
     $path
 }
-# vicerpf and the game, for the mod packages: stand-ins. This vicerpf always has a warning on its error output, as the real
-# one does when two mods change the same file
+# vicerpf and the game, for the mod packages: stand-ins. This vicerpf always has an empty line and a warning on its error
+# output, as the real one does when two mods change the same file
 $fake = "$t\vicerpf\vicerpf.cmd"
 New-Item -ItemType Directory -Force -Path (Split-Path $fake) | Out-Null
-[IO.File]::WriteAllText($fake, "@echo off`r`necho %* >> `"%~dp0calls.txt`"`r`necho vicerpf stand-in: %1 %2`r`necho warning: %2 by the stand-in 1>&2`r`nexit /b %FAKE_VICERPF_EXIT%`r`n")
+[IO.File]::WriteAllText($fake, "@echo off`r`necho %* >> `"%~dp0calls.txt`"`r`necho vicerpf stand-in: %1 %2`r`n(echo.) 1>&2`r`necho warning: %2 by the stand-in 1>&2`r`nexit /b %FAKE_VICERPF_EXIT%`r`n")
 [IO.File]::WriteAllText("$t\vicerpf\vicerpf_mods.dll", 'the loader stand-in')
 $game = "$t\game"
 New-Item -ItemType Directory -Force -Path $game | Out-Null
@@ -470,10 +470,23 @@ Assert-Run 'package with all three parts: the .asi with its SHA-256, the Lua mod
     ((Test-Path "$r\$mods\Demo.asi") -and (Test-Path "$r\$mods\scripts\demo\main.lua") -and
      $calls -match "^mod install $([regex]::Escape($game)) .*vicemod-demo-\d+ --mods $([regex]::Escape("$r\$mods"))" -and
      (Test-Path "$r\$mods\vicerpf_mods.dll") -and (Test-Path "$r\$mods\ViceHook-mods\demo.json") -and
-     -not (Test-Path "$r\$mods\ViceHook.dll"))
+     -not (Test-Path "$r\$mods\ViceHook.dll") -and -not ($script:out -match 'RemoteException'))
 $installed = $r
 Assert-Run 'package with data: a warning vicerpf gives is shown, and the install goes on' 0 '^    warning: install by the stand-in' `
     (([IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json).data -eq 'demo-data')
+
+# As pasted into the question: in quotes, with a \ at the end. vicerpf would read that \ and its own closing quote as a quote
+$r = New-Tree
+$spaced = "$t\game two"
+New-Item -ItemType Directory -Force -Path $spaced, "$r\LocalAppData\ViceHook" | Out-Null
+Copy-Item -Path "$game\*" -Destination $spaced
+[IO.File]::WriteAllText("$r\LocalAppData\ViceHook\installer.json", (@{ gameDir = "`"$spaced\`"" } | ConvertTo-Json))
+Remove-Item -LiteralPath "$t\vicerpf\calls.txt" -ErrorAction SilentlyContinue
+Invoke-Install $r @('-Mod', $full, '-MinFreeGB', '0', '-Vicerpf', $fake, '-NoPrompt', '-GameProcess', 'no-such-game')
+$calls = if (Test-Path "$t\vicerpf\calls.txt") { [IO.File]::ReadAllText("$t\vicerpf\calls.txt") } else { '' }
+Assert-Run 'package with data: a game folder in quotes with a \ at the end reaches vicerpf without them' 0 '^  data +installed by vicerpf' `
+    ($calls -match "^mod install `"$([regex]::Escape($spaced))`" ")
+Remove-Item -LiteralPath $r -Recurse -Force
 
 # data/a can't be a file and a folder: unpacking stops there, as it does on a full disk
 $r = New-Tree
@@ -505,7 +518,7 @@ $once = "$t\once\vicerpf.cmd"
 New-Item -ItemType Directory -Force -Path (Split-Path $once) | Out-Null
 [IO.File]::WriteAllText($once, "@del `"%~f0`" & exit 0`r`n")
 Invoke-Install $r (@('-RemoveMod', 'demo,two') + @($pkg | ForEach-Object { if ($_ -eq $fake) { $once } else { $_ } }))
-Assert-Run "-RemoveMod: a vicerpf that can't start is not taken for one that worked, and the record stays" 1 '^  data +NOT removed: vicerpf mod uninstall failed \(exit -1\)$' `
+Assert-Run "-RemoveMod: a vicerpf that can't start is not taken for one that worked, and the record stays" 1 '^  data +NOT removed: vicerpf couldn''t start$' `
     (@($script:out -match '^  data +removed by vicerpf \(demo-data\)$').Count -and -not (Test-Path "$r\$mods\ViceHook-mods\demo.json") -and
      (Test-Path "$r\$mods\ViceHook-mods\two.json"))
 Remove-Item -LiteralPath $r -Recurse -Force

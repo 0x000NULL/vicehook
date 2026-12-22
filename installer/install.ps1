@@ -990,6 +990,9 @@ function Get-GameDir {
     if (-not $dir -and [IO.File]::Exists($settingsFile)) { try { $dir = ([IO.File]::ReadAllText($settingsFile) | ConvertFrom-Json).gameDir } catch { } }
     if (-not $dir -and $ask) { $dir = Read-Host 'The game folder (the one with game_scarlett_master.exe)' }
     if (-not $dir) { Write-Host "A package's data\ needs the game folder: give it with -GameDir <folder>. Nothing was changed."; exit 1 }
+    # Quotes come with a pasted path. A \ at the end would take the closing quote with it when vicerpf gets a path with a space
+    $dir = $dir.Trim('"', ' ')
+    if ($dir.Length -gt 3) { $dir = $dir.TrimEnd('\') }
     if (-not [IO.File]::Exists((Join-Path $dir 'game_scarlett_master.exe'))) { Write-Host "No game_scarlett_master.exe in $dir`: that is not the game folder. Nothing was changed."; exit 1 }
     if (-not $DryRun) {
         New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile) | Out-Null
@@ -1492,11 +1495,16 @@ function Remove-OldFiles([string]$dir, $lines, [string[]]$keep, $others) {
 }
 # Runs vicerpf with ARGUMENTS and gives its lines; the exit code is in $LASTEXITCODE. vicerpf writes its warnings to the
 # error output, and Windows PowerShell 5.1 with 'Stop' ends this script and vicerpf at the first one. A vicerpf that can't
-# start (a virus scanner took it) leaves the last program's exit code, so that is set to -1 first.
+# start (a virus scanner took it) leaves the last program's exit code, so that is set to -1 first. An empty line there turns
+# into the name of a .NET class as text, so the message is taken.
 function Invoke-Vicerpf([string[]]$arguments) {
     $ErrorActionPreference = 'Continue'
     $global:LASTEXITCODE = -1
-    try { & (Get-Vicerpf) @arguments 2>&1 | ForEach-Object { "$_" } } catch { "$_" }
+    try { & (Get-Vicerpf) @arguments 2>&1 | ForEach-Object { if ($_ -is [Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" } } } catch { "$_" }
+}
+# Why "vicerpf mod VERB" with exit code CODE did not work
+function Get-VicerpfFault([string]$verb, [int]$code) {
+    if ($code -eq -1) { "vicerpf couldn't start" } else { "vicerpf mod $verb failed (exit $code)" }
 }
 # The data mod NAME, taken out of the mods folder DIR by vicerpf. Returns $false when it could not be.
 function Remove-Data([string]$dir, [string]$name) {
@@ -1504,7 +1512,7 @@ function Remove-Data([string]$dir, [string]$name) {
     $out = Invoke-Vicerpf 'mod', 'uninstall', $GameDir, $name, '--mods', $dir
     $code = $LASTEXITCODE
     foreach ($l in $out) { Write-Host "    $l" }
-    if ($code -ne 0) { Write-Host ($row -f 'data', "NOT removed: vicerpf mod uninstall failed (exit $code)"); return $false }
+    if ($code -ne 0) { Write-Host ($row -f 'data', "NOT removed: $(Get-VicerpfFault 'uninstall' $code)"); return $false }
     Write-Host ($row -f 'data', "removed by vicerpf ($name)")
     $true
 }
@@ -1680,7 +1688,7 @@ function Install-Package([string]$dir, $m) {
                 } catch { $why = $_.Exception.GetBaseException().Message }  # a full disk: the record is still written
                 if (-not $why) {
                     $out = Invoke-Vicerpf 'mod', 'install', $GameDir, $tmp, '--mods', $dir
-                    if ($LASTEXITCODE -ne 0) { $why = "vicerpf mod install failed (exit $LASTEXITCODE)" }
+                    if ($LASTEXITCODE -ne 0) { $why = Get-VicerpfFault 'install' $LASTEXITCODE }
                     foreach ($l in $out) { Write-Host "    $l" }
                 }
                 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
