@@ -194,6 +194,12 @@ void checkAccepted(const char* what, bool ok, const char* detail, const char* wh
     if (ok && why) g_stAccepted++;
 }
 void check(const char* what, bool ok, const char* detail) { checkAccepted(what, ok, detail, nullptr); }
+// The part couldn't get what it needs to test WHAT (no car, say): a "selftest SETUP" line, neither a pass nor a fail
+void setupMiss(const char* what, const char* detail) {
+    char b[1400];
+    snprintf(b, sizeof(b), "selftest SETUP: %s (%s)", what, detail);
+    logLine(b);
+}
 // A picture asked of the run script ("selftest: picture NAME KIND"); waits for shots\NAME.done beside the plugin, or
 // shots\NAME.none when the script can't take it. Without the script (no shots\.on) it only logs the line. FRAME runs
 // each frame meanwhile.
@@ -2731,20 +2737,31 @@ void selftestHandling() {
             stInfo("handling: a brake run didn't brake, done again once", st);
         }
     };
-    // A fresh pair, SETUP to set A's value, then both braked. When the game no longer has one of the cars, during its run or
+    auto pairThere = [&] { return ENTITY::DOES_ENTITY_EXIST(fc[0]) && ENTITY::DOES_ENTITY_EXIST(fc[1]); };
+    // A fresh pair, SETUP to set A's value and say whether every value read back right, then both braked. Wrong values on two
+    // cars that are there get no second pair, which would hide them. When the game no longer has one of the cars, during its run or
     // after it, the pair is made again, once, logged (b41r3-327abab and w29c-34836f1: A was gone at the end, cause not known).
-    auto brakePair = [&](const char* what, auto&& setup, float fromV[2], float t[2], float dist[2]) {
+    auto brakePair = [&](const char* what, auto&& setup, float fromV[2], float t[2], float dist[2]) -> bool {
         for (int round = 0; round < 2; round++) {
             freshPair();
-            setup();
+            const bool wrong = !setup() && pairThere();
             for (int i = 0; i < 2; i++) brake(i, &fromV[i], &t[i], &dist[i]);
             const bool a = ENTITY::DOES_ENTITY_EXIST(fc[0]), b = ENTITY::DOES_ENTITY_EXIST(fc[1]);
-            if (round || (a && b)) return;
+            if (round || wrong || (a && b)) return a && b;
             char st[200];
             snprintf(st, sizeof(st), "%s: A there %d, B there %d; A from %.1f m/s in %.2f s, B from %.1f in %.2f s", what, a, b, fromV[0], t[0], fromV[1], t[1]);
             stInfo("handling: a car is gone after the brake runs, the pair made again once", st);
         }
+        return false;
     };
+    // A check on such a pair. Without both cars at the end nothing was learned about the drive: a deleted car reads 0,0,0, so
+    // its distance is the way there and could pass or fail a bar by itself. That is SETUP, unless a value was
+    // wrong already (set, read back, or not given back by the reset while A is there), which is a fail either way.
+    auto judge = [&](const char* what, bool both, bool values, bool drove, const char* detail) {
+        if (both || !values) return check(what, values && drove, detail);
+        setupMiss(what, (std::string("a car is no longer in the game: ") + detail).c_str());
+    };
+    auto gaveBack = [&](float now, float was) { return fabsf(now - was) < 0.001f || !ENTITY::DOES_ENTITY_EXIST(fc[0]); };
     auto pullFar = [&](int i, float* v1, float* v3, float* dist) {
         *v1 = 0, *v3 = 0, *dist = 0;
         if (!fc[i].valid()) return;
@@ -2773,63 +2790,75 @@ void selftestHandling() {
         ENTITY::SET_ENTITY_COORDS_NO_OFFSET(fc[i], vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
         pump(800);
     };
-    // A fresh pair, SETUP to set A's value, then both pulled. A car that never moved with the player in its seat (0.0 m in
+    // A fresh pair, SETUP as for brakePair, then both pulled. A car that never moved with the player in its seat (0.0 m in
     // 2 of 4 runs on 2026-12-21, cause not known yet: the "a pull" lines say the car's state) gets the pair made again, once,
-    // logged; a car that moved and missed the bar still fails its check.
-    auto pullPair = [&](const char* what, auto&& setup, float v1[2], float v3[2], float went[2]) {
+    // logged, and so does a pair the game no longer has both cars of (newpartslocal0300-e2e6cbb: B was gone during its pull
+    // and "went 6251.8 m", the way to 0,0,0); a car that moved and missed the bar still fails its check.
+    auto pullPair = [&](const char* what, auto&& setup, float v1[2], float v3[2], float went[2]) -> bool {
         for (int round = 0; round < 2; round++) {
             freshPair();
-            setup();
+            const bool wrong = !setup() && pairThere();
             for (int i = 0; i < 2; i++) pullFar(i, &v1[i], &v3[i], &went[i]);
-            if (round || !((sat[0] && went[0] < 0.1f) || (sat[1] && went[1] < 0.1f))) return;
-            stInfo("handling: a car never moved, the pair made again once", what);
+            const bool a = ENTITY::DOES_ENTITY_EXIST(fc[0]), b = ENTITY::DOES_ENTITY_EXIST(fc[1]);
+            const bool still = (sat[0] && went[0] < 0.1f) || (sat[1] && went[1] < 0.1f);
+            if (round || wrong || (a && b && !still)) return a && b;
+            char st[200];
+            snprintf(st, sizeof(st), "%s: A there %d, went %.1f m; B there %d, went %.1f m", what, a, went[0], b, went[1]);
+            stInfo("handling: a car is gone or never moved, the pair made again once", st);
         }
+        return false;
     };
     {
         float bf0 = -1, bfB0 = -1, bf1 = -1, bfB1 = -1, bf2 = -1, bFrom[2] = {}, bT[2] = {-1, -1}, bD[2] = {};
         BOOL bfSet = FALSE, bfZero = FALSE, bfTen = FALSE;
-        brakePair("brake force", [&] {
+        bool values = false;
+        const bool both = brakePair("brake force", [&] {
             bf0 = bfB0 = bf1 = bfB1 = -1;  // a second pair is judged on its own values: a failed read leaves them alone
             vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_FORCE, &bf0), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_FORCE, &bfB0);
             bfSet = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, bf0 * 0.1f), bfZero = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, 0.f);
             bfTen = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, 10.f);
             vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_FORCE, &bf1), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_FORCE, &bfB1);
+            return values = bfSet && !bfZero && !bfTen && fabsf(bf0 - 0.45f) < 0.01f && fabsf(bfB0 - bf0) < 0.001f && fabsf(bf1 - bf0 * 0.1f) < 0.0001f && fabsf(bfB1 - bfB0) < 0.001f;
         }, bFrom, bT, bD);
         vehicleHandlingReset(fc[0]);
         vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_FORCE, &bf2);
         snprintf(d, sizeof(d), "brake force A %.3f B %.3f; A to a tenth: %d (0: %d, 10: %d), now A %.4f B %.3f; braking with the pad from about 14 m/s: A from %.1f stopped in %.2f s, %.1f m, B from %.1f in %.2f s, %.1f m (-1: not in 2.5 s, the distance then is how far it went); A after vehicleHandlingReset %.3f",
                  bf0, bfB0, bfSet, bfZero, bfTen, bf1, bfB1, bFrom[0], bT[0], bD[0], bFrom[1], bT[1], bD[1], bf2);
-        check("W21: a lower brake force set on one banshee makes it stop later while the other stops as before, and reset gives it back",
-              bfSet && !bfZero && !bfTen && fabsf(bf0 - 0.45f) < 0.01f && fabsf(bfB0 - bf0) < 0.001f && fabsf(bf1 - bf0 * 0.1f) < 0.0001f && fabsf(bfB1 - bfB0) < 0.001f &&
-                  bT[1] > 0.f && bD[1] > 1.f && bD[0] > bD[1] * 1.5f && fabsf(bf2 - bf0) < 0.001f,
-              d);
+        judge("W21: a lower brake force set on one banshee makes it stop later while the other stops as before, and reset gives it back", both,
+              values && gaveBack(bf2, bf0),
+              bT[1] > 0.f && bD[1] > 1.f && bD[0] > bD[1] * 1.5f, d);
     }
     {
         float tb0 = -1, tbB0 = -1, tb1 = -1, tbB1 = -1, tb2 = -1, v1[2] = {}, v3[2] = {}, went[2] = {};
         BOOL tbSet = FALSE, tbPast = FALSE;
-        pullPair("traction bias", [&] {
+        bool values = false;
+        const bool both = pullPair("traction bias", [&] {
+            tb0 = tbB0 = tb1 = tbB1 = -1;
             vehicleHandlingGet(fc[0], VH_HANDLING_TRACTION_BIAS, &tb0), vehicleHandlingGet(fc[1], VH_HANDLING_TRACTION_BIAS, &tbB0);
             tbSet = vehicleHandlingSet(fc[0], VH_HANDLING_TRACTION_BIAS, 0.95f), tbPast = vehicleHandlingSet(fc[0], VH_HANDLING_TRACTION_BIAS, 1.5f);
             vehicleHandlingGet(fc[0], VH_HANDLING_TRACTION_BIAS, &tb1), vehicleHandlingGet(fc[1], VH_HANDLING_TRACTION_BIAS, &tbB1);
+            return values = tbSet && !tbPast && fabsf(tb0 - 0.5f) < 0.01f && fabsf(tbB0 - tb0) < 0.001f && fabsf(tb1 - 0.95f) < 0.0001f && fabsf(tbB1 - tbB0) < 0.001f;
         }, v1, v3, went);
         vehicleHandlingReset(fc[0]);
         vehicleHandlingGet(fc[0], VH_HANDLING_TRACTION_BIAS, &tb2);
         snprintf(d, sizeof(d), "traction bias A %.3f B %.3f; A to 0.95: %d (1.5: %d), now A %.3f B %.3f; 4 s at full throttle from standing (speed at 1 s, 3 s, distance): A %.1f, %.1f, %.1f m, B %.1f, %.1f, %.1f m (player in the seat A %d B %d); A after vehicleHandlingReset %.3f",
                  tb0, tbB0, tbSet, tbPast, tb1, tbB1, v1[0], v3[0], went[0], v1[1], v3[1], went[1], sat[0], sat[1], tb2);
-        check("W21: a traction bias set on one banshee changes how it pulls away while the other pulls away as before, and reset gives it back",
-              tbSet && !tbPast && fabsf(tb0 - 0.5f) < 0.01f && fabsf(tbB0 - tb0) < 0.001f && fabsf(tb1 - 0.95f) < 0.0001f && fabsf(tbB1 - tbB0) < 0.001f &&
-                  went[1] > 15.f && went[0] < went[1] * 0.5f && fabsf(tb2 - tb0) < 0.001f,
-              d);
+        judge("W21: a traction bias set on one banshee changes how it pulls away while the other pulls away as before, and reset gives it back", both,
+              values && gaveBack(tb2, tb0),
+              went[1] > 15.f && went[0] < went[1] * 0.5f, d);
     }
     for (auto& f : fc)
         if (f.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&f));
     {
         float ll0 = -1, llB0 = -1, ll1 = -1, llB1 = -1, ll2 = -1, v1[2] = {}, v3[2] = {}, went[2] = {};
         BOOL llSet = FALSE, llZero = FALSE;
-        pullPair("low-speed traction loss", [&] {
+        bool values = false;
+        const bool both = pullPair("low-speed traction loss", [&] {
+            ll0 = llB0 = ll1 = llB1 = -1;
             vehicleHandlingGet(fc[0], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, &ll0), vehicleHandlingGet(fc[1], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, &llB0);
             llSet = vehicleHandlingSet(fc[0], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, ll0 * 3.f), llZero = vehicleHandlingSet(fc[0], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, 0.f);
             vehicleHandlingGet(fc[0], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, &ll1), vehicleHandlingGet(fc[1], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, &llB1);
+            return values = llSet && !llZero && fabsf(ll0 - 0.7f) < 0.01f && fabsf(llB0 - ll0) < 0.001f && fabsf(ll1 - ll0 * 3.f) < 0.0001f && fabsf(llB1 - llB0) < 0.001f;
         }, v1, v3, went);
         vehicleHandlingReset(fc[0]);
         vehicleHandlingGet(fc[0], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, &ll2);
@@ -2837,10 +2866,9 @@ void selftestHandling() {
                  ll0, llB0, llSet, llZero, ll1, llB1, v1[0], v3[0], went[0], v1[1], v3[1], went[1], sat[0], sat[1], ll2);
         // the wheelspin shows at 1 s or at 3 s: four runs on 2026-12-21 had A at 3.6/8.0, 3.7/7.5, 4.0/7.4 at 1 s, and once 8.5/8.1 at
         // 1 s but 11.6/18.6 at 3 s (w29b-a785f41), so either reading counts
-        check("W21: more low-speed traction loss set on one banshee makes it slower early in a pull from standing (at 1 s or 3 s) while the other pulls away as before, and reset gives it back",
-              llSet && !llZero && fabsf(ll0 - 0.7f) < 0.01f && fabsf(llB0 - ll0) < 0.001f && fabsf(ll1 - ll0 * 3.f) < 0.0001f && fabsf(llB1 - llB0) < 0.001f &&
-                  ((v1[1] > 5.f && v1[0] < v1[1] * 0.7f) || (v3[1] > 10.f && v3[0] < v3[1] * 0.7f)) && fabsf(ll2 - ll0) < 0.001f,
-              d);
+        judge("W21: more low-speed traction loss set on one banshee makes it slower early in a pull from standing (at 1 s or 3 s) while the other pulls away as before, and reset gives it back", both,
+              values && gaveBack(ll2, ll0),
+              ((v1[1] > 5.f && v1[0] < v1[1] * 0.7f) || (v3[1] > 10.f && v3[0] < v3[1] * 0.7f)), d);
     }
     // W29: the steering lock at a quarter (and its inverse beside it; at half the turn was 0.70 and 0.77 times B's in two
     // runs, too close to the bar), the player steering fully left for 1 s at 12 m/s as in the
@@ -2926,48 +2954,54 @@ void selftestHandling() {
         // 40 times: at 10 times A's speed 1 s in was 0.83, 0.71 and 0.83 times B's, too close to the bar
         float wm0 = -1, wmB0 = -1, wm1 = -1, wmB1 = -1, wm2 = -1, v1[2] = {}, v3[2] = {}, went[2] = {};
         BOOL wmSet = FALSE, wmZero = FALSE;
-        pullPair("wheel mass", [&] {
+        bool values = false;
+        const bool both = pullPair("wheel mass", [&] {
+            wm0 = wmB0 = wm1 = wmB1 = -1;
             vehicleHandlingGet(fc[0], VH_HANDLING_WHEEL_MASS, &wm0), vehicleHandlingGet(fc[1], VH_HANDLING_WHEEL_MASS, &wmB0);
             wmSet = vehicleHandlingSet(fc[0], VH_HANDLING_WHEEL_MASS, wm0 * 40.f), wmZero = vehicleHandlingSet(fc[0], VH_HANDLING_WHEEL_MASS, 0.f);
             vehicleHandlingGet(fc[0], VH_HANDLING_WHEEL_MASS, &wm1), vehicleHandlingGet(fc[1], VH_HANDLING_WHEEL_MASS, &wmB1);
+            return values = wmSet && !wmZero && fabsf(wm0 - 19.f) < 0.5f && fabsf(wmB0 - wm0) < 0.001f && fabsf(wm1 - wm0 * 40.f) < 0.01f && fabsf(wmB1 - wmB0) < 0.001f;
         }, v1, v3, went);
         vehicleHandlingReset(fc[0]);
         vehicleHandlingGet(fc[0], VH_HANDLING_WHEEL_MASS, &wm2);
         snprintf(d, sizeof(d), "wheel mass A %.1f B %.1f; A to 40 times: %d (0: %d), now A %.1f B %.1f; 4 s at full throttle from standing (speed at 1 s, 3 s, distance): A %.1f, %.1f, %.1f m, B %.1f, %.1f, %.1f m (player in the seat A %d B %d); A after vehicleHandlingReset %.1f",
                  wm0, wmB0, wmSet, wmZero, wm1, wmB1, v1[0], v3[0], went[0], v1[1], v3[1], went[1], sat[0], sat[1], wm2);
-        check("W29: heavier wheels set on one banshee make it slower 1 s into a pull from standing while the other pulls away as before, and reset gives them back",
-              wmSet && !wmZero && fabsf(wm0 - 19.f) < 0.5f && fabsf(wmB0 - wm0) < 0.001f && fabsf(wm1 - wm0 * 40.f) < 0.01f && fabsf(wmB1 - wmB0) < 0.001f &&
-                  v1[1] > 5.f && v1[0] < v1[1] * 0.85f && fabsf(wm2 - wm0) < 0.001f,
-              d);
+        judge("W29: heavier wheels set on one banshee make it slower 1 s into a pull from standing while the other pulls away as before, and reset gives them back", both,
+              values && gaveBack(wm2, wm0),
+              v1[1] > 5.f && v1[0] < v1[1] * 0.85f, d);
     }
     // the brake bias at 0.1, braked with the pad from 14 m/s as the brake force check is. Judged by the time to stop: b41r3-327abab
     // had 1.16 s against B's 0.67 (7.7 m against 4.8). Two stock cars stopped 4.9 and 6.2 m on (w29b-f39ac69) and B once after 2.9 m
     // (w29b-a785f41), so the two runs only compare when A stops at all, B stops in 0.5 to 0.9 s and both start within 0.5 m/s of each other. The
-    // pair is made again once when they don't, and then it is SETUP: nothing was learned about the brakes.
+    // pair is made again once when they don't or a car is gone, and then it is SETUP: nothing was learned about the brakes.
     {
         float bb0 = -1, bbB0 = -1, bb1 = -1, bbB1 = -1, bb2 = -1, bbF[2] = {}, bbT[2] = {-1, -1}, bbD[2] = {};
         BOOL bbSet = FALSE, bbPast = FALSE;
-        bool steady = false;
-        for (int round = 0; round < 2 && !steady; round++) {
+        bool steady = false, values = false;
+        for (int round = 0; round < 2; round++) {
             freshPair();
+            bb0 = bbB0 = bb1 = bbB1 = -1;
             vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_BIAS, &bb0), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_BIAS, &bbB0);
             bbSet = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_BIAS, 0.1f), bbPast = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_BIAS, 1.5f);
             vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_BIAS, &bb1), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_BIAS, &bbB1);
+            values = bbSet && !bbPast && fabsf(bb0 - 0.58f) < 0.01f && fabsf(bbB0 - bb0) < 0.001f && fabsf(bb1 - 0.1f) < 0.0001f &&
+                     fabsf(bbB1 - bbB0) < 0.001f;
+            const bool wrong = !values && pairThere();
             for (int i = 0; i < 2; i++) brake(i, &bbF[i], &bbT[i], &bbD[i]);
             steady = bbT[0] > 0.f && bbT[1] >= 0.5f && bbT[1] <= 0.9f && fabsf(bbF[0] - bbF[1]) <= 0.5f;
-            if (steady || round) break;
+            if (round || wrong || (steady && pairThere())) break;
             snprintf(d, sizeof(d), "A from %.1f m/s in %.2f s, B from %.1f in %.2f s", bbF[0], bbT[0], bbF[1], bbT[1]);
             stInfo("handling: the brake bias runs can't be compared, the pair made again once", d);
         }
+        const bool both = pairThere();
         vehicleHandlingReset(fc[0]);
         vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_BIAS, &bb2);
+        const bool right = values && gaveBack(bb2, bb0);
         snprintf(d, sizeof(d), "brake bias A %.3f B %.3f; A to 0.1: %d (1.5: %d), now A %.3f B %.3f; braking with the pad from about 14 m/s: A from %.1f stopped in %.2f s, %.1f m, B from %.1f in %.2f s, %.1f m (player in the seat A %d B %d); A after vehicleHandlingReset %.3f",
                  bb0, bbB0, bbSet, bbPast, bb1, bbB1, bbF[0], bbT[0], bbD[0], bbF[1], bbT[1], bbD[1], sat[0], sat[1], bb2);
-        const bool values = bbSet && !bbPast && fabsf(bb0 - 0.58f) < 0.01f && fabsf(bbB0 - bb0) < 0.001f && fabsf(bb1 - 0.1f) < 0.0001f &&
-                            fabsf(bbB1 - bbB0) < 0.001f && fabsf(bb2 - bb0) < 0.001f;
-        if (values && !steady) logLine((std::string("selftest SETUP: W29: the brake bias moved to the rear on one banshee makes it stop later while the other stops as before, and reset gives it back (the two runs can't be compared: ") + d + ")").c_str());
-        else check("W29: the brake bias moved to the rear on one banshee makes it stop later while the other stops as before, and reset gives it back",
-                   values && bbT[0] > bbT[1] * 1.25f, d);
+        const char* what = "W29: the brake bias moved to the rear on one banshee makes it stop later while the other stops as before, and reset gives it back";
+        if (both && right && !steady) setupMiss(what, (std::string("the two runs can't be compared: ") + d).c_str());
+        else judge(what, both, right, bbT[0] > bbT[1] * 1.25f, d);
     }
     // a held car deleted: the hold lets go (DOES_ENTITY_EXIST, the handle's component checked each frame), so a car made
     // in its place, likely in the same pool slot, keeps its own mass and nothing is written through the old one
