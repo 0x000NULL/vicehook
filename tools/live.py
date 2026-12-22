@@ -3,7 +3,7 @@
 
     python tools/live.py pipe LINE [--pipe NAME]
     python tools/live.py run MODS PART [--plugin ViceHookTest] [--asi FILE ...] [--out DIR] [--minutes 10] [--pid PID]
-                             [--specs DIR] [--pipe NAME]
+                             [--specs DIR] [--pipe NAME] [--any-folder]
     python tools/live.py selftest
 
 The game runs with ViceHook.ini [pipe] on = 1 and a test plugin (ViceHookTest.asi, or ViceMenu.asi) whose word file
@@ -55,6 +55,10 @@ specs (--specs, default tests/shots) and each "shot PASS|FAIL" line counts as a 
 fails its spec, never came or has no spec fails the part. With --pid it stops when the game ends ("GAME ENDED"). The part "crash" ends
 the game on purpose: it passes when the game ended and a new MODS/ViceHook-crash.txt names vh-crash.asi. Afterwards the word file says "hold" again, so a later reload runs nothing. It
 prints the PASS and FAIL lines and one summary line, and exits 0 only when the part said done with no FAIL.
+
+Before it writes anything, `run` asks the game on the pipe for its mods folder ("where"). Unless that folder is MODS it
+stops with "SETUP" and the reason, and makes no OUT: no answer, a ViceHook older than 0.16.0 (it doesn't know "where"), a
+folder that can't be seen from here, or another folder. --any-folder goes on, unchecked, in the second and third case only.
 
 `pipe` sends one console line and prints the JSON answer, {"ok":true,"lines":[...]}.
 
@@ -708,20 +712,22 @@ def take_picture(kind, png, mods, pid, pipe):
 
 
 def game_folder(pipe=PIPE):
-    """The mods folder of the game that answers on the pipe, or "" when it doesn't say (no game, or a ViceHook older than
-    its where line)."""
+    """The mods folder of the game that answers on the pipe, and why not when there is no answer: (folder, ""), ("", why),
+    or ("", "") when it answers without a folder, as a ViceHook older than its where line (0.16.0) does."""
+    ans = pipe_send("where", timeout=20, name=pipe)
     try:
-        lines = json.loads(pipe_send("where", timeout=20, name=pipe)).get("lines") or []
-    except (ValueError, AttributeError):
-        return ""
-    return next((t[len("mods folder: "):].strip() for t in lines if t.startswith("mods folder: ")), "")
+        lines = json.loads(ans)["lines"]
+        folder = next((t[len("mods folder: "):].strip() for t in lines if t.startswith("mods folder: ")), "")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return "", ans
+    if not folder and any(t.startswith("not run: ") for t in lines):  # the pause menu holds the scripts
+        return "", "; ".join(lines)
+    return folder, ""
 
 
 def other_folder(mods, folder):
     """True when MODS isn't FOLDER, the game's own. Asks Windows whether they are one folder, so case, slashes, short names
-    and links don't matter. A FOLDER that can't be seen from here can't be compared, which is not a difference."""
-    if not folder or not os.path.isdir(folder):
-        return False
+    and links don't matter. FOLDER has to be one that can be seen from here."""
     if not os.path.isdir(mods):
         return True
     try:
@@ -730,22 +736,43 @@ def other_folder(mods, folder):
         return os.path.normcase(os.path.realpath(mods)) != os.path.normcase(os.path.realpath(folder))
 
 
+def folder_check(mods, pipe=PIPE, any_folder=False):
+    """Whether the game on the pipe uses the mods folder MODS: (why a part can't run there or "", what to say when it
+    can). ANY_FOLDER lets a game that doesn't know its folder and a folder that can't be seen from here through, never
+    one known to be another."""
+    folder, why = game_folder(pipe)
+    if why:
+        return "no answer from a game on the pipe %s (%s)" % (pipe, why), ""
+    if folder and os.path.isdir(folder):
+        if other_folder(mods, folder):
+            return "the game on the pipe %s uses another mods folder: %s, not %s" % (pipe, folder, os.path.abspath(mods)), ""
+        return "", ""
+    if not os.path.isdir(mods):
+        return "there is no folder %s" % os.path.abspath(mods), ""
+    if folder:
+        cant = "the game's mods folder %s can't be seen from here" % folder
+    else:
+        cant = "the game on the pipe %s doesn't say its mods folder (a ViceHook older than 0.16.0)" % pipe
+    if any_folder:
+        return "", cant + ": the folder wasn't checked (--any-folder)"
+    return cant + ", so it can't be compared with %s (--any-folder goes on without the check)" % os.path.abspath(mods), ""
+
+
 def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, pid=0, pipe=PIPE, say=print,
-             specs=SPECS):
+             specs=SPECS, any_folder=False):
     """Reloads the plugins with PART in the plugin's word file and answers its asks, then checks the pictures against
-    SPECS. Returns a dict: verdict (PASS, FAIL, NO DONE LINE, RELOAD FAILED or WRONG FOLDER), passes, fails, lines, asks,
-    seconds, out, view. WRONG FOLDER: the game on the pipe has another mods folder than MODS, and nothing was written."""
+    SPECS. Returns a dict: verdict (PASS, FAIL, NO DONE LINE, GAME ENDED, RELOAD FAILED or SETUP), passes, fails, lines,
+    asks, seconds, out, view. SETUP: the part didn't run and nothing was written, OUT neither, as the game on the pipe
+    isn't known to use MODS (folder_check, which takes ANY_FOLDER); "setup" says why."""
     t0 = time.time()
     out = out or os.path.join(mods, "live-results", time.strftime("%Y%m%d-%H%M%S-") + re.sub(r"[^\w-]", "_", part))
     res = {"verdict": "", "passes": 0, "fails": 0, "lines": [], "asks": [], "seconds": 0.0, "out": out, "view": ""}
-    folder = game_folder(pipe)
-    if other_folder(mods, folder):
-        res["verdict"] = "WRONG FOLDER"
-        res["wrong"] = "the game on the pipe %s uses the mods folder %s, not %s. Nothing was copied." % (
-            pipe, folder, os.path.abspath(mods))
+    res["setup"], note = folder_check(mods, pipe, any_folder)
+    if res["setup"]:
+        res["verdict"] = "SETUP"
         return res
-    if folder and not os.path.isdir(folder):
-        say("part %s: the game's mods folder %s can't be seen from here, so it was not compared" % (part, folder))
+    if note:
+        say("part %s: %s" % (part, note))
     shots = os.path.join(out, "shots")
     os.makedirs(shots, exist_ok=True)
     asks_dir = os.path.join(mods, "shots")
@@ -942,8 +969,8 @@ def summary(res, part):
     """The part's one line. When it didn't pass, the likely causes ViceHook logged: pad presses the layer never read
     (larp polls an empty pad slot only now and then: a ViceHook older than pad CONNECT, 2026-12-17), and the game
     covered during the part (a player's pad waits then; the script's own presses don't)."""
-    if res["verdict"] == "WRONG FOLDER":
-        return "live: WRONG FOLDER part %s: %s" % (part, res["wrong"])
+    if res["verdict"] == "SETUP":
+        return "live: SETUP part %s: not run, nothing was written: %s" % (part, res["setup"])
     why = []
     if res["verdict"] != "PASS":
         if res.get("unread"):
@@ -965,7 +992,8 @@ class FakeGame:
     def __init__(self, mods, name, script):
         self.mods, self.name, self.script, self.got = mods, name, script, []
         self.view = "view: the game is in front (pads reach it)"
-        self.folder = mods  # what "where" says; "" as a ViceHook without that line
+        self.folder = mods  # what "where" says; "" as a ViceHook without that line, which says LOST
+        self.lost = "no native or command where (help lists the commands)"
         self.at, self.seated, self.stubborn, self.driving = (100.0, -200.0, 10.0), False, False, False
         self.checking, self.sticky, self.stuck_in = "not open", 0, False
         self.log = os.path.join(mods, "ViceHook.log")
@@ -1002,7 +1030,8 @@ class FakeGame:
             v = self.view if isinstance(self.view, str) else self.view.pop(0) if len(self.view) > 1 else self.view[0]
             return '{"ok":true,"lines":["%s"]}' % v
         if line == "where":  # the same
-            return json.dumps({"ok": True, "lines": ["mods folder: " + self.folder, "log: x"] if self.folder else ["where"]})
+            return json.dumps({"ok": True, "lines": ["mods folder: " + self.folder, "log: x"]} if self.folder else
+                              {"ok": False, "lines": [self.lost]})
         self.got.append(line)
         if line == "reload":
             threading.Thread(target=self.play, daemon=True).start()
@@ -1332,8 +1361,6 @@ def selftest():
         expect("a failed part names pad presses the game never read as the likely cause",
                res["verdict"] == "FAIL" and "likely: 1 pad press the game never read" in summary(res, "unread"),
                summary(res, "unread"))
-        res = run_part(mods, "x", plugin="MyTest", out=os.path.join(tmp, "r4"), minutes=0.05, pipe=name + "none")
-        expect("no game on the pipe says so", res["verdict"] == "RELOAD FAILED", "; ".join(res["asks"]))
         # The game's own mods folder against the one the part is run in
         game.script = ["selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
         new_asi = os.path.join(tmp, "New.asi")
@@ -1344,16 +1371,35 @@ def selftest():
         kept = os.path.join(elsewhere, "shots", "old.txt")
         with open(kept, "w") as f:
             f.write("kept")
-        game.got = []
-        res = run_part(elsewhere, "x", plugin="MyTest", asi=[new_asi], out=os.path.join(tmp, "other"), minutes=0.5, pipe=name)
-        left = sorted(os.path.relpath(os.path.join(d, f), elsewhere) for d, _, fs in os.walk(elsewhere) for f in fs)
-        expect("another folder than the game's: stops before it writes, removes or sends anything",
-               res["verdict"] == "WRONG FOLDER" and left == [os.path.join("shots", "old.txt")] and game.got == []
-               and not os.path.exists(os.path.join(tmp, "other")), "%s; %s; %s" % (res["verdict"], left, game.got))
-        expect("the stop names both folders", mods in summary(res, "x") and elsewhere in summary(res, "x"), summary(res, "x"))
-        res = run_part(os.path.join(tmp, "not there"), "x", plugin="MyTest", out=os.path.join(tmp, "other"), minutes=0.5, pipe=name)
-        expect("a folder that isn't there is not the game's, and isn't made",
-               res["verdict"] == "WRONG FOLDER" and not os.path.exists(os.path.join(tmp, "not there")), res["verdict"])
+
+        def stops(what, says, pipe=name, any_folder=False):
+            """A run in ELSEWHERE has to stop with SAYS in its line, and leave the folder, the game and OUT alone"""
+            game.got = []
+            res = run_part(elsewhere, "x", plugin="MyTest", asi=[new_asi], out=os.path.join(tmp, "other"), minutes=0.5,
+                           pipe=pipe, any_folder=any_folder)
+            left = sorted(os.path.relpath(os.path.join(d, f), elsewhere) for d, ds, fs in os.walk(elsewhere) for f in fs + ds)
+            line = summary(res, "x")
+            expect(what + ": stops before it writes, removes or sends anything",
+                   res["verdict"] == "SETUP" and all(t in line for t in says) and "FAIL" not in line
+                   and left == ["shots", os.path.join("shots", "old.txt")] and game.got == []
+                   and not os.path.exists(os.path.join(tmp, "other")), "%s; %s; %s" % (line, left, game.got))
+
+        unseen = os.path.join(tmp, "unseen")
+        for flag in (False, True):
+            f = ", --any-folder" if flag else ""
+            stops("another folder than the game's" + f, ("another mods folder", mods, elsewhere), any_folder=flag)
+            stops("no game on the pipe" + f, ("no answer", "pipe: [Errno"), pipe=name + "none", any_folder=flag)
+            game.folder, was = "", game.lost
+            game.lost = "not run: no script ran it within 10 s (the pause menu holds them)"
+            stops("a game whose scripts are held" + f, ("no answer", "the pause menu holds them"), any_folder=flag)
+            game.lost = was
+            for folder in ("", unseen, mods):
+                game.folder = folder
+                res = run_part(os.path.join(tmp, "not there"), "x", plugin="MyTest", out=os.path.join(tmp, "other"),
+                               minutes=0.5, pipe=name, any_folder=flag)
+                expect("a folder that isn't there is not made (the game says %s%s)" % (folder and os.path.basename(folder) or "none", f),
+                       res["verdict"] == "SETUP" and not os.path.exists(os.path.join(tmp, "not there"))
+                       and not os.path.exists(os.path.join(tmp, "other")), summary(res, "x"))
         res = run_part(mods.upper().replace("\\", "/") + "/", "x", plugin="MyTest", asi=[new_asi], out=os.path.join(tmp, "case"),
                        minutes=0.5, pipe=name)
         expect("the game's folder in other case and slashes runs", res["verdict"] == "PASS"
@@ -1371,10 +1417,14 @@ def selftest():
             expect("a link to the game's folder is the same folder", not other_folder(link, mods) and not other_folder(mods, link), "")
         finally:
             os.rmdir(link)  # the link only
-        for folder, what in (("", "a ViceHook that doesn't know where"), (os.path.join(tmp, "unseen"), "a folder that can't be seen from here")):
-            game.folder = folder
-            res = run_part(mods, "x", plugin="MyTest", out=os.path.join(tmp, "unknown"), minutes=0.5, pipe=name)
-            expect(what + " goes on as before", res["verdict"] == "PASS", summary(res, "x"))
+        for n, (folder, what, says) in enumerate((("", "a ViceHook that doesn't know where", "older than 0.16.0"),
+                                                  (unseen, "a folder that can't be seen from here", unseen))):
+            game.folder, said = folder, []
+            stops(what, (says, "--any-folder"))
+            res = run_part(mods, "x", plugin="MyTest", out=os.path.join(tmp, "unknown%d" % n), minutes=0.5, pipe=name,
+                           say=said.append, any_folder=True)
+            expect(what + ", --any-folder: runs and says the folder wasn't checked",
+                   res["verdict"] == "PASS" and any(says in t and "wasn't checked" in t for t in said), summary(res, "x"))
         game.folder = mods
         found = [(pipe_send("where", timeout=5, name=name), game_pid(name))[1] for _ in range(50)]
         expect("the game's process is the one that answers on the pipe, also right after another client",
@@ -1400,6 +1450,8 @@ def main():
     r.add_argument("--minutes", type=float, default=10)
     r.add_argument("--pid", type=int, default=0)
     r.add_argument("--specs", default=SPECS)
+    r.add_argument("--any-folder", action="store_true", help="go on when the game doesn't say its mods folder (a ViceHook "
+                   "older than 0.16.0) or it can't be seen from here; a folder known to be another still stops")
     for q in (p, r):
         q.add_argument("--pipe", default=PIPE, help="the game's [pipe] name in ViceHook.ini (else VICEHOOK_PIPE, else ViceHook)")
     sub.add_parser("selftest")
@@ -1409,7 +1461,8 @@ def main():
     if a.cmd == "pipe":
         print(pipe_send(" ".join(a.line), name=a.pipe))
         return 0
-    res = run_part(a.mods, a.part, a.plugin, a.asi, a.out, a.minutes, a.pid, pipe=a.pipe, specs=a.specs)
+    res = run_part(a.mods, a.part, a.plugin, a.asi, a.out, a.minutes, a.pid, pipe=a.pipe, specs=a.specs,
+                   any_folder=a.any_folder)
     for line in res["lines"]:
         m = re.search(r"(?:selftest|live|shot) (PASS|FAIL).*|selftest: done.*", line)
         if m and (CHECK.search(line) or "done" in m.group(0)):

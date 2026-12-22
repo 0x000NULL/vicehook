@@ -238,8 +238,10 @@ python tools/live.py run <mods folder> pipe --asi build\Release\ViceHookTest.asi
 It copies the plugin in, writes the part's word to the word file, sends `reload`, and reads the part's `selftest`
 lines from `ViceHook.log` until it says done. It answers what the part asks for on the way: overlay and frame
 pictures through the pipe, window pictures with PrintWindow, key presses and pipe lines. Then it puts `hold` back.
-Since next: it asks the game for its mods folder first. When that is not the folder you gave, it stops and says so before
-it copies anything.
+Since next: it asks the game for its mods folder first. It stops with `SETUP` and the reason, before it writes anything, when
+that is not the folder you gave. It also stops when it can't tell: no game answers, the ViceHook is older than 0.16.0 and
+doesn't say its folder, or the folder can't be seen from here. `--any-folder` goes on without the check in those last two
+cases. A folder known to be another one always stops.
 A part whose feature is something drawn asks for `selftest: fixedpic NAME [window|frame|overlay] [SECONDS]`
 before and after its change. The first one puts a scripted camera 3 m behind the player and 8 m up, looking at
 where the player stood, and the part's end takes it away, so both pictures show the same view. Before each picture
