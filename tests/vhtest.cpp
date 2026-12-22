@@ -1371,6 +1371,7 @@ void selftestRadio();
 void selftestRadioOff();
 void selftestRadioTune2();
 void selftestRadioFreshOff();
+void selftestNewGarage();
 void selftestBoneGone();
 void selftestBoneXform();
 void selftestAmmo();
@@ -2149,7 +2150,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}, {"newgarage", selftestNewGarage}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -10040,6 +10041,160 @@ void selftestRadioTune2() {
     check("B13: the radio switched off and on from the car's menu around a tune: no crash", true, d);
     radioStationRemove(ours);
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+
+// ---- part "newgarage": W30 run 1, a garage a mod adds to the game's own files. The W30 test mod's rebuilt story000.rpf
+// has to be in mods\rpf. The part reads the new garage by its ids, the same way as two stock ones and an id nothing has.
+// It only reads: it gives nothing, writes nothing and holds nothing, so any way out of it leaves the game as it was.
+// A line that starts "selftest SETUP:" means the run could not test the thing. It is neither PASS nor FAIL.
+void stSetup(const char* what, const char* detail) {
+    char b[1400];
+    snprintf(b, sizeof(b), "selftest SETUP: %s (%s)", what, detail);
+    logLine(b);
+}
+struct W30Garage {
+    const char* name;
+    uint32_t place, item, points;
+    float x, y, z;  // its first point
+};
+// FILL IN when the test mod's garage has its own spot: its number of points, then its first point's x, y and z, in place
+// of the four zeros. Until then the part says SETUP and reads nothing.
+const W30Garage kW30New = {"the new garage", 0xECF35AC1u, 0x6625B032u, 0, 0.f, 0.f, 0.f};
+const W30Garage kW30McClane = {"McClane Garage", 0x0C91DAF5u, 0x54B80379u, 5, -2356.6f, -3427.6f, 8.6f};
+const W30Garage kW30Far = {"Thompson Court", 0x05ED16A9u, 0x72254FB4u, 7, 1651.8f, 444.2f, 2.9f};
+const uint32_t kW30Nobody = 0x12345679u;  // no place and no item has this id
+const uint64_t kW30PlaceInfo = 0x0BBFCA70F8D303A0ull, kW30PlacePoints = 0xD87F2B4C6BC8E907ull;
+
+struct W30Read {
+    bool found = false, pointRead = false;  // pointRead: the first point was read, and the list is readable to its end
+    uint32_t item = 0, type = 0, flags = 0, count = 0, stride = 0;
+    float at[3] = {};
+};
+W30Read w30Read(uint32_t place) {
+    struct Span { uint64_t at; uint32_t count, stride; };
+    W30Read r;
+    alignas(16) uint32_t out[8] = {};  // the native writes 12 bytes: item id, type, flags
+    r.found = (vh::invoke<int>(kW30PlaceInfo, static_cast<int>(place), reinterpret_cast<Any>(out)) & 0xFF) != 0;
+    if (r.found) r.item = out[0], r.type = out[1], r.flags = out[2];
+    const Span s = vh::invoke<Span>(kW30PlacePoints, static_cast<int>(place));  // natives.h has the wrong result type
+    r.count = s.count, r.stride = s.stride;
+    if (!s.at || !s.count || s.count > 256 || s.stride != 0x40) return r;  // not a list of points: nothing is read at it
+    uint8_t last[0x40];
+    r.pointRead = memRead(reinterpret_cast<const void*>(s.at + 0x10), r.at, sizeof(r.at)) &&
+                  memRead(reinterpret_cast<const void*>(s.at + uint64_t(s.count - 1) * 0x40), last, sizeof(last));
+    return r;
+}
+bool w30Info(const W30Read& r, const W30Garage& g) { return r.found && r.item == g.item && r.type == 4 && r.flags == 0; }
+bool w30Points(const W30Read& r, const W30Garage& g) {
+    return r.count == g.points && r.stride == 0x40 && r.pointRead && std::fabs(r.at[0] - g.x) < 1.f &&
+           std::fabs(r.at[1] - g.y) < 1.f && std::fabs(r.at[2] - g.z) < 1.f;
+}
+std::string w30Text(const W30Read& r) {
+    char b[240];
+    snprintf(b, sizeof(b), "found %d, item 0x%08X, type %u, flags 0x%X; %u points of 0x%X bytes, first %.1f %.1f %.1f%s", r.found,
+             r.item, r.type, r.flags, r.count, r.stride, r.at[0], r.at[1], r.at[2], r.pointRead ? "" : " (not read)");
+    return b;
+}
+std::string w30Text(const W30Read& r, const W30Garage& want) {
+    char b[200];
+    snprintf(b, sizeof(b), "; wanted item 0x%08X, type 4, flags 0x0; %u points of 0x40 bytes, first %.1f %.1f %.1f", want.item,
+             want.points, want.x, want.y, want.z);
+    return w30Text(r) + b;
+}
+// The loader's log is this game's own: it was written to after this process started. An earlier run's log proves nothing.
+bool w30LogIsOurs(const std::wstring& path) {
+    FILETIME start{}, exit{}, kernel{}, user{}, written{};
+    if (!GetProcessTimes(GetCurrentProcess(), &start, &exit, &kernel, &user)) return false;
+    const HANDLE f = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                 OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    const bool got = GetFileTime(f, nullptr, nullptr, &written) != FALSE;
+    CloseHandle(f);
+    return got && CompareFileTime(&written, &start) >= 0;
+}
+
+void selftestNewGarage() {
+    const uint32_t kPlaceTable = 0x7BD5BE8, kPlaceCount = 0x7BD5BF0, kLoaded = 0x7BD5BD8, kPlaceSize = 0x90;
+    char d[900];
+    // 0. What has to be true before the first read.
+    const W30Garage& want = kW30New;
+    if (!want.points || (want.x == 0.f && want.y == 0.f && want.z == 0.f))
+        return stSetup("W30: the part knows the new garage's points", "kW30New in tests/vhtest.cpp has no number of points or no first point yet: nothing was read");
+    if (lacks("memRead") || lacks("itemInfoHas") || lacks("nativeExists") || lacks("textLabelGet") || lacks("getGameBuildName"))
+        return stSetup("W30: this ViceHook has the calls the part needs", "one of memRead, itemInfoHas, nativeExists, textLabelGet, getGameBuildName is missing");
+    char build[128] = "";
+    getGameBuildName(build, sizeof(build));
+    if (getGameVersion() != 1794606036u || strcmp(build, "Xbox Series 1.0.2.1"))
+        return stSetup("W30: the game is Xbox Series 1.0.2.1, the build the addresses are from", build);
+    if (!nativeExists(kW30PlaceInfo) || !nativeExists(kW30PlacePoints))
+        return stSetup("W30: the game has both natives the part reads with", "0x0BBFCA70F8D303A0 or 0xD87F2B4C6BC8E907 is missing");
+    if (!waitUntil([] { return me().valid() && CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN(); }, 60000))
+        return stSetup("W30: the world is up", "no gameplay camera, or a faded screen, for 60 s");
+    const uintptr_t game = reinterpret_cast<uintptr_t>(getGameBase());
+    uint8_t loaded = 0;
+    uint16_t places = 0;
+    uint64_t table = 0;
+    const bool readable = memRead(reinterpret_cast<const void*>(game + kLoaded), &loaded, sizeof(loaded)) &&
+                          memRead(reinterpret_cast<const void*>(game + kPlaceCount), &places, sizeof(places)) &&
+                          memRead(reinterpret_cast<const void*>(game + kPlaceTable), &table, sizeof(table));
+    snprintf(d, sizeof(d), "read %d, loaded flag %u, table 0x%llX, %u places", readable, loaded, static_cast<unsigned long long>(table), places);
+    if (!readable || loaded != 1 || !table || !places || places > 1024) return stSetup("W30: the game's place table is loaded", d);
+
+    // 1. The control: the same reads on two stock garages, and on an id nothing has.
+    const W30Read stock = w30Read(kW30McClane.place), other = w30Read(kW30Far.place), nobody = w30Read(kW30Nobody);
+    stInfo("W30: McClane Garage", w30Text(stock).c_str());
+    stInfo("W30: Thompson Court", w30Text(other).c_str());
+    stInfo("W30: an id nothing has", w30Text(nobody).c_str());
+    if (!w30Info(stock, kW30McClane) || !w30Points(stock, kW30McClane) || !w30Info(other, kW30Far) || !w30Points(other, kW30Far) ||
+        nobody.found || nobody.count)
+        return stSetup("W30: the reads give two stock garages as the game files have them, and nothing for an unknown id",
+                       "the reads are wrong here, so they say nothing about the new garage: see the three lines above");
+
+    // 2. The mod is in this game: the loader says it handed the game the rebuilt archive. story000.rpf has the place, its
+    // points and its item. data.rpf has only the name, so that one is for the INFO line.
+    const std::wstring modLogPath = besideMe(L"vicerpf_mods.log");
+    bool logOk = false;
+    const std::string modLog = readFileText(modLogPath, &logOk);
+    const bool logOurs = logOk && w30LogIsOurs(modLogPath);
+    auto redirected = [&](const char* file) {
+        for (size_t at = 0; (at = modLog.find("  -> ", at)) != std::string::npos; at++) {
+            const std::string line = modLog.substr(at, modLog.find('\n', at) - at);
+            if (line.find(file) != std::string::npos) return true;
+        }
+        return false;
+    };
+    const bool story = redirected("\\pack\\story000\\story000.rpf"), text = redirected("\\rpf\\data.rpf");
+    // Where the new id sits in the game's own table: the game looks a place up by halving, so a row out of order is not found.
+    int row = -1, unread = 0;
+    bool sorted = true;
+    for (uint32_t i = 0, before = 0; i < places; i++) {
+        uint32_t id = 0;
+        if (!memRead(reinterpret_cast<const void*>(table + uint64_t(i) * kPlaceSize), &id, sizeof(id))) {
+            unread++;
+            continue;
+        }
+        if (id == want.place) row = static_cast<int>(i);
+        if (id < before) sorted = false;
+        before = id;
+    }
+    char label[128] = "";
+    textLabelGet(want.place, label, sizeof(label));
+    snprintf(d, sizeof(d), "vicerpf_mods.log %s; story000.rpf redirected %d, data.rpf redirected %d; %u places (27 in the game, 28 with the mod), the new id at row %d (-1: not there), rows in order %d, rows not read %d; name '%s'",
+             !logOk ? "not read" : logOurs ? "from this game" : "from an earlier game", story, text, places, row, sorted, unread, label);
+    stInfo("W30: the mod", d);
+    if (!logOurs || !story) return stSetup("W30: the mod loader gave this game the rebuilt story000.rpf", d);
+
+    // 3. Read 1, read 2 and the item. From here a wrong answer is the game's, so it is a FAIL with what was read.
+    const W30Read ours = w30Read(want.place);
+    check("W30: read 1, the game knows the new garage's place id and gives its item id", w30Info(ours, want), w30Text(ours, want).c_str());
+    check("W30: read 2, the new garage has all its points, the first where the mod puts it", w30Points(ours, want), w30Text(ours, want).c_str());
+    const W30Read stock2 = w30Read(kW30McClane.place);
+    check("W30: McClane Garage still reads as its own place", w30Info(stock2, kW30McClane) && w30Points(stock2, kW30McClane),
+          w30Text(stock2, kW30McClane).c_str());
+    const bool item = itemInfoHas(want.item) != FALSE, itemStock = itemInfoHas(kW30McClane.item) != FALSE, itemNobody = itemInfoHas(kW30Nobody) != FALSE;
+    snprintf(d, sizeof(d), "new item 0x%08X %d, McClane's %d, unknown id %d", want.item, item, itemStock, itemNobody);
+    if (!itemStock || itemNobody) return stSetup("W30: the item lookup finds a stock garage's item and no unknown one", d);
+    check("W30: the game's item table has the new garage's item", item, d);
 }
 }  // namespace
 
