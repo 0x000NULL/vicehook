@@ -3,7 +3,8 @@
 # stand-ins for other projects' ViceHook.dll come from tests/fakehook.c, built in Release:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
 # Release zips stay out of git, so an older official build is a stand-in too, in a copy of install.ps1's table.
-param([Parameter(Mandatory)][string]$Build)
+# It runs its parts at the same time, each in a process and a folder of its own; -Part runs one: -Part kerosene
+param([Parameter(Mandatory)][string]$Build, [string]$Part)
 $ErrorActionPreference = 'Stop'
 $Build = (Resolve-Path -LiteralPath $Build).Path
 $repo = Split-Path $PSScriptRoot
@@ -75,6 +76,78 @@ $vm = "$mods\ViceMenu.asi"
 $bak = 'LocalAppData\victory\ViceHook-backup'
 $mine = Get-Hash "$bin\ViceHook.dll"
 
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+function New-Zip([string]$path, [hashtable]$entries) {  # entry name -> text; names with / as the zip spec has them
+    $z = [IO.Compression.ZipFile]::Open($path, 'Create')
+    try {
+        foreach ($k in $entries.Keys) {
+            $w = New-Object IO.StreamWriter($z.CreateEntry($k).Open())
+            try { $w.Write($entries[$k]) } finally { $w.Dispose() }
+        }
+    } finally { $z.Dispose() }
+    $path
+}
+# vicerpf and the game, for the mod packages: stand-ins
+$fake = "$t\vicerpf\vicerpf.cmd"
+New-Item -ItemType Directory -Force -Path (Split-Path $fake) | Out-Null
+[IO.File]::WriteAllText($fake, "@echo off`r`necho %* >> `"%~dp0calls.txt`"`r`necho vicerpf stand-in: %1 %2`r`nexit /b %FAKE_VICERPF_EXIT%`r`n")
+[IO.File]::WriteAllText("$t\vicerpf\vicerpf_mods.dll", 'the loader stand-in')
+$game = "$t\game"
+New-Item -ItemType Directory -Force -Path $game | Out-Null
+[IO.File]::WriteAllText("$game\game_scarlett_master.exe", 'the game stand-in')
+$pkg = @('-Vicerpf', $fake, '-GameDir', $game, '-NoPrompt', '-GameProcess', 'no-such-game')
+$env:FAKE_VICERPF_EXIT = '0'
+$one = New-Zip "$t\one.zip" @{ 'scripts/one/main.lua' = 'vh.log("one")' }
+$two = New-Zip "$t\two.zip" @{ 'scripts/two/main.lua' = 'vh.log("two")' }
+
+# B74: zips dropped on install.bat. The real install.bat, started the way Explorer starts it (cmd /c, a path quoted only
+# when it has a space), with an install.ps1 beside it that hands everything to the real one inside the tree.
+$run = '-NoPrompt', '-GameProcess', 'no-such-game'
+$dropDir = "$t\drop here"
+New-Item -ItemType Directory -Force -Path $dropDir | Out-Null
+Copy-Item -LiteralPath "$repo\installer\install.bat" -Destination $dropDir
+function Invoke-Drop([string]$r, [string[]]$paths) {
+    $q = { "'" + $args[0].Replace("'", "''") + "'" }
+    [IO.File]::WriteAllText("$dropDir\install.ps1", "& $(& $q "$repo\installer\install.ps1") -From $(& $q $bin) -SearchRoot $(& $q "$r\Games") -LocalAppData $(& $q "$r\LocalAppData") " +
+        "-AppData $(& $q "$r\AppData") -DarnerHome $(& $q "$r\none") -LarpModsDir $(& $q "$r\none") -VictoryHome $(& $q "$r\none") $run @args`r`nexit `$LASTEXITCODE`r`n", (New-Object Text.UTF8Encoding $true))
+    $line = @($paths | ForEach-Object { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -join ' '
+    $i = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', "/c `"`"$dropDir\install.bat`" $line`""
+    $i.UseShellExecute = $false; $i.CreateNoWindow = $true
+    $i.RedirectStandardInput = $true; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
+    $p = [Diagnostics.Process]::Start($i)
+    $p.StandardInput.Close()  # pause returns at once
+    $err = $p.StandardError.ReadToEndAsync()
+    $text = $p.StandardOutput.ReadToEnd()
+    $p.WaitForExit()
+    $script:out = @(($text + $err.Result) -split "`r?`n")
+    $script:code = $p.ExitCode
+}
+$none = { -not (Test-Path "$r\$mods\scripts") }  # nothing went in
+
+# With no -Part: all of them at once, their lines printed part by part
+$parts = @([regex]::Matches([IO.File]::ReadAllText($PSCommandPath), '(?m)^if \(\$Part -eq ''(\w+)''\)') | ForEach-Object { $_.Groups[1].Value })
+if (-not $parts) { throw 'no parts found in this file, so nothing was tested' }
+if ($Part -and $parts -notcontains $Part) { throw "no part named $Part. There are: $($parts -join ', ')" }
+if (-not $Part) {
+    $jobs = foreach ($name in $parts) {
+        $i = New-Object Diagnostics.ProcessStartInfo 'powershell.exe', "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" `"$Build`" -Part $name"
+        $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
+        $p = [Diagnostics.Process]::Start($i)
+        @{ name = $name; process = $p; out = $p.StandardOutput.ReadToEndAsync(); err = $p.StandardError.ReadToEndAsync() }
+    }
+    $bad = @(foreach ($j in $jobs) {
+        $j.process.WaitForExit()
+        Write-Host "== $($j.name), $([int]($j.process.ExitTime - $j.process.StartTime).TotalSeconds) s"
+        Write-Host ($j.out.Result + $j.err.Result).TrimEnd()
+        if ($j.process.ExitCode -or $j.out.Result -notmatch '(?m)^PASS\r?$') { $j.name }
+    })
+    Remove-Item -LiteralPath $t -Recurse -Force
+    if ($bad) { Write-Host "FAIL: $($bad -join ', ')"; exit 1 }
+    Write-Host "PASS: $($jobs.Count) parts"
+    exit 0
+}
+
+if ($Part -eq 'layers') {
 $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi"; "$mods\ViceHook - Copy.dll" = $newer }
 Invoke-Install $r
 Assert-Run 'this version: already this version' 0 '^  ViceHook\.dll +already this version$'
@@ -237,7 +310,9 @@ $r = New-Tree @{
 }
 Invoke-Install $r
 Assert-Run 'larp: the folder it loads first was kept as it is' 1 "^Warning: larp loads $([regex]::Escape("$r\Games\larp\mods")) first, where ViceHook\.dll was kept as it is: ViceMenu\.asi in $([regex]::Escape("$r\Games\larp\bin\mods")) can't run on it\.$"
+}
 
+if ($Part -eq 'loader') {
 # An install larp already runs is updated where it is: a new copy in a folder larp loads earlier would run instead
 $r = New-Tree @{ 'Games\larp\bin\larp.exe' = $dummy; 'Games\larp\mods\readme.txt' = $dummy; 'Games\larp\bin\mods\ViceMenu.ini' = $dummy }
 Invoke-Install $r
@@ -362,35 +437,16 @@ Copy-Item -LiteralPath $ours -Destination "$bin\xinput1_4.dll"
 $r = New-Tree
 try { Invoke-Install $r } finally { Remove-Item -LiteralPath "$bin\xinput1_4.dll" }
 Assert-Run 'xinput1_4.dll in bin\: not copied into mods' 0 '^  ViceHook\.dll +added$' (-not (Test-Path "$r\$mods\xinput1_4.dll"))
+}
 
-
+if ($Part -eq 'packages') {
 # Mod packages (docs/PACKAGE.md): vicemod.json with asi/, scripts/<id>/ and data/. vicerpf is a stand-in that logs
 # what it was asked and exits with FAKE_VICERPF_EXIT; the game folder holds a stand-in game_scarlett_master.exe.
-Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-function New-Zip([string]$path, [hashtable]$entries) {  # entry name -> text; names with / as the zip spec has them
-    $z = [IO.Compression.ZipFile]::Open($path, 'Create')
-    try {
-        foreach ($k in $entries.Keys) {
-            $w = New-Object IO.StreamWriter($z.CreateEntry($k).Open())
-            try { $w.Write($entries[$k]) } finally { $w.Dispose() }
-        }
-    } finally { $z.Dispose() }
-    $path
-}
-$fake = "$t\vicerpf\vicerpf.cmd"
-New-Item -ItemType Directory -Force -Path (Split-Path $fake) | Out-Null
-[IO.File]::WriteAllText($fake, "@echo off`r`necho %* >> `"%~dp0calls.txt`"`r`necho vicerpf stand-in: %1 %2`r`nexit /b %FAKE_VICERPF_EXIT%`r`n")
-[IO.File]::WriteAllText("$t\vicerpf\vicerpf_mods.dll", 'the loader stand-in')
-$game = "$t\game"
-New-Item -ItemType Directory -Force -Path $game | Out-Null
-[IO.File]::WriteAllText("$game\game_scarlett_master.exe", 'the game stand-in')
 $manifest = '{"id": "demo", "name": "Demo package", "version": "1.0.0", "author": "test", "game_build": "1.0.2.1"}'
 $full = New-Zip "$t\demo.zip" @{
     'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin'; 'scripts/demo/main.lua' = 'vh.log("demo")'
     'data/vicerpf-mod.json' = '{"name": "demo-data", "version": "1.0.0"}'; 'data/common.rpf/data/version.txt' = 'changed'
 }
-$pkg = @('-Vicerpf', $fake, '-GameDir', $game, '-NoPrompt', '-GameProcess', 'no-such-game')
-$env:FAKE_VICERPF_EXIT = '0'
 
 $r = New-Tree
 Invoke-Install $r (@('-Mod', $full, '-MinFreeGB', '0') + $pkg)
@@ -516,7 +572,9 @@ $asiOnly = New-Zip "$t\asi-only.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.as
 Invoke-Install $r (@('-Mod', $asiOnly) + $pkg)
 Assert-Run "a package's .asi turned off in VODKA's launcher stays off" 0 "^  Demo\.asi +kept off \(turned off in VODKA's launcher\)$" `
     (-not (Test-Path "$r\$mods\Demo.asi"))
+}
 
+if ($Part -eq 'others') {
 # D7: other launchers' packages. Keystone's mod.json and VISE's mods.json put their plugin in; what ViceHook can't run
 # (a Luau mod, a Keystone script or framework, files beside the plugin) is refused with why.
 $ks = '{"spec": 1, "id": "someone.horn", "name": "Horn", "version": "1.0.0", "kind": "plugin", "framework": {"id": "vicehook"}, "entry": "plugins/Horn.asi", "builds": ["*"]}'
@@ -608,7 +666,9 @@ Assert-Run "Nerr's .vmod (no VISE vmod.json): refused" 1 "is a \.vmod that isn't
 [IO.File]::WriteAllText("$t\nerr2.vmod", 'not a zip at all')
 Invoke-Install $r (@('-Mod', "$t\nerr2.vmod") + $pkg)
 Assert-Run "Nerr's .vmod that isn't a zip: refused" 1 "is a \.vmod that isn't VISE's"
+}
 
+if ($Part -eq 'records') {
 # G1: what an install placed is recorded; -Doctor, -Toggle, -Uninstall read it; a failed step puts the others back;
 # -Update checks the download's SHA-256 first.
 $rec = "$mods\ViceHook-installed.json"
@@ -722,35 +782,12 @@ Assert-Run 'other projects beside it: -Uninstall removes only ViceHook' 0 '^  Vi
 
 # Two Lua mods in one run, as install.bat hands them over (-File: a.zip,b.zip is one string)
 $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
-$one = New-Zip "$t\one.zip" @{ 'scripts/one/main.lua' = 'vh.log("one")' }
-$two = New-Zip "$t\two.zip" @{ 'scripts/two/main.lua' = 'vh.log("two")' }
 Invoke-Install $r @('-Mod', "$one,$two", '-NoPrompt', '-GameProcess', 'no-such-game')
 Assert-Run 'two Lua mods in one run (-Mod a.zip,b.zip through install.bat): both installed' 0 '.' `
     ((Test-Path "$r\$mods\scripts\one\main.lua") -and (Test-Path "$r\$mods\scripts\two\main.lua"))
-
-# B74: zips dropped on install.bat. The real install.bat, started the way Explorer starts it (cmd /c, a path quoted only
-# when it has a space), with an install.ps1 beside it that hands everything to the real one inside the tree.
-$run = '-NoPrompt', '-GameProcess', 'no-such-game'
-$dropDir = "$t\drop here"
-New-Item -ItemType Directory -Force -Path $dropDir | Out-Null
-Copy-Item -LiteralPath "$repo\installer\install.bat" -Destination $dropDir
-function Invoke-Drop([string]$r, [string[]]$paths) {
-    $q = { "'" + $args[0].Replace("'", "''") + "'" }
-    [IO.File]::WriteAllText("$dropDir\install.ps1", "& $(& $q "$repo\installer\install.ps1") -From $(& $q $bin) -SearchRoot $(& $q "$r\Games") -LocalAppData $(& $q "$r\LocalAppData") " +
-        "-AppData $(& $q "$r\AppData") -DarnerHome $(& $q "$r\none") -LarpModsDir $(& $q "$r\none") -VictoryHome $(& $q "$r\none") $run @args`r`nexit `$LASTEXITCODE`r`n", (New-Object Text.UTF8Encoding $true))
-    $line = @($paths | ForEach-Object { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -join ' '
-    $i = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', "/c `"`"$dropDir\install.bat`" $line`""
-    $i.UseShellExecute = $false; $i.CreateNoWindow = $true
-    $i.RedirectStandardInput = $true; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
-    $p = [Diagnostics.Process]::Start($i)
-    $p.StandardInput.Close()  # pause returns at once
-    $err = $p.StandardError.ReadToEndAsync()
-    $text = $p.StandardOutput.ReadToEnd()
-    $p.WaitForExit()
-    $script:out = @(($text + $err.Result) -split "`r?`n")
-    $script:code = $p.ExitCode
 }
-$none = { -not (Test-Path "$r\$mods\scripts") }  # nothing went in
+
+if ($Part -eq 'drop') {
 $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
 Invoke-Drop $r @($one)
 Assert-Run 'a zip dropped on install.bat: installed' 0 '.' (Test-Path "$r\$mods\scripts\one\main.lua")
@@ -766,7 +803,9 @@ $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
 Invoke-Drop $r @("$t\a&b.zip", $one, "$t\two mods.zip")
 Assert-Run 'three zips dropped at once, one with an &: all installed' 0 '.' `
     ((Test-Path "$r\$mods\scripts\drop5\main.lua") -and (Test-Path "$r\$mods\scripts\one\main.lua") -and (Test-Path "$r\$mods\scripts\drop1\main.lua"))
+}
 
+if ($Part -eq 'dropbad') {
 # A bad one says what is wrong and what to do, and nothing goes in
 [IO.File]::WriteAllText("$t\page.zip", '<html>not found</html>')
 [IO.File]::WriteAllText("$t\mod.rar", 'Rar!')
@@ -806,7 +845,9 @@ $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardInput
 $p = [Diagnostics.Process]::Start($i); $p.StandardInput.Close()
 $script:out = @($p.StandardOutput.ReadToEnd() -split "`r?`n"); $p.WaitForExit(); $script:code = $p.ExitCode
 Assert-Run 'install.bat run from inside the zip: says to unzip it first' 1 '^install\.ps1 is not beside install\.bat\. Unzip the whole ViceHook zip'
+}
 
+if ($Part -eq 'kerosene') {
 # K3: Kerosene, the default menu. Fake releases as GitHub's API gives them (here as files): the larp and
 # victory-darner zips with Ashton's ViceHook.dll, loader and SDL3 beside Kerosene's files, and a SHA256SUMS file.
 function New-KeroRelease([string]$name, [hashtable]$extra = @{}, [string]$zipName = 'Kerosene-9.9.9-victory-darner.zip', [switch]$BadHash) {
@@ -859,7 +900,9 @@ Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
 Assert-Run 'Kerosene: an update of a folder with Kerosene keeps Kerosene' 0 '^  Kerosene +v9\.9\.9, already this version$' (& $kOnly $r)
 Invoke-Install $r @('-Menu', 'ViceMenu')
 Assert-Run 'Kerosene: -Menu ViceMenu turns ViceMenu back on' 0 '^  ViceMenu\.asi +turned on$' ((Test-Path "$r\$vm") -and -not (Test-Path "$r\$vm.off"))
+}
 
+if ($Part -eq 'modlist') {
 # The mod list (-ListMods, -FromList): a made-up list on this PC naming zips beside it. A Lua mod zip goes in as -Mod
 # would; a plain .asi zip by its entry's copy rules, recorded so -RemoveMod takes it out. A wrong size or SHA-256, a
 # download that isn't a GitHub release file, a copy rule onto ViceHook.dll and an unknown id change nothing.
@@ -915,6 +958,7 @@ foreach ($c in @(
     $r = New-Tree
     Invoke-Install $r (@('-FromList', $c.id) + $lst)
     Assert-Run "mod list: $($c.what) is refused, nothing changed" 1 $c.pat (-not (Test-Path "$r\$mods\ViceHook-mods") -and -not (Test-Path "$r\$vh"))
+}
 }
 
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
