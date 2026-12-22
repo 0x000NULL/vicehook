@@ -22,7 +22,7 @@
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
-// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "crash" vh-crash.asi crashing the game for its crash report,
+// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and from Lua, "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
 // doesn't wait for 20 s and the game runs on (B50), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
@@ -1345,6 +1345,7 @@ void selftestShopKeep();
 void selftestWheel();
 void selftestWheelKeep();
 void selftestWheelReload();
+void selftestBlackboard();
 void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
@@ -2037,7 +2038,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -3605,6 +3606,52 @@ void selftestShopReload() {
 }
 
 static void gearLuaCheck(const char* what, const char* start, const char* ready, int want);
+// ---- part "blackboard": the ped's blackboard, a named value store, through the game's own natives. A script's values are
+// kept apart from the game's: the setters and the GET_..._SCRIPT_ getters mark the name, the _GET_PED_BLACKBOARD_ ones don't.
+void selftestBlackboard() {
+    char d[600];
+    const Ped p = me();
+    const Hash b = joaat("vhtest_bb_bool"), f = joaat("vhtest_bb_float"), i = joaat("vhtest_bb_int"), h = joaat("vhtest_bb_hash");
+    const Hash value = joaat("vhtest_bb_value");
+    PED::_SET_PED_BLACKBOARD_BOOL(p, b, TRUE, -1);
+    PED::_SET_PED_BLACKBOARD_FLOAT(p, f, 1.5f, -1);
+    PED::_SET_PED_BLACKBOARD_INT(p, i, 12345, -1);
+    PED::_SET_PED_BLACKBOARD_HASH(p, h, value, -1);
+    WAIT(100);
+    const BOOL gb = PED::GET_PED_BLACKBOARD_SCRIPT_BOOL(p, b);
+    const float gf = PED::GET_PED_BLACKBOARD_SCRIPT_FLOAT(p, f);
+    const int gi = PED::GET_PED_BLACKBOARD_SCRIPT_INT(p, i), gh = PED::GET_PED_BLACKBOARD_SCRIPT_INT(p, h);
+    snprintf(d, sizeof(d), "bool %d, float %.2f, int %d, hash 0x%08X (set 0x%08X)", gb, gf, gi, static_cast<unsigned>(gh), static_cast<unsigned>(value));
+    check("blackboard: a bool, float and int set on the player read back through the SCRIPT getters", gb && gf == 1.5f && gi == 12345, d);
+    check("blackboard: a hash reads back through GET_PED_BLACKBOARD_SCRIPT_INT", static_cast<Hash>(gh) == value, d);
+    const BOOL ob = PED::_GET_PED_BLACKBOARD_BOOL(p, b);
+    const float of = PED::_GET_PED_BLACKBOARD_FLOAT(p, f);
+    const Hash oh = PED::_GET_PED_BLACKBOARD_HASH(p, h);
+    snprintf(d, sizeof(d), "bool %d, float %.2f, hash 0x%08X", ob, of, static_cast<unsigned>(oh));
+    check("blackboard: the _GET_PED_BLACKBOARD_ getters don't see a script's values", !ob && of == 0.0f && oh == 0, d);
+    PED::_REMOVE_PED_BLACKBOARD_BOOL(p, b);
+    PED::_REMOVE_PED_BLACKBOARD_FLOAT(p, f);
+    PED::_REMOVE_PED_BLACKBOARD_INT(p, i);
+    PED::_REMOVE_PED_BLACKBOARD_HASH(p, h);
+    WAIT(100);
+    const BOOL rb = PED::GET_PED_BLACKBOARD_SCRIPT_BOOL(p, b);
+    const float rf = PED::GET_PED_BLACKBOARD_SCRIPT_FLOAT(p, f);
+    const int ri = PED::GET_PED_BLACKBOARD_SCRIPT_INT(p, i), rh = PED::GET_PED_BLACKBOARD_SCRIPT_INT(p, h);
+    snprintf(d, sizeof(d), "bool %d, float %.2f, int %d, hash 0x%08X", rb, rf, ri, static_cast<unsigned>(rh));
+    check("blackboard: removed values are gone", !rb && rf == 0.0f && ri == 0 && rh == 0, d);
+    // the setters' last argument: the scripts pass -1 nearly always, else 1, 900, 1000 or 60000
+    PED::_SET_PED_BLACKBOARD_BOOL(p, b, TRUE, 1000);
+    const ULONGLONG t0 = GetTickCount64();
+    const BOOL at = PED::GET_PED_BLACKBOARD_SCRIPT_BOOL(p, b);
+    while (PED::GET_PED_BLACKBOARD_SCRIPT_BOOL(p, b) && GetTickCount64() < t0 + 45000) WAIT(0);
+    const unsigned gone = static_cast<unsigned>(GetTickCount64() - t0);
+    snprintf(d, sizeof(d), "set with 1000: read %d at once, gone after %u ms", at, gone);
+    stInfo("blackboard: the setters' last argument", d);
+    check("blackboard: a value set with 1000 is there at once and then expires", at && gone < 45000, d);
+    PED::_REMOVE_PED_BLACKBOARD_BOOL(p, b);
+    gearLuaCheck("the ped blackboard", "vhfields.blackboard", "vhfields.bbready", 1);
+}
+
 // ---- parts "wheel", "wheelkeep" and "wheelreload": W26, a plugin's item in the weapon wheel, with the bat (item
 // 0x29E48687, which a give puts in the wheel parent's slot 0x1D2757A5). The save must not have a bat. "wheel" adds it,
 // takes it away with the game's own native as the session start does and waits for ViceHook to give it again, then

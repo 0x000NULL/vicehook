@@ -545,6 +545,18 @@ vh.on("vhfields.wheel", function()
   vh.emit("vhfields.wready", "")
 end)
 
+-- The ped's blackboard, for the blackboard part: the same round trip from Lua.
+vh.on("vhfields.blackboard", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local key = vh.joaat("vhtest_bb_lua")
+  vh.native("PED::_SET_PED_BLACKBOARD_FLOAT", me, key, 2.5, -1)
+  local got = vh.native("PED::GET_PED_BLACKBOARD_SCRIPT_FLOAT", me, key)
+  vh.native("PED::_REMOVE_PED_BLACKBOARD_FLOAT", me, key)
+  local after = vh.native("PED::GET_PED_BLACKBOARD_SCRIPT_FLOAT", me, key)
+  report("blackboard lua: a float set from Lua reads back and is removed", got == 2.5 and after == 0, string.format("got %s, after %s", tostring(got), tostring(after)))
+  vh.emit("vhfields.bbready", "")
+end)
+
 -- B12: a row of the mod's own on a Settings tab, for the settingstab part. "vhfields.setrow" adds a tab and a row; the ids go back
 -- on "vhfields.setrow.ready" (tab, a tab, row, a tab, why). Each pick of the row says the row's id and the picks so far on
 -- "vhfields.setrow.picked", from the mod's tick.
