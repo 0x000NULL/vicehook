@@ -651,6 +651,19 @@ void hookIniTests() {
     start("[keys]\r\nconsole_key=banana\r\nreload_key=`\r\n");
     expect(getHookKey(VH_KEY_CONSOLE) == VK_OEM_3 && getHookKey(VH_KEY_RELOAD) == 0 && !g_perfLog,
            "ViceHook.ini: a key it doesn't know keeps the default, and a key both name stays the console's");
+    // The log names the key that is really kept: ² on a French keyboard, not `
+    auto logged = [](const std::string& line) {
+        std::lock_guard<std::mutex> lock(g_logLock);
+        return std::any_of(g_logHistory.begin(), g_logHistory.end(), [&line](const auto& l) { return l.second == line; });
+    };
+    g_consoleKeyAuto = true, g_hookKeys[VH_KEY_RELOAD] = VK_INSERT;
+    consoleKeyFollow(VK_OEM_7, 0xB2);
+    if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fputs("[keys]\r\nconsole_key=plum\r\nreload_key=pear\r\n", f), fclose(f);
+    loadHookKeys();
+    expect(getHookKey(VH_KEY_CONSOLE) == VK_OEM_7 && logged("ViceHook.ini: console_key = plum is not a key ViceHook knows; keeping \xC2\xB2") &&
+               logged("ViceHook.ini: reload_key = pear is not a key ViceHook knows; keeping Insert"),
+           "ViceHook.ini: the log names the key kept in place of a bad one, the keyboard's own for the console");
+    g_consoleKeyChar = 0;
     start("\xEF\xBB\xBF; ViceHook.ini\r\n[keys]\r\nreload_key=F7\r\n");
     expect(getHookKey(VH_KEY_RELOAD) == VK_F7,
            "ViceHook.ini: saved with a UTF-8 BOM, its keys are read when a comment line comes first");
@@ -739,12 +752,59 @@ void consoleKeyTests() {
     const std::string typed = consoleInput(), want = n > 0 ? std::string(a) + sign : "";
     printf("  typed: %s\n", typed.c_str());
     if (consoleOpen()) press(VK_BACK), press(VK_BACK), press(VK_OEM_5);
+    // The key's name isn't enough: VK_OEM_3 is ; on a Czech keyboard and ' on a Brazilian one
+    consoleKeyFollow(VK_OEM_3, L';');
+    const bool named = hookKeyText(VH_KEY_CONSOLE) == ";";
+    keyToText(VK_OEM_3, sign, sizeof(sign));
+    press(VK_OEM_3);
+    const std::string emptyHelp = consoleKeysHelp();
+    press('A'), press(VK_OEM_3);
+    const std::string czech = consoleInput(), textHelp = consoleKeysHelp();
+    if (consoleOpen()) press(VK_BACK), press(VK_BACK), press(VK_OEM_3);
+    printf("  typed: %s\n  header, empty line: %s\n  header, with text: %s\n", czech.c_str(), emptyHelp.c_str(), textHelp.c_str());
+    expect(named && czech == std::string(a) + sign && !consoleOpen(), "console key: VK_OEM_3 with another character than ` is named by it and types it too");
+    auto ends = [](const std::string& s, const std::string& end) { return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0; };
+    expect(ends(emptyHelp, "   ; or Esc closes") && ends(textHelp, "scroll   Esc closes"),
+           "console header: names the console's key while it closes, and only Esc once that key types");
     expect(typed == want && !consoleOpen(), "console key: types its own character once the line has text, and closes an empty one");
     consoleKeyFollow(VK_OEM_3, L'`');
     press(VK_OEM_3), press('A'), press(VK_OEM_3);
     const bool usCloses = !consoleOpen();
     press(VK_OEM_3), press(VK_BACK), press(VK_OEM_3);
     expect(usCloses && !consoleOpen(), "console key: ` still closes the console with text on the line");
+
+    // Each layout this PC has loaded, asked live as the window's is, against its own layout file. Only those: loading one
+    // more would change the keyboards of whoever is signed in. A switch while the game runs needs the game.
+    HKL loaded[32];
+    const int count = GetKeyboardLayoutList(32, loaded);
+    int same = 0, looked = 0;
+    for (int i = 0; i < count; i++) {
+        wchar_t id[80], dll[64] = {};
+        DWORD size = sizeof(dll);
+        if (HIWORD(loaded[i]) >> 12 == 0xF) continue;  // a variant's handle holds no layout ID
+        swprintf(id, 80, L"SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts\\%08X", HIWORD(loaded[i]));
+        if (RegGetValueW(HKEY_LOCAL_MACHINE, id, L"Layout File", RRF_RT_REG_SZ, nullptr, dll, &size)) continue;
+        wchar_t ch = 0;
+        const int left = keyLeftOf1(loaded[i], &ch), file = layoutKey(dll, 0x29);
+        g_hookKeys[VH_KEY_CONSOLE] = 0, g_consoleKeyLayout = nullptr;
+        consoleKeyFollow(loaded[i]);
+        const int live = getHookKey(VH_KEY_CONSOLE);
+        const std::string name = hookKeyText(VH_KEY_CONSOLE);
+        consoleKeyFollow(file, ch);  // what a press on that keyboard is
+        printf("  %ls: live 0x%02X, its file 0x%02X, console key %s\n", dll, left, file, name.c_str());
+        looked++, same += left == file && ch && live == getHookKey(VH_KEY_CONSOLE) && name == hookKeyText(VH_KEY_CONSOLE);
+    }
+    if (looked) expect(same == looked, "console key: Windows' live answer for each loaded layout is the key in its layout file");
+    else printf("skip  console key: no loaded layout has a file to check against\n");
+
+    // The console types with the layout its key follows, not with this thread's: one that isn't loaded types nothing
+    g_consoleKeyLayout = GetKeyboardLayout(0);
+    const int here = keyToText('A', a, sizeof(a));
+    g_consoleKeyLayout = reinterpret_cast<HKL>(0x12345678);
+    const int other = keyToText('A', a, sizeof(a));
+    expect(here > 0 && other == 0, "keyToText: types with the layout of the game's window");
+    g_consoleKeyLayout = nullptr;
+    consoleKeyFollow(VK_OEM_3, L'`');
 }
 
 }  // namespace
@@ -1728,6 +1788,11 @@ void keyClaimTests() {
                strstr(text, "Alt+P: duty (lua:patrol)") && strstr(text, "--\n`: the console (ViceHook)\nInsert: reload plugins (ViceHook)\n--\n") &&
                strstr(text, "F10: its menu (larp)\n"),
            "key claims: the page's text has each claim with who else has its keys, ViceHook's keys, then the runners'");
+    consoleKeyFollow(VK_OEM_7, 0xB2);
+    inputClaimsText(text, sizeof(text));
+    expect(strstr(text, "--\n\xC2\xB2: the console (ViceHook)\nInsert: reload") != nullptr,
+           "key claims: the console's key is named as the keyboard prints it, like \xC2\xB2 on a French one");
+    consoleKeyFollow(VK_OEM_3, L'`');
     inputRelease(one);
     expect(inputConflicts(two, with, sizeof(with)) == 0 && inputConflicts(one, with, sizeof(with)) == -1,
            "key claims: a released claim conflicts with nothing and is gone");

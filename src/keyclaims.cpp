@@ -174,7 +174,7 @@ VH_API int inputClaimsText(char* out, int cap) {
     }
     s += "--\n";
     for (int w = 0; w < VH_KEY_COUNT; w++)
-        if (getHookKey(w)) s += comboText({getHookKey(w)}) + ": " + (w == VH_KEY_CONSOLE ? "the console" : "reload plugins") + " (ViceHook)\n";
+        if (getHookKey(w)) s += hookKeyText(w) + ": " + (w == VH_KEY_CONSOLE ? "the console" : "reload plugins") + " (ViceHook)\n";
     const std::vector<std::string> here = runnersHere();
     for (const Known& k : kKnown)
         if (std::find(here.begin(), here.end(), k.who) != here.end())

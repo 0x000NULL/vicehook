@@ -285,7 +285,8 @@ Since next, the key left of 1 is right on every keyboard: `` ` `` on a US one, `
 one. Before, a French or German keyboard had the console on `ù` or `ö`. A `console_key` line works as it did, so
 `` console_key=` `` is still `ù` on a French keyboard. Take the line out to get the key left of 1. A keyboard with a digit
 there, like a Hungarian one, keeps the old key. If that key types a character, like `\` on an Italian keyboard, it types
-it once the console's line has text. `Esc` always closes the console.
+it once the console's line has text. `` ` `` never types there, it always closes the console, and so does `Esc`. A
+hotkey or a plugin that already uses that key stops getting it.
 
 A key can be a name like `` ` ``, `Insert`, `Home`, `Page Up`, `F12`, `Num 5` or `Num *`. It can be a virtual-key
 code like `0x2D`. It can be `none` (or `0`) for no key. It can't be a mouse or pad button.

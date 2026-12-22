@@ -549,13 +549,12 @@ BYTE g_keyWas[256];
 // OptiScaler's overlay is on Insert too, so one press opened it and reloaded every plugin. 0: no key.
 std::atomic<int> g_hookKeys[VH_KEY_COUNT] = {{VK_OEM_3}, {VK_INSERT}};
 const char* const kHookKeyIni[VH_KEY_COUNT] = {"console_key", "reload_key"};
-const int kHookKeyDefault[VH_KEY_COUNT] = {VK_OEM_3, VK_INSERT};
 // B80: with no console_key in ViceHook.ini, the console's key is the one left of 1 on the player's keyboard: ` (VK_OEM_3)
 // on a US one, the superscript 2 (VK_OEM_7) on a French one, ^ (VK_OEM_5) on a German one. A key set there or by setHookKey stays that
 // virtual key on every keyboard.
 std::atomic<bool> g_consoleKeyAuto{true};
 std::atomic<wchar_t> g_consoleKeyChar;  // what the keyboard prints on it, 0 for `
-HKL g_consoleKeyLayout;                 // the layout it was worked out for
+std::atomic<HKL> g_consoleKeyLayout;    // the layout of the game's window, which it was worked out for
 
 struct KeyName { int vk; const char* name; };
 const KeyName kKeyNames[] = {
@@ -605,15 +604,24 @@ bool hookKeyUsable(int vk) {  // 0 (none), or a keyboard key: not a mouse button
 void consoleKeyFollow(int vk, wchar_t ch) {
     if (!g_consoleKeyAuto) return;
     const bool sign = (vk >= VK_OEM_1 && vk <= VK_OEM_3) || (vk >= VK_OEM_4 && vk <= VK_OEM_8) || vk == VK_OEM_102;
-    if (!sign || vk == g_hookKeys[VH_KEY_RELOAD]) vk = VK_OEM_3;
-    g_consoleKeyChar = vk == VK_OEM_3 ? 0 : ch;
+    const bool fallback = !sign || vk == g_hookKeys[VH_KEY_RELOAD];
+    if (fallback) vk = VK_OEM_3;
+    g_consoleKeyChar = vk == VK_OEM_3 && (fallback || ch == L'`') ? 0 : ch;
     g_hookKeys[VH_KEY_CONSOLE] = vk;
 }
+// The key left of 1 (scan code 0x29) on a layout, and what it prints there
+int keyLeftOf1(HKL layout, wchar_t* ch) {
+    const int vk = static_cast<int>(MapVirtualKeyExW(0x29, MAPVK_VSC_TO_VK, layout));
+    *ch = static_cast<wchar_t>(MapVirtualKeyExW(vk, MAPVK_VK_TO_CHAR, layout) & 0x7FFF);  // top bit: a dead key
+    return vk;
+}
 void consoleKeyFollow(HKL layout) {
-    if (!g_consoleKeyAuto || layout == g_consoleKeyLayout) return;
-    g_consoleKeyLayout = layout;
-    const int was = g_hookKeys[VH_KEY_CONSOLE], vk = static_cast<int>(MapVirtualKeyExW(0x29, MAPVK_VSC_TO_VK, layout));
-    consoleKeyFollow(vk, static_cast<wchar_t>(MapVirtualKeyExW(vk, MAPVK_VK_TO_CHAR, layout) & 0x7FFF));  // top bit: a dead key
+    if (layout == g_consoleKeyLayout) return;
+    g_consoleKeyLayout = layout;  // keyToText types with it, whatever the console's key is
+    if (!g_consoleKeyAuto) return;
+    wchar_t ch = 0;
+    const int was = g_hookKeys[VH_KEY_CONSOLE], vk = keyLeftOf1(layout, &ch);
+    consoleKeyFollow(vk, ch);
     if (g_hookKeys[VH_KEY_CONSOLE] != was) vhLog("console key: %s, the key left of 1 on this keyboard", hookKeyText(VH_KEY_CONSOLE).c_str());
 }
 std::wstring hookIniPath() { return g_dir + L"\\ViceHook.ini"; }
@@ -676,6 +684,7 @@ void loadHookKeys() {
             vhLog("ViceHook.ini starts with a UTF-8 BOM, which hides its first section: save it without one");
         fclose(f);
     }
+    std::string bad[VH_KEY_COUNT];
     for (int i = 0; i < VH_KEY_COUNT; ++i) {
         wchar_t w[64] = {};
         std::wstring key(kHookKeyIni[i], kHookKeyIni[i] + strlen(kHookKeyIni[i]));
@@ -685,14 +694,16 @@ void loadHookKeys() {
         WideCharToMultiByte(CP_UTF8, 0, w, -1, a, sizeof(a), nullptr, nullptr);
         const int vk = keyFromText(a);
         if (vk < 0 || !hookKeyUsable(vk)) {
-            vhLog("ViceHook.ini: %s = %s is not a key ViceHook knows; keeping %s", kHookKeyIni[i], a,
-                  keyText(kHookKeyDefault[i]).c_str());
+            bad[i] = a[0] ? a : "?";
             continue;
         }
         g_hookKeys[i] = vk;
         if (i == VH_KEY_CONSOLE) g_consoleKeyAuto = false;
     }
     consoleKeyFollow(GetKeyboardLayout(0));
+    for (int i = 0; i < VH_KEY_COUNT; ++i)  // now that the keyboard has had its say
+        if (!bad[i].empty())
+            vhLog("ViceHook.ini: %s = %s is not a key ViceHook knows; keeping %s", kHookKeyIni[i], bad[i].c_str(), hookKeyText(i).c_str());
     if (g_hookKeys[0] && g_hookKeys[0] == g_hookKeys[1]) {
         vhLog("ViceHook.ini: console_key and reload_key are both %s: the console keeps it, reload_key is none",
               keyText(g_hookKeys[0]).c_str());
@@ -772,10 +783,7 @@ void pollKeyboard() {
         // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins (ViceHook.ini or
         // setHookKey can move either, or take it away). Their presses and releases don't reach plugins.
         if (vk == g_hookKeys[VH_KEY_CONSOLE]) {
-            // An Italian keyboard has \ on the key left of 1: it types once the console's line has text.
-            char typed[32];
-            const bool types = down && g_consoleKeyAuto && vk != VK_OEM_3 && !consoleInput().empty() && keyToText(vk, typed, sizeof(typed)) > 0;
-            if (down) types ? consoleKey(vk) : consoleToggle();
+            if (down) consoleKeyTypes() ? consoleKey(vk) : consoleToggle();
             continue;
         }
         if (vk == g_hookKeys[VH_KEY_RELOAD]) { if (down) requestReload(); continue; }
@@ -1921,6 +1929,18 @@ VH_API void requestPluginReload() {
 // The game in front, or in plain view behind another program (nothing of it over the game's picture): pad buttons reach
 // keyboard handlers then, keyboard keys only with the game in front (overlay.cpp works it out).
 VH_API BOOL gameInView() { return overlayGameInView() ? TRUE : FALSE; }
+
+HKL keyboardLayout() {
+    const HKL layout = g_consoleKeyLayout;
+    return layout ? layout : GetKeyboardLayout(0);
+}
+
+// An Italian keyboard has \ on the key left of 1: it types once the console's line has text. A ` on VK_OEM_3 never does.
+bool consoleKeyTypes() {
+    const int vk = g_hookKeys[VH_KEY_CONSOLE];
+    char typed[32];
+    return g_consoleKeyAuto && (vk != VK_OEM_3 || g_consoleKeyChar) && !consoleInput().empty() && keyToText(vk, typed, sizeof(typed)) > 0;
+}
 
 std::string hookKeyText(int which) {
     const wchar_t ch = which == VH_KEY_CONSOLE && g_consoleKeyAuto ? g_consoleKeyChar.load() : 0;

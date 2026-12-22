@@ -262,7 +262,9 @@ VH_API int keyToText(DWORD vk, char* out, int cap) {
         if (keyDownRaw(k)) state[k] = 0x80;
     wchar_t w[8];
     // Flag 4: leave the keyboard's dead-key state alone (Windows 10 1607+).
-    int n = ToUnicode(vk, MapVirtualKeyW(vk, MAPVK_VK_TO_VSC), state, w, 8, 4);
+    // The window's layout, not this thread's: the console's key follows that one too.
+    const HKL layout = keyboardLayout();
+    int n = ToUnicodeEx(vk, MapVirtualKeyExW(vk, MAPVK_VK_TO_VSC, layout), state, w, 8, 4, layout);
     if (n <= 0) return 0;
     char b[32];
     int m = WideCharToMultiByte(CP_UTF8, 0, w, n, b, sizeof(b) - 1, nullptr, nullptr);
@@ -1185,9 +1187,7 @@ void draw() {
     drawRect(0, 0, 1, kH, 0x0B0E14F0);
     drawRect(0, kH, 1, 0.003f, kAccent);
     drawText("VICEHOOK CONSOLE", 0.01f, 0.008f, 0.016f, kAccent, 0);
-    const std::string keys = "help lists the commands   Tab completes   Up/Down history   PgUp/PgDn scroll   " +
-                             hookKeyText(VH_KEY_CONSOLE) + " or Esc closes";
-    drawText(keys.c_str(), 0.99f, 0.008f, 0.014f, kDim, 2);
+    drawText(consoleKeysHelp().c_str(), 0.99f, 0.008f, 0.014f, kDim, 2);
     int rows = static_cast<int>((kH - 0.085f) / kLine);
     int last = static_cast<int>(g_lines.size()) - g_scroll;
     int first = std::max(0, last - rows);
@@ -1286,6 +1286,10 @@ void consoleMain() {
 
 void consoleStart() { scriptRegister(reinterpret_cast<HMODULE>(&__ImageBase), consoleMain); }
 bool consoleOpen() { return g_open; }
+std::string consoleKeysHelp() {
+    return "help lists the commands   Tab completes   Up/Down history   PgUp/PgDn scroll   " +
+           (consoleKeyTypes() ? "" : hookKeyText(VH_KEY_CONSOLE) + " or ") + "Esc closes";
+}
 std::string consoleInput() { return g_open ? g_input : std::string(); }
 void consoleToggle() {
     g_open = !g_open;

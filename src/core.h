@@ -115,6 +115,8 @@ void pluginFaultLater(HMODULE module);  // the same from any thread: counted at 
 void pluginFaultsDrain();            // counts them (the tick)
 void pluginTime(HMODULE module, double ms);  // time spent in a plugin's code this tick
 std::string pluginTimesText();       // the console's perf: each plugin's time per frame
+HKL keyboardLayout();     // the layout of the game's window, as last seen with it in front
+bool consoleKeyTypes();   // the console's own key would type now, not close it
 std::string hookKeyText(int which);  // ViceHook's VH_KEY_* key by name: "`", "Insert", "0", "none"
 extern thread_local bool t_ours;   // set while ViceHook or a plugin is the caller: the tracer skips those calls
 int cellsOf(const char* type);     // cells a parameter or return type takes
@@ -215,6 +217,7 @@ void consoleStart();
 bool consoleOpen();
 void consoleToggle();
 void consoleKey(int vk);   // a key went down while the console is open
+std::string consoleKeysHelp();  // the header's line of keys
 std::string consoleInput();  // the line being typed; empty while the console is closed
 void consolePrint(const std::string& line);
 // Runs LINE as if typed into the console (script thread): the lines it printed, each with true for an error.
