@@ -2445,6 +2445,30 @@ int exportsGet(lua_State* L) {
         if (e.first == name) return lua_rawgeti(L, LUA_REGISTRYINDEX, e.second), 1;
     return lua_pushnil(L), 1;
 }
+// The part of an export call that happens in the other mod's Lua. It runs in one protected call, copies and all: making the
+// arguments can run out of memory, and reading a result can run its __len. An error outside one would close the game.
+struct ExportCall {
+    int fn, n;               // the function's reference, the number of arguments
+    const std::string* args;
+    std::string rets, why;   // why: a result that can't be passed back
+    int results = 0;
+};
+int runExport(lua_State* O) {
+    ExportCall& c = *static_cast<ExportCall*>(lua_touserdata(O, 1));
+    luaL_checkstack(O, c.n + 4, "too many arguments");
+    lua_rawgeti(O, LUA_REGISTRYINDEX, c.fn);
+    if (!jsonDecode(O, c.args->data(), c.args->size(), &c.why)) return luaL_error(O, "%s", c.why.c_str());
+    for (int i = 1; i <= c.n; i++) lua_geti(O, 3, i);
+    lua_remove(O, 3);
+    lua_call(O, c.n, LUA_MULTRET);
+    c.results = lua_gettop(O) - 1;
+    // An export can return as many values as its own Lua stack holds, so this one is checked before it gets more.
+    luaL_checkstack(O, 3, "too many results");
+    lua_createtable(O, c.results, 0);
+    for (int i = 1; i <= c.results; i++) lua_pushvalue(O, 1 + i), lua_seti(O, -2, i);
+    jsonEncode(O, -1, c.rets, 1, &c.why);
+    return 0;
+}
 int callExport(lua_State* L) {
     const char* folder = lua_tostring(L, lua_upvalueindex(1));
     const char* name = lua_tostring(L, lua_upvalueindex(2));
@@ -2463,36 +2487,26 @@ int callExport(lua_State* L) {
     if (!jsonEncode(L, -1, args, 1, &why)) return luaL_error(L, "%s.%s: an argument can't be passed: %s", folder, name, why.c_str());
     lua_State* O = other->L;
     const int top = lua_gettop(O);
-    if (!lua_checkstack(O, n + 4)) return luaL_error(L, "%s.%s: no stack room", folder, name);
+    if (!lua_checkstack(O, 4)) return luaL_error(L, "%s.%s: no stack room", folder, name);
+    ExportCall call{fn, n, &args};
     lua_pushcfunction(O, traceback);
-    lua_rawgeti(O, LUA_REGISTRYINDEX, fn);
-    jsonDecode(O, args.data(), args.size(), &why);
-    const int listAt = lua_gettop(O);
-    for (int i = 1; i <= n; i++) lua_geti(O, listAt, i);
-    lua_remove(O, listAt);
+    lua_pushcfunction(O, runExport);
+    lua_pushlightuserdata(O, &call);
     const int64_t budget = other->budget;
     other->budget = kBudget;
-    const int st = lua_pcall(O, n, LUA_MULTRET, top + 1);
+    const int st = lua_pcall(O, 1, 0, top + 1);
     other->budget = budget;
     if (st != LUA_OK) {
         std::string msg = lua_tostring(O, -1) ? lua_tostring(O, -1) : "error";
         lua_settop(O, top);
         return luaL_error(L, "%s.%s failed: %s", folder, name, msg.substr(0, msg.find('\n')).c_str());
     }
-    const int results = lua_gettop(O) - (top + 1);
-    // An export can return as many values as its Lua stack holds, so both stacks are checked before they get more.
-    if (!lua_checkstack(O, 3)) {
-        lua_settop(O, top);
-        return luaL_error(L, "%s.%s: too many results (%d)", folder, name, results);
-    }
-    lua_createtable(O, results, 0);
-    for (int i = 1; i <= results; i++) lua_pushvalue(O, top + 1 + i), lua_seti(O, -2, i);
-    std::string rets;
-    const bool ok = jsonEncode(O, -1, rets, 1, &why);
     lua_settop(O, top);
-    if (!ok) return luaL_error(L, "%s.%s: a result can't be passed back: %s", folder, name, why.c_str());
+    const int results = call.results;
+    if (!call.why.empty()) return luaL_error(L, "%s.%s: a result can't be passed back: %s", folder, name, call.why.c_str());
     if (!lua_checkstack(L, results + 1)) return luaL_error(L, "%s.%s: too many results (%d)", folder, name, results);
-    jsonDecode(L, rets.data(), rets.size(), &why);
+    if (!jsonDecode(L, call.rets.data(), call.rets.size(), &why))
+        return luaL_error(L, "%s.%s: a result can't be read: %s", folder, name, why.c_str());
     const int at = lua_gettop(L);
     for (int i = 1; i <= results; i++) lua_geti(L, at, i);
     return results;

@@ -15,6 +15,7 @@
 #include "../menu/luahost.h"
 #include "../menu/luanatives.h"
 #include "../lua/runner.h"
+#include "lua.h"
 
 namespace {
 
@@ -936,6 +937,84 @@ end)
               got.rfind("too many false ", 0) == 0 && got.find("give.many: too many results (600000)") != std::string::npos, got);
         got = pick(0);
         check("exports: both mods still work after it", got == "many 5000 12502500" && mh.find("give")->on && mh.find("take")->on, got);
+    }
+    // What an export gets is made in its own mod's Lua, and what it gives back is read there. An error in either is the
+    // caller's error: no other mod's Lua is running there, so nothing else would catch it and the game would close.
+    std::wstring errDir = g_root + L"\\exporterrors";
+    CreateDirectoryW(errDir.c_str(), nullptr);
+    put(L"exporterrors\\bank\\main.lua", R"(
+local function fails(what) return function() error("no " .. what) end end
+vh.exports.len = function() return setmetatable({1}, {__len = fails("length")}) end
+vh.exports.loop = function() return setmetatable({1}, {__len = function() while true do end end}) end
+vh.exports.half = function() return setmetatable({1}, {__len = function() return 1.5 end}) end
+vh.exports.deep = function() local t = {} for _ = 1, 50 do t = {t} end return t end
+vh.exports.other = function() return setmetatable({1, 2}, {__pairs = fails("pairs"), __index = fails("index")}) end
+)");
+    put(L"exporterrors\\full\\main.lua", R"(
+hold = {("x"):rep(20 << 20), ("y"):rep(18 << 20)}  -- 38 MB of the 64 MB a mod has
+vh.exports.take = function(s) return #s end
+vh.exports.many = function() return table.unpack({}, 1, 900000) end
+)");
+    put(L"exporterrors\\shop\\main.lua", R"(
+local bank, full, page = vh.import("bank"), vh.import("full"), vh.page("Shop")
+local function item(name, fn) page:action(name, function() vh.notify(name .. " " .. tostring(select(2, pcall(fn)))) end) end
+item("len", function() return bank.len() end)
+item("loop", function() return bank.loop() end)
+item("half", function() return bank.half() end)
+item("other", function() return #bank.other() end)
+item("many", function() return full.many() end)
+item("big", function() local s = ("x"):rep(20 << 20); s = s .. s; return full.take(s) end)
+item("small", function() return full.take("abc") end)
+-- With nearly all of its 1,000,000 stack slots in use, a mod has room for the call but not always for the answer.
+local pad = {}
+for i = 1, 1000 do pad[i] = "pad" end
+local function tight(...)
+  local fine, unread, wrong = 0, 0, 0
+  for n = 850, 1000 do
+    local ok, a = pcall(function() return (bank.deep(table.unpack(pad, 1, n))) end)
+    if ok and type(a) == "table" then fine = fine + 1 elseif ok then wrong = wrong + 1
+    elseif tostring(a):find("bank.deep: a result can't be read", 1, true) then unread = unread + 1 end
+  end
+  return fine > 0 and unread > 0 and wrong == 0 and "good" or fine .. " fine " .. unread .. " unread " .. wrong .. " wrong"
+end
+item("tight", function() return tight(table.unpack({}, 1, 999000)) end)
+)");
+    {
+        FakeGame eg;
+        lh::Host eh(eg);
+        eh.loadAll(errDir);
+        // The answer of one call. Both mods have to stay on, and the other mod's stack has to be as it was.
+        auto pick = [&](size_t item) {
+            auto tops = [&] { return std::make_pair(lua_gettop(eh.find("bank")->L), lua_gettop(eh.find("full")->L)); };
+            const auto before = tops();
+            eg.notes.clear();
+            eh.select(eh.generation(), 2, 0, item);
+            std::string got = eg.notes.empty() ? "no notes" : eg.notes.back();
+            if (tops() != before) got += " (stack not as it was)";
+            for (const char* mod : {"bank", "full", "shop"})
+                if (!eh.find(mod)->on) got += std::string(" (off: ") + mod + ")";
+            return got;
+        };
+        auto isError = [&](const std::string& got, const char* name, const char* why) {
+            return got.find(name) != std::string::npos && got.find(why) != std::string::npos && got.find(" (stack") == std::string::npos &&
+                   got.find(" (off") == std::string::npos;
+        };
+        std::string got = pick(0);
+        check("exports: a result whose __len fails is an error naming the export", isError(got, "bank.len", "no length"), got);
+        got = pick(1);
+        check("exports: a result whose __len never ends is stopped", isError(got, "bank.loop", "ran too long"), got);
+        got = pick(2);
+        check("exports: a result whose __len is no whole number is an error", isError(got, "bank.half", "not an integer"), got);
+        got = pick(3);
+        check("exports: __pairs and __index of a result are not used", got == "other 2", got);
+        got = pick(7);
+        check("exports: results there is no room to read are an error, never other values", got == "tight good", got);
+        got = pick(4);
+        check("exports: more results than the other mod has memory to copy are an error", isError(got, "full.many", "not enough memory"), got);
+        got = pick(5);
+        check("exports: an argument the other mod has no memory for is an error", isError(got, "full.take", "not enough memory"), got);
+        got = pick(6);
+        check("exports: the full mod still takes a call that fits", got == "small 3", got);
     }
     {   // examples/exports, the real files, in a copy (the bank writes store.json)
         std::wstring ex = g_root + L"\\examples";
