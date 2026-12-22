@@ -143,6 +143,8 @@ A word in the file runs only part of it:
 - `draw`: the drawing calls added in 0.11.0, each drawn for 2 s
 - `hud`: the game's objective line, hints, subtitles, notices and prompts from plugins
 - `helpers`: money, giving an item, time-cycle modifiers, outfits and `worldGetAll`
+- `bankout`: money out of BuckMe checking (`moneyAdd` with a negative amount). It needs a copied save in a test home, and
+  `vh-bankout.txt` beside the plugin with `home=` (that home) and `save=` (the original of the copy, which must not change)
 - `frame`: drawing in the game's own frame (`ViceHook.ini` `[overlay]` `in_frame` on or off)
 - `lock`: a native that faults while it holds the natives' lock
 - `playerfree`: `gameState` in the load, free play, the phone, the pause menu and the map (needs the run script)

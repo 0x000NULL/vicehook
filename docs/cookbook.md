@@ -1353,3 +1353,61 @@ end
 ```
 
 To find one by name, use `vh.find_weapon("Pistol")`. The names follow the game's language, so a mod for everyone is safer with the hash.
+
+## 73. Take money out of the bank
+
+$500 from BuckMe checking to the wallet. The bank's balance changes a moment after the call, so the mod waits for it before it
+pays the wallet. Checking always keeps $1. The wallet holds $20,000 at most. A pay-in over that stops there and still returns
+true, so the mod looks for room before the take-out and again before it pays. If the bank never answers, the button stays off
+until the mod is reloaded, so the money isn't taken twice. The $500 is lost if the bank answers after more than 3 seconds, or
+if you reload the mod between the two payments. Since next.
+
+```lua
+local busy = false
+
+local function room()
+  local w = vh.money("wallet")
+  return w and w <= 19500
+end
+
+vh.page("Bank"):action("Take out $500", function()
+  if busy then return vh.notify("The last one isn't done yet") end
+  if not room() then return vh.notify("The wallet has no room for $500, or can't be read now") end
+  local before = vh.money("checking")
+  if not before then return vh.notify("Checking can't be read now") end
+  local ok, why = vh.money_add("checking", -500)
+  if not ok then return vh.notify("Not now: " .. why) end
+  busy = true
+  vh.after(0, function()
+    for _ = 1, 30 do  -- up to 3 seconds
+      local now = vh.money("checking")
+      if now and now <= before - 500 then
+        if room() and vh.money_add("wallet", 500) then
+          vh.notify("$500 taken out, $" .. now .. " left")
+        else
+          local back, reason = vh.money_add("checking", 500)  -- the wallet can't take it, so it goes back
+          if back then
+            vh.notify("The wallet can't take $500, so it goes back to checking")
+          else
+            vh.log("Bank: the $500 didn't go back to checking: " .. tostring(reason))
+            vh.notify("The $500 is lost: neither the wallet nor checking took it")
+          end
+        end
+        busy = false
+        return
+      end
+      vh.wait(100)
+    end
+    vh.notify("The bank hasn't answered. ViceHook.log says how it ended.")  -- don't send it again: it can still arrive
+  end)
+end)
+```
+
+From a C++ plugin, in your script's tick:
+
+```cpp
+const int64_t before = moneyGet(VH_MONEY_CHECKING);
+if (moneyAdd(VH_MONEY_CHECKING, -500)) {
+    for (int i = 0; i < 30 && moneyGet(VH_MONEY_CHECKING) != before - 500; i++) WAIT(100);
+}
+```

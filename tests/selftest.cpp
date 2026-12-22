@@ -633,6 +633,18 @@ void wheelRemoveTests() {
     expect(!blip && miss == 0, "wheel items: an item out of the wheel for a moment isn't given again");
     const bool early = wheelRegiveDue(miss, false, 20000) || wheelRegiveDue(miss, false, 22999);
     expect(!early && wheelRegiveDue(miss, false, 23000), "wheel items: an item gone for 3 s in a row is given again");
+    // B89: what a take-out from checking may be, and how a bank transaction ended
+    expect(bankTakeWhy(1, 2300, 2299).empty() && bankTakeWhy(1, 2, 1).empty() && !bankTakeWhy(1, 2300, 2300).empty() && !bankTakeWhy(1, 2300, 2301).empty() &&
+               !bankTakeWhy(1, 1, 1).empty(),
+           "bank: a take-out leaves $1 in checking");
+    expect(!bankTakeWhy(1, 2300, 0).empty() && !bankTakeWhy(1, 2300, -5).empty() && !bankTakeWhy(0, 0, 1).empty() && !bankTakeWhy(2, 90000, 5).empty() &&
+               !bankTakeWhy(8, 90000, 5).empty(),
+           "bank: no take-out of nothing, from an account that isn't open, or from more than one cash stack");
+    expect(bankStep(5, 2300, -100, 2200, 90) == BANK_DONE && bankStep(6, 2300, -100, 2300, 90) == BANK_FAILED && bankStep(0, 2300, -100, 2200, 90) == BANK_DONE,
+           "bank: a transaction is over at state 5 or 6, or when the game no longer knows it and the balance fits");
+    expect(bankStep(0, 2300, -100, 2300, 90) == BANK_WAIT && bankStep(4, 2300, -100, 2300, 90) == BANK_WAIT && bankStep(4, 2300, -100, 2200, 90) == BANK_WAIT &&
+               bankStep(0, 2300, -100, 2300, 2000) == BANK_UNSEEN && bankStep(1, 2300, -100, 2300, 9000) == BANK_SLOW,
+           "bank: one still queued stays on its way however long it takes, and one the game doesn't know is given up after 2 s");
     // the choose event: a change of hand to a registered item, not the first look and not ViceHook's own give
     uint32_t hand = 0;
     expect(!wheelChosen(hand, 0x29E48687, true, 9000) && hand == 0x29E48687, "wheel items: the first look at the hand isn't a choice");

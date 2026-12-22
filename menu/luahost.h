@@ -280,6 +280,9 @@ struct Game {
     struct Ammo { uint32_t weapon; int magazineSize, rounds, total; };
     virtual int pedAmmo(Entity, std::vector<Ammo>*) { return -2; }
     virtual int pedAmmoSet(Entity, uint32_t, int, int) { return -2; }
+    // B89: money by VH_MONEY_*. moneyGet: the balance, -1 can't be read, -2 not in this ViceHook. moneyAdd: 1 the game took it, 0 refused, -2 not in this ViceHook.
+    virtual int64_t moneyGet(int) { return -2; }
+    virtual int moneyAdd(int, int64_t) { return -2; }
     // B38: a short pedal input for a car: pedal 0 gas or 1 brake, value 0 to 1, milliseconds 1 to 200. 1 the game took it, 0 refused, -2 not in this ViceHook.
     virtual int vehiclePedal(Entity, int, float, int) { return -2; }
     // B38: a car's wheels: {radius m, rotation speed rad/s, load N, drive share, driven}. vehicleWheels gives how many (-1 ViceHook can't tell for this vehicle, -2 not in this ViceHook).

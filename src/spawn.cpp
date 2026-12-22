@@ -757,14 +757,101 @@ static const uint32_t kMoneyPathset[] = {0, 0xA1768710, 0x545AA73A, 0x3CC9BCDC};
 // The cash the game holds in one of those buckets, summed over its stacks the way the game's own totals sum them (the
 // stash total game+0xB7C990, the bank total game+0xB7C940, both through game+0xB1EF00); 0 for a bucket with no stack,
 // -1 when it can't be read (a pattern not found, no inventory yet, or not ready).
-static int64_t bucketCash(int which, uint32_t* stacks = nullptr) {
+// STACKS: how many stacks (8 at most are kept); FIRST: the first one's item.
+static int64_t bucketCash(int which, uint32_t* stacks = nullptr, uint8_t** first = nullptr) {
     if (!patternNeed({P_LOCAL_INVENTORY, P_ITEM_DEFINITION, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY}).empty()) return -1;
     uint8_t* inv = localInventoryGuarded(pattern(P_LOCAL_INVENTORY).at);
     const void* def = inv ? definitionGuarded(pattern(P_ITEM_DEFINITION).at, kMoneyPathset[which]) : nullptr;
     CashStacks c{pattern(P_ITEM_LOOKUP).at};
     if (!def || !cashStacksGuarded(pattern(P_INVENTORY_READY).at, pattern(P_INVENTORY_FOR_EACH).at, inv, def, &c)) return -1;
     if (stacks) *stacks = c.count;
+    if (first) *first = c.items[0];
     return stacksSumGuarded(c.items, c.count);
+}
+
+// ---- B89: money out of BuckMe checking, by the game's own remove from the account's cash stack (flow.cpp removeFromStack).
+// The game carries a bank transaction out on a later tick, and its id alone doesn't say it worked: bankTick watches each
+// one and logs how it ended. No take-out starts while one is on its way, so the $1 that stays is counted right.
+constexpr uint32_t kBankInventory = 0xC0000002;  // holds checking, whoever plays
+constexpr ULONGLONG kBankLandsIn = 2000;         // a deposit landed after about 87 ms in game
+struct BankMove {
+    uint32_t id;
+    int64_t before, amount;  // checking before it; AMOUNT below 0 for a take-out
+    ULONGLONG at;
+    bool saidSlow;
+};
+static std::vector<BankMove> g_bankMoves;  // script thread only
+
+std::string bankTakeWhy(uint32_t stacks, int64_t has, int64_t amount) {
+    if (!stacks) return "BuckMe checking isn't open in this save yet (the game opens it at Buck Me, chapter 1)";
+    if (stacks > 1) return "the game keeps this account's money in " + std::to_string(stacks) + (stacks >= 8 ? " or more" : "") +
+                           " cash stacks, and taking out of more than one is not done yet";
+    if (amount <= 0) return "a take-out is $1 or more";
+    if (amount >= has) return "a take-out leaves $1 in BuckMe checking, and it has $" + std::to_string(has);
+    return "";
+}
+
+// The game's states: 1 queued, 3 waiting, 4 accepted, 5 done, 6 failed, 0 not known (too new, or long over)
+BankStep bankStep(uint32_t state, int64_t before, int64_t amount, int64_t now, ULONGLONG age) {
+    if (state == 5) return BANK_DONE;
+    if (state == 6) return BANK_FAILED;
+    if (!state && now == before + amount) return BANK_DONE;
+    if (age < kBankLandsIn) return BANK_WAIT;
+    return state ? BANK_SLOW : BANK_UNSEEN;
+}
+
+void bankTick() {
+    if (g_bankMoves.empty()) return;
+    const int64_t now = bucketCash(VH_MONEY_CHECKING);
+    for (size_t i = 0; i < g_bankMoves.size();) {
+        BankMove& m = g_bankMoves[i];
+        nativeInit(0x370F26D5ED02CF31ull), nativePush64(kBankInventory), nativePush64(m.id);
+        const uint32_t state = static_cast<uint32_t>(nativeCall()[0]);
+        const ULONGLONG age = GetTickCount64() - m.at;
+        const BankStep step = bankStep(state, m.before, m.amount, now, age);
+        if (step == BANK_WAIT || (step == BANK_SLOW && std::exchange(m.saidSlow, true))) {
+            i++;
+            continue;
+        }
+        static const char* const kSay[] = {"", "still on its way", "done", "failed after it was sent",
+                                           "sent, but the balance was not seen to change: don't send it again"};
+        vhLog("moneyAdd: transaction %u (%s $%lld), state %u after %llu ms: %s; checking $%lld -> $%lld", m.id,
+              m.amount < 0 ? "out" : "in", static_cast<long long>(m.amount < 0 ? -m.amount : m.amount), state, age,
+              step == BANK_DONE && !state ? "done by its balance, the game doesn't know the transaction any more" : kSay[step],
+              static_cast<long long>(m.before), static_cast<long long>(now));
+        if (step == BANK_SLOW) i++;
+        else g_bankMoves.erase(g_bankMoves.begin() + static_cast<ptrdiff_t>(i));
+    }
+}
+
+static BOOL takeFromChecking(const char* what, int64_t amount) {
+    if (!onScriptThread()) return vhLog("%s: checking is refused off the script thread", what), FALSE;
+    if (!pattern(P_NO_TRANSACTION).at) return vhLog("%s: %s", what, patternNeed({P_NO_TRANSACTION}).c_str()), FALSE;
+    uint32_t stacks = 0;
+    uint8_t* item = nullptr;
+    const int64_t has = bucketCash(VH_MONEY_CHECKING, &stacks, &item);
+    if (has < 0) return vhLog("%s: BuckMe checking can't be read now", what), FALSE;
+    if (const std::string why = bankTakeWhy(stacks, has, amount); !why.empty()) return vhLog("%s: %s", what, why.c_str()), FALSE;
+    bankTick();
+    if (!g_bankMoves.empty())
+        return vhLog("%s: bank transaction %u is still on its way: try again when it has ended", what, g_bankMoves[0].id), FALSE;
+    uint64_t guid[2] = {};
+    if (!memRead(item + 0x20, guid, sizeof(guid))) return vhLog("%s: the cash stack can't be read", what), FALSE;
+    nativeInit(0x966C9177B27F5C85ull), nativePush64(kBankInventory);
+    if (!(nativeCall()[0] & 0xFF)) return vhLog("%s: the game's bank inventory isn't ready now", what), FALSE;
+    // A mission can move the bank's money itself (the freeze in chapter 2). Asked last: it searches the script heaps (0.1 to 0.3 s)
+    VhFlow flow{};
+    if (!getFlowState(&flow)) return vhLog("%s: can't tell in this frame whether a mission is running, so nothing is taken out: try again the next frame", what), FALSE;
+    if (flow.running != 1 || !flow.ticking || flow.busy) return vhLog("%s: not during a mission (or while the story is stopped)", what), FALSE;
+    uint32_t none = 0;
+    memcpy(&none, pattern(P_NO_TRANSACTION).at, 4);
+    std::string why;
+    const uint32_t tx = removeFromStack(kBankInventory, kCurrencyCash, guid, has, amount, why);
+    if (!tx) return vhLog("%s: $%lld out of BuckMe checking: %s", what, static_cast<long long>(amount), why.c_str()), FALSE;
+    if (tx == none) return vhLog("%s: the game made no transaction for $%lld out of BuckMe checking", what, static_cast<long long>(amount)), FALSE;
+    g_bankMoves.push_back({tx, has, -amount, GetTickCount64(), false});
+    vhLog("%s: $%lld out of BuckMe checking, transaction %u", what, static_cast<long long>(amount), tx);
+    return TRUE;
 }
 
 // Cash into the wallet as the game pays it in (a transaction of its own, which the HUD and the save see as any other
@@ -777,8 +864,10 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     const char* what = "moneyAdd";
     if (which < VH_MONEY_WALLET || which > VH_MONEY_SAVINGS) return vhLog("%s: no money kind %d", what, which), FALSE;
     // Changing an account's cash stacks directly left the game's stash and bank stats out of step with them (in game
-    // 2026-12-18), and the game's own commit faulted on both bank buckets (2026-12-17): neither is done until that is known
-    if (which != VH_MONEY_WALLET && amount < 0) return vhLog("%s: taking out of the stash or a bank account is not done yet", what), FALSE;
+    // 2026-12-18), and the game's own commit faulted on both bank buckets (2026-12-17). Checking goes through the scripts' own
+    // remove instead (takeFromChecking); the stash and savings wait until that is known for them
+    if ((which == VH_MONEY_STASH || which == VH_MONEY_SAVINGS) && amount < 0)
+        return vhLog("%s: taking out of the stash or Family Savings is not done yet", what), FALSE;
     // Savings has only awards of fixed amounts (research 2026-12-18)
     if (which == VH_MONEY_SAVINGS) return vhLog("%s: deposits into Family Savings are not done yet", what), FALSE;
     if (amount == 0 || amount < -999999999 || amount > 999999999)
@@ -788,15 +877,20 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     // 0xC0000002, which holds checking whoever plays (vh-reach, from the save files). In game 2026-12-18 on a copy of
     // our save Recalibration: checking $2300 -> $2400. A save where the account isn't open yet has no checking stack:
     // the grant then makes a transaction but nothing lands, so that is refused here.
+    if (which == VH_MONEY_CHECKING && amount < 0) return takeFromChecking(what, -amount);
     if (which == VH_MONEY_CHECKING) {
         if (!onScriptThread()) return vhLog("%s: checking is refused off the script thread", what), FALSE;
         if (amount > 16777216) return vhLog("%s: the game's grant carries the amount as a float: up to $16,777,216 into checking at once", what), FALSE;
         uint32_t stacks = 0;
-        if (bucketCash(VH_MONEY_CHECKING, &stacks) < 0) return vhLog("%s: BuckMe checking can't be read now", what), FALSE;
+        const int64_t has = bucketCash(VH_MONEY_CHECKING, &stacks);
+        if (has < 0) return vhLog("%s: BuckMe checking can't be read now", what), FALSE;
         if (!stacks) return vhLog("%s: BuckMe checking isn't open in this save yet (the game opens it at Buck Me, chapter 1)", what), FALSE;
         const GrantAttr cash{0x5A4BCFC9, static_cast<float>(amount)};
-        const uint32_t tx = awardInto(what, 0xC0000002, 0x42B5AA6A, &cash, 1);
+        const uint32_t tx = awardInto(what, kBankInventory, 0x42B5AA6A, &cash, 1);
         if (!tx) return FALSE;
+        int64_t before = has;  // with the moves still on their way, so two in one frame each know their own balance
+        for (const BankMove& m : g_bankMoves) before += m.amount;
+        if (g_bankMoves.size() < 256) g_bankMoves.push_back({tx, before, amount, GetTickCount64(), false});
         vhLog("%s: $%lld into BuckMe checking, transaction %u", what, static_cast<long long>(amount), tx);
         return TRUE;
     }

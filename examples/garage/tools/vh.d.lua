@@ -774,6 +774,21 @@ function vh.ped_ammo(ped) end
 ---@return boolean? ok
 ---@return string? why
 function vh.ped_ammo_set(ped, weapon, rounds, total) end
+---A balance in story mode, in dollars. Checking reads 0 until the save has the account. nil and a reason when it can't be
+---read (since next).
+---@param kind "wallet"|"stash"|"checking"|"savings"
+---@return integer? dollars
+---@return string? why
+function vh.money(kind) end
+---Pays dollars in, or takes them out when `amount` is below 0, as a transaction of the game's own. Out of checking always
+---leaves $1 and is refused during a mission. true means that the game took it: a bank's balance changes a moment later, so
+---read `vh.money` until it does, and don't send a take-out again. The wallet holds $20,000 at most: a pay-in over that stops there
+---and is still true. false and a reason when it was refused (since next).
+---@param kind "wallet"|"stash"|"checking"|"savings"
+---@param amount integer
+---@return boolean? ok
+---@return string? why
+function vh.money_add(kind, amount) end
 ---A short gas or brake input for a car, through the game's own driver input path: `pedal` is `"gas"` or `"brake"`, `value` 0 to 1, `ms` how long it lasts, 1 to 200 (default 55). It replaces what the
 ---driver is doing with that pedal for that long, so to hold a pedal call it again each frame. true when the game took it, false for a vehicle with no control component. nil and a reason in a ViceHook
 ---without it (since 0.29.2).

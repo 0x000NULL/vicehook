@@ -438,6 +438,14 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::worldToScreen)>("worldToScreen");
         return fn ? (fn(&at, x, y) != FALSE) : -2;
     }
+    int64_t moneyGet(int which) override {
+        static auto fn = hookProc<decltype(::moneyGet)>("moneyGet");
+        return fn ? fn(which) : -2;
+    }
+    int moneyAdd(int which, int64_t amount) override {
+        static auto fn = hookProc<decltype(::moneyAdd)>("moneyAdd");
+        return fn ? (fn(which, amount) != FALSE) : -2;
+    }
     void boneTransformClear(Entity ped, int tag) override {
         static auto fn = hookProc<decltype(::pedBoneTransformClear)>("pedBoneTransformClear");
         if (fn) fn(ped, tag);

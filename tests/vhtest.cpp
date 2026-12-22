@@ -29,6 +29,7 @@
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
 // "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
+// "bankout" money out of BuckMe checking (B89; needs a copied save in a test home and vh-bankout.txt),
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "luakept" what a Lua mod set over good and bad saves of its files (with ViceLua.asi and scripts\vh-kept),
 // "radiooff" it stops when the radio is switched off (B13; the run script presses A), "luaradio" a Lua mod's own station
@@ -40,17 +41,20 @@
 // scripts\vh-fields, needs vicerpf and a copied save: it gives a weapon), "hold" no checks (for the console and the pipe).
 // With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
+#include <bcrypt.h>
 #include <psapi.h>
 #include <xinput.h>  // the XINPUT_GAMEPAD_* bits only
 #include <d3d12.h>
 #include <wincodec.h>
 #pragma comment(lib, "windowscodecs.lib")
+#pragma comment(lib, "bcrypt.lib")
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <functional>
 #include <iterator>
 #include <map>
@@ -766,15 +770,15 @@ void selftestHelpers() {
     snprintf(d, sizeof(d), "moneyAdd %d: checking $%lld -> $%lld", banked, static_cast<long long>(c0), static_cast<long long>(c1));
     checkAccepted("B18: moneyAdd puts $100 into BuckMe checking", banked ? c1 == c0 + 100 : c1 == c0 && c0 == 0, d,
                   banked ? nullptr : "refused: this save's checking account isn't open yet (ViceHook.log says so), and nothing moved");
-    // Taking out of the stash and the bank, and Family Savings, are not done yet: refused, and nothing moves
+    // Taking out of the stash, and Family Savings, are not done yet, and a take-out can't empty checking: refused, and nothing moves
     const int64_t v0 = moneyGet(VH_MONEY_SAVINGS);
-    const BOOL refused = !moneyAdd(VH_MONEY_STASH, -100) && !moneyAdd(VH_MONEY_CHECKING, -100) && !moneyAdd(VH_MONEY_SAVINGS, 100) &&
+    const BOOL refused = !moneyAdd(VH_MONEY_STASH, -100) && !moneyAdd(VH_MONEY_CHECKING, c1 > 0 ? -c1 : -1) && !moneyAdd(VH_MONEY_SAVINGS, 100) &&
                          !moneyAdd(VH_MONEY_SAVINGS, -100);
     WAIT(500);
     snprintf(d, sizeof(d), "refused %d: the stash $%lld -> $%lld, checking $%lld -> $%lld, savings $%lld -> $%lld", refused,
              static_cast<long long>(s1), static_cast<long long>(moneyGet(VH_MONEY_STASH)), static_cast<long long>(c1),
              static_cast<long long>(moneyGet(VH_MONEY_CHECKING)), static_cast<long long>(v0), static_cast<long long>(moneyGet(VH_MONEY_SAVINGS)));
-    check("B18: moneyAdd refuses savings and taking out of the stash and the bank, and nothing moves",
+    check("B18: moneyAdd refuses savings, taking out of the stash and emptying checking, and nothing moves",
           refused && moneyGet(VH_MONEY_STASH) == s1 && moneyGet(VH_MONEY_CHECKING) == c1 && moneyGet(VH_MONEY_SAVINGS) == v0, d);
     // Time-cycle: a modifier on, at half strength, and off
     const bool on = timecycleSet(joaat("EquipmentNightVision"), 0.5f) != FALSE;
@@ -1473,6 +1477,7 @@ void selftestNav();
 void selftestHudKit();
 void selftestNpc();
 void selftestTextInput();
+void selftestBankOut();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -2195,7 +2200,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
+                                  {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"bankout", selftestBankOut}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -13571,6 +13576,233 @@ void selftestPadHold() {
     };
     ph::triple("B77: the right trigger held from the game: the car stands still, and getPadState sees the trigger", gas);
     dropCar();
+}
+
+// ---- B89: money out of BuckMe checking. It moves money and saves, so it runs only on a copied save in a test home.
+// vh-bankout.txt beside the plugin: "home=" the test home, "save=" the original of the copied save (a file or a folder).
+// The save folder in use comes from ViceHook.log (its save backup names it): anywhere outside the home, the part stops
+// before it moves a dollar. The original's SHA-256 is the same before and after, or it's a FAIL.
+// A whole run is 9 PASS, 0 FAIL. Each "SETUP: bankout" line comes with fewer, so a run that wants 9 can't take it for a pass.
+
+// The last line of LOG with WHAT in it, "" for none
+std::string bankLine(const std::string& log, const std::string& what) {
+    const size_t at = log.rfind(what);
+    if (at == std::string::npos) return "";
+    const size_t from = log.rfind('\n', at) + 1, to = log.find_first_of("\r\n", at);  // npos + 1 is 0
+    return log.substr(from, to == std::string::npos ? to : to - from);
+}
+// The save folder ViceHook's save backup names in this game's log, "" while it says none
+std::string bankSaves(const std::string& log) {
+    const std::string line = bankLine(log, "save backup: complete"), none = bankLine(log, "save backup: no copy made");
+    size_t at = line.find(", from ");
+    if (at != std::string::npos) {
+        const std::string rest = line.substr(at + 7);
+        return rest.substr(0, rest.find(" to "));  // a path with " to " in it gets shorter, and is then still inside the home or refused
+    }
+    at = none.find("; the saves are at ");
+    return at == std::string::npos ? "" : none.substr(at + 19);
+}
+// PATH is a folder inside HOME, both as Windows resolves them
+bool bankInside(const std::string& path, const std::string& home) {
+    std::error_code e1, e2;
+    const std::wstring p = std::filesystem::weakly_canonical(std::filesystem::u8path(path), e1).wstring();
+    std::wstring h = std::filesystem::weakly_canonical(std::filesystem::u8path(home), e2).wstring();
+    while (!h.empty() && (h.back() == L'\\' || h.back() == L'/')) h.pop_back();
+    if (e1 || e2 || h.size() < 4 || p.size() <= h.size() + 1) return false;  // "C:" is no test home
+    return p[h.size()] == L'\\' && CompareStringOrdinal(p.c_str(), static_cast<int>(h.size()), h.c_str(), static_cast<int>(h.size()), TRUE) == CSTR_EQUAL;
+}
+// The SHA-256 of a file, or of a folder's files (names and bytes, in order of name); "" when one can't be read
+std::string bankSha(const std::string& path, int* files) {
+    namespace fs = std::filesystem;
+    std::error_code e;
+    const fs::path top = fs::u8path(path);
+    std::vector<fs::path> list;
+    if (fs::is_directory(top, e)) {
+        for (fs::recursive_directory_iterator it(top, e), end; !e && it != end; it.increment(e)) {
+            std::error_code e2;
+            if (it->is_regular_file(e2)) list.push_back(it->path());
+        }
+    } else if (fs::is_regular_file(top, e)) list.push_back(top);
+    *files = static_cast<int>(list.size());
+    if (e || list.empty()) return "";
+    std::sort(list.begin(), list.end());
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    BCRYPT_HASH_HANDLE h = nullptr;
+    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) < 0) return "";
+    bool ok = BCryptCreateHash(alg, &h, nullptr, 0, nullptr, 0, 0) >= 0;
+    auto add = [&](const void* p, size_t n) { ok = ok && BCryptHashData(h, static_cast<PUCHAR>(const_cast<void*>(p)), static_cast<ULONG>(n), 0) >= 0; };
+    std::vector<char> b(1 << 16);
+    for (const fs::path& f : list) {
+        if (list.size() > 1) {
+            const std::wstring name = f.lexically_relative(top).wstring();
+            add(name.c_str(), (name.size() + 1) * sizeof(wchar_t));
+        }
+        FILE* in = _wfopen(f.c_str(), L"rb");
+        if (!in) ok = false;
+        for (size_t n; in && ok && (n = fread(b.data(), 1, b.size(), in)) > 0;) add(b.data(), n);
+        if (in) ok = ok && !ferror(in), fclose(in);
+    }
+    UCHAR out[32] = {};
+    ok = ok && BCryptFinishHash(h, out, sizeof(out), 0) >= 0;
+    if (h) BCryptDestroyHash(h);
+    BCryptCloseAlgorithmProvider(alg, 0);
+    std::string hex;
+    for (const UCHAR c : out) hex += "0123456789abcdef"[c >> 4], hex += "0123456789abcdef"[c & 15];
+    return ok ? hex : "";
+}
+// moneyAdd on checking, tried again for up to 100 frames while ViceHook can't read the story in that frame
+BOOL bankAdd(int64_t amount) {
+    for (int i = 0;; i++) {
+        if (moneyAdd(VH_MONEY_CHECKING, amount)) return TRUE;
+        if (i == 100 || bankLine(logSinceLoad(), "moneyAdd: ").find("can't tell in this frame") == std::string::npos) return FALSE;
+        WAIT(0);
+    }
+}
+// One bank move: AMOUNT into checking (below 0: out), its balance looked at each frame for up to 2 s, then how ViceHook
+// says it ended. ALSO runs right after the call, in the same frame.
+struct BankTry {
+    BOOL took;
+    int64_t before, after;
+    int ms;          // until the balance was as asked, -1 when it never was
+    bool state5;
+    std::string end;  // ViceHook.log's line for how it ended
+};
+BankTry bankTry(const char* name, int64_t amount, const std::function<void()>& also = nullptr) {
+    BankTry t{FALSE, moneyGet(VH_MONEY_CHECKING), 0, -1, false, ""};
+    t.took = bankAdd(amount);
+    if (also) also();
+    const ULONGLONG start = GetTickCount64();
+    std::string seen;
+    for (int64_t last = t.before, now; t.took && GetTickCount64() < start + 2000; WAIT(0)) {
+        now = moneyGet(VH_MONEY_CHECKING);
+        const int ms = static_cast<int>(GetTickCount64() - start);
+        if (now != last) seen += " $" + std::to_string(now) + " after " + std::to_string(ms) + " ms", last = now;
+        if (now == t.before + amount && t.ms < 0) t.ms = ms;
+        if (t.ms >= 0 && ms > t.ms + 500) break;  // half a second more: does it stay?
+    }
+    WAIT(500);
+    t.after = moneyGet(VH_MONEY_CHECKING);
+    if (t.took) {
+        const std::string log = logSinceLoad(), sent = bankLine(log, "BuckMe checking, transaction ");
+        const size_t id = sent.rfind(' ');
+        if (id != std::string::npos) t.end = bankLine(log, "moneyAdd: transaction " + sent.substr(id + 1) + " (");
+        t.state5 = t.end.find("), state 5 after ") != std::string::npos;
+    }
+    stInfo((std::string("bankout ") + name).c_str(),
+           ("moneyAdd(checking, " + std::to_string(amount) + ") " + (t.took ? "TRUE" : "FALSE") + ": $" + std::to_string(t.before) + " -> $" +
+            std::to_string(t.after) + ";" + (seen.empty() ? " no change seen" : seen) + "; " + (t.end.empty() ? "no line for its end" : t.end))
+               .c_str());
+    return t;
+}
+void selftestBankOut() {
+    auto setup = [](const std::string& why) { logLine(("selftest SETUP: bankout: " + why + "; no money was moved, nothing was tested").c_str()); };
+    char d[700];
+    bool read = false;
+    std::istringstream in(readFileText(besideMe(L"vh-bankout.txt"), &read));
+    std::string home, original;
+    for (std::string line; std::getline(in, line);) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        if (!line.compare(0, 5, "home=")) home = line.substr(5);
+        if (!line.compare(0, 5, "save=")) original = line.substr(5);
+    }
+    if (!read || home.empty() || original.empty()) return setup("no vh-bankout.txt with home= and save= beside the plugin");
+    std::string saves;
+    waitUntil([&] {
+        saves = bankSaves(logSinceLoad(true));
+        if (saves.empty()) WAIT(1000);
+        return !saves.empty();
+    }, 60000);
+    if (saves.empty()) return setup("ViceHook.log doesn't name the save folder in use ([saves] backup must be on)");
+    // [saves] folder= is only what ViceHook.ini says, not where the game saves
+    if (logSinceLoad(true).find("save backup: the saves are found by [saves] folder=") != std::string::npos)
+        return setup("[saves] folder= is set in ViceHook.ini, so the log doesn't show where the game saves");
+    if (!bankInside(saves, home)) return setup("the save folder in use is " + saves + ", outside the test home " + home);
+    if (bankInside(original, home)) return setup("save= is inside the test home, it must be the original of the copy");
+    int files = 0;
+    const std::string sha = bankSha(original, &files);
+    if (sha.empty()) return setup("the original save can't be read: " + original);
+    stInfo("bankout save", ("in use: " + saves + "; the original: " + std::to_string(files) + " files, SHA-256 " + sha).c_str());
+
+    // On every way out from here on: money may have moved
+    auto originalSame = [&] {
+        int now = 0;
+        const std::string after = bankSha(original, &now);
+        check("B89: the original save didn't change", after == sha && now == files, ("SHA-256 " + sha + " -> " + after).c_str());
+    };
+
+    // Emptying checking is always refused, and the reason in the log says what ViceHook read: one stack and what it has
+    const int64_t start = moneyGet(VH_MONEY_CHECKING);
+    if (start < 200) return setup("checking has $" + std::to_string(start) + ", the part needs $200 (0: not open in this save)");
+    const BOOL emptied = moneyAdd(VH_MONEY_CHECKING, -start);
+    const std::string one = bankLine(logSinceLoad(), "moneyAdd: ");
+    if (emptied) {
+        check("B89: a take-out of all of checking is refused", false, one.c_str());
+        return originalSame();
+    }
+    if (one.find("it has $" + std::to_string(start)) == std::string::npos) return setup("checking isn't one cash stack: " + one);
+    nativeInit(0x966C9177B27F5C85ull), nativePush64(0xC0000002);
+    if (!(nativeCall()[0] & 0xFF)) return setup("the game's bank inventory isn't ready");
+    VhFlow flow{};
+    BOOL story = FALSE;  // the script thread of a frame may not run the story program: a few frames are tried
+    for (int i = 0; i < 100 && !(story = getFlowState(&flow)); i++) WAIT(0);
+    if (!story || flow.running != 1 || !flow.ticking || flow.busy) return setup("the story isn't in free roam (a mission, or it can't be read)");
+
+    const BankTry in100 = bankTry("control: $100 in", 100);
+    if (!in100.took || in100.ms < 0 || in100.after != start + 100 || !in100.state5) {
+        logLine("selftest SETUP: bankout: the control deposit didn't end as it should, so the rest isn't tried. Up to $100 may have gone into the copy's checking");
+        return originalSame();
+    }
+
+    // Refused by ViceHook itself: everything, more than everything, nothing
+    const int64_t bal = in100.after;
+    const BOOL all = moneyAdd(VH_MONEY_CHECKING, -bal), more = moneyAdd(VH_MONEY_CHECKING, -bal - 1), none = moneyAdd(VH_MONEY_CHECKING, 0);
+    WAIT(2000);
+    const int64_t still = moneyGet(VH_MONEY_CHECKING);
+    snprintf(d, sizeof(d), "all %d, $1 more %d, $0 %d: $%lld -> $%lld", all, more, none, static_cast<long long>(bal), static_cast<long long>(still));
+    check("B89: a take-out of all of checking, of more, or of nothing is refused, and nothing moves", !all && !more && !none && still == bal, d);
+    if (all || more || none || still != bal) return originalSame();
+
+    BOOL twice = TRUE;
+    std::string twiceWhy;
+    const BankTry out100 = bankTry("$100 out", -100, [&] {
+        twice = moneyAdd(VH_MONEY_CHECKING, -1);
+        twiceWhy = bankLine(logSinceLoad(), "moneyAdd: ");
+    });
+    const std::string log = logSinceLoad(), pre = bankLine(log, "remove from stack: preflight for $");
+    snprintf(d, sizeof(d), "for $%lld 0x00000000, for $%lld 0xAB0603BC, for $100 0x00000000", static_cast<long long>(bal), static_cast<long long>(bal + 1));
+    check("B89: the game's own check takes what the stack has and refuses $1 more", pre.find(d) != std::string::npos, pre.c_str());
+    snprintf(d, sizeof(d), "%d: $%lld -> $%lld after %d ms", out100.took, static_cast<long long>(bal), static_cast<long long>(out100.after), out100.ms);
+    check("B89: a take-out of $100 lowers checking by exactly $100", out100.took && out100.after == bal - 100, d);
+    check("B89: the game calls that transaction done (state 5)", out100.state5, out100.end.c_str());
+    check("B89: a second take-out right behind the first is refused", !twice && twiceWhy.find("is still on its way") != std::string::npos, twiceWhy.c_str());
+    if (!out100.took || out100.after != bal - 100) return originalSame();
+
+    const BankTry last = bankTry("all but $1 out", 1 - out100.after);
+    snprintf(d, sizeof(d), "%d: $%lld -> $%lld after %d ms", last.took, static_cast<long long>(last.before), static_cast<long long>(last.after), last.ms);
+    check("B89: all but $1 can be taken out", last.took && last.after == 1, d);
+    const BankTry back = bankTry("$100 in again", 100);
+    snprintf(d, sizeof(d), "%d: $%lld -> $%lld after %d ms", back.took, static_cast<long long>(back.before), static_cast<long long>(back.after), back.ms);
+    check("B89: the $1 that stays keeps the account open for a deposit", back.took && back.after == last.after + 100, d);
+
+    // The save for the ledger: the newest file of the copy is the one to open, if it is from after the moves
+    const auto asked = std::filesystem::file_time_type::clock::now();
+    const bool saved = autosaveWait(d, sizeof(d));
+    std::filesystem::path newest;
+    std::filesystem::file_time_type when{};
+    std::error_code e;
+    for (std::filesystem::recursive_directory_iterator it(std::filesystem::u8path(saves), e), end; !e && it != end; it.increment(e)) {
+        std::error_code e2;
+        if (!it->is_regular_file(e2)) continue;
+        const auto at = it->last_write_time(e2);
+        if (!e2 && (newest.empty() || at > when)) newest = it->path(), when = at;
+    }
+    if (saved && !newest.empty() && when >= asked) {
+        check("B89: the game's free-roam autosave wrote a file after the moves", true, d);
+        stInfo("bankout ledger", ("open this file in the save editor: " + narrow(newest.wstring())).c_str());
+    } else {
+        logLine((std::string("selftest SETUP: bankout: no save file is newer than the moves, so there is no ledger to look at: ") + d).c_str());
+    }
+    originalSame();
 }
 }  // namespace
 

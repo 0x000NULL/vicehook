@@ -1640,6 +1640,27 @@ local function api()
     end
     return false
   end
+  -- fake.money = {wallet =, stash =, checking =, savings =}: the balances (nil: vh.money can't read that one; checking 0: the save doesn't have the account).
+  -- A move lands at once here. In the game a bank's balance changes a moment later. fake.no_money = true: every vh.money_add is refused
+  local kinds = {wallet = true, stash = true, checking = true, savings = true}
+  function vh.money(kind)
+    if not kinds[kind] then fail("vh.money: wallet, stash, checking or savings") end
+    local n = fake.money[kind]
+    if not n then return nil, "the balance can't be read now" end
+    return n
+  end
+  function vh.money_add(kind, amount)
+    if not kinds[kind] then fail("vh.money_add: wallet, stash, checking or savings") end
+    amount = type(amount) == "number" and math.tointeger(amount)  -- 500.0 is fine, as in the game
+    if not amount or amount == 0 or math.abs(amount) > 999999999 then fail("vh.money_add: -999999999 to 999999999, and not 0") end
+    local has = fake.money[kind]
+    local left = has and has + amount
+    local bad = not has or fake.no_money or kind == "savings" or (kind == "stash" and amount < 0) or left < 0
+      or (kind == "checking" and (has == 0 or left < 1 or amount > 16777216))
+    if bad then return false, "refused, ViceHook.log says why" end
+    fake.money[kind] = left
+    return true
+  end
   -- fake.wheels[vehicle] = {{radius = m, rotation_speed = rad/s, load = N, drive_share = n, driven = bool}, ...}: the stand-in car's wheels (nil: not a vehicle the stand-in knows)
   fake.wheels = fake.wheels or {}
   function vh.vehicle_wheels(vehicle)
@@ -2221,6 +2242,7 @@ function fake.reset()
   fake.textures = {}
   fake.part_slot, fake.parts_full, fake.collision, fake.session = {}, true, true, 0
   fake.ray, fake.to_screen = nil, nil
+  fake.money, fake.no_money = {wallet = 1000, stash = 0, checking = 2300, savings = 0}, nil
   fake.restart(true)
 end
 
