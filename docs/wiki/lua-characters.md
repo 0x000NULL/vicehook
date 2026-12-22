@@ -89,17 +89,19 @@ A target is another character, an entity or `"player"`. An order gives true, or 
 - **Sides only matter to `guard`.** An enemy doesn't attack by itself. Give it `guard` or `fight`.
 - **Who a guard knows:** the characters of your mod and the player. It doesn't know the game's own peds or another mod's.
 - A friend also gets the player's relationship group.
-- **A guard's post** is 3 m wide on the ground and 10 m up or down. The walk there has no time limit. When the guard can't get there, it rests 10 seconds and tries again for as long as the order lasts. No callback tells you, so look at `who:pos()` if your mod needs the guard there. It still fights whoever comes within `radius` of the post.
+- **A guard's post:** the guard is there within 3 m of it on the ground and 10 m up or down. The walk there has no time limit. When the guard can't get there, it rests 10 seconds and tries again for as long as the order lasts. No callback tells you, so look at `who:pos()` if your mod needs the guard there. It still fights whoever comes within `radius` of the post.
 - **Height:** someone more than 10 m above or below the post is never within `radius`. A guard who is already in a fight with them lets go at 15 m.
 - The peds ignore noise and fights that aren't their order.
 - The library looks twice a second of game time. Nothing happens while the game is paused.
 
 ### Order a group
 
-`npc.group{a, b, c}` makes a group. A spawn that gave nil is skipped.
+`npc.group{a, b, c}` makes a group. A spawn that gave nil is skipped. Put each character in a local first, as here. A failed spawn at the end of the braces also puts its reason in the list, and that is an error.
 
 ```lua part
-local crew = npc.group{npc.spawn(model, left, {side = "enemy"}), npc.spawn(model, right, {side = "enemy"})}
+local left_guard = npc.spawn(model, left, {side = "enemy"})
+local right_guard = npc.spawn(model, right, {side = "enemy"})
+local crew = npc.group{left_guard, right_guard}
 vh.notify(crew:guard(post, 25) .. " on guard")
 ```
 
@@ -200,7 +202,7 @@ vh.on_unload(clear)
 | `lost` | `gone`, `dead`, `left the vehicle` | The ped was deleted or died, or it isn't driving the vehicle now. |
 | `stopped` | none, `replaced` | `trip:stop()`, a reload, or a new trip for the same ped. |
 
-A trip that can't start gives nil and a reason: `"no such ped"`, `"the ped is dead"`, `"no such vehicle"`, `"not driving that vehicle"`, `"no road near there"`, `"another trip is starting"` or `"the mod is closing"`. A ped that was on another trip has ended that one by then. `"another trip is starting"` means an `on_end` started a trip for a ped that was getting a new one already.
+A trip that can't start gives nil and a reason: `"no such ped"`, `"the ped is dead"`, `"no such vehicle"`, `"not driving that vehicle"`, `"no road near there"`, `"another trip is starting"` or `"the mod is closing"`. With `"no such vehicle"`, `"not driving that vehicle"` or `"no road near there"`, a trip the ped was already on goes on. `"another trip is starting"` means an `on_end` started a trip for a ped that was getting a new one already.
 
 - **Far places:** the game loads roads near the player only. So a far place can give `"no road near there"`.
 - **Paused game:** all times are game time, so they stop with it.

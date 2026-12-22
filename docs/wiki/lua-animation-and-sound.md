@@ -151,11 +151,9 @@ Since next. Your mod can add a station to the game's radio, with your own music.
 
 ```lua
 local station
-local on = false
 
 vh.hotkey("F6", function()
-  if on then
-    on = false
+  if station and vh.radio.now() == station then
     vh.radio.tune(0)
     return
   end
@@ -164,8 +162,7 @@ vh.hotkey("F6", function()
     station, why = vh.radio.add("my_station", "My station", "music")
     if not station then return vh.notify("No station: " .. (why or "try again in a few seconds")) end
   end
-  on = vh.radio.tune(station)
-  if not on then vh.notify("Get in a car first") end
+  if not vh.radio.tune(station) then vh.notify("Get in a car first") end
 end)
 ```
 

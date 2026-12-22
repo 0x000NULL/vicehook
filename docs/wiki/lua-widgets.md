@@ -51,7 +51,7 @@ end)
 | `vh.ui.button(text) -> used` | Since 0.12.0. True in the frame the player uses it. |
 | `vh.ui.checkbox(text, on) -> on` | Since 0.12.0. On or off. |
 | `vh.ui.slider(text, value, min, max [, step]) -> value` | Since 0.12.0. A number from `min` to `max`. A step is a twentieth of the range when left out. |
-| `vh.ui.text_input(text, value) -> value` | Since 0.12.0. A text the player types on ViceMenu's name page. The new value comes a frame after they save it. Since next, no mod's window reads the keys, the pad or the mouse while that page is open. When the page can't open, the row shows why. |
+| `vh.ui.text_input(text, value) -> value` | Since 0.12.0. A text the player types on ViceMenu's name page. The new value comes a frame after they save it. Since next, no mod's window reads the keys, the pad or the mouse while that page is open. When the page can't open, a notification says why. |
 | `vh.ui.list(text, options, index) -> index` | Since 0.12.0. Shows `options` as rows under `text`. Gives the number of the one picked. |
 | `vh.ui.separator()` | Since 0.16.0. A line across the window. |
 | `vh.ui.same_line()` | Since 0.16.0. Puts the next widget in the right half of the row before it. Works best after a short label or a button. Since next, a row holds two widgets and a third one starts a new row. Before, the third was drawn over the second, and a click on the right one also pressed the left one. |

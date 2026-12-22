@@ -106,7 +106,7 @@ The map tints a sprite with its marker's colour, so use a white picture. The dic
 | `vh.weapon_stat_set(weapon, stat, value) -> bool` | Since 0.29.2. Changes one, 0 to 100. It works from the next shot. |
 | `vh.weapon_stat_clear(weapon, stat) -> bool` | Since 0.29.2. Gives back one of your changes, or with no `stat` all of them for that weapon. |
 | `vh.wheel_item_add(item) -> bool, or nil and why` | Since 0.29.2. Puts a weapon your mod's catalogue adds in the player's weapon wheel. ViceHook gives it again whenever the game takes it away, as it does when a session starts. |
-| `vh.wheel_item_remove(item) -> bool, or nil and why` | Since 0.29.2. Takes it out. An item the player had before you added it stays. False for one another mod added after you. |
+| `vh.wheel_item_remove(item) -> bool, or nil and why` | Since 0.29.2. Takes it out. An item the player had before you added it stays. Since next, false for one another mod added after you. |
 | `vh.wheel_item_has(item) -> bool, or nil and why` | Since 0.29.2. Whether the wheel has it now. |
 
 A weapon's name starts with `WEAPONSPEC_`, and its hash works too. [menu/weaponlist.h](../../menu/weaponlist.h) has the hash of every weapon in ViceMenu's list. This fills the magazine of everything you have out:
@@ -248,7 +248,7 @@ To know when the game saves, or to hold a save back, see [Know when the game sav
 | Function | What it does |
 |---|---|
 | `vh.camera_view_mode() -> 0 or 2, or nil and why` | Since 0.29.2. The view on foot: 0 third person, 2 first person. At first you get nil and a reason that starts with `not yet`. Ask again a few frames later. |
-| `vh.camera_view_mode_set(mode) -> bool` | Since 0.29.2. Asks for a view every frame until you give it back with -1. Anything but 0, 2 and -1 is an error. -1 only ends your own mod's request, and is false when it has none. |
+| `vh.camera_view_mode_set(mode) -> bool` | Since 0.29.2. Asks for a view every frame until you give it back with -1. Anything but 0, 2 and -1 is an error. Since next, -1 only ends your own mod's request, and is false when it has none. |
 | `vh.timecycle_var(var) -> number or nil` | Since 0.19.0. One of the game's time-cycle values this frame, by name (`"postfx_exposure"`) or hash. nil for a name the game doesn't have. |
 | `vh.timecycle_var_set(var, value) -> bool` | Since 0.19.0. Holds it every frame, over the weather and the game's own changes. |
 | `vh.timecycle_var_clear(var) -> bool` | Since 0.19.0. Gives it back. With no name, all of the mod's. |

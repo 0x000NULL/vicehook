@@ -55,7 +55,7 @@ An error while the new `main.lua` runs is different. By then the old version's `
 
 Since next, an edit takes down what the old version set by name before the new `main.lua` runs. So what the new version sets stays. These are texts of the game, item and award keys, prices, items in a shop, weapon values, items on the weapon wheel, phone apps, time cycle values, the camera view and bones. When the new version doesn't load, the old one gets all of it back, and its radio stations too. Only what its `vh.on_unload` took down stays down.
 
-When two mods set the same name, the last one has it. An edit of the other mod, or turning it off, leaves it alone.
+When two mods set the same name, the last one has it. Since next, an edit of the other mod, or turning it off, leaves it alone.
 
 ## Split a mod into files
 

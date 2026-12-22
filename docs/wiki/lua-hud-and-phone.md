@@ -77,7 +77,7 @@ Every text of the game has a label. You can change what a label says, while it i
 | Function | What it does |
 |---|---|
 | `vh.text_label(label, text) -> bool` | Since 0.16.0. Changes the text of a label, up to 511 bytes. `label` is its name or its hash. |
-| `vh.text_label_clear(label)` | Since 0.16.0. Gives the game's text back. Only for a text your mod set. |
+| `vh.text_label_clear(label)` | Since 0.16.0. Gives the game's text back. Since next, only for a text your mod set. |
 | `vh.text_label_get(label) -> text or nil` | Since 0.16.0. What the game would show now, yours or its own. nil when there is no such label. |
 
 The game's texts come back when your mod closes or reloads.
@@ -137,7 +137,7 @@ end)
 | Function | What it does |
 |---|---|
 | `vh.phone_app_add(id, icon) -> bool` | Since 0.12.0. Adds a tile. `id` is a number no app of the game has. `icon` is the 64-bit key of a picture of the game's UI. |
-| `vh.phone_app_remove(id) -> bool` | Since 0.12.0. Takes your tile away. False for one that isn't your mod's. |
+| `vh.phone_app_remove(id) -> bool` | Since 0.12.0. Takes your tile away. Since next, false for one that isn't your mod's. |
 | `vh.phone_app_shown(id) -> number or nil` | Since 0.12.0. How often the home screen has shown the tile. |
 | `vh.phone.show(layer) -> true, or nil and a reason` | Since 0.24.0. Puts one of your [layers](lua-drawing.md#keep-a-panel-in-a-layer) on the phone's screen. |
 | `vh.phone.hide() -> bool` | Since 0.24.0. Gives the game's own screen back. false when your layer isn't on it. |
