@@ -576,7 +576,7 @@ Entity spawnModel(int kind, const SpawnModel& m) {
     float h = ENTITY::GET_ENTITY_HEADING(p);
     Entity e{};
     BOOL ok = kind == SPAWN_VEHICLE ? spawnVehicle(m.key, at, h, &e)
-              : kind == SPAWN_PED   ? spawnPed(m.key, at, h + 180.f, &e)
+              : kind == SPAWN_PED   ? spawnPed(m.key, at, h + 180.f * kRad, &e)
                                     : spawnObject(m.key, at, &e);
     if (!ok) {
         notifyf("The game refused %s (ViceHook.log says why)", m.name);
@@ -1089,6 +1089,17 @@ void tickSuperJump(Ped p) {
 // Explosive bullets / one-shot kills: act on what the player aims at while shooting.
 // M16: gun modes, what a shot does to what the player aims at. Never the player itself.
 const char* kGunModes[] = {"Normal", "Delete", "Push", "Freeze", "Set on fire", "Teleport to"};
+// The way the camera points now. The game gives the camera's rotation in radians.
+Dir cameraWay() {
+    const Vector3 r = CAM::GET_GAMEPLAY_CAM_ROT(2);
+    return cameraDirection(r.x, r.z);
+}
+// Gun mode Push: one hard push along DIR, and a little up.
+void pushAlong(Entity target, Dir dir) {
+    // a car took the push a ped takes and moved under a metre (M29 run, 2026-12-17): four times as hard for one
+    const float k = ENTITY::IS_ENTITY_A_VEHICLE(target) ? 240.f : 60.f;
+    ENTITY::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(target, 1, vec(dir.x * k, dir.y * k, k / 4.f + dir.z * k), FALSE, FALSE, TRUE, FALSE);
+}
 bool applyGunMode(int mode, Entity target) {
     if (!target.valid() || !ENTITY::DOES_ENTITY_EXIST(target) || sameEntity(target, me()) || sameEntity(target, myVehicle())) return false;
     switch (mode) {
@@ -1098,15 +1109,7 @@ bool applyGunMode(int mode, Entity target) {
         ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&t));
         return true;
     }
-    case 2: {
-        const Vector3 r = CAM::GET_GAMEPLAY_CAM_ROT(2);
-        const float pitch = r.x * 0.0174533f, yaw = r.z * 0.0174533f;
-        // a car took the push a ped takes and moved under a metre (M29 run, 2026-12-17): four times as hard for one
-        const float k = ENTITY::IS_ENTITY_A_VEHICLE(target) ? 240.f : 60.f;
-        const Vector3 f = vec(-std::sin(yaw) * std::cos(pitch) * k, std::cos(yaw) * std::cos(pitch) * k, k / 4.f + std::sin(pitch) * k);
-        ENTITY::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(target, 1, f, FALSE, FALSE, TRUE, FALSE);
-        return true;
-    }
+    case 2: pushAlong(target, cameraWay()); return true;
     case 3: ENTITY::FREEZE_ENTITY_POSITION(target, TRUE); return true;
     case 4: FIRE::START_ENTITY_FIRE(target, 1.f, 0, 0); return true;
     case 5: {
@@ -1262,7 +1265,10 @@ void tick(Ped p, bool on) {
 
 // M17: a flying vehicle. No gravity; W goes the way the camera points (S back), nothing held keeps it where it is.
 Vehicle g_flying;
-void tickFly() {
+float flyKeys() { return keyDown('W') ? 40.f : keyDown('S') ? -15.f : 0.f; }
+void flyAlong(Vehicle v, Dir dir, float speed) { ENTITY::SET_ENTITY_VELOCITY(v, vec(dir.x * speed, dir.y * speed, dir.z * speed)); }
+// SPEED in m/s: from the keys, or the self-test's own (it presses none).
+void tickFly(float speed = flyKeys()) {
     const Vehicle v = myVehicle();
     if (g_flying.valid() && (!S.fly || !sameEntity(v, g_flying))) {  // off, or out of it: gravity back
         if (ENTITY::DOES_ENTITY_EXIST(g_flying)) VEHICLE::SET_VEHICLE_GRAVITY(g_flying, TRUE);
@@ -1271,11 +1277,7 @@ void tickFly() {
     if (!S.fly || !v.valid()) return;
     g_flying = v;
     VEHICLE::SET_VEHICLE_GRAVITY(v, FALSE);
-    const Vector3 r = CAM::GET_GAMEPLAY_CAM_ROT(2);
-    const float pitch = r.x * 0.0174533f, yaw = r.z * 0.0174533f;
-    const Vector3 dir = vec(-std::sin(yaw) * std::cos(pitch), std::cos(yaw) * std::cos(pitch), std::sin(pitch));
-    const float speed = keyDown('W') ? 40.f : keyDown('S') ? -15.f : 0.f;
-    ENTITY::SET_ENTITY_VELOCITY(v, vec(dir.x * speed, dir.y * speed, dir.z * speed));
+    flyAlong(v, cameraWay(), speed);
 }
 
 // M17: the game drives the player's vehicle: around (wander) or to the waypoint.
@@ -2740,7 +2742,8 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // own exports are tested without ViceMenu by tests/vhtest.cpp (ViceHookTest.asi, ViceHookTest.selftest). "gamepic" the
 // game's own previews (a vehicle, a weapon icon and a rim from the UI texture store, each drawn 2 s). "updates" the
 // update check through ViceMenu (B34; with ViceHookTest.asi loaded, Fine.asi and its manifest, and updates-fixture\
-// 0x000NULL-vicehook.json in the mods folder: ViceHook answers from that file and goes nowhere online).
+// 0x000NULL-vicehook.json in the mods folder: ViceHook answers from that file and goes nowhere online). "camangles" gun
+// mode Push and Fly against the way the camera really looks (needs the run script when the camera starts out north).
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -4491,6 +4494,145 @@ void selftestVehicles() {
     WAIT(500);
 }
 
+// Push and Fly go where the camera points (word "camangles"). Both once read the camera's radians as degrees, so they
+// went almost north whatever the camera did. The way the camera looks is measured without its angles: from where the
+// camera is to what it follows. Each step runs again with the old maths, and that one has to miss.
+struct Look { bool ok; float x, y; };  // level, length 1
+Look lookAt(Entity followed) {
+    const Vector3 c = CAM::GET_GAMEPLAY_CAM_COORD(), p = ENTITY::GET_ENTITY_COORDS(followed, FALSE);
+    const float x = p.x - c.x, y = p.y - c.y, len = std::sqrt(x * x + y * y);
+    return len > 0.5f && len < 50.f ? Look{true, x / len, y / len} : Look{};
+}
+// Degrees between two level ways, 0 to 180.
+float degreesOff(float ax, float ay, float bx, float by) { return std::fabs(std::atan2(ax * by - ay * bx, ax * bx + ay * by)) / kRad; }
+Dir oldCameraWay() {
+    const Vector3 r = CAM::GET_GAMEPLAY_CAM_ROT(2);
+    return cameraDirection(r.x * 0.0174533f, r.z * 0.0174533f);
+}
+// Turns the camera until it looks 60 degrees or more away from north, with the right stick through the control pipe (the
+// run script sends it: no real input). KEEP runs each frame meanwhile. False when it still looks north or can't be measured.
+bool lookAwayFromNorth(Entity followed, const char* name, const std::function<void()>& keep) {
+    auto wait = [&](int ms) { for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end; WAIT(0)) if (keep) keep(); };
+    const bool script = GetFileAttributesW(besideMe(L"shots\\.on").c_str()) != INVALID_FILE_ATTRIBUTES;
+    char d[300];
+    for (int turns = 0;; turns++) {
+        const Look w = lookAt(followed);
+        const Vector3 r = CAM::GET_GAMEPLAY_CAM_ROT(2);
+        const bool idle = CAM::IS_CINEMATIC_IDLE_CAM_RENDERING() != FALSE;
+        const float north = w.ok ? degreesOff(0.f, 1.f, w.x, w.y) : 0.f;
+        snprintf(d, sizeof(d), "%s, %d turns: camera rotation %.3f %.3f %.3f, looks along %.2f %.2f, %.0f degrees from north, measured %d, idle camera %d",
+                 name, turns, r.x, r.y, r.z, w.x, w.y, north, w.ok, idle);
+        stInfo("camangles: the camera", d);
+        if (w.ok && !idle && north >= 60.f) return true;
+        if (!script || turns == 6) return false;
+        const std::string ask = std::string("camangles-") + name + std::to_string(turns);
+        logLine(("selftest: pipeask " + ask + " pad RX=1 1500").c_str());
+        const std::wstring done = besideMe(L"shots\\") + std::wstring(ask.begin(), ask.end()) + L".done";
+        for (ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end && !DeleteFileW(done.c_str());) wait(100);
+        wait(2500);  // the press itself, then the camera at rest
+    }
+}
+void selftestCameraAngles() {
+    char d[300];
+    leaveVehicleForTest();
+    goToTestStart();
+    const Vector3 start = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    const SpawnModel* m = kVehicles.count && kVehicles.groups[0].count ? &kVehicles.groups[0].models[0] : nullptr;
+    auto remove = [](Vehicle v) {
+        if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+        WAIT(500);
+    };
+    if (!m) return stInfo("camangles SETUP", "no vehicle in the list: nothing was tested");
+    if (!lookAwayFromNorth(me(), "foot", nullptr))
+        return stInfo("camangles SETUP", "the camera could not be turned away from north: nothing was tested");
+    {
+        const Look w = lookAt(me());
+        const Dir now = cameraWay(), old = oldCameraWay();
+        const float offNow = degreesOff(w.x, w.y, now.x, now.y), offOld = degreesOff(w.x, w.y, old.x, old.y);
+        snprintf(d, sizeof(d), "%.0f degrees off the way it looks; the old maths %.0f", offNow, offOld);
+        check("camangles: the camera's direction is the way it looks", offNow < 30.f && offOld > 45.f, d);
+    }
+    // Push, then the same push with the old maths. The car faces halfway between north and the camera's way, so its wheels
+    // favour neither. Its fastest quarter second of the first four gives the way it went.
+    for (const bool old : {false, true}) {
+        const char* what = old ? "camangles: control, Push with the old maths misses the camera's way" : "camangles: Push throws a car the way the camera looks";
+        Look w = lookAt(me());
+        const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+        Vehicle car{};
+        if (w.ok) spawnVehicle(m->key, vec(p.x + w.x * 8.f, p.y + w.y * 8.f, p.z + 0.5f), std::atan2(-w.x, w.y) / 2.f, &car);
+        WAIT(2000);
+        w = lookAt(me());
+        if (!car.valid() || !ENTITY::DOES_ENTITY_EXIST(car) || !w.ok || degreesOff(0.f, 1.f, w.x, w.y) < 60.f) {
+            snprintf(d, sizeof(d), "%s: car made %d, camera measured %d: not tested", what, car.valid(), w.ok);
+            stInfo("camangles SETUP", d);
+            remove(car);
+            continue;
+        }
+        const Vector3 a = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        if (old) pushAlong(car, oldCameraWay());
+        else applyGunMode(2, car);
+        float best = 0, vx = 0, vy = 0;
+        Vector3 last = a;
+        for (int i = 0; i < 4; i++) {
+            const ULONGLONG t = GetTickCount64();
+            WAIT(250);
+            const Vector3 at = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+            const float s = (GetTickCount64() - t) / 1000.f, x = (at.x - last.x) / s, y = (at.y - last.y) / s, speed = std::sqrt(x * x + y * y);
+            if (speed > best) best = speed, vx = x, vy = y;
+            last = at;
+        }
+        const float off = degreesOff(w.x, w.y, vx, vy);
+        snprintf(d, sizeof(d), "looks along %.2f %.2f; the car went %.2f %.2f m/s, %.0f degrees off, %.1f m in 1 s", w.x, w.y, vx, vy, off,
+                 gt::dist(a, ENTITY::GET_ENTITY_COORDS(car, FALSE)));
+        check(what, best > 1.f && (old ? off > 45.f : off < 30.f), d);
+        remove(car);
+    }
+    // Fly: the menu's own tickFly with a speed in place of W, 30 m up. The camera follows the car, so its way is measured
+    // on every frame of the flight and averaged.
+    const Look w0 = lookAt(me());
+    Vehicle car{};
+    if (w0.ok) spawnVehicle(m->key, vec(start.x + w0.x * 8.f, start.y + w0.y * 8.f, start.z + 0.5f), std::atan2(-w0.x, w0.y), &car);
+    if (car.valid()) PED::SET_PED_INTO_VEHICLE(me(), car, -1), WAIT(1500);
+    if (!car.valid() || !sameEntity(myVehicle(), car)) {
+        stInfo("camangles SETUP", "no car with the player in it: Fly was not tested");
+    } else {
+        S.fly = true;
+        ENTITY::SET_ENTITY_COORDS(car, vec(start.x, start.y, start.z + 30.f), FALSE, FALSE, FALSE, FALSE, -1.f);
+        for (ULONGLONG end = GetTickCount64() + 2000; GetTickCount64() < end; WAIT(0)) tickFly(0.f);
+        for (const bool old : {false, true}) {
+            const char* what = old ? "camangles: control, Fly with the old maths misses the camera's way" : "camangles: Fly goes the way the camera looks";
+            if (!lookAwayFromNorth(car, old ? "flyold" : "fly", [] { tickFly(0.f); })) {
+                snprintf(d, sizeof(d), "%s: the camera could not be turned away from north: not tested", what);
+                stInfo("camangles SETUP", d);
+                continue;
+            }
+            const Vector3 a = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+            float wx = 0, wy = 0;
+            int frames = 0;
+            for (ULONGLONG end = GetTickCount64() + 700; GetTickCount64() < end; WAIT(0), frames++) {
+                const Look w = lookAt(car);
+                if (w.ok) wx += w.x, wy += w.y;
+                if (old) flyAlong(car, oldCameraWay(), 20.f);
+                else tickFly(20.f);
+            }
+            const Vector3 b = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+            const float gone = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)), off = degreesOff(wx, wy, b.x - a.x, b.y - a.y);
+            snprintf(d, sizeof(d), "looked along %.2f %.2f over %d frames; the car went %.1f %.1f m, %.0f degrees off", wx / (frames ? frames : 1),
+                     wy / (frames ? frames : 1), frames, b.x - a.x, b.y - a.y, off);
+            check(what, gone > 3.f && (old ? off > 45.f : off < 30.f), d);
+            for (ULONGLONG end = GetTickCount64() + 1500; GetTickCount64() < end; WAIT(0)) tickFly(0.f);
+        }
+        ENTITY::SET_ENTITY_COORDS(car, vec(start.x, start.y, start.z + 0.5f), FALSE, FALSE, FALSE, FALSE, -1.f);
+        S.fly = false;
+        tickFly(0.f);  // gravity back
+        WAIT(1000);
+    }
+    leaveVehicleForTest();
+    remove(car);
+    teleport(me(), start);
+    WAIT(500);
+}
+
 // For tools/scenariolist.py: every people scenario, played once where the player stands; the ones the game doesn't
 // start are logged ("noplay: <hash> <name>"). Word "noplay"; it takes about 45 minutes and checks nothing.
 void selftestNoPlay() {
@@ -4907,7 +5049,7 @@ void goToTestStart() {
     WAIT(2000);
 }
 
-// "r5" runs every R5 part; "peds", "places", "weather", "player", "anims", "weapons", "objects", "squad" and "vehicles" one each.
+// "r5" runs every R5 part; "peds", "places", "weather", "player", "anims", "weapons", "objects", "squad", "vehicles" and "camangles" one each.
 void selftestR5() {
     const bool all = selftestOnly("r5");
     // The parts expect to start outdoors on open ground. larp's save starts in a high-rise interior (z 194), where the
@@ -4932,6 +5074,7 @@ void selftestR5() {
     if (all || selftestOnly("objects")) selftestObjects();
     if (all || selftestOnly("squad")) selftestGuards();
     if (all || selftestOnly("vehicles")) selftestVehicles();
+    if (all || selftestOnly("camangles")) selftestCameraAngles();
     if (all || selftestOnly("previews")) selftestPreviews();
 }
 
@@ -5172,7 +5315,7 @@ void selftest() {
     }
     if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player") ||
         selftestOnly("anims") || selftestOnly("weapons") || selftestOnly("objects") ||
-        selftestOnly("squad") || selftestOnly("vehicles") || selftestOnly("previews")) {
+        selftestOnly("squad") || selftestOnly("vehicles") || selftestOnly("camangles") || selftestOnly("previews")) {
         selftestR5();
         selftestDone("(part)");
         return;
