@@ -3310,13 +3310,35 @@ void run() {
 }  // namespace gt
 
 // Out of the vehicle for a Change model check: as a player gets out, else by moving the ped (on 2026-12-12
-// CLEAR_PED_TASKS_IMMEDIATELY left a seated player in the car; SET_ENTITY_COORDS took him out).
+// CLEAR_PED_TASKS_IMMEDIATELY left a seated player in the car; SET_ENTITY_COORDS took him out). The ped goes only to a side
+// of the car with ground near the car's own height, else on its roof: 3 m to the left could be under the map (43a2ecd's
+// pass on 2026-12-21, the player at z -23 in the change-model-own picture).
 void leaveVehicleForTest() {
     Vehicle car = myVehicle();
     if (!car.valid()) return;
     TASK::TASK_LEAVE_VEHICLE(me(), car, 16, Entity{}, 0, 0);
     for (int i = 0; i < 40 && myVehicle().valid(); i++) WAIT(100);
-    if (myVehicle().valid()) teleport(me(), ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, vec(-3.f, 0, 0))), WAIT(500);
+    if (!myVehicle().valid()) return;
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+    const struct { const char* name; Vector3 off; } sides[] = {
+        {"left", vec(-3.f, 0, 0)}, {"right", vec(3.f, 0, 0)}, {"front", vec(0, 5.f, 0)}, {"back", vec(0, -5.f, 0)}};
+    const char* where = "roof";
+    Vector3 to = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, vec(0, 0, 2.f));
+    for (auto& s : sides) {
+        Vector3 p = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, s.off);
+        float z = 0;
+        bool faulted = false;
+        if (groundZ(p, &z, &faulted) && std::fabs(z - at.z) < 3.f) {
+            p.z = z + 1.f, to = p, where = s.name;
+            break;
+        }
+        if (faulted) break;  // the game's ground check isn't asked again: three faults in a row switch it off
+    }
+    teleport(me(), to), WAIT(500);
+    char st[200];
+    snprintf(st, sizeof(st), "selftest: still in the vehicle after 4 s, moved out to its %s: %.1f %.1f %.1f, the car at %.1f %.1f %.1f", where,
+             to.x, to.y, to.z, at.x, at.y, at.z);
+    logLine(st);
 }
 
 // Change model, then dying as that model: what the game does is logged for docs/research/player-model.md, then back.
@@ -5354,6 +5376,24 @@ void selftest() {
         g_lua.loadAll(besideMe(L"scripts"));
         const lh::Mod* sm = g_lua.find("vh-selftest-mod");
         const bool runs = sm && sm->on && sm->pages.size() == 1;
+        {   // a newer zip over it, with a store.json of its own: the player's stays, main.lua is the new one
+            const std::wstring store = mod + L"\\store.json";
+            const std::string newer = vm::zipStore({{"scripts/vh-selftest-mod/main.lua", "vh.page('Selftest mod'):action('Hi', function() end)\nvh.page('Selftest two'):action('Hi', function() end)\n"},
+                                                    {"scripts/vh-selftest-mod/store.json", "{\"from\":\"zip\"}"}});
+            bool put = false;
+            if (FILE* f = _wfopen(store.c_str(), L"wb")) put = fputs("{\"from\":\"player\"}", f) >= 0, put = fclose(f) == 0 && put;
+            if (FILE* f = _wfopen(zip.c_str(), L"wb")) put = fwrite(newer.data(), 1, newer.size(), f) == newer.size() && put, put = fclose(f) == 0 && put;
+            else put = false;
+            const bool updated = put && installZip(zip);
+            tickModJobs();
+            g_lua.loadAll(besideMe(L"scripts"));
+            const lh::Mod* um = g_lua.find("vh-selftest-mod");
+            const size_t pages = um && um->on ? um->pages.size() : 0;
+            char kept[64] = {};
+            if (FILE* f = _wfopen(store.c_str(), L"rb")) kept[fread(kept, 1, sizeof(kept) - 1, f)] = 0, fclose(f);
+            snprintf(d, sizeof(d), "files made %d, installed %d, pages %zu (2 in the newer zip), store.json %s", put, updated, pages, kept);
+            check("mods: an update from a newer zip keeps what the mod saved", updated && pages == 2 && strcmp(kept, "{\"from\":\"player\"}") == 0, d);
+        }
         switchLuaMod("vh-selftest-mod", false);
         g_lua.loadAll(besideMe(L"scripts"));
         sm = g_lua.find("vh-selftest-mod");
