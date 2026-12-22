@@ -374,9 +374,6 @@ add_executable(culprittest tests/culprittest.cpp src/culprit.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
 add_executable(reloadtest tests/reloadtest.cpp)
 target_link_libraries(reloadtest PRIVATE vhsrc)
-# DLLs for its load report cases (tests/loadfix.cpp): fixchain needs fixneed, fixneed needs fixdep. fixhook is only there
-# to link fixnew, as a newer ViceHook would be. The links below are in the order the files name their DLLs.
-foreach(kind dep need chain hook new task sys two)
 add_library(failstub SHARED tests/failstub.cpp)
 set_target_properties(failstub PROPERTIES SUFFIX ".asi")
 add_library(hookstub SHARED tests/hookstub.cpp)
@@ -403,6 +400,10 @@ module_file(testmodule tests/testmodule.cpp)
 add_executable(moduletest tests/moduletest.cpp)
 target_link_libraries(moduletest PRIVATE vhsrc)
 add_dependencies(moduletest module-first module-second module-oldversion module-othertable module-faults module-testmodule)
+
+# DLLs for its load report cases (tests/loadfix.cpp): fixchain needs fixneed, fixneed needs fixdep. fixhook is only there
+# to link fixnew, as a newer ViceHook would be. The links below are in the order the files name their DLLs.
+foreach(kind dep need chain hook new task sys two)
   add_library(fix${kind} SHARED tests/loadfix.cpp)
   string(TOUPPER ${kind} KIND)
   target_compile_definitions(fix${kind} PRIVATE FIX_${KIND})
