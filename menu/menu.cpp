@@ -469,7 +469,8 @@ struct {
     Vector3 at;          // phase 2: where the player was put, and since when
     ULONGLONG since;
     bool back;                 // phase 2: put back at FROM, as the ground never loaded
-    std::vector<Entity> held;  // phase 2: all it froze (the car too, when the player gets out of it meanwhile)
+    // Phase 2, and a trip into an interior: all it froze (the car too, when the player gets out of it meanwhile)
+    std::vector<Entity> held;
 } g_tp;
 
 float holdZ(Vector3 d) { return std::max(150.f, d.z + 50.f); }  // above most ground; inside a hill is fine, held
@@ -481,7 +482,7 @@ void rememberSpot() {
     if (g_undo.size() > 20) g_undo.erase(g_undo.begin());
 }
 
-// Lets go of all that phase 2 froze, but not the own character, parked frozen while the player is another model
+// Lets go of all that phase 2 or a trip into an interior froze, but not the own character, parked frozen while the player is another model
 void letGo() {
     for (Entity h : g_tp.held)
         if (!(h == g_ownPedFwd()) && ENTITY::DOES_ENTITY_EXIST(h)) ENTITY::FREEZE_ENTITY_POSITION(h, FALSE);
@@ -6490,9 +6491,15 @@ void scriptMain() {
     notifyf("ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu", v >> 16, (v >> 8) & 0xFF, v & 0xFF,
             keyLabel(K_OPEN).c_str());
     if (g_iniBad) notifyf("ViceMenu.ini: %d values not understood, left at their defaults", g_iniBad);
-    // Insert unloads the plugins: the Lua mods put the game back first (vh.on_unload), as on Reload Lua mods
+    // Insert unloads the plugins: the Lua mods put the game back first (vh.on_unload), as on Reload Lua mods. A held
+    // teleport, no-clip and Freeze in place are off after it, so the player is let go here or stays frozen
     if (auto atUnload = hookProc<decltype(::unloadHandlerRegister)>("unloadHandlerRegister"))
-        atUnload(g_module, [] { letGo(), g_lua.close("reload"); });  // a held teleport ends here, or the player stays frozen
+        atUnload(g_module, [] {
+            letGo();
+            if (S.noclip) stopNoclip();
+            if (S.freeze) ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE);
+            g_lua.close("reload");
+        });
     g_lua.loadAll(besideMe(L"scripts"));
     bool restored = false;
     for (;;) {

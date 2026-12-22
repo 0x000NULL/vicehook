@@ -110,14 +110,14 @@ bool goIntoInterior(const FoundInterior& in) {
     const Vector3 from = g_undo.back(), at = vec(in.at.x, in.at.y, in.at.z + 1.f);
     INTERIOR::PIN_INTERIOR_IN_MEMORY(in.id);
     teleport(mover(), at);
-    ENTITY::FREEZE_ENTITY_POSITION(mover(), TRUE);
+    holdStill(mover());  // a plugin reload that comes meanwhile lets go of it
     // a far interior can take more than 5 s to stream in (int_con_1_gfa in an M29 run, 2026-12-17)
     for (ULONGLONG end = GetTickCount64() + 15000; !INTERIOR::IS_INTERIOR_READY(in.id) && GetTickCount64() < end;) WAIT(0);
     teleport(mover(), at);
     for (ULONGLONG end = GetTickCount64() + 10000; !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) && GetTickCount64() < end; WAIT(0))
         STREAMING::REQUEST_COLLISION_AT_COORD(at);
     INTERIOR::UNPIN_INTERIOR(in.id);
-    ENTITY::FREEZE_ENTITY_POSITION(mover(), FALSE);
+    letGo();
     // Only a real drop counts: the player starts 1 m up, and that short drop alone read as falling (interior 528641
     // sent back from its floor in two M29 boots, 2026-12-18). With no floor, 1.5 s of falling is about 11 m.
     float z = at.z;
