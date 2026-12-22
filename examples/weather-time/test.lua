@@ -16,6 +16,9 @@ check("nothing saved: it leaves the game alone", #fake.calls == 0)
 
 fake.select(P, "Weather")
 check("Weather: the next one, by its hash", last("MISC::SET_WEATHER_TYPE")[1] == joaat("am_clear"))
+local w = last("MISC::SET_WEATHER_TYPE")
+check("set the way ViceMenu sets it, so it stays", w[2] == true and w[3] == true and w[4] == true and w[5] == 0.0 and
+  w[6] == true and w[7] == false)
 for _ = 1, 3 do fake.select(P, "Weather") end
 check("four on: heavy rain", last("MISC::SET_WEATHER_TYPE")[1] == joaat("am_heavyrain"))
 fake.select(P, "Hour")
@@ -40,9 +43,25 @@ check("with the clock running only the weather is set", #fake.called("MISC::SET_
 fake.select(P, "Forget my picks")
 check("Forget my picks: the clock runs and nothing is kept", last("CLOCK::PAUSE_CLOCK")[1] == false and
   fake.files["store.json"] == "{}")
+check("and the weather goes back to normal, in about a minute", #fake.called("MISC::CLEAR_WEATHER_TYPE_PERSIST") == 1 and
+  fake.last_note():find("in about a minute", 1, true) ~= nil)
 fake.restart()
 fake.frame()
 check("so the next load sets nothing", #fake.calls == 0)
+
+fake.select(P, "Weather")
+fake.select(P, "Stop the clock")
+fake.select(P, "Back to normal")
+check("Back to normal: the game picks the weather again, in about a minute",
+  #fake.called("MISC::CLEAR_WEATHER_TYPE_PERSIST") == 1 and fake.last_note():find("in about a minute", 1, true) ~= nil)
+fake.restart()
+fake.frame()
+check("the next load leaves the weather alone and keeps the clock", #fake.called("MISC::SET_WEATHER_TYPE") == 0 and
+  last("CLOCK::PAUSE_CLOCK")[1] == true)
+fake.select(P, "Weather")
+fake.restart()
+fake.frame()
+check("a new pick is kept again", #fake.called("MISC::SET_WEATHER_TYPE") == 1)
 
 fake.files["store.json"] = '{"state":{"weather":99,"hour":5,"stopped":false}}'
 fake.restart()
