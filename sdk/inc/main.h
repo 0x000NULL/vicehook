@@ -784,7 +784,7 @@ VH_API int worldGetAll(int kind, Entity* out, int cap);
 // The peds, vehicles or objects (VH_WORLD_PEDS, _VEHICLES, _OBJECTS) within RADIUS metres of POS, nearest first: up to
 // CAP handles into OUT, and how many there are (can be more than CAP; CAP 1 gives the nearest). The distance is in 3D,
 // and the player is in the ped list. Lists only what has a script handle, like worldGetAll, so "cars near me" can miss
-// some traffic. The objects' pool is 7.5 MB to go through: ask for those a few times a second, not every frame.
+// some traffic. Objects have the most to go through, up to 27,500: call it once a frame and keep the list, not in a loop.
 // 0: none. -1: a bad argument (pickups too), not on the script thread, or this game build lacks what it needs
 // (getHookFeature("worldGetNear") is 0, or the log says why). Script thread only. Since next.
 VH_API int worldGetNear(int kind, const Vector3* pos, float radius, Entity* out, int cap);

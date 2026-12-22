@@ -200,6 +200,10 @@ inline SIZE_T regionQuery(const void* p, MEMORY_BASIC_INFORMATION* mi) {
     return VirtualQuery(p, mi, sizeof(*mi));
 }
 bool memReadable(const void* p, size_t n);  // memRead's own check: N bytes at P can be read, and no guard page is touched
+// The same check for many single pages at once. WANTED has a byte for each of N pages from the address FIRST on (a page's
+// start): 1 to ask about it, and it is 0 after when the page can't be read. QUICK false: VirtualQuery only, for tests.
+void memPagesCheck(uintptr_t first, uint8_t* wanted, size_t n, bool quick = true);
+bool memCopyGuarded(void* to, const void* from, size_t n);  // false when it faulted. Check the pages first: it would clear a guard page
 
 // overlay.cpp
 void overlayStart();

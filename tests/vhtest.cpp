@@ -13418,8 +13418,9 @@ void selftestLuaDelete() {
 // 30 m from it and E 2 m from it but 30 m up, made in the order B, C, A so the pool's own order is not the answer, and
 // frozen. worldGetNear with a radius of 20 has to list A, B, C in that order and neither D nor E. Controls: worldGetAll
 // lists all five, a radius of 40 has D and E, and with B deleted the list is A, C. Everything else it lists is checked
-// against GET_ENTITY_COORDS in the same frame. SETUP when one didn't spawn or isn't where it was put. Then the Lua mod
-// scripts\vh-near does a smaller round of the same with vh.nearby, vh.world and vh.delete_entity.
+// against GET_ENTITY_COORDS in the same frame. Then 60 calls, one a frame: the middle one has to take under 1 ms. SETUP
+// when one didn't spawn or isn't where it was put. Then the Lua mod scripts\vh-near does a smaller round of the same
+// with vh.nearby, vh.world and vh.delete_entity.
 void selftestNear() {
     static Entity list[4096], all[70000];
     const int cap = static_cast<int>(std::size(list)), capAll = static_cast<int>(std::size(all));
@@ -13509,6 +13510,25 @@ void selftestNear() {
                 snprintf(d, sizeof(d), "A at %d, B at %d, C at %d of %d", a, gone, c, after);
                 check(name("with B deleted the list has A, then C").c_str(), a >= 0 && c > a && gone < 0, d);
             }
+            // One call a frame for 60 frames, as a mod would make them. The middle one counts: the game can hold up any one of them
+            std::vector<double> took, tookAll;
+            int failed = 0;
+            for (int i = 0; i < 60; i++) {
+                WAIT(0);
+                const double from = ms();
+                const int listed = worldGetNear(kind, &p, 20, list, cap);
+                const double to = ms();
+                failed += listed < 0 || worldGetAll(kind, nullptr, 0) < 0;
+                took.push_back(to - from), tookAll.push_back(ms() - to);
+            }
+            std::sort(took.begin(), took.end()), std::sort(tookAll.begin(), tookAll.end());
+            snprintf(d, sizeof(d), "60 calls, one a frame: worldGetNear %.3f ms (%.3f to %.3f), worldGetAll %.3f ms (%.3f to %.3f); the first call before them %.3f ms",
+                     took[30], took[0], took[59], tookAll[30], tookAll[0], tookAll[59], t1 - t0);
+            if (failed) snprintf(d, sizeof(d), "in %d of the 60 frames a call gave -1, so the time says nothing", failed);
+            // The drill's slower check of the pages may take longer: the time is only written down there
+            const bool drill = GetPrivateProfileIntW(L"debug", L"pool_bulk_fail", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
+            if (drill && !failed) stInfo(name("the time with pool_bulk_fail=1").c_str(), d);
+            else check(name("worldGetNear takes under 1 ms").c_str(), !failed && took[30] < 1, d);
         }
         for (Entity& x : e)
             if (x.valid() && ENTITY::DOES_ENTITY_EXIST(x)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&x));

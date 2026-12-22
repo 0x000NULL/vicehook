@@ -1262,7 +1262,7 @@ end)
 
 `vh.nearby` lists the peds, vehicles or objects within a radius of a point, nearest first. This one names the nearest car, and clears the
 cars within 15 m, but not one another mod has tagged. It leaves out what the game has given no script handle, so some traffic can be missed.
-Look for objects a few times a second, not every frame: there are up to 27,500 to go through. Since next.
+Objects have the most to go through, up to 27,500: call it once a frame and keep the list, not in a loop. Since next.
 
 ```lua
 local function here()

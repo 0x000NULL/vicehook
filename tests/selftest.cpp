@@ -1009,7 +1009,7 @@ void worldNearTests() {
     types(4), g_coordsAsks = false;
     expect(ask(VH_WORLD_PEDS, 20).empty(), "worldGetNear: no peds when none has a ped's type");
 
-    // Part of the storage can't be read: what the calls above left in the kept copy must not be listed
+    // Part of the storage can't be read: what the calls above listed there must not be listed again
     DWORD old;
     VirtualProtect(pages + 0x1000, 0x1000, PAGE_NOACCESS, &old), VirtualProtect(pages + 0x3000, 0x1000, PAGE_READONLY, &old);
     expect(ask(VH_WORLD_OBJECTS, 20) == "9 3 12 44 5 13", "worldGetNear: leaves out an object whose place can't be read, not one read in two pieces");
@@ -1041,6 +1041,215 @@ void worldNearTests() {
     g_current = nullptr;
     g_tickThread = 0;
     VirtualFree(pages, 0, MEM_RELEASE);
+}
+
+// How worldGetNear and worldGetAll used to read a pool: a copy of the whole storage, in one read or region by region.
+// Kept here to compare: the new way has to list the same.
+struct OldPool {
+    FakePool h{};
+    std::vector<uint32_t> flags;
+    std::vector<uint8_t> items;
+    std::vector<std::pair<size_t, size_t>> readable;  // [from, to) offsets into items
+    double copied = 0;                                // ms the copy took
+
+    bool take(const FakePool& pool) {
+        h = pool;
+        flags.resize(h.capacity), items.resize(static_cast<size_t>(h.capacity) * h.stride), readable.clear();
+        if (!memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4)) return false;
+        if (memRead(reinterpret_cast<void*>(h.storage), items.data(), items.size())) return readable.push_back({0, items.size()}), true;
+        for (uint64_t a = h.storage, end = a + items.size(); a < end;) {
+            MEMORY_BASIC_INFORMATION mi{};
+            if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi))) break;
+            const uint64_t to = std::min<uint64_t>(end, reinterpret_cast<uint64_t>(mi.BaseAddress) + mi.RegionSize);
+            if (mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
+                memRead(reinterpret_cast<void*>(a), items.data() + (a - h.storage), to - a))
+                readable.push_back({a - h.storage, to - h.storage});
+            a = to;
+        }
+        return true;
+    }
+    bool has(size_t off, size_t n) const {
+        const size_t end = off + n;
+        for (const auto& r : readable)
+            if (off >= r.first && off < r.second && (off = r.second) >= end) return true;
+        return false;
+    }
+    bool listed(int kind, uint32_t i) const {
+        const size_t at = static_cast<size_t>(i) * h.stride + 0x30;
+        return (flags[i] & h.mask) == h.mask && (kind == VH_WORLD_VEHICLES || (has(at, 1) && items[at] == (kind == VH_WORLD_PEDS ? 3 : 4)));
+    }
+};
+FakePool g_bigPool;
+void bigPoolHandle(uint64_t entity, uint64_t* out, int) {  // two slots of eleven have no handle
+    const uint64_t slot = (entity - g_bigPool.storage) / g_bigPool.stride;
+    if (slot % 11 > 1) out[0] = 0x1000 + slot, out[1] = 0x55;
+}
+std::vector<uint64_t> oldAll(const OldPool& c, int kind) {
+    std::vector<uint64_t> out;
+    for (uint32_t i = 0; i < c.h.capacity; i++) {
+        uint64_t e[2] = {};
+        if (c.listed(kind, i)) bigPoolHandle(c.h.storage + static_cast<uint64_t>(i) * c.h.stride, e, 0);
+        if (e[0]) out.push_back(e[0]);
+    }
+    return out;
+}
+std::vector<uint64_t> oldNear(const OldPool& c, int kind, const Vector3& p, float radius) {
+    std::vector<std::pair<double, uint64_t>> hits;  // the handle has the slot in it, so a tie is by slot
+    for (uint32_t i = 0; i < c.h.capacity; i++) {
+        const size_t at = static_cast<size_t>(i) * c.h.stride + 0x70;
+        if (!c.listed(kind, i) || !c.has(at, 0x10)) continue;
+        float f[3];
+        int16_t cell[2];
+        memcpy(f, &c.items[at], 12), memcpy(cell, &c.items[at + 0xC], 4);
+        const double x = f[0] + 32.0 * cell[0] - p.x, y = f[1] + 32.0 * cell[1] - p.y, z = static_cast<double>(f[2]) - p.z, d2 = x * x + y * y + z * z;
+        uint64_t e[2] = {};
+        if (d2 <= static_cast<double>(radius) * radius) bigPoolHandle(c.h.storage + static_cast<uint64_t>(i) * c.h.stride, e, 0);
+        if (e[0]) hits.push_back({d2, e[0]});
+    }
+    std::sort(hits.begin(), hits.end());
+    std::vector<uint64_t> out;
+    for (const auto& hit : hits) out.push_back(hit.second);
+    return out;
+}
+
+// Pools made up at random, with pages that can't be read: the lists are the old way's. Then the time both take for a pool
+// of the objects' size. Runs after worldNearTests: the places have agreed with GET_ENTITY_COORDS there.
+void poolReadTests() {
+    constexpr size_t kPageSize = 0x1000, kRoom = 28000 * 0x110;
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    Script* const wasScript = std::exchange(g_current, &standIn);
+    static FakePool* global = &g_bigPool;
+    auto set = [](EnginePattern e, void* at) { const_cast<PatternResult&>(pattern(e)).at = static_cast<uint8_t*>(at); };
+    for (EnginePattern e : {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL}) set(e, &global);
+    set(P_ENTITY_HANDLE, reinterpret_cast<void*>(&bigPoolHandle));
+    uint32_t seed = 85;
+    auto random = [&](uint32_t below) { return seed = seed * 1664525 + 1013904223, (seed >> 8) % below; };
+    const Vector3 p{-1000, -2000, 30};
+    static Entity out[28000];
+    std::vector<uint32_t> flags;
+    // a pool of CAPACITY at START, USED of 100 slots in use, the places within about REACH cells of P
+    auto fill = [&](uint8_t* start, uint32_t stride, uint32_t capacity, uint32_t used, int reach) {
+        flags.assign(capacity, 0);
+        uint32_t count = 0;
+        for (uint32_t i = 0; i < capacity; i++) {
+            uint8_t* e = start + static_cast<size_t>(i) * stride;
+            const bool in = random(100) < used;
+            flags[i] = in ? 0x1FFFF | random(4) << 20 : random(3) ? 0 : 0x1FFFE;
+            count += in;
+            e[0x30] = static_cast<uint8_t>(random(10) ? random(3) + 2 : random(256));
+            float f[3] = {random(3200) / 100.f, random(3200) / 100.f, random(6000) / 100.f};
+            if (!random(20)) f[random(3)] = random(2) ? NAN : INFINITY;
+            const int16_t cell[2] = {static_cast<int16_t>(-32 + static_cast<int>(random(2 * reach + 1)) - reach),
+                                     static_cast<int16_t>(-63 + static_cast<int>(random(2 * reach + 1)) - reach)};
+            memcpy(e + 0x70, f, 12), memcpy(e + 0x7C, cell, 4);
+        }
+        g_bigPool = FakePool{reinterpret_cast<uint64_t>(start), stride, capacity, count, 0, 0, 0, reinterpret_cast<uint64_t>(flags.data()), 0x1FFFF, 0};
+    };
+    auto same = [&](const std::vector<uint64_t>& want, int n) {
+        bool ok = n == static_cast<int>(want.size());
+        for (int i = 0; ok && i < n; i++) ok = out[i].a == want[i] && out[i].b == 0x55;
+        return ok;
+    };
+    int wrongNear = 0, wrongAll = 0, wrongPages = 0, outOfSet = 0, outRead = 0, outAsked = 0, listed = 0, whole = 0, parts = 0, guards = 0, guardsLeft = 0;
+    for (int round = 0; round < 120; round++) {
+        auto* m = static_cast<uint8_t*>(VirtualAlloc(nullptr, kRoom, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+        if (!m) return expect(false, "pool read: no memory for the test");
+        static const uint32_t kStride[] = {0x80, 0x110, 0x2A8, 0xFF0, 0x1A30};
+        const uint32_t stride = kStride[random(5)], capacity = 1 + random(600);
+        fill(m + random(0x1000) / 8 * 8, stride, capacity, 10 + random(90), 2);
+        std::vector<uint8_t*> guarded;
+        if (round % 4) {  // some pages no one can read, some that can only be read, some given back, some guard pages
+            for (uint8_t* at = m; at < m + static_cast<size_t>(capacity + 1) * stride + kPageSize; at += kPageSize) {
+                DWORD old;
+                const uint32_t what = random(24);
+                if (what == 0) VirtualProtect(at, kPageSize, PAGE_NOACCESS, &old);
+                if (what == 1) VirtualProtect(at, kPageSize, PAGE_READONLY, &old);
+                if (what == 2) VirtualFree(at, kPageSize, MEM_DECOMMIT);
+                if (what == 3 && VirtualProtect(at, kPageSize, PAGE_READWRITE | PAGE_GUARD, &old)) guarded.push_back(at);
+            }
+        }
+        if (round % 3 == 0) SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1));  // then the quick check knows none
+        if (round % 12 == 0) {  // no page was changed here, so only the trim can make it ask VirtualQuery
+            uint8_t one = 1;
+            const uint32_t before = g_regionQueries;
+            memPagesCheck((static_cast<uintptr_t>(g_bigPool.storage) + 0x30) / kPageSize * kPageSize, &one, 1, true);
+            outOfSet++, outRead += one, outAsked += g_regionQueries != before;
+        }
+        std::vector<uint8_t> quick((static_cast<size_t>(capacity) * stride) / kPageSize + 1, 1), slow = quick;
+        memPagesCheck(reinterpret_cast<uintptr_t>(m), quick.data(), quick.size(), true);
+        memPagesCheck(reinterpret_cast<uintptr_t>(m), slow.data(), slow.size(), false);
+        wrongPages += quick != slow;
+        for (int kind = VH_WORLD_PEDS; kind <= VH_WORLD_OBJECTS; kind++) {
+            const float radius = 5.f + random(80);
+            const int near_ = worldGetNear(kind, &p, radius, out, 28000);
+            OldPool was;
+            was.take(g_bigPool);
+            const auto want = oldNear(was, kind, p, radius);
+            wrongNear += !same(want, near_), listed += static_cast<int>(want.size());
+            wrongAll += !same(oldAll(was, kind), worldGetAll(kind, out, 28000));
+            (was.readable.size() == 1 && was.readable[0].second == was.items.size() ? whole : parts)++;
+        }
+        for (uint8_t* at : guarded) {
+            MEMORY_BASIC_INFORMATION mi{};
+            guards++, guardsLeft += VirtualQuery(at, &mi, sizeof(mi)) && (mi.Protect & PAGE_GUARD);
+        }
+        VirtualFree(m, 0, MEM_RELEASE);
+    }
+    char line[300];
+    snprintf(line, sizeof(line), " (%d lists: %d of a pool read whole, %d of one with pages missing, %d entities listed)", whole + parts, whole, parts, listed);
+    expect(!wrongNear && whole > 30 && parts > 100 && listed > 1000, (std::string("worldGetNear: the same list as a copy of the whole pool gives") + line).c_str());
+    expect(!wrongAll, "worldGetAll: the same list too");
+    expect(!wrongPages, "memPagesCheck: the quick way and VirtualQuery alone say the same of each page");
+    expect(outRead == outOfSet && outAsked > 0, "memPagesCheck: a page out of the working set is asked about with VirtualQuery, and can be read");
+    expect(guards > 20 && guardsLeft == guards, "worldGetNear, worldGetAll: a guard page in the pool is still one after");
+
+    // The objects' pool as it was in the game: 27,500 slots of 0x110 bytes, about 4,700 in use, a few within 20 m. It is in a
+    // region of 256 MB, all of it in use, as the game's heaps are big: VirtualQuery goes through all of it
+    constexpr size_t kRegion = 256u << 20;
+    auto* m = static_cast<uint8_t*>(VirtualAlloc(nullptr, kRegion, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!m) return expect(false, "pool read: no memory for the timing");
+    for (size_t i = 0; i < kRegion; i += kPageSize) m[i] = 1;
+    fill(m + 0xC8, 0x110, 27500, 17, 12);
+    LARGE_INTEGER hz;
+    QueryPerformanceFrequency(&hz);
+    auto ms = [&] {
+        LARGE_INTEGER t;
+        QueryPerformanceCounter(&t);
+        return 1000.0 * t.QuadPart / hz.QuadPart;
+    };
+    std::vector<uint8_t> other(96 << 20);
+    std::vector<double> oldMs, newMs, allMs;
+    int differ = 0, unasked = 0;
+    OldPool kept;
+    for (int i = 0; i < 21; i++) {
+        // Other memory is written before each call, so the pool isn't in the processor's cache, as in a frame of the game
+        auto cool = [&] { for (size_t k = 0; k < other.size(); k += 64) other[k]++; };
+        cool();
+        double t = ms();
+        kept.take(g_bigPool);
+        const auto want = oldNear(kept, VH_WORLD_OBJECTS, p, 20);
+        oldMs.push_back(ms() - t);
+        cool();
+        const uint32_t asked = g_regionQueries;
+        t = ms();
+        const int n = worldGetNear(VH_WORLD_OBJECTS, &p, 20, out, 28000);
+        newMs.push_back(ms() - t);
+        differ += !same(want, n), unasked += g_regionQueries == asked;
+        cool();
+        t = ms();
+        worldGetAll(VH_WORLD_OBJECTS, nullptr, 0);
+        allMs.push_back(ms() - t);
+    }
+    for (auto* v : {&oldMs, &newMs, &allMs}) std::sort(v->begin(), v->end());
+    snprintf(line, sizeof(line), "worldGetNear: 27,500 objects, %u used: %.3f ms (%.3f to %.3f), the old way %.3f ms (%.3f to %.3f); worldGetAll %.3f ms",
+             g_bigPool.used, newMs[10], newMs[0], newMs[20], oldMs[10], oldMs[0], oldMs[20], allMs[10]);
+    // The quickest of each: another program can slow any one call. The time itself is only printed: a slow PC isn't a bug
+    expect(!differ && newMs[0] < oldMs[0], line);
+    expect(unasked > 0, "worldGetNear: a pool in use is read with no VirtualQuery");
+    VirtualFree(m, 0, MEM_RELEASE);
+    for (EnginePattern e : {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE}) set(e, nullptr);
+    g_current = wasScript;
 }
 
 // B86: raycast and worldToScreen over fake natives
@@ -4519,7 +4728,7 @@ int wmain(int argc, wchar_t** argv) {
     tracerTests();
     saveHoldTests();
     pauseSaveTests();
-    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    finiteTests();    worldNearTests();    raycastTests();    wheelRemoveTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    finiteTests();    worldNearTests();    poolReadTests();    raycastTests();    wheelRemoveTests();
     keyIsDownTests();
     eventTests();
     memoryTests();
