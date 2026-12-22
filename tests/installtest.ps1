@@ -94,10 +94,11 @@ function Set-BadCrc([string]$path) {  # the zip's CRC-32 of its first file, chan
     [IO.File]::WriteAllBytes($path, $b)
     $path
 }
-# vicerpf and the game, for the mod packages: stand-ins
+# vicerpf and the game, for the mod packages: stand-ins. This vicerpf always has a warning on its error output, as the real
+# one does when two mods change the same file
 $fake = "$t\vicerpf\vicerpf.cmd"
 New-Item -ItemType Directory -Force -Path (Split-Path $fake) | Out-Null
-[IO.File]::WriteAllText($fake, "@echo off`r`necho %* >> `"%~dp0calls.txt`"`r`necho vicerpf stand-in: %1 %2`r`nexit /b %FAKE_VICERPF_EXIT%`r`n")
+[IO.File]::WriteAllText($fake, "@echo off`r`necho %* >> `"%~dp0calls.txt`"`r`necho vicerpf stand-in: %1 %2`r`necho warning: %2 by the stand-in 1>&2`r`nexit /b %FAKE_VICERPF_EXIT%`r`n")
 [IO.File]::WriteAllText("$t\vicerpf\vicerpf_mods.dll", 'the loader stand-in')
 $game = "$t\game"
 New-Item -ItemType Directory -Force -Path $game | Out-Null
@@ -471,6 +472,21 @@ Assert-Run 'package with all three parts: the .asi with its SHA-256, the Lua mod
      (Test-Path "$r\$mods\vicerpf_mods.dll") -and (Test-Path "$r\$mods\ViceHook-mods\demo.json") -and
      -not (Test-Path "$r\$mods\ViceHook.dll"))
 $installed = $r
+Assert-Run 'package with data: a warning vicerpf gives is shown, and the install goes on' 0 '^    warning: install by the stand-in' `
+    (([IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json).data -eq 'demo-data')
+
+# data/a can't be a file and a folder: unpacking stops there, as it does on a full disk
+$r = New-Tree
+$half = New-Zip "$t\half.zip" @{
+    'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin'
+    'data/vicerpf-mod.json' = '{"name": "demo-data", "version": "1.0.0"}'; 'data/common.rpf/a' = 'a file'; 'data/common.rpf/a/b' = 'in a folder'
+}
+Remove-Item -LiteralPath "$t\vicerpf\calls.txt" -ErrorAction SilentlyContinue
+Invoke-Install $r (@('-Mod', $half, '-MinFreeGB', '0') + $pkg)
+$rec = if (Test-Path "$r\$mods\ViceHook-mods\demo.json") { [IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json }
+Assert-Run "a package whose data can't be unpacked: said, vicerpf not run, the plugin is in the record" 1 '^  data +NOT installed: ' `
+    ("$($rec.asi.file)" -eq 'Demo.asi' -and -not $rec.data -and -not (Test-Path "$t\vicerpf\calls.txt") -and (Test-Path "$r\$mods\Demo.asi"))
+Remove-Item -LiteralPath $r -Recurse -Force
 
 Remove-Item -LiteralPath "$t\vicerpf\calls.txt" -ErrorAction SilentlyContinue
 Invoke-Install $installed (@('-RemoveMod', 'demo') + $pkg)
@@ -478,6 +494,21 @@ $calls = if (Test-Path "$t\vicerpf\calls.txt") { [IO.File]::ReadAllText("$t\vice
 Assert-Run 'package removed: its .asi, its Lua folder, its data through vicerpf, its record' 0 '^  Demo\.asi +removed$' `
     (-not (Test-Path "$installed\$mods\Demo.asi") -and -not (Test-Path "$installed\$mods\scripts\demo") -and
      $calls -match '^mod uninstall .* demo-data --mods ' -and -not (Test-Path "$installed\$mods\ViceHook-mods\demo.json"))
+
+# This vicerpf works once and is gone after it, as when a virus scanner takes it: the second mod's data is still in
+$twoData = New-Zip "$t\two-data.zip" @{
+    'vicemod.json' = $manifest.Replace('"demo"', '"two"'); 'data/vicerpf-mod.json' = '{"name": "two-data", "version": "1.0.0"}'; 'data/common.rpf/b.txt' = 'b'
+}
+$r = New-Tree
+Invoke-Install $r (@('-Mod', "$full,$twoData", '-MinFreeGB', '0') + $pkg)
+$once = "$t\once\vicerpf.cmd"
+New-Item -ItemType Directory -Force -Path (Split-Path $once) | Out-Null
+[IO.File]::WriteAllText($once, "@del `"%~f0`" & exit 0`r`n")
+Invoke-Install $r (@('-RemoveMod', 'demo,two') + @($pkg | ForEach-Object { if ($_ -eq $fake) { $once } else { $_ } }))
+Assert-Run "-RemoveMod: a vicerpf that can't start is not taken for one that worked, and the record stays" 1 '^  data +NOT removed: vicerpf mod uninstall failed \(exit -1\)$' `
+    (@($script:out -match '^  data +removed by vicerpf \(demo-data\)$').Count -and -not (Test-Path "$r\$mods\ViceHook-mods\demo.json") -and
+     (Test-Path "$r\$mods\ViceHook-mods\two.json"))
+Remove-Item -LiteralPath $r -Recurse -Force
 
 $r = New-Tree
 $path = $env:PATH
