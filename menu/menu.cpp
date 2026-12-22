@@ -3656,7 +3656,17 @@ void selftestLetGo() {
                  g_ownPed.valid() && held(g_ownPed), myVehicle().valid());
         check((std::string("letgo: free after a reload during ") + kSteps[step - 1]).c_str(), ok, d);
         if (g_ownPed.valid()) backToOwn();
-        if (step == 6) leaveVehicleForTest();
+        if (step == 6) {
+            const Vehicle car = myVehicle();
+            S.noclip = true, tickNoclip();
+            leaveVehicleForTest();
+            tickNoclip();
+            snprintf(d, sizeof(d), "in a car %d, the car frozen %d, no collision %d, the player frozen %d", myVehicle().valid(),
+                     held(car), ENTITY::GET_ENTITY_COLLISION_DISABLED(car), held(me()));
+            check("letgo: No-clip lets go of the car when you get out", car.valid() && !myVehicle().valid() && !held(car) &&
+                      !ENTITY::GET_ENTITY_COLLISION_DISABLED(car) && held(me()), d);
+            S.noclip = false, stopNoclip();
+        }
     } else {
         leaveVehicleForTest();
     }
@@ -3676,8 +3686,11 @@ void selftestLetGo() {
         Vehicle car{};
         spawnVehicle(kVehicles.groups[0].models[0].key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 7, 0)),
                      ENTITY::GET_ENTITY_HEADING(me()), &car);
+        S.noclip = true, tickNoclip();  // on foot, so getting in hands the hold over
         if (car.valid()) PED::SET_PED_INTO_VEHICLE(me(), car, -1), WAIT(1500);
-        S.noclip = true, tickNoclip();
+        tickNoclip();
+        snprintf(d, sizeof(d), "in a car %d, the player frozen %d, the car frozen %d", myVehicle().valid(), held(me()), held(car));
+        check("letgo: No-clip lets go of you when you get in", myVehicle().valid() && !held(me()) && held(car), d);
     }
     const bool ready = held(step == 4 ? g_parking : mover()) && (step < 3 || step == 5 || e.valid()) &&
                        (step != 4 || sameEntity(me(), e)) && (step != 5 || myVehicle().valid());
