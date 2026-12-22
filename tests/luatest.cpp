@@ -1260,6 +1260,33 @@ item("table", function() return vh.import("bank")[{}]() end)
                   got.find(want[i]) != std::string::npos && nh.find("shop")->on, got);
         }
     }
+    // Three mods that call each other round and round. Each go gives how deep it was when the next call failed, 60 at most.
+    std::wstring ringDir = g_root + L"\\exportring";
+    CreateDirectoryW(ringDir.c_str(), nullptr);
+    const std::pair<const wchar_t*, const char*> ring[] = {{L"a", "b"}, {L"b", "c"}, {L"c", "a"}};
+    for (auto& [mod, next] : ring)
+        put(std::wstring(L"exportring\\") + mod + L"\\main.lua", std::string("local nextMod = '") + next + R"('
+vh.exports.go = function(n)
+  if n == 60 then return n end
+  local ok, r = pcall(vh.import(nextMod).go, n + 1)
+  if ok then return r end
+  why = r
+  return n
+end
+vh.exports.fall = function(n) if n < 60 then vh.import(nextMod).fall(n + 1) end end
+vh.page("Ring"):action("Go", function()
+  local fell = pcall(vh.import(nextMod).fall, 1)
+  vh.notify(tostring(fell) .. " " .. vh.import(nextMod).go(1) .. " " .. vh.import(nextMod).go(1))
+end)
+)");
+    {
+        FakeGame rg;
+        lh::Host rh(rg);
+        rh.loadAll(ringDir);
+        rh.select(rh.generation(), 0, 0, 0);
+        const std::string got = rg.notes.empty() ? "no notes" : rg.notes.back();
+        check("exports: calls inside each other stop at 32 over several mods, each time", got == "false 32 32", got);
+    }
     // An event's payload is made in each mod's Lua before its handler runs: a mod with no memory left for it must not close the game.
     std::wstring fullDir = g_root + L"\\fullevents";
     CreateDirectoryW(fullDir.c_str(), nullptr);

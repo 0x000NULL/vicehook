@@ -2499,6 +2499,15 @@ int runExport(lua_State* O) {
     jsonList(O, 2, c.results, c.rets, &c.why);
     return 0;
 }
+// One export call inside another, over every mod: each mod has a Lua of its own, so none of them sees how deep the calls are.
+constexpr int kExportDepth = 32;
+struct ExportDepth {
+    int& n;
+    explicit ExportDepth(int& depth) : n(depth) { ++n; }
+    ~ExportDepth() { --n; }
+    ExportDepth(const ExportDepth&) = delete;
+    ExportDepth& operator=(const ExportDepth&) = delete;
+};
 int callExport(lua_State* L) {
     const char* folder = lua_tostring(L, lua_upvalueindex(1));
     const char* name = lua_tostring(L, lua_upvalueindex(2));
@@ -2509,6 +2518,9 @@ int callExport(lua_State* L) {
     for (auto& e : other->exports)
         if (e.first == name) fn = e.second;
     if (fn == -2) return luaL_error(L, "%s.%s: the mod %s exports no %s", folder, name, folder, name);
+    if (me.host->exportDepth() >= kExportDepth)
+        return luaL_error(L, "%s.%s: more than %d calls to exports inside each other", folder, name, kExportDepth);
+    const ExportDepth inside(me.host->exportDepth());
     // The arguments as one JSON list, read back in the other mod's Lua.
     const int n = lua_gettop(L);
     std::string args, why;

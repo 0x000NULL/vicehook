@@ -431,11 +431,23 @@ int exportsList(lua_State* L) {
         if (owner.first->on) lua_pushstring(L, name.c_str()), lua_rawseti(L, -2, ++k);
     return 1;
 }
+// One export call inside another, over every script: each has a VM of its own, so none of them sees how deep the calls are.
+constexpr int kExportDepth = 32;
+struct ExportDepth {
+    int& n;
+    explicit ExportDepth(int& depth) : n(depth) { ++n; }
+    ~ExportDepth() { --n; }
+    ExportDepth(const ExportDepth&) = delete;
+    ExportDepth& operator=(const ExportDepth&) = delete;
+};
 // Another script's function: the arguments and results cross as JSON copies (two VMs share no values)
 int exportsCall(lua_State* L) {
     auto& all = scriptOf(L).host->exportsByName();
     auto it = all.find(luaL_checkstring(L, 1));
     if (it == all.end() || !it->second.first->on) return LERR(L, "vise.exports.call: no script provides %s", lua_tostring(L, 1));
+    if (scriptOf(L).host->exportDepth() >= kExportDepth)
+        return LERR(L, "vise.exports.call: more than %d calls to exports inside each other", kExportDepth);
+    const ExportDepth inside(scriptOf(L).host->exportDepth());
     std::string args = "[", why;
     for (int i = 2; i <= lua_gettop(L); i++) {
         if (i > 2) args += ',';

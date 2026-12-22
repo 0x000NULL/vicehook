@@ -124,6 +124,7 @@ public:
     Builtin* builtin(const std::string& name) { auto it = builtins_.find(name); return it == builtins_.end() ? nullptr : &it->second; }
     std::map<std::string, std::string>& kept() { return kept_; }  // vise.hot.keep, by script, as JSON
     std::map<std::string, std::pair<Script*, int>>& exportsByName() { return exports_; }
+    int& exportDepth() { return exportDepth_; }  // the calls to exports that are running inside each other
 
     // The VISE packages beside DIR, checked as VISE checks them; a package that fails is logged and left out.
     std::vector<std::unique_ptr<Script>> packages(const std::wstring& dir);
@@ -154,6 +155,7 @@ private:
     std::map<std::string, std::string> kept_;
     std::map<std::string, std::pair<Script*, int>> exports_;  // name -> owner and its function ref
     std::vector<std::pair<std::string, std::string>> events_;
+    int exportDepth_ = 0;
     bool down_[256] = {};
     Ui ui_;
     std::vector<int> freeCanvases_;  // ViceHook can't free a texture, so they are used again

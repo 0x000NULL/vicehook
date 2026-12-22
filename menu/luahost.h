@@ -566,6 +566,7 @@ public:
     bool run(Mod& m, int nargs);  // calls the function under its NARGS arguments; turns the mod off when it fails
     void start(Mod& m, int fn);   // runs the function FN (a registry ref) in a coroutine of its own, where vh.wait works
     void markDirty() { dirty_ = true; }
+    int& exportDepth() { return exportDepth_; }  // the calls to exports that are running inside each other
     void requestOpen(Mod& m, size_t page);
     void requestBack() { back_ = true; }
     bool requestAsk(Mod& m, const std::string& title, const std::string& start, int fn);
@@ -601,6 +602,7 @@ private:
     std::vector<std::string> off_;
     uint32_t gen_ = 0;
     bool dirty_ = false, back_ = false;
+    int exportDepth_ = 0;
     long openMod_ = -1, openPage_ = -1;
     long askMod_ = -1;
     int askFn_ = -2;

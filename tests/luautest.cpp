@@ -559,6 +559,29 @@ end)
               last(sg));
     }
 
+    // Two scripts that call each other. Each go gives how deep it was when the next call failed, 60 at most.
+    for (const char* mod : {"ping", "pong"})
+        put(std::wstring(L"ring\\") + (mod[1] == 'i' ? L"ping" : L"pong") + L".luau",
+            std::string("local me, other = '") + mod + "', '" + (mod[1] == 'i' ? "pong" : "ping") + R"('
+vise.exports.provide(me, function(n)
+  if n == 60 then return n end
+  local ok, r = pcall(vise.exports.call, other, n + 1)
+  return ok and r or n
+end)
+if me == "ping" then
+  vise.events.on("t.go", function()
+    vise.log("ring " .. vise.exports.call(other, 1) .. " " .. vise.exports.call(other, 1))
+  end)
+end
+)");
+    {
+        FakeGame rg;
+        lu::Host rh(rg);
+        rh.loadAll(g_root + L"\\ring");
+        goes(rg, rh);
+        check("exports: calls inside each other stop at 32 over two scripts, each time", rg.logged("ring 32 32"), last(rg));
+    }
+
     // tests/luaumods/vh-luautest.luau, the script the self-test's "luau" part drives in the game, on the stand-in
     {
         std::string text;
