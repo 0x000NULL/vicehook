@@ -20,8 +20,8 @@ template.
 
 ## Start a new mod
 
-With the ViceHook release zip, `vh new lua "My Mod"` copies this folder and sets the id and name. `vh test` and
-`vh deploy` do steps 3 to 5 ([docs/vh.md](https://github.com/0x000NULL/vicehook/blob/main/docs/vh.md)).
+With the ViceHook release zip, `.\vh.bat new lua "My Mod"` copies this folder and sets the id and name.
+`.\vh.bat test` and `.\vh.bat deploy` do steps 3 to 5 ([docs/vh.md](https://github.com/0x000NULL/vicehook/blob/main/docs/vh.md)).
 
 1. Press "Use this template" on GitHub, or copy this folder. In `mod/manifest.ini`, set `id` (the folder it installs
    to), `name`, `version` and `author`.

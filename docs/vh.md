@@ -8,32 +8,39 @@ ViceHook's templates, runs its tests, packs it the way `install.bat -Mod` instal
 You need the unzipped ViceHook release and nothing else. Since next the zip has `lua.exe`, and `vh deploy` finds your
 mods folder.
 
-1. Run `install.bat`, if ViceHook isn't in your game yet.
-2. Open a terminal in the unzipped folder and make the mod.
+1. Open a terminal in the unzipped folder. If ViceMenu isn't in your game yet, install it. Pick ViceMenu, because your
+   mod's page only shows there and the installer picks Kerosene by default.
 
-       .\vh new lua "My First Mod"
+       .\install.bat -Menu ViceMenu
+
+2. Make the mod.
+
+       .\vh.bat new lua "My First Mod"
 
 3. Run its tests. The last line says `tests passed (lua)`.
 
-       .\vh test my-first-mod
+       .\vh.bat test my-first-mod
 
 4. Put it in the game. The last line names the folder it went to.
 
-       .\vh deploy my-first-mod
+       .\vh.bat deploy my-first-mod
 
 5. Start the game, or use ViceMenu > Lua mods > Reload Lua mods if it's running. The mod is under ViceMenu > Lua mods.
 6. Change `my-first-mod\mod\main.lua` and go back to step 3. [lua-api.md](lua-api.md) has every function.
 
 ## The commands
 
+Type `.\vh.bat` in the unzipped folder, or the full path of `vh.bat` from anywhere else. Don't leave out `.bat`:
+PowerShell then picks `vh.ps1`, and Windows blocks scripts by default.
+
 1. Make a mod. Pick the kind: `lua`, `cpp`, `rust`, `js` or `cs`.
 
-       vh new lua "My Mod"
+       .\vh.bat new lua "My Mod"
 
    That makes `my-mod\` here, from the Lua template, with its id and name set. `-Dir FOLDER` makes it somewhere else.
 2. Test it. Run this in the mod's folder, or give the folder.
 
-       vh test my-mod
+       .\vh.bat test my-mod
 
    A Lua mod runs its own tests against the stand-in game. It uses the `lua.exe` beside `vh.bat`. Since next that file
    is in the zip. Older releases need Lua 5.4 on PATH. `-Lua path\to\lua.exe` names another one. A C++ mod builds with
@@ -41,14 +48,14 @@ mods folder.
    game starts, so there's nothing to check offline.
 3. Package it.
 
-       vh package my-mod
+       .\vh.bat package my-mod
 
    That makes `my-mod\dist\<id>-<version>.zip`, a package with `vicemod.json` that `install.bat -Mod` takes. A Lua
    mod's id and version come from its `mod\manifest.ini`. A C++ or Rust mod uses its folder's name and 1.0.0. A `.js`
    or `.cs` script isn't packaged.
 4. Deploy it to the game you test with.
 
-       vh deploy my-mod
+       .\vh.bat deploy my-mod
 
    It looks in the same places as `install.bat` and uses the mods folder that has `ViceHook.dll`. Since next. If more
    than one has it, `vh` lists them and writes nothing. Pick one with `-Mods "C:\path\to\mods"`, which also skips the
@@ -57,10 +64,10 @@ mods folder.
    It packages the mod first, then puts the plugin beside `ViceHook.dll` and a Lua mod in `scripts\<id>\`. A `.js`
    script goes in `js\` and a `.cs` one in `dotnet\scripts\`. It writes to one mods folder only. To
    install into every game on the PC, use `install.bat -Mod <zip>` instead.
-5. Check your games: `vh doctor` runs `install.bat -Doctor`, which says what's wrong in each mods folder it finds.
+5. Check your games: `.\vh.bat doctor` runs `install.bat -Doctor`, which says what's wrong in each mods folder it finds.
 
-When something is wrong, `vh` says what to do next in a line or two and ends with exit code 1. `vh help` lists the
-commands and options.
+When something is wrong, `vh` says what to do next in a line or two and ends with exit code 1. `.\vh.bat help`
+lists the commands and options.
 
 ## Testing a mod on GitHub
 
