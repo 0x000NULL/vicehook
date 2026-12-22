@@ -1654,8 +1654,8 @@ int vhPhoneAdd(lua_State* L) {
 }
 int vhPhoneRemove(lua_State* L) {
     const uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-    takeNamed(modOf(L).phoneApps, id);
-    return lua_pushboolean(L, gameOf(L).phoneRemove(id)), 1;
+    const bool mine = takeNamed(modOf(L).phoneApps, id);  // not the mod's own, or another mod's by now: that tile stays
+    return lua_pushboolean(L, mine && gameOf(L).phoneRemove(id)), 1;
 }
 int vhPhoneShown(lua_State* L) {
     const int n = gameOf(L).phoneShown(static_cast<uint32_t>(luaL_checkinteger(L, 1)));
@@ -2038,7 +2038,9 @@ int vhWheelItemAdd(lua_State* L) {
 int vhWheelItemRemove(lua_State* L) {
     const uint32_t key = hashArg(L, 1);
     auto& mine = modOf(L).wheelItems;
-    mine.erase(std::remove(mine.begin(), mine.end(), key), mine.end());
+    const auto it = std::find(mine.begin(), mine.end(), key);
+    if (it == mine.end()) return wheelResult(L, gameOf(L).wheelItemHas(key) == -2 ? -2 : 0);  // not the mod's own, or another mod's by now
+    mine.erase(it);
     return wheelResult(L, gameOf(L).wheelItemRemove(key));
 }
 int vhWheelItemHas(lua_State* L) { return wheelResult(L, gameOf(L).wheelItemHas(hashArg(L, 1))); }
@@ -2748,9 +2750,7 @@ int vhTextLabel(lua_State* L) {
 }
 int vhTextLabelClear(lua_State* L) {
     const uint32_t id = labelArg(L, 1);
-    Mod& m = modOf(L);
-    gameOf(L).labelClear(id);
-    takeNamed(m.labels, id);
+    if (takeNamed(modOf(L).labels, id)) gameOf(L).labelClear(id);  // only the mod's own, not one another mod set since
     return 0;
 }
 int vhTextLabelGet(lua_State* L) {
@@ -2917,10 +2917,12 @@ int vhCameraViewMode(lua_State* L) {
 int vhCameraViewModeSet(lua_State* L) {
     const lua_Integer mode = luaL_checkinteger(L, 1);
     luaL_argcheck(L, mode == -1 || mode == 0 || mode == 2, 1, "0 (third person), 2 (first person) or -1 (give it back)");
-    const int r = gameOf(L).cameraViewModeSet(static_cast<int>(mode));
+    int& mine = modOf(L).cameraView;
+    const bool none = mode == -1 && mine == -1;  // nothing of the mod's to give back: a view another mod asked for stays
+    const int r = none ? (gameOf(L).cameraViewMode() == -3 ? -3 : 0) : gameOf(L).cameraViewModeSet(static_cast<int>(mode));
     if (r == -3) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
-    modOf(L).cameraView = r == 1 ? static_cast<int>(mode) : -1;
-    if (modOf(L).cameraView != -1) claim(modOf(L), [&](auto& n) { n.cameraView = static_cast<int>(mode); });
+    if (r == 1) mine = static_cast<int>(mode);  // refused: what the mod asked for before is still its own to give back
+    if (r == 1 && mode != -1) claim(modOf(L), [&](auto& n) { n.cameraView = static_cast<int>(mode); });
     return lua_pushboolean(L, r == 1), 1;
 }
 // vh.bone_transform (B38): a position offset in metres and a scale on top of the animation, every frame, as vh.bone_rotation turns
@@ -3060,12 +3062,25 @@ std::vector<std::pair<uint32_t, uint32_t>>::iterator unusedItem(Mod& m, uint32_t
     if (std::any_of(m.itemInfos.begin(), m.itemInfos.end(), is)) return m.keptItems.end();
     return std::find_if(m.keptItems.begin(), m.keptItems.end(), is);
 }
+// Takes the unused items of keptItems that were copied from KEY out of the game, newest first, and their own copies before them. The game makes
+// every item again on each item change, so a copy left in without the item it was made from stops all of them. False when one can't go.
+bool dropCopies(Game& game, Mod& m, uint32_t key) {
+    for (;;) {
+        const auto copy = std::find_if(m.keptItems.rbegin(), m.keptItems.rend(),
+                                       [&](const auto& e) { return e.second == key && unusedItem(m, e.first) != m.keptItems.end(); });
+        if (copy == m.keptItems.rend()) return true;
+        const uint32_t k = copy->first;
+        if (!dropCopies(game, m, k) || game.itemInfoRemove(k) != 1) return false;
+        takeNamed(m.keptItems, k);
+    }
+}
 int vhItemInfoAdd(lua_State* L) {
     const uint32_t nk = itemArg(L, 1), ck = itemArg(L, 2);
     Mod& m = modOf(L);
+    if (unusedItem(m, ck) != m.keptItems.end()) return lua_pushboolean(L, false), 1;  // CK goes after this load unless the mod adds it first
     if (const auto kept = unusedItem(m, nk); kept != m.keptItems.end()) {  // the version before this one made it, and it is still in the game
         if (kept->second == ck) return m.itemInfos.push_back({nk, ck}), lua_pushboolean(L, true), 1;
-        if (gameOf(L).itemInfoRemove(nk) == 1) m.keptItems.erase(kept);
+        if (dropCopies(gameOf(L), m, nk) && gameOf(L).itemInfoRemove(nk) == 1) takeNamed(m.keptItems, nk);
     }
     const int r = gameOf(L).itemInfoAdd(nk, ck);
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
@@ -3077,6 +3092,7 @@ int vhItemInfoRemove(lua_State* L) {
     auto& mine = modOf(L).itemInfos;
     const auto it = std::find_if(mine.begin(), mine.end(), [&](const auto& e) { return e.first == key; });
     if (it == mine.end()) return lua_pushboolean(L, false), 1;  // only what this mod made
+    if (!dropCopies(gameOf(L), modOf(L), key)) return lua_pushboolean(L, false), 1;
     const int r = gameOf(L).itemInfoRemove(key);
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     if (r == 1) mine.erase(it), takeNamed(modOf(L).keptItems, key);
@@ -4009,7 +4025,8 @@ void Host::putBack(Mod& m, const NamedThings& had, const std::vector<Mod::Swap>&
     }
     if (refused)
         game_.log("Lua mod " + m.folder + ": " + std::to_string(refused) + " of the things it had set could not be set again. Reload Lua mods tries "
-                  "once more. The game takes 40 item changes (vh.item_info_add) a run: once they are used, restart the game.");
+                  "once more. The game takes 40 changes a run of each of these: items (vh.item_info_add), awards (vh.award_add) and prices (vh.item_price_add). "
+                  "Once they are used, restart the game.");
 }
 
 void Host::dropGameThings(Mod& m) {
@@ -4180,7 +4197,9 @@ bool Host::reloadMod(size_t index, bool storeBack) {
     mods_[index] = std::move(fresh);
     gen_++;
     dirty_ = true;
-    game_.log("Lua mod " + mods_[index]->folder + (storeBack ? " loaded again: store.json can be read now" : " reloaded after its files changed"));
+    game_.log("Lua mod " + mods_[index]->folder + (!storeBack ? " reloaded after its files changed"
+                                                      : ok      ? " loaded again: store.json can be read now"
+                                                                : " was loaded again after its store.json wait, and did not load"));
     if (ok && storeBack) game_.notify("Lua mod " + mods_[index]->name + " is running now");
     if (ok) {
         std::string json = "{\"mod\":";

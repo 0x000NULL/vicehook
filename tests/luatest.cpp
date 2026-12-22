@@ -736,6 +736,17 @@ vh.on_frame(function() n = n + 1 if n == 1 then try() elseif n == 2 then again()
         const std::string after = read();
         check("store: the next call reads it again and keeps what it had", kg.noted("again 41") &&
               after.find("\"old\":41") != std::string::npos && after.find("\"new\":2") != std::string::npos, after);
+        for (const bool good : {false, true}) {  // the load after the wait can fail by itself: the log says "can be read now" only when it ran
+            put(L"storelock\\held\\main.lua", good ? "vh.store.get('old')\n" : "vh.store.get('old')\nerror('other')\n");
+            FakeGame rg;
+            lh::Host rh(rg);
+            held = CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            rh.loadAll(lkDir);
+            CloseHandle(held);
+            for (int i = 0; i < 4; i++) rg.now += 600, rh.frame();
+            check(good ? "store: the log says when the mod runs again" : "store: a second load that fails is not logged as loaded again",
+                  rh.mods()[0]->on == good && rg.logged("loaded again: store.json can be read now") == good, rh.mods()[0]->error);
+        }
         // read in main.lua: the mod is turned off, and loaded again when the file can be read within 5 seconds
         for (const bool late : {false, true}) {
             put(L"storelock\\held\\main.lua", "local old = vh.store.get('old')\nvh.on_frame(function() vh.notify('alive ' .. old) end)\n");
@@ -1581,8 +1592,8 @@ vh.notify(string.format("%s|%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tost
         put((dir + L"\\w\\main.lua").c_str(), R"(
 local a, why = vh.wheel_item_add("weapon_egg_copy")
 local h = vh.wheel_item_has(0xC00C2F64)
-local r1 = vh.wheel_item_remove(0xC00C2F64)
-local r2 = vh.wheel_item_remove(0xC00C2F64)
+local r1 = vh.wheel_item_remove("weapon_egg_copy")
+local r2 = vh.wheel_item_remove("weapon_egg_copy")
 local e = pcall(vh.wheel_item_add, {})
 vh.notify(string.format("%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tostring(h), tostring(r1), tostring(r2), tostring(e)))
 )");
@@ -1592,7 +1603,7 @@ vh.notify(string.format("%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tostrin
         check(mode == 0 ? "wheel items: vh.wheel_item_add, _has and _remove say what the game says, and a table is an error"
                         : "wheel items: nil and 'needs a newer ViceHook' when ViceHook has no export",
               wg.noted(want), wg.notes.empty() ? "" : wg.notes[0]);
-        if (mode == 0) check("wheel items: the name is hashed and every key reaches the game", wg.did.size() == 4 && wg.did[1] == "has " + std::to_string(0xC00C2F64u),
+        if (mode == 0) check("wheel items: the name is hashed, and only a remove of its own item reaches the game", std::count_if(wg.did.begin(), wg.did.end(), [](const std::string& d) { return d.rfind("remove ", 0) == 0; }) == 1 && wg.did[1] == "has " + std::to_string(0xC00C2F64u),
                              wg.did.empty() ? "" : wg.did[0]);
     }
     {  // a mod's wheel items go when the mod stops (a reload stops it first)
@@ -4129,12 +4140,17 @@ vh.weapon_stat_set(81, "recoil", V + 10)
         struct ItemGame : FakeGame {
             std::map<uint32_t, uint32_t> items;
             int changes = 0;
+            bool known(uint32_t k) { return k < 100 || items.count(k); }  // the game's own items are below 100
+            // every change builds the table again from all added items, and each is copied from what the table has at that moment
+            bool builds(uint32_t without = 0) {
+                return std::all_of(items.begin(), items.end(), [&](const auto& e) { return e.first == without || known(e.second); });
+            }
             int itemInfoAdd(uint32_t k, uint32_t c) override {
-                if (changes >= 40 || items.count(k)) return 0;
+                if (changes >= 40 || known(k) || !known(c) || !builds()) return 0;
                 return items[k] = c, changes++, 1;
             }
             int itemInfoRemove(uint32_t k) override {
-                if (!items.count(k) || (changes >= 40 && items.size() > 1)) return 0;
+                if (!items.count(k) || (items.size() > 1 && (changes >= 40 || !builds(k)))) return 0;
                 items.erase(k);
                 if (!items.empty()) changes++;
                 return 1;
@@ -4164,13 +4180,34 @@ vh.weapon_stat_set(81, "recoil", V + 10)
         const bool fewer = ih.reloadMod(0);
         check("item keys: one it adds from another item is changed, and one it no longer adds goes", fewer && ig.noted("has true false") &&
               ig.items == std::map<uint32_t, uint32_t>{{101, 5}, {102, 6}}, std::to_string(ig.items.size()));
+        // an item copied from another item of the mod: the game refuses every item change while the one it was copied from is gone
+        using Items = std::map<uint32_t, uint32_t>;
+        const std::string chain = "vh.item_info_add(101, 5)\nvh.item_info_add(102, 101)\nvh.item_info_add(103, 102)\n";
+        const auto from = [&](const std::string& text) { ig.changes = 0, edit(chain); const bool ok = ih.reloadMod(0) && ig.items == Items{{101, 5}, {102, 101}, {103, 102}}; edit(text); return ih.reloadMod(0) && ok; };
+        const auto last = [&] { std::string t; for (const auto& e : ig.items) t += std::to_string(e.first) + "<" + std::to_string(e.second) + " "; return t + (ig.notes.empty() ? "" : ig.notes.back()); };
+        const std::string after = "vh.notify('later ' .. tostring(vh.item_info_add(110, 5)))\n";
+        bool ok = from("vh.notify('copy ' .. tostring(vh.item_info_add(102, 101)))\n" + after);
+        check("item keys: a copy of an item the edit no longer adds is refused, as on a fresh start", ok && ig.noted("copy false") && ig.items == Items{{110, 5}}, last());
+        edit("vh.item_info_add(110, 5)\nvh.item_info_add(111, 6)\n");
+        ok = ih.reloadMod(0);
+        check("item keys: and the next edit can still add items", ok && ig.items == Items{{110, 5}, {111, 6}}, last());
+        ig.notes.clear();
+        ok = from("vh.item_info_add(101, 6)\nvh.item_info_add(102, 101)\n" + after);
+        check("item keys: an item made from another one takes its copies out first, and they can be made again",
+              ok && ig.noted("later true") && ig.items == Items{{101, 6}, {102, 101}, {110, 5}}, last());
+        ig.notes.clear();
+        ok = from("vh.item_info_add(101, 5)\nvh.notify('gone ' .. tostring(vh.item_info_remove(101)))\n" + after);
+        check("item keys: so does one it takes out", ok && ig.noted("gone true") && ig.noted("later true") && ig.items == Items{{110, 5}}, last());
+        edit("vh.item_info_add(101, 5)\nvh.item_info_add(102, 6)\n");
+        ih.reloadMod(0);
         ig.changes = 39;
         edit("vh.item_info_add(101, 7)\nerror('x')\n");
         ih.reloadMod(0);
         check("item keys: when the 40 changes are used the log says to restart the game", ig.items == std::map<uint32_t, uint32_t>{{102, 6}} &&
               ih.mods()[0]->itemInfos.size() == 1 && ig.logged("could not be set again") && ig.logged("restart the game"));
+        check("item keys: and that line names awards and prices too", ig.logged("vh.award_add") && ig.logged("vh.item_price_add"));
         ih.close();
-        check("item keys: closing takes out what the game still lets go", ih.mods().empty());
+        check("item keys: closing takes out the last one also when the changes are used", ig.items.empty(), last());
     }
     // two mods set the same names: the last to set one has it, and an edit or stop of the other leaves it alone
     {
@@ -4181,6 +4218,12 @@ vh.weapon_stat_set(81, "recoil", V + 10)
             int weaponStatSet(uint32_t, const char* n, double v) override { return set[n] = std::to_string(static_cast<int>(v)), 1; }
             int weaponStatClear(uint32_t, const char* n) override { return set.erase(n), 1; }
             int cameraViewModeSet(int m) override { return m == -1 ? set.erase("camera") : (set["camera"] = std::to_string(m), 0), 1; }
+            bool phoneAdd(uint32_t id, uint64_t icon) override { return set["phone" + std::to_string(id)] = std::to_string(icon), true; }
+            bool phoneRemove(uint32_t id) override { return set.erase("phone" + std::to_string(id)) == 1; }
+            int wheelItemAdd(uint32_t k) override { return set["wheel" + std::to_string(k)] = "on", 1; }
+            int wheelItemHas(uint32_t k) override { return static_cast<int>(set.count("wheel" + std::to_string(k))); }
+            int cameraViewMode() override { return set.count("camera") ? atoi(set["camera"].c_str()) : 0; }
+            int wheelItemRemove(uint32_t k) override { return set.erase("wheel" + std::to_string(k)) == 1; }
             int boneSet(Entity, int, float x, float, float) override { return set["rot"] = std::to_string(static_cast<int>(x)), 1; }
             void boneClear(Entity, int) override { set.erase("rot"); }
             int boneTransformSet(Entity, int, const float o[3], const float*) override { return set["move"] = std::to_string(static_cast<int>(o[0])), 1; }
@@ -4217,6 +4260,23 @@ vh.bone_rotation(ped, 5, V, 0, 0)
         th.reloadMod(1);
         check("two mods: a name set again on a frame is the setter's, and stays when the other stops setting it",
               tg.set == std::map<std::string, std::string>{{"label31", "a again"}}, all());
+        // both have the same label, phone tile, wheel item and camera view, b set them last, and a takes its own down when it stops
+        const std::string shared = "vh.text_label(31, V)\nvh.phone_app_add(9, V)\nvh.wheel_item_add(7)\nvh.camera_view_mode_set(2)\n";
+        const std::string down = "local function down()\n  vh.text_label_clear(31)\n  vh.notify('down ' .. tostring(vh.phone_app_remove(9)) .. ' ' .. "
+                                 "tostring(vh.wheel_item_remove(7)) .. ' ' .. tostring(vh.camera_view_mode_set(-1)))\nend\n";
+        put(L"twomods\\a\\main.lua", ("V = 1\n" + shared + down + "vh.on_unload(down)\n").c_str());
+        put(L"twomods\\b\\main.lua", ("V = 2\n" + shared).c_str());
+        const bool both = th.reloadMod(0) && th.reloadMod(1);
+        const std::map<std::string, std::string> bs{{"label31", "2"}, {"phone9", "2"}, {"wheel7", "on"}, {"camera", "2"}};
+        check("two mods: the second to load has the four names", both && tg.set == bs, all());
+        put(L"twomods\\a\\main.lua", "-- nothing\n");
+        th.reloadMod(0);
+        for (const char* name : {"label31", "phone9", "wheel7", "camera"})
+            check(("two mods: a's on_unload leaves b's " + std::string(name)).c_str(), tg.set.count(name) == 1, all());
+        check("two mods: and it is told they are not its own", tg.noted("down false false false"), tg.notes.empty() ? "" : tg.notes.back());
+        put(L"twomods\\a\\main.lua", ("V = 3\n" + shared + down + "vh.on_frame(down)\n").c_str());
+        th.reloadMod(0), tg.now += 16, th.frame();
+        check("two mods: it takes down what it set last itself", tg.set.empty() && tg.noted("down true true true"), all());
     }
 
     // Tidy up the temp folder.
