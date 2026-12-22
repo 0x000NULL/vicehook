@@ -307,7 +307,7 @@ def call(name, a):
         res = live.run_part(mods, a["part"], a.get("plugin", "ViceHookTest"), a.get("asi") or [], out=out,
                             minutes=float(a.get("minutes", 5)), pid=live.game_pid(PIPE), pipe=PIPE,
                             say=lambda s: None)  # stdout is this server's JSON-RPC: the view goes in the answer instead
-        keep = [l for l in res["lines"] if live.CHECK.search(l) or "selftest: done" in l]
+        keep = [l for l in res["lines"] if live.CHECK.search(l) or live.SETUPS.search(l) or "selftest: done" in l]
         out = text("\n".join(([res["view"]] if res.get("view") else []) + keep + [live.summary(res, a["part"])]))
         if res["verdict"] != "PASS":
             out["isError"] = True
@@ -589,6 +589,11 @@ def selftest():
         r = tool("run_part", {"part": "pipe", "minutes": 0.5})
         expect("run_part runs a part and returns its lines", "live: PASS part pipe" in r["content"][0]["text"] and
                not r.get("isError"), r["content"][0]["text"][:300])
+        game.script = ["selftest SETUP: one (no car there)", "selftest: done (part): 0 PASS, 0 FAIL"]
+        r = tool("run_part", {"part": "pipe", "minutes": 0.5})
+        expect("a part that could not test something is an error that says why", r.get("isError") and
+               "selftest SETUP: one (no car there)" in r["content"][0]["text"] and
+               "live: SETUP part pipe" in r["content"][0]["text"], r["content"][0]["text"][:300])
         r = rpc("tools/call", {"name": "console", "arguments": {}})["result"]
         expect("a missing argument is an error, not a crash", r.get("isError") and "line" in r["content"][0]["text"])
         r = tool("fixture", {"name": "onfoot", "place": "penthouse"})

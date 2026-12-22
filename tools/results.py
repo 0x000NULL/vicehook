@@ -9,7 +9,7 @@
 index reads every run folder in each RESULTS folder (a live.ps1 run with result.json and lines.txt, or an rt.ps1 run
 with ViceHook.log) and every job folder (a second PC's runner\\results\\NAME with summary.txt, and the run folders
 inside it), and writes one JSON line per run to --out: pc, run, job, commit, verdict, counts, parts, time, and each
-check's PASS or FAIL. A job folder with no run in it (its build failed) is one line too. --jobs is the second PC's
+check's PASS or FAIL. counts has setup too when the run could not test something. A job folder with no run in it (its build failed) is one line too. --jobs is the second PC's
 runner\\jobs folder, where a job's commit is read. Folders already in --out and not changed since are not read again.
 
 list prints the runs (of one day with --day), oldest first. flaky names each check seen to pass in one run and fail
@@ -28,6 +28,8 @@ STAMP = re.compile(r"(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)")
 DONE = re.compile(r"ViceHook (\d[\w.]*)(?: dev ([0-9a-f]{7,}))?")
 HASHED = re.compile(r"\S+\.(?:dll|asi) [0-9A-F]{16}")
 LAYER = re.compile(r"\blayer (\w[\w-]*)")
+# a thing the part could not test, as tools/live.py reads it
+SETUPS = re.compile(r"selftest (?:SETUP\b|INFO: [^(]*\bSETUP \()")
 
 
 def read_text(path):
@@ -39,7 +41,8 @@ def read_text(path):
 
 
 def checks_of(folder):
-    """{check: "PASS"|"FAIL"} from the run's self-test lines and its pictures, and its last done line."""
+    """{check: "PASS"|"FAIL"} from the run's self-test lines and its pictures, its last done line, and how many SETUP
+    lines it has."""
     text = read_text(os.path.join(folder, "lines.txt")) or read_text(os.path.join(folder, "ViceHook.log"))
     out = {}
     for line in text.splitlines():
@@ -59,7 +62,7 @@ def checks_of(folder):
             if out.get(what) != "FAIL":
                 out[what] = m.group(1)
     done = [l.split("] ", 1)[-1] for l in text.splitlines() if "selftest: done" in l]
-    return out, done[-1] if done else ""
+    return out, done[-1] if done else "", len(SETUPS.findall(text))
 
 
 def when(name, folder):
@@ -73,7 +76,7 @@ def when(name, folder):
 
 def run_line(pc, folder, job=None, commit=None):
     name = os.path.basename(os.path.normpath(folder))
-    checks, done = checks_of(folder)
+    checks, done, setups = checks_of(folder)
     res = {}
     try:
         res = json.loads(read_text(os.path.join(folder, "result.json")) or "{}")
@@ -83,12 +86,12 @@ def run_line(pc, folder, job=None, commit=None):
     layer = LAYER.search(done)
     build = "; ".join(HASHED.findall(read_text(os.path.join(folder, "build.txt"))))  # live.ps1: "ViceHook.dll 4ECC...; ..."
     fails = sum(v == "FAIL" for v in checks.values())
-    verdict = res.get("verdict") or ("FAIL" if fails else "PASS" if done else "NO RESULT")
+    verdict = res.get("verdict") or ("NO RESULT" if not done and not fails else "FAIL" if fails else "SETUP" if setups else "PASS")
     part = res.get("part") or (name.rsplit("-", 1)[-1] if name.startswith("live-") else "")
     return {"pc": pc, "run": name, "job": job, "commit": commit or (m.group(2) if m else None),
             "version": m.group(1) if m else None, "layer": layer.group(1) if layer else None, "build": build or None,
             "verdict": verdict,
-            "counts": {"pass": len(checks) - fails, "fail": fails}, "parts": [part] if part else [],
+            "counts": {"pass": len(checks) - fails, "fail": fails, **({"setup": setups} if setups else {})}, "parts": [part] if part else [],
             "time": when(name, folder), "seconds": res.get("seconds"), "checks": checks}
 
 
@@ -164,7 +167,7 @@ def index(roots, pc, out, jobs=None):
                 head = read_text(summary).splitlines() or [""]
                 verdict = head[0].split(":", 1)[0]
                 add(dict({"pc": pc, "run": None, "job": ent.name, "commit": commit, "version": None,
-                          "verdict": verdict if verdict in ("PASS", "FAIL", "NO RESULT") else "NO RESULT",
+                          "verdict": verdict if verdict in ("PASS", "FAIL", "SETUP", "NO RESULT") else "NO RESULT",
                           "counts": {}, "parts": [], "time": when(ent.name, summary), "seconds": None, "checks": {},
                           "note": head[0][:200]}, path=folder, mtime=mt, **job))
     return save()
@@ -194,6 +197,8 @@ def flaky(entries):
 def show(e):
     c = e.get("counts") or {}
     counts = f"{c.get('pass', 0)}/{c.get('fail', 0)}" if c else "-"
+    if c.get("setup"):
+        counts += f" {c['setup']} SETUP"
     return (f"{e['time']}  {e['pc']:<8} {e['verdict']:<9} {counts:>6}  {(e['commit'] or '-')[:7]:<7}  "
             f"{e['job'] or '-':<22} {e['run'] or e.get('note', '')}")
 
@@ -238,6 +243,15 @@ def selftest():
         broke = os.path.join(home, "b9-1234567")
         os.makedirs(broke)
         open(os.path.join(broke, "summary.txt"), "w").write("NO RESULT: the build failed (build.log)\n")
+        os.makedirs(os.path.join(home, "s1-7654321"))
+        open(os.path.join(home, "s1-7654321", "summary.txt"), "w").write("SETUP: no car on that road\n")
+        half = os.path.join(d, "half")
+        os.makedirs(half)
+        open(os.path.join(half, "lines.txt"), "w").write("[t] selftest PASS [strict]: one (x)\n[t] selftest SETUP: two (no car)\n"
+                                                         "[t] selftest: done (part): 1 PASS, 0 FAIL\n")
+        s = run_line("main", half)
+        check(s["verdict"] == "SETUP" and s["counts"] == {"pass": 1, "fail": 0, "setup": 1} and "1/0 1 SETUP" in show(s),
+              "a run with a SETUP line and no FAIL is SETUP, and its line says how many")
         json.dump({"commit": "1234567abcdef", "run": "x"}, open(os.path.join(jobs, "b9-1234567.json"), "w"))
         json.dump({"commit": "b6b2535ffff"}, open(os.path.join(jobs, "f5a-b6b2535.json"), "w"))
         here = index([res], "main", os.path.join(d, "main.json"))
@@ -252,7 +266,7 @@ def selftest():
         check(b["verdict"] == "FAIL" and b["counts"] == {"pass": 2, "fail": 1} and b["checks"]["old style"] == "PASS"
               and b["checks"]["picture hud: the box"] == "PASS", "an rt.ps1 run: its log's checks, old-style and pictures")
         f5, b9 = there.get("f5a-b6b2535", {}), there.get("b9-1234567", {})
-        check(len(there) == 2 and f5.get("run") == "live-20261219-030000-pipe" and f5.get("commit") == "b6b2535ffff"
+        check(len(there) == 3 and there.get("s1-7654321", {}).get("verdict") == "SETUP" and f5.get("run") == "live-20261219-030000-pipe" and f5.get("commit") == "b6b2535ffff"
               and b9.get("verdict") == "NO RESULT" and b9.get("run", 1) is None and b9.get("commit") == "1234567abcdef",
               "a job folder: its run named with the job and the job file's commit; a job with no run is a line")
         bad = flaky(load([os.path.join(d, "main.json"), os.path.join(d, "second.json")]))
@@ -286,7 +300,7 @@ def main():
         for e in entries:
             print(show(e))
         print(f"{len(entries)} runs; " + ", ".join(f"{v} {sum(e['verdict'] == v for e in entries)}"
-                                                   for v in ("PASS", "FAIL", "NO RESULT")))
+                                                   for v in ("PASS", "FAIL", "SETUP", "NO RESULT")))
         return 0
     bad = flaky(entries)
     for commit, check, seen in bad:
