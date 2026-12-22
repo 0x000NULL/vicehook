@@ -623,7 +623,8 @@ void savesCommand(const std::vector<std::string>& t) {
             print(line, kText);
         }
         if (s.state == savebackup::Status::Busy) print("busy, saves shows more in a moment", kText);
-        if (!s.queued.empty()) print("queued for the next start: " + s.queued + ". saves cancel takes it back", kOk);
+        if (s.state == savebackup::Status::Finishing) print("the restore of " + s.queued + " has begun. The next start finishes it", kOk);
+        else if (!s.queued.empty()) print("queued for the next start: " + s.queued + ". saves cancel takes it back", kOk);
         else if (s.state == savebackup::Status::Pending) print("a restore is queued, but its record can't be read. saves cancel deletes it", kErr);
         else if (all.empty()) print("no copies yet", kText);
         return;
