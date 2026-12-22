@@ -1017,6 +1017,45 @@ static void waiting() {
         r.opt.otherGame = [] { return std::string(); };
         check(r.start().outcome == Applied::Done && contents(r.saves) == r.older, "not put in once it is closed");
     }
+    for (const bool live : {true, false}) {  // it starts after the first look, so before the first rename
+        Restore r(live ? "another runner starts in between" : "another runner starts in between, with no saves in place");
+        check(r.queue(r.first).empty(), "not queued");
+        if (!live) fs::remove_all(r.saves);
+        const auto all = picture(r.base);
+        int looks = 0;
+        r.opt.otherGame = [&looks] { return std::string(looks++ ? "vodka.exe" : ""); };
+        const Applied a = r.start(false);
+        check(a.outcome == Applied::Kept && a.text.find("vodka.exe") != std::string::npos, "it says: " + said(a));
+        check(looks == 2 && picture(r.base) == all, "something moved after " + std::to_string(looks) + " looks");
+        r.opt.otherGame = nullptr;
+        check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.clean(), "not put in later");
+    }
+    {
+        Restore r("another runner starts before the old saves go back");
+        check(r.queue(r.first).empty(), "not queued");
+        const HANDLE stage = holdFile(r.saves.parent_path() / r.beside().at(0) / kPlayer / L"v1\\0");
+        int looks = 0;
+        r.opt.otherGame = [&looks] { return std::string(++looks > 2 ? "vodka.exe" : ""); };
+        const Applied a = r.start();
+        CloseHandle(stage);
+        const auto aside = r.beside(L"vicehook-before-");
+        check(a.outcome == Applied::Stuck && a.text.find("vodka.exe") != std::string::npos, "it says: " + said(a));
+        check(looks == 3 && !fs::exists(r.saves) && aside.size() == 1 && contents(r.saves.parent_path() / aside.at(0)) == r.newer,
+              "the old saves are not set aside whole");
+        r.opt.otherGame = nullptr;
+        check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.somewhere(r.newer) && r.clean(), "not put in later");
+    }
+    {
+        Restore r("a save and its folder are read-only");
+        const auto lock = [](const fs::path& p) { check(SetFileAttributesW(p.c_str(), FILE_ATTRIBUTE_READONLY) != 0, "can't set read-only"); };
+        lock(r.saves / kPlayer / L"v1\\0");
+        lock(r.saves / kPlayer / L"v1");
+        check(r.queue(r.first).empty(), "not queued");
+        check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.somewhere(r.newer) && r.clean(), "not put in, or not clean");
+        check(r.start().outcome == Applied::None && contents(r.saves) == r.older, "the next start did something");
+        const std::string why = r.queue(r.beforeId());
+        check(why.empty() && r.start().outcome == Applied::Done && contents(r.saves) == r.newer && r.clean(), "the next restore: " + why);
+    }
     for (const bool stage : {false, true}) {
         Restore r(stage ? "a staged copy in use for a moment" : "a save in use for a moment");
         check(r.queue(r.first).empty(), "not queued");
@@ -1106,14 +1145,17 @@ static void waiting() {
         Restore r("a refusal names the folder set aside");
         const fs::path before = halfway(r);
         const std::string name = narrow(before.wstring().substr(4));
-        const auto names = [&](const char* why) {
+        const auto names = [&](const char* why, int outcome = Applied::Kept) {
             const Applied a = r.start(false);
-            check(a.outcome == Applied::Kept && a.text.find(why) != std::string::npos, "it says: " + said(a));
+            check(a.outcome == outcome && a.text.find(why) != std::string::npos, "it says: " + said(a));
             check(a.text.find(name) != std::string::npos, std::string(why) + ", but not where the saves are: " + a.text);
             check(contents(before) == r.newer && !fs::exists(r.saves), std::string(why) + ", but a folder moved");
+            if (outcome == Applied::Stuck)
+                for (const char* s : {"Close this game without saving", "they become the copy before-"})
+                    check(a.text.find(s) != std::string::npos, "the text doesn't say \"" + std::string(s) + "\": " + a.text);
         };
         auto game = std::make_unique<InUse>(r.root());
-        names("another game uses these saves");
+        names("another game uses these saves", Applied::Stuck);
         r.use.reset();
         game.reset();
         const std::wstring right = r.folder;
@@ -1303,6 +1345,15 @@ static void aged() {
         r.goesIn();
     }
     {
+        Aged r("past the limit, and its copy is deleted by another mods folder");
+        r.plays(72 * kHour);
+        fs::remove_all(r.own() / std::wstring(r.first.begin(), r.first.end()));
+        check(r.copies().empty(), "the copy is still there");
+        r.asks("the saves are newer");
+        r.requeued();
+        r.goesIn();
+    }
+    {
         Aged r("past the limit, then cancelled");
         r.plays(72 * kHour);
         r.asks("the saves are newer");
@@ -1479,24 +1530,44 @@ static void stopped() {
     }
 }
 
-int main() {
+// "savebackuptest stopped" runs that part only. It writes to the disk after every step, so it runs beside the others.
+int main(int argc, char**) {
+    const bool child = argc > 1;
+    STARTUPINFOW si{sizeof si};
+    PROCESS_INFORMATION pi{};
+    if (!child) {
+        wchar_t self[MAX_PATH];
+        GetModuleFileNameW(nullptr, self, MAX_PATH);
+        std::wstring line = L"\"" + std::wstring(self) + L"\" stopped";
+        if (!CreateProcessW(self, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi))
+            return printf("FAIL can't start the second part\n"), 1;
+    }
     std::error_code e;
     g_root = lng((fs::temp_directory_path() / (L"savebackuptest-" + std::to_wstring(GetCurrentProcessId()))).wstring());
     if (!fs::create_directory(g_root, e)) return printf("FAIL can't make the test folder\n"), 1;
     try {
-        rules();
-        copying();
-        ownFolder();
-        pruning();
-        restoring();
-        refusing();
-        waiting();
-        aged();
-        stopped();
+        if (child) {
+            stopped();
+        } else {
+            rules();
+            copying();
+            ownFolder();
+            pruning();
+            restoring();
+            refusing();
+            waiting();
+            aged();
+        }
     } catch (const std::exception& x) {
         check(false, x.what());
     }
     fs::remove_all(g_root, e);
+    if (!child) {
+        DWORD code = 1;
+        WaitForSingleObject(pi.hProcess, INFINITE);
+        GetExitCodeProcess(pi.hProcess, &code);
+        check(code == 0, "the second part, savebackuptest stopped, failed");
+    }
     printf("%s savebackuptest: %d checks, %d failed\n", fails ? "FAIL" : "PASS", checks, fails);
     return fails ? 1 : 0;
 }
