@@ -1600,6 +1600,27 @@ VH_API int rpfModJobOutput(int job, char* out, int cap);
 // UTF-8 into OUT, cut to CAP bytes; returns the whole length. ViceHook.ini [vicerpf] exe= and game= set the first two.
 VH_API int rpfModInfo(char* out, int cap);
 
+// ---- Copies of the player's saves (docs/INSTALL.md) ------------------------
+// Since next. ViceHook copies the saves at startup, and can put a copy back at the next start. Nothing here changes the
+// saves of the running game. All six: any thread, not from DllMain. The last three start work on a thread of its own and
+// return 1, or 0 when they can't: the reason is then the third line of savesInfo, and so is the result once the state is
+// no longer VH_SAVES_BUSY. Ask the player before you call savesRestore.
+#define VH_SAVES_OFF -1     // the save folder is not known
+#define VH_SAVES_IDLE 0
+#define VH_SAVES_BUSY 1     // copying, checking or cleaning up
+#define VH_SAVES_PENDING 2  // a copy is put in at the next start
+VH_API int savesState();
+// Three lines: the save folder, the id of the queued copy, what the last start or call did. A line can be empty. No id
+// with VH_SAVES_PENDING: the record can't be read, and savesCancel deletes it. UTF-8 into OUT, cut to CAP bytes; returns
+// the whole length.
+VH_API int savesInfo(char* out, int cap);
+// The copies, the newest first, one JSON object per line: id, before (true: made from the saves a restore set aside),
+// time (YYYYMMDD-HHMMSS), runner, bytes, saves (their names). UTF-8 into OUT, cut to CAP bytes; returns the whole length.
+VH_API int savesList(char* out, int cap);
+VH_API int savesBackup();                 // make a copy now
+VH_API int savesRestore(const char* id);  // check a copy and queue it for the next start
+VH_API int savesCancel();                 // take the queued one back
+
 // ---- Exported by a plugin -------------------------------------------------
 // extern "C" __declspec(dllexport) void ViceHookOnLoad();
 // Optional. ViceHook calls it once per load, right after it loads the plugin, outside the loader lock: for work the
