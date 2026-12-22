@@ -1668,6 +1668,13 @@ VH_API int getPluginNeeds(int index, char* out, int cap);
 // next start). 1; 2 when it's on for this run only, because ViceHook-setaside.txt can't be written; 0 when it wasn't set
 // aside. Any thread. Since next.
 VH_API int turnPluginOn(const char* file);
+// ERROR for a plugin left out of this start only: safe mode is on, or the culprit search has it off. getPluginNeeds says
+// which. Since next.
+#define VH_PLUGIN_HELD 0x20564804u
+// Whether ViceHook leaves a mod out, by its file ("Foo.asi") or, for a Lua mod, its folder ("scripts\\foo"): 1 when it is
+// set aside, 2 when it is off for this start only (safe mode or the culprit search), 0 when it may run. The reason goes
+// into WHY (UTF-8, at most CAP bytes, "" for 0). Any thread. Since next.
+VH_API int getModAside(const char* id, char* why, int cap);
 VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error);
 
 // Since ViceHook 0.9.1 (GetProcAddress for older ones): this build, such as "0.9.1 release 1a2b3c4": the version,

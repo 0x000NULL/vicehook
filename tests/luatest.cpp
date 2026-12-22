@@ -539,6 +539,15 @@ end)
         bh.setOff({});
         bh.loadAll(bDir);
         check("off: switched on again, it runs", bh.find("clock") && bh.find("clock")->on);
+        bh.setAside([](const std::string& f) { return std::string(f == "clock" ? "safe mode is on" : ""); });
+        bh.loadAll(bDir);
+        const auto* held = bh.find("clock");
+        check("aside: a mod ViceHook leaves out is listed with the reason and not run, the others run",
+              held && !held->on && held->switchedOff && held->aside && held->error == "safe mode is on" && bh.find("other") &&
+                  bh.find("other")->on);
+        bh.setAside(nullptr);
+        bh.loadAll(bDir);
+        check("aside: let back in, it runs", bh.find("clock") && bh.find("clock")->on && !bh.find("clock")->aside);
     }
 
     // ---- time: vh.after, vh.every, vh.cancel, vh.wait, vh.game_time

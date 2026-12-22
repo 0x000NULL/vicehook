@@ -588,6 +588,8 @@ void help() {
              "rpfmod info | list | install PATH | uninstall NAME | job N   vicerpf mods: each starts a job (job N:",
              "   its state and vicerpf's last lines); what a job builds is used from the next start",
              "mods [on FILE]        the plugins set aside after a crash, and what they did; on turns one back on",
+             "mods safe on|off      start with no plugin and no Lua mod, from the next start",
+             "culprit [start|good|bad|stop]  finds the mod that causes a problem, by halving over a few starts",
              "perf                  each plugin's time per frame (one over 5 ms is named in ViceHook.log)",
              "pools                 how full the ped, vehicle and object pools are (in use / room)",
              "info NAME             a native's parameters, id, address and confidence",
@@ -1018,22 +1020,34 @@ void run(const std::string& line) {
     }
     if (cmd == "MODS") {  // mods [on FILE]: the plugins the crash guard set aside
         if (t.size() == 1) {
+            if (modGuardSafeMode()) print("safe mode: no plugin and no Lua mod is loaded in this run", kOk);
             const std::vector<std::string> aside = modGuardList();
             for (const std::string& s : aside) print(s, kOk);
             return print(aside.empty() ? "no plugin is set aside" : "mods on FILE turns one back on", kOk);
+        }
+        if (upper(t[1]) == "SAFE") {
+            const std::string to = t.size() == 3 ? upper(t[2]) : "";
+            if (to != "ON" && to != "OFF") return print("mods safe on, or mods safe off", kErr);
+            return print(modGuardSafeSet(to == "ON"), kOk);
         }
         // the name as typed, with or without quotes: the words in T have lost brackets, commas and double spaces
         std::string file = line.substr(line.find(t[1], line.find(t[0]) + t[0].size()) + t[1].size());
         file.erase(0, file.find_first_not_of(" \t"));
         file.resize(file.find_last_not_of(" \t\r\n") + 1);
         if (file.size() > 1 && file.front() == '"' && file.back() == '"') file = file.substr(1, file.size() - 2);
-        if (upper(t[1]) != "ON" || file.empty()) return print("mods, or mods on FILE (e.g. mods on Foo.asi)", kErr);
+        if (upper(t[1]) != "ON" || file.empty()) return print("mods, mods on FILE (e.g. mods on Foo.asi), or mods safe on|off", kErr);
         const int on = modGuardTurnOn(file);
         if (!on) return print(file + " isn't set aside", kErr);
         requestReload();
         if (on == 2)
             return print(file + " is on for this run only: ViceHook-setaside.txt in the mods folder can't be written", kErr);
         return print(file + " is back on: reloading the plugins", kOk);
+    }
+    if (cmd == "CULPRIT") {  // which mod is behind a problem (B67)
+        if (t.size() == 1) return print(modGuardCulprit(""), kOk);
+        for (const char* word : {"start", "good", "bad", "stop"})
+            if (t.size() == 2 && upper(t[1]) == upper(word)) return print(modGuardCulprit(word), kOk);
+        return print("culprit, culprit start, culprit good, culprit bad, or culprit stop", kErr);
     }
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
     if (cmd == "VIEW") return print(overlayViewText(), kOk);  // pads reach the game, or held and by what (test scripts)

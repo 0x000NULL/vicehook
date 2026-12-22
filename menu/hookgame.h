@@ -23,6 +23,13 @@ F* hookProc(const char* name) {
     return host ? reinterpret_cast<F*>(GetProcAddress(host, name)) : nullptr;
 }
 
+// Why ViceHook leaves the Lua mod in scripts\FOLDER out (safe mode, the culprit search), or "" when it may run.
+inline std::string modAsideWhy(const std::string& folder) {
+    static auto ask = hookProc<decltype(::getModAside)>("getModAside");
+    char why[256] = "";
+    return ask && ask(("scripts\\" + folder).c_str(), why, sizeof(why)) ? why : "";
+}
+
 // B12: the picks of pause rows. The game calls a row's function on its UI thread: it only queues {mod number, row id} (menu/luahost.h
 // PauseFires), and the host calls Lua on its own tick.
 inline lh::PauseFires& pauseFires() {

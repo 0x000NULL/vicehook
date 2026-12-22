@@ -1860,6 +1860,7 @@ void applySettings(const std::string& text) {
     g_profiles = vm::readProfiles(ini, &bad);
     g_luaOff = vm::splitNames(ini.get("mods", "off"), 64);
     g_lua.setOff(g_luaOff);
+    g_lua.setAside(modAsideWhy);
     // Up to 0.11 the Time page's three settings were [menu] lines; the time mod keeps them in its store.json now.
     // Moved once, while that file doesn't exist yet: the next save leaves the old lines out.
     const std::string *frozen = ini.get("menu", "clockFrozen"), *sync = ini.get("menu", "clockSync"),

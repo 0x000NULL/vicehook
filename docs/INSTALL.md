@@ -334,6 +334,9 @@ sets a few options, like the timing log, the update check and the overlay:
 [keys]
 console_key=F12
 reload_key=Insert
+safe_key=F8
+[safe]
+mode=0
 [debug]
 perf_log=1
 [overlay]
@@ -343,7 +346,8 @@ check=1
 ```
 
 `console_key` opens the native console. Without that line it's the key left of 1. `reload_key` reloads the plugins.
-Without that line it's `Insert`.
+Without that line it's `Insert`. `safe_key` and `mode` are
+for [safe mode](#safe-mode) (since next).
 
 Since 0.31.0, the key left of 1 is right on most keyboards: `` ` `` on a US one, `²` on a French one and `^` on a German
 one. Before, a French or German keyboard had the console on `ù` or `ö`. A `console_key` line works as it did, so
@@ -356,9 +360,9 @@ already uses that key stops getting it.
 A key can be a name like `` ` ``, `Insert`, `Home`, `Page Up`, `F12`, `Num 5` or `Num *`. It can be a virtual-key
 code like `0x2D`. It can be `none` (or `0`) for no key. It can't be a mouse or pad button.
 
-Pick keys you never type. Both of the keys you set are taken away from the console and from every plugin. Also, every press of the
+Pick keys you never type. The console key and the reload key are taken away from the console and from every plugin. Also, every press of the
 reload key reloads every plugin. If ViceHook doesn't know a key, it keeps the default and says so in `ViceHook.log`.
-If the same key is on both lines, the console keeps it.
+If those two are the same key, the console keeps it.
 
 A comment is a whole line that starts with `;`. Save the file as plain text. Windows PowerShell's `-Encoding UTF8`
 writes a UTF-8 BOM. Windows reads that BOM as part of the first line. That hides the section on that line unless a
@@ -439,6 +443,27 @@ ViceHook reads the file at startup. A plugin can move a key while the game is ru
 gets written into the file. The 0 key is written as `0x30`. Kerosene's Settings > Hotkeys > Reload Plugins does
 this, because OptiScaler's overlay is on Insert too. Kerosene's own ViceHook build reads the same file, so keys you
 set there carry over.
+
+### Safe mode
+
+Since next you can hold F8 while the game starts, and no plugin and no Lua mod is loaded for that start. ViceMenu is a
+plugin, so it is off too. ViceHook and its console stay on.
+
+- `safe_key` under `[keys]` picks another key, or `none` for no key.
+- `mode=1` under `[safe]` starts every time in safe mode, until you set it to 0. `mods safe on` and `mods safe off` in
+  the console write that line for you.
+
+No mod file is changed. ViceHook can't stop a plugin that another ASI loader has loaded. `ViceHook.log` names it.
+
+### Find the mod behind a problem
+
+Since next the console can find it for you. Type `culprit start`, then close the game and start it again. Each start
+leaves out half of the mods that could be at fault, plugins and Lua mods alike. Look for the problem, then type
+`culprit bad` if it happened or `culprit good` if it didn't, and start the game again. A crash counts as bad by itself.
+
+At the end ViceHook names the mod and sets it aside. Every other mod is back on. Turn the mod on again on ViceMenu's
+Mods page, or with `mods on Name.asi`. `culprit` alone says how far it is, and `culprit stop` ends it. It can't name two
+mods that only fail together. The search is kept in `ViceHook-culprit.txt` in the mods folder.
 
 ### A pad combo as a key
 

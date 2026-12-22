@@ -8,6 +8,7 @@
 #include <string>
 
 #include "../src/crash.h"
+#include "../src/culprit.h"
 #include "../src/modguard.h"
 
 void vhLog(const char*, ...) {}  // core.cpp has the real one
@@ -94,6 +95,14 @@ int wmain(int argc, wchar_t** argv) {
     line = readGone(aside);
     expect(code == EXCEPTION_ACCESS_VIOLATION && text.find("In module: crashtest.exe+0x") != std::string::npos && line.empty(),
            "a crash in the game's own exe sets nothing aside");
+    const std::wstring search = dir + L"\\ViceHook-culprit.txt";
+    if (FILE* f = _wfopen(search.c_str(), L"wb")) fputs(culpritText(culpritBegin({"testplugin.asi", "crashtest.exe"})).c_str(), f), fclose(f);
+    code = runChild(argv[0], argv[1], L"child-exe", report);
+    readGone(report);
+    readGone(aside);
+    const Culprit after = culpritRead(readGone(search));
+    expect(code == EXCEPTION_ACCESS_VIOLATION && after.ran == 1 && after.crashed == 1,
+           "a crash anywhere answers the culprit search's start");
     code = runChild(argv[0], argv[1], L"child-late", report);
     text = readGone(report);
     readGone(aside);

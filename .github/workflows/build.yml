@@ -139,6 +139,8 @@ jobs:
       # The crash report: a child process dies in testplugin.asi and ViceHook-crash.txt names it.
       - name: crashtest
         run: build\Release\crashtest.exe build\Release\testplugin.asi
+      - name: culprittest
+        run: build\Release\culprittest.exe
       - name: dirtytest
         run: build\Release\dirtytest.exe
       - name: bonetest

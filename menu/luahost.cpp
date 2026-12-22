@@ -4412,6 +4412,11 @@ bool Host::load(Mod& m) {
         m.error = "switched off on the Mods page";
         return false;
     }
+    if (std::string why = asideWhy_ ? asideWhy_(m.folder) : ""; !why.empty()) {
+        m.switchedOff = m.aside = true;
+        m.error = why;
+        return false;
+    }
     if (!m.minVersion.empty() && parseVersion(m.minVersion) > game_.version()) {
         uint32_t v = game_.version();
         char have[16];

@@ -573,6 +573,8 @@ Version %s	Версия %s
 ViceHook switched it off after its code faulted three times	ViceHook выключил его после трёх сбоев его кода
 set aside	отложен
 Set aside by ViceHook: %s	Отложен ViceHook: %s
+off for this start	выключен для этого запуска
+Off for this start: %s	Выключен для этого запуска: %s
 ViceMenu itself: remove ViceMenu.asi to stop it	Сам ViceMenu: убери ViceMenu.asi, чтобы остановить его
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zip-файлы в Загрузках и рядом с ViceMenu.asi. Мод Lua или пакет без данных игры устанавливается здесь.
 not loaded	не загружен

@@ -31,6 +31,8 @@ Other commands:
 
 - `find TEXT`, `info NAME`, `# note` and `help`
 - `mods`: the plugins set aside after a crash and what each did; `mods on Foo.asi` turns one back on and reloads the plugins. Type the name as it is, with or without quotes (Since next)
+- `mods safe on` and `mods safe off`: start with no plugin and no Lua mod, from the next start (Since next)
+- `culprit start`, `culprit good`, `culprit bad`, `culprit stop` and `culprit`: [find the mod behind a problem](INSTALL.md#find-the-mod-behind-a-problem) by leaving out half of them each start (Since next)
 - `perf`: each plugin's time per frame, its average and the most in one frame (since 0.12.0)
 - `pools`: how full the ped, vehicle and object pools are, as in use / room
 - `call 0xID cells...` calls any id with raw cells
