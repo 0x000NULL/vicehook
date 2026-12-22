@@ -127,7 +127,7 @@ A tag tells other mods and cleanup tools who made an entity. It protects nothing
 | `entityOwnerGet(entity, out, cap)` | Copies the tag and returns its whole length, or 0 for none. Script only. Since 0.21.0. |
 | `entitiesOwnedBy(owner, out, cap)` | The entities with that tag, and how many. A null owner gives every tagged one. Script only. Since 0.21.0. |
 
-A tag stays as long as the entity exists, even after your plugin unloads. So after a [hot reload](hot-reload.md) you can find what you made before with `entitiesOwnedBy`.
+ViceHook has a bug here that isn't fixed yet: it loses every tag about a second after you set it. So don't count on a tag for now, and keep your own list of what you made. Once it's fixed, a tag stays as long as the entity exists, even after your plugin unloads. Then you can find what you made before a [hot reload](hot-reload.md) with `entitiesOwnedBy`.
 
 ## Weapons and items
 

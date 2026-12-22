@@ -46,11 +46,11 @@ A function that takes an id gives `false` for one it doesn't know. It knows ever
 
 | Function | What it does |
 |---|---|
-| `vh.marker_sprite(id, sprite) -> bool` | Since 0.18.0. Its icon: a name such as `"BLIP_BANK"`, a sprite hash, or a sprite of your own from `vh.map_sprite`. |
+| `vh.marker_sprite(id, sprite) -> bool` | Since 0.18.0. Its icon: one of the game's `blip_` names, such as `"blip_location_bank"`, a sprite hash, or a sprite of your own from `vh.map_sprite`. |
 | `vh.marker_colour(id, colour) -> bool` | Since 0.18.0. Its colour: `"red"`, `"green"`, `"light_blue"`, `"yellow"`, `"gold"`, `"orange"`, `"purple"`, `"pink"`, `"white"`, `"grey"`, a blip modifier hash, or `nil` for the style's own. |
-| `vh.marker_scale(id, scale) -> bool` | Since 0.18.0. Its size, above 0 and up to 10. |
+| `vh.marker_scale(id, scale) -> bool` | Since 0.18.0. Its size, above 0 and up to 10. This doesn't work yet as far as we can tell: it gives true, but `vh.marker_info` still read 1.0 afterwards in our tests. |
 
-This puts a yellow bank icon, half as big again, where you stand:
+This puts a yellow bank icon where you stand:
 
 ```lua
 local mark
@@ -60,9 +60,8 @@ vh.page("Bank icon"):action("Put it here", function()
   local me = vh.native("PLAYER::PLAYER_PED_ID")
   mark = vh.marker_add(vh.native("ENTITY::GET_ENTITY_COORDS", me, true))
   if not mark then return vh.notify("The game made no marker") end
-  vh.marker_sprite(mark, "BLIP_BANK")
+  vh.marker_sprite(mark, "blip_location_bank")
   vh.marker_colour(mark, "yellow")
-  vh.marker_scale(mark, 1.5)
 end)
 ```
 
@@ -72,7 +71,7 @@ end)
 |---|---|
 | `vh.picture_dictionary(dictionary) -> true, or nil and why` | Since 0.21.0. Loads a texture dictionary your mod streams as a loose file, `loose\<mod>\stream\<dictionary>.ztd` in the mods folder. nil and `"loading"` while the game loads it, nil and `"no such dictionary"` when there is none by that name. |
 | `vh.map_sprite(dictionary, texture) -> sprite, or nil and why` | Since 0.21.0. A map sprite from one picture of a loaded dictionary, for `vh.marker_sprite`. |
-| `vh.map_sprite_swap(sprite, dictionary, texture) -> bool` | Since 0.21.0. Shows your picture in place of one of the game's map sprites, everywhere the game uses it. `sprite` is its blip name (`"blip_safehouse"`) or its hash. |
+| `vh.map_sprite_swap(sprite, dictionary, texture) -> bool` | Since 0.21.0. Shows your picture in place of one of the game's map sprites, everywhere the game uses it. `sprite` is its blip name (`"blip_location_bank"`) or its hash. |
 | `vh.map_sprite_restore(sprite) -> bool` | Since 0.21.0. Gives back one you swapped. With no sprite it gives back all of your mod's. `false` for one you didn't swap, or that another mod swapped after you. |
 
 A PNG in your mod's folder doesn't work here. The picture has to be in a dictionary, and the dictionary needs vicerpf's mod loader. [How to package a mod](../PACKAGE.md) says how to make one. Call `vh.picture_dictionary` until it gives `true`, then stop:

@@ -70,11 +70,11 @@ Any joaat of a `BLIP_STYLE_*` name works as a style, but some make a marker that
 |---|---|
 | `mapMarkerSprite(id, sprite)` | Its icon. `sprite` is the joaat of one of the game's `blip_` names, or a sprite from `mapSpriteAdd`. The map then names the marker after the sprite. Script only. Since 0.14.0. |
 | `mapMarkerColour(id, colour)` | Its colour: one of the `VH_MARKER_COLOUR_` values, any other blip modifier of the game, or 0 for the style's own. Script only. Since 0.14.0, and it works since 0.17.0. |
-| `mapMarkerScale(id, scale)` | Its size, above 0 and up to 10. Script only. Since 0.14.0. |
+| `mapMarkerScale(id, scale)` | Its size, above 0 and up to 10. Script only. Since 0.14.0. This doesn't work yet as far as we can tell: it returns TRUE, but `mapMarkerInfo` still read 1.0 afterwards in our tests. |
 
 The colours are `RED`, `GREEN`, `LIGHT_BLUE`, `YELLOW`, `GOLD`, `ORANGE`, `PURPLE`, `PINK`, `WHITE` and `GREY`. Use the safehouse style for a marker with an icon: a friendly marker is only a dot on the minimap, whatever its sprite is.
 
-This puts a gold bank icon, half as big again, on the car you are in:
+This puts a gold bank icon on the car you are in:
 
 ```cpp part
 const Ped me = PLAYER::PLAYER_PED_ID();
@@ -84,7 +84,6 @@ if (car.valid() && !marker) {
     marker = mapMarkerAddForEntity(car, VH_MARKER_SAFEHOUSE);
     mapMarkerSprite(marker, 0x8A7166BC);  // blip_location_bank
     mapMarkerColour(marker, VH_MARKER_COLOUR_GOLD);
-    mapMarkerScale(marker, 1.5f);
 }
 WAIT(0);
 ```

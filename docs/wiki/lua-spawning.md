@@ -34,7 +34,7 @@ page:action("Spawn an ambulance", function() spawn("ambulance") end)
 
 What you spawn stays in the world when your mod closes or reloads. To take it away again, [delete it](#delete-what-you-spawned).
 
-This whole mod spawns a walking tourist and a cone, each with a tag that says it is yours:
+This whole mod spawns a walking tourist and a cone, each with a tag that says it is yours. For now the count goes back to 0 after about a second, because of [a bug with tags](#say-which-entities-are-yours):
 
 ```lua
 local function put(name, spawn)
@@ -64,7 +64,7 @@ To give a person orders or send a driver to a place, see [Characters and trips](
 |---|---|
 | `vh.delete_entity(entity) -> bool` | Since next. Deletes a vehicle, a ped or an object. True when it was there and the game was told to delete it. False for nil and for one that's gone already. It leaves the player's own ped and the car they're using alone, and gives false for those too. |
 
-It deletes what the game and other mods made too. So keep your own in a list, or check [`vh.entity_owner`](#say-which-entities-are-yours) first. This whole mod only deletes its own cones, also when it closes:
+It deletes what the game and other mods made too. So keep your own in a list. This whole mod only deletes its own cones, also when it closes:
 
 ```lua
 local cones = {}
@@ -118,7 +118,7 @@ Since 0.21.0. A tag is a name on an entity. Other mods and cleanup tools can rea
 | `vh.entity_owner(entity, owner) -> bool, or owner or nil` | Since 0.21.0. With an owner, a name up to 64 bytes, it tags the entity. `""` takes the tag off. False for an entity that is gone. Without an owner it reads the tag, or nil for none. To read, leave the owner out: a nil there is an error. |
 | `vh.entities_owned(owner) -> entities` | Since 0.21.0. The entities with that owner. Without one, every tagged entity. |
 
-A tag stays as long as the entity does, also after your mod closes. It doesn't stop anyone from deleting the entity.
+ViceHook has a bug here that isn't fixed yet: it loses every tag about a second after you set it. So don't count on a tag for now, and keep your own list of what you spawned. Once it's fixed, a tag stays as long as the entity does, also after your mod closes. A tag doesn't stop anyone from deleting the entity.
 
 ## Change the player's model
 
