@@ -3,6 +3,7 @@
 //   selftest.exe <path>\game_scarlett_master.exe   also the native scan against a game dump (maps
 //                                                  the exe as an image, binds natives by id as in game)
 #include "../src/core.cpp"
+#include "../src/shoplist.h"
 
 #include <algorithm>
 #include <cmath>
@@ -52,6 +53,262 @@ struct OnScriptThread {
 };
 
 void fakeWatcher(uint64_t, const uint64_t* args, int argc, const uint64_t* ret);
+
+// The lists behind shopItemAdd (src/shoplist.h) on made-up shop records.
+void shopListTests() {
+    using namespace shoplist;
+    struct Record {
+        uint32_t key = 7, before = 0x1111;
+        const Pair* list = nullptr;
+        uint16_t count = 0, capacity = 9;
+        uint32_t after = 0x2222;
+    };
+    static_assert(offsetof(Record, list) == kListAt && offsetof(Record, count) == kCountAt && offsetof(Record, capacity) == 0x12 && kCapacityAt == 0x12 && sizeof(Record) == 24, "a shop's record");
+    auto is = [](const Pair* at, std::initializer_list<uint32_t> items) {  // the items at AT, each under category item + 1000
+        size_t i = 0;
+        bool ok = true;
+        for (uint32_t k : items) ok = ok && at[i].item == k && at[i].category == k + 1000, i++;
+        return ok;
+    };
+    auto pair = [](uint32_t k) { return Pair{k, k + 1000}; };
+    auto out = [](ShopLists& l, uint32_t shop, uint32_t item, uint32_t category) {  // remove, with "absent" for an item that isn't there
+        bool found = false;
+        const std::string why = l.remove(shop, item, category, &found);
+        return why.empty() && !found ? std::string("absent") : why;
+    };
+    auto says = [](const std::string& why, const char* part) { return why.find(part) != std::string::npos; };
+    const char *lost = "loaded its shop lists again", *unwritable = "could not be swapped in", *odd = "capacity is smaller", *unreadable = "could not be read";
+    const std::vector<Pair> own = {pair(1), pair(2)};
+    Record r;
+    r.list = own.data(), r.count = 2;
+    auto* at = reinterpret_cast<uint8_t*>(&r);
+    auto here = [&](uint32_t k) { return k == 7 ? at : nullptr; };
+    // SAFE: what the first change shows a reader during its wait, and the capacity in every wait
+    int waits = 0;
+    bool safe = false;
+    ShopLists t(here, 500, [&] {
+        if (!waits++) safe = r.count == 2 && r.list != own.data() && is(r.list, {1, 2});
+        safe = safe && !r.capacity;
+    });
+
+    expect(t.add(7, pair(3)).empty() && r.count == 3 && is(r.list, {1, 2, 3}) && r.list != own.data() && waits == 1 && safe,
+           "B90: a shop's first change: the new list is in before its count, with a wait between, as the game's own has no spare room");
+    // The fault: the list grew in place, so the old one was freed while a reader could still hold it
+    const Pair* held = r.list;
+    std::vector<const Pair*> seen = {held};
+    bool added = true, fresh = true, room = true;
+    for (uint32_t k = 4; k < 204; k++) {
+        added = added && t.add(7, pair(k)).empty() && r.count == k;
+        fresh = fresh && std::find(seen.begin(), seen.end(), r.list) == seen.end();
+        room = room && !r.list[r.count].item && !r.list[r.count + kSpare - 1].item;
+        seen.push_back(r.list);
+    }
+    bool kept = true;
+    for (size_t i = 0; i < seen.size(); i++) kept = kept && is(seen[i], {1, 2, 3}) && seen[i][i + 2].item == i + 3 && !seen[i][i + 3].item;
+    expect(added && fresh && kept && is(held, {1, 2, 3}), "B90: a reader that holds a shop's old list over 200 more adds still reads its pairs");
+    // The first list has room for 67, so the 68th item waits, and then every 65th
+    expect(room && waits == 4, "B90: every list has 64 spare pairs after its end, so only one add in 65 needs a wait");
+    uint32_t ownCount = 0, ownCapacity = 0;
+    expect(!r.capacity && t.own(7, &ownCount, &ownCapacity) && ownCount == 2 && ownCapacity == 9 && !t.own(8, &ownCount, &ownCapacity), "B90: a shop's capacity is 0 while a list made here is in, so a clear doesn't free it");
+    const unsigned made = t.made();
+    expect(made == 201 && t.add(7, pair(50)).empty() && t.made() == made && r.count == 203, "B90: a pair that is in the list already makes no new list");
+    expect(out(t, 7, 999, 0) == "absent" && out(t, 7, 50, 1) == "absent" && t.made() == made, "B90: nor does one that isn't there to take out");
+    expect(out(t, 7, 1, 1001).empty() && r.count == 202 && is(r.list, {2, 3}) && is(held, {1, 2, 3}), "B90: one of the game's own items out, the old lists as they were");
+    expect(t.drop() == 0 && r.list == own.data() && r.count == 2 && waits == 5 && safe && !t.changed(7), "B90: a drop gives the shop the game's own list back, its capacity after the wait");
+    expect(is(own.data(), {1, 2}) && r.before == 0x1111 && r.after == 0x2222 && r.capacity == 9, "B90: with its capacity, and the game's own list and the rest of the record are never written");
+
+    // Fewer items than the game's own list, and the cap
+    waits = 0;
+    ShopLists u(here, 2, [&] { waits++; });
+    expect(out(u, 7, 1, 0).empty() && r.count == 1 && is(r.list, {2}) && u.add(7, pair(1)).empty() && is(r.list, {2, 1}) && r.list != own.data(), "B90: a shorter list");
+    const Pair* two = r.list;
+    expect(out(u, 7, 1, 0).empty() && u.made() == 2 && says(u.add(7, pair(8)), "as many changes") && is(r.list, {2}) && r.count == 1, "B90: at the cap an add is refused and the list stays");
+    expect(u.add(7, pair(1)).empty() && r.list == two && r.count == 2 && out(u, 7, 1, 0).empty() && u.made() == 2, "B90: the same item in and out again uses the lists made before, also at the cap");
+    expect(out(u, 7, 2, 0).empty() && r.count == 0 && u.made() == 3, "B90: at the cap an item can still be taken out");
+    expect(u.drop() == 0 && r.list == own.data() && r.count == 2 && waits == 0, "B90: a drop works at the cap, and lists with room enough need no wait");
+    ShopLists v(here, 1, [] {});
+    expect(v.add(7, pair(3)).empty() && out(v, 7, 3, 0).empty() && r.list == own.data() && r.count == 2 && r.capacity == 9 && !v.changed(7) && v.made() == 1,
+           "B90: what was added can be taken out at the cap: the game's own list goes back");
+
+    // A reader between its two reads while several changes go by. HELD has every list with its room and every count that were in since the last wait: the
+    // largest count must fit the smallest room.
+    {
+        const std::vector<Pair> three = {pair(1), pair(2), pair(3)};
+        Record q;
+        q.list = three.data(), q.count = 3;
+        uint32_t room = 3, most = 3;
+        int n = 0;
+        auto roomNow = [&] {  // of the list that is in, not from the count: in an add's wait that is still the old one
+            uint32_t k = 0;
+            while (q.list != three.data() && q.list[k].item) k++;
+            return q.list == three.data() ? 3u : k + kSpare;
+        };
+        bool fits = true;
+        auto see = [&] {
+            room = std::min(room, roomNow()), most = std::max<uint32_t>(most, q.count);
+            fits = fits && most <= room;
+        };
+        ShopLists z([&](uint32_t) { return reinterpret_cast<uint8_t*>(&q); }, 999, [&] {
+            n++, see();
+            room = roomNow(), most = q.count;
+        });
+        // One of the game's out, two in: the last add makes the count larger than the game's own list
+        fits = fits && out(z, 7, 1, 0).empty(), see();
+        fits = fits && z.add(7, pair(4)).empty(), see();
+        const int before = n;
+        fits = fits && z.add(7, pair(5)).empty(), see();
+        expect(fits && before == 0 && n == 1 && q.count == 4, "B90: one item out and two in: a wait before the count is larger than the game's own list");
+        // The count was 4 a moment ago when the game's own list of 3 goes back
+        fits = fits && out(z, 7, 5, 0).empty(), see();
+        fits = fits && out(z, 7, 4, 0).empty(), see();
+        const int then = n;
+        fits = fits && z.drop() == 0, see();
+        expect(fits && then == 1 && n == 2 && q.list == three.data() && q.count == 3, "B90: a drop after a longer list waits, also when the count now is small enough");
+        // Many in a row, up and down
+        for (uint32_t k = 10; k < 160; k++) fits = fits && z.add(7, pair(k)).empty(), see();
+        for (uint32_t k = 10; k < 160; k++) fits = fits && out(z, 7, k, 0).empty(), see();
+        expect(fits && q.list == three.data() && q.count == 3 && !z.changed(7), "B90: 150 items in and out again: no count ever larger than a list a reader may hold");
+
+        // A count something else wrote: a reader may hold that one too
+        int sleeps = 0;
+        bool write = false;
+        ShopLists f([&](uint32_t) { return reinterpret_cast<uint8_t*>(&q); }, 99, [&] {
+            sleeps++;
+            if (write) q.count = 9, write = false;
+        });
+        out(f, 7, 3, 0), q.count = 9;
+        expect(!sleeps && f.add(7, pair(3)).empty() && sleeps == 1 && q.list == three.data() && q.count == 3, "B90: after a count from something else there is a wait before the game's own list goes back");
+        f.add(7, pair(4)), sleeps = 0, write = true;
+        expect(f.drop() == 0 && sleeps == 1 && q.list == three.data() && q.count == 3, "B90: a count something else writes in a drop's wait is put right");
+    }
+
+    // A write that fails: the list's pointer is at the end of a page that can only be read for a while, the count at the start of the next one
+    {
+        const std::vector<Pair> three = {pair(1), pair(2), pair(3)};
+        auto* pages = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+        uint8_t* rec = pages + 0x1000 - kCountAt;
+        auto list = [&] { return *reinterpret_cast<const Pair**>(rec + kListAt); };
+        auto count = [&] { return *reinterpret_cast<uint16_t*>(rec + kCountAt); };
+        auto lock = [&](bool on) { DWORD old = 0; VirtualProtect(pages, 0x1000, on ? PAGE_READONLY : PAGE_READWRITE, &old); };
+        *reinterpret_cast<const Pair**>(rec + kListAt) = three.data(), *reinterpret_cast<uint16_t*>(rec + kCountAt) = 3;
+        int sleeps = 0;
+        ShopLists f([&](uint32_t) { return rec; }, 99, [&] { sleeps++; });
+        bool ok = f.add(7, pair(4)).empty() && sleeps == 1;
+        const Pair* four = list();
+        lock(true);
+        ok = ok && says(out(f, 7, 4, 0), unwritable) && list() == four && count() == 4 && sleeps == 1;
+        const bool left = f.drop() == 1 && f.changed(7) && list() == four && count() == 4;
+        lock(false), sleeps = 0;
+        expect(ok && left, "B90: a list that can't be written: the old one stays with its count, and a drop still knows the shop");
+        expect(out(f, 7, 4, 0).empty() && sleeps == 1 && list() == three.data() && count() == 3, "B90: the next try waits again: a reader may hold the count that was put back");
+        // The first change of a shop: its capacity is 0 for a moment and has to come back
+        auto capacity = [&] { return *reinterpret_cast<uint16_t*>(rec + kCapacityAt); };
+        *reinterpret_cast<uint16_t*>(rec + kCapacityAt) = 5;
+        lock(true);
+        expect(says(f.add(7, pair(6)), unwritable) && !f.changed(7) && list() == three.data() && count() == 3 && capacity() == 5, "B90: a first change that can't be written leaves the game's list, count and capacity");
+        lock(false);
+        expect(f.add(7, pair(6)).empty() && !capacity() && out(f, 7, 6, 0).empty() && list() == three.data() && capacity() == 5, "B90: and the next try works");
+        *reinterpret_cast<uint16_t*>(rec + kCapacityAt) = 2;
+        expect(says(f.add(7, pair(6)), odd) && says(out(f, 7, 1, 0), odd) && list() == three.data() && count() == 3 && capacity() == 2, "B90: a capacity smaller than the count: not the known layout, so nothing is written");
+        // The first swap of a change works and the second one doesn't
+        *reinterpret_cast<uint16_t*>(rec + kCapacityAt) = 5;
+        ShopLists h([&](uint32_t) { return rec; }, 99, [&] { lock(true); });
+        expect(says(h.add(7, pair(6)), unwritable) && list() != three.data() && is(list(), {1, 2, 3}) && count() == 3 && !capacity() && h.changed(7),
+               "B90: a change that stops halfway and can't be put back: our list with the old count, and the shop stays known");
+        lock(false);
+        expect(h.drop() == 0 && list() == three.data() && count() == 3 && capacity() == 5 && !h.changed(7), "B90: so a drop gives the game's own list back");
+        lock(false);
+        VirtualFree(pages, 0, MEM_RELEASE);
+    }
+
+    // The game's own list in with a smaller count: the record goes away in the wait of a drop, and comes back as it was
+    {
+        std::vector<Pair> many;
+        for (uint32_t k = 1; k <= 200; k++) many.push_back(pair(k));
+        Record q;
+        q.list = many.data(), q.count = 200, q.capacity = 210;
+        bool away = false, leaves = false;
+        ShopLists b([&](uint32_t) { return away ? nullptr : reinterpret_cast<uint8_t*>(&q); }, 999, [&] { away = away || leaves; });
+        bool ok = true;
+        for (uint32_t k = 11; k <= 200; k++) ok = ok && out(b, 7, k, 0).empty();
+        ok = ok && q.count == 10 && q.list != many.data();
+        leaves = true;
+        ok = ok && b.drop() == 1 && b.changed(7) && q.list == many.data() && q.count == 10;
+        away = leaves = false;
+        expect(ok && b.drop() == 0 && !b.changed(7) && q.list == many.data() && q.count == 200 && q.capacity == 210, "B90: a drop that stops halfway is finished by the next one, with the game's own count");
+        // The same, but the game loads its lists again meanwhile and the new one is in the old one's place
+        ok = true;
+        for (uint32_t k = 200; k > 100; k--) ok = ok && out(b, 7, k, 0).empty();
+        leaves = true;
+        ok = ok && b.drop() == 1 && q.list == many.data() && q.count == 100;
+        away = leaves = false, q.count = 200;
+        expect(ok && b.add(7, pair(300)).empty() && q.count == 201 && q.list[200].item == 300 && b.drop() == 0 && q.list == many.data() && q.count == 200,
+               "B90: a new list in the place of the old one, with its count, is taken as the game made it");
+
+        // A count something else wrote, seen by a call that changes nothing: the wait still comes
+        int sleeps = 0;
+        const std::vector<Pair> three = {pair(1), pair(2), pair(3)};
+        q.list = three.data(), q.count = 3, q.capacity = 3;
+        ShopLists c([&](uint32_t) { return reinterpret_cast<uint8_t*>(&q); }, 99, [&] { sleeps++; });
+        ok = out(c, 7, 3, 0).empty();
+        q.count = 9;
+        ok = ok && c.add(7, pair(1)).empty() && q.count == 2 && !sleeps;
+        expect(ok && c.drop() == 0 && sleeps == 1 && q.list == three.data() && q.count == 3, "B90: a count from something else is remembered, also by an add with nothing to do");
+
+        // The largest list there can be
+        std::vector<Pair> most;
+        for (uint32_t k = 1; k < 0xFFFF; k++) most.push_back(pair(k));
+        q.list = most.data(), q.count = 0xFFFE, q.capacity = 0xFFFE;
+        ShopLists e([&](uint32_t) { return reinterpret_cast<uint8_t*>(&q); }, 99, [] {});
+        ok = e.add(7, pair(0xFFFF)).empty() && q.count == 0xFFFF && q.list[0xFFFE].item == 0xFFFF && says(e.add(7, pair(0x10000)), "full") && q.count == 0xFFFF;
+        expect(ok && e.drop() == 0 && q.list == most.data() && q.count == 0xFFFE && q.capacity == 0xFFFE, "B90: 65535 pairs fit and one more is refused");
+    }
+
+    // The game loaded its lists again
+    const std::vector<Pair> other = {pair(5)};
+    ShopLists w(here, 9, [] {});
+    w.add(7, pair(3));
+    r.list = other.data(), r.count = 1;
+    expect(w.add(7, pair(6)).empty() && is(r.list, {5, 6}), "B90: the game's new list is taken as it is, and the next change goes in it");
+    r.list = own.data(), r.count = 2;
+    expect(w.drop() == 1 && r.list == own.data() && r.count == 2, "B90: a drop leaves a list that isn't ours alone");
+    bool gone = false;
+    ShopLists g([&](uint32_t) { return gone ? nullptr : at; }, 9, [] {});
+    g.add(7, pair(3)), gone = true;
+    const bool stays = g.drop() == 1 && g.changed(7) && says(g.add(7, pair(4)), unreadable);
+    gone = false;
+    expect(stays && g.drop() == 0 && !g.changed(7) && r.list == own.data() && r.count == 2, "B90: a shop that is gone stays known, and gets its own list back when it is there again");
+    // In a wait: of an add, of a drop, and with the whole catalogue in another place, the old record still holding our list
+    r.list = own.data(), r.count = 2;
+    ShopLists x(here, 9, [&] { r.list = other.data(), r.count = 1; });
+    expect(says(x.add(7, pair(3)), lost) && r.list == other.data() && r.count == 1 && !x.changed(7), "B90: a list the game loads during the wait is left alone");
+    r.list = own.data(), r.count = 2;
+    bool loads = false;
+    r.capacity = 9;
+    ShopLists d(here, 9, [&] { if (loads) r.list = other.data(), r.count = 1, r.capacity = 4; });
+    d.add(7, pair(3)), loads = true;
+    expect(d.drop() == 1 && r.list == other.data() && r.count == 1 && r.capacity == 4 && !d.changed(7), "B90: also in a drop's wait, with the capacity the game gave it");
+    r.list = own.data(), r.count = 2;
+    Record moved;
+    moved.list = other.data(), moved.count = 1;
+    bool elsewhere = false;
+    ShopLists m([&](uint32_t) { return reinterpret_cast<uint8_t*>(elsewhere ? &moved : &r); }, 9, [&] { elsewhere = true; });
+    expect(says(m.add(7, pair(3)), lost) && r.count == 2 && moved.list == other.data() && moved.count == 1 && !m.changed(7), "B90: a record that moved during the wait: nothing more is written to the old one");
+
+    // A shop with no list, one whose list can't be read, and a count something else changed
+    Record none;
+    auto* noneAt = reinterpret_cast<uint8_t*>(&none);
+    ShopLists full([&](uint32_t) { return noneAt; }, 0, [] {});
+    expect(says(full.add(8, pair(1)), "as many changes") && !none.list && !none.count && none.capacity == 9 && !full.made(), "B90: a shop with no list at the cap: refused, and nothing is written");
+    ShopLists y([&](uint32_t k) { return k == 8 ? noneAt : nullptr; }, 9, [] {});
+    expect(y.add(8, pair(1)).empty() && none.count == 1 && is(none.list, {1}) && out(y, 8, 1, 0).empty() && !y.changed(8) && !none.count && !none.capacity && none.list && !none.list[0].item,
+           "B90: a shop with no list at all: it has an empty one of ours afterwards, which a clear doesn't free");
+    none.list = nullptr, none.count = 4;
+    expect(says(y.add(8, pair(1)), unreadable) && says(y.add(9, pair(1)), unreadable) && !none.list && none.count == 4, "B90: a list that can't be read is refused");
+    none.count = 0;
+    y.add(8, pair(1)), none.count = 9;
+    expect(y.add(8, pair(2)).empty() && none.count == 2 && is(none.list, {1, 2}) && y.drop() == 0 && !none.count, "B90: a count something else changed: the next change puts it right");
+}
 
 // The exports for the script thread only refuse a call from any other: they change state the tick owns.
 void offThreadTests() {
@@ -1322,6 +1579,19 @@ void buildTests() {
         shopItemsDrop();
         memcpy(&now, recs + 32, 8);
         expect(now == gunList && shopItems(0x15812A9B, got, 4) == 2 && got[0] == 0x01B42DD9, "shopItemsDrop (a reload): the game's list back");
+        // Another item in and out each time until the session's lists are used up (0x111 stays in, so the game's own list isn't due back): an add then says why in the log
+        unsigned rounds = 0;
+        shopItemAdd(0x15812A9B, 0x111, 0x222);
+        while (rounds <= shoplist::kMaxLists && shopItemAdd(0x15812A9B, 0x1000 + rounds, 0x222) && shopItemRemove(0x15812A9B, 0x1000 + rounds, 0)) rounds++;
+        const int full = shopItems(0x15812A9B, nullptr, 0);
+        const BOOL more = shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA);
+        std::vector<std::pair<uint64_t, std::string>> lines;
+        logHistory(0, &lines);
+        expect(!more && rounds > 1000 && rounds < shoplist::kMaxLists && !lines.empty() && lines.back().second.find("shopItemAdd: item 0xF591E1D5 not added to shop 0x15812A9B: this session has made as many changes") == 0 &&
+                   shopItems(0x15812A9B, nullptr, 0) == full,
+               "B90: shopItemAdd at the cap: FALSE, the reason in the log, and the list as it was");
+        shopItemsDrop();
+        expect(shopItems(0x15812A9B, got, 4) == 2 && got[0] == 0x01B42DD9, "B90: shopItemsDrop at the cap: the game's list back");
         const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = nullptr;
     }
     {
@@ -3151,6 +3421,7 @@ int wmain(int argc, wchar_t** argv) {
     keyClaimTests();
     inputOwnerTests();
     radioTuneTests();
+    shopListTests();
     padHoldTests();
     gameStateTests();
     stallTests();

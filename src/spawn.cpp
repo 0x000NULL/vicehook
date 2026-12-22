@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "core.h"
+#include "shoplist.h"
 #include "../sdk/inc/main.h"
 
 namespace {
@@ -1995,9 +1996,9 @@ void mapMarkersDrop() {
 
 // Shops' item lists (docs/PLUGINS.md). The item database keeps catalog_shop_sp loaded behind P_SHOP_CATALOG: at +0x20 a
 // sorted array of 24-byte records, one per shop (u32 shop key at +0, a list of 8-byte (item, category) pairs at +8, its
-// u16 count at +0x10), the count of records a u16 at +0x28; whether a shop offers an item is read from that list
+// u16 count at +0x10, its u16 capacity at +0x12), the count of records a u16 at +0x28; whether a shop offers an item is read from that list
 // (_0xD790C2F4B1F419C5). A changed shop gets a list of ViceHook's own; the game's own stays untouched, and goes back on
-// reload.
+// reload. src/shoplist.h has the order of the writes and why no list is freed.
 namespace {
 // committed, readable memory for N bytes at P (the catalogue is the game's heap; a wrong pointer is not followed)
 bool shopReadable(const void* p, size_t n) {
@@ -2006,8 +2007,6 @@ bool shopReadable(const void* p, size_t n) {
         if (!VirtualQuery(q, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
     return p != nullptr;
 }
-struct ShopList { uint8_t* record; uint32_t* gameList; uint16_t gameCount; std::vector<uint32_t> pairs; };
-std::vector<ShopList> g_shops;
 uint8_t* shopRecord(uint32_t shop) {
     if (!pattern(P_SHOP_CATALOG).at) return nullptr;
     uint8_t* mgr = *reinterpret_cast<uint8_t**>(pattern(P_SHOP_CATALOG).at);
@@ -2019,48 +2018,30 @@ uint8_t* shopRecord(uint32_t shop) {
         if (*reinterpret_cast<uint32_t*>(recs + i * 24) == shop) return recs + i * 24;
     return nullptr;
 }
-// The shop's list as ViceHook keeps it: made from the game's on the first change.
-ShopList* shopList(uint32_t shop, const char* what) {
-    uint8_t* rec = shopRecord(shop);
-    if (!rec) return vhLog("%s: no shop 0x%08X in the item database (%s)", what, shop, pattern(P_SHOP_CATALOG).at ? "not loaded yet, or another key" : patternNeed({P_SHOP_CATALOG}).c_str()), nullptr;
-    for (ShopList& s : g_shops)
-        if (s.record == rec) return &s;
-    uint32_t* list = *reinterpret_cast<uint32_t**>(rec + 8);
-    const uint16_t count = *reinterpret_cast<uint16_t*>(rec + 0x10);
-    if (count && !shopReadable(list, count * 8ull)) return vhLog("%s: shop 0x%08X's list is not readable", what, shop), nullptr;
-    g_shops.push_back({rec, list, count, std::vector<uint32_t>(list, list + count * 2)});
-    return &g_shops.back();
-}
-void shopPublish(ShopList& s) {
-    *reinterpret_cast<uint32_t**>(s.record + 8) = s.pairs.data();
-    *reinterpret_cast<uint16_t*>(s.record + 0x10) = static_cast<uint16_t>(s.pairs.size() / 2);
+shoplist::ShopLists g_shops(shopRecord);
+// Whether SHOP is there for a change; the reason is in the log when it isn't.
+bool shopFor(uint32_t shop, const char* what) {
+    if (!shopRecord(shop)) return vhLog("%s: no shop 0x%08X in the item database (%s)", what, shop, pattern(P_SHOP_CATALOG).at ? "not loaded yet, or another key" : patternNeed({P_SHOP_CATALOG}).c_str()), false;
+    return true;
 }
 }  // namespace
 
 VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category) {
     if (!onScriptThread()) return vhLog("shopItemAdd: refused off the script thread"), FALSE;
     if (!item || !category) return vhLog("shopItemAdd: no item or category"), FALSE;
-    ShopList* s = shopList(shop, "shopItemAdd");
-    if (!s) return FALSE;
-    for (size_t i = 0; i < s->pairs.size(); i += 2)
-        if (s->pairs[i] == item && s->pairs[i + 1] == category) return TRUE;
-    if (s->pairs.size() / 2 >= 0xFFFF) return vhLog("shopItemAdd: shop 0x%08X is full", shop), FALSE;
-    s->pairs.push_back(item), s->pairs.push_back(category);
-    shopPublish(*s);
+    if (!shopFor(shop, "shopItemAdd")) return FALSE;
+    if (const std::string why = g_shops.add(shop, {item, category}); !why.empty()) return vhLog("shopItemAdd: item 0x%08X not added to shop 0x%08X: %s", item, shop, why.c_str()), FALSE;
+    static bool said = false;  // once a session: what the game's own capacity was before it became 0
+    uint32_t count = 0, capacity = 0;
+    if (!said && g_shops.own(shop, &count, &capacity)) said = true, vhLog("shopItemAdd: the game's own list of shop 0x%08X had %u items and a capacity of %u", shop, count, capacity);
     return TRUE;
 }
 
 VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category) {
     if (!onScriptThread()) return vhLog("shopItemRemove: refused off the script thread"), FALSE;
-    ShopList* s = shopList(shop, "shopItemRemove");
-    if (!s) return FALSE;
+    if (!shopFor(shop, "shopItemRemove")) return FALSE;
     bool found = false;
-    for (size_t i = 0; i < s->pairs.size();)
-        if (s->pairs[i] == item && (!category || s->pairs[i + 1] == category))
-            s->pairs.erase(s->pairs.begin() + i, s->pairs.begin() + i + 2), found = true;
-        else
-            i += 2;
-    if (found) shopPublish(*s);
+    if (const std::string why = g_shops.remove(shop, item, category, &found); !why.empty()) return vhLog("shopItemRemove: item 0x%08X not taken out of shop 0x%08X: %s", item, shop, why.c_str()), FALSE;
     return found ? TRUE : FALSE;
 }
 
@@ -2076,11 +2057,7 @@ VH_API int shopItems(uint32_t shop, uint32_t* out, int cap) {
 }
 
 void shopItemsDrop() {
-    for (ShopList& s : g_shops) {
-        *reinterpret_cast<uint32_t**>(s.record + 8) = s.gameList;
-        *reinterpret_cast<uint16_t*>(s.record + 0x10) = s.gameCount;
-    }
-    g_shops.clear();
+    if (const int left = g_shops.drop()) vhLog("shop lists: %d left as they are on the reload (the game has loaded its lists again, or they could not be written)", left);
 }
 
 // The loose streamed files the game registered through vicerpf_mods.dll (vicerpf-modloader 0.2.2 or newer: its export
