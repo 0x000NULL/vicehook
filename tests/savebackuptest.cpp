@@ -1304,7 +1304,7 @@ struct Aged : Restore {  // a copy is queued at `at`, when the newest save is an
             const Applied a = apply();
             finishRestore(m(), root(), a, opt);
             check(a.outcome == Applied::Kept, "it doesn't wait: " + said(a));
-            for (const std::string& s : {std::string(why), first, std::string("2026-12-22 at 18:30"), std::string("Queue the same copy again"), std::string("saves restore")})
+            for (const std::string& s : {std::string(why), first, std::string("2026-12-22 at 18:30"), std::string("Queue the same copy again"), "saves restore " + first})
                 check(a.text.find(s) != std::string::npos, "the text doesn't say \"" + s + "\": " + a.text);
             check(a.text.find('\n') == std::string::npos, "more than one line");
             check(a.text.find(restoreAsks(m(), opt)) != std::string::npos && !restoreAsks(m(), opt).empty(), "the state doesn't agree");
