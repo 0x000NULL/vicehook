@@ -353,23 +353,23 @@ extern "C" {
     pub fn settingsRowAdd(section: i32, label: *const c_char, fn_: *mut c_void, ctx: *mut c_void) -> i32;
     /// Since ViceHook 0.29.2.
     pub fn settingsRowRemove(id: i32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.30.0.
     pub fn animSceneMake(scene: u32, origin: *const f32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.30.0.
     pub fn animSceneRelease(id: i32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.30.0.
     pub fn animSceneBind(id: i32, entry: u32, entity: Entity) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.30.0.
     pub fn animSceneStart(id: i32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.30.0.
     pub fn animSceneEnter(id: i32, ped: Entity, entry: u32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.30.0.
     pub fn animSceneState(id: i32, state: *mut u32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.30.0.
     pub fn animSceneSet(id: i32, var: u32, kind: i32, value: f64) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.30.0.
     pub fn animSceneGet(id: i32, var: u32, kind: i32, out: *mut f64) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.30.0.
     pub fn animSceneList(out: *mut i32, cap: i32) -> i32;
     /// Since ViceHook 0.25.0.
     pub fn textureSwapAdd(store: *const c_char, offset: u64, storedSize: u32, size: u32, bytes: *const c_void) -> i32;
@@ -505,7 +505,7 @@ extern "C" {
     pub fn phoneSims(out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.29.2.
     pub fn phoneSimThreads(sim: u32, out: *mut u32, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.30.0.
     pub fn phoneReminders(out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.24.0.
     pub fn phoneScreenShow(layer: i32) -> BOOL;

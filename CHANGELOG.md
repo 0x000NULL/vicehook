@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.30.0 (2026-12-22)
 
 - **A car's own brake bias: `VH_HANDLING_BRAKE_BIAS` for `vehicleHandlingSet` and `vehicleHandlingGet`.** The split of the brakes
   front to back, 0 to 1 (0.58 on a banshee), in the same chassis record as the brake force, so setting it changes only that car.
@@ -18,6 +18,39 @@
   a news item), its title and action as text labels, and its kind. The game builds the card each time the phone opens, so
   ViceHook keeps a copy from the last time the home screen was up. Lua mods get it as `vh.phone.reminders()`. Build
   1.0.2.1 only.
+
+- **`vh.wardrobe(ped)` lists the player's wardrobe in Lua.** It gives the keys `vh.item_count` takes, in the game's order, the same list as
+  `wardrobeItems`. Items a mod granted are in it too. It returns nil and a reason for another ped, or for a wardrobe the game hasn't filled yet.
+
+- **Drop a mod's zip on `install.bat` to install it.** Several at once work too. A zip it can't install changes nothing, and the message says what
+  to do: download it again, unzip ViceHook's own zip first, or copy a plugin yourself. The README names the one file to download,
+  `ViceHook-<version>-windows-x64.zip`. A mistyped option is named in one line now, and running `install.bat` from inside the zip says to unzip it first.
+
+- **Updating a mod keeps what you saved in it.** A mod's zip could carry a `store.json` of its own, and it replaced yours. Now the one
+  in the mod's folder stays, from `install.bat`, the in-game Mods page and `vh deploy`. For mod makers: `tools\vicemod.ps1` and
+  `vh package` leave your own `store.json` out of the zip.
+
+- **`catalogGet` gets its weapons, clothing and kits back after vicerpf 0.9.5 to 0.9.7.** Those three versions wrote empty lists, and ViceHook kept
+  them until the next game update. It now asks vicerpf again when the saved weapon list is empty. Update vicerpf to 0.9.8 or newer first.
+
+- **A mod whose plugin has an accent in its file name now installs from the menu.** It can be switched off and removed there too.
+
+- **Mod packages with file names that don't belong are now refused.**
+
+- **A mod zip that can't be unpacked is now refused before anything changes.**
+
+- **Rust: the raw calls that take a `double` have the right types.** In the `vicehook` crate's `sys` module `gameFieldSet` took a pointer
+  where the C call takes a `double`, so the game got a wrong value. It takes an `f64` now, and `gameFieldGet` takes a `*mut f64`. Code
+  that calls one of these two has to pass the new types.
+
+- **The mod loader in the zip is signed now.** `vicerpf\vicerpf_mods.dll` is vicerpf-modloader 0.2.5. It fixes a crash under VODKA when a mod's
+  loose streamed file replaces one of the game's, and a mods folder on a real drive G: works under VODKA now. A damaged game .exe no longer
+  stops the game. Updating ViceHook does not replace a `vicerpf_mods.dll` that is already in your mods folder.
+  If you have one there, close the game and copy the one from the zip's `vicerpf` folder over it. Keep only one copy: two copies of 0.2.5 no
+  longer both run, but an older copy beside it still does.
+
+- **The vicerpf in the zip is 0.9.8, and it's signed.** It was 0.8.0, which wasn't. The installer downloads the same version when a mod needs vicerpf and
+  the PC has none.
 
 ## 0.29.2 (2026-12-21)
 

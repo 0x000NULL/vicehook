@@ -48,7 +48,7 @@ picks for every folder.
 
 ### Add a mod
 
-Since next. Drop the mod's zip on `install.bat` in Explorer. It takes the same zips as `-Mod`: a Lua mod, or a mod package
+Since 0.30.0. Drop the mod's zip on `install.bat` in Explorer. It takes the same zips as `-Mod`: a Lua mod, or a mod package
 ([PACKAGE.md](PACKAGE.md)). You can drop several at once. They are all checked first. If one is bad, none goes in, and it says why:
 
 - **Not a zip, or only part of one:** download it again.
@@ -146,8 +146,10 @@ ViceHook does things that malware also does, so a scanner can flag it even when 
 - It changes code in the running game. It hooks some of the game's functions and the key and pad reads
   (`GetAsyncKeyState`, XInput) so plugins and the menu get them.
 - It loads other DLLs into the game: every `.asi` in the mods folder.
-- Its files are not code-signed yet.
-- `install.bat` starts PowerShell with `-ExecutionPolicy Bypass`, because Windows blocks unsigned scripts otherwise.
+- Downloads older than 0.29.2 are not code-signed. Since 0.29.2, `ViceHook.dll`, the `.asi` files and the loader DLLs
+  are, with Ethan Aldrich as the publisher. Right-click a file > Properties > Digital Signatures shows it.
+- `install.bat` starts PowerShell with `-ExecutionPolicy Bypass`, because Windows blocks unsigned scripts otherwise, and
+  `install.ps1` is not signed.
 
 What to do:
 

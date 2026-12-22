@@ -30,8 +30,8 @@ Only download it from this repo's [Releases](https://github.com/0x000NULL/viceho
 it ([how to check a download](docs/INSTALL.md#verify-your-download)). I don't make or check copies posted anywhere
 else. I also don't check menus built on ViceHook. Problems with those go to whoever published them.
 
-Antivirus warning? ViceHook hooks the game's code and loads other DLLs into it, as malware also does, and it isn't
-code-signed yet. Check the file's hash first. [docs/INSTALL.md](docs/INSTALL.md#why-does-my-antivirus-complain) says
+Antivirus warning? ViceHook hooks the game's code and loads other DLLs into it, as malware also does. Its
+files are code-signed since 0.29.2, older downloads aren't. Check the file's hash first. [docs/INSTALL.md](docs/INSTALL.md#why-does-my-antivirus-complain) says
 what to do after that.
 
 ## Install
@@ -47,7 +47,7 @@ what to do after that.
 4. Start the game and press F4 to open the menu.
 
 To add a mod, drop its zip on `install.bat` in that folder. Don't unzip the mod first. You can drop several at once.
-If a zip isn't a mod it can install, it says why and what to do, and changes nothing. Since next.
+If a zip isn't a mod it can install, it says why and what to do, and changes nothing. Since 0.30.0.
 
 Lua mods run with Kerosene too, through `ViceLua.asi`, but their pages only show in ViceMenu. An update of a
 folder that already has ViceMenu keeps ViceMenu.
@@ -123,7 +123,7 @@ It's sandboxed. It can't reach files outside its folder. It has no `os.execute`,
 from its own folder or the shared `scripts\lib` (0.12.0). Mods can call each other's functions (0.12.0). If a mod fails,
 only that mod gets turned off. Its file and line are in `ViceHook.log`.
 
-To install one, drop its zip on `install.bat` (since next), run `install.bat -Mod <mod.zip>`, or unzip it into the mods
+To install one, drop its zip on `install.bat` (since 0.30.0), run `install.bat -Mod <mod.zip>`, or unzip it into the mods
 folder. ViceMenu > Lua mods lists them.
 `install.bat -ListMods` shows the [mod list](https://projects.ethanaldrich.net/vicehook/mods/), and
 `install.bat -FromList <id>` installs one of its mods from its author's own release, after checking its SHA-256.

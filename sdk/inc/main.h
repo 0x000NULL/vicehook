@@ -411,7 +411,8 @@ VH_API int thumbGetError(char* out, int cap);
 // the car's count, a gear ratio of 0 or one of 100 or more either way, the gear count, or a grip of 0 or less or of
 // 10 or more, a brake force, low-speed traction loss or handbrake force of 0 or less or of 10 or more, a brake bias outside 0 to 1, a steering lock of 0 or less or of a quarter turn (1.571) or more, a wheel mass of 0 or less or of 1000 or more, or a traction bias outside 0 to 1. Script
 // thread. Since 0.22.0 (VH_HANDLING_SPEED_CAP: since 0.24.0; VH_HANDLING_TURN_CAP: since 0.27.0;
-// VH_HANDLING_UPSHIFT: since 0.29.2, and its hash, 0x138D6563, works on older ones; the gear fields and VH_HANDLING_GRIP: since 0.29.2; the chassis fields: since 0.29.2).
+// VH_HANDLING_UPSHIFT: since 0.29.2, and its hash, 0x138D6563, works on older ones; the gear fields and VH_HANDLING_GRIP: since 0.29.2; the chassis fields: since 0.29.2;
+// VH_HANDLING_BRAKE_BIAS: since 0.30.0).
 #define VH_HANDLING_MASS 0x4BC594CBu
 #define VH_HANDLING_TOP_SPEED 0xB52D7A76u
 #define VH_HANDLING_SPEED_CAP 0x03F0E258u
@@ -877,7 +878,7 @@ VH_API BOOL settingsRowRemove(int id);
 // animSceneState gives bit 0 loaded, bit 1 started and bit 2 playing, and STATE (may be null) the current state's hash; -1
 // for no such scene. animSceneSet and animSceneGet take a variable by hash and its KIND (VH_SCENE_BOOL, _INT, _FLOAT or
 // _HASH; a hash goes as a whole number). animSceneList gives every held scene's id (the count, as the other lists).
-// Script thread only. Since next (GetProcAddress; getHookFeature says if this game build is supported).
+// Script thread only. Since 0.30.0 (GetProcAddress; getHookFeature says if this game build is supported).
 #define VH_SCENE_BOOL 1
 #define VH_SCENE_INT 2
 #define VH_SCENE_FLOAT 3
@@ -1278,7 +1279,7 @@ VH_API int phoneSimThreads(uint32_t sim, uint32_t* out, int cap);
 // VH_REMINDER_SOCIAL or VH_REMINDER_NEWS (0 for one not seen yet). textLabelGet gives the texts. The game builds the card
 // each time the phone opens, so this is a copy ViceHook takes while the home screen is up: 0 until the phone has been
 // opened, and after it closes the copy from the last time it was open. -1 as phoneHomeApps; the first call starts the
-// looking. Build 1.0.2.1. Since next.
+// looking. Build 1.0.2.1. Since 0.30.0.
 #define VH_REMINDER_TEXT 1
 #define VH_REMINDER_SOCIAL 2
 #define VH_REMINDER_NEWS 3

@@ -147,7 +147,7 @@ gh attestation verify ViceHook-X.Y.Z-windows-x64.zip -R 0x000NULL/vicehook
 ### 杀毒软件报警怎么办
 
 ViceHook 做的一些事情恶意软件也会做，所以即使是真正的文件，杀毒软件也可能报警：它会修改正在运行的游戏的代码（挂钩游戏的一些函数，
-以及按键和手柄的读取 `GetAsyncKeyState`、XInput），会把 mods 文件夹里的每个 `.asi` 加载进游戏，文件还没有代码签名，
+以及按键和手柄的读取 `GetAsyncKeyState`、XInput），会把 mods 文件夹里的每个 `.asi` 加载进游戏，0.29.2 之前的文件没有代码签名（从 0.29.2 起已签名），
 `install.bat` 用 `-ExecutionPolicy Bypass` 启动 PowerShell（否则 Windows 会阻止未签名的脚本）。
 
 1. 先按上面的方法校验文件。SHA-256 或证明对不上，就删掉它：那不是我发布的文件。

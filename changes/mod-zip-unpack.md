@@ -1,1 +1,0 @@
-- **A mod zip that can't be unpacked is now refused before anything changes.**
