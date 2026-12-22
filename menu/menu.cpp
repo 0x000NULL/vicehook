@@ -389,6 +389,7 @@ void bringOtherCharacter() {
 // Switch to the other lead, as the game's own lead switch does (CHANGE_PLAYER_PED, switchTo below).
 bool switchTo(Ped p);
 Ped g_ownPedFwd();
+bool heldByTeleport(Entity e);
 bool switchCharacter() {
     Ped o = otherCharacter();
     if (!o.valid() || !ENTITY::DOES_ENTITY_EXIST(o)) return notify("The other character is not available"), false;
@@ -398,7 +399,7 @@ bool switchCharacter() {
     if (at.z < -100.f || at.z > 3000.f) teleport(o, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 2.5f, 0)));
     const Ped was = me();
     if (!switchTo(o)) return notify("The game would not switch you"), false;
-    if (S.freeze) ENTITY::FREEZE_ENTITY_POSITION(was, FALSE);  // Freeze in place goes with the player
+    if (S.freeze && !heldByTeleport(was)) ENTITY::FREEZE_ENTITY_POSITION(was, FALSE);  // Freeze in place goes with the player
     notify("You are the other character now");
     return true;
 }
@@ -483,6 +484,8 @@ void rememberSpot() {
     if (g_undo.size() > 20) g_undo.erase(g_undo.begin());
 }
 
+bool heldByTeleport(Entity e) { return std::find(g_tp.held.begin(), g_tp.held.end(), e) != g_tp.held.end(); }
+
 // Lets go of all that phase 2 or a trip into an interior froze, but not the own character, parked frozen while the player is another model
 void letGo() {
     for (Entity h : g_tp.held)
@@ -523,7 +526,7 @@ void startWaypointTeleport() {
 
 void holdStill(Entity e) {
     ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
-    if (std::find(g_tp.held.begin(), g_tp.held.end(), e) == g_tp.held.end()) g_tp.held.push_back(e);
+    if (!heldByTeleport(e)) g_tp.held.push_back(e);
 }
 
 // Phase 2 from here: E stays where it is now until the collision there loads, MS at most.
@@ -737,6 +740,7 @@ void deletePed(Ped p);
 Ped g_ownPed;    // the player's own character, parked while they are another model; none while they are themselves
 Ped g_modelPed;  // the ped made for the model they are now: the only one Change model ever deletes
 Ped g_parking;   // parked while Change model or Back waits for the game, when the player may still be it
+Ped g_becoming;  // the new model's ped while Change model waits for the game to make it the player
 Ped g_ownPedFwd() { return g_ownPed; }
 
 // Kept in the process environment too, which outlives a plugin reload (Insert): the new ViceMenu reads it back, so
@@ -798,16 +802,23 @@ void becameModel(Ped was, Ped now) {
     rememberPeds();
 }
 
+// ViceMenu holds the game's saves: from changeModel until guardSaves lets them go. Idle, it leaves the hold alone, so a
+// plugin can hold saves itself (holdGameSaves has one holder).
+bool g_holdingSaves;
+
 // A plugin reload while Change model or Back waits: the rest of it never runs, so the player would stay parked.
 void endParking() {
-    if (!g_parking.valid() || !ENTITY::DOES_ENTITY_EXIST(g_parking)) return;
     const Ped now = me();
-    if (sameEntity(now, g_parking)) {
-        park(now, false);
-        if (g_ownPed.valid()) park(g_ownPed, true);  // Back had let it out already
-    } else if (!sameEntity(now, g_ownPed)) {  // back in their own: the new ViceMenu clears up (forgetIfReplaced)
-        becameModel(g_parking, now);
+    if (g_parking.valid() && ENTITY::DOES_ENTITY_EXIST(g_parking)) {
+        if (g_becoming.valid() && sameEntity(now, g_becoming)) {
+            becameModel(g_parking, now);
+        } else if (!sameEntity(now, g_ownPed)) {  // back in their own: the new ViceMenu clears up (forgetIfReplaced)
+            park(g_parking, false);
+            if (sameEntity(now, g_parking) && g_ownPed.valid() && ENTITY::DOES_ENTITY_EXIST(g_ownPed)) park(g_ownPed, true);  // Back had let it out already
+        }
     }
+    if (g_becoming.valid() && !sameEntity(now, g_becoming)) deletePed(g_becoming);  // made, and never the player
+    if (g_holdingSaves && !g_ownPed.valid()) holdGameSaves(0);  // the new ViceMenu doesn't know of the hold
 }
 
 // The game's saves read the player some frames after they are queued: one queued or running now would take the model.
@@ -818,9 +829,6 @@ bool gameSaving() {
 
 // Long: the hold must outlast the pause menu, where scripts may not run. guardSaves ends it as soon as it can.
 constexpr DWORD kSaveHoldMs = 600000;
-// ViceMenu holds the game's saves: from changeModel until guardSaves lets them go. Idle, it leaves the hold alone, so a
-// plugin can hold saves itself (holdGameSaves has one holder).
-bool g_holdingSaves;
 
 bool changeModel(const SpawnModel& m) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
@@ -833,12 +841,13 @@ bool changeModel(const SpawnModel& m) {
     float h = ENTITY::GET_ENTITY_HEADING(cur);
     g_parking = cur;
     park(cur, true);  // out of the new ped's way
-    auto unpark = [&] { park(cur, false), g_parking = Ped{}; };
+    auto unpark = [&] { park(cur, false), g_parking = g_becoming = Ped{}; };
     Ped e{};
     if (!spawnPed(m.key, at, h, &e)) {
         unpark();
         return notifyf("The game refused %s (ViceHook.log says why)", m.name), false;
     }
+    g_becoming = e;
     // again: a save a game script queued on another thread as the hold went on has shown by now (spawnPed waits frames)
     if (gameSaving()) {
         deletePed(e);
@@ -851,7 +860,7 @@ bool changeModel(const SpawnModel& m) {
         return notifyf("The game would not let you be %s", m.name), false;
     }
     becameModel(cur, e);
-    g_parking = Ped{};
+    g_parking = g_becoming = Ped{};
     notifyf("You are now %s", m.name);
     return true;
 }
@@ -1141,7 +1150,7 @@ ULONGLONG g_lastSlow;
 Entity g_clipped;  // what no-clip holds: the player, or the car they are in
 void stopNoclip() {
     if (g_clipped.valid() && !sameEntity(g_clipped, g_ownPed) && ENTITY::DOES_ENTITY_EXIST(g_clipped)) {  // a parked own one stays so
-        ENTITY::FREEZE_ENTITY_POSITION(g_clipped, FALSE);
+        if (!heldByTeleport(g_clipped)) ENTITY::FREEZE_ENTITY_POSITION(g_clipped, FALSE);  // else letGo does, once there is ground
         ENTITY::SET_ENTITY_COLLISION(g_clipped, TRUE, TRUE, FALSE);
     }
     g_clipped = Entity{};
