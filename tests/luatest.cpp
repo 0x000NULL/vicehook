@@ -1148,6 +1148,34 @@ end)
         check("exports: nil among the arguments and the results is passed, and the count is kept",
               got == "nils 2:nil,no money 4:1,nil,a=3,nil 4:3,nil,b,nil 0:" && nh.find("shop")->on, got);
     }
+    // An event's payload is made in each mod's Lua before its handler runs: a mod with no memory left for it must not close the game.
+    std::wstring fullDir = g_root + L"\\fullevents";
+    CreateDirectoryW(fullDir.c_str(), nullptr);
+    put(L"fullevents\\full\\main.lua", R"(
+hold = {}  -- a global, or it is collected when the file is done
+while pcall(function() hold[#hold + 1] = ("x"):rep(65536) .. #hold end) do end
+vh.on("news", function() vh.notify("full got the news") end)
+)");
+    put(L"fullevents\\shop\\main.lua", R"(
+vh.on("news", function(_, t) vh.notify("shop got " .. (type(t) == "table" and #t or t)) end)
+)");
+    {
+        FakeGame eg;
+        lh::Host eh(eg);
+        eh.setMemoryCap(16u << 20);
+        eh.loadAll(fullDir);
+        eh.event("news", "\"small\"");
+        eh.frame();
+        const bool small = eh.find("full")->on && eg.noted("full got the news") && eg.noted("shop got small");
+        std::string news = "[[]";
+        for (int i = 1; i < 50000; i++) news += ",[]";
+        eg.notes.clear();
+        eh.event("news", news + "]");
+        eh.frame();
+        check("events: a mod with no memory for a payload is turned off, and the next mod still gets the event",
+              small && !eh.find("full")->on && eh.find("full")->error.find("event news: not enough memory") != std::string::npos &&
+                  !eg.noted("full got the news") && eh.find("shop")->on && eg.noted("shop got 50000"), eh.find("full")->error);
+    }
     {   // examples/exports, the real files, in a copy (the bank writes store.json)
         std::wstring ex = g_root + L"\\examples";
         CreateDirectoryW(ex.c_str(), nullptr);
@@ -5055,6 +5083,12 @@ end)
         r = run(R"x({"id":10,"mod":"named","code":"error('nope')"})x");
         check("w11: an error in a named mod comes back and the mod keeps running",
               r.rfind(R"x({"id":10,"ok":false)x", 0) == 0 && r.find("nope") != std::string::npos && r.find(R"x(,"mod":"named"})x") != std::string::npos && ch.find("named")->on, r);
+        for (const char* mod : {"", "\"mod\":\"named\","}) {  // read after the line ran, outside its protected call
+            r = run((std::string("{\"id\":12,") + mod + R"x("code":"return 1, setmetatable({}, {__tostring = function() error('no text') end}), 3"})x").c_str());
+            check("f3: a value whose __tostring fails is said, with ok false, and the other values still come",
+                  r.rfind(R"x({"id":12,"ok":false,"out":["1",")x", 0) == 0 && r.find("no text") != std::string::npos &&
+                      r.find(R"x(,"3"])x") != std::string::npos && ch.find("named")->on, r);
+        }
         r = run(R"x({"id":11,"mod":"nobody","code":"1"})x");
         check("w11: a mod that isn't running is said, with ok false", r == R"x({"id":11,"ok":false,"out":["no Lua mod nobody is running"]})x", r);
     }

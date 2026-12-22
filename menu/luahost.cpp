@@ -4390,6 +4390,15 @@ bool Host::reloadMod(size_t index, bool storeBack) {
     return ok;
 }
 
+// An event's name and payload for a handler, made in a protected call: a mod near its memory cap may have no room for them.
+static int eventArgs(lua_State* L) {
+    const auto& ev = *static_cast<const std::pair<std::string, std::string>*>(lua_touserdata(L, 1));
+    std::string why;
+    lua_pushstring(L, ev.first.c_str());
+    if (!jsonDecode(L, ev.second.data(), ev.second.size(), &why)) lua_pushlstring(L, ev.second.data(), ev.second.size());  // not JSON: the text as it is
+    return 2;
+}
+
 void Host::frame() {
     if (const uint64_t now = game_.ticks(); now - watchedAt_ >= 500) {  // edited files: that mod alone reloads
         watchedAt_ = now;
@@ -4435,12 +4444,14 @@ void Host::frame() {
                 if (!m.on) break;
                 if (s.name != "*" && s.name != ev.first) continue;
                 lua_rawgeti(m.L, LUA_REGISTRYINDEX, s.fn);
-                lua_pushstring(m.L, ev.first.c_str());
-                std::string why;
-                if (!jsonDecode(m.L, ev.second.data(), ev.second.size(), &why)) {  // not JSON: the text as it is
-                    lua_pushlstring(m.L, ev.second.data(), ev.second.size());
+                lua_pushcfunction(m.L, eventArgs);
+                lua_pushlightuserdata(m.L, &ev);
+                if (lua_pcall(m.L, 1, 2, 0) == LUA_OK) run(m, 2);
+                else {
+                    const std::string why = lua_tostring(m.L, -1);
+                    lua_pop(m.L, 2);  // the message and the handler
+                    fail(m, "event " + ev.first + ": " + why);
                 }
-                run(m, 2);
             }
         }
     }
@@ -4614,6 +4625,7 @@ int consolePrint(lua_State* L) {
     if (out->size() < 200) out->push_back(line);
     return 0;
 }
+static int valueText(lua_State* L) { return luaL_tolstring(L, 1, nullptr), 1; }  // can run the value's __tostring: call it protected
 // Runs one console line on L: an expression gives its value, statements run; print is caught into out.
 static bool consoleExec(lua_State* L, const std::string& code, std::vector<std::string>* out) {
     const int top = lua_gettop(L);
@@ -4631,7 +4643,10 @@ static bool consoleExec(lua_State* L, const std::string& code, std::vector<std::
     } else if (lua_pcall(L, 0, LUA_MULTRET, top + 2) == LUA_OK) {
         ok = true;
         for (int i = top + 3, n = lua_gettop(L); i <= n; i++) {
-            out->push_back(luaL_tolstring(L, i, nullptr));
+            lua_pushcfunction(L, valueText);
+            lua_pushvalue(L, i);
+            if (lua_pcall(L, 1, 1, top + 2) != LUA_OK) ok = false;
+            out->push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "error");
             lua_pop(L, 1);
         }
     } else out->push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "error");
