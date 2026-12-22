@@ -131,7 +131,7 @@ and the menu you had before you switched. The list stays while a changed file is
 `install.bat -Uninstall` again to finish.
 
 If the list can't be read, nothing is removed and the list stays. Run `install.bat` to write a new one, then
-`install.bat -Uninstall`.
+`install.bat -Uninstall`. It does the same when every file the list names is outside the mods folder, and says so.
 
 By hand: delete the two files. Leave `ViceHook.dll` if another mod in the folder still uses it.
 

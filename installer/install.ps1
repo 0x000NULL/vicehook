@@ -487,24 +487,57 @@ function Get-FileSha256([string]$path) {
         try { [BitConverter]::ToString($sha.ComputeHash($st)).Replace('-', '') } finally { $st.Dispose(); $sha.Dispose() }
     } catch { $null }
 }
+# True when FILE, a path from a record, names a place inside DIR. DIR at the top of a drive comes as D:, which on its own
+# is the folder that drive was last on: with the \ it is the top.
+function Test-Inside([string]$dir, [string]$file) {
+    if (-not $file -or $file -match '(^|[\\/])\.\.([\\/]|$)|:|^[\\/]') { return $false }
+    try {
+        $top = [IO.Path]::GetFullPath("$dir\").TrimEnd('\') + '\'; $path = [IO.Path]::GetFullPath("$dir\$file")
+        $path.Length -gt $top.Length -and $path.StartsWith($top, [StringComparison]::OrdinalIgnoreCase)
+    } catch { $false }
+}
+# True for a name vicerpf gives a mod: one word or more, no path in it, and never read as an option
+function Test-DataName([string]$name) { $name -match '^[A-Za-z0-9_][A-Za-z0-9_. -]*\z' }
+function Test-Link([string]$path) { [bool]([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) }
+# The folder TOP and the folders in it, each removed when it is empty. A folder that is a link to another place stays,
+# with everything in it, and one that can't be removed is left for the player.
+function Remove-EmptyDirs([string]$top) {
+    try {
+        if (-not (Test-Dir $top) -or (Test-Link $top)) { return }
+        foreach ($d in @(Get-ChildItem -LiteralPath $top -Directory -Force -ErrorAction Stop)) { Remove-EmptyDirs $d.FullName }
+        if (-not @(Get-ChildItem -LiteralPath $top -Force -ErrorAction Stop)) { Remove-Item -LiteralPath $top -Force -ErrorAction Stop }
+    } catch { }
+}
+# The folders FILE (a path in DIR, just removed) was in, from the inside out, for as long as they are empty
+function Remove-EmptyUp([string]$dir, [string]$file) {
+    try {
+        $up = @(); $d = Split-Path $file
+        while ($d) { $up += "$dir\$d"; $d = Split-Path $d }
+        foreach ($d in $up) { if ((Test-Dir $d) -and (Test-Link $d)) { return } }
+        foreach ($d in $up) {
+            if (-not (Test-Dir $d)) { continue }
+            if (@(Get-ChildItem -LiteralPath $d -Force -ErrorAction Stop)) { return }
+            Remove-Item -LiteralPath $d -Force -ErrorAction Stop
+        }
+    } catch { }
+}
 # The loose files a record lists under DIR\loose\ID, removed when they are still the ones put there (SKIP: paths kept
 # for the update that follows), and the folders left empty. The loose folder itself stays: vicerpf_mods.dll watches it
 # while the game runs. Returns $false when one could not be removed.
 function Remove-LooseFiles([string]$dir, [string]$id, $files, [string[]]$skip = @()) {
     $root = Join-Path $dir "loose\$id"
     $ok = $true; $kept = 0; $gone = 0
-    foreach ($f in @($files)) {
-        if ($skip -contains $f.file) { continue }
-        $to = Join-Path $root ($f.file.Replace('/', '\'))
+    foreach ($f in @($files | Where-Object { $_ })) {
+        $name = "$($f.file)"
+        if ($skip -contains $name) { continue }
+        if (-not (Test-Inside $root $name)) { Write-Host ("  loose\{0,-18} {1}: left alone, it is not in this package's folder" -f $id, $(if ($name) { $name } else { 'a line with no file name' })); continue }
+        $to = Join-Path $root ($name.Replace('/', '\'))
         if (-not [IO.File]::Exists($to)) { continue }
-        if ((Get-FileSha256 $to) -ne $f.sha256) { $kept++; continue }
+        $h = Get-FileSha256 $to
+        if (-not $h -or $h -ne $f.sha256) { $kept++; continue }
         try { if (-not $DryRun) { Remove-Item -LiteralPath $to -Force }; $gone++ } catch { $ok = $false }
     }
-    if (-not $DryRun -and (Test-Dir $root)) {
-        foreach ($d in @(Get-ChildItem -LiteralPath $root -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending) + @(Get-Item -LiteralPath $root)) {
-            if (-not @(Get-ChildItem -LiteralPath $d.FullName -Force)) { Remove-Item -LiteralPath $d.FullName -Force }
-        }
-    }
+    if (-not $DryRun) { Remove-EmptyDirs $root }
     if ($kept) { Write-Host ("  loose\{0,-18} {1} changed since the package put them there: kept" -f $id, $kept) }
     [pscustomobject]@{ Ok = $ok; Removed = $gone }
 }
@@ -550,6 +583,7 @@ function Read-Package([string]$path, [string[]]$names) {
     if ($dataNames -and $names -contains 'data/vicerpf-mod.json') {  # a vicerpf mod folder: rebuilt by vicerpf
         try { $data = (Read-ZipText $path 'data/vicerpf-mod.json' | ConvertFrom-Json).name } catch { }
         if (-not $data) { Write-Host "$path`: data/vicerpf-mod.json has no name"; exit 1 }
+        if (-not (Test-DataName $data)) { Write-Host "$path`: data/vicerpf-mod.json: the name can have letters, digits, spaces and - _ . in it, and starts with a letter, a digit or _"; exit 1 }
     } elseif ($dataNames) {  # loose files, data/<mount>/<path>: read in place of the game's by vicerpf_mods.dll
         $notMount = @($dataNames | Where-Object { $_ -notmatch '^data/[A-Za-z][A-Za-z0-9_]{0,14}/.' })
         if ($notMount) {
@@ -763,6 +797,13 @@ if ($ListMods -or $FromList) {
             foreach ($h in $hits) {
                 $t2 = $h.t.Replace('/', '\')
                 if (-not $t2 -or $t2 -match '(^|\\)\.\.(\\|$)|:|^\\' -or $t2.EndsWith('\')) { Write-Host "$id`: $($h.t) leaves the mods folder. Nothing was changed."; exit 1 }
+                # The path as Windows writes it: .\x, x\\y and a dot at the end name the same place
+                $full = try { [IO.Path]::GetFullPath("C:\m\$t2") } catch { '' }
+                if (-not $full.StartsWith('C:\m\') -or $full.EndsWith('\')) { Write-Host "$id`: $($h.t) is not a file name. Nothing was changed."; exit 1 }
+                $t2 = $full.Substring(5)
+                # VICEHO~1.DLL is the short name Windows gives a file that has a longer one
+                if (@($t2.Split('\') -match '^[^.~]{1,6}~[0-9]{1,6}(\.[^.]{0,3})?\z')) { Write-Host "$id`: $($h.t) is a short name Windows makes for another file. Nothing was changed."; exit 1 }
+                if ($t2 -match '^ViceHook-mods(\\|$)') { Write-Host "$id`: it would put $t2 in the mods folder. Only install.bat writes in ViceHook-mods. Nothing was changed."; exit 1 }
                 if ($t2.Split('\')[-1] -in $never) { Write-Host "$id`: it would put $($t2.Split('\')[-1]) in the mods folder, which comes from its own release. Nothing was changed."; exit 1 }
                 $files[$t2] = $byName[$h.e]
             }
@@ -1461,11 +1502,23 @@ function Remove-Package([string]$dir, [string]$id) {
     $would = if ($DryRun) { 'would be ' } else { '' }
     $file = Join-Path $dir "ViceHook-mods\$id.json"
     if (-not [IO.File]::Exists($file)) { Write-Host "  $id`: not installed here"; return $true }
-    $r = [IO.File]::ReadAllText($file) | ConvertFrom-Json
+    $r = try { [IO.File]::ReadAllText($file) | ConvertFrom-Json } catch { $null }
+    if ($r -isnot [pscustomobject] -or -not $r.version) { Write-Host "  ViceHook-mods\$id.json can't be read: nothing removed"; return $false }
     $ok = $true
-    if ($r.data) { $null = Get-Vicerpf; $script:GameDir = Get-GameDir }  # before anything is removed
+    $dataName = "$($r.data)"
+    $dataOk = $dataName -and (Test-DataName $dataName)
+    if ($dataOk) { $null = Get-Vicerpf; $script:GameDir = Get-GameDir }  # before anything is removed
     Write-Host "  $($r.name) $($r.version) ($id):"
-    foreach ($a in @($r.asi)) {
+    # A line that names a place outside the mods folder is not one an install wrote: said, and passed over
+    $asi, $files = foreach ($lines in $r.asi, $r.files) {
+        , @(foreach ($x in @($lines | Where-Object { $_ })) {
+            $x = [pscustomobject]@{ file = "$($x.file)"; sha256 = "$($x.sha256)" }
+            if (Test-Inside $dir $x.file) { $x }
+            elseif ($x.file) { Write-Host ($row -f $x.file, 'left alone: it is not in this mods folder') }
+            else { Write-Host ($row -f '(no name)', 'left alone: the record names no file here') }
+        })
+    }
+    foreach ($a in $asi) {
         $to = Join-Path $dir $a.file
         $b = Read-Bytes $to
         if ($null -eq $b) { Write-Host ($row -f $a.file, 'already gone'); continue }
@@ -1473,21 +1526,17 @@ function Remove-Package([string]$dir, [string]$id) {
         try { if (-not $DryRun) { Remove-Item -LiteralPath $to -Force }; Write-Host ($row -f $a.file, "${would}removed") }
         catch { Write-Host ($row -f $a.file, 'NOT removed (in use?)'); $ok = $false }
     }
-    if (@($r.files)) {
+    if ($files) {
         $gone = 0; $kept = 0
-        foreach ($f in @($r.files)) {
+        foreach ($f in $files) {
             $to = Join-Path $dir $f.file
             $b = Read-Bytes $to
             if ($null -eq $b) { continue }
             if ((Get-Sha256 $b) -ne $f.sha256) { $kept++; continue }  # changed since: the player's own edit
-            try { if (-not $DryRun) { Remove-Item -LiteralPath $to -Force }; $gone++ } catch { $ok = $false }
+            try { if (-not $DryRun) { Remove-Item -LiteralPath $to -Force }; $gone++ } catch { $ok = $false; continue }
+            if (-not $DryRun) { Remove-EmptyUp $dir $f.file }
         }
-        if (-not $DryRun) {  # folders the files left empty
-            foreach ($d in @($r.files | ForEach-Object { Split-Path (Join-Path $dir $_.file) } | Sort-Object -Unique -Descending { $_.Length })) {
-                while ($d.Length -gt $dir.Length -and (Test-Dir $d) -and -not (Get-ChildItem -LiteralPath $d -Force)) { Remove-Item -LiteralPath $d -Force; $d = Split-Path $d }
-            }
-        }
-        $top = @($r.files | ForEach-Object { $_.file.Split('\')[0] } | Sort-Object -Unique) -join ', '
+        $top = @($files | ForEach-Object { $_.file.Split('\')[0] } | Sort-Object -Unique) -join ', '
         Write-Host ($row -f $top, "$would$gone $(if ($gone -eq 1) { 'file' } else { 'files' }) removed$(if ($kept) { ", $kept kept (changed since)" })")
     }
     if ($r.scripts -and (Test-Dir (Join-Path $dir "scripts\$id"))) {
@@ -1499,14 +1548,15 @@ function Remove-Package([string]$dir, [string]$id) {
         if (-not $res.Ok) { Write-Host ("  loose\{0,-18} NOT all removed (a file in use?)" -f $id); $ok = $false }
         else { Write-Host ("  loose\{0,-18} {1}{2} files removed" -f $id, $would, $res.Removed) }
     }
-    if ($r.data) {
-        if ($DryRun) { Write-Host ($row -f 'data', "would be removed by vicerpf mod uninstall ($($r.data))") }
+    if ($dataName -and -not $dataOk) { Write-Host ($row -f 'data', "left alone: vicerpf has no mod named $dataName") }
+    if ($dataOk) {
+        if ($DryRun) { Write-Host ($row -f 'data', "would be removed by vicerpf mod uninstall ($dataName)") }
         else {
-            $out = & (Get-Vicerpf) mod uninstall $GameDir $r.data --mods $dir 2>&1
+            $out = & (Get-Vicerpf) mod uninstall $GameDir $dataName --mods $dir 2>&1
             $code = $LASTEXITCODE
             foreach ($l in $out) { Write-Host "    $l" }
             if ($code -ne 0) { Write-Host ($row -f 'data', "NOT removed: vicerpf mod uninstall failed (exit $code)"); $ok = $false }
-            else { Write-Host ($row -f 'data', "removed by vicerpf ($($r.data))") }
+            else { Write-Host ($row -f 'data', "removed by vicerpf ($dataName)") }
         }
     }
     if ($ok -and -not $DryRun) { Remove-Item -LiteralPath $file -Force }
@@ -1517,14 +1567,16 @@ function Get-OnOrOff([string]$to) { @($to, "$to.off", "$to.disabled") | Where-Ob
 
 # The ViceHook-installed.json of the mods folder DIR. For a folder installed before 0.12.0 (no list), one of the official
 # builds there. Throws when the file can't be read, or names no file: an install never writes one like that, so it is
-# what a write that stopped halfway left. A line that names a place outside DIR is left out.
+# what a write that stopped halfway left. A line that names a place outside DIR is left out (outside:
+# how many), and it throws "$onlyOutside" when that leaves none.
+$onlyOutside = 'names only files outside this mods folder'
 function Read-Installed([string]$dir) {
     $recFile = Join-Path $dir 'ViceHook-installed.json'
     if ([IO.File]::Exists($recFile)) {
         $rec = [IO.File]::ReadAllText($recFile) | ConvertFrom-Json
-        $list = @($rec.files | Where-Object { $_.file -and $_.sha256 -and "$($_.file)" -notmatch '\.\.|:|^[\\/]' })
-        if (-not $list) { throw 'no files listed' }
-        return [pscustomobject]@{ version = $rec.version; menu = $rec.menu; kerosene = $rec.kerosene; files = $list }
+        $list = @($rec.files | Where-Object { $_.file -and $_.sha256 -and (Test-Inside $dir "$($_.file)") })
+        if (-not $list) { throw $(if (@($rec.files | Where-Object { $_.file -and $_.sha256 })) { $onlyOutside } else { 'no files listed' }) }
+        return [pscustomobject]@{ version = $rec.version; menu = $rec.menu; kerosene = $rec.kerosene; files = $list; outside = @($rec.files | Where-Object { $_ }).Count - $list.Count }
     }
     $list = @(foreach ($n in 'ViceHook.dll', 'ViceMenu.asi') {
         foreach ($at in Get-OnOrOff (Join-Path $dir $n)) {
@@ -1532,7 +1584,7 @@ function Read-Installed([string]$dir) {
             if ($null -ne $b -and $official[($h = Get-Sha256 $b)]) { [pscustomobject]@{ file = $n; sha256 = $h } }
         }
     })
-    [pscustomobject]@{ version = $null; menu = $null; kerosene = $null; files = $list }
+    [pscustomobject]@{ version = $null; menu = $null; kerosene = $null; files = $list; outside = 0 }
 }
 # Written to a file beside it, then swapped in: a write that stops halfway leaves the old list whole. Throws when the list
 # can't be replaced (read-only, in use).
@@ -1564,9 +1616,9 @@ function Uninstall-Here([string]$dir) {
     $would = if ($DryRun) { 'would be ' } else { '' }
     $recFile = Join-Path $dir 'ViceHook-installed.json'
     try { $rec = Read-Installed $dir }
-    catch { Write-Host "  ViceHook-installed.json can't be read: nothing removed"; return $false }
+    catch { Write-Host "  ViceHook-installed.json $(if ("$_" -eq $onlyOutside) { $onlyOutside } else { "can't be read" }): nothing removed"; return $false }
     if (-not $rec.files -and -not [IO.File]::Exists($recFile)) { Write-Host '  Nothing of ViceHook here (no ViceHook-installed.json, and no official build)'; return $true }
-    $inside = [IO.Path]::GetFullPath($dir).TrimEnd('\') + '\'
+    if ($rec.outside) { Write-Host "  ViceHook-installed.json: $($rec.outside) $(if ($rec.outside -eq 1) { 'line names' } else { 'lines name' }) no file of this mods folder, passed over" }
     $ok = $true
     $left = @()
     foreach ($f in @($rec.files | Group-Object -Property file)) {
@@ -1576,7 +1628,6 @@ function Uninstall-Here([string]$dir) {
         foreach ($to in $there) {
             $name = $f.Name + $to.Substring((Join-Path $dir $f.Name).Length)
             try {
-                if (-not [IO.Path]::GetFullPath($to).StartsWith($inside, [StringComparison]::OrdinalIgnoreCase)) { Write-Host ($row -f $name, 'kept: it is not in this mods folder'); $keep = $true; continue }
                 if (@($f.Group | ForEach-Object { $_.sha256 }) -notcontains (Get-Sha256 ([IO.File]::ReadAllBytes($to)))) { Write-Host ($row -f $name, 'kept: it changed since this installer put it there'); $keep = $true; continue }
                 if (-not $DryRun) { Remove-Item -LiteralPath $to -Force }
                 Write-Host ($row -f $name, "${would}removed")
@@ -1593,10 +1644,7 @@ function Uninstall-Here([string]$dir) {
             $ok = $false
         }
     }
-    if (-not $DryRun -and (Test-Dir "$dir\Kerosene")) {  # its folders, once empty (Kerosene's own settings stay)
-        @(Get-ChildItem -LiteralPath "$dir\Kerosene" -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending) + @(Get-Item -LiteralPath "$dir\Kerosene") |
-            Where-Object { -not @(Get-ChildItem -LiteralPath $_.FullName -Force).Count } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
-    }
+    if (-not $DryRun) { Remove-EmptyDirs "$dir\Kerosene" }  # once empty (Kerosene's own settings stay)
     if (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.ini')) { Write-Host ($row -f 'ViceMenu.ini', 'kept (your settings), and scripts\: delete them by hand to start over') }
     $ok
 }
@@ -1666,7 +1714,7 @@ function Doctor-Here([string]$dir) {
                 $b = Read-Bytes (Join-Path $dir $f.Name)
                 if ($null -ne $b -and @($f.Group | ForEach-Object { $_.sha256 }) -notcontains (Get-Sha256 $b)) { Say $f.Name 'changed since install.bat put it there' }
             }
-        } catch { Say 'ViceHook-installed.json' "can't be read" $true }
+        } catch { Say 'ViceHook-installed.json' $(if ("$_" -eq $onlyOutside) { $onlyOutside } else { "can't be read" }) $true }
     }
     foreach ($o in @(Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\.(asi|dll)\.(off|disabled)$' })) {
         Say $o.Name 'turned off'

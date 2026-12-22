@@ -655,6 +655,112 @@ Invoke-Install $r -victoryHome "$r\VictoryData"
 Assert-Run 'VICTORY_HOME: ViceHook goes to its mods folder, not to %LOCALAPPDATA%\victory' 0 '^  ViceHook\.dll +added$' `
     ((Test-Path "$r\VictoryData\mods\ViceHook.dll") -and -not (Test-Path "$r\$vh"))
 
+# A record with lines that name files outside the mods folder, each with its right SHA-256: those files stay and are
+# named, and the rest of the package goes
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $looseZip) + $pkg)
+$demoRec = "$r\$mods\ViceHook-mods\demo.json"
+$doc = [IO.File]::ReadAllText($demoRec) | ConvertFrom-Json
+$oneLoose = @($doc.loose)[0].file
+New-Item -ItemType Directory -Force -Path "$r\$mods\Demo", "$r\$mods\loose\other" | Out-Null
+foreach ($n in 'beside.asi', 'beside.txt', 'whole.txt', 'mods\Demo\a.txt', 'mods\loose\other\x.txt') { [IO.File]::WriteAllText("$r\$mods\..\$n", 'text') }
+function New-Line([string]$file, [string]$at) { [pscustomobject]@{ file = $file; sha256 = (Get-Hash $at).Replace('-', '') } }
+$up = "$r\$mods\.."
+$doc.asi = @(New-Line '..\beside.asi' "$up\beside.asi") + @($doc.asi)
+$doc | Add-Member -Force files @((New-Line '..\beside.txt' "$up\beside.txt"), (New-Line "$up\whole.txt" "$up\whole.txt"), (New-Line 'Demo\a.txt' "$up\mods\Demo\a.txt"))
+$doc.loose = @(New-Line '../other/x.txt' "$up\mods\loose\other\x.txt") + @($doc.loose)
+[IO.File]::WriteAllText($demoRec, ($doc | ConvertTo-Json -Depth 4))
+Invoke-Install $r @('-RemoveMod', 'demo', '-DryRun', '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run '-RemoveMod: a dry run names the same lines' 0 '^  \.\.\\beside\.asi +left alone: it is not in this mods folder$' `
+    (($out -match '^  \.\.\\beside\.txt +left alone') -and ($out -match 'whole\.txt +left alone') -and ($out -match '\.\./other/x\.txt: left alone') -and
+     (Test-Path "$r\$mods\Demo.asi") -and (Test-Path $demoRec))
+Invoke-Install $r @('-RemoveMod', 'demo', '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run '-RemoveMod: a line that names a file outside the mods folder is passed over and named, the rest goes' 0 `
+    '^  \.\.\\beside\.asi +left alone: it is not in this mods folder$' `
+    ((Test-Path "$up\beside.asi") -and (Test-Path "$up\beside.txt") -and (Test-Path "$up\whole.txt") -and (Test-Path "$r\$mods\loose\other\x.txt") -and
+     ($out -match '^  \.\.\\beside\.txt +left alone') -and ($out -match 'whole\.txt +left alone') -and ($out -match '\.\./other/x\.txt: left alone') -and
+     -not (Test-Path "$r\$mods\Demo.asi") -and -not (Test-Path "$r\$mods\Demo") -and $oneLoose -and
+     -not (Test-Path "$r\$mods\loose\demo") -and -not (Test-Path $demoRec))
+
+# What counts as a place inside a mods folder, also one at the top of a drive (D:, kept without its \)
+$ast = [Management.Automation.Language.Parser]::ParseFile("$repo\installer\install.ps1", [ref]$null, [ref]$null)
+$fn = $ast.Find({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -eq 'Test-Inside' }, $true)
+$wrong = @('there is no Test-Inside')
+if ($fn) {
+    . ([scriptblock]::Create($fn.Extent.Text))
+    $cwd = [Environment]::CurrentDirectory
+    [Environment]::CurrentDirectory = $t
+    try {
+        $wrong = @(foreach ($d in $t.Substring(0, 2), "$t\mods") {
+            foreach ($n in 'ViceHook.dll', 'Kerosene\a..b.png', 'Kerosene/..b/x.txt', 'a..\b') { if (-not (Test-Inside $d $n)) { "$d $n" } }
+            foreach ($n in '..', '..\x', '../x', 'x\..\y', 'x\..', 'C:x', 'C:\x', '\x', '/x', '\\pc\x', '.', '.\', '') { if (Test-Inside $d $n) { "$d $n" } }
+        })
+    } finally { [Environment]::CurrentDirectory = $cwd }
+}
+$script:out = $wrong; $script:code = $wrong.Count
+if (-not $wrong) { $script:out = @('all right') }
+Assert-Run 'a file name from a record: inside the mods folder or not, also at the top of a drive' 0 '^all right$'
+
+# A new version whose old record names a loose file outside the package's folder: the file stays
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $looseZip) + $pkg)
+$demoRec = "$r\$mods\ViceHook-mods\demo.json"
+New-Item -ItemType Directory -Force -Path "$r\$mods\loose\other\empty" | Out-Null
+[IO.File]::WriteAllText("$r\$mods\loose\other\x.txt", 'text')
+$doc = [IO.File]::ReadAllText($demoRec) | ConvertFrom-Json
+$doc.loose = @(New-Line '../other/x.txt' "$r\$mods\loose\other\x.txt") + @([pscustomobject]@{ sha256 = '0' }) + @($doc.loose)
+[IO.File]::WriteAllText($demoRec, ($doc | ConvertTo-Json -Depth 4))
+Invoke-Install $r (@('-Mod', $looseV2) + $pkg)
+Assert-Run "a package updated: a loose file outside its folder stays, and the old version's files go" 0 '\.\./other/x\.txt: left alone' `
+    ((Test-Path "$r\$mods\loose\other\x.txt") -and (Test-Path "$r\$mods\loose\other\empty") -and -not (Test-Path "$r\$mods\loose\demo\g") -and
+     [IO.File]::ReadAllText("$r\$mods\loose\demo\common\data\version.txt") -eq 'changed again')
+
+# Records with a line that has no file name, an empty folder of the player's, and a record that is no record
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $looseZip) + $pkg)
+$demoRec = "$r\$mods\ViceHook-mods\demo.json"
+New-Item -ItemType Directory -Force -Path "$r\$mods\Mine\empty" | Out-Null
+$doc = [IO.File]::ReadAllText($demoRec) | ConvertFrom-Json
+$doc | Add-Member -Force files @([pscustomobject]@{ file = 'Mine\gone.txt'; sha256 = '0' })
+$doc.asi = @([pscustomobject]@{ sha256 = '0' }) + @($doc.asi)
+$doc.loose = @([pscustomobject]@{ sha256 = '0' }) + @($doc.loose)
+[IO.File]::WriteAllText($demoRec, ($doc | ConvertTo-Json -Depth 4))
+Invoke-Install $r @('-RemoveMod', 'demo', '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run '-RemoveMod: a line with no file name is passed over, and an empty folder of the player''s stays' 0 `
+    '^  \(no name\) +left alone: the record names no file here$' `
+    ((Test-Path "$r\$mods\Mine\empty") -and -not (Test-Path "$r\$mods\Demo.asi") -and -not (Test-Path "$r\$mods\loose\demo") -and -not (Test-Path $demoRec))
+foreach ($bad in '{ "version": "1', '[]', '') {
+    Invoke-Install $r (@('-Mod', $looseZip) + $pkg)
+    [IO.File]::WriteAllText($demoRec, $bad)
+    Invoke-Install $r @('-RemoveMod', 'demo', '-NoPrompt', '-GameProcess', 'no-such-game')
+    Assert-Run "-RemoveMod: a record with '$bad' in it can't be read: said, nothing removed" 1 `
+        "^  ViceHook-mods\\demo\.json can't be read: nothing removed$" ((Test-Path "$r\$mods\Demo.asi") -and [IO.File]::ReadAllText($demoRec) -eq $bad)
+    Remove-Item -LiteralPath $demoRec
+}
+
+# The name of a package's data goes to vicerpf, so only a name vicerpf takes
+foreach ($bad in '-x', '..\x', 'C:\x', '--mods') {
+    $r = New-Tree
+    Invoke-Install $r (@('-Mod', $full, '-MinFreeGB', '0') + $pkg)
+    $demoRec = "$r\$mods\ViceHook-mods\demo.json"
+    $doc = [IO.File]::ReadAllText($demoRec) | ConvertFrom-Json
+    $doc.data = $bad
+    [IO.File]::WriteAllText($demoRec, ($doc | ConvertTo-Json -Depth 4))
+    Remove-Item -LiteralPath "$t\vicerpf\calls.txt" -ErrorAction SilentlyContinue
+    if ($bad -eq '-x') {
+        Invoke-Install $r (@('-RemoveMod', 'demo', '-DryRun') + $pkg)
+        Assert-Run '-RemoveMod: a dry run says the same about a data name vicerpf does not take' 0 '^  data +left alone: vicerpf has no mod named -x$' (Test-Path $demoRec)
+    }
+    Invoke-Install $r (@('-RemoveMod', 'demo') + $pkg)
+    Assert-Run "-RemoveMod: data named $bad is not given to vicerpf, the rest goes" 0 "^  data +left alone: vicerpf has no mod named $([regex]::Escape($bad))$" `
+        (-not (Test-Path "$t\vicerpf\calls.txt") -and -not (Test-Path "$r\$mods\Demo.asi") -and -not (Test-Path $demoRec))
+}
+$badData = New-Zip "$t\bad-data.zip" @{ 'vicemod.json' = $manifest; 'data/vicerpf-mod.json' = '{"name": "-x", "version": "1.0.0"}'; 'data/common.rpf/a.txt' = 'a' }
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $badData, '-MinFreeGB', '0') + $pkg)
+Assert-Run 'a package whose data has a name vicerpf does not take: refused, nothing written' 1 'data/vicerpf-mod\.json: the name can have letters' `
+    (-not (Test-Path "$t\vicerpf\calls.txt") -and -not (Test-Path "$r\$mods\ViceHook-mods"))
+
 $r = New-Tree @{ "$mods\Demo.asi.disabled" = $dummy }
 $asiOnly = New-Zip "$t\asi-only.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin' }
 Invoke-Install $r (@('-Mod', $asiOnly) + $pkg)
@@ -914,10 +1020,57 @@ foreach ($c in @(@{ what = '..\'; line = { '..\beside.txt' }; at = "$mods\..\bes
     $doc.files = @([pscustomobject]@{ file = (& $c.line); sha256 = (Get-Hash $out1).Replace('-', '') }) + @($doc.files)
     [IO.File]::WriteAllText("$r\$rec", ($doc | ConvertTo-Json -Depth 3))
     $name = Split-Path $out1 -Leaf
+    $passed = '^  ViceHook-installed\.json: 1 line names no file of this mods folder, passed over$'
+    Invoke-Install $r @('-Uninstall', '-DryRun')
+    Assert-Run "a list with a $($c.what) line: a dry run of -Uninstall says it is passed over" 0 $passed ((Test-Path "$r\$vh") -and -not ($out -match [regex]::Escape($name)))
     Invoke-Install $r @('-Uninstall')
     Assert-Run "a list with a $($c.what) line: -Uninstall passes over it and takes the rest out" 0 '^  ViceHook\.dll +removed$' `
-        ((Test-Path -LiteralPath $out1) -and (& $left) -eq '' -and -not ($out -match [regex]::Escape($name)))
+        (($out -match $passed) -and (Test-Path -LiteralPath $out1) -and (& $left) -eq '' -and -not ($out -match [regex]::Escape($name)))
 }
+
+# Only such lines: -Uninstall and -Doctor say so. The list is a whole one, so not "can't be read"
+$r = New-Tree
+Invoke-Install $r
+[IO.File]::WriteAllText("$r\$mods\..\beside.txt", 'not from the installer')
+$text = @{ version = '0.30.0'; files = @(@{ file = '..\beside.txt'; sha256 = (Get-Hash "$r\$mods\..\beside.txt").Replace('-', '') }) } | ConvertTo-Json -Depth 3
+[IO.File]::WriteAllText("$r\$rec", $text)
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'a list with only files outside the mods folder: -Uninstall says that, removes nothing and keeps the list' 1 `
+    '^  ViceHook-installed\.json names only files outside this mods folder: nothing removed$' `
+    ((Test-Path "$r\$mods\..\beside.txt") -and (Test-Path "$r\$vh") -and [IO.File]::ReadAllText("$r\$rec") -eq $text)
+Invoke-Install $r @('-Doctor')
+Assert-Run '-Doctor: a list with only files outside the mods folder' 1 '^  PROBLEM ViceHook-installed\.json +names only files outside this mods folder'
+
+# Two dots inside a name are a name like any other
+$r = New-Tree
+Invoke-Install $r
+New-Item -ItemType Directory -Force -Path "$r\$mods\Kerosene" | Out-Null
+[IO.File]::WriteAllText("$r\$mods\Kerosene\a..b.png", 'a picture')
+$doc = [IO.File]::ReadAllText("$r\$rec") | ConvertFrom-Json
+$doc.files = @($doc.files) + @([pscustomobject]@{ file = 'Kerosene\a..b.png'; sha256 = (Get-Hash "$r\$mods\Kerosene\a..b.png").Replace('-', '') })
+[IO.File]::WriteAllText("$r\$rec", ($doc | ConvertTo-Json -Depth 3))
+Invoke-Install $r @('-Uninstall')
+Assert-Run '-Uninstall: a file with two dots in its name goes too' 0 '^  Kerosene\\a\.\.b\.png +removed$' (-not (Test-Path "$r\$mods\Kerosene") -and -not ($out -match 'passed over'))
+
+# Kerosene\ as a link to a folder somewhere else: the link stays, and so do the empty folders in that place
+$r = New-Tree
+Invoke-Install $r
+New-Item -ItemType Directory -Force -Path "$r\elsewhere\empty" | Out-Null
+New-Item -ItemType Junction -Path "$r\$mods\Kerosene" -Value "$r\elsewhere" | Out-Null
+Invoke-Install $r @('-Uninstall')
+Assert-Run '-Uninstall: a Kerosene folder that is a link stays, with the empty folders in it' 0 '^  ViceHook\.dll +removed$' `
+    ((Test-Path "$r\elsewhere\empty") -and (Test-Path "$r\$mods\Kerosene"))
+if (Test-Path "$r\$mods\Kerosene") { [IO.Directory]::Delete("$r\$mods\Kerosene") }
+
+# An empty Kerosene folder that is in use can't be removed: the next mods folder still gets its turn
+$r = New-Tree
+New-Item -ItemType Directory -Force -Path "$r\lmd", "$r\$mods\Kerosene" | Out-Null
+Invoke-Install $r -larpModsDir "$r\lmd"
+$cwd = [Environment]::CurrentDirectory
+[Environment]::CurrentDirectory = "$r\$mods\Kerosene"
+try { Invoke-Install $r @('-Uninstall') -larpModsDir "$r\lmd" } finally { [Environment]::CurrentDirectory = $cwd }
+Assert-Run '-Uninstall: a folder that is in use does not stop the next mods folder' 0 '^  ViceHook\.dll +removed$' `
+    ((Test-Path "$r\$mods\Kerosene") -and -not (Test-Path "$r\$vh") -and -not (Test-Path "$r\lmd\ViceHook.dll") -and -not (Test-Path "$r\lmd\ViceHook-installed.json"))
 
 # A list that can't be written, in both of two mods folders: each says so, and both get their files
 $lmdRec = 'lmd\ViceHook-installed.json'
@@ -1222,6 +1375,7 @@ $luaZip = New-Zip "$ld\clock.zip" @{ 'scripts/clock/main.lua' = 'vh.log("clock")
 $wheelZip = New-Zip "$ld\wheel.zip" @{ 'README.md' = 'read me'; 'mods/Wheel.asi' = 'the wheel plugin'; 'mods/Wheel/config.ini' = 'size=1'; 'mods/Wheel/art/a.png' = 'png' }
 $badZip = New-Zip "$ld\hook.zip" @{ 'mods/Hook.asi' = 'a plugin'; 'mods/ViceHook.dll' = 'a ViceHook of its own' }
 $recZip = New-Zip "$ld\list-in-zip.zip" @{ 'mods/Own.asi' = 'a plugin'; 'mods/ViceHook-installed.json' = '{}' }
+$modsZip = New-Zip "$ld\record.zip" @{ 'mods/Rec.asi' = 'a plugin'; 'mods/clock.json' = '{}' }
 $slashZip = New-Zip "$ld\morph.zip" @{ 'mods\Morph.asi' = 'a plugin zipped with \ between folders'; 'mods\Morph.png' = 'png' }
 function New-ListEntry([string]$id, [string]$file, $copy = $null, [string]$url = '', [string]$sha = '', [long]$size = 0) {
     $e = [ordered]@{ id = $id; name = "The $id mod"; author = 'someone'; repo = "someone/$id"; version = '1.0.0'; summary = "what $id does"
@@ -1237,6 +1391,10 @@ $listDoc = [ordered]@{ schema = 1; updated = '2026-12-18'; mods = @(
     (New-ListEntry 'faraway' $luaZip -url 'https://example.com/clock.zip'),
     (New-ListEntry 'hook' $badZip @(@{ from = 'mods/'; to = '' })),
     (New-ListEntry 'ownlist' $recZip @(@{ from = 'mods/'; to = '' })),
+    (New-ListEntry 'record' $modsZip @(@{ from = 'mods/clock.json'; to = 'ViceHook-mods/clock.json' })),
+    (New-ListEntry 'record2' $modsZip @(@{ from = 'mods/Rec.asi'; to = 'Rec.asi' }, @{ from = 'mods/'; to = './/vicehook-MODS//' })),
+    (New-ListEntry 'dot' $recZip @(@{ from = 'mods/ViceHook-installed.json'; to = 'ViceHook-installed.json.' })),
+    (New-ListEntry 'short' $modsZip @(@{ from = 'mods/Rec.asi'; to = 'VICEHO~1.DLL' })),
     (New-ListEntry 'morph' $slashZip @(@{ from = 'mods/Morph.asi'; to = 'Morph.asi' }, @{ from = 'mods/Morph.png'; to = 'Morph.png' }))) }
 $listFile = "$ld\list.json"
 [IO.File]::WriteAllText($listFile, ($listDoc | ConvertTo-Json -Depth 5))
@@ -1271,6 +1429,10 @@ foreach ($c in @(
     @{ id = 'faraway'; what = 'a download that is not a GitHub release file'; pat = '^faraway: its download is not a GitHub release file' },
     @{ id = 'hook'; what = 'a copy rule that would put ViceHook.dll in the mods folder'; pat = '^hook: it would put ViceHook\.dll in the mods folder' },
     @{ id = 'ownlist'; what = 'a copy rule that would put ViceHook-installed.json in the mods folder'; pat = '^ownlist: it would put ViceHook-installed\.json in the mods folder' },
+    @{ id = 'record'; what = 'a copy rule into ViceHook-mods'; pat = '^record: it would put ViceHook-mods\\clock\.json in the mods folder' },
+    @{ id = 'record2'; what = 'a copy rule into ViceHook-mods, written another way'; pat = '^record2: it would put vicehook-MODS\\' },
+    @{ id = 'dot'; what = 'a copy rule to ViceHook-installed.json with a dot at the end'; pat = '^dot: it would put ViceHook-installed\.json in the mods folder' },
+    @{ id = 'short'; what = 'a copy rule to a short name of Windows'; pat = '^short: VICEHO~1\.DLL is a short name Windows makes for another file' },
     @{ id = 'nothere'; what = 'an id the list does not have'; pat = '^nothere is not in the mod list' })) {
     $r = New-Tree
     Invoke-Install $r (@('-FromList', $c.id) + $lst)
