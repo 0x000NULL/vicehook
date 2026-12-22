@@ -51,6 +51,7 @@
 #include <vector>
 
 #include "../sdk/inc/natives.h"
+#include "callorder.h"
 #include "../menu/weaponlist.h"
 
 namespace {
@@ -5105,8 +5106,12 @@ void selftestPhoneReminders() {
 //   4. accept on the contact's page: the dial
 // It dials only a contact with no call waiting, right after a second read says the same, and tries up to 10 rows. When none
 // can be shown to have none it doesn't dial, and that is SETUP. phoneCall is read every frame and each change is logged beside the game's own
-// natives. A contact with nothing to say is dialed for about 20 s, then the phone gives up: phoneCall must say dialing, that
-// contact, outgoing, then ended, not answered. If a call object shows up after all, the part backs out at once: SETUP.
+// natives. From the dial on every change is kept and nothing is pressed until the call is over. Two ways are right, and
+// tests/callorder.h has the rule for both:
+//   no call object: the phone gives up after about 20 s. Dialing, then ended, not answered
+//   a call object, since the game can have one for a contact with nothing waiting: dialing, talking, ended after an answer
+// Every step has the dialed contact and says outgoing. Any other order is a FAIL. It is SETUP when no call starts, when the
+// hold on the saves is lost, or when the call is still talking after 90 s.
 // The pictures go through the pipe as frameshot, since the run script's own picture line presses LB on the pad first.
 void selftestPhoneCall() {
     char d[600];
@@ -5116,7 +5121,8 @@ void selftestPhoneCall() {
     static const uint32_t kOthers[] = {0xD7BC1572, 0xD93815D1, 0x072B3DF4, 0xD058819F, 0x909572CC, 0xFDAE3C8A, 0x6953FE3C, 0x72835A4A};
     VhPhoneCall now = {}, last = {};
     int answer = -2, conversation = -1;
-    bool held = true;
+    bool held = true, dialed = false;
+    std::vector<CallStep> steps;  // each change of the call since the dial
     const ULONGLONG t0 = GetTickCount64();
     const Entity ped = PLAYER::PLAYER_PED_ID();
     auto look = [&] {  // one frame's look, a line for each change; the saves stay held
@@ -5125,6 +5131,7 @@ void selftestPhoneCall() {
         const int a = phoneCall(&c);
         if (a == answer && !memcmp(&c, &last, sizeof(c))) return;
         answer = a, last = now = c;
+        if (dialed && (!steps.empty() || c.state != VH_CALL_NONE || c.handle)) steps.push_back({a, c});
         char s[400];
         snprintf(s, sizeof(s), "%llu ms: %d %s, contact %08X, direction %d, end %d, set %08X, conversation %08X, handle %d, phase %d, flags %X; phone task %d, loaded conversation %d playing %d",
                  GetTickCount64() - t0, a, c.state >= 0 && c.state < 5 ? kState[c.state] : "?", c.contact, c.direction, c.end, c.set, c.conversation,
@@ -5278,33 +5285,38 @@ void selftestPhoneCall() {
     look();
     if (!held || answer != 0 || up() || !at(p, 3, 1) || p.contact != pick || p.registered != 0)
         return setup("the page, its waiting calls, the phone or the held saves changed before the dial, so nothing was dialed");
+    dialed = true;
     press("INPUT_GAME_MENU_ACCEPT");  // the first thing on the contact's page: call
-    if (!up() && !wait(4000, up)) {
+    if (steps.empty() && !wait(4000, [&] { return !steps.empty(); })) {
         picture("phonecall-dial", nullptr);
         snprintf(d, sizeof(d), "phoneCall answered %d and saw no call after the accept on %08X's page. If phonecall-dial shows Dialing this is a FAIL", answer, pick);
         return setup(d);
     }
-    const VhPhoneCall first = now;
+    // Nothing is pressed from here to the end of the call. A lost hold ends the part at once, also while a picture is waited for.
     const ULONGLONG dialAt = GetTickCount64();
-    bool story = first.handle != 0;
-    // A story call or a lost hold ends the part at once, also while a picture is waited for
-    const auto over = [&] { return (story = story || now.handle != 0) || !held; };
-    if (!over()) picture("phonecall-dial", over);
-    if (!over()) wait(45000, [&] { return over() || now.state == VH_CALL_ENDED || now.state == VH_CALL_NONE; });
-    const VhPhoneCall end = now;
-    const ULONGLONG dialMs = GetTickCount64() - dialAt;
-    if (!over()) wait(3000, over);  // a story call may only show once the dialing is over
-    if (story) return setup("a call object showed up for this contact, so the part backed out. Its lines above are worth reading, but they are not the check");
+    const auto lost = [&] { return !held; };
+    const auto over = [&] { return !held || now.state == VH_CALL_ENDED || now.state == VH_CALL_NONE; };
+    picture("phonecall-dial", lost);
+    if (!over()) wait(45000, [&] { return over() || now.handle != 0; });
+    if (!over() && now.handle) wait(90000, over);
+    const ULONGLONG callMs = GetTickCount64() - dialAt;
+    if (held) wait(3000, lost);  // nothing may follow the end
+    if (held && answer < 0) wait(5000, [&] { return answer >= 0 || !held; });
     if (!held) return setup("the hold on the game's saves was lost, so the part backed out");
-    if (answer < 0) wait(5000, [&] { return answer >= 0; });
+    std::string way;
+    const CallOrder order = judgeCall(steps, pick, way);
+    const VhPhoneCall first = steps.front().call, end = steps.back().call;
+    if (order == CallOrder::StillTalking) picture("phonecall-end", lost);
     snprintf(d, sizeof(d), "%s, contact %08X, its page said %08X, one of the %d contacts %d, direction %d, handle %d, phase %d",
              first.state >= 0 && first.state < 5 ? kState[first.state] : "?", first.contact, pick, n, known(first.contact), first.direction, first.handle, first.phase);
     check("B41: phoneCall says the phone is dialing, out, to one of the player's contacts",
           first.state == VH_CALL_DIALING && first.direction == VH_CALL_OUTGOING && first.contact == pick && known(first.contact), d);
-    snprintf(d, sizeof(d), "%s after %llu ms (about 20000 expected), contact %08X, end %d, answer %d",
-             end.state >= 0 && end.state < 5 ? kState[end.state] : "?", dialMs, end.contact, end.end, answer);
-    check("B41: when nobody answers phoneCall says ended, not answered, with the same contact",
-          end.state == VH_CALL_ENDED && end.end == VH_CALL_NOT_ANSWERED && end.contact == first.contact && answer == 0, d);
+    if (order == CallOrder::StillTalking)
+        return setup("the call was still talking " + std::to_string(callMs) + " ms after the dial. If phonecall-end shows no call this is a FAIL");
+    snprintf(d, sizeof(d), "%s; %zu steps, %s after %llu ms, contact %08X, end %d, handle %d, answer %d", way.c_str(), steps.size(),
+             end.state >= 0 && end.state < 5 ? kState[end.state] : "?", callMs, end.contact, end.end, end.handle, answer);
+    check("B41: the call goes one of the two right ways from the dial to its end, with the same contact",
+          order == CallOrder::Right && answer == 0, d);
     finish();
 }
 
