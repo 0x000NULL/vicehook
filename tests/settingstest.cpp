@@ -366,6 +366,8 @@ int main() {
             const std::wstring wide = accent.asi.size() == 1 ? vm::wideName(accent.asi[0]) : L"";
             check(accent.ok && wide == L"Caf\u00E9.asi", "mod files: a plugin's name with an accent");
             check(vm::wideName("Caf\xE9.asi", 1252) == L"Caf\u00E9.asi" && vm::wideName("").empty(), "mod files: a name in a Windows code page");
+            check(vm::entryName("caf\x82.lua", false, 437) == "caf\xC3\xA9.lua" && vm::entryName("caf\xC3\xA9.lua", false, 437) == "caf\xC3\xA9.lua" &&
+                      vm::entryName("a.lua", false).size() == 5, "mod files: a zip Explorer made, a name with an accent");
             put(t + L"\\Caf\u00E9.asi", "plugin");
             check(MoveFileExW((t + L"\\" + wide).c_str(), (fresh + L"\\" + wide).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) &&
                       get(fresh + L"\\Caf\u00E9.asi") == "plugin",
@@ -429,6 +431,9 @@ int main() {
                 refused += !planZip(z, vm).ok;
             refused += !planZip({"vicemod.json", "asi/x.asi"}, R"({"id": "a b", "name": "x", "version": "1"})").ok;
             check(refused == 13, "zip: two ids, unsafe paths, no main.lua, stray files, our own DLLs, a bad id refused (13)");
+            for (const char* id : {"nul", "con", "com1", "NUL"})
+                check(!planZip({"vicemod.json", "asi/x.asi"}, "{\"id\": \"" + std::string(id) + "\", \"name\": \"x\", \"version\": \"1\"}").ok,
+                      "zip: an id that Windows keeps for a device is refused");
             // The same names as in tests/installtest.ps1, and three only this rule sees.
             std::string taken;
             for (const char* n : {

@@ -117,7 +117,7 @@ bool installZip(const std::wstring& zip) {
     std::vector<vm::ZipEntry> zipped;
     const bool ours = vm::zipEntries(bytes, &zipped, &why);
     std::vector<std::string> entries;
-    for (const vm::ZipEntry& e : zipped) entries.push_back(e.name);
+    for (vm::ZipEntry& e : zipped) entries.push_back(e.name = vm::entryName(e.name, e.utf8));
     if (!ours && !vm::zipStart(bytes)) return modNote(name + ": not installed (" + why + ")"), false;
     if (!ours && !runTar(L"-tf \"" + zip + L"\"", &list))
         return modNote(name + ": not installed (" + why + "; tar.exe could not read it either)"), false;

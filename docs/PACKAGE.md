@@ -29,6 +29,7 @@ The three folders are optional, but a package has at least one. Nothing else may
 ```
 
 `id`, `name` and `version` are required. The id is letters, digits, `-` and `_`, and it names `scripts/<id>/`.
+A name Windows keeps for a device, like `nul`, `con` or `com1`, can't be an id.
 `author`, `game_build` and `needs` are for people reading the zip. The installer does not check them yet.
 
 A package never carries `ViceHook.dll`, `ViceMenu.asi`, the ViceHook loader (`xinput1_4.dll`) or vicerpf's loader
@@ -101,11 +102,11 @@ themselves are not checked by ViceHook.
 - The download has to be a GitHub release file and match the list's size and SHA-256, or nothing changes.
 - A Lua mod zip or a mod package goes in as `-Mod` would install it.
 - Most mods are a plain zip with an `.asi`. For those, the entry has copy rules, and only the files they name go into
-  the mods folder. A rule never puts `ViceHook.dll`, `ViceMenu.asi`, `xinput1_4.dll`, `vicerpf_mods.dll` or
-  `Kerosene.asi` there.
+  the mods folder. A rule never puts `ViceHook.dll`, `ViceMenu.asi`, `xinput1_4.dll`, `vicerpf_mods.dll`,
+  `Kerosene.asi` or another loader there.
 - `install.bat -RemoveMod <id>` takes it out again. A file you changed since is kept.
 - A copy rule can't put a file in `ViceHook-mods`. Only `install.bat` writes there. It also can't use a short name like
-  `VICEHO~1.DLL`: write the whole name.
+  `VICEHO~1.DLL`, write the whole name. A name Windows keeps for a device, like `nul.txt`, doesn't work either.
 
 `list.json`, schema 1:
 

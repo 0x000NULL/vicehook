@@ -30,6 +30,7 @@ inline uint32_t zipU32(const std::string& z, size_t at) { return zipU16(z, at) |
 struct ZipEntry {
     std::string name;  // '/' between parts; a folder ends in '/'
     uint16_t method = 0;
+    bool utf8 = false;  // the zip says the name is UTF-8
     uint32_t crc = 0, packed = 0, size = 0, local = 0;
 };
 
@@ -56,6 +57,7 @@ inline bool zipEntries(const std::string& z, std::vector<ZipEntry>* out, std::st
         e.crc = zipU32(z, at + 16), e.packed = zipU32(z, at + 20), e.size = zipU32(z, at + 24), e.local = zipU32(z, at + 42);
         if (at + 46 + nameLen > end) return *why = "a broken zip directory", false;
         e.name = z.substr(at + 46, nameLen);
+        e.utf8 = (flags & 0x800) != 0;
         if (flags & 1) return *why = e.name + " is encrypted", false;
         out->push_back(e);
         at += 46 + static_cast<size_t>(nameLen) + extra + note;

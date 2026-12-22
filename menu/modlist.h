@@ -129,11 +129,13 @@ inline uint32_t versionIn(const std::string& s) {
     return 0;
 }
 
+inline bool plainPart(const std::string& s);
+
 inline bool plainId(const std::string& id) {
     if (id.empty() || id.size() > 64) return false;
     for (char c : id)
         if (!isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_') return false;
-    return true;
+    return plainPart(id);  // not nul, con or com1
 }
 
 // One part of a path in a zip: true when Windows keeps the name as it is written. Get-BadName in installer/install.ps1

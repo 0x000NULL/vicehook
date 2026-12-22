@@ -19,6 +19,18 @@ inline std::wstring wideName(const std::string& s, UINT cp = CP_UTF8) {
     return w;
 }
 
+// A zip's file name as UTF-8. Explorer writes a name with an accent in the PC's OEM code page and doesn't say so, other
+// programs write UTF-8. Open-Zip in installer/install.ps1 is the same rule.
+inline std::string entryName(const std::string& name, bool utf8, UINT cp = CP_OEMCP) {
+    const int size = static_cast<int>(name.size());
+    if (utf8 || name.empty() || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name.data(), size, nullptr, 0)) return name;
+    if (cp == CP_OEMCP && GetOEMCP() == CP_UTF8) cp = 437;  // Windows set to UTF-8 everywhere
+    const std::wstring w = wideName(name, cp);
+    std::string out(static_cast<size_t>(WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr)), '\0');
+    if (!out.empty()) WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), &out[0], static_cast<int>(out.size()), nullptr, nullptr);
+    return out;
+}
+
 // True when everything under DIR can be read and is a plain file or folder, DIR too.
 inline bool plainTree(const std::wstring& dir) {
     const DWORD at = GetFileAttributesW(dir.c_str());

@@ -1,0 +1,3 @@
+- **A mod's zip made in Explorer keeps the accents in its file names.** `install.bat -Mod` and the mod list in ViceMenu read them wrong, so a mod didn't find its own files.
+- `install.bat` says so when a file in a mod's zip, a mod from the list, an update or Kerosene's download is damaged, and changes nothing.
+- A mod can't have the id `nul`, `con` or `com1`. Windows keeps those names for devices, so the mod went in without its folder.

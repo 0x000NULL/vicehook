@@ -87,6 +87,13 @@ function New-Zip([string]$path, [hashtable]$entries) {  # entry name -> text; na
     } finally { $z.Dispose() }
     $path
 }
+function Set-BadCrc([string]$path) {  # the zip's CRC-32 of its first file, changed: as if a byte of the file had been
+    $b = [IO.File]::ReadAllBytes($path)
+    $at = [Text.Encoding]::GetEncoding(28591).GetString($b).IndexOf("PK$([char]1)$([char]2)", [StringComparison]::Ordinal)
+    $b[$at + 16] = $b[$at + 16] -bxor 255
+    [IO.File]::WriteAllBytes($path, $b)
+    $path
+}
 # vicerpf and the game, for the mod packages: stand-ins
 $fake = "$t\vicerpf\vicerpf.cmd"
 New-Item -ItemType Directory -Force -Path (Split-Path $fake) | Out-Null
@@ -642,10 +649,33 @@ foreach ($kind in $lzma.Keys) {
     Invoke-Install $r @('-Mod', "$t\lzma.zip", '-NoPrompt', '-GameProcess', 'no-such-game')
     Assert-Run "a $kind that can't be unpacked: refused, the installed mod as it was" 1 "lzma\.zip can't be unpacked: .+ Nothing was changed\.$" `
         ((& $files) -eq $was -and [IO.File]::ReadAllText("$r\$mods\scripts\demo\main.lua") -eq '-- 1')
+    $in['scripts/demo/main.lua'] = '-- 3'
+    $crc = Set-BadCrc (New-Zip "$t\crc-$($kind.Length).zip" $in)
+    Invoke-Install $r @('-Mod', $crc, '-NoPrompt', '-GameProcess', 'no-such-game')
+    Assert-Run "a $kind with a damaged file: refused, the installed mod as it was" 1 "crc-\d+\.zip can't be unpacked: .+ is not whole .+ Nothing was changed\.$" `
+        ((& $files) -eq $was)
     $in['scripts/demo/main.lua'] = '-- 2'
     $two = New-Zip "$t\two-$($kind.Length).zip" $in
     Invoke-Install $r @('-Mod', $two, '-NoPrompt', '-GameProcess', 'no-such-game')
     Assert-Run "a $kind that can be: updates it" 0 '^  scripts\\demo +updated' ([IO.File]::ReadAllText("$r\$mods\scripts\demo\main.lua") -eq '-- 2')
+}
+
+# A zip Explorer made: a name with an accent in the PC's OEM code page, and nothing that says so
+$oem = [int](Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage').OEMCP
+if ($oem -eq 65001) { $oem = 437 }
+$cafe = "caf$([char]0xE9).lua"
+$z = [IO.Compression.ZipFile]::Open("$t\explorer.zip", 'Create', [Text.Encoding]::GetEncoding($oem))
+try {
+    foreach ($n in 'main.lua', $cafe) { $w = New-Object IO.StreamWriter($z.CreateEntry("scripts/demo/$n").Open()); try { $w.Write('-- hi') } finally { $w.Dispose() } }
+} finally { $z.Dispose() }
+$r = New-Tree
+Invoke-Install $r @('-Mod', "$t\explorer.zip", '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'a zip Explorer made, with an accent in a file name: the file keeps its name' 0 '^  scripts\\demo +added' `
+    (Test-Path -LiteralPath "$r\$mods\scripts\demo\$cafe")
+foreach ($id in 'nul', 'com1') {
+    $r = New-Tree
+    Invoke-Install $r @('-Mod', (New-Zip "$t\device-$id.zip" @{ 'vicemod.json' = $manifest -replace '"demo"', "`"$id`""; 'asi/Dev.asi' = 'a plugin' }), '-NoPrompt', '-GameProcess', 'no-such-game')
+    Assert-Run "a package with the id $id, which Windows keeps for a device: refused" 1 'vicemod\.json needs an id' (-not (Test-Path "$r\$mods\Dev.asi"))
 }
 
 # VIctory with VICTORY_HOME set keeps its data there, not in %LOCALAPPDATA%\victory
@@ -1215,6 +1245,14 @@ Invoke-Install $r @('-UpdateUrl', ([Uri]$relZip).AbsoluteUri)
 Assert-Run '-Update: a download whose SHA-256 is not its .sha256 is not installed' 1 'not installed\. Nothing was changed\.$' `
     ((Get-Hash "$r\$vh") -eq (Get-Hash $fork))
 [IO.File]::WriteAllText("$relZip.sha256", "$sum *ViceHook-9.9.9-windows-x64.zip`n")
+$whole = [IO.File]::ReadAllBytes($relZip)
+$null = Set-BadCrc $relZip
+[IO.File]::WriteAllText("$relZip.sha256", "$((Get-Hash $relZip).Replace('-', '').ToLower()) *ViceHook-9.9.9-windows-x64.zip`n")
+Invoke-Install $r @('-UpdateUrl', ([Uri]$relZip).AbsoluteUri)
+Assert-Run '-Update: a download with a damaged file is not installed' 1 "^The download can't be unpacked: .+ Nothing was changed\.$" `
+    ((Get-Hash "$r\$vh") -eq (Get-Hash $fork))
+[IO.File]::WriteAllBytes($relZip, $whole)
+[IO.File]::WriteAllText("$relZip.sha256", "$sum *ViceHook-9.9.9-windows-x64.zip`n")
 Invoke-Install $r @('-UpdateUrl', ([Uri]$relZip).AbsoluteUri)
 Assert-Run '-Update: checked, then installed' 0 '^Downloaded .*\(SHA-256 checked\): installing it$' `
     ((Get-Hash "$r\$vh") -eq $mine -and (Test-Path "$r\$vm"))
@@ -1398,7 +1436,12 @@ Invoke-Install $r @('-KeroseneUrl', $good, '-Doctor')
 Assert-Run 'Kerosene: -Doctor names it' 0 '^  ok +Kerosene\.asi +Kerosene v9\.9\.9 \(install\.bat put it here\)$'
 Invoke-Install $r @('-Uninstall')
 Assert-Run 'Kerosene: -Uninstall removes it and its folder' 0 '^  Kerosene\.asi +removed$' (-not (Test-Path "$r\$mods\Kerosene.asi") -and -not (Test-Path "$r\$mods\Kerosene"))
+$crc = New-KeroRelease 'crc'
+$crcZip = Set-BadCrc "$t\kero-crc\Kerosene-9.9.9-victory-darner.zip"
+[IO.File]::WriteAllText("$t\kero-crc\Kerosene-9.9.9-SHA256SUMS.txt", "$((Get-Hash $crcZip).Replace('-', '').ToLower())  Kerosene-9.9.9-victory-darner.zip`n")
 $fallbacks = [ordered]@{
+    'a damaged file' = $crc
+    'a name Windows keeps for a device' = New-KeroRelease 'nul' @{ 'mods/Kerosene/nul.txt' = 'x' }
     'bad hash' = New-KeroRelease 'bad' -BadHash
     'wrong name' = New-KeroRelease 'name' -zipName 'Kerosene-9.9.9-windows.zip'
     'a path that leaves its folder' = New-KeroRelease 'trav' @{ 'mods/Kerosene/../../evil.asi' = 'evil' }
@@ -1549,6 +1592,7 @@ function New-ListEntry([string]$id, [string]$file, $copy = $null, [string]$url =
     if ($copy) { $e.copy = $copy }
     $e
 }
+$crcList = Set-BadCrc (New-Zip "$ld\damaged.zip" @{ 'mods/Rec.asi' = 'a plugin' })
 $listDoc = [ordered]@{ schema = 1; updated = '2026-12-18'; mods = @(
     (New-ListEntry 'clock' $luaZip),
     (New-ListEntry 'wheel' $wheelZip @(@{ from = 'mods/Wheel.asi'; to = 'Wheel.asi' }, @{ from = 'mods/Wheel/'; to = 'Wheel/' })),
@@ -1561,6 +1605,10 @@ $listDoc = [ordered]@{ schema = 1; updated = '2026-12-18'; mods = @(
     (New-ListEntry 'dot' $recZip @(@{ from = 'mods/ViceHook-installed.json'; to = 'ViceHook-installed.json.' })),
     (New-ListEntry 'newlist' $recZip @(@{ from = 'mods/ViceHook-installed.json'; to = 'ViceHook-installed.json.new' })),
     (New-ListEntry 'short' $modsZip @(@{ from = 'mods/Rec.asi'; to = 'VICEHO~1.DLL' })),
+    (New-ListEntry 'con' $luaZip),
+    (New-ListEntry 'device' $modsZip @(@{ from = 'mods/Rec.asi'; to = 'Rec/nul.txt' })),
+    (New-ListEntry 'othersdk' $modsZip @(@{ from = 'mods/Rec.asi'; to = 'ViceModSdk.asi' })),
+    (New-ListEntry 'damaged' $crcList @(@{ from = 'mods/Rec.asi'; to = 'Rec.asi' })),
     (New-ListEntry 'morph' $slashZip @(@{ from = 'mods/Morph.asi'; to = 'Morph.asi' }, @{ from = 'mods/Morph.png'; to = 'Morph.png' }))) }
 $listFile = "$ld\list.json"
 [IO.File]::WriteAllText($listFile, ($listDoc | ConvertTo-Json -Depth 5))
@@ -1600,6 +1648,10 @@ foreach ($c in @(
     @{ id = 'dot'; what = 'a copy rule to ViceHook-installed.json with a dot at the end'; pat = '^dot: it would put ViceHook-installed\.json in the mods folder' },
     @{ id = 'short'; what = 'a copy rule to a short name of Windows'; pat = '^short: VICEHO~1\.DLL is a short name Windows makes for another file' },
     @{ id = 'newlist'; what = 'a copy rule to ViceHook-installed.json.new'; pat = '^newlist: it would put ViceHook-installed\.json\.new in the mods folder' },
+    @{ id = 'con'; what = 'an id Windows keeps for a device'; pat = '^con is not a package id' },
+    @{ id = 'device'; what = 'a copy rule to a name Windows keeps for a device'; pat = '^device: Rec/nul\.txt is not a ' },
+    @{ id = 'othersdk'; what = 'a copy rule that would put a loader in the mods folder'; pat = '^othersdk: it would put ViceModSdk\.asi in the mods folder' },
+    @{ id = 'damaged'; what = 'a zip with a damaged file'; pat = "^damaged: its zip can't be unpacked: .+ is not whole" },
     @{ id = 'nothere'; what = 'an id the list does not have'; pat = '^nothere is not in the mod list' })) {
     $r = New-Tree
     Invoke-Install $r (@('-FromList', $c.id) + $lst)

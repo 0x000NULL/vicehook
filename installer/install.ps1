@@ -474,8 +474,38 @@ if ($Loader -or $RemoveLoader) {
 }
 
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+# A zip to read. Explorer writes a name with an accent in the PC's OEM code page and doesn't say so, other programs write
+# UTF-8: UTF-8 first, and the code page when a name isn't that. entryName in menu/modfiles.h is the same rule.
+function Open-Zip([string]$path) {
+    $zip = [IO.Compression.ZipFile]::Open($path, 'Read', [Text.Encoding]::UTF8)
+    try { $odd = @($zip.Entries | Where-Object { $_.FullName.Contains([string][char]0xFFFD) }).Count } catch { $zip.Dispose(); throw }
+    if (-not $odd) { return $zip }
+    $zip.Dispose()
+    $oem = 437
+    try { $oem = [int](Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage').OEMCP } catch { }
+    if ($oem -eq 65001) { $oem = 437 }  # Windows set to UTF-8 everywhere
+    [IO.Compression.ZipFile]::Open($path, 'Read', [Text.Encoding]::GetEncoding($oem))
+}
+# Unpacks every file of an open zip to nowhere and throws on one that isn't whole. Windows PowerShell doesn't check the
+# CRC-32 a zip has for each file, and has no CRC-32 of its own: a gzip stream ends with the one of what went in.
+function Test-Unpack($zip) {
+    $field = [IO.Compression.ZipArchiveEntry].GetField('_crc32', 'NonPublic,Instance')
+    $buf = New-Object byte[] 1048576
+    foreach ($e in $zip.Entries) {
+        $out = New-Object IO.MemoryStream
+        $gz = New-Object IO.Compression.GZipStream($out, [IO.Compression.CompressionLevel]::NoCompression, $true)
+        $size = [long]0
+        $st = $e.Open()
+        try { while (($n = $st.Read($buf, 0, $buf.Length)) -gt 0) { $out.SetLength(0); $gz.Write($buf, 0, $n); $size += $n } }
+        finally { $st.Dispose(); $gz.Dispose() }
+        $crc = if ($size) { [BitConverter]::ToUInt32($out.ToArray(), $out.Length - 8) } else { 0 }
+        if ($size -ne $e.Length -or ($field -and $crc -ne $field.GetValue($e))) {
+            throw (New-Object IO.InvalidDataException "$($e.FullName) is not whole (its size or CRC-32 is wrong).")
+        }
+    }
+}
 function Read-ZipText([string]$zipPath, [string]$entry) {
-    $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
+    $zip = Open-Zip $zipPath
     try {
         $e = $zip.GetEntry($entry)
         $r = New-Object IO.StreamReader($e.Open())
@@ -567,7 +597,7 @@ function Get-BadName([string[]]$names) {
 # A mod package (docs/PACKAGE.md): vicemod.json, then asi/, scripts/<id>/ and data/, each optional. Exits on a bad one.
 function Read-Package([string]$path, [string[]]$names) {
     try { $m = Read-ZipText $path 'vicemod.json' | ConvertFrom-Json } catch { Write-Host "$path`: vicemod.json is not valid JSON"; exit 1 }
-    if (-not ($m.id -match '^[A-Za-z0-9_-]{1,64}$') -or -not $m.name -or -not $m.version) {
+    if (-not ($m.id -match '^[A-Za-z0-9_-]{1,64}$') -or (Get-BadName $m.id) -or -not $m.name -or -not $m.version) {
         Write-Host "$path`: vicemod.json needs an id (letters, digits, - and _), a name and a version"; exit 1
     }
     $id = $m.id
@@ -628,8 +658,9 @@ function Read-OtherPackage([string]$path, [string[]]$names) {
         if ($why) { Write-Host "$path`: $($m.id) is $why. Not installed."; exit 1 }
         $entries = @("$top$($m.entry)")
         $id = $m.id.Replace('.', '_')
+        if (Get-BadName $id) { Write-Host "$path`: $($m.id) is a name Windows keeps for itself. Not installed."; exit 1 }
     } else {  # VISE (letilav0/VISE, docs/luau-cookbook.md: mods.json)
-        if ($m.schema -ne 'vise.mod_package.v1' -or $m.id -notmatch '^[A-Za-z0-9_-]{1,64}$' -or -not $m.name -or -not $m.version) {
+        if ($m.schema -ne 'vise.mod_package.v1' -or $m.id -notmatch '^[A-Za-z0-9_-]{1,64}$' -or (Get-BadName $m.id) -or -not $m.name -or -not $m.version) {
             Write-Host "$path`: mods.json needs schema vise.mod_package.v1, an id, a name and a version"; exit 1
         }
         # A Luau mod (docs/luau-cookbook.md: files lists scripts/<name>.luau and scripts/lib/<module>.luau): ViceLuau runs
@@ -693,14 +724,14 @@ function Read-ViseFolder([string]$path, [string[]]$names, [string]$file, [string
 function Read-Vmod([string]$path, [string[]]$names) {
     try { $m = Read-ZipText $path 'vmod.json' | ConvertFrom-Json } catch { Write-Host "$path`: vmod.json is not valid JSON"; exit 1 }
     if ($m.schema -ne 'vise.vmod.v1') { return $null }
-    if ($m.id -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$' -or $m.id.Length -gt 64 -or -not $m.name -or -not $m.version -or -not $m.files) {
+    if ($m.id -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$' -or $m.id.Length -gt 64 -or (Get-BadName $m.id) -or -not $m.name -or -not $m.version -or -not $m.files) {
         Write-Host "$path`: vmod.json needs an id (lowercase letters, digits and -), a name, a version and its files"; exit 1
     }
     $payload = @($names | Where-Object { $_ -ne 'vmod.json' })
     $listed = @($m.files.PSObject.Properties | ForEach-Object Name)
     $odd = @($payload | Where-Object { $_ -notin $listed }) + @($listed | Where-Object { $_ -notin $payload })
     if ($odd) { Write-Host "$path`: $($odd[0]) is in the zip or in vmod.json's files, not both. Not installed."; exit 1 }
-    $zip = [IO.Compression.ZipFile]::OpenRead($path)
+    $zip = Open-Zip $path
     try { $bad = @($payload | Where-Object { (Get-Sha256 (Get-EntryBytes $zip $_)) -ne $m.files.$_ }) } finally { $zip.Dispose() }
     if ($bad) { Write-Host "$path`: $($bad[0])'s SHA-256 is not the one vmod.json gives. Not installed."; exit 1 }
     $deps = @($m.depends | Where-Object { $_ })
@@ -760,10 +791,11 @@ if ($ListMods -or $FromList) {
         foreach ($e in @($list.mods)) { Write-Host ("  {0,-24} {1} {2} by {3}: {4}" -f $e.id, $e.name, $e.version, $e.author, $e.summary) }
         if (-not $FromList) { exit 0 }
     }
-    $never = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'xinput1_4.dll', 'vicerpf_mods.dll', 'Kerosene.asi', 'ViceHook-installed.json', 'ViceHook-installed.json.new'
+    $never = $NotInPackage + 'Kerosene.asi', 'ViceHook-installed.json', 'ViceHook-installed.json.new'
     foreach ($id in $FromList) {
         $e = @($list.mods | Where-Object { $_.id -eq $id })[0]
         if (-not $e) { Write-Host "$id is not in the mod list. Nothing was changed. (-ListMods shows it.)"; exit 1 }
+        if ($id -notmatch '^[A-Za-z0-9_-]{1,64}\z' -or (Get-BadName $id)) { Write-Host "$id is not a package id. Nothing was changed."; exit 1 }
         $url = "$($e.url)"
         $okUrl = $url -match '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/[^/?#]+/[^/?#]+$'
         if (-not $okUrl -and $local -and $url -notmatch '^[a-z]+://' -and $url -notmatch '\.\.') { $okUrl = $true; $url = Join-Path $listDir $url }
@@ -783,11 +815,15 @@ if ($ListMods -or $FromList) {
         Write-Host "$($e.name) $($e.version) by $($e.author), from the mod list: $($e.url) (size and SHA-256 checked; not checked by ViceHook)"
         if (-not @($e.copy)) { $Mod += $zipPath; continue }  # a Lua mod zip or a mod package: -Mod reads it
         # Copy rules, as the list gives them: a file to a name, or a folder (from ending in /) to a folder
-        if ($id -notmatch '^[A-Za-z0-9_-]{1,64}$') { Write-Host "$id is not a package id. Nothing was changed."; exit 1 }
-        $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
         # some zips made on Windows store \ between folders: matched as /, read by their own name
         $byName = [ordered]@{}
-        try { foreach ($x in @($zip.Entries | Where-Object { $_.Name })) { $byName[$x.FullName.Replace('\', '/')] = $x.FullName } } finally { $zip.Dispose() }
+        try {
+            $zip = Open-Zip $zipPath
+            try {
+                Test-Unpack $zip
+                foreach ($x in @($zip.Entries | Where-Object { $_.Name })) { $byName[$x.FullName.Replace('\', '/')] = $x.FullName }
+            } finally { $zip.Dispose() }
+        } catch { Write-Host "$id`: its zip can't be unpacked: $($_.Exception.GetBaseException().Message) Nothing was changed."; exit 1 }
         $names = @($byName.Keys)
         if (@($names | Where-Object { $_ -match '(^|/)\.\.(/|$)|:|^/' }).Count) { Write-Host "$id`: its zip has a path that leaves its folder. Nothing was changed."; exit 1 }
         $files = [ordered]@{}  # path in the mods folder -> entry
@@ -807,6 +843,7 @@ if ($ListMods -or $FromList) {
                 if (@($t2.Split('\') -match '^[^.~]{1,6}~[0-9]{1,6}(\.[^.]{0,3})?\z')) { Write-Host "$id`: $($h.t) is a short name Windows makes for another file. Nothing was changed."; exit 1 }
                 if ($t2 -match '^ViceHook-mods(\\|$)') { Write-Host "$id`: it would put $t2 in the mods folder. Only install.bat writes in ViceHook-mods. Nothing was changed."; exit 1 }
                 if ($t2.Split('\')[-1] -in $never) { Write-Host "$id`: it would put $($t2.Split('\')[-1]) in the mods folder, which comes from its own release. Nothing was changed."; exit 1 }
+                if (Get-BadName $t2.Replace('\', '/')) { Write-Host "$id`: $($h.t) is not a name Windows can keep. Nothing was changed."; exit 1 }
                 $files[$t2] = $byName[$h.e]
             }
         }
@@ -825,12 +862,12 @@ foreach ($z in $Mod) {
     $nerr = "$z is a .vmod that isn't VISE's (no vmod.json with schema vise.vmod.v1), as Nerr's are. Those can't be installed yet."
     $unpacking = $false
     try {
-        $zip = [IO.Compression.ZipFile]::OpenRead($full)
+        $zip = Open-Zip $full
         try {
             $all = @($zip.Entries | ForEach-Object { $_.FullName })
             # Unpack every file to nowhere first: a file that can't be unpacked empties the one it replaces
             $unpacking = $true
-            foreach ($e in $zip.Entries) { $s = $e.Open(); try { $s.CopyTo([IO.Stream]::Null) } finally { $s.Dispose() } }
+            Test-Unpack $zip
         } finally { $zip.Dispose() }
     } catch {
         $e = $_.Exception.GetBaseException()
@@ -969,6 +1006,18 @@ if ($Update -or $UpdateUrl) {
     $got = Get-Sha256 ([IO.File]::ReadAllBytes($zipFile))
     if (-not $want -or $got -ne $want) {
         Write-Host "The download's SHA-256 is $got, not the $want its .sha256 file gives: not installed. Nothing was changed."
+        Remove-Item -LiteralPath $tmp -Recurse -Force
+        exit 1
+    }
+    try {
+        $zip = Open-Zip $zipFile
+        try {
+            $odd = Get-BadName @($zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
+            if ($null -ne $odd) { throw "$odd is not a file name for a release." }
+            Test-Unpack $zip
+        } finally { $zip.Dispose() }
+    } catch {
+        Write-Host "The download can't be unpacked: $($_.Exception.GetBaseException().Message) Nothing was changed."
         Remove-Item -LiteralPath $tmp -Recurse -Force
         exit 1
     }
@@ -1322,8 +1371,9 @@ function Get-Kerosene {
                 try {
                     $names = @($zip.Entries | ForEach-Object FullName)
                     $files = [ordered]@{}  # path in the mods folder -> bytes
-                    if (@($names | Where-Object { $_ -match '(^|/)\.\.(/|$)|\\|:|^/' }).Count) { $why = "$($asset.name) has a path that leaves its folder" }
-                    else {
+                    if ($null -ne (Get-BadName $names)) { $why = "$($asset.name) has a file name that doesn't belong in it" }
+                    else { try { Test-Unpack $zip } catch { $why = "$($asset.name) can't be unpacked ($($_.Exception.GetBaseException().Message))" } }
+                    if (-not $why) {
                         foreach ($e in @($zip.Entries | Where-Object { $_.Name -and ($_.FullName -eq 'mods/Kerosene.asi' -or $_.FullName -like 'mods/Kerosene/*') })) {
                             $files[$e.FullName.Substring(5).Replace('/', '\')] = Get-EntryBytes $zip $e.FullName
                         }
@@ -1416,7 +1466,7 @@ function Install-Package([string]$dir, $m) {
     $prev = Read-Record $dir $m.Id
     # What the last install wrote about FILE, for a file this one can't write: -RemoveMod still has to know it
     function Get-OldLine($lines, [string]$file) { foreach ($x in $lines) { if ($x -and "$($x.file)" -eq $file) { return [ordered]@{ file = $file; sha256 = "$($x.sha256)" } } } }
-    $zip = [IO.Compression.ZipFile]::OpenRead($m.Path)
+    $zip = Open-Zip $m.Path
     try {
         foreach ($a in $m.Asi) {
             $to = Join-Path $dir $a
@@ -1894,7 +1944,7 @@ foreach ($dir in @($targets.Keys)) {
         $state = if (Test-Dir $to) { 'updated (its saved files kept)' } else { 'added' }
         if ($DryRun) { $state = "would be $state" }
         else {
-            $zip = [IO.Compression.ZipFile]::OpenRead($m.Path)
+            $zip = Open-Zip $m.Path
             try {
                 foreach ($e in $zip.Entries) {
                     if (-not $e.Name) { continue }
