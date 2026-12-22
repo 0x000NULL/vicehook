@@ -215,6 +215,7 @@ void consoleStart();
 bool consoleOpen();
 void consoleToggle();
 void consoleKey(int vk);   // a key went down while the console is open
+std::string consoleInput();  // the line being typed; empty while the console is closed
 void consolePrint(const std::string& line);
 // Runs LINE as if typed into the console (script thread): the lines it printed, each with true for an error.
 std::vector<std::pair<std::string, bool>> consoleRunCaptured(const std::string& line);

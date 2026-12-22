@@ -228,13 +228,13 @@ sets a few options, like the timing log, the update check and where the overlay 
 ```ini
 ; ViceHook.ini, beside ViceHook.dll
 [keys]
-console_key=`
+console_key=F12
 reload_key=Insert
 [debug]
 perf_log=1
 ```
 
-Those keys are the defaults. The key names and the rest are in [docs/INSTALL.md](docs/INSTALL.md#vicehookini).
+Without those lines, the console is on the key left of 1 and the reload is on `Insert`. The key names and the rest are in [docs/INSTALL.md](docs/INSTALL.md#vicehookini).
 
 ## Shipping ViceHook with your mod
 

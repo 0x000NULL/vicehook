@@ -641,6 +641,7 @@ void hookIniTests() {
     auto start = [](const std::string& text) {  // the file, then a start with the defaults reading it
         if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fwrite(text.data(), 1, text.size(), f), fclose(f);
         g_hookKeys[VH_KEY_CONSOLE] = VK_OEM_3, g_hookKeys[VH_KEY_RELOAD] = VK_INSERT, g_perfLog = false;
+        g_consoleKeyAuto = true, g_consoleKeyLayout = GetKeyboardLayout(0);  // as if already worked out, so ` on any PC
         loadHookKeys();
         loadDebug();
     };
@@ -669,9 +670,81 @@ void hookIniTests() {
     expect(wrote && getHookKey(VH_KEY_RELOAD) == '0' && getHookKey(VH_KEY_CONSOLE) == 0,
            "setHookKey: written to ViceHook.ini as reload_key=0x30 (the 0 key), console_key=none, and read back at the next "
            "start");
+
+    // B80: a key set in the file or by setHookKey stays; with neither, it follows the keyboard.
+    bool kept = true;
+    for (const char* text : {"[keys]\r\nconsole_key=`\r\n", "[keys]\r\nconsole_key=F12\r\n", "[keys]\r\nconsole_key=none\r\n"}) {
+        start(text);
+        const int was = getHookKey(VH_KEY_CONSOLE);
+        consoleKeyFollow(VK_OEM_7, 0xB2);
+        kept = kept && getHookKey(VH_KEY_CONSOLE) == was;
+    }
+    expect(kept, "console key: `, F12 or none in ViceHook.ini stays that on a French keyboard");
+    start("[keys]\r\nreload_key=0xDE\r\n");
+    consoleKeyFollow(VK_OEM_7, 0xB2);
+    expect(getHookKey(VH_KEY_CONSOLE) == VK_OEM_3 && getHookKey(VH_KEY_RELOAD) == VK_OEM_7,
+           "console key: a reload_key on the key left of 1 keeps it, and the console stays on `");
+    start("");
+    consoleKeyFollow(VK_OEM_7, 0xB2);
+    const bool followed = getHookKey(VH_KEY_CONSOLE) == VK_OEM_7 && hookKeyText(VH_KEY_CONSOLE) == "\xC2\xB2";
+    const bool set = setHookKey(VH_KEY_CONSOLE, VK_F9);
+    consoleKeyFollow(VK_OEM_5, L'^');
+    expect(followed && set && getHookKey(VH_KEY_CONSOLE) == VK_F9 && hookKeyText(VH_KEY_CONSOLE) == "F9",
+           "console key: named as the keyboard prints it, and a key a plugin sets with setHookKey stays");
     DeleteFileW(hookIniPath().c_str());
     RemoveDirectoryW(g_dir.c_str());
     g_hookKeys[VH_KEY_CONSOLE] = VK_OEM_3, g_hookKeys[VH_KEY_RELOAD] = VK_INSERT, g_perfLog = false;
+    g_consoleKeyAuto = true, g_consoleKeyLayout = nullptr, g_consoleKeyChar = 0;
+}
+
+// The virtual key Windows' own layout file (kbdfr.dll and the like) gives a scan code. Reading the file leaves the
+// layouts of whoever is signed in alone, which LoadKeyboardLayout would not.
+int layoutKey(const wchar_t* dll, int scan) {
+    struct Tables { void* skip[6]; const USHORT* vk; BYTE count; };  // KBDTABLES, kbd.h
+    HMODULE m = LoadLibraryExW(dll, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    auto get = m ? reinterpret_cast<const Tables* (*)()>(GetProcAddress(m, "KbdLayerDescriptor")) : nullptr;
+    const Tables* t = get ? get() : nullptr;
+    const int vk = t && scan < t->count ? t->vk[scan] & 0xFF : -1;
+    if (m) FreeLibrary(m);
+    return vk;
+}
+
+// B80: a press of the key left of 1 (scan code 0x29) opens the console on each keyboard, through the real key poll. The
+// presses are ViceHook's own (keyPress), never the keyboard's.
+void consoleKeyTests() {
+    printf("\n## Console key on each keyboard (B80)\n\n");
+    auto press = [](int vk) { keyPress(vk, 0), pollKeyboard(), pollKeyboard(); };  // down in one poll, up in the next
+    const struct { const wchar_t* dll; const char* name; int vk; } kLayouts[] = {
+        {L"kbdus.dll", "US", VK_OEM_3}, {L"kbdfr.dll", "French", VK_OEM_7}, {L"kbdgr.dll", "German", VK_OEM_5},
+        {L"kbduk.dll", "UK", VK_OEM_8}, {L"kbdit.dll", "Italian", VK_OEM_5}};
+    for (const auto& k : kLayouts) {
+        const int left = layoutKey(k.dll, 0x29);
+        consoleKeyFollow(left, L'x');
+        press(left);
+        const bool opened = consoleOpen();
+        press(left);
+        const bool closed = !consoleOpen();
+        printf("  %s: scan 0x29 is key 0x%02X, opened %d, closed %d\n", k.name, left, opened, closed);
+        expect(left == k.vk && opened && closed, (std::string("console key: the key left of 1 opens and closes the console on a ") + k.name + " keyboard").c_str());
+    }
+    consoleKeyFollow('0', L'0');  // Hungarian: 0 is left of 1
+    expect(getHookKey(VH_KEY_CONSOLE) == VK_OEM_3, "console key: a keyboard with a digit left of 1 keeps VK_OEM_3");
+
+    // What the key types comes from this PC's layout, so the check asks keyToText and not for one character.
+    consoleKeyFollow(VK_OEM_5, L'\\');
+    char a[32], sign[32];
+    keyToText('A', a, sizeof(a));
+    const int n = keyToText(VK_OEM_5, sign, sizeof(sign));
+    press(VK_OEM_5), press('A'), press(VK_OEM_5);
+    const std::string typed = consoleInput(), want = n > 0 ? std::string(a) + sign : "";
+    printf("  typed: %s\n", typed.c_str());
+    if (consoleOpen()) press(VK_BACK), press(VK_BACK), press(VK_OEM_5);
+    expect(typed == want && !consoleOpen(), "console key: types its own character once the line has text, and closes an empty one");
+    consoleKeyFollow(VK_OEM_3, L'`');
+    press(VK_OEM_3), press('A'), press(VK_OEM_3);
+    const bool usCloses = !consoleOpen();
+    press(VK_OEM_3), press(VK_BACK), press(VK_OEM_3);
+    expect(usCloses && !consoleOpen(), "console key: ` still closes the console with text on the line");
 }
 
 }  // namespace
@@ -1688,6 +1761,7 @@ int wmain(int argc, wchar_t** argv) {
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
     buildTests();
     hookIniTests();
+    consoleKeyTests();
     parserTests();
     offThreadTests();
     tracerTests();

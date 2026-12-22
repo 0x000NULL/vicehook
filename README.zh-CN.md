@@ -471,13 +471,13 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
 ```ini
 ; ViceHook.ini, beside ViceHook.dll
 [keys]
-console_key=`
+console_key=F12
 reload_key=Insert
 [debug]
 perf_log=1
 ```
 
-`console_key` 打开原生函数控制台，`reload_key` 重新加载插件。上面的按键就是默认值，没有该文件或该行时使用默认值。
+`console_key` 打开原生函数控制台，`reload_key` 重新加载插件。没有该文件或该行时，控制台使用键盘上数字 1 左边的键，重新加载使用 `Insert`。
 按键写成名称，例如 `` ` ``、`Insert`、`Home`、`Page Up`、`F12`、`Num 5` 或 `Num *`，或写成虚拟键码（如
 `0x2D`），写 `none`（或 `0`）表示不用按键；不能是鼠标键或手柄按键。请选打字时用不到的键：这两个键无法在控制台中输入，
 也不会传给任何插件，而且每按一次重载键都会重新加载所有插件。ViceHook 不认识的按键保持默认值（`ViceHook.log` 会说明），

@@ -1286,6 +1286,7 @@ void consoleMain() {
 
 void consoleStart() { scriptRegister(reinterpret_cast<HMODULE>(&__ImageBase), consoleMain); }
 bool consoleOpen() { return g_open; }
+std::string consoleInput() { return g_open ? g_input : std::string(); }
 void consoleToggle() {
     g_open = !g_open;
     g_repeatVk = 0;

@@ -268,7 +268,7 @@ sets a few options, like the timing log, the update check and the overlay:
 ```ini
 ; ViceHook.ini, beside ViceHook.dll
 [keys]
-console_key=`
+console_key=F12
 reload_key=Insert
 [debug]
 perf_log=1
@@ -278,13 +278,19 @@ in_frame=1
 check=1
 ```
 
-`console_key` opens the native console. `reload_key` reloads the plugins. The keys above are the defaults. They
-apply when the file or the line isn't there.
+`console_key` opens the native console. Without that line it's the key left of 1. `reload_key` reloads the plugins.
+Without that line it's `Insert`.
+
+Since next, the key left of 1 is right on every keyboard: `` ` `` on a US one, `²` on a French one and `^` on a German
+one. Before, a French or German keyboard had the console on `ù` or `ö`. A `console_key` line works as it did, so
+`` console_key=` `` is still `ù` on a French keyboard. Take the line out to get the key left of 1. A keyboard with a digit
+there, like a Hungarian one, keeps the old key. If that key types a character, like `\` on an Italian keyboard, it types
+it once the console's line has text. `Esc` always closes the console.
 
 A key can be a name like `` ` ``, `Insert`, `Home`, `Page Up`, `F12`, `Num 5` or `Num *`. It can be a virtual-key
 code like `0x2D`. It can be `none` (or `0`) for no key. It can't be a mouse or pad button.
 
-Pick keys you never type. Both keys are taken away from the console and from every plugin. Also, every press of the
+Pick keys you never type. Both of the keys you set are taken away from the console and from every plugin. Also, every press of the
 reload key reloads every plugin. If ViceHook doesn't know a key, it keeps the default and says so in `ViceHook.log`.
 If the same key is on both lines, the console keeps it.
 
