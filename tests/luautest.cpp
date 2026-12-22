@@ -494,6 +494,11 @@ s.set("name", "a")
 local big = s.set("runs", string.rep("x", 70000))
 vise.log("after " .. tostring(big) .. " " .. tostring(s.get("runs")) .. " " .. tostring(s.set("name", "b")) .. " " ..
   tostring(s.remove("runs")) .. " " .. tostring(s.set("runs", 2)))
+s.set("t", {a = 1})
+local t = s.get("t")
+t.big = string.rep("x", 70000)
+big = s.set("t", t)
+vise.log("table " .. tostring(big) .. " " .. tostring(s.set("name", "c")) .. " " .. s.get("t").a .. " " .. tostring(s.get("t").big))
 )");
     {
         FakeGame rg;
@@ -501,6 +506,7 @@ vise.log("after " .. tostring(big) .. " " .. tostring(s.get("runs")) .. " " .. t
         rh.loadAll(g_root + L"\\refused");
         check("storage: a value that is too big leaves the old one, and the next save works", rg.logged("after false 1 true true true"),
               rg.logs.empty() ? "no log" : rg.logs.front());
+        check("storage: the same for a table from get that grew too big", rg.logged("table false true 1 nil"), last(rg));
         // The file can't be written: each call says so and nothing changes.
         put(L"refused\\held.luau", R"(
 local s = vise.storage
@@ -1081,7 +1087,8 @@ vise.log("kept " .. vise.storage.get("t").a .. " " .. vise.storage.get("t").b.c)
                              "  repeat local ok, co = pcall(coroutine.create, print) n += 1 held[n] = co until not ok or n == 9999\nend)\n"
                              "vise.on_tick(function() end)"},  // takes the last places a thread fits in
             {"reason in vise.on_unload", "vise.on_unload(function() end)"},
-            {"vise.hot.keep", "vise.hot.keep(function() return {1, 2} end)"}};
+            // big, as a small one can fit in memory the script already has
+            {"vise.hot.keep", "vise.hot.keep(function() return {string.rep('x', 50000)} end)"}};
         int n = 0;
         for (auto& [what, code] : cases) {
             const std::wstring dir = L"full" + std::to_wstring(n);
@@ -1098,7 +1105,12 @@ vise.log("kept " .. vise.storage.get("t").a .. " " .. vise.storage.get("t").b.c)
             } else {
                 fg.logs.clear();
                 fh.close(n == 2 ? "a reason it has never seen" : "reload");
-                why = n == 3 ? "not enough memory" : last(fg);
+                why = last(fg);
+                if (n == 3) {  // nothing was kept, so the next load takes nil
+                    put(dir + L"\\full.luau", "vise.log('took ' .. tostring(vise.hot.take()))\n");
+                    fh.loadAll(g_root + L"\\" + dir);
+                    why = fg.logged("took nil") ? "not enough memory" : fg.logged("took table") ? "the value was kept" : last(fg);
+                }
             }
             check((std::string("full: a script with no memory left does no harm, for a ") + what).c_str(),
                   on && why.find("not enough memory") != std::string::npos, why);
