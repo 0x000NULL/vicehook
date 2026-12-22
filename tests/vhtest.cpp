@@ -1350,6 +1350,10 @@ void selftestPhoneScreen();
 void selftestPlayerFree();
 void freeWatchStart();
 void freeWatchStop();
+extern bool g_freeLoadSeen;
+uint32_t freeSeenBits(ULONGLONG from, ULONGLONG to);
+std::wstring freeLoadPath();
+void freeLoadSave(uint32_t bits);
 void selftestTexSwap();
 void selftestTexSwapBack();
 void selftestTexSwapRemove();
@@ -2161,7 +2165,8 @@ void selftest() {
             logLine(b);
         }
     }
-    if (selftestOnly("playerfree")) freeWatchStart();  // sees the load
+    if (!me().valid()) DeleteFileW(freeLoadPath().c_str());  // an earlier game's
+    if (selftestOnly("playerfree") || (selftestOnly("hold") && !me().valid())) freeWatchStart();  // sees the load
     logLine("selftest: waiting for the player ped");
     // The world settles 15 s after loading. A reload into a running world (tools/live.py) needs 1 s, but hud's toast and
     // phone's open failed after 1 s in a game that had run other parts, so those two keep 15 s. "settle N" in the word
@@ -2183,7 +2188,11 @@ void selftest() {
     snprintf(said, sizeof(said), "selftest: player ped found, checking in %d s (%s)", settle,
              reload ? "loaded into a running world" : "a fresh start");
     logLine(said);
-    if (selftestOnly("hold")) return logLine("selftest: hold: in the world, no checks (for the console and the pipe)");
+    if (selftestOnly("hold")) {
+        freeWatchStop();
+        if (!reload && g_freeLoadSeen) freeLoadSave(freeSeenBits(0, GetTickCount64()));
+        return logLine("selftest: hold: in the world, no checks (for the console and the pipe)");
+    }
     // T1: every run starts the same: noon and sunny weather, whatever the save left
     CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE);
     MISC::SET_WEATHER_TYPE(joaat("sunny"), TRUE, TRUE, TRUE, 0.0f, TRUE, FALSE);
@@ -5215,6 +5224,29 @@ void freeWatchStop() {
     g_freeStop = true;
     if (g_freeThread.joinable()) g_freeThread.join();
 }
+// A game started on "hold" is the one tools/live.py runs parts in. It watches the load too and leaves what it saw in a file, for a
+// playerfree run in the same game: the first line says which game, by its process id and start time.
+std::wstring freeLoadPath() { return besideMe(L"vh-playerfree-load.txt"); }
+std::string freeThisGame() {
+    FILETIME start{}, end, kernel, user;
+    GetProcessTimes(GetCurrentProcess(), &start, &end, &kernel, &user);
+    char b[64];
+    snprintf(b, sizeof(b), "%lu %08lX%08lX", GetCurrentProcessId(), start.dwHighDateTime, start.dwLowDateTime);
+    return b;
+}
+void freeLoadSave(uint32_t bits) {
+    if (FILE* f = _wfopen(freeLoadPath().c_str(), L"wb")) {
+        fprintf(f, "%s\n%u\n", freeThisGame().c_str(), bits);
+        fclose(f);
+    }
+}
+bool freeLoadRead(uint32_t* bits) {  // false: no file, or another game's
+    bool ok = false;
+    const std::string text = readFileText(freeLoadPath(), &ok), game = freeThisGame() + "\n";
+    if (!ok || text.rfind(game, 0) != 0) return false;
+    *bits = strtoul(text.c_str() + game.size(), nullptr, 10);
+    return true;
+}
 // Every bit the thread saw from FROM to TO, the state it started in included.
 uint32_t freeSeenBits(ULONGLONG from, ULONGLONG to) {
     std::lock_guard<std::mutex> lock(g_freeLock);
@@ -5379,10 +5411,11 @@ void selftestPlayerFree() {
         if (!g_freeSeen.empty()) began = g_freeSeen.front().at;
     }
     // The load: only when the game was started for this run, and the scripts ran early enough to see it
-    if (!g_live && !g_freeLoadSeen) setup("the scripts first ran after the load, so the loading screen and the fades were not tested");
-    else if (g_live) setup("loaded into a running world, so the loading screen and the fades were not tested");
+    uint32_t load = 0;
+    if (g_live && !freeLoadRead(&load)) setup("loaded into a running world, and this game's start left no reading of its load, so the loading screen and the fades were not tested");
+    else if (!g_live && !g_freeLoadSeen) setup("the scripts first ran after the load, so the loading screen and the fades were not tested");
     else {
-        const uint32_t load = freeSeenBits(began, GetTickCount64());
+        if (!g_live) load = freeSeenBits(began, GetTickCount64());
         check("B83: the game's load reads as loading, faded out or fading", load & (VH_STATE_LOADING | VH_STATE_FADED_OUT | VH_STATE_FADING), freeNames(load).c_str());
     }
 
@@ -7182,17 +7215,22 @@ float elbowAngle() {
     const float n = sqrtf((ux * ux + uy * uy + uz * uz) * (vx * vx + vy * vy + vz * vz));
     return n > 0 ? acosf(std::clamp((ux * vx + uy * vy + uz * vz) / n, -1.f, 1.f)) * 57.29578f : -1.f;
 }
-// Eight pairs: given back then turned (Z degrees), three frames apart each; the middle difference, and the readings.
+// At least 3 frames and 100 ms, until a changed bone can be read back: at a high frame rate 3 frames are too few.
+void poseShown() {
+    const ULONGLONG from = GetTickCount64();
+    for (int f = 0; f < 3 || GetTickCount64() < from + 100; f++) WAIT(0);
+}
+// Eight pairs: given back then turned (Z degrees), a poseShown apart each; the middle difference, and the readings.
 float turnPairs(float z, std::string* said) {
     Ped p = me();
     std::vector<float> diffs;
     char b[64];
     for (int i = 0; i < 8; i++) {
         pedBoneRotationClear(p, kForearm);
-        for (int f = 0; f < 3; f++) WAIT(0);
+        poseShown();
         const float back = elbowAngle();
         pedBoneRotationSet(p, kForearm, 0.f, 0.f, z);
-        for (int f = 0; f < 3; f++) WAIT(0);
+        poseShown();
         const float turned = elbowAngle();
         diffs.push_back(fabsf(turned - back));
         snprintf(b, sizeof(b), "%s%.0f>%.0f", i ? " " : "", back, turned);
@@ -7961,7 +7999,7 @@ void selftestBoneXform() {
 
 // ---- part "boneperf": N22, what bones that stay turned cost. The perf log's line for 10 s with no bone set, then for 10 s with four bones of
 // the player held turned: ViceHook's VirtualQuery calls a frame may not grow by one. Before N22 each bone took at least two a frame,
-// so four took eight. Five reads of fresh memory must show in the line between the two, or the counter counts nothing here.
+// so four took eight. Since B91 a ped's skeleton is looked up once a frame, whatever the number of bones. Five reads of fresh memory must show in the line between the two, or the counter counts nothing here.
 // Takes about 45 s. Nothing else may run in the game's mods folder that turns bones.
 struct PerfLine { double calls = -1, most = -1; long frames = 0, with = 0; std::string text; };
 static PerfLine nextPerfLine() {  // the next whole "perf: game thread" line, up to 25 s away
@@ -8044,7 +8082,7 @@ struct Keep {
     std::string tiles, labels;  // the keys as they were, empty: not in the file
     std::string stock;          // the game's own text of the pause list's Settings row
 };
-void setup(const std::string& why) { logLine(("SETUP limits: " + why).c_str()); }
+void setup(const std::string& why) { logLine(("selftest SETUP: limits: " + why).c_str()); }
 std::wstring markerPath() { return besideMe(L"ViceHookTest.limits"); }
 std::string keyText(const wchar_t* section, const wchar_t* name) {
     wchar_t w[64] = L"";
@@ -8143,9 +8181,6 @@ VhBonePose entry(int tag, int flags) {  // a transform that changes nothing, unl
     return b;
 }
 int setAll(Ped ped, std::vector<VhBonePose>& list) { return pedBonesSet(ped, list.data(), static_cast<int>(list.size()), sizeof(VhBonePose)); }
-void frames(int n) {
-    for (int i = 0; i < n; i++) WAIT(0);
-}
 // ViceHook's own line on the pose pass, the second one with COUNT bones set: the first can hold passes from before.
 std::string passLine(int count) {
     char mark[80], want[80];
@@ -8190,7 +8225,7 @@ void bones() {
     float angle0 = 0, long0 = 0;
     for (int i = 0; i < 8; i++) {
         pedBoneRotationClear(p, 0), pedBoneTransformClear(p, 0);
-        frames(3);
+        poseShown();
         angle0 = elbowAngle(), long0 = dist3(boneAt(kUpperArm), boneAt(kForearm));
         LARGE_INTEGER t;
         QueryPerformanceCounter(&t);
@@ -8198,7 +8233,7 @@ void bones() {
         ms = msSince(t);
         for (size_t k = 0; k < list.size(); k++) counts = counts && list[k].result == (k == 1 ? 0 : 1);
         counts = counts && got == 20;
-        frames(3);
+        poseShown();
         turned.push_back(fabsf(elbowAngle() - angle0));
         longer.push_back(long0 > 0 ? dist3(boneAt(kUpperArm), boneAt(kForearm)) / long0 : 0.f);
     }
@@ -8212,7 +8247,7 @@ void bones() {
     off.erase(off.begin() + 1);
     for (VhBonePose& b : off) b.flags = VH_BONE_CLEAR;
     const int cleared = setAll(p, off);
-    frames(3);
+    poseShown();
     const float angle1 = elbowAngle(), long1 = dist3(boneAt(kUpperArm), boneAt(kForearm));
     snprintf(d, sizeof(d), "%d cleared; elbow angle %.0f before and %.0f after, shoulder to elbow %.3f m and %.3f m", cleared, angle0, angle1, long0, long1);
     check("B91: VH_BONE_CLEAR in a list gives the bones back", cleared == 20 && fabsf(angle1 - angle0) < 15.f && fabsf(long1 - long0) < 0.2f * long0, d);
@@ -13370,8 +13405,8 @@ void selftestNear() {
             check(name("control: a radius of 40 has D and E").c_str(), atD >= 0 && atE >= 0, d);
             Entity b = e[1];
             ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&b));
-            for (int i = 0; i < 180 && ENTITY::DOES_ENTITY_EXIST(e[1]); i++) WAIT(0);
-            if (ENTITY::DOES_ENTITY_EXIST(e[1])) setup("B is still there 180 frames after DELETE_ENTITY, so the list without it wasn't tested");
+            for (const ULONGLONG until = GetTickCount64() + 5000; ENTITY::DOES_ENTITY_EXIST(e[1]) && GetTickCount64() < until;) WAIT(0);
+            if (ENTITY::DOES_ENTITY_EXIST(e[1])) setup("B is still there 5 s after DELETE_ENTITY, so the list without it wasn't tested");
             else {
                 const int after = worldGetNear(kind, &p, 20, list, cap), m = std::min(after, cap);
                 const int a = place(list, m, e[0]), gone = place(list, m, e[1]), c = place(list, m, e[2]);
@@ -13501,7 +13536,9 @@ void rayUpDown() {
     check("B86: control, a ray into the sky misses", up == 0, d);
 }
 void rayScreen() {
-    // The camera has to be the same for 10 frames. The idle camera moves all the time, so this can time out.
+    // The camera has to be the same for 10 frames. The idle camera moves all the time, so a pad press ends it first.
+    stInfo("B86: LB, to end the idle camera", pipeAsk("raycast-lb", "pad LB 100").c_str());
+    pump(1500);
     Vector3 at{}, turn{};
     int still = 0;
     for (const ULONGLONG end = GetTickCount64() + 20000; still < 10 && GetTickCount64() < end; WAIT(0)) {

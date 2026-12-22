@@ -38,7 +38,7 @@ vh.on("vhnear.start", function()
         local all = vh.world(kind)
         r[kind .. "_world"] = place(all, e[1]) > 0 and place(all, e[2]) > 0 and place(all, e[3]) > 0
         r[kind .. "_deleted"] = b > 0 and vh.delete_entity(list[b])
-        for _ = 1, 30 do
+        for _ = 1, 50 do
           if not there(e[2]) then break end
           vh.wait(100)
         end

@@ -148,7 +148,7 @@ A word in the file runs only part of it:
 - `frame`: drawing in the game's own frame (`ViceHook.ini` `[overlay]` `in_frame` on or off)
 - `lock`: a native that faults while it holds the natives' lock
 - `playerfree`: `gameState` in the load, free play, the phone, the pause menu and the map (needs the run script)
-- `raycast`: `raycast` and `worldToScreen` with a car 6 m ahead, the ground, the sky and the camera
+- `raycast`: `raycast` and `worldToScreen` with a car 6 m ahead, the ground, the sky and the camera (needs the run script)
 - `near`: `worldGetNear`, `vh.nearby` and `vh.world` with peds, cars and objects at known places
 - `weaponlist`: the weapon list and a text's height, from C++ and Lua. It gives a weapon, so it needs a copied save
 - `drill`: a build ViceHook doesn't know (see [NEW-BUILD.md](NEW-BUILD.md))
@@ -159,7 +159,8 @@ counts so far go to the new copy of the plugin and the done line counts the whol
 - `others KEY`: another project's plugin on the VISE or ScriptHook VI host, opened with KEY
 - `pipe`: `GET_ENTITY_COORDS` sent through the control pipe with the console closed (needs the run script)
 - `crash`: `vh-crash.asi` crashes the game, for its crash report
-- `hold`: no checks, only in the world, for the console and the pipe
+- `hold`: no checks, only in the world, for the console and the pipe. At a game start it leaves what `gameState` said in the load in
+  `vh-playerfree-load.txt` beside the plugin, so `playerfree` can check the load when it is run later in the same game
 - `pausesave`, `pausesave2`: the pause menu's Save refused and let through (B92), only on a copied save, through
   `tests/pausesave.py`
 - `boneperf`: what four bones held turned cost, from the perf log's own lines (45 s, on foot, no other mod that turns bones)
