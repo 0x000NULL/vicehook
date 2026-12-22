@@ -467,8 +467,8 @@ game runs, with no rebuild and no restart. The game reads a store texture's piec
 texture in. ViceHook hooks those reads and hands the game the plugin's bytes in place of the file's.
 
 ```cpp
-// the banshee's tail lights, magenta: KEY is the texture's 64-bit name, the PNG its own width and height
-int id = textureReplace("data/ttdb/vehicles/ttdb_vehicles.ttpf", 0x758e5f199a59e7bfull, "C:\\mods\\lights.png");
+// a texture of the banshee's tail lights, magenta: the key is its 64-bit name, the PNG has its size (1024 x 1024)
+int id = textureReplace("data/ttdb/vehicles/ttdb_vehicles.ttpf", 0x70fdc96dc6b44b63ull, "C:\\mods\\lights.png");
 // later
 textureSwapRemove(id);
 ```

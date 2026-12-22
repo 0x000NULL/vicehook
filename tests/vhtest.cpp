@@ -4273,12 +4273,13 @@ void selftestPools() {
 }
 
 // ---- parts "texswap" and "texswapback": W27, a store texture from a PNG while the game runs. texswap goes 5 km away
-// for 60 s so the banshee's textures leave memory, replaces its tail-light texture (758e5f199a59e7bf, 512 x 256) with a
-// magenta PNG, comes back and makes a banshee: the game reads the swap's pieces (textureSwapReads) and the picture
-// texswap-on shows magenta lights. It leaves the swap in place and writes its id to texswap.id. texswapback runs after
-// the run script reloads the plugins: the swap went with the reload, and after 60 s away the next banshee's lights are
-// the game's own again (picture texswap-back). The pictures are read by hand.
-constexpr uint64_t kTailLights = 0x758e5f199a59e7bfull;
+// for 60 s so the banshee's textures leave memory, replaces a plain texture its tail lights use (70fdc96dc6b44b63,
+// 1024 x 1024) with a magenta PNG, comes back and makes a banshee: the game reads the swap's pieces (textureSwapReads)
+// and the picture texswap-on shows purple edges on the lights. (758e5f199a59e7bf, swapped here before, is an airbag
+// sticker.) It leaves the swap in place and writes its id to texswap.id. texswapback runs after the run script reloads
+// the plugins: the swap went with the reload, and after 60 s away the next banshee's lights are the game's own again
+// (picture texswap-back).
+constexpr uint64_t kTailLights = 0x70fdc96dc6b44b63ull;
 const Vector3 kRoad = vec(-2328.3f, -5819.5f, 2.7f), kFar = vec(-5.4f, -938.1f, 193.5f);
 bool writePngSolid(const std::wstring& path, int w, int h, uint8_t r, uint8_t g, uint8_t b) {  // stored deflate
     std::vector<uint8_t> raw;
@@ -4337,8 +4338,10 @@ bool texswapBanshee(Vehicle* v) {
     VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(*v, FALSE, 0, FALSE);
     return true;
 }
-// Its tail lights from 2 m behind the bumper, with a camera of our own
+// Its tail lights from 2 m behind the bumper, with a camera of our own. White paint: the game picks each car's colour,
+// and a purple one would look like the swap to the picture's check.
 void texswapLights(Vehicle v, const char* picture) {
+    for (int slot : {1, 2}) vehiclePaintNearest(v, slot, 0xFFFFFF, nullptr, nullptr, nullptr);
     const int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(v, vec(0, -4.3f, 0.7f)), vec(0, 0, 0), 50.f, TRUE, 2);
     CAM::POINT_CAM_AT_COORD(cam, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(v, vec(0, 0, 0.2f)));
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
@@ -4372,7 +4375,7 @@ int texswapOn(const char* picture, Vehicle* carOut, bool onlySetup) {
     if (strstr(info, "vicerpf: not found")) return setupMiss("W27: textureReplace needs vicerpf.exe", "none found: name it in ViceHook.ini [vicerpf] exe="), 0;
     check("W27: textureReplace and textureSwapReads are known", getHookFeature("textureReplace") != 0 && getHookFeature("textureSwapReads") != 0, "");
     const std::wstring png = besideMe(L"texswap-magenta.png");
-    check("W27: a magenta PNG of the texture's size (512 x 256)", writePngSolid(png, 512, 256, 255, 0, 255), "");
+    check("W27: a magenta PNG of the texture's size (1024 x 1024)", writePngSolid(png, 1024, 1024, 255, 0, 255), "");
     TASK::TASK_LEAVE_ANY_VEHICLE(me(), 0, 16);
     WAIT(1500);
     ENTITY::SET_ENTITY_COORDS(me(), kFar, FALSE, FALSE, FALSE, FALSE, 0.f);
