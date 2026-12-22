@@ -409,7 +409,7 @@ reading the home screen". With this line those give nothing back. Plugins' own p
 runner's data folder, for a runner ViceHook doesn't know. See [Copies of your saves](#copies-of-your-saves). (Since next.)
 
 `[input] pad_holds=0` gives the game your whole pad, whatever plugins ask. Since next, a plugin can keep some buttons or
-sticks from the game while it uses them itself (`blockGamePad`). `ViceHook.log` says which plugin keeps what, and so
+sticks from the game while it uses them itself (`holdGamePad`). `ViceHook.log` says which plugin keeps what, and so
 does `pad HOLDS` in the console. START always reaches the game.
 
 ViceHook reads the file at startup. A plugin can move a key while the game is running with `setHookKey`. The new key

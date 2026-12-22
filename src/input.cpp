@@ -62,7 +62,7 @@ bool blocked(uint32_t what) {
 bool inputBlocked(uint32_t what) { return blocked(what); }
 namespace {
 
-// blockGamePad (B77): chosen buttons, triggers and sticks kept from the game. Each owner asks again every frame, so
+// holdGamePad (B77): chosen buttons, triggers and sticks kept from the game. Each owner asks again every frame, so
 // one that is unloaded, faults or stops asking has let go by the next. The pad hooks run on the layer's threads and
 // read only the atomics here, never the lock.
 constexpr uint32_t kHoldButtons = 0xF3FF & ~XINPUT_GAMEPAD_START;
@@ -331,7 +331,7 @@ constexpr ULONGLONG kSdlReuseMs = 5000;    // not read for this long: the slot c
 struct SdlSeen {
     std::atomic<void*> pad;
     std::atomic<uint32_t> buttons;  // bit b: SDL button b down
-    std::atomic<uint32_t> kept;     // blockGamePad's bits held back until let go, as g_padKept
+    std::atomic<uint32_t> kept;     // holdGamePad's bits held back until let go, as g_padKept
     std::atomic<int16_t> axes[kSdlAxes];
     std::atomic<ULONGLONG> at;  // GetTickCount64 of the layer's last read
 };
@@ -995,7 +995,7 @@ VH_API void blockGameKey(int vk) {
     if (vk > 0 && vk < 256) g_keyBlockNext[vk >> 6].fetch_or(1ull << (vk & 63));
 }
 
-VH_API BOOL blockGamePad(HMODULE module, const char* owner, uint32_t mask) {
+VH_API BOOL holdGamePad(HMODULE module, const char* owner, uint32_t mask) {
     if (mask & ~(kHoldAll | XINPUT_GAMEPAD_START)) return FALSE;  // a bit this ViceHook doesn't know
     const bool unnamed = !owner || !*owner;
     const auto find = [&] {

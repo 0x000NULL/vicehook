@@ -95,7 +95,7 @@ VH_API void blockGameKey(int vk);
 #define VH_PADMASK_RT 0x20000
 #define VH_PADMASK_LEFT_STICK 0x40000
 #define VH_PADMASK_RIGHT_STICK 0x80000
-VH_API BOOL blockGamePad(HMODULE module, const char* owner, uint32_t mask);
+VH_API BOOL holdGamePad(HMODULE module, const char* owner, uint32_t mask);
 // The text a press of key VK (a virtual-key code, as a KeyboardHandler gets it) types with the Shift, Ctrl and Alt keys
 // held now, AltGr included: what ViceHook's console inserts. Since next it uses the keyboard layout of the game's
 // window, before that the calling thread's. UTF-8 into OUT, cut to CAP bytes at a whole character; returns the whole

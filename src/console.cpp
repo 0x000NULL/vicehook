@@ -680,7 +680,7 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
             *ok = true;
             return "pad: slot 0 reads as a connected pad from now on";
         }
-        if (t.size() == 2) {  // what plugins keep from the game (blockGamePad), and the player's way out of it
+        if (t.size() == 2) {  // what plugins keep from the game (holdGamePad), and the player's way out of it
             const std::string w = upper(t[1]);
             if (w == "FREE" || w == "KEEP") padHoldsFree(w == "FREE");
             if (w == "HOLDS" || w == "FREE" || w == "KEEP") {

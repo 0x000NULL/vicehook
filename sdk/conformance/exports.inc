@@ -13,7 +13,7 @@ inline const ExportLine kExports[] = {
     {"keyboardHandlerUnregister", "0.1.0"},
     {"blockGameInput", "0.2.0"},
     {"blockGameKey", "0.9.0"},
-    {"blockGamePad", "next"},
+    {"holdGamePad", "next"},
     {"keyToText", "0.10.0"},
     {"getPadState", "0.6.0"},
     {"getPadKind", "0.12.0"},

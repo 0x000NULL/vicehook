@@ -1,4 +1,4 @@
-- **A plugin can keep chosen gamepad buttons, triggers and sticks from the game.** `blockGamePad(module, owner, mask)`
+- **A plugin can keep chosen gamepad buttons, triggers and sticks from the game.** `holdGamePad(module, owner, mask)`
   holds them for one frame, so call it every frame. The rest of the pad still reaches the game, and `getPadState` sees
   all of it. A plugin that unloads, faults or stops asking lets go by the next frame. A button that is still down then
   stays held back until it is let go. START can't be held, so the pause menu always opens. On the control pipe,
