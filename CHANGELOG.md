@@ -272,6 +272,8 @@
 - **Push and Fly go where the camera points.** Gun mode Push and Fly for vehicles read the camera's radians as degrees, so both went almost straight north whichever way you looked.
 - **A ped from the Spawner faces you.** ViceMenu added 180 to a heading that is in radians, so the ped faced some other way.
 
+- **A mod whose game files are a new size now installs.** `install.bat` stopped vicerpf at its first note or warning. vicerpf prints one when a changed file is a different size from the game's, or when two mods change the same file. The mod's game files weren't installed, and `-RemoveMod` didn't know the mod. A mod whose game files couldn't be unpacked, on a full disk for example, wasn't recorded either. If that happened to you, install the mod again with this version.
+
 - **The cookbook shows how to keep a value on a ped.** Recipe 62 sets, reads and removes one on the ped's blackboard with the game's own
   natives. The same natives passed in a game run of the test plugin.
 
