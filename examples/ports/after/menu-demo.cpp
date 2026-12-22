@@ -48,7 +48,7 @@ static HMODULE g_module;
 static void scriptMain() {
     addPages(g_module);  // pages go with a reload, so they are made here and not in DllMain
     for (;;) {
-        if (g_speed != 100) MISC::SET_TIME_SCALE(g_speed / 100.0f);  // the game resets its speed each frame
+        if (g_speed != 100) MISC::SET_TIME_SCALE(g_speed / 100.0f);
         if (g_badge) {
             drawRect(0.02f, 0.03f, 0.2f, 0.04f, 0x0E121EE0);
             drawText("Menu demo", 0.03f, 0.035f, 0.025f, 0x00F5FFFF, 0);
