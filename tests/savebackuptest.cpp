@@ -387,6 +387,15 @@ static void copying() {
         pc.none("the copy reads back wrong");
     }
     {
+        Pc pc("saves over 128 MB");
+        const fs::path big = pc.saves / kPlayer / L"v1\\2";
+        put(big, "");
+        fs::resize_file(big, 129ull << 20);
+        pc.none("the saves are over 128 MB");
+        fs::remove(big);
+        check(pc.run() == Result::Made, "no copy once they are smaller");
+    }
+    {
         Pc pc("long paths");
         const std::wstring deep = kPlayer + L"\\v1\\" + std::wstring(120, L'a') + L"\\" + std::wstring(120, L'b');
         put(pc.saves / deep, "deep");
@@ -463,6 +472,27 @@ static void pruning() {
         check(back.size() == 10 && back.count(L"20261221-090000") && !back.count(L"20261222-100002"),
               "with the clock set back the new copy went, not the oldest");
         check(before.size() == picture(pc.saves).size(), "the save folder changed");
+    }
+
+    {
+        Pc pc("the newest copy is ahead of the clock");
+        const std::string ahead = "the newest copy 20270101-090000 is ahead of this PC's clock, 20261222-10000";
+        const auto lines = [&] {
+            size_t n = 0;
+            for (const auto& l : pc.log) n += l.find("is ahead of") != std::string::npos;
+            return n;
+        };
+        const auto clock = pc.opt.now;
+        pc.opt.now = [] { return SYSTEMTIME{2027, 1, 0, 1, 9, 0, 0, 0}; };
+        check(pc.run() == Result::Made && lines() == 0, "a line without an older copy");
+        check(pc.run() == Result::Same && lines() == 0, "a line for the same second");
+        pc.opt.now = clock;
+        check(pc.run() == Result::Same && lines() == 1 && hasIn(pc.log, ahead), "one line when nothing is new");
+        check(pc.next() && lines() == 1 && hasIn(pc.log, ahead), "one line with a new copy");
+        fs::remove(pc.own() / L"20270101-090000\\saves" / kAuto / L"v7\\0");
+        check(pc.next() && lines() == 1 && hasIn(pc.log, ahead), "one line when the newest copy lost a file");
+        fs::remove_all(pc.own() / L"20270101-090000");
+        check(pc.next() && lines() == 0, "a line once the clock is past every copy");
     }
 
     // Each of these spoils one old copy in its own way. It has to stay, with all that is in it.

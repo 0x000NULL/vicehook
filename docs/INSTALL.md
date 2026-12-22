@@ -449,7 +449,7 @@ folder=D:\my runner\data
 ```
 
 ViceHook makes no copy when the save folder has a link in it, when a save is only online (OneDrive does that), when the
-saves are over 512 MB, or when the disk has less free space than three times their size. If the game closes during the
+saves are over 128 MB, or when the disk has less free space than three times their size. If the game closes during the
 copy, a folder that ends in `.partial` stays behind. It is not a whole copy, and you can delete it.
 
 ### Put a copy back

@@ -2,7 +2,7 @@
 //
 // Two rules hold everywhere in this file:
 //  - Nothing in the save folder is written, renamed, deleted or linked. Its files are opened for reading with every kind
-//    of sharing, read into memory and closed, so the runner can replace or delete a save while we read it.
+//    of sharing, read into memory and closed, so the runner can replace a version while we read it.
 //  - A backup folder is deleted only by dropBackup, after its checks, one listed file at a time.
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -29,7 +29,7 @@ namespace {
 
 constexpr size_t kKeep = 10;
 constexpr int kTries = 3;                           // reads of one save that keeps changing
-constexpr uint64_t kMaxBytes = 512ull << 20;        // the whole set is held in memory; saves are a few MB each
+constexpr uint64_t kMaxBytes = 128ull << 20;        // the whole set is held in memory; saves are a few MB each
 constexpr size_t kMaxFiles = 20000;
 constexpr int kMaxDepth = 10;
 constexpr const char* kMarker = "ViceHook save backup";
@@ -180,7 +180,8 @@ DWORD listFolder(const std::wstring& dir, std::vector<Item>& out) {
     return e == ERROR_NO_MORE_FILES ? 0 : e;
 }
 
-// A whole file, opened with every kind of sharing and closed before this returns. Gives Windows' error, or 0.
+// A whole file, opened with every kind of sharing and closed before this returns, so the runner can replace a version
+// meanwhile. Only a rename of the save's own folder fails while a file in it is open. Gives Windows' error, or 0.
 DWORD readFile(const std::wstring& path, uint64_t most, std::string& out,
                const std::function<void(const std::wstring&)>& whileOpen = {}) {
     out.clear();
@@ -447,7 +448,7 @@ void readSave(const std::wstring& root, const std::wstring& rel, const Options& 
                 s.path = path;
                 const DWORD e = readFile(root + L"\\" + path, kMaxBytes - std::min(kMaxBytes, total + bytes), s.data,
                                          opt.whileOpen);
-                if (e == ERROR_FILE_TOO_LARGE) throw Stop("the saves are over 512 MB");
+                if (e == ERROR_FILE_TOO_LARGE) throw Stop("the saves are over 128 MB");
                 if (e) throw Changed("can't read " + utf8(path) + because(e));
                 if (s.data.size() != item.size) throw Changed("it changed while it was read: " + utf8(path));
                 bytes += s.data.size();
@@ -733,11 +734,10 @@ public:
     void done() { keep = true; }
 };
 
-// The newest backup when it is whole: its record is ours and every file in it is there with its size.
-std::wstring newestWhole(const std::wstring& own, const std::wstring& source, Record& record) {
+// Finds the newest backup with a record of ours. True when it is whole: every file in it is there with its size.
+bool newestWhole(const std::wstring& own, const std::wstring& source, std::wstring& newest, Record& record) {
     std::vector<Item> items;
-    if (listFolder(own, items)) return {};
-    std::wstring newest;
+    if (listFolder(own, items)) return false;
     for (const Item& i : items) {
         Record r;
         if (!isStamp(i.name) || !i.folder() || i.reparse || i.name <= newest) continue;
@@ -748,9 +748,9 @@ std::wstring newestWhole(const std::wstring& own, const std::wstring& source, Re
         WIN32_FILE_ATTRIBUTE_DATA a{};
         if (!GetFileAttributesExW(longPath(own + L"\\" + newest + L"\\" + path).c_str(), GetFileExInfoStandard, &a) ||
             ((static_cast<uint64_t>(a.nFileSizeHigh) << 32) | a.nFileSizeLow) != f.first)
-            return {};
+            return false;
     }
-    return newest;
+    return !newest.empty();
 }
 
 std::wstring stampOf(const SYSTEMTIME& t) {
@@ -804,8 +804,18 @@ Result backUpOrStop(const std::wstring& saves, const Options& opt) {
         if (!hold.back()) throw Stop("not a real folder, or in use: " + utf8(dir));
     }
 
+    SYSTEMTIME now{};
+    if (opt.now) now = opt.now();
+    else GetLocalTime(&now);
+    const std::wstring name = stampOf(now);
+
     Record before;
-    if (const std::wstring newest = newestWhole(own, saves, before); !newest.empty() && before.files == record.files) {
+    std::wstring newest;
+    const bool whole = newestWhole(own, saves, newest, before);
+    if (newest > name)  // the clock was ahead once, or was set back. Names sort by time, so the new copy sorts below it
+        opt.log("the newest copy " + utf8(newest) + " is ahead of this PC's clock, " + utf8(name) +
+                ", and counts as the newest until then");
+    if (whole && before.files == record.files) {
         opt.log("complete, nothing new since " + utf8(newest) + ": " + what + " in " + took() + ", from " + utf8(saves));
         return Result::Same;
     }
@@ -816,10 +826,6 @@ Result backUpOrStop(const std::wstring& saves, const Options& opt) {
     if (room.QuadPart / 3 < bytes)
         throw Stop("not enough free space for " + std::to_string(bytes) + " bytes, it wants three times that");
 
-    SYSTEMTIME now{};
-    if (opt.now) now = opt.now();
-    else GetLocalTime(&now);
-    const std::wstring name = stampOf(now);
     if (!isMissing(own + L"\\" + name)) throw Stop("a copy from this second is there already");
     Partial partial(own + L"\\" + name + L".partial", opt);
     if (!partial.make()) throw Stop("another copy from this second is being made");
