@@ -26,7 +26,9 @@
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
-// doesn't wait for 20 s and the game runs on (B50), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
+// doesn't wait for 20 s and the game runs on (B50), "tickcall" the tick beside another mod's hook on PLAYER_PED_ID's
+// first bytes, and the ticks and frames a second (B82; also with ViceHook.ini [debug] tick_call_drill=1, and with
+// tick_entry=1 for the rates of the old hook), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <psapi.h>
@@ -48,6 +50,7 @@
 #include <thread>
 #include <vector>
 
+#include "../src/callpatch.h"
 #include "../sdk/inc/natives.h"
 #include "../menu/weaponlist.h"
 
@@ -1331,6 +1334,7 @@ void selftestPhoneApp();
 void selftestPhoneReminders();
 void selftestB48Off();
 void selftestTickFallback();
+void selftestTickCall();
 void selftestStall();
 void selftestUpdatesReal();
 void selftestScriptCounts();
@@ -2143,7 +2147,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -5131,6 +5135,179 @@ void selftestTickFallback() {
     const int f1 = MISC::GET_FRAME_COUNT();
     snprintf(d, sizeof(d), "GET_FRAME_COUNT %d -> %d over a 1 s WAIT", f0, f1);
     check("B53: a plugin's script runs and waits on the fallback tick", f1 > f0, d);
+}
+
+// ---- part "tickcall": B82, the tick comes from the lock call inside PLAYER_PED_ID and the function's first bytes stay
+// the game's. A counting jump of the test's own goes on those bytes, as another mod's hook would, and comes off again:
+// the tick has to go on through both. Three boots: with no line (the jump goes in after ViceHook), with ViceHook.ini
+// [debug] tick_call_drill=1 (ViceHook starts with the jump already there), and with tick_entry=1 (the hook on the first
+// bytes: only the rates, to set beside the other two). GET_GAME_TIMER can keep the ticks going when the lock call is
+// dead, so each step also reads ViceHook's own counts of where they came from. If the tick stops, the part stops with
+// it: the last "B82: now" line names the step. Whole runs give 6 PASS lines, 6 and 2.
+struct TickRate { int ticks = 0, frames = 0, quiet = 0, quietJump = 0; ULONGLONG ms = 0, gap = 0; int64_t jump = 0; };
+// SECONDS of WAIT(0): the ticks and frames in it, the longest time between two ticks, and the seconds in which no frame
+// passed, or COUNTER (the jump's, may be null) didn't rise.
+TickRate tickRate(int seconds, volatile int64_t* counter) {
+    TickRate r;
+    WAIT(0);
+    const ULONGLONG t0 = GetTickCount64();
+    const int f0 = MISC::GET_FRAME_COUNT();
+    const int64_t j0 = counter ? *counter : 0;
+    ULONGLONG last = t0;
+    for (int s = 1; s <= seconds; s++) {
+        const int fs = MISC::GET_FRAME_COUNT();
+        const int64_t js = counter ? *counter : 0;
+        while (GetTickCount64() < t0 + 1000ull * s) {
+            WAIT(0);
+            r.ticks++;
+            const ULONGLONG now = GetTickCount64();
+            r.gap = (std::max)(r.gap, now - last), last = now;
+        }
+        if (MISC::GET_FRAME_COUNT() == fs) r.quiet++;
+        if (counter && *counter == js) r.quietJump++;
+    }
+    r.frames = MISC::GET_FRAME_COUNT() - f0, r.ms = last - t0;
+    if (counter) r.jump = *counter - j0;
+    return r;
+}
+// ViceHook's own count of where the ticks came from: the "script ticks" lines (setPerfLog) that came into the log after
+// character FROM, without the first one, whose 10 s began before the step did.
+struct TickWays {
+    int windows = 0;
+    long long frames = 0, lock = 0, bytes = 0, timer = 0, seen = 0;
+    double perFrame() const { return frames ? static_cast<double>(lock + bytes + timer) / frames : 0.0; }
+    double seenPerFrame() const { return frames ? static_cast<double>(seen) / frames : 0.0; }
+};
+TickWays tickWays(size_t from) {
+    TickWays w;
+    const std::string log = logSinceLoad(true);
+    int n = 0;
+    for (size_t at = from; at < log.size() && (at = log.find("script ticks: ", at)) != std::string::npos; at++) {
+        const std::string line = log.substr(at, log.find_first_of("\r\n", at) - at);
+        const size_t in = line.find("; in ");
+        long long v[5];
+        if (in == std::string::npos || sscanf(line.c_str() + in, "; in %lld frames %lld from the lock call, %lld from the first bytes, %lld from GET_GAME_TIMER; PLAYER_PED_ID came by in %lld",
+                                              &v[0], &v[1], &v[2], &v[3], &v[4]) != 5 || !n++) continue;
+        w.windows++, w.frames += v[0], w.lock += v[1], w.bytes += v[2], w.timer += v[3], w.seen += v[4];
+    }
+    return w;
+}
+std::string waysText(const TickWays& w) {
+    char d[260];
+    snprintf(d, sizeof(d), "ViceHook counted %lld frames: %lld ticks from the lock call, %lld from the first bytes, %lld from GET_GAME_TIMER (%.3f a frame); PLAYER_PED_ID came by in %lld (%.3f)",
+             w.frames, w.lock, w.bytes, w.timer, w.perFrame(), w.seen, w.seenPerFrame());
+    return d;
+}
+// The lock call does its work: it came by in 9 frames of 10, the plugins got a tick in as many, none came from the
+// first bytes. GET_GAME_TIMER may have got to a frame first (after a slow start ViceHook lets both), so the ticks from
+// the lock call may be few, but the call itself has to come by.
+bool lockWorks(const TickWays& w) { return w.seenPerFrame() >= 0.9 && w.perFrame() >= 0.9 && w.bytes == 0; }
+// FN's first N bytes in the game's own file (mapped for the read only). False: the file couldn't be read.
+bool gameFileBytes(const uint8_t* fn, uint8_t* out, size_t n) {
+    size_t size = 0;
+    const auto* base = static_cast<const uint8_t*>(getGameImage(&size));
+    wchar_t path[MAX_PATH];
+    if (!base || fn < base || fn + n > base + size || !GetModuleFileNameW(reinterpret_cast<HMODULE>(const_cast<uint8_t*>(base)), path, MAX_PATH))
+        return false;
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    HANDLE m = CreateFileMappingW(f, nullptr, PAGE_READONLY | SEC_IMAGE_NO_EXECUTE, 0, 0, nullptr);
+    CloseHandle(f);
+    const void* v = m ? MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0) : nullptr;
+    if (m) CloseHandle(m);
+    if (!v) return false;
+    MEMORY_BASIC_INFORMATION mb{};
+    const uint8_t* at = static_cast<const uint8_t*>(v) + (fn - base);
+    const bool ok = VirtualQuery(at, &mb, sizeof(mb)) && mb.AllocationBase == v && mb.State == MEM_COMMIT;
+    if (ok) memcpy(out, at, n);
+    UnmapViewOfFile(v);
+    return ok;
+}
+void selftestTickCall() {
+    char d[800];
+    struct Perf {
+        Perf() { setPerfLog(TRUE); }
+        ~Perf() { setPerfLog(FALSE); }
+    } perf;  // ViceHook writes its "script ticks" line every 10 s
+    size_t mark = 0;
+    auto step = [&](int seconds, volatile int64_t* counter) { return mark = logSinceLoad(true).size(), tickRate(seconds, counter); };
+    auto noWays = [] { logLine("selftest SETUP: B82: no whole \"script ticks\" line came into ViceHook.log during the step"); };
+    const std::wstring ini = besideMe(L"ViceHook.ini");
+    const bool entry = GetPrivateProfileIntW(L"debug", L"tick_entry", 0, ini.c_str()) != 0;
+    const bool before = GetPrivateProfileIntW(L"debug", L"tick_call_drill", 0, ini.c_str()) != 0;
+    const std::string log = logSinceLoad(true);
+    const size_t at = log.find("tick on PLAYER_PED_ID at game+0x");
+    unsigned long long off = 0;
+    if (at == std::string::npos || sscanf(log.c_str() + at, "tick on PLAYER_PED_ID at game+0x%llx", &off) != 1)
+        return logLine("selftest SETUP: B82: ViceHook.log has no \"tick on PLAYER_PED_ID\" line, so the function's place isn't known");
+    const std::string line = log.substr(at, log.find_first_of("\r\n", at) - at);
+    const bool call = line.find("the lock call inside it") != std::string::npos;
+    if (entry && before) return logLine("selftest SETUP: B82: tick_entry=1 and tick_call_drill=1 are both in ViceHook.ini: one at a time");
+    if (before && log.find("a counting jump is on PLAYER_PED_ID's first bytes") == std::string::npos)
+        return logLine("selftest SETUP: B82: ViceHook could not put the drill's jump in before its own start");
+    auto* fn = reinterpret_cast<uint8_t*>(getGameBase()) + off;
+    check(entry ? "B82: [debug] tick_entry=1 puts the tick on the function's first bytes" : "B82: the tick comes from the lock call inside PLAYER_PED_ID",
+          entry ? !call && line.find("tick_entry=1") != std::string::npos : call, line.c_str());
+    const char* mode = entry ? "the hook on the first bytes" : before ? "the lock call, a jump there before ViceHook" : "the lock call";
+    if (!entry && call) {
+        uint8_t file[26];
+        if (!gameFileBytes(fn, file, sizeof(file)))
+            return logLine("selftest SETUP: B82: the game's file couldn't be read, so the first bytes can't be compared");
+        volatile int64_t* counter = countJumpOn(fn);
+        if (before && !counter) return logLine("selftest SETUP: B82: the drill's jump isn't on the first bytes any more");
+        if (!before && counter) setFirst8(fn, file), counter = nullptr;  // left by a run of this part that was cut off
+        const size_t from = before ? 8 : 0;
+        std::string live;
+        for (size_t i = 0; i < sizeof(file); i++) snprintf(d, sizeof(d), "%02X ", fn[i]), live += d;
+        check(before ? "B82: bytes 8 to 25 of the function are the file's" : "B82: bytes 0 to 25 of the function are the file's",
+              memcmp(fn + from, file + from, sizeof(file) - from) == 0, live.c_str());
+        if (!before) {
+            logLine("selftest INFO: B82: now the counting jump goes on the first bytes, after ViceHook");
+            counter = countJumpIn(fn, file);
+            if (!counter) return logLine("selftest SETUP: B82: the test's own jump could not be put on the first bytes");
+        } else {
+            logLine("selftest INFO: B82: now 25 s with the counting jump that was there before ViceHook");
+        }
+        TickRate r = step(25, counter);
+        TickWays w = tickWays(mark);
+        if (!w.windows) return setFirst8(fn, file), noWays();
+        snprintf(d, sizeof(d), "%s: %d ticks, %d frames, the jump counted %lld calls in %llu ms; longest time between ticks %llu ms; seconds with no frame %d, with no call through the jump %d. %s",
+                 before ? "jump before ViceHook" : "jump after ViceHook", r.ticks, r.frames, static_cast<long long>(r.jump), r.ms, r.gap, r.quiet, r.quietJump, waysText(w).c_str());
+        if (r.quiet) logLine("selftest SETUP: B82: the game itself stood still for a second or more with the jump on");
+        else check("B82: with another hook on the first bytes, that hook and the tick both run for 25 s", lockWorks(w) && r.quietJump == 0, d);
+        if (r.quiet) stInfo("B82: with the jump on", d);
+        // A plugin's own call runs a copy of the function: it goes through no hook on the first bytes and starts no tick.
+        const int64_t j0 = *counter;
+        int good = 0;
+        for (int i = 0; i < 5000; i++) good += PLAYER::PLAYER_PED_ID().valid();
+        const int64_t own = *counter - j0;
+        snprintf(d, sizeof(d), "%d of 5000 gave a ped, the jump counted %lld meanwhile (the game's own)", good, static_cast<long long>(own));
+        check("B82: a plugin's own PLAYER_PED_ID calls answer and don't go through that hook", good == 5000 && own < 2500, d);
+        logLine("selftest INFO: B82: now the jump comes off again (the 8 bytes written back)");
+        const bool off8 = setFirst8(fn, file);
+        const int64_t j1 = (WAIT(0), WAIT(0), *counter);
+        r = step(25, nullptr);
+        const int64_t late = *counter - j1;
+        w = tickWays(mark);
+        if (!w.windows) return noWays();
+        snprintf(d, sizeof(d), "written %d, bytes the file's %d; %d ticks, %d frames in %llu ms, longest time between ticks %llu ms; the jump counted %lld more. %s",
+                 off8, memcmp(fn, file, sizeof(file)) == 0, r.ticks, r.frames, r.ms, r.gap, static_cast<long long>(late), waysText(w).c_str());
+        check("B82: with that hook taken off again the tick runs on for 25 s", off8 && !memcmp(fn, file, sizeof(file)) && lockWorks(w) && late == 0, d);
+    }
+    logLine("selftest INFO: B82: now 45 s for the rates");
+    const TickRate r = step(45, nullptr);
+    const TickWays w = tickWays(mark);
+    const double s = r.ms / 1000.0;
+    snprintf(d, sizeof(d), "tick from %s: %.2f ticks a second, %.2f frames a second, %.3f ticks a frame, longest time between ticks %llu ms, over %.1f s",
+             mode, r.ticks / s, r.frames / s, r.frames ? static_cast<double>(r.ticks) / r.frames : 0.0, r.gap, s);
+    stInfo("B82 rates", d);
+    if (!w.windows) return noWays();
+    const std::string ways = waysText(w);
+    if (!entry && w.lock == 0) stInfo("B82: GET_GAME_TIMER got to every frame first, so the lock call shows only in how often it came by", ways.c_str());
+    // Under 0.9 with the old hook the save or the scene is at fault, not the new place.
+    if (entry && w.perFrame() < 0.9) return stInfo("B82: the old hook's rate", ways.c_str()), logLine("selftest SETUP: B82: the old hook itself gives under 0.9 ticks a frame here");
+    check(entry ? "B82: the old hook gives 0.9 ticks a frame or more, none from the lock call" : "B82: the lock call comes by and the tick runs in 9 frames of 10 or more, none from the first bytes",
+          entry ? w.lock == 0 : call && lockWorks(w), ways.c_str());
 }
 
 // ---- part "b48off": issue 90's two switches, on a boot with ViceHook.ini [textures] storage_hook=0 and [phone] read=0.

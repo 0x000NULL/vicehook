@@ -77,8 +77,8 @@ ViceHook doesn't have.
 
 ## 4. A possibly shorter route for ViceHook
 
-ViceHook's plugin scripts always run **inside a real game script's native call** (the tick is a detour
-of `PLAYER_PED_ID`, pinned to one elected script thread). So the "current script program" the task
+ViceHook's plugin scripts always run **inside a real game script's native call** (the tick comes from
+inside `PLAYER_PED_ID`, pinned to one elected script thread). So the "current script program" the task
 constructor looks at is a real, running game program, and that program has its own type table. If that
 program, or any script ViceHook can run under, has a closed `Task<T>` for a creation result, then a
 direct call with its token should build a valid task under the program's own heap. That would leave

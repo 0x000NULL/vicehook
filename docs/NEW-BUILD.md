@@ -30,7 +30,9 @@ Look for this line in `ViceHook.log`:
   module is not the game and waits for the layer to map it.
 
 Whichever rule matched, the native scan that follows is the real check. Without `PLAYER_PED_ID`, `GET_FRAME_COUNT`
-and `GET_ID_OF_THIS_THREAD` ViceHook stays off. If a PC build's PDB is named some other way and its exe is under
+and `GET_ID_OF_THIS_THREAD` ViceHook stays off. The tick comes from the lock call inside `PLAYER_PED_ID`, found by the
+function's exact bytes (src/tickcall.cpp). On a build where they differ, ViceHook hooks the function's first bytes instead, and
+the `tick on PLAYER_PED_ID` line in `ViceHook.log` says why. If a PC build's PDB is named some other way and its exe is under
 64 MB, add its rule here.
 
 ## 2. Anti-cheat
