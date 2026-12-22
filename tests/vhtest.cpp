@@ -5096,10 +5096,15 @@ void selftestPhoneReminders() {
 
 // ---- part "phonecall": B41, the call on the phone. Boot with live.ps1 -NoPresses, on a copied save, stop with -Fresh. The
 // game's saves are held for the whole part and the held ones forgotten, and it is SETUP when they can't be held.
-// phoneCall must answer 0 before the phone opens. Then the part opens Contacts and a contact's page (the first accept, which
-// doesn't dial) and reads whose page it is and whether that contact has a call waiting ("flow phonecalls"). It dials only a
-// contact that has none, right after a second read says the same, and tries up to 5 rows. When none can be shown to have
-// none it doesn't dial, and that is SETUP. phoneCall is read every frame and each change is logged beside the game's own
+// phoneCall must answer 0 before the phone opens. "flow phonecalls" says where Contacts is: state 2 is its front page (All
+// Contacts, then the suggested ones), 3 the full list, open 1 a contact's page over either. An accept can only dial with open
+// 1, so each accept on the way there is pressed right after a read that says open 0, and the state and a picture are logged:
+//   1. accept on the Contacts tile: state 2, open 0
+//   2. accept on All Contacts, the row with focus: state 3, open 0
+//   3. accept on a row of the full list: state 3, open 1 and the contact. Open 0 is a letter's header, so it goes a row down
+//   4. accept on the contact's page: the dial
+// It dials only a contact with no call waiting, right after a second read says the same, and tries up to 10 rows. When none
+// can be shown to have none it doesn't dial, and that is SETUP. phoneCall is read every frame and each change is logged beside the game's own
 // natives. A contact with nothing to say is dialed for about 20 s, then the phone gives up: phoneCall must say dialing, that
 // contact, outgoing, then ended, not answered. If a call object shows up after all, the part backs out at once: SETUP.
 // The pictures go through the pipe as frameshot, since the run script's own picture line presses LB on the pad first.
@@ -5176,12 +5181,15 @@ void selftestPhoneCall() {
                           &p.state, &p.open, &p.contact, &p.registered, &conversation) != 7) p = Page{};
         return p;
     };
+    if (lacks("holdGameSaves")) return setup("this ViceHook.dll has no holdGameSaves, so nothing was dialed");
+    if (holdGameSaves(40000) == 0xFFFFFFFF) held = false;  // the pad's answer can take 30 s
     phoneFocusedApp();  // starts the looking
     phoneScreenOpen();
     pipeAsk("phonecall-pad", "pad CONNECT");
-    if (lacks("holdGameSaves")) return setup("this ViceHook.dll has no holdGameSaves, so nothing was dialed");
-    look();
+    wait(500, nullptr);
     if (!held) return setup("the game's saves can't be held, so nothing was dialed");
+    if (logSinceLoad(true).find("those saves can't be held") != std::string::npos)
+        return setup("one of the two kinds of saves can't be held, so nothing was dialed");
     wait(15000, [&] { return answer >= 0; });
     if (answer == 1) return setup("there was a call before the part began");
     snprintf(d, sizeof(d), "answer %d, state %d, after %llu ms", answer, now.state, GetTickCount64() - t0);
@@ -5211,20 +5219,47 @@ void selftestPhoneCall() {
     const uint32_t app = joaat("contacts");
     for (int k = 0; phoneFocusedApp() != app && k < 40; k++) press(kSnake[k % std::size(kSnake)]);
     if (phoneFocusedApp() != app) return setup("the Contacts tile never had focus");
-    press("INPUT_GAME_MENU_ACCEPT");
-    wait(3000, nullptr);
-
     const auto up = [&] { return now.state != VH_CALL_NONE || now.handle != 0; };
-    uint32_t pick = 0, before = 0;
-    std::string why = "no row was read";
-    for (int row = 0; row < 5 && !pick; row++) {
+    // Reads until Contacts shows STATE with no contact's page open, for 6 s at most. The last read is what it returns.
+    const auto at = [](const Page& p, int state, int open) { return p.pages == 1 && p.state == state && p.open == open && (p.contact != 0) == (open == 1); };
+    auto reach = [&](int state) {
         Page p = readPage();
-        if (p.pages != 1 || p.state != 3 || p.open) { why = "the contact list isn't what is on the screen"; break; }
-        press("INPUT_GAME_MENU_ACCEPT");  // the row with focus: its page, no dialing
+        for (int k = 0; k < 12 && !at(p, state, 0) && !up(); k++) wait(500, nullptr), p = readPage();
+        return p;
+    };
+    auto saw = [&](const Page& p) {
+        char s[120];
+        snprintf(s, sizeof(s), " (pages %d, state %d, open %d, contact %08X), so nothing was dialed", p.pages, p.state, p.open, p.contact);
+        return std::string(s);
+    };
+    if (up()) return setup("a call showed up on the home screen, so the part backed out");
+    press("INPUT_GAME_MENU_ACCEPT");  // the Contacts tile
+    wait(1000, nullptr);
+    Page p = reach(2);
+    picture("phonecall-front", nullptr);
+    if (!at(p, 2, 0)) return setup("Contacts didn't come up on its front page" + saw(p));
+    p = readPage();  // again, the picture took a while
+    if (up() || !at(p, 2, 0)) return setup("the front page changed before All Contacts was opened" + saw(p));
+    press("INPUT_GAME_MENU_ACCEPT");  // All Contacts: no contact's page is open, so this can't dial
+    p = reach(3);
+    picture("phonecall-list", nullptr);
+    if (!at(p, 3, 0)) return setup("All Contacts didn't open the full list" + saw(p));
+
+    uint32_t pick = 0, before = 0;
+    std::string why = "every row tried was a letter's header";
+    for (int row = 0; row < 10 && !pick; row++) {
+        p = readPage();
+        if (up() || !at(p, 3, 0)) { why = "the full list isn't what is on the screen"; break; }
+        press("INPUT_GAME_MENU_ACCEPT");  // the row with focus: no contact's page is open, so this can't dial
         wait(1500, nullptr);
         if (up()) return setup("a call showed up when the contact's page was opened, so the part backed out");
         p = readPage();
-        if (p.pages != 1 || p.state != 3 || p.open != 1 || !p.contact) { why = "the first accept didn't open a contact's page that can be read"; break; }
+        if (at(p, 3, 0)) {
+            stInfo("B41 call", ("row " + std::to_string(row) + " opened nothing: a letter's header").c_str());
+            press("INPUT_GAME_MENU_DOWN");
+            continue;
+        }
+        if (!at(p, 3, 1)) { why = "the accept didn't open a contact's page that can be read"; break; }
         if (p.contact == before) { why = "moving down the list gave the same contact"; break; }
         before = p.contact;
         const bool other = std::find(std::begin(kOthers), std::end(kOthers), p.contact) != std::end(kOthers);
@@ -5234,14 +5269,14 @@ void selftestPhoneCall() {
         stInfo("B41 call", d);
         why = "none of the rows tried could be shown to have no call waiting";
         press("INPUT_GAME_MENU_CANCEL");
-        wait(1000, nullptr);
+        if (p = reach(3); !at(p, 3, 0)) { why = "cancel didn't go back to the full list"; break; }
         press("INPUT_GAME_MENU_DOWN");
     }
     picture("phonecall-page", nullptr);
     if (!pick) return setup(why + ", so nothing was dialed");
-    const Page p = readPage();  // again, right before the dial
+    p = readPage();  // again, right before the dial
     look();
-    if (!held || answer != 0 || up() || p.pages != 1 || p.state != 3 || p.open != 1 || p.contact != pick || p.registered != 0)
+    if (!held || answer != 0 || up() || !at(p, 3, 1) || p.contact != pick || p.registered != 0)
         return setup("the page, its waiting calls, the phone or the held saves changed before the dial, so nothing was dialed");
     press("INPUT_GAME_MENU_ACCEPT");  // the first thing on the contact's page: call
     if (!up() && !wait(4000, up)) {
