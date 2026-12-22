@@ -2579,6 +2579,10 @@ int wmain(int argc, wchar_t** argv) {
                              "is a guard page" + (bad.empty() ? std::string() : ": " + bad)).c_str());
     }
     {
+        const std::string bad = phoneObjectsSelfTest();
+        expect(bad.empty(), ("the phone's id sets are read with a cap, and bad ones are refused" + (bad.empty() ? std::string() : ": " + bad)).c_str());
+    }
+    {
         const std::string bad = callStateSelfTest();
         expect(bad.empty(), ("phoneCall follows made-up calls from start to end and refuses bad pointers" + (bad.empty() ? std::string() : ": " + bad)).c_str());
     }

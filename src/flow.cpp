@@ -29,6 +29,7 @@
 #include <intrin.h>
 
 #include <algorithm>
+#include <cstdarg>
 #include <cstdio>
 #include <atomic>
 #include <cstring>
@@ -1360,11 +1361,15 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
 }
 
 namespace { std::string phoneCacheCommand(const std::string& sub); }  // B41, with the phone's messages below
-namespace { std::string phoneCallsCommand(); }  // B41, with the phone's calls below
+namespace { std::string phoneCallsCommand(); std::vector<std::string> phoneObjects(); }  // B41, with the phone's calls below
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
     std::vector<std::pair<std::string, bool>> out;
     std::string sub = t.size() > 1 ? t[1] : "";
     for (auto& c : sub) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (sub == "phoneobjects" && t.size() == 2) {
+        for (const std::string& line : phoneObjects()) out.push_back({line, line.rfind("the phone's", 0) && line.rfind("the story", 0) && line.rfind("a type", 0)});
+        return out;
+    }
     if (sub == "phonecalls" && t.size() == 2) {
         const std::string line = phoneCallsCommand();
         return out.push_back({line, line.rfind("phonecalls ", 0) == 0}), out;
@@ -2360,6 +2365,228 @@ std::string phoneCallsCommand() {
     return s;
 }
 }  // namespace
+
+// flow phoneobjects: the phone's app list, its home and Contacts objects and their lists, as they are right now (B41). It only
+// reads, all in one call on the script thread, so the scripts change nothing in between (a collection can: the first and the last
+// line have the count), and it checks the type of each object before the
+// object is read. The self-test's "phoneobjects" part takes the lines apart: NAME KEY=VALUE ..., addresses and ids in hex.
+namespace {
+constexpr uint32_t kHomeAppId = 0x0B4A69C4, kContactsAppId = 0xDAAF4950;
+constexpr uint32_t kIdSetType = 19347;  // a shared set of ids: {type, array, count, version, sync object}
+constexpr uint64_t kAnyType = ~0ull;
+
+struct IdList {
+    uint64_t array = 0;
+    uint32_t count = 0, version = 0, length = 0, size = 0;
+    int n = 0;
+    uint32_t ids[64] = {};
+    const char* why = "ok";
+};
+// The ids in the set or list at AT, whose type record has to be REC (kAnyType: not known, 0: never right), CAP of them at most.
+IdList idList(uint64_t at, uint64_t rec, int cap) {
+    IdList l;
+    uint64_t o[3], a[3];
+    auto no = [&](const char* why) { return l.why = why, l; };
+    if (!at) return no("null");
+    if (!heapPtr(at) || !rd(at, o, sizeof(o))) return no("unreadable");
+    if (rec != kAnyType && (!rec || (o[0] & kHeaderMask) != rec)) return no("other-type");
+    l.array = o[1], l.count = static_cast<uint32_t>(o[2]), l.version = static_cast<uint32_t>(o[2] >> 32);
+    if (!l.array) return no("no-array");
+    if (!heapPtr(l.array) || !rd(l.array, a, sizeof(a))) return no("array-unreadable");
+    l.length = static_cast<uint32_t>(a[1]), l.size = static_cast<uint32_t>(a[2]);
+    if (l.count > l.length) return no("count-over-length");
+    if (l.size != 4) return no("not-ids");
+    const int n = static_cast<int>(std::min<uint32_t>(l.count, std::min(cap, 64)));
+    if (n > 0 && !rd(l.array + 0x28, l.ids, 4 * static_cast<size_t>(n))) return no("ids-unreadable");
+    l.n = n;
+    return l;
+}
+
+std::string lineOf(const char* f, ...) {
+    char s[700];
+    va_list a;
+    va_start(a, f);
+    vsnprintf(s, sizeof(s), f, a);
+    va_end(a);
+    return s;
+}
+std::string idLine(const char* name, uint64_t at, uint64_t rec, int cap) {
+    const IdList l = idList(at, rec, cap);
+    std::string s = lineOf("%s at=%llX type=%s read=%s array=%llX count=%u version=%u length=%u size=%u", name, at,
+                           heapPtr(at) ? typeOf(at).c_str() : "", l.why, l.array, l.count, l.version, l.length, l.size);
+    if (rec != kAnyType && !strcmp(l.why, "ok")) s += lineOf(" sync=%llX", q64(at + 0x18));
+    s += " ids=";
+    for (int i = 0; i < l.n; i++) s += lineOf(i ? ",%08X" : "%08X", l.ids[i]);
+    return s;
+}
+
+std::vector<std::string> phoneObjects() {
+    if (!onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty()) return {"the phone's objects can't be read here"};
+    const uint64_t story = storyProgram(), lib = libProgram(scriptThread(), false);
+    if (!story || !lib) return {"the story's scripts aren't loaded"};
+    const uint64_t appsRec = typeRecord(story, 6100), entryRec = typeRecord(story, 5650), homeRec = typeRecord(story, 1161),
+                   contactsRec = typeRecord(story, 1994), callsRec = typeRecord(story, 2388), setRec = typeRecord(lib, kIdSetType),
+                   managerRec = typeRecord(lib, 8424);
+    if (!typeIsRec(appsRec, kStoryProgram, 6100) || !typeIsRec(entryRec, kStoryProgram, 5650) || !typeIsRec(homeRec, kStoryProgram, 1161) ||
+        !typeIsRec(contactsRec, kStoryProgram, 1994) || !typeIsRec(callsRec, kStoryProgram, 2388) || !typeIsRec(setRec, kLib, kIdSetType) ||
+        !typeIsRec(managerRec, kLib, 8424))
+        return {"a type of the phone's isn't where it should be"};
+
+    // A closed app's object, or an old copy of an open one, can still be in the heap: what is found only says where to look, and
+    // the app manager's own list says what is open. The count goes on past the 64 that are kept.
+    struct Found { size_t n = 0; std::vector<uint64_t> at; } apps, homes, contacts;
+    auto keep = [](Found& f, uint64_t obj) { if (f.n++ < 64) f.at.push_back(obj); };
+    scanHeaps([&](uint64_t obj, uint64_t h) {
+        if (h == appsRec) keep(apps, obj);
+        else if (h == homeRec) keep(homes, obj);
+        else if (h == contactsRec) keep(contacts, obj);
+    });
+    auto live = [](const Found& f) { return std::count_if(f.at.begin(), f.at.end(), [](uint64_t obj) { return q64(obj + 0x70) != 0; }); };
+    std::vector<std::string> out{lineOf("scan apps=%zu home=%zu homelive=%d contacts=%zu contactslive=%d collections=%llu", apps.n, homes.n,
+                                        static_cast<int>(live(homes)), contacts.n, static_cast<int>(live(contacts)), callCollections())};
+    auto screens = [&](const char* name, const std::vector<uint64_t>& v) {
+        for (size_t i = 0; i < v.size() && i < 8; i++) {
+            const uint64_t screen = q64(v[i] + 0x70);
+            out.push_back(lineOf("%s at=%llX m8=%u m30=%llX m50=%llX m70=%llX m70type=%s", name, v[i], q8(v[i] + 8), q64(v[i] + 0x30), q64(v[i] + 0x50), screen,
+                                 heapPtr(screen) ? typeOf(screen).c_str() : ""));
+        }
+    };
+    screens("homefound", homes.at), screens("contactsfound", contacts.at);
+
+    // Every app manager's list. One fits when its list has the home app or Contacts made (state 2) and that object names it back.
+    // The one that fits is picked, or the only one there is; with two that fit, or none of several, none is.
+    struct Manager { uint64_t at = 0, home = 0, contact = 0; bool fits = false; };
+    std::vector<Manager> managers;
+    for (size_t k = 0; k < apps.at.size() && k < 4; k++) {
+        Manager m;
+        m.at = apps.at[k];
+        if (!is(m.at, appsRec)) continue;
+        const uint64_t list = q64(m.at + 0x1C0);
+        out.push_back(lineOf("apps at=%llX m48=%llX m1C0=%llX", m.at, q64(m.at + 0x48), list));
+        uint64_t o[3] = {}, a[3] = {};
+        const char* why = !list ? "null" : !heapPtr(list) || !rd(list, o, sizeof(o)) ? "unreadable" : !o[1] ? "no-array" :
+                          !heapPtr(o[1]) || !rd(o[1], a, sizeof(a)) ? "array-unreadable" : static_cast<uint32_t>(o[2]) > static_cast<uint32_t>(a[1]) ? "count-over-length" : "ok";
+        const uint32_t count = static_cast<uint32_t>(o[2]);
+        out.push_back(lineOf("applist in=%llX at=%llX type=%s read=%s array=%llX count=%u version=%u length=%u size=%u", m.at, list,
+                             heapPtr(list) ? typeOf(list).c_str() : "", why, o[1], count, static_cast<uint32_t>(o[2] >> 32), static_cast<uint32_t>(a[1]),
+                             static_cast<uint32_t>(a[2])));
+        for (uint32_t i = 0; !strcmp(why, "ok") && i < count && i < 16; i++) {
+            const uint64_t entry = q64(o[1] + 0x28 + 8ull * i);
+            if (!heapPtr(entry) || !is(entry, entryRec)) {
+                out.push_back(lineOf("app in=%llX i=%u at=%llX type=%s read=%s", m.at, i, entry, heapPtr(entry) ? typeOf(entry).c_str() : "", entry ? "other-type" : "null"));
+                continue;
+            }
+            const uint64_t obj = q64(entry + 0x148);
+            const uint32_t id = q32(entry + 0x154), state = q32(entry + 0x150);
+            const bool isHome = id == kHomeAppId && heapPtr(obj) && is(obj, homeRec), isContacts = id == kContactsAppId && heapPtr(obj) && is(obj, contactsRec);
+            const uint64_t names = isHome ? q64(obj + 0x50) : isContacts ? q64(obj + 0x30) : 0;
+            out.push_back(lineOf("app in=%llX i=%u at=%llX type=%s read=ok id=%08X state=%d object=%llX objecttype=%s names=%llX", m.at, i, entry, typeOf(entry).c_str(), id,
+                                 static_cast<int>(state), obj, heapPtr(obj) ? typeOf(obj).c_str() : "", names));
+            if (isHome) m.home = obj;
+            if (isContacts) m.contact = obj;
+            if (state == 2 && names == m.at && (isContacts || q64(obj + 0x70))) m.fits = true;
+        }
+        managers.push_back(m);
+    }
+    const size_t fits = static_cast<size_t>(std::count_if(managers.begin(), managers.end(), [](const Manager& m) { return m.fits; }));
+    Manager picked;
+    if (apps.n == managers.size())
+        for (const Manager& m : managers)
+            if (fits == 1 ? m.fits : managers.size() == 1) picked = m;
+    out.push_back(lineOf("managers found=%zu fits=%zu picked=%llX", apps.n, fits, picked.at));
+    const uint64_t home = picked.home, contact = picked.contact;
+    uint64_t manager = picked.at ? q64(picked.at + 0x48) : 0, field = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_phoneMx);
+        field = g_phoneField;
+        PhoneList tiles{};  // the tiles of the home app's own screen, without the ones a plugin added
+        const uint64_t screen = home ? q64(home + 0x70) : 0, list = heapPtr(screen) ? q64(screen + 0x30) : 0;
+        if (home) {
+            const bool ok = phoneList(list, tiles);
+            std::string s = lineOf("screenids at=%llX read=%s count=%u ids=", list, ok ? "ok" : "not-tiles", tiles.count);
+            const size_t start = s.size();
+            for (uint32_t i = 0; ok && i < tiles.count && i < kHomeMax; i++) {
+                bool ours = false;
+                for (int k = 0; k < g_phoneAppN; k++) ours |= g_phoneApps[k].id == tiles.ids[i];
+                if (!ours) s += lineOf(s.size() > start ? ",%08X" : "%08X", tiles.ids[i]);
+            }
+            out.push_back(s);
+        }
+    }
+    if (is(home, homeRec)) {
+        const uint64_t calls = q64(home + 0x48), screen = q64(home + 0x70);
+        if (!manager) manager = q64(home + 0x38);
+        out.push_back(lineOf("home at=%llX m8=%u m9=%u mC=%u m38=%llX m48=%llX m50=%llX m70=%llX m70type=%s field=%llX m80=%llX mA8=%llX mB0=%llX mB8=%llX", home,
+                             q8(home + 8), q8(home + 9), q32(home + 0xC), q64(home + 0x38), calls, q64(home + 0x50), screen,
+                             heapPtr(screen) ? typeOf(screen).c_str() : "", field ? field - 0x30 : 0, q64(home + 0x80), q64(home + 0xA8), q64(home + 0xB0), q64(home + 0xB8)));
+        out.push_back(idLine("unavailable", q64(home + 0xA8), setRec, 32));
+        out.push_back(idLine("onhome", q64(home + 0xB0), setRec, 32));
+        if (heapPtr(calls) && is(calls, callsRec)) out.push_back(lineOf("calls at=%llX read=ok m8=%llX m28=%08X m2C=%08X", calls, q64(calls + 8), q32(calls + 0x28), q32(calls + 0x2C)));
+        else out.push_back(lineOf("calls at=%llX read=%s", calls, calls ? "other-type" : "null"));
+    }
+    if (heapPtr(manager) && is(manager, managerRec)) {
+        out.push_back(lineOf("manager at=%llX read=ok", manager));
+        out.push_back(idLine("stock", q64(manager + 0x50), setRec, 32));
+        out.push_back(idLine("two", q64(manager + 0xA0), setRec, 32));
+        out.push_back(idLine("disabled", q64(manager + 0xF0), setRec, 32));
+    } else {
+        out.push_back(lineOf("manager at=%llX read=%s", manager, manager ? "other-type" : "null"));
+    }
+    if (is(contact, contactsRec)) {
+        out.push_back(lineOf("contacts at=%llX mC=%u m30=%llX m70=%llX m78=%llX m80=%llX m88=%llX mA0=%08X mA4=%08X mB0=%08X mB4=%08X", contact,
+                             q32(contact + 0xC), q64(contact + 0x30), q64(contact + 0x70), q64(contact + 0x78), q64(contact + 0x80), q64(contact + 0x88),
+                             q32(contact + 0xA0), q32(contact + 0xA4), q32(contact + 0xB0), q32(contact + 0xB4)));
+        out.push_back(idLine("source", q64(contact + 0x78), kAnyType, 64));
+        out.push_back(idLine("second", q64(contact + 0x80), kAnyType, 64));
+        out.push_back(idLine("rows", q64(contact + 0x88), kAnyType, 64));
+    }
+    out.push_back(lineOf("end collections=%llu", callCollections()));  // the same as in the first line, or the heap was collected meanwhile
+    return out;
+}
+}  // namespace
+
+// selftest: idList on made-up sets in memory. "" when all hold, else what didn't.
+std::string phoneObjectsSelfTest() {
+    std::string bad;
+    auto expect = [&](bool ok, const char* what) { if (!ok) bad += std::string(bad.empty() ? "" : "; ") + what; };
+    uint8_t* mem = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!mem) return "VirtualAlloc failed";
+    const uint64_t base = reinterpret_cast<uint64_t>(mem), set = base + 0x100, array = base + 0x200, rec = 0x11110;
+    auto p64 = [&](uint64_t at, uint64_t v) { memcpy(mem + (at - base), &v, 8); };
+    auto p32 = [&](uint64_t at, uint32_t v) { memcpy(mem + (at - base), &v, 4); };
+    auto why = [&](uint64_t at, uint64_t r, const char* w) { const IdList l = idList(at, r, 32); return !strcmp(l.why, w) && !l.n; };
+    p64(set, rec | 0x4000000000000000ull), p64(set + 8, array), p32(set + 0x10, 2), p32(set + 0x14, 5);  // the high byte is the collector's
+    p32(array + 8, 4), p32(array + 0x10, 4), p32(array + 0x28, 0xE64B7E34), p32(array + 0x2C, 0xAC967F6F);
+    const IdList l = idList(set, rec, 32);
+    expect(!strcmp(l.why, "ok") && l.n == 2 && l.count == 2 && l.version == 5 && l.length == 4 && l.size == 4 && l.ids[0] == 0xE64B7E34 && l.ids[1] == 0xAC967F6F,
+           "a set of two reads");
+    expect(idList(set, kAnyType, 1).n == 1 && idList(set, kAnyType, 1).count == 2, "the cap holds and the count stays");
+    expect(why(0, rec, "null") && why(set + 4, rec, "unreadable") && why(0x10, rec, "unreadable"), "null and bad pointers");
+    expect(why(set, 0x22220, "other-type") && why(set, 0, "other-type"), "another type, or none known, is refused");
+    p32(set + 0x10, 5);
+    expect(why(set, rec, "count-over-length"), "more ids than the array holds");
+    p32(set + 0x10, 0xFFFFFFFF);
+    expect(why(set, rec, "count-over-length"), "a negative count");
+    p32(set + 0x10, 2), p32(array + 0x10, 8);
+    expect(why(set, rec, "not-ids"), "an array of something else");
+    p32(array + 0x10, 4), p32(array + 8, 0x7FFFFFFF), p32(set + 0x10, 0x7FFFFFFF);
+    const IdList big = idList(set, rec, 1000);
+    expect(!strcmp(big.why, "ok") && big.n == 64, "a huge count reads 64 and no more");
+    p32(set + 0x10, 0);
+    expect(why(set, rec, "ok"), "an empty set is fine");
+    p64(set + 8, 0);
+    expect(why(set, rec, "no-array"), "no array");
+    const uint64_t end = base + 0x1000 - 0x28;  // its ids are on the next page
+    p64(set + 8, end), p32(set + 0x10, 2), p32(end + 8, 4), p32(end + 0x10, 4);
+    DWORD old = 0;
+    VirtualProtect(mem + 0x1000, 0x1000, PAGE_NOACCESS, &old);
+    expect(why(set, rec, "ids-unreadable"), "ids on a page that can't be read");
+    p64(set + 8, base + 0x1000);
+    expect(why(set, rec, "array-unreadable"), "an array that can't be read");
+    VirtualFree(mem, 0, MEM_RELEASE);
+    expect(why(set, rec, "unreadable"), "a freed page");
+    return bad;
+}
 
 // selftest: the call watch on a made-up manager, holder and two calls in memory. "" when all hold, else what didn't.
 std::string callStateSelfTest() {
