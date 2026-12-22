@@ -4733,6 +4733,44 @@ end)
         page = false, ah.askClosed();
     }
 
+    std::wstring stepDir = g_root + L"\\steps";
+    CreateDirectoryW(stepDir.c_str(), nullptr);
+    put(L"steps\\cfg\\main.lua", R"(
+vh.settings({
+  {key = "four", label = "Four", default = 10, min = 0, max = 10, step = 4},
+  {key = "tenth", label = "Tenth", default = 0.1, min = 0, max = 0.3, step = 0.1},
+  {key = "plain", label = "Plain", default = 5, min = 0, max = 10},
+  {key = "text", label = "Text", default = 2, min = 0, max = 5, step = "2"},
+}, function(k, v) vh.notify(k .. " in range " .. tostring(v <= (k == "tenth" and 0.3 or 10))) end)
+for _, step in ipairs({0, -1, "x", "0"}) do
+  local ok, why = pcall(vh.settings, {{key = "x", label = "X", default = 1, min = 0, max = 2, step = step}})
+  vh.notify("step " .. step .. " " .. tostring(ok) .. " " .. tostring(why))
+end
+)");
+    {
+        FakeGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(stepDir);
+        lh::Mod* cm = sh.find("cfg");
+        auto shown = [&](int item) {
+            std::string s;
+            if (!cm || cm->pages.empty() || cm->pages[0].items.size() != 4) return s;
+            for (auto& o : cm->pages[0].items[item].options) s += o + " ";
+            return s + "at " + std::to_string(*cm->pages[0].items[item].value);
+        };
+        check("settings: the steps stop at max, and a value between two steps shows the nearest one", shown(0) == "0 4 8 at 2", shown(0));
+        check("settings: steps of a tenth and steps left out still reach max",
+              shown(1) == "0.00 0.10 0.20 0.30 at 1" && shown(2) == "0.00 1.00 2.00 3.00 4.00 5.00 6.00 7.00 8.00 9.00 10.00 at 5",
+              shown(1) + " / " + shown(2));
+        *cm->pages[0].items[1].value = 3;  // the last step of the tenths
+        sh.select(sh.generation(), 0, 0, 1);
+        check("settings: the last step is not over max", sg.noted("tenth in range true"), sg.notes.back());
+        check("settings: a step of 0 or less, or not a number, is an error",
+              sg.noted("step 0 false") && sg.noted("step -1 false") && sg.noted("step x false") && sg.noted("the step is a number over 0"),
+              cm->error);
+        check("settings: a step can be a string that is a number over 0", shown(3) == "0 2 4 at 1" && sg.noted("step 0 false"), shown(3));
+    }
+
     // ---- toward VISE's Luau (L2, work/lua-gap.md): what L2 added
     {
         struct L2Game : FakeGame {

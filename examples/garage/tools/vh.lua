@@ -271,6 +271,10 @@ return function(vh)
         if type(it.min) ~= "number" or type(it.max) ~= "number" or not (it.max > it.min) then
           error("vh.settings " .. it.key .. ": a number needs min and max", 2)
         end
+        local step = tonumber(it.step)
+        if it.step ~= nil and not (step and step > 0) then
+          error("vh.settings " .. it.key .. ": the step is a number over 0", 2)
+        end
       elseif t ~= "boolean" and t ~= "string" then
         error("vh.settings " .. it.key .. ": the default is a boolean, a number, a string or one of options", 2)
       end
@@ -302,12 +306,12 @@ return function(vh)
         elseif type(it.default) == "boolean" then
           page:toggle(it.label, v, function(on) set(key, on) end)
         elseif type(it.default) == "number" then
-          local step = it.step or (it.max - it.min) / 10
+          local step = tonumber(it.step) or (it.max - it.min) / 10
           local steps, at = {}, 1
-          for k = 0, math.floor((it.max - it.min) / step + 0.5) do
-            local n = it.min + k * step
+          for k = 0, math.floor((it.max - it.min) / step + 1e-6) do
+            local n = math.min(it.min + k * step, it.max)
             steps[#steps + 1] = n
-            if math.abs(n - v) < step / 2 then at = #steps end
+            if v > n - step / 2 then at = #steps end  -- the nearest step, the last one for a value past it
           end
           local shown = {}
           for k, n in ipairs(steps) do shown[k] = math.type(n) == "integer" and tostring(n) or string.format("%.2f", n) end
