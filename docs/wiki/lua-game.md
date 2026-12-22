@@ -169,7 +169,7 @@ end)
 | Function | What it does |
 |---|---|
 | `vh.item_count(ped, item) -> count or nil` | Since 0.19.0. How many of an item a ped has, by the item's name or hash. A piece of clothing the player owns counts 1 or more. |
-| `vh.wardrobe(ped) -> list, or nil and why` | Since 0.30.0. The keys of the items in the player's wardrobe, in the game's order. Read it once and use the list. nil for a ped that isn't the player's, or before the game has filled it. |
+| `vh.wardrobe(ped) -> list, or nil and why` | Since 0.30.0. The keys of the items in the player's wardrobe, in the game's order. Items a mod granted are in it too. Read it once and use the list. nil for a ped that isn't the player's, or before the game has filled it. |
 | `vh.item_award(award) -> id or nil` | Since 0.19.0. Gives the player one of the game's awards, by name or hash: its items go to the inventory and its unlocks open. nil when the game refuses, for example because it was given before. **It stays with the save.** |
 | `vh.shop_items(shop) -> list or nil` | Since 0.19.0. What a shop offers, each `{item, category}`. `shop` is its name in the game's shop catalogue (`"catalog_shop_sp"`) or its hash. The gun counter is `0x15812A9B`. |
 | `vh.shop_item_add(shop, item, category) -> bool` | Since 0.19.0. Puts an item in a shop's list. `false` when the shop or the item isn't there. |

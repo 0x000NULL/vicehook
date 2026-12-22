@@ -220,7 +220,7 @@ The home screen:
 
 - The first call of any of these starts the looking. Make it when your mod loads. Until the phone has been opened they give `{}` or nil.
 - `vh.phone.state()` has `open`, `focused_app`, `focused_slot` (its place in `home_apps`), `focused_kind` (`"stock_app"`, `"mod_app"` or `"none"`) and `generation`, a number that changes when the home screen is built again or a red dot comes or goes.
-- A reminder has `source`, `title`, `action`, `kind` (`"text"`, `"social"` or `"news"`), `title_key` and `action_key`.
+- A reminder has `source`, `title`, `action`, `kind` (`"text"`, `"social"` or `"news"`), `title_key` and `action_key`. `source` is the id of the message thread, the social media account or the news item. A message thread's reminder has no `action` or `action_key`. `title`, `action` and `kind` are also nil when ViceHook can't tell them, so check before you use one.
 - After the looking starts, [the event `phone_select`](lua-timers-and-events.md#events) comes each time the player chooses something on the phone.
 
 Messages and contacts:
