@@ -3662,7 +3662,7 @@ vh.on("lua2.features", function()
   r.hold = okh and bits ~= nil
   local oka, auto = pcall(vh.autosave_running)
   r.autosave = oka and auto ~= nil
-  r.weapon = pcall(vh.give_weapon, me, "weapon_pistol")
+  r.weapon = pcall(vh.give_weapon, me, vh.joaat("weapon_pistol"))  -- no such weapon: the player keeps what they have
   local okm, bytes = pcall(vh.mem_read, vh.game_base(), 2)
   r.mem = okm and bytes == "MZ"
   vh.emit("lua2.featured", r)

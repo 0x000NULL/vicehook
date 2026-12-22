@@ -452,6 +452,7 @@ struct Mod : NamedThings {  // the named things are given back when the mod clos
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
     std::vector<int> keyClaims;             // vh.input_claim: released the same way
+    std::vector<uint32_t> unknownWeapons;   // vh.give_weapon: the names it has logged, by hash
     std::vector<int> layers;                // vh.layer_begin: freed the same way
     bool recording = false;                 // between vh.layer_begin and vh.layer_end
     int clips = 0;                          // vh.draw.clip boxes still open: closed when the function returns

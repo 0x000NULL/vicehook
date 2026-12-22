@@ -1731,6 +1731,38 @@ vh.notify("feature errors " .. tostring(pcall(vh.marker_add, {x = 0, y = 0, z = 
               fg.did.empty() ? "" : fg.did[0]);
     }
 
+    // ---- vh.give_weapon says in the log which name gave nothing, once each; a name of the list, a hash and a give that worked say nothing
+    struct NoWeaponGame : FakeGame {
+        bool giveWeapon(Entity, uint32_t key) override { return key == 7 || key == 0x1B06D571; }  // 0x1B06D571: "weapon_pistol"
+    };
+    CreateDirectoryW((g_root + L"\\noweapon").c_str(), nullptr);
+    put(L"noweapon\\n\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local got = {}
+for _, w in ipairs({"weapon_smg", "weapon_smg", "WEAPON_SMG", "weapon_rpg", "WEAPONSPEC_PISTOL_SERVICE_DEFAULT", 0x1234, 7, "weapon_pistol", ("x"):rep(500), ("x"):rep(79) .. "\u{e9}", "two\nlines"}) do
+  got[#got + 1] = tostring(vh.give_weapon(me, w))
+end
+vh.notify("gave " .. table.concat(got, " "))
+for i = 1, 40 do vh.give_weapon(me, "many" .. i) end
+)");
+    {
+        NoWeaponGame ng;
+        ng.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host nh(ng);
+        nh.loadAll(g_root + L"\\noweapon");
+        std::vector<std::string> said;
+        for (auto& l : ng.logs)
+            if (l.find("vh.give_weapon") != std::string::npos) said.push_back(l);
+        const auto has = [&](size_t i, const std::string& s) { return i < said.size() && said[i].find(s) != std::string::npos; };
+        check("give weapon: the answers are the game's", ng.noted("gave false false false false false false true true false false false"), ng.notes.empty() ? "" : ng.notes[0]);
+        check("give weapon: the log names each unknown name once, with the mod, and no known name, hash or weapon that was given",
+              has(0, "Lua n: ") && has(0, "\"weapon_smg\" (0x") && has(1, "\"weapon_rpg\"") && has(2, "\"" + std::string(80, 'x') + "\"") &&
+                  has(5, "\"many1\""), said.empty() ? "nothing" : said[0]);
+        check("give weapon: a long name is not cut inside a character, and a name stays on one line",
+              has(3, "\"" + std::string(79, 'x') + "\"") && has(4, "\"two lines\""), said.size() > 4 ? said[3] + " | " + said[4] : "");
+        check("give weapon: at most 32 names for each mod", said.size() == 32 && has(31, "\"many27\""), std::to_string(said.size()));
+    }
+
     // ---- marker sprite, colour, size and what the game holds (B15's exports): false for an id the game doesn't know
     struct MarkerGame : FakeGame {
         std::vector<std::string> did;
