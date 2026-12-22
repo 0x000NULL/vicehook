@@ -413,15 +413,26 @@ test("pictures: a dictionary, a sprite of the mod's own, swaps by name, and a re
   fails(function() vh.map_sprite_swap(0, "vh", "white") end, "every sprite")
 end)
 
-test("vh.wait(0) in a timer and vh.after(0) in an event handler go on in the next frame", function()
+test("vh.after(0) made at load, vh.wait(0) in a timer and vh.after(0) in an event handler go on in the next frame", function()
   fake.load("mod")
   local vh = fake.mod_vh
   local said = {}
+  vh.on_frame(function() said[#said + 1] = "frame" end)
   vh.after(0, function() said[#said + 1] = "one" vh.wait(0) said[#said + 1] = "two" end)
   fake.frame()
-  eq(table.concat(said, " "), "one", "the first frame")
+  eq(table.concat(said, " "), "frame", "the first frame after the load runs no timer made in it, as in the game")
   fake.frame()
-  eq(table.concat(said, " "), "one two", "the second frame")
+  eq(table.concat(said, " "), "frame one frame", "the second frame")
+  fake.frame()
+  eq(table.concat(said, " "), "frame one frame two frame", "the third frame")
+  fake.reload()
+  vh, said = fake.mod_vh, {}
+  vh.after(0, function() said[#said + 1] = "one" end)
+  fake.frame()
+  eq(#said, 0, "the first frame after a reload")
+  fake.frame()
+  eq(said[1], "one", "the second frame after a reload")
+  said = {"one", "two"}
   vh.on("go", function() vh.after(0, function() said[#said + 1] = "three" end) end)
   fake.event("go", "{}")
   fake.frame()

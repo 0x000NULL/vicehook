@@ -19,7 +19,7 @@ local asked
 fake.natives_by_id[GROUND] = function(at, z) asked = at z:set_f32(0, 35.5) return true end
 fake.collision = false
 fake.press("PAGEUP")
-fake.frame()
+fake.frame(2)
 check("Page Up: held 300 m up and frozen while the ground loads",
   fake.player.pos.x == 100 and fake.player.pos.z == 300 and fake.player.frozen == true)
 fake.frame(30)

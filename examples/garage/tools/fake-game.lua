@@ -2136,6 +2136,7 @@ function fake.restart(noLoad)
   fake.owners, fake.entity_tags = {}, {}
   fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}
   fake.timers, fake.waits, fake.threads, fake.nextTimer, fake.game_time = {}, {}, setmetatable({}, {__mode = "k"}), 0, 0
+  fake.frameTimer = 0  -- the last timer made before the frame before ended: only those run
   fake.eventSubs, fake.eventQueue, fake.emitted, fake.imports, fake.natives_by_id = {}, {}, {}, {}, {}
   fake.markers, fake.phone, fake.weapons, fake.memory, fake.game_base = {}, {}, {}, {}, 0x140000000
   fake.flow, fake.autosave, fake.saves_held = nil, false, nil
@@ -2187,6 +2188,7 @@ function fake.reload()
   fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}
   fake.ask_open, fake.ask_was = false, false
   fake.timers, fake.waits, fake.eventSubs, fake.sounds = {}, {}, {}, {}
+  fake.frameTimer = fake.nextTimer
   fake.load(assert(fake.dir, "no mod loaded"))
 end
 
@@ -2262,7 +2264,6 @@ function fake.event(name, json) fake.eventQueue[#fake.eventQueue + 1] = {name, j
 function fake.frame(n)
   for _ = 1, n or 1 do
     fake.ask_was, fake.ask_open = fake.ask_open, fake.asked ~= nil
-    local last = fake.nextTimer  -- a timer made in this frame waits for the next one
     local evs = fake.eventQueue
     fake.eventQueue = {}
     for _, e in ipairs(evs) do
@@ -2277,7 +2278,7 @@ function fake.frame(n)
     fake.now = fake.now + fake.frame_ms
     fake.draws, fake.blocked = {}, {}
     local due = {}
-    for _, t in ipairs(fake.timers) do if t.due <= fake.now and t.id <= last then due[#due + 1] = t end end
+    for _, t in ipairs(fake.timers) do if t.due <= fake.now and t.id <= fake.frameTimer then due[#due + 1] = t end end
     local ready, waits = {}, {}  -- before the timers start: a vh.wait(0) in one of them is for the next frame
     for _, w in ipairs(fake.waits) do if w.due <= fake.now then ready[#ready + 1] = w else waits[#waits + 1] = w end end
     fake.waits = waits
@@ -2296,6 +2297,7 @@ function fake.frame(n)
     end
     for _, f in ipairs(fake.frameFns) do f() end
     fake.pressed = {}
+    fake.frameTimer = fake.nextTimer  -- last, as in the game: a timer made after this one waits a frame, also one made at load
   end
 end
 function fake.answer(text)

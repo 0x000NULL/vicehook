@@ -30,13 +30,13 @@ fake.restart()
 check("after a restart the page shows the picks", fake.item(P, "Weather").value == 5 and
   fake.item(P, "Hour").value == 14 and fake.item(P, "Stop the clock").on == true)
 check("nothing is set before the game runs", #fake.calls == 0)
-fake.frame()
+fake.frame(2)
 check("then the weather, hour and stopped clock are set again", last("MISC::SET_WEATHER_TYPE")[1] == joaat("am_heavyrain")
   and last("CLOCK::SET_CLOCK_TIME")[1] == 13 and last("CLOCK::PAUSE_CLOCK")[1] == true)
 
 fake.select(P, "Stop the clock")
 fake.restart()
-fake.frame()
+fake.frame(2)
 check("with the clock running only the weather is set", #fake.called("MISC::SET_WEATHER_TYPE") == 1 and
   #fake.called("CLOCK::SET_CLOCK_TIME") == 0)
 
@@ -46,7 +46,7 @@ check("Forget my picks: the clock runs and nothing is kept", last("CLOCK::PAUSE_
 check("and the weather goes back to normal, in about a minute", #fake.called("MISC::CLEAR_WEATHER_TYPE_PERSIST") == 1 and
   fake.last_note():find("in about a minute", 1, true) ~= nil)
 fake.restart()
-fake.frame()
+fake.frame(2)
 check("so the next load sets nothing", #fake.calls == 0)
 
 fake.select(P, "Weather")
@@ -73,7 +73,7 @@ check("only an hour picked: the next load leaves the weather alone", #fake.calle
 
 fake.files["store.json"] = '{"state":{"weather":99,"hour":5,"stopped":false}}'
 fake.restart()
-fake.frame()
+fake.frame(2)
 check("a bad saved weather falls back to Sunny", last("MISC::SET_WEATHER_TYPE")[1] == joaat("sunny"))
 
 print(failed == 0 and ("PASS: " .. passed .. " checks") or ("FAIL: " .. failed .. " of " .. (passed + failed)))

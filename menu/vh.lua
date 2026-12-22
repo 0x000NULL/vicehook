@@ -268,12 +268,16 @@ return function(vh)
       if it.options then
         if type(it.options) ~= "table" or #it.options == 0 then error("vh.settings " .. it.key .. ": options is a list", 2) end
       elseif t == "number" then
-        if type(it.min) ~= "number" or type(it.max) ~= "number" or not (it.max > it.min) then
+        if type(it.min) ~= "number" or type(it.max) ~= "number" or not (it.max > it.min and
+          it.max - it.min > 0 and it.max - it.min < math.huge) then  -- math.maxinteger - math.mininteger is -1
           error("vh.settings " .. it.key .. ": a number needs min and max", 2)
         end
         local step = tonumber(it.step)
-        if it.step ~= nil and not (step and step > 0) then
+        if it.step ~= nil and not (step and step > 0 and step < math.huge) then
           error("vh.settings " .. it.key .. ": the step is a number over 0", 2)
+        end
+        if step and (it.max - it.min) / step > 10000 then  -- each step is a choice on the page
+          error("vh.settings " .. it.key .. ": the step is too small, at most 10000 steps from min to max", 2)
         end
       elseif t ~= "boolean" and t ~= "string" then
         error("vh.settings " .. it.key .. ": the default is a boolean, a number, a string or one of options", 2)

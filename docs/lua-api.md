@@ -425,7 +425,7 @@ if cfg.hud then ... end
 | Default | Item on the page |
 |---|---|
 | a boolean | ON/OFF |
-| a number, with `min`, `max` and `step` (a tenth of the range when left out) | a choice of every step |
+| a number, with `min`, `max` and `step` (over 0, at most 10000 steps; a tenth of the range when left out) | a choice of every step |
 | any value, with `options` | a choice of the options |
 | a string | an item that opens the name page to type it |
 
@@ -440,7 +440,7 @@ first frame after it is due.
 
 | Function | What it does |
 |---|---|
-| `vh.after(ms, fn) -> id` | Runs `fn()` once, `ms` from now. 0 runs it in the next frame. |
+| `vh.after(ms, fn) -> id` | Runs `fn()` once, `ms` from now. 0 runs it in the next frame. One made while the mod loads runs after the first `vh.on_frame`. |
 | `vh.every(ms, fn) -> id` | Runs `fn()` every `ms` (more than 0) until it is cancelled. A frame that comes late runs it once, not once for each time it missed. |
 | `vh.cancel(id) -> bool` | Stops a timer. false when there is no such timer, or it already ran. |
 | `vh.cancel_all() -> n` | Since 0.16.0. Stops every timer of the mod; gives how many. |
@@ -521,7 +521,7 @@ Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store
 
 | Function | What it does |
 |---|---|
-| `vh.store.get(key, default) -> value` | The value kept under `key`, or `default` (nil if left out) when there is none. A table is a copy: `vh.store.set` keeps a change to it. |
+| `vh.store.get(key, default) -> value` | The value kept under `key`, or `default` (nil if left out) when there is none. A table is a copy, so call `vh.store.set` after you change it. If another part of the mod sets the same key, get it again first. |
 | `vh.store.set(key, value)` | Keeps `value` (anything `vh.json.encode` takes) under `key` and writes the file. A copy is kept, so changing the table later doesn't change what is kept. |
 | `vh.store.delete(key)` | Removes the key and writes the file. |
 | `vh.store.keys() -> {keys}` | Since 0.16.0. Every key, sorted. |
@@ -787,6 +787,7 @@ local now = bank.deposit(500)
 
 - A call runs in the other mod's own Lua. Its arguments and results are copied as `vh.json` would copy them: a table
   arrives as a copy, and a function can't be passed (that is an error).
+- A nil argument or result is passed and counted, also at the end: `return nil, "why"` gives the caller both.
 - An error in the other mod's function comes back as an error to the caller, with its message. The other mod stays
   on.
 - Calling a mod that is off, or a name it doesn't export, is an error. `vh.exports.name = nil` takes one back.

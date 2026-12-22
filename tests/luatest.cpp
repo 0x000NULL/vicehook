@@ -4988,6 +4988,17 @@ for _, step in ipairs({0, -1, "x", "0"}) do
   local ok, why = pcall(vh.settings, {{key = "x", label = "X", default = 1, min = 0, max = 2, step = step}})
   vh.notify("step " .. step .. " " .. tostring(ok) .. " " .. tostring(why))
 end
+local function odd(what, min, max, step)
+  local ok, why = pcall(vh.settings, {{key = what, label = "X", default = 1, min = min, max = max, step = step}})
+  vh.notify("odd " .. what .. " " .. tostring(ok) .. " " .. tostring(why))
+end
+odd("huge", 0, 2, math.huge)
+odd("nan", 0, 2, 0 / 0)
+odd("tiny", 0, 2, 1e-3)
+odd("endless", 0, math.huge, 1)
+odd("whole", math.mininteger, math.maxinteger, 1)
+odd("small", 0, 2, 1e-4)
+odd("fine", 0, 10000, 1)
 )");
     {
         FakeGame sg;
@@ -5009,6 +5020,10 @@ end
         check("settings: the last step is not over max", sg.noted("tenth in range true"), sg.notes.back());
         check("settings: a step of 0 or less, or not a number, is an error",
               sg.noted("step 0 false") && sg.noted("step -1 false") && sg.noted("step x false") && sg.noted("the step is a number over 0"),
+              cm->error);
+        check("settings: an endless step, or more than 10000 steps, is an error",
+              sg.noted("odd huge false") && sg.noted("odd nan false") && sg.noted("odd endless false") && sg.noted("odd whole false") &&
+                  sg.noted("odd tiny true") && sg.noted("odd small false") && sg.noted("odd fine true"),
               cm->error);
         check("settings: a step can be a string that is a number over 0", shown(3) == "0 2 4 at 1" && sg.noted("step 0 false"), shown(3));
     }
