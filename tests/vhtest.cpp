@@ -10068,6 +10068,7 @@ const uint64_t kW30PlaceInfo = 0x0BBFCA70F8D303A0ull, kW30PlacePoints = 0xD87F2B
 struct W30Read {
     bool found = false, pointRead = false;  // pointRead: the first point was read, and the list is readable to its end
     uint32_t item = 0, type = 0, flags = 0, count = 0, stride = 0;
+    uint64_t points = 0;  // where the list is, or 0 when it isn't one that can be read
     float at[3] = {};
 };
 W30Read w30Read(uint32_t place) {
@@ -10082,6 +10083,7 @@ W30Read w30Read(uint32_t place) {
     uint8_t last[0x40];
     r.pointRead = memRead(reinterpret_cast<const void*>(s.at + 0x10), r.at, sizeof(r.at)) &&
                   memRead(reinterpret_cast<const void*>(s.at + uint64_t(s.count - 1) * 0x40), last, sizeof(last));
+    if (r.pointRead) r.points = s.at;
     return r;
 }
 bool w30Info(const W30Read& r, const W30Garage& g) { return r.found && r.item == g.item && r.type == 4 && r.flags == 0; }
@@ -10100,6 +10102,63 @@ std::string w30Text(const W30Read& r, const W30Garage& want) {
     snprintf(b, sizeof(b), "; wanted item 0x%08X, type 4, flags 0x0; %u points of 0x40 bytes, first %.1f %.1f %.1f", want.item,
              want.points, want.x, want.y, want.z);
     return w30Text(r) + b;
+}
+// Log only, from here to w30OwnerRow: what a second boot would otherwise be needed for. No check reads any of it.
+std::string w30Raw(uint64_t at, uint32_t size) {  // SIZE bytes as 32 bit words, or why not
+    uint32_t words[0x90 / 4] = {};
+    if (size > sizeof(words) || !memRead(reinterpret_cast<const void*>(at), words, size)) return "not read";
+    std::string s;
+    char b[12];
+    for (uint32_t i = 0; i < size / 4; i++) {
+        snprintf(b, sizeof(b), i ? " %08X" : "%08X", words[i]);
+        s += b;
+    }
+    return s;
+}
+void w30EveryPoint(const W30Read& r, const char* what) {
+    if (!r.points) return stInfo(what, "no list of points to read");
+    std::string s;
+    for (uint32_t i = 0; i < r.count; i++) {
+        float at[3] = {};
+        char b[80];
+        if (memRead(reinterpret_cast<const void*>(r.points + uint64_t(i) * 0x40 + 0x10), at, sizeof(at)))
+            snprintf(b, sizeof(b), "%s%u: %.2f %.2f %.2f", s.empty() ? "" : "; ", i + 1, at[0], at[1], at[2]);
+        else
+            snprintf(b, sizeof(b), "%s%u: not read", s.empty() ? "" : "; ", i + 1);
+        s += b;
+        if (i % 8 == 7 || i + 1 == r.count) stInfo(what, s.c_str()), s.clear();
+    }
+}
+// The property owner table: adding an owner does nothing for an item that has no row here. The table's address, the count's,
+// the 0x40 a row, the item id at +0 and the place id at +0x28 come from the W30 research. WE HAVE NOT CHECKED THEM. McClane
+// Garage's row is logged too: when it doesn't come out with McClane's place, the layout is wrong and the new item's line
+// says nothing.
+void w30OwnerRow(uintptr_t game, const W30Garage& g) {
+    const uint32_t kOwnerTable = 0x7BD5A40, kOwnerCount = 0x7BD5A48, kOwnerSize = 0x40;
+    const std::string what = std::string("W30: the owner table's row for ") + g.name + ", layout from research, not checked";
+    char d[500];
+    uint64_t table = 0;
+    uint32_t count = 0;  // its width isn't known: the low 16 bits are used, as in the place table, and all 32 are logged
+    const bool read = memRead(reinterpret_cast<const void*>(game + kOwnerTable), &table, sizeof(table)) &&
+                      memRead(reinterpret_cast<const void*>(game + kOwnerCount), &count, sizeof(count));
+    const uint32_t rows = count & 0xFFFF;
+    int row = -1, unread = 0;
+    if (read && table && rows <= 1024)
+        for (uint32_t i = 0; i < rows && row < 0; i++) {
+            uint32_t item = 0;
+            if (!memRead(reinterpret_cast<const void*>(table + uint64_t(i) * kOwnerSize), &item, sizeof(item))) unread++;
+            else if (item == g.item) row = static_cast<int>(i);
+        }
+    uint32_t place = 0;
+    std::string raw = "none";
+    if (row >= 0) {
+        const uint64_t at = table + uint64_t(row) * kOwnerSize;
+        memRead(reinterpret_cast<const void*>(at + 0x28), &place, sizeof(place));
+        raw = w30Raw(at, kOwnerSize);
+    }
+    snprintf(d, sizeof(d), "read %d, table 0x%llX, count 0x%08X, rows not read %d; item 0x%08X at row %d (-1: not there), place 0x%08X, wanted 0x%08X; row %s",
+             read, static_cast<unsigned long long>(table), count, unread, g.item, row, place, g.place, raw.c_str());
+    stInfo(what.c_str(), d);
 }
 // The loader's log is this game's own: it was written to after this process started. An earlier run's log proves nothing.
 bool w30LogIsOurs(const std::wstring& path) {
@@ -10140,18 +10199,9 @@ void selftestNewGarage() {
     snprintf(d, sizeof(d), "read %d, loaded flag %u, table 0x%llX, %u places", readable, loaded, static_cast<unsigned long long>(table), places);
     if (!readable || loaded != 1 || !table || !places || places > 1024) return stSetup("W30: the game's place table is loaded", d);
 
-    // 1. The control: the same reads on two stock garages, and on an id nothing has.
-    const W30Read stock = w30Read(kW30McClane.place), other = w30Read(kW30Far.place), nobody = w30Read(kW30Nobody);
-    stInfo("W30: McClane Garage", w30Text(stock).c_str());
-    stInfo("W30: Thompson Court", w30Text(other).c_str());
-    stInfo("W30: an id nothing has", w30Text(nobody).c_str());
-    if (!w30Info(stock, kW30McClane) || !w30Points(stock, kW30McClane) || !w30Info(other, kW30Far) || !w30Points(other, kW30Far) ||
-        nobody.found || nobody.count)
-        return stSetup("W30: the reads give two stock garages as the game files have them, and nothing for an unknown id",
-                       "the reads are wrong here, so they say nothing about the new garage: see the three lines above");
-
-    // 2. The mod is in this game: the loader says it handed the game the rebuilt archive. story000.rpf has the place, its
-    // points and its item. data.rpf has only the name, so that one is for the INFO line.
+    // 1. The mod is in this game: the loader says it handed the game the rebuilt archive, and no line says that archive
+    // didn't open. The loader writes "  -> FILE" before it opens FILE, and "  FILE did not open" after that. story000.rpf
+    // has the place, its points and its item. data.rpf has only the name, so that one is for the INFO line.
     const std::wstring modLogPath = besideMe(L"vicerpf_mods.log");
     bool logOk = false;
     const std::string modLog = readFileText(modLogPath, &logOk);
@@ -10163,9 +10213,17 @@ void selftestNewGarage() {
         }
         return false;
     };
+    auto notOpened = [&](const char* file) {
+        for (size_t at = 0; (at = modLog.find(" did not open", at)) != std::string::npos; at++) {
+            const size_t from = modLog.rfind('\n', at) + 1;  // npos + 1 is 0, the log's first line
+            if (modLog.substr(from, modLog.find('\n', at) - from).find(file) != std::string::npos) return true;
+        }
+        return false;
+    };
+    const bool storyFailed = notOpened("\\pack\\story000\\story000.rpf");
     const bool story = redirected("\\pack\\story000\\story000.rpf"), text = redirected("\\rpf\\data.rpf");
     // Where the new id sits in the game's own table: the game looks a place up by halving, so a row out of order is not found.
-    int row = -1, unread = 0;
+    int row = -1, stockRow = -1, unread = 0;
     bool sorted = true;
     for (uint32_t i = 0, before = 0; i < places; i++) {
         uint32_t id = 0;
@@ -10174,27 +10232,53 @@ void selftestNewGarage() {
             continue;
         }
         if (id == want.place) row = static_cast<int>(i);
+        if (id == kW30McClane.place) stockRow = static_cast<int>(i);
         if (id < before) sorted = false;
         before = id;
     }
     char label[128] = "";
     textLabelGet(want.place, label, sizeof(label));
-    snprintf(d, sizeof(d), "vicerpf_mods.log %s; story000.rpf redirected %d, data.rpf redirected %d; %u places (27 in the game, 28 with the mod), the new id at row %d (-1: not there), rows in order %d, rows not read %d; name '%s'",
-             !logOk ? "not read" : logOurs ? "from this game" : "from an earlier game", story, text, places, row, sorted, unread, label);
+    snprintf(d, sizeof(d), "vicerpf_mods.log %s, %zu bytes read; story000.rpf redirected %d, did not open %d, data.rpf redirected %d; %u places (27 in the game, 28 with the mod), the new id at row %d (-1: not there), rows in order %d, rows not read %d; name '%s'",
+             !logOk ? "not read" : logOurs ? "from this game" : "from an earlier game", modLog.size(), story, storyFailed, text, places, row, sorted, unread, label);
     stInfo("W30: the mod", d);
-    if (!logOurs || !story) return stSetup("W30: the mod loader gave this game the rebuilt story000.rpf", d);
+    if (!logOurs || !story || storyFailed) return stSetup("W30: the mod loader gave this game the rebuilt story000.rpf, and it opened", d);
 
-    // 3. Read 1, read 2 and the item. From here a wrong answer is the game's, so it is a FAIL with what was read.
+    // 2. The control: an id nothing has must give nothing. If it gives something the reads can't be trusted, so it is SETUP.
+    const W30Read nobody = w30Read(kW30Nobody);
+    const bool itemNobody = itemInfoHas(kW30Nobody) != FALSE;
+    snprintf(d, sizeof(d), "%s; in the item table %d", w30Text(nobody).c_str(), itemNobody);
+    stInfo("W30: an id nothing has", d);
+    if (nobody.found || nobody.count || itemNobody) return stSetup("W30: the reads give nothing for an unknown id", d);
+
+    // 3. Log only: the raw records, the owner rows, every point of the new garage, and every other place in the table.
     const W30Read ours = w30Read(want.place);
+    stInfo("W30: the new garage's place record", row < 0 ? "not in the table" : w30Raw(table + uint64_t(row) * kPlaceSize, kPlaceSize).c_str());
+    stInfo("W30: McClane Garage's place record", stockRow < 0 ? "not in the table" : w30Raw(table + uint64_t(stockRow) * kPlaceSize, kPlaceSize).c_str());
+    w30OwnerRow(game, want);
+    w30OwnerRow(game, kW30McClane);
+    w30EveryPoint(ours, "W30: the new garage's points");
+    for (uint32_t i = 0; i < places && i < 64; i++) {
+        uint32_t id = 0;
+        if (!memRead(reinterpret_cast<const void*>(table + uint64_t(i) * kPlaceSize), &id, sizeof(id)) || id == want.place) continue;
+        snprintf(d, sizeof(d), "row %u, place 0x%08X: %s", i, id, w30Text(w30Read(id)).c_str());
+        stInfo("W30: a stock place", d);
+    }
+
+    // 4. The strict checks. They all read the mod's rebuilt archive, the stock garages too, so from here a wrong answer is
+    // the mod's or the game's: a FAIL with what was read. The job counts these lines: 7. Change it there too.
+    auto stockReads = [](const W30Garage& g, const char* what) {
+        const W30Read r = w30Read(g.place);
+        check(what, w30Info(r, g) && w30Points(r, g), w30Text(r, g).c_str());
+    };
+    stockReads(kW30McClane, "W30: McClane Garage reads as the game's own files have it, with the mod in");
+    stockReads(kW30Far, "W30: Thompson Court reads as the game's own files have it, with the mod in");
     check("W30: read 1, the game knows the new garage's place id and gives its item id", w30Info(ours, want), w30Text(ours, want).c_str());
     check("W30: read 2, the new garage has all its points, the first where the mod puts it", w30Points(ours, want), w30Text(ours, want).c_str());
-    const W30Read stock2 = w30Read(kW30McClane.place);
-    check("W30: McClane Garage still reads as its own place", w30Info(stock2, kW30McClane) && w30Points(stock2, kW30McClane),
-          w30Text(stock2, kW30McClane).c_str());
-    const bool item = itemInfoHas(want.item) != FALSE, itemStock = itemInfoHas(kW30McClane.item) != FALSE, itemNobody = itemInfoHas(kW30Nobody) != FALSE;
-    snprintf(d, sizeof(d), "new item 0x%08X %d, McClane's %d, unknown id %d", want.item, item, itemStock, itemNobody);
-    if (!itemStock || itemNobody) return stSetup("W30: the item lookup finds a stock garage's item and no unknown one", d);
-    check("W30: the game's item table has the new garage's item", item, d);
+    stockReads(kW30McClane, "W30: McClane Garage still reads as its own place after the new one");
+    stockReads(kW30Far, "W30: Thompson Court still reads as its own place after the new one");
+    const bool item = itemInfoHas(want.item) != FALSE, itemStock = itemInfoHas(kW30McClane.item) != FALSE;
+    snprintf(d, sizeof(d), "new item 0x%08X %d, McClane's 0x%08X %d", want.item, item, kW30McClane.item, itemStock);
+    check("W30: the game's item table has the new garage's item, and still McClane's", item && itemStock, d);
 }
 }  // namespace
 
