@@ -5438,6 +5438,12 @@ int freeAppState(const uint8_t* app) {  // -1: can't tell
     uint8_t s = 0;
     return app && memRead(app + 0x3A, &s, 1) ? s : -1;
 }
+int freePaused() {  // one of the game's three pause bytes is set: any thread. -1: can't tell
+    const uint8_t* const base = static_cast<const uint8_t*>(getGameBase());
+    uint8_t a = 0, b = 0, c = 0;
+    if (!freeBuild() || !base || !memRead(base + 0xABBE2E0, &a, 1) || !memRead(base + 0xABBE2E1, &b, 1) || !memRead(base + 0x7446278, &c, 1)) return -1;
+    return a || b || c;
+}
 std::string freePauseBytes() {  // the game's three pause bytes and the loading dword, raw: any thread
     const uint8_t* const base = static_cast<const uint8_t*>(getGameBase());
     uint8_t a = 0, b = 0, c = 0;
@@ -5469,12 +5475,30 @@ struct FreeDrive {
     uint32_t mapOn = 0, mapKnown = 0;
     int mapApp = -1;
     std::string mapBytes;
+    int mapBefore = -1, pauseBefore = -1;        // the two apps before START
     std::atomic<uint8_t*> pauseAt{nullptr}, mapAt{nullptr};  // the two apps, found by the script each frame
     std::atomic<bool> finished{false};
 };
 FreeDrive g_freeDrive;
-// B until the scripts run again and the map is closed, every 2 s, at most a minute.
-bool freeShut() { return !freeHeld() && freeAppState(g_freeDrive.mapAt) < 1 && freeAppState(g_freeDrive.pauseAt) < 1; }
+// Neither screen is up: scripts run, the game isn't paused and neither app is open or opening, for half a second. An app need not be
+// at 0: in one run at least one of the two was at neither 0 nor 2 for a minute after the pause menu had closed. 3 counts as opening
+// unless the app was at 3 before START already. From the drive's thread.
+bool freeShut() {
+    const FreeDrive& r = g_freeDrive;
+    auto up = [](int now, int before) { return now == 2 || (now == 3 && before != 3); };
+    for (int i = 0; i < 6; i++) {
+        if (i) Sleep(100);
+        if (freeHeld() || freePaused() == 1 || up(freeAppState(r.mapAt), r.mapBefore) || up(freeAppState(r.pauseAt), r.pauseBefore)) return false;
+    }
+    return true;
+}
+void freeLogApps(const char* when) {
+    char d[200];
+    snprintf(d, sizeof(d), "selftest: playerfree: %s: the map's app %d, the pause menu's app %d (2 is open, -1 can't tell); %s", when, freeAppState(g_freeDrive.mapAt),
+             freeAppState(g_freeDrive.pauseAt), freePauseBytes().c_str());
+    logLine(d);
+}
+// B until both are shut, every 2 s, at most a minute.
 bool freeBack() {
     for (int n = 0; n < 30; n++) {
         if (freeShut()) return true;
@@ -5485,6 +5509,9 @@ bool freeBack() {
 }
 void freeDriveThread() {
     FreeDrive& d = g_freeDrive;
+    for (int i = 0; i < 20 && !(d.mapAt && d.pauseAt); i++) Sleep(100);  // the script finds both in its first frame
+    d.mapBefore = freeAppState(d.mapAt), d.pauseBefore = freeAppState(d.pauseAt);
+    freeLogApps("before START");
     for (int n = 0; n < 3 && !d.held; n++) {  // the first press can come before the game polls the pad
         askFrom("pad START");
         for (int i = 0; i < 40 && !(d.held = freeHeld()); i++) Sleep(100);
@@ -5497,6 +5524,7 @@ void freeDriveThread() {
         d.pauseApp = freeAppState(d.pauseAt), d.pauseBytes = freePauseBytes();
         d.read = freeHeld();  // still up after the picture, so the reading is of the menu
         d.closed = freeBack();
+        freeLogApps(d.closed ? "the pause menu closed" : "the pause menu did not close");
         if (d.closed) {
             Sleep(3000);
             askFrom("pad BACK");
@@ -5511,9 +5539,10 @@ void freeDriveThread() {
             askFrom("pad B");
             Sleep(1500);
             d.mapClosed = freeBack();
+            freeLogApps(d.mapClosed ? "the map closed" : "the map did not close");
         }
     }
-    d.shut = d.held ? freeShut() : freeBack();  // not held, but a screen can be open all the same
+    d.shut = d.held ? d.closed && d.mapClosed : freeBack();  // not held, but a screen can be open all the same
     if (freeHeld()) {  // the script may never run again, so what it would have said is said here
         char s[400];
         snprintf(s, sizeof(s), "the %s did not close in a minute, so nothing after it was tested; with the pause menu up: %s; can be told: %s; %s",
@@ -9090,6 +9119,7 @@ void labels(const std::string& stock) {
 }
 }  // namespace limitspart
 
+int spriteOutdoors();
 void selftestLimits() {
     using namespace limitspart;
     if (lacks("pedBonesSet")) return check("B91: this ViceHook has pedBonesSet", false, "an older ViceHook.dll");
@@ -9107,7 +9137,15 @@ void selftestLimits() {
         if (GetPrivateProfileIntW(L"phone", L"tiles", 1, besideMe(L"ViceHook.ini").c_str()) == 0 || GetPrivateProfileIntW(L"text", L"labels", 1, besideMe(L"ViceHook.ini").c_str()) == 0)
             return setup("[phone] tiles or [text] labels is 0 in ViceHook.ini already; nothing was tested");
         if (GetModuleHandleW(L"ViceMenu.asi") || GetModuleHandleW(L"ViceLua.asi")) return setup("ViceMenu.asi or ViceLua.asi is loaded, and its labels count too; nothing was tested");
-        if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return setup("the player is in a vehicle; nothing was tested");
+        if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) {  // a save can start in one: to the spot outdoors, on foot
+            const int moves = spriteOutdoors();
+            if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE), pump(1000);  // it was near that spot already
+            const BOOL still = PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE);
+            char d[100];
+            snprintf(d, sizeof(d), "%d moves, in a vehicle after it: %d", moves, (int)still);
+            stInfo("B91: the player was in a vehicle", d);
+            if (still) return setup("the player did not get out of the vehicle; nothing was tested");
+        }
         for (const char* call : {"pedBonesSet", "textLabelSet", "phoneAppAdd"})
             if (getHookFeature(call) != 1) return setup(std::string("getHookFeature(\"") + call + "\") isn't 1 on this build; nothing was tested");
         k.stock = labelText(kSettingsLabel);
