@@ -6413,6 +6413,8 @@ pub mod TASK {
     #[inline] pub fn TASK_FORCE_MOTION_STATE(p0: Entity, p1: u32, p2: bool) { unsafe { invoke::<()>(0x0010E854B0FA91E5, &[&p0, &p1, &p2]) } }
     /// inferred-medium
     #[inline] pub fn TASK_GOTO_ENTITY_OFFSET(p0: Entity, p1: Entity, p2: i32, p3: f32, p4: f32, p5: f32, p6: i32) { unsafe { invoke::<()>(0x021421D81C64B00B, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
+    /// inferred-medium
+    #[inline] pub fn TASK_GOTO_ENTITY_OFFSET_XY(p0: Entity, p1: Entity, p2: i32, p3: f32, p4: f32, p5: f32, p6: f32, p7: i32) { unsafe { invoke::<()>(0xD49F6A56CC71810A, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
     /// corroborated
     #[inline] pub fn TASK_GO_STRAIGHT_TO_COORD(p0: Entity, p1: f32, p2: f32, p3: f32, p4: f32, p5: u64, p6: i32, p7: u64, p8: f32, p9: f32, p10: i32) { unsafe { invoke::<()>(0xB0E190742894A84B, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
     /// corroborated
@@ -6887,7 +6889,7 @@ pub mod TASK {
     #[inline] pub fn _0xCEEFB77101293046(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0xCEEFB77101293046, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0xD3F95347D3DD9734(p0: i32) -> bool { unsafe { invoke::<bool>(0xD3F95347D3DD9734, &[&p0]) } }
-    /// unnamed
+    /// old name, now TASK::TASK_GOTO_ENTITY_OFFSET_XY
     #[inline] pub fn _0xD49F6A56CC71810A(p0: Entity, p1: Entity, p2: i32, p3: f32, p4: f32, p5: f32, p6: f32, p7: i32) { unsafe { invoke::<()>(0xD49F6A56CC71810A, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
     /// unnamed
     #[inline] pub fn _0xD55E176AFBCE32A7(p0: Entity) { unsafe { invoke::<()>(0xD55E176AFBCE32A7, &[&p0]) } }
@@ -7130,7 +7132,11 @@ pub mod VEHICLE {
     /// inferred-medium
     #[inline] pub fn GET_VEHICLE_COLOURS(p0: Entity, p1: u64, p2: u64) { unsafe { invoke::<()>(0x9CD285459F2C40F9, &[&p0, &p1, &p2]) } }
     /// inferred-medium
+    #[inline] pub fn GET_VEHICLE_DIRT_LEVEL(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x08DEC77710F86AAA, &[&p0]) } }
+    /// inferred-medium
     #[inline] pub fn GET_VEHICLE_DOORS_LOCKED_FOR_PLAYER(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xBE533EC3A71E2B6E, &[&p0, &p1]) } }
+    /// inferred-medium
+    #[inline] pub fn GET_VEHICLE_DOOR_ANGLE_RATIO(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0x098A5D55219FEBD4, &[&p0, &p1]) } }
     /// corroborated
     #[inline] pub fn GET_VEHICLE_DOOR_LOCK_STATUS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xB0DB962C379802EB, &[&p0]) } }
     /// corroborated
@@ -7499,9 +7505,9 @@ pub mod VEHICLE {
     #[inline] pub fn _0x070E39257F4E0EF0(p0: Entity) -> bool { unsafe { invoke::<bool>(0x070E39257F4E0EF0, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x07B4887FF02E094C(p0: Entity) -> bool { unsafe { invoke::<bool>(0x07B4887FF02E094C, &[&p0]) } }
-    /// unnamed
+    /// old name, now VEHICLE::GET_VEHICLE_DIRT_LEVEL
     #[inline] pub fn _0x08DEC77710F86AAA(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x08DEC77710F86AAA, &[&p0]) } }
-    /// unnamed
+    /// old name, now VEHICLE::GET_VEHICLE_DOOR_ANGLE_RATIO
     #[inline] pub fn _0x098A5D55219FEBD4(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0x098A5D55219FEBD4, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x09BC1070B32D8BD9(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x09BC1070B32D8BD9, &[&p0, &p1]) } }
@@ -8251,6 +8257,8 @@ pub mod WEAPON {
 
 pub mod _UNNAMED {
     use super::*;
+    /// inferred-medium
+    #[inline] pub fn SET_CINEMATIC_CAM_SHAKE_AMPLITUDE(p0: f32) { unsafe { invoke::<()>(0x353680C7EFF988BE, &[&p0]) } }
     /// inferred-medium
     #[inline] pub fn SET_NIGHTVISION(p0: bool) { unsafe { invoke::<()>(0x2F40D851A5AE175E, &[&p0]) } }
     /// verified-descriptive
@@ -9453,7 +9461,7 @@ pub mod _UNNAMED {
     #[inline] pub fn _0x352E720374F7BCBC(p0: i32) -> i32 { unsafe { invoke::<i32>(0x352E720374F7BCBC, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x3531BD2E5850AD1F() -> f32 { unsafe { invoke::<f32>(0x3531BD2E5850AD1F, &[]) } }
-    /// unnamed
+    /// old name, now _UNNAMED::SET_CINEMATIC_CAM_SHAKE_AMPLITUDE
     #[inline] pub fn _0x353680C7EFF988BE(p0: f32) { unsafe { invoke::<()>(0x353680C7EFF988BE, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x35495A6A573B5D01(p0: Entity) -> bool { unsafe { invoke::<bool>(0x35495A6A573B5D01, &[&p0]) } }
