@@ -43,7 +43,7 @@ or `-Menu None` picks for every folder.
   from GitHub and checks the zip against the release's `SHA256SUMS` file. Only `Kerosene.asi` and the `Kerosene`
   folder go into the mods folder. Kerosene's own `ViceHook.dll` and `xinput1_4.dll` never do.
 - If Kerosene can't be downloaded or the check fails, the installer says so and keeps the menu you have. With no menu
-  in the folder, it installs ViceMenu instead.
+  in the folder, it installs ViceMenu instead. With `-NoPrompt`, a ViceMenu you turned off stays off.
 - Lua mods run with Kerosene too, through `ViceLua.asi`, but their pages only show in ViceMenu.
 - A folder that already has `ViceMenu.asi` keeps ViceMenu on a plain update, so you don't lose your Lua mods.
   A folder with `Kerosene.asi` gets the latest Kerosene.

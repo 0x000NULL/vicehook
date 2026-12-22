@@ -45,7 +45,8 @@
 # SHA256SUMS file, and only Kerosene.asi and the Kerosene folder are copied (never its ViceHook.dll or xinput1_4.dll).
 # One menu stays on: Kerosene turns ViceMenu off (ViceMenu.asi.off), ViceMenu turns Kerosene off (Kerosene.asi.off), and
 # -Menu or an answer to the question turns the one you pick back on. With -NoPrompt a Kerosene you turned off stays off.
-# When Kerosene can't be downloaded or checked, the Kerosene here stays; with none, ViceMenu is installed instead.
+# When Kerosene can't be downloaded or checked, the Kerosene here stays; with none, ViceMenu is installed instead (one
+# you turned off stays off, unless you picked a menu).
 #
 # Lua mods: install.bat -Mod <mod.zip>[,<other.zip>] puts each mod (a zip made by a mod's tools\package.ps1:
 # every file under scripts/<id>/) into scripts\<id>\ of every mods folder, and nothing else. Files the mod saved
@@ -1849,6 +1850,7 @@ foreach ($dir in @($targets.Keys)) {
         if ($kOn) { Write-Host "Kerosene was not updated: $noKerosene. The one here stays." }
         elseif ($vOn) { Write-Host "Kerosene was not installed: $noKerosene. ViceMenu stays on."; $menuHere = 'ViceMenu' }
         elseif ($kOff) { Write-Host "Kerosene was not updated: $noKerosene. The one here is used." }
+        elseif ($vOff -and -not $picked) { Write-Host "Kerosene was not installed: $noKerosene. ViceMenu is turned off here, so no menu is on. install.bat -Menu ViceMenu turns it on."; $menuHere = 'ViceMenu' }
         else { Write-Host "Kerosene was not installed: $noKerosene. ViceMenu is installed instead."; $menuHere = 'ViceMenu' }
     }
     # A ViceMenu.asi that stays on goes with the ViceHook.dll beside it, so it is updated with -Menu None too
@@ -1884,7 +1886,8 @@ foreach ($dir in @($targets.Keys)) {
                     elseif ($v -ne 'unknown') { "an unofficial ViceHook $v" }
                     else { 'an unofficial ViceHook (version unknown)' }
             $asi = @(Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Extension -eq '.asi' -and -not $new.Contains($_.Name) } | ForEach-Object Name)
-            $who = @($asi | Where-Object { $owners[$_] } | ForEach-Object { "$($owners[$_])'s" }) -join ' or '
+            $offs = @(Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Name -match '\.asi\.(off|disabled)$' } | ForEach-Object { $_.Name -replace '\.(off|disabled)$' })
+            $who = @(@($asi) + $offs | Where-Object { $owners[$_] } | Select-Object -Unique | ForEach-Object { "$($owners[$_])'s" }) -join ' or '
             if ($who) { $guess = "probably $who" }
             elseif ($asi) { $guess = "probably from the mod with $($asi -join ', ')"; $who = "that mod's" }
             else { $guess = 'left by a mod you removed?'; $who = "a mod's" }
@@ -1910,7 +1913,7 @@ foreach ($dir in @($targets.Keys)) {
         Write-Host '  No menu is on here. install.bat -Menu Kerosene turns Kerosene back on, and -Menu ViceMenu puts ViceMenu on.'
     }
     $vUp = $false  # ViceMenu.asi was off and is turned on now (or would be)
-    if ($files -and $menuHere -eq 'ViceMenu' -and $vOff) {
+    if ($files -and $menuHere -eq 'ViceMenu' -and $vOff -and $picked) {
         if (Toggle-Here $dir 'ViceMenu.asi') { $vUp = $true; if (-not $DryRun) { $did = $true } } else { $failed++ }
         $have['ViceMenu.asi'] = Read-Bytes (@(Get-OnOrOff "$dir\ViceMenu.asi")[0])
     }

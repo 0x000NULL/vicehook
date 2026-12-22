@@ -1453,7 +1453,9 @@ Invoke-Install $r @('-KeroseneUrl', $offline, '-Menu', 'Kerosene')
 Assert-Run 'one menu, no download, ViceMenu on and Kerosene off: one is on' 0 '^Kerosene was not \w+: ' ((Get-MenusOn $r) -in 'ViceMenu', 'Kerosene')
 $r = New-MenuTree 'off' 'none'
 Invoke-Install $r @('-KeroseneUrl', $offline, '-NoPrompt')
-Assert-Run 'one menu, no download, ViceMenu off: turned on' 0 '\. ViceMenu is installed instead\.$' ((Get-MenusOn $r) -eq 'ViceMenu')
+Assert-Run 'one menu, no download, -NoPrompt, ViceMenu off: it stays off, and it says no menu is on' 1 'ViceMenu is turned off here, so no menu is on\. ' ((Get-MenusOn $r) -eq '')
+Invoke-Install $r @('-KeroseneUrl', $offline, '-Menu', 'Kerosene')
+Assert-Run 'one menu, no download, -Menu Kerosene, ViceMenu off: ViceMenu is turned on' 0 '\. ViceMenu is installed instead\.$' ((Get-MenusOn $r) -eq 'ViceMenu')
 $r = New-Tree
 Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
 Invoke-Install $r @('-KeroseneUrl', $offline, '-NoPrompt')
