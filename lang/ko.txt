@@ -105,6 +105,7 @@ Gravity	중력
 Green	초록
 Ground did not load: left above the waypoint	지면이 로드되지 않음: 웨이포인트 위에 두었습니다
 Ground did not load: placed at the waypoint height	지면이 로드되지 않음: 웨이포인트 높이에 배치했습니다
+The ground did not load: back where you were	지면이 로드되지 않음: 원래 있던 곳으로 돌아왔습니다
 Heal and restore vitals	치료하고 상태 회복
 Healed	치료됨
 Heavy fog	짙은 안개

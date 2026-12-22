@@ -355,7 +355,8 @@ skip keeps.
 To the map waypoint, into the nearest vehicle, to the other protagonist, forward / up / down, and no-clip. No-clip
 uses W/S along the camera, Space/Ctrl for up and down, and Shift to go faster. The waypoint teleport waits up to 8 s
 at 150 m above the waypoint, where the game streams the ground in. If the ground doesn't load, it uses the
-waypoint's height.
+waypoint's height. You are then held still until the game says the ground around you has loaded, 30 s at most. If it
+doesn't load in that time, you go back to where you were and are held there up to 10 s more.
 
 Saved positions were added in 0.8.0. You can have as many as you want. Each one has a name you type (letters,
 digits, space, `-` and `_`; Shift for capitals). Or you can save one right away as "Position N". You can go to one
