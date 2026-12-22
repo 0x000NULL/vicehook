@@ -12,6 +12,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -26,7 +27,6 @@ struct Request {
 std::mutex g_lock;
 std::condition_variable g_doneCv;
 std::deque<Request*> g_queue;
-std::wstring g_name;
 std::atomic<bool> g_stop{false};
 
 std::string json(const std::string& s) {
@@ -42,25 +42,26 @@ std::string json(const std::string& s) {
     return o + "\"";
 }
 
-// One client after another; each line it sends waits for the tick to run it.
-DWORD WINAPI serve(void*) {
+// One client after another; each line it sends waits for the tick to run it. The thread owns its pipe's name.
+DWORD WINAPI serve(void* arg) {
+    const std::unique_ptr<std::wstring> name(static_cast<std::wstring*>(arg));
     // Only this Windows user: the pipe's owner (OW), no one else, and never from another PC.
     PSECURITY_DESCRIPTOR sd = nullptr;
     ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;;GA;;;OW)", SDDL_REVISION_1, &sd, nullptr);
     SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
     for (bool said = false; !g_stop;) {
-        HANDLE pipe = CreateNamedPipeW(g_name.c_str(), PIPE_ACCESS_DUPLEX,
+        HANDLE pipe = CreateNamedPipeW(name->c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
                                        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1,
                                        64 * 1024, 64 * 1024, 0, sd ? &sa : nullptr);
         if (pipe == INVALID_HANDLE_VALUE) {
             const DWORD e = GetLastError();
-            vhLog("pipe: %ls could not be made (%lu)%s", g_name.c_str(), e,
+            vhLog("pipe: %ls could not be made (%lu)%s", name->c_str(), e,
                   e == ERROR_PIPE_BUSY || e == ERROR_ACCESS_DENIED
                       ? ": another program has that name, a second game most likely. Give this one its own: [pipe] name = in ViceHook.ini"
                       : "");
             break;
         }
-        if (!said) vhLog("pipe: listening on %ls ([pipe] on = 1 in ViceHook.ini)", g_name.c_str()), said = true;
+        if (!said) vhLog("pipe: listening on %ls ([pipe] on = 1 in ViceHook.ini)", name->c_str()), said = true;
         if (ConnectNamedPipe(pipe, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED) {
             std::string buf;
             char chunk[4096];
@@ -116,16 +117,18 @@ std::wstring pipeNameSetting(const std::wstring& ini) {
         return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9') || c == L'-' || c == L'_' || c == L'.';
     });
     if (!good) {
-        vhLog("ViceHook.ini: [pipe] name = %ls is not a pipe name (1 to 64 letters, digits, - _ .): ViceHook is used", w);
+        char shown[3 * 128];  // UTF-8: %ls stops the line at the first character the C locale doesn't have
+        WideCharToMultiByte(CP_UTF8, 0, w, -1, shown, sizeof(shown), nullptr, nullptr);
+        vhLog("ViceHook.ini: [pipe] name = %s is not a pipe name (1 to 64 letters, digits, - _ .): ViceHook is used", shown);
         name = L"ViceHook";
     }
     return L"\\\\.\\pipe\\" + name;
 }
 
 void pipeStart(const std::wstring& name) {
-    g_name = name;
     g_stop = false;
-    if (HANDLE t = CreateThread(nullptr, 0, serve, nullptr, 0, nullptr)) CloseHandle(t);
+    auto own = std::make_unique<std::wstring>(name);
+    if (HANDLE t = CreateThread(nullptr, 0, serve, own.get(), 0, nullptr)) own.release(), CloseHandle(t);
 }
 
 // Each waiting line runs as a console line; its printed lines go back. Called from the console's script (console.cpp,

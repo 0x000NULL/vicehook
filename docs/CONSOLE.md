@@ -215,6 +215,7 @@ name = ViceHook-2
 That game then listens on `\\.\pipe\ViceHook-2`. A name is 1 to 64 letters, digits, `-`, `_` or `.`; ViceHook.log says so
 when it can't use one, and the name stays `ViceHook`. When both games have the same name, only the first one listens.
 For the tools below, set the environment variable `VICEHOOK_PIPE` to the name, or give `tools/live.py` `--pipe NAME`.
+The VS Code extension uses only the game named `ViceHook`.
 
 From PowerShell:
 

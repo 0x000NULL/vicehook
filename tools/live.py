@@ -431,15 +431,26 @@ def legend_pictures(pid, shots, name, tab=0, pipe=PIPE, shoot=None, walk=False):
 
 
 def game_pid(pipe=PIPE):
-    """The process that answers on the pipe, so the right one of two games. Without one, a running larp or victory."""
-    try:
-        import msvcrt
-        with open(r"\\.\pipe" + "\\" + pipe, "r+b", buffering=0) as f:
-            pid = ctypes.c_ulong()
-            if ctypes.windll.kernel32.GetNamedPipeServerProcessId(ctypes.c_void_p(msvcrt.get_osfhandle(f.fileno())), ctypes.byref(pid)):
-                return pid.value
-    except (ImportError, OSError):
-        pass
+    """The process that answers on the pipe, so the right one of two games. The pipe is away for a moment after each
+    client, so it's tried for 3 s. Without one, a running larp or victory, but only for the standard name: with a name of
+    its own there may be two games, and 0 is better than the other one."""
+    t0 = time.time()
+    while True:
+        try:
+            import msvcrt
+            with open(r"\\.\pipe" + "\\" + pipe, "r+b", buffering=0) as f:
+                pid = ctypes.c_ulong()
+                if ctypes.windll.kernel32.GetNamedPipeServerProcessId(ctypes.c_void_p(msvcrt.get_osfhandle(f.fileno())), ctypes.byref(pid)):
+                    return pid.value
+        except ImportError:
+            break
+        except OSError:
+            pass
+        if time.time() - t0 > 3:
+            break
+        time.sleep(0.02)
+    if pipe.lower() != "vicehook":
+        return 0
     for exe in ("larp.exe", "victory.exe"):
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + exe, "/FO", "CSV", "/NH"], capture_output=True,
                              text=True).stdout
@@ -1297,7 +1308,10 @@ def selftest():
                summary(res, "unread"))
         res = run_part(mods, "x", plugin="MyTest", out=os.path.join(tmp, "r4"), minutes=0.05, pipe=name + "none")
         expect("no game on the pipe says so", res["verdict"] == "RELOAD FAILED", "; ".join(res["asks"]))
-        expect("the game's process is the one that answers on the pipe", game_pid(name) == os.getpid(), "")
+        found = [(pipe_send("where", timeout=5, name=name), game_pid(name))[1] for _ in range(50)]
+        expect("the game's process is the one that answers on the pipe, also right after another client",
+               found == [os.getpid()] * 50, "%d of 50" % found.count(os.getpid()))
+        expect("no process for a pipe name nothing answers on", game_pid(name + "none") == 0, "")
         game.stop = True
         pipe_send("", timeout=1, name=name)  # lets the server's loop see stop
     print("live selftest: %s" % ("PASS" if not fails else "FAIL: " + ", ".join(fails)))

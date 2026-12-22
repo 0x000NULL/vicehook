@@ -1017,7 +1017,8 @@ void twoCopiesTests() {
     const std::wstring lost = L"ViceHook does not load the plugins beside it (Other.asi): move them to " + dir + L"\n";
     for (int tries = 0; tries < 60; tries++) {
         running = text(logs[0]);
-        if (running.find(lost) != npos && text(logs[2]).find(lost) != npos) break;  // each log has its own writer thread
+        if (running.find(lost) != npos && text(logs[2]).find(lost) != npos && text(logs[1]).find(L"stays off: ") != npos)
+            break;  // each log has its own writer thread
         Sleep(50);
     }
     char build[64] = "";
@@ -1139,7 +1140,7 @@ void pipeTests() {
                got.find("\n{\"ok\":true,\"lines\":[\"pad: pressed for 100 ms\"]}") != std::string::npos && took >= 9500 && took < 15000,
            "pipe: a line no script takes (the pause menu) is answered unrun after 10 s, and pad still gets through");
     pipeRun();  // nothing left queued from it
-    // two games on one PC: a second name listens beside the first, each answering its own clients
+    // two games on one PC, each with its own name
     const std::wstring was = g_dir;
     g_dir = scratch(L"vh-pipename");
     CreateDirectoryW(g_dir.c_str(), nullptr);
@@ -1155,11 +1156,28 @@ void pipeTests() {
                named("[pipe]\r\nname = " + std::string(65, 'a') + "\r\n") == standard &&
                named("[pipe]\r\nname = " + std::string(64, 'a') + "\r\n") == L"\\\\.\\pipe\\" + std::wstring(64, L'a'),
            "pipe: a name with a space or a backslash, an empty one, only dots or one over 64 characters is not used");
+    auto logged = [](const std::string& what) {
+        std::vector<std::pair<uint64_t, std::string>> lines;
+        logHistory(0, &lines);
+        return std::any_of(lines.begin(), lines.end(), [&](auto& l) { return l.second.find(what) != std::string::npos; });
+    };
+    std::string wide = "\xFF\xFE";  // UTF-16, the ini kind with every character
+    for (wchar_t c : std::wstring(L"[pipe]\r\nname = game\x2013" L"2\r\n")) wide += static_cast<char>(c & 0xFF), wide += static_cast<char>(c >> 8);
+    expect(named(wide) == standard && logged("[pipe] name = game\xE2\x80\x93" "2 is not a pipe name"),
+           "pipe: a name with a dash that isn't - is refused, and the log's line shows it");
+    // a name another program has, with room for more on it: said in the log, and that program's pipe is not joined
     const std::wstring second = pipeName + L"-2";
-    const HANDLE other = CreateNamedPipeW(second.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE, 1, 4096, 4096, 0, nullptr);
+    const HANDLE other = CreateNamedPipeW(second.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE, 4, 4096, 4096, 0, nullptr);
+    pipeStart(second);
+    const std::string taken = std::string(second.begin(), second.end()) + " could not be made (5): another program has that name";
+    for (int i = 0; i < 100 && !logged(taken); i++) Sleep(20);
     got = pipeAsk(name, "key F7 1\n", 1);
-    expect(other != INVALID_HANDLE_VALUE && got.rfind("{\"ok\":true", 0) == 0, "pipe: answers on its own name while another pipe has a second one");
+    expect(other != INVALID_HANDLE_VALUE && logged(taken) && got.rfind("{\"ok\":true", 0) == 0,
+           "pipe: a name another program has is said in the log, and the first pipe still answers");
     CloseHandle(other);
+    pipeStart(second);  // free now: two pipes, each with its own name
+    expect(pipeAsk(second.c_str(), "key F7 1\n", 1).rfind("{\"ok\":true", 0) == 0 && pipeAsk(name, "key F7 1\n", 1).rfind("{\"ok\":true", 0) == 0,
+           "pipe: two pipes with their own names both answer");
     DeleteFileW(hookIniPath().c_str());
     RemoveDirectoryW(g_dir.c_str());
     g_dir = was;
