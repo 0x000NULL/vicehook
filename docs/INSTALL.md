@@ -102,7 +102,8 @@ each official release by its SHA-256.
   to the mods folder.
 - Since next. If a mods folder it installs to has an older `vicerpf_mods.dll` of ours, the installer replaces it with
   the one in the zip. It copies the old one to `ViceHook-backup` first. It keeps a build it doesn't know and tells you.
-  It doesn't add one to a folder that has none. If the game is open, close it and run `install.bat` again.
+  It doesn't add one to a folder that has none. If an earlier run stopped halfway and left only
+  `vicerpf_mods.dll.new`, it puts the zip's one in place. If the game is open, close it and run `install.bat` again.
 - A folder is left alone when its `ViceHook.dll` isn't ViceHook at all. That's another mod with the same file name.
 - A folder is also left alone when Leonida Undead's `ZombieMode.asi` is next to another project's `ViceHook.dll`.
   ZombieMode needs that one, and ViceMenu can't run on it.
