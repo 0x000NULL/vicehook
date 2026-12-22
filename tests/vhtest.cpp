@@ -12253,8 +12253,9 @@ void selftestLuaRadio() {
 // ---- part "padhold": B77, blockGamePad: the right stick, LB, RS, LB with RS, and the right trigger, each pushed through
 // the control pipe three times: A with nothing held, B while this plugin holds it from the game every frame, C with
 // nothing held again. A and C have to move the game and B must not, while getPadState shows the press in B. A press that
-// could not test it says SETUP and not FAIL: no answer on the pipe, the layer never read it, the pad was in use before it,
-// or the game did not move in A or C. Each gets one more try. A hold that is still on before C is a FAIL.
+// could not test it says SETUP and not FAIL: no answer on the pipe within a second, the layer never read it, the pad was in
+// use before it, the game did not move in A or C, or B's car does not drive with nothing held either. Each gets one more
+// try. B that moves the game twice, or once with nothing else wrong, is a FAIL. So is a hold that is still on before C.
 namespace padhold {
 uint32_t g_hold;  // what is held each frame now
 struct Step {
@@ -12275,6 +12276,8 @@ struct Press {
     std::function<std::string()> before;   // sets the press up, and gives what is missing for it
     std::function<float(int)> measure;     // each frame with the milliseconds since the press: what the game did
     std::function<void()> after;
+    // after a B that stood still: the same press again with nothing held, and why B proves nothing (empty: it does)
+    std::function<std::string(const std::string&)> prove;
 };
 void tick() {
     if (g_hold) blockGamePad(g_module, "vhtest", g_hold);
@@ -12346,9 +12349,11 @@ Step press(const Press& p, const std::string& name, uint32_t held) {
     idle(500);
     s.clash = touched(p.mask);
     const long long from = logSize();
+    const ULONGLONG asked = GetTickCount64();
     const std::string r = pipeAsk(name.c_str(), p.line, tick);
     s.answered = r.find("pad: pressed for") != std::string::npos;
     const ULONGLONG t0 = GetTickCount64();
+    const int took = static_cast<int>(t0 - asked);
     // the answer comes some 100 ms after the press starts, so the last 400 ms are left out
     while (s.answered && GetTickCount64() - t0 < static_cast<ULONGLONG>(p.ms - 400)) {
         s.seen |= down(p.mask);
@@ -12360,22 +12365,25 @@ Step press(const Press& p, const std::string& name, uint32_t held) {
     s.reads = readsAfter(from);
     if (s.clash) s.miss = "the pad was in use before the press";
     else if (!s.answered) s.miss = "no answer from the pipe that it pressed";
+    else if (took > 1000) s.miss = "the answer came late, so the press may have been over";
     else if (s.reads < 0) s.miss = "the log has no read count for the press";
     else if (!s.reads) s.miss = "the layer never read the press";
     else if (!held && s.got <= p.moves) s.miss = "the press did not move the game with nothing held";
     char d[600];
-    snprintf(d, sizeof(d), "\"%s\" with mask %05X held: the game %.2f %s, getPadState saw it %d, the layer read it %d times, answer %s%s%s",
-             p.line, held, s.got, p.unit, s.seen, s.reads, r.substr(0, 120).c_str(), s.miss.empty() ? "" : "; ", s.miss.c_str());
+    snprintf(d, sizeof(d), "\"%s\" with mask %05X held: the game %.2f %s, getPadState saw it %d, the layer read it %d times, answer after %d ms %s%s%s",
+             p.line, held, s.got, p.unit, s.seen, s.reads, took, r.substr(0, 120).c_str(), s.miss.empty() ? "" : "; ", s.miss.c_str());
     stInfo(name.c_str(), d);
     idle(700);
+    if (held && p.prove && s.miss.empty() && s.got < p.still) s.miss = p.prove(name + "-same");
     if (p.after) p.after();
     return s;
 }
-// The three presses of P and their check: true when it passed. A press that could not test it is tried once more, but
-// never one in B that moved the game: that is the leak this looks for.
+// The three presses of P and their check: true when it passed. A press that could not test it is tried once more. In B the
+// game moving is the leak this looks for: with no miss it is a FAIL at once, and twice is a FAIL whatever was missing.
 bool triple(const char* what, const Press& p) {
     Step s[3];
     std::string holds;
+    int leaks = 0;  // the presses in B that moved the game
     for (int i = 0; i < 3; i++) {
         const std::string name = std::string(p.tag) + "-" + "abc"[i];
         if (i == 2) {
@@ -12383,17 +12391,23 @@ bool triple(const char* what, const Press& p) {
             stInfo((name + ": holds before it").c_str(), holds.c_str());
         }
         s[i] = press(p, name, i == 1 ? p.mask : 0);
-        if (!s[i].miss.empty() && (i != 1 || s[i].got < p.still)) s[i] = press(p, name + "2", i == 1 ? p.mask : 0);
+        leaks += i == 1 && s[i].got >= p.still;
+        if (!s[i].miss.empty()) {
+            s[i] = press(p, name + "2", i == 1 ? p.mask : 0);
+            leaks += i == 1 && s[i].got >= p.still;
+        }
         if (i == 0 && !s[0].miss.empty()) return setup(what, ("A, twice: " + s[0].miss).c_str()), false;
     }
-    char d[900];
+    char d[1100];
     snprintf(d, sizeof(d), "A %.2f, B held %.2f, C %.2f %s (moved is over %.1f, still under %.1f); getPadState saw it %d %d %d; read %d %d %d times; "
-             "before C %s", s[0].got, s[1].got, s[2].got, p.unit, p.moves, p.still, s[0].seen, s[1].seen, s[2].seen, s[0].reads, s[1].reads,
-             s[2].reads, holds.substr(0, 200).c_str());
+             "before C %s%s%s", s[0].got, s[1].got, s[2].got, p.unit, p.moves, p.still, s[0].seen, s[1].seen, s[2].seen, s[0].reads, s[1].reads,
+             s[2].reads, holds.substr(0, 200).c_str(), s[1].miss.empty() ? "" : "; B's miss: ", s[1].miss.c_str());
     const bool stuck = holds.find("vhtest keeps") != std::string::npos;  // this part's own hold outlived its last call
     const bool held = s[1].got < p.still && s[1].seen;
     // B is judged first: when it could test the hold and the hold failed, a miss in C can't turn that into SETUP
-    if (!stuck && !s[1].miss.empty()) return setup(what, ("B: " + s[1].miss + ": " + d).c_str()), false;
+    const bool leaked = leaks == 2 || (leaks && s[1].got >= p.still && s[1].miss.empty());
+    if (!stuck && !leaked && leaks) return setup(what, (std::string("B moved once, with a setup miss: ") + d).c_str()), false;
+    if (!stuck && !leaked && !s[1].miss.empty()) return setup(what, (std::string("B, twice: ") + d).c_str()), false;
     if (!stuck && held && !s[2].miss.empty()) return setup(what, ("C, twice: " + s[2].miss + ": " + d).c_str()), false;
     const bool ok = !stuck && held && s[2].got > p.moves;
     check(what, ok, d);
@@ -12503,6 +12517,17 @@ void selftestPadHold() {
     gas.measure = [&](int ms) {
         if (ms <= 3000) speed = ENTITY::GET_ENTITY_SPEED(car);
         return speed;
+    };
+    // a car that never drives looks the same as a hold, so B's own car has to drive once the hold is off
+    gas.prove = [&](const std::string& name) -> std::string {
+        place(car);
+        const std::string r = pipeAsk(name.c_str(), gas.line, ph::tick);
+        float drove = 0;
+        for (const ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 <= 3000; ph::tick()) drove = ENTITY::GET_ENTITY_SPEED(car);
+        ph::idle(2000);
+        snprintf(d, sizeof(d), "B's car again with nothing held: %.2f %s, answer %s", drove, gas.unit, r.substr(0, 120).c_str());
+        stInfo(name.c_str(), d);
+        return drove > gas.moves ? "" : "the same car did not drive with nothing held either";
     };
     ph::triple("B77: the right trigger held from the game: the car stands still, and getPadState sees the trigger", gas);
     dropCar();
