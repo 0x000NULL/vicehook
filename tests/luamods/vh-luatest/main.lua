@@ -406,18 +406,18 @@ vh.on("vhlua.start", function()
         local key, kind = vh.find_model(s[2])
         local e
         if key and s[1] == "spawn_ped" then e = vh.spawn_ped(key, here, 0.0) elseif key then e = vh.spawn_object(key, here) end
-        local got, dist, gone
+        local got, dist, gone, ok, deleted
         if e then
           got = vh.model_key(e)
           local c = vh.native("ENTITY::GET_ENTITY_COORDS", e, true)
           dist = math.sqrt((c.x - here.x) ^ 2 + (c.y - here.y) ^ 2 + (c.z - here.z) ^ 2)
-          pcall(vh.delete_entity, e)
-          vh.wait(500)
+          ok, deleted = pcall(vh.delete_entity, e)
+          vh.wait(1500)
           gone = not vh.native("ENTITY::DOES_ENTITY_EXIST", e)
         end
-        report("lua: vh." .. s[1] .. " makes the model asked for where it was asked for", e ~= nil and kind == s[3] and got == key and dist < 3 and gone,
-          string.format("%s: key %s, kind %s, made %s, its model %s, %s m away, gone after the delete %s", s[2], key and string.format("%X", key) or "nil",
-            tostring(kind), tostring(e ~= nil), got and string.format("%X", got) or "nil", dist and string.format("%.2f", dist) or "-", tostring(gone)))
+        report("lua: vh." .. s[1] .. " makes the model asked for where it was asked for", e ~= nil and kind == s[3] and got == key and dist < 3 and ok and deleted == true and gone,
+          string.format("%s: key %s, kind %s, made %s, its model %s, %s m away, delete said %s, gone after it %s", s[2], key and string.format("%X", key) or "nil",
+            tostring(kind), tostring(e ~= nil), got and string.format("%X", got) or "nil", dist and string.format("%.2f", dist) or "-", tostring(deleted), tostring(gone)))
       end
     end
     -- vh.hud.objective, objective_text and objective_clear. With another line up already (the game's own is never
