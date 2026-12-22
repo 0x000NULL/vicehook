@@ -518,6 +518,47 @@ local function api()
   function vh.anim_scene.get_int(id, var) return scene_get("int", id, var, 0) end
   function vh.anim_scene.get_float(id, var) return scene_get("float", id, var, 0.0) end
   function vh.anim_scene.get_hash(id, var) return scene_get("hash", id, var, 0) end
+  -- vh.radio: the mod's stations are kept in fake.radio_stations = {[station] = {id, name, folder, icon}}, and the car's station in
+  -- fake.radio_now. A test sets fake.radio_refuse = "a reason" to have add refuse, as it does for a folder without music.
+  vh.radio = {}
+  local function radio_hash(v)
+    if type(v) == "string" then return vh.joaat(v) end
+    if math.type(v) ~= "integer" then fail("vh.radio: a station's number or id") end
+    return v
+  end
+  local function radio_mine(v) return (fake.radio_stations or {})[radio_hash(v)] end
+  function vh.radio.add(id, name, folder)
+    if type(id) ~= "string" or id == "" then fail("vh.radio.add: an id") end
+    if type(name) ~= "string" or name == "" then fail("vh.radio.add: a name") end
+    if folder ~= nil then checkName(folder) end
+    if fake.radio_refuse then return nil, fake.radio_refuse end
+    if radio_mine(id) then return nil, "the mod has a station with this id already" end
+    fake.radio_stations = fake.radio_stations or {}
+    fake.radio_stations[vh.joaat(id)] = {id = id, name = name, folder = folder}
+    return vh.joaat(id)
+  end
+  function vh.radio.remove(station)
+    if not radio_mine(station) then return false end
+    local s = radio_hash(station)
+    fake.radio_stations[s] = nil
+    if fake.radio_now == s then fake.radio_now = nil end
+    return true
+  end
+  function vh.radio.icon(station, key)
+    if key == 0 or type(key) ~= "string" and math.type(key) ~= "integer" then fail("vh.radio.icon: a picture's name or number") end
+    local s = radio_mine(station)
+    if s then s.icon = key end
+    return s ~= nil
+  end
+  function vh.radio.tune(station)
+    local s = radio_hash(station)
+    fake.radio_now = nil
+    if s == 0 then return true end
+    if not radio_mine(s) then return false end
+    fake.radio_now = s
+    return true
+  end
+  function vh.radio.now() return fake.radio_now end
   -- vh.pause: a mod's rows in the pause menu are kept in fake.pause_rows = {[id] = {label, text, fn, opened}}; fake.pause_pick(id) is the player
   -- choosing one (the host calls its function on its next tick, so here it calls it at once)
   vh.pause = {}
@@ -2105,6 +2146,7 @@ function fake.restart(noLoad)
   fake.phone_reminders = nil
   fake.pause_rows = nil
   fake.anim_scenes = nil
+  fake.radio_stations, fake.radio_now, fake.radio_refuse = nil, nil, nil
   fake.wardrobe = nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}

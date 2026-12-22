@@ -818,6 +818,26 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::uiPictureSwap)>("uiPictureSwap");
         return fn ? fn(key, dictionary.c_str(), texture.c_str()) != FALSE : -1;
     }
+    int64_t radioAdd(const std::string& id, const std::string& name, const std::wstring& folder) override {
+        static auto fn = hookProc<decltype(::radioStationAdd)>("radioStationAdd");
+        return fn ? static_cast<int64_t>(fn(id.c_str(), name.c_str(), folder.c_str())) : -1;
+    }
+    int radioRemove(uint32_t station) override {
+        static auto fn = hookProc<decltype(::radioStationRemove)>("radioStationRemove");
+        return fn ? (fn(station) != FALSE) : -1;
+    }
+    int radioIcon(uint32_t station, uint64_t key) override {
+        static auto fn = hookProc<decltype(::radioStationIcon)>("radioStationIcon");
+        return fn ? (fn(station, key) != FALSE) : -1;
+    }
+    int radioTune(uint32_t station) override {
+        static auto fn = hookProc<decltype(::radioStationTune)>("radioStationTune");
+        return fn ? (fn(station) != FALSE) : -1;
+    }
+    int64_t radioNow() override {
+        static auto fn = hookProc<decltype(::radioStationNow)>("radioStationNow");
+        return fn ? static_cast<int64_t>(fn()) : -1;
+    }
     void uiPictureRestore(uint64_t key) override {
         static auto fn = hookProc<decltype(::uiPictureRestore)>("uiPictureRestore");
         if (fn && key) fn(key);
