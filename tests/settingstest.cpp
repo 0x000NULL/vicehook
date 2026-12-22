@@ -8,6 +8,7 @@
 #include "../menu/hash64.h"
 #include "../menu/profiles.h"
 #include "../menu/modlist.h"
+#include "../menu/modfiles.h"
 #include "../menu/zipread.h"
 #include "../menu/weaponlist.h"
 #include "../menu/spawnlist.h"
@@ -274,6 +275,46 @@ int main() {
             check(vm::zipEntries(made, &es, &why) && es.size() == 2 && es[0].name == "scripts/m/main.lua" &&
                       vm::zipRead(made, es[0], &got, &why) && got == "x = 1\n",
                   "zip writer: a zip it makes reads back");
+        }
+
+        // An update keeps the player's saved values (vh.store's store.json), and a first install takes the zip's.
+        {
+            wchar_t base[MAX_PATH];
+            GetTempPathW(MAX_PATH, base);
+            const std::wstring t = std::wstring(base) + L"vh-modfiles-" + std::to_wstring(GetCurrentProcessId());
+            const std::wstring from = t + L"\\from", to = t + L"\\to", fresh = t + L"\\fresh";
+            auto put = [](const std::wstring& p, const char* text) {
+                FILE* f = nullptr;
+                if (_wfopen_s(&f, p.c_str(), L"wb") == 0) fputs(text, f), fclose(f);
+            };
+            auto get = [](const std::wstring& p) {
+                std::string s;
+                FILE* f = nullptr;
+                if (_wfopen_s(&f, p.c_str(), L"rb") == 0) {
+                    for (int c; (c = fgetc(f)) != EOF;) s += static_cast<char>(c);
+                    fclose(f);
+                }
+                return s;
+            };
+            auto unpack = [&] {
+                for (auto& p : {t, from, from + L"\\lib"}) CreateDirectoryW(p.c_str(), nullptr);
+                put(from + L"\\main.lua", "new"), put(from + L"\\Store.json", "zip"), put(from + L"\\lib\\store.json", "zip");
+            };
+            unpack();
+            check(vm::moveTree(from, fresh) && get(fresh + L"\\main.lua") == "new" && get(fresh + L"\\store.json") == "zip" &&
+                      get(fresh + L"\\lib\\store.json") == "zip",
+                  "mod files: a first install takes the zip's store.json");
+            unpack();
+            for (auto& p : {to, to + L"\\lib"}) CreateDirectoryW(p.c_str(), nullptr);
+            put(to + L"\\main.lua", "old"), put(to + L"\\store.json", "player"), put(to + L"\\lib\\store.json", "old");
+            check(vm::moveTree(from, to) && get(to + L"\\main.lua") == "new" && get(to + L"\\store.json") == "player",
+                  "mod files: an update keeps the player's store.json and replaces the rest");
+            check(get(to + L"\\lib\\store.json") == "zip", "mod files: a store.json in a folder of the mod is the mod's own");
+            for (auto& p : {from, to, fresh}) {
+                for (auto f : {L"\\lib\\store.json", L"\\store.json", L"\\main.lua"}) DeleteFileW((p + f).c_str());
+                RemoveDirectoryW((p + L"\\lib").c_str()), RemoveDirectoryW(p.c_str());
+            }
+            RemoveDirectoryW(t.c_str());
         }
 
         // M10: what the Mods page installs from a zip, and the versions it reads.

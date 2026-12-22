@@ -102,27 +102,10 @@ std::string jsonText(const std::string& s) {
     return out + "\"";
 }
 
-// Every file under FROM into TO (folders made), replacing files of the same name; others in TO are kept.
-bool moveTree(const std::wstring& from, const std::wstring& to) {
-    CreateDirectoryW(to.c_str(), nullptr);
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((from + L"\\*").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return false;
-    bool ok = true;
-    do {
-        const std::wstring name = fd.cFileName;
-        if (name == L"." || name == L"..") continue;
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ok = moveTree(from + L"\\" + name, to + L"\\" + name) && ok;
-        else ok = MoveFileExW((from + L"\\" + name).c_str(), (to + L"\\" + name).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) && ok;
-    } while (FindNextFileW(h, &fd));
-    FindClose(h);
-    return ok;
-}
-
 // Installs ZIP (a Lua mod zip, or a mod package without game data) into this mods folder: its Lua part to
-// scripts\<id>\ (the files the mod saved there kept), its plugins beside ViceMenu.asi (a file they replace backed up in
-// ViceHook-backup beside this folder), and a package's record in ViceHook-mods\<id>.json, as install.bat -Mod does,
-// so install.bat -RemoveMod takes it out again. Says how it went with modNote. Any thread.
+// scripts\<id>\ (the files the mod saved there kept, its store.json too), its plugins beside ViceMenu.asi (a file they
+// replace backed up in ViceHook-backup beside this folder), and a package's record in ViceHook-mods\<id>.json, as
+// install.bat -Mod does, so install.bat -RemoveMod takes it out again. Says how it went with modNote. Any thread.
 bool installZip(const std::wstring& zip) {
     std::string list, json, bytes, why;
     const std::string name = narrow(zip.substr(zip.find_last_of(L"\\/") + 1));
@@ -183,7 +166,7 @@ bool installZip(const std::wstring& zip) {
     if (ok && plan.scripts) {
         CreateDirectoryW((dir + L"\\scripts").c_str(), nullptr);
         const std::wstring id = std::wstring(plan.id.begin(), plan.id.end());
-        ok = moveTree(tmp + L"\\scripts\\" + id, dir + L"\\scripts\\" + id);
+        ok = vm::moveTree(tmp + L"\\scripts\\" + id, dir + L"\\scripts\\" + id);
     }
     for (const std::string& a : plan.asi) {
         if (!ok) break;

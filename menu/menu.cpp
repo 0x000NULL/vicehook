@@ -49,6 +49,7 @@
 #include "luahost.h"
 #include "hookgame.h"
 #include "modlist.h"
+#include "modfiles.h"
 #include "zipread.h"
 #include "perflist.h"
 #include "places.h"

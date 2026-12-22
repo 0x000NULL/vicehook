@@ -133,7 +133,13 @@ function Package-Mod([string]$dir) {
     $m = MetaOf $dir $kind
     $files = @{}  # path in the zip -> file
     switch ($kind) {
-        'lua' { foreach ($f in Get-ChildItem (Join-Path $dir 'mod') -Recurse -File) { $files["scripts/$($m.id)/" + $f.FullName.Substring((Resolve-Path (Join-Path $dir 'mod')).Path.Length + 1).Replace('\', '/')] = $f.FullName } }
+        'lua' {
+            foreach ($f in Get-ChildItem (Join-Path $dir 'mod') -Recurse -File) {
+                $rel = $f.FullName.Substring((Resolve-Path (Join-Path $dir 'mod')).Path.Length + 1).Replace('\', '/')
+                if ($rel -in 'store.json', 'store.json.bad') { continue }  # vh.store's file: your own values, not the mod's
+                $files["scripts/$($m.id)/$rel"] = $f.FullName
+            }
+        }
         'cpp' {
             $asi = @(Get-ChildItem (Join-Path $dir 'build/Release') -Filter *.asi -File -ErrorAction SilentlyContinue)
             if ($asi.Count -ne 1) { throw "build\Release has $($asi.Count) .asi files, not one: run vh test first" }
@@ -189,6 +195,7 @@ function Deploy-Mod([string]$what) {
                    elseif ($e.FullName -like "scripts/$($m.id)/*") { $e.FullName.Replace('/', [IO.Path]::DirectorySeparatorChar) }
                    else { throw "$what has $($e.FullName), outside asi\ and scripts\$($m.id)\" }
             $out = Join-Path $Mods $rel
+            if ($e.FullName -eq "scripts/$($m.id)/store.json" -and (Test-Path -LiteralPath $out)) { continue }  # the mod's saved values
             New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $out, $true)
         }
