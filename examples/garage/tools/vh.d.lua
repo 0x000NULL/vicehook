@@ -256,7 +256,8 @@ function vh.pad() end
 function vh.mouse() end
 ---@param what "keyboard"|"pad"|string
 function vh.block_input(what) end
----Since next. Keeps these parts of the pad from the game for this frame: names as in vh.pad, plus "lstick" and "rstick".
+---Since next. Keeps these parts of the pad from the game for this frame: the button and trigger names in vh.pad, plus "lstick" and
+---"rstick".
 ---"start" and unknown names are errors. nil and why on a ViceHook without it.
 ---@param ... string
 ---@return boolean?, string?

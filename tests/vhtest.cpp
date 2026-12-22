@@ -10362,6 +10362,7 @@ struct Step {
     float got;         // what the game did
     bool seen;         // getPadState showed the press (held by the Lua mod: vh.pad did)
     bool answered;     // the pipe said it pressed
+    bool late;         // ... over a second after it was asked, so the press may have been over
     bool clash;        // the pad was in use before the press
     int reads;         // how often the layer read the pad during it (-1: the log has no count for it)
     std::string miss;  // why this press could not test anything (empty: it could)
@@ -10467,6 +10468,7 @@ Step press(const Press& p, const std::string& name, uint32_t held) {
     s.answered = r.find("pad: pressed for") != std::string::npos;
     const ULONGLONG t0 = GetTickCount64();
     const int took = static_cast<int>(t0 - asked);
+    s.late = took > 1000;
     // the answer comes some 100 ms after the press starts, so the last 400 ms are left out
     while (s.answered && GetTickCount64() - t0 < static_cast<ULONGLONG>(p.ms - 400)) {
         s.seen |= down(p.mask);
@@ -10485,7 +10487,7 @@ Step press(const Press& p, const std::string& name, uint32_t held) {
     s.reads = readsAfter(from);
     if (s.clash) s.miss = "the pad was in use before the press";
     else if (!s.answered) s.miss = "no answer from the pipe that it pressed";
-    else if (took > 1000) s.miss = "the answer came late, so the press may have been over";
+    else if (s.late) s.miss = "the answer came late, so the press may have been over";
     else if (s.reads < 0) s.miss = "the log has no read count for the press";
     else if (!s.reads) s.miss = "the layer never read the press";
     else if (!held && s.got <= p.moves) s.miss = "the press did not move the game with nothing held";
@@ -10569,7 +10571,7 @@ void padHoldReload(const padhold::Press& stick, bool stickHeld) {
              s.miss.empty() ? "" : "; ", s.miss.c_str());
     const bool gone = after.find("pad: ") != std::string::npos && after.find(keeps) == std::string::npos;
     // a press the layer read that turns nothing, twice, is the stuck hold this looks for; any other miss is the setup's
-    const bool pressed = !s.clash && s.answered && s.reads > 0;
+    const bool pressed = !s.clash && s.answered && !s.late && s.reads > 0;
     if (after.find("pad: ") == std::string::npos || (gone && !pressed)) return ph::setup(what, d);
     check(what, gone && s.got > stick.moves, d);
 }
