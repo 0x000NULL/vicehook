@@ -586,7 +586,8 @@ void selftestDrill() {
     check("drill: the game is taken for a build ViceHook doesn't know", named == 0 && !gameStoryKnown(), d);
     std::string off;
     for (const char* f : {"spawnObject", "spawnVehicle", "spawnPed", "giveWeapon", "phoneAppAdd", "getFlowState",
-                          "setFlowRunning", "getFlowActiveNodes", "addStoryCash", "flowRun"})
+                          "setFlowRunning", "getFlowActiveNodes", "addStoryCash", "flowRun", "giveItem", "moneyAdd",
+                          "animSceneMake", "vehicleHandlingSet", "vehiclePlateSet", "radioStationAdd", "timecycleVarSet"})
         if (getHookFeature(f) != 0) off += std::string(f) + " ";
     check("drill: getHookFeature says 0 for every feature tied to the build", off.empty(), off.empty() ? "all 0" : off.c_str());
     Ped p{};

@@ -169,8 +169,11 @@ namespace {
 bool ready() {
     if (!g_state) {
         const char* why = "";
-        g_state = handlingDecode(static_cast<uint8_t*>(nativeHandler(kMaxSpeed)), &g_c.objId, &g_c.data, &g_c.lookup, &g_c.has, &g_c.comp, &why)
-                      ? 1 : -1;
+        if (!layoutsKnown())
+            why = "nobody has checked this game build's memory layout", g_state = -1;
+        else
+            g_state = handlingDecode(static_cast<uint8_t*>(nativeHandler(kMaxSpeed)), &g_c.objId, &g_c.data, &g_c.lookup, &g_c.has, &g_c.comp, &why)
+                          ? 1 : -1;
         if (g_state < 0) vhLog("vehicle handling: unavailable: %s", why);
     }
     return g_state > 0;

@@ -245,7 +245,7 @@ void animScenesDrop(HMODULE module) {
 }
 
 VH_API int animSceneMake(uint32_t scene, const float* origin) {
-    if (!knownBuild() || !pattern(P_PIN).at || !pattern(P_UNPIN).at || !pattern(P_SCENE_METHODS).at)
+    if (!layoutsKnown() || !pattern(P_PIN).at || !pattern(P_UNPIN).at || !pattern(P_SCENE_METHODS).at)
         return vhLog("animSceneMake: anim scenes are not known on this game build"), 0;
     if (!vhGameBlock()) return vhLog("animSceneMake: call it from the script thread"), 0;
     HMODULE m = nullptr;

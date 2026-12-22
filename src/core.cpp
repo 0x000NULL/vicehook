@@ -50,9 +50,12 @@ namespace {
 
 constexpr uint32_t kHookVersion = 0x001D02;  // 0.29.2
 // The game builds ViceHook knows, by PE timestamp. story: the script programs' layout that flow, cash and tasktypes
-// read is known for that build. A new build (an Xbox update or a PC release) gets a row here: docs/NEW-BUILD.md.
+// read is known for that build. layouts: the offsets ViceHook has as numbers (task, inventory, money, vehicle, radio,
+// plate, scene and time-cycle structures) were checked on it in game. A byte pattern can match while those have moved, so
+// a new row starts with both false, and what needs them stays off and says so. A new build (an Xbox update or a PC
+// release) gets a row here: docs/NEW-BUILD.md.
 const BuildInfo kBuilds[] = {
-    {1794606036, "Xbox Series 1.0.2.1", true},
+    {1794606036, "Xbox Series 1.0.2.1", true, true},
 };
 // Anti-cheat modules: with one in the process ViceHook stays off (or stands down if one loads later). ViceHook is
 // for offline story mode only and never works around an anti-cheat.
@@ -1628,6 +1631,9 @@ DWORD WINAPI start(void*) {
     const BuildInfo* known = knownBuild();
     vhLog("game image at %p (%ls, found by %s), build %u (%s)", g_base, g_imageName, g_imageRule, g_build,
           known ? known->name : "UNKNOWN build: natives bind by id, may still work");
+    if (!layoutsKnown())
+        vhLog("nobody has checked this game build's memory layout yet: spawning, giving items, money, vehicle handling, plates, "
+              "radio stations, anim scenes and time-cycle variables stay off");
     if (GetPrivateProfileIntW(L"debug", L"detour_drill", 0, hookIniPath().c_str())) {
         const int placed = detourDrill();
         g_natives.clear();
@@ -1899,6 +1905,7 @@ const BuildInfo* knownBuild() {
         if (b.timestamp == g_build) return &b;
     return nullptr;
 }
+bool layoutsKnown() { return knownBuild() && knownBuild()->layouts; }
 bool storyLayoutKnown() { return knownBuild() && knownBuild()->story; }
 
 VH_API uint32_t getHookVersion() { return kHookVersion; }
@@ -2245,23 +2252,24 @@ VH_API int getHookFeature(const char* name) {
     static const char* const kSpawn[] = {"spawnObject", "spawnVehicle", "spawnPed", "giveWeapon"};
     static const char* const kStory[] = {"addStoryCash", "flowRun", "getFlowState", "setFlowRunning", "getFlowActiveNodes"};
     for (const char* s : kSpawn)  // and the task layout of a known build
-        if (!strcmp(name, s)) return knownBuild() && found({P_PIN, P_UNPIN});
+        if (!strcmp(name, s)) return layoutsKnown() && found({P_PIN, P_UNPIN});
     if (!strncmp(name, "settingsSection", 15)) return found({P_SETTINGS_TABS, P_SETTINGS_ADD_TAB});
-    if (!strncmp(name, "animScene", 9)) return knownBuild() && found({P_PIN, P_UNPIN, P_SCENE_METHODS});
+    if (!strncmp(name, "animScene", 9)) return layoutsKnown() && found({P_PIN, P_UNPIN, P_SCENE_METHODS});
     if (!strncmp(name, "settingsRow", 11))
         return found({P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD, P_SETTINGS_GROUP_SHOWN,
                       P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY});
     if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
-    if (!strcmp(name, "giveItem")) return knownBuild() && found({P_PIN, P_UNPIN});
+    if (!strcmp(name, "giveItem")) return layoutsKnown() && found({P_PIN, P_UNPIN});
     if (!strcmp(name, "outfitApply")) return found({P_OUTFIT_REQUEST});
     if (!strncmp(name, "textLabel", 9)) return found({P_TEXT_LOOKUP, P_TEXT_OF_LABEL});
-    if (!strcmp(name, "spawnPedOutfit")) return knownBuild() && found({P_PIN, P_UNPIN, P_OUTFIT_REQUEST});
-    if (!strcmp(name, "moneyGet")) return knownBuild() != nullptr;
-    if (!strcmp(name, "timecycleVarGet")) return found({P_TC_VARS, P_TC_MANAGER});
-    if (!strcmp(name, "timecycleVarSet")) return found({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH});
-    if (!strcmp(name, "itemCount")) return knownBuild() != nullptr;
-    if (!strcmp(name, "wardrobeItems")) return knownBuild() && found({P_LOCAL_INVENTORY});
+    if (!strcmp(name, "spawnPedOutfit")) return layoutsKnown() && found({P_PIN, P_UNPIN, P_OUTFIT_REQUEST});
+    if (!strcmp(name, "moneyGet")) return layoutsKnown();
+    if (!strcmp(name, "timecycleVarGet")) return layoutsKnown() && found({P_TC_VARS, P_TC_MANAGER});
+    if (!strcmp(name, "timecycleVarSet")) return layoutsKnown() && found({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH});
+    if (!strncmp(name, "vehicleHandling", 15)) return layoutsKnown();
+    if (!strcmp(name, "itemCount")) return layoutsKnown();
+    if (!strcmp(name, "wardrobeItems")) return layoutsKnown() && found({P_LOCAL_INVENTORY});
     if (!strncmp(name, "shopItem", 8)) return found({P_SHOP_CATALOG});
     if (!strcmp(name, "vehiclePedal")) return found({P_VEH_CONTROL, P_PEDAL_WRITE});
     if (!strcmp(name, "itemInfoAdd") || !strcmp(name, "itemInfoRemove") || !strcmp(name, "itemInfoHas")) return found({P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR});
@@ -2280,9 +2288,9 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "pedBodySet")) return found({P_ENTITY_REF, P_ECS_ENTITY, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B, P_PARAM_SET});
     if (!strncmp(name, "mapSprite", 9) || !strcmp(name, "pictureDictionaryLoad")) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
     if (!strncmp(name, "uiPicture", 9)) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
-    if (!strncmp(name, "vehiclePlate", 12)) return moduleOpen(MODULE_PLATES) && found({P_PLATE_SETUP, P_VEHICLE_POOL, P_ENTITY_HANDLE});
-    if (!strncmp(name, "radioStation", 12)) return found({P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER});
-    if (!strcmp(name, "itemAwardGrant")) return knownBuild() && found({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE, P_NO_TRANSACTION});
+    if (!strncmp(name, "vehiclePlate", 12)) return layoutsKnown() && moduleOpen(MODULE_PLATES) && found({P_PLATE_SETUP, P_VEHICLE_POOL, P_ENTITY_HANDLE});
+    if (!strncmp(name, "radioStation", 12)) return layoutsKnown() && found({P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER});
+    if (!strcmp(name, "itemAwardGrant")) return layoutsKnown() && found({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE, P_NO_TRANSACTION});
     if (!strncmp(name, "hudObjective", 12)) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});
     if (!strncmp(name, "hudSubtitle", 11)) return found({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA});
     if (!strcmp(name, "hudNotice")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_TIP_CTOR, P_TOAST_CTOR});
@@ -2290,7 +2298,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "mapMarkerInfo")) return found({P_BLIP_POOL});
     if (!strcmp(name, "hudHint")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER});
     if (!strcmp(name, "worldGetAll")) return found({P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE, P_PICKUP_RESOLVE});
-    if (!strcmp(name, "moneyAdd")) return knownBuild() && found({P_PAY_CREDIT, P_PAY_OUT, P_NO_TRANSACTION, P_LOCAL_INVENTORY});
+    if (!strcmp(name, "moneyAdd")) return layoutsKnown() && found({P_PAY_CREDIT, P_PAY_OUT, P_NO_TRANSACTION, P_LOCAL_INVENTORY});
     for (const char* s : kStory)
         if (!strcmp(name, s)) return storyLayoutKnown() && found({P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE});
     return 1;

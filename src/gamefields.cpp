@@ -604,6 +604,12 @@ VH_API BOOL gameFieldSet(Entity e, const char* name, double value) {
     if (g_fields[i].inv && !(value >= 0 && value <= kCarryMost))
         return vhLog("game field %s: %g is not 0 to %u", g_fields[i].name, value, kCarryMost), FALSE;
     if (g_fields[i].heat) return heatFieldSet(g_fields[i].heat - 1, value) ? TRUE : FALSE;
+    // These sit at offsets found by shape in a component: a read is only a wrong number, a write is not
+    if ((!strncmp(g_fields[i].name, "vehicle.engine.", 15) || !strncmp(g_fields[i].name, "vehicle.gearbox.", 16)) && !layoutsKnown()) {
+        static std::atomic<bool> said{false};
+        if (!said.exchange(true)) vhLog("game field %s: not written: game build %u is not one whose memory layout has been checked", g_fields[i].name, getGameVersion());
+        return FALSE;
+    }
     uint8_t* at = fieldAt(g_fields[i], e);
     return at && writeField(g_fields[i], at, value) ? TRUE : FALSE;
 }

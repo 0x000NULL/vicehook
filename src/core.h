@@ -124,7 +124,8 @@ struct NativeRemap { uint64_t from, to; };
 struct BuildInfo {
     uint32_t timestamp;
     const char* name;
-    bool story;
+    bool story;    // the script programs' layout is known: flow, cash, phone tiles
+    bool layouts;  // the engine's fixed structure offsets were checked on this build: spawning, giving, money, handling...
     const NativeRemap* remap = nullptr;  // filled when a second build exists: the matcher waits for one
     size_t remaps = 0;
 };
@@ -136,6 +137,7 @@ const BuildInfo* knownBuild();     // this game's row, or nullptr for a build Vi
 // items. Script fiber only. Its transaction id, or 0 and WHY.
 struct GrantAttr { uint32_t attribute; float value; };
 uint32_t grantAward(uint32_t inventory, uint32_t award, const GrantAttr* attrs, int n, std::string& why);
+bool layoutsKnown();               // this build's engine structures were checked; false for a build nobody has checked
 bool storyLayoutKnown();           // flow, cash and tasktypes know this build's script programs
 
 // Timings: with ViceHook.ini [debug] perf_log=1, or a plugin's setPerfLog(TRUE), the game thread's share (keys and

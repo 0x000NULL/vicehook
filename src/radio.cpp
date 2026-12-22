@@ -46,6 +46,7 @@ uint32_t joaatLower(const std::string& s) {
     return h;
 }
 uint8_t* manager() {
+    if (!layoutsKnown()) return nullptr;  // everything past it is read by offset
     const PatternResult& p = pattern(P_RADIO_MANAGER);
     uint8_t* m = nullptr;
     return p.at && memRead(p.at, &m, sizeof(m)) ? m : nullptr;
@@ -67,6 +68,7 @@ uint8_t* objectOf(uint8_t* mgr, uint32_t hash) {
 }
 bool ready(const char* what) {
     if (!scriptCanWait()) return vhLog("%s: from a script only", what), false;
+    if (!layoutsKnown()) return vhLog("%s: off: game build %u is not one whose memory layout has been checked", what, getGameVersion()), false;
     const std::string off = patternNeed({P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER});
     if (!off.empty()) return vhLog("%s: off on this game build (%s not found)", what, off.c_str()), false;
     if (!manager()) return vhLog("%s: the radio isn't made yet", what), false;

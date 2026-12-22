@@ -10,6 +10,7 @@
 // build isn't known. Script thread. Since 0.21.0.
 VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) {
     if (out && cap > 0) out[0] = 0;
+    if (!layoutsKnown()) return FALSE;
     const auto* plates = static_cast<const PlateTable*>(moduleEnter(MODULE_PLATES));
     if (!plates) return FALSE;
     __try {
@@ -25,6 +26,7 @@ VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) {
 // plate that has been drawn already (the plate stays as it was) or a build the plates aren't known for. Script thread.
 // Since 0.21.0.
 VH_API BOOL vehiclePlateSet(Vehicle v, const char* text) {
+    if (!layoutsKnown()) return FALSE;  // the setup hook writes the plate by offset
     const auto* plates = static_cast<const PlateTable*>(moduleEnter(MODULE_PLATES));
     if (!plates) return FALSE;
     __try {

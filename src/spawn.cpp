@@ -258,8 +258,8 @@ bool atScriptLimit(int kind, const char* what) {
 bool ready(const char* what) {
     // An unload handler's stand-in script has no fiber: scriptWait returns at once, so the task would be left behind
     if (!scriptCanWait()) return vhLog("%s: refused: it waits for the game, so only a script can call it", what), false;
-    // The task and handle layouts below were read from build 1.0.2.1: another build gets a kBuilds row once checked
-    if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows (docs/NEW-BUILD.md)", what, getGameVersion()), false;
+    // The task and handle layouts below were read from build 1.0.2.1: another build gets `layouts` in its kBuilds row once checked
+    if (!layoutsKnown()) return vhLog("%s: off: game build %u is not one whose memory layout has been checked (docs/NEW-BUILD.md)", what, getGameVersion()), false;
     std::string off = patternNeed({P_PIN, P_UNPIN});
     if (!off.empty()) vhLog("%s: spawning is %s", what, off.c_str());
     return off.empty();
@@ -556,10 +556,17 @@ int tcPlace(uint32_t name) {
     auto it = std::find(names.begin(), names.end(), name);
     return it == names.end() ? -1 : static_cast<int>(it - names.begin());
 }
+// The modifier and the manager are written and read by offset. Said once: a mod sets its variables every frame
+bool tcKnown(const char* what) {
+    static std::atomic<bool> said{false};
+    if (layoutsKnown()) return true;
+    if (!said.exchange(true)) vhLog("%s: off: game build %u is not one whose memory layout has been checked", what, getGameVersion());
+    return false;
+}
 }  // namespace
 
 VH_API BOOL timecycleVarGet(uint32_t var, float* value) {
-    if (!value) return FALSE;
+    if (!value || !tcKnown("timecycleVarGet")) return FALSE;
     if (std::string off = patternNeed({P_TC_VARS, P_TC_MANAGER}); !off.empty()) return vhLog("timecycleVarGet: %s", off.c_str()), FALSE;
     const int place = tcPlace(var);
     if (place < 0) return vhLog("timecycleVarGet: no time-cycle variable 0x%08X in this game", var), FALSE;
@@ -568,6 +575,7 @@ VH_API BOOL timecycleVarGet(uint32_t var, float* value) {
 }
 
 VH_API BOOL timecycleVarSet(uint32_t var, float value) {
+    if (!tcKnown("timecycleVarSet")) return FALSE;
     if (std::string off = patternNeed({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH}); !off.empty()) return vhLog("timecycleVarSet: %s", off.c_str()), FALSE;
     if (tcPlace(var) < 0) return vhLog("timecycleVarSet: no time-cycle variable 0x%08X in this game", var), FALSE;
     std::lock_guard<std::mutex> lock(g_tcLock);
@@ -782,7 +790,7 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     if (which == VH_MONEY_SAVINGS) return vhLog("%s: deposits into Family Savings are not done yet", what), FALSE;
     if (amount == 0 || amount < -999999999 || amount > 999999999)
         return vhLog("%s: an amount is -999,999,999 to 999,999,999 and not 0, not %lld", what, static_cast<long long>(amount)), FALSE;
-    if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows", what, getGameVersion()), FALSE;
+    if (!layoutsKnown()) return vhLog("%s: off: game build %u is not one whose memory layout has been checked", what, getGameVersion()), FALSE;
     // Into BuckMe checking: the game's own deposit, the checking award 0x42B5AA6A with the amount, into inventory
     // 0xC0000002, which holds checking whoever plays (vh-reach, from the save files). In game 2026-12-18 on a copy of
     // our save Recalibration: checking $2300 -> $2400. A save where the account isn't open yet has no checking stack:
@@ -1318,14 +1326,14 @@ VH_API int hudObjectiveGet(char* out, int cap) {
 
 int checkingStacks() {
     uint32_t stacks = 0;
-    return knownBuild() && onScriptThread() && bucketCash(VH_MONEY_CHECKING, &stacks) >= 0 ? static_cast<int>(stacks) : -1;
+    return layoutsKnown() && onScriptThread() && bucketCash(VH_MONEY_CHECKING, &stacks) >= 0 ? static_cast<int>(stacks) : -1;
 }
 
 // Money as the game keeps it in build 1.0.2.1: the wallet is the player's own inventory's count of currency_cash; the
 // stash and the bank accounts are the cash stacks of their buckets (bucketCash), else, when those can't be read, the
 // stats the game keeps of them (a stat id is the stat's hash and the character's scope: Jason 25350e5c, Lucia b3634b85).
 VH_API int64_t moneyGet(int which) {
-    if (!knownBuild()) return -1;
+    if (!layoutsKnown()) return -1;
     if (which == VH_MONEY_WALLET) {
         nativeInit(kPlayerPedId);
         const uint64_t* p = nativeCall();
@@ -1376,7 +1384,7 @@ static uint32_t awardInto(const char* what, uint32_t inventory, uint32_t award, 
 VH_API uint32_t itemAwardGrant(uint32_t award) {
     if (!onScriptThread()) return vhLog("itemAwardGrant: refused off the script thread"), 0;
     if (!award) return vhLog("itemAwardGrant: no award"), 0;
-    if (!knownBuild()) return vhLog("itemAwardGrant: off on a game build ViceHook doesn't know"), 0;
+    if (!layoutsKnown()) return vhLog("itemAwardGrant: off on a game build whose memory layout nobody has checked"), 0;
     nativeInit(kPlayerPedId);
     const uint64_t* p = nativeCall();
     const uint64_t me[2] = {p[0], p[1]};
@@ -1385,7 +1393,7 @@ VH_API uint32_t itemAwardGrant(uint32_t award) {
 }
 
 VH_API int itemCount(Ped ped, uint32_t itemKey) {
-    if (!knownBuild() || !itemKey || !ped.valid() || !onScriptThread()) return -1;
+    if (!layoutsKnown() || !itemKey || !ped.valid() || !onScriptThread()) return -1;
     nativeInit(kInventoryOfPed), nativePush64(ped.a), nativePush64(ped.b);
     const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
     nativeInit(kItemCountById), nativePush64(inv), nativePush64(itemKey), nativePush64(1);
@@ -1396,7 +1404,7 @@ VH_API int itemCount(Ped ped, uint32_t itemKey) {
 // pointer at +8 and a u16 count at +0x10, and each child's item info (+0x38, a record's +8 in the item info table) has the item's key in the u32 just before it. Read in game on 1.0.2.1 (63 children in the test
 // save). Only reads, each guarded; the player's inventory only.
 VH_API int wardrobeItems(Ped ped, uint32_t* out, int cap) {
-    if (!knownBuild() || !onScriptThread() || !ped.valid() || cap < 0 || (cap > 0 && !out)) return -1;
+    if (!layoutsKnown() || !onScriptThread() || !ped.valid() || cap < 0 || (cap > 0 && !out)) return -1;
     if (!patternNeed({P_LOCAL_INVENTORY}).empty()) return -1;
     nativeInit(kPlayerPedId);
     const uint64_t* p = nativeCall();
@@ -1566,7 +1574,7 @@ void wheelItemsMain() {
         const ULONGLONG now = GetTickCount64();
         for (size_t i = 0; i < g_wheel.size(); i++) {
             WheelItem w = g_wheel[i];
-            if (now < w.retryAt || !knownBuild()) continue;
+            if (now < w.retryAt || !layoutsKnown()) continue;
             const Ped ped = playerPed();
             if (!ped.valid() || !wheelRegiveDue(g_wheel[i].missSince, wheelOwned(ped, g_wheel[i]), now)) {
                 g_wheel[i].retryAt = now + (g_wheel[i].missSince ? 250 : 1000);
@@ -1582,7 +1590,7 @@ void wheelItemsMain() {
             for (WheelItem& x : g_wheel)  // the give waited: the list may have changed meanwhile
                 if (x.key == w.key) x.failing = !ok, x.ours |= ok, x.missSince = 0, x.guid = 0, x.retryAt = GetTickCount64() + (ok ? 1000 : 5000);
         }
-        if (!g_wheel.empty() && knownBuild()) {
+        if (!g_wheel.empty() && layoutsKnown()) {
             const Ped ped = playerPed();
             if (ped.valid()) {
                 const uint32_t hand = handKey(ped);

@@ -2104,7 +2104,7 @@ uint64_t wrapperGuarded(const ThreadLookup& l, uint32_t id) {
 // Thread ID's wrapper, 0 when it isn't running or isn't laid out as measured (its program must carry its hash)
 uint64_t wrapperOf(uint32_t id) {
     const ThreadLookup& l = threadLookup();
-    if (!id || !l.idToHandle || !knownBuild()) return 0;
+    if (!id || !l.idToHandle || !layoutsKnown()) return 0;
     const uint64_t w = wrapperGuarded(l, id), prog = w && readable(w + 0x2C0, 8) ? q64(w + 0x270) : 0;
     return prog && readable(prog + 0x148, 8) && q32(prog + 0x10) == q32(w + 0x2B8) && q64(w + 0x2C0) ? w : 0;
 }
@@ -2121,7 +2121,7 @@ uint64_t importEntry(uint64_t prog, uint32_t module) {
 }  // namespace
 
 VH_API int scriptList(uint32_t* ids, uint32_t* hashes, int cap) {
-    if (!onScriptThread() || !knownBuild() || cap < 0 || (cap && !ids)) return -1;
+    if (!onScriptThread() || !layoutsKnown() || cap < 0 || (cap && !ids)) return -1;
     nativeInit(kIterReset), nativeCall();
     int n = 0;
     for (int guard = 0; guard < 1024; guard++) {
@@ -2144,7 +2144,7 @@ VH_API void* scriptStatics(uint32_t threadId, uint32_t module) {
 
 VH_API BOOL scriptFunctionCall(uint32_t program, uint32_t offset, const uint64_t* args, int argc, uint64_t* ret, int retc) {
     g_lastFunctionCall = kVmSuspect + 1;
-    if (!onScriptThread() || !knownBuild() || argc < 0 || argc > 64 || (argc && !args) || retc < 0 || retc > 16 || (retc && !ret))
+    if (!onScriptThread() || !layoutsKnown() || argc < 0 || argc > 64 || (argc && !args) || retc < 0 || retc > 16 || (retc && !ret))
         return FALSE;
     if (!pattern(P_SCRIPT_CALL).at) return vhLog("scriptFunctionCall: %s", patternNeed({P_SCRIPT_CALL}).c_str()), FALSE;
     const uint64_t thread = scriptThread(), root = thread ? q64(thread + 0x20) : 0;

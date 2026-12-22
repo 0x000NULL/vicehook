@@ -828,6 +828,20 @@ void buildTests() {
            "getHookFeature: spawning once pin and unpin are found; the flow not on a build whose programs are unknown");
     expect(scenes && getHookFeature("animSceneMake") == 0 && animSceneMake(0x85707E08, nullptr) == 0,
            "an unknown build: anim scenes are off with every pattern found");
+    {
+        std::string on;
+        for (const char* f : {"vehicleHandlingGet", "vehicleHandlingSet", "vehiclePlateGet", "vehiclePlateSet", "radioStationAdd", "radioStationNow",
+                              "timecycleVarGet", "timecycleVarSet", "moneyGet", "moneyAdd", "wardrobeItems", "giveItem", "spawnPedOutfit"})
+            if (getHookFeature(f) != 0) on += std::string(f) + " ";
+        float v = 0;
+        char plate[9] = "x";
+        OnScriptThread here;
+        expect(on.empty() && !timecycleVarGet(0x87B26548, &v) && !timecycleVarSet(0x87B26548, 1.f) && !vehiclePlateGet(Vehicle{1, 1}, plate, 9) &&
+                   !plate[0] && !vehiclePlateSet(Vehicle{1, 1}, "AB") && !vehicleHandlingSet(Vehicle{1, 1}, VH_HANDLING_MASS, 1.f) &&
+                   !radioStationNow() && !radioStationAdd("a", "A", L"."),
+               "an unknown build: handling, plates, radio stations, time-cycle variables and money are off and refuse");
+        if (!on.empty()) printf("  still on: %s\n", on.c_str());
+    }
     expect(phone && getHookFeature("spawnVehicle") == 0 && getHookFeature("giveWeapon") == 0 &&
                getHookFeature("phoneAppAdd") == 0 && !phoneAppAdd(0x1234, 0),
            "an unknown build: spawning, giving a weapon and phone tiles are off with every pattern found (their layouts "
