@@ -5,7 +5,8 @@
 // the folder of each save, because the game knows a save by its container's name only.
 //
 // Build 1.0.2.1, read in the exe:
-//   0x28D1EA0 (storage)         the one writer of a story save: header and hashes, then the hand-over to the system. 1: handed over
+//   0x28D1EA0 (storage)         the one writer of a story save: puts kind, time and tag into blob 0 (0x28D2030), hashes it and
+//                               hands it to the system. 1: handed over. So at its start the save has no key yet.
 //   0x28D2170 (storage, block)  the system's answer: [storage] becomes 5 (written) or 1 (failed)
 //   0x28D3410 (storage, block)  a save was read: [storage] becomes 7 (taken) or 1 (refused)
 //   0x28BBCF0 (load)            the pause menu's save screen (0) or load screen (1)
@@ -21,6 +22,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <utility>
 
 // ---- the key ----
 
@@ -57,22 +59,20 @@ void SaveSession::picture(Picture which) {
     if (inStory_) picture_[static_cast<int>(which)] = {true, current_};
 }
 
-SaveSession::Set SaveSession::write(const std::string& slot, const SaveKey& key, bool* noPicture) {
+void SaveSession::write(const std::string& slot, bool* noPicture) {
     Copy& p = picture_[static_cast<int>(slot == "SARC0015" ? Picture::Autosave : Picture::Pause)];
     if (noPicture) *noPicture = !p.has;
-    Set out = p.has ? std::move(p.set) : current_;
+    writingSet_ = p.has ? std::move(p.set) : current_;
     p = {};
     writing_ = true;
-    writingKey_ = key;
-    return out;
 }
 
-bool SaveSession::written(bool ok, SaveKey* drop) {
+bool SaveSession::written(bool ok, Set* out) {
     if (!writing_) return false;
     writing_ = false;
-    if (ok) return false;
-    *drop = writingKey_;
-    return true;
+    if (ok) *out = std::move(writingSet_);
+    writingSet_.clear();
+    return ok;
 }
 
 void SaveSession::loaded(bool ok, const SaveKey&, const Set& data) {
@@ -125,6 +125,12 @@ std::wstring envDir(const wchar_t* name) {
     return d;
 }
 
+// GetFinalPathNameByHandle's answer without its \\?\ prefix.
+std::wstring plainPath(const wchar_t* s) {
+    const std::wstring r(s);
+    return r.rfind(L"\\\\?\\UNC\\", 0) == 0 ? L"\\\\" + r.substr(8) : r.rfind(L"\\\\?\\", 0) == 0 ? r.substr(4) : r;
+}
+
 // PATH as the disk has it: links, junctions and SUBST drives resolved. Empty when it can't be opened.
 std::wstring realPath(const std::wstring& path) {
     HANDLE h = CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
@@ -133,9 +139,7 @@ std::wstring realPath(const std::wstring& path) {
     wchar_t s[2048];
     const DWORD n = GetFinalPathNameByHandleW(h, s, 2048, FILE_NAME_NORMALIZED);
     CloseHandle(h);
-    if (!n || n >= 2048) return {};
-    std::wstring r(s, n);
-    return r.rfind(L"\\\\?\\UNC\\", 0) == 0 ? L"\\\\" + r.substr(8) : r.rfind(L"\\\\?\\", 0) == 0 ? r.substr(4) : r;
+    return n && n < 2048 ? plainPath(s) : std::wstring();
 }
 
 std::vector<std::wstring> foldersIn(const std::wstring& dir, const wchar_t* mask) {
@@ -143,29 +147,55 @@ std::vector<std::wstring> foldersIn(const std::wstring& dir, const wchar_t* mask
     WIN32_FIND_DATAW d;
     HANDLE h = FindFirstFileW((dir + L"\\" + mask).c_str(), &d);
     if (h == INVALID_HANDLE_VALUE) return out;
+    struct Close { HANDLE h; ~Close() { FindClose(h); } } close{h};
     do {
         if ((d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && wcscmp(d.cFileName, L".") && wcscmp(d.cFileName, L".."))
             out.push_back(dir + L"\\" + d.cFileName);
     } while (FindNextFileW(h, &d));
-    FindClose(h);
     return out;
 }
 
-bool blobHasKey(const std::wstring& file, const SaveKey& key) {
-    HANDLE h = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                           OPEN_EXISTING, 0, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return false;
-    LARGE_INTEGER size{};
-    SaveKey k{};
-    DWORD a = 0, b = 0;
-    bool ok = GetFileSizeEx(h, &size) && size.QuadPart == key.length && key.length >= kSaveBlobMin;
-    ok = ok && SetFilePointerEx(h, LARGE_INTEGER{{0x20, 0}}, nullptr, FILE_BEGIN) && ReadFile(h, &k.time, 8, &a, nullptr) && a == 8;
-    LARGE_INTEGER tail{};
-    tail.QuadPart = static_cast<LONGLONG>(key.length) - 32;
-    ok = ok && SetFilePointerEx(h, tail, nullptr, FILE_BEGIN) && ReadFile(h, k.tag, 32, &b, nullptr) && b == 32;
-    CloseHandle(h);
-    k.length = key.length;
-    return ok && k == key;
+// The layer builds a new version in v<N>.new and renames it to v<N> when it is whole. A folder can't be renamed while a
+// file in it is open, whatever the sharing, so nothing but a finished v<N> is ever opened.
+bool finishedVersion(const std::wstring& folder) {
+    size_t i = folder.find_last_of(L'\\') + 1;
+    if (i >= folder.size() || (folder[i] != L'v' && folder[i] != L'V') || i + 1 == folder.size()) return false;
+    while (++i < folder.size())
+        if (folder[i] < L'0' || folder[i] > L'9') return false;
+    return true;
+}
+
+enum class Blob { Other, Match, Busy };
+constexpr DWORD kPathMax = 2048;
+
+// Has blob 0 at FILE this KEY? REAL (kPathMax) gets its resolved path. One short open: the thread runs first while the
+// file is open, nothing in between allocates or waits, and Busy comes back unopened while the game writes a save. What
+// is left is a write or a delete that starts in the microseconds of that one open, and this only opens finished versions.
+Blob blobMatch(const wchar_t* file, const SaveKey& key, wchar_t* real) {
+    const HANDLE me = GetCurrentThread();
+    const int priority = GetThreadPriority(me);
+    SetThreadPriority(me, THREAD_PRIORITY_TIME_CRITICAL);
+    Blob r = saveWriting() ? Blob::Busy : Blob::Other;
+    const HANDLE h = r == Blob::Busy ? INVALID_HANDLE_VALUE
+                                     : CreateFileW(file, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h != INVALID_HANDLE_VALUE) {
+        LARGE_INTEGER size{}, tail{};
+        SaveKey k{};
+        DWORD a = 0, b = 0;
+        tail.QuadPart = static_cast<LONGLONG>(key.length) - 32;
+        k.length = key.length;
+        bool ok = GetFileSizeEx(h, &size) && size.QuadPart == key.length && key.length >= kSaveBlobMin;
+        ok = ok && SetFilePointerEx(h, LARGE_INTEGER{{0x20, 0}}, nullptr, FILE_BEGIN) && ReadFile(h, &k.time, 8, &a, nullptr) && a == 8;
+        ok = ok && SetFilePointerEx(h, tail, nullptr, FILE_BEGIN) && ReadFile(h, k.tag, 32, &b, nullptr) && b == 32;
+        if (ok && k == key) {
+            r = Blob::Match;
+            const DWORD n = GetFinalPathNameByHandleW(h, real, kPathMax, FILE_NAME_NORMALIZED);
+            if (!n || n >= kPathMax) real[0] = 0;
+        }
+        CloseHandle(h);
+    }
+    SetThreadPriority(me, priority == THREAD_PRIORITY_ERROR_RETURN ? THREAD_PRIORITY_NORMAL : priority);
+    return r;
 }
 
 }  // namespace
@@ -205,7 +235,7 @@ std::vector<SaveHome> saveHomes() {
     return out;
 }
 
-std::wstring saveFolderFind(const std::wstring& root, const std::string& name, const SaveKey& key) {
+std::wstring saveFolderFind(const std::wstring& root, const std::string& name, const SaveKey& key, bool* cut) {
     if (root.empty() || name.empty()) return {};
     for (char c : name)  // it goes into a file mask
         if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c == '-')) return {};
@@ -213,11 +243,18 @@ std::wstring saveFolderFind(const std::wstring& root, const std::string& name, c
     for (auto& user : foldersIn(root + L"\\7952987A\\saves", L"*"))
         for (auto& title : foldersIn(user, L"*"))
             for (auto& save : foldersIn(title, mask.c_str()))
-                for (auto& version : foldersIn(save, L"v*"))
-                    if (blobHasKey(version + L"\\0", key)) {
-                        std::wstring real = realPath(version + L"\\0");
-                        return real.size() > 2 ? real.substr(0, real.size() - 2) : version;
+                for (auto& version : foldersIn(save, L"v*")) {
+                    if (!finishedVersion(version)) continue;
+                    wchar_t at[kPathMax];
+                    const Blob b = blobMatch((version + L"\\0").c_str(), key, at);
+                    if (b == Blob::Busy) {
+                        if (cut) *cut = true;
+                        return {};
                     }
+                    if (b != Blob::Match) continue;
+                    const std::wstring real = plainPath(at);
+                    return real.size() > 2 ? real.substr(0, real.size() - 2) : version;
+                }
     return {};
 }
 
@@ -228,7 +265,12 @@ SavePlace savePlaceOf(const std::vector<SaveHome>& homes, const std::string& nam
         if (h.own)
             if (std::wstring r = realPath(h.dir); !r.empty()) own.push_back(r);
     for (auto& h : homes) {
-        const std::wstring at = saveFolderFind(h.dir, name, key);
+        const std::wstring at = saveFolderFind(h.dir, name, key, &p.cut);
+        if (p.cut) {  // half a search can't say where a save is
+            p.folder.clear();
+            p.other.clear();
+            return p;
+        }
         if (at.empty()) continue;
         // by the resolved path, so a link in the run's folder that leads out of it counts as outside
         const bool in = std::any_of(own.begin(), own.end(), [&](const std::wstring& o) { return pathInside(at, o); });
@@ -268,6 +310,27 @@ const Target kTargets[kSaveHooks] = {
 SaveFn g_orig[kSaveHooks];
 std::atomic<int> g_hooked;
 
+// The storage objects with a write on its way, from the writer's call to the system's answer: the folder search stays off
+// the disk until then. One without a place, or an answer that never comes, keeps it off for good.
+std::atomic<uint64_t> g_busy[8];
+std::atomic<bool> g_busyFull;
+
+void busyOn(uint64_t object) {
+    if (!object) return;
+    for (auto& b : g_busy) {
+        uint64_t none = 0;
+        if (b.compare_exchange_strong(none, object) || none == object) return;
+    }
+    g_busyFull = true;
+}
+
+void busyOff(uint64_t object) {
+    for (auto& b : g_busy) {
+        uint64_t was = object;
+        if (object) b.compare_exchange_strong(was, 0);
+    }
+}
+
 // What a hook saw. Plain bytes: it is copied through the ring.
 struct Seen {
     uint32_t order, thread;
@@ -276,7 +339,8 @@ struct Seen {
     int hook;
     bool after;            // the game's function has returned
     uint64_t a, b, result;
-    bool object, hasKey;   // STATE and SLOT were read; KEY and KIND too
+    bool held;             // a watched native that a plugin holds (holdGameSaves): the game didn't run it
+    bool object, hasKind, hasKey;  // STATE and SLOT were read; KIND; KEY
     uint32_t state, kind;
     char slot[24];
     SaveKey key;
@@ -332,60 +396,90 @@ Seen seen(int hook, uint64_t a, uint64_t b) {
     return s;
 }
 
-// The storage object's state, slot name and blob 0. Any of it can be gone or half made: a fault leaves it out.
-void readObject(Seen* s, uint64_t object, uint32_t nameAt, uint32_t blobAt) {
+// Where a storage object keeps the slot's name, the kind (0: in blob 0, at 8) and blob 0's address (0: not read).
+struct Layout {
+    uint32_t name;
+    bool nameIsPointer;
+    uint32_t kind, blob;
+};
+constexpr Layout kWriteStart{0x3D8, false, 0x2B8, 0}, kWriteDone{0x3D8, false, 0x2B8, 0x648}, kReadDone{0x420, true, 0, 0x650};
+
+// Any of it can be gone or half made: a fault leaves the rest out.
+void readObject(Seen* s, uint64_t object, const Layout& at) {
     __try {
         const uint8_t* o = reinterpret_cast<const uint8_t*>(object);
         if (!o) return;
         memcpy(&s->state, o, 4);
-        for (size_t i = 0; i + 1 < sizeof(s->slot); i++) {
-            const char c = static_cast<char>(o[nameAt + i]);
+        s->object = true;
+        const char* name = reinterpret_cast<const char*>(o + at.name);
+        if (at.nameIsPointer) memcpy(&name, o + at.name, 8);
+        for (size_t i = 0; name && i + 1 < sizeof(s->slot); i++) {
+            const char c = name[i];
             if (c < 0x21 || c > 0x7E) break;
             s->slot[i] = c;
         }
-        s->object = true;
+        if (at.kind) {
+            memcpy(&s->kind, o + at.kind, 4);
+            s->hasKind = true;
+        }
+        if (!at.blob) return;
         const uint8_t* blob;
         uint32_t length;
-        memcpy(&blob, o + blobAt, 8);
+        memcpy(&blob, o + at.blob, 8);
         memcpy(&length, o + 0x758, 4);
         if (!saveKeyOf(blob, length, &s->key)) return;
-        memcpy(&s->kind, blob + 8, 4);
-        s->hasKey = true;
+        if (!at.kind) memcpy(&s->kind, blob + 8, 4);
+        s->hasKind = s->hasKey = true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }
-constexpr uint32_t kWriteName = 0x3D8, kReadName = 0x420, kWriteBlob = 0x648, kReadBlob = 0x650;
 
+// No key in either line. Before the call blob 0 still has the last save's time and tag; after it the system may have
+// answered already, and the object can be on its next write.
 uint64_t __fastcall hkWrite(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     Seen before = seen(kSaveWrite, a, b);
-    readObject(&before, a, kWriteName, kWriteBlob);
+    readObject(&before, a, kWriteStart);
     g_ring.push(before);
+    busyOn(a);
     const uint64_t r = g_orig[kSaveWrite](a, b, c, d);
+    if (!static_cast<uint32_t>(r)) busyOff(a);  // not handed over: no answer comes
     Seen s = seen(kSaveWrite, a, b);
     s.after = true;
     s.result = r;
-    readObject(&s, a, kWriteName, kWriteBlob);
+    readObject(&s, a, kWriteStart);
     g_ring.push(s);
     return r;
 }
 
-// The block in B is freed by the game's function, so nothing here reads it.
+// Slot, kind and key are read before the game's function: once it has set the state, the game can start the next write
+// on the same object. The state is there only after it, and a quick reader in the game can have reset it by then: that
+// makes a wrong line here and nothing else. The block in B is freed by the game's function, so nothing here reads it.
 uint64_t __fastcall hkWritten(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
+    Seen before;
+    memset(&before, 0, sizeof(before));
+    readObject(&before, a, kWriteDone);
+    busyOff(a);
     const uint64_t r = g_orig[kSaveWritten](a, b, c, d);
     Seen s = seen(kSaveWritten, a, b);
     s.after = true;
     s.result = r;
-    readObject(&s, a, kWriteName, kWriteBlob);
+    readObject(&s, a, kWriteStart);  // the state
+    memcpy(s.slot, before.slot, sizeof(s.slot));
+    s.kind = before.kind;
+    s.hasKind = before.hasKind;
+    s.key = before.key;
+    s.hasKey = before.hasKey;
     g_ring.push(s);
     return r;
 }
 
+// The game's function fills in blob 0, so all of it is read after. The state: as in hkWritten.
 uint64_t __fastcall hkRead(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     const uint64_t r = g_orig[kSaveRead](a, b, c, d);
     Seen s = seen(kSaveRead, a, b);
     s.after = true;
     s.result = r;
-    readObject(&s, a, kReadName, kReadBlob);
+    readObject(&s, a, kReadDone);
     g_ring.push(s);
     return r;
 }
@@ -411,6 +505,7 @@ void onNative(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret) 
     s.native = id;
     s.after = true;
     s.result = ret ? ret[0] : 0;
+    s.held = nativeHeld();
     g_ring.push(s);
 }
 
@@ -424,7 +519,8 @@ std::string lineOf(const Seen& s) {
     std::string l = "savelog #" + num(s.order) + " ms " + num(s.ms) + " thread " + num(s.thread) + " ";
     if (s.hook < 0)
         return l + (s.native == kFlow ? "story flow native" : s.native == kAuto ? "autosave native" : "memory save native") + " (" +
-               num(static_cast<uint32_t>(s.a)) + ", " + num(static_cast<uint32_t>(s.b)) + ") gave " + num(static_cast<uint32_t>(s.result));
+               num(static_cast<uint32_t>(s.a)) + ", " + num(static_cast<uint32_t>(s.b)) + ") " +
+               (s.held ? "held by a plugin, not made" : "gave " + num(static_cast<uint32_t>(s.result)));
     l += kTargets[s.hook].name;
     if (s.hook == kSavePause || s.hook == kSaveMemoryFlag || s.hook == kSaveMemoryRestore) {
         l += " (" + num(static_cast<uint32_t>(s.a));
@@ -434,13 +530,15 @@ std::string lineOf(const Seen& s) {
     if (s.hook == kSaveWrite) l += s.after ? " end, gave " + num(static_cast<uint32_t>(s.result)) : " start";
     if (!s.object) return l + ", the storage object can't be read";
     l += ", state " + num(s.state) + ", slot " + (s.slot[0] ? s.slot : "(none)");
-    return l + (s.hasKey ? ", kind " + num(s.kind) + ", key " + saveKeyText(s.key) : ", no key");
+    if (s.hasKind) l += ", kind " + num(s.kind);
+    return s.hook == kSaveWrite ? l : l + (s.hasKey ? ", key " + saveKeyText(s.key) : ", no key");
 }
 
 // The rule's own answer to one line, or "".
 std::string ruleOf(const Seen& s) {
     if (s.hook < 0) {
-        if (s.native == kAuto) g_rule.picture(SaveSession::Picture::Autosave);
+        // held or refused, the game took no picture
+        if (s.native == kAuto && !s.held && (s.result & 0xFF)) g_rule.picture(SaveSession::Picture::Autosave);
         if (s.native != kFlow || !static_cast<uint32_t>(s.a)) return "";
         switch (g_rule.start()) {
         case SaveSession::Start::Load: return "a story start, with the save that was read";
@@ -448,27 +546,28 @@ std::string ruleOf(const Seen& s) {
         default: return "the same story goes on";
         }
     }
-    const bool story = s.hasKey && s.kind == 1;
+    const bool story = s.hasKind && s.kind == 1;
     switch (s.hook) {
     case kSaveWrite: {
-        // At the start: blob 0 is finished by then, and the system's answer can come before the writer returns
+        // At the start: the system's answer can come before the writer returns
         if (s.after) {
             if (static_cast<uint32_t>(s.result) || g_writing != s.a) return "";
             g_writing = 0;
-            SaveKey drop;
-            return g_rule.written(false, &drop) ? "the write was not handed over: its data goes" : "";
+            g_rule.written(false, nullptr);
+            return "the write was not handed over: its data goes";
         }
         if (!story) return "";
         g_writing = s.a;
         bool none = false;
-        g_rule.write(s.slot, s.key, &none);
+        g_rule.write(s.slot, &none);
         return none ? "this save had no picture: the data as it is now" : "this save goes with its picture";
     }
     case kSaveWritten: {
-        if (g_writing != s.a) return "";  // by the object: after a failure its blob may be gone
+        if (g_writing != s.a) return "";
         g_writing = 0;
-        SaveKey drop;
-        return g_rule.written(s.state == 5, &drop) ? "the write failed: its data goes" : "";
+        SaveSession::Set data;
+        if (!g_rule.written(s.object && s.state == 5, &data)) return "the write failed: its data goes";
+        return s.hasKey ? "the write went through: its data goes with this key" : "the write went through, but its key can't be read";
     }
     case kSaveRead:
         if (s.state == 7 && !story) return "";
@@ -497,7 +596,8 @@ void drain(Say say, Look look) {
     Seen s;
     while (g_ring.pop(&s)) {
         // a script can ask for the same thing every frame
-        if (s.hook < 0 && last.hook < 0 && s.native == last.native && s.a == last.a && s.b == last.b && s.result == last.result) {
+        if (s.hook < 0 && last.hook < 0 && s.native == last.native && s.a == last.a && s.b == last.b && s.result == last.result &&
+            s.held == last.held) {
             repeats++;
             continue;
         }
@@ -514,17 +614,21 @@ void drain(Say say, Look look) {
 // "savelog SETUP:" is what a run looks for: this run can't be trusted, and it stops there.
 void logFolder(const std::vector<SaveHome>& homes, const Seen& s) {
     SavePlace p;
-    for (int i = 0; i < 20 && p.folder.empty(); i++) {  // the layer may still be putting the folder in place
-        if (i) Sleep(100);
+    Sleep(300);  // the layer may still be putting the folder in place or tidying up behind it
+    for (int tries = 0, waits = 0; tries < 20 && waits < 300;) {
         p = savePlaceOf(homes, s.slot, s.key);
+        if (!p.folder.empty()) break;
+        (p.cut ? waits : tries)++;
+        Sleep(100);
     }
-    if (p.own) vhLog("savelog #%u folder, inside the run's: %ls", s.order, p.folder.c_str());
+    if (p.cut) vhLog("savelog SETUP: #%u %s: not looked for, the game was still writing a save", s.order, s.slot);
+    else if (p.own) vhLog("savelog #%u folder, inside the run's: %ls", s.order, p.folder.c_str());
     else if (p.folder.empty()) vhLog("savelog SETUP: #%u %s: no folder with this save was found", s.order, s.slot);
     else if (p.other.empty()) vhLog("savelog SETUP: #%u %s is outside the run's save folder: %ls", s.order, s.slot, p.folder.c_str());
     else vhLog("savelog SETUP: #%u %s is in the run's save folder (%ls) and also outside it: %ls", s.order, s.slot, p.folder.c_str(), p.other.c_str());
 }
 
-DWORD WINAPI logThread(void*) {
+void logLoop() {
     const std::vector<SaveHome> homes = saveHomes();
     bool own = false;
     for (auto& h : homes)
@@ -536,7 +640,24 @@ DWORD WINAPI logThread(void*) {
     }
 }
 
+// An error in here ends the log, not the game.
+DWORD WINAPI logThread(void*) {
+    __try {
+        logLoop();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        vhLog("savelog SETUP: the log thread failed, nothing more is logged");
+    }
+    return 0;
+}
+
 }  // namespace
+
+bool saveWriting() {
+    if (g_busyFull) return true;
+    for (auto& b : g_busy)
+        if (b.load()) return true;
+    return false;
+}
 
 std::string saveLogFind(void** out) {
     if (!knownBuild()) return "this game build isn't known";
@@ -583,6 +704,17 @@ void saveLogStart() {
     }
     vhLog("savelog: %d hooks are in (ViceHook.ini [debug] save_log=1). They only log", kSaveHooks);
     if (HANDLE h = CreateThread(nullptr, 0, logThread, nullptr, 0, nullptr)) CloseHandle(h);
+    else vhLog("savelog SETUP: the log thread didn't start (%lu), nothing is logged", GetLastError());
+}
+
+// A save native that was held and is made again: releaseHeldSaves calls the game's handler itself, past the watchers.
+void saveLogReleased(uint64_t id, uint64_t arg, uint64_t result) {
+    if (!g_hooked.load(std::memory_order_relaxed)) return;
+    Seen s = seen(-1, arg, 0);
+    s.native = id;
+    s.after = true;
+    s.result = result;
+    g_ring.push(s);
 }
 
 // The tick: the natives are watched again after a plugin reload, which drops every watcher.
@@ -599,13 +731,9 @@ void saveLogTick() {
     said = true;
 }
 
-uint64_t saveLogCallForTest(SaveHook which, SaveFn original, uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
-    const SaveFn was = g_orig[which];
-    g_orig[which] = original;
-    const uint64_t r = kDetours[which](a, b, c, d);
-    g_orig[which] = was;
-    return r;
-}
+SaveFn saveLogOriginalForTest(SaveHook which, SaveFn original) { return std::exchange(g_orig[which], original); }
+uint64_t saveLogCallForTest(SaveHook which, uint64_t a, uint64_t b, uint64_t c, uint64_t d) { return kDetours[which](a, b, c, d); }
+void saveLogOnForTest(bool on) { g_hooked = on ? kSaveHooks : 0; }
 
 std::vector<std::string> saveLogDrainForTest() {
     std::vector<std::string> out;

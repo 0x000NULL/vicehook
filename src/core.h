@@ -85,6 +85,8 @@ void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe
 void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1
 void saveLogStart();              // savelog.cpp: ViceHook.ini [debug] save_log=1
 void saveLogTick();               // savelog.cpp: its native watches (the tick); nothing while it is off
+void saveLogReleased(uint64_t id, uint64_t arg, uint64_t result);  // savelog.cpp: a held save native was made; same
+bool nativeHeld();                // trace.cpp: in a watcher: this call was held (holdGameSaves), the game didn't run it
 std::string settingsTabLine();  // pause.cpp: the console's SETTINGSTAB: the Settings screen's tabs of plugins on one line
 std::string pauseRowLine(int id);  // pause.cpp: the console's PAUSEROW: a row's state on one line
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded

@@ -30,11 +30,13 @@ public:
 
     // The game took its own picture of the story: the autosave was asked for, or the pause menu's save screen opened.
     void picture(Picture which);
-    // A story save was handed to the system: the set that goes with it. It is the picture of its kind (SARC0015 is the
-    // autosave), used up by this, or the set as it is now when there is none (NOPICTURE true).
-    Set write(const std::string& slot, const SaveKey& key, bool* noPicture = nullptr);
-    // The system's answer to that write. True: DROP is the key whose file has to go, the write failed.
-    bool written(bool ok, SaveKey* drop);
+    // The writer was called for a story save: the set that goes with it is put aside. It is the picture of its kind
+    // (SARC0015 is the autosave), used up by this, or the set as it is now when there is none (NOPICTURE true). The save
+    // has no key yet, the writer makes it.
+    void write(const std::string& slot, bool* noPicture = nullptr);
+    // The system's answer to that write, or OK false when it was never handed over. True: it went through, and OUT is the
+    // set to keep under its key. After a failure the set is gone, and nothing was kept yet.
+    bool written(bool ok, Set* out);
     // The game took a story save (OK), with DATA kept for it, or refused it. The last one before the start counts.
     void loaded(bool ok, const SaveKey& key, const Set& data);
     // The story's flow starts. A waiting load is used up. With none it is a New Game, unless the story never ended: a
@@ -51,8 +53,7 @@ private:
     struct Copy { bool has = false; Set set; };
     Set current_;
     bool inStory_ = false, waiting_ = false, writing_ = false;
-    Set waitingSet_;
-    SaveKey writingKey_{};
+    Set waitingSet_, writingSet_;
     Copy picture_[2], started_[2], done_[2];
 };
 
@@ -63,12 +64,15 @@ struct SaveHome {
 };
 std::vector<SaveHome> saveHomes();
 // The version folder under ROOT (...\7952987A\saves\<user>\<title>\<name>~<16 hex>\v<N>) whose blob 0 has KEY, with
-// links resolved, or empty. Reads only.
-std::wstring saveFolderFind(const std::wstring& root, const std::string& name, const SaveKey& key);
+// links resolved, or empty. Reads only, and keeps out of the layer's way: it opens blob 0 of finished versions, never of a
+// v<N>.new, and stops with CUT true while the game writes a save.
+std::wstring saveFolderFind(const std::wstring& root, const std::string& name, const SaveKey& key, bool* cut = nullptr);
+bool saveWriting();  // a save was given to the writer and the system hasn't answered yet
 bool pathInside(const std::wstring& path, const std::wstring& dir);  // PATH is in DIR (both full paths; any case)
 // Where a save is. OWN: it is in one of the run's own folders and in no other.
 struct SavePlace {
     bool own = false;
+    bool cut = false;  // the search was cut short, the rest is empty: look again later
     std::wstring folder, other;  // OTHER: a second copy of the same save outside the run's folders
 };
 SavePlace savePlaceOf(const std::vector<SaveHome>& homes, const std::string& name, const SaveKey& key);
@@ -80,5 +84,7 @@ using SaveFn = uint64_t(__fastcall*)(uint64_t, uint64_t, uint64_t, uint64_t);
 std::string saveLogFind(void** out);
 std::string saveLogInstall();  // all hooks or none: "" or the reason
 int saveLogHooked();           // how many are in
-uint64_t saveLogCallForTest(SaveHook which, SaveFn original, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
+SaveFn saveLogOriginalForTest(SaveHook which, SaveFn original);  // set before any thread calls the hook; gives the old one
+uint64_t saveLogCallForTest(SaveHook which, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
+void saveLogOnForTest(bool on);  // as if the hooks were in, for the native watches
 std::vector<std::string> saveLogDrainForTest();  // the lines the log thread would write, without the folder search
