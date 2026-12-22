@@ -2455,7 +2455,7 @@ std::vector<std::string> phoneObjects() {
 
     // Every app manager's list. One fits when its list has the home app or Contacts made (state 2) and that object names it back.
     // The one that fits is picked, or the only one there is; with two that fit, or none of several, none is.
-    struct Manager { uint64_t at = 0, home = 0, contact = 0; bool fits = false; };
+    struct Manager { uint64_t at = 0, home = 0, contact = 0; int homes = 0; bool fits = false; };
     std::vector<Manager> managers;
     for (size_t k = 0; k < apps.at.size() && k < 4; k++) {
         Manager m;
@@ -2482,7 +2482,7 @@ std::vector<std::string> phoneObjects() {
             const uint64_t names = isHome ? q64(obj + 0x50) : isContacts ? q64(obj + 0x30) : 0;
             out.push_back(lineOf("app in=%llX i=%u at=%llX type=%s read=ok id=%08X state=%d object=%llX objecttype=%s names=%llX", m.at, i, entry, typeOf(entry).c_str(), id,
                                  static_cast<int>(state), obj, heapPtr(obj) ? typeOf(obj).c_str() : "", names));
-            if (isHome) m.home = obj;
+            if (isHome) m.home = m.homes++ ? 0 : obj;  // a closed entry has no object; with two open ones it can't be told which
             if (isContacts) m.contact = obj;
             if (state == 2 && names == m.at && (isContacts || q64(obj + 0x70))) m.fits = true;
         }
@@ -2493,7 +2493,7 @@ std::vector<std::string> phoneObjects() {
     if (apps.n == managers.size())
         for (const Manager& m : managers)
             if (fits == 1 ? m.fits : managers.size() == 1) picked = m;
-    out.push_back(lineOf("managers found=%zu fits=%zu picked=%llX", apps.n, fits, picked.at));
+    out.push_back(lineOf("managers found=%zu fits=%zu picked=%llX homes=%d", apps.n, fits, picked.at, picked.homes));
     const uint64_t home = picked.home, contact = picked.contact;
     uint64_t manager = picked.at ? q64(picked.at + 0x48) : 0, field = 0;
     {

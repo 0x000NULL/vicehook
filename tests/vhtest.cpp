@@ -5475,9 +5475,13 @@ void selftestPhoneObjects() {
     auto homeChecks = [&](const Lines& l, const std::string& when) {
         const std::string in = "in=" + picked(l), list = line(l, "applist", {in}), home = line(l, "home"), un = line(l, "unavailable"), screen = line(l, "screenids");
         const Lines entries = all(l, "app", {in, kHome});
-        const std::string entry = entries.empty() ? "" : entries[0];
-        judge(when + ", the app manager's list holds one home app, made", list,
-              text(list, "read") == "ok" && entries.size() == 1 && num(entry, "state") == 2 && text(entry, "objecttype") == "17CA1D94:T1161", list + "| " + joined(entries));
+        // The list keeps the closed entry when the phone is opened again: one is open and names the manager, any other is closed
+        const auto open = std::count_if(entries.begin(), entries.end(), [&](const std::string& s) {
+            return num(s, "state") == 2 && text(s, "objecttype") == "17CA1D94:T1161" && text(s, "names") == picked(l);
+        });
+        const auto closed = std::count_if(entries.begin(), entries.end(), [&](const std::string& s) { return num(s, "state") == 4 && text(s, "object") == "0"; });
+        judge(when + ", the app manager's list holds one open home app, made", list,
+              text(list, "read") == "ok" && open == 1 && open + closed == static_cast<ptrdiff_t>(entries.size()), list + "| " + joined(entries));
         judge(when + ", the home app names that app manager", home, hex(home, "m50") && text(home, "m50") == picked(l), home);
         const std::vector<uint32_t> want = tiles();
         const bool field = hex(home, "m70") && hex(home, "m70") == hex(home, "field"), same = text(screen, "read") == "ok" && !want.empty() && ids(screen) == want;
