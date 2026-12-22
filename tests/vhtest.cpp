@@ -7435,7 +7435,7 @@ void debugDrawRun() {
     // The camera's state and the nine points, in one string: "why" when there is no camera to compare
     const char* kMeasure =
         "local dd, n = require('debugdraw'), vh.native dd.show(false) "
-        "if n('ENTITY::IS_ENTITY_DEAD', n('PLAYER::PLAYER_PED_ID'), false) then return 'why the player is dead' end "
+        "if n('ENTITY::IS_ENTITY_DEAD', n('PLAYER::PLAYER_PED_ID')) then return 'why the player is dead' end "
         "local w, h = vh.screen() if not w then return 'why no window size' end "
         "if n('CAM::IS_CINEMATIC_IDLE_CAM_RENDERING') then return 'why the idle camera is on' end "
         "if not n('CAM::IS_GAMEPLAY_CAM_RENDERING') then return 'why the gameplay camera is not rendering' end "
