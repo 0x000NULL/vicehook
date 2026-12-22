@@ -1063,6 +1063,32 @@ int vhEntitiesOwned(lua_State* L) {
     for (size_t i = 0; i < list.size(); i++) pushEntity(L, list[i]), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
     return 1;
 }
+// vh.world(kind) and vh.nearby(kind, pos, radius) (B85): the "ped", "vehicle" or "object" entities the game has now, or
+// those within RADIUS metres of POS, nearest first. A list (empty for none), or nil and why.
+int worldList(lua_State* L, bool nearby) {
+    static const char* const kNames[] = {"ped", "vehicle", "object", nullptr};
+    static const int kKinds[] = {VH_WORLD_PEDS, VH_WORLD_VEHICLES, VH_WORLD_OBJECTS};
+    const int kind = kKinds[luaL_checkoption(L, 1, nullptr, kNames)];
+    Vector3 pos;
+    float radius = 0;
+    if (nearby) {
+        pos = checkVector(L, 2), radius = static_cast<float>(luaL_checknumber(L, 3));
+        luaL_argcheck(L, std::isfinite(pos.x) && std::isfinite(pos.y) && std::isfinite(pos.z), 2, "a position needs finite numbers");
+        luaL_argcheck(L, std::isfinite(radius) && radius > 0, 3, "a radius is a number of metres above 0");
+    }
+    std::vector<Entity> list;
+    const int r = gameOf(L).world(kind, nearby ? &pos : nullptr, radius, &list);
+    if (r < 0) {
+        lua_pushnil(L);
+        lua_pushstring(L, r == -2 ? "needs a newer ViceHook" : r == -3 ? "not in this game build" : "the game's list can't be read now (ViceHook.log says why)");
+        return 2;
+    }
+    lua_createtable(L, static_cast<int>(list.size()), 0);
+    for (size_t i = 0; i < list.size(); i++) pushEntity(L, list[i]), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    return 1;
+}
+int vhWorld(lua_State* L) { return worldList(L, false); }
+int vhNearby(lua_State* L) { return worldList(L, true); }
 // vh.input_owner(name [, block]) (B30): the mod's window or menu takes input over what is open under it until
 // vh.input_owner_close; BLOCK is what the game loses meanwhile, "keyboard", "pad" and "mouse" with commas between
 int vhInputOwner(lua_State* L) {
@@ -3821,7 +3847,7 @@ void openApi(lua_State* L, Mod& m) {
         {"notify", vhNotify},         {"log", vhLog},             {"ticks", vhTicks},
         {"version", vhVersion},       {"read_file", vhReadFile},  {"write_file", vhWriteFile},
         {"spawn_vehicle", vhSpawnVehicle}, {"spawn_ped", vhSpawnPed}, {"spawn_object", vhSpawnObject},
-        {"delete_entity", vhDeleteEntity},
+        {"delete_entity", vhDeleteEntity}, {"world", vhWorld}, {"nearby", vhNearby},
         {"model_key", vhModelKey},    {"model_name", vhModelName}, {"find_model", vhFindModel},
         {"change_model", vhChangeModel}, {"back_to_own", vhBackToOwn},
         {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {"remove_part", vhRemovePart},

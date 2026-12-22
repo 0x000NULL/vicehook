@@ -261,6 +261,8 @@ extern "C" {
     pub fn streamFiles(type_: u32, out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.14.0.
     pub fn worldGetAll(kind: i32, out: *mut Entity, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn worldGetNear(kind: i32, pos: *const Vector3, radius: f32, out: *mut Entity, cap: i32) -> i32;
     /// Since ViceHook 0.21.0.
     pub fn poolCapacity(kind: i32, used: *mut i32, max: *mut i32) -> BOOL;
     /// Since ViceHook 0.22.0.

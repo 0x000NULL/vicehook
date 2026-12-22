@@ -17,6 +17,8 @@
 --   fake.collision = false              the ground around the player has not loaded
 --   fake.models[key] = {name=, kind=}   models the game knows (parts=: the ids a spawned one comes with);
 --                                       fake.player, fake.vehicle(...), fake.enter(v)
+--   fake.entities                       what vh.world and vh.nearby list, with fake.player;  fake.world_off = "why": both
+--                                       give nil and that text, as in a game build ViceHook can't read
 --   fake.own                            the player's own ped while vh.change_model made them another (else nil)
 --   fake.plate_ms, fake.plate           a car vh.spawn_vehicle made gets its plate drawn fake.plate_ms (1000) after;
 --                                       until then vh.vehicle_plate_set works. A plate nobody set reads fake.plate
@@ -278,6 +280,32 @@ local function api()
       if other == e then table.remove(fake.entities, i) break end
     end
     return true
+  end
+  -- The entities of the fake world, and for vh.nearby those within RADIUS of POS, nearest first
+  local function worldList(kind, pos, radius)
+    if kind ~= "ped" and kind ~= "vehicle" and kind ~= "object" then fail("a kind is ped, vehicle or object") end
+    if fake.world_off then return nil, fake.world_off end
+    local out, d = {}, {}
+    local function add(e)
+      if not e or e.kind ~= kind or e.deleted or d[e] then return end
+      d[e] = pos and math.sqrt((e.pos.x - pos.x) ^ 2 + (e.pos.y - pos.y) ^ 2 + (e.pos.z - pos.z) ^ 2) or 0
+      if not pos or d[e] <= radius then out[#out + 1] = e end
+    end
+    add(fake.player)
+    for _, e in ipairs(fake.entities) do add(e) end
+    local place = {}
+    for i, e in ipairs(out) do place[e] = i end
+    if pos then table.sort(out, function(a, b) return d[a] < d[b] or d[a] == d[b] and place[a] < place[b] end) end
+    return out
+  end
+  function vh.world(kind) return worldList(kind) end
+  function vh.nearby(kind, pos, radius)
+    checkVector(pos, "nearby position")
+    for _, k in ipairs({"x", "y", "z"}) do  -- nan isn't itself
+      if pos[k] ~= pos[k] or math.abs(pos[k]) == math.huge then fail("a position needs finite numbers") end
+    end
+    if type(radius) ~= "number" or not (radius > 0) or radius == math.huge then fail("a radius is a number of metres above 0") end
+    return worldList(kind, pos, radius)
   end
   function vh.model_key(e)
     if e ~= nil and not isEntity(e) then fail("model_key takes an entity") end
@@ -2148,7 +2176,7 @@ end
 function fake.restart(noLoad)
   fake.notes, fake.logs, fake.calls, fake.spawned, fake.entities, fake.draws = {}, {}, {}, {}, {}, {}
   fake.held, fake.pressed, fake.keyQueue, fake.keyFns, fake.blocked = {}, {}, {}, {}, {}
-  fake.owners, fake.entity_tags = {}, {}
+  fake.owners, fake.entity_tags, fake.world_off = {}, {}, nil
   fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}
   fake.timers, fake.waits, fake.threads, fake.nextTimer, fake.game_time = {}, {}, setmetatable({}, {__mode = "k"}), 0, 0
   fake.frameTimer = 0  -- the last timer made before the frame before ended: only those run

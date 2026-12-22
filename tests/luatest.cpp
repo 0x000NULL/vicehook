@@ -4033,6 +4033,17 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
                 if (owner.empty() || t.second == owner) out.push_back(Entity{t.first, 0});
             return out;
         }
+        // B85: what was asked; entities 5 and 6 of the peds, none of the vehicles, WORLD_FAIL for the objects
+        int worldFail = -3;
+        int world(int kind, const Vector3* pos, float radius, std::vector<Entity>* out) override {
+            char b[100];
+            if (pos) snprintf(b, sizeof(b), "near %d %g %g %g %g", kind, pos->x, pos->y, pos->z, radius);
+            else snprintf(b, sizeof(b), "world %d", kind);
+            parts.push_back(b);
+            if (kind == VH_WORLD_OBJECTS) return worldFail;
+            if (kind == VH_WORLD_PEDS) *out = {Entity{5, 0}, Entity{6, 0}};
+            return 0;
+        }
         // B30: input owners, the last pushed on top
         std::vector<int> owners;
         int nextOwner = 1;
@@ -4102,6 +4113,24 @@ vh.notify(string.format("tags %s %s %s %s %s %s", tostring(s1), tostring(s2), to
 vh.notify(string.format("owned %d %d %d", #vh.entities_owned("Patrol"), #vh.entities_owned(), #vh.entities_owned("nobody")))
 vh.entity_owner(car, "")
 vh.notify("untagged " .. tostring(vh.entity_owner(car)) .. " " .. #vh.entities_owned())
+)");
+    CreateDirectoryW((g_root + L"\\world").c_str(), nullptr);
+    put(L"world\\a\\main.lua", R"(
+local at = {x = -1, y = 2, z = 3}
+local function ent(n) local b = vh.buffer(16) b:set_i64(0, n) return b:entity(0) end
+local n, w = vh.nearby("ped", at, 7.5), vh.world("ped")
+vh.notify(string.format("near %d %s %s", #n, tostring(n[1] == ent(5)), tostring(n[2] == ent(6))))
+vh.notify(string.format("world %d none %d %d", #w, #vh.nearby("vehicle", at, 1), #vh.world("vehicle")))
+vh.notify(string.format("off %s %s", tostring((vh.nearby("object", at, 1))), select(2, vh.world("object"))))
+local errors = 0
+for _, f in ipairs({
+  function() vh.world("pickup") end, function() vh.world() end, function() vh.nearby("car", at, 1) end,
+  function() vh.nearby("ped", nil, 1) end, function() vh.nearby("ped", {x = 1, y = 2}, 1) end,
+  function() vh.nearby("ped", {x = 0/0, y = 2, z = 3}, 1) end, function() vh.nearby("ped", at) end,
+  function() vh.nearby("ped", at, 0) end, function() vh.nearby("ped", at, -1) end,
+  function() vh.nearby("ped", at, 0/0) end, function() vh.nearby("ped", at, math.huge) end,
+}) do if not pcall(f) then errors = errors + 1 end end
+vh.notify("world errors " .. errors)
 )");
     CreateDirectoryW((g_root + L"\\owners").c_str(), nullptr);
     put(L"owners\\a\\main.lua", R"(
@@ -4245,6 +4274,19 @@ end)
               "error; vh.entities_owned by owner or all; \"\" takes a tag off",
               tg.noted("tags true true false Patrol nil false") && tg.noted("owned 1 2 0") && tg.noted("untagged nil 1"),
               [&] { std::string t; for (auto& x : tg.notes) t += x + "; "; return t; }());
+    }
+    for (int fail : {-1, -2, -3}) {
+        AtlasGame wg;
+        wg.worldFail = fail;
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\world");
+        const char* why = fail == -1 ? "off nil the game's list can't be read now (ViceHook.log says why)" : fail == -2 ? "off nil needs a newer ViceHook" : "off nil not in this game build";
+        auto asked = [&](const char* s) { return std::find(wg.parts.begin(), wg.parts.end(), s) != wg.parts.end(); };
+        check("vh.nearby and vh.world: lists of entities in the game's order, an empty one for none, nil and why when it can't; an "
+              "unknown kind, a bad position and a radius not above 0 are errors",
+              wg.noted("near 2 true true") && wg.noted("world 2 none 0 0") && wg.noted(why) && wg.noted("world errors 11") &&
+                  asked("near 0 -1 2 3 7.5") && asked("world 0") && asked("world 1"),
+              [&] { std::string t; for (auto& x : wg.notes) t += x + "; "; return t; }());
     }
     {
         AtlasGame og;

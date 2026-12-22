@@ -93,6 +93,7 @@ local function run(r)
   fake.frame(400)  -- about 6 seconds: timers, waits and every handler
   -- Again in a car, with a pad and a mouse button down, after a reload (vh.keep) and with the menu's answers
   fake.reload()
+  fake.vehicle(0x4892BE1F9E76DE37, {x = 5, y = 0, z = 0})  -- one near the player
   local car = fake.vehicle(0x4892BE1F9E76DE37, {x = 10, y = 20, z = 30})
   fake.enter(car)
   fake.pad_state = {a = true, lx = 0.5, ly = -0.25}

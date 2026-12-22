@@ -114,6 +114,16 @@ function vh.spawn_object(model, at) end
 ---@param entity vh.Entity?
 ---@return boolean
 function vh.delete_entity(entity) end
+---The entities within RADIUS metres of POS, nearest first. Only what the game has given a script handle.
+---@param kind "ped"|"vehicle"|"object"
+---@param pos vh.Vector
+---@param radius number
+---@return vh.Entity[]? entities, string? why
+function vh.nearby(kind, pos, radius) end
+---All the entities with a script handle, in no order.
+---@param kind "ped"|"vehicle"|"object"
+---@return vh.Entity[]? entities, string? why
+function vh.world(kind) end
 ---@return integer
 function vh.model_key(entity) end
 ---@return string?, string?

@@ -116,18 +116,19 @@ const Pattern kPatterns[P_COUNT] = {
     // ped_pool: the global pointing at the ped pool's header, read by what _GET_NUM_FREE_SLOTS_IN_PED_POOL counts:
     // sub rsp, 0x28; call (its capacity); mov rcx, [pool]; sub eax, [rcx+0x10] (used); ... Build 1.0.2.1
     // game+0xABB6918. The pools' layout was seen in VISE (MIT; docs/architecture/gta6-scarlett-ecs-reference.md).
-    {"ped_pool", "48 83 EC 28 E8 ? ? ? ? 48 8B 0D ? ? ? ? 2B 41 10 89 C1 C1 F9 1F", 12, "worldGetAll"},
+    {"ped_pool", "48 83 EC 28 E8 ? ? ? ? 48 8B 0D ? ? ? ? 2B 41 10 89 C1 C1 F9 1F", 12, "worldGetAll, worldGetNear"},
     // vehicle_pool: a slot lookup in the vehicle pool: mov rcx, [pool]; mov rdi, r8; mov eax, edx; and eax, 0x1FFFF;
     // mov r8, [rcx+0x28] (the slots). Build 1.0.2.1 game+0xABBE8C8.
-    {"vehicle_pool", "48 8B 0D ? ? ? ? 4C 89 C7 89 D0 25 FF FF 01 00 4C 8B 41 28 45 8B", 3, "worldGetAll"},
+    {"vehicle_pool", "48 8B 0D ? ? ? ? 4C 89 C7 89 D0 25 FF FF 01 00 4C 8B 41 28 45 8B", 3, "worldGetAll, worldGetNear"},
     // object_pool: the same lookup in the object pool: mov rax, [pool]; mov rcx, [rsp+0x20]; and ecx, 0x1FFFF;
     // mov rdx, [rax+0x28]. Build 1.0.2.1 game+0xABBE2E8.
-    {"object_pool", "48 8B 05 ? ? ? ? 48 8B 4C 24 20 81 E1 FF FF 01 00 48 8B 50 28 8B", 3, "worldGetAll"},
-    // entity_handle: the script handle of an entity, void(entity, out16, mode), mode 2 reads without registering.
+    {"object_pool", "48 8B 05 ? ? ? ? 48 8B 4C 24 20 81 E1 FF FF 01 00 48 8B 50 28 8B", 3, "worldGetAll, worldGetNear"},
+    // entity_handle: the script handle of an entity, void(entity, out16, mode). Mode 0 only looks it
+    // up; mode 2 makes one for an entity that has none, and mode 1 can, so a walk of a whole pool uses mode 0.
     // Pushes; sub rsp, 0x38; vxorps; mov rsi, rdx; mov rdi, rcx; ...; cmp r8d, 2; je; cmp r8d, 1. Build 1.0.2.1
     // game+0x2A6520. Seen in VISE (MIT).
     {"entity_handle", "41 56 56 57 53 48 83 EC 38 C5 F8 57 C0 48 89 D6 48 89 CF C5 F8 29 44 24 20 41 83 F8 02 74 20 41 83 F8 01 75 1E", -1,
-     "worldGetAll"},
+     "worldGetAll, worldGetNear"},
     // pickup_resolve: what DOES_PICKUP_EXIST asks, CPickup*(const handle16*): calls the registry's owner (+0x08), looks
     // the handle up in its list (+0x28), and takes an entry whose type (vtable +0x08) is 6. worldGetAll walks that list
     // with the same calls. Build 1.0.2.1 game+0x5897A00.

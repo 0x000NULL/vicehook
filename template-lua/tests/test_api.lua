@@ -476,3 +476,27 @@ test("vh.store.set past 4 MB is an error, and the old value stays", function()
   vh.store.set("t", t)
   eq(vh.store.get("t").n, 2, "the set that works")
 end)
+
+test("the world's lists: nearest first, gone after a delete, nil and why when they can't be read", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  fake.models[77] = {name = "car", kind = "vehicle"}
+  local at = {x = 100, y = 0, z = 0}
+  local far = vh.spawn_vehicle(77, {x = 112, y = 0, z = 0}, 0)
+  local close = vh.spawn_vehicle(77, {x = 96, y = 0, z = 0}, 0)
+  local high = vh.spawn_vehicle(77, {x = 100, y = 0, z = 30}, 0)
+  local list = vh.nearby("vehicle", at, 12)
+  eq(#list, 2, "two in the radius, the edge in")
+  ok(list[1] == close and list[2] == far, "nearest first")
+  eq(vh.nearby("vehicle", at, 30)[3], high, "3D distance")
+  eq(#vh.world("vehicle"), 3, "all of them")
+  eq(vh.delete_entity(list[1]), true, "a listed one can be deleted")
+  eq(vh.nearby("vehicle", at, 12)[1], far, "and is out of the list")
+  eq(vh.nearby("ped", fake.player.pos, 1)[1], fake.player, "the player is a ped")
+  eq(#vh.world("object"), 0, "none")
+  fails(function() vh.world("car") end, "kind")
+  fails(function() vh.nearby("ped", at, 0) end, "radius")
+  fails(function() vh.nearby("ped", {x = 0 / 0, y = 0, z = 0}, 5) end, "finite")
+  fake.world_off = "not in this game build"
+  eq(select(2, vh.nearby("ped", at, 5)), "not in this game build", "why")
+end)

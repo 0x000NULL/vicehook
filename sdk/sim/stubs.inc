@@ -115,6 +115,7 @@ VH_API BOOL wheelItemRemove(uint32_t key) { simCalled("wheelItemRemove"); return
 VH_API BOOL wheelItemHas(uint32_t key) { simCalled("wheelItemHas"); return {}; }
 VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap) { simCalled("streamFiles"); return {}; }
 VH_API int worldGetAll(int kind, Entity* out, int cap) { simCalled("worldGetAll"); return {}; }
+VH_API int worldGetNear(int kind, const Vector3* pos, float radius, Entity* out, int cap) { simCalled("worldGetNear"); return {}; }
 VH_API BOOL poolCapacity(int kind, int* used, int* max) { simCalled("poolCapacity"); return {}; }
 VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit) { simCalled("scriptSpawnCount"); return {}; }
 VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap) { simCalled("scriptSpawnCounts"); return {}; }

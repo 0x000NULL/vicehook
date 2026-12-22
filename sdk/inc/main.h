@@ -709,16 +709,24 @@ typedef struct VhStreamFile {
     uint32_t index, flags;
 } VhStreamFile;
 VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap);
-// Every ped, vehicle or object the game has now, from its own entity pools: up to CAP handles into OUT, and how many
-// there are (more than CAP when OUT was too small; call with CAP 0 to count). -1 when this game build lacks what it
-// needs (getHookFeature("worldGetAll") is 0). Pickups are the ones the game's scripts made (CREATE_PICKUP's), as
-// DOES_PICKUP_EXIST and REMOVE_PICKUP take them. Script thread only.
+// The peds, vehicles or objects the game has now, from its own entity pools: up to CAP handles into OUT, and how many
+// there are (more than CAP when OUT was too small; call with CAP 0 to count). Lists only what the game has given a
+// script handle. What a mod spawns has one. Some traffic and nearly all of the world's own objects don't. -1 when this
+// game build lacks what it needs (getHookFeature("worldGetAll") is 0). Pickups are the ones the game's scripts made (CREATE_PICKUP's),
+// as DOES_PICKUP_EXIST and REMOVE_PICKUP take them. Script thread only.
 // Since ViceHook 0.14.0.
 #define VH_WORLD_PEDS 0
 #define VH_WORLD_VEHICLES 1
 #define VH_WORLD_OBJECTS 2
 #define VH_WORLD_PICKUPS 3
 VH_API int worldGetAll(int kind, Entity* out, int cap);
+// The peds, vehicles or objects (VH_WORLD_PEDS, _VEHICLES, _OBJECTS) within RADIUS metres of POS, nearest first: up to
+// CAP handles into OUT, and how many there are (can be more than CAP; CAP 1 gives the nearest). The distance is in 3D,
+// and the player is in the ped list. Lists only what has a script handle, like worldGetAll, so "cars near me" can miss
+// some traffic. The objects' pool is 7.5 MB to go through: ask for those a few times a second, not every frame.
+// 0: none. -1: a bad argument (pickups too), not on the script thread, or this game build lacks what it needs
+// (getHookFeature("worldGetNear") is 0, or the log says why). Script thread only. Since next.
+VH_API int worldGetNear(int kind, const Vector3* pos, float radius, Entity* out, int cap);
 // How full the ped, vehicle or object pool is (VH_WORLD_PEDS, _VEHICLES, _OBJECTS): the entities in it now and how
 // many it holds, from the pool's own count (peds 130 of 600 and vehicles 306 of 700 in one run). FALSE for pickups or
 // when the pool can't be read. Any thread. Since 0.21.0.

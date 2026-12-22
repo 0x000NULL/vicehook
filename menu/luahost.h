@@ -229,6 +229,9 @@ struct Game {
     virtual int entityOwnerSet(Entity, const std::string&) { return -2; }
     virtual std::string entityOwnerGet(Entity) { return ""; }
     virtual std::vector<Entity> entitiesOwnedBy(const std::string&) { return {}; }
+    // B85: worldGetNear, or worldGetAll without a position: 0 with the entities, -1 it can't say now, -2 not in this
+    // ViceHook, -3 this game build lacks it
+    virtual int world(int /*kind*/, const Vector3* /*pos*/, float /*radius*/, std::vector<Entity>*) { return -2; }
     // B30: an input owner in the stack (inputOwnerPush as this host's plugin; -2 not in this ViceHook, 0 refused), taken
     // out, and whether it is on top
     virtual int inputOwnerPush(const std::string&, uint32_t) { return -2; }

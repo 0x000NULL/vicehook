@@ -22,7 +22,8 @@
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "luadelete" a Lua mod deleting what it spawned (B79; with
-// ViceLua.asi and scripts\vh-delete), "manifest" plugin manifests (B33; with Needs.asi and
+// ViceLua.asi and scripts\vh-delete), "near" the entities near a point (B85; with ViceLua.asi and scripts\vh-near for
+// the Lua half; once more with ViceHook.ini [debug] pool_bulk_fail=1), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
 // "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
@@ -1461,6 +1462,7 @@ void selftestFramegen();
 void selftestOwners();
 void selftestEntityOwner();
 void selftestLuaDelete();
+void selftestNear();
 void selftestManifest();
 void selftestMission();
 void selftestDebugDraw();
@@ -2190,7 +2192,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
+                                  {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -12205,6 +12207,137 @@ void selftestLuaDelete() {
     check("B79: vh.delete_entity says false for the car that is gone", is("again", false), got.c_str());
     check("B79: vh.delete_entity refuses the player's own ped, and it is still there", is("own_deleted", false) && is("own_after", true), got.c_str());
     check("B79: vh.buffer takes the ground's height and its normal under the player", is("ground_found", true) && is("ground_near", true) && is("normal_up", true), got.c_str());
+}
+
+// ---- part "near": B85. For peds, vehicles and objects in turn: A, B and C are put 4, 8 and 12 m from a fixed point, D
+// 30 m from it and E 2 m from it but 30 m up, made in the order B, C, A so the pool's own order is not the answer, and
+// frozen. worldGetNear with a radius of 20 has to list A, B, C in that order and neither D nor E. Controls: worldGetAll
+// lists all five, a radius of 40 has D and E, and with B deleted the list is A, C. Everything else it lists is checked
+// against GET_ENTITY_COORDS in the same frame. SETUP when one didn't spawn or isn't where it was put. Then the Lua mod
+// scripts\vh-near does a smaller round of the same with vh.nearby, vh.world and vh.delete_entity.
+void selftestNear() {
+    static Entity list[4096], all[70000];
+    const int cap = static_cast<int>(std::size(list)), capAll = static_cast<int>(std::size(all));
+    char d[900];
+    const Vector3 mine = ENTITY::GET_ENTITY_COORDS(me(), TRUE), p = vec(mine.x + 15, mine.y, mine.z + 3);
+    snprintf(d, sizeof(d), "the point is %.2f %.2f %.2f", p.x, p.y, p.z);
+    stInfo("B85: point", d);
+    if (p.x >= 0 && p.y >= 0) return logLine("selftest SETUP: near: x and y are both above 0 here, so a wrong sign would pass: start from a place where one is negative");
+    auto ms = [] {
+        LARGE_INTEGER t, f;
+        QueryPerformanceCounter(&t), QueryPerformanceFrequency(&f);
+        return 1000.0 * t.QuadPart / f.QuadPart;
+    };
+    auto distance = [&](Entity e, const Vector3& from) {
+        const Vector3 v = ENTITY::GET_ENTITY_COORDS(e, TRUE);
+        return std::sqrt((v.x - from.x) * (v.x - from.x) + (v.y - from.y) * (v.y - from.y) + (v.z - from.z) * (v.z - from.z));
+    };
+    auto place = [](const Entity* in, int n, Entity e) {
+        for (int i = 0; i < n; i++)
+            if (in[i] == e) return i;
+        return -1;
+    };
+    static const char* const kNames[] = {"peds", "vehicles", "objects"};
+    static const uint64_t kModels[] = {0x11CE72690BB236BCull, 0x4892BE1F9E76DE37ull, 0x8F8AD1211E7CA63Bull};  // the last a cone
+    const Vector3 spots[5] = {vec(p.x + 4, p.y, p.z), vec(p.x, p.y + 8, p.z), vec(p.x, p.y - 12, p.z), vec(p.x + 30, p.y, p.z), vec(p.x, p.y + 2, p.z + 30)};
+    for (int kind = VH_WORLD_PEDS; kind <= VH_WORLD_OBJECTS; kind++) {
+        auto name = [&](const char* what) { return std::string("B85: ") + kNames[kind] + ": " + what; };
+        auto setup = [&](const char* why) { logLine((std::string("selftest SETUP: near: ") + kNames[kind] + ": " + why).c_str()); };
+        Entity e[5];
+        for (int i : {1, 2, 0, 3, 4}) {
+            if (kind == VH_WORLD_PEDS) spawnPed(kModels[kind], spots[i], 0.f, &e[i]);
+            else if (kind == VH_WORLD_VEHICLES) spawnVehicle(kModels[kind], spots[i], 0.f, &e[i]);
+            else spawnObject(kModels[kind], spots[i], &e[i]);
+            if (!e[i].valid()) continue;
+            ENTITY::FREEZE_ENTITY_POSITION(e[i], TRUE);
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(e[i], spots[i], FALSE, FALSE, FALSE, 0.f);
+        }
+        WAIT(500);
+        // One frame from here to the next WAIT
+        double by[5] = {}, off[5] = {};
+        bool there = true;
+        for (int i = 0; i < 5; i++) {
+            const bool exists = e[i].valid() && ENTITY::DOES_ENTITY_EXIST(e[i]);
+            by[i] = exists ? distance(e[i], p) : -1, off[i] = exists ? distance(e[i], spots[i]) : -1;
+            there = there && exists && off[i] <= 1;
+        }
+        const double t0 = ms();
+        const int n = worldGetNear(kind, &p, 20, list, cap);
+        const double t1 = ms();
+        const int nAll = worldGetAll(kind, all, capAll);
+        const double t2 = ms();
+        int at[5], inAll[5];
+        for (int i = 0; i < 5; i++) at[i] = place(list, std::min(n, cap), e[i]), inAll[i] = place(all, std::min(nAll, capAll), e[i]);
+        snprintf(d, sizeof(d), "A B C D E: metres by the native %.2f %.2f %.2f %.2f %.2f (off by %.2f %.2f %.2f %.2f %.2f), place in the list %d %d %d %d %d of %d, "
+                 "in worldGetAll %d %d %d %d %d of %d; worldGetNear took %.3f ms, worldGetAll %.3f ms; A %llX %llX",
+                 by[0], by[1], by[2], by[3], by[4], off[0], off[1], off[2], off[3], off[4], at[0], at[1], at[2], at[3], at[4], n, inAll[0], inAll[1],
+                 inAll[2], inAll[3], inAll[4], nAll, t1 - t0, t2 - t1, e[0].a, e[0].b);
+        stInfo(name("numbers").c_str(), d);
+        if (!there) setup("one didn't spawn or isn't within 1 m of its spot, so nothing was tested");
+        else {
+            check(name("control: worldGetAll lists all five").c_str(), inAll[0] >= 0 && inAll[1] >= 0 && inAll[2] >= 0 && inAll[3] >= 0 && inAll[4] >= 0, d);
+            check(name("worldGetNear lists A, B, C nearest first, and not the one 30 m away or the one 30 m up").c_str(),
+                  at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[3] < 0 && at[4] < 0, d);
+            int wrongOrder = 0, outside = 0, missing = 0;
+            double last = 0;
+            for (int i = 0; i < std::min(n, cap); i++) {
+                const double m = distance(list[i], p);
+                wrongOrder += m + 0.1 < last, outside += m > 20.1, last = std::max(last, m);
+            }
+            for (int i = 0; i < std::min(nAll, capAll); i++) missing += distance(all[i], p) < 19.9 && place(list, std::min(n, cap), all[i]) < 0;
+            snprintf(d, sizeof(d), "%d listed: %d out of order, %d outside the radius; %d of worldGetAll's %d are inside and not listed", n, wrongOrder, outside, missing, nAll);
+            check(name("everything listed agrees with GET_ENTITY_COORDS, and nothing is missing").c_str(), !wrongOrder && !outside && !missing, d);
+            Entity one[2];
+            const int count = worldGetNear(kind, &p, 20, one, 1), wide = worldGetNear(kind, &p, 40, list, cap);
+            const int atD = place(list, std::min(wide, cap), e[3]), atE = place(list, std::min(wide, cap), e[4]);
+            const bool nearest = n > 0 && worldGetNear(kind, &p, 20, list, cap) == n && list[0] == one[0];
+            snprintf(d, sizeof(d), "cap 1: count %d (%d before), the nearest %d, wrote past it %d; radius 40: D at %d, E at %d of %d", count, n, nearest, one[1].valid(), atD, atE, wide);
+            check(name("cap 1 gives the nearest and the whole count").c_str(), count == n && n > 1 && nearest && !one[1].valid(), d);
+            check(name("control: a radius of 40 has D and E").c_str(), atD >= 0 && atE >= 0, d);
+            Entity b = e[1];
+            ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&b));
+            for (int i = 0; i < 180 && ENTITY::DOES_ENTITY_EXIST(e[1]); i++) WAIT(0);
+            if (ENTITY::DOES_ENTITY_EXIST(e[1])) setup("B is still there 180 frames after DELETE_ENTITY, so the list without it wasn't tested");
+            else {
+                const int after = worldGetNear(kind, &p, 20, list, cap), m = std::min(after, cap);
+                const int a = place(list, m, e[0]), gone = place(list, m, e[1]), c = place(list, m, e[2]);
+                snprintf(d, sizeof(d), "A at %d, B at %d, C at %d of %d", a, gone, c, after);
+                check(name("with B deleted the list has A, then C").c_str(), a >= 0 && c > a && gone < 0, d);
+            }
+        }
+        for (Entity& x : e)
+            if (x.valid() && ENTITY::DOES_ENTITY_EXIST(x)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&x));
+        WAIT(500);
+    }
+    const Vector3 bad = vec(NAN, 0, 0);
+    const int k = VH_WORLD_PEDS;
+    check("B85: worldGetNear is -1 for a bad argument",
+          worldGetNear(k, &p, 0, list, 1) == -1 && worldGetNear(k, &p, -1, list, 1) == -1 && worldGetNear(k, &p, NAN, list, 1) == -1 &&
+              worldGetNear(VH_WORLD_PICKUPS, &p, 20, list, 1) == -1 && worldGetNear(9, &p, 20, list, 1) == -1 && worldGetNear(k, &p, 20, list, -1) == -1 &&
+              worldGetNear(k, &p, 20, nullptr, 1) == -1 && worldGetNear(k, nullptr, 20, list, 1) == -1 && worldGetNear(k, &bad, 20, list, 1) == -1,
+          "radius 0, -1 and nan; pickups and kind 9; cap -1; no list; no position; a nan position");
+    const int self = worldGetNear(k, &mine, 50, list, cap);
+    snprintf(d, sizeof(d), "the player at %d of %d", place(list, std::min(self, cap), me()), self);
+    check("B85: the player is in the ped list", place(list, std::min(self, cap), me()) >= 0, d);
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return logLine("selftest SETUP: near: Lua: no ViceLua.asi, so the Lua calls weren't tested");
+    eventSubscribe(g_module, "vhnear.result", [](const char* ev, const char* json, void*) { g_luaEvents.push_back({ev, jsonText(json)}); }, nullptr);
+    size_t from = g_luaEvents.size();
+    eventEmit("vhnear.start", "{}");
+    std::string got;
+    if (!luaEvent("vhnear.result", &from, 90000, &got)) return logLine("selftest SETUP: near: Lua: no answer from scripts\\vh-near in 90 s, so the Lua calls weren't tested");
+    auto is = [&](const std::string& key, bool want) { return got.find("\"" + key + (want ? "\":true" : "\":false")) != std::string::npos; };
+    for (const char* kindName : {"ped", "vehicle", "object"}) {
+        const std::string s = kindName;
+        if (!is(s + "_there", true)) {
+            logLine(("selftest SETUP: near: Lua: " + s + ": one didn't spawn or isn't where it was put: " + got).c_str());
+            continue;
+        }
+        check(("B85: vh.nearby lists the three nearest first (" + s + ")").c_str(), is(s + "_order", true), got.c_str());
+        check(("B85: control: vh.world lists them (" + s + ")").c_str(), is(s + "_world", true), got.c_str());
+        check(("B85: a listed one goes into vh.delete_entity and leaves the list (" + s + ")").c_str(), is(s + "_deleted", true) && is(s + "_after", true), got.c_str());
+    }
+    check("B85: vh.nearby: a radius of 0 and an unknown kind are errors", is("errors", true), got.c_str());
 }
 
 // ---- part "manifest": B33, a plugin's manifest. The run puts two copies of a stand-in plugin in the mods folder:

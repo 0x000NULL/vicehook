@@ -5,6 +5,7 @@
 #include "../src/core.cpp"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <map>
 #include <thread>
@@ -353,6 +354,140 @@ void markerThreadTests() {
     g_natives.erase(0xB8555AB50D3C3625ull);
     g_current = nullptr;
     g_tickThread = 0;
+}
+
+// B85: a made-up entity pool, 64 slots of 0x110 bytes. It starts 0xC8 into a page, so slot 14 has its type in page 0 and
+// its place in page 1, slot 20 is all in page 1, and slot 44's place starts in page 2 and ends in page 3.
+struct FakePool {  // the game's header
+    uint64_t storage;
+    uint32_t stride, capacity, used, reserved;
+    uint64_t pages, freeHead, slots;
+    uint32_t mask, pad;
+};
+constexpr uint32_t kPoolStride = 0x110, kPoolSlots = 64;
+uint64_t g_poolStorage;
+Vector3 g_poolAt[kPoolSlots];
+int g_poolLookups, g_poolBadMode;
+float g_coordsOff;    // what GET_ENTITY_COORDS adds to x
+bool g_coordsNone;    // it answers 0,0,0
+bool g_coordsAsks;    // it calls worldGetNear itself, as a plugin's hook on it can
+int g_coordsGot;      // what that gave
+void fakeEntityHandle(uint64_t entity, uint64_t* out, int mode) {
+    g_poolLookups++;
+    if (mode != 0) g_poolBadMode++;
+    const uint64_t slot = (entity - g_poolStorage) / kPoolStride;
+    if (slot != 7) out[0] = 0x1000 + slot, out[1] = 0x55;  // slot 7 has no handle
+}
+void fakeEntityCoords(NativeContext* c) {
+    Vector3 v = g_poolAt[(c->args[0] - 0x1000) % kPoolSlots];
+    v.x += g_coordsOff;
+    Entity e;
+    if (g_coordsAsks) g_coordsGot = worldGetNear(VH_WORLD_PEDS, &v, 20, &e, 1);
+    if (g_coordsNone || static_cast<uint32_t>(c->args[2]) != 1) v = Vector3{};
+    memcpy(c->ret, &v, 16);
+}
+
+void worldNearTests() {
+    uint8_t* pages = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x5000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    uint8_t* items = pages + 0xC8;
+    g_poolStorage = reinterpret_cast<uint64_t>(items);
+    static uint32_t flags[kPoolSlots];
+    static FakePool pool;
+    static FakePool* global = &pool;
+    pool = FakePool{g_poolStorage, kPoolStride, kPoolSlots, 14, 0, 0, 0, reinterpret_cast<uint64_t>(flags), 0x1FFFF, 0};
+    const Vector3 p{-1000, -2000, 30};
+    auto put = [&](int slot, float dx, float dy, float dz) {
+        const Vector3 v{p.x + dx, p.y + dy, p.z + dz};
+        const int16_t cell[2] = {static_cast<int16_t>(std::floor(v.x / 32)), static_cast<int16_t>(std::floor(v.y / 32))};
+        const float f[3] = {v.x - 32.f * cell[0], v.y - 32.f * cell[1], v.z};
+        memcpy(items + slot * kPoolStride + 0x70, f, 12), memcpy(items + slot * kPoolStride + 0x7C, cell, 4);
+        g_poolAt[slot] = v, flags[slot] = 0x1FFFF;
+    };
+    auto types = [&](uint8_t t) {
+        for (uint32_t i = 0; i < kPoolSlots; i++) items[i * kPoolStride + 0x30] = i == 6 ? 9 : t;
+    };
+    put(2, 1, 0, 0), put(3, 8, 0, 0), put(5, 0, -12, 0), put(6, 1, 0, 0), put(7, 1, 0, 0), put(8, 1, 0, 0), put(9, -4, 0, 0);
+    put(10, 30, 0, 0), put(11, 2, 0, 30), put(12, 0, 8, 0), put(13, 0, 20, 0), put(14, 16, 0, 0), put(20, 1, 0, 0), put(44, -10, 0, 0);
+    flags[8] = 0x1FFFE;  // a free slot
+    const float nan = NAN;
+    memcpy(items + 2 * kPoolStride + 0x70, &nan, 4);
+
+    auto set = [](EnginePattern e, void* at) { const_cast<PatternResult&>(pattern(e)).at = static_cast<uint8_t*>(at); };
+    for (EnginePattern e : {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL}) set(e, &global);
+    set(P_ENTITY_HANDLE, reinterpret_cast<void*>(&fakeEntityHandle));
+    g_natives[0x6C660BB25792A0F9ull] = reinterpret_cast<void*>(&fakeEntityCoords);
+    g_tickThread = GetCurrentThreadId();
+    static Script standIn{nullptr, nullptr};
+    g_current = &standIn;
+
+    Entity out[kPoolSlots];
+    auto ask = [&](int kind, float radius) {  // the slots listed, in order; "-1" for a refusal
+        const int n = worldGetNear(kind, &p, radius, out, kPoolSlots);
+        std::string s = n < 0 ? "-1" : "";
+        for (int i = 0; i < n; i++) s += (i ? " " : "") + std::to_string(out[i].a - 0x1000);
+        return s;
+    };
+    types(4);
+    expect(ask(VH_WORLD_OBJECTS, 20) == "20 9 3 12 44 5 14 13",
+           "worldGetNear: nearest first, a tie by slot, the edge in; not what is too far, high above, free, of another type, without a handle or at nan");
+    g_poolLookups = 0;
+    ask(VH_WORLD_OBJECTS, 20);
+    expect(g_poolLookups == 9 && g_poolBadMode == 0, "worldGetNear: handles are looked up (mode 0) for what is in the radius only");
+    expect(ask(VH_WORLD_OBJECTS, 40) == "20 9 3 12 44 5 14 13 10 11", "worldGetNear: a wider radius has the far and the high one");
+    expect(ask(VH_WORLD_OBJECTS, 0.5f).empty(), "worldGetNear: 0 when nothing is near");
+    out[1] = Entity{1, 2};
+    expect(worldGetNear(VH_WORLD_OBJECTS, &p, 20, out, 1) == 8 && out[0].a == 0x1000 + 20 && out[1].a == 1 && out[1].b == 2,
+           "worldGetNear: cap 1 gives the nearest and the whole count");
+    expect(worldGetNear(VH_WORLD_OBJECTS, &p, 20, nullptr, 0) == 8, "worldGetNear: cap 0 counts");
+
+    // The check against GET_ENTITY_COORDS, until it agreed once
+    g_coordsNone = true;
+    expect(ask(VH_WORLD_VEHICLES, 20) == "6 20 9 3 12 44 5 14 13", "worldGetNear: goes on while the native has no answer");
+    g_coordsNone = false, g_coordsOff = 5;
+    expect(ask(VH_WORLD_VEHICLES, 20) == "-1", "worldGetNear: -1 when the places don't agree with the native");
+    g_coordsOff = 0;
+    expect(ask(VH_WORLD_VEHICLES, 20) == "6 20 9 3 12 44 5 14 13", "worldGetNear: lists again once they agree");
+    g_coordsOff = 5;
+    expect(ask(VH_WORLD_VEHICLES, 20) == "6 20 9 3 12 44 5 14 13", "worldGetNear: and doesn't ask after that");
+    g_coordsOff = 0;
+
+    types(3), g_coordsAsks = true;
+    expect(ask(VH_WORLD_PEDS, 20) == "20 9 3 12 44 5 14 13" && g_coordsGot == -1, "worldGetNear: peds; -1 for a call from inside the check");
+    types(4), g_coordsAsks = false;
+    expect(ask(VH_WORLD_PEDS, 20).empty(), "worldGetNear: no peds when none has a ped's type");
+
+    // Part of the storage can't be read: what the calls above left in the kept copy must not be listed
+    DWORD old;
+    VirtualProtect(pages + 0x1000, 0x1000, PAGE_NOACCESS, &old), VirtualProtect(pages + 0x3000, 0x1000, PAGE_READONLY, &old);
+    expect(ask(VH_WORLD_OBJECTS, 20) == "9 3 12 44 5 13", "worldGetNear: leaves out an object whose place can't be read, not one read in two pieces");
+    expect(ask(VH_WORLD_VEHICLES, 20) == "6 9 3 12 44 5 13", "worldGetNear: the same for vehicles");
+    expect(worldGetAll(VH_WORLD_OBJECTS, out, kPoolSlots) == 10 && worldGetAll(VH_WORLD_VEHICLES, out, kPoolSlots) == 12,
+           "worldGetAll: lists what it did: objects whose type can be read, and every vehicle");
+    VirtualProtect(pages + 0x1000, 0x1000, PAGE_READWRITE, &old), VirtualProtect(pages + 0x3000, 0x1000, PAGE_READWRITE, &old);
+    expect(ask(VH_WORLD_OBJECTS, 20) == "20 9 3 12 44 5 14 13", "worldGetNear: lists them again when it can be read");
+
+    const Vector3 bad{NAN, 0, 0};
+    const int k = VH_WORLD_OBJECTS;
+    expect(worldGetNear(-1, &p, 20, out, 1) == -1 && worldGetNear(VH_WORLD_PICKUPS, &p, 20, out, 1) == -1 && worldGetNear(9, &p, 20, out, 1) == -1 &&
+               worldGetNear(k, &p, 20, out, -1) == -1 && worldGetNear(k, &p, 20, nullptr, 1) == -1 && worldGetNear(k, nullptr, 20, out, 1) == -1 &&
+               worldGetNear(k, &bad, 20, out, 1) == -1 && worldGetNear(k, &p, 0, out, 1) == -1 && worldGetNear(k, &p, -1, out, 1) == -1 &&
+               worldGetNear(k, &p, NAN, out, 1) == -1 && worldGetNear(k, &p, INFINITY, out, 1) == -1,
+           "worldGetNear: -1 for a bad argument");
+    int other = 0;
+    std::thread([&] { other = worldGetNear(k, &p, 20, out, 1); }).join();
+    expect(other == -1, "worldGetNear: -1 off the script thread");
+    pool.stride = 0x70;
+    expect(ask(k, 20) == "-1", "worldGetNear: -1 when an entity is too small to hold a place");
+    pool.stride = kPoolStride;
+    const bool on = getHookFeature("worldGetNear") == 1;
+    set(P_ENTITY_HANDLE, nullptr);
+    expect(on && getHookFeature("worldGetNear") == 0 && ask(k, 20) == "-1", "worldGetNear: off when a pattern isn't found");
+
+    for (EnginePattern e : {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL}) set(e, nullptr);
+    g_natives.erase(0x6C660BB25792A0F9ull);
+    g_current = nullptr;
+    g_tickThread = 0;
+    VirtualFree(pages, 0, MEM_RELEASE);
 }
 
 bool g_fakeBat;  // W26: the bat is in the fake wheel
@@ -2681,7 +2816,7 @@ int wmain(int argc, wchar_t** argv) {
     offThreadTests();
     tracerTests();
     saveHoldTests();
-    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    wheelRemoveTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    worldNearTests();    wheelRemoveTests();
     keyIsDownTests();
     eventTests();
     memoryTests();

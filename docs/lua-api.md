@@ -4,7 +4,7 @@ ViceMenu (0.9.0 and newer) runs Lua mods, and since 0.16.0 `ViceLua.asi` runs th
 ([below](#without-vicemenu)). Each mod is a folder `scripts\<mod>\` in the mods folder, next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). Its README has the steps. Or copy
-`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 69 short mods to copy from. For a complete mod,
+`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 70 short mods to copy from. For a complete mod,
 look at `examples/garage/` in [ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
 For editors, `tools/vh.d.lua` in the template has the whole `vh` API and every native name as type stubs for the
@@ -1116,6 +1116,8 @@ their order. A dead one stays until you remove it or the mod reloads. An uncaugh
 | `vh.spawn_ped(model, at, heading) -> entity or nil` | The same for a ped. |
 | `vh.spawn_object(model, at) -> entity or nil` | The same for an object. |
 | `vh.delete_entity(entity) -> bool` | Since next. Deletes a vehicle, ped or object. True when it was there and the game was told to delete it, false for nil or an entity that's gone. The player's own ped and the car they're using are left alone, also false. It deletes what other mods and the game made too, so check `vh.entity_owner` first for one you didn't spawn. |
+| `vh.nearby(kind, pos, radius) -> entities` or `nil, why` | Since next. The `"ped"`, `"vehicle"` or `"object"` entities within `radius` metres of `pos`, nearest first, as a list (empty for none). The distance is in 3D, and the player's own ped is in the ped list. It lists only what the game has given a script handle: what a mod spawns has one, some traffic and nearly all of the world's own objects don't, so "cars near me" can miss some. Look for objects a few times a second, not every frame: there are up to 27,500 to go through. An unknown kind or a radius that isn't above 0 is an error. |
+| `vh.world(kind) -> entities` or `nil, why` | Since next. All the `"ped"`, `"vehicle"` or `"object"` entities that have a script handle, in no order. The same gaps as `vh.nearby`. |
 | `vh.model_key(entity) -> key` | The entity's 64-bit model key. natives.h types `GET_ENTITY_MODEL` as a 32-bit Hash; this gives the whole key. |
 | `vh.model_name(key) -> name, kind` | The name in ViceMenu's spawn lists and `"vehicle"`, `"ped"` or `"object"`. nil when the key is in no list. |
 | `vh.find_model(name) -> key, kind` | The reverse: a spawn-list name such as `"banshee"` to its key. |

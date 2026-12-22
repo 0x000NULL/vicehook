@@ -894,6 +894,22 @@ struct HookGame : lh::Game {
         out.resize(std::min(n, static_cast<int>(out.size())));
         return out;
     }
+    int world(int kind, const Vector3* pos, float radius, std::vector<Entity>* out) override {
+        static auto all = hookProc<decltype(::worldGetAll)>("worldGetAll");
+        static auto near_ = hookProc<decltype(::worldGetNear)>("worldGetNear");  // near is a Windows macro
+        if (pos ? !near_ : !all) return -2;
+        auto ask = [&] {
+            const int cap = static_cast<int>(out->size());
+            return pos ? near_(kind, pos, radius, out->data(), cap) : all(kind, out->data(), cap);
+        };
+        out->resize(1024);
+        int n = ask();
+        if (n > static_cast<int>(out->size())) out->resize(n), n = ask();
+        out->resize(std::clamp(n, 0, static_cast<int>(out->size())));
+        if (n >= 0) return 0;
+        static auto feature = hookProc<decltype(::getHookFeature)>("getHookFeature");
+        return feature && feature(pos ? "worldGetNear" : "worldGetAll") == 0 ? -3 : -1;
+    }
     int inputOwnerPush(const std::string& name, uint32_t block) override {
         static auto fn = hookProc<decltype(::inputOwnerPush)>("inputOwnerPush");
         HMODULE self = nullptr;  // the host's own plugin: its keyboard handler is the one ViceHook holds back

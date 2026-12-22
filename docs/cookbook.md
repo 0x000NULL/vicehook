@@ -1256,3 +1256,32 @@ vh.hotkey("F16", function()
   vh.notify(not s and why or s.free and "You're free" or "Not now: " .. s.reason)
 end)
 ```
+
+## 70. Find what is near the player
+
+`vh.nearby` lists the peds, vehicles or objects within a radius of a point, nearest first. This one names the nearest car, and clears the
+cars within 15 m, but not one another mod has tagged. It leaves out what the game has given no script handle, so some traffic can be missed.
+Look for objects a few times a second, not every frame: there are up to 27,500 to go through. Since next.
+
+```lua
+local function here()
+  return vh.native("ENTITY::GET_ENTITY_COORDS", vh.native("PLAYER::PLAYER_PED_ID"), true)
+end
+
+local page = vh.page("Near me")
+
+page:action("Name the nearest car", function()
+  local cars, why = vh.nearby("vehicle", here(), 50)
+  if not cars then return vh.notify("Can't look: " .. why) end
+  if not cars[1] then return vh.notify("No car within 50 m") end
+  vh.notify(vh.model_name(vh.model_key(cars[1])) or "A car that is in no list")
+end)
+
+page:action("Clear the cars within 15 m", function()
+  local gone = 0
+  for _, car in ipairs(vh.nearby("vehicle", here(), 15) or {}) do
+    if not vh.entity_owner(car) and vh.delete_entity(car) then gone = gone + 1 end
+  end
+  vh.notify("Cleared " .. gone)
+end)
+```
