@@ -1399,6 +1399,7 @@ void selftestWheels();
 void selftestWorn();
 void selftestItemInfo();
 void selftestItemReload();
+void selftestItemReloadAfter();
 void selftestItemInfoAfter();
 void selftestItemInfoLua();
 void selftestItemInfoGive();
@@ -2149,7 +2150,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"itemreloadafter", selftestItemReloadAfter}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -7558,7 +7559,9 @@ void selftestAwardGrantAfter() {
 // pause menu (kLoadDrive) and hooks that function. On its next call, on the game's own thread, the hook sets the catalogue's state word (root+4) from 3 (loaded) to 0, and the game's own code then clears the
 // catalogue and loads it. That the state was 0 is our own doing and proves nothing: the proof is that all three tables have a new array after it. Our array and the game's first one both stay allocated (the clear
 // frees an array only when its capacity isn't 0, and it is 0 while ours is in), so a new array can't have the address of either. No save is written: the game's saves are held, then dropped.
-// Boot with live.ps1 start -NoPresses -HookIni '[ui]|skip_intro=1'.
+// Two shops' item lists are changed too (shopItemAdd, shopItemRemove) and left in through the reload. The gun counter's is changed again after it, the other shop's is not. The parts are then "itemreload" and
+// "itemreloadafter": the plugins reload in between (live.ps1 run does that), and the second one checks that both records still hold the lists the game loaded.
+// Boot with live.ps1 start -NoPresses -HookIni '[ui]|skip_intro=1'. No pictures: the steps' "pic:" words are skipped here.
 namespace reload {
 struct Tables {
     struct One {
@@ -7631,6 +7634,44 @@ struct Guard {  // every way out: the hooks go, and the saves the game asked for
         holdGameSaves(0);
     }
 };
+// One shop's record as it is in memory: root+0x2530 has the shop catalogue, its +0x20 the 24-byte records and +0x28 their count (src/spawn.cpp).
+constexpr uint32_t kGunShop = 0x15812A9Bu, kOtherShop = 0xE7D23526u, kNew = 0xF591E1D5u, kNewCat = 0x11A918CAu, kOld = 0x01B42DD9u, kOldCat = 0x5E35092Au;
+struct Shop {
+    uint64_t list = 0;
+    uint16_t count = 0, cap = 0;
+    bool read = false;
+    bool operator==(const Shop& o) const { return read && o.read && list == o.list && count == o.count && cap == o.cap; }
+    std::string text() const {
+        char d[100];
+        snprintf(d, sizeof(d), "list %016llX count %u capacity %u", static_cast<unsigned long long>(list), count, cap);
+        return read ? d : "no record";
+    }
+};
+Shop shopNow(uint8_t* root, uint32_t shop) {
+    Shop s;
+    uint64_t mgr = 0, recs = 0;
+    uint16_t n = 0;
+    if (!root || !memRead(root + 0x2530, &mgr, 8) || !mgr || !memRead(reinterpret_cast<void*>(mgr + 0x20), &recs, 8) || !recs || !memRead(reinterpret_cast<void*>(mgr + 0x28), &n, 2)) return s;
+    for (int i = 0; i < n && !s.read; i++) {
+        uint8_t r[24];
+        if (!memRead(reinterpret_cast<void*>(recs + i * 24ull), r, sizeof(r))) return s;
+        if (memcmp(r, &shop, 4)) continue;
+        memcpy(&s.list, r + 8, 8), memcpy(&s.count, r + 0x10, 2), memcpy(&s.cap, r + 0x12, 2);
+        s.read = true;
+    }
+    return s;
+}
+// whether TEXT is in ViceHook.log after its first FROM bytes
+bool loggedSince(size_t from, const char* text) {
+    bool ok = false;
+    const std::string log = readFileText(besideMe(L"ViceHook.log"), &ok);
+    return ok && log.size() >= from && log.find(text, from) != std::string::npos;
+}
+size_t logSize() {
+    bool ok = false;
+    return readFileText(besideMe(L"ViceHook.log"), &ok).size();
+}
+void shopSetup(const std::string& why) { logLine(("selftest SETUP: shop list reload: " + why).c_str()); }
 }  // namespace reload
 void selftestItemReload() {
     using namespace reload;
@@ -7643,6 +7684,9 @@ void selftestItemReload() {
     if (!known) return;
     const ItemCatalog cat0 = itemCatalogNow();
     const Tables t0 = tablesNow(cat0.found ? cat0.root : nullptr);
+    if (t0.read) snprintf(d, sizeof(d), "item array capacity %u, count %u, read before this part adds anything. A mod or an earlier part in this boot could have added an item before that", t0.t[0].cap, t0.t[0].count);
+    else snprintf(d, sizeof(d), "item array capacity not readable");
+    stInfo("itemreload", d);
     if (!cat0.ready || !t0.read || !t0.t[0].cap || !t0.t[1].cap || !t0.t[2].cap)
         return setup("the catalogue isn't loaded, or something was added to a table already; nothing was tested: " + cat0.text() + "; " + t0.text());
     const uint32_t clone = awardClone(), like = priceLike();
@@ -7683,6 +7727,36 @@ void selftestItemReload() {
         return;  // the FAIL above is the verdict; no save is loaded
     }
 
+    // two shops' lists are changed as well and stay changed through the reload
+    const std::wstring rawFile = besideMe(L"vh-shopraw.txt");
+    DeleteFileW(rawFile.c_str());  // one from an earlier run must not count
+    const Shop gun0 = shopNow(g_root, kGunShop), other0 = shopNow(g_root, kOtherShop);
+    const auto shopText = [](const Shop& gun, const Shop& other) { return "gun counter " + gun.text() + ", 0xE7D23526 " + other.text(); };
+    const auto offers = [] { return (counterOffers(kNew, kNewCat) ? 1 : 0) | (counterOffers(kOld, kOldCat) ? 2 : 0); };  // 1 the added item, 2 the removed one
+    const auto shopsUndo = [] { shopItemRemove(kGunShop, kNew, kNewCat), shopItemAdd(kGunShop, kOld, kOldCat), shopItemRemove(kOtherShop, kNew, kNewCat); };
+    const bool shopCalls = getHookFeature("shopItemAdd") == 1 && getHookFeature("shopItemRemove") == 1 && getHookFeature("shopItems") == 1;
+    check("shop list reload: the shop calls are known on this build", shopCalls, "");
+    const bool shops = shopCalls && gun0.read && other0.read && gun0.cap && other0.cap && offers() == 2;
+    if (!shops) {
+        snprintf(d, sizeof(d), "; the counter offers %d (2 wanted: 1 the item to add, 2 the one to remove)", offers());
+        shopSetup("a shop has no record, its list was changed already (capacity 0), or the gun counter doesn't offer what it should; the shops are not tested: " + shopText(gun0, other0) + d);
+    }
+    Shop gun1, other1;
+    if (shops) {
+        const bool gunAdd = shopItemAdd(kGunShop, kNew, kNewCat), gunRemove = shopItemRemove(kGunShop, kOld, kOldCat), otherAdd = shopItemAdd(kOtherShop, kNew, kNewCat);
+        gun1 = shopNow(g_root, kGunShop), other1 = shopNow(g_root, kOtherShop);
+        const int now = offers();
+        const bool changed = gunAdd && gunRemove && otherAdd && now == 1 && gun1.read && gun1.list != gun0.list && !gun1.cap && gun1.count == gun0.count &&
+                             other1.read && other1.list != other0.list && !other1.cap && other1.count == other0.count + 1;
+        snprintf(d, sizeof(d), "gun counter add %d, remove %d, other shop add %d; the counter offers %d; before: ", gunAdd, gunRemove, otherAdd, now);
+        check("shop list reload: before it, both shops have a list of ours with capacity 0, and the counter offers the added item and not the removed one", changed,
+              (d + shopText(gun0, other0) + "; with ours: " + shopText(gun1, other1)).c_str());
+        if (!changed) {
+            shopsUndo(), removeAll();
+            return;  // the FAIL above is the verdict; no save is loaded
+        }
+    }
+
     g_arm = true;
     bool ok = false;
     std::string steps = readFileText(besideMe(L"vh-loaddrive.txt"), &ok);
@@ -7692,7 +7766,7 @@ void selftestItemReload() {
         int n = 0;
         std::istringstream words(steps);
         for (std::string w; words >> w;) {
-            if (w.rfind("pic:", 0) == 0) askOffThread(w.substr(4), "window", "picture");
+            if (w.rfind("pic:", 0) == 0) continue;  // live.py fails a run for a picture without a spec, and this part has none
             else if (w.rfind("wait:", 0) == 0) Sleep(static_cast<DWORD>(atoi(w.c_str() + 5)));
             else askOffThread("itemreload-pad-" + std::to_string(++n), "pad " + w, "pipeask"), Sleep(700);
         }
@@ -7721,11 +7795,41 @@ void selftestItemReload() {
              g_taskThread.load(), g_taskOther.load(), g_taskOtherThread.load(), GetCurrentThreadId());
     stInfo("item table reload: threads", d);
     if (!fresh) {
+        if (shops) shopsUndo();
         const int left = removeAll();
         return setup("the game did not load its catalogue again (" + std::string(!g_ran ? "the story load never asked for it" : !back ? "the game was not back in play, or the catalogue not ready" : "a table still has an old array or no capacity") +
                      "), so nothing was tested; removed again: " + std::to_string(left));
     }
     check("item table reload: the game cleared and loaded its catalogue again: all three tables have a new array", true, t2.text().c_str());
+
+    if (shops) {  // before any shop call: what the game loaded
+        const Shop gun2 = shopNow(g_root, kGunShop), other2 = shopNow(g_root, kOtherShop);
+        const int now = offers();
+        const auto games = [](const Shop& s, const Shop& ours, const Shop& game) { return s.read && s.list && s.list != ours.list && s.count == game.count && s.cap == game.cap; };
+        snprintf(d, sizeof(d), "the counter offers %d (2 wanted); ", now);
+        check("shop list reload: after it both shops have the game's own list again, and the counter offers what it did at first", games(gun2, gun1, gun0) && games(other2, other1, other0) && now == 2,
+              (d + shopText(gun2, other2)).c_str());
+        const size_t from = logSize();
+        const BOOL removed = shopItemRemove(kGunShop, kNew, kNewCat);
+        const Shop gun3 = shopNow(g_root, kGunShop);
+        const bool said = loggedSince(from, "shop 0x15812A9B: the game has loaded its item catalogue again");
+        snprintf(d, sizeof(d), "remove %d, logged %d; ", removed, said);
+        check("shop list reload: removing the added item is refused, the record is left as it is, and the log says why", !removed && gun3 == gun2 && said, (d + gun3.text()).c_str());
+        const BOOL again = shopItemAdd(kGunShop, kNew, kNewCat);
+        const Shop gun4 = shopNow(g_root, kGunShop);
+        const int then = offers();
+        snprintf(d, sizeof(d), "add %d; the counter offers %d (3 wanted); ", again, then);
+        check("shop list reload: the item can be added again, in a list one longer with capacity 0", again && gun4.read && gun4.list != gun2.list && gun4.count == gun2.count + 1 && !gun4.cap && then == 3,
+              (d + gun4.text()).c_str());
+        // the other shop is not touched. Part "itemreloadafter" compares both with this, after the plugins reloaded
+        bool wrote = false;
+        if (FILE* f = _wfopen(rawFile.c_str(), L"wb")) {
+            wrote = fprintf(f, "%lu %zu %llu %u %u %llu %u %u\n", GetCurrentProcessId(), logSize(), static_cast<unsigned long long>(gun2.list), gun2.count, gun2.cap,
+                            static_cast<unsigned long long>(other2.list), other2.count, other2.cap) > 0;
+            wrote = !fclose(f) && wrote && gun2.read && other2.read;
+        }
+        if (!wrote) DeleteFileW(rawFile.c_str()), shopSetup("vh-shopraw.txt could not be written, so part itemreloadafter has nothing to compare with");
+    }
 
     const int found = oursFound();
     snprintf(d, sizeof(d), "ours found (1 item, 2 award, 4 price): %d; the game's own item, award and price found: %d", found, gamesOwn());
@@ -7741,6 +7845,31 @@ void selftestItemReload() {
     const Tables t5 = tablesNow(g_root);
     snprintf(d, sizeof(d), "removed %d, ready %d; ", out, itemCatalogNow().ready);
     check("item table reload: the last remove gives each new table its own array, count and capacity back", out == 7 && t5 == t2 && !oursFound() && gamesOwn() && itemCatalogNow().ready, (d + t5.text()).c_str());
+}
+// ---- part "itemreloadafter": right after "itemreload" in the same boot. The plugins reloaded in between, so ViceHook gave the gun counter the game's new list back and left the other shop's record alone.
+void selftestItemReloadAfter() {
+    using namespace reload;
+    bool ok = false;
+    const std::string raw = readFileText(besideMe(L"vh-shopraw.txt"), &ok);
+    DeleteFileW(besideMe(L"vh-shopraw.txt").c_str());
+    unsigned long pid = 0;
+    size_t from = 0;
+    unsigned long long list[2] = {};
+    unsigned count[2] = {}, cap[2] = {};
+    if (!ok || sscanf_s(raw.c_str(), "%lu %zu %llu %u %u %llu %u %u", &pid, &from, &list[0], &count[0], &cap[0], &list[1], &count[1], &cap[1]) != 8) return shopSetup("no vh-shopraw.txt: part itemreload has to run first");
+    if (pid != GetCurrentProcessId()) return shopSetup("vh-shopraw.txt is from another boot: part itemreload has to run first in this one");
+    if (logSize() < from) return shopSetup("ViceHook.log is shorter than it was, so the reload's lines can't be found");
+    const ItemCatalog cat = itemCatalogNow();
+    if (!cat.found || !cat.ready) return shopSetup("the catalogue isn't loaded: " + cat.text());
+    const auto is = [&](const Shop& s, int i) { return s.read && s.list == list[i] && s.count == count[i] && s.cap == cap[i]; };
+    char d[400];
+    const Shop gun = shopNow(cat.root, kGunShop), other = shopNow(cat.root, kOtherShop);
+    snprintf(d, sizeof(d), "list %016llX count %u capacity %u wanted; ", list[0], count[0], cap[0]);
+    const bool offered = counterOffers(kOld, kOldCat) && !counterOffers(kNew, kNewCat);
+    check("shop list reload: after the plugins reloaded, the gun counter has the list the game loaded, and offers what it did at first", is(gun, 0) && offered, (d + gun.text() + (offered ? "; offers right" : "; offers wrong")).c_str());
+    snprintf(d, sizeof(d), "list %016llX count %u capacity %u wanted; ", list[1], count[1], cap[1]);
+    check("shop list reload: after the plugins reloaded, the shop that was not changed again still has the list the game loaded", is(other, 1), (d + other.text()).c_str());
+    check("shop list reload: the log says that shop's old change is gone", loggedSince(from, "shop 0xE7D23526: the game has loaded its item catalogue again"), "");
 }
 
 // ---- parts "awardsave", "awardsaveafter" and "awardsavemod": B54, the copied-save check (three boots on the second PC's own copy of the game's data, never a real save). Boot 1 (awardsave) makes the item and the

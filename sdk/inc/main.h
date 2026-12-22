@@ -647,9 +647,9 @@ VH_API uint32_t itemAwardGrant(uint32_t award);
 // catalog_shop_sp (the gun counter 0x15812A9B), ITEM a catalogue item key, CATEGORY the key of the shop category it is
 // listed under. shopItemAdd puts an item in the list, shopItemRemove takes it out (CATEGORY 0: under any), until the
 // plugins reload, when the list goes back to the game's, or until the game loads its item catalogue again (make the
-// changes again then). Both are FALSE while the catalogue is still loading. shopItems copies the list into OUT as
-// (item, category) pairs, CAP pairs at most, and returns how many the list holds (-1 for no such shop). Script thread.
-// Since 0.19.0.
+// changes again then; shopItems shows whether they are in). Both are FALSE while the catalogue is still loading.
+// shopItems copies the list into OUT as (item, category) pairs, CAP pairs at most, and returns how many the list holds
+// (-1 for no such shop, or while the catalogue is still loading). Script thread. Since 0.19.0.
 VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category);
 VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category);
 VH_API int shopItems(uint32_t shop, uint32_t* out, int cap);
