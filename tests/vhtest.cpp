@@ -10289,10 +10289,11 @@ void selftestNewGarage() {
 // save is a copy that was edited outside the game: it owns the new garage and McClane Garage, and it holds three cars of one
 // kind: its own, car A kept in the new garage and car B kept in McClane Garage. Each part reads, then has the game write its
 // free-roam autosave. It only does that when everything it read is as wanted and the game's data folder is the test layer's
-// own copy. Which garage a car is kept in can't be read here, so the job keeps the game's data after each boot and
-// savecheck.py reads the property of A and B from those files.
+// own copy. How many of the three cars are there, and which garage each is kept in, can't be read here: the game's own count takes
+// one entry in each inventory bucket, so three cars of one kind count as 1. The job keeps the game's data after each boot, and
+// savecheck.py reads all three cars and the property of A and B from those files.
 // "garagesave" is boot 1 of the first job, with the mod and the edited save: anything not as edited is SETUP. "garagesave2" is
-// boot 2, which starts from the save boot 1 made: a lost garage or car is the answer there. "garagesaveout" runs in both boots
+// boot 2, which starts from the save boot 1 made: a lost garage is the answer there. "garagesaveout" runs in both boots
 // of the second job, which starts from the first job's data with the garage mod taken out.
 const uint32_t kW30Car = 0xD5F56270u;                                       // the item all three cars are
 const W30Garage kW30Owned = {"the place the save has owned all along", 0x4FDF20E8u, 0x85E736E9u, 0, 0.f, 0.f, 0.f};
@@ -10340,9 +10341,9 @@ W30Save w30SaveRead(uintptr_t game, bool wantOurs) {
         s.sample = w30Owners(game, kW30Owned.item), s.stock = w30Owners(game, kW30McClane.item), s.ours = w30Owners(game, kW30New.item);
         s.cars = itemCount(me(), kW30Car);
         wardrobeReads(w, sizeof(w), &s.worn, &own, &s.wardrobe);
-        return s.wardrobe && s.sample > 0 && s.stock > 0 && s.cars == 3 && (!wantOurs || s.ours > 0);
+        return s.wardrobe && s.sample > 0 && s.stock > 0 && s.cars > 0 && (!wantOurs || s.ours > 0);
     }, 60000);
-    snprintf(s.text, sizeof(s.text), "owners (-1: not readable, -2: no row): the place owned all along %d, McClane Garage %d, the new garage %d; cars of the kind %d, wanted 3; %s",
+    snprintf(s.text, sizeof(s.text), "owners (-1: not readable, -2: no row): the place owned all along %d, McClane Garage %d, the new garage %d; cars of the kind as the game counts them %d (all three count as 1); %s",
              s.sample, s.stock, s.ours, s.cars, w);
     return s;
 }
@@ -10403,7 +10404,7 @@ void w30SaveNow(const char* what) {
     snprintf(d, sizeof(d), "called at %llu, watch over at %llu; %s", call, w30Now(), went);
     check(what, saved, d);
 }
-// The job counts the strict lines: 4 a boot in garagesave and garagesave2, 3 a boot in garagesaveout. Change it there too.
+// The job counts the strict lines: 3 a boot in each of the three parts. Change it there too.
 void w30GarageSave(bool first) {
     if (!w30SaveReady()) return;
     const uintptr_t game = reinterpret_cast<uintptr_t>(getGameBase());
@@ -10419,19 +10420,17 @@ void w30GarageSave(bool first) {
     w30OwnerRow(game, kW30Owned);
     if (!s.wardrobe || s.sample <= 0) return stSetup("W30 save: the save this job started from is the one that loaded", s.text);
     if (s.stock <= 0) return stSetup("W30 save: the control, McClane Garage is owned", s.text);
-    if (first && (s.ours <= 0 || s.cars != 3)) return stSetup("W30 save: the edited save loaded with all that was put in it", s.text);
-    if (s.cars <= 1) return stSetup("W30 save: the control, the save's own car and car B are there", s.text);
+    if (first && s.ours <= 0) return stSetup("W30 save: the edited save loaded with the new garage owned", s.text);
+    if (s.cars <= 0) return stSetup("W30 save: the control, the save has a car of the kind", s.text);
     const bool place = w30Info(ours, kW30New) && w30Points(ours, kW30New);
     check("W30 save: the new garage's place reads as in run 1", place, d);
     check("W30 save: the new garage is owned in the loaded save", s.ours > 0, s.text);
-    // with one car gone the count can't say which one: savecheck.py on the kept data does, and if it is B or the own car it is SETUP
-    check("W30 save: all three cars are in the loaded save", s.cars == 3, s.text);
-    if (!place || s.ours <= 0 || s.cars != 3) return stInfo("W30 save: no save was asked for", "the loaded save is not as wanted");
+    if (!place || s.ours <= 0) return stInfo("W30 save: no save was asked for", "the loaded save is not as wanted");
     w30SaveNow("W30 save: the game's free-roam autosave ran");
 }
 void selftestGarageSave() { w30GarageSave(true); }
 void selftestGarageSave2() { w30GarageSave(false); }
-// Here a garage or car that is gone is the answer, not a bad setup: the first job loaded the same save with the mod in.
+// Here a garage that is gone, or no car at all, is the answer, not a bad setup: the first job loaded the same save with the mod in.
 void selftestGarageSaveOut() {
     if (!w30SaveReady()) return;
     const uintptr_t game = reinterpret_cast<uintptr_t>(getGameBase());
@@ -10447,8 +10446,8 @@ void selftestGarageSaveOut() {
     w30OwnerRow(game, kW30McClane);
     if (!s.wardrobe || s.sample <= 0) return stSetup("W30 save out: the save this job started from is the one that loaded", s.text);
     check("W30 save out: McClane Garage is still owned without the garage mod", s.stock > 0, s.text);
-    check("W30 save out: all three cars are still in the save", s.cars == 3, s.text);
-    if (s.stock <= 0 || s.cars != 3) return stInfo("W30 save out: no save was asked for", "the loaded save is not as wanted");
+    check("W30 save out: the save still has a car of the kind", s.cars > 0, s.text);
+    if (s.stock <= 0 || s.cars <= 0) return stInfo("W30 save out: no save was asked for", "the loaded save is not as wanted");
     w30SaveNow("W30 save out: the game's free-roam autosave ran without the garage mod");
 }
 }  // namespace
