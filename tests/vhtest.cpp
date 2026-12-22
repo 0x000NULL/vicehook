@@ -5397,12 +5397,23 @@ void selftestPlayerFree() {
     if (lacks("gameState")) return check("B83: this ViceHook has gameState", false, "an older ViceHook.dll");
     const auto setup = freeSetup;
     freeWatchStart();  // a reload into a running world: no load to see
-    const bool inPlay = waitUntil([] { return CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN() &&
-                                              !DLC::GET_IS_LOADING_SCREEN_ACTIVE(); }, 60000);
+    // After a while without a press the idle camera is on, and that may not count as the gameplay camera. A pad press ends it. Not in the load.
+    const bool shown = waitUntil([] { return CAM::IS_SCREEN_FADED_IN() && !DLC::GET_IS_LOADING_SCREEN_ACTIVE(); }, 60000);
+    if (shown) {
+        const BOOL idle = CAM::IS_CINEMATIC_IDLE_CAM_RENDERING(), game = CAM::IS_GAMEPLAY_CAM_RENDERING();
+        pipeAsk("playerfree-connect", "pad CONNECT");  // a press on an empty pad slot can be missed
+        pump(500);
+        const std::string lb = pipeAsk("playerfree-lb", "pad LB 100");
+        pump(1500);
+        snprintf(d, sizeof(d), "idle camera %d, gameplay camera %d before it; %.120s", idle, game, lb.c_str());
+        stInfo("B83: LB, to end the idle camera", d);
+    }
+    const bool inPlay = shown && waitUntil([] { return CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN() &&
+                                                       !DLC::GET_IS_LOADING_SCREEN_ACTIVE(); }, 60000);
     if (!inPlay) {
         freeWatchStop();
         freeLogChanges();
-        return setup("no free play within 60 s: no gameplay camera, or a fade or loading screen; nothing was tested");
+        return setup("no free play in time: no gameplay camera, or a fade or loading screen; nothing was tested");
     }
     pump(2000);
     ULONGLONG began = 0;
