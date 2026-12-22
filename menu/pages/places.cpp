@@ -170,7 +170,7 @@ bool spawnTyped(const std::string& typed) {
     const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0));
     Entity e{};
     if (spawnObject(key, at, &e)) return notifyf("Spawned %s as an object", typed.c_str()), true;
-    if (spawnPed(key, at, ENTITY::GET_ENTITY_HEADING(me()) + 180.f, &e)) return notifyf("Spawned %s as a ped", typed.c_str()), true;
+    if (spawnPed(key, at, ENTITY::GET_ENTITY_HEADING(me()) + 180.f * kRad, &e)) return notifyf("Spawned %s as a ped", typed.c_str()), true;
     if (spawnVehicle(key, at, ENTITY::GET_ENTITY_HEADING(me()), &e)) return notifyf("Spawned %s as a vehicle", typed.c_str()), true;
     notifyf("The game has no model %s (ViceHook.log says why)", typed.c_str());
     return false;

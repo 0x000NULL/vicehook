@@ -3962,7 +3962,7 @@ void selftestLua2() {
 Ped stSpawnPed(uint64_t key, float ahead) {
     Ped p = me(), e{};
     Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, ahead, 0));
-    spawnPed(key, at, ENTITY::GET_ENTITY_HEADING(p) + 180.f, &e);
+    spawnPed(key, at, ENTITY::GET_ENTITY_HEADING(p) + 180.f * kRad, &e);
     return e;
 }
 

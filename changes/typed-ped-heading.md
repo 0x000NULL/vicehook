@@ -1,0 +1,1 @@
+- **A ped spawned by name faces you.** ViceMenu added 180 to a heading that is in radians, so the ped faced some other way.
