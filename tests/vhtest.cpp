@@ -27,7 +27,8 @@
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
-// own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
+// own (B13), "luakept" what a Lua mod set over good and bad saves of its files (with ViceLua.asi and
+// scripts\vh-kept), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
 // doesn't wait for 20 s and the game runs on (B50), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1367,6 +1368,7 @@ void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
 void selftestBone();
+void selftestLuaKept();
 void selftestDrive();
 void selftestDetourDrill();
 void selftestRadio();
@@ -2151,7 +2153,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}};
     for (const Part& part : kParts)
@@ -10338,6 +10340,166 @@ void selftestRadioTune2() {
     check("B13: the radio switched off and on from the car's menu around a tune: no crash", true, d);
     radioStationRemove(ours);
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+
+// ---- part "luakept": what a Lua mod set stays in the game over a save of its files, a good one or a bad one. Run with ViceLua.asi beside (-Asi, no ViceMenu)
+// and scripts\vh-kept (tests/luamods) in -Extra. The part writes scripts\vh-kept\stage.lua and the host reloads the mod. Stage 1: the first load that sets the eight
+// things (a label, a weapon stat, a wheel item, the camera view, a bone, an item key, its price, a shop item). Stages 2 and 3: good saves. Stage 4 sets all eight and then
+// fails, so stage 3's must be back. With no stage.lua the mod sets nothing, and all eight must read as the game's own again: the control. Every reading asks the
+// game. Anything that isn't as it must be before the first good save, and a save that never reached the mod, is SETUP, not FAIL. 33 checks.
+namespace kept {
+constexpr uint32_t kStat = 0x298D4E30u, kItem = 0xB54F0001u, kShop = 0x15812A9Bu, kShopItem = 0xF591E1D5u, kShopCat = 0x11A918CAu;
+constexpr const char* kNames[8] = {"label", "weapon stat", "wheel item", "camera view", "bone", "item key", "price", "shop item"};
+struct Now { bool is[8]; std::string said[8]; };  // is: as the stage set it (or, for stage 0, as the game has it)
+std::string g_label;       // the game's own text
+float g_stat = 0, g_bend = 0;  // the game's own stat; how far the turn moves the elbow
+size_t g_at = 0;
+std::wstring file(const wchar_t* name) { return besideMe(L"scripts\\vh-kept\\") + name; }
+std::string label() {
+    char text[256] = "";
+    textLabelGet(kSettingsLabel, text, sizeof(text));
+    return text;
+}
+bool viewIs(int want) {
+    int v = cameraViewMode();
+    for (int i = 0; i < 360 && v != want; i++) pump(17), v = cameraViewMode();
+    return v == want;
+}
+// How far the elbow moves when the turn on it now is given back: near 0 when there is none.
+float bend() {
+    const float with = elbowAngle();
+    pedBoneRotationClear(me(), kForearm);
+    for (int f = 0; f < 3; f++) WAIT(0);
+    return fabsf(with - elbowAngle());
+}
+Now read(int stage) {
+    Now n;
+    char d[200];
+    pump(1500);
+    const std::string text = label();
+    n.is[0] = text == (stage ? "KEPT " + std::to_string(stage) : g_label), n.said[0] = "the label reads \"" + text + "\"";
+    float v = -1;
+    const BOOL got = weaponStatGet(kStat, "accuracy_spread", &v);
+    const float want = g_stat + 0.5f * stage;
+    snprintf(d, sizeof(d), "read %d, %.3f, want %.3f", got, v, want);
+    n.is[1] = got && fabsf(v - want) < 0.01f, n.said[1] = d;
+    BOOL bat = wheelItemHas(kWheelBat);
+    for (int i = 0; i < 50 && (bat != FALSE) != (stage != 0); i++) pump(100), bat = wheelItemHas(kWheelBat);
+    n.is[2] = (bat != FALSE) == (stage != 0), n.said[2] = "the bat in the wheel " + std::to_string(bat);
+    n.is[3] = viewIs(stage ? 2 : 0), n.said[3] = "the view reads " + std::to_string(cameraViewMode());
+    const float moved = bend();
+    snprintf(d, sizeof(d), "giving the turn back moved the elbow %.1f degrees, the turn is worth %.1f", moved, g_bend);
+    n.is[4] = (moved > g_bend / 2) == (stage != 0), n.said[4] = d;
+    const BOOL item = itemInfoHas(kItem), price = itemPriceHas(kItem);
+    n.is[5] = (item != FALSE) == (stage != 0), n.said[5] = "the game finds the item " + std::to_string(item);
+    n.is[6] = (price != FALSE) == (stage != 0), n.said[6] = "the game finds its price " + std::to_string(price);
+    const int offered = counterOffers(kShopItem, kShopCat), own = counterOffers(0x01B42DD9, 0x5E35092A);
+    n.is[7] = offered == (stage ? 1 : 0) && own == 1;
+    n.said[7] = "offered " + std::to_string(offered) + ", the counter's own item " + std::to_string(own);
+    return n;
+}
+// Writes stage.lua in one step (the host looks every half second) and waits until the mod ran with it. False: said as SETUP.
+bool save(int stage, uint32_t clone, float z) {
+    char d[400];
+    const std::string failed = "vh-kept: the edited files did not load";
+    const auto count = [&] {
+        const std::string log = logSinceLoad(true);
+        int n = 0;
+        for (size_t at = log.find(failed); at != std::string::npos; at = log.find(failed, at + 1)) n++;
+        return n;
+    };
+    const int before = count();
+    bool wrote = false;
+    if (!stage) {
+        wrote = DeleteFileW(file(L"stage.lua").c_str()) != 0;
+    } else if (FILE* f = _wfopen(file(L"stage.tmp").c_str(), L"wb")) {
+        const int put = fprintf(f, "return {stage = %d, item = 0x%08X, like = 0x%08X, stat = %.3f, bone_z = %.0f, fail = %s}\n", stage, kItem, clone,
+                                g_stat + 0.5f * stage, z, stage == 4 ? "true" : "false");
+        wrote = fclose(f) == 0 && put > 0 &&
+                MoveFileExW(file(L"stage.tmp").c_str(), file(L"stage.lua").c_str(), MOVEFILE_REPLACE_EXISTING);
+    }
+    std::string said = "nothing";
+    const std::string want = "stage " + std::to_string(stage) + ":";
+    bool ran = false;
+    for (const ULONGLONG end = GetTickCount64() + 15000; wrote && !ran && GetTickCount64() < end;)
+        if (luaEvent("vhkept.ran", &g_at, 1000, &said)) ran = said.rfind(want, 0) == 0;
+    bool asMeant = false;  // the failing save has to fail, and the others must not
+    for (int i = 0; ran && i < 30 && !asMeant; i++) {
+        pump(100);
+        asMeant = (count() > before) == (stage == 4);
+    }
+    snprintf(d, sizeof(d), "stage %d: written %d, the mod ran with it %d, loaded or failed as meant %d; the mod said: %s", stage, wrote, ran, asMeant, said.c_str());
+    stInfo("luakept save", d);
+    if (ran && asMeant) return true;
+    stInfo("luakept SETUP", "that save never reached the mod as meant: nothing after it was tested");
+    return false;
+}
+void checks(const char* when, const Now& n) {
+    for (int i = 0; i < 8; i++) check((std::string("lua kept: ") + when + ": the " + kNames[i]).c_str(), n.is[i], n.said[i].c_str());
+}
+// The eight at once as one line, for SETUP; true when all are as they must be.
+bool all(const Now& n, std::string* bad) {
+    for (int i = 0; i < 8; i++)
+        if (!n.is[i]) *bad += std::string(bad->empty() ? "" : "; ") + kNames[i] + ": " + n.said[i];
+    return bad->empty();
+}
+void run() {
+    const auto setup = [](const std::string& why) { stInfo("luakept SETUP", (why + ": nothing was tested").c_str()); };
+    if (!GetModuleHandleW(L"ViceLua.asi") || GetModuleHandleW(L"ViceMenu.asi")) return setup("it needs ViceLua.asi and no ViceMenu.asi");
+    if (GetFileAttributesW(file(L"main.lua").c_str()) == INVALID_FILE_ATTRIBUTES) return setup("scripts\\vh-kept isn't in the mods folder");
+    for (const char* f : {"textLabelSet", "weaponStatSet", "wheelItemAdd", "cameraViewMode", "pedBoneRotationSet", "itemInfoAdd", "itemPriceAdd", "shopItemAdd"})
+        if (getHookFeature(f) != 1) return setup(std::string(f) + " isn't known on this build");
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
+    pump(1000);
+    // the game's own readings, and that each can be read at all
+    g_label = label();
+    if (g_label.empty() || g_label.rfind("KEPT", 0) == 0) return setup("the label reads \"" + g_label + "\"");
+    if (!weaponStatGet(kStat, "accuracy_spread", &g_stat)) return setup("the weapon stat can't be read");
+    const uint32_t clone = priceLike();
+    if (!clone || !itemInfoHas(clone)) return setup("no worn item with a price to copy");
+    cameraViewModeSet(2);
+    const bool first = viewIs(2);
+    // The turn is measured in first person, where the stages are read.
+    float z = 80.f;
+    std::string pairs;
+    g_bend = first ? turnPairs(z, &pairs) : 0;
+    if (first && g_bend < 40.f) {
+        pairs += " | ";
+        if (const float other = turnPairs(-z, &pairs); other > g_bend) g_bend = other, z = -z;
+    }
+    pedBoneRotationClear(me(), kForearm);
+    cameraViewModeSet(-1);
+    const bool third = viewIs(0);
+    stInfo("luakept elbow, given back > turned", pairs.c_str());
+    if (!first || !third) return setup("the camera view didn't go to 2 and back to 0 for the part itself");
+    if (g_bend < 30.f) return setup("turning the forearm moves the elbow under 30 degrees");
+    std::string bad;
+    if (!all(read(0), &bad)) return setup("before the mod set anything, " + bad);
+
+    if (!save(1, clone, z)) return;
+    if (!all(read(1), &bad)) return setup("after the first load that sets them, " + bad);
+    if (!save(2, clone, z)) return;
+    checks("after a good save", read(2));
+    if (!save(3, clone, z)) return;
+    checks("after a second good save", read(3));
+    if (!save(4, clone, z)) return;
+    checks("after a save that fails, the second save's", read(3));
+    const std::string log = logSinceLoad(true);
+    const size_t line = log.find("could not be set again");
+    check("lua kept: ViceHook.log has no \"could not be set again\"", line == std::string::npos,
+          line == std::string::npos ? "none" : log.substr(line > 60 ? line - 60 : 0, 120).c_str());
+    if (!save(0, clone, z)) return;
+    checks("the control, a save that sets nothing gives back the game's", read(0));
+}
+}  // namespace kept
+void selftestLuaKept() {
+    DeleteFileW(kept::file(L"stage.lua").c_str());  // an earlier run's
+    eventSubscribe(g_module, "vhkept.ran", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    pump(2000);
+    kept::g_at = g_luaEvents.size();
+    kept::run();
+    DeleteFileW(kept::file(L"stage.lua").c_str());
+    DeleteFileW(kept::file(L"stage.tmp").c_str());
 }
 }  // namespace
 
