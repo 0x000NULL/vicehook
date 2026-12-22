@@ -59,7 +59,7 @@ If the game gets an update, wait for a ViceHook release that names it.
 - After a teleport to your waypoint you can stand about 4 m above the ground at some spots. In our tests it was one street, on one PC.
 - In one of 10 test starts the screen stayed black for about 34 seconds. It's usually 3 to 7. Give it a minute before you close the game.
 - `install.bat mod.zip` typed in PowerShell is refused when there's an `&` in the command, like in a folder called `R&D`. Type the zip's full path, or drop the zip on `install.bat`.
-- A mod zipped in Windows Explorer with an accent in a file name installs under the wrong name. Zip it with 7-Zip, or rename the file first.
+- A mod zipped in Windows Explorer or 7-Zip with an accent in a file name can install under the wrong name. Take the accent out of the file's name before you zip it.
 
 We don't know the cause of the first two yet. If you see one of those, [tell us](report-a-bug.md) where you were and what you did.
 
