@@ -6572,6 +6572,7 @@ void selftestShopListAfter() {
 // swap the game's item table and cost table for bigger copies, and the part puts the game's own back at the end and checks that it did, also when an add was refused.
 // What is asked: the script's equip check calls ITEMDATABASE_FILLOUT_ITEM_INFO for a 40-byte struct and passes its +4 (the item's kind word) to _ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY, and the store reads tags and costs.
 // itemInfoAdd copies the like's info record (the tags hang off it) and itemPriceAdd its cost record, so for the made item those natives must answer what they answer for the like.
+// A worn piece may have no tag. Then the tags are tested on a third made item, like the first item of the info table whose tags the game confirms.
 // Slots are different: the slot natives read another table of the same manager (sorted 0x38-byte records from the pointer at +0x08, a u16 count at +0x10), which itemInfoAdd does not touch. So the made item's slots are
 // logged as INFO, and only the natives' answer for an item that has a slot record is checked. A line named "B54 S3c SETUP" means the run could not test something. The item manager's address
 // is build 1.0.2.1's, so on any other build the part only says SETUP.
@@ -6609,6 +6610,22 @@ static bool fitItemRaw(uint32_t item, FitItem* out) {
         return false;
     }
 }
+static int taggedItemsRaw(uint32_t* out, int cap) {  // the first items of the info table that have a usable tag, for when no worn piece has one
+    int found = 0;
+    __try {
+        const uint8_t* mgr = *reinterpret_cast<const uint8_t* const*>(static_cast<const uint8_t*>(getGameBase()) + 0xABB75A0);
+        const uint8_t* recs = mgr ? *reinterpret_cast<const uint8_t* const*>(mgr + 0x58) : nullptr;
+        const int n = mgr ? *reinterpret_cast<const uint16_t*>(mgr + 0x60) : 0;
+        for (int i = 0; recs && i < n && found < cap; i++) {
+            const uint8_t* rec = recs + static_cast<size_t>(i) * 0x68;
+            const uint32_t key = *reinterpret_cast<const uint32_t*>(rec);
+            FitItem f;
+            if (key && fitItemRaw(key, &f) && f.tags > 0) out[found++] = key;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return found;
+}
 static uint32_t firstSlottedRaw() {  // the first item of the slot table that fits a slot and has an info record to copy
     __try {
         const uint8_t* mgr = *reinterpret_cast<const uint8_t* const*>(static_cast<const uint8_t*>(getGameBase()) + 0xABB75A0);
@@ -6638,6 +6655,12 @@ static bool costArrayRaw(const uint8_t* cost, int at, uint32_t used, CostArray* 
         return false;
     }
 }
+static bool firstCostHasEntry(uint32_t item) {  // the game's natives give the item a first cost, both its arrays can be read and the first one has an entry: what the cost checks need
+    alignas(16) uint8_t c[512] = {};
+    if (vh::invoke<uint32_t>(0x6D2FBEBBFE02252Cull, item, 0) == 0 || (vh::invoke<int>(0x985DA88A988D57C3ull, item, 0, c, 0, 0) & 0xFF) != 1) return false;
+    CostArray a, b;
+    return costArrayRaw(c, 16, 8, &a) && costArrayRaw(c, 24, 4, &b) && a.count > 0;
+}
 static std::string hexOf(const uint8_t* p, size_t n) {
     std::string s;
     char h[4];
@@ -6653,37 +6676,57 @@ void selftestFitCheck() {
     const bool known = getHookFeature("itemInfoAdd") != 0 && getHookFeature("itemPriceAdd") != 0;
     check("B54 S3c: the item and price calls are known on this build", known, "");
     if (!known) return;
-    const uint32_t made = 0xB54C5001u, madeSlot = 0xB54C5002u;
-    // The like is a priced piece the player wears, one with a tag when there is one. The slot like is a priced piece they wear that has slots, else the first item of the game's slot table.
+    const uint32_t made = 0xB54C5001u, madeSlot = 0xB54C5002u, madeTag = 0xB54C5005u;
+    // The like is a priced piece the player wears whose first cost has an entry, one of those with a tag when there is one. If the like has no tag, the tags are tested on a third made item, like one from the info table
+    // that has some. The slot like is a priced piece they wear that has slots, else the first item of the game's slot table.
     static VhWornPiece worn[512];
     const int nWorn = std::min(pedWorn(me(), worn, 512), 512);
     uint32_t like = 0, slotLike = 0;
     FitItem likeIs{}, slotIs{};
-    int priced = 0, tagged = 0, slotted = 0;
+    int priced = 0, costed = 0, tagged = 0, slotted = 0, likeRank = -1;
     for (int i = 0; i < nWorn; i++) {
         if (!itemPriceHas(worn[i].item)) continue;
         FitItem f;
         const bool read = fitItemRaw(worn[i].item, &f);
-        priced++, tagged += f.tags > 0, slotted += f.fits + f.has > 0;
-        if (!like || (read && f.tags > 0 && likeIs.tags == 0)) like = worn[i].item, likeIs = f;
+        const bool cost = firstCostHasEntry(worn[i].item);
+        priced++, costed += cost, tagged += f.tags > 0, slotted += f.fits + f.has > 0;
+        const int rank = (cost ? 2 : 0) + (f.tags > 0 ? 1 : 0);  // a cost entry counts for more than a tag: only the tags have another item to be tested on
+        if (rank > likeRank) like = worn[i].item, likeIs = f, likeRank = rank;
         if (!slotLike && read && f.fits + f.has > 0) slotLike = worn[i].item, slotIs = f;
     }
     const bool slotWorn = slotLike != 0;
     if (!slotLike && (slotLike = firstSlottedRaw()) != 0) fitItemRaw(slotLike, &slotIs);
-    snprintf(d, sizeof(d), "%d pieces worn, %d priced, %d of those with a tag, %d with slots; the like %08X (%d tags), the slot like %08X (%s)", nWorn, priced, tagged, slotted, like, likeIs.tags, slotLike,
-             slotWorn ? "worn" : "from the slot table");
+    auto hasTag = [&](uint32_t k, uint32_t t) { return vh::invoke<int>(0xA52A97A900A04A9Full, k, t, 0) & 0xFF; };  // _ITEMDATABASE_DOES_ITEM_HAVE_TAG(key, tag, 0)
+    uint32_t tagLike = like;
+    FitItem tagIs = likeIs;
+    int tagItems = 0;
+    if (like && likeIs.tags == 0) {  // the first of the table's items whose tags the game confirms, else the first one, and then the tag check fails with both answers in the log
+        static uint32_t keys[64];
+        tagItems = taggedItemsRaw(keys, 64);
+        tagLike = 0;
+        for (int i = 0; i < tagItems; i++) {
+            FitItem f;
+            if (!fitItemRaw(keys[i], &f) || f.tags == 0) continue;
+            int yes = 0;
+            for (int k = 0; k < f.tags; k++) yes += hasTag(keys[i], f.tag[k]) == 1;
+            if (!tagLike || yes == f.tags) tagLike = keys[i], tagIs = f;
+            if (yes == f.tags) break;
+        }
+    }
+    snprintf(d, sizeof(d), "%d pieces worn, %d priced, %d of those with an entry in the first cost, %d with a tag, %d with slots; the like %08X (cost entry %d, %d tags), the tag like %08X (%s, %d tags, %d tagged items looked at), the slot like %08X (%s)",
+             nWorn, priced, costed, tagged, slotted, like, likeRank >= 2, likeIs.tags, tagLike, tagLike == like ? "the like" : "from the info table", tagIs.tags, tagItems, slotLike, slotWorn ? "worn" : "from the slot table");
     stInfo("B54 S3c likes", d);
     if (!like) return stInfo("B54 S3c SETUP", "the player wears no piece with a price, so nothing was tested");
     // The last check of every run that added something. Each remove is tried on its own, also after an add that said no: the add can put its table in and still not find the item in it.
-    bool infoIn = false, priceIn = false, slotIn = false;
+    bool infoIn = false, priceIn = false, slotIn = false, tagIn = false;
     auto takeOut = [&] {
-        const bool price = itemPriceRemove(made) != FALSE, info = itemInfoRemove(made) != FALSE, slot = itemInfoRemove(madeSlot) != FALSE;
-        const bool left = itemInfoHas(made) || itemPriceHas(made) || itemInfoHas(madeSlot);
+        const bool price = itemPriceRemove(made) != FALSE, info = itemInfoRemove(made) != FALSE, slot = itemInfoRemove(madeSlot) != FALSE, tag = itemInfoRemove(madeTag) != FALSE;
+        const bool left = itemInfoHas(made) || itemPriceHas(made) || itemInfoHas(madeSlot) || itemInfoHas(madeTag);
         auto say = [](bool in, bool removed) { return removed ? "taken out" : in ? "the remove was refused" : "was not added"; };
-        char t[300];
-        snprintf(t, sizeof(t), "price: %s; item: %s; second item: %s; still there: price %d, item %d, second item %d", say(priceIn, price), say(infoIn, info), say(slotIn, slot), itemPriceHas(made) != FALSE,
-                 itemInfoHas(made) != FALSE, itemInfoHas(madeSlot) != FALSE);
-        check("B54 S3c: the made items and the price are taken out again", !left && (price || !priceIn) && (info || !infoIn) && (slot || !slotIn), t);
+        char t[400];
+        snprintf(t, sizeof(t), "price: %s; item: %s; slot item: %s; tag item: %s; still there: price %d, item %d, slot item %d, tag item %d", say(priceIn, price), say(infoIn, info), say(slotIn, slot), say(tagIn, tag),
+                 itemPriceHas(made) != FALSE, itemInfoHas(made) != FALSE, itemInfoHas(madeSlot) != FALSE, itemInfoHas(madeTag) != FALSE);
+        check("B54 S3c: the made items and the price are taken out again", !left && (price || !priceIn) && (info || !infoIn) && (slot || !slotIn) && (tag || !tagIn), t);
     };
     infoIn = itemInfoAdd(made, like) != FALSE;
     priceIn = infoIn && itemPriceAdd(made, like) != FALSE;
@@ -6705,21 +6748,24 @@ void selftestFitCheck() {
     stInfo("B54 S3c item info", d);
     check("B54 S3c: the item info struct starts with each item's own key, and the made item has the like's words 1 to 9", fa == 1 && fb == 1 && ia[0] == like && ib[0] == made && ia[1] != 0 && diff == 0, d);
 
-    auto hasTag = [&](uint32_t k, uint32_t t) { return vh::invoke<int>(0xA52A97A900A04A9Full, k, t, 0) & 0xFF; };  // _ITEMDATABASE_DOES_ITEM_HAVE_TAG(key, tag, 0)
-    if (likeIs.tags == 0) stInfo("B54 S3c SETUP", "no priced piece the player wears has a tag, so the tags were not tested");
+    // The tags, on the like when it has some, else on the third made item. One check either way, and a refused add fails it.
+    if (!tagLike) stInfo("B54 S3c SETUP", "neither the like nor any item of the info table has a tag, so the tags were not tested");
     else {
+        const bool own = tagLike == like;
+        if (!own) tagIn = itemInfoAdd(madeTag, tagLike) != FALSE;
+        const uint32_t tagMade = own ? made : madeTag;
         int both = 0;
         std::string text;
-        for (int i = 0; i < likeIs.tags; i++) {
-            const int ta = hasTag(like, likeIs.tag[i]), tb = hasTag(made, likeIs.tag[i]);
+        for (int i = 0; i < tagIs.tags; i++) {
+            const int ta = hasTag(tagLike, tagIs.tag[i]), tb = hasTag(tagMade, tagIs.tag[i]);
             both += ta == 1 && tb == 1;
             char h[32];
-            snprintf(h, sizeof(h), "%08X %d/%d ", likeIs.tag[i], ta, tb), text += h;
+            snprintf(h, sizeof(h), "%08X %d/%d ", tagIs.tag[i], ta, tb), text += h;
         }
-        const int na = hasTag(like, 0xB54C5004u), nb = hasTag(made, 0xB54C5004u);
-        snprintf(d, sizeof(d), "the like's tags (like/made): %sand a tag nothing has %d/%d", text.c_str(), na, nb);
+        const int na = hasTag(tagLike, 0xB54C5004u), nb = hasTag(tagMade, 0xB54C5004u);
+        snprintf(d, sizeof(d), "%08X made like %08X (%s): its tags (like/made): %sand a tag nothing has %d/%d", tagMade, tagLike, own ? "the like" : tagIn ? "itemInfoAdd 1" : "itemInfoAdd 0, ViceHook.log says why", text.c_str(), na, nb);
         stInfo("B54 S3c tags", d);
-        check("B54 S3c: the made item has every tag read from the like's record, and neither has a tag nothing has", both == likeIs.tags && na == 0 && nb == 0, d);
+        check("B54 S3c: a made item has every tag read from its like's record, and neither has a tag nothing has", (own || tagIn) && both == tagIs.tags && na == 0 && nb == 0, d);
     }
 
     const uint32_t cnA = vh::invoke<uint32_t>(0x6D2FBEBBFE02252Cull, like, 0), cnB = vh::invoke<uint32_t>(0x6D2FBEBBFE02252Cull, made, 0);  // _ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT(key, 0)
@@ -6750,7 +6796,7 @@ void selftestFitCheck() {
         else check("B54 S3c: the entries of the made item's first cost can be read and are the like's (the same counts, entry sizes and bytes)", madeRead == 2 && same, d);
     }
 
-    // The slots, on a second made item because the like may have none. INFO for the made one: with no slot record of its own it should answer 0, which is a limit of itemInfoAdd and not a wrong layout.
+    // The slots, on another made item because the like may have none. INFO for the made one: with no slot record of its own it should answer 0, which is a limit of itemInfoAdd and not a wrong layout.
     auto fits = [&](uint32_t k) { return vh::invoke<uint32_t>(0x403064B9D68F2E29ull, k, 0); };  // _ITEMDATABASE_GET_FITS_SLOT_COUNT(key, 0)
     auto has = [&](uint32_t k) { return vh::invoke<uint32_t>(0xA86288EFBB6EAF97ull, k, 0); };   // _ITEMDATABASE_GET_HAS_SLOT_COUNT(key, 0)
     if (!slotLike || slotIs.fits + slotIs.has == 0) stInfo("B54 S3c SETUP", "no item with slots was found, so the slots were not tested");
@@ -6760,7 +6806,7 @@ void selftestFitCheck() {
         check("B54 S3c: the slot natives answer from the slot table for an item that has slots", fa2 == static_cast<uint32_t>(slotIs.fits) && ha2 == static_cast<uint32_t>(slotIs.has), d);
         slotIn = itemInfoAdd(madeSlot, slotLike) != FALSE;
         snprintf(d, sizeof(d), "itemInfoAdd %d for %08X (ViceHook.log says why it was refused)", slotIn, slotLike);
-        check("B54 S3c: a second item can be made, like an item that has slots", slotIn, d);
+        check("B54 S3c: another item can be made, like an item that has slots", slotIn, d);
         if (slotIn) {
             const uint32_t fb2 = fits(madeSlot), hb2 = has(madeSlot);
             snprintf(d, sizeof(d), "an item made like %08X fits %u and has %u slots, the like %u and %u: %s", slotLike, fb2, hb2, fa2, ha2,
