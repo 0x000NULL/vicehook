@@ -1372,6 +1372,9 @@ void selftestRadioOff();
 void selftestRadioTune2();
 void selftestRadioFreshOff();
 void selftestNewGarage();
+void selftestGarageSave();
+void selftestGarageSave2();
+void selftestGarageSaveOut();
 void selftestBoneGone();
 void selftestBoneXform();
 void selftestAmmo();
@@ -2150,7 +2153,9 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}, {"newgarage", selftestNewGarage}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}, {"newgarage", selftestNewGarage},
+                                  {"garagesave", selftestGarageSave}, {"garagesave2", selftestGarageSave2},
+                                  {"garagesaveout", selftestGarageSaveOut}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -10278,6 +10283,173 @@ void selftestNewGarage() {
     const bool item = itemInfoHas(want.item) != FALSE, itemStock = itemInfoHas(kW30McClane.item) != FALSE;
     snprintf(d, sizeof(d), "new item 0x%08X %d, McClane's 0x%08X %d", want.item, item, kW30McClane.item, itemStock);
     check("W30: the game's item table has the new garage's item, and still McClane's", item && itemStock, d);
+}
+
+// ---- parts "garagesave", "garagesave2" and "garagesaveout": W30 run 2, a car kept in the added garage across a save. The
+// save is a copy that was edited outside the game: it owns the new garage and McClane Garage, and it holds three cars of one
+// kind: its own, car A kept in the new garage and car B kept in McClane Garage. Each part reads, then has the game write its
+// free-roam autosave. It only does that when everything it read is as wanted and the game's data folder is the test layer's
+// own copy. Which garage a car is kept in can't be read here, so the job keeps the game's data after each boot and
+// savecheck.py reads the property of A and B from those files.
+// "garagesave" is boot 1 of the first job, with the mod and the edited save: anything not as edited is SETUP. "garagesave2" is
+// boot 2, which starts from the save boot 1 made: a lost garage or car is the answer there. "garagesaveout" runs in both boots
+// of the second job, which starts from the first job's data with the garage mod taken out.
+const uint32_t kW30Car = 0xD5F56270u;                                       // the item all three cars are
+const W30Garage kW30Owned = {"the place the save has owned all along", 0x4FDF20E8u, 0x85E736E9u, 0, 0.f, 0.f, 0.f};
+// How many owners the owner table gives an item: -1 when it can't be read, -2 when the item has no row. The count at +0xC is
+// what the game's own add function raises.
+int w30Owners(uintptr_t game, uint32_t item) {
+    uint64_t table = 0;
+    uint32_t count = 0;
+    if (!memRead(reinterpret_cast<const void*>(game + 0x7BD5A40), &table, sizeof(table)) ||
+        !memRead(reinterpret_cast<const void*>(game + 0x7BD5A48), &count, sizeof(count)) || !table || (count & 0xFFFF) > 1024)
+        return -1;
+    for (uint32_t i = 0; i < (count & 0xFFFF); i++) {
+        uint32_t row[4] = {};
+        if (!memRead(reinterpret_cast<const void*>(table + uint64_t(i) * 0x40), row, sizeof(row))) return -1;
+        if (row[0] == item) return row[3] > 1024 ? -1 : static_cast<int>(row[3]);
+    }
+    return -2;
+}
+// What both parts need first. False: a SETUP line says why, and nothing was tested.
+bool w30SaveReady() {
+    if (lacks("memRead") || lacks("itemInfoHas") || lacks("nativeExists") || lacks("getGameBuildName") || lacks("itemCount") ||
+        lacks("autosaveRunning"))
+        return stSetup("W30 save: this ViceHook has the calls the part needs", "one is missing"), false;
+    char build[128] = "";
+    getGameBuildName(build, sizeof(build));
+    if (getGameVersion() != 1794606036u || strcmp(build, "Xbox Series 1.0.2.1"))
+        return stSetup("W30 save: the game is Xbox Series 1.0.2.1, the build the addresses are from", build), false;
+    if (!nativeExists(kW30PlaceInfo) || !nativeExists(kW30PlacePoints) || !nativeExists(0xC558FB942845F764ull))
+        return stSetup("W30 save: the game has the natives the part uses", "one is missing"), false;
+    if (!waitUntil([] { return me().valid() && CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN(); }, 120000))
+        return stSetup("W30 save: the world is up", "no gameplay camera, or a faded screen, for 120 s"), false;
+    return true;
+}
+struct W30Save {
+    int sample = 0, stock = 0, ours = 0, cars = 0, worn = 0;
+    bool wardrobe = false;
+    char text[700] = "";
+};
+// Reads what the loaded save holds, for up to 60 s, until all of it is there. wantOurs: the new garage has to be owned too.
+W30Save w30SaveRead(uintptr_t game, bool wantOurs) {
+    W30Save s;
+    char w[300] = "";
+    waitUntil([&] {
+        int own = 0;
+        s.sample = w30Owners(game, kW30Owned.item), s.stock = w30Owners(game, kW30McClane.item), s.ours = w30Owners(game, kW30New.item);
+        s.cars = itemCount(me(), kW30Car);
+        wardrobeReads(w, sizeof(w), &s.worn, &own, &s.wardrobe);
+        return s.wardrobe && s.sample > 0 && s.stock > 0 && s.cars == 3 && (!wantOurs || s.ours > 0);
+    }, 60000);
+    snprintf(s.text, sizeof(s.text), "owners (-1: not readable, -2: no row): the place owned all along %d, McClane Garage %d, the new garage %d; cars of the kind %d, wanted 3; %s",
+             s.sample, s.stock, s.ours, s.cars, w);
+    return s;
+}
+// Is the game's data folder the test layer's own copy? Both the name it was given and the folder it really is have to end so.
+bool w30OwnData(std::string* text) {
+    wchar_t given[1024] = L"", real[1024] = L"";
+    const DWORD n = GetEnvironmentVariableW(L"LARP_DATA_DIR", given, 1024);
+    if (n == 0 || n >= 1024) return *text = "LARP_DATA_DIR is not set, or too long", false;
+    const HANDLE f = CreateFileW(given, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                 OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    DWORD m = 0;
+    if (f != INVALID_HANDLE_VALUE) {
+        m = GetFinalPathNameByHandleW(f, real, 1024, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+        CloseHandle(f);
+    }
+    *text = "LARP_DATA_DIR " + narrow(given) + ", really " + (m > 0 && m < 1024 ? narrow(real) : std::string("not readable"));
+    if (m == 0 || m >= 1024) return false;
+    const auto own = [](std::wstring p) {
+        std::replace(p.begin(), p.end(), L'/', L'\\');
+        while (!p.empty() && p.back() == L'\\') p.pop_back();
+        const std::wstring end = L"\\layers\\larp\\home\\data";
+        return p.find(L"..") == std::wstring::npos && p.size() > end.size() && _wcsicmp(p.c_str() + (p.size() - end.size()), end.c_str()) == 0;
+    };
+    return own(given) && own(real);
+}
+// Milliseconds since 1970, the same clock the files' write times come from.
+unsigned long long w30Now() {
+    FILETIME t = {};
+    GetSystemTimeAsFileTime(&t);
+    return (((static_cast<unsigned long long>(t.dwHighDateTime) << 32) | t.dwLowDateTime) - 116444736000000000ull) / 10000;
+}
+// The only place in these parts that makes a save. The game makes an autosave of its own about a minute after a load, so that
+// one is waited out first. The job reads the two times from the strict line and compares them with the file's write time.
+void w30SaveNow(const char* what) {
+    std::string where;
+    if (!w30OwnData(&where)) return stSetup("W30 save: the game's data folder is the test layer's own copy, no save was asked for", where.c_str());
+    stInfo("W30 save: the game's data folder", where.c_str());
+    std::string seen;
+    int last = -2;
+    bool ran = false;
+    ULONGLONG quiet = GetTickCount64();
+    const ULONGLONG from = quiet;
+    // up to 120 s for the game's own autosave, then 10 s with none running
+    while (GetTickCount64() - from < 180000) {
+        const int now = autosaveRunning();
+        const ULONGLONG t = GetTickCount64();
+        if (now != last) seen += (seen.empty() ? "" : ", ") + std::to_string(now) + " at " + std::to_string((t - from) / 1000) + " s", last = now;
+        if (now != 0) quiet = t;
+        if (now == 1) ran = true;
+        if (now == 0 && t - quiet >= 10000 && (ran || t - from >= 120000)) break;
+        WAIT(100);
+    }
+    stInfo(ran ? "W30 save: the game's own autosave was waited out" : "W30 save: no autosave of the game's own was seen", seen.c_str());
+    if (last != 0 || GetTickCount64() - quiet < 10000) return stSetup("W30 save: no autosave runs before ours, no save was asked for", seen.c_str());
+    char went[500] = "", d[700];
+    const unsigned long long call = w30Now();
+    const bool saved = autosaveWait(went, sizeof(went));
+    snprintf(d, sizeof(d), "called at %llu, watch over at %llu; %s", call, w30Now(), went);
+    check(what, saved, d);
+}
+// The job counts the strict lines: 4 a boot in garagesave and garagesave2, 3 a boot in garagesaveout. Change it there too.
+void w30GarageSave(bool first) {
+    if (!w30SaveReady()) return;
+    const uintptr_t game = reinterpret_cast<uintptr_t>(getGameBase());
+    char d[900];
+    const W30Read ours = w30Read(kW30New.place);
+    const bool item = itemInfoHas(kW30New.item) != FALSE;
+    snprintf(d, sizeof(d), "%s; in the item table %d", w30Text(ours, kW30New).c_str(), item);
+    if (!ours.found || !item) return stSetup("W30 save: the garage mod is in this game", d);
+    const W30Save s = w30SaveRead(game, true);
+    stInfo("W30 save: what the loaded save holds", s.text);
+    w30OwnerRow(game, kW30New);
+    w30OwnerRow(game, kW30McClane);
+    w30OwnerRow(game, kW30Owned);
+    if (!s.wardrobe || s.sample <= 0) return stSetup("W30 save: the save this job started from is the one that loaded", s.text);
+    if (s.stock <= 0) return stSetup("W30 save: the control, McClane Garage is owned", s.text);
+    if (first && (s.ours <= 0 || s.cars != 3)) return stSetup("W30 save: the edited save loaded with all that was put in it", s.text);
+    if (s.cars <= 1) return stSetup("W30 save: the control, the save's own car and car B are there", s.text);
+    const bool place = w30Info(ours, kW30New) && w30Points(ours, kW30New);
+    check("W30 save: the new garage's place reads as in run 1", place, d);
+    check("W30 save: the new garage is owned in the loaded save", s.ours > 0, s.text);
+    // with one car gone the count can't say which one: savecheck.py on the kept data does, and if it is B or the own car it is SETUP
+    check("W30 save: all three cars are in the loaded save", s.cars == 3, s.text);
+    if (!place || s.ours <= 0 || s.cars != 3) return stInfo("W30 save: no save was asked for", "the loaded save is not as wanted");
+    w30SaveNow("W30 save: the game's free-roam autosave ran");
+}
+void selftestGarageSave() { w30GarageSave(true); }
+void selftestGarageSave2() { w30GarageSave(false); }
+// Here a garage or car that is gone is the answer, not a bad setup: the first job loaded the same save with the mod in.
+void selftestGarageSaveOut() {
+    if (!w30SaveReady()) return;
+    const uintptr_t game = reinterpret_cast<uintptr_t>(getGameBase());
+    char d[900];
+    const W30Read ours = w30Read(kW30New.place), stock = w30Read(kW30McClane.place);
+    const bool item = itemInfoHas(kW30New.item) != FALSE;
+    snprintf(d, sizeof(d), "the new garage: %s; its item in the item table %d; McClane Garage: %s", w30Text(ours).c_str(), item, w30Text(stock).c_str());
+    if (ours.found || item) return stSetup("W30 save out: the garage mod is taken out", d);
+    if (!w30Info(stock, kW30McClane)) return stSetup("W30 save out: McClane Garage reads", d);
+    const W30Save s = w30SaveRead(game, false);
+    stInfo("W30 save out: what the loaded save holds", s.text);
+    w30OwnerRow(game, kW30New);
+    w30OwnerRow(game, kW30McClane);
+    if (!s.wardrobe || s.sample <= 0) return stSetup("W30 save out: the save this job started from is the one that loaded", s.text);
+    check("W30 save out: McClane Garage is still owned without the garage mod", s.stock > 0, s.text);
+    check("W30 save out: all three cars are still in the save", s.cars == 3, s.text);
+    if (s.stock <= 0 || s.cars != 3) return stInfo("W30 save out: no save was asked for", "the loaded save is not as wanted");
+    w30SaveNow("W30 save out: the game's free-roam autosave ran without the garage mod");
 }
 }  // namespace
 
