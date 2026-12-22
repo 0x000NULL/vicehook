@@ -4366,16 +4366,46 @@ void animSceneTests() {
         const uint64_t held = std::exchange(g_sceneStrong[2][0], 0);
         expect(!animSceneBind(id, 0xCAFE0001, ped) && g_sceneCalls.empty(), "animSceneBind: FALSE once the game has let the object go");
         g_sceneStrong[2][0] = held;
+        auto said = [](const char* line) {
+            std::lock_guard<std::mutex> lock(g_logLock);
+            return std::count_if(g_logHistory.begin(), g_logHistory.end(), [line](const auto& l) { return l.second == line; });
+        };
+        const char* const off = "animSceneState: refused off the script thread";
+        const auto lines = said(off);
         bool refused = false;
+        std::string called;  // the calls that weren't refused, or reached the scene
         std::thread([&] {  // it has the script context too, as a game thread can: only the thread is wrong
             t_gameBlock[0] = 0;  // Windows makes the thread's block at the first use
             memcpy(reinterpret_cast<uint8_t**>(__readgsqword(0x58))[_tls_index] + 0x1470, block + 0x1470, 16);
-            refused = !animSceneMake(0x1234, nullptr) && !animSceneBind(id, 0xCAFE0001, ped);
+            refused = !animSceneMake(0x1234, nullptr) && !animSceneBind(id, 0xCAFE0001, ped) && g_sceneCalls.empty();
+            uint32_t state = 7;
+            double value = 7;
+            auto check = [&](const char* name, bool no) { if (!no || g_scenePins != 1 || !g_sceneCalls.empty()) called += std::string(" ") + name, g_sceneCalls.clear(); };
+            check("Start", !animSceneStart(id));
+            check("Enter", !animSceneEnter(id, ped, 0xCAFE0001));
+            check("State", animSceneState(id, &state) == -1 && state == 0 && animSceneState(id, nullptr) == -1);
+            check("Set", !animSceneSet(id, 1, VH_SCENE_INT, 2));
+            check("Get", !animSceneGet(id, 1, VH_SCENE_INT, &value) && value == 0);
+            check("Release", !animSceneRelease(id));
         }).join();
-        expect(refused && g_scenePins == 1 && g_sceneCalls.empty(), "animSceneMake and animSceneBind: 0 and FALSE off the script thread, and nothing is called");
+        expect(refused && g_scenePins == 1, "animSceneMake and animSceneBind: 0 and FALSE off the script thread, and nothing is called");
+        expect(called.empty(), ("animSceneStart, Enter, State, Set, Get and Release: refused off the script thread, and the scene stays" + (called.empty() ? called : ":" + called)).c_str());
+        expect(said(off) == lines + 1, "anim scenes: the log says a refused call once");
+        double got = 7;
+        const bool works = animSceneStart(id) && animSceneState(id, nullptr) == 0 && animSceneSet(id, 1, VH_SCENE_INT, 2) && animSceneGet(id, 1, VH_SCENE_INT, &got);
+        expect(works && !got && std::exchange(g_sceneCalls, {}).size() == 6, "anim scenes: on the script thread the same calls reach the scene");
         gameBlockTests(block);
         expect(animSceneRelease(id) && !g_scenePins && !animSceneBind(id, 0xCAFE0001, ped) && !animSceneRelease(id) && g_sceneCalls.empty(),
                "animSceneRelease: lets the object go, and the scene can't be bound after it");
+        const int left = animSceneMake(0x1234, nullptr);
+        g_current = nullptr;  // a plugin's unload: the script thread, with no script running
+        const bool held1 = left > 0 && g_scenePins == 1;
+        animScenesDrop(GetModuleHandleW(nullptr));
+        expect(held1 && !g_scenePins && !animSceneRelease(left) && !g_scenePins, "anim scenes: a plugin's unload lets its scenes go with no script running, and a release after it gives FALSE");
+        g_current = &standIn;
+        const int last = animSceneMake(0x1234, nullptr);
+        g_current = nullptr;
+        expect(last > 0 && g_scenePins == 1 && animSceneRelease(last) && !g_scenePins, "animSceneRelease: works on the script thread with no script running, as in an unload handler");
         g_current = before;
         memset(block + 0x1470, 0, 16);
     }
