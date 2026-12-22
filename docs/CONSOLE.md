@@ -242,6 +242,8 @@ Since next: it asks the game for its mods folder first. It stops with `SETUP` an
 that is not the folder you gave. It also stops when it can't tell: no game answers, the ViceHook is older than 0.16.0 and
 doesn't say its folder, or the folder can't be seen from here. `--any-folder` goes on without the check in those last two
 cases. A folder known to be another one always stops.
+Since next: a part that could not test something logs `selftest SETUP: WHAT (WHY)`. With such a line and no FAIL the part ends as
+`SETUP`, not `PASS`, and the exit code is 1.
 A part whose feature is something drawn asks for `selftest: fixedpic NAME [window|frame|overlay] [SECONDS]`
 before and after its change. The first one puts a scripted camera 3 m behind the player and 8 m up, looking at
 where the player stood, and the part's end takes it away, so both pictures show the same view. Before each picture

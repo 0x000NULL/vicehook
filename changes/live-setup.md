@@ -1,0 +1,1 @@
+- **`tools/live.py` says SETUP when a part could not test something.** A part logs `selftest SETUP: WHAT (WHY)` for that. It used to end as PASS.
