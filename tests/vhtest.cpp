@@ -7283,12 +7283,12 @@ void missionRun() {
     auto ahead = [&](float m) { return ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, m, 0)); };
     float best = 1e9f, facing = 0, z1 = 0, z2 = 0;
     for (int i = 0; i < 8; i++) {  // the way with the most level ground
-        ENTITY::SET_ENTITY_HEADING(p, i * 45.f);
+        ENTITY::SET_ENTITY_HEADING(p, i * 0.7853982f);
         pump(300);
         at = ENTITY::GET_ENTITY_COORDS(p, TRUE);
         if (!missionGround(ahead(15), &z1) || !missionGround(ahead(40), &z2)) continue;
         const float off = std::max(fabsf(z1 - (at.z - 1.f)), fabsf(z2 - (at.z - 1.f)));
-        if (off < best) best = off, facing = i * 45.f;
+        if (off < best) best = off, facing = i * 0.7853982f;
     }
     if (best > 1e8f) return stInfo("mission SETUP", "no ground 15 m and 40 m ahead in any of 8 directions: nothing was tested");
     ENTITY::SET_ENTITY_HEADING(p, facing);
@@ -7310,7 +7310,7 @@ void missionRun() {
     Vector3 parcel = ahead(15), drop = ahead(40);
     if (!missionGround(parcel, &z1) || !missionGround(drop, &z2))
         return stInfo("mission SETUP", "no ground at the parcel or the drop: nothing was tested");
-    snprintf(d, sizeof(d), "heading %.0f, player at %.1f %.1f %.1f, parcel %.1f %.1f ground %.1f, drop %.1f %.1f ground %.1f", facing, at.x, at.y, at.z,
+    snprintf(d, sizeof(d), "heading %.2f, player at %.1f %.1f %.1f, parcel %.1f %.1f ground %.1f, drop %.1f %.1f ground %.1f", facing, at.x, at.y, at.z,
              parcel.x, parcel.y, z1, drop.x, drop.y, z2);
     stInfo("mission: places", d);
     const int on = missionF15("first", "1", &s);
