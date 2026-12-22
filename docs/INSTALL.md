@@ -473,7 +473,7 @@ A crash that ViceHook writes a crash report for counts as bad by itself. If the 
 report, ViceHook can't count it and the next start runs the same mods again. Hold F8 while the game starts, type
 `culprit bad`, then start the game again without F8. If safe mode is on in `ViceHook.ini`, type `mods safe off` first.
 
-One crash can be chance. If a crash report is all that points at the last mod, ViceHook runs that mod once more before it
+One crash or hang can be chance. If that is all that points at the last mod, ViceHook runs that mod once more before it
 names it. If that start goes well, the search ends and names no mod.
 
 At the end ViceHook names the mod and sets it aside. Every other mod is back on. Turn the mod on again on ViceMenu's
