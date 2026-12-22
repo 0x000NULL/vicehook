@@ -1792,7 +1792,10 @@ void mapMarkersDrop() {
 // sorted array of 24-byte records, one per shop (u32 shop key at +0, a list of 8-byte (item, category) pairs at +8, its
 // u16 count at +0x10), the count of records a u16 at +0x28; whether a shop offers an item is read from that list
 // (_0xD790C2F4B1F419C5). A changed shop gets a list of ViceHook's own; the game's own stays untouched, and goes back on
-// reload.
+// reload. The u16 at +0x12 is the list's capacity: when the game clears the catalogue it frees each list whose capacity
+// isn't 0 (build 1.0.2.1 game+0x14A5010), so it is 0 while ours is in. After a clear the records are gone and a load
+// makes new ones, maybe at the same address, so a record is found again by its key each time and only given its list back
+// while it has ours.
 namespace {
 // committed, readable memory for N bytes at P (the catalogue is the game's heap; a wrong pointer is not followed)
 bool shopReadable(const void* p, size_t n) {
@@ -1801,7 +1804,8 @@ bool shopReadable(const void* p, size_t n) {
         if (!VirtualQuery(q, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
     return p != nullptr;
 }
-struct ShopList { uint8_t* record; uint32_t* gameList; uint16_t gameCount; std::vector<uint32_t> pairs; };
+// A shop whose list is ours now. PAIRS is the memory its record points at for as long as the entry is kept, so a record with another pointer is one the game loaded since.
+struct ShopList { uint32_t shop; uint32_t* gameList; uint16_t gameCount, gameCap; std::vector<uint32_t> pairs; };
 std::vector<ShopList> g_shops;
 uint8_t* shopRecord(uint32_t shop) {
     if (!pattern(P_SHOP_CATALOG).at) return nullptr;
@@ -1814,48 +1818,80 @@ uint8_t* shopRecord(uint32_t shop) {
         if (*reinterpret_cast<uint32_t*>(recs + i * 24) == shop) return recs + i * 24;
     return nullptr;
 }
-// The shop's list as ViceHook keeps it: made from the game's on the first change.
-ShopList* shopList(uint32_t shop, const char* what) {
-    uint8_t* rec = shopRecord(shop);
-    if (!rec) return vhLog("%s: no shop 0x%08X in the item database (%s)", what, shop, pattern(P_SHOP_CATALOG).at ? "not loaded yet, or another key" : patternNeed({P_SHOP_CATALOG}).c_str()), nullptr;
-    for (ShopList& s : g_shops)
-        if (s.record == rec) return &s;
-    uint32_t* list = *reinterpret_cast<uint32_t**>(rec + 8);
-    const uint16_t count = *reinterpret_cast<uint16_t*>(rec + 0x10);
-    if (count && !shopReadable(list, count * 8ull)) return vhLog("%s: shop 0x%08X's list is not readable", what, shop), nullptr;
-    g_shops.push_back({rec, list, count, std::vector<uint32_t>(list, list + count * 2)});
-    return &g_shops.back();
+// What REC holds: the list, its count and its capacity.
+void shopRead(const uint8_t* rec, uint32_t** list, uint16_t* count, uint16_t* cap) { memcpy(list, rec + 8, 8), memcpy(count, rec + 0x10, 2), memcpy(cap, rec + 0x12, 2); }
+// The capacity is 0 whenever the list isn't the game's own, and goes back last. A list that gets longer goes in before its count, a shorter one after it.
+void shopWrite(uint8_t* rec, uint32_t* list, uint16_t count, uint16_t cap) {
+    const uint16_t none = 0;
+    uint16_t was;
+    memcpy(&was, rec + 0x10, 2);
+    memcpy(rec + 0x12, &none, 2);
+    if (count < was) memcpy(rec + 0x10, &count, 2);
+    memcpy(rec + 8, &list, 8), memcpy(rec + 0x10, &count, 2), memcpy(rec + 0x12, &cap, 2);
 }
-void shopPublish(ShopList& s) {
-    *reinterpret_cast<uint32_t**>(s.record + 8) = s.pairs.data();
-    *reinterpret_cast<uint16_t*>(s.record + 0x10) = static_cast<uint16_t>(s.pairs.size() / 2);
+// SHOP's entry, when REC (its record now, or null) still points at our list. If not, the game cleared its catalogue since: the entry is forgotten and nothing is written.
+ShopList* shopOurs(uint32_t shop, const uint8_t* rec) {
+    auto it = std::find_if(g_shops.begin(), g_shops.end(), [&](const ShopList& s) { return s.shop == shop; });
+    if (it == g_shops.end()) return nullptr;
+    uint32_t* list = nullptr;
+    uint16_t count, cap;
+    if (rec) shopRead(rec, &list, &count, &cap);
+    if (list == it->pairs.data()) return &*it;
+    vhLog("shop 0x%08X: the game has loaded its item catalogue again, so what was changed in the old list is gone; change it again", shop);
+    g_shops.erase(it);
+    return nullptr;
+}
+// Before a change: SHOP's record and its list as it is now, ours or the game's. Null, with the reason logged, when it can't be changed.
+uint8_t* shopBegin(uint32_t shop, const char* what, ShopList* now) {
+    if (const std::string why = patternNeed({P_SHOP_CATALOG, P_CATALOG_READY, P_ITEM_INFO_MGR}); !why.empty()) return vhLog("%s: unavailable on this build: %s", what, why.c_str()), nullptr;
+    if (!catalogReadyAt(reinterpret_cast<CatalogReadyFn>(pattern(P_CATALOG_READY).at), pattern(P_ITEM_INFO_MGR).at - 0xC80))  // the root, as swapBegin has it
+        return vhLog("%s: refused: the game's item catalogue is still loading; try again once the game is loaded", what), nullptr;
+    uint8_t* rec = shopRecord(shop);
+    if (!rec) return vhLog("%s: no shop 0x%08X in the item database (another key?)", what, shop), nullptr;
+    if (const ShopList* s = shopOurs(shop, rec)) return *now = *s, rec;
+    *now = {shop};
+    shopRead(rec, &now->gameList, &now->gameCount, &now->gameCap);
+    if (now->gameCount && !shopReadable(now->gameList, now->gameCount * 8ull)) return vhLog("%s: shop 0x%08X's list is not readable", what, shop), nullptr;
+    if (now->gameCap && now->gameCap < now->gameCount) return vhLog("%s: shop 0x%08X's list is not laid out as expected (room for %u, but it has %u)", what, shop, now->gameCap, now->gameCount), nullptr;
+    now->pairs.assign(now->gameList, now->gameList + now->gameCount * 2);
+    return rec;
+}
+// Puts S.pairs in REC. The list it replaces, if that was ours, is freed only after.
+void shopPublish(uint8_t* rec, ShopList s) {
+    s.pairs.reserve(2);  // an emptied list has an address too, to know it by
+    shopWrite(rec, s.pairs.data(), static_cast<uint16_t>(s.pairs.size() / 2), 0);
+    auto it = std::find_if(g_shops.begin(), g_shops.end(), [&](const ShopList& o) { return o.shop == s.shop; });
+    if (it == g_shops.end()) g_shops.push_back(std::move(s));
+    else std::swap(*it, s);
 }
 }  // namespace
 
 VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category) {
     if (!onScriptThread()) return vhLog("shopItemAdd: refused off the script thread"), FALSE;
     if (!item || !category) return vhLog("shopItemAdd: no item or category"), FALSE;
-    ShopList* s = shopList(shop, "shopItemAdd");
-    if (!s) return FALSE;
-    for (size_t i = 0; i < s->pairs.size(); i += 2)
-        if (s->pairs[i] == item && s->pairs[i + 1] == category) return TRUE;
-    if (s->pairs.size() / 2 >= 0xFFFF) return vhLog("shopItemAdd: shop 0x%08X is full", shop), FALSE;
-    s->pairs.push_back(item), s->pairs.push_back(category);
-    shopPublish(*s);
+    ShopList s;
+    uint8_t* rec = shopBegin(shop, "shopItemAdd", &s);
+    if (!rec) return FALSE;
+    for (size_t i = 0; i < s.pairs.size(); i += 2)
+        if (s.pairs[i] == item && s.pairs[i + 1] == category) return TRUE;
+    if (s.pairs.size() / 2 >= 0xFFFF) return vhLog("shopItemAdd: shop 0x%08X is full", shop), FALSE;
+    s.pairs.push_back(item), s.pairs.push_back(category);
+    shopPublish(rec, std::move(s));
     return TRUE;
 }
 
 VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category) {
     if (!onScriptThread()) return vhLog("shopItemRemove: refused off the script thread"), FALSE;
-    ShopList* s = shopList(shop, "shopItemRemove");
-    if (!s) return FALSE;
+    ShopList s;
+    uint8_t* rec = shopBegin(shop, "shopItemRemove", &s);
+    if (!rec) return FALSE;
     bool found = false;
-    for (size_t i = 0; i < s->pairs.size();)
-        if (s->pairs[i] == item && (!category || s->pairs[i + 1] == category))
-            s->pairs.erase(s->pairs.begin() + i, s->pairs.begin() + i + 2), found = true;
+    for (size_t i = 0; i < s.pairs.size();)
+        if (s.pairs[i] == item && (!category || s.pairs[i + 1] == category))
+            s.pairs.erase(s.pairs.begin() + i, s.pairs.begin() + i + 2), found = true;
         else
             i += 2;
-    if (found) shopPublish(*s);
+    if (found) shopPublish(rec, std::move(s));
     return found ? TRUE : FALSE;
 }
 
@@ -1871,11 +1907,14 @@ VH_API int shopItems(uint32_t shop, uint32_t* out, int cap) {
 }
 
 void shopItemsDrop() {
-    for (ShopList& s : g_shops) {
-        *reinterpret_cast<uint32_t**>(s.record + 8) = s.gameList;
-        *reinterpret_cast<uint16_t*>(s.record + 0x10) = s.gameCount;
+    while (!g_shops.empty()) {
+        const uint32_t shop = g_shops.back().shop;
+        uint8_t* rec = shopRecord(shop);
+        const ShopList* s = shopOurs(shop, rec);
+        if (!s) continue;  // forgotten
+        shopWrite(rec, s->gameList, s->gameCount, s->gameCap);
+        g_shops.pop_back();
     }
-    g_shops.clear();
 }
 
 // The loose streamed files the game registered through vicerpf_mods.dll (vicerpf-modloader 0.2.2 or newer: its export

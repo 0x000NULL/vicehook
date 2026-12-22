@@ -489,7 +489,7 @@ const Pattern kPatterns[P_COUNT] = {
     {"item_info_lookup", "56 57 48 83 EC 28 89 D6 48 89 CF E8 ? ? ? ? 84 C0 74 13 89 F1 E8 ? ? ? ? 48 85 FF 0F 94 C1 08 C1 74 07 EB 51 48 85 FF 74 4C 0F B7 4F 60 48 85 C9 74 43 48 8B 57 58", -1, "itemInfoAdd, itemInfoRemove, itemInfoHas"},
     // item_info_mgr: the global the item factory reads the item info manager from (B54), found at its call of the lookup: mov edx, [rsi + 0x38]; mov rcx, [rip + global]; call; test rax, rax; je.
     // Build 1.0.2.1 game+0xABB75A0.
-    {"item_info_mgr", "8B 56 38 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 85 C0 0F 84 65 01 00 00 8B 50 08 44 8B 40 10", 6, "itemInfoAdd, itemInfoRemove, itemInfoHas"},
+    {"item_info_mgr", "8B 56 38 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 85 C0 0F 84 65 01 00 00 8B 50 08 44 8B 40 10", 6, "itemInfoAdd, itemInfoRemove, itemInfoHas, shopItemAdd, shopItemRemove"},
     // heat_comp: the ECS component getter for the player's police heat records (B38): u8*(u32 entity id): mov eax, 0x511; lea rdx, [table]; bextr eax, ecx, eax; imul r8, rax, 0x238; ... its +0x58 is the outer
     // map of the heat records. Build 1.0.2.1 game+0xC7FF90.
     {"heat_comp", "B8 11 05 00 00 48 8D 15 ? ? ? ? C4 E2 78 F7 C1 4C 69 C0 38 02 00 00 41 8B 44 10 14 85 C0 74 2E 4C 01 C2 44 0F B6 42 6D 41 81 F8 FF 00 00 00", -1, "the police heat fields"},
@@ -507,7 +507,7 @@ const Pattern kPatterns[P_COUNT] = {
     {"cost_mgr", "56 57 53 85 D2 0F 88 ? ? ? ? 48 8B 05 ? ? ? ? 44 0F B7 48 38 4D 85 C9 74 ? 4C 8B 50 30 4D 89 CB 4D 89 D0 4C 89 DE 48 D1 EE", 14, "itemPriceAdd, itemPriceRemove, itemPriceHas"},
     // catalog_ready: whether the game's item catalogue is loaded (B54): bool(root): push rsi; sub rsp, 0x20; cmp qword [rcx + 0xC80], 0; je; mov rsi, rcx; add rcx, 0x60; call; ...; cmp qword [rsi + 0x18D8], 0; je. It asks
     // for all four tables and for a state of 3. The +0xC80 is the item table's pointer, so the root is item_info_mgr less 0xC80. Build 1.0.2.1 game+0x52D3CD0.
-    {"catalog_ready", "56 48 83 EC 20 48 83 B9 80 0C 00 00 00 74 77 48 89 CE 48 83 C1 60 E8 ? ? ? ? 89 C1 31 C0 84 C9 74 5D 48 83 BE D8 18 00 00 00 74 53", -1, "itemInfoAdd, awardAdd, itemPriceAdd"},
+    {"catalog_ready", "56 48 83 EC 20 48 83 B9 80 0C 00 00 00 74 77 48 89 CE 48 83 C1 60 E8 ? ? ? ? 89 C1 31 C0 84 C9 74 5D 48 83 BE D8 18 00 00 00 74 53", -1, "itemInfoAdd, awardAdd, itemPriceAdd, shopItemAdd, shopItemRemove"},
     // item_capacity, award_capacity, cost_capacity: where each table's clear frees its arrays (B54), looked for so the capacity's offset is known to be right, never called: movzx edx, word [rsi + capacity]; test edx, edx;
     // jne to the free of that array. Build 1.0.2.1 game+0x57B458D (items, +0x62), game+0x57A93DA (awards, +0x22), game+0x57B1B6C (prices, +0x3A).
     {"item_capacity", "0F B7 56 7A 85 D2 0F 85 ? ? ? ? 0F B7 56 62 85 D2 0F 85 ? ? ? ? 66 83 7E 3A 00", -1, "itemInfoAdd"},

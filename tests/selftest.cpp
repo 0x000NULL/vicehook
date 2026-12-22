@@ -717,6 +717,10 @@ void buildTests() {
         put(recs + 24, 0x15812A9Bu), put(recs + 32, gunList), put(recs + 40, uint16_t{2});
         put(mgr + 0x20, recs), put(mgr + 0x28, uint16_t{2});
         const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = reinterpret_cast<uint8_t*>(&mgrPtr);
+        static bool loaded = true;  // what the game's own "is the catalogue loaded" says
+        static uint8_t root[0xC88] = {};
+        const_cast<PatternResult&>(pattern(P_CATALOG_READY)).at = reinterpret_cast<uint8_t*>(static_cast<CatalogReadyFn>([](uint8_t* r) { return r == root && loaded; }));
+        const_cast<PatternResult&>(pattern(P_ITEM_INFO_MGR)).at = root + 0xC80;
         expect(shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA) == FALSE && shopItems(0x15812A9B, nullptr, 0) == -1,
                "shopItemAdd, shopItems: refused off the script thread");
         OnScriptThread on;
@@ -736,7 +740,59 @@ void buildTests() {
         shopItemsDrop();
         memcpy(&now, recs + 32, 8);
         expect(now == gunList && shopItems(0x15812A9B, got, 4) == 2 && got[0] == 0x01B42DD9, "shopItemsDrop (a reload): the game's list back");
-        const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = nullptr;
+        // the game's clear frees a record's list when the u16 at +0x12 (its room) isn't 0, and a load makes the records again
+        const uint32_t kGun = 0x15812A9B, kItem = 0xF591E1D5, kCat = 0x11A918CA;
+        static uint32_t fresh[2] = {0xAAAA0001, 0xAAAA0002};
+        auto fill = [&](uint8_t* rec, uint32_t key, uint32_t* list, uint16_t count, uint16_t cap) { put(rec, key), put(rec + 8, list), put(rec + 0x10, count), put(rec + 0x12, cap); };
+        auto has = [](const uint8_t* rec, const uint32_t* list, uint16_t count, uint16_t cap) {
+            uint32_t* l;
+            uint16_t n, c;
+            memcpy(&l, rec + 8, 8), memcpy(&n, rec + 0x10, 2), memcpy(&c, rec + 0x12, 2);
+            return l == list && n == count && c == cap;
+        };
+        auto room = [](const uint8_t* rec) {
+            uint16_t c;
+            memcpy(&c, rec + 0x12, 2);
+            return c;
+        };
+        uint8_t* gun = recs + 24;
+        fill(gun, kGun, gunList, 2, 4);
+        expect(shopItemAdd(kGun, kItem, kCat) && room(gun) == 0 && shopItemAdd(kGun, kItem, 0x77) && room(gun) == 0 && shopItems(kGun, got, 4) == 4,
+               "shop lists: the list's room is 0 while ours is in, so the game's clear doesn't free it");
+        shopItemsDrop();
+        expect(has(gun, gunList, 2, 4), "shop lists: the game's list goes back with its count and room");
+        expect(shopItemRemove(kGun, 0x01B42DD9, 0) && shopItemRemove(kGun, 0x3FD1CE52, 0) && shopItems(kGun, got, 4) == 0 && room(gun) == 0, "shop lists: a shop emptied by a mod");
+        shopItemsDrop();
+        expect(has(gun, gunList, 2, 4), "shop lists: an emptied shop gets the game's list back");
+        loaded = false;
+        expect(!shopItemAdd(kGun, kItem, kCat) && !shopItemRemove(kGun, 0x01B42DD9, 0) && has(gun, gunList, 2, 4), "shop lists: a change while the item catalogue loads is refused, nothing written");
+        loaded = true;
+        shopItemsDrop(), fill(gun, kGun, gunList, 2, 4);
+        // loaded again at the same address, with a list of its own
+        expect(shopItemAdd(kGun, kItem, kCat), "shop lists: ours in before the first reload");
+        fill(gun, kGun, fresh, 1, 1);
+        expect(shopItemAdd(kGun, kItem, 0x77) && shopItems(kGun, got, 4) == 2 && got[0] == 0xAAAA0001 && got[2] == kItem && got[3] == 0x77, "shop lists: after a reload the next add starts from the game's new list");
+        shopItemsDrop();
+        expect(has(gun, fresh, 1, 1), "shop lists: after a reload and an add the new list goes back, not the old one");
+        fill(gun, kGun, gunList, 2, 4);
+        expect(shopItemAdd(kGun, kItem, kCat), "shop lists: ours in before the second reload");
+        fill(gun, kGun, fresh, 1, 1);
+        shopItemsDrop();
+        expect(has(gun, fresh, 1, 1), "shop lists: a drop after a reload leaves the game's new list alone");
+        // loaded again somewhere else: the old records are freed memory
+        fill(gun, kGun, gunList, 2, 4);
+        expect(shopItemAdd(kGun, kItem, kCat), "shop lists: ours in before the records move");
+        static uint8_t moved[24] = {}, dead[48];
+        fill(moved, kGun, fresh, 1, 1), put(mgr + 0x20, moved), put(mgr + 0x28, uint16_t{1});
+        memset(recs, 0xDD, sizeof(recs)), memset(dead, 0xDD, sizeof(dead));
+        shopItemsDrop();
+        expect(!memcmp(recs, dead, sizeof(recs)) && has(moved, fresh, 1, 1), "shop lists: a drop writes nothing through a record the game freed");
+        // cleared and not loaded again
+        expect(shopItemAdd(kGun, kItem, kCat), "shop lists: ours in before the clear");
+        mgrPtr = nullptr, memset(moved, 0xDD, sizeof(moved));
+        shopItemsDrop();
+        expect(!memcmp(moved, dead, sizeof(moved)), "shop lists: a drop with no catalogue loaded writes nothing");
+        for (EnginePattern p : {P_SHOP_CATALOG, P_CATALOG_READY, P_ITEM_INFO_MGR}) const_cast<PatternResult&>(pattern(p)).at = nullptr;
     }
     {
         // single time-cycle variables against a made-up table (3 rows), manager and push function
