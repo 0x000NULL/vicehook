@@ -12250,14 +12250,32 @@ void selftestLuaRadio() {
     clean();
 }
 
-// ---- part "padhold": B77, blockGamePad: the right stick, LB with RS, and the right trigger, each pushed through the
-// control pipe three times: A with nothing held, B while this plugin holds it from the game every frame, C with nothing
-// held again. A and C have to move the game and B must not, while getPadState shows the press in B. What could not be
-// tested says SETUP: A did not move the game, the layer never read the press, or the pad was in use before it.
+// ---- part "padhold": B77, blockGamePad: the right stick, LB, RS, LB with RS, and the right trigger, each pushed through
+// the control pipe three times: A with nothing held, B while this plugin holds it from the game every frame, C with
+// nothing held again. A and C have to move the game and B must not, while getPadState shows the press in B. A press that
+// could not test it says SETUP and not FAIL: no answer on the pipe, the layer never read it, the pad was in use before it,
+// or the game did not move in A or C. Each gets one more try. A hold that is still on before C is a FAIL.
 namespace padhold {
-uint32_t g_hold;        // what is held each frame now
-bool g_clash;           // getPadState showed a press before the test sent one
-struct Step { float got; bool seen; int reads; };  // what the game did, the press as getPadState sees it, the layer's reads of it
+uint32_t g_hold;  // what is held each frame now
+struct Step {
+    float got;         // what the game did
+    bool seen;         // getPadState showed the press
+    bool answered;     // the pipe said it pressed
+    bool clash;        // the pad was in use before the press
+    int reads;         // how often the layer read the pad during it (-1: the log has no count for it)
+    std::string miss;  // why this press could not test anything (empty: it could)
+};
+struct Press {
+    const char* tag;                       // its pipe answers' file names start with this
+    const char* line;                      // the pipe line
+    uint32_t mask;                         // what it presses, and what B holds
+    int ms;                                // how long it is down
+    float moves, still;                    // the game moved over the first, stood still under the second
+    const char* unit;
+    std::function<std::string()> before;   // sets the press up, and gives what is missing for it
+    std::function<float(int)> measure;     // each frame with the milliseconds since the press: what the game did
+    std::function<void()> after;
+};
 void tick() {
     if (g_hold) blockGamePad(g_module, "vhtest", g_hold);
     WAIT(0);
@@ -12272,60 +12290,114 @@ bool down(uint32_t mask) {
     if (mask & VH_PADMASK_RT && p.rightTrigger < 200) return false;
     return (p.buttons & mask & 0xFFFF) == (mask & 0xFFFF);
 }
-// The reads the last "pad press over" line of the log counts, XInput and SDL together (-1: no such line after FROM).
-int readsAfter(size_t from) {
-    bool ok = false;
-    const std::string log = readFileText(besideMe(L"ViceHook.log"), &ok);
+// Any of MASK in use, a light touch too: the stick past a resting pad's drift, the trigger past XInput's own limit.
+bool touched(uint32_t mask) {
+    VhPad p{};
+    if (!getPadState(&p)) return false;
+    return (mask & VH_PADMASK_RIGHT_STICK && (abs(p.thumbRX) > 8000 || abs(p.thumbRY) > 8000)) ||
+           (mask & VH_PADMASK_RT && p.rightTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD) || (p.buttons & mask & 0xFFFF);
+}
+// ViceHook.log from FROM on, and its size: a live game's log can pass readFileText's 1 MB.
+std::string logFrom(long long from, long long* size) {
+    char path[MAX_PATH * 3] = "";
+    getLogPath(path, sizeof(path));
+    std::string text;
+    if (FILE* f = fopen(path, "rb")) {
+        _fseeki64(f, 0, SEEK_END);
+        *size = _ftelli64(f);
+        if (from < *size) {
+            _fseeki64(f, from, SEEK_SET);
+            text.resize(static_cast<size_t>(*size - from));
+            text.resize(fread(text.data(), 1, text.size(), f));
+        }
+        fclose(f);
+    }
+    return text;
+}
+long long logSize() {
+    long long size = 0;
+    logFrom(LLONG_MAX, &size);
+    return size;
+}
+// The reads the last "pad press over" line after FROM counts, XInput and SDL together (-1: no such line).
+int readsAfter(long long from) {
+    long long size = 0;
+    const std::string log = logFrom(from, &size);
     const size_t at = log.rfind("pad press over: ");
     int x = 0, s = 0;
-    if (!ok || at == std::string::npos || at < from ||
+    if (at == std::string::npos ||
         sscanf_s(log.c_str() + at, "pad press over: the layer read XInput slot 0 %d times and SDL buttons %d times", &x, &s) != 2) return -1;
     return x + s;
 }
-size_t logSize() {
-    bool ok = false;
-    return readFileText(besideMe(L"ViceHook.log"), &ok).size();
+void setup(const char* what, const char* detail) {
+    char b[1400];
+    snprintf(b, sizeof(b), "selftest SETUP: %s (%s)", what, detail);
+    logLine(b);
 }
-// One press of LINE for MS with HELD kept from the game (0: nothing): MEASURE runs each frame with the milliseconds
-// since the press was down, and gives what the game did.
-Step run(const char* name, const char* line, uint32_t mask, uint32_t held, int ms, const std::function<float(int)>& measure) {
+// One press with HELD kept from the game (0: nothing).
+Step press(const Press& p, const std::string& name, uint32_t held) {
     Step s{};
+    s.miss = p.before ? p.before() : "";
+    if (!s.miss.empty()) {
+        stInfo(name.c_str(), s.miss.c_str());
+        return s;
+    }
     g_hold = held;
     idle(500);
-    g_clash |= down(mask);
-    const size_t from = logSize();
-    const std::string r = pipeAsk(name, line, tick);
+    s.clash = touched(p.mask);
+    const long long from = logSize();
+    const std::string r = pipeAsk(name.c_str(), p.line, tick);
+    s.answered = r.find("pad: pressed for") != std::string::npos;
     const ULONGLONG t0 = GetTickCount64();
     // the answer comes some 100 ms after the press starts, so the last 400 ms are left out
-    while (GetTickCount64() - t0 < static_cast<ULONGLONG>(ms - 400)) {
-        s.seen |= down(mask);
-        s.got = measure(static_cast<int>(GetTickCount64() - t0));
+    while (s.answered && GetTickCount64() - t0 < static_cast<ULONGLONG>(p.ms - 400)) {
+        s.seen |= down(p.mask);
+        s.got = p.measure(static_cast<int>(GetTickCount64() - t0));
         tick();
     }
     idle(1500);  // held until the press is over, as a menu would
     g_hold = 0;
     s.reads = readsAfter(from);
-    char d[400];
-    snprintf(d, sizeof(d), "\"%s\" with mask %05X held: the game %.2f, getPadState saw it %d, the layer read it %d times, answer %s",
-             line, held, s.got, s.seen, s.reads, r.substr(0, 120).c_str());
-    stInfo(name, d);
+    if (s.clash) s.miss = "the pad was in use before the press";
+    else if (!s.answered) s.miss = "no answer from the pipe that it pressed";
+    else if (s.reads < 0) s.miss = "the log has no read count for the press";
+    else if (!s.reads) s.miss = "the layer never read the press";
+    else if (!held && s.got <= p.moves) s.miss = "the press did not move the game with nothing held";
+    char d[600];
+    snprintf(d, sizeof(d), "\"%s\" with mask %05X held: the game %.2f %s, getPadState saw it %d, the layer read it %d times, answer %s%s%s",
+             p.line, held, s.got, p.unit, s.seen, s.reads, r.substr(0, 120).c_str(), s.miss.empty() ? "" : "; ", s.miss.c_str());
+    stInfo(name.c_str(), d);
     idle(700);
+    if (p.after) p.after();
     return s;
 }
-void setup(const char* what, const char* detail) {
-    char b[1200];
-    snprintf(b, sizeof(b), "selftest SETUP: %s (%s)", what, detail);
-    logLine(b);
-}
-void judge(const char* what, const Step (&s)[3], float moves, float still, const char* unit) {
-    char d[500], why[80] = "";
-    snprintf(d, sizeof(d), "A %.2f, B held %.2f, C %.2f %s (moved is over %.1f, still under %.1f); getPadState saw it %d %d %d; read %d %d %d times",
-             s[0].got, s[1].got, s[2].got, unit, moves, still, s[0].seen, s[1].seen, s[2].seen, s[0].reads, s[1].reads, s[2].reads);
-    if (g_clash) snprintf(why, sizeof(why), "the pad was in use before the test's press");
-    else if (s[0].got <= moves) snprintf(why, sizeof(why), "the press did not move the game with nothing held");
-    else if (s[1].reads == 0) snprintf(why, sizeof(why), "the layer never read the press in B");
-    if (why[0]) return setup(what, (std::string(why) + ": " + d).c_str());
-    check(what, s[1].got < still && s[1].seen && s[2].got > moves, d);
+// The three presses of P and their check: true when it passed. A press that could not test it is tried once more, but
+// never one in B that moved the game: that is the leak this looks for.
+bool triple(const char* what, const Press& p) {
+    Step s[3];
+    std::string holds;
+    for (int i = 0; i < 3; i++) {
+        const std::string name = std::string(p.tag) + "-" + "abc"[i];
+        if (i == 2) {
+            holds = pipeAsk((name + "-holds").c_str(), "pad HOLDS");
+            stInfo((name + ": holds before it").c_str(), holds.c_str());
+        }
+        s[i] = press(p, name, i == 1 ? p.mask : 0);
+        if (!s[i].miss.empty() && (i != 1 || s[i].got < p.still)) s[i] = press(p, name + "2", i == 1 ? p.mask : 0);
+        if (i == 0 && !s[0].miss.empty()) return setup(what, ("A, twice: " + s[0].miss).c_str()), false;
+    }
+    char d[900];
+    snprintf(d, sizeof(d), "A %.2f, B held %.2f, C %.2f %s (moved is over %.1f, still under %.1f); getPadState saw it %d %d %d; read %d %d %d times; "
+             "before C %s", s[0].got, s[1].got, s[2].got, p.unit, p.moves, p.still, s[0].seen, s[1].seen, s[2].seen, s[0].reads, s[1].reads,
+             s[2].reads, holds.substr(0, 200).c_str());
+    const bool stuck = holds.find("vhtest keeps") != std::string::npos;  // this part's own hold outlived its last call
+    const bool held = s[1].got < p.still && s[1].seen;
+    // B is judged first: when it could test the hold and the hold failed, a miss in C can't turn that into SETUP
+    if (!stuck && !s[1].miss.empty()) return setup(what, ("B: " + s[1].miss + ": " + d).c_str()), false;
+    if (!stuck && held && !s[2].miss.empty()) return setup(what, ("C, twice: " + s[2].miss + ": " + d).c_str()), false;
+    const bool ok = !stuck && held && s[2].got > p.moves;
+    check(what, ok, d);
+    return ok;
 }
 }  // namespace padhold
 void selftestPadHold() {
@@ -12333,7 +12405,7 @@ void selftestPadHold() {
     namespace ph = padhold;
     if (lacks("blockGamePad")) return check("B77: blockGamePad", false, "this ViceHook.dll has no blockGamePad");
     char d[600], owner[64] = "";
-    ph::g_hold = 0, ph::g_clash = false;
+    ph::g_hold = 0;
     pump(5000);
     std::string why;
     const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
@@ -12355,75 +12427,85 @@ void selftestPadHold() {
     pipeAsk("b77-connect", "pad CONNECT");
     pump(2000);
 
-    // the right stick: how far the camera turns
+    // the right stick: how far the camera turns from where it was, so a camera that only shakes adds nothing up
     float turned = 0, last = 0;
-    ULONGLONG was = 0;
-    const auto camera = [&](int) {
+    bool was = false;
+    ph::Press stick{"b77-stick", "pad RX=1 3000", VH_PADMASK_RIGHT_STICK, 3000, 20.f, 2.f, "degrees"};
+    stick.before = [&] { return turned = 0, was = false, std::string(); };
+    stick.measure = [&](int) {
         const float now = CAM::GET_GAMEPLAY_CAM_ROT(2).z;
-        if (was) turned += fabsf(fmodf(now - last + 540.f, 360.f) - 180.f);
-        last = now, was = 1;
-        return turned;
+        if (was) turned += fmodf(now - last + 540.f, 360.f) - 180.f;
+        last = now, was = true;
+        return fabsf(turned);
     };
-    ph::Step s[3];
-    const char* const stick[] = {"b77-stick-a", "b77-stick-b", "b77-stick-c"};
-    for (int i = 0; i < 3; i++) {
-        turned = 0, was = 0;
-        s[i] = ph::run(stick[i], "pad RX=1 3000", VH_PADMASK_RIGHT_STICK, i == 1 ? VH_PADMASK_RIGHT_STICK : 0, 3000, camera);
-    }
-    ph::judge("B77: the right stick held from the game: the camera stands still, and getPadState sees the stick", s, 20.f, 2.f, "degrees");
+    ph::triple("B77: the right stick held from the game: the camera stands still, and getPadState sees the stick", stick);
 
-    // LB and RS: the controls the game has down with them that it hasn't without
-    static const char* const kControls[] = {"INPUT_PHONE", "INPUT_LOOK_BEHIND", "INPUT_OPEN_WHEEL_MENU", "INPUT_SELECT_WEAPON", "INPUT_SPECIAL_ABILITY"};
-    std::string names;
-    const auto controls = [&]() {
+    // LB, RS and both: the controls the game has down with them that it hasn't without. INPUT_SCRIPT_LB and
+    // INPUT_SCRIPT_RS are the ones the game's scripts ask for these two buttons.
+    static const char* const kControls[] = {"INPUT_SCRIPT_LB", "INPUT_SCRIPT_RS", "INPUT_PHONE", "INPUT_LOOK_BEHIND", "INPUT_OPEN_WHEEL_MENU",
+                                            "INPUT_SPECIAL_ABILITY"};
+    const auto controls = [&] {
         int bits = 0;
-        for (int c = 0; c < 5; c++)
+        for (int c = 0; c < 6; c++)
             for (int pad = 0; pad < 3; pad++) bits |= PAD::IS_CONTROL_PRESSED(pad, joaat(kControls[c])) ? 1 << c : 0;
         return bits;
     };
-    const uint32_t both = XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_THUMB;
-    const char* const combo[] = {"b77-combo-a", "b77-combo-b", "b77-combo-c"};
-    int before[3] = {}, during[3] = {};
-    for (int i = 0; i < 3; i++) {
-        ph::idle(500);
-        before[i] = controls();
-        s[i] = ph::run(combo[i], "pad LB RS 1500", both, i == 1 ? both : 0, 1500, [&](int) {
-            during[i] |= controls() & ~before[i];
-            return static_cast<float>(__popcnt(during[i]));
-        });
-        if (i != 1) pipeAsk(i ? "b77-close-c" : "b77-close-a", "pad B 200"), pump(2000);  // closes the phone if it came up
-    }
-    for (int c = 0; c < 5; c++)
-        for (int i = 0; i < 3; i++)
-            if (during[i] >> c & 1) names += std::string(names.empty() ? "" : ", ") + kControls[c] + " in " + "ABC"[i];
-    stInfo("B77: controls down with LB and RS", names.empty() ? "none" : names.c_str());
-    ph::judge("B77: LB and RS held from the game: none of their controls is down, and getPadState sees both", s, 0.5f, 0.5f, "controls");
+    int before = 0, during = 0, closes = 0;
+    const auto buttons = [&](const char* tag, const char* line, uint32_t mask) {
+        ph::Press b{tag, line, mask, 1500, 0.5f, 0.5f, "controls"};
+        b.before = [&] { return ph::idle(500), before = controls(), during = 0, std::string(); };
+        b.measure = [&](int) {
+            during |= controls() & ~before;
+            return static_cast<float>(__popcnt(during));
+        };
+        b.after = [&, tag] {
+            std::string names;
+            for (int c = 0; c < 6; c++)
+                if (during >> c & 1) names += std::string(names.empty() ? "" : ", ") + kControls[c];
+            stInfo((std::string(tag) + ": controls down").c_str(), names.empty() ? "none" : names.c_str());
+            if (during) pipeAsk(("b77-close-" + std::to_string(++closes)).c_str(), "pad B 200"), pump(2000);  // closes the phone if it came up
+        };
+        return b;
+    };
+    const uint32_t lb = XINPUT_GAMEPAD_LEFT_SHOULDER, rs = XINPUT_GAMEPAD_RIGHT_THUMB;
+    const bool lbHeld = ph::triple("B77: LB held from the game: none of its controls is down, and getPadState sees it", buttons("b77-lb", "pad LB 1500", lb));
+    const bool rsHeld = ph::triple("B77: RS held from the game: none of its controls is down, and getPadState sees it", buttons("b77-rs", "pad RS 1500", rs));
+    const char* const pair = "B77: LB and RS held from the game together: none of their controls is down, and getPadState sees both";
+    // a control the two share can't tell which of them leaked, so the pair counts only once each is shown held alone
+    if (lbHeld && rsHeld) ph::triple(pair, buttons("b77-pair", "pad LB RS 1500", lb | rs));
+    else ph::setup(pair, "not pressed: LB alone and RS alone have to pass first");
 
-    // the right trigger: a car's speed 3 s after the press
+    // the right trigger: a car's speed 3 s after the press, in a new car each time (a used one drove slower, and a seated
+    // one now and then never moves)
     Entity car{};
-    spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
-    pump(1000);
-    if (!car.valid()) return ph::setup("B77: the right trigger", "the banshee did not spawn");
-    const char* const gas[] = {"b77-gas-a", "b77-gas-b", "b77-gas-c"};
-    bool seated = true;
-    for (int i = 0; i < 3; i++) {
+    float speed = 0;
+    const auto dropCar = [&] {
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, back, FALSE, FALSE, FALSE, 0.f);
+        pump(500);
+        if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+        car = Entity{};
+        pump(500);
+    };
+    ph::Press gas{"b77-gas", "pad RT 4000", VH_PADMASK_RT, 4000, 12.f, 1.f, "m/s at 3 s"};
+    gas.before = [&]() -> std::string {
+        dropCar();
+        speed = 0;
+        spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
+        pump(1000);
+        if (!car.valid()) return "the banshee did not spawn";
         VEHICLE::SET_VEHICLE_FIXED(car);
         PED::SET_PED_INTO_VEHICLE(p, car, -1);
         VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
         pump(800);
         place(car);
-        seated &= PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) != 0;
-        float v = 0;
-        s[i] = ph::run(gas[i], "pad RT 4000", VH_PADMASK_RT, i == 1 ? VH_PADMASK_RT : 0, 4000, [&](int ms) {
-            if (ms <= 3000) v = ENTITY::GET_ENTITY_SPEED(car);
-            return v;
-        });
-    }
-    if (seated) ph::judge("B77: the right trigger held from the game: the car stands still, and getPadState sees the trigger", s, 12.f, 1.f, "m/s at 3 s");
-    else ph::setup("B77: the right trigger", "the player was not in the car");
-    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, back, FALSE, FALSE, FALSE, 0.f);
-    pump(500);
-    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+        return PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) ? "" : "the player was not in the car";
+    };
+    gas.measure = [&](int ms) {
+        if (ms <= 3000) speed = ENTITY::GET_ENTITY_SPEED(car);
+        return speed;
+    };
+    ph::triple("B77: the right trigger held from the game: the car stands still, and getPadState sees the trigger", gas);
+    dropCar();
 }
 }  // namespace
 

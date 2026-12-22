@@ -2261,9 +2261,10 @@ void padHoldTests() {
            "pad hold: one frame with no call and it is over, so a plugin that is gone leaves nothing held");
     letGo();
     frame(XINPUT_GAMEPAD_A);
+    const uint32_t running = padHoldForTest();
     Sleep(600);  // the ticks stop too
     pad = all;
-    expect(padHoldForTest() == 0 && same(read().Gamepad, all), "pad hold: it lapses when ViceHook's ticks stop for half a second");
+    expect(running == XINPUT_GAMEPAD_A && padHoldForTest() == 0 && same(read().Gamepad, all), "pad hold: it lapses when ViceHook's ticks stop for half a second");
 
     letGo();
     frame(XINPUT_GAMEPAD_A | VH_PADMASK_RT | VH_PADMASK_RIGHT_STICK);
