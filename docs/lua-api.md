@@ -775,8 +775,9 @@ library uses `vh.on_unload` for that). Put back there what the step changed. `do
 start another one. When `mission.start` stops a mission and that step's `stop()` starts another, `mission.start` is
 an error and the other one keeps running. An uncaught error turns the mod off without calling `stop()`.
 
-A mission started while the mod unloads waits for the mod's next frame, so its `start()` isn't called when the mod
-closes. If the edited `main.lua` fails to load, the old version runs on and the mission starts then.
+A mission that a step's `stop()` starts while the mod unloads waits for the mod's next frame, so its `start()` isn't called
+when the mod closes. If the edited `main.lua` fails to load, the old version runs on and the mission starts then. Don't start
+one in your own `vh.on_unload`: that function usually runs before the library's, which then stops the mission for good.
 
 [examples/delivery](../examples/delivery) is a small one.
 
