@@ -45,6 +45,17 @@ check("pad: A on the name row asks for the text", fake.asked ~= nil)
 fake.answer("Jason")
 fake.frame() fake.frame()
 check("pad: the typed name is kept", store().name == "Jason")
+-- Enter saves the text on the name page. The window must not take that same press as one on its row.
+tap("RETURN") fake.frame()
+check("keys: Enter on the name row asks for the text", fake.asked ~= nil)
+fake.answer("Lucia") tap("RETURN")
+check("keys: the Enter that saved the text doesn't ask again", fake.asked == nil)
+fake.frame()
+check("keys: the new name is kept", store().name == "Lucia")
+tap("RETURN") fake.frame()
+fake.answer()
+fake.frame() fake.frame()
+check("backing out keeps the name and the window", store().name == "Lucia" and fake.asked == nil and #fake.draws > 0)
 
 -- Mouse: a click on "Rain" picks it. Rows: label, checkbox, slider, name, list label, then the four options.
 local x, top, row = 0.05 + 0.1, 0.15 + 0.032, 0.032
