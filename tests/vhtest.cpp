@@ -6033,12 +6033,16 @@ void selftestStoreWatch() {
             for (int k = 0; k < kN; k++) if (kNat[k].id == r.id) nm = kNat[k].name;
             snprintf(d, sizeof(d), "%s, %d ms before the dump: %s(%llX %llX %llX %llX %llX %llX) -> %llX", when, static_cast<int32_t>(static_cast<uint32_t>(GetTickCount64()) - r.ms), nm, (unsigned long long)r.a[0], (unsigned long long)r.a[1], (unsigned long long)r.a[2],
                      (unsigned long long)r.a[3], (unsigned long long)r.a[4], (unsigned long long)r.a[5], (unsigned long long)r.ret);
-            if (i - from < 60) stInfo("B54 store watch call", d);
+            stInfo("B54 store watch call", d);
         }
         std::string counts;
         for (int k = 0; k < kN; k++) if (g_wcnt[k].load()) counts += std::string(kNat[k].name) + " " + std::to_string(g_wcnt[k].load()) + "; ";
-        snprintf(d, sizeof(d), "%s: %d calls recorded; counts so far: %s", when, n - from, counts.empty() ? "none" : counts.c_str());
+        snprintf(d, sizeof(d), "%s: %d calls recorded; counts in this window: %s", when, n - from, counts.empty() ? "none" : counts.c_str());
         stInfo("B54 store watch counts", d);
+    };
+    auto window = [&] {  // the 40-call cap is per window, or a per-frame native uses it up before the first press
+        for (auto& c : g_wcnt) c = 0;
+        g_wn = 0;
     };
     const int offerSlot = 11;  // VI_DOES_SHOP_OFFER_ITEM
     auto offers = [&] { return g_wcnt[offerSlot].load(); };
@@ -6049,7 +6053,7 @@ void selftestStoreWatch() {
     bool menu = false, fellOnce = false;
     int lbTaps = 0;
     for (const Spot& sp : kSpots) {
-        if (menu || fellOnce) break;
+        if (menu) break;
         // put the player there with the collision loaded first
         ENTITY::FREEZE_ENTITY_POSITION(ped, TRUE);
         ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, Vector3{sp.x, sp.y, sp.z}, FALSE, FALSE, FALSE, 0.f);
@@ -6086,15 +6090,50 @@ void selftestStoreWatch() {
             fellOnce = true;
             continue;
         }
-        const int base = g_wn.load();
+        // what is within 15 m, so a run with no menu still says where to go next; stand facing the nearest ped
+        static Entity all[70000];
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
+        Entity clerk{};
+        float best = 15.f;
+        for (const int kind : {VH_WORLD_PEDS, VH_WORLD_OBJECTS}) {
+            const int n = std::min(worldGetAll(kind, all, static_cast<int>(std::size(all))), static_cast<int>(std::size(all)));
+            int logged = 0;
+            for (int i = 0; i < n; i++) {
+                if (all[i] == ped || !ENTITY::DOES_ENTITY_EXIST(all[i])) continue;
+                const Vector3 e = ENTITY::GET_ENTITY_COORDS(all[i], FALSE);
+                const float dist = std::hypot(e.x - at.x, e.y - at.y, e.z - at.z);
+                if (dist > 15.f) continue;
+                if (kind == VH_WORLD_PEDS && dist < best) best = dist, clerk = all[i];
+                if (logged++ >= 80) continue;
+                snprintf(d, sizeof(d), "%s: %s model %08X at %.2f %.2f %.2f, %.1f m", sp.name, kind == VH_WORLD_PEDS ? "ped" : "object", ENTITY::GET_ENTITY_MODEL(all[i]), e.x, e.y, e.z, dist);
+                stInfo("B54 store watch near", d);
+            }
+            snprintf(d, sizeof(d), "%s: %d %s within 15 m (80 logged at most)", sp.name, logged, kind == VH_WORLD_PEDS ? "peds" : "objects");
+            stInfo("B54 store watch near", d);
+        }
+        if (clerk.valid()) {
+            const Vector3 front = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(clerk, vec(0, 1.5f, 0));
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, front, FALSE, FALSE, FALSE, 0.f);
+            ENTITY::SET_ENTITY_HEADING(ped, ENTITY::GET_ENTITY_HEADING(clerk) + 180.f);
+            pump(2000);
+            const Vector3 st = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
+            snprintf(d, sizeof(d), "%s: stood in front of the nearest ped (%.1f m away before): at %.2f %.2f %.2f", sp.name, best, st.x, st.y, st.z);
+            stInfo("B54 store watch clerk", d);
+        } else {
+            stInfo("B54 store watch clerk", "no ped within 15 m: pressing where the player stands");
+        }
+        // 2: the baseline is counted on its own, and a menu is more offers in one window than the baseline had
+        window();
+        pump(4000);
         dump("baseline", 0);
+        const int baseOffers = offers();
         // the interact buttons, one at a time
         static const char* kBtn[] = {"A", "X", "Y"};
         for (const char* b : kBtn) {
-            if (offers() > 0) break;
+            if (offers() > baseOffers) break;
             char cmd[40];
             snprintf(cmd, sizeof(cmd), "pad %s 300", b);
-            const int from = g_wn.load();
+            window();
             const bool sent = pipeAsk(cmd);
             pump(3000);
             const Entity target = vh::invoke<Entity>(0x3CD0DB1EC11E0857ull, vh::invoke<int>(0x26A8372BB81C7A4Full));  // GET_PLAYER_INTERACTION_TARGET_ENTITY(GET_PLAYER_INDEX())
@@ -6103,10 +6142,9 @@ void selftestStoreWatch() {
             if (target.valid()) tp = ENTITY::GET_ENTITY_COORDS(target, FALSE), model = ENTITY::GET_ENTITY_MODEL(target);
             snprintf(d, sizeof(d), "%s: pressed %s (sent %d): the interaction target is entity %llX %llX, model %08X at %.2f %.2f %.2f; shop offers asked %d times", sp.name, b, sent, (unsigned long long)target.a, (unsigned long long)target.b, model, tp.x, tp.y, tp.z, offers());
             stInfo("B54 store watch press", d);
-            dump(b, from);
+            dump(b, 0);
         }
-        (void)base;
-        if (offers() > 0) {
+        if (offers() > baseOffers) {
             menu = true;
             snprintf(d, sizeof(d), "%s: the game asked a shop whether it offers an item %d times: a store menu is up. Everything read first; the log above is the evidence before any picture", sp.name, offers());
             stInfo("B54 store watch menu", d);
@@ -6120,7 +6158,7 @@ void selftestStoreWatch() {
             pump(1500);
         }
     }
-    snprintf(d, sizeof(d), "%s; %d LB taps", menu ? "a store menu was seen" : (fellOnce ? "the first spot did not hold the player" : "no store menu was seen"), lbTaps);
+    snprintf(d, sizeof(d), "%s; %d LB taps", menu ? "a store menu was seen" : (fellOnce ? "no store menu was seen, a spot did not hold the player" : "no store menu was seen"), lbTaps);
     stInfo("B54 store watch end", d);
     check("B54 store watch: the part ran to the end", true, d);
 }
