@@ -312,6 +312,7 @@ int aGameUnhook(void* target) {
 }
 
 std::vector<HMODULE> g_started;  // the plugins this host started: only they get shvi_plugin_unload
+std::vector<HMODULE> g_ending;   // those in endPlugin now
 
 // Drops what a plugin registered through this host. After a failed load its DLL stays, and so does what it registered
 // itself: then the scripts and hooks of this host are ended here one by one. At an unload they go with the module's.
@@ -355,13 +356,19 @@ void endPlugin(HMODULE module, bool failed) {
     bool started;
     {
         std::lock_guard<std::recursive_mutex> lock(g_lock);
-        started = std::find(g_started.begin(), g_started.end(), module) != g_started.end();
+        if (std::find(g_ending.begin(), g_ending.end(), module) != g_ending.end()) return;  // whoever is ending it cleans up
+        g_ending.push_back(module);
+        const auto it = std::find(g_started.begin(), g_started.end(), module);
+        started = it != g_started.end();
+        if (started) g_started.erase(it);  // before the call, so it runs once
     }
     if (started) {
         auto unload = reinterpret_cast<shvi_plugin_unload_fn>(GetProcAddress(module, "shvi_plugin_unload"));
         if (unload && !guardUnload(unload)) vhLog("ScriptHook VI plugin of module %p: shvi_plugin_unload faulted", module);
     }
     forget(module, failed);  // one whose load failed can still have registered something later
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    g_ending.erase(std::remove(g_ending.begin(), g_ending.end(), module), g_ending.end());
 }
 }  // namespace
 
