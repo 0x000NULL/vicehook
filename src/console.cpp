@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "core.h"
+#include "modguard.h"
 #include "../sdk/inc/nativecaller.h"
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
@@ -586,6 +587,7 @@ void help() {
              "find TEXT             natives whose name contains TEXT",
              "rpfmod info | list | install PATH | uninstall NAME | job N   vicerpf mods: each starts a job (job N:",
              "   its state and vicerpf's last lines); what a job builds is used from the next start",
+             "mods [on FILE]        the plugins set aside after a crash, and what they did; on turns one back on",
              "perf                  each plugin's time per frame (one over 5 ms is named in ViceHook.log)",
              "pools                 how full the ped, vehicle and object pools are (in use / room)",
              "info NAME             a native's parameters, id, address and confidence",
@@ -1013,6 +1015,25 @@ void run(const std::string& line) {
         if (t.size() != 3 || upper(t[1]) != "SWAP") return print("module [swap NAME]", kErr);
         if (!moduleSwapAsk(t[2])) return print("no module named " + t[2] + " (module lists them)", kErr);
         return print("swapping " + t[2] + " at the end of this tick; module shows how it went", kOk);
+    }
+    if (cmd == "MODS") {  // mods [on FILE]: the plugins the crash guard set aside
+        if (t.size() == 1) {
+            const std::vector<std::string> aside = modGuardList();
+            for (const std::string& s : aside) print(s, kOk);
+            return print(aside.empty() ? "no plugin is set aside" : "mods on FILE turns one back on", kOk);
+        }
+        // the name as typed, with or without quotes: the words in T have lost brackets, commas and double spaces
+        std::string file = line.substr(line.find(t[1], line.find(t[0]) + t[0].size()) + t[1].size());
+        file.erase(0, file.find_first_not_of(" \t"));
+        file.resize(file.find_last_not_of(" \t\r\n") + 1);
+        if (file.size() > 1 && file.front() == '"' && file.back() == '"') file = file.substr(1, file.size() - 2);
+        if (upper(t[1]) != "ON" || file.empty()) return print("mods, or mods on FILE (e.g. mods on Foo.asi)", kErr);
+        const int on = modGuardTurnOn(file);
+        if (!on) return print(file + " isn't set aside", kErr);
+        requestReload();
+        if (on == 2)
+            return print(file + " is on for this run only: ViceHook-setaside.txt in the mods folder can't be written", kErr);
+        return print(file + " is back on: reloading the plugins", kOk);
     }
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
     if (cmd == "VIEW") return print(overlayViewText(), kOk);  // pads reach the game, or held and by what (test scripts)

@@ -15,6 +15,7 @@
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
+#include "gate.h"
 #include "ttpf.h"
 
 #include <MinHook.h>
@@ -97,19 +98,12 @@ bool ensureHooks() {
     const ULONGLONG now = GetTickCount64();
     if (g_hookTried && now - g_hookTried < 5000) return false;  // MinHook may not run yet: tried again later
     g_hookTried = now;
-    void* a = pattern(P_TXD_IMAGE).at;
-    void* b = pattern(P_UI_STORE_IMAGE).at;
-    void* c = pattern(P_SPRITE_RECORD).at;
-    MH_STATUS s = MH_CreateHook(a, reinterpret_cast<void*>(&hkTxdImage), reinterpret_cast<void**>(&g_txdImage));
-    if (s == MH_OK) s = MH_CreateHook(b, reinterpret_cast<void*>(&hkStoreImage), reinterpret_cast<void**>(&g_storeImage));
-    if (s == MH_OK) s = MH_CreateHook(c, reinterpret_cast<void*>(&hkSpriteRecord), reinterpret_cast<void**>(&g_spriteRecord));
-    if (s == MH_OK) s = MH_EnableHook(a);
-    if (s == MH_OK) s = MH_EnableHook(b);
-    if (s == MH_OK) s = MH_EnableHook(c);
-    if (s != MH_OK) {
-        MH_RemoveHook(a);
-        MH_RemoveHook(b);
-        MH_RemoveHook(c);
+    const OwnHook all[3] = {
+        {pattern(P_TXD_IMAGE).at, reinterpret_cast<void*>(&hkTxdImage), reinterpret_cast<void**>(&g_txdImage)},
+        {pattern(P_UI_STORE_IMAGE).at, reinterpret_cast<void*>(&hkStoreImage), reinterpret_cast<void**>(&g_storeImage)},
+        {pattern(P_SPRITE_RECORD).at, reinterpret_cast<void*>(&hkSpriteRecord), reinterpret_cast<void**>(&g_spriteRecord)},
+    };
+    if (const MH_STATUS s = hookAll(all, 3); s != MH_OK) {
         vhLog("pictures: hooking the picture lookups failed (%s)", MH_StatusToString(s));
         return false;
     }

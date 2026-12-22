@@ -2042,7 +2042,7 @@ void tickCallTests() {
         logHistory(before, &lines);
         int said = 0;
         for (auto& l : lines) said += l.second.find("asked for a hook on PLAYER_PED_ID: refused") != std::string::npos;
-        expect(!id && !inside && last && !orig && untouched && standTicks(), "B82: a plugin can't hook PLAYER_PED_ID, at its start or further in: the tick runs inside it, so a reload would crash");
+        expect(!id && !inside && last && !orig && untouched && standTicks(), "B82: a plugin can't hook PLAYER_PED_ID, at its start or further in: the tick runs inside it, so every reload would keep an old copy");
         expect(said == 2, "B82: ViceHook.log says each time that the hook on PLAYER_PED_ID was refused");
     }
     {
@@ -2621,6 +2621,12 @@ void consoleLineTests() {
         for (auto& l : consoleRunCaptured(line)) all += (l.second ? "!" : "") + l.first + "|";
         return all;
     };
+    bool named = true;  // the crash report tells the player to type the file's name, so it has to arrive as typed
+    for (const char* n : {"Foo.asi", "Foo (1).asi", "Foo, Bar.asi", "Two  spaces [x].asi", "on.asi"})
+        for (const std::string& l : {std::string("mods on ") + n, std::string("mods on \"") + n + "\"", std::string(" MODS  On   ") + n + " "})
+            named = named && text(l) == std::string("!") + n + " isn't set aside|";
+    expect(named && text("mods on").find("!mods, or mods on FILE") == 0 && text("mods off Foo.asi").find("!mods, or mods on FILE") == 0,
+           "console: mods on takes a file name with brackets, commas and double spaces, with or without quotes");
     const std::string where = text("where");
     expect(where.find("mods folder: ") == 0 && where.find("vh-logtest|log: ") != std::string::npos &&
                where.find("vh-logtest\\ViceHook.log|") != std::string::npos,

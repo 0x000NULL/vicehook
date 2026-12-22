@@ -16,12 +16,15 @@
 #include "../sdk/inc/main.h"
 #include "../src/core.h"
 #include "tmpdir.h"
+#include "../src/gate.h"
 #include <MinHook.h>
 
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 
+int g_otherHook;  // log lines that say another hook is in the way
 void vhLog(const char* fmt, ...) {
+    g_otherHook += !strncmp(fmt, "frame: another hook is on", 25);
     va_list a;
     va_start(a, fmt);
     printf("  log: ");
@@ -30,6 +33,16 @@ void vhLog(const char* fmt, ...) {
     va_end(a);
 }
 void pluginFaultLater(HMODULE) {}
+// core.cpp's, for the hooks (src/gate.h)
+VH_API void* getGameImage(size_t* size) { return *size = 0, nullptr; }
+VH_API BOOL memRead(const void* address, void* out, size_t size) {
+    __try {
+        memcpy(out, address, size);
+        return TRUE;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return FALSE;
+    }
+}
 std::vector<OverlayBlur> g_testBlurs;  // overlay.cpp's drawBlur list, which this test doesn't build
 void overlayBlurRects(std::vector<OverlayBlur>* out) { *out = g_testBlurs; }
 bool phoneScreenLayer(int) { return false; }  // overlay.cpp's (B14)
@@ -165,10 +178,16 @@ extern "C" __declspec(dllexport) void winmac_overlay_submit(float, float, const 
     if (n) g_wmV0 = v[0], g_wmV2 = v[2], g_wmLastTex = c[0].texture;
 }
 
+// A plugin's hook on Present
+HRESULT(STDMETHODCALLTYPE* g_pluginPresent)(IDXGISwapChain*, UINT, UINT);
+int g_pluginCalls;
+HRESULT STDMETHODCALLTYPE pluginPresent(IDXGISwapChain* sc, UINT sync, UINT flags) {
+    g_pluginCalls++;
+    return g_pluginPresent(sc, sync, flags);
+}
+
 int main() {
     MH_Initialize();  // ViceHook does it as it starts
-    int id = presentRegister(red, nullptr);
-    expect(id > 0, "presentRegister hooks the swap chain's Present (found on a WARP swap chain)");
 
     IDXGIFactory4* f = nullptr;
     IDXGIAdapter* warp = nullptr;
@@ -189,6 +208,16 @@ int main() {
     IDXGISwapChain3* sc = nullptr;
     f->CreateSwapChainForHwnd(g_queue, w, &sd, nullptr, nullptr, &sc1);
     sc1->QueryInterface(IID_PPV_ARGS(&sc));
+
+    void* present = (*reinterpret_cast<void***>(sc))[8];
+    gateOpen(present, reinterpret_cast<void*>(&pluginPresent), reinterpret_cast<void**>(&g_pluginPresent));
+    expect(presentRegister(red, nullptr) == 0 && g_otherHook == 1, "a plugin's hook is on Present: ViceHook's can't go on it, and the log says so");
+    sc->Present(0, 0);
+    expect(g_pluginCalls == 1 && g_calls == 0, "and the plugin's hook still runs");
+    gateClose(present);
+    int id = 0;
+    for (const ULONGLONG t = GetTickCount64(); !id && GetTickCount64() - t < 60000; Sleep(100)) id = presentRegister(red, nullptr);  // a new try each 5 s
+    expect(id > 0, "with that hook gone, presentRegister hooks the swap chain's Present (found on a WARP swap chain)");
 
     {  // the game runs its frame on the queue before it presents: that is how ViceHook knows the queue
         ID3D12CommandAllocator* a = nullptr;

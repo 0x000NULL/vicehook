@@ -541,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	時間モッドが動�
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s には確認する GitHub リポジトリの指定がありません（manifest.ini repo = owner/name）
 %s off: plugins reload	%s オフ：プラグインを再読み込みします
+%s on for this run only: ViceHook-setaside.txt can't be written	%s は今回の起動中のみオン：ViceHook-setaside.txt に書き込めません
 %s on: plugins reload	%s オン：プラグインを再読み込みします
 %s removed (it is in the Recycle Bin)	%s を削除しました（ごみ箱に入っています）
 %s: not removed (a file in use?)	%s：削除できませんでした（ファイルが使用中？）
@@ -570,6 +571,8 @@ Remove (to the Recycle Bin)	削除（ごみ箱へ）
 Time per frame: %.2f ms, at most %.2f ms	フレームあたりの時間：%.2f ms、最大 %.2f ms
 Version %s	バージョン %s
 ViceHook switched it off after its code faulted three times	コードが 3 回エラーを起こしたため、ViceHook がオフにしました
+set aside	保留中
+Set aside by ViceHook: %s	ViceHookが保留にしました: %s
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本体：止めるには ViceMenu.asi を削除してください
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	ダウンロードと ViceMenu.asi の横にある zip。Lua モッドとゲームデータなしのパッケージはここでインストールします。
 not loaded	未読み込み

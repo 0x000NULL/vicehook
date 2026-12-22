@@ -1518,10 +1518,12 @@ VH_API BOOL memWrite(void* address, const void* in, size_t size);
 // TARGET are those: a check that the game build is the one the plugin knows. Returns an id over 0, or 0: refused
 // while ViceHook stands down, a bad argument, the bytes differ, TARGET is already hooked through this function, or it
 // is PLAYER_PED_ID (ViceHook's tick runs inside it: loop with WAIT(0) in a script to run code each frame). hookRemove
-// takes one away. A plugin's hooks are removed when it is unloaded (a reload), before its DLL goes. Any thread.
-// patternFind looks for PATTERN ("48 8B 05 ? ? ? ? C3": two hex digits a byte, ? or ?? for any byte, at least
-// 4 fixed bytes, at most 256) in the game image's code and returns the first match, or null; COUNT (may be null) gets
-// how many (up to 16). getGameImage gives the game image's start and, in SIZE, its size. Since ViceHook 0.12.0.
+// takes one away. A plugin's hooks are removed when it is unloaded (a reload), before its DLL goes. ORIGINAL still
+// works for a thread that is in the detour at that moment, and the DLL then stays in memory with no DLL_PROCESS_DETACH
+// ("Hot reload" in docs/PLUGINS.md, which also lists the threads ViceHook can't see there). Any thread.
+// patternFind looks for PATTERN ("48 8B 05 ? ? ? ? C3": two hex digits a byte, ? or ?? for any byte, at least 4 fixed
+// bytes, at most 256) in the game image's code and returns the first match, or null; COUNT (may be null) gets how many
+// (up to 16). getGameImage gives the game image's start and, in SIZE, its size. Since ViceHook 0.12.0.
 VH_API int hookInstall(HMODULE module, void* target, void* detour, void** original, const void* expected, int expectedSize);
 VH_API BOOL hookRemove(int id);
 VH_API void* patternFind(const char* pattern, int* count);
@@ -1658,6 +1660,14 @@ VH_API float getPluginTime(int index, float* most);
 // another reason). install.bat -Doctor checks the same. Since 0.21.0.
 #define VH_PLUGIN_NEEDS 0x20564802u
 VH_API int getPluginNeeds(int index, char* out, int cap);
+// ERROR for a plugin that is set aside: in an earlier run its own code crashed the game, stopped its script
+// or got it switched off after three faults, so ViceHook leaves it out. getPluginNeeds gives what it did ("it crashed the game at Foo.asi+0x12A0 (2026-12-21 23:10)").
+// A new version of its file loads again by itself. The mod's files are never touched. Since next.
+#define VH_PLUGIN_SET_ASIDE 0x20564803u
+// Turns a set aside plugin back on, by its file name ("Foo.asi"): the next plugin load tries it (pluginsReload, or the
+// next start). 1; 2 when it's on for this run only, because ViceHook-setaside.txt can't be written; 0 when it wasn't set
+// aside. Any thread. Since next.
+VH_API int turnPluginOn(const char* file);
 VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error);
 
 // Since ViceHook 0.9.1 (GetProcAddress for older ones): this build, such as "0.9.1 release 1a2b3c4": the version,

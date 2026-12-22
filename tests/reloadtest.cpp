@@ -1,8 +1,12 @@
 // Offline check of plugin loading and hot reload, no game: loads testplugin.asi
 // from a copy, checks the path it sees for itself, overwrites the original
 // while it is loaded, reloads.
-//   reloadtest.exe <testplugin.asi>
+//   reloadtest.exe <testplugin.asi>         everything
+//   reloadtest.exe <testplugin.asi> <case>  one case of a reload while a hook is in use (kHookCases)
 #include "../src/core.cpp"
+#include "hold.h"
+
+#include <fstream>
 
 namespace {
 // A stand-in for a game function, for the hook checks.
@@ -47,8 +51,354 @@ std::string env(const char* name) {
 }
 }  // namespace
 
+// For failstub.asi: what its hooks go on (each its own number, or the linker makes them one function), and the hosts'
+// unload asked for once more from inside its shutdown.
+extern "C" __declspec(dllexport) __declspec(noinline) int failVise(int x) { volatile int n = 101; return x + n; }
+extern "C" __declspec(dllexport) __declspec(noinline) int failShvi(int x) { volatile int n = 202; return x + n; }
+extern "C" __declspec(dllexport) __declspec(noinline) int failOwn(int x) { volatile int n = 303; return x + n; }
+extern "C" __declspec(dllexport) void failAgain(HMODULE m, int shvi) { shvi ? shviUnload(m) : viseUnload(m); }
+
+// ---- A reload while a game thread is in a plugin's hook ------------------------------------------------------------
+// Each case runs in a process of its own (a crash is that case's FAIL line), with hookstub.asi. Its detour calls
+// stubInside, where the next caller stays until the test lets it go.
+namespace {
+Hold g_hold, g_threadHold;
+std::atomic<bool> g_park, g_hasThread;
+std::atomic<int> g_detached;
+HANDLE g_caller;
+HANDLE g_threadEnded = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+}  // namespace
+extern "C" __declspec(dllexport) __declspec(noinline) int hookedFn(int x) { volatile int n = 7; return x + n; }
+extern "C" __declspec(dllexport) void stubInside() { if (g_park.exchange(false)) g_hold.stay(); }
+namespace {
+int (*volatile g_hookedFn)(int) = hookedFn;
+DWORD WINAPI callHooked(void*) {
+    volatile int n = g_hookedFn(100);
+    return static_cast<DWORD>(n);
+}
+}  // namespace
+// A thread goes into the detour and stays there
+extern "C" __declspec(dllexport) bool stubPark() {
+    g_park = true;
+    g_caller = CreateThread(nullptr, 0, callHooked, nullptr, 0, nullptr);
+    return g_hold.entered();
+}
+extern "C" __declspec(dllexport) void stubThread() {  // the plugin's own thread; it never goes back into the plugin
+    g_hasThread = true;
+    g_threadHold.stay();
+    SetEvent(g_threadEnded);
+    ExitThread(0);
+}
+extern "C" __declspec(dllexport) void stubDetached() {
+    if (g_hasThread) g_threadHold.letGo(), WaitForSingleObject(g_threadEnded, 60000);
+    g_detached++;
+}
+// A game function whose original runs the tick, so the detour is further up the tick's own stack
+namespace {
+void nothing(NativeContext*) {}
+void aFrame(NativeContext* ctx) { static int frame; ctx->ret[0] = static_cast<uint64_t>(++frame); }
+void aThread(NativeContext* ctx) { ctx->ret[0] = 1; }
+}  // namespace
+extern "C" __declspec(dllexport) __declspec(noinline) int hookedTick(int x) {
+    volatile int n = 9;
+    uint64_t ret[4] = {};
+    NativeContext ctx{nullptr, ret, 0, 1};
+    hkPlayerPedId(&ctx);
+    return x + n;
+}
+// B82's tick, from the lock call inside PLAYER_PED_ID, with a plugin's hook on a function that calls it: a stand-in
+// for the handler with its own bytes and distances, as in tests/selftest.cpp. This program's code calls it.
+namespace {
+uint8_t* g_pedHandler;
+constexpr size_t kStandSize = 0xAAE0000, kStandFn = 0x4504480;
+constexpr uint8_t kPedBytes[0x59] = {
+    0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE, 0x78, 0x37, 0x48, 0x8D, 0x3D, 0x49, 0x00, 0x5D, 0x06,
+    0x48, 0x89, 0xF9, 0xE8, 0xA1, 0x06, 0xB0, 0xFB, 0x48, 0x8D, 0x5C, 0x24, 0x20, 0x48, 0x89, 0xD9, 0xE8, 0x94, 0xE4, 0xC6, 0x00, 0xC5, 0xF8,
+    0x10, 0x03, 0x48, 0x8B, 0x46, 0x08, 0x48, 0x89, 0xF9, 0xC5, 0xF8, 0x11, 0x00, 0x48, 0x83, 0xC4, 0x30, 0x5B, 0x5F, 0x5E, 0xE9, 0xE9, 0x95,
+    0x89, 0x00, 0x48, 0x8B, 0x06, 0x48, 0xB9, 0x77, 0x8A, 0x9D, 0xF6, 0x1F, 0xF1, 0x71, 0x64, 0x48, 0x89, 0x08, 0xEB, 0xB7};
+void standLock(void*) {}
+void standFetch(uint64_t* out) { out[0] = 0x1111, out[1] = 0x2222; }
+bool standIn() {  // the handler in place, and the tick on its lock call
+    auto* at = static_cast<uint8_t*>(VirtualAlloc(nullptr, kStandSize, MEM_RESERVE, PAGE_NOACCESS));
+    if (!at) return false;
+    for (size_t page : {size_t(0x4B40), kStandFn, size_t(0x5172940), size_t(0x4D9DAB0), size_t(0xAAD44E0)})
+        VirtualAlloc(at + (page & ~size_t(0xFFF)), 0x1000, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+    farJump(at + 0x4B40, reinterpret_cast<const void*>(&standLock));
+    farJump(at + 0x5172940, reinterpret_cast<const void*>(&standFetch));
+    farJump(at + 0x4D9DAB0, reinterpret_cast<const void*>(&standLock));
+    g_pedHandler = at + kStandFn;
+    memcpy(g_pedHandler, kPedBytes, sizeof(kPedBytes));
+    MH_STATUS st = MH_OK;
+    return !tickHook(g_pedHandler, kPedBytes, at, kStandSize, true, &st);  // null: on the lock call, not the first bytes
+}
+__declspec(noinline) bool pedCall() {  // one call, as a script makes it, and whether its answer is the handler's
+    uint64_t args[4]{}, ret[4]{};
+    NativeContext c{args, ret, 0, 1};
+    reinterpret_cast<Handler>(g_pedHandler)(&c);
+    return ret[0] == 0x1111 && ret[1] == 0x2222;
+}
+}  // namespace
+extern "C" __declspec(dllexport) __declspec(noinline) int pedCaller(int x) {  // what the plugin hooks
+    volatile int n = pedCall() ? 9 : -1000;
+    return x + n;
+}
+namespace {
+
+const wchar_t* const kHookCases[] = {L"parked", L"parked-vise", L"tick", L"ped", L"ped-first", L"tick-slots", L"locked", L"init-vise", L"init-shvi", L"free", L"own-thread", L"again", L"slots", L"detach-log", L"refused", L"stale"};
+int parked() {  // what the parked thread's call returns once it may go on
+    g_hold.letGo();
+    DWORD n = 0;
+    if (WaitForSingleObject(g_caller, 60000) == WAIT_OBJECT_0) GetExitCodeThread(g_caller, &n);
+    return static_cast<int>(n);
+}
+std::wstring caseDir(const wchar_t* what) {
+    wchar_t t[MAX_PATH];
+    GetTempPathW(MAX_PATH, t);
+    return std::wstring(t) + L"vh-reloadtest-case-" + what;
+}
+size_t logged(const char* what) {  // how many log lines have it
+    std::ifstream f(caseDir(L"log.txt"));
+    size_t n = 0;
+    for (std::string line; std::getline(f, line);) n += line.find(what) != std::string::npos;
+    return n;
+}
+int (*g_hookedFnOriginal)(int);
+int hookedFnTwice(int x) { return g_hookedFnOriginal(x) * 2; }  // a detour of ViceHook's own
+constexpr const char* kKept = "a game thread is still in one of its hooks";
+bool sawAll() {  // the last reload's line: it saw every thread there was
+    std::ifstream f(caseDir(L"log.txt"));
+    int n = 0, of = 0;
+    for (std::string line; std::getline(f, line);)
+        if (const size_t at = line.find("reload: looked at "); at != std::string::npos) sscanf(line.c_str() + at, "reload: looked at %d of %d threads", &n, &of);
+    return n > 1 && n == of;
+}
+
+int hookCase(const std::wstring& name, const std::wstring& stub) {
+    g_dir = caseDir(L"mods"), g_shadowRoot = caseDir(L"copies");
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    g_log = _wfsopen(caseDir(L"log.txt").c_str(), L"w", _SH_DENYNO);
+    g_base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));  // the test program stands in for the game
+    const std::wstring asi = g_dir + L"\\hookstub.asi";
+    expect(MH_Initialize() == MH_OK && CopyFileW(stub.c_str(), asi.c_str(), FALSE), "MinHook, and the stub in the mods folder");
+    hookModuleNames();
+    auto set = [](const char* what, const char* to) { SetEnvironmentVariableA(what, to); };
+    auto is = [&](const wchar_t* n) { return name == n; };
+    set("HOOK_ON", "hookedFn"), set("HOOK_ADD", "10"), set("HOOK_WAY", "own");
+    if (is(L"init-vise") || is(L"init-shvi")) {
+        set("HOOK_WAY", is(L"init-vise") ? "vise" : "shvi"), set("HOOK_INIT", "fail");
+        loadPlugins();
+        expect(g_hold.entered() && g_hookedFn(100) == 107, "the start failed with a thread in the hook: the hook is out");
+        expect(parked() == 117, "and the thread in it comes back with the right number");
+    } else if (is(L"free") || is(L"own-thread")) {
+        if (is(L"own-thread")) set("HOOK_THREAD", "1");
+        loadPlugins();
+        const void* old = g_plugins.empty() ? nullptr : g_plugins[0].module;
+        if (is(L"own-thread")) expect(g_threadHold.entered(), "the plugin's own thread runs");
+        expect(old && g_hookedFn(100) == 117, "the hook runs");
+        DeleteFileW(asi.c_str());
+        reloadPlugins();
+        MEMORY_BASIC_INFORMATION mbi{};
+        VirtualQuery(old, &mbi, sizeof(mbi));
+        expect(g_detached == 1 && mbi.Type != MEM_IMAGE && !logged(kKept), "nobody in the hook: the DLL is gone, and its DllMain was told");
+        expect(g_hookedFn(100) == 107, "the function is the game's again");
+        if (is(L"own-thread")) expect(WaitForSingleObject(g_threadEnded, 0) == WAIT_OBJECT_0, "its thread ended in its DllMain");
+    } else if (is(L"again") || is(L"slots")) {
+        // More reloads than the VISE host has slots
+        set("HOOK_WAY", is(L"slots") ? "vise" : "own");
+        loadPlugins();
+        bool right = g_hookedFn(100) == 117;
+        for (int i = 1; i <= 20; i++) {
+            char add[8];
+            snprintf(add, sizeof(add), "%d", 10 + i);
+            set("HOOK_ADD", add);
+            reloadPlugins();
+            right = right && g_plugins.size() == 1 && g_hookedFn(100) == 117 + i;
+        }
+        expect(right && g_detached == 20 && !logged(kKept), "20 reloads: the new copy's detour runs each time, and each old copy went");
+    } else if (is(L"detach-log")) {
+        set("HOOK_WAY", "vise");
+        loadPlugins();
+        DeleteFileW(asi.c_str());
+        reloadPlugins();
+        expect(g_detached == 1 && logged("copy 10 detached") == 1, "a VISE plugin can still log from its DllMain as it goes");
+    } else if (is(L"parked") || is(L"parked-vise")) {
+        set("HOOK_WAY", is(L"parked") ? "own" : "vise");
+        loadPlugins();
+        expect(g_plugins.size() == 1 && stubPark(), "a thread is in the detour");
+        set("HOOK_ADD", "20");
+        reloadPlugins();
+        expect(g_plugins.size() == 1 && g_hookedFn(100) == 127, "the new copy's hook runs while the thread is still there");
+        expect(parked() == 117, "the parked thread comes back with the right number");
+        expect(logged(kKept) == 1 && g_detached == 0, "the log says the old copy stays, and its DllMain wasn't called");
+        expect(sawAll(), "and that it looked at every thread");
+        if (is(L"parked-vise")) expect(logged("copy 10 woke") == 1, "and it could still use the host's log after it woke");
+        set("HOOK_ADD", "30");
+        reloadPlugins();
+        expect(g_hookedFn(100) == 137 && g_detached == 1 && logged(kKept) == 1, "the next reload frees the second copy, which nobody is in");
+    } else if (is(L"tick")) {
+        set("HOOK_ON", "hookedTick");
+        g_frameCount = aFrame, g_thisThread = aThread, g_origPlayerPedId = nothing, g_chosen = 1;
+        loadPlugins();
+        set("HOOK_ADD", "20");
+        g_reload = true;
+        int (*volatile call)(int) = hookedTick;
+        expect(call(100) == 119, "a reload under the detour, on the tick's own stack: it comes back with the right number");
+        expect(!g_reload && g_plugins.size() == 1 && logged(kKept) == 1 && g_detached == 0, "the reload ran, and the log says the old copy stays");
+        expect(call(100) == 129, "the new copy's hook runs");
+    } else if (is(L"ped") || is(L"ped-first")) {
+        // A hook on a function that calls PLAYER_PED_ID: the tick, and so every reload, runs inside the plugin's detour
+        const bool lockCall = is(L"ped");
+        set("HOOK_ON", "pedCaller");
+        g_frameCount = aFrame, g_thisThread = aThread, g_chosen = 1;
+        if (!lockCall) WritePrivateProfileStringW(L"debug", L"tick_entry", L"1", hookIniPath().c_str());
+        expect(standIn() == lockCall, lockCall ? "the tick is on the lock call" : "the tick is on the first bytes");
+        if (!lockCall) DeleteFileW(hookIniPath().c_str());
+        loadPlugins();
+        void* original = nullptr;
+        expect(!hookInstall(g_plugins.empty() ? nullptr : g_plugins[0].module, g_pedHandler, reinterpret_cast<void*>(&nothing), &original, nullptr, 0) &&
+                   !original && logged("asked for a hook on PLAYER_PED_ID: refused") == 1,
+               "a hook on PLAYER_PED_ID itself is refused, and the log says so");
+        int (*volatile call)(int) = pedCaller;
+        bool right = call(100) == 119;
+        expect(right, "the plugin's detour runs on its caller, and the tick inside it");
+        constexpr int kReloads = 20;
+        for (int i = 1; i <= kReloads; i++) {
+            char add[8];
+            snprintf(add, sizeof(add), "%d", 10 + i);
+            set("HOOK_ADD", add);
+            g_reload = true;
+            right = call(100) == 119 + i - 1 && !g_reload && g_plugins.size() == 1 && right;  // comes back through the old copy
+            right = call(100) == 119 + i && right;                                            // the next call goes through the new one only
+        }
+        expect(right, "20 reloads from inside the detour: each call comes back with its answer, and the new copy's detour runs");
+        expect(logged(kKept) == kReloads && g_detached == 0, "each reload keeps the copy it ran in, and the log says so");
+        DeleteFileW(asi.c_str());
+        g_reload = true;
+        expect(call(100) == 119 + kReloads && g_plugins.empty() && call(100) == 109, "the plugin's file gone: the hook is out, and the tick goes on");
+        if (lockCall) expect(tickCallUndo() == 1 && memcmp(g_pedHandler, kPedBytes, sizeof(kPedBytes)) == 0 && call(100) == 109, "and the tick's own change comes out");
+    } else if (is(L"tick-slots")) {
+        // A VISE plugin with a hook the tick runs inside of: each kept copy keeps its place in the host (16)
+        set("HOOK_ON", "hookedTick"), set("HOOK_WAY", "vise");
+        g_frameCount = aFrame, g_thisThread = aThread, g_origPlayerPedId = nothing, g_chosen = 1;
+        loadPlugins();
+        int (*volatile call)(int) = hookedTick;
+        int kept = 0;
+        for (; kept < 40 && call(100) == 119; kept++) g_reload = true, call(100);
+        expect(kept == 16 && logged("no room (16 VISE plugins at most)") == 1 && call(100) == 109, "the 16th reload finds no room for it, says so, and the game goes on");
+    } else if (is(L"locked")) {
+        g_shadowRoot.clear();  // GetModuleFileName couldn't be hooked: plugins load in place
+        loadPlugins();
+        expect(g_plugins.size() == 1 && stubPark(), "loaded in place, a thread is in the detour");
+        reloadPlugins();
+        expect(g_plugins.empty() && logged(kKept) == 1 && logged("needs a game restart to reload") == 1, "its file is still in use: not loaded again, and the log says to restart");
+        char listed[64] = "";
+        uint32_t error = 0;
+        expect(getPluginCount() == 1 && getPluginInfo(0, listed, sizeof(listed), &error) >= 0 && !_stricmp(listed, "hookstub.asi") && error == VH_PLUGIN_NEEDS,
+               "and the plugin list has it, with why");
+        expect(parked() == 117 && g_hookedFn(100) == 107, "the parked thread comes back, the hook is out");
+        reloadPlugins();
+        expect(g_plugins.empty() && logged("needs a game restart to reload") == 2, "the next reload says it again");
+    } else if (is(L"refused")) {
+        // ViceHook's own late hooks (the bone poses, pedsDressed, the pictures) on a function a plugin has hooked
+        int (*volatile ten)(int) = addTen;
+        const OwnHook own[] = {{reinterpret_cast<void*>(&addTen), reinterpret_cast<void*>(&addTenDetour), reinterpret_cast<void**>(&g_addTenOriginal)},
+                               {reinterpret_cast<void*>(&hookedFn), reinterpret_cast<void*>(&hookedFnTwice), reinterpret_cast<void**>(&g_hookedFnOriginal)}};
+        loadPlugins();
+        expect(stubPark(), "a thread is in the plugin's detour");
+        expect(hookAll(own, 2) == MH_ERROR_ALREADY_CREATED && ten(5) == 15, "ViceHook's two hooks are refused, and its first is out again");
+        expect(!gateLeadsTo(own[1].target, own[1].detour) && g_hookedFn(100) == 117, "the plugin's hook still runs");
+        DeleteFileW(asi.c_str());
+        reloadPlugins();
+        expect(hookAll(own, 2) == MH_OK && gateLeadsTo(own[1].target, own[1].detour) && g_hookedFn(100) == 214 && ten(5) == 30,
+               "with the plugin gone both go on");
+        expect(parked() == 117 && logged(kKept) == 1, "the parked thread comes back with the right number");
+    } else if (is(L"stale")) {
+        HMODULE m = LoadLibraryW(asi.c_str());
+        void* fn = reinterpret_cast<void*>(GetProcAddress(m, "stubFn"));
+        int (*volatile call)(int) = reinterpret_cast<int (*)(int)>(fn);
+        auto open = [&](int (**way)(int)) { return gateOpen(fn, reinterpret_cast<void*>(&addTenDetour), reinterpret_cast<void**>(way)); };
+        expect(open(&g_addTenOriginal) == MH_OK && call(100) == 218 && gateClose(fn) == MH_OK && call(100) == 109, "a hook on a function in a DLL, and out again");
+        int (*first)(int) = g_addTenOriginal;  // a thread that is still in the detour goes back through this
+        DWORD was;
+        VirtualProtect(fn, 1, PAGE_EXECUTE_READWRITE, &was);
+        *static_cast<uint8_t*>(fn) = 0xCC;  // as another mod's hook changes them
+        expect(open(&g_addTenOriginal) == MH_OK && first(100) == 109 && call(100) == 218, "its first bytes changed: the way back from the first hook stays");
+        gateClose(fn);
+        FreeLibrary(m);
+        void* page = reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(fn) & ~uintptr_t(0xFFFF));
+        const bool there = VirtualAlloc(page, 0x10000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE) == page;
+        expect(there, "other code where the DLL was");
+        if (there) {
+            memset(fn, 0xCC, 32);
+            memcpy(fn, "\x8D\x41\x03\xC3", 4);  // x + 3
+            expect(open(&g_addTenOriginal) == MH_OK && g_addTenOriginal(100) == 103 && call(100) == 206, "a hook there leads to the new code");
+        }
+    } else {
+        expect(false, "no such case");
+    }
+    fflush(stdout);
+    return g_failed ? 1 : 0;
+}
+
+void clearCase() {  // from the parent: a copy that stays in memory can only go once its process has
+    std::wstring old = std::exchange(g_shadowRoot, caseDir(L"copies"));
+    sweepShadows();
+    RemoveDirectoryW(g_shadowRoot.c_str());
+    g_shadowRoot = old;
+    DeleteFileW((caseDir(L"mods") + L"\\hookstub.asi").c_str());
+    RemoveDirectoryW(caseDir(L"mods").c_str());
+    DeleteFileW(caseDir(L"log.txt").c_str());
+}
+
+void hookCases(const wchar_t* testplugin) {
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    for (const wchar_t* name : kHookCases) {
+        clearCase();
+        printf("-- %ls\n", name);
+        fflush(stdout);
+        std::wstring line = L"\"" + std::wstring(exe) + L"\" \"" + testplugin + L"\" " + name;
+        STARTUPINFOW si{};
+        si.cb = sizeof(si);
+        PROCESS_INFORMATION pi{};
+        DWORD code = 1;
+        if (CreateProcessW(exe, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) {
+            if (WaitForSingleObject(pi.hProcess, 180000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, WAIT_TIMEOUT), WaitForSingleObject(pi.hProcess, 10000);
+            GetExitCodeProcess(pi.hProcess, &code);
+            CloseHandle(pi.hThread), CloseHandle(pi.hProcess);
+        }
+        char what[128];
+        snprintf(what, sizeof(what), "reload with a hook, case %ls (exit 0x%lX)", name, code);
+        expect(code == 0, what);
+        clearCase();
+    }
+}
+}  // namespace
+
 int wmain(int argc, wchar_t** argv) {
-    if (argc < 2) { fprintf(stderr, "usage: reloadtest <testplugin.asi>\n"); return 2; }
+    if (argc < 2) { fprintf(stderr, "usage: reloadtest <testplugin.asi> [case]\n"); return 2; }
+    if (argc > 2) {
+        const std::wstring plugin(argv[1]);
+        const size_t cut = plugin.find_last_of(L"/\\");
+        SetErrorMode(SEM_NOGPFAULTERRORBOX | SEM_FAILCRITICALERRORS);
+        return hookCase(argv[2], (cut == std::wstring::npos ? L"" : plugin.substr(0, cut + 1)) + L"hookstub.asi");
+    }
+
+    // What counts as a return address: only what is right behind a call instruction (stacklook.h).
+    {
+        using B = uint8_t[7];
+        const B calls[] = {{0x90, 0x90, 0xE8, 1, 2, 3, 4}, {0x90, 0xFF, 0x15, 1, 2, 3, 4}, {0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xFF, 0xD0},
+                           {0xCC, 0xCC, 0xCC, 0xCC, 0x41, 0xFF, 0xD2}, {0xCC, 0xCC, 0xCC, 0xCC, 0xFF, 0x50, 0x08}, {0x90, 0xFF, 0x90, 1, 2, 3, 4},
+                           {0x90, 0x90, 0x90, 0xFF, 0x54, 0x24, 0x20}, {0xFF, 0x94, 0x24, 1, 2, 3, 4}, {0x90, 0x90, 0x90, 0x90, 0xFF, 0x14, 0xC8},
+                           {0xFF, 0x14, 0xC5, 1, 2, 3, 4}, {0x90, 0x90, 0x90, 0x90, 0x90, 0xFF, 0x10}};
+        const B others[] = {{0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC}, {0x90, 0xFF, 0x25, 1, 2, 3, 4}, {0x90, 0x90, 0x90, 0x90, 0x90, 0xFF, 0xE0},
+                            {0x90, 0x90, 0x90, 0xE8, 1, 2, 3}, {0x90, 0xE8, 1, 2, 3, 4, 5}, {0x90, 0x90, 0x90, 0x90, 0xFF, 0xD0, 0x90},
+                            {0x90, 0x90, 0x90, 0x90, 0x90, 0xFF, 0x50}, {0x90, 0x90, 0x90, 0x90, 0xE9, 1, 2}};
+        bool right = true;
+        for (const B& b : calls) right = StackLook::callEnds(b) && right;
+        for (const B& b : others) right = !StackLook::callEnds(b) && right;
+        expect(right, "11 forms of a call are seen as one, and 8 other endings aren't");
+    }
 
     // Two scripts of one module, the second through scriptRegisterAdditionalThread (Script Hook V's name): both run,
     // each in its own fiber, and scriptUnregister ends both. A null script is ignored.
@@ -139,7 +489,22 @@ int wmain(int argc, wchar_t** argv) {
         WriteFile(bad, "not a dll", 9, &n0, nullptr);
         CloseHandle(bad);
     }
+    // The game's tick can run while the first load is still going: it leaves the plugin list alone until that is done.
+    Plugin early{};
+    early.module = reinterpret_cast<HMODULE>(static_cast<uintptr_t>(0x52000));
+    g_plugins.push_back(early);
+    pluginTime(early.module, 7), pluginFault(early.module, "a test"), pluginFaultsDrain();
+    expect(g_plugins[0].frameMs == 0 && g_plugins[0].faults == 0, "before the first load ended: no plugin time or fault is counted");
+    g_plugins.clear();
+    g_reload = true;
+    reloadAsked();
+    expect(g_reload && g_plugins.empty(), "before the first load ended: a reload asked for waits");
     expect(loadPlugins() == 1, "one plugin loaded");
+    expect(g_reload.exchange(false), "and is still asked for after it");
+    g_plugins.push_back(early);
+    pluginFaultsDrain();
+    expect(g_plugins.back().faults == 1, "a fault from before the first load ended is counted after it");
+    g_plugins.pop_back();
     {
         char name[64];
         uint32_t err = 0, err2 = 0;
@@ -577,9 +942,230 @@ int wmain(int argc, wchar_t** argv) {
         DeleteFileW(needs.c_str());
         reloadPlugins();
     }
+
+    // B66: a plugin whose own code crashed is left out by the next load, with the reason, until it is turned back on or
+    // its file changes. What a crash filter would do is done here by calling modGuardCrash with an address in the plugin.
+    {
+        const std::wstring bad = g_dir + L"\\Bad one.asi", host = g_dir + L"\\ViceLua.asi", aside = g_dir + L"\\ViceHook-setaside.txt",
+                           sub = g_dir + L"\\ViceHookModules", inSub = sub + L"\\feature.asi";
+        auto find = [](const char* file, uint32_t* err) {  // its place in the plugin list, -1 when it isn't there
+            char name[64];
+            for (int i = 0; i < getPluginCount(); i++)
+                if (getPluginInfo(i, name, sizeof(name), err) > 0 && !strcmp(name, file)) return i;
+            return -1;
+        };
+        auto codeOf = [](int entry) {
+            for (Plugin& p : g_plugins)
+                if (static_cast<int>(p.entry) == entry) return reinterpret_cast<void (*)()>(GetProcAddress(p.module, "crashNow"));
+            return static_cast<void (*)()>(nullptr);
+        };
+        CopyFileW(argv[1], bad.c_str(), FALSE);
+        CopyFileW(argv[1], host.c_str(), FALSE);
+        CreateDirectoryW(sub.c_str(), nullptr);
+        CopyFileW(argv[1], inSub.c_str(), FALSE);
+        modGuardStart(g_dir, g_shadowRoot, nullptr, g_modNameW);  // g_self is freed by now, and a plugin may be at its address
+        reloadPlugins();
+        uint32_t err = 1;
+        int at = find("Bad one.asi", &err);
+        expect(at >= 0 && !err && find("feature.asi", &err) < 0, "crash guard: with nothing set aside the plugin loads, and mods\\ViceHookModules isn't looked into");
+        expect(modGuardCrash(reinterpret_cast<const void*>(&reloadPlugins)).empty() &&
+                   modGuardCrash(reinterpret_cast<const void*>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtClose"))).empty() &&
+                   modGuardCrash(nullptr).empty() && GetFileAttributesW(aside.c_str()) == INVALID_FILE_ATTRIBUTES,
+               "crash guard: a crash in the exe, in Windows or at no known place blames nobody");
+        const std::string said = modGuardCrash(reinterpret_cast<const void*>(codeOf(at)));
+        expect(said.find("sets Bad one.asi aside") != std::string::npos, ("crash guard: the report says so: " + said).c_str());
+        reloadPlugins();
+        char why[256] = "";
+        at = find("Bad one.asi", &err);
+        const size_t without = g_plugins.size();
+        getPluginNeeds(at, why, sizeof(why));
+        printf("  Bad one.asi: error 0x%08X, %s\n", err, why);
+        expect(at >= 0 && err == VH_PLUGIN_SET_ASIDE && !codeOf(at) && strstr(why, "it crashed the game at Bad one.asi+0x"),
+               "crash guard: the next load leaves it out and says what it did");
+        expect(modGuardList().size() == 1 && !turnPluginOn("testplugin.asi") && turnPluginOn("bad ONE.asi") && !turnPluginOn("Bad one.asi"),
+               "crash guard: it is turned back on by its name, once");
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && !err && g_plugins.size() == without + 1, "crash guard: turned back on it loads");
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && !err, "crash guard: the old crash doesn't set it aside again");
+
+        modGuardCrash(reinterpret_cast<const void*>(codeOf(at)));
+        HANDLE f = CreateFileW(bad.c_str(), GENERIC_READ | FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        FILETIME t{};
+        if (f != INVALID_HANDLE_VALUE) GetFileTime(f, nullptr, nullptr, &t), t.dwHighDateTime++, SetFileTime(f, nullptr, nullptr, &t), CloseHandle(f);
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && !err && modGuardList().empty(), "crash guard: a new version of its file loads again by itself");
+
+        Script script{};
+        script.main = codeOf(at);
+        expect(script.main && !runScriptMain(&script) && modGuardList().size() == 1 &&
+                   modGuardList()[0].find("Bad one.asi: its script stopped on a crash at ") == 0,
+               "crash guard: a script that faults in its plugin's code sets the plugin aside too");
+        std::string line;
+        modGuardCheck(L"other.asi", line);
+        expect(line.empty() && modGuardCheck(L"Bad one.asi", line) == ModAside::no && modGuardList().empty(),
+               "crash guard: a plugin reload in the same run tries a stopped script again");
+
+        // the same on a new start, which modGuardStart is
+        runScriptMain(&script);
+        modGuardStart(g_dir, g_shadowRoot, nullptr, g_modNameW);
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        why[0] = 0;
+        getPluginNeeds(at, why, sizeof(why));
+        expect(at >= 0 && err == VH_PLUGIN_SET_ASIDE && !codeOf(at) && strstr(why, "its script stopped on a crash at Bad one.asi+0x"),
+               "crash guard: a stopped script leaves the plugin out of the next start");
+
+        // a list that can't be written: turned back on, the plugin loads in this run all the same
+        SetFileAttributesW(aside.c_str(), FILE_ATTRIBUTE_READONLY);
+        expect(turnPluginOn("Bad one.asi") == 2 && modGuardList().empty() && turnPluginOn("Bad one.asi") == 0,
+               "crash guard: with a read-only list it is turned on for this run only, and that is said");
+        for (int i = 0; i < 2; i++) reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && !err && codeOf(at), "crash guard: with a read-only list it loads, at each reload");
+        modGuardStart(g_dir, g_shadowRoot, nullptr, g_modNameW);
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && err == VH_PLUGIN_SET_ASIDE, "crash guard: with a read-only list the next start leaves it out again");
+        SetFileAttributesW(aside.c_str(), FILE_ATTRIBUTE_NORMAL);
+        expect(turnPluginOn("Bad one.asi") == 1, "crash guard: with a list that can be written again it is turned on for good");
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+
+        // three faults in a handler: switched off, and left out of the next start too
+        HMODULE faulty = nullptr;
+        for (Plugin& p : g_plugins)
+            if (static_cast<int>(p.entry) == at) faulty = p.module;
+        for (int i = 0; i < 2; i++) pluginFault(faulty, "an event handler");
+        expect(faulty && modGuardList().empty(), "crash guard: two faults in a handler set nothing aside");
+        pluginFault(faulty, "an event handler");
+        expect(modGuardList().size() == 1 &&
+                   modGuardList()[0].find("Bad one.asi: it was switched off after three faults, the last in an event handler (") == 0,
+               "crash guard: a plugin switched off after three faults is set aside");
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && !err && modGuardList().empty(), "crash guard: a plugin reload in the same run tries it again");
+        for (Plugin& p : g_plugins)
+            if (static_cast<int>(p.entry) == at) faulty = p.module;
+        for (int i = 0; i < 3; i++) pluginFault(faulty, "an event handler");
+        modGuardStart(g_dir, g_shadowRoot, nullptr, g_modNameW);
+        reloadPlugins();
+        at = find("Bad one.asi", &err);
+        expect(at >= 0 && err == VH_PLUGIN_SET_ASIDE, "crash guard: three faults leave it out of the next start");
+        turnPluginOn("Bad one.asi");
+
+        at = find("ViceLua.asi", &err);
+        modGuardCrash(reinterpret_cast<const void*>(codeOf(at)));
+        expect(modGuardList().size() == 1, "crash guard: a crash in ViceLua itself is noted");
+        reloadPlugins();
+        at = find("ViceLua.asi", &err);
+        expect(at >= 0 && !err && modGuardList().empty(), "crash guard: ViceLua is named, but stays on");
+        for (const std::wstring& p : {bad, host, inSub, aside}) DeleteFileW(p.c_str());
+        RemoveDirectoryW(sub.c_str());
+        reloadPlugins();
+        modGuardStart(L"", L"", nullptr, nullptr);
+    }
+    // Plugin hosts: a plugin (failstub.asi) whose init registers everything and then fails keeps none of it, and what it
+    // registered itself before that goes on. The second host starts clean after the first one failed.
+    {
+        const std::wstring mine = g_dir, mods = std::wstring(tmp) + L"vh-reloadtest-fail", stub = mods + L"\\failstub.asi";
+        uint8_t* const wasBase = g_base;
+        CreateDirectoryW(mods.c_str(), nullptr);
+        expect(CopyFileW((built + L"failstub.asi").c_str(), stub.c_str(), FALSE) == TRUE, "failed init: failstub.asi is there");
+        g_dir = mods, g_base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+        enum { viseScript, viseKey, viseEvent, viseHook, viseTick, viseHud, shviScript, shviTick, shviKey, shviHook, ownScript, ownEvent, ownHook };
+        auto of = [](const char* name) { return g_plugins.empty() ? nullptr : GetProcAddress(g_plugins[0].module, name); };
+        auto ran = [&](int from, int to) {  // one letter a handler: x it ran, - it didn't
+            auto count = reinterpret_cast<int (*)(int)>(of("failCount"));
+            std::string s;
+            for (int i = from; count && i <= to; i++) s += count(i) ? "x" : "-";
+            return s;
+        };
+        auto pages = [] {
+            int ids[64], n = std::min(menuPageList(ids, 64), 64), found = 0;
+            char t[160];
+            for (int i = 0; i < n; i++) found += menuPageInfo(ids[i], t, sizeof(t)) >= 0 && !strcmp(t, "Stub page");
+            return found;
+        };
+        int (*volatile vise)(int) = failVise;
+        int (*volatile shvi)(int) = failShvi;
+        int (*volatile own)(int) = failOwn;
+        auto poke = [&] {
+            for (int i = 0; i < 4; i++) runScripts();
+            const std::vector<KeyboardHandler> keys = g_keyboard;
+            for (KeyboardHandler k : keys) k('A', 0, 0, FALSE, FALSE, FALSE, FALSE);
+            vise(1), shvi(1), own(1);
+        };
+        auto ping = [] {
+            fflush(stdout);
+            eventEmit("stub.ping", "null");
+            eventsTick(false);
+        };
+        for (const char* v : {"FAILSTUB_VISE", "FAILSTUB_SHVI", "FAILSTUB_SHUT", "FAILSTUB_UNLOADS"}) SetEnvironmentVariableA(v, nullptr);
+        reloadPlugins();
+        poke();
+        printf("  both fail: registered %s, VISE %s, ScriptHook VI %s, own %s, %d pages\n", env("FAILSTUB_REGISTERED").c_str(),
+               ran(viseScript, viseHud).c_str(), ran(shviScript, shviHook).c_str(), ran(ownScript, ownHook).c_str(), pages());
+        expect(g_plugins.size() == 1 && env("FAILSTUB_REGISTERED") == "6", "failed init: the plugin is loaded and its init could register everything");
+        expect(ran(viseScript, viseHud) == "------", "failed init: its VISE script, key, hook, tick and hud handlers don't run");
+        expect(ran(shviScript, shviHook) == "----", "failed init: its ScriptHook VI script, tick, key and hook don't run");
+        expect(vise(1) == 102 && shvi(1) == 203, "failed init: the functions its hosts hooked are the plain ones again");
+        expect(ran(ownScript, ownScript) == "x" && ran(ownHook, ownHook) == "x" && own(1) == 608, "failed init: its own script and hook go on");
+        expect(pages() == 0, "failed init: its menu page is gone");
+        auto late = reinterpret_cast<int (*)()>(of("failLate"));
+        const int refused = late ? late() : -2;
+        printf("  registered late: %d of 6 refused\n", refused);
+        expect(refused == 6, "failed init: registering through the table it kept is refused");
+        poke();
+        expect(ran(viseScript, viseHud) == "------" && vise(1) == 102, "failed init: and nothing of that runs");
+        ping();
+        expect(ran(viseEvent, viseEvent) == "-" && ran(ownEvent, ownEvent) == "x", "failed init: its VISE event handler isn't called, its own is");
+
+        SetEnvironmentVariableA("FAILSTUB_SHVI", "ok");
+        reloadPlugins();
+        poke();
+        ping();
+        printf("  VISE fails, ScriptHook VI works: VISE %s, ScriptHook VI %s, own %s\n", ran(viseScript, viseHud).c_str(),
+               ran(shviScript, shviHook).c_str(), ran(ownScript, ownHook).c_str());
+        expect(ran(viseScript, viseHud) == "------" && ran(shviScript, shviHook) == "xxxx" && ran(ownScript, ownHook) == "xxx",
+               "failed init: the second host starts clean and everything registered there runs");
+
+        SetEnvironmentVariableA("FAILSTUB_SHVI", nullptr);
+        SetEnvironmentVariableA("FAILSTUB_VISE", "ok");
+        SetEnvironmentVariableA("FAILSTUB_SHUT", nullptr);
+        reloadPlugins();
+        printf("  a reload after ScriptHook VI worked: %s shvi_plugin_unload\n", env("FAILSTUB_UNLOADS").c_str());
+        expect(env("FAILSTUB_SHUT").empty(), "shutdown: a plugin whose init failed had it then, not again at the reload");
+        expect(env("FAILSTUB_UNLOADS") == "1", "shutdown: shvi_plugin_unload runs once, also when an unload is asked for inside it");
+        poke();
+        ping();
+        printf("  VISE works: VISE %s, ScriptHook VI %s, own %s, %d pages\n", ran(viseScript, viseHud).c_str(), ran(shviScript, shviHook).c_str(),
+               ran(ownScript, ownHook).c_str(), pages());
+        // the last one is a HUD, which needs the overlay
+        expect(ran(viseScript, viseHud) == "xxxxx-" && ran(shviScript, shviHook) == "----" && ran(ownScript, ownHook) == "xxx" && pages() == 1,
+               "a plugin whose init works keeps all of it");
+        DeleteFileW(stub.c_str());
+        reloadPlugins();
+        printf("  shutdown at the reload: %s\n", env("FAILSTUB_SHUT").c_str());
+        expect(env("FAILSTUB_SHUT") == "1 joined", "shutdown: it can wait for its own thread that calls the host, and runs once");
+        expect(g_plugins.empty() && vise(1) == 102 && shvi(1) == 203 && own(1) == 304 && pages() == 0, "and loses all of it with the module");
+        SetEnvironmentVariableA("FAILSTUB_VISE", nullptr);
+        RemoveDirectoryW(mods.c_str());
+        g_dir = mine, g_base = wasBase;
+    }
+    CopyFileW(argv[1], (g_dir + L"\\asked.asi").c_str(), FALSE);
+    g_reload = true;
+    reloadAsked();
+    expect(!g_reload && g_plugins.size() == 1, "a reload asked for later is done by the next tick");
+    DeleteFileW((g_dir + L"\\asked.asi").c_str());
+    reloadPlugins();
     sweepShadows();
     RemoveDirectoryW(g_dir.c_str());
     RemoveDirectoryW(g_shadowRoot.c_str());
+    hookCases(argv[1]);
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;
 }

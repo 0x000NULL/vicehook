@@ -541,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	حزمة الوقت ل�
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s لا يحدد مستودع GitHub للتحقق منه (manifest.ini repo = owner/name)
 %s off: plugins reload	%s إيقاف: إعادة تحميل الإضافات
+%s on for this run only: ViceHook-setaside.txt can't be written	%s تشغيل لهذه الجلسة فقط: تتعذر الكتابة في ViceHook-setaside.txt
 %s on: plugins reload	%s تشغيل: إعادة تحميل الإضافات
 %s removed (it is in the Recycle Bin)	أُزيل %s (هو في سلة المحذوفات)
 %s: not removed (a file in use?)	%s: لم يُزل (ملف قيد الاستخدام؟)
@@ -570,6 +571,8 @@ Remove (to the Recycle Bin)	إزالة (إلى سلة المحذوفات)
 Time per frame: %.2f ms, at most %.2f ms	الوقت لكل إطار: %.2f ms، بحد أقصى %.2f ms
 Version %s	الإصدار %s
 ViceHook switched it off after its code faulted three times	أوقفها ViceHook بعد أن تعطّل كودها ثلاث مرات
+set aside	موضوع جانبًا
+Set aside by ViceHook: %s	وضعه ViceHook جانبًا: %s
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu نفسه: أزل ViceMenu.asi لإيقافه
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	ملفات zip في التنزيلات وبجانب ViceMenu.asi. تُثبَّت هنا حزمة Lua أو حزمة بلا بيانات اللعبة.
 not loaded	غير محمّلة

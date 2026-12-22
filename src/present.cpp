@@ -23,6 +23,7 @@
 
 #include "../sdk/inc/main.h"
 #include "core.h"
+#include "gate.h"
 #include <MinHook.h>
 
 #pragma comment(lib, "d3d11.lib")
@@ -907,12 +908,15 @@ std::mutex g_hookLock;
 ULONGLONG g_hookTried;
 int g_hookFails;
 
-// A hook made by an earlier try that failed later on is enabled again (its trampoline is kept)
+// Ours from an earlier try that failed later on still counts. Another mod's hook on the function doesn't: ours wouldn't
+// run, so the try fails, and one after that hook is gone works.
 bool hookAt(void* target, void* detour, void** orig) {
-    const MH_STATUS made = MH_CreateHook(target, detour, orig);
-    if (made != MH_OK && made != MH_ERROR_ALREADY_CREATED) return false;
-    const MH_STATUS on = MH_EnableHook(target);
-    return on == MH_OK || on == MH_ERROR_ENABLED;
+    const MH_STATUS s = gateOpen(target, detour, orig);
+    if (s == MH_OK || gateLeadsTo(target, detour)) return true;
+    static std::atomic<void*> said{nullptr};  // once, not every 5 s
+    if (s == MH_ERROR_ALREADY_CREATED && said.exchange(target) != target)
+        vhLog("frame: another hook is on the function at %p, so ViceHook's own can't go on it until that one is gone", target);
+    return false;
 }
 
 // The queue's ExecuteCommandLists (d3d12's code, the same for every queue), from a WARP device of our own
@@ -935,11 +939,17 @@ bool hookExecute() {
 }
 
 // The device's CreateRenderTargetView (slot 20) and the enhanced Barrier of a command list (ID3D12GraphicsCommandList7, its last
-// slot, 80), from a WARP device and list of our own (d3d12.dll's code, the same for every device and list); once, when the
-// phone's screen is first asked for
+// slot, 80), from a WARP device and list of our own (d3d12.dll's code, the same for every device and list), when the phone's
+// screen is first asked for. A plugin may ask every tick, so a try that fails is made again 5 s later.
 bool hookPhoneScreen() {
     static bool done = false;
+    static ULONGLONG tried = 0;
+    static int fails = 0;
+    std::lock_guard<std::mutex> lock(g_hookLock);
     if (done) return true;
+    const ULONGLONG now = GetTickCount64();
+    if (tried && now - tried < 5000) return false;
+    tried = now;
     IDXGIFactory4* f = nullptr;
     IDXGIAdapter* warp = nullptr;
     ID3D12Device* d = nullptr;
@@ -951,11 +961,13 @@ bool hookPhoneScreen() {
               SUCCEEDED(d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&a))) &&
               SUCCEEDED(d->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, a, nullptr, IID_PPV_ARGS(&l))) &&
               SUCCEEDED(l->QueryInterface(IID_PPV_ARGS(&l7)));
-    if (!ok) vhLog("phone screen: no ID3D12GraphicsCommandList7 here: the phone's screen can't be drawn on");
+    const bool list7 = ok;
     if (ok)
         ok = hookAt((*reinterpret_cast<void***>(d))[20], reinterpret_cast<void*>(&hkCreateRtv), reinterpret_cast<void**>(&g_createRtv)) &&
              hookAt((*reinterpret_cast<void***>(l7))[80], reinterpret_cast<void*>(&hkBarrier7), reinterpret_cast<void**>(&g_barrier7));
-    if (!ok) vhLog("phone screen: the render target view or the enhanced barrier could not be hooked");
+    if (!ok && fails++ < 3)
+        vhLog(list7 ? "phone screen: the render target view or the enhanced barrier could not be hooked (tried again in 5 s)"
+                    : "phone screen: no ID3D12GraphicsCommandList7 here: the phone's screen can't be drawn on (tried again in 5 s)");
     drop(l7);
     drop(l);
     drop(a);

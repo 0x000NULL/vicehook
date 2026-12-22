@@ -724,6 +724,11 @@ int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     const auto glow = texturePixels(wic, idp, &gw, &gh);
     expect(glow && gw == 16 && gh == 8 && blue((*glow)[0]) && !tex(idp).failed,
            "drawImageAdd (a glow) of a texture from pixels uses its pixels, the newest");
+    const int idl = createTextureFromPixels(reds.data(), 64, 32);  // not drawn yet
+    preloadTextures(&idl, 1);
+    waitFor([&] { return !tex(idl).loading; });
+    const auto drawnLoaded = paintImage(idl);
+    expect(!tex(idl).failed && !drawnLoaded.empty() && red(drawnLoaded[16 * 64 + 32]), "preloadTextures leaves a texture from pixels as it is");
     expect(createTextureFromPixels(nullptr, 4, 4) == -1 && createTextureFromPixels(reds.data(), 0, 4) == -1 &&
                createTextureFromPixels(reds.data(), 4, 9000) == -1 && setTexturePixels(ida, reds.data(), 64, 32) == FALSE &&
                setTexturePixels(-1, reds.data(), 64, 32) == FALSE && setTexturePixels(bad, reds.data(), 64, 32) == FALSE,
@@ -1489,6 +1494,62 @@ bool styledTextTests() {
     return all;
 }
 
+// A long notification is split into lines that stay in its box; a short one is drawn as it always was.
+bool noticeTests() {
+    overlaySizeForTest(1280, 720);
+    bool all = true;
+    auto check = [&](bool ok, const char* what) {
+        printf("%s notification: %s\n", ok ? "pass" : "FAIL", what);
+        all = all && ok;
+    };
+    std::vector<Toast> kept;
+    kept.swap(g_toasts);
+    auto drawn = [] {
+        overlayBeginFrame();
+        overlayToasts();
+        return g_building;
+    };
+    auto inBox = [](const std::vector<Item>& list) {
+        Item box{};
+        for (const Item& it : list) {
+            if (it.kind == RECT_ && it.w > 0.1f) box = it;
+            if (it.kind != TEXT_) continue;
+            const float right = it.x + textWidthPx(it.str, it.h, 720, g_softText.load()) / 1280;
+            if (it.y < box.y || it.y + it.h > box.y + box.h || right > box.x + box.w) return false;
+        }
+        return true;
+    };
+    showNotification("Plugins reloaded");
+    std::vector<Item> list = drawn();
+    check(list.size() == 3 && std::abs(list[0].y - 0.86f) < 1e-4f && std::abs(list[0].h - 0.040f) < 1e-4f && list[2].str == L"Plugins reloaded",
+          "a short one is one line in the same box as before");
+    const std::string crash = "example_plugin.asi is set aside: it crashed the game at example_plugin.asi+0x1234 the last 2 times it "
+                              "was loaded, so it stays off until you turn it on again on the Mods page";
+    showNotification(crash.c_str());
+    list = drawn();
+    std::wstring back;
+    int lines = 0;
+    for (const Item& it : list)
+        if (it.kind == TEXT_ && it.str != L"Plugins reloaded") back += (lines++ ? L" " : L"") + it.str;
+    check(lines > 1 && back == wide(crash.c_str()) && inBox(list), "a crash notice has every word, on lines inside its box");
+    const Item *newest = &list[0], *older = nullptr;
+    for (const Item& it : list)
+        if (it.kind == RECT_ && it.w > 0.1f) older = &it;
+    check(std::abs(newest->y + newest->h - 0.90f) < 1e-4f && older != newest && older->y + older->h < newest->y,
+          "the one above it moves up by as much as it grew");
+    g_toasts.clear();
+    showNotification((std::string(300, 'W') + "\nend").c_str());
+    list = drawn();
+    lines = 0;
+    for (const Item& it : list) lines += it.kind == TEXT_;
+    check(lines == 6 && inBox(list) && list.back().str.size() > 3 && list.back().str.substr(list.back().str.size() - 3) == L"...",
+          "a word wider than the box is cut to fit, and a very long text stops after 6 lines");
+    kept.swap(g_toasts);
+    overlayBeginFrame();
+    overlaySizeForTest(0, 0);
+    return all;
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc < 3) { fprintf(stderr, "usage: overlaytest <image> <out.png>\n"); return 2; }
     g_toastsSeen = [] { return g_front; };
@@ -1736,6 +1797,7 @@ int wmain(int argc, wchar_t** argv) {
            front && none && published && behind ? "pass" : "FAIL");
     ok = ok && front && none && published && behind;
     ok = styledTextTests() && ok;
+    ok = noticeTests() && ok;
     ok = layerTests() && ok;
     printf("%s: %zu items, texture %d\n", ok ? "PASS" : "FAIL", items, tex);
     return ok ? 0 : 1;

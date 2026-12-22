@@ -541,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	時間模組沒有執�
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s 沒有寫明要檢查的 GitHub 儲存庫（manifest.ini repo = owner/name）
 %s off: plugins reload	%s 關：外掛會重新載入
+%s on for this run only: ViceHook-setaside.txt can't be written	%s 僅在本次執行中開啟：無法寫入 ViceHook-setaside.txt
 %s on: plugins reload	%s 開：外掛會重新載入
 %s removed (it is in the Recycle Bin)	已移除 %s（在資源回收筒裡）
 %s: not removed (a file in use?)	%s：未移除（檔案使用中？）
@@ -570,6 +571,8 @@ Remove (to the Recycle Bin)	移除（至資源回收筒）
 Time per frame: %.2f ms, at most %.2f ms	每幀耗時：%.2f ms，最多 %.2f ms
 Version %s	版本 %s
 ViceHook switched it off after its code faulted three times	其程式碼出錯三次後，ViceHook 已將其關閉
+set aside	已擱置
+Set aside by ViceHook: %s	已被 ViceHook 擱置：%s
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本身：移除 ViceMenu.asi 即可停止
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	「下載」資料夾和 ViceMenu.asi 旁的 zip。Lua 模組或不含遊戲資料的套件在這裡安裝。
 not loaded	未載入

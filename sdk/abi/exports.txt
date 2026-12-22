@@ -322,6 +322,7 @@ unloadHandlerRegister  0.10.0  void unloadHandlerRegister(HMODULE module, void (
 getPluginCount  0.9.0  int getPluginCount()
 getPluginTime  0.12.0  float getPluginTime(int index, float* most)
 getPluginNeeds  0.21.0  int getPluginNeeds(int index, char* out, int cap)
+turnPluginOn  next  int turnPluginOn(const char* file)
 getPluginInfo  0.9.0  int getPluginInfo(int index, char* name, int cap, uint32_t* error)
 getHookBuild  0.9.1  int getHookBuild(char* out, int cap)
 supportBundle  0.21.0  BOOL supportBundle(char* outPath, int cap)

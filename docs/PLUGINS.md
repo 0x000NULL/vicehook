@@ -74,6 +74,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)`, `getPatterns(buf, n)` | for a bug report: natives bound, the layer found, `ViceHook.log`'s path, which engine patterns resolved; since 0.9.0 |
 | `supportBundle(outPath, cap)` | zips what a bug report needs into `ViceHook-support-<date>-<time>.zip` next to `ViceHook.dll` and gives its path: `info.txt` (versions, layer, runner, plugins, resolved patterns), `mods.txt` (each file under the mods folder with size, date and file version), the logs, the crash report if there is one, and the settings files. The Windows user's profile folder is written as `%USERPROFILE%` in them. Nothing is sent. The console's `bundle` does the same; since 0.21.0 |
 | `pluginsReload()`, `getPluginCount()`, `getPluginInfo(i, buf, n, &error)` | reload every plugin as Insert does (any thread; the caller is reloaded too); the `.asi` files of the last load, each with 0 or the Windows error that stopped it; since 0.9.0 |
+| `turnPluginOn(file)` | turns a plugin that was set aside after a crash back on, by its file name; the next plugin load tries it ([When a plugin crashes](#when-a-plugin-crashes)). 1; 2 when it's on for this run only, because `ViceHook-setaside.txt` can't be written; 0 when it wasn't set aside. Any thread. Since next |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame. Since 0.1.0. |
 | `getTextWidth(text, size)` | how wide `drawText` draws that text at that size, as a fraction of the window's width (0 until the game window is found); it changes with the window's size; any thread; since 0.10.0 |
 | `getTextHeight(text, size, font)` | how high `drawText` (or `drawTextFont` in that font) draws that text, as a fraction of the window's height, from the text's `y` to the end of its last line. A line keeps room above and below its letters, so it is more than `size`. `"\n"` starts a line, but in software (Wine) a text is one line and is measured as one. 0 for an empty text, and until ViceHook has found the game window; any thread; since next |
@@ -91,7 +92,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `mapMarkerAdd(pos, style)`, `mapMarkerAddForEntity(entity, style)`, `mapMarkerMove(id, pos)`, `mapMarkerRemove(id)`, `mapMarkerName(id, label)` | a marker of the plugin's own on the map and the minimap, at a position or following an entity (ViceHook moves it every frame); returns the game's marker id, 0 when the game made none. `style` picks the look: `VH_MARKER_WAYPOINT` (a pin, also 0), `VH_MARKER_FRIENDLY` (a blue dot), `VH_MARKER_OBJECTIVE` (a pink dot), `VH_MARKER_SAFEHOUSE`, or the joaat of another blip style name, which may draw nothing. `mapMarkerName` gives one the text of a text label as its name on the map (`label` is the joaat of the label's key). A plugin reload removes them. Script thread only; since 0.10.0 (look them up with `GetProcAddress`) |
 | `eventSubscribe(module, name, handler, ctx)`, `eventUnsubscribe(id)`, `eventEmit(name, json)` | the event bus that plugins and Lua mods share. `eventEmit` queues an event, from any thread: a name of 1 to 128 letters, digits and `_ : . -`, and a UTF-8 text up to 32 KiB, JSON by convention. At the start of the next frame, on the script thread, `handler(name, json, ctx)` gets it for every subscription to that name or to `"*"`. A handler may call natives but not wait; one that faults is unsubscribed and named in the log. A reload drops a plugin's subscriptions. ViceHook raises `player_spawned`, `player_died`, `entered_vehicle`, `left_vehicle`, `wanted_changed`, `mission_started`, `mission_ended`, `save_started` and `save_done`, and since 0.29.2 `wheel_item_chosen` `{"key":N}` (the player took an item of `wheelItemAdd`'s in hand); ViceMenu raises `menu_opened`, `menu_closed`, `mod_loaded` and `mods_reloading` (main.h says what each means), and answers `vicehook.menu.tree` `{"id":N}` with `vicehook.menu.tree.result`: `{"id","pages":[{"title","items":[{"label","kind","value"}]}],"open","more"}`, its pages in order up to about 30,000 bytes (`more` counts the pages left out), and the title of the page open now. Since 0.12.0 (look them up with `GetProcAddress`) |
 | `menuPageAdd(module, title)`, `menuItemAdd(page, &item)`, `menuItemSet(page, item, value)`, `menuPageOpen(page)` | pages of the plugin's own in ViceMenu > Plugins, without drawing a menu: items that are actions, toggles, choices, sliders, links to the plugin's other pages, or lines to read (`VhMenuItem`, `VH_ITEM_*`). A callback gets the new value on the script thread, as the plugin's script. A reload removes the plugin's pages. The registry is read by `menuRegistryVersion`, `menuPageList`, `menuPageInfo`, `menuItemInfo`, `menuItemUse` and `menuTakeOpen`, so another menu (Kerosene) can show the same pages. Since 0.12.0 |
-| `hookInstall(module, target, detour, &original, expected, expectedSize)`, `hookRemove(id)` | an inline detour on any function (MinHook), `original` calling it as it was. With `expected` bytes the hook is made only when the function starts with them, so a plugin can't patch a build it doesn't know. One hook a function; refused while ViceHook stands down, and always on `PLAYER_PED_ID`, because ViceHook's own tick runs inside it (`ViceHook.log` says so). To run code each frame, use a script's own loop with `WAIT(0)`; to get the player's ped, call `PLAYER::PLAYER_PED_ID()`. A reload removes a plugin's hooks before its DLL goes. Since 0.12.0 |
+| `hookInstall(module, target, detour, &original, expected, expectedSize)`, `hookRemove(id)` | an inline detour on any function (MinHook), `original` calling it as it was. With `expected` bytes the hook is made only when the function starts with them, so a plugin can't patch a build it doesn't know. One hook a function; refused while ViceHook stands down, and always on `PLAYER_PED_ID`, because ViceHook's own tick runs inside it (`ViceHook.log` says so). To run code each frame, use a script's own loop with `WAIT(0)`; to get the player's ped, call `PLAYER::PLAYER_PED_ID()`. A reload removes a plugin's hooks before its DLL goes. Since next, a game thread that is in the detour at that moment can go on: `original` still works, and the old DLL stays in memory. [Hot reload](#hot-reload) says what that costs and when it can't be seen. Since 0.12.0 |
 | `patternFind(pattern, &count)`, `getGameImage(&size)` | the first match of a byte pattern (`"48 8B 05 ? ? ? ?"`, at least 4 fixed bytes) in the game's code, and how many there are (up to 16); the game image's start and size. Since 0.12.0 |
 | `gameFn(name)`, `gameFieldInfo(name, out, cap)`, `gameFieldGet(e, name, &value)`, `gameFieldSet(e, name, value)` | game functions and fields by a name that stays the same from build to build ([Game functions and fields by name](#game-functions-and-fields-by-name)). A field is read out of this build's code the first time it's asked for, so on a build whose code differs it says "unavailable" and why, never a wrong address. Get and set: script thread. Since 0.20.0 |
 | `inputClaim(module, owner, keys, count, label)`, `inputRelease(id)`, `inputConflicts(id, out, cap)`, `inputClaimsText(out, cap)` | say which keys or pad combo (1 to 3 virtual-key codes held together) the plugin uses. When another plugin, a Lua mod, ViceMenu, ViceHook or the running runner has the same keys, ViceHook.log says so and ViceMenu's Keys > Keys in use page shows it. It takes no key from anyone. A plugin's claims go when it's unloaded. Any thread. Since 0.20.0 |
@@ -510,6 +511,19 @@ ViceHook.log. The third fault since the plugin loaded switches it off: its scrip
 subscriptions, menu pages and hooks go. ViceHook.log and a notification name it, and `getPluginInfo` reports
 `VH_PLUGIN_SWITCHED_OFF` for it. The other plugins keep running. Reloading plugins (Insert) tries it again.
 
+Since next a plugin whose own code crashed the game, stopped its script or got it switched off after three faults is set
+aside: the next start leaves it out. ViceHook.log, a notification and ViceMenu's Mods page say which one, where in it
+and when. For a crash or a stopped script, only an address in the plugin's own .asi counts, never one in the game, in
+ViceHook or in another DLL. The three faults count wherever they happen, because ViceHook knows whose handler it called.
+Turn it back on with the switch on the Mods page, `mods on MyPlugin.asi` in the console, or `turnPluginOn` from code.
+After that the old crash doesn't count again. A new version of the file loads again by itself, so a rebuild needs
+nothing. After a stopped script or three faults the game is still running, and reloading plugins then tries the plugin
+again and clears its line. So the next start loads it too, unless it faults again. The list is `ViceHook-setaside.txt`
+in the mods folder, and no mod file is touched. `getPluginInfo` reports `VH_PLUGIN_SET_ASIDE`, and `getPluginNeeds` has
+the reason. ViceMenu, ViceLua, ViceLuau, ViceJS and ViceHook.NET are never left out, because the cause is usually a mod
+they run. A crash of the game in one of them is named once at the next start. A stopped script or three faults in one of
+them is only in ViceHook.log.
+
 When the game itself dies of a crash nothing caught, ViceHook writes `ViceHook-crash.txt` beside `ViceHook.dll`: the
 exception, the module it happened in with the offset (`MyPlugin.asi+0x1030`), the plugins that were loaded and the
 last 16 natives plugins called, with which plugin called each. It stays on your PC. ViceHook sends no crash report anywhere; the only thing it ever sends is the update check above, and that is off unless you turn it on.
@@ -667,6 +681,23 @@ rebuild an `.asi` straight into the mods folder while the game is running, and t
 A plugin that starts its own threads has to stop them in `DLL_PROCESS_DETACH`. If it changed something in the game,
 it can put it back in a handler it gives to `unloadHandlerRegister()`. That handler runs on the script thread, where
 natives work. It runs right before the reload unloads the plugin. It doesn't run when the game exits.
+
+Since next: a reload can come while a game thread is still in one of a plugin's hooks. Then the plugin's old copy stays
+in memory until the game closes. The new copy loads and its hooks run. The old one gets no `DLL_PROCESS_DETACH`, because
+the thread may still need what that would free, and `ViceHook.log` names it. So stop your own threads in a handler you
+give to `unloadHandlerRegister()` too. If ViceHook could not make its copies in `%TEMP%`, the plugin was loaded from the
+mods folder itself. Then it is not loaded again, a message on screen says it needs a game restart, and `getPluginInfo()`
+lists it with `VH_PLUGIN_NEEDS`.
+
+- **A hook on a game function that calls `PLAYER_PED_ID`** can have ViceHook's tick inside it, and the reload runs in that tick.
+  Then every reload keeps one more old copy of that plugin. A hook on `PLAYER_PED_ID` itself is refused.
+- **A VISE plugin** has one of 16 places in its host, and a kept copy keeps its place. With a hook like that one, the plugin
+  stops loading at the 16th reload and needs a game restart. `ViceHook.log` says there is no room.
+- **The look at the threads stops the game for a moment.** On larp it was up to 2.8 ms with 180 threads.
+- **What ViceHook can't see**, so a reload can still crash the game: a hook the plugin set with a library of its own, a
+  thread the game has parked in a detour on a stack that no thread is running on, a detour called from a thread that has no
+  code of the game further up its stack, a caller that got there without a plain call instruction, a detour more than 2
+  MB down a stack, and a copy that stayed in memory whose hook then calls into another plugin that was freed.
 
 A plugin can ask for the same reload with `pluginsReload()`. A mod manager would do that after switching a plugin on
 or off. `getPluginCount()` and `getPluginInfo()` list the plugins of the last load. That includes the ones that
