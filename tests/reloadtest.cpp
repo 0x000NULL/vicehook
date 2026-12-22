@@ -592,7 +592,11 @@ int wmain(int argc, wchar_t** argv) {
 
         SetEnvironmentVariableA("FAILSTUB_SHVI", nullptr);
         SetEnvironmentVariableA("FAILSTUB_VISE", "ok");
+        SetEnvironmentVariableA("FAILSTUB_SHUT", nullptr);
         reloadPlugins();
+        printf("  a reload after ScriptHook VI worked: %s shvi_plugin_unload\n", env("FAILSTUB_UNLOADS").c_str());
+        expect(env("FAILSTUB_SHUT").empty(), "shutdown: a plugin whose init failed had it then, not again at the reload");
+        expect(env("FAILSTUB_UNLOADS") == "1", "shutdown: shvi_plugin_unload runs once, also when an unload is asked for inside it");
         poke();
         ping();
         printf("  VISE works: VISE %s, ScriptHook VI %s, own %s, %d pages\n", ran(viseScript, viseHud).c_str(), ran(shviScript, shviHook).c_str(),
@@ -602,6 +606,8 @@ int wmain(int argc, wchar_t** argv) {
                "a plugin whose init works keeps all of it");
         DeleteFileW(stub.c_str());
         reloadPlugins();
+        printf("  shutdown at the reload: %s\n", env("FAILSTUB_SHUT").c_str());
+        expect(env("FAILSTUB_SHUT") == "1 joined", "shutdown: it can wait for its own thread that calls the host, and runs once");
         expect(g_plugins.empty() && vise(1) == 102 && shvi(1) == 203 && own(1) == 304 && pages() == 0, "and loses all of it with the module");
         SetEnvironmentVariableA("FAILSTUB_VISE", nullptr);
         RemoveDirectoryW(mods.c_str());
