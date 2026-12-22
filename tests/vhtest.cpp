@@ -2517,7 +2517,7 @@ void selftestHandling() {
     vehicleHandlingGet(car[0], VH_HANDLING_TURN_CAP, &ta0), vehicleHandlingGet(car[1], VH_HANDLING_TURN_CAP, &tb0);
     const BOOL turnCapped = vehicleHandlingSet(car[0], VH_HANDLING_TURN_CAP, 0.5f), turnZero = vehicleHandlingSet(car[0], VH_HANDLING_TURN_CAP, 0.f);
     vehicleHandlingGet(car[0], VH_HANDLING_TURN_CAP, &ta1);
-    const Ped me0 = me();
+    Ped me0 = me();  // read again when the game restarted the player (settle below)
     const Vector3 back = ENTITY::GET_ENTITY_COORDS(me0, FALSE);
     for (int i = 0; i < 2; i++) {
         if (!car[i].valid()) continue;
@@ -2557,16 +2557,79 @@ void selftestHandling() {
     // full throttle from standing for 4 s in A, then in stock B, each car repaired and placed first, parked out of the way
     // (where the part parks its own two, 20 m further on) between pulls
     Entity fc[2]{};
+    // Twice both cars were gone in the middle of a check (w29c-34836f1, newpartslocal0300-e2e6cbb). The logs then look like a
+    // restart after a death (R28, not proven): a camera of about 8.4 s, a black picture of about 30 s in which the pad does
+    // nothing, and the player reads alive for nearly all of it. So every run is looked at each frame. The player dead, the
+    // screen faded out or a car gone cuts the pair off: its drive says nothing, and the next pair waits for the game.
+    bool made = false, cutOff = false, fadeSeen = false;
+    ULONGLONG cutAt = 0;
+    auto playerOut = [&] {
+        const bool faded = CAM::IS_SCREEN_FADED_OUT();
+        fadeSeen |= faded;
+        return faded || ENTITY::IS_ENTITY_DEAD(me());
+    };
+    auto pairThere = [&] { return ENTITY::DOES_ENTITY_EXIST(fc[0]) && ENTITY::DOES_ENTITY_EXIST(fc[1]); };
+    auto out = [&] {  // a pair that was never made isn't cut off: its values read wrong, which is a fail
+        if (cutOff || !made) return true;
+        const bool player = playerOut();
+        if (!player && pairThere()) return false;
+        cutOff = true, cutAt = GetTickCount64();
+        const Ped now = me();
+        const Vector3 where = ENTITY::GET_ENTITY_COORDS(now, FALSE);
+        char st[320];
+        int n = snprintf(st, sizeof(st), "player dead %d, health %d, wanted %d, at %.1f %.1f %.1f; screen faded out %d", ENTITY::IS_ENTITY_DEAD(now),
+                         static_cast<int>(ENTITY::GET_ENTITY_HEALTH(now)), static_cast<int>(PLAYER::GET_PLAYER_WANTED_LEVEL(now)), where.x, where.y, where.z, fadeSeen);
+        for (int i = 0; i < 2; i++) {
+            const bool there = ENTITY::DOES_ENTITY_EXIST(fc[i]);
+            n += snprintf(st + n, sizeof(st) - n, "; car %c there %d", 'A' + i, there);
+            if (there) n += snprintf(st + n, sizeof(st) - n, ", %.1f m/s, hit something %d", ENTITY::GET_ENTITY_SPEED(fc[i]), ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING(fc[i]));
+        }
+        stInfo("handling: a run cut off", st);
+        return true;
+    };
+    auto whole = [&] { return !out(); };
+    // Waits until the player is alive with the picture there for 2 s in a row. That the black counts as a fade isn't seen
+    // yet, so with no fade seen it waits until 45 s after the cut. 90 s at most, then the player is put back at the start.
+    auto settle = [&] {
+        const ULONGLONG t0 = GetTickCount64();
+        if (!cutOff) cutAt = t0;
+        ULONGLONG good = t0;
+        bool ready = false;
+        while (!ready && GetTickCount64() - t0 < 90000) {
+            WAIT(0);
+            const ULONGLONG now = GetTickCount64();
+            if (playerOut()) good = now;
+            ready = now - good >= 2000 && (fadeSeen || now - cutAt >= 45000);
+        }
+        me0 = me();
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
+        pump(3000);
+        char st[160];
+        snprintf(st, sizeof(st), "%.1f s, ready %d, a fade seen %d, the player dead %d", (GetTickCount64() - t0) / 1000.f, ready, fadeSeen, ENTITY::IS_ENTITY_DEAD(me0));
+        stInfo("handling: waited for the game to go on", st);
+        cutOff = fadeSeen = false;
+    };
     auto freshPair = [&] {
+        if (cutOff || playerOut()) settle();
+        made = false;
         for (auto& f : fc)
             if (f.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&f));
         pump(500);
         for (int i = 0; i < 2; i++) spawnVehicle(kCar, vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), g_heading, &fc[i]);
         pump(1000);
+        made = pairThere();
     };
+    // A check on such a pair. When it was cut off nothing was learned about the drive: a deleted car reads 0,0,0, so its
+    // distance is the way there and could pass or fail a bar by itself. That is SETUP, unless a value was wrong already
+    // (set, read back, or not given back by the reset while A is there), which is a fail either way.
+    auto judge = [&](const char* what, bool both, bool values, bool drove, const char* detail) {
+        if (both || !values) return check(what, values && drove, detail);
+        setupMiss(what, (std::string("a car is gone, the player died or the screen went black: ") + detail).c_str());
+    };
+    auto gaveBack = [&](float now, float was) { return fabsf(now - was) < 0.001f || !ENTITY::DOES_ENTITY_EXIST(fc[0]); };
     auto pull = [&](int i, float* v1, float* v3, float* vTop) {
         *v1 = 0, *v3 = 0, *vTop = 0;
-        if (!fc[i].valid()) return;
+        if (out()) return;
         VEHICLE::SET_VEHICLE_FIXED(fc[i]);
         PED::SET_PED_INTO_VEHICLE(me0, fc[i], -1);
         VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
@@ -2576,6 +2639,7 @@ void selftestHandling() {
         pipeAsk(i == 0 ? "w21-up-a" : "w21-up-b", "pad RT 4000");
         for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 4000;) {
             WAIT(0);
+            if (out()) return;
             const float v = ENTITY::GET_ENTITY_SPEED(fc[i]);
             const ULONGLONG el = GetTickCount64() - t0;
             *vTop = std::max(*vTop, v);
@@ -2595,16 +2659,17 @@ void selftestHandling() {
     const BOOL upHalf = vehicleHandlingSet(fc[0], VH_HANDLING_UPSHIFT, ua0 * 0.5f);
     vehicleHandlingGet(fc[0], VH_HANDLING_UPSHIFT, &ua1), vehicleHandlingGet(fc[1], VH_HANDLING_UPSHIFT, &ub1);
     pull(0, &at1[0][0], &at3[0][0], &topOf[0][0]), pull(1, &at1[0][1], &at3[0][1], &topOf[0][1]);
-    const BOOL upHigh = vehicleHandlingSet(fc[0], VH_HANDLING_UPSHIFT, ua0 * 1.5f);
+    const BOOL upHigh = vehicleHandlingSet(fc[0], VH_HANDLING_UPSHIFT, ua0 * 1.5f) || !ENTITY::DOES_ENTITY_EXIST(fc[0]);
     pull(0, &at1[1][0], &at3[1][0], &topOf[1][0]), pull(1, &at1[1][1], &at3[1][1], &topOf[1][1]);
+    const bool upWhole = whole();
     vehicleHandlingReset(fc[0]);
     vehicleHandlingGet(fc[0], VH_HANDLING_UPSHIFT, &ua2);
     snprintf(d, sizeof(d), "upshift A %.3f B %.3f; A to half: %d, now A %.3f B %.3f; 4 s at full throttle from standing (speed at 3 s, most): A at half %.1f, %.1f, B %.1f, %.1f; A at 1.5 times (set: %d) %.1f, %.1f, B %.1f, %.1f; A after vehicleHandlingReset %.3f",
              ua0, ub0, upHalf, ua1, ub1, at3[0][0], topOf[0][0], at3[0][1], topOf[0][1], upHigh, at3[1][0], topOf[1][0], at3[1][1], topOf[1][1], ua2);
-    check("W21: the upshift point set on one banshee changes how it gains speed while the other drives as before, and reset gives it back",
+    judge("W21: the upshift point set on one banshee changes how it gains speed while the other drives as before, and reset gives it back", upWhole,
           upHalf && upHigh && fabsf(ua0 - 0.9f) < 0.01f && fabsf(ub0 - ua0) < 0.001f && fabsf(ua1 - ua0 * 0.5f) < 0.001f && fabsf(ub1 - ub0) < 0.001f &&
-              at3[0][1] > 12.f && at3[0][0] < at3[0][1] * 0.85f && topOf[1][1] > 15.f && topOf[1][0] < topOf[1][1] * 0.9f && fabsf(ua2 - ua0) < 0.001f,
-          d);
+              gaveBack(ua2, ua0),
+          at3[0][1] > 12.f && at3[0][0] < at3[0][1] * 0.85f && topOf[1][1] > 15.f && topOf[1][0] < topOf[1][1] * 0.9f, d);
     // the gear ratios, each car's own: A's forward ratios at 0.6 times, B stock. Judged at 1 s, where lower gearing shows
     // most (research w21dbg-60cb860: A 4.5 m/s at 1 s and 14.3 at 3 s, against B's 7.9 and 18.6)
     freshPair();
@@ -2619,14 +2684,15 @@ void selftestHandling() {
     const BOOL countSet = vehicleHandlingSet(fc[0], VH_HANDLING_GEAR_COUNT, 3.f), pastSet = vehicleHandlingSet(fc[0], VH_HANDLING_GEAR_RATIO((int)gcA), 1.f);
     vehicleHandlingGet(fc[0], VH_HANDLING_GEAR_RATIO(1), &g1a1), vehicleHandlingGet(fc[1], VH_HANDLING_GEAR_RATIO(1), &g1b1);
     pull(0, &gv1[0], &gv3[0], &gTop[0]), pull(1, &gv1[1], &gv3[1], &gTop[1]);
+    const bool gearsWhole = whole();
     vehicleHandlingReset(fc[0]);
     vehicleHandlingGet(fc[0], VH_HANDLING_GEAR_RATIO(1), &g1a2);
     snprintf(d, sizeof(d), "gears A %.0f B %.0f; first gear A %.2f B %.2f; A's %d forward ratios at 0.6 times (setting the count: %d, a gear past it: %d), now first gear A %.3f B %.2f; 4 s at full throttle from standing (speed at 1 s, 3 s, most): A %.1f, %.1f, %.1f, B %.1f, %.1f, %.1f; A's first gear after vehicleHandlingReset %.2f",
              gcA, gcB, g1a0, g1b0, gearsSet, countSet, pastSet, g1a1, g1b1, gv1[0], gv3[0], gTop[0], gv1[1], gv3[1], gTop[1], g1a2);
-    check("W21: lower gear ratios set on one banshee make it gain speed slower while the other drives as before, and reset gives them back",
+    judge("W21: lower gear ratios set on one banshee make it gain speed slower while the other drives as before, and reset gives them back", gearsWhole,
           gcA == 7.f && gcB == 7.f && fabsf(g1a0 - 2.36f) < 0.01f && fabsf(g1b0 - g1a0) < 0.001f && gearsSet == 6 && !countSet && !pastSet &&
-              fabsf(g1a1 - g1a0 * 0.6f) < 0.001f && fabsf(g1b1 - g1b0) < 0.001f && gv1[1] > 5.f && gv1[0] < gv1[1] * 0.8f && fabsf(g1a2 - g1a0) < 0.001f,
-          d);
+              fabsf(g1a1 - g1a0 * 0.6f) < 0.001f && fabsf(g1b1 - g1b0) < 0.001f && gaveBack(g1a2, g1a0),
+          gv1[1] > 5.f && gv1[0] < gv1[1] * 0.8f, d);
     // the grip, each wheel's own: A's at half, then the player brakes each car from 14 m/s with the pad (LT 2 s), B stock
     // (research w21dbg-6793363-3a: A stopped in 1.16 s and 7.6 m, B in 0.74 s and 4.9 m)
     freshPair();
@@ -2635,7 +2701,7 @@ void selftestHandling() {
     const BOOL gripHalf = vehicleHandlingSet(fc[0], VH_HANDLING_GRIP, gr0 * 0.5f), gripZero = vehicleHandlingSet(fc[0], VH_HANDLING_GRIP, 0.f);
     vehicleHandlingGet(fc[0], VH_HANDLING_GRIP, &gr1), vehicleHandlingGet(fc[1], VH_HANDLING_GRIP, &grB1);
     for (int i = 0; i < 2; i++) {
-        if (!fc[i].valid()) continue;
+        if (out()) break;
         VEHICLE::SET_VEHICLE_FIXED(fc[i]);
         PED::SET_PED_INTO_VEHICLE(me0, fc[i], -1);
         VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
@@ -2649,22 +2715,25 @@ void selftestHandling() {
         pipeAsk(i == 0 ? "w21-grip-a" : "w21-grip-b", "pad LT 2000");
         for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 2500;) {
             WAIT(0);
+            if (out()) break;
             if (ENTITY::GET_ENTITY_SPEED(fc[i]) < 0.5f) {
                 stopT[i] = (GetTickCount64() - t0) / 1000.f, stopD[i] = flat(start, ENTITY::GET_ENTITY_COORDS(fc[i], FALSE));
                 break;
             }
         }
+        if (cutOff) break;
         ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
         pump(800);
     }
+    const bool gripWhole = whole();
     vehicleHandlingReset(fc[0]);
     vehicleHandlingGet(fc[0], VH_HANDLING_GRIP, &gr2);
     snprintf(d, sizeof(d), "grip A %.2f B %.2f; A to half: %d (a grip of 0: %d), now A %.2f B %.2f; braking with the pad from about 14 m/s: A from %.1f stopped in %.2f s and %.1f m, B from %.1f in %.2f s and %.1f m (-1: not in 2.5 s); A after vehicleHandlingReset %.2f",
              gr0, grB0, gripHalf, gripZero, gr1, grB1, from[0], stopT[0], stopD[0], from[1], stopT[1], stopD[1], gr2);
-    check("W21: the grip set on one banshee makes it slide and stop later while the other stops as before, and reset gives it back",
+    judge("W21: the grip set on one banshee makes it slide and stop later while the other stops as before, and reset gives it back", gripWhole,
           gripHalf && !gripZero && fabsf(gr0 - 1.f) < 0.01f && fabsf(grB0 - gr0) < 0.001f && fabsf(gr1 - gr0 * 0.5f) < 0.001f && fabsf(grB1 - grB0) < 0.001f &&
-              stopT[1] > 0.f && stopD[1] > 1.f && (stopT[0] < 0.f || stopD[0] > stopD[1] * 1.3f) && fabsf(gr2 - gr0) < 0.001f,
-          d);
+              gaveBack(gr2, gr0),
+          stopT[1] > 0.f && stopD[1] > 1.f && (stopT[0] < 0.f || stopD[0] > stopD[1] * 1.3f), d);
     // the chassis fields, in each car's own copy of its model's chassis record (W21 research brakecreate2, storeroute): the
     // brake force at a tenth, braked from 14 m/s with the pad as above (research: about 41 m to stop against 10); the traction
     // bias at 0.95, a 4 s pull from standing (research: 2.4 m against 31.5); the low-speed traction loss at 3 times, judged by the
@@ -2679,13 +2748,13 @@ void selftestHandling() {
     };
     // A braking run, done once more (logged) when it didn't brake: the car not 3 m/s slower 1 s in, or more than 60 m from
     // where it started (w29c-34836f1: 3 of 5 runs coasted about 30 m, the pad's brake not taken, and one car's place jumped
-    // 6251 m). A run that braked and missed its check's bar still fails that check. A car the game no longer has ends the run
+    // 6251 m). A run that braked and missed its check's bar still fails that check. A pair cut off ends the run
     // there (brakePair makes the pair again, the W29 brake bias check doesn't). A run that isn't seen stopping logs the car
     // every 0.1 s.
     auto brake = [&](int i, float* fromV, float* t, float* dist) {
         for (int round = 0; round < 2; round++) {
             *fromV = 0, *t = -1, *dist = 0;
-            if (!fc[i].valid()) return;
+            if (out()) return;
             VEHICLE::SET_VEHICLE_FIXED(fc[i]);
             seat(i);
             VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
@@ -2699,14 +2768,11 @@ void selftestHandling() {
             float at1 = -1;
             std::string trace;  // "speed/distance/height change", with ! when the player isn't in the driver's seat
             ULONGLONG nextTrace = 0;
-            bool gone = !ENTITY::DOES_ENTITY_EXIST(fc[i]);
+            bool gone = out();
             pipeAsk(i == 0 ? "w21-brake-a" : "w21-brake-b", "pad LT 2000");
             for (ULONGLONG t0 = GetTickCount64(); !gone && GetTickCount64() - t0 < 2500;) {
                 WAIT(0);
-                if (!ENTITY::DOES_ENTITY_EXIST(fc[i])) {
-                    gone = true;
-                    break;
-                }
+                if ((gone = out())) break;
                 const Vector3 now = ENTITY::GET_ENTITY_COORDS(fc[i], FALSE);
                 *dist = flat(start, now);
                 const float v = ENTITY::GET_ENTITY_SPEED(fc[i]);
@@ -2723,11 +2789,11 @@ void selftestHandling() {
                 }
             }
             if (*t < 0.f) {
-                const std::string line = std::string("car ") + char('A' + i) + (gone ? ", no longer in the game" : "") + ", every 0.1 s (m/s / m gone / m up):" + trace;
+                const std::string line = std::string("car ") + char('A' + i) + (gone ? ", cut off" : "") + ", every 0.1 s (m/s / m gone / m up):" + trace;
                 stInfo("handling: a brake run not seen stopping", line.c_str());
             }
-            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
             if (gone) return;
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
             ENTITY::SET_ENTITY_COORDS_NO_OFFSET(fc[i], vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);  // off the road
             pump(800);
             const bool braked = (*t > 0.f && *t <= 1.f) || (at1 >= 0.f && at1 <= *fromV - 3.f);
@@ -2737,34 +2803,25 @@ void selftestHandling() {
             stInfo("handling: a brake run didn't brake, done again once", st);
         }
     };
-    auto pairThere = [&] { return ENTITY::DOES_ENTITY_EXIST(fc[0]) && ENTITY::DOES_ENTITY_EXIST(fc[1]); };
     // A fresh pair, SETUP to set A's value and say whether every value read back right, then both braked. Wrong values on two
-    // cars that are there get no second pair, which would hide them. When the game no longer has one of the cars, during its run or
+    // cars that are there get no second pair, which would hide them. When the pair was cut off, during a run or
     // after it, the pair is made again, once, logged (b41r3-327abab and w29c-34836f1: A was gone at the end, cause not known).
     auto brakePair = [&](const char* what, auto&& setup, float fromV[2], float t[2], float dist[2]) -> bool {
         for (int round = 0; round < 2; round++) {
             freshPair();
             const bool wrong = !setup() && pairThere();
             for (int i = 0; i < 2; i++) brake(i, &fromV[i], &t[i], &dist[i]);
-            const bool a = ENTITY::DOES_ENTITY_EXIST(fc[0]), b = ENTITY::DOES_ENTITY_EXIST(fc[1]);
-            if (round || wrong || (a && b)) return a && b;
+            const bool kept = whole(), a = ENTITY::DOES_ENTITY_EXIST(fc[0]), b = ENTITY::DOES_ENTITY_EXIST(fc[1]);
+            if (round || wrong || kept) return kept;
             char st[200];
             snprintf(st, sizeof(st), "%s: A there %d, B there %d; A from %.1f m/s in %.2f s, B from %.1f in %.2f s", what, a, b, fromV[0], t[0], fromV[1], t[1]);
-            stInfo("handling: a car is gone after the brake runs, the pair made again once", st);
+            stInfo("handling: the brake runs were cut off, the pair made again once", st);
         }
         return false;
     };
-    // A check on such a pair. Without both cars at the end nothing was learned about the drive: a deleted car reads 0,0,0, so
-    // its distance is the way there and could pass or fail a bar by itself. That is SETUP, unless a value was
-    // wrong already (set, read back, or not given back by the reset while A is there), which is a fail either way.
-    auto judge = [&](const char* what, bool both, bool values, bool drove, const char* detail) {
-        if (both || !values) return check(what, values && drove, detail);
-        setupMiss(what, (std::string("a car is no longer in the game: ") + detail).c_str());
-    };
-    auto gaveBack = [&](float now, float was) { return fabsf(now - was) < 0.001f || !ENTITY::DOES_ENTITY_EXIST(fc[0]); };
     auto pullFar = [&](int i, float* v1, float* v3, float* dist) {
         *v1 = 0, *v3 = 0, *dist = 0;
-        if (!fc[i].valid()) return;
+        if (out()) return;
         VEHICLE::SET_VEHICLE_FIXED(fc[i]);
         seat(i);
         VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
@@ -2777,6 +2834,7 @@ void selftestHandling() {
         pipeAsk(i == 0 ? "w21-pull-a" : "w21-pull-b", "pad RT 4000");
         for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 4000;) {
             WAIT(0);
+            if (out()) return;
             const ULONGLONG el = GetTickCount64() - t0;
             if (*v1 == 0 && el >= 980) *v1 = ENTITY::GET_ENTITY_SPEED(fc[i]);
             if (*v3 == 0 && el >= 2980) *v3 = ENTITY::GET_ENTITY_SPEED(fc[i]);
@@ -2792,19 +2850,19 @@ void selftestHandling() {
     };
     // A fresh pair, SETUP as for brakePair, then both pulled. A car that never moved with the player in its seat (0.0 m in
     // 2 of 4 runs on 2026-12-21, cause not known yet: the "a pull" lines say the car's state) gets the pair made again, once,
-    // logged, and so does a pair the game no longer has both cars of (newpartslocal0300-e2e6cbb: B was gone during its pull
+    // logged, and so does a pair that was cut off (newpartslocal0300-e2e6cbb: B was gone during its pull
     // and "went 6251.8 m", the way to 0,0,0); a car that moved and missed the bar still fails its check.
     auto pullPair = [&](const char* what, auto&& setup, float v1[2], float v3[2], float went[2]) -> bool {
         for (int round = 0; round < 2; round++) {
             freshPair();
             const bool wrong = !setup() && pairThere();
             for (int i = 0; i < 2; i++) pullFar(i, &v1[i], &v3[i], &went[i]);
-            const bool a = ENTITY::DOES_ENTITY_EXIST(fc[0]), b = ENTITY::DOES_ENTITY_EXIST(fc[1]);
+            const bool kept = whole(), a = ENTITY::DOES_ENTITY_EXIST(fc[0]), b = ENTITY::DOES_ENTITY_EXIST(fc[1]);
             const bool still = (sat[0] && went[0] < 0.1f) || (sat[1] && went[1] < 0.1f);
-            if (round || wrong || (a && b && !still)) return a && b;
+            if (round || wrong || (kept && !still)) return kept;
             char st[200];
             snprintf(st, sizeof(st), "%s: A there %d, went %.1f m; B there %d, went %.1f m", what, a, went[0], b, went[1]);
-            stInfo("handling: a car is gone or never moved, the pair made again once", st);
+            stInfo("handling: a pull was cut off or a car never moved, the pair made again once", st);
         }
         return false;
     };
@@ -2882,7 +2940,7 @@ void selftestHandling() {
         const BOOL slSet = vehicleHandlingSet(fc[0], VH_HANDLING_STEERING_LOCK, sl0 * 0.25f), slPast = vehicleHandlingSet(fc[0], VH_HANDLING_STEERING_LOCK, 2.f);
         vehicleHandlingGet(fc[0], VH_HANDLING_STEERING_LOCK, &sl1), vehicleHandlingGet(fc[1], VH_HANDLING_STEERING_LOCK, &slB1);
         for (int i = 0; i < 2; i++) {
-            if (!fc[i].valid()) continue;
+            if (out()) break;
             VEHICLE::SET_VEHICLE_FIXED(fc[i]);
             seat(i);
             VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
@@ -2897,21 +2955,24 @@ void selftestHandling() {
             float last = angle(), sum = 0;
             for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 1000;) {
                 WAIT(0);
+                if (out()) break;
                 const float now = angle();
                 sum += fmodf(now - last + 540.f, 360.f) - 180.f, last = now;
             }
             turned[i] = fabsf(sum);
+            if (cutOff) break;
             ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
             pump(800);
         }
+        const bool kept = whole();
         vehicleHandlingReset(fc[0]), vehicleHandlingReset(fc[1]);
         vehicleHandlingGet(fc[0], VH_HANDLING_STEERING_LOCK, &sl2);
         snprintf(d, sizeof(d), "steering lock A %.3f B %.3f; A to a quarter: %d (2: %d), now A %.4f B %.3f; the player steering fully left for 1 s at 12 m/s: A turned %.1f degrees, B %.1f (player in the seat A %d B %d); A after vehicleHandlingReset %.3f",
                  sl0, slB0, slSet, slPast, sl1, slB1, turned[0], turned[1], sat[0], sat[1], sl2);
-        check("W29: a smaller steering lock set on one banshee makes it turn less while the other turns as before, and reset gives it back",
+        judge("W29: a smaller steering lock set on one banshee makes it turn less while the other turns as before, and reset gives it back", kept,
               slSet && !slPast && fabsf(sl0 - 0.735f) < 0.01f && fabsf(slB0 - sl0) < 0.001f && fabsf(sl1 - sl0 * 0.25f) < 0.0001f && fabsf(slB1 - slB0) < 0.001f &&
-                  turned[1] > 40.f && turned[0] < turned[1] * 0.75f && fabsf(sl2 - sl0) < 0.001f,
-              d);
+                  gaveBack(sl2, sl0),
+              turned[1] > 40.f && turned[0] < turned[1] * 0.75f, d);
     }
     {
         freshPair();
@@ -2920,7 +2981,7 @@ void selftestHandling() {
         const BOOL hbSet = vehicleHandlingSet(fc[0], VH_HANDLING_HANDBRAKE_FORCE, hb0 * 0.1f), hbZero = vehicleHandlingSet(fc[0], VH_HANDLING_HANDBRAKE_FORCE, 0.f);
         vehicleHandlingGet(fc[0], VH_HANDLING_HANDBRAKE_FORCE, &hb1), vehicleHandlingGet(fc[1], VH_HANDLING_HANDBRAKE_FORCE, &hbB1);
         for (int i = 0; i < 2; i++) {
-            if (!fc[i].valid()) continue;
+            if (out()) break;
             VEHICLE::SET_VEHICLE_FIXED(fc[i]);  // an empty car: no player input to override the handbrake (w29a-12913c7: with the player in, neither stopped)
             pump(800);
             place(fc[i]);
@@ -2932,23 +2993,26 @@ void selftestHandling() {
             VEHICLE::SET_VEHICLE_HANDBRAKE(fc[i], TRUE);
             for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 3000;) {
                 WAIT(0);
+                if (out()) break;
                 hD[i] = flat(start, ENTITY::GET_ENTITY_COORDS(fc[i], FALSE));
                 if (ENTITY::GET_ENTITY_SPEED(fc[i]) < 0.5f) {
                     hT[i] = (GetTickCount64() - t0) / 1000.f;
                     break;
                 }
             }
+            if (cutOff) break;
             VEHICLE::SET_VEHICLE_HANDBRAKE(fc[i], FALSE);
             pump(800);
         }
+        const bool kept = whole();
         vehicleHandlingReset(fc[0]);
         vehicleHandlingGet(fc[0], VH_HANDLING_HANDBRAKE_FORCE, &hb2);
         snprintf(d, sizeof(d), "handbrake force A %.3f B %.3f; A to a tenth: %d (0: %d), now A %.4f B %.3f; the handbrake pulled on the empty car from about 14 m/s: A from %.1f stopped in %.2f s, %.1f m, B from %.1f in %.2f s, %.1f m (-1: not in 3 s, the distance then is how far it went); A after vehicleHandlingReset %.3f",
                  hb0, hbB0, hbSet, hbZero, hb1, hbB1, hFrom[0], hT[0], hD[0], hFrom[1], hT[1], hD[1], hb2);
-        check("W29: a lower handbrake force set on one banshee makes it stop later on the handbrake while the other stops as before, and reset gives it back",
+        judge("W29: a lower handbrake force set on one banshee makes it stop later on the handbrake while the other stops as before, and reset gives it back", kept,
               hbSet && !hbZero && fabsf(hb0 - 0.5f) < 0.01f && fabsf(hbB0 - hb0) < 0.001f && fabsf(hb1 - hb0 * 0.1f) < 0.0001f && fabsf(hbB1 - hbB0) < 0.001f &&
-                  hT[1] > 0.f && hD[1] > 1.f && hD[0] > hD[1] * 1.5f && fabsf(hb2 - hb0) < 0.001f,
-              d);
+                  gaveBack(hb2, hb0),
+              hT[1] > 0.f && hD[1] > 1.f && hD[0] > hD[1] * 1.5f, d);
     }
     {
         // 40 times: at 10 times A's speed 1 s in was 0.83, 0.71 and 0.83 times B's, too close to the bar
@@ -2989,11 +3053,11 @@ void selftestHandling() {
             const bool wrong = !values && pairThere();
             for (int i = 0; i < 2; i++) brake(i, &bbF[i], &bbT[i], &bbD[i]);
             steady = bbT[0] > 0.f && bbT[1] >= 0.5f && bbT[1] <= 0.9f && fabsf(bbF[0] - bbF[1]) <= 0.5f;
-            if (round || wrong || (steady && pairThere())) break;
+            if (round || wrong || (steady && whole())) break;
             snprintf(d, sizeof(d), "A from %.1f m/s in %.2f s, B from %.1f in %.2f s", bbF[0], bbT[0], bbF[1], bbT[1]);
             stInfo("handling: the brake bias runs can't be compared, the pair made again once", d);
         }
-        const bool both = pairThere();
+        const bool both = whole();
         vehicleHandlingReset(fc[0]);
         vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_BIAS, &bb2);
         const bool right = values && gaveBack(bb2, bb0);
@@ -3007,6 +3071,7 @@ void selftestHandling() {
     // in its place, likely in the same pool slot, keeps its own mass and nothing is written through the old one
     // A fresh car for it: the part's own B, driven off the road's end many times by now, had no mass ViceHook could read in
     // 3 of 6 runs on 2026-12-21 (w29a-12913c7, w29b-a785f41, margin-de43249), so the check never started.
+    if (cutOff || playerOut()) settle();
     float mh = -1, mc0 = -1, mc1 = -1;
     if (car[1].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car[1]));
     Entity fresh{};
