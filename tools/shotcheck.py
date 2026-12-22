@@ -20,7 +20,8 @@ than max (0.005) of its pixels drawn. colour: at least min (0.2) of the pixels w
 channel; with max instead, no more than max of them (the colour is not there). differs: at least min (0.01) of the pixels differ by more than tol (30) from the same region of shot FROM; with max
 instead, no more than max of them (the two look the same). smoother: the region's roughness (the mean change in
 brightness from each pixel to the next across and down) is at most max (0.6) times the same region's in shot FROM: a
-blur; with min instead, at least min times FROM's (as sharp as it was).
+blur; with min instead, at least min times FROM's (as sharp as it was). darker: the region's mean brightness is at most
+max (0.7) times the same region's in shot FROM; brighter: at least min (1.4) times it.
 A region with "accepted": "why" checks less than what a player sees (a window picture only shows the game drew a
 scene, say): its line says "[accepted: why]" and tools/runsummary.py counts it apart from the strict ones.
 A numbered picture, NAME-03, uses NAME.json when it has no spec of its own. A picture with no spec fails: every step
@@ -108,6 +109,12 @@ def roughness(img, box):
     return total / max(n, 1)
 
 
+def brightness(img, box):
+    """The mean brightness (0..255) of BOX."""
+    px = region(img, box)
+    return sum(p[0] * 299 + p[1] * 587 + p[2] * 114 for p in px) / 1000 / max(len(px), 1)
+
+
 def check(name, spec, shots):
     img = read_png(os.path.join(shots, name + ".png"))
     overlay = spec.get("kind", "overlay") == "overlay"
@@ -142,6 +149,11 @@ def check(name, spec, shots):
             mine, theirs = roughness(img, r["box"]), roughness(read_png(os.path.join(shots, r["from"] + ".png")), r["box"])
             ok = mine >= r["min"] * theirs if "min" in r else mine <= r.get("max", 0.6) * theirs
             out.append((ok, f"{what} (roughness {mine:.1f} against {theirs:.1f} in {r['from']})"))
+        elif e in ("darker", "brighter"):
+            mine, theirs = brightness(img, r["box"]), brightness(read_png(os.path.join(shots, r["from"] + ".png")), r["box"])
+            # two black pictures are neither
+            ok = mine < theirs and mine <= r.get("max", 0.7) * theirs if e == "darker" else mine > theirs and mine >= r.get("min", 1.4) * theirs
+            out.append((ok, f"{what} (brightness {mine:.0f} against {theirs:.0f} in {r['from']})"))
         else:
             out.append((False, f"{what}: unknown expect {e}"))
     return out
@@ -224,6 +236,19 @@ def selftest():
         ok5 = (check("grey", smooth, shots)[0][0] and not check("stripes", rough, shots)[0][0] and not check("stripes", smooth, shots)[0][0]
                and check("stripes", sharp, shots)[0][0] and not check("grey", sharp, shots)[0][0])
         os.remove(os.path.join(shots, "stripes.png")), os.remove(os.path.join(shots, "grey.png"))
+        greys = {"day": 100, "dim": 80, "night": 45, "black": 0}
+        for name, v in greys.items():
+            write_png(os.path.join(shots, name + ".png"), 10, 10, lambda x, y: (v, v, v, 255))
+
+        def light(name, expect, other):
+            return check(name, {"regions": [{"box": [0, 0, 1, 1], "expect": expect, "from": other}]}, shots)[0][0]
+
+        ok6 = (light("night", "darker", "day") and light("day", "brighter", "night") and
+               not any(light(*x) for x in (("dim", "darker", "day"), ("day", "darker", "night"), ("day", "darker", "day"),
+                                           ("day", "brighter", "dim"), ("night", "brighter", "day"), ("day", "brighter", "day"),
+                                           ("black", "darker", "black"), ("black", "brighter", "black"))))
+        for name in greys:
+            os.remove(os.path.join(shots, name + ".png"))
         ok2 = (not check("blank", {"kind": "overlay", "regions": [{"box": box, "expect": "drawn"}]}, shots)[0][0] and
                not check("hud", {"regions": [{"box": box, "expect": "colour", "colour": "#FF8020", "max": 0.01}]}, shots)[0][0] and
                not check("hud", {"regions": [{"box": box, "expect": "differs", "from": "blank", "max": 0.01}]}, shots)[0][0])
@@ -240,11 +265,12 @@ def selftest():
         ok4 = (w, h) == (100, 50) and rows[25][20] == (255, 128, 32, 255) and rows[0][0][3] == 0
     for ok, what in ((ok4, "a PNG written and read back pixel for pixel"),
                      (ok5, "smoother: grey is smoother than stripes, stripes are not smoother than grey or themselves; with min, stripes are as sharp as themselves and grey is not"),
+                     (ok6, "darker and brighter: 45 is darker than 100, 100 brighter than 45; 80 and 100, the wrong way round, a picture and itself and two black ones are neither"),
                      (ok1, "a picture that shows what its spec says passes every region"),
                      (ok2, "an empty overlay fails a region that should be drawn; a colour that is there, or a change, fails its max"),
                      (ok3, "a run counts the failures; no spec fails, a numbered picture uses its base spec, not taken is accepted, missing fails")):
         print(("pass " if ok else "FAIL ") + what)
-    return 0 if ok1 and ok2 and ok3 and ok4 else 1
+    return 0 if ok1 and ok2 and ok3 and ok4 and ok5 and ok6 else 1
 
 
 if __name__ == "__main__":
