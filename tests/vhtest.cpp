@@ -5979,18 +5979,71 @@ void selftestFitCheck() {
     check("B54 S3c: the made item and its price are taken out again", itemPriceRemove(made) && itemInfoRemove(made) && !itemPriceHas(made), "");
 }
 
-// ---- part "storewatch": B54 S4 step 2 (research only; nothing is hooked: ViceHook's own nativeWatch, which logs what the game's scripts pass to a native after the call). The player is put at a spot near a clothing store
-// with the collision loaded first (frozen until it is, the height checked, put back if the player falls), stands there while the watched natives are logged (the baseline), then tries the interact buttons one at a
-// time through the control pipe, 3 s apart, reading after each press what the player's interaction target is and which watched natives fired. If the game asks a shop whether it offers an item (the store menu builds its list)
-// the presses stop at once and B is tapped to close the menu. The save is the run's own copy. A picture is taken only once a menu is seen, after the log is read; the picture step taps LB, which is a real input in a menu, so
-// every LB is logged. Candidates: Lisandra's Clothing (ViceHook's interior label, -2592.9 -3367.9 9.6) and the "If the Clothes Fit" landmark (-1900.8 -5500.1 3.31).
+// ---- part "storewatch": B54 S4 step 2 (research only; nothing is hooked: ViceHook's own nativeWatch logs what the game's scripts pass to a native after the call). A clothing store has no counter prompt: each rack opens the
+// menu. The part puts the player in front of a rack (the floor point and the heading come from the game's own map and script files, nothing of it was seen in game before), waits until the store's interior is there, waits 6 s
+// (the control: no button, so nothing may open), then taps A, X and Y one at a time through the control pipe. Three things are watched: the prompt call (its first argument and a position by the rack), the blackboard key the
+// menu session sets on the player, and the shop offer and cost natives that fill the menu. It stops tapping at the first sign of a menu and backs out with B, so nothing is bought. The game's saves are held meanwhile.
+// SETUP (an INFO line) when the player was not in the store, was wanted or fighting, or no prompt was made: that run says nothing about the buttons. The picture step taps LB, a real input, so each one is logged.
 struct WatchRec { uint64_t id; uint64_t a[6]; uint64_t ret; uint32_t ms; };
 static WatchRec g_wrec[2048];
 static std::atomic<int> g_wn{0};
 static std::atomic<int> g_wcnt[24];
 static uint64_t g_wids[24];
 static int g_wnids = 0;
+static std::atomic<bool> g_wOn{false};  // there is no unwatch: off, the watcher returns at once
+constexpr uint64_t kPromptMake = 0x4C941FA2C85614FEull, kPromptHide = 0xE8BB5A4A12A329E1ull, kPromptRemove = 0xD00BBC05BA38C563ull;
+constexpr uint64_t kBoardSet = 0xE734F08A346BFE06ull, kBoardRemove = 0xACC865CD59098413ull;
+constexpr uint32_t kRackPrompt = static_cast<uint32_t>(-1350806105), kMenuKey = 1721729530u;
+struct PromptRec {
+    uint64_t c[8];
+    int argc, handle;
+    uint32_t ms;
+    std::atomic<int> ready, hides;
+    std::atomic<bool> removed;
+};
+static PromptRec g_prec[4096];
+static std::atomic<int> g_pn{0}, g_pOther{0};  // calls with the racks' first argument; with any other
+static uint64_t g_wPed[2];                    // the player's entity, set before the watch goes on
+static std::atomic<bool> g_keyOn{false};
+static std::atomic<int> g_keySets{0}, g_keyClears{0}, g_keyOthers{0};
 static void storeWatcher(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret) {
+    if (!g_wOn.load()) return;
+    if (id == kPromptMake) {
+        if (!args || argc < 3 || static_cast<uint32_t>(args[0]) != kRackPrompt) {
+            g_pOther++;
+            return;
+        }
+        const int k = g_pn.fetch_add(1);
+        if (k >= static_cast<int>(std::size(g_prec))) return;
+        PromptRec& r = g_prec[k];
+        for (int i = 0; i < 8; i++) r.c[i] = i < argc ? args[i] : 0;
+        r.argc = argc, r.handle = ret ? static_cast<int>(ret[0]) : -1, r.ms = static_cast<uint32_t>(GetTickCount64());
+        r.hides = 0, r.removed = false;
+        r.ready.store(1);
+        return;
+    }
+    if (id == kPromptHide || id == kPromptRemove) {
+        if (!args || argc < 1) return;
+        const int h = static_cast<int>(args[0]);
+        for (int i = std::min(g_pn.load(), static_cast<int>(std::size(g_prec))) - 1; i >= 0; i--) {
+            if (!g_prec[i].ready.load() || g_prec[i].handle != h) continue;
+            if (id == kPromptHide) g_prec[i].hides++;
+            else g_prec[i].removed = true;
+            return;  // the newest with this handle: a handle may be used again
+        }
+        return;
+    }
+    if (id == kBoardSet || id == kBoardRemove) {
+        if (!args || argc < 3 || static_cast<uint32_t>(args[2]) != kMenuKey) return;
+        if (args[0] != g_wPed[0] || args[1] != g_wPed[1]) {
+            g_keyOthers++;
+            return;
+        }
+        const bool on = id == kBoardSet && argc >= 4 && static_cast<uint32_t>(args[3]) != 0;
+        g_keyOn = on;
+        (on ? g_keySets : g_keyClears)++;
+        return;
+    }
     int slot = -1;
     for (int i = 0; i < g_wnids; i++)
         if (g_wids[i] == id) { slot = i; break; }
@@ -6005,7 +6058,7 @@ static void storeWatcher(uint64_t id, const uint64_t* args, int argc, const uint
     r.ret = ret ? ret[0] : 0;
 }
 void selftestStoreWatch() {
-    char d[900];
+    char d[1000];
     static const struct { uint64_t id; const char* name; } kNat[] = {
         {0x09D93418D2E643B2ull, "CAN_START_ITEM_INTERACTION"}, {0x390A1492955C235Dull, "GET_ITEM_INTERACTION_STATE"}, {0xCAC66A344CAC8F2Aull, "_SET_ITEM_INTERACTION_STATE"},
         {0x442FF77C7FBBDA3Bull, "GET_ITEM_INTERACTION_ITEM_ID"}, {0x010C80883550D433ull, "_SET_OBJECT_INTERACTION_PRESET"}, {0x3CD0DB1EC11E0857ull, "GET_PLAYER_INTERACTION_TARGET_ENTITY"},
@@ -6013,154 +6066,278 @@ void selftestStoreWatch() {
         {0x8985F65D4AD1DF09ull, "_ITEMDATABASE_FILLOUT_BUY_AWARD_ACQUIRE_COSTS"}, {0x319E2840072F6107ull, "_ITEMDATABASE_FILLOUT_BUY_AWARD_UI_DATA"}, {0xD790C2F4B1F419C5ull, "VI_DOES_SHOP_OFFER_ITEM"},
         {0x2398539F4790833Dull, "_ITEMDATABASE_FILLOUT_UI_DATA"}, {0x6D2FBEBBFE02252Cull, "_ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT"}, {0x985DA88A988D57C3ull, "_ITEMDATABASE_GET_ACQUIRE_COST"},
         {0xBE0F39BFDF49C015ull, "unnamed 0xBE0F39BFDF49C015 (world shops)"}, {0x8CABC09D884F1D98ull, "unnamed 0x8CABC09D884F1D98 (world shops)"}};
-    constexpr int kN = static_cast<int>(sizeof(kNat) / sizeof(kNat[0]));
+    constexpr int kN = static_cast<int>(std::size(kNat));
+    constexpr int kOffer = 11, kCostCount = 13, kCost = 14;
+    // The floor in front of a rack, the heading, and the rack's own point (where its prompt should be)
+    struct Rack { const char* name; float x, y, z, h, lx, ly, lz; };
+    static const Rack kRacks[] = {{"rack 1", 1747.170654f, 575.888855f, 2.282562f, 232.2f, 1747.963623f, 575.274841f, 3.282562f},
+                                  {"spare rack", 1748.685791f, 573.458252f, 2.282562f, 44.4f, 1747.900269f, 574.261353f, 3.082562f}};
+    constexpr float kFeet = 1.0f;  // a ped's position is about 1 m above its feet; the points above are the floor
+    const char* const kSetup = "B54 store watch SETUP";
+
+    g_wOn = false;
+    g_wnids = 0;
     int watching = 0;
+    bool offerOn = false;
     for (int i = 0; i < kN; i++) {
         g_wids[g_wnids++] = kNat[i].id;
-        watching += nativeWatch(kNat[i].id, &storeWatcher) != FALSE;
+        const bool on = nativeWatch(kNat[i].id, &storeWatcher) != FALSE;
+        watching += on;
+        if (i == kOffer) offerOn = on;
     }
-    snprintf(d, sizeof(d), "%d of %d natives are watched", watching, kN);
-    stInfo("B54 store watch setup", d);
-    check("B54 store watch: the natives are watched (nothing is hooked by this part)", watching >= kN - 4, d);
+    const bool make = nativeWatch(kPromptMake, &storeWatcher) != FALSE, hide = nativeWatch(kPromptHide, &storeWatcher) != FALSE, gone = nativeWatch(kPromptRemove, &storeWatcher) != FALSE;
+    const bool set = nativeWatch(kBoardSet, &storeWatcher) != FALSE, clear = nativeWatch(kBoardRemove, &storeWatcher) != FALSE;
+    snprintf(d, sizeof(d), "prompt made %d, hidden %d, removed %d; blackboard set %d, removed %d; shop offer %d; %d of %d item and shop natives", make, hide, gone, set, clear, offerOn, watching, kN);
+    const bool watchOk = make && set && clear && offerOn;
+    check("B54 store watch: the prompt, the blackboard and the shop offer natives are watched", watchOk, d);
     const bool pad = pipeAsk("pad CONNECT");
-    pump(500);
     check("B54 store watch: the control pipe has a pad", pad, "");
-    auto dump = [&](const char* when, int from) {
+    if (!watchOk || !pad) {
+        stInfo(kSetup, "a watch or the pad is missing, nothing was tried");
+        return;
+    }
+
+    auto keep = [] { holdGameSaves(120000); };  // no save while the part runs; it lapses by itself
+    auto wait = [&](int ms) { keep(), pump(ms); };
+    auto dist = [](const Vector3& a, float x, float y, float z) { return std::hypot(a.x - x, a.y - y, a.z - z); };
+    auto pos = [] { return ENTITY::GET_ENTITY_COORDS(me(), FALSE); };
+    const uint32_t held = holdGameSaves(120000);
+
+    // 1: the game may still be placing the player after the load (an earlier run was moved back to the start place 4 s after its teleport): wait for 10 s without a move, a fade or a switch
+    Vector3 home = pos();
+    int still = 0, settle = 0;
+    for (; settle < 90000 && still < 10000; settle += 500) {
+        wait(500);
+        const Vector3 now = pos();
+        const bool ok = CAM::IS_SCREEN_FADED_IN() && !STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS() && dist(now, home.x, home.y, home.z) < 0.5f;
+        still = ok ? still + 500 : 0;
+        home = now;
+    }
+    const float homeH = ENTITY::GET_ENTITY_HEADING(me());
+    snprintf(d, sizeof(d), "still for %.1f s after %.1f s, at %.2f %.2f %.2f heading %.1f, interior %d; saves held %s", still / 1000.0, settle / 1000.0, home.x, home.y, home.z, homeH, INTERIOR::GET_INTERIOR_FROM_ENTITY(me()),
+             held == 0xFFFFFFFFu ? "NO (can't be hooked)" : "yes");
+    stInfo("B54 store watch start", d);
+
+    auto money = [] { return moneyGet(VH_MONEY_WALLET) + moneyGet(VH_MONEY_STASH) + moneyGet(VH_MONEY_CHECKING) + moneyGet(VH_MONEY_SAVINGS); };
+    const int64_t cash = money();
+
+    // Puts the player at a floor point, frozen until COLLISION (and the interior, if asked) is there or CAP ms are over. Milliseconds taken.
+    auto put = [&](float x, float y, float z, float h, bool interior, int cap, bool* loaded) {
+        const Ped ped = me();
+        ENTITY::FREEZE_ENTITY_POSITION(ped, TRUE);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, Vector3{x, y, z}, FALSE, FALSE, FALSE, 0.f);
+        ENTITY::SET_ENTITY_HEADING(ped, h);
+        const ULONGLONG from = GetTickCount64();
+        *loaded = false;
+        while (!*loaded && GetTickCount64() < from + cap) {
+            STREAMING::REQUEST_COLLISION_AT_COORD(Vector3{x, y, z});
+            wait(250);
+            *loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(ped) && (!interior || INTERIOR::GET_INTERIOR_FROM_ENTITY(ped) != 0);
+        }
+        return static_cast<int>(GetTickCount64() - from);
+    };
+
+    auto dump = [&](const char* when) {
         const int n = std::min(g_wn.load(), 2048);
-        for (int i = from; i < n; i++) {
+        for (int i = 0; i < n; i++) {
             const WatchRec& r = g_wrec[i];
             const char* nm = "?";
-            for (int k = 0; k < kN; k++) if (kNat[k].id == r.id) nm = kNat[k].name;
+            int slot = -1;
+            for (int k = 0; k < kN; k++) if (kNat[k].id == r.id) nm = kNat[k].name, slot = k;
+            if (slot == 5) continue;  // the interaction target is asked every frame: its count is enough
             snprintf(d, sizeof(d), "%s, %d ms before the dump: %s(%llX %llX %llX %llX %llX %llX) -> %llX", when, static_cast<int32_t>(static_cast<uint32_t>(GetTickCount64()) - r.ms), nm, (unsigned long long)r.a[0], (unsigned long long)r.a[1], (unsigned long long)r.a[2],
                      (unsigned long long)r.a[3], (unsigned long long)r.a[4], (unsigned long long)r.a[5], (unsigned long long)r.ret);
             stInfo("B54 store watch call", d);
         }
         std::string counts;
         for (int k = 0; k < kN; k++) if (g_wcnt[k].load()) counts += std::string(kNat[k].name) + " " + std::to_string(g_wcnt[k].load()) + "; ";
-        snprintf(d, sizeof(d), "%s: %d calls recorded; counts in this window: %s", when, n - from, counts.empty() ? "none" : counts.c_str());
+        snprintf(d, sizeof(d), "%s: %s", when, counts.empty() ? "none" : counts.c_str());
         stInfo("B54 store watch counts", d);
     };
-    auto window = [&] {  // the 40-call cap is per window, or a per-frame native uses it up before the first press
+    auto window = [&] {  // the 40-call cap is per window
         for (auto& c : g_wcnt) c = 0;
         g_wn = 0;
     };
-    const int offerSlot = 11;  // VI_DOES_SHOP_OFFER_ITEM
-    auto offers = [&] { return g_wcnt[offerSlot].load(); };
-    struct Spot { const char* name; float x, y, z; };
-    static const Spot kSpots[] = {{"Lisandra's Clothing", -2592.9f, -3367.9f, 9.6f}, {"If the Clothes Fit", -1900.8f, -5500.1f, 3.31f}};
-    const Entity ped = me();
-    const Vector3 home = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
-    bool menu = false, fellOnce = false;
-    int lbTaps = 0;
-    for (const Spot& sp : kSpots) {
-        if (menu) break;
-        // put the player there with the collision loaded first
-        ENTITY::FREEZE_ENTITY_POSITION(ped, TRUE);
-        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, Vector3{sp.x, sp.y, sp.z}, FALSE, FALSE, FALSE, 0.f);
-        bool loaded = false;
-        for (int t = 0; t < 15000 && !loaded; t += 250) {
-            STREAMING::REQUEST_COLLISION_AT_COORD(Vector3{sp.x, sp.y, sp.z});
-            WAIT(250);
-            loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(ped) != FALSE;
-        }
-        alignas(16) float gz[4] = {};
-        alignas(16) float nrm[4] = {};
-        const BOOL ground = MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(Vector3{sp.x, sp.y, sp.z + 3.f}, reinterpret_cast<Any>(gz), reinterpret_cast<Any>(nrm));
-        const float z = ground ? gz[0] + 0.15f : sp.z;
-        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, Vector3{sp.x, sp.y, z}, FALSE, FALSE, FALSE, 0.f);
-        pump(500);
-        ENTITY::FREEZE_ENTITY_POSITION(ped, FALSE);
-        snprintf(d, sizeof(d), "%s: collision loaded %d, ground found %d at z %.2f (asked %.2f), player put at %.2f %.2f %.2f", sp.name, loaded, ground != FALSE, ground ? gz[0] : 0.f, sp.z, sp.x, sp.y, z);
-        stInfo("B54 store watch spot", d);
-        // stand there: is the ground holding?
-        float lowest = z;
-        for (int t = 0; t < 4000; t += 250) {
-            pump(250);
-            lowest = std::min(lowest, ENTITY::GET_ENTITY_COORDS(ped, FALSE).z);
-        }
-        const Vector3 now = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
-        const bool fell = lowest < z - 3.0f || !loaded;
-        snprintf(d, sizeof(d), "%s: after 4 s the player is at %.2f %.2f %.2f, the lowest height seen %.2f%s; interior %d", sp.name, now.x, now.y, now.z, lowest, fell ? " (FELL or no collision: put back)" : "", INTERIOR::GET_INTERIOR_FROM_ENTITY(ped));
-        stInfo("B54 store watch stand", d);
-        if (fell) {
-            ENTITY::FREEZE_ENTITY_POSITION(ped, TRUE);
-            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, home, FALSE, FALSE, FALSE, 0.f);
-            pump(1500);
-            ENTITY::FREEZE_ENTITY_POSITION(ped, FALSE);
-            fellOnce = true;
-            continue;
-        }
-        // what is within 15 m, so a run with no menu still says where to go next; stand facing the nearest ped
-        static Entity all[70000];
-        const Vector3 at = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
-        Entity clerk{};
-        float best = 15.f;
-        for (const int kind : {VH_WORLD_PEDS, VH_WORLD_OBJECTS}) {
-            const int n = std::min(worldGetAll(kind, all, static_cast<int>(std::size(all))), static_cast<int>(std::size(all)));
-            int logged = 0;
-            for (int i = 0; i < n; i++) {
-                if (all[i] == ped || !ENTITY::DOES_ENTITY_EXIST(all[i])) continue;
-                const Vector3 e = ENTITY::GET_ENTITY_COORDS(all[i], FALSE);
-                const float dist = std::hypot(e.x - at.x, e.y - at.y, e.z - at.z);
-                if (dist > 15.f) continue;
-                if (kind == VH_WORLD_PEDS && dist < best) best = dist, clerk = all[i];
-                if (logged++ >= 80) continue;
-                snprintf(d, sizeof(d), "%s: %s model %08X at %.2f %.2f %.2f, %.1f m", sp.name, kind == VH_WORLD_PEDS ? "ped" : "object", ENTITY::GET_ENTITY_MODEL(all[i]), e.x, e.y, e.z, dist);
-                stInfo("B54 store watch near", d);
+    auto offers = [&] { return g_wcnt[kOffer].load(); };
+
+    // The prompts by the player. The position is taken as three packed floats after the first argument; the other two ways the cells could lie are tried too, and the line says which one gave a place by the rack.
+    int promptLogged = 0;
+    auto promptNear = [&](const Rack& rk, bool* hidden) {
+        int found = 0;
+        const int n = std::min(g_pn.load(), static_cast<int>(std::size(g_prec)));
+        *hidden = false;
+        for (int i = 0; i < n; i++) {
+            PromptRec& r = g_prec[i];
+            if (!r.ready.load()) continue;
+            float best = 1e9f, p[3] = {};
+            int way = 0;
+            for (int w = 0; w < 3; w++) {
+                float q[3];
+                if (w < 2) memcpy(q, &r.c[1 + w], sizeof(q));
+                else for (int k = 0; k < 3; k++) memcpy(&q[k], &r.c[1 + k], 4);
+                const float m = std::hypot(q[0] - rk.x, q[1] - rk.y, q[2] - rk.z);
+                if (std::isfinite(m) && (w == 0 || m < best)) best = m, way = w, memcpy(p, q, sizeof(p));
             }
-            snprintf(d, sizeof(d), "%s: %d %s within 15 m (80 logged at most)", sp.name, logged, kind == VH_WORLD_PEDS ? "peds" : "objects");
-            stInfo("B54 store watch near", d);
+            const bool here = best <= 4.5f, live = !r.removed.load();
+            if (i >= promptLogged && (here || i < 60)) {
+                float a = std::hypot(p[0] - kRacks[0].lx, p[1] - kRacks[0].ly, p[2] - kRacks[0].lz), b = std::hypot(p[0] - kRacks[1].lx, p[1] - kRacks[1].ly, p[2] - kRacks[1].lz);
+                const char* whose = std::min(a, b) > 0.6f ? "neither rack's point" : a <= b ? "rack 1's point" : "the spare rack's point";
+                snprintf(d, sizeof(d), "number %d, handle %d at %.2f %.2f %.2f (cells read way %d), %.2f m from %s%s, %s; %d args: %llX %llX %llX %llX %llX %llX %llX %llX", i, r.handle, p[0], p[1], p[2], way, best, rk.name, here ? " (by the player)" : "", whose, r.argc,
+                         (unsigned long long)r.c[0], (unsigned long long)r.c[1], (unsigned long long)r.c[2], (unsigned long long)r.c[3], (unsigned long long)r.c[4], (unsigned long long)r.c[5], (unsigned long long)r.c[6], (unsigned long long)r.c[7]);
+                stInfo("B54 store watch prompt", d);
+            }
+            if (here && live) found++, *hidden = *hidden || r.hides.load() > 0;
         }
-        if (clerk.valid()) {
-            const Vector3 front = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(clerk, vec(0, 1.5f, 0));
-            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, front, FALSE, FALSE, FALSE, 0.f);
-            ENTITY::SET_ENTITY_HEADING(ped, ENTITY::GET_ENTITY_HEADING(clerk) + 180.f);
-            pump(2000);
-            const Vector3 st = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
-            snprintf(d, sizeof(d), "%s: stood in front of the nearest ped (%.1f m away before): at %.2f %.2f %.2f", sp.name, best, st.x, st.y, st.z);
-            stInfo("B54 store watch clerk", d);
-        } else {
-            stInfo("B54 store watch clerk", "no ped within 15 m: pressing where the player stands");
+        promptLogged = std::max(promptLogged, n);
+        return found;
+    };
+
+    // Still in the store, still at the rack, not wanted and not fighting. WHY says what is wrong.
+    char why[300] = "";
+    auto ready = [&](const Rack& rk) {
+        const Ped ped = me();
+        const Vector3 now = pos();
+        const float off = dist(now, rk.x, rk.y, rk.z + kFeet);
+        const int in = INTERIOR::GET_INTERIOR_FROM_ENTITY(ped), wanted = PLAYER::GET_PLAYER_WANTED_LEVEL(ped);
+        const bool fight = PED::IS_PED_IN_COMBAT(ped, Entity{}) || PED::IS_PED_IN_MELEE_COMBAT(ped);
+        const bool ok = in != 0 && off <= 1.f && wanted == 0 && !fight;
+        snprintf(why, sizeof(why), "%s: at %.2f %.2f %.2f, %.2f m from the spot, interior %d, wanted %d, fighting %d", rk.name, now.x, now.y, now.z, off, in, wanted, fight);
+        return ok;
+    };
+
+    int lbTaps = 0;
+    auto picture = [&](const char* name) {
+        keep();
+        lbTaps++;
+        const bool ok = shot(name, "frame");
+        snprintf(d, sizeof(d), "%s taken %d; the picture step tapped LB, %d so far", name, ok, lbTaps);
+        stInfo("B54 store watch picture", d);
+    };
+
+    // The watch goes on before the player is put there: a prompt is made as the player comes near
+    const Ped self = me();
+    g_wPed[0] = self.a, g_wPed[1] = self.b;
+    for (auto& r : g_prec) r.ready = 0;
+    g_pn = 0, g_pOther = 0, g_keyOn = false, g_keySets = 0, g_keyClears = 0, g_keyOthers = 0;
+    window();
+    g_wOn = true;
+
+    std::string setup;             // why the run could not test it
+    const Rack* at = nullptr;      // the rack whose prompt was made
+    const char* opened = nullptr;  // the button that started the menu session
+    const char* unclear = nullptr; // the button after which the shop was asked, with no session key
+    std::string tried;
+    int baseOffers = 0, prompts = 0;
+    for (const Rack& rk : kRacks) {
+        bool in = false, hidden = false;
+        const int took = put(rk.x, rk.y, rk.z + kFeet, rk.h, true, 60000, &in);
+        snprintf(d, sizeof(d), "%s: collision and interior %s after %.1f s (interior %d)", rk.name, in ? "there" : "NOT there", took / 1000.0, INTERIOR::GET_INTERIOR_FROM_ENTITY(me()));
+        stInfo("B54 store watch store", d);
+        if (!in) {  // stays frozen: the way home unfreezes
+            setup = d;
+            break;
         }
-        // 2: the baseline is counted on its own, and a menu is more offers in one window than the baseline had
+        PLAYER::CLEAR_PLAYER_WANTED_LEVEL(me());
+        ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE);
+        // 2: the control. 6 s with no button: the prompt may come, the menu may not
         window();
-        pump(4000);
-        dump("baseline", 0);
-        const int baseOffers = offers();
-        // the interact buttons, one at a time
-        static const char* kBtn[] = {"A", "X", "Y"};
-        for (const char* b : kBtn) {
-            if (offers() > baseOffers) break;
-            char cmd[40];
-            snprintf(cmd, sizeof(cmd), "pad %s 300", b);
-            window();
-            const bool sent = pipeAsk(cmd);
-            pump(3000);
-            const Entity target = vh::invoke<Entity>(0x3CD0DB1EC11E0857ull, vh::invoke<int>(0x26A8372BB81C7A4Full));  // GET_PLAYER_INTERACTION_TARGET_ENTITY(GET_PLAYER_INDEX())
-            Vector3 tp{};
-            Hash model = 0;
-            if (target.valid()) tp = ENTITY::GET_ENTITY_COORDS(target, FALSE), model = ENTITY::GET_ENTITY_MODEL(target);
-            snprintf(d, sizeof(d), "%s: pressed %s (sent %d): the interaction target is entity %llX %llX, model %08X at %.2f %.2f %.2f; shop offers asked %d times", sp.name, b, sent, (unsigned long long)target.a, (unsigned long long)target.b, model, tp.x, tp.y, tp.z, offers());
-            stInfo("B54 store watch press", d);
-            dump(b, 0);
+        bool ok = true;
+        for (int t = 0; t < 6000 && ok; t += 500) wait(500), ok = ready(rk);
+        stInfo("B54 store watch stand", why);
+        dump("no button");
+        baseOffers = offers();
+        prompts = promptNear(rk, &hidden);
+        snprintf(d, sizeof(d), "%s: %d prompts by the player (one was hidden at times: %d), %d calls with the racks' first argument, %d with another; menu key set %d, removed %d, on other peds %d; shop offers %d", rk.name, prompts, hidden, g_pn.load(), g_pOther.load(), g_keySets.load(),
+                 g_keyClears.load(), g_keyOthers.load(), baseOffers);
+        stInfo("B54 store watch control", d);
+        if (!ok) {
+            setup = std::string("the player did not stay ready at the rack: ") + why;
+            break;
         }
-        if (offers() > baseOffers) {
-            menu = true;
-            snprintf(d, sizeof(d), "%s: the game asked a shop whether it offers an item %d times: a store menu is up. Everything read first; the log above is the evidence before any picture", sp.name, offers());
-            stInfo("B54 store watch menu", d);
-            lbTaps++;
-            shot("storewatch-menu", "frame");  // the picture step taps LB: counted
-            snprintf(d, sizeof(d), "LB taps by the picture step so far: %d (one, at the picture of the menu)", lbTaps);
-            stInfo("B54 store watch LB", d);
-            pipeAsk("pad B 300");
-            pump(1500);
-            pipeAsk("pad B 300");
-            pump(1500);
+        if (g_keyOn) {
+            setup = "the menu key was set before any button";
+            break;
+        }
+        if (prompts) {
+            at = &rk;
+            break;
         }
     }
-    snprintf(d, sizeof(d), "%s; %d LB taps", menu ? "a store menu was seen" : (fellOnce ? "no store menu was seen, a spot did not hold the player" : "no store menu was seen"), lbTaps);
+    if (!at && setup.empty()) {
+        snprintf(d, sizeof(d), "no prompt was made at either rack (%d calls with the racks' first argument anywhere, %d with another)", g_pn.load(), g_pOther.load());
+        setup = d;
+    }
+
+    // 3: the buttons
+    if (at) {
+        picture("storewatch-before");
+        for (const char* b : {"A", "X", "Y"}) {
+            // the picture's LB, or the button before, may have taken the prompt away for a moment
+            bool hidden = false;
+            for (int t = 0; t < 8000 && !(promptNear(*at, &hidden) && ready(*at)); t += 500) wait(500);
+            const bool ok = ready(*at);
+            if (!ok || !promptNear(*at, &hidden) || g_keyOn) {
+                snprintf(d, sizeof(d), "before %s: %s; prompt there %d, menu key %d", b, why, promptNear(*at, &hidden), g_keyOn.load());
+                setup = d;
+                break;
+            }
+            window();
+            char cmd[40];
+            snprintf(cmd, sizeof(cmd), "pad %s 300", b);
+            keep();
+            snprintf(d, sizeof(d), "%s: tapping %s now", at->name, b);
+            stInfo("B54 store watch tap", d);
+            if (!pipeAsk(cmd)) {
+                setup = std::string("the pad line for ") + b + " was not answered";
+                break;
+            }
+            for (int t = 0; t < 5000 && !g_keyOn; t += 250) wait(250);
+            const bool key = g_keyOn;
+            if (key) wait(3000);  // the menu fills
+            const int asked = offers();
+            snprintf(d, sizeof(d), "%s: %s: menu key %s (set %d times, removed %d); shop offers %d (%d with no button), cost counts %d, costs %d", at->name, b, key ? "SET" : "not set", g_keySets.load(), g_keyClears.load(), asked, baseOffers, g_wcnt[kCostCount].load(), g_wcnt[kCost].load());
+            stInfo("B54 store watch press", d);
+            tried += std::string(tried.empty() ? "" : ", ") + b;
+            dump(b);
+            if (key) opened = b;
+            else if (asked > baseOffers) unclear = b;
+            picture((std::string("storewatch-") + b).c_str());
+            if (opened || unclear) break;  // another button in a menu could buy
+        }
+    }
+
+    // 4: the verdict, before the way out
+    if (opened || (at && setup.empty() && !unclear)) {
+        bool hidden = false;
+        promptNear(*at, &hidden);
+        snprintf(d, sizeof(d), "%s: %s%s; tried %s; %d prompts by the player, one hidden at times %d", at->name, opened ? "started by " : "no button started it", opened ? opened : "", tried.c_str(), prompts, hidden);
+        check("B54 store watch: a button at the rack's prompt starts the store menu session", opened != nullptr, d);
+    } else {
+        if (setup.empty()) setup = std::string("unclear: after ") + unclear + " the shop was asked what it offers, but the menu key was not set";
+        stInfo(kSetup, setup.c_str());
+    }
+
+    // 5: out of the menu with B, home, and the held saves are dropped
+    if (opened || unclear || g_keyOn) {
+        int n = 0;
+        for (; n < 6 && (g_keyOn || (unclear && n < 2)); n++) keep(), pipeAsk("pad B 300"), wait(2000);
+        snprintf(d, sizeof(d), "B tapped %d times; menu key %s", n, g_keyOn ? "STILL SET" : "off");
+        stInfo("B54 store watch out", d);
+    }
+    g_wOn = false;
+    const int64_t cashNow = money();
+    snprintf(d, sizeof(d), "%lld before, %lld after", static_cast<long long>(cash), static_cast<long long>(cashNow));
+    check("B54 store watch: nothing was bought (all the player's money is the same)", cash == cashNow, d);
+    bool back = false;
+    put(home.x, home.y, home.z, homeH, false, 30000, &back);
+    ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE);
+    wait(1000);
+    const Vector3 end = pos();
+    const uint32_t bits = holdGameSaves(1);
+    if (bits != 0xFFFFFFFFu) dropHeldSaves(bits);
+    holdGameSaves(0);
+    snprintf(d, sizeof(d), "the player is %.2f m from where the part started, collision there %d; held saves dropped: %X; %d LB taps", dist(end, home.x, home.y, home.z), back, bits, lbTaps);
     stInfo("B54 store watch end", d);
-    check("B54 store watch: the part ran to the end", true, d);
 }
 
 // ---- part "rootlift": B38, lifting a whole ped with pedBoneTransformSet. Runs b38rl1 and b38rl2 found that on this game the offset on SKEL_PELVIS (0xDB88) lifts the legs (a foot read rose 0.410 m for 0.4 m) and the
