@@ -11,6 +11,7 @@
 //   3. The old one's stop puts the game back, and any hook it left is taken out.
 //   4. The new one's start runs, and the exports open on it. When it fails or faults, the old one starts again.
 //   5. The old copy is never unloaded: a thread may still be on its last instructions.
+#include "../sdk/inc/main.h"
 #include "core.h"
 #include "module.h"
 
