@@ -129,7 +129,7 @@ To keep a mod's data when you move to a new PC, copy its whole folder in `script
 | File | What it is |
 |---|---|
 | `ViceHook-installed.json` | The list of files `install.bat` put in this folder. Uninstall and update use it, so leave it there |
-| `ViceHook-mods\<mod>.json` | The same for each mod you installed with it |
+| `ViceHook-mods\<mod>.json` | The same for each mod package you installed. A plain Lua mod has none |
 
 ### Files you make to switch something
 
@@ -160,7 +160,7 @@ ViceHook doesn't put anything in the game's own folder.
 
 Since next. ViceHook copies your saves once each time it starts, and keeps the last 10 copies. It only reads your launcher's save folder. It never changes anything in there.
 
-- **What:** every save of the launcher you started, the autosave too. ViceHook knows the save folders of larp, GIMZZY's build, VODKA, VIctory, foxhound, darner and Kelvaroq.
+- **What:** every save of the launcher you started, the autosave too. ViceHook knows the save folders of larp, GIMZZY's build, VODKA, VIctory, foxhound, darner and Kelvaroq. It doesn't know Nerr, or Bogdy's VIctory when it runs as `victory-amd.exe`, `victory-nvidia.exe` or `victory-intel.exe`. For those, [name the save folder](vicehook-ini.md#saves), or you get no copies.
 - **When:** at the start, in the background. The game doesn't wait for it. A save you make later is in the next start's copy. If nothing changed since the last copy, there's no new one.
 - **Where:** `%LOCALAPPDATA%\ViceHook\save-backups`. Each save folder on your PC has its own folder in there, with a name like `1a2b3c4d`. In it is one folder per copy, named by date and time, like `20261222-183005`. The file `backup.json` in a copy says which save folder it came from.
 - **How many:** 10 for each save folder. After a new copy, ViceHook deletes the oldest ones over 10. If you rename a copy or put a file in it, ViceHook leaves that one alone for good.

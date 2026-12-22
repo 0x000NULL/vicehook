@@ -162,6 +162,8 @@ For a mod that names its GitHub page, **Mods** > the mod > **Check for a newer v
 
 Removing a Lua mod takes what it saved in its folder too. For Garage that's your cars, so copy `scripts\garage\garage.txt` first if you want to keep them.
 
+`-RemoveMod` also deletes the mod's folder in `scripts`, with everything it saved. It doesn't go to the Recycle Bin, so copy that folder first if you want to keep it.
+
 `-RemoveMod` only knows mods that have a file in `ViceHook-mods`. For a plain Lua mod, like Garage, it says `not installed here`. Use the menu for those, or delete the folder.
 
 A package's ID is the name of its file in `ViceHook-mods`, in the mods folder. `radio-wheel.json` is `radio-wheel`.

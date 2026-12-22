@@ -60,7 +60,8 @@ The rest of the zip is the docs, the SDK and the installers.
 |---|---|
 | VIctory and its forks | `%LOCALAPPDATA%\victory\mods`, or `%VICTORY_HOME%\mods` when that is set |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
-| larp, GIMZZY's and Nerr's | `mods` beside `larp.exe`'s folder, then beside `larp.exe`, then `%LOCALAPPDATA%\larp\mods`. larp runs the first `ViceHook.dll` it finds in that order |
+| larp and Nerr's | `mods` beside `larp.exe`'s folder, then beside `larp.exe`, then `%LOCALAPPDATA%\larp\mods`. larp runs the first `ViceHook.dll` it finds in that order |
+| GIMZZY's | `mods` beside `larp.exe`. It loads no mods, so it needs the ViceHook loader beside `larp.exe` |
 | VODKA | `%LARP_MODS_DIR%`, `%LOCALAPPDATA%\VODKA\mods`, the launcher's extra mods folder, or `mods` beside `vodka.exe` |
 | Kelvaroq | any folder the player picks, through ViceHook's adapter (below) |
 
@@ -83,4 +84,5 @@ main zip or the bundle. Put it in the folder that holds `ViceHook.dll`. The play
 - All the files come from the same release. Don't mix them.
 
 On Linux the same files go into the mods folders inside the Wine or Proton prefix. `install.sh` in the zip finds
-them.
+them. It copies only `ViceHook.dll`, `ViceMenu.asi`, `ViceLua.asi` and `ViceLuau.asi`. Copy `ViceModSdk.asi` and
+`ViceJS.asi` yourself.

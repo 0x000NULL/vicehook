@@ -32,7 +32,7 @@ This is VIctory, VIctory-NVIDIA, foxhound and the other builds made from it that
 2. Run `install.bat`. It uses `%LOCALAPPDATA%\victory\mods`, and makes the folder if it isn't there.
 3. Start the game like normal.
 
-If you've set `VICTORY_HOME`, the installer uses the `mods` folder in there instead.
+If you've set `VICTORY_HOME`, the installer uses the `mods` folder in there instead. foxhound doesn't use `VICTORY_HOME`. For foxhound, add `-ModsFolder "%LOCALAPPDATA%\victory\mods"`.
 
 VIctory uses **F1 to F3** and **F7 to F9** itself, so don't give those to a mod.
 
@@ -89,6 +89,8 @@ Nerr is a build of larp, and it uses the same folders. It doesn't load mods unti
 1. Run `install.bat`.
 2. In Nerr, open the Mods page and turn on **Load local DLL and ASI mods**. Ticking an ASI or DLL mod there turns it on too.
 3. Start the game.
+
+Since next, ViceHook copies your saves, but not under Nerr unless you [name the save folder](vicehook-ini.md#saves).
 
 **Tested:** no full run yet with a recent ViceHook.
 

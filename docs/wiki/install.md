@@ -69,6 +69,8 @@ install.bat -Toggle Kerosene.asi
 
 **To no menu:** turn off the one you have, with `install.bat -Toggle ViceMenu.asi` or `install.bat -Toggle Kerosene.asi`. The same line turns it back on. `-Menu None` doesn't take off a menu that's already there.
 
+The next install or update asks for a menu again, because a menu that's turned off counts as none. Type `n`, because Enter installs Kerosene. With `-NoPrompt`, add `-Menu None`.
+
 ## Where the files go
 
 Every launcher has a **mods folder**, and that's where ViceHook goes. The installer finds it for you:
@@ -84,7 +86,9 @@ You can paste a path like `%LOCALAPPDATA%\victory\mods` into the File Explorer a
 
 Since next, the installer also finds [more launchers](launchers.md#more-launchers-that-load-mods), and the ones AmericasLauncher and VILauncher put on your PC. If it finds one that loads no mods, it tells you what to do.
 
-If the installer says `Nothing installed: the runners found load no mods, or need the step above first`, do what the lines above it say. If it says `No layer found` or `Skipped`, tell it the folder yourself:
+Since next, the installer can also say `Nothing installed: the runners found load no mods, or need the step above first`. Then do what the lines above it say.
+
+If the installer says `No layer found` or `Skipped`, tell it the folder yourself:
 
 ```bat
 install.bat -ModsFolder "D:\Games\larp\mods"
@@ -124,9 +128,15 @@ install.bat -Uninstall
 
 It removes the files it put there, `ViceHook.dll` too. Other `.asi` mods that need ViceHook stop working. It keeps your settings, the `scripts` folder with your Lua mods, and any file that changed since the install.
 
+- **Every folder:** it does this in every mods folder it finds. To take ViceHook out of one launcher only, delete its files there by hand.
+- **Mods stay:** mods that change game files stay on, so [remove those first](add-mods.md#remove-a-mod).
+- **The loader for GIMZZY's build stays:** `install.bat -RemoveLoader <folder>` takes it off.
+- **A file you turned off:** turn it back on and run `install.bat` once before you uninstall. Otherwise it can say `kept: it changed` and leave `ViceHook.dll` there. If that happened, delete the files by hand, see below.
+- **A menu you turned off:** it stays. Delete its `.asi.off` file by hand.
+
 To do it by hand, delete `ViceHook.dll`, `ViceMenu.asi`, `ViceLua.asi`, `ViceLuau.asi`, `ViceModSdk.asi` and `ViceJS.asi` from the mods folder. If you have other `.asi` mods that need ViceHook, leave `ViceHook.dll` there.
 
-To turn ViceHook off for a while, use `install.bat -Toggle ViceHook.dll`. Run it again to turn it back on.
+To turn ViceHook off for a while, use `install.bat -Toggle ViceHook.dll`. Run it again to turn it back on. It switches the file in every mods folder it finds. If it's off in one and on in another, they swap.
 
 ## If another mod put its own ViceHook.dll there
 
