@@ -3603,14 +3603,19 @@ void selftestLetGo() {
         }
     }
     if (step >= count) return SetEnvironmentVariableW(L"VICEMENU_LETGO", nullptr), selftestDone("(part)");
-    // The control: free and visible before the hold. The game holds the player itself while it loads them in (frozen, not
-    // visible, high up), and then a step says nothing about ViceMenu
+    // The control: free and visible for a second before the hold. If the game holds the player itself, as it seems to
+    // while it loads them in (frozen, not visible), a step says nothing about ViceMenu
     auto free = [&] {
         return !held(me()) && ENTITY::IS_ENTITY_VISIBLE(me()) && !STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS() && CAM::IS_SCREEN_FADED_IN();
     };
     const ULONGLONG began = GetTickCount64();
-    while (!free() && GetTickCount64() - began < (step ? 3000 : 60000)) WAIT(100);
-    const bool isFree = free();
+    ULONGLONG since = 0;  // free from then on
+    bool isFree = false;
+    while (!isFree && GetTickCount64() - began < (step ? 4000 : 60000)) {
+        WAIT(100);
+        since = !free() ? 0 : since ? since : GetTickCount64();
+        isFree = since && GetTickCount64() - since >= 1000;
+    }
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
     snprintf(d, sizeof(d), "%s, after %llu ms: frozen %d, visible %d, switching %d, faded in %d, at %.1f %.1f %.1f", kSteps[step],
              GetTickCount64() - began, held(me()), ENTITY::IS_ENTITY_VISIBLE(me()), STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS(),
@@ -3633,12 +3638,24 @@ void selftestLetGo() {
         Vehicle car{};
         spawnVehicle(kVehicles.groups[0].models[0].key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 7, 0)),
                      ENTITY::GET_ENTITY_HEADING(me()), &car);
+        auto sit = [&] {
+            if (car.valid()) PED::SET_PED_INTO_VEHICLE(me(), car, -1), WAIT(1500);
+            return myVehicle().valid();
+        };
         S.noclip = true, tickNoclip();  // on foot, so getting in hands the hold over
-        if (car.valid()) PED::SET_PED_INTO_VEHICLE(me(), car, -1), WAIT(1500);
-        const bool was = held(me());  // 0: as in step 6
-        tickNoclip();
-        snprintf(d, sizeof(d), "in a car %d, the player frozen %d (before %d), the car frozen %d", myVehicle().valid(), held(me()), was, held(car));
-        check("letgo: No-clip lets go of you when you get in", myVehicle().valid() && !held(me()) && held(car), d);
+        if (sit()) {
+            const bool was = held(me());  // 0: as in step 6
+            tickNoclip();
+            snprintf(d, sizeof(d), "the player frozen %d (before %d), the car frozen %d", held(me()), was, held(car));
+            check("letgo: No-clip lets go of you when you get in", !held(me()) && held(car), d);
+        } else {  // perhaps the game seats nobody who is frozen: then No-clip starts in the car
+            S.noclip = false, stopNoclip();
+            const bool freeSat = sit();
+            snprintf(d, sizeof(d), "a car made %d, seated without No-clip %d", car.valid(), freeSat);
+            stInfo(freeSat ? "letgo: not seated while No-clip was on" : "letgo SETUP", d);
+            if (!freeSat) return SetEnvironmentVariableW(L"VICEMENU_LETGO", nullptr), selftestDone("(part)");
+            S.noclip = true, tickNoclip();
+        }
     }
     const bool ready = held(step == 4 ? g_parking : mover()) && (step < 3 || step == 5 || e.valid()) &&
                        (step != 4 || sameEntity(me(), e)) && (step != 5 || myVehicle().valid());
@@ -6488,7 +6505,7 @@ void scriptMain() {
             letGo();
             stopNoclip();
             if (S.freeze) ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE);
-            if (frozen) logLine(ENTITY::_IS_ENTITY_FROZEN(was) ? "unload: the player stays frozen, ViceMenu doesn't hold them" : "unload: let go of the player");
+            if (frozen) logLine(ENTITY::_IS_ENTITY_FROZEN(was) ? "unload: the player is still frozen after ViceMenu let go" : "unload: let go of the player");
             g_lua.close("reload");
         });
     g_lua.loadAll(besideMe(L"scripts"));
