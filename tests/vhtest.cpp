@@ -10057,9 +10057,8 @@ struct W30Garage {
     uint32_t place, item, points;
     float x, y, z;  // its first point
 };
-// FILL IN when the test mod's garage has its own spot: its number of points, then its first point's x, y and z, in place
-// of the four zeros. Until then the part says SETUP and reads nothing.
-const W30Garage kW30New = {"the new garage", 0xECF35AC1u, 0x6625B032u, 0, 0.f, 0.f, 0.f};
+// The last four numbers have to match the test mod's files: its number of points, then its first point's x, y and z.
+const W30Garage kW30New = {"the new garage", 0xECF35AC1u, 0x6625B032u, 5, -207.9f, 3175.3f, 2.971f};
 const W30Garage kW30McClane = {"McClane Garage", 0x0C91DAF5u, 0x54B80379u, 5, -2356.6f, -3427.6f, 8.6f};
 const W30Garage kW30Far = {"Thompson Court", 0x05ED16A9u, 0x72254FB4u, 7, 1651.8f, 444.2f, 2.9f};
 const uint32_t kW30Nobody = 0x12345679u;  // no place and no item has this id
