@@ -449,6 +449,21 @@ static void loadReportTest(const std::wstring& good) {
     put(good, L"fixdep.dll");
     load();
     refused("noexport.asi", "needs fixDep from fixdep.dll", "Get the fixdep.dll that comes with the mod");
+    // B66's crash guard sets a plugin aside: the next load lists it as Skipped with what it did.
+    put(good, L"aside.asi");
+    modGuardStart(at, g_shadowRoot, nullptr, g_modNameW);
+    load();
+    for (Plugin& p : g_plugins) {
+        char name[128] = "";
+        getPluginInfo(static_cast<int>(p.entry), name, sizeof(name), nullptr);
+        if (!strcmp(name, "aside.asi")) modGuardCrash(reinterpret_cast<const void*>(GetProcAddress(p.module, "crashNow")));
+    }
+    load();
+    expect(report.find("  Skipped  aside.asi: it is set aside: it crashed the game at aside.asi+0x") != std::string::npos &&
+               report.find("Turn it back on on the Mods page.") != std::string::npos,
+           "load report: a plugin the crash guard set aside is Skipped");
+    modGuardStart(L"", L"", nullptr, nullptr);
+    files.push_back(at + L"\\ViceHook-setaside.txt");
     g_dir = dir;
     reloadPlugins();
     for (auto& f : files) DeleteFileW(f.c_str());

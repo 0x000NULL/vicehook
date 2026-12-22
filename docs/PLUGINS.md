@@ -474,8 +474,8 @@ checks the same and lists the plugin as a problem.
 ## The load report
 
 Since next, ViceHook.log lists every plugin after each load, and every Lua mod after them. Each one is Loaded, Refused or
-Skipped. Skipped means it was left out on purpose: it is switched off, or safe mode is on. A refused one has its reason and
-what to do about it:
+Skipped. Skipped means it was left out on purpose: it is switched off, set aside after a crash, or safe mode is on. A
+refused one has its reason and what to do about it:
 
 ```
 load report, plugins: 1 loaded, 2 refused, 1 skipped

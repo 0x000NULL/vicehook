@@ -1558,6 +1558,7 @@ size_t loadPlugins() {
             tellSetAside(name, why, aside);
             if (aside == ModAside::aside) {
                 list.push_back({fd.cFileName, VH_PLUGIN_SET_ASIDE, -1, -1, why});
+                loadreport::skipped(fd.cFileName, "is set aside: " + why + ". Turn it back on on the Mods page.");
                 continue;
             }
         }
