@@ -601,6 +601,18 @@ int main() {
               "props: bad lines skipped and counted, CRLF and no last newline read");
         check(setFileName(" My set_1 ") == "My set_1.txt" && setFileName("a/b\\c:d*?") == "abcd.txt" && setFileName("  ") == "",
               "props: set file names");
+
+        // Push and Fly go this way. The game gives radians: read as degrees, every camera pointed almost north.
+        const float deg = 3.14159265f / 180.f;
+        auto points = [](Dir a, float x, float y, float z) {
+            return std::fabs(a.x - x) < 0.001f && std::fabs(a.y - y) < 0.001f && std::fabs(a.z - z) < 0.001f;
+        };
+        check(points(cameraDirection(0.f, 0.f), 0.f, 1.f, 0.f), "camera direction: yaw 0 is north");
+        check(points(cameraDirection(0.f, 90.f * deg), -1.f, 0.f, 0.f), "camera direction: yaw 90 degrees is west");
+        check(points(cameraDirection(0.f, -90.f * deg), 1.f, 0.f, 0.f), "camera direction: yaw -90 degrees is east");
+        check(points(cameraDirection(0.f, 180.f * deg), 0.f, -1.f, 0.f), "camera direction: yaw 180 degrees is south");
+        check(points(cameraDirection(30.f * deg, 0.f), 0.f, 0.8660f, 0.5f), "camera direction: pitch 30 degrees points up");
+        check(points(cameraDirection(-30.f * deg, 90.f * deg), -0.8660f, 0.f, -0.5f), "camera direction: pitch -30 degrees points down");
     }
 
     // ViceMenu.ini held by another program at start is not a first start: no save until it was read once.

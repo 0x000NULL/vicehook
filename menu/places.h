@@ -40,6 +40,13 @@ inline char nameChar(int vk, bool shift) {
 
 inline bool finite3(float x, float y, float z) { return std::isfinite(x) && std::isfinite(y) && std::isfinite(z); }
 
+// The way a camera points, from its pitch and yaw as GET_GAMEPLAY_CAM_ROT(2) gives them: radians, not degrees. Yaw 0 is
+// north (+y) and turns left (counter-clockwise), pitch up is positive. The length is 1.
+struct Dir { float x, y, z; };
+inline Dir cameraDirection(float pitch, float yaw) {
+    return {-std::sin(yaw) * std::cos(pitch), std::cos(yaw) * std::cos(pitch), std::sin(pitch)};
+}
+
 // ---------------------------------------------------------------------------
 // Saved positions: [teleports] rows "N=x y z heading name" in order (heading in radians, as the game gives it) (the key is only a row number). No limit but the
 // ini's 1 MB. A 0.7 ini has [positions] p1..p3 = "x y z" instead: read as "Position 1".."Position 3".

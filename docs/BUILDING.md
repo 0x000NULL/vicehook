@@ -191,6 +191,8 @@ A word in the file runs only part of it:
   first half (the sky pictures and every weather type), `weather2` the second (presets, thermal, night vision)
 - `gamepic`: only the game's own previews: a vehicle, a weapon icon, a rim and an animal, each from the game's UI texture
   store and drawn for 2 s, and a key the store doesn't have
+- `camangles`: only gun mode Push and Fly, against the way the camera looks. A `camangles SETUP` line means the step
+  after it was not tested
 
 It waits 15 s after reaching the world. After a reload in a live game it waits 1 s, except `garage`, `guard` and
 `edge`, which keep 15 s; `settle N` in the file sets it, and the "checking in N s" line says which.
