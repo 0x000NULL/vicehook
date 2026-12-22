@@ -43,8 +43,9 @@
 # -Menu a folder that has ViceMenu.asi keeps ViceMenu (Lua mods' pages show only there), and one with Kerosene.asi gets
 # the latest Kerosene. Kerosene is the latest full release on GitHub: its zip is checked against the release's
 # SHA256SUMS file, and only Kerosene.asi and the Kerosene folder are copied (never its ViceHook.dll or xinput1_4.dll).
-# Kerosene put in a folder that has ViceMenu.asi turns that off (ViceMenu.asi.off; -Menu ViceMenu turns it back on).
-# When Kerosene can't be downloaded or checked, ViceMenu is installed instead.
+# One menu stays on: Kerosene turns ViceMenu off (ViceMenu.asi.off), ViceMenu turns Kerosene off (Kerosene.asi.off), and
+# -Menu or an answer to the question turns the one you pick back on. With -NoPrompt a Kerosene you turned off stays off.
+# When Kerosene can't be downloaded or checked, the Kerosene here stays; with none, ViceMenu is installed instead.
 #
 # Lua mods: install.bat -Mod <mod.zip>[,<other.zip>] puts each mod (a zip made by a mod's tools\package.ps1:
 # every file under scripts/<id>/) into scripts\<id>\ of every mods folder, and nothing else. Files the mod saved
@@ -1332,7 +1333,7 @@ function Get-Kerosene {
         }
     } catch { $why = "it could not be downloaded from $KeroseneUrl ($($_.Exception.Message))" }
     if ($why) {
-        Write-Host "Kerosene was not installed: $why. ViceMenu is installed instead."
+        $script:noKerosene = $why  # the caller says it, with what the folder gets instead
         $script:kerosene = $false
         return $null
     }
@@ -1341,11 +1342,11 @@ function Get-Kerosene {
     $script:kerosene
 }
 # Kerosene's files into the mods folder DIR. Returns the ones placed (file, sha256) for ViceHook-installed.json, or
-# $null when one was not.
-function Install-Kerosene([string]$dir, $k) {
+# $null when one was not. A Kerosene that is turned off stays as it is, but not with $on (a dry run that would turn it on).
+function Install-Kerosene([string]$dir, $k, [bool]$on) {
     $would = if ($DryRun) { 'would be ' } else { '' }
     $to = Join-Path $dir 'Kerosene.asi'
-    if ([IO.File]::Exists("$to.disabled") -or [IO.File]::Exists("$to.off")) { Write-Host ($row -f 'Kerosene.asi', "kept off (turned off here), Kerosene not updated"); return , @() }
+    if (-not $on -and -not [IO.File]::Exists($to) -and ([IO.File]::Exists("$to.disabled") -or [IO.File]::Exists("$to.off"))) { Write-Host ($row -f 'Kerosene.asi', "kept off (turned off here), Kerosene not updated"); return , @() }
     $placed = @(); $count = 0
     try {
         foreach ($n in $k.Files.Keys) {
@@ -1681,6 +1682,25 @@ function Toggle-Here([string]$dir, [string[]]$names) {
     $ok
 }
 
+# Turns off the menu NAME of the mods folder DIR, since the other one is on there. One turned off before (NAME.off) makes
+# way for it, after a copy in $bak. Returns $false when it could not.
+function Stop-Menu([string]$dir, [string]$name, [string]$bak) {
+    $to = Join-Path $dir $name
+    if (-not [IO.File]::Exists($to)) { return $true }
+    if (-not $DryRun) {
+        try {
+            if ([IO.File]::Exists("$to.off")) {
+                $null = Backup-File $bak "$name.off" ([IO.File]::ReadAllBytes("$to.off"))
+                Remove-Item -LiteralPath "$to.off" -Force
+            }
+            [IO.File]::Move($to, "$to.off")
+        } catch { Write-Host ($row -f $name, 'NOT turned off, so two menus are on (in use? close the game and run this again)'); return $false }
+        $script:did = $true
+    }
+    Write-Host ($row -f $name, "$(if ($DryRun) { 'would be ' })turned off ($name.off)")
+    $true
+}
+
 # What is wrong in the mods folder DIR, one line each; returns how many problems.
 function Doctor-Here([string]$dir) {
     $problems = 0
@@ -1759,10 +1779,12 @@ function Doctor-Here([string]$dir) {
     $script:doctorProblems
 }
 
-# The menu of a folder that has none yet: asked once, Kerosene by default
+# The menu of a folder that has none on: asked once, Kerosene by default. An answer ($answer) picks as -Menu does.
 $default = if ($Menu) { $Menu } else { 'Kerosene' }
+$answer = ''
 if (-not $Menu -and $files -and $ask -and @($targets.Keys | Where-Object { -not ([IO.File]::Exists("$_\ViceMenu.asi") -or [IO.File]::Exists("$_\Kerosene.asi")) })) {
-    $default = switch -Regex (Read-Host 'Menu: Kerosene (default) / ViceMenu / none') { '^\s*v' { 'ViceMenu' } '^\s*n' { 'None' } default { 'Kerosene' } }
+    $answer = switch -Regex (Read-Host 'Menu: Kerosene (default) / ViceMenu / none') { '^\s*v' { 'ViceMenu' } '^\s*n' { 'None' } default { 'Kerosene' } }
+    $default = $answer
 }
 
 $changed = @()
@@ -1812,16 +1834,25 @@ foreach ($dir in @($targets.Keys)) {
         if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi')) -and -not (Test-Path -LiteralPath (Join-Path $dir 'ViceLua.asi'))) { Write-Host "  No ViceMenu.asi or ViceLua.asi here: double-click install.bat to install ViceHook too, or the mod won't run" }
     }
 
-    # This folder's menu (-Menu; else the one it has, ViceMenu first, so an update keeps Lua mods running; else the
-    # default) and the files of bin\ it gets
-    $menuHere = if ($Menu) { $Menu } elseif ([IO.File]::Exists("$dir\ViceMenu.asi")) { 'ViceMenu' } elseif ([IO.File]::Exists("$dir\Kerosene.asi")) { 'Kerosene' } else { $default }
-    $k = if ($files -and $menuHere -eq 'Kerosene') { Get-Kerosene }
-    if ($menuHere -eq 'Kerosene' -and -not $k) { $menuHere = 'ViceMenu' }
-    # shortcut: a dry run doesn't rename, so it still says ViceMenu.asi is turned off; fine for a preview
-    if ($files -and $Menu -eq 'ViceMenu' -and -not [IO.File]::Exists("$dir\ViceMenu.asi") -and [IO.File]::Exists("$dir\ViceMenu.asi.off")) {
-        if (-not (Toggle-Here $dir 'ViceMenu.asi')) { $failed++ }
+    # This folder's menu (-Menu; else the one it has on, ViceMenu first, so an update keeps Lua mods running; else the
+    # default) and the files of bin\ it gets. $picked: the player chose it, so one that is turned off gets turned on.
+    $vOn = [IO.File]::Exists("$dir\ViceMenu.asi")
+    $kOn = [IO.File]::Exists("$dir\Kerosene.asi")
+    $vOff = -not $vOn -and ([IO.File]::Exists("$dir\ViceMenu.asi.off") -or [IO.File]::Exists("$dir\ViceMenu.asi.disabled"))
+    $kOff = -not $kOn -and ([IO.File]::Exists("$dir\Kerosene.asi.off") -or [IO.File]::Exists("$dir\Kerosene.asi.disabled"))
+    $picked = [bool]($Menu -or (-not $vOn -and -not $kOn -and $answer))
+    $menuHere = if ($Menu) { $Menu } elseif ($vOn) { 'ViceMenu' } elseif ($kOn) { 'Kerosene' } else { $default }
+    $k = $null
+    $leftOff = $files -and $menuHere -eq 'Kerosene' -and $kOff -and -not $picked  # nobody was asked: no menu then
+    if ($leftOff) { $menuHere = 'None' }
+    if ($files -and $menuHere -eq 'Kerosene' -and -not ($k = Get-Kerosene)) {
+        if ($kOn) { Write-Host "Kerosene was not updated: $noKerosene. The one here stays." }
+        elseif ($vOn) { Write-Host "Kerosene was not installed: $noKerosene. ViceMenu stays on."; $menuHere = 'ViceMenu' }
+        elseif ($kOff) { Write-Host "Kerosene was not updated: $noKerosene. The one here is used." }
+        else { Write-Host "Kerosene was not installed: $noKerosene. ViceMenu is installed instead."; $menuHere = 'ViceMenu' }
     }
-    $here = @($files | Where-Object { $menuHere -eq 'ViceMenu' -or $_.Name -ne 'ViceMenu.asi' })
+    # A ViceMenu.asi that stays on goes with the ViceHook.dll beside it, so it is updated with -Menu None too
+    $here = @($files | Where-Object { $_.Name -ne 'ViceMenu.asi' -or $menuHere -eq 'ViceMenu' -or ($menuHere -eq 'None' -and $vOn) })
 
     # What the ViceHook.dll here is, when it is neither this one nor an official build: $kind names it, $guess says
     # whose it probably is, and $hold, when set, keeps the folder as it is (its $held files count as not installed)
@@ -1867,7 +1898,22 @@ foreach ($dir in @($targets.Keys)) {
             }
         }
     }
-    if ($hold -and -not $Replace) { Write-Host "  $hold"; $failed += $held; if ($held) { $kept += $dir }; continue }
+    if ($hold -and -not $Replace) {
+        Write-Host "  $hold"
+        if ($picked -and (($menuHere -eq 'ViceMenu' -and ($kOn -or -not $vOn)) -or ($menuHere -eq 'Kerosene' -and ($vOn -or -not $kOn)))) {
+            Write-Host '  The menu here was not changed either. install.bat -Toggle ViceMenu.asi or -Toggle Kerosene.asi turns one on or off.'
+        }
+        $failed += $held; if ($held) { $kept += $dir }; continue
+    }
+    if ($leftOff) {
+        Write-Host ($row -f 'Kerosene.asi', 'kept off (turned off here), Kerosene not updated')
+        Write-Host '  No menu is on here. install.bat -Menu Kerosene turns Kerosene back on, and -Menu ViceMenu puts ViceMenu on.'
+    }
+    $vUp = $false  # ViceMenu.asi was off and is turned on now (or would be)
+    if ($files -and $menuHere -eq 'ViceMenu' -and $vOff) {
+        if (Toggle-Here $dir 'ViceMenu.asi') { $vUp = $true; if (-not $DryRun) { $did = $true } } else { $failed++ }
+        $have['ViceMenu.asi'] = Read-Bytes (@(Get-OnOrOff "$dir\ViceMenu.asi")[0])
+    }
 
     # Backups go to ViceHook-backup beside the mods folder (in $LocalAppData for one at a drive root), never inside it:
     # the layers load every .dll there
@@ -1887,7 +1933,7 @@ foreach ($dir in @($targets.Keys)) {
         if ($noHook) { Write-Host ($row -f $f.Name, 'NOT copied: it needs the new ViceHook.dll, which was not copied'); $failed++; continue }
         if (-not [IO.File]::Exists($to)) {
             # VODKA's launcher turns a mod off by renaming it: adding the file again would turn it back on
-            if ([IO.File]::Exists("$to.disabled") -or [IO.File]::Exists("$to.off")) {
+            if (([IO.File]::Exists("$to.disabled") -or [IO.File]::Exists("$to.off")) -and -not ($vUp -and $f.Name -eq 'ViceMenu.asi')) {
                 Write-Host ($row -f $f.Name, "is turned off here (in VODKA's launcher), not installed"); $failed++; $noHook = $isHook; continue
             }
             $state = 'added'
@@ -1931,15 +1977,22 @@ foreach ($dir in @($targets.Keys)) {
             } catch { Write-Host ($row -f (Split-Path $p[0] -Leaf), 'NOT put back: it is the new one now') }
         }
     }
-    # Kerosene, once ViceHook.dll is in place; then ViceMenu.asi, if here, is turned off: two menus would both open
+    # One menu on: two would both open. Kerosene, once ViceHook.dll is in place, then ViceMenu.asi off, but only when
+    # Kerosene.asi is really there; or Kerosene off, once ViceMenu.asi is.
     $kfiles = @()
-    if ($k -and -not $broke -and -not $noHook) {
-        $kfiles = Install-Kerosene $dir $k
-        if ($null -eq $kfiles) { $failed++; $broke = $true }
-        else {
-            if ($kfiles -and -not $DryRun) { $did = $true }
-            if ([IO.File]::Exists("$dir\ViceMenu.asi") -and -not (Toggle-Here $dir 'ViceMenu.asi')) { $failed++ }
+    if ($files -and $menuHere -eq 'Kerosene' -and -not $broke -and -not $noHook) {
+        $kUp = $kOff -and (Toggle-Here $dir 'Kerosene.asi')
+        if ($kUp -and -not $DryRun) { $did = $true }
+        if ($kOff -and -not $kUp) { $failed++ }
+        elseif ($k) {
+            $kfiles = Install-Kerosene $dir $k $kUp
+            if ($null -eq $kfiles) { $failed++; $broke = $true }
+            elseif ($kfiles -and -not $DryRun) { $did = $true }
         }
+        if (-not $broke -and ($DryRun -or [IO.File]::Exists("$dir\Kerosene.asi")) -and -not (Stop-Menu $dir 'ViceMenu.asi' $bak)) { $failed++ }
+    }
+    if ($files -and $menuHere -eq 'ViceMenu' -and ([IO.File]::Exists("$dir\ViceMenu.asi") -or ($DryRun -and -not $broke -and -not $noHook))) {
+        if (-not (Stop-Menu $dir 'Kerosene.asi' $bak)) { $failed++ }
     }
     # What is here now, for -Uninstall: each file of bin\ (and Kerosene's) that is this release's, and what the list had
     # before for one that isn't (turned off, in use, the other menu's), while that file is here. A name can be listed twice:

@@ -105,13 +105,10 @@ The installer asks which menu you want, and Enter picks Kerosene. So look for th
 `plugin Kerosene.asi loaded` or `plugin ViceMenu.asi loaded`. If neither is there, run `install.bat -Menu Kerosene` or
 `install.bat -Menu ViceMenu`.
 
-Keep only one menu on. `-Menu Kerosene` turns ViceMenu off. `-Menu ViceMenu` leaves Kerosene as it is, so if
-`Kerosene.asi` is in the mods folder too, run `install.bat -Toggle Kerosene.asi` once.
+Keep only one menu on. `-Menu Kerosene` turns Kerosene on and ViceMenu off. `-Menu ViceMenu` does the opposite. The one
+that is off stays in the mods folder as `Kerosene.asi.off` or `ViceMenu.asi.off`.
 
-To get Kerosene back after that, run `install.bat -Toggle Kerosene.asi` again, then `install.bat -Menu Kerosene`. The
-second command alone leaves Kerosene off and turns ViceMenu off too, so you would have no menu.
-
-`-Toggle` works on every mods folder it finds. A folder where Kerosene was already off gets it turned on.
+If you turned Kerosene off yourself, an install with `-NoPrompt` leaves it off. It then says that no menu is on.
 
 Some steps on this page use ViceMenu's own pages, like Mods, Time per frame and About. You need ViceMenu for those.
 

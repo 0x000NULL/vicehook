@@ -35,18 +35,24 @@ have it yet, a new install goes to the first folder larp loads. For VODKA it goe
 ### The menu
 
 Since 0.15.0 the installer asks which menu you want: `Menu: Kerosene (default) / ViceMenu / none`. Enter picks
-Kerosene. `-NoPrompt` picks it too, without asking. `install.bat -Menu Kerosene`, `-Menu ViceMenu` or `-Menu None`
-picks for every folder.
+Kerosene, also one you had turned off. `-NoPrompt` picks it too, without asking, but leaves a Kerosene you turned off
+as it is. If ViceMenu isn't on then either, it says that no menu is on. `install.bat -Menu Kerosene`, `-Menu ViceMenu`
+or `-Menu None` picks for every folder.
 
 - Kerosene is [ACDevkit's menu](https://github.com/ACDevkit/Kerosene). The installer takes its latest full release
   from GitHub and checks the zip against the release's `SHA256SUMS` file. Only `Kerosene.asi` and the `Kerosene`
   folder go into the mods folder. Kerosene's own `ViceHook.dll` and `xinput1_4.dll` never do.
-- If Kerosene can't be downloaded or the check fails, the installer says so and installs ViceMenu instead.
+- If Kerosene can't be downloaded or the check fails, the installer says so and keeps the menu you have. With no menu
+  in the folder, it installs ViceMenu instead.
 - Lua mods run with Kerosene too, through `ViceLua.asi`, but their pages only show in ViceMenu.
 - A folder that already has `ViceMenu.asi` keeps ViceMenu on a plain update, so you don't lose your Lua mods.
   A folder with `Kerosene.asi` gets the latest Kerosene.
 - `-Menu Kerosene` in a folder with ViceMenu turns ViceMenu off. It becomes `ViceMenu.asi.off`. `ViceMenu.ini` and
-  your Lua mods stay. `-Menu ViceMenu` turns it back on.
+  your Lua mods stay. `-Menu ViceMenu` turns it back on, and turns Kerosene off (`Kerosene.asi.off`).
+- Only one menu stays on. If both are on, a plain update keeps ViceMenu and turns Kerosene off. `-Menu None` leaves
+  the menus you have as they are.
+- On Linux and Mac, `install.sh` has no `-Menu`. It leaves ViceMenu out of a folder that has Kerosene, and turns
+  ViceMenu off where both are on.
 - `-Uninstall` removes the Kerosene files the installer put there. Files Kerosene saved there stay.
 
 ### Add a mod

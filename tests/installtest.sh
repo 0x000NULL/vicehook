@@ -56,6 +56,27 @@ run
 check 'a different ViceHook.dll is backed up, then replaced' '[ "$(cat "$lutris/ViceHook.dll")" = "stand-in ViceHook.dll 1" ] && ls "$(dirname "$lutris")/ViceHook-backup"/ViceHook.dll.* >/dev/null 2>&1'
 check 'a file turned off stays off' '[ ! -e "$heroic/mods/ViceMenu.asi" ] && echo "$out" | grep -q "turned off here"'
 check 'ViceMenu.ini is kept' 'grep -q god=1 "$lutris/ViceMenu.ini" && echo "$out" | grep -q "kept (your settings)"'
+
+# One menu on: ViceMenu.asi stays out of a folder with Kerosene.asi
+km="$umu/mods"
+menus() { [ "$(cd "$km" && ls | grep -E '^(Kerosene|ViceMenu)\.asi' | tr '\n' ' ')" = "$1" ]; }
+rm "$km/ViceMenu.asi"; printf 'kerosene' > "$km/Kerosene.asi"
+run
+check 'Kerosene on: ViceMenu left out, the rest updated' '[ $code -eq 0 ] && menus "Kerosene.asi " && [ -f "$km/ViceLua.asi" ] && echo "$out" | grep -q "not installed: Kerosene is the menu here$"'
+printf 'on' > "$km/ViceMenu.asi"
+run --dry-run
+check 'both on, a dry run: says it, changes nothing' 'menus "Kerosene.asi ViceMenu.asi " && echo "$out" | grep -q "would be turned off"'
+run
+check 'both on: ViceMenu turned off' '[ $code -eq 0 ] && menus "Kerosene.asi ViceMenu.asi.off " && [ "$(cat "$km/ViceMenu.asi.off")" = on ]'
+printf 'on again' > "$km/ViceMenu.asi"
+run
+check 'both on and an older ViceMenu.asi.off: that one is backed up' 'menus "Kerosene.asi ViceMenu.asi.off " && [ "$(cat "$km/ViceMenu.asi.off")" = "on again" ] && [ "$(cat "$umu/ViceHook-backup"/ViceMenu.asi.off.*)" = on ]'
+rm "$km/ViceMenu.asi.off"; mv "$km/Kerosene.asi" "$km/Kerosene.asi.off"
+run
+check 'Kerosene turned off: stays off, and it says no menu is on' '[ $code -eq 0 ] && menus "Kerosene.asi.off " && echo "$out" | grep -q "No menu is on here"'
+rm "$km/Kerosene.asi.off"
+run
+check 'no Kerosene: ViceMenu is installed' 'menus "ViceMenu.asi "'
 out=$(env -u XDG_DATA_HOME sh "$repo/installer/install.sh" --bin "$bin" --home "$t/nobody" 2>&1); code=$?
 check 'no mods folder anywhere: says how to add one, exit 1' '[ $code -eq 1 ] && echo "$out" | grep -q "No mods folder found"'
 out=$(env -u XDG_DATA_HOME WINEPREFIX="$other" sh "$repo/installer/install.sh" --bin "$bin" --home "$t/nobody" 2>&1); code=$?

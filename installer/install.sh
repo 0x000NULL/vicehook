@@ -7,6 +7,8 @@
 # It copies bin/ViceHook.dll, bin/ViceMenu.asi, bin/ViceLua.asi and bin/ViceLuau.asi into each mods folder. Nothing else there is touched: ViceMenu.ini
 # (your settings), scripts/ and other mods stay. A file there that isn't one of these two releases' is copied to
 # ViceHook-backup beside the mods folder first.
+# One menu stays on: ViceMenu.asi is left out of a folder that has Kerosene.asi, and turned off (ViceMenu.asi.off)
+# where both are on.
 #
 # Where it looks, in each prefix (drive_c/users/<user>/):
 #   VIctory  AppData/Local/victory/mods (once the game ran under VIctory), or $VICTORY_HOME/mods
@@ -258,6 +260,23 @@ while IFS="$tab" read -r layer dir; do
     for f in ViceHook.dll ViceMenu.asi ViceLua.asi ViceLuau.asi; do
         to="$dir/$f"
         want=$(sha "$bin/$f")
+        if [ "$f" = ViceMenu.asi ] && [ -f "$dir/Kerosene.asi" ] && [ -f "$to" ]; then
+            bak="$(dirname "$dir")/ViceHook-backup"
+            if [ $dry -eq 1 ]; then state="would be turned off"
+            elif { [ ! -e "$to.off" ] || { mkdir -p "$bak" && cp "$to.off" "$bak/$f.off.$(date +%Y%m%d-%H%M%S)"; }; } && mv -f "$to" "$to.off"; then state="turned off"
+            else state="NOT turned off, so two menus are on"; failed=$((failed + 1)); fi
+            printf '  %-16s %s\n' "$f" "$state ($f.off): Kerosene is the menu here"
+            continue
+        fi
+        if [ "$f" = ViceMenu.asi ] && [ ! -e "$to" ] && [ ! -e "$dir/Kerosene.asi" ] && { [ -e "$dir/Kerosene.asi.off" ] || [ -e "$dir/Kerosene.asi.disabled" ]; }; then
+            printf '  %-16s %s\n' "$f" "not installed: Kerosene is the menu here, and it is turned off"
+            echo "  No menu is on here. Take .off or .disabled off the end of the name of the menu you want in this folder."
+            continue
+        fi
+        if [ "$f" = ViceMenu.asi ] && [ ! -e "$to" ] && [ -e "$dir/Kerosene.asi" ]; then
+            printf '  %-16s %s\n' "$f" "not installed: Kerosene is the menu here"
+            continue
+        fi
         if [ -e "$to.off" ] || [ -e "$to.disabled" ]; then
             printf '  %-16s %s\n' "$f" "is turned off here, not installed"
             continue

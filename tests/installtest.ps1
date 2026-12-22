@@ -1362,10 +1362,12 @@ Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
 Assert-Run 'Kerosene: an update of a folder with Kerosene keeps Kerosene' 0 '^  Kerosene +v9\.9\.9, already this version$' (& $kOnly $r)
 Invoke-Install $r @('-Menu', 'ViceMenu')
 Assert-Run 'Kerosene: -Menu ViceMenu turns ViceMenu back on' 0 '^  ViceMenu\.asi +turned on$' ((Test-Path "$r\$vm") -and -not (Test-Path "$r\$vm.off"))
+Assert-Run 'Kerosene: -Menu ViceMenu turns Kerosene off' 0 '^  Kerosene\.asi +turned off \(Kerosene\.asi\.off\)$' `
+    ((Test-Path "$r\$mods\Kerosene.asi.off") -and -not (Test-Path "$r\$mods\Kerosene.asi"))
 # The menu switched either way: -Uninstall takes the menu before it out too, on or turned off
 $oursLeft = { param($r) @(Get-ChildItem -LiteralPath "$r\$mods" -Recurse -File | Where-Object { $_.Name -ne 'ViceMenu.ini' }).Count }
 Invoke-Install $r @('-Uninstall')
-Assert-Run 'Kerosene, then ViceMenu: -Uninstall takes both out' 0 '^  Kerosene\.asi +removed$' `
+Assert-Run 'Kerosene, then ViceMenu: -Uninstall takes both out' 0 '^  Kerosene\.asi\.off +removed$' `
     ((& $oursLeft $r) -eq 0 -and (Test-Path "$r\$mods\ViceMenu.ini"))
 $r = New-Tree
 Invoke-Install $r @('-Menu', 'ViceMenu')
@@ -1377,10 +1379,93 @@ Assert-Run 'ViceMenu, then Kerosene: -Uninstall takes ViceMenu.asi.off out too' 
 $r = New-Tree
 Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
 Invoke-Install $r @('-Toggle', 'Kerosene.asi')
-Invoke-Install $r @('-KeroseneUrl', $good, '-Menu', 'Kerosene')
+Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
 Invoke-Install $r @('-Uninstall')
 Assert-Run 'Kerosene turned off, then an update: -Uninstall takes it out' 0 '^  Kerosene\.asi\.off +removed$' `
     ((& $oursLeft $r) -eq 0 -and -not (Test-Path "$r\$mods\Kerosene"))
+
+# B88: one menu is on after an install, whatever was on before: each menu missing, on or turned off. The answers typed at
+# the question go to a copy of install.ps1 that asks although its input is a pipe.
+$oldK = "$t\old-kerosene.asi"
+[IO.File]::WriteAllText($oldK, 'an older Kerosene')
+$km = "$mods\Kerosene.asi"
+function New-MenuTree([string]$v, [string]$k, [string]$off = '.off') {
+    $put = @{ $vh = "$bin\ViceHook.dll" }
+    if ($v -eq 'on') { $put[$vm] = "$bin\ViceMenu.asi" } elseif ($v -eq 'off') { $put["$vm$off"] = "$bin\ViceMenu.asi" }
+    if ($k -eq 'on') { $put[$km] = $oldK } elseif ($k -eq 'off') { $put["$km$off"] = $oldK }
+    New-Tree $put
+}
+function Get-MenusOn([string]$r) { @('Kerosene', 'ViceMenu' | Where-Object { Test-Path -LiteralPath "$r\$mods\$_.asi" }) -join '+' }
+$askLine = '(?m)^\$ask = .*$'
+$text = [IO.File]::ReadAllText("$repo\installer\install.ps1")
+if ([regex]::Matches($text, $askLine).Count -ne 1) { throw 'installer\install.ps1 has no single $ask line' }
+$asks = "$t\install-asks.ps1"
+[IO.File]::WriteAllText($asks, [regex]::Replace($text, $askLine, '$$ask = $$true'))
+function Invoke-Answer([string]$r, [string]$answer) {
+    $script:out = @($answer | & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $asks -From $bin -SearchRoot "$r\Games" `
+        -LocalAppData "$r\LocalAppData" -AppData "$r\AppData" -DarnerHome "$r\none" -LarpModsDir "$r\none" -VictoryHome "$r\none" -KeroseneUrl $good)
+    $script:code = $LASTEXITCODE
+}
+foreach ($v in 'none', 'on', 'off') {
+    foreach ($k in 'none', 'on', 'off') {
+        $was = "ViceMenu $v, Kerosene $k"
+        foreach ($m in 'Kerosene', 'ViceMenu') {
+            $r = New-MenuTree $v $k
+            Invoke-Install $r @('-KeroseneUrl', $good, '-Menu', $m)
+            Assert-Run "one menu, $was, -Menu $m`: only $m is on" 0 '.' ((Get-MenusOn $r) -eq $m)
+        }
+        $r = New-MenuTree $v $k
+        Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
+        if ($v -ne 'on' -and $k -eq 'off') {
+            Assert-Run "one menu, $was, -NoPrompt: Kerosene stays off, and it says no menu is on" 0 '^  No menu is on here\. install\.bat -Menu Kerosene ' `
+                ((Get-MenusOn $r) -eq '' -and (Get-Hash "$r\$km.off") -eq (Get-Hash $oldK))
+        } else {
+            $m = if ($v -eq 'on') { 'ViceMenu' } else { 'Kerosene' }
+            Assert-Run "one menu, $was, -NoPrompt: only $m is on" 0 '.' ((Get-MenusOn $r) -eq $m)
+        }
+        if ($v -eq 'on' -or $k -eq 'on') { continue }  # no question then
+        $r = New-MenuTree $v $k
+        Invoke-Answer $r ''
+        Assert-Run "one menu, $was, Enter at the question: only Kerosene is on" 0 'Kerosene v9\.9\.9 ' ((Get-MenusOn $r) -eq 'Kerosene')
+        $r = New-MenuTree $v $k
+        Invoke-Answer $r 'ViceMenu'
+        Assert-Run "one menu, $was, ViceMenu at the question: only ViceMenu is on" 0 '.' ((Get-MenusOn $r) -eq 'ViceMenu')
+    }
+}
+$r = New-MenuTree 'on' 'off' '.disabled'
+Invoke-Install $r @('-KeroseneUrl', $good, '-Menu', 'Kerosene')
+Assert-Run 'one menu, Kerosene.asi.disabled, -Menu Kerosene: on and updated, ViceMenu off' 0 '^  ViceMenu\.asi +turned off ' `
+    ((Get-MenusOn $r) -eq 'Kerosene' -and [IO.File]::ReadAllText("$r\$km") -eq 'kerosene plugin' -and -not (Test-Path "$r\$km.disabled"))
+# A copy that is on beside one turned off before: the one turned off makes way, after a backup
+$r = New-MenuTree 'on' 'on'
+Put $dummy "$r\$vm.off"
+Invoke-Install $r @('-KeroseneUrl', $good, '-Menu', 'Kerosene')
+Assert-Run 'one menu, ViceMenu.asi and ViceMenu.asi.off: the older .off is backed up' 0 '^  ViceMenu\.asi +turned off ' `
+    ((Get-MenusOn $r) -eq 'Kerosene' -and (Get-Hash "$r\$vm.off") -eq (Get-Hash "$bin\ViceMenu.asi") -and
+        @(Get-ChildItem -LiteralPath "$r\$bak" -Recurse -File | Where-Object { (Get-Hash $_.FullName) -eq (Get-Hash $dummy) }).Count -eq 1)
+# Kerosene can't be downloaded: the menu that is there is used
+$offline = $fallbacks['offline']
+$r = New-MenuTree 'on' 'none'
+Invoke-Install $r @('-KeroseneUrl', $offline, '-Menu', 'Kerosene')
+Assert-Run 'one menu, no download, ViceMenu on: it stays on' 0 '^Kerosene was not installed: .*\. ViceMenu stays on\.$' ((Get-MenusOn $r) -eq 'ViceMenu')
+$r = New-MenuTree 'on' 'off'
+Invoke-Install $r @('-KeroseneUrl', $offline, '-Menu', 'Kerosene')
+Assert-Run 'one menu, no download, ViceMenu on and Kerosene off: one is on' 0 '^Kerosene was not \w+: ' ((Get-MenusOn $r) -in 'ViceMenu', 'Kerosene')
+$r = New-MenuTree 'off' 'none'
+Invoke-Install $r @('-KeroseneUrl', $offline, '-NoPrompt')
+Assert-Run 'one menu, no download, ViceMenu off: turned on' 0 '\. ViceMenu is installed instead\.$' ((Get-MenusOn $r) -eq 'ViceMenu')
+$r = New-Tree
+Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
+Invoke-Install $r @('-KeroseneUrl', $offline, '-NoPrompt')
+Assert-Run 'one menu, an update without a download: Kerosene stays, no ViceMenu beside it' 0 '^Kerosene was not updated: .*\. The one here stays\.$' (& $kOnly $r)
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'one menu, then -Uninstall: Kerosene is still in the list' 0 '^  Kerosene\.asi +removed$' ((& $oursLeft $r) -eq 0)
+foreach ($m in 'Kerosene', 'ViceMenu') {
+    $r = if ($m -eq 'Kerosene') { New-MenuTree 'on' 'off' } else { New-MenuTree 'off' 'on' }
+    $before = Get-MenusOn $r
+    Invoke-Install $r @('-KeroseneUrl', $good, '-Menu', $m, '-DryRun')
+    Assert-Run "one menu, -Menu $m -DryRun: says $before would be turned off, changes nothing" 0 "^  $before\.asi +would be turned off " ((Get-MenusOn $r) -eq $before)
+}
 }
 
 if ($Part -eq 'modlist') {
