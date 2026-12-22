@@ -2362,6 +2362,129 @@ vh.on("rm2", function() vh.notify("rm2 " .. tostring(vh.settings_tab_remove(id2)
         oh.loadAll(g_root + L"\\settingstab");
         check("settings_tab_add: nil and \"needs a newer ViceHook\" without the export", og.noted("add nil needs a newer ViceHook"), "");
     }
+    // ---- B54: the player's wardrobe as a list (vh.wardrobe)
+    struct WardrobeGame : FakeGame {
+        int mode = 1;  // 1 a list, 0 refused (not the player), -1 not in this ViceHook
+        int wardrobeItems(Entity, std::vector<uint32_t>* out) override {
+            if (mode == 1) *out = {0xE3C07CEBu, 0x12345678u, 0xFFFFFFFFu};
+            return mode;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\wardrobe").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\wardrobe\\w").c_str(), nullptr);
+    put(L"wardrobe\\w\\main.lua", R"(
+local w, why = vh.wardrobe(vh.native("PLAYER::PLAYER_PED_ID"))
+vh.notify(string.format("wardrobe %s %s %s %s", w and #w or "nil", w and string.format("%X", w[1]) or "-", w and tostring(w[3]) or "-", tostring(why)))
+)");
+    for (int mode : {1, 0, -1}) {
+        WardrobeGame wg;
+        wg.mode = mode;
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\wardrobe");
+        const char* want = mode == 1 ? "wardrobe 3 E3C07CEB 4294967295 nil" : mode == 0 ? "wardrobe nil - - not the player's ped, or the wardrobe can't be read yet"
+                                                                                       : "wardrobe nil - - needs a newer ViceHook";
+        check(mode == 1 ? "wardrobe: vh.wardrobe gives the keys in the game's order, as whole numbers"
+              : mode == 0 ? "wardrobe: a ped that isn't the player (or a wardrobe not readable yet) gives nil and why"
+                          : "wardrobe: nil and \"needs a newer ViceHook\" without the export",
+              wg.noted(want), wg.notes.empty() ? "" : wg.notes[0]);
+    }
+    // ---- W8: anim scenes (vh.anim_scene). A mod reaches only its own scenes; they go when it reloads or closes.
+    struct SceneGame : FakeGame {
+        int mode = 1, nextId = 70, lastStart = 0;  // mode -1: not in this ViceHook
+        std::map<int, std::map<uint32_t, double>> scenes;  // what the "engine" holds: id -> variables
+        std::vector<uint32_t> made;
+        float lastOrigin[4] = {};
+        int animSceneMake(uint32_t scene, const float* origin) override {
+            if (mode < 0) return -1;
+            if (scenes.size() >= 16 || scene == 0xDEAD) return 0;
+            made.push_back(scene);
+            if (origin) memcpy(lastOrigin, origin, sizeof(lastOrigin));
+            return scenes[nextId], nextId++;
+        }
+        bool animSceneRelease(int id) override { return scenes.erase(id) > 0; }
+        int animSceneBind(int id, uint32_t entry, Entity) override { return mode < 0 ? -1 : (scenes.count(id) && entry == 0x34D90761u) ? 1 : 0; }
+        int animSceneStart(int id) override { return mode < 0 ? -1 : scenes.count(id) ? (lastStart = id, 1) : 0; }
+        int animSceneEnter(int id, Entity, uint32_t) override { return mode < 0 ? -1 : scenes.count(id) ? 1 : 0; }
+        int animSceneState(int id, uint32_t* state) override {
+            if (mode < 0) return -2;
+            if (!scenes.count(id)) return -1;
+            return *state = id == lastStart ? 0x2F486730u : 0, id == lastStart ? 7 : 1;
+        }
+        int animSceneSet(int id, uint32_t var, int kind, double v) override {
+            if (mode < 0) return -1;
+            if (!scenes.count(id) || kind < 1 || kind > 4) return 0;
+            return scenes[id][var * 8 + kind] = v, 1;
+        }
+        int animSceneGet(int id, uint32_t var, int kind, double* out) override {
+            if (mode < 0) return -1;
+            if (!scenes.count(id)) return 0;
+            auto& s = scenes[id];
+            auto it = s.find(var * 8 + kind);
+            return *out = it == s.end() ? 0 : it->second, 1;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\animscene").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\animscene\\s").c_str(), nullptr);
+    put(L"animscene\\s\\main.lua", R"(
+local s, why = vh.anim_scene.make("scripted@activities@gym@squat")
+vh.notify("make " .. tostring(s) .. " " .. tostring(why))
+local p = vh.anim_scene.make(0x85707E08, {x = 1.5, y = 2.5, z = 3.5, heading = 90})
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+vh.notify("bind " .. tostring(vh.anim_scene.bind(s, "ped", me)) .. " " .. tostring(vh.anim_scene.bind(s, "nobody", me)) .. " start " ..
+  tostring(vh.anim_scene.start(s)) .. " enter " .. tostring(vh.anim_scene.enter(p, me, "ped")))
+local st = vh.anim_scene.state(s)
+vh.notify(string.format("state %s %s %s %X", tostring(st.loaded), tostring(st.started), tostring(st.playing), st.state))
+vh.notify("sets " .. tostring(vh.anim_scene.set_bool(s, 0xE130BA46, true)) .. " " .. tostring(vh.anim_scene.set_int(s, "count", 7)) .. " " ..
+  tostring(vh.anim_scene.set_float(s, "speed", 2.5)) .. " " .. tostring(vh.anim_scene.set_hash(s, "look", "banshee")))
+vh.notify(string.format("gets %s %s %s %d %s", tostring(vh.anim_scene.get_bool(s, 0xE130BA46)), tostring(vh.anim_scene.get_int(s, "count")),
+  tostring(vh.anim_scene.get_float(s, "speed")), vh.anim_scene.get_hash(s, "look"), tostring(vh.anim_scene.get_bool(p, 0xE130BA46))))
+vh.notify("int type " .. math.type(vh.anim_scene.get_int(s, "count")) .. " float type " .. math.type(vh.anim_scene.get_float(s, "speed")))
+local okf = pcall(vh.anim_scene.set_int, s, "count", 1.5)
+vh.notify("set_int 1.5 errors " .. tostring(not okf))
+local l = vh.anim_scene.list()
+vh.notify("list " .. #l .. " " .. tostring(l[1]) .. " " .. tostring(l[2]) .. " has " .. tostring(vh.anim_scene.has(s)) .. " " .. tostring(vh.anim_scene.has(9999)))
+local n3 = vh.anim_scene.make("three"); local n4 = vh.anim_scene.make("four")
+local n5, why5 = vh.anim_scene.make("five")
+vh.notify("fifth " .. tostring(n5) .. " " .. tostring(why5))
+vh.on("rm", function()
+  vh.notify("rm " .. tostring(vh.anim_scene.release(p)) .. " " .. tostring(vh.anim_scene.release(p)) .. " " .. tostring(vh.anim_scene.has(p)))
+  local ns, nwhy = vh.anim_scene.state(p)
+  vh.notify("gone " .. tostring(ns) .. " " .. tostring(nwhy) .. " set " .. tostring(vh.anim_scene.set_bool(p, 1, true)))
+  local bad, bwhy = vh.anim_scene.make(0xDEAD)
+  vh.notify("bad " .. tostring(bad) .. " " .. tostring(bwhy))
+end)
+)");
+    {
+        SceneGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\animscene");
+        check("anim_scene: make takes a name or a hash and gives the engine's id; an origin goes as x, y, z, heading",
+              sg.noted("make 70 nil") && sg.made.size() >= 2 && sg.made[0] == 0x85707E08u && sg.made[1] == 0x85707E08u && sg.lastOrigin[0] == 1.5f &&
+                  sg.lastOrigin[1] == 2.5f && sg.lastOrigin[2] == 3.5f && sg.lastOrigin[3] == 90.f,
+              sg.notes.empty() ? "" : sg.notes[0]);
+        check("anim_scene: bind, start and enter reach the engine (true, or false when it refuses)", sg.noted("bind true false start true enter true"), "");
+        check("anim_scene: state is {loaded, started, playing, state}", sg.noted("state true true true 2F486730"), "");
+        check("anim_scene: set_bool, set_int, set_float and set_hash take names or hashes, and get_* read them back with the right Lua types",
+              sg.noted("sets true true true true") && sg.noted("gets true 7 2.5 3253274834 false") && sg.noted("int type integer float type float") &&
+                  sg.noted("set_int 1.5 errors true"),
+              "");
+        check("anim_scene: list gives the mod's own scenes, has the mod's own live ones", sg.noted("list 2 70 71 has true false"), "");
+        check("anim_scene: a mod holds at most 4 scenes", sg.noted("fifth nil a mod holds at most 4 anim scenes"), "");
+        sh.event("rm", "{}");
+        sh.frame();
+        check("anim_scene: release takes it out once; after that the scene is gone for state, has and set",
+              sg.noted("rm true false false") && sg.noted("gone nil no such scene set false") && sg.scenes.size() == 3, "");
+        check("anim_scene: nil and a reason when the game makes no scene", sg.noted("bad nil the game made no scene (16 in all from every plugin, an unknown scene, or not on the script thread; ViceHook.log says which)"), "");
+        sh.reloadMod(0);
+        check("anim_scene: a reload releases the mod's old scenes before it makes new ones", sg.scenes.size() == 4, std::to_string(sg.scenes.size()).c_str());
+        sh.close();
+        check("anim_scene: a mod's close releases its scenes", sg.scenes.empty(), "");
+        SceneGame og;
+        og.mode = -1;
+        lh::Host oh(og);
+        oh.loadAll(g_root + L"\\animscene");
+        check("anim_scene: nil and \"needs a newer ViceHook\" without the export", og.noted("make nil needs a newer ViceHook"), "");
+    }
     // ---- B12: rows on a mod's Settings tabs (vh.settings_row_add). Picks reach Lua as for pause rows: queued, then run on the host's tick.
     struct SettingsRowGame : SettingsTabGame {
         int rowMode = 1, nextRow = 50, lastMod = 0;
@@ -3348,7 +3471,7 @@ vh.notify("after clear " .. tostring(vh.hud.chosen(id)))
 local names = {}
 for k, v in pairs(vh) do
   if type(v) == "function" then names[#names + 1] = k
-  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim" or k == "phone" or k == "pause" or k == "alert") then
+  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim" or k == "phone" or k == "pause" or k == "alert" or k == "anim_scene") then
     for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
   end
 end

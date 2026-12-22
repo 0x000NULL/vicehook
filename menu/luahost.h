@@ -178,6 +178,8 @@ struct Game {
     virtual std::string inputClaimsText() { return ""; }
     // W5: itemCount (-1 when it can't be read) and itemAwardGrant (its transaction id, 0 when refused). Script fiber only.
     virtual int itemCount(Entity, uint32_t) { return -1; }
+    // B54: the keys in the player's wardrobe into OUT (1), refused or not readable yet (0), not in this ViceHook (-1).
+    virtual int wardrobeItems(Entity /*ped*/, std::vector<uint32_t>*) { return -1; }
     // B54: itemInfoAdd (new key, key to copy), itemInfoRemove and itemInfoHas: 1 yes, 0 no, -2 for a ViceHook without them. Script fiber only.
     virtual int itemInfoAdd(uint32_t, uint32_t) { return -2; }
     virtual int itemInfoRemove(uint32_t) { return -2; }
@@ -327,6 +329,15 @@ struct Game {
     virtual int settingsRowAdd(int /*mod*/, int /*tab*/, const char* /*label*/) { return -1; }
     virtual bool settingsRowRemove(int) { return false; }
     virtual int settingsRowFires(std::vector<std::pair<int, int>>*) { return 0; }  // the picks dropped since the last call (queue full)
+    // W8: anim scenes, as the animScene* exports. -1 (state: -2) when this ViceHook doesn't have them.
+    virtual int animSceneMake(uint32_t /*scene*/, const float* /*origin*/) { return -1; }
+    virtual bool animSceneRelease(int) { return false; }
+    virtual int animSceneBind(int, uint32_t /*entry*/, Entity) { return -1; }
+    virtual int animSceneStart(int) { return -1; }
+    virtual int animSceneEnter(int, Entity /*ped*/, uint32_t /*entry*/) { return -1; }
+    virtual int animSceneState(int, uint32_t* /*state*/) { return -2; }
+    virtual int animSceneSet(int, uint32_t /*var*/, int /*kind*/, double) { return -1; }
+    virtual int animSceneGet(int, uint32_t /*var*/, int /*kind*/, double*) { return -1; }
     // B12: the game's alert pages. BUTTONS is one label per line. alertOpen: the page's id, 0 refused (ViceHook.log says why), -1 not in
     // this ViceHook. alertUpdate: 1 done, 0 refused or no such page, -1 not in this ViceHook. alertPoll: the slot of the last press (1 to 4),
     // 0 none, -1 no such page, -2 not in this ViceHook. alertState: -1 no such page, else bit 0 the game holds the page, bit 1 a press waits.
@@ -380,6 +391,7 @@ struct Mod {
     std::vector<int> alerts;                // vh.alert.open: the ids of its pages, closed the same way
     struct SettingsRow { int id; int fn; int tab; };  // fn as PauseRow's; tab: the id of the mod's tab it is on
     std::vector<SettingsRow> settingsRows;  // vh.settings_row_add: taken out with their tab, and the same way as the tabs
+    std::vector<int> animScenes;            // vh.anim_scene.make: released when the mod closes, reloads or is turned off
     std::vector<int> settingsTabs;          // vh.settings_tab_add: its tabs in the game's Settings screen, taken out the same way
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way

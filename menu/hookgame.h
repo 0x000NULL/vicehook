@@ -584,6 +584,38 @@ struct HookGame : lh::Game {
         return fn && fn(id) != FALSE;
     }
     int settingsRowFires(std::vector<std::pair<int, int>>* out) override { return settingsFires().take(out); }
+    int animSceneMake(uint32_t scene, const float* origin) override {
+        static auto fn = hookProc<decltype(::animSceneMake)>("animSceneMake");
+        return fn ? fn(scene, origin) : -1;
+    }
+    bool animSceneRelease(int id) override {
+        static auto fn = hookProc<decltype(::animSceneRelease)>("animSceneRelease");
+        return fn && fn(id) != FALSE;
+    }
+    int animSceneBind(int id, uint32_t entry, Entity e) override {
+        static auto fn = hookProc<decltype(::animSceneBind)>("animSceneBind");
+        return fn ? (fn(id, entry, e) != FALSE) : -1;
+    }
+    int animSceneStart(int id) override {
+        static auto fn = hookProc<decltype(::animSceneStart)>("animSceneStart");
+        return fn ? (fn(id) != FALSE) : -1;
+    }
+    int animSceneEnter(int id, Entity ped, uint32_t entry) override {
+        static auto fn = hookProc<decltype(::animSceneEnter)>("animSceneEnter");
+        return fn ? (fn(id, ped, entry) != FALSE) : -1;
+    }
+    int animSceneState(int id, uint32_t* state) override {
+        static auto fn = hookProc<decltype(::animSceneState)>("animSceneState");
+        return fn ? fn(id, state) : -2;
+    }
+    int animSceneSet(int id, uint32_t var, int kind, double v) override {
+        static auto fn = hookProc<decltype(::animSceneSet)>("animSceneSet");
+        return fn ? (fn(id, var, kind, v) != FALSE) : -1;
+    }
+    int animSceneGet(int id, uint32_t var, int kind, double* out) override {
+        static auto fn = hookProc<decltype(::animSceneGet)>("animSceneGet");
+        return fn ? (fn(id, var, kind, out) != FALSE) : -1;
+    }
     int alertOpen(const char* heading, const char* body, const char* buttons) override {
         static auto fn = hookProc<decltype(::alertOpen)>("alertOpen");
         return fn ? fn(heading, body, buttons) : -1;
@@ -646,6 +678,16 @@ struct HookGame : lh::Game {
     int itemCount(Entity ped, uint32_t item) override {
         static auto fn = hookProc<decltype(::itemCount)>("itemCount");
         return fn ? fn(ped, item) : -1;
+    }
+    int wardrobeItems(Entity ped, std::vector<uint32_t>* out) override {
+        static auto fn = hookProc<decltype(::wardrobeItems)>("wardrobeItems");
+        if (!fn) return -1;
+        out->clear();
+        int n = fn(ped, nullptr, 0);  // the count first, then again when it grew between the calls
+        for (int tries = 0; tries < 3 && n > static_cast<int>(out->size()); tries++) out->resize(static_cast<size_t>(n)), n = fn(ped, out->data(), n);
+        if (n < 0) return out->clear(), 0;
+        out->resize(std::min(out->size(), static_cast<size_t>(n)));
+        return 1;
     }
     int itemInfoAdd(uint32_t newKey, uint32_t cloneKey) override {
         static auto fn = hookProc<decltype(::itemInfoAdd)>("itemInfoAdd");

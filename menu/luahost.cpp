@@ -1666,6 +1666,120 @@ int vhPauseRowPass(lua_State* L) {
     if (!got) return lua_pushnil(L), lua_pushstring(L, "no such row"), 2;
     return lua_pushboolean(L, 1), 1;
 }
+// W8: anim scenes (the game's .zas state machines) for a mod: made by name, held until the mod releases them or closes, with
+// variables set and read by hash. A mod reaches only its own scenes.
+constexpr size_t kMaxScenes = 4;  // per mod (the engine holds 16 from every plugin)
+bool sceneMine(const Mod& m, int id) { return std::find(m.animScenes.begin(), m.animScenes.end(), id) != m.animScenes.end(); }
+int vhSceneMake(lua_State* L) {
+    Mod& m = modOf(L);
+    const uint32_t scene = hashArg(L, 1);
+    float origin[4] = {};
+    const bool placed = !lua_isnoneornil(L, 2);
+    if (placed) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        const char* keys[4] = {"x", "y", "z", "heading"};
+        for (int i = 0; i < 4; i++) {
+            lua_getfield(L, 2, keys[i]);
+            if (i < 3) luaL_argcheck(L, lua_isnumber(L, -1), 2, "origin is {x, y, z, heading}");
+            origin[i] = static_cast<float>(lua_tonumber(L, -1));
+            lua_pop(L, 1);
+        }
+    }
+    auto refuse = [&](const char* why) { return lua_pushnil(L), lua_pushstring(L, why), 2; };
+    if (m.animScenes.size() >= kMaxScenes) return refuse("a mod holds at most 4 anim scenes");
+    const int id = gameOf(L).animSceneMake(scene, placed ? origin : nullptr);
+    if (id < 0) return refuse("needs a newer ViceHook");
+    if (id == 0) return refuse("the game made no scene (16 in all from every plugin, an unknown scene, or not on the script thread; ViceHook.log says which)");
+    m.animScenes.push_back(id);
+    return lua_pushinteger(L, id), 1;
+}
+int vhSceneRelease(lua_State* L) {
+    Mod& m = modOf(L);
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    auto it = std::find(m.animScenes.begin(), m.animScenes.end(), id);
+    if (it == m.animScenes.end()) return lua_pushboolean(L, 0), 1;
+    m.animScenes.erase(it);
+    return lua_pushboolean(L, gameOf(L).animSceneRelease(id)), 1;
+}
+// true, false (refused) or nil and a reason, for the calls that answer with the export's -1/0/1
+int sceneAnswer(lua_State* L, int r) {
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    return lua_pushboolean(L, r > 0), 1;
+}
+int vhSceneBind(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    const uint32_t entry = hashArg(L, 2);
+    const Entity e = checkEntity(L, 3);
+    if (!sceneMine(modOf(L), id)) return lua_pushboolean(L, 0), 1;
+    return sceneAnswer(L, gameOf(L).animSceneBind(id, entry, e));
+}
+int vhSceneStart(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    if (!sceneMine(modOf(L), id)) return lua_pushboolean(L, 0), 1;
+    return sceneAnswer(L, gameOf(L).animSceneStart(id));
+}
+int vhSceneEnter(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    const Entity ped = checkEntity(L, 2);
+    const uint32_t entry = hashArg(L, 3);
+    if (!sceneMine(modOf(L), id)) return lua_pushboolean(L, 0), 1;
+    return sceneAnswer(L, gameOf(L).animSceneEnter(id, ped, entry));
+}
+int vhSceneState(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    uint32_t state = 0;
+    const int r = sceneMine(modOf(L), id) ? gameOf(L).animSceneState(id, &state) : -1;
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "no such scene"), 2;
+    lua_createtable(L, 0, 4);
+    lua_pushboolean(L, r & 1), lua_setfield(L, -2, "loaded");
+    lua_pushboolean(L, r & 2), lua_setfield(L, -2, "started");
+    lua_pushboolean(L, r & 4), lua_setfield(L, -2, "playing");
+    lua_pushinteger(L, state), lua_setfield(L, -2, "state");
+    return 1;
+}
+int vhSceneList(lua_State* L) {
+    const Mod& m = modOf(L);
+    lua_createtable(L, static_cast<int>(m.animScenes.size()), 0);
+    for (size_t i = 0; i < m.animScenes.size(); i++) lua_pushinteger(L, m.animScenes[i]), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    return 1;
+}
+int vhSceneHas(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    uint32_t state = 0;
+    return lua_pushboolean(L, sceneMine(modOf(L), id) && gameOf(L).animSceneState(id, &state) >= 0), 1;
+}
+int sceneSet(lua_State* L, int kind) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    const uint32_t var = hashArg(L, 2);
+    double v = 0;
+    if (kind == 1) luaL_checkany(L, 3), v = lua_toboolean(L, 3) ? 1 : 0;
+    else if (kind == 4) v = hashArg(L, 3);
+    else if (kind == 2) v = static_cast<double>(luaL_checkinteger(L, 3));
+    else v = luaL_checknumber(L, 3);
+    if (!sceneMine(modOf(L), id)) return lua_pushboolean(L, 0), 1;
+    return sceneAnswer(L, gameOf(L).animSceneSet(id, var, kind, v));
+}
+int sceneGet(lua_State* L, int kind) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    const uint32_t var = hashArg(L, 2);
+    double v = 0;
+    const int r = sceneMine(modOf(L), id) ? gameOf(L).animSceneGet(id, var, kind, &v) : 0;
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r == 0) return lua_pushnil(L), lua_pushliteral(L, "no such scene"), 2;
+    if (kind == 1) lua_pushboolean(L, v != 0);
+    else if (kind == 3) lua_pushnumber(L, v);
+    else lua_pushinteger(L, static_cast<lua_Integer>(v));
+    return 1;
+}
+int vhSceneSetBool(lua_State* L) { return sceneSet(L, 1); }
+int vhSceneSetInt(lua_State* L) { return sceneSet(L, 2); }
+int vhSceneSetFloat(lua_State* L) { return sceneSet(L, 3); }
+int vhSceneSetHash(lua_State* L) { return sceneSet(L, 4); }
+int vhSceneGetBool(lua_State* L) { return sceneGet(L, 1); }
+int vhSceneGetInt(lua_State* L) { return sceneGet(L, 2); }
+int vhSceneGetFloat(lua_State* L) { return sceneGet(L, 3); }
+int vhSceneGetHash(lua_State* L) { return sceneGet(L, 4); }
 // B12: tabs of a mod's own in the game's Settings screen (vh.settings is the mod's own page in ViceMenu). The tab shows the next time the screen opens; it has no rows yet.
 constexpr size_t kMaxSettingsTabs = 2;    // per mod (the engine takes 4 in all, from every plugin)
 constexpr size_t kMaxSettingsLabel = 63;  // bytes, as settingsSectionAdd takes them
@@ -2862,6 +2976,16 @@ int vhItemCount(lua_State* L) {
     const int n = gameOf(L).itemCount(checkEntity(L, 1), itemArg(L, 2));
     return n < 0 ? (lua_pushnil(L), 1) : (lua_pushinteger(L, n), 1);
 }
+// vh.wardrobe(ped) (B54): the keys of the items in the player's wardrobe, as vh.item_count takes them, read once per call.
+int vhWardrobe(lua_State* L) {
+    std::vector<uint32_t> keys;
+    const int r = gameOf(L).wardrobeItems(checkEntity(L, 1), &keys);
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r == 0) return lua_pushnil(L), lua_pushliteral(L, "not the player's ped, or the wardrobe can't be read yet"), 2;
+    lua_createtable(L, static_cast<int>(keys.size()), 0);
+    for (size_t i = 0; i < keys.size(); i++) lua_pushinteger(L, keys[i]), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    return 1;
+}
 // vh.item_info_add / remove / has (B54): an item the game knows, made from another's info. This mod's keys are taken out again when it closes or reloads.
 int vhItemInfoAdd(lua_State* L) {
     const uint32_t nk = itemArg(L, 1), ck = itemArg(L, 2);
@@ -3403,7 +3527,7 @@ void openApi(lua_State* L, Mod& m) {
         {"vehicle_plate", vhVehiclePlate}, {"vehicle_plate_set", vhVehiclePlateSet}, {"paint_nearest", vhPaintNearest}, {"vehicle_paint_nearest", vhVehiclePaintNearest}, {"thumb", vhThumb},
         {"picture_dictionary", vhPictureDictionary}, {"map_sprite", vhMapSprite}, {"map_sprite_swap", vhMapSpriteSwap},
         {"map_sprite_restore", vhMapSpriteRestore}, {"ui_picture_swap", vhUiPictureSwap}, {"ui_picture_restore", vhUiPictureRestore},
-        {"item_count", vhItemCount},  {"item_award", vhItemAward},
+        {"item_count", vhItemCount},  {"item_award", vhItemAward}, {"wardrobe", vhWardrobe},
         {"input_claim", vhInputClaim}, {"input_release", vhInputRelease}, {"input_claims", vhInputClaims},
         {"game_field", vhGameField}, {"game_field_set", vhGameFieldSet}, {"game_field_info", vhGameFieldInfo},
         {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
@@ -3442,6 +3566,12 @@ void openApi(lua_State* L, Mod& m) {
     static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"threads", vhPhoneThreads}, {"messages", vhPhoneMessages}, {"message_state", vhPhoneMessageState}, {"contacts", vhPhoneContacts}, {"sims", vhPhoneSims}, {"sim_threads", vhPhoneSimThreads}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {"state", vhPhoneState}, {nullptr, nullptr}};
     luaL_newlib(L, phone);
     lua_setfield(L, -2, "phone");
+    static const luaL_Reg animScene[] = {{"make", vhSceneMake}, {"release", vhSceneRelease}, {"bind", vhSceneBind}, {"start", vhSceneStart}, {"enter", vhSceneEnter},
+                                         {"state", vhSceneState}, {"list", vhSceneList}, {"has", vhSceneHas}, {"set_bool", vhSceneSetBool}, {"set_int", vhSceneSetInt},
+                                         {"set_float", vhSceneSetFloat}, {"set_hash", vhSceneSetHash}, {"get_bool", vhSceneGetBool}, {"get_int", vhSceneGetInt},
+                                         {"get_float", vhSceneGetFloat}, {"get_hash", vhSceneGetHash}, {nullptr, nullptr}};
+    luaL_newlib(L, animScene);
+    lua_setfield(L, -2, "anim_scene");
     static const luaL_Reg pause[] = {{"row_add", vhPauseRowAdd}, {"row_remove", vhPauseRowRemove}, {"row_state", vhPauseRowState}, {"row_pass", vhPauseRowPass}, {nullptr, nullptr}};
     luaL_newlib(L, pause);
     lua_setfield(L, -2, "pause");
@@ -3710,6 +3840,8 @@ void Host::dropGameThings(Mod& m) {
     m.alerts.clear();
     for (auto& r : m.settingsRows) game_.settingsRowRemove(r.id);  // the Lua refs go with the state
     m.settingsRows.clear();
+    for (const int id : m.animScenes) game_.animSceneRelease(id);
+    m.animScenes.clear();
     for (const int id : m.settingsTabs) game_.settingsSectionRemove(id);
     m.settingsTabs.clear();
     m.sounds.clear();

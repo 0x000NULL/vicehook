@@ -554,6 +554,11 @@ const Pattern kPatterns[P_COUNT] = {
      "settingsRowAdd (picks)"},
     {"settings_row_at", "56 57 48 83 EC 28 48 89 CE 48 8D 7C 24 24 48 81 C1 08 10 00 00 4C 8D 4C 24 20 8B 96 70 1B 00 00 49 89 F8 E8 ? ? ? ? 83 3F 01", 36,
      "settingsRowAdd (picks)"},
+    // scene_methods: the global that holds the builtin method table (W8, animScene*): a script object's vtable entry for a builtin
+    // method is 0xFF << 32 | index, and table[index] is a 0x30-byte record with the code at +0x20. Found in the code that stores
+    // a builtin's code pointer at start-up: mov edi, [rip]; test rdi, rdi; je; mov rcx, [rip + global]; xor eax, eax; mov edx, edi;
+    // mov r8, [rcx + rax*8]. Build 1.0.2.1: the code at game+0x165D4DA, the global game+0x98C4848.
+    {"scene_methods", "8B 3D ? ? ? ? 48 85 FF 74 ? 48 8B 0D ? ? ? ? 31 C0 89 FA 4C 8B 04 C1", 14, "animSceneMake and the other animScene calls"},
 };
 
 PatternResult g_found[P_COUNT];
