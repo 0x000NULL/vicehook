@@ -13,6 +13,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -88,6 +89,7 @@ struct Pc {
         };
         opt.onlineWaitMs = 30;
         opt.retryMs = 1;
+        opt.renameMs = 20;
     }
     Pc(const Pc&) = delete;
     void save(const std::wstring& name, int v, const std::string& text) {
@@ -938,6 +940,213 @@ static void refusing() {
     }
 }
 
+// A stop between the two renames, made by hand: the saves are set aside and nothing is in their place
+static fs::path halfway(Restore& r) {
+    check(r.queue(r.first).empty(), "not queued");
+    const fs::path before = r.saves.parent_path() / (L"vicehook-before-" + r.beside().at(0).substr(17));
+    fs::rename(r.saves, before);
+    return before;
+}
+
+static HANDLE holdFile(const fs::path& p) {
+    return CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+}
+
+// Starts that have to wait, folders in use, and what a stop leaves
+static void waiting() {
+    {
+        g_case = "another runner in the process list";
+        using All = std::vector<Program>;
+        const auto is = [](const All& all, DWORD self, const std::string& want) {
+            const std::string got = otherRunner(all, self);
+            check(got == want, "it gives \"" + got + "\", not \"" + want + "\"");
+        };
+        is({{4, 0, L"System"}, {10, 4, L"explorer.exe"}, {20, 10, L"larp.exe"}, {30, 10, L"other.exe"}}, 20, "");
+        is({{10, 4, L"cmd.exe"}, {20, 10, L"larp.exe"}, {21, 20, L"LARP.EXE"}}, 21, "");  // it started itself again
+        is({{20, 21, L"larp.exe"}, {21, 20, L"larp.exe"}}, 20, "");                       // a number used twice makes a ring
+        is({{20, 10, L"larp.exe"}, {22, 10, L"larp.exe"}}, 20, "larp.exe");               // a second one beside us
+        is({{20, 10, L"vodka.exe"}, {21, 20, L"larp.exe"}}, 21, "vodka.exe");
+        for (const wchar_t* n : {L"Vodka.exe", L"VIctory-NVIDIA.exe", L"darner.exe", L"kelvaroq-engine.exe", L"larp-nerr.exe",
+                                 L"game_scarlett_master.exe"})
+            is({{20, 10, L"larp.exe"}, {30, 10, n}}, 20, narrow(n));
+
+        Restore r("another runner runs");
+        check(r.queue(r.first).empty(), "not queued");
+        r.opt.otherGame = [] { return std::string("vodka.exe"); };
+        untouched(r, Applied::Kept, "vodka.exe", r.newer);
+        r.opt.otherGame = [] { return std::string(); };
+        check(r.start().outcome == Applied::Done && contents(r.saves) == r.older, "not put in once it is closed");
+    }
+    for (const bool stage : {false, true}) {
+        Restore r(stage ? "a staged copy in use for a moment" : "a save in use for a moment");
+        check(r.queue(r.first).empty(), "not queued");
+        r.opt.renameMs = 10000;
+        const HANDLE h = holdFile((stage ? r.saves.parent_path() / r.beside().at(0) : r.saves) / kPlayer / L"v1\\0");
+        check(h != INVALID_HANDLE_VALUE, "can't hold the file");
+        std::thread closes([h] { Sleep(200), CloseHandle(h); });
+        const Applied a = r.start();
+        closes.join();
+        check(a.outcome == Applied::Done && contents(r.saves) == r.older && r.somewhere(r.newer) && r.clean(), "it says: " + said(a));
+    }
+    {
+        Restore r("a new game after a stuck start");
+        check(r.queue(r.first).empty(), "not queued");
+        const HANDLE stage = holdFile(r.saves.parent_path() / r.beside().at(0) / kPlayer / L"v1\\0");
+        HANDLE aside = INVALID_HANDLE_VALUE;
+        r.opt.step = [&](const char* what) {
+            if (std::string(what) == "set aside")
+                aside = holdFile(r.saves.parent_path() / r.beside(L"vicehook-before-").at(0) / kPlayer / L"v1\\0");
+        };
+        Applied a = r.start();
+        r.opt.step = nullptr;
+        const std::string before = narrow(r.beside(L"vicehook-before-").at(0));
+        check(a.outcome == Applied::Stuck && a.text.find(before) != std::string::npos, "it says: " + said(a));
+        check(a.text.find("Close the game without saving") != std::string::npos, "it gives no way out: " + a.text);
+        a = r.start();
+        check(a.outcome == Applied::Stuck && a.text.find(before) != std::string::npos, "still in use, it says: " + said(a));
+        CloseHandle(stage);
+        CloseHandle(aside);
+        r.save(kPlayer, 1, "a new game");
+        const Files made = contents(r.saves);
+        a = r.start();
+        check(a.outcome == Applied::CalledOff && contents(r.saves) == made, "the new game's saves changed: " + said(a));
+        const std::string id = r.beforeId();
+        check(!id.empty() && a.text.find(id + ".") != std::string::npos, "it doesn't name the copy " + id + ": " + a.text);
+        check(r.queue(id).empty() && r.start().outcome == Applied::Done && contents(r.saves) == r.newer, "that copy doesn't bring them back");
+        check(r.somewhere(made) && r.clean(), "the new game's saves are not kept");
+    }
+    for (const bool runner : {false, true}) {
+        Restore r(runner ? "stopped halfway, then an unchecked runner" : "stopped halfway, then another runner runs");
+        halfway(r);
+        if (runner) r.exe = L"darner.exe";
+        else r.opt.otherGame = [] { return std::string("vodka.exe"); };
+        untouched(r, Applied::Kept, runner ? "not checked" : "vodka.exe", r.newer);
+        check(r.beside(L"vicehook-before-").empty(), "the old saves are still set aside");
+        r.exe = L"larp.exe";
+        r.opt.otherGame = nullptr;
+        check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.somewhere(r.newer) && r.clean(), "not put in later");
+    }
+    {
+        Restore r("stopped halfway, then the staged copy is gone");
+        halfway(r);
+        fs::remove_all(r.saves.parent_path() / r.beside(L"vicehook-restore-").at(0));
+        untouched(r, Applied::CalledOff, "staged copy is gone", r.newer);
+        check(r.clean(), "something is left");
+    }
+    {
+        Restore r("a stop while the old saves are put back");
+        halfway(r);
+        const fs::path snap = g_root / L"snap";
+        fs::remove_all(snap);
+        r.opt.step = [&](const char* what) {
+            if (std::string(what) == "put back") fs::copy(r.base, snap, fs::copy_options::recursive);
+        };
+        r.apply();
+        r.opt.step = nullptr;
+        r.use.reset();
+        check(fs::exists(snap), "nothing was put back");
+        fs::remove_all(r.base);
+        fs::rename(snap, r.base);
+        check(contents(r.saves) == r.newer, "the old saves are not in place");
+        check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.somewhere(r.newer) && r.clean(), "the next start");
+    }
+    {
+        Restore r("a refusal names the folder set aside");
+        const fs::path before = halfway(r);
+        const std::string name = narrow(before.wstring().substr(4));
+        const auto names = [&](const char* why) {
+            const Applied a = r.start(false);
+            check(a.outcome == Applied::Kept && a.text.find(why) != std::string::npos, "it says: " + said(a));
+            check(a.text.find(name) != std::string::npos, std::string(why) + ", but not where the saves are: " + a.text);
+            check(contents(before) == r.newer && !fs::exists(r.saves), std::string(why) + ", but a folder moved");
+        };
+        auto game = std::make_unique<InUse>(r.root());
+        names("another game uses these saves");
+        r.use.reset();
+        game.reset();
+        const std::wstring right = r.folder;
+        r.folder = (r.base / L"other").wstring().substr(4);
+        fs::create_directories(r.base / L"other\\7952987A\\saves");
+        names("it is for the saves at");
+        r.folder = right;
+        for (const auto& e : fs::directory_iterator(r.mods)) put(e.path(), "{ broken");
+        names("can't start");
+        r.log.clear();
+        check(cancelRestore(r.m(), r.opt, r.root()).empty() && fs::is_empty(r.mods), "the broken record was not cancelled");
+        check(hasIn(r.log, name), "the cancel doesn't name the folder");
+        check(contents(before) == r.newer, "the cancel touched the old saves");
+    }
+    {
+        Restore r("the drive of the saves is away");
+        const fs::path title = r.saves.parent_path(), away = r.base / L"away";
+        const fs::path record = r.mods / L"ViceHook-restore.json", plan = r.mods / L"ViceHook-restore.json.partial";
+        check(r.queue(r.first).empty(), "not queued");
+        fs::rename(title, away);
+        Applied a = r.apply();
+        check(a.outcome == Applied::Kept && a.text.find("is not there") != std::string::npos, "it says: " + said(a));
+        for (const auto o : {Applied::Kept, Applied::Done, Applied::CalledOff}) {
+            a.outcome = o;
+            finishRestore(r.m(), r.root(), a, r.opt);
+            check(fs::exists(record), "the record is gone after outcome " + std::to_string(o));
+        }
+        check(cancelRestore(r.m(), r.opt).find("Connect its drive") != std::string::npos && fs::exists(record), "it was cancelled");
+        check(!restoreBegun(r.m()), "it looks begun");
+        fs::rename(away, title);
+        check(r.apply().outcome == Applied::Done && contents(r.saves) == r.older, "not put in once the drive is back");
+        fs::rename(title, away);  // it goes away in the middle of a session
+        a.outcome = Applied::Done;
+        finishRestore(r.m(), r.root(), a, r.opt);
+        check(fs::exists(record), "the record of a begun one is gone");
+        fs::rename(away, title);
+        check(r.start().outcome == Applied::Done && r.somewhere(r.newer) && r.clean(), "not finished once the drive is back");
+
+        check(r.queue(r.first).empty(), "not queued again");
+        fs::rename(record, plan);  // a cancel that stopped
+        fs::rename(title, away);
+        finishRestore(r.m(), r.root(), {}, r.opt);
+        check(!cancelRestore(r.m(), r.opt).empty() && fs::exists(plan), "the record of a cancelled one is gone");
+        fs::rename(away, title);
+        finishRestore(r.m(), r.root(), {}, r.opt);
+        check(r.clean(), "the cancel is not finished");
+    }
+    {
+        Restore r("a staged file changed or gone");
+        check(r.queue(r.first).empty(), "not queued");
+        put(r.saves.parent_path() / r.beside().at(0) / kPlayer / L"v1\\0", "longer than what was staged");
+        untouched(r, Applied::CalledOff, "a file in it was changed", r.newer);
+    }
+    {
+        Restore r("a staged file is gone");
+        check(r.queue(r.first).empty(), "not queued");
+        fs::remove(r.saves.parent_path() / r.beside().at(0) / kPlayer / L"v1\\0");
+        untouched(r, Applied::CalledOff, "a file in it is gone", r.newer);
+    }
+    for (const wchar_t* end : {L".new", L".gone"}) {
+        Restore r("a half written save");
+        const fs::path half = r.saves / (kPlayer + end);
+        put(half / L"0", "half");
+        r.log.clear();
+        check(r.queue(r.first).empty(), "not queued");
+        check(hasIn(r.log, "half written") && hasIn(r.log, "calls the restore off"), "queueing says nothing of it");
+        Files live = r.newer;
+        live[kPlayer + end + L"\\0"] = "half";
+        untouched(r, Applied::CalledOff, "half written", live);
+        fs::remove_all(half);
+        r.log.clear();
+        check(r.queue(r.first).empty() && !hasIn(r.log, "half written"), "it still says so with the folder gone");
+        check(r.start().outcome == Applied::Done && contents(r.saves) == r.older, "not put in with the folder gone");
+    }
+    {
+        Restore r("queued or begun");
+        check(!restoreBegun(r.m()), "begun with nothing queued");
+        check(r.queue(r.first).empty() && !restoreBegun(r.m()), "begun when it is only queued");
+        const Applied a = r.apply();
+        check(restoreBegun(r.m()), "not begun after the swap");
+        finishRestore(r.m(), r.root(), a, r.opt);
+        check(!restoreBegun(r.m()) && r.clean(), "still begun when it is finished");
+    }
+}
+
 // The PC stops right after each change in turn, in queueing, applying and finishing. After every one the disk is looked at,
 // then the next start runs, and once more. The saves in place are always a whole set: the older or the newer.
 static void stopped() {
@@ -1005,6 +1214,7 @@ int main() {
         pruning();
         restoring();
         refusing();
+        waiting();
         stopped();
     } catch (const std::exception& x) {
         check(false, x.what());

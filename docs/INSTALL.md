@@ -470,23 +470,48 @@ it, restore that one the same way. Saves you make after step 2 are in that copy 
 
 ViceHook doesn't touch the `storage` folder next to your saves.
 
-If the copy can't go in, your saves stay as they are and `ViceHook.log` says why, in a line with `saves:`. ViceHook waits for
-the next start when another game uses the same saves, or when you start a runner with a different save folder. It drops the restore
-when a file in the save folder isn't part of a save, or when a folder there is a link. Then you can queue it again.
+If the copy can't go in, your saves stay as they are and `ViceHook.log` says why, in a line with `saves:`.
 
-This works with larp, VODKA, VIctory, foxhound and Kelvaroq. It is not checked with Darner, with GIMZZY's build or with
-ViceHook in a `loader` folder, so it doesn't run there. Use the steps below for those.
+The restore stays queued and waits for the next start when:
 
-If `ViceHook.log` says your saves are in a `vicehook-before-` folder and can't be put back, close the game and start it
-again. ViceHook then tries once more. You can also rename that folder to `saves` yourself.
+- Another runner is open, also one with its own save folder. Close every other game before you start.
+- You start a runner with a different save folder.
+- The drive with your saves isn't connected.
+- The runner is Darner or GIMZZY's build, or ViceHook is in a `loader` folder. It doesn't run there. Use the steps by hand.
+
+ViceHook drops the restore, and you can queue it again, when:
+
+- A save in the save folder is half written. That is a folder with a name that ends in `.new` or `.gone`, left by a game that
+  stopped while it saved. `ViceHook.log` names it when you queue the restore.
+- A file in the save folder isn't part of a save, or a folder there is a link.
+- A program keeps a save file open for more than two seconds.
+- A file in the queued copy is gone or has another size. The start checks names and sizes, not what is in the files. Every
+  file was checked in full when you queued it.
+
+Three limits:
+
+- ViceHook knows the other runners by the name of their program. It doesn't see a runner under another name that has no
+  ViceHook or an older one. Two games on the same saves can damage them, so close the other one first.
+- The restore is not tested in the game yet, on any runner.
+- Nerr's build has the same program name as larp, `larp.exe`. ViceHook can't tell them apart, so it runs there too.
+
+If `ViceHook.log` says your saves are in a `vicehook-before-` folder and can't be put back, close the game without saving.
+Then start it again, and ViceHook tries once more. You can also rename that folder to `saves` yourself. If you did save a new
+game, that one stays in place and your older saves become a copy that says `before a restore`. Restore that copy to get them
+back.
 
 By hand, when the game doesn't start:
 
-1. Close the game and the runner. If a restore is still queued, delete `ViceHook-restore.json` in the mods folder. Otherwise it
-   goes in at the next start, in place of what you put there.
+1. Close the game and the runner.
 2. Find `save backup: complete` in `ViceHook.log`. The folder after `from` is your save folder. It ends in
    `7952987A\saves`.
-3. Rename that `saves` folder to `saves-old`. Then you still have it if something goes wrong.
-4. Open the copy you want in `%LOCALAPPDATA%\ViceHook\save-backups`. Copy the `saves` folder in it to where the old one
+3. Look in `7952987A` for a folder that starts with `vicehook-before-`. Those are your saves from before a restore that
+   stopped halfway. If there is no `saves` folder next to it, rename it to `saves`. If those are the saves you want, do step 4
+   and then start the game. If there is a `saves` folder too, leave the
+   `vicehook-before-` folder there.
+4. If a restore is still queued, delete `ViceHook-restore.json` in the mods folder. Otherwise it goes in at the next start,
+   in place of what you put there.
+5. Rename that `saves` folder to `saves-old`. Then you still have it if something goes wrong.
+6. Open the copy you want in `%LOCALAPPDATA%\ViceHook\save-backups`. Copy the `saves` folder in it to where the old one
    was, inside `7952987A`. Copy it, don't move it.
-5. Start the game and load your save. When it's right, you can delete `saves-old`.
+7. Start the game and load your save. When it's right, you can delete `saves-old`.
