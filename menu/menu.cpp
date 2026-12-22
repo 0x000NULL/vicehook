@@ -6082,7 +6082,7 @@ void menuFrame(bool restored) {
     handleInput();
     closeAfterAsk();
     syncInputOwner();  // a name page that opened or closed just now
-    g_lua.askShown(askPage() && menuHasInput());
+    g_lua.askShown(askPage() && menuHasInput(), askPage());
     g_lua.frame();
     tickMissionEvents();
     tickHeld();

@@ -58,9 +58,13 @@ function vh.native(name, ...) end
 ---@param kind "page"|"settings"?
 function vh.page(title, kind) end
 function vh.back() end
+---Shows ViceMenu's name page with a title and a text already typed; fn gets what the player saves. true, or false and the reason
+---while another mod's name page is open: that mod keeps its page, so ask again later (since next; before, the second mod took the page).
 ---@param title string
 ---@param start string
 ---@param fn fun(text: string)
+---@return boolean ok
+---@return string? why
 function vh.ask_text(title, start, fn) end
 ---@return boolean
 function vh.asking() end
@@ -113,10 +117,10 @@ function vh.session() end
 function vh.text_width(text, size) end
 ---@return integer?
 function vh.texture(name) end
----A small square picture of a vehicle or a weapon, from the game's own files (kind "vehicle" or "weapon", key as catalogGet
----gives it, size 16 to 1024, 256 by default): a texture id for vh.draw.image, or nil and "pending" while it is made (the first
+---A small square picture of a vehicle, a weapon or an animal, from the game's own files (kind "vehicle", "weapon" or "ped", key as
+---catalogGet gives it; "ped" works for animals, for a person it gives nil and the reason; size 16 to 1024, 256 by default): a texture id for vh.draw.image, or nil and "pending" while it is made (the first
 ---call starts it, ask again on a later frame), or nil and the reason, or "needs a newer ViceHook". Needs vicerpf 0.8.0 or newer.
----@param kind "vehicle"|"weapon"
+---@param kind "vehicle"|"weapon"|"ped"
 ---@param key string
 ---@param size? integer
 ---@return integer?, string?
@@ -252,7 +256,7 @@ function vh.key_down(key) end
 function vh.key_pressed(key) end
 ---@param fn fun(key: string, down: boolean)
 function vh.on_key(fn) end
----@return {a: boolean, b: boolean, x: boolean, y: boolean, lb: boolean, rb: boolean, up: boolean, down: boolean, left: boolean, right: boolean, start: boolean, back: boolean, ls: boolean, rs: boolean, lx: number, ly: number, rx: number, ry: number, lt: number, rt: number, buttons: integer}?
+---@return {a: boolean, b: boolean, x: boolean, y: boolean, lb: boolean, rb: boolean, up: boolean, down: boolean, left: boolean, right: boolean, start: boolean, back: boolean, ls: boolean, rs: boolean, lx: number, ly: number, rx: number, ry: number, lt: number, rt: number, buttons: integer, kind?: "xbox"|"playstation"|"other"}?
 function vh.pad() end
 ---@return {x: number, y: number, inside: boolean, left: boolean, right: boolean, middle: boolean}?
 function vh.mouse() end
@@ -358,14 +362,14 @@ function vh.wheel_item_has(item) end
 ---What a ped wears, piece by piece: a list of {item = hash, category = hash}. nil and a reason when ViceHook can't tell for this ped or
 ---build, or doesn't have it (since 0.28.1).
 ---@param ped integer
----@return table[]? pieces
+---@return {item: integer, category: integer}[]? pieces
 ---@return string? why
 function vh.ped_worn(ped) end
 ---What a ped wears with each piece's asset key: a list of {item = hash, category = hash, key = string}, in the order of `vh.ped_worn`. The
 ---key is the 12 bytes the game's own key builder makes for the piece on this ped's body from its item and pack (the high nibble of its byte 8, counting from 0, is the gender). It is absent for a piece the builder has no version of for that body. It is the key
 ---the game's asset requests and its equip command for one piece take; the equip command also wants the piece's asset requested first. nil and a reason as for `vh.ped_worn` (since 0.29.2).
 ---@param ped integer
----@return table[]? pieces
+---@return {item: integer, category: integer, key?: string}[]? pieces
 ---@return string? why
 function vh.ped_worn_keys(ped) end
 ---Puts a piece on a ped by its key (from `vh.ped_worn_keys`, a 12-byte string), as the game's own equip does: it asks the game to load the
@@ -392,7 +396,7 @@ function vh.ped_worn_remove_categories(ped, categories) end
 ---A ped's body controls: a list of {id = hash, value = number}, the id being the joaat of the control's name. nil and a reason when
 ---ViceHook can't tell for this ped or build, or doesn't have it (since 0.28.1).
 ---@param ped integer
----@return table[]? controls
+---@return {id: integer, value: number}[]? controls
 ---@return string? why
 function vh.ped_body(ped) end
 ---Sets one body control of a ped by its id (a hash or a name), through the game's own setter. true when the control reads back as set,
@@ -789,8 +793,9 @@ function vh.anim_scene.get_float(id, var) end
 function vh.anim_scene.get_hash(id, var) end
 ---Gives the game an award that puts an item in the player's wardrobe (Since 0.29.2): `new_key` is a name (hashed with vh.joaat) or the hash of the new award's id, `item` the id of an item the game's
 ---item table has (one of its own or one `vh.item_info_add` made), `like` the id of a clothing piece some award of the game gives, of the kind `item` is. The new award is that piece's award with its list
----reduced to `item`, placed in the wardrobe where `like` goes and given the flags it sets. Grant it with `vh.item_award(new_key)`. true when the game's own lookup finds it, false for a key the game
----already has, an item or a like it doesn't have, or a game build ViceHook can't read, nil and a reason in a ViceHook without it. A made item does not survive a save and a load (the game drops an item it doesn't know), so grant it again each session. The mod's awards are taken
+---reduced to `item`, placed in the wardrobe where `like` goes and given the flags it sets. Grant it with `vh.item_award(new_key)`. true when the game's own lookup finds it. When it is refused
+---nothing changes in the game and you get false with no reason; ViceHook.log says why: the key is 0 or the game already has it, it doesn't have the item
+---or the like, its awards aren't loaded yet, too many awards were added this session, or ViceHook can't read this game build. nil and a reason in a ViceHook without it. A made item does not survive a save and a load (the game drops an item it doesn't know), so grant it again each session. The mod's awards are taken
 ---out when it closes or reloads.
 ---@param new_key integer|string
 ---@param item integer|string

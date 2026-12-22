@@ -404,11 +404,16 @@ int vhBack(lua_State* L) {
     modOf(L).host->requestBack();
     return 0;
 }
+// vh.ask_text(title, start, fn) -> true, or false and the reason while another mod's name page is open.
 int vhAskText(lua_State* L) {
     const char* title = luaL_checkstring(L, 1);
     const char* start = luaL_optstring(L, 2, "");
-    modOf(L).host->requestAsk(modOf(L), title, start, ref(L, 3));
-    return 0;
+    const int fn = ref(L, 3);
+    if (modOf(L).host->requestAsk(modOf(L), title, start, fn)) return lua_pushboolean(L, 1), 1;
+    luaL_unref(L, LUA_REGISTRYINDEX, fn);
+    lua_pushboolean(L, 0);
+    lua_pushstring(L, "another mod's name page is open");
+    return 2;
 }
 
 // vh.asking() -> bool: the name page of a mod's vh.ask_text is open, or closed in this frame.
@@ -3714,7 +3719,7 @@ void Host::close(const char* reason) {
     }
     mods_.clear();
     askMod_ = openMod_ = openPage_ = -1;
-    askNew_ = back_ = false;
+    askNew_ = askOpen_ = back_ = false;
 }
 
 Mod* Host::find(const std::string& folder) {
@@ -4200,11 +4205,17 @@ bool Host::takeOpen(size_t* mod, size_t* page) {
     return true;
 }
 
-void Host::requestAsk(Mod& m, const std::string& title, const std::string& start, int fn) {
+// One ask at a time. Another mod's stays while it waits for its page (one made during a reload has no place in the
+// list yet) or while its page is open; one the player closed the menu over gives way. A mod can replace its own.
+bool Host::requestAsk(Mod& m, const std::string& title, const std::string& start, int fn) {
+    const bool loading = askNew_ && askMod_ < 0, taken = loading || ((askNew_ || askOpen_) && askWaiting());
+    if (taken && askBy_ != m.folder) return false;
     cancelAsk();
+    askBy_ = m.folder;
     for (size_t i = 0; i < mods_.size(); i++)
         if (mods_[i].get() == &m) askMod_ = static_cast<long>(i);
     askFn_ = fn, askTitle_ = title, askStart_ = start, askNew_ = true;
+    return true;
 }
 
 bool Host::takeAsk(std::string* title, std::string* start) {
@@ -4212,6 +4223,7 @@ bool Host::takeAsk(std::string* title, std::string* start) {
     askNew_ = false;
     if (!askWaiting()) return false;  // it did not load, or was switched off in the frame it asked
     *title = askTitle_, *start = askStart_;
+    askOpen_ = true;
     return true;
 }
 
@@ -4219,7 +4231,7 @@ void Host::answer(const std::string& text) {
     if (askMod_ < 0 || askMod_ >= static_cast<long>(mods_.size())) return;
     Mod& m = *mods_[askMod_];
     int fn = askFn_;
-    askMod_ = -1, askFn_ = LUA_NOREF;
+    askMod_ = -1, askFn_ = LUA_NOREF, askOpen_ = false;
     if (!m.on) return;
     lua_rawgeti(m.L, LUA_REGISTRYINDEX, fn);
     luaL_unref(m.L, LUA_REGISTRYINDEX, fn);
@@ -4230,7 +4242,7 @@ void Host::answer(const std::string& text) {
 void Host::cancelAsk() {
     if (askMod_ >= 0 && askMod_ < static_cast<long>(mods_.size()) && mods_[askMod_]->L)
         luaL_unref(mods_[askMod_]->L, LUA_REGISTRYINDEX, askFn_);
-    askMod_ = -1, askFn_ = LUA_NOREF, askNew_ = false;
+    askMod_ = -1, askFn_ = LUA_NOREF, askNew_ = askOpen_ = false;
 }
 
 
