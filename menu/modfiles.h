@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "modlist.h"
+#include "wholefile.h"
 
 namespace vm {
 
@@ -93,7 +94,44 @@ inline bool moveTree(const std::wstring& from, const std::wstring& to, bool top 
     return ok;
 }
 
-// The plugins in DIR that WAS, the last version's record, names and the new version (NOW, file names) doesn't have,
+// The plugins that the records of the other packages in DIR name. READ gives a file's text. GONE: the lines that ID's own
+// record gives up. Where the plugin there is still the one ID put there (HASHOF), the others' records get its SHA-256, so
+// the last package that has it can take it out.
+template <class Read, class HashOf>
+std::vector<std::string> othersPlugins(const std::wstring& dir, const std::string& id,
+                                       const std::vector<std::pair<std::string, std::string>>& gone, Read read, HashOf hashOf) {
+    std::vector<std::string> out;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((dir + L"\\ViceHook-mods\\*.json").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return out;
+    do {
+        if (_wcsicmp(fd.cFileName, (wideName(id) + L".json").c_str()) == 0) continue;
+        const std::wstring path = dir + L"\\ViceHook-mods\\" + fd.cFileName;
+        std::string text = read(path);
+        bool changed = false;
+        for (const auto& x : recordedMod(text).asi) {
+            out.push_back(x.first);
+            for (const auto& g : gone) {
+                const std::wstring w = wideName(x.first);
+                if (x.second.empty() || g.second.empty() || !plainPart(x.first) || _wcsicmp(wideName(g.first).c_str(), w.c_str()) != 0 ||
+                    _stricmp(g.second.c_str(), x.second.c_str()) == 0) continue;
+                bool here = false;
+                for (const wchar_t* off : {L"", L".off", L".disabled"})
+                    here = here || _stricmp(hashOf(dir + L"\\" + w + off).c_str(), g.second.c_str()) == 0;
+                // The writers put the hash right after the file's name.
+                const size_t name = text.find("\"" + x.first + "\""), at = name == std::string::npos ? name : text.find("\"" + x.second + "\"", name);
+                if (!here || at == std::string::npos || at > text.find('}', name)) continue;
+                text.replace(at + 1, x.second.size(), g.second);
+                changed = true;
+            }
+        }
+        if (changed) writeWhole(path, text, 10);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return out;
+}
+
+// The plugins in DIR that WAS, the last version's record, names and NOW, the file names to keep, doesn't have,
 // deleted, turned off or not, when HASHOF says they are still the ones it put there. ANY: something was deleted. Gives
 // back the lines of those that are in use.
 template <class HashOf>

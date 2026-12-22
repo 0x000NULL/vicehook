@@ -293,13 +293,19 @@ function Get-PeInfo([byte[]]$b) {
 # another file of the same name gets the time in its name, then -2, -3... It never writes over a file there (mods
 # folders can share a backup folder), and throws when it can't make the copy, which a dry run checks as far as it can
 # without writing. Returns where the copy is.
+$backedUp = @{}  # backup folder -> SHA-256 -> file: each folder is read once a run
 function Backup-File([string]$bak, [string]$name, [byte[]]$bytes) {
     $hash = Get-Sha256 $bytes
     if (Test-Dir $bak) {
-        foreach ($k in @(Get-ChildItem -LiteralPath $bak -File)) {
-            $kb = Read-Bytes $k.FullName
-            if ($null -ne $kb -and (Get-Sha256 $kb) -eq $hash) { return $k.FullName }
+        if (-not $backedUp.ContainsKey($bak)) {
+            $backedUp[$bak] = @{}
+            foreach ($k in @(Get-ChildItem -LiteralPath $bak -File)) {
+                $kb = Read-Bytes $k.FullName
+                if ($null -ne $kb) { $backedUp[$bak][(Get-Sha256 $kb)] = $k.FullName }
+            }
         }
+        $was = $backedUp[$bak][$hash]
+        if ($was -and [IO.File]::Exists($was)) { return $was }
     }
     elseif (Test-Path -LiteralPath $bak) { throw "$bak is a file" }
     $to = Join-Path $bak $name
@@ -311,6 +317,7 @@ function Backup-File([string]$bak, [string]$name, [byte[]]$bytes) {
         if (-not (Test-Dir $bak)) { New-Item -ItemType Directory -Path $bak | Out-Null }
         $s = [IO.File]::Open($to, 'CreateNew', 'Write')  # throws, rather than write over a file made since
         try { $s.Write($bytes, 0, $bytes.Length) } finally { $s.Dispose() }
+        if ($backedUp.ContainsKey($bak)) { $backedUp[$bak][$hash] = $to }
     }
     $to
 }
@@ -1439,13 +1446,37 @@ function Read-Record([string]$dir, [string]$id) {
     $r = try { [IO.File]::ReadAllText((Join-Path $dir "ViceHook-mods\$id.json")) | ConvertFrom-Json } catch { $null }
     if ($r -is [pscustomobject]) { $r } else { [pscustomobject]@{} }
 }
+$script:wouldGo = @()  # the packages a dry run has taken out so far, as DIR|ID
+# The files that the records of the other packages in DIR name, each with that package's id. LINES of ID's own record are
+# the ones it gives up: where the file there is the one ID put there, the others' records get its SHA-256, so the last
+# package that has it can take it out. A dry run with more than one package doesn't see that part.
+function Get-OthersFiles([string]$dir, [string]$id, $lines) {
+    $of = @{}; $ours = @{}
+    foreach ($l in @($lines | Where-Object { $_ })) { if (Test-Inside $dir "$($l.file)") { $ours["$($l.file)"] = "$($l.sha256)" } }
+    foreach ($r in @(Get-ChildItem -Path (Join-Path ([Management.Automation.WildcardPattern]::Escape($dir)) 'ViceHook-mods\*.json') -File -ErrorAction SilentlyContinue)) {
+        if ($r.BaseName -eq $id -or $script:wouldGo -contains "$dir|$($r.BaseName)") { continue }
+        $x = Read-Record $dir $r.BaseName
+        $new = $false
+        foreach ($l in @(@($x.asi) + @($x.files) | Where-Object { $_ -and $_.file })) {
+            $f = "$($l.file)"; $of[$f] = $r.BaseName; $h = $ours[$f]
+            if (-not $h -or $h -eq "$($l.sha256)") { continue }
+            if (@(Get-OnOrOff (Join-Path $dir $f) | Where-Object { (Get-FileSha256 $_) -eq $h })) { $l | Add-Member sha256 $h -Force; $new = $true }
+        }
+        if (-not $new -or $DryRun) { continue }
+        try { Write-Whole $r.FullName ($x | ConvertTo-Json -Depth 4) }
+        catch { Write-Host "  ViceHook-mods\$($r.Name) NOT updated (in use?): -RemoveMod $($r.BaseName) will leave a file this package has too" }
+    }
+    $of
+}
 # The files that LINES of the last version's record name and the new version ($KEEP) doesn't have, taken out when they
-# are still the ones it put there, turned off or not. Gives back the lines of those that are in use.
-function Remove-OldFiles([string]$dir, $lines, [string[]]$keep) {
+# are still the ones it put there, turned off or not, and no other package has them ($OTHERS, from Get-OthersFiles).
+# Gives back the lines of those that are in use.
+function Remove-OldFiles([string]$dir, $lines, [string[]]$keep, $others) {
     $would = if ($DryRun) { 'would be ' } else { '' }
     foreach ($x in @($lines | Where-Object { $_ })) {
         $f = "$($x.file)"
         if ($keep -contains $f -or -not (Test-Inside $dir $f)) { continue }
+        if ($others[$f]) { Write-Host ($row -f $f, "kept: $($others[$f]) has it too"); continue }
         $left = $false
         foreach ($p in @(Get-OnOrOff (Join-Path $dir $f))) {
             $h = Get-FileSha256 $p
@@ -1591,9 +1622,10 @@ function Install-Package([string]$dir, $m) {
             if ($oldLoose) { $record.loose += $oldLoose }
             if ($oldScripts) { $record.scripts = $true }
         } else {
-            $left = @(Remove-OldFiles $dir $oldAsi $now)
+            $others = Get-OthersFiles $dir $m.Id (@($oldAsi) + @($oldFiles))
+            $left = @(Remove-OldFiles $dir $oldAsi $now $others)
             if ($left) { $record.asi += $left; $ok = $false }
-            $left = @(Remove-OldFiles $dir $oldFiles $now)
+            $left = @(Remove-OldFiles $dir $oldFiles $now $others)
             if ($left) { $record.files = @($record.files | Where-Object { $_ }) + $left; $ok = $false }
             if ($oldScripts) {
                 # with what the mod saved, so it is moved to the backups and not deleted
@@ -1672,7 +1704,9 @@ function Remove-Package([string]$dir, [string]$id) {
             else { Write-Host ($row -f '(no name)', 'left alone: the record names no file here') }
         })
     }
+    $others = Get-OthersFiles $dir $id (@($asi) + @($files))
     foreach ($a in $asi) {
+        if ($others[$a.file]) { Write-Host ($row -f $a.file, "kept: $($others[$a.file]) has it too"); continue }
         $there = @(Get-OnOrOff (Join-Path $dir $a.file))
         if (-not $there) { Write-Host ($row -f $a.file, 'already gone'); continue }
         foreach ($to in $there) {
@@ -1684,8 +1718,9 @@ function Remove-Package([string]$dir, [string]$id) {
         }
     }
     if ($files) {
-        $gone = 0; $kept = 0
+        $gone = 0; $kept = 0; $shared = 0
         foreach ($f in $files) {
+            if ($others[$f.file]) { $shared++; continue }
             $to = Join-Path $dir $f.file
             $b = Read-Bytes $to
             if ($null -eq $b) { continue }
@@ -1694,7 +1729,7 @@ function Remove-Package([string]$dir, [string]$id) {
             if (-not $DryRun) { Remove-EmptyUp $dir $f.file }
         }
         $top = @($files | ForEach-Object { $_.file.Split('\')[0] } | Sort-Object -Unique) -join ', '
-        Write-Host ($row -f $top, "$would$gone $(if ($gone -eq 1) { 'file' } else { 'files' }) removed$(if ($kept) { ", $kept kept (changed since)" })")
+        Write-Host ($row -f $top, "$would$gone $(if ($gone -eq 1) { 'file' } else { 'files' }) removed$(if ($kept) { ", $kept kept (changed since)" })$(if ($shared) { ", $shared kept (another mod has them too)" })")
     }
     if ($r.scripts -and (Test-Dir (Join-Path $dir "scripts\$id"))) {
         try { if (-not $DryRun) { Remove-Item -LiteralPath (Join-Path $dir "scripts\$id") -Recurse -Force }; Write-Host ("  scripts\{0,-18} {1}" -f $id, "${would}removed, with what the mod saved there") }
@@ -1707,7 +1742,7 @@ function Remove-Package([string]$dir, [string]$id) {
     }
     if ($dataName -and -not $dataOk) { Write-Host ($row -f 'data', "left alone: vicerpf has no mod named $dataName") }
     if ($dataOk -and -not (Remove-Data $dir $dataName)) { $ok = $false }
-    if ($ok -and -not $DryRun) { Remove-Item -LiteralPath $file -Force }
+    if ($ok) { if ($DryRun) { $script:wouldGo += "$dir|$id" } else { Remove-Item -LiteralPath $file -Force } }
     $ok
 }
 # The file TO as it is there: on, or turned off (.off here, .disabled in VODKA's launcher)

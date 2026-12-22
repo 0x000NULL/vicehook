@@ -67,7 +67,8 @@ powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.jso
 
 An update takes out what the last version had and the new one doesn't: plugins, loose files, and data through
 `vicerpf mod uninstall`. The mod's `scripts\<id>` folder goes to `ViceHook-backup` beside the mods folder, with what the
-mod saved in it. A file you changed since stays, and a plugin you turned off stays off.
+mod saved in it. A file you changed since stays, and a plugin you turned off stays off. A plugin or file another package has too
+stays, with `-RemoveMod` as well, until the last package that has it goes.
 
 ### Loose files
 

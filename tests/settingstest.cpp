@@ -396,6 +396,24 @@ int main() {
             check(get(to + L"\\Mine.asi") == "changed" && get(to + L"\\Same.asi") == "dd", "a package's update: a changed plugin and one it still has stay");
             check(get(to + L"\\ViceMenu.asi") == "ff" && get(t + L"\\Up.asi") == "gg", "a package's update: only a mod's own plugins");
             check(stuck.size() == 1 && stuck[0].first == "Busy.dll" && get(to + L"\\Busy.dll") == "ee", "a package's update: a plugin in use is kept track of");
+            // Two packages with the same plugin: an update of one keeps what the other has.
+            CreateDirectoryW((to + L"\\ViceHook-mods").c_str(), nullptr);
+            put(to + L"\\ViceHook-mods\\demo.json", R"({"version":"1","asi":[{"file":"Mine.asi","sha256":"CC"}]})");
+            put(to + L"\\ViceHook-mods\\two.json", R"({"version":"1","asi":[{"file":"Both.asi","sha256":"JJ"}]})");
+            put(to + L"\\Both.asi", "jj");
+            was.asi = {{"both.asi", "JJ"}};
+            const auto others = vm::othersPlugins(to, "Demo", was.asi, get, get);
+            check(others == std::vector<std::string>{"Both.asi"} && vm::removeOldPlugins(to, was, others, get, &any).empty() &&
+                      get(to + L"\\Both.asi") == "jj",
+                  "a package's update: a plugin another package has too stays");
+            // With another build in it, the other package's record gets the hash of the one that is there.
+            put(to + L"\\ViceHook-mods\\two.json", R"({"version":"1","asi":[{"file":"Mine.asi","sha256":"OLD"},{"file":"Both.asi","sha256":"OLD"}]})");
+            vm::othersPlugins(to, "demo", was.asi, get, get);
+            check(get(to + L"\\ViceHook-mods\\two.json") == R"({"version":"1","asi":[{"file":"Mine.asi","sha256":"OLD"},{"file":"Both.asi","sha256":"JJ"}]})",
+                  "a package's update: the other package's record follows the plugin that is there");
+            put(to + L"\\Both.asi", "changed"), was.asi = {{"Both.asi", "KK"}};
+            vm::othersPlugins(to, "demo", was.asi, get, get);
+            check(get(to + L"\\ViceHook-mods\\two.json").find("KK") == std::string::npos, "a package's update: not for a plugin the player changed");
             check(vm::removeTree(t) && GetFileAttributesW(t.c_str()) == INVALID_FILE_ATTRIBUTES, "mod files: the test's folder is removed");
         }
 

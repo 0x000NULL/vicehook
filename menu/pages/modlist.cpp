@@ -195,7 +195,14 @@ bool installZip(const std::wstring& zip) {
     bool lua = plan.scripts, plugins = !plan.asi.empty(), left = false;
     if (plan.package) {
         // What the last version had and this one doesn't goes, as install.ps1 does it. What can't go stays in the record.
-        for (const auto& x : vm::removeOldPlugins(dir, was, plan.asi, sha256Of, &plugins))
+        std::vector<std::pair<std::string, std::string>> gone;
+        for (const auto& x : was.asi)
+            if (std::none_of(plan.asi.begin(), plan.asi.end(), [&](const std::string& a) { return _wcsicmp(vm::wideName(a).c_str(), vm::wideName(x.first).c_str()) == 0; }))
+                gone.push_back(x);
+        std::vector<std::string> keep =
+            vm::othersPlugins(dir, plan.id, gone, [](const std::wstring& p) { bool read = false; return readFileText(p, &read); }, sha256Of);
+        keep.insert(keep.end(), plan.asi.begin(), plan.asi.end());
+        for (const auto& x : vm::removeOldPlugins(dir, was, keep, sha256Of, &plugins))
             record += std::string(record.empty() ? "" : ",") + "{\"file\":" + jsonText(x.first) + ",\"sha256\":" + jsonText(x.second) + "}", left = true;
         bool scripts = plan.scripts;
         const std::wstring id = vm::wideName(plan.id), had = dir + L"\\scripts\\" + id;

@@ -872,6 +872,39 @@ Invoke-Install $r (@('-Mod', $renamed) + $pkg)
 Assert-Run "a package's update: an old plugin that is turned off goes, a changed one stays" 0 "^  Other\.asi +kept: the new version doesn't have it, but it changed since the package put it there$" `
     (-not (Test-Path "$r\$mods\Demo.asi.off") -and [IO.File]::ReadAllText("$r\$mods\Other.asi") -eq 'changed by the player')
 
+# A file two packages have stays until the last of them goes
+$r = New-Tree
+$both1 = New-Zip "$t\both1.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin'; 'asi/Both.dll' = 'the same library' }
+$both2 = New-Zip "$t\both2.zip" @{ 'vicemod.json' = $manifest.Replace('"demo"', '"two"'); 'asi/Two.asi' = 'the second plugin'; 'asi/Both.dll' = 'the same library' }
+Invoke-Install $r (@('-Mod', $both1) + $pkg)
+Invoke-Install $r (@('-Mod', $both2) + $pkg)
+Assert-Run 'two packages with the same file: both are listed' 0 '.' ((Test-Path "$r\$mods\ViceHook-mods\demo.json") -and (Test-Path "$r\$mods\ViceHook-mods\two.json"))
+Invoke-Install $r (@('-Mod', $renamed) + $pkg)
+Assert-Run 'two packages with the same file: an update of one that drops it keeps it' 0 '^  Both\.dll +kept: two has it too$' `
+    ((Test-Path "$r\$mods\Both.dll") -and -not (Test-Path "$r\$mods\Demo.asi"))
+Invoke-Install $r (@('-Mod', $both1) + $pkg)
+Invoke-Install $r (@('-RemoveMod', 'demo') + $pkg)
+Assert-Run 'two packages with the same file: -RemoveMod of one keeps it' 0 '^  Both\.dll +kept: two has it too$' `
+    ((Test-Path "$r\$mods\Both.dll") -and -not (Test-Path "$r\$mods\Demo.asi"))
+Invoke-Install $r (@('-RemoveMod', 'two') + $pkg)
+Assert-Run 'two packages with the same file: it goes with the last one' 0 '^  Both\.dll +removed$' (-not (Test-Path "$r\$mods\Both.dll"))
+# Each with its own build of it: the one that is there goes with the last package, whichever that is
+$both3 = New-Zip "$t\both3.zip" @{ 'vicemod.json' = $manifest.Replace('"demo"', '"two"'); 'asi/Two.asi' = 'the second plugin'; 'asi/Both.dll' = 'a newer library' }
+foreach ($order in @('two', 'demo'), @('demo', 'two')) {
+    $r = New-Tree
+    Invoke-Install $r (@('-Mod', $both1) + $pkg)
+    Invoke-Install $r (@('-Mod', $both3) + $pkg)
+    Invoke-Install $r (@('-RemoveMod', $order[0]) + $pkg)
+    Assert-Run "two builds of the same file: -RemoveMod $($order[0]) keeps it" 0 "^  Both\.dll +kept: $($order[1]) has it too$" (Test-Path "$r\$mods\Both.dll")
+    Invoke-Install $r (@('-RemoveMod', $order[1]) + $pkg)
+    Assert-Run "two builds of the same file: it goes with $($order[1])" 0 '^  Both\.dll +removed$' (-not (Test-Path "$r\$mods\Both.dll"))
+}
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $both1) + $pkg)
+Invoke-Install $r (@('-Mod', $both2) + $pkg)
+Invoke-Install $r (@('-RemoveMod', 'demo,two', '-DryRun') + $pkg)
+Assert-Run 'two packages with the same file: -DryRun of both says it goes' 0 '^  Both\.dll +would be removed$' (Test-Path "$r\$mods\Both.dll")
+
 $r = New-Tree
 Invoke-Install $r @('-Mod', $looseZip, '-NoPrompt', '-GameProcess', 'no-such-game')
 Invoke-Install $r (@('-Mod', $renamed) + $pkg)
@@ -963,6 +996,15 @@ Assert-Run 'VISE mods.json: -RemoveMod takes the Luau mod out' 0 '.' (-not (Test
 $r = New-Tree
 Invoke-Install $r (@('-Mod', (New-Zip "$t\vise-luau-out.zip" @{ 'mods.json' = $luauJson.Replace('scripts/shop.luau', 'shop.luau'); 'shop.luau' = 'x'; 'scripts/lib/shop_math.luau' = 'y' })) + $pkg)
 Assert-Run 'VISE mods.json: a .luau file outside scripts/ is refused' 1 'shop\.luau is not a scripts/<name>\.luau or scripts/lib/<name>\.luau' (-not (Test-Path "$r\$mods\scripts"))
+
+# Two Luau mods with their own builds of the same lib file
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Zip "$t\luau-a.zip" @{ 'mods.json' = $luauJson; 'scripts/shop.luau' = 'a'; 'scripts/lib/shop_math.luau' = 'return 1' })) + $pkg)
+Invoke-Install $r (@('-Mod', (New-Zip "$t\luau-b.zip" @{ 'mods.json' = $luauJson.Replace('"car-shop"', '"boat-shop"').Replace('shop.luau', 'boats.luau'); 'scripts/boats.luau' = 'b'; 'scripts/lib/shop_math.luau' = 'return 2' })) + $pkg)
+Invoke-Install $r (@('-RemoveMod', 'boat-shop') + $pkg)
+Assert-Run 'two Luau mods with the same lib file: -RemoveMod of one keeps it' 0 '^  scripts +1 file removed, 1 kept \(another mod has them too\)$' (Test-Path "$r\$mods\scripts\lib\shop_math.luau")
+Invoke-Install $r (@('-RemoveMod', 'car-shop') + $pkg)
+Assert-Run 'two Luau mods with the same lib file: it goes with the last one' 0 '^  scripts +2 files removed$' (-not (Test-Path "$r\$mods\scripts\lib\shop_math.luau"))
 
 # VISE's one-folder package (vise.mod.json, docs/modding-guide.md): a made-up one. The folder goes to packages\<id>\
 # for ViceLuau, its listed .asi into the mods folder, its .so stays out; -RemoveMod takes it all out. An id that isn't
