@@ -358,7 +358,17 @@ comment line comes first, like in the example. `ViceHook.log` warns about a BOM.
 docs/PLUGINS.md for what it sends (one request to GitHub's releases API, nothing else).
 
 `perf_log=1` writes the game thread's timings to `ViceHook.log` every 10 s. It covers keys and pads, plugins, and
-the end of the frame.
+the end of the frame. Since next, the line ends with how often ViceHook called Windows' `VirtualQuery` in that time:
+
+```text
+...; VirtualQuery 8 calls, in 2 frames, most 5 in one
+```
+
+That call looks up a piece of memory and can hold up the game. A few calls now and then are normal. Some things make a
+few each time a mod uses them: `worldGetAll`, animated scenes, and a spawn or a give that waits. The mission events can
+make many at once, one for each part of the game's script memory they search. If
+nearly every frame has calls and no mod does any of those, open an issue with that log. The count is for all of
+ViceHook's threads.
 
 `in_frame=1` draws the overlay (ViceMenu and every plugin's drawing) into the game's own picture, before it goes to
 the screen, instead of in a window of its own over the game. So a game capture in OBS or a recording app shows the

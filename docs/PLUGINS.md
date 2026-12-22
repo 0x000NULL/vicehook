@@ -181,7 +181,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `getHookBuild(buf, n)` | this build: `0.9.1 release 1a2b3c4` when `tools/release.ps1` built it (any other build says `dev`), with the commit it was built from; only the SHA-256 on the release page, or the file's attestation ([Verify your download](INSTALL.md#verify-your-download)), proves a file official; since 0.9.1 |
 | `getHookKey(which)`, `setHookKey(which, vk)` | ViceHook's own keys, `VH_KEY_CONSOLE` (`` ` `` by default) and `VH_KEY_RELOAD` (Insert by default): the virtual-key code (0: none; -1 for another `which`), and move one (0: no key; not a mouse or pad button, nor the other one's key), written into [`ViceHook.ini`](INSTALL.md#vicehookini); `setHookKey` from the script thread; since 0.9.1 |
 | `requestPluginReload()` | the same as `pluginsReload()`; since 0.9.1 |
-| `setPerfLog(on)` | the game thread's timings in `ViceHook.log` every 10 s, as `perf_log=1` in `ViceHook.ini` does; since 0.9.1 |
+| `setPerfLog(on)` | the game thread's timings in `ViceHook.log` every 10 s, as `perf_log=1` in `ViceHook.ini` does; since 0.9.1. Since next, the line also has the count of ViceHook's own `VirtualQuery` calls. To see what a feature costs, call `setPerfLog(TRUE)`, use it for 20 s, call `setPerfLog(FALSE)` and read the `perf: game thread` lines |
 | `gameInView()` | TRUE while the game is in front (keys reach keyboard handlers only then), or in plain view behind another program (pad buttons still reach them); since 0.9.1, plain view since 0.10.0 |
 | `gameState(&known)` | whether the player is free: 0, or `VH_STATE_*` bits for what is in the way; see [Is the player free](#is-the-player-free); since next |
 

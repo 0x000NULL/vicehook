@@ -162,6 +162,7 @@ counts so far go to the new copy of the plugin and the done line counts the whol
 - `hold`: no checks, only in the world, for the console and the pipe
 - `pausesave`, `pausesave2`: the pause menu's Save refused and let through (B92), only on a copied save, through
   `tests/pausesave.py`
+- `boneperf`: what four bones held turned cost, from the perf log's own lines (45 s, on foot, no other mod that turns bones)
 
 It waits 15 s after reaching the world before it checks anything. Loaded into a world that is already running, by a
 reload in a live game (`tools/live.py`), it waits 1 s, except `hud` and `phone`, which keep 15 s. `settle N` in the

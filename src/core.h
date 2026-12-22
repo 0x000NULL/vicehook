@@ -170,6 +170,14 @@ struct PerfStat {
     }
     double avg() const { return n ? sum / n : 0; }
 };
+// VirtualQuery, counted for the perf log. It can wait on a lock of the whole process, so none should be asked every frame.
+// ViceHook's own code calls it through here, on any thread. perf_log's line takes the count and starts it again.
+inline std::atomic<uint32_t> g_regionQueries{0};
+inline SIZE_T regionQuery(const void* p, MEMORY_BASIC_INFORMATION* mi) {
+    g_regionQueries.fetch_add(1, std::memory_order_relaxed);
+    return VirtualQuery(p, mi, sizeof(*mi));
+}
+bool memReadable(const void* p, size_t n);  // memRead's own check: N bytes at P can be read, and no guard page is touched
 
 // overlay.cpp
 void overlayStart();

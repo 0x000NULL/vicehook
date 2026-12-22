@@ -1631,6 +1631,7 @@ VH_API BOOL setHookKey(int which, int vk);
 VH_API void requestPluginReload();
 // Timings in ViceHook.log every 10 s: the game thread's share (keys and pads, plugins, the end of the frame) and the
 // overlay's repaints, as ViceHook.ini [debug] perf_log=1 does from the start. For a plugin's own performance switch.
+// Since next, the game thread's line also has how many VirtualQuery calls ViceHook made.
 // Any thread. Since ViceHook 0.9.1 (GetProcAddress for older ones).
 VH_API void setPerfLog(BOOL on);
 // TRUE while the game is in front (a window of its process is the foreground window), or while another program is in

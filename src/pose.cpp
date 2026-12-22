@@ -112,20 +112,15 @@ bool ensureHooks() {
     return true;
 }
 
-bool readable(const void* p, size_t n) {
-    MEMORY_BASIC_INFORMATION mi{};
-    if (!p || !VirtualQuery(p, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
-    return static_cast<const char*>(p) + n <= static_cast<const char*>(mi.BaseAddress) + mi.RegionSize;
-}
-
 // The ped's skeleton and the record of its bone TAG, or false (no such ped, no skeleton, no such bone). Script thread.
+// Each frame for each turned bone (bonePosesTick), so it uses memRead's check, which asks about the pages alone.
 bool resolve(const Entity& ped, int tag, const void** skeleton, const void** record) {
     using RefFn = void*(__fastcall*)(const Entity*);
     using SkelFn = void*(__fastcall*)(void*);
     void* entity = reinterpret_cast<RefFn>(pattern(P_ENTITY_REF).at)(&ped);
     if (!entity) return false;
     auto* skel = static_cast<const uint8_t*>(reinterpret_cast<SkelFn>(pattern(P_SKELETON).at)(entity));
-    if (!skel || !readable(skel, 0x1E0)) return false;
+    if (!memReadable(skel, 0x1E0)) return false;
     nativeInit(kGetPedBoneIndex);
     nativePush64(ped.a), nativePush64(ped.b), nativePush64(static_cast<uint64_t>(static_cast<int64_t>(tag)));
     int index = static_cast<int>(*nativeCall());
@@ -133,7 +128,7 @@ bool resolve(const Entity& ped, int tag, const void** skeleton, const void** rec
     const int parts = *reinterpret_cast<const int*>(skel + 0x14);
     for (int p = 0; p < parts && p < 8; p++) {
         auto* part = *reinterpret_cast<const uint8_t* const*>(skel + 0x18 + p * 8);
-        if (!readable(part, 0x70)) return false;
+        if (!memReadable(part, 0x70)) return false;
         const int count = *reinterpret_cast<const uint16_t*>(part + 0x6C);
         if (index < count) {
             *skeleton = skel;

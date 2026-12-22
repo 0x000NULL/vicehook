@@ -32,7 +32,7 @@ bool readable(uint64_t p, size_t n) {
     MEMORY_BASIC_INFORMATION mi;
     if (p < 0x10000 || p + n < p) return false;
     for (uint64_t q = p & ~0xFFFull; q < p + n; q += 0x1000)
-        if (!VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
+        if (!regionQuery(reinterpret_cast<void*>(q), &mi) || mi.State != MEM_COMMIT ||
             (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & 0xEE))
             return false;
     return true;
@@ -1047,7 +1047,7 @@ std::string poolCopy(const char* what, int kind, PoolCopy* c) {
         const uintptr_t start = static_cast<uintptr_t>(h.storage), end = start + c->items.size();
         for (uintptr_t a = start; a < end;) {
             MEMORY_BASIC_INFORMATION mi{};
-            if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi))) break;
+            if (!regionQuery(reinterpret_cast<void*>(a), &mi)) break;
             const uintptr_t to = std::min<uintptr_t>(end, reinterpret_cast<uintptr_t>(mi.BaseAddress) + mi.RegionSize);
             if (to <= a) break;
             if (mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
@@ -2004,7 +2004,7 @@ namespace {
 bool shopReadable(const void* p, size_t n) {
     MEMORY_BASIC_INFORMATION mi;
     for (const uint8_t* q = static_cast<const uint8_t*>(p); p && q < static_cast<const uint8_t*>(p) + n; q = static_cast<const uint8_t*>(mi.BaseAddress) + mi.RegionSize)
-        if (!VirtualQuery(q, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
+        if (!regionQuery(q, &mi) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
     return p != nullptr;
 }
 uint8_t* shopRecord(uint32_t shop) {

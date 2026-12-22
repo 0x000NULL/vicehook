@@ -609,7 +609,7 @@ PatternResult g_found[P_COUNT];
 bool readableRange(const uint8_t* p, size_t n) {
     MEMORY_BASIC_INFORMATION mi;
     for (const uint8_t* q = p; q < p + n; q = static_cast<const uint8_t*>(mi.BaseAddress) + mi.RegionSize)
-        if (!VirtualQuery(q, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+        if (!regionQuery(q, &mi) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
             return false;
     return true;
 }

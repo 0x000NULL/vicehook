@@ -146,7 +146,7 @@ uint64_t floatCell(float f) {
 bool readable(uint64_t p) {
     if (p < 0x10000 || p > 0x7FFFFFFEFFFFull) return false;
     MEMORY_BASIC_INFORMATION mi;
-    return VirtualQuery(reinterpret_cast<void*>(p), &mi, sizeof(mi)) && mi.State == MEM_COMMIT &&
+    return regionQuery(reinterpret_cast<void*>(p), &mi) && mi.State == MEM_COMMIT &&
            !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) && (mi.Protect & 0xEE);  // any readable protection
 }
 

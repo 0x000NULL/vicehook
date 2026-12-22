@@ -1410,6 +1410,7 @@ void selftestLuaRadio();
 void selftestRadioFreshOff();
 void selftestBoneGone();
 void selftestBoneXform();
+void selftestBonePerf();
 void selftestAmmo();
 void selftestWStats();
 void selftestCamView();
@@ -2200,7 +2201,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"bankout", selftestBankOut}};
     for (const Part& part : kParts)
@@ -7953,6 +7954,74 @@ void selftestBoneXform() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod set and gave back a bone's transform under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
+}
+
+// ---- part "boneperf": N22, what bones that stay turned cost. The perf log's line for 10 s with no bone set, then for 10 s with four bones of
+// the player held turned: ViceHook's VirtualQuery calls a frame may not grow by one. Before N22 each bone took at least two a frame,
+// so four took eight. Five reads of fresh memory must show in the line between the two, or the counter counts nothing here.
+// Takes about 45 s. Nothing else may run in the game's mods folder that turns bones.
+struct PerfLine { double calls = -1, most = -1; long frames = 0, with = 0; std::string text; };
+static PerfLine nextPerfLine() {  // the next whole "perf: game thread" line, up to 25 s away
+    const char* key = "perf: game thread";
+    auto count = [&](const std::string& log, size_t* last) {
+        int n = 0;
+        for (size_t at = log.find(key); at != std::string::npos; at = log.find(key, at + 1))
+            if (log.find('\n', at) != std::string::npos) n++, *last = at;
+        return n;
+    };
+    size_t at = 0;
+    const int had = count(logSinceLoad(), &at);
+    PerfLine p;
+    for (int i = 0; i < 50; i++) {
+        pump(500);
+        const std::string log = logSinceLoad();
+        if (count(log, &at) <= had) continue;
+        p.text = log.substr(at, log.find('\n', at) - at);
+        const size_t f = p.text.find(" s, "), q = p.text.find("VirtualQuery ");
+        if (f != std::string::npos) p.frames = atol(p.text.c_str() + f + 4);
+        if (q != std::string::npos) sscanf_s(p.text.c_str() + q, "VirtualQuery %lf calls, in %ld frames, most %lf", &p.calls, &p.with, &p.most);
+        break;
+    }
+    return p;
+}
+void selftestBonePerf() {
+    char d[900];
+    Ped p = me();
+    const bool iniOn = logSinceLoad(true).find("perf: on (ViceHook.ini") != std::string::npos;  // then it stays on after the part
+    pedBoneTransformClear(p, 0), pedBoneRotationClear(p, 0);
+    setPerfLog(TRUE);
+    nextPerfLine();  // may have started before the bones were given back
+    const PerfLine idle = nextPerfLine();
+    auto turn = [&] {
+        int n = 0;
+        for (int bone : {kUpperArm, kForearm, kHand}) n += pedBoneRotationSet(p, bone, 0.f, 0.f, 10.f) == TRUE;
+        return n + (pedBoneRotationSet(p, 0xDB88, 0.f, 0.f, 5.f) == TRUE);  // SKEL_PELVIS
+    };
+    const int set = turn();
+    int fresh = 0;  // pages nothing has touched: a read of each takes one VirtualQuery call
+    if (uint8_t* mem = static_cast<uint8_t*>(VirtualAlloc(nullptr, 5 * 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE))) {
+        uint64_t v = 0;
+        for (int i = 0; i < 5; i++) fresh += memRead(mem + i * 4096, &v, sizeof(v)) == TRUE;
+        VirtualFree(mem, 0, MEM_RELEASE);
+    }
+    const PerfLine between = nextPerfLine();  // partly from before the bones were set: only the five reads are looked for
+    const PerfLine held = nextPerfLine();
+    const bool same = me() == p;
+    const int still = same ? turn() : 0;  // the bones could be turned to the end
+    pedBoneRotationClear(p, 0);
+    if (!iniOn) setPerfLog(FALSE);
+    snprintf(d, sizeof(d), "%d of 4 bones set, %d at the end, the player's ped is %s; %ld frames with no bone, %ld with four; with no bone: %.400s", set, still,
+             same ? "the same" : "another one", idle.frames, held.frames, idle.text.c_str());
+    if (set != 4 || still != 4 || idle.frames < 100 || held.frames < 100)
+        return setupMiss("boneperf: it needs four bones held on the same ped and two perf lines with 100 frames or more", d);
+    snprintf(d, sizeof(d), "%d of 5 pages read, %.0f calls in that line: %.400s", fresh, between.calls, between.text.c_str());
+    check("N22: the perf line counts VirtualQuery calls (five reads of fresh memory)", fresh == 5 && between.calls >= 5, d);
+    stInfo("N22 idle", idle.text.c_str());
+    stInfo("N22 four bones held", held.text.c_str());
+    const double a = idle.calls / static_cast<double>(idle.frames), b = held.calls / static_cast<double>(held.frames);
+    snprintf(d, sizeof(d), "no bone: %.0f calls in %ld frames (%.3f a frame, in %ld of them, most %.0f); four bones: %.0f in %ld (%.3f a frame, in %ld, most %.0f)",
+             idle.calls, idle.frames, a, idle.with, idle.most, held.calls, held.frames, b, held.with, held.most);
+    check("N22: four bones held turned add less than one VirtualQuery call a frame", idle.calls >= 0 && held.calls >= 0 && b < a + 1, d);
 }
 
 // ---- part "camview": B38, the on-foot camera's view mode (cameraViewMode, cameraViewModeSet). B45 first: nothing has touched the game's

@@ -163,7 +163,7 @@ bool readable(uint64_t p, size_t n) {
     MEMORY_BASIC_INFORMATION mi;
     for (uint64_t q = p & ~0xFFFull; q < p + n;) {
         g_queries.fetch_add(1, std::memory_order_relaxed);
-        if (!VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
+        if (!regionQuery(reinterpret_cast<void*>(q), &mi) || mi.State != MEM_COMMIT ||
             (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & 0xEE))
             return false;
         const uint64_t base = reinterpret_cast<uint64_t>(mi.BaseAddress), end = base + mi.RegionSize;
@@ -282,14 +282,14 @@ void scanHeaps(F&& fn) {
     for (EnginePattern g : {P_OLD_SPACE, P_YOUNG_SPACE}) {
         uint64_t p = q64(reinterpret_cast<uint64_t>(pattern(g).at));  // 0 when not found: the space is skipped
         MEMORY_BASIC_INFORMATION mi;
-        if (!p || !VirtualQuery(reinterpret_cast<void*>(p), &mi, sizeof(mi))) continue;
+        if (!p || !regionQuery(reinterpret_cast<void*>(p), &mi)) continue;
         if (mi.AllocationBase == walked) {
             if (static bool told; !std::exchange(told, true)) vhLog("scanHeaps: both GC spaces are in one allocation (0x%p), walked once", walked);
             continue;
         }
         void* alloc = walked = mi.AllocationBase;
         for (uint64_t q = reinterpret_cast<uint64_t>(alloc);
-             VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) && mi.AllocationBase == alloc && budget;
+             regionQuery(reinterpret_cast<void*>(q), &mi) && mi.AllocationBase == alloc && budget;
              q += mi.RegionSize) {
             if (mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) continue;
             uint64_t lo = q, n = std::min<uint64_t>(mi.RegionSize, budget);

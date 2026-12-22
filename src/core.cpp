@@ -368,7 +368,7 @@ const uint8_t* cleanImage() {
     MEMORY_BASIC_INFORMATION mb{};
     const uint32_t size = ng->OptionalHeader.SizeOfImage;
     if (nv->FileHeader.TimeDateStamp != ng->FileHeader.TimeDateStamp || nv->OptionalHeader.SizeOfImage != size ||
-        !VirtualQuery(v + size - 1, &mb, sizeof(mb)) || mb.AllocationBase != v || mb.State != MEM_COMMIT) {
+        !regionQuery(v + size - 1, &mb) || mb.AllocationBase != v || mb.State != MEM_COMMIT) {
         vhLog("the game file %ls is not the mapped image (time stamp or size differ, or it is not mapped whole): "
               "natives are matched on the mapped image only", path.c_str());
         UnmapViewOfFile(v);
@@ -1019,25 +1019,32 @@ std::atomic<bool> g_reload{false};
 void reloadPlugins();
 
 // The game thread's share, timed with perf_log: keys and pads, the plugins' scripts, and ViceHook's end of the frame
-// (notifications, publishing the draw list). Logged every 10 s.
+// (notifications, publishing the draw list). Logged every 10 s, with the VirtualQuery calls of those frames: a few now
+// and then are normal. A steady number each frame is not, unless a mod uses something that asks each time (worldGetAll,
+// animated scenes, a waiting spawn; N22).
 struct TickPerf {
     PerfStat keys, scripts, end;  // the pads' share comes from input.cpp (inputPerfTake)
+    PerfStat queries;             // VirtualQuery calls a frame, not ms
+    long queryFrames = 0;         // the frames with at least one
     double since = 0;
 };
 TickPerf g_tickPerf;
 
 void tickPerf(double t0, double t1, double t2, double t3) {
     TickPerf& p = g_tickPerf;
-    if (p.since == 0) p.since = t0;
+    const uint32_t asked = g_regionQueries.exchange(0, std::memory_order_relaxed);
+    if (p.since == 0) p.since = t0;       // the first frame isn't counted: most of it is from before the log was on
+    else p.queries.add(asked), p.queryFrames += asked != 0;
     p.keys.add(t1 - t0);
     p.scripts.add(t2 - t1);
     p.end.add(t3 - t2);
     if (t3 - p.since < 10000) return;
     const PerfStat pads = inputPerfTake();
     vhLog("perf: game thread, %.0f s, %ld frames: keys and pads avg %.3f ms, max %.3f (of it the pads avg %.3f, "
-          "max %.3f); plugins avg %.2f ms, max %.2f; end of frame avg %.3f ms, max %.3f",
+          "max %.3f); plugins avg %.2f ms, max %.2f; end of frame avg %.3f ms, max %.3f; VirtualQuery %.0f calls, in %ld "
+          "frames, most %.0f in one",
           (t3 - p.since) / 1000.0, p.keys.n, p.keys.avg(), p.keys.max, pads.avg(), pads.max, p.scripts.avg(),
-          p.scripts.max, p.end.avg(), p.end.max);
+          p.scripts.max, p.end.avg(), p.end.max, p.queries.sum, p.queryFrames, p.queries.max);
     p = TickPerf();
     p.since = t3;
 }
@@ -2206,7 +2213,7 @@ bool pagesAre(const void* p, size_t n, DWORD want) {
     if (pagesInSetAre(a, n, want)) return true;
     for (uintptr_t end = a + n; a < end;) {
         MEMORY_BASIC_INFORMATION mi{};
-        if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
+        if (!regionQuery(reinterpret_cast<void*>(a), &mi) || mi.State != MEM_COMMIT ||
             (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & want))
             return false;
         a = reinterpret_cast<uintptr_t>(mi.BaseAddress) + mi.RegionSize;
@@ -2223,8 +2230,10 @@ bool copyGuarded(void* to, const void* from, size_t n) {  // no C++ objects here
 }
 }  // namespace
 
+bool memReadable(const void* p, size_t n) { return pagesAre(p, n, kReadable); }
+
 VH_API BOOL memRead(const void* address, void* out, size_t size) {
-    if (!out || !pagesAre(address, size, kReadable)) return FALSE;
+    if (!out || !memReadable(address, size)) return FALSE;
     return copyGuarded(out, address, size) ? TRUE : FALSE;
 }
 

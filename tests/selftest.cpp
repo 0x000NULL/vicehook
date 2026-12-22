@@ -2584,6 +2584,58 @@ void memoryPageTests() {
     if (h) CloseHandle(h);
 }
 
+// N22: the check bone poses use each frame, and the VirtualQuery count in the perf log.
+void regionQueryTests() {
+    constexpr size_t kPage = 4096;
+    uint64_t got = 0;
+    DWORD old;
+    auto* m = static_cast<uint8_t*>(VirtualAlloc(nullptr, 4 * kPage, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!m) return expect(false, "queries: no memory for the test");
+    uint32_t was = g_regionQueries;
+    expect(memRead(m, &got, 8) && g_regionQueries - was == 1, "queries: a page never touched is asked about once, and counted");
+    // Windows may take a page out of the working set at any moment, so one clean try of ten is enough.
+    bool none = false;
+    for (int i = 0; i < 10 && !none; i++) {
+        memset(m, 1, 4 * kPage);
+        was = g_regionQueries;
+        none = memReadable(m, 8) && memReadable(m + 2 * kPage - 4, 0x70) && memRead(m, &got, 8) && g_regionQueries == was;
+    }
+    expect(none, "queries: pages in use are checked with no VirtualQuery");
+    VirtualProtect(m + kPage, kPage, PAGE_READONLY, &old);
+    expect(memReadable(m + kPage - 4, 8), "queries: memory over two regions that can both be read is readable");
+    // the same the long way: more pages than the quick look takes, in three regions
+    auto* wide = static_cast<uint8_t*>(VirtualAlloc(nullptr, 20 * kPage, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (wide) VirtualProtect(wide + 5 * kPage, kPage, PAGE_READONLY, &old);
+    was = g_regionQueries;
+    expect(wide && memReadable(wide, 20 * kPage) && g_regionQueries - was == 3, "queries: 20 pages in three regions take three calls");
+    if (wide) VirtualFree(wide, 0, MEM_RELEASE);
+    VirtualProtect(m + kPage, kPage, PAGE_READWRITE | PAGE_GUARD, &old);
+    MEMORY_BASIC_INFORMATION mi{};
+    expect(!memReadable(m + kPage, 8) && !memReadable(m + kPage - 4, 8) && VirtualQuery(m + kPage, &mi, sizeof(mi)) && (mi.Protect & PAGE_GUARD),
+           "queries: a guard page is not readable, and is still a guard page after");
+    VirtualFree(m, 0, MEM_RELEASE);
+    expect(!memReadable(m, 8) && !memReadable(nullptr, 8), "queries: freed memory and null are not readable");
+
+    // The log line: what was counted before the first timed frame is left out.
+    const TickPerf before = g_tickPerf;
+    g_tickPerf = TickPerf();
+    g_regionQueries = 7;
+    tickPerf(1, 1, 1, 1);
+    g_regionQueries = 3;
+    tickPerf(2, 2, 2, 2);
+    tickPerf(3, 3, 3, 3);
+    g_regionQueries = 5;
+    tickPerf(10001, 10001, 10001, 10002);
+    std::vector<std::pair<uint64_t, std::string>> lines;
+    logHistory(0, &lines);
+    const std::string last = lines.empty() ? "" : lines.back().second;
+    expect(last.find("perf: game thread, 10 s, 4 frames") != std::string::npos &&
+               last.find("; VirtualQuery 8 calls, in 2 frames, most 5 in one") != std::string::npos && g_tickPerf.queries.n == 0 &&
+               g_tickPerf.queryFrames == 0 && g_regionQueries == 0,
+           ("queries: the perf log has the calls, the frames with one and the most in a frame: " + last).c_str());
+    g_tickPerf = before;
+}
+
 // A small read or write in a 64 MB region is at least 10 times faster than VirtualQuery, which was asked every time
 // before. The times are printed, not checked: a slow PC isn't a bug. The best of many short batches, so a busy PC passes.
 void memorySpeedTest() {
@@ -2638,6 +2690,7 @@ void memoryTests() {
     VirtualFree(two, 0, MEM_RELEASE);
     memoryPageTests();
     memorySpeedTest();
+    regionQueryTests();
 }
 
 // What build 1.0.2.1 has, for the exe checks and the report.
