@@ -3778,6 +3778,7 @@ void Host::close(const char* reason) {
         dropGameThings(*m);
         m->on = false;
         if (m->L) lua_close(m->L);
+        m->L = nullptr;
     }
     mods_.clear();
     askMod_ = openMod_ = openPage_ = -1;

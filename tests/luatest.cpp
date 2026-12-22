@@ -3796,6 +3796,34 @@ end)
         check("ui: it has a row of its own", sg.noted("hit third") && !sg.noted("hit left") && !sg.noted("hit right"));
     }
 
+    // ---- A window drawn again after some frames without it: a button that went down meanwhile is not a click on it
+    CreateDirectoryW((g_root + L"\\reopen").c_str(), nullptr);
+    put(L"reopen\\win\\main.lua", R"(
+local n = 0
+vh.on_frame(function()
+  n = n + 1
+  if n % 10 >= 4 and n % 10 <= 6 then return end
+  vh.ui.window("T", 0, 0, 0.4, function() if vh.ui.button("Go") then vh.notify("hit") end end)
+end)
+)");
+    {
+        FakeGame sg;
+        sg.hasPad = true;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\reopen");
+        sg.mouseX = 0.1f, sg.mouseY = 0.048f, sg.mouseButtons = 0;
+        auto frames = [&](int n) { for (int i = 0; i < n; i++) sg.now += 16, sh.frame(); };
+        auto hits = [&] { return std::count(sg.notes.begin(), sg.notes.end(), std::string("hit")); };
+        frames(4), sg.mouseButtons = 1, frames(5);  // shown, away, down while away, shown again and still down
+        check("ui: a mouse button held when a window opens again is not a click", hits() == 0, std::to_string(hits()));
+        sg.mouseButtons = 0, frames(1), sg.mouseButtons = 1, frames(1), sg.mouseButtons = 0;
+        check("ui: let go and pressed again it is one", hits() == 1, std::to_string(hits()));
+        frames(3), sg.padState.buttons = 0x1000, frames(5);
+        check("ui: nor is a pad's A held since before", hits() == 1, std::to_string(hits()));
+        sg.padState.buttons = 0, frames(1), sg.padState.buttons = 0x1000, frames(1);
+        check("ui: A let go and pressed again is one", hits() == 2, std::to_string(hits()));
+    }
+
     // ---- vh.settings and vh.ui come from menu/vh.lua, built into the host
     std::wstring setDir = g_root + L"\\settings";
     CreateDirectoryW(setDir.c_str(), nullptr);

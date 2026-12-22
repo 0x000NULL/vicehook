@@ -4609,15 +4609,21 @@ void selftestCameraAngles() {
         snprintf(d, sizeof(d), "%.0f degrees off the way it looks; the old maths %.0f", offNow, offOld);
         check("camangles: the camera's direction is the way it looks", offNow < 30.f && offOld > 45.f, d);
     }
-    // Push, then the same push with the old maths. The car faces halfway between north and the camera's way, so its wheels
-    // favour neither. Its fastest quarter second of the first four gives the way it went.
+    // Push, then the same push with the old maths. The car hangs 30 m up with no gravity, so no wheel, wall or traffic
+    // turns it (run 1 on the ground, beside a house: 101 degrees off). Where it went in the second after gives the way.
     for (const bool old : {false, true}) {
         const char* what = old ? "camangles: control, Push with the old maths misses the camera's way" : "camangles: Push throws a car the way the camera looks";
         Look w = lookAt(me());
         const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
         Vehicle car{};
         if (w.ok) spawnVehicle(m->key, vec(p.x + w.x * 8.f, p.y + w.y * 8.f, p.z + 0.5f), std::atan2(-w.x, w.y) / 2.f, &car);
-        WAIT(2000);
+        const bool made = car.valid() && ENTITY::DOES_ENTITY_EXIST(car);
+        if (made) {
+            WAIT(1000);
+            VEHICLE::SET_VEHICLE_GRAVITY(car, FALSE);
+            ENTITY::SET_ENTITY_COORDS(car, vec(p.x + w.x * 8.f, p.y + w.y * 8.f, p.z + 30.f), FALSE, FALSE, FALSE, FALSE, -1.f);
+            for (ULONGLONG end = GetTickCount64() + 1500; GetTickCount64() < end; WAIT(0)) ENTITY::SET_ENTITY_VELOCITY(car, vec(0, 0, 0));
+        }
         w = lookAt(me());
         if (!car.valid() || !ENTITY::DOES_ENTITY_EXIST(car) || !w.ok || degreesOff(0.f, 1.f, w.x, w.y) < 60.f) {
             snprintf(d, sizeof(d), "%s: car made %d, camera measured %d: not tested", what, car.valid(), w.ok);
@@ -4626,22 +4632,24 @@ void selftestCameraAngles() {
             continue;
         }
         const Vector3 a = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        const bool touching = ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING(car) != FALSE;
+        bool hit = false;
         if (old) pushAlong(car, oldCameraWay());
         else applyGunMode(2, car);
-        float best = 0, vx = 0, vy = 0;
-        Vector3 last = a;
+        std::string steps;
+        Vector3 b = a;
         for (int i = 0; i < 4; i++) {
-            const ULONGLONG t = GetTickCount64();
             WAIT(250);
-            const Vector3 at = ENTITY::GET_ENTITY_COORDS(car, FALSE);
-            const float s = (GetTickCount64() - t) / 1000.f, x = (at.x - last.x) / s, y = (at.y - last.y) / s, speed = std::sqrt(x * x + y * y);
-            if (speed > best) best = speed, vx = x, vy = y;
-            last = at;
+            b = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+            hit |= !touching && ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING(car);
+            snprintf(d, sizeof(d), " %.2f %.2f %.2f,", b.x - a.x, b.y - a.y, b.z - a.z);
+            steps += d;
         }
-        const float off = degreesOff(w.x, w.y, vx, vy);
-        snprintf(d, sizeof(d), "looks along %.2f %.2f; the car went %.2f %.2f m/s, %.0f degrees off, %.1f m in 1 s", w.x, w.y, vx, vy, off,
-                 gt::dist(a, ENTITY::GET_ENTITY_COORDS(car, FALSE)));
-        check(what, best > 1.f && (old ? off > 45.f : off < 30.f), d);
+        const float x = b.x - a.x, y = b.y - a.y, gone = std::sqrt(x * x + y * y), off = degreesOff(w.x, w.y, x, y);
+        snprintf(d, sizeof(d), "looks along %.2f %.2f; moved each 250 ms%s %.0f degrees off, %.1f m up, touched before %d", w.x, w.y, steps.c_str(), off,
+                 a.z - p.z, touching);
+        if (hit || a.z - p.z < 20.f) stInfo("camangles SETUP", (std::string(what) + ": it hit something or wasn't in the air: not tested. " + d).c_str());
+        else check(what, gone > 0.5f && (old ? off > 45.f : off < 30.f), d);
         remove(car);
     }
     // Fly: the menu's own tickFly with a speed in place of W, 30 m up. The camera follows the car, so its way is measured
