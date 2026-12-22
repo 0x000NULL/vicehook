@@ -80,6 +80,7 @@ foreach ($d in Get-ChildItem examples\*\test.lua | ForEach-Object { $_.Directory
 # -Quick: a changed file, and the checks it could break. The first line that matches counts. A file no line names, or a name
 # that is no check, runs everything. doccheck always runs: it reads every text file.
 $breaks = [ordered]@{
+    '^docs/vh\.md$'                  = 'apidocs', 'cookbook', 'nativenames', 'vhzip'  # vhzip runs that page's commands
     '^(docs/.*|[^/]*\.md)$'          = 'apidocs', 'cookbook', 'nativenames'
     '^tests/(\w+)\.(cpp|ps1)$'       = '$1'
     '^tools/(mcp|jobcheck|previews|cliplist|apidocs|doccheck|langcheck|loadergen|restamp|simgen)\.py$' = '$1'

@@ -1,0 +1,4 @@
+- `vh test` works when your Windows user name has letters like Ł or Ж. One test of a new Lua mod failed there.
+- `vh deploy` says when a zip is damaged, and puts nothing in. It said "deployed".
+- `vh package` says what a version can be when `manifest.ini` has one like `1/2`.
+- The link to the Lua API in `docs/vh.md` works in the ViceHook zip.

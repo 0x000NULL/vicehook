@@ -6,12 +6,7 @@ test("the stand-in game covers every vh function", function()
   f:close()
   fake.files["main.lua"] = nil
   local vh
-  local dir = os.tmpname():gsub("[^/\\]+$", "") .. "vh-api-check"
-  os.execute((package.config:sub(1, 1) == "\\" and 'mkdir "' or 'mkdir -p "') .. dir .. '" 2>' .. (package.config:sub(1, 1) == "\\" and "nul" or "/dev/null"))
-  local main = assert(io.open(dir .. "/main.lua", "wb"))
-  main:write("")
-  main:close()
-  fake.load(dir)
+  fake.load(here .. "empty")
   vh = fake.mod_vh
   local missing = {}
   for name in stubs:gmatch("\nfunction vh%.([%w_%.]+)%(") do

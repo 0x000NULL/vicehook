@@ -310,7 +310,7 @@ install(FILES installer/install.ps1 installer/install.bat installer/install.sh D
 install(FILES tools/vh.ps1 tools/vh.bat DESTINATION .)
 # the Lua that vh test runs a Lua mod's tests with, so a new modder downloads nothing else (its licence: NOTICE.md)
 install(TARGETS lua RUNTIME DESTINATION .)
-install(FILES docs/vh.md DESTINATION docs)
+install(FILES docs/vh.md docs/lua-api.md DESTINATION docs)  # vh.md and the README link to docs/lua-api.md
 install(DIRECTORY template-lua/ DESTINATION templates/lua PATTERN dist EXCLUDE PATTERN build EXCLUDE)
 install(DIRECTORY template/ DESTINATION templates/cpp PATTERN build EXCLUDE)
 install(DIRECTORY template-rust/ DESTINATION templates/rust PATTERN target EXCLUDE PATTERN Cargo.lock EXCLUDE)

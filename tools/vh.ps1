@@ -186,6 +186,9 @@ function Package-Mod([string]$dir) {
             $files["asi/$($m.id).asi"] = $dll
         }
     }
+    if ("$($m.version)" -match '/' -or -not (Test-PartName "$($m.id)-$($m.version).zip")) {
+        Fail "The mod's version is $($m.version), and it goes in the zip's file name. Use letters, digits, dots and dashes, for example 1.2.0."
+    }
     $dist = Join-Path $dir 'dist'
     New-Item -ItemType Directory -Force $dist | Out-Null
     $zip = Join-Path $dist "$($m.id)-$($m.version).zip"
@@ -232,6 +235,23 @@ function Get-PackageFiles($zip, [string]$id, [string]$what) {
         $out = [IO.Path]::GetFullPath([IO.Path]::Combine($root, $rel))
         if (-not $out.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { Fail "$what has a file name that doesn't belong in a mod: $shown. Nothing was deployed. Ask the mod's author for a fixed zip, or rename the file and make the zip with $vh package." }
         [pscustomobject]@{ entry = $e; out = $out }
+    }
+}
+
+# Unpacks every file of the open zip $zip into nothing: throws InvalidDataException when one comes out with another length
+# or CRC-32 than the zip has for it. Windows PowerShell checks neither, and puts a broken file in without a word.
+function Test-Unpack($zip) {
+    $field = [IO.Compression.ZipArchiveEntry].GetField('_crc32', 'NonPublic,Instance')
+    $buf = New-Object byte[] 1048576
+    foreach ($e in $zip.Entries) {
+        $out = New-Object IO.MemoryStream  # a gzip stream ends with the CRC-32 of what went in
+        $gz = New-Object IO.Compression.GZipStream($out, [IO.Compression.CompressionLevel]::NoCompression, $true)
+        $size = [long]0
+        $st = $e.Open()
+        try { while (($n = $st.Read($buf, 0, $buf.Length)) -gt 0) { $out.SetLength(0); $gz.Write($buf, 0, $n); $size += $n } }
+        finally { $st.Dispose(); $gz.Dispose() }
+        $crc = if ($size) { [BitConverter]::ToUInt32($out.ToArray(), $out.Length - 8) } else { 0 }
+        if ($size -ne $e.Length -or ($field -and $crc -ne $field.GetValue($e))) { throw (New-Object IO.InvalidDataException $e.FullName) }
     }
 }
 
@@ -288,7 +308,9 @@ function Deploy-Mod([string]$what) {
         $e = $z.GetEntry('vicemod.json')
         if ($e) { $r = New-Object IO.StreamReader($e.Open()); $m = $r.ReadToEnd() | ConvertFrom-Json; $r.Dispose() }
         if (-not $m -or $m.id -notmatch '^[A-Za-z0-9_-]{1,64}$') { Fail "$what is not a mod package: it has no vicemod.json with an id. Make one with $vh package, or install another kind of mod zip with install.bat -Mod." }
-        foreach ($f in @(Get-PackageFiles $z $m.id $what)) {  # all of them checked before the first is written
+        $files = @(Get-PackageFiles $z $m.id $what)  # all of them checked before the first is written
+        try { Test-Unpack $z } catch { Fail "$what is damaged, so nothing was deployed. Download it again, or make it again with $vh package." }
+        foreach ($f in $files) {
             if ($f.entry.FullName -eq "scripts/$($m.id)/store.json" -and (Test-Path -LiteralPath $f.out)) { continue }  # the mod's saved values
             New-Item -ItemType Directory -Force (Split-Path $f.out) | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($f.entry, $f.out, $true)

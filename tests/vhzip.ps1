@@ -31,7 +31,7 @@ function New-Pc([string]$name, [string[]]$hooked = @(), [string[]]$plain = @()) 
 # Starts vh in $from with $line, as typed at a prompt. $pwsh runs vh.ps1 with PowerShell 7 and not vh.bat. $typed is
 # whole command lines, typed in $from in a Windows PowerShell that blocks scripts, as Windows does by default (the policy
 # is that process's own: nothing on the PC changes).
-function Start-Vh([string]$pc, [string]$from, [string]$line, [switch]$pwsh, [string[]]$typed) {
+function Start-Vh([string]$pc, [string]$from, [string]$line, [switch]$pwsh, [string[]]$typed, [string]$temp) {
     $p = New-Object Diagnostics.ProcessStartInfo
     $p.FileName = "$env:SystemRoot\System32\cmd.exe"
     $run = if ($pwsh) { "`"$((Get-Process -Id $PID).Path)`" -NoProfile -File `"$from\vh.ps1`"" } else { "`"$from\vh.bat`"" }
@@ -47,6 +47,7 @@ function Start-Vh([string]$pc, [string]$from, [string]$line, [switch]$pwsh, [str
     [void]$p.Environment.Remove('PSModulePath')  # this PowerShell's own
     $p.Environment['PATH'] = $path
     $p.Environment['LOCALAPPDATA'] = "$pc\Local"; $p.Environment['APPDATA'] = "$pc\Roaming"; $p.Environment['USERPROFILE'] = "$pc\User"
+    if ($temp) { $p.Environment['TEMP'] = $temp; $p.Environment['TMP'] = $temp }
     foreach ($v in 'DARNER_HOME', 'LARP_MODS_DIR', 'VICTORY_HOME') { $p.Environment[$v] = "$pc\none" }
     $run = [Diagnostics.Process]::Start($p)
     [pscustomobject]@{ run = $run; o = $run.StandardOutput.ReadToEndAsync(); e = $run.StandardError.ReadToEndAsync() }
@@ -66,6 +67,8 @@ try {
     $lacks = 'vh.bat', 'vh.ps1', 'install.ps1', 'install.bat', 'templates\lua\mod\main.lua', 'lua.exe' | Where-Object { -not (Test-Path -LiteralPath "$stage\$_") }
     Check 'the release has vh.bat, install.ps1, the Lua template and lua.exe' (-not $lacks) "it lacks $($lacks -join ', ')"
     Check 'lua.exe is not in bin\, which the installer copies into mods folders' (-not (Test-Path -LiteralPath "$stage\bin\lua.exe"))
+    $dead = @([regex]::Matches((Get-Content -LiteralPath "$stage\docs\vh.md" -Raw), '\]\(([^)#:]+)[^):]*\)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { -not (Test-Path -LiteralPath "$stage\docs\$_") })
+    Check "docs\vh.md's links work in the release" (-not $dead) "dead: $($dead -join ', ')"
     $notice = Get-Content -LiteralPath "$stage\NOTICE.md" -Raw
     Check "NOTICE.md in the release has Lua's licence and names lua.exe" ($notice -match 'Lua\.org, PUC-Rio' -and $notice -match 'lua\.exe')
     $yml = Get-Content -LiteralPath "$root\.github\workflows\release.yml" -Raw
@@ -118,7 +121,10 @@ try {
     # The same mod with a test that fails
     Copy-Item -LiteralPath $mod "$none\failing" -Recurse
     Add-Content -LiteralPath "$none\failing\tests\test_main.lua" "`ntest('one that fails', function() eq(1, 2) end)"
-    $test = @(Start-Vh $one $stage "test `"$mod`""), @(Start-Vh $seven $stage 'test my-first-mod' -pwsh), @(Start-Vh $brackets $stage 'test my-first-mod')
+    # A TEMP with letters no single code page has (Polish and Russian)
+    $temp = "$t\temp $([char]0x141) $([char]0x416)"
+    New-Item -ItemType Directory $temp | Out-Null
+    $test = @(Start-Vh $one $stage "test `"$mod`"" -temp $temp), @(Start-Vh $seven $stage 'test my-first-mod' -pwsh), @(Start-Vh $brackets $stage 'test my-first-mod')
     Expect 'a failing mod test' 'Read the FAIL lines above' (Start-Vh $none $stage 'test failing')
     Expect 'a missing lua.exe' 'Unzip the whole ViceHook release again' (Start-Vh $none "$t\no lua.exe" "test `"$mod`"")
     Expect 'no Lua and no release around vh' 'the lua input of the test-mod action' (Start-Vh $none "$t\alone" "test `"$mod`"")
@@ -134,7 +140,22 @@ try {
     Expect 'a mods folder without ViceHook' 'Run install.bat first' (Start-Vh $plain $stage "deploy mine -SearchRoot `"$plain\Games`"")
     Expect 'more than one mods folder' '-Mods "' (Start-Vh $two $stage "deploy mine -SearchRoot `"$two\Games`"")
     Expect 'a -Mods without ViceHook' 'no ViceHook.dll. If it' (Start-Vh $plain $stage "deploy mine -Mods `"$plain\Games`" -SearchRoot `"$plain\Games`"")
+    foreach ($v in '1/2', '..\..\out') {
+        $bad = Join-Path $none "version $($errors.Count)"
+        Copy-Item -LiteralPath $mod $bad -Recurse
+        $ini = Get-Content -LiteralPath "$bad\mod\manifest.ini" -Raw
+        Set-Content -LiteralPath "$bad\mod\manifest.ini" ($ini -replace '(?m)^version\s*=[^\r\n]*', "version = $v") -NoNewline
+        Expect "the version $v" "The mod's version is $v, and it goes in the zip's file name" (Start-Vh $none $stage "package `"$bad`"")
+    }
     $deploy = $deploy | ForEach-Object { Wait-Vh $_ }
+    # The package it made, with another CRC-32 for main.lua in the zip's list
+    $b = [IO.File]::ReadAllBytes((Get-ChildItem -LiteralPath "$mod\dist" -Filter *.zip)[0].FullName)
+    $s = [Text.Encoding]::Latin1.GetString($b)
+    $at = $s.LastIndexOf('scripts/my-first-mod/main.lua') - 46
+    if ($at -lt 0 -or $s.Substring($at, 4) -ne "PK$([char]1)$([char]2)") { throw 'main.lua is not where a zip lists it' }
+    $b[$at + 16] = $b[$at + 16] -bxor 1
+    [IO.File]::WriteAllBytes("$two\damaged.zip", $b)
+    Expect 'a damaged zip' 'is damaged, so nothing was deployed' (Start-Vh $two $stage "deploy damaged.zip -Mods Local\larp\mods -SearchRoot Games")
     Check 'vh deploy finds the mods folder by itself and names it (both)' (-not ($deploy | Where-Object code) -and (Test-Path -LiteralPath "$one\Local\larp\mods\scripts\my-first-mod\main.lua") -and
         (Test-Path -LiteralPath "$seven\Local\darner\mods\scripts\my-first-mod\main.lua") -and $deploy[0].out.Contains("$one\Local\larp\mods")) $deploy.out
     Check 'vh deploy takes folders relative to a current folder with [ ] in its name' (Test-Path -LiteralPath "$brackets\Local\larp\mods\scripts\my-first-mod\main.lua") $deploy[2].out
