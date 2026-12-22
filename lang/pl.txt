@@ -105,7 +105,6 @@ Gravity	Grawitacja
 Green	Zielony
 Ground did not load: left above the waypoint	Podłoże się nie wczytało: zostawiono nad znacznikiem
 Ground did not load: placed at the waypoint height	Podłoże się nie wczytało: ustawiono na wysokości znacznika
-The ground did not load: back where you were	Podłoże się nie wczytało: powrót na poprzednie miejsce
 Heal and restore vitals	Lecz i przywróć siły
 Healed	Uleczono
 Heavy fog	Gęsta mgła

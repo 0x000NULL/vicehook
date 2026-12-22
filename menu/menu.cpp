@@ -390,7 +390,6 @@ void bringOtherCharacter() {
 // Switch to the other lead, as the game's own lead switch does (CHANGE_PLAYER_PED, switchTo below).
 bool switchTo(Ped p);
 Ped g_ownPedFwd();
-bool heldByTeleport(Entity e);
 bool switchCharacter() {
     Ped o = otherCharacter();
     if (!o.valid() || !ENTITY::DOES_ENTITY_EXIST(o)) return notify("The other character is not available"), false;
@@ -398,9 +397,7 @@ bool switchCharacter() {
     if (g_ownPedFwd().valid()) return notify("Go back to your own character first"), false;
     Vector3 at = ENTITY::GET_ENTITY_COORDS(o, FALSE);
     if (at.z < -100.f || at.z > 3000.f) teleport(o, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 2.5f, 0)));
-    const Ped was = me();
     if (!switchTo(o)) return notify("The game would not switch you"), false;
-    if (S.freeze && !heldByTeleport(was)) ENTITY::FREEZE_ENTITY_POSITION(was, FALSE);  // Freeze in place goes with the player
     notify("You are the other character now");
     return true;
 }
@@ -461,19 +458,13 @@ void step(float fwd, float up) {
 // it loaded in about 3 s. Under larp the ground native faults while it isn't loaded (issue #9), so it is only asked
 // once HAS_COLLISION_LOADED_AROUND_ENTITY says so (in game it answered false, then true, exactly as the ground native).
 struct {
-    int phase;  // 0 idle, 1 waiting for ground, 2 placed, held until the collision there loads
+    int phase;  // 0 idle, 1 waiting for ground, 2 on the ground, held until its collision loads
     bool landed;  // the last one found the ground
     const char* label;  // a landmark's name, or nullptr for the waypoint
     Vector3 dest;
     ULONGLONG until;
     ULONGLONG loadedAt;  // when collision first read as loaded around the player, 0 while it doesn't
     int faults;          // ground probes of this teleport that faulted
-    Vector3 from;        // where the player was before it
-    Vector3 at;          // phase 2: where the player was put, and since when
-    ULONGLONG since;
-    bool back;                 // phase 2: put back at FROM, as the ground never loaded
-    // Phase 2, and a trip into an interior: all it froze (the car too, when the player gets out of it meanwhile)
-    std::vector<Entity> held;
 } g_tp;
 
 float holdZ(Vector3 d) { return std::max(150.f, d.z + 50.f); }  // above most ground; inside a hill is fine, held
@@ -485,27 +476,8 @@ void rememberSpot() {
     if (g_undo.size() > 20) g_undo.erase(g_undo.begin());
 }
 
-bool heldByTeleport(Entity e) { return std::find(g_tp.held.begin(), g_tp.held.end(), e) != g_tp.held.end(); }
-
-// Lets go of all that phase 2 or a trip into an interior froze, but not the own character, parked frozen while the player is another model
-void letGo() {
-    for (Entity h : g_tp.held)
-        if (!(h == g_ownPedFwd()) && ENTITY::DOES_ENTITY_EXIST(h)) ENTITY::FREEZE_ENTITY_POSITION(h, FALSE);
-    g_tp.held.clear();
-}
-
-// Phase 2: something else has moved the player since (Back to where I was, a respawn)
-bool movedSince(Vector3 at) {
-    const float dx = at.x - g_tp.at.x, dy = at.y - g_tp.at.y;
-    return dx * dx + dy * dy >= 625.f;
-}
-
 void teleportToward(Vector3 dest, const char* label = nullptr, DWORD waitMs = 8000) {
-    // One on top of another that still waits goes back to where the first began, not to a spot with no ground yet
-    if (!g_tp.phase || (g_tp.phase == 2 && movedSince(ENTITY::GET_ENTITY_COORDS(mover(), FALSE))))
-        rememberSpot(), g_tp.from = g_undo.back();
-    letGo();
-    g_tp.back = false;
+    rememberSpot();
     g_tp.label = label;
     g_tp.dest = dest;
     g_tp.phase = 1;
@@ -525,21 +497,6 @@ void startWaypointTeleport() {
     teleportToward(MAP::_GET_WAYPOINT_COORDS());
 }
 
-void holdStill(Entity e) {
-    ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
-    if (!heldByTeleport(e)) g_tp.held.push_back(e);
-}
-
-// Phase 2 from here: E stays where it is now until the collision there loads, MS at most.
-void holdForGround(Entity e, ULONGLONG ms) {
-    holdStill(e);
-    g_tp.phase = 2;
-    g_tp.at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
-    g_tp.since = GetTickCount64();
-    g_tp.until = g_tp.since + ms;
-    g_tp.loadedAt = 0;
-}
-
 void tickWaypointTeleport() {
     if (!g_tp.phase) return;
     Entity e = mover();
@@ -547,31 +504,13 @@ void tickWaypointTeleport() {
     if (g_tp.phase == 2) {
         // Collision that loaded around the held spot 150 m up can stop short of the ground: in an M29 run the player was
         // put on ground at z 4 and fell through to -134. Held still until it reads as loaded here for half a second.
-        // Time running out is no reason to let go: a test car went through a street that took over 5 s (2026-12-22).
-        const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
-        STREAMING::REQUEST_COLLISION_AT_COORD(at);
-        holdStill(e);
+        STREAMING::REQUEST_COLLISION_AT_COORD(ENTITY::GET_ENTITY_COORDS(e, FALSE));
         const ULONGLONG now = GetTickCount64();
         g_tp.loadedAt = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) ? (g_tp.loadedAt ? g_tp.loadedAt : now) : 0;
-        const bool loaded = g_tp.loadedAt && now - g_tp.loadedAt >= 500;
-        // Loaded just now, at the end of the time or after a pause: it gets its half second too
-        if (!loaded && (g_tp.loadedAt || now <= g_tp.until)) return;
-        // Never loaded: back where the player was, held there too, 10 s at most.
-        const bool goBack = !loaded && !g_tp.back && !movedSince(at);
-        char l[128];
-        snprintf(l, sizeof(l), "ViceMenu: teleport: %s after %llu ms, loaded %d, z %.1f", goBack ? "put back" : "let go",
-                 now - g_tp.since, loaded, at.z);
-        logLine(l);
-        if (goBack) {
-            g_tp.back = true;
-            g_tp.landed = false;
+        if ((g_tp.loadedAt && now - g_tp.loadedAt >= 500) || now > g_tp.until) {
             ENTITY::FREEZE_ENTITY_POSITION(e, FALSE);
-            teleport(e, g_tp.from);
-            holdForGround(e, 10000);
-            return notify("The ground did not load: back where you were");
+            g_tp.phase = 0;
         }
-        letGo();
-        g_tp.phase = 0;
         return;
     }
     STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, holdZ(d)));
@@ -606,17 +545,18 @@ void tickWaypointTeleport() {
             }
         }
         teleport(e, vec(d.x, d.y, z + 1.0f));
-        holdForGround(e, 30000);
+        ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
+        g_tp.phase = 2;
+        g_tp.until = GetTickCount64() + 5000;
+        g_tp.loadedAt = 0;
         g_tp.landed = true;
         if (g_tp.label) notifyf("At %s", g_tp.label);
         else notify("Teleported to the waypoint");
     } else if (GetTickCount64() > g_tp.until) {
-        // No ground found: the waypoint's own height, if it has one, else stay up high. Both held like ground above;
-        // water needs no hold.
+        // No ground found: the waypoint's own height, if it has one, else stay up high.
         g_tp.phase = 0;
         if (d.z > 1.f) {
             teleport(e, vec(d.x, d.y, d.z + 1.0f));
-            holdForGround(e, 30000);
             if (g_tp.label) notifyf("At %s (its ground did not load: placed at its height)", g_tp.label);
             else notify("Ground did not load: placed at the waypoint height");
         } else if (float w; water::calmWater(vec(d.x, d.y, holdZ(d)), &w)) {
@@ -624,7 +564,6 @@ void tickWaypointTeleport() {
             if (g_tp.label) notifyf("At %s (no ground found: on the water)", g_tp.label);
             else notify("No ground found: on the water");
         } else {
-            holdForGround(e, 30000);
             notify("Ground did not load: left above the waypoint");
         }
     } else {
@@ -740,8 +679,6 @@ void park(Ped p, bool on);
 void deletePed(Ped p);
 Ped g_ownPed;    // the player's own character, parked while they are another model; none while they are themselves
 Ped g_modelPed;  // the ped made for the model they are now: the only one Change model ever deletes
-Ped g_parking;   // parked while Change model or Back waits for the game, when the player may still be it
-Ped g_becoming;  // the new model's ped while Change model waits for the game to make it the player
 Ped g_ownPedFwd() { return g_ownPed; }
 
 // Kept in the process environment too, which outlives a plugin reload (Insert): the new ViceMenu reads it back, so
@@ -795,14 +732,14 @@ void park(Ped p, bool on) {
     ENTITY::SET_ENTITY_INVINCIBLE(p, on);
 }
 
-// The player is NOW and not WAS any more: WAS is their own character, or the last model's ped (forgetIfReplaced made sure)
-void becameModel(Ped was, Ped now) {
-    if (!g_ownPed.valid()) g_ownPed = was;
-    else deletePed(was);
-    g_modelPed = now;
-    rememberPeds();
+// The game's saves read the player some frames after they are queued: one queued or running now would take the model.
+bool gameSaving() {
+    return autosaveRunning() == 1 || MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(0) == 1 ||
+           MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(1) == 1;
 }
 
+// Long: the hold must outlast the pause menu, where scripts may not run. guardSaves ends it as soon as it can.
+constexpr DWORD kSaveHoldMs = 600000;
 // ViceMenu holds the game's saves: from changeModel until guardSaves lets them go. Idle, it leaves the hold alone, so a
 // plugin can hold saves itself (holdGameSaves has one holder).
 bool g_holdingSaves;
@@ -814,30 +751,6 @@ void holdPause(DWORD ms) {
     if (hold) hold(ms, tr("Not saved: you are another model. Change back first"));
 }
 
-// A plugin reload while Change model or Back waits: the rest of it never runs, so the player would stay parked.
-void endParking() {
-    const Ped now = me();
-    if (g_parking.valid() && ENTITY::DOES_ENTITY_EXIST(g_parking)) {
-        if (g_becoming.valid() && sameEntity(now, g_becoming)) {
-            becameModel(g_parking, now);
-        } else if (!g_ownPed.valid() || !sameEntity(now, g_ownPed)) {  // back in their own: the new ViceMenu clears up (forgetIfReplaced)
-            park(g_parking, false);
-            if (sameEntity(now, g_parking) && g_ownPed.valid() && ENTITY::DOES_ENTITY_EXIST(g_ownPed)) park(g_ownPed, true);  // Back had let it out already
-        }
-    }
-    if (g_becoming.valid() && !sameEntity(now, g_becoming)) deletePed(g_becoming);  // made, and never the player
-    if (g_holdingSaves && !g_ownPed.valid()) holdGameSaves(0), holdPause(0);  // the new ViceMenu doesn't know of the hold
-}
-
-// The game's saves read the player some frames after they are queued: one queued or running now would take the model.
-bool gameSaving() {
-    return autosaveRunning() == 1 || MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(0) == 1 ||
-           MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(1) == 1;
-}
-
-// Long: the hold must outlast the pause menu, where scripts may not run. guardSaves ends it as soon as it can.
-constexpr DWORD kSaveHoldMs = 600000;
-
 bool changeModel(const SpawnModel& m) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     holdGameSaves(kSaveHoldMs);  // from now on the game's saves wait (guardSaves)
@@ -848,28 +761,27 @@ bool changeModel(const SpawnModel& m) {
     Ped cur = me();
     Vector3 at = ENTITY::GET_ENTITY_COORDS(cur, FALSE);
     float h = ENTITY::GET_ENTITY_HEADING(cur);
-    g_parking = cur;
     park(cur, true);  // out of the new ped's way
-    auto unpark = [&] { park(cur, false), g_parking = g_becoming = Ped{}; };
     Ped e{};
     if (!spawnPed(m.key, at, h, &e)) {
-        unpark();
+        park(cur, false);
         return notifyf("The game refused %s (ViceHook.log says why)", m.name), false;
     }
-    g_becoming = e;
     // again: a save a game script queued on another thread as the hold went on has shown by now (spawnPed waits frames)
     if (gameSaving()) {
         deletePed(e);
-        unpark();
+        park(cur, false);
         return notify("The game is saving: try again in a moment"), false;
     }
     if (!switchTo(e)) {
         deletePed(e);
-        unpark();
+        park(cur, false);
         return notifyf("The game would not let you be %s", m.name), false;
     }
-    becameModel(cur, e);
-    g_parking = g_becoming = Ped{};
+    if (!g_ownPed.valid()) g_ownPed = cur;
+    else deletePed(cur);  // the last model's ped (forgetIfReplaced made sure it is)
+    g_modelPed = e;
+    rememberPeds();
     notifyf("You are now %s", m.name);
     return true;
 }
@@ -888,12 +800,9 @@ bool backToOwn() {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     teleport(own, ENTITY::GET_ENTITY_COORDS(cur, FALSE));
     ENTITY::SET_ENTITY_HEADING(own, ENTITY::GET_ENTITY_HEADING(cur));
-    g_parking = cur;
     park(cur, true);
     park(own, false);
-    const bool back = switchTo(own);
-    g_parking = Ped{};
-    if (!back) {
+    if (!switchTo(own)) {
         park(own, true);
         park(cur, false);
         return notify("The game would not switch you back"), false;
@@ -1165,19 +1074,8 @@ void setThermalVision(bool on) { vh::invoke<void>(0xC9A1158E603136A2ull, on ? TR
 // ---------------------------------------------------------------------------
 ULONGLONG g_lastSlow;
 
-Entity g_clipped;  // what no-clip holds: the player, or the car they are in
-void stopNoclip() {
-    if (g_clipped.valid() && !sameEntity(g_clipped, g_ownPed) && ENTITY::DOES_ENTITY_EXIST(g_clipped)) {  // a parked own one stays so
-        if (!heldByTeleport(g_clipped)) ENTITY::FREEZE_ENTITY_POSITION(g_clipped, FALSE);  // else letGo does, once there is ground
-        ENTITY::SET_ENTITY_COLLISION(g_clipped, TRUE, TRUE, FALSE);
-    }
-    g_clipped = Entity{};
-}
-
 void tickNoclip() {
     Entity e = mover();
-    if (!sameEntity(e, g_clipped)) stopNoclip();  // into a car or out of it: let go of the one before
-    g_clipped = e;
     ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
     ENTITY::SET_ENTITY_COLLISION(e, FALSE, FALSE, FALSE);
     Vector3 p = ENTITY::GET_ENTITY_COORDS(e, FALSE);
@@ -1193,6 +1091,12 @@ void tickNoclip() {
     float u = (keyDown(VK_SPACE) ? 1.f : 0.f) - (keyDown(VK_CONTROL) ? 1.f : 0.f);
     if (f == 0 && u == 0) return;
     teleport(e, vec(p.x + dx * f * speed, p.y + dy * f * speed, p.z + dz * f * speed + u * speed));
+}
+
+void stopNoclip() {
+    Entity e = mover();
+    ENTITY::FREEZE_ENTITY_POSITION(e, FALSE);
+    ENTITY::SET_ENTITY_COLLISION(e, TRUE, TRUE, FALSE);
 }
 
 bool g_jumpBoosted;
@@ -2910,7 +2814,6 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // "loadreport" the load report on the Mods page (B68; with nodll.asi, old32.asi, broken.asi, newer.asi, off.asi.off and
 // the Lua mod badscript in the mods folder).
 // "savespage" the Save backups page (B69): its list and its question, answered No. It never queues or cancels a restore.
-// "letgo" reloads the plugins six times, each while ViceMenu holds the player another way (live.ps1 follows it).
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -3102,28 +3005,9 @@ std::vector<uint32_t> minus(const std::vector<uint32_t>& a, const std::vector<ui
     std::set_difference(a.begin(), a.end(), b.begin(), b.end(), std::back_inserter(d));
     return d;
 }
-// The garage part's first car, from its spawn to its first paint: a line every 500 ms, and one as soon as it is there or
-// gone. In one of four boots it was gone before the paint and nothing said why (0.30.0 pass, 2026-12-22): fallen through
-// the street, left behind by a player who moved, or taken away by the game.
-struct { Vehicle car; ULONGLONG from, next; bool there; } g_watch;
-void watchCar() {
-    const ULONGLONG now = GetTickCount64();
-    if (!g_watch.from) return;
-    const bool there = ENTITY::DOES_ENTITY_EXIST(g_watch.car);
-    if (now < g_watch.next && there == g_watch.there) return;
-    g_watch.next = now + 500, g_watch.there = there;
-    const Vector3 c = there ? ENTITY::GET_ENTITY_COORDS(g_watch.car, FALSE) : Vector3{};
-    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
-    char l[300];
-    snprintf(l, sizeof(l), "selftest: garage car at %llu ms: there %d, at %.1f %.1f %.1f; player at %.1f %.1f %.1f, in it %d, dead %d, "
-             "loaded %d, wanted %d", now - g_watch.from, there, c.x, c.y, c.z, p.x, p.y, p.z, there && sameEntity(myVehicle(), g_watch.car),
-             ENTITY::IS_ENTITY_DEAD(me()), ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(me()), PLAYER::GET_PLAYER_WANTED_LEVEL(me()));
-    logLine(l);
-}
 // MS of game frames, with the Lua mods' frame functions running; what a mod asks of the menu is dropped.
 void pump(int ms) {
     for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
-        watchCar();
         g_lua.frame();
         std::string t, st;
         size_t a, b;
@@ -3330,23 +3214,8 @@ void run() {
     Vector3 home = vec(kLandmarks[0].x, kLandmarks[0].y, kLandmarks[0].z);
     if (dist(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), home) > 20.f) {
         teleportToward(home);
-        // A trip can wait for the ground up to 30 s, go back and hold 10 s more: every self-test wait below allows for it.
-        for (ULONGLONG end = GetTickCount64() + 53000; g_tp.phase && GetTickCount64() < end; pump(16)) tickWaypointTeleport();
+        for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; pump(16)) tickWaypointTeleport();
         pump(1000);
-    }
-    // Only on ground that is loaded, 30 s at most: on a street still loading the car can fall through or go away. A game
-    // that never got the player there on loaded ground says nothing about Garage.
-    {
-        const ULONGLONG t0 = GetTickCount64();
-        bool loaded = false;
-        while (!(loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover())) && GetTickCount64() - t0 < 30000)
-            STREAMING::REQUEST_COLLISION_AT_COORD(ENTITY::GET_ENTITY_COORDS(mover(), FALSE)), pump(100);
-        const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
-        const float off = std::hypot(at.x - home.x, at.y - home.y);  // a teleport that found no ground puts the player back
-        snprintf(d, sizeof(d), "at %.1f %.1f %.1f, %.0f m from the landmark, loaded %d after %llu ms", at.x, at.y, at.z, off, loaded,
-                 GetTickCount64() - t0);
-        if (!loaded || off > 25.f) return stInfo("garage SETUP", (std::string(d) + ": no car was made, nothing more was tested").c_str());
-        logLine((std::string("selftest: garage ground: ") + d).c_str());
     }
     home = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     // 2. Read-back: a fresh banshee's parts, then the parts ViceMenu adds: paint, tint, neon, rims, engine.
@@ -3357,7 +3226,6 @@ void run() {
     Vehicle car = spawnModel(SPAWN_VEHICLE, *banshee);
     // Just after a teleport the area may still be streaming in and the car's parts come later: wait for them, up to 5 s
     const ULONGLONG made = GetTickCount64();
-    g_watch = {car, made, made, car.valid()};
     auto own = partsOf(car);
     for (pump(100); own.size() <= 3 && GetTickCount64() - made < 5000; pump(16)) own = partsOf(car);
     snprintf(d, sizeof(d), "%zu parts after %llu ms: %s", own.size(), GetTickCount64() - made, hexList(own).c_str());
@@ -3403,7 +3271,6 @@ void run() {
         l.perf ? (void)applyPerf(l.slot, l.option) : (void)applyLook(l.slot, l.option);
         uint32_t id = l.perf ? kPerf[l.slot].ids[l.option] : kLooks[l.slot].ids[l.option];
         pump(500);
-        g_watch.from = 0;  // followed up to the first paint
         auto after = partsOf(car);
         auto added = minus(after, looked);
         bool listed = std::binary_search(after.begin(), after.end(), id);
@@ -3518,7 +3385,7 @@ void run() {
     if (r != std::string::npos) t2.erase(r, t2.find('\n', r + 1) - r);
     writeGarage(t2);
     teleportToward(vec(home.x + 1500.f, home.y + 1500.f, 0.f));
-    for (ULONGLONG end = GetTickCount64() + 53000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     spawns = g_luaSpawned.size();
     g_lua.loadAll(besideMe(L"scripts"));
     g = modIndex("garage");
@@ -3527,7 +3394,7 @@ void run() {
     teleportToward(home);
     Entity arrived{};
     // Until the car is back AND the trip has landed: nothing else ticks the teleport, and the car can spawn first.
-    for (ULONGLONG end = GetTickCount64() + 53000; GetTickCount64() < end && (g_tp.phase || g_luaSpawned.size() == spawns);) {
+    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && (g_tp.phase || g_luaSpawned.size() == spawns);) {
         if (g_tp.phase) tickWaypointTeleport();
         pump(50);
     }
@@ -3627,80 +3494,6 @@ void selftestModelDeath() {
               !ENTITY::IS_ENTITY_DEAD(me()), d);
     S.god = god;
     gt::picture("model-back", me(), gt::behind(me()), 300);
-}
-
-// "letgo": a plugin reload while ViceMenu holds the player leaves nobody frozen (changes/frozen-after-reload.md). Each
-// step holds the player one way and asks for a reload; the ViceMenu that loads then checks the step before it. The step,
-// and the ped a model change made, are in the environment, which outlives the reload.
-void selftestLetGo() {
-    static const char* const kSteps[] = {"No-clip", "Freeze in place", "a held teleport", "a model change before the switch",
-                                         "a model change after the switch", "No-clip in a car"};
-    const int count = static_cast<int>(std::size(kSteps));
-    char d[240];
-    wchar_t v[80] = L"";
-    int step = 0;
-    unsigned long long a = 0, b = 0;
-    if (GetEnvironmentVariableW(L"VICEMENU_LETGO", v, 80)) swscanf(v, L"%d %llx %llx", &step, &a, &b);
-    const Ped made{a, b};
-    S.noclip = S.freeze = false;
-    auto held = [](Entity e) { return ENTITY::_IS_ENTITY_FROZEN(e) != FALSE; };
-    if (step > 0) {
-        const Entity e = mover();
-        bool ok = e.valid() && !held(e) && !held(me()) && !ENTITY::GET_ENTITY_COLLISION_DISABLED(e) && ENTITY::IS_ENTITY_VISIBLE(e);
-        const bool madeThere = made.valid() && ENTITY::DOES_ENTITY_EXIST(made);
-        if (step == 4) ok = ok && made.valid() && !madeThere;
-        if (step == 5) ok = ok && sameEntity(me(), made) && g_ownPed.valid() && held(g_ownPed);
-        if (step == 6) ok = ok && myVehicle().valid();
-        snprintf(d, sizeof(d), "frozen %d, player frozen %d, no collision %d, visible %d; the model's ped there %d; own parked %d; in a car %d",
-                 held(e), held(me()), ENTITY::GET_ENTITY_COLLISION_DISABLED(e), ENTITY::IS_ENTITY_VISIBLE(e), madeThere,
-                 g_ownPed.valid() && held(g_ownPed), myVehicle().valid());
-        check((std::string("letgo: free after a reload during ") + kSteps[step - 1]).c_str(), ok, d);
-        if (g_ownPed.valid()) backToOwn();
-        if (step == 6) {
-            const Vehicle car = myVehicle();
-            S.noclip = true, tickNoclip();
-            leaveVehicleForTest();
-            const bool was = held(car);  // 0: the game let go itself, and the check says nothing about No-clip
-            tickNoclip();
-            snprintf(d, sizeof(d), "in a car %d, the car frozen %d (before %d), no collision %d, the player frozen %d",
-                     myVehicle().valid(), held(car), was, ENTITY::GET_ENTITY_COLLISION_DISABLED(car), held(me()));
-            check("letgo: No-clip lets go of the car when you get out", car.valid() && !myVehicle().valid() && !held(car) &&
-                      !ENTITY::GET_ENTITY_COLLISION_DISABLED(car) && held(me()), d);
-            S.noclip = false, stopNoclip();
-        }
-    } else {
-        leaveVehicleForTest();
-    }
-    if (step >= count) return SetEnvironmentVariableW(L"VICEMENU_LETGO", nullptr), selftestDone("(part)");
-    Ped e{};
-    if (step == 0) S.noclip = true, tickNoclip();
-    if (step == 1) S.freeze = true, ENTITY::FREEZE_ENTITY_POSITION(me(), TRUE);
-    if (step == 2) holdForGround(me(), 30000);
-    if (step == 3 || step == 4) {
-        const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
-        g_parking = me();
-        park(g_parking, true);
-        if (m && spawnPed(m->key, ENTITY::GET_ENTITY_COORDS(me(), FALSE), ENTITY::GET_ENTITY_HEADING(me()), &e)) g_becoming = e;
-        if (step == 4 && e.valid()) switchTo(e);
-    }
-    if (step == 5) {
-        Vehicle car{};
-        spawnVehicle(kVehicles.groups[0].models[0].key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 7, 0)),
-                     ENTITY::GET_ENTITY_HEADING(me()), &car);
-        S.noclip = true, tickNoclip();  // on foot, so getting in hands the hold over
-        if (car.valid()) PED::SET_PED_INTO_VEHICLE(me(), car, -1), WAIT(1500);
-        const bool was = held(me());  // 0: as in step 6
-        tickNoclip();
-        snprintf(d, sizeof(d), "in a car %d, the player frozen %d (before %d), the car frozen %d", myVehicle().valid(), held(me()), was, held(car));
-        check("letgo: No-clip lets go of you when you get in", myVehicle().valid() && !held(me()) && held(car), d);
-    }
-    const bool ready = held(step == 4 ? g_parking : mover()) && (step < 3 || step == 5 || e.valid()) &&
-                       (step != 4 || sameEntity(me(), e)) && (step != 5 || myVehicle().valid());
-    snprintf(d, sizeof(d), "frozen %d, a ped made %d, in a car %d", held(step == 4 ? g_parking : mover()), e.valid(), myVehicle().valid());
-    check((std::string("letgo: held by ") + kSteps[step]).c_str(), ready, d);
-    swprintf(v, 80, L"%d %llx %llx", step + 1, (unsigned long long)e.a, (unsigned long long)e.b);
-    SetEnvironmentVariableW(L"VICEMENU_LETGO", v);
-    if (static auto reload = hookProc<decltype(::pluginsReload)>("pluginsReload")) reload();  // at the end of this frame
 }
 
 // What the game makes of a changed player: a story autosave while changed (queued as the game's own scripts queue it,
@@ -5047,7 +4840,7 @@ void selftestPlaces() {
         if (p.water || !p.in || n++ % (land / 50) != 0) continue;
         tried++;
         teleportToward(vec(p.x, p.y, 0.f), p.name, 30000);  // a far spot's ground can take more than 20 s to stream in
-        for (ULONGLONG end = GetTickCount64() + 75000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+        for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
         char stand[160];
         const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
         if (stands) {
@@ -5072,7 +4865,7 @@ void selftestPlaces() {
     WAIT(500);
     const Vector3 from = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     teleportToward(vec(kPlaces[0].x, kPlaces[0].y, 0.f), kPlaces[0].name, 20000);
-    for (ULONGLONG end = GetTickCount64() + 65000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    for (ULONGLONG end = GetTickCount64() + 22000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     Item* back = findItem("Back to where I was");
     if (back) back->action();
     WAIT(500);
@@ -5083,7 +4876,7 @@ void selftestPlaces() {
     startNaming(NAME_COORDS, "");
     g_name = std::to_string(static_cast<int>(start.x) + 40) + " " + std::to_string(static_cast<int>(start.y));
     commitName();
-    for (ULONGLONG end = GetTickCount64() + 53000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     const Vector3 typed = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     char stand[160] = "";
     const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
@@ -5394,7 +5187,7 @@ void goToTestStart() {
     const size_t undo = g_undo.size();
     teleportToward(vec(-2376.f, -5621.f, 0.f), "the self-test's start", 30000);
     g_undo.resize(undo);
-    for (ULONGLONG end = GetTickCount64() + 75000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     WAIT(2000);
 }
 
@@ -5744,7 +5537,6 @@ void selftest() {
         selftestDone("(part)");
         return;
     }
-    if (selftestOnly("letgo")) return selftestLetGo();
     if (selftestOnly("model")) {
         selftestModelDeath();
         selftestDone("(part)");
@@ -5790,7 +5582,7 @@ void selftest() {
     Vector3 from = ENTITY::GET_ENTITY_COORDS(m, FALSE);
     // No vehicles near the player until the landing is judged: in a 0.29.2 run they stood 2.3 m higher than where they landed.
     teleportToward(vec(from.x + 300.f, from.y + 300.f, 0.f));
-    for (ULONGLONG end = GetTickCount64() + 53000; g_tp.phase && GetTickCount64() < end; WAIT(0))
+    for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0))
         keepVehiclesAway(), tickWaypointTeleport();
     Vector3 to = ENTITY::GET_ENTITY_COORDS(m, FALSE);
     float dx = to.x - g_tp.dest.x, dy = to.y - g_tp.dest.y;
@@ -6088,7 +5880,7 @@ void selftest() {
         g_places.resize(places);
         const Landmark& lm = kLandmarks[0];
         teleportToward(vec(lm.x, lm.y, lm.z), lm.name);
-        for (ULONGLONG end = GetTickCount64() + 53000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+        for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
         Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
         snprintf(d, sizeof(d), "%s: at %.1f %.1f %.1f, landmark %.1f %.1f %.1f, ground %d", lm.name, at.x, at.y, at.z, lm.x, lm.y, lm.z,
                  g_tp.landed);
@@ -6609,16 +6401,9 @@ void scriptMain() {
     notifyf("ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu", v >> 16, (v >> 8) & 0xFF, v & 0xFF,
             keyLabel(K_OPEN).c_str());
     if (g_iniBad) notifyf("ViceMenu.ini: %d values not understood, left at their defaults", g_iniBad);
-    // Insert unloads the plugins: the Lua mods put the game back first (vh.on_unload), as on Reload Lua mods. A held
-    // teleport, a model change, no-clip and Freeze in place are over after it: the player is let go here or stays frozen
+    // Insert unloads the plugins: the Lua mods put the game back first (vh.on_unload), as on Reload Lua mods
     if (auto atUnload = hookProc<decltype(::unloadHandlerRegister)>("unloadHandlerRegister"))
-        atUnload(g_module, [] {
-            endParking();
-            letGo();
-            stopNoclip();
-            if (S.freeze) ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE);
-            g_lua.close("reload");
-        });
+        atUnload(g_module, [] { g_lua.close("reload"); });
     g_lua.loadAll(besideMe(L"scripts"));
     bool restored = false;
     for (;;) {

@@ -105,7 +105,6 @@ Gravity	Schwerkraft
 Green	Grün
 Ground did not load: left above the waypoint	Boden nicht geladen: über dem Wegpunkt gelassen
 Ground did not load: placed at the waypoint height	Boden nicht geladen: auf Wegpunkthöhe platziert
-The ground did not load: back where you were	Der Boden wurde nicht geladen: zurück an deinem vorigen Ort
 Heal and restore vitals	Heilen und Werte auffüllen
 Healed	Geheilt
 Heavy fog	Dichter Nebel

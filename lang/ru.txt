@@ -105,7 +105,6 @@ Gravity	Гравитация
 Green	Зелёный
 Ground did not load: left above the waypoint	Земля не загрузилась: оставлен над меткой
 Ground did not load: placed at the waypoint height	Земля не загрузилась: на высоте метки
-The ground did not load: back where you were	Земля не загрузилась: возврат на прежнее место
 Heal and restore vitals	Лечение и восстановление сил
 Healed	Вылечен
 Heavy fog	Густой туман

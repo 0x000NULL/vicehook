@@ -105,7 +105,6 @@ Gravity	Yerçekimi
 Green	Yeşil
 Ground did not load: left above the waypoint	Zemin yüklenmedi: yol noktasının üstünde bırakıldı
 Ground did not load: placed at the waypoint height	Zemin yüklenmedi: yol noktası yüksekliğine konuldu
-The ground did not load: back where you were	Zemin yüklenmedi: önceki yerine geri konuldu
 Heal and restore vitals	İyileştir ve canı doldur
 Healed	İyileştirildi
 Heavy fog	Yoğun sis

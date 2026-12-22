@@ -105,7 +105,6 @@ Gravity	重力
 Green	綠色
 Ground did not load: left above the waypoint	地面未載入：停留在導航點上方
 Ground did not load: placed at the waypoint height	地面未載入：已放在導航點高度
-The ground did not load: back where you were	地面未載入：已回到原來的位置
 Heal and restore vitals	治療並恢復狀態
 Healed	已治療
 Heavy fog	濃霧
