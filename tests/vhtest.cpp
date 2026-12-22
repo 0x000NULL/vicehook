@@ -2673,7 +2673,8 @@ void selftestHandling() {
     };
     // A braking run, done once more (logged) when it didn't brake: the car not 3 m/s slower 1 s in, or more than 60 m from
     // where it started (w29c-34836f1: 3 of 5 runs coasted about 30 m, the pad's brake not taken, and one car's place jumped
-    // 6251 m). A run that braked and missed its check's bar still fails that check.
+    // 6251 m). A run that braked and missed its check's bar still fails that check. A car the game no longer has ends the run
+    // there (brakePair makes the pair again). A run that isn't seen stopping logs the car every 0.1 s.
     auto brake = [&](int i, float* fromV, float* t, float* dist) {
         for (int round = 0; round < 2; round++) {
             *fromV = 0, *t = -1, *dist = 0;
@@ -2689,18 +2690,37 @@ void selftestHandling() {
             *fromV = ENTITY::GET_ENTITY_SPEED(fc[i]);
             const Vector3 start = ENTITY::GET_ENTITY_COORDS(fc[i], FALSE);
             float at1 = -1;
+            std::string trace;  // "speed/distance/height change", with ! when the player isn't in the driver's seat
+            ULONGLONG nextTrace = 0;
+            bool gone = !ENTITY::DOES_ENTITY_EXIST(fc[i]);
             pipeAsk(i == 0 ? "w21-brake-a" : "w21-brake-b", "pad LT 2000");
-            for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 2500;) {
+            for (ULONGLONG t0 = GetTickCount64(); !gone && GetTickCount64() - t0 < 2500;) {
                 WAIT(0);
-                *dist = flat(start, ENTITY::GET_ENTITY_COORDS(fc[i], FALSE));
+                if (!ENTITY::DOES_ENTITY_EXIST(fc[i])) {
+                    gone = true;
+                    break;
+                }
+                const Vector3 now = ENTITY::GET_ENTITY_COORDS(fc[i], FALSE);
+                *dist = flat(start, now);
                 const float v = ENTITY::GET_ENTITY_SPEED(fc[i]);
+                const ULONGLONG el = GetTickCount64() - t0;
+                if (el >= nextTrace) {
+                    char one[48];
+                    snprintf(one, sizeof(one), " %.1f/%.1f/%.1f%s", v, *dist, now.z - start.z, VEHICLE::GET_PED_IN_VEHICLE_SEAT(fc[i], -1) == me0 ? "" : "!");
+                    trace += one, nextTrace = (el / 100 + 1) * 100;
+                }
                 if (at1 < 0 && GetTickCount64() - t0 >= 1000) at1 = v;
                 if (v < 0.5f) {
                     *t = (GetTickCount64() - t0) / 1000.f;
                     break;
                 }
             }
+            if (*t < 0.f) {
+                const std::string line = std::string("car ") + char('A' + i) + (gone ? ", no longer in the game" : "") + ", every 0.1 s (m/s / m gone / m up):" + trace;
+                stInfo("handling: a brake run not seen stopping", line.c_str());
+            }
             ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
+            if (gone) return;
             ENTITY::SET_ENTITY_COORDS_NO_OFFSET(fc[i], vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);  // off the road
             pump(800);
             const bool braked = (*t > 0.f && *t <= 1.f) || (at1 >= 0.f && at1 <= *fromV - 3.f);
@@ -2708,6 +2728,20 @@ void selftestHandling() {
             char st[200];
             snprintf(st, sizeof(st), "car %c: from %.1f m/s, %.1f m/s 1 s in, went %.1f m, stopped in %.2f s; player in the seat %d", 'A' + i, *fromV, at1, *dist, *t, sat[i]);
             stInfo("handling: a brake run didn't brake, done again once", st);
+        }
+    };
+    // A fresh pair, SETUP to set A's value, then both braked. When the game no longer has one of the cars, during its run or
+    // after it, the pair is made again, once, logged (b41r3-327abab and w29c-34836f1: A was gone at the end, cause not known).
+    auto brakePair = [&](const char* what, auto&& setup, float fromV[2], float t[2], float dist[2]) {
+        for (int round = 0; round < 2; round++) {
+            freshPair();
+            setup();
+            for (int i = 0; i < 2; i++) brake(i, &fromV[i], &t[i], &dist[i]);
+            const bool a = ENTITY::DOES_ENTITY_EXIST(fc[0]), b = ENTITY::DOES_ENTITY_EXIST(fc[1]);
+            if (round || (a && b)) return;
+            char st[200];
+            snprintf(st, sizeof(st), "%s: A there %d, B there %d; A from %.1f m/s in %.2f s, B from %.1f in %.2f s", what, a, b, fromV[0], t[0], fromV[1], t[1]);
+            stInfo("handling: a car is gone after the brake runs, the pair made again once", st);
         }
     };
     auto pullFar = [&](int i, float* v1, float* v3, float* dist) {
@@ -2751,13 +2785,14 @@ void selftestHandling() {
         }
     };
     {
-        freshPair();
         float bf0 = -1, bfB0 = -1, bf1 = -1, bfB1 = -1, bf2 = -1, bFrom[2] = {}, bT[2] = {-1, -1}, bD[2] = {};
-        vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_FORCE, &bf0), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_FORCE, &bfB0);
-        const BOOL bfSet = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, bf0 * 0.1f), bfZero = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, 0.f),
-                   bfTen = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, 10.f);
-        vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_FORCE, &bf1), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_FORCE, &bfB1);
-        for (int i = 0; i < 2; i++) brake(i, &bFrom[i], &bT[i], &bD[i]);
+        BOOL bfSet = FALSE, bfZero = FALSE, bfTen = FALSE;
+        brakePair("brake force", [&] {
+            vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_FORCE, &bf0), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_FORCE, &bfB0);
+            bfSet = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, bf0 * 0.1f), bfZero = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, 0.f);
+            bfTen = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, 10.f);
+            vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_FORCE, &bf1), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_FORCE, &bfB1);
+        }, bFrom, bT, bD);
         vehicleHandlingReset(fc[0]);
         vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_FORCE, &bf2);
         snprintf(d, sizeof(d), "brake force A %.3f B %.3f; A to a tenth: %d (0: %d, 10: %d), now A %.4f B %.3f; braking with the pad from about 14 m/s: A from %.1f stopped in %.2f s, %.1f m, B from %.1f in %.2f s, %.1f m (-1: not in 2.5 s, the distance then is how far it went); A after vehicleHandlingReset %.3f",
