@@ -4326,7 +4326,28 @@ bool writePngSolid(const std::wstring& path, int w, int h, uint8_t r, uint8_t g,
     return ok;
 }
 // (Part "texswapremove" takes a swap away with textureSwapRemove instead of a reload: pictures texswap-remove-on, texswap-removed.)
-// 60 s far away (the banshee's textures leave memory), then back at the road with a banshee in front, the player in it
+// A banshee on the road node nearest to the player
+bool texswapBanshee(Vehicle* v) {
+    const SpawnModel* car = findModel("banshee");
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    const BOOL found = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, at, reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    if (!car || !spawnVehicle(car->key, found ? vec(node.x, node.y, node.z + 0.5f) : vec(at.x, at.y + 7.f, at.z + 0.5f), found ? heading[0] : 0.f, v) || !v->valid()) return false;
+    VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(*v, FALSE, 0, FALSE);
+    return true;
+}
+// Its tail lights from 2 m behind the bumper, with a camera of our own
+void texswapLights(Vehicle v, const char* picture) {
+    const int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(v, vec(0, -4.3f, 0.7f)), vec(0, 0, 0), 50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(v, vec(0, 0, 0.2f)));
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    WAIT(4000);  // the first scripted camera of a session shows black for a while
+    shot(picture);
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
+}
+// 60 s far away (the banshee's textures leave memory), then back at the road with a banshee on it
 Vehicle texswapCar() {
     TASK::TASK_LEAVE_ANY_VEHICLE(me(), 0, 16);
     WAIT(1500);
@@ -4334,11 +4355,8 @@ Vehicle texswapCar() {
     WAIT(60000);
     ENTITY::SET_ENTITY_COORDS(me(), kRoad, FALSE, FALSE, FALSE, FALSE, 0.f);
     WAIT(8000);
-    const SpawnModel* car = findModel("banshee");
     Vehicle v{};
-    if (car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0)), 180.f, &v) && v.valid()) {
-        WAIT(3000);
-    }
+    if (texswapBanshee(&v)) WAIT(3000);
     return v;
 }
 int texswapOn(const char* picture, Vehicle* carOut) {  // the swap's id, 0 when there is none; the banshee in *carOut
@@ -4357,15 +4375,12 @@ int texswapOn(const char* picture, Vehicle* carOut) {  // the swap's id, 0 when 
     if (id <= 0) return 0;
     ENTITY::SET_ENTITY_COORDS(me(), kRoad, FALSE, FALSE, FALSE, FALSE, 0.f);
     WAIT(8000);
-    const SpawnModel* car = findModel("banshee");
     Vehicle v{};
-    const bool made = car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0)), 180.f, &v) && v.valid();
+    const bool made = texswapBanshee(&v);
     waitUntil([&] { return textureSwapReads(id) > 0; }, 10000);
     snprintf(d, sizeof(d), "banshee made %d, the swap read %d times", made, textureSwapReads(id));
     check("W27: the game reads the swap when the banshee comes in", made && textureSwapReads(id) > 0, d);
-    if (made) PED::SET_PED_INTO_VEHICLE(me(), v, -1), WAIT(3000);  // the camera behind the car: its tail lights
-    shot(picture);
-    if (made) *carOut = v;
+    if (made) texswapLights(v, picture), *carOut = v;
     return id;
 }
 void selftestTexSwap() {
@@ -4385,15 +4400,10 @@ void selftestTexSwapRemove() {
     const BOOL second = textureSwapRemove(id);
     snprintf(d, sizeof(d), "id %d: read %d times, remove %d, reads after it %d, a second remove %d", id, before, first, after, second);
     check("W27: textureSwapRemove takes the swap away, once", first && after == -1 && !second, d);
-    if (v.valid()) {  // a banshee left here could keep the magenta texture in memory
-        TASK::TASK_LEAVE_ANY_VEHICLE(me(), 0, 16);
-        WAIT(1500);
-        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
-    }
+    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));  // left here it could keep the magenta texture in memory
     const Vehicle own = texswapCar();
     check("W27: a banshee after the remove and 60 s away", own.valid(), "");
-    if (own.valid()) PED::SET_PED_INTO_VEHICLE(me(), own, -1), WAIT(3000);
-    shot("texswap-removed");
+    if (own.valid()) texswapLights(own, "texswap-removed");
 }
 void selftestTexSwapBack() {
     char d[200];
@@ -4403,8 +4413,7 @@ void selftestTexSwapBack() {
     check("W27: the reload took the plugin's swap away", ok && id > 0 && textureSwapReads(id) == -1, d);
     const Vehicle v = texswapCar();
     check("W27: a banshee after 60 s away", v.valid(), "");
-    if (v.valid()) PED::SET_PED_INTO_VEHICLE(me(), v, -1), WAIT(3000);
-    shot("texswap-back");
+    if (v.valid()) texswapLights(v, "texswap-back");
 }
 
 // ---- part "plates": W23, license plates. vehiclePlateSet gives a car made now its own text before the game draws the
