@@ -1775,7 +1775,9 @@ DWORD WINAPI start(void*) {
     }
     if (GetPrivateProfileIntW(L"debug", L"pause_probe", 0, hookIniPath().c_str())) pauseProbeStart();
     if (GetPrivateProfileIntW(L"debug", L"pad_probe", 0, hookIniPath().c_str())) padProbeStart();
-    if (GetPrivateProfileIntW(L"debug", L"save_log", 0, hookIniPath().c_str())) saveLogStart();
+    const bool saveLog = GetPrivateProfileIntW(L"debug", L"save_log", 0, hookIniPath().c_str()) != 0;
+    const bool saveData = GetPrivateProfileIntW(L"saves", L"mod_data", 0, hookIniPath().c_str()) != 0;
+    if (saveLog || saveData) saveLogStart(saveLog, saveData ? vhDir() + L"\\ViceHook\\savedata" : L"");
     if (GetPrivateProfileIntW(L"ui", L"hide_cursor", 0, hookIniPath().c_str())) cursorStart();
     if (GetPrivateProfileIntW(L"ui", L"skip_intro", 0, hookIniPath().c_str())) introSkipStart();
     overlayStart();

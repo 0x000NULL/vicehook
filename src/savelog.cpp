@@ -1,8 +1,10 @@
-// B64 slice 1: a log of what the game does with its story saves (ViceHook.ini [debug] save_log=1, off without it).
+// B64: mod data in story saves (ViceHook.ini [saves] mod_data=1) and a log of what the game does with its story saves
+// ([debug] save_log=1). Both are off without it, and then no hook goes in.
 //
-// It changes nothing: each hook calls the game's own function with its arguments and gives its result back. A hook
-// only copies a few bytes into a ring, with no lock and no file. This file's own thread writes the lines and looks for
-// the folder of each save, because the game knows a save by its container's name only.
+// The game's saves are never changed: each hook calls the game's own function with its arguments and gives its result
+// back. The data goes in ViceHook's own files, one a save, found again by the save's key (savedata.cpp). A hook runs the
+// rule (SaveSession) under a short lock and queues the rest: one thread reads and writes the files, in order, and another
+// writes the log and looks for the folder of each save, because the game knows a save by its container's name only.
 //
 // Build 1.0.2.1, read in the exe:
 //   0x28D1EA0 (storage)         the one writer of a story save: puts kind, time and tag into blob 0 (0x28D2030), hashes it and
@@ -23,6 +25,7 @@
 #include "../sdk/inc/main.h"
 #include "core.h"
 #include "savelog.h"
+#include "savedata.h"
 
 #include <MinHook.h>
 #include <intrin.h>
@@ -30,6 +33,9 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <deque>
+#include <mutex>
+#include <set>
 #include <utility>
 
 // ---- the key ----
@@ -56,23 +62,42 @@ std::string saveKeyText(const SaveKey& k) {
 
 // ---- the session rule ----
 
-bool SaveSession::set(const std::string& name, const std::string& bytes) {
-    if (!inStory_) return false;
-    if (bytes.empty()) current_.erase(name);
-    else current_[name] = bytes;
-    return true;
+int SaveSession::set(const std::string& name, const std::string& bytes) {
+    if (!inStory()) return -4;
+    if (bytes.empty()) {
+        current_.erase(name);
+        return 1;
+    }
+    if (bytes.size() > kValueMax) return -2;
+    const bool isNew = !current_.count(name);
+    if (isNew && current_.size() >= kNamesMax) return -3;
+    size_t total = name.size() + bytes.size();
+    for (auto& [n, b] : current_)
+        if (n != name) total += n.size() + b.size();
+    if (total > kTotalMax) return -6;
+    current_[name] = bytes;
+    return 1;
+}
+
+void SaveSession::goesOn() {
+    if (!inStory_) return;
+    waiting_ = 0;
+    waitingSet_.clear();
 }
 
 void SaveSession::picture(Picture which) {
-    if (inStory_) picture_[static_cast<int>(which)] = {true, current_};
+    goesOn();
+    picture_[static_cast<int>(which)] = inStory() ? Copy{true, current_} : Copy{};  // never an older one
 }
 
-void SaveSession::write(const std::string& slot, bool* noPicture) {
+bool SaveSession::write(const std::string& slot, bool* noPicture) {
+    goesOn();
     Copy& p = picture_[static_cast<int>(slot == "SARC0015" ? Picture::Autosave : Picture::Pause)];
     if (noPicture) *noPicture = !p.has;
-    writingSet_ = p.has ? std::move(p.set) : current_;
+    writing_ = inStory();
+    writingSet_ = !writing_ ? Set{} : p.has ? std::move(p.set) : current_;
     p = {};
-    writing_ = true;
+    return writing_;
 }
 
 bool SaveSession::written(bool ok, Set* out) {
@@ -83,30 +108,50 @@ bool SaveSession::written(bool ok, Set* out) {
     return ok;
 }
 
-void SaveSession::loaded(bool ok, const SaveKey&, const Set& data) {
+uint32_t SaveSession::loaded(bool ok) {
     // The game can still refuse it after this (0x289DED0 decrypts it, 0x289DDE0 unpacks it) and read another one, or none.
     // So this decides nothing: start() does, with what the game says it loaded.
-    if (!ok) return;
-    waiting_ = true;
-    waitingSet_ = data;
+    waitingSet_.clear();
+    waitingHere_ = false;
+    return waiting_ = ok ? ++reads_ : 0;
+}
+
+void SaveSession::data(uint32_t read, const Set& set) {
+    if (!read) return;
+    if (read == waiting_) {
+        waitingSet_ = set;
+        waitingHere_ = true;
+    } else if (read == pending_) {
+        current_ = set;
+        pending_ = 0;
+    }
 }
 
 SaveSession::Start SaveSession::start(bool saveLoaded) {
     const Start what = !saveLoaded ? Start::NewGame : waiting_ ? Start::Load : Start::Unseen;
+    pending_ = what == Start::Load && !waitingHere_ ? waiting_ : 0;
     current_ = what == Start::Load ? std::move(waitingSet_) : Set{};
     waitingSet_.clear();
-    waiting_ = false;
+    waiting_ = 0;
     inStory_ = true;
-    for (Copy& p : picture_) p = {};  // the story before this one
+    for (Copy* of : {picture_, started_, done_})  // the story before this one
+        of[0] = of[1] = {};
     return what;
 }
 
-void SaveSession::left() { inStory_ = false; }
+void SaveSession::left() {
+    goesOn();
+    inStory_ = false;
+    pending_ = 0;
+    current_.clear();
+    picture_[0] = picture_[1] = {};
+}
 
 void SaveSession::memoryStart(uint32_t slot) {
     if (slot > 1) return;
+    goesOn();
     done_[slot] = {};  // the game writes over the slot from here
-    started_[slot] = {true, current_};
+    started_[slot] = inStory() ? Copy{true, current_} : Copy{};
 }
 
 void SaveSession::memoryDone(uint32_t slot) {
@@ -116,7 +161,10 @@ void SaveSession::memoryDone(uint32_t slot) {
 }
 
 bool SaveSession::memoryRestore(uint32_t slot, bool ok) {
-    if (slot > 1 || !ok || !done_[slot].has) return false;
+    left();
+    if (!ok) return false;
+    inStory_ = true;
+    if (slot > 1 || !done_[slot].has) return false;
     current_ = done_[slot].set;  // the slot stays: a second retry puts it back again
     return true;
 }
@@ -386,6 +434,8 @@ struct Seen {
     bool hasFront, frontNew, hasLoaded;  // the signals: FRONT was read, and it changed; LOADED was read
     uint8_t loaded;
     uint32_t front;
+    bool stateNew;         // the session's state changed
+    const char* rule;      // ruleOf's answer
 };
 
 struct Cell {
@@ -424,18 +474,152 @@ struct Ring {
     }
 };
 Ring g_ring;
-std::atomic<uint32_t> g_order;
+uint32_t g_order;  // under g_ruleLock
 
 Seen seen(int hook, uint64_t a, uint64_t b) {
     Seen s;
     memset(&s, 0, sizeof(s));
-    s.order = ++g_order;
     s.thread = GetCurrentThreadId();
     s.ms = GetTickCount64();
     s.hook = hook;
     s.a = a;
     s.b = b;
     return s;
+}
+
+// ---- the rule, run as the hooks see things ----
+
+// Any thread. Held for a few copies only: never while the game's own function, a file, the log or a mod's handler runs.
+std::mutex g_ruleLock;
+SaveSession g_rule;
+uint64_t g_writing;                // the storage object of the story save being written, 0 none
+std::string g_waitSlot, g_slot;    // the slot of the save that waits, and of the running story's ("" for a New Game)
+bool g_newGame;
+
+struct Job {
+    enum What { Read, Write, Started } what;
+    uint32_t read;
+    SaveKey key;
+    std::string slot;
+    SaveSession::Set set;
+};
+std::deque<Job> g_jobs;            // for the file thread, in order
+HANDLE g_jobsWait;                 // null in the tests
+std::atomic<bool> g_dataOn;        // [saves] mod_data=1 and every hook is in
+std::wstring g_dataDir;            // set before the hooks go in
+
+void queueJob(Job job) {
+    if (!g_dataOn) return;
+    g_jobs.push_back(std::move(job));
+    if (g_jobsWait) SetEvent(g_jobsWait);
+}
+
+const char* startRule(bool saveLoaded) {
+    const SaveSession::Start what = g_rule.start(saveLoaded);
+    g_newGame = what == SaveSession::Start::NewGame;
+    g_slot = what == SaveSession::Start::Load ? g_waitSlot : "";
+    switch (what) {
+    case SaveSession::Start::Load: return "a story start, with the last save that was read";
+    case SaveSession::Start::NewGame: return "a story start with no save: New Game";
+    default: return "a story start with a save this log never saw: no data";
+    }
+}
+
+// What one line changes, in words, or "". WRITTEN: the data of the write that S answers.
+const char* ruleOf(const Seen& s, SaveSession::Set* written) {
+    if (s.hook < 0) {
+        // held or refused, the game took no picture
+        if (s.held || !(s.result & 0xFF)) return "";
+        if (s.native == kAuto) g_rule.picture(SaveSession::Picture::Autosave);
+        if (s.native != kRetry) return "";  // the flow native says nothing: missions call it too
+        // Restart Mission too, if it comes this way. A memory save is put back a moment later, and that one brings its data.
+        g_rule.left();
+        return "a retry: no data until a memory save is put back or a story starts";
+    }
+    if (s.hook >= kSaveHooks) {
+        const char* failed = "";
+        if (s.hasFront && s.frontNew && s.front == kFrontLoadFailed) {
+            g_rule.loaded(false);
+            failed = "the load failed: no save waits";
+        }
+        // Its first tick in state 4 only: that tick clears the byte
+        if (s.object && s.stateNew && s.state == 4 && s.hasLoaded) {
+            const char* r = startRule(s.loaded != 0);
+            queueJob({Job::Started});
+            return r;
+        }
+        const bool picked = s.hasFront && s.front == kFrontNewGame && (s.frontNew || s.hook == kSaveHooks + kSignalNewGame);
+        return picked ? startRule(false) : failed;  // state 4 follows, and that one tells the mods
+    }
+    const bool story = s.hasKind && s.kind == 1;
+    switch (s.hook) {
+    case kSaveWrite: {
+        // At the start: the system's answer can come before the writer returns
+        if (s.after ? !static_cast<uint32_t>(s.result) && g_writing == s.a : g_writing == s.a) {
+            g_writing = 0;
+            g_rule.written(false, nullptr);
+            if (s.after) return "the write was not handed over: its data goes";
+        }
+        if (s.after || !story) return "";
+        bool none = false;
+        if (!g_rule.write(s.slot, &none)) {
+            g_writing = 0;
+            return "no story's data is known: this save gets none";
+        }
+        g_writing = s.a;
+        return none ? "this save had no picture: the data as it is now" : "this save goes with its picture";
+    }
+    case kSaveWritten:
+        if (!written) return "";
+        if (!s.object || s.state != 5) return "the write failed: its data goes";
+        if (!s.hasKey || !story) return "the write went through, but its key can't be read";
+        if (!written->empty()) queueJob({Job::Write, 0, s.key, s.slot, std::move(*written)});
+        return "the write went through: its data goes with this key";
+    case kSaveRead: {
+        if (s.hasKind && !story && s.state == 7) return "";
+        // a refused settings or player save says nothing about the story
+        if ((s.state != 7 || !story) && s.slot[0] && strncmp(s.slot, "SARC", 4) != 0) return "";
+        const uint32_t read = g_rule.loaded(s.state == 7 && story);
+        if (s.state != 7) return "a refused read: it changes nothing in the running story, and no save waits";
+        if (!read) return "a read whose key can't be read: no save waits";
+        g_waitSlot = s.slot;
+        if (g_dataOn) queueJob({Job::Read, read, s.key});
+        else g_rule.data(read, {});
+        return "a story save waits for the story start";
+    }
+    case kSavePause:
+        if (!s.after && !static_cast<uint32_t>(s.a)) g_rule.picture(SaveSession::Picture::Pause);
+        return "";
+    case kSaveMemoryFlag:
+        if (static_cast<uint8_t>(s.b)) g_rule.memoryDone(static_cast<uint32_t>(s.a));
+        else g_rule.memoryStart(static_cast<uint32_t>(s.a));
+        return "";
+    case kSaveMemoryRestore: {
+        if (!s.after) return "";
+        const bool ok = static_cast<uint8_t>(s.result) != 0, back = g_rule.memoryRestore(static_cast<uint32_t>(s.a), ok);
+        if (!ok) return "that memory save was not put back: no data until the next story start";
+        g_newGame = false;
+        queueJob({Job::Started});
+        return back ? "the data of that memory save is back" : "a memory save this log never saw is back: no data";
+    }
+    }
+    return "";
+}
+
+// Every line goes through here: the rule and the log see them in one order.
+void note(Seen* s, SaveSession::Set* written = nullptr) {
+    std::lock_guard lock(g_ruleLock);
+    s->order = ++g_order;
+    s->rule = ruleOf(*s, written);
+    g_ring.push(*s);
+}
+
+// The data of the write that the system answers now, if it is the one the rule follows.
+bool takeWritten(uint64_t object, SaveSession::Set* out) {
+    std::lock_guard lock(g_ruleLock);
+    if (!object || g_writing != object) return false;
+    g_writing = 0;
+    return g_rule.written(true, out);
 }
 
 // Where a storage object keeps the slot's name (0: not read), the kind (0: in blob 0, at 8) and blob 0's address (0: not read).
@@ -482,7 +666,7 @@ void readObject(Seen* s, uint64_t object, const Layout& at) {
 uint64_t __fastcall hkWrite(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     Seen before = seen(kSaveWrite, a, b);
     readObject(&before, a, kWriteStart);
-    g_ring.push(before);
+    note(&before);
     std::atomic<uint32_t>* const writes = slotWrites(before.slot);
     if (writes) (*writes)++;
     busyOn(a);
@@ -495,19 +679,21 @@ uint64_t __fastcall hkWrite(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     s.after = true;
     s.result = r;
     readObject(&s, a, kWriteStart);
-    g_ring.push(s);
+    note(&s);
     return r;
 }
 
 // Slot, kind and key are read before the game's function: once it has set the state, the game can start the next write
-// on the same object. The state is there only after it, and a quick reader in the game can have reset it by then: that
-// makes a wrong line here and nothing else. The block in B is freed by the game's function, so nothing here reads it.
+// on the same object, so the data that goes with this one is taken out before it too. The state is there only after it, and
+// a quick reader in the game can have reset it by then: this save then gets no data. The block in B is freed by the game's function, so nothing here reads it.
 uint64_t __fastcall hkWritten(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     Seen before;
     memset(&before, 0, sizeof(before));
     readObject(&before, a, kWriteDone);
     before.writes = slotWriteCount(before.slot);
     busyOff(a);
+    SaveSession::Set data;
+    const bool ours = takeWritten(a, &data);
     const uint64_t r = g_orig[kSaveWritten](a, b, c, d);
     Seen s = seen(kSaveWritten, a, b);
     s.after = true;
@@ -519,7 +705,7 @@ uint64_t __fastcall hkWritten(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     s.key = before.key;
     s.hasKey = before.hasKey;
     s.writes = before.writes;
-    g_ring.push(s);
+    note(&s, ours ? &data : nullptr);
     return r;
 }
 
@@ -537,7 +723,7 @@ uint64_t __fastcall hkRead(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     readObject(&s, a, kReadDone);
     memcpy(s.slot, before.slot, sizeof(s.slot));
     s.writes = before.writes;
-    g_ring.push(s);
+    note(&s);
     return r;
 }
 
@@ -545,12 +731,15 @@ template <int Which>
 uint64_t __fastcall hkPlain(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     // The memory flag's setter only sets it. The other two get a line before the call as well: a save they start can be
     // written on another thread before they return.
-    if constexpr (Which != kSaveMemoryFlag) g_ring.push(seen(Which, a, b));
+    if constexpr (Which != kSaveMemoryFlag) {
+        Seen before = seen(Which, a, b);
+        note(&before);
+    }
     const uint64_t r = g_orig[Which](a, b, c, d);
     Seen s = seen(Which, a, b);
     s.after = true;
     s.result = r;
-    g_ring.push(s);
+    note(&s);
     return r;
 }
 
@@ -596,8 +785,9 @@ uint64_t __fastcall hkTick(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
         line.hasLoaded = s.hasLoaded;
         line.front = s.front;
         line.hasFront = s.hasFront;
+        line.stateNew = was == ~0ull || !(was >> 30 & 1) || (was & 0xFFFF) != (s.state & 0xFFFF);
         line.frontNew = s.hasFront && (was == ~0ull || static_cast<uint32_t>(was >> 32) != s.front);
-        g_ring.push(line);
+        note(&line);
     }
     return g_signalOrig[kSignalTick](a, b, c, d);
 }
@@ -610,7 +800,7 @@ uint64_t __fastcall hkNewGame(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     s.after = true;
     s.result = r;
     readFront(&s);
-    g_ring.push(s);
+    note(&s);
     return r;
 }
 
@@ -622,13 +812,10 @@ void onNative(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret) 
     s.after = true;
     s.result = ret ? ret[0] : 0;
     s.held = nativeHeld();
-    g_ring.push(s);
+    note(&s);
 }
 
 // ---- the log thread ----
-
-SaveSession g_rule;  // run on what the log shows, to see whether it would have been right. It gives a mod nothing.
-uint64_t g_writing;  // the storage object of the story save being written, 0 none
 
 const char* nativeName(uint64_t id) {
     return id == kFlow ? "story flow native" : id == kAuto ? "autosave native" : id == kRetry ? "retry native" : "memory save native";
@@ -668,78 +855,21 @@ std::string lineOf(const Seen& s) {
     return s.hook == kSaveWrite ? l : l + (s.hasKey ? ", key " + saveKeyText(s.key) : ", no key");
 }
 
-std::string startRule(bool saveLoaded) {
-    switch (g_rule.start(saveLoaded)) {
-    case SaveSession::Start::Load: return "a story start, with the last save that was read";
-    case SaveSession::Start::NewGame: return "a story start with no save: New Game";
-    default: return "a story start with a save this log never saw: no data";
-    }
-}
-
-// The rule's own answer to one line, or "".
-std::string ruleOf(const Seen& s) {
-    if (s.hook < 0) {
-        // held or refused, the game took no picture
-        if (s.native == kAuto && !s.held && (s.result & 0xFF)) g_rule.picture(SaveSession::Picture::Autosave);
-        return "";  // the flow native says nothing: missions call it too
-    }
-    if (s.hook >= kSaveHooks) {
-        if (s.object && s.state == 4 && s.hasLoaded) return startRule(s.loaded != 0);
-        const bool picked = s.hasFront && s.front == kFrontNewGame && (s.frontNew || s.hook == kSaveHooks + kSignalNewGame);
-        return picked ? startRule(false) : "";
-    }
-    const bool story = s.hasKind && s.kind == 1;
-    switch (s.hook) {
-    case kSaveWrite: {
-        // At the start: the system's answer can come before the writer returns
-        if (s.after) {
-            if (static_cast<uint32_t>(s.result) || g_writing != s.a) return "";
-            g_writing = 0;
-            g_rule.written(false, nullptr);
-            return "the write was not handed over: its data goes";
-        }
-        if (!story) return "";
-        g_writing = s.a;
-        bool none = false;
-        g_rule.write(s.slot, &none);
-        return none ? "this save had no picture: the data as it is now" : "this save goes with its picture";
-    }
-    case kSaveWritten: {
-        if (g_writing != s.a) return "";
-        g_writing = 0;
-        SaveSession::Set data;
-        if (!g_rule.written(s.object && s.state == 5, &data)) return "the write failed: its data goes";
-        return s.hasKey ? "the write went through: its data goes with this key" : "the write went through, but its key can't be read";
-    }
-    case kSaveRead:
-        if (s.state == 7 && !story) return "";
-        // a refused settings or player save says nothing about the story
-        if (s.state != 7 && s.slot[0] && strncmp(s.slot, "SARC", 4) != 0) return "";
-        g_rule.loaded(s.state == 7, s.key, {});
-        return s.state == 7 ? "a story save waits for the story start" : "a refused read: it changes nothing";
-    case kSavePause:
-        if (!s.after && !static_cast<uint32_t>(s.a)) g_rule.picture(SaveSession::Picture::Pause);
-        return "";
-    case kSaveMemoryFlag:
-        if (static_cast<uint8_t>(s.b)) g_rule.memoryDone(static_cast<uint32_t>(s.a));
-        else g_rule.memoryStart(static_cast<uint32_t>(s.a));
-        return "";
-    case kSaveMemoryRestore:
-        return s.after && g_rule.memoryRestore(static_cast<uint32_t>(s.a), static_cast<uint8_t>(s.result) != 0) ? "the data of that memory save is back" : "";
-    }
-    return "";
-}
-
 // Lines for what waits in the ring. LOOK is called for each save that was written or read.
+// BRIEF, for data without the log: only what the rule says.
 template <class Say, class Look>
-void drain(Say say, Look look) {
+void drain(Say say, Look look, bool brief = false) {
     static Seen last;
     static uint32_t repeats;
     Seen s;
     while (g_ring.pop(&s)) {
+        if (brief) {
+            if (*s.rule) say(std::string("save data: ") + s.rule);
+            continue;
+        }
         // a script can ask for the same thing every frame
         if (s.hook < 0 && last.hook < 0 && s.native == last.native && s.a == last.a && s.b == last.b && s.result == last.result &&
-            s.held == last.held) {
+            s.held == last.held && !*s.rule) {
             repeats++;
             continue;
         }
@@ -747,10 +877,10 @@ void drain(Say say, Look look) {
         repeats = 0;
         last = s;
         say(lineOf(s));
-        if (std::string r = ruleOf(s); !r.empty()) say("savelog #" + std::to_string(s.order) + " rule: " + r);
+        if (*s.rule) say("savelog #" + std::to_string(s.order) + " rule: " + s.rule);
         if (s.hasKey && ((s.hook == kSaveWritten && s.state == 5) || (s.hook == kSaveRead && s.state == 7))) look(s);
     }
-    if (const uint32_t n = g_ring.dropped.exchange(0)) say("savelog SETUP: " + std::to_string(n) + " lines were dropped, the ring was full");
+    if (const uint32_t n = g_ring.dropped.exchange(0); n && !brief) say("savelog SETUP: " + std::to_string(n) + " lines were dropped, the ring was full");
 }
 
 // The line on where a save is. "savelog SETUP:" is what a run looks for: this run can't be trusted, and it stops there.
@@ -777,7 +907,13 @@ void logFolder(const std::vector<SaveHome>& homes, const Seen& s) {
     vhLog("%ls", folderLine(homes, s, 20, 100).c_str());
 }
 
+bool g_logOn;  // [debug] save_log=1, set before the thread starts
+
 void logLoop() {
+    while (!g_logOn) {
+        drain([](const std::string& l) { vhLog("%s", l.c_str()); }, [](const Seen&) {}, true);
+        Sleep(50);
+    }
     const std::vector<SaveHome> homes = saveHomes();
     bool own = false;
     for (auto& h : homes)
@@ -795,6 +931,59 @@ DWORD WINAPI logThread(void*) {
         logLoop();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         vhLog("savelog SETUP: the log thread failed, nothing more is logged");
+    }
+    return 0;
+}
+
+// ---- the file thread ----
+
+// One job, with the lock held only to take it and to give the session what was read. False: none waits.
+template <class Say, class Emit>
+bool runJob(Say say, Emit emit) {
+    Job job;
+    {
+        std::lock_guard lock(g_ruleLock);
+        if (g_jobs.empty()) return false;
+        job = std::move(g_jobs.front());
+        g_jobs.pop_front();
+    }
+    if (job.what == Job::Write) {
+        const std::string why = saveDataWrite(g_dataDir, job.key, job.slot, job.set);
+        say("save data: " + (why.empty() ? std::to_string(job.set.size()) + " names kept for " : "not kept, " + why + ", for ") + job.slot + ", key " +
+            saveKeyText(job.key));
+    } else if (job.what == Job::Read) {
+        SaveSession::Set set;
+        const std::string why = saveDataRead(g_dataDir, job.key, &set);
+        say("save data: " + (why.empty() ? std::to_string(set.size()) + " names" : "no data, " + why + ",") + " for key " + saveKeyText(job.key));
+        std::lock_guard lock(g_ruleLock);
+        g_rule.data(job.read, set);
+    } else {
+        // As the story is now: the read before it in the queue is done
+        std::string json;
+        {
+            std::lock_guard lock(g_ruleLock);
+            if (!g_rule.inStory()) return true;
+            for (const char c : g_slot)
+                if (isalnum(static_cast<unsigned char>(c))) json += c;
+            json = std::string("{\"new_game\": ") + (g_newGame ? "true" : "false") + ", \"slot\": \"" + json + "\", \"data\": " +
+                   (g_rule.current().empty() ? "false" : "true") + "}";
+        }
+        emit(json);
+    }
+    return true;
+}
+
+void fileLoop() {
+    for (;; WaitForSingleObject(g_jobsWait, INFINITE))
+        while (runJob([](const std::string& l) { vhLog("%s", l.c_str()); }, [](const std::string& json) { eventEmit("story_started", json.c_str()); })) {}
+}
+
+DWORD WINAPI fileThread(void*) {
+    __try {
+        fileLoop();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_dataOn = false;
+        vhLog("save data: off, its thread failed. The files that were written stay");
     }
     return 0;
 }
@@ -911,18 +1100,94 @@ std::string saveNativesLine(int on) {
            " of 4 natives watched (story flow, autosave, memory save, retry)";
 }
 
-void saveLogStart() {
+namespace {
+std::atomic<int> g_natives;  // how many of the 4 are watched
+bool startThread(LPTHREAD_START_ROUTINE f) {
+    HANDLE h = CreateThread(nullptr, 0, f, nullptr, 0, nullptr);
+    if (h) CloseHandle(h);
+    return h != nullptr;
+}
+}  // namespace
+
+void saveLogStart(bool log, const std::wstring& dataDir) {
+    bool data = !dataDir.empty();
+    const auto dataOff = [&](const std::string& why) {
+        if (data) vhLog("save data: off, %s", why.c_str());
+        g_dataOn = data = false;
+    };
+    if (data) {  // it needs every one of them, so on another build it puts nothing in
+        SaveSignals found;
+        if (const std::vector<std::string> why = saveSignalFind(&found); !why.empty()) dataOff(why[0]);
+    }
+    if (data) {
+        g_dataDir = dataDir;
+        g_jobsWait = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        g_dataOn = g_jobsWait != nullptr;  // before the hooks: they queue the first read
+        if (!g_dataOn || !startThread(fileThread)) dataOff("its thread didn't start");
+    }
+    if (!log && !data) return;
     if (std::string why = saveLogInstall(); !why.empty()) {
-        vhLog("savelog SETUP: off, %s. No save hook is in", why.c_str());
+        if (log) vhLog("savelog SETUP: off, %s. No save hook is in", why.c_str());
+        dataOff(why);
         return;
     }
-    vhLog("savelog: %d hooks are in (ViceHook.ini [debug] save_log=1). They only log", kSaveHooks);
+    if (log) vhLog("savelog: %d hooks are in (ViceHook.ini [debug] save_log=1)%s", kSaveHooks, data ? "" : ". They only log");
     // The saves are still logged without these, but the run can't answer what it is for
     const std::vector<std::string> unread = saveSignalInstall();
-    for (const std::string& why : unread) vhLog("%s", saveNotReadLine(why).c_str());
-    if (unread.empty()) vhLog("savelog: the session's state, the front-end's state and New Game are read too");
-    if (HANDLE h = CreateThread(nullptr, 0, logThread, nullptr, 0, nullptr)) CloseHandle(h);
-    else vhLog("savelog SETUP: the log thread didn't start (%lu), nothing is logged", GetLastError());
+    if (log)
+        for (const std::string& why : unread) vhLog("%s", saveNotReadLine(why).c_str());
+    if (log && unread.empty()) vhLog("savelog: the session's state, the front-end's state and New Game are read too");
+    if (!unread.empty()) dataOff(unread[0]);
+    if (data) vhLog("save data: on (ViceHook.ini [saves] mod_data=1), the files go in %ls", dataDir.c_str());
+    if (!log && !data) return;
+    g_logOn = log;
+    if (!startThread(logThread)) vhLog("savelog SETUP: the log thread didn't start (%lu), nothing is logged", GetLastError());
+}
+
+// ---- the calls for mods ----
+
+namespace {
+bool goodName(const char* name) {
+    if (!name) return false;
+    const size_t n = strnlen(name, 65);
+    return n && n <= 64 && MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, static_cast<int>(n), nullptr, 0);
+}
+
+// Once for each name and limit, and no more than 100 lines.
+void sayLimit(const std::string& name, int r) {
+    static std::set<std::pair<std::string, int>> said;
+    {
+        std::lock_guard lock(g_ruleLock);
+        if (said.size() >= 100 || !said.insert({name, r}).second) return;
+    }
+    vhLog("save data: \"%s\" was not set, %s", name.c_str(),
+          r == -2 ? "it is over 16 KB" : r == -3 ? "the story has 128 names already" : "the save would go over 256 KB in total");
+}
+}  // namespace
+
+VH_API int saveDataSet(const char* name, const void* data, uint32_t size) {
+    if (!g_dataOn || g_natives != 4) return 0;
+    if (!goodName(name) || (size && !data)) return -1;
+    int r;
+    if (size > SaveSession::kValueMax) r = -2;
+    else {
+        const std::string bytes(static_cast<const char*>(size ? data : ""), size);
+        std::lock_guard lock(g_ruleLock);
+        r = g_rule.set(name, bytes);
+    }
+    if (r == -2 || r == -3 || r == -6) sayLimit(name, r);
+    return r;
+}
+
+VH_API int saveDataGet(const char* name, void* out, uint32_t cap) {
+    if (!g_dataOn || g_natives != 4) return -5;
+    if (!goodName(name)) return -1;
+    std::lock_guard lock(g_ruleLock);
+    if (!g_rule.inStory()) return -4;
+    const auto it = g_rule.current().find(name);
+    if (it == g_rule.current().end()) return 0;
+    if (out) memcpy(out, it->second.data(), std::min<size_t>(cap, it->second.size()));
+    return static_cast<int>(it->second.size());
 }
 
 // A save native that was held and is made again: releaseHeldSaves calls the game's handler itself, past the watchers.
@@ -932,7 +1197,7 @@ void saveLogReleased(uint64_t id, uint64_t arg, uint64_t result) {
     s.native = id;
     s.after = true;
     s.result = result;
-    g_ring.push(s);
+    note(&s);
 }
 
 // The tick: the natives are watched again after a plugin reload, which drops every watcher.
@@ -947,6 +1212,7 @@ void saveLogTick() {
     for (uint64_t id : {kFlow, kAuto, kQueue, kRetry}) on += nativeWatch(id, &onNative) ? 1 : 0;
     if (on != said) vhLog("%s", saveNativesLine(on).c_str());  // again only when it changes
     said = on;
+    g_natives = on;
 }
 
 SaveFn saveLogOriginalForTest(SaveHook which, SaveFn original) { return std::exchange(g_orig[which], original); }
@@ -971,5 +1237,20 @@ std::vector<std::string> saveLogDrainForTest(const std::vector<SaveHome>* homes,
         for (wchar_t w : folderLine(*homes, s, 1, 0)) line += w < 0x80 ? static_cast<char>(w) : '?';
         out.push_back(line);
     });
+    return out;
+}
+
+void saveDataOnForTest(const std::wstring& dir) {
+    std::lock_guard lock(g_ruleLock);
+    g_rule = {};
+    g_writing = 0;
+    g_jobs.clear();
+    g_dataDir = dir;
+    g_dataOn = !dir.empty();
+    g_natives = dir.empty() ? 0 : 4;
+}
+std::vector<std::string> saveDataRunForTest() {
+    std::vector<std::string> out;
+    while (runJob([&](const std::string& l) { out.push_back(l); }, [&](const std::string& json) { out.push_back("event: " + json); })) {}
     return out;
 }

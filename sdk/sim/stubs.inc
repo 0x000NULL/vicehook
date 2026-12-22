@@ -300,3 +300,5 @@ VH_API int rpfModList() { simCalled("rpfModList"); return {}; }
 VH_API int rpfModJobState(int job) { simCalled("rpfModJobState"); return {}; }
 VH_API int rpfModJobOutput(int job, char* out, int cap) { simCalled("rpfModJobOutput"); return {}; }
 VH_API int rpfModInfo(char* out, int cap) { simCalled("rpfModInfo"); return {}; }
+VH_API int saveDataSet(const char* name, const void* data, uint32_t size) { simCalled("saveDataSet"); return {}; }
+VH_API int saveDataGet(const char* name, void* out, uint32_t cap) { simCalled("saveDataGet"); return {}; }

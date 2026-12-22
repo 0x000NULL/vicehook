@@ -3,10 +3,12 @@
 //   selftest.exe <path>\game_scarlett_master.exe   also the native scan against a game dump (maps
 //                                                  the exe as an image, binds natives by id as in game)
 #include "../src/core.cpp"
+#include "../src/savedata.h"
 #include "../src/savelog.h"
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <optional>
 #include <thread>
@@ -2546,18 +2548,19 @@ void stallTests() {
 // B64 (savelog.cpp): which mod data belongs to the running story, by lists of what the game does.
 void saveSessionTests() {
     using S = SaveSession;
-    const auto keyOf = [](uint8_t n) { SaveKey k{}; k.tag[0] = n; k.length = 1000; return k; };
+    // a read whose file is there at once
+    const auto take = [](S& s, bool ok, const S::Set& set) { const uint32_t read = s.loaded(ok); s.data(read, set); };
     const S::Set a{{"mod", "A"}}, b{{"mod", "B"}};
     {
         S s;
-        expect(!s.set("mod", "x") && s.current().empty(), "save data: before a story nothing can be set");
-        s.loaded(true, keyOf(1), a);
+        expect(s.set("mod", "x") == -4 && s.current().empty(), "save data: before a story nothing can be set");
+        take(s, true, a);
         expect(s.current().empty(), "save data: a load that was read is not current before the story starts");
         expect(s.start(true) == S::Start::Load && s.current() == a, "save data: load, then start: the save's data");
         s.set("mod", "changed");
-        s.loaded(false, keyOf(2), b);
+        take(s, false, b);
         expect(s.current().at("mod") == "changed", "save data: a refused load changes nothing in the running story");
-        s.loaded(true, keyOf(2), b);
+        take(s, true, b);
         expect(s.start(true) == S::Start::Load && s.current() == b, "save data: a load in a running story takes that save's data");
         expect(s.start(false) == S::Start::NewGame && s.current().empty(), "save data: New Game after a loaded story is empty");
     }
@@ -2565,18 +2568,18 @@ void saveSessionTests() {
         S s;
         expect(s.start(false) == S::Start::NewGame && s.current().empty(), "save data: a start with no load is a New Game");
         S t;
-        t.loaded(true, keyOf(1), a);
-        t.loaded(true, keyOf(2), b);
+        take(t, true, a);
+        take(t, true, b);
         expect(t.start(true) == S::Start::Load && t.current() == b, "save data: of two loads the last one counts");
         S u;
-        u.loaded(true, keyOf(1), a);
-        u.loaded(false, keyOf(2), {});
-        expect(u.start(true) == S::Start::Load && u.current() == a, "save data: a load, then a refused one: the last accepted one counts");
+        take(u, true, a);
+        take(u, false, {});
+        expect(u.start(true) == S::Start::Unseen && u.current().empty(), "save data: a load, then a refused one: the last read counts, so no data");
         S v;
-        v.loaded(true, keyOf(1), {});
+        take(v, true, {});
         expect(v.start(true) == S::Start::Load && v.current().empty(), "save data: a save made without mod data reads empty");
         S w;
-        w.loaded(true, keyOf(1), a);
+        take(w, true, a);
         expect(w.start(false) == S::Start::NewGame && w.current().empty(), "save data: a load the game refused later on, then New Game: empty");
         expect(w.start(true) == S::Start::Unseen && w.current().empty(), "save data: and it is gone, a loaded save nobody saw reads empty");
     }
@@ -2607,7 +2610,7 @@ void saveSessionTests() {
         expect(!s.written(false, &out) && out.empty() && !s.written(true, &out), "save data: a failed write keeps nothing, and a late answer neither");
         expect(save("SARC0003") && out.at("mod") == "2" && !none, "save data: another slot takes the save screen's picture");
         s.picture(S::Picture::Pause);
-        s.loaded(true, keyOf(4), a);
+        take(s, true, a);
         s.start(true);
         expect(save("SARC0003") && out == a && none, "save data: a picture of the story before is gone after a load");
         s.set("mod", "");
@@ -2619,10 +2622,11 @@ void saveSessionTests() {
         s.set("mod", "1");
         s.memoryStart(0);
         s.set("mod", "2");
-        expect(!s.memoryRestore(0, true) && s.current().at("mod") == "2", "save data: a memory save that never finished puts nothing back");
+        expect(!s.memoryRestore(0, true) && s.current().empty() && s.inStory(), "save data: a memory save that never finished puts nothing back");
         s.memoryDone(0);
-        expect(!s.memoryRestore(0, false) && !s.memoryRestore(1, true) && !s.memoryRestore(9, true) && s.current().at("mod") == "2",
-               "save data: a failed retry, the other slot and a bad slot change nothing");
+        expect(!s.memoryRestore(1, true) && s.current().empty() && !s.memoryRestore(9, true) && s.current().empty(),
+               "save data: a slot that was never made and a bad slot give no data");
+        expect(!s.memoryRestore(0, false) && s.current().empty() && !s.inStory(), "save data: a failed retry leaves no story to go by");
         expect(s.memoryRestore(0, true) && s.current().at("mod") == "1", "save data: a mission retry puts the data of the memory save back");
         s.set("mod", "3");
         expect(s.memoryRestore(0, true) && s.current().at("mod") == "1", "save data: and a second retry does too");
@@ -2839,7 +2843,25 @@ uint64_t __fastcall fakeAnswer(uint64_t a, uint64_t, uint64_t, uint64_t) {
     return 0;
 }
 
+// The game's session, as far as the log reads it.
+std::vector<uint8_t> fakeSession(uint32_t state, uint8_t saveLoaded) {
+    std::vector<uint8_t> s(0x200);
+    memcpy(s.data() + 0x7C, &state, 4);
+    s[0x1AC] = saveLoaded;
+    return s;
+}
+
+// A New Game, as the session tells it. Only a story's saves have data.
+void enterStory() {
+    const std::vector<uint8_t> session = fakeSession(4, 0);
+    saveSignalSetForTest(&fakeSaveFn, &fakeSaveFn, nullptr, true);
+    saveSignalCallForTest(kSignalTick, reinterpret_cast<uint64_t>(session.data()), 0, 0, 0);
+    saveSignalSetForTest(nullptr, nullptr, nullptr, false);
+    expect(hasLine(saveLogDrainForTest(), "rule: a story start"), "save log: the test is in a story");
+}
+
 void saveWriterTests() {
+    enterStory();
     std::vector<uint8_t> object(0x800), blob = fakeBlob(5000, 21);
     g_newBlob = fakeBlob(5000, 22);
     SaveKey stale{}, fresh{};
@@ -2896,14 +2918,6 @@ void saveWriterTests() {
     saveLogOriginalForTest(kSaveWritten, d);
 }
 
-// The game's session, as far as the log reads it.
-std::vector<uint8_t> fakeSession(uint32_t state, uint8_t saveLoaded) {
-    std::vector<uint8_t> s(0x200);
-    memcpy(s.data() + 0x7C, &state, 4);
-    s[0x1AC] = saveLoaded;
-    return s;
-}
-
 // A held autosave is not made, so it takes no picture; the one made at release does.
 void saveLogHeldTests() {
     OnScriptThread here;
@@ -2927,11 +2941,7 @@ void saveLogHeldTests() {
     write();  // uses up what an earlier test left
     saveLogOnForTest(true);
     saveLogTick();
-    const std::vector<uint8_t> session = fakeSession(4, 0);
-    saveSignalSetForTest(&fakeSaveFn, &fakeSaveFn, nullptr, true);
-    saveSignalCallForTest(kSignalTick, reinterpret_cast<uint64_t>(session.data()), 0, 0, 0);  // only a story has pictures
-    saveSignalSetForTest(nullptr, nullptr, nullptr, false);
-    expect(hasLine(saveLogDrainForTest(), "rule: a story start"), "save log: the test is in a story");
+    enterStory();  // only a story has pictures
     g_autoAnswer = 1;
     const int calls = g_autoCalls;
     holdGameSaves(10000);
@@ -2979,6 +2989,7 @@ void saveHookTests() {
     for (int h = 0; h < kSaveHooks; h++) all = passes(static_cast<SaveHook>(h), 0) && passes(static_cast<SaveHook>(h), 0x10) && all;
     expect(all, "save log: every hook calls the game's function once with its arguments and gives its result, even on a bad pointer");
     saveLogDrainForTest();
+    enterStory();
 
     std::vector<uint8_t> object(0x800), blob = fakeBlob(5000, 5);
     const auto dword = [&](uint32_t off, uint32_t v) { memcpy(object.data() + off, &v, 4); };
@@ -3135,8 +3146,8 @@ void saveSignalTests() {
     saveLogReleased(0x067CE418333A1B8Aull, 0, 1);
     lines = saveLogDrainForTest();
     expect(hasLine(lines, "retry native (1, 0) gave 1, a checkpoint retry") && hasLine(lines, "retry native (0, 0) gave 1, the mission's start") &&
-               !hasLine(lines, "rule:"),
-           "save signals: the retry native's line says which copy it puts back");
+               hasLine(lines, "rule: a retry: no data until"),
+           "save signals: the retry native's line says which copy it puts back, and that no data is known until it is");
     saveLogOnForTest(false);
 
     const uint32_t build = g_build;
@@ -3146,6 +3157,428 @@ void saveSignalTests() {
     expect(reasons == 1 && !at.at[0] && !at.at[1] && !at.front && !at.loadByte && saveSignalInstall().size() == 1,
            "save signals: an unknown game build gets no hook and nothing is read");
     g_build = build;
+}
+
+// ---- ViceHook's own data file (savedata.cpp) ----
+
+std::string bytesOf(const std::wstring& path) {
+    std::ifstream f(std::filesystem::path(path), std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(f), {});
+}
+
+void saveDataFileTests() {
+    namespace fs = std::filesystem;
+    using Set = SaveSession::Set;
+    std::error_code e;
+    const std::wstring root = scratch(L"savedatafile"), dir = root + L"\\ViceHook\\savedata";
+    fs::remove_all(root, e);
+    fs::create_directories(root, e);
+    const auto keyOf = [](uint8_t seed) { SaveKey k{}; const auto b = fakeBlob(5000, seed); saveKeyOf(b.data(), b.size(), &k); return k; };
+    const SaveKey k = keyOf(61), other = keyOf(62);
+    const Set set{{"mod.a", std::string("\0\xFF\r\n", 4)}, {"mod.b", std::string(SaveSession::kValueMax, 'x')}, {"\xC3\xA9", "1"}};
+    Set out{{"old", "x"}};
+    const std::string good = saveDataEncode(k, "SARC0015", set);
+    expect(saveDataDecode(good, k, &out).empty() && out == set, "save data file: any bytes come back as they were");
+    bool all = true;
+    for (size_t n = 0; n < good.size(); n++) {
+        out = {{"old", "x"}};
+        all = all && !saveDataDecode(good.substr(0, n), k, &out).empty() && out.empty();
+    }
+    expect(all, "save data file: cut short at any byte it gives a reason and no data");
+    all = true;
+    for (size_t n = 0; n < good.size(); n += n < 300 ? 1 : 97) {
+        std::string bad = good;
+        bad[n] ^= 0x20;
+        out = {{"old", "x"}};
+        all = all && !saveDataDecode(bad, k, &out).empty() && out.empty();
+    }
+    expect(all && !saveDataDecode(good + "x", k, &out).empty(), "save data file: one changed bit or a byte too many does too");
+    std::string newer = good;
+    newer[4]++;
+    expect(saveDataDecode(newer, k, &out).find("newer ViceHook") != std::string::npos && out.empty(), "save data file: a newer version is said so");
+    expect(saveDataDecode(good, other, &out) == "it belongs to another save" && out.empty(), "save data file: another save's data is never given");
+
+    out = {{"old", "x"}};
+    expect(saveDataRead(dir, k, &out).empty() && out.empty(), "save data file: a save with no file has no data, and that is no error");
+    expect(saveDataWrite(dir, k, "SARC0015", set).empty() && saveDataRead(dir, k, &out).empty() && out == set && !fs::exists(saveDataPath(dir, k) + L".tmp"),
+           "save data file: written and read back, the folders are made and no .tmp stays");
+    // Another save's file under this one's name, as when somebody copies files by hand
+    fs::copy_file(saveDataPath(dir, k), saveDataPath(dir, other), e);
+    expect(saveDataRead(dir, other, &out) == "it belongs to another save" && out.empty(), "save data file: a file under the wrong name is refused");
+    // The .tmp can't be made, then the file can't be replaced
+    const std::string before = bytesOf(saveDataPath(dir, k));
+    fs::create_directories(saveDataPath(dir, k) + L".tmp", e);
+    expect(!saveDataWrite(dir, k, "SARC0015", {{"mod.a", "new"}}).empty() && bytesOf(saveDataPath(dir, k)) == before,
+           "save data file: a write that can't start leaves the file as it was");
+    fs::remove_all(saveDataPath(dir, k) + L".tmp", e);
+    HANDLE held = CreateFileW(saveDataPath(dir, k).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    const std::string why = saveDataWrite(dir, k, "SARC0015", {{"mod.a", "new"}});
+    CloseHandle(held);
+    expect(held != INVALID_HANDLE_VALUE && !why.empty() && bytesOf(saveDataPath(dir, k)) == before && !fs::exists(saveDataPath(dir, k) + L".tmp"),
+           "save data file: a write that can't be put in place leaves the file as it was");
+    std::ofstream(fs::path(saveDataPath(dir, k) + L".tmp"), std::ios::binary) << "half";
+    expect(saveDataRead(dir, k, &out).empty() && out == set && saveDataWrite(dir, k, "SARC0015", {{"mod.a", "new"}}).empty() &&
+               saveDataRead(dir, k, &out).empty() && out == Set{{"mod.a", "new"}},
+           "save data file: a .tmp left by a crash is not read, and the next write goes over it");
+    fs::remove_all(root, e);
+}
+
+uint64_t __fastcall fakeNo(uint64_t, uint64_t, uint64_t, uint64_t) { return 0; }
+
+// The game, as the hooks see it, with ViceHook's files in a scratch folder. LAZY: the file thread is behind until files().
+struct FakeGame {
+    static constexpr uint64_t kAuto = 0xC558FB942845F764ull, kQueue = 0x25B9A814D864F969ull, kFlow = 0x22844F89B113115Eull,
+                              kRetry = 0x067CE418333A1B8Aull;
+    std::wstring dir;
+    bool lazy;
+    std::vector<uint8_t> object = std::vector<uint8_t>(0x800), blob = std::vector<uint8_t>(5000), session;
+    std::string slot;
+    std::vector<std::string> log;  // everything since the last clear
+    explicit FakeGame(const wchar_t* name, bool late = false) : dir(scratch(name)), lazy(late) {
+        std::error_code e;
+        std::filesystem::remove_all(dir, e);
+        allSaveFns(&fakeSaveFn);
+        saveLogOriginalForTest(kSaveWrite, &fakeWriter);
+        saveSignalSetForTest(&fakeSaveFn, &fakeSaveFn, &g_fakeFront, true);
+        saveLogDrainForTest();
+        saveLogOnForTest(true);
+        saveDataOnForTest(dir);
+    }
+    ~FakeGame() {
+        saveDataOnForTest(L"");
+        saveLogOnForTest(false);
+        saveSignalSetForTest(nullptr, nullptr, nullptr, false);
+        allSaveFns(&fakeSaveFn);
+        saveLogDrainForTest();
+        std::error_code e;
+        std::filesystem::remove_all(dir, e);
+    }
+    static SaveKey key(uint8_t seed) {
+        SaveKey k{};
+        const auto b = fakeBlob(5000, seed);
+        saveKeyOf(b.data(), b.size(), &k);
+        return k;
+    }
+    void files() { for (auto& l : saveDataRunForTest()) log.push_back(l); }
+    void seen() {
+        for (auto& l : saveLogDrainForTest()) log.push_back(l);
+        if (!lazy) files();
+    }
+    bool said(const char* what) {  // and forgets the lines
+        files();
+        const bool has = hasLine(log, what);
+        log.clear();
+        return has;
+    }
+    uint64_t prepare(const char* name, uint32_t kind, uint32_t state) {
+        slot = name;
+        const char* n = slot.c_str();
+        const uint8_t* b = blob.data();
+        const uint32_t length = 5000;
+        memcpy(object.data(), &state, 4);
+        memcpy(object.data() + 0x2B8, &kind, 4);
+        memcpy(object.data() + 0x3D8, n, slot.size() + 1);
+        memcpy(object.data() + 0x420, &n, 8);
+        memcpy(object.data() + 0x648, &b, 8);
+        memcpy(object.data() + 0x650, &b, 8);
+        memcpy(object.data() + 0x758, &length, 4);
+        return reinterpret_cast<uint64_t>(object.data());
+    }
+    void writeStart(const char* name, uint8_t seed, uint32_t kind = 1) {
+        g_newBlob = fakeBlob(5000, seed);
+        callSave(kSaveWrite, prepare(name, kind, 0));
+        seen();
+    }
+    void writeEnd(bool ok = true) {
+        const uint32_t state = ok ? 5 : 1;
+        memcpy(object.data(), &state, 4);
+        callSave(kSaveWritten, reinterpret_cast<uint64_t>(object.data()));
+        seen();
+    }
+    void write(const char* name, uint8_t seed, uint32_t kind = 1) { writeStart(name, seed, kind), writeEnd(); }
+    void read(const char* name, uint8_t seed, uint32_t kind = 1, bool ok = true) {
+        blob = fakeBlob(5000, seed);
+        memcpy(blob.data() + 8, &kind, 4);
+        callSave(kSaveRead, prepare(name, kind, ok ? 7 : 1));
+        seen();
+    }
+    void tick(uint32_t state, uint8_t loaded, uint32_t front = 0) {
+        session = fakeSession(state, loaded);
+        g_fakeFront = front;
+        saveSignalCallForTest(kSignalTick, reinterpret_cast<uint64_t>(session.data()), 0, 0, 0);
+        seen();
+    }
+    void start(uint8_t loaded) { tick(3, loaded), tick(6, loaded), tick(4, loaded), tick(7, 0); }  // as in run 1
+    void load(const char* name, uint8_t seed) { read(name, seed), start(1); }
+    void native(uint64_t id, uint64_t arg, uint64_t gave) { saveLogReleased(id, arg, gave), seen(); }
+    void pause(uint64_t which) { callSave(kSavePause, which), seen(); }
+    void memory(uint64_t which, uint64_t done) { callSave(kSaveMemoryFlag, which, done), seen(); }
+    void restore(uint64_t which, bool ok = true) {
+        saveLogOriginalForTest(kSaveMemoryRestore, ok ? &fakeSaveFn : &fakeNo);
+        callSave(kSaveMemoryRestore, which);
+        saveLogOriginalForTest(kSaveMemoryRestore, &fakeSaveFn);
+        seen();
+    }
+    int put(const std::string& v) { return files(), saveDataSet("mod", v.data(), static_cast<uint32_t>(v.size())); }
+    std::string get() {  // "" none, "#-4" and so on when there is an answer instead
+        files();
+        char b[64];
+        const int n = saveDataGet("mod", b, sizeof(b));
+        return n < 0 ? "#" + std::to_string(n) : std::string(b, n);
+    }
+    std::string kept(uint8_t seed) {  // what the file of that save has
+        files();
+        SaveSession::Set set;
+        const std::string why = saveDataRead(dir, key(seed), &set);
+        return !why.empty() ? "#" + why : set.count("mod") ? set["mod"] : "";
+    }
+    bool hasFile(uint8_t seed) { return files(), std::filesystem::exists(saveDataPath(dir, key(seed))); }
+};
+
+// Condition 1: what isn't clearly a load with a known key or a New Game gives no data, and the log says why.
+void saveDataUnsureTests() {
+    FakeGame g(L"savedataunsure");
+    expect(g.get() == "#-4" && g.put("x") == -4, "save data: no data and nothing kept before a story starts");
+    g.start(0);
+    g.put("one");
+    g.write("SARC0001", 1);
+    g.start(0);
+    g.put("two");
+    g.write("SARC0002", 2);
+    expect(g.kept(1) == "one" && g.kept(2) == "two", "save data: two saves, each with its own data");
+
+    // Restart Mission: run 1 never saw which way it comes, so any accepted retry ends what is known
+    g.load("SARC0001", 1);
+    g.log.clear();
+    g.native(FakeGame::kRetry, 0, 1);
+    expect(g.get() == "#-4" && g.said("rule: a retry: no data until"), "save data: a mission's restart gives no data, and the log says why");
+    g.write("SARC0001", 3);
+    expect(!g.hasFile(3) && g.said("rule: no story's data is known: this save gets none"), "save data: a save made then gets none, and the log says so");
+    g.restore(0);
+    expect(g.get().empty() && g.said("a memory save this log never saw is back: no data"), "save data: a memory save nobody saw brings no data");
+    g.load("SARC0001", 1);
+    g.restore(0, false);
+    expect(g.get() == "#-4" && g.said("rule: that memory save was not put back"), "save data: a memory save that wasn't put back gives no data");
+
+    // A failed load, from the menu and from a running story
+    g.read("SARC0001", 1);
+    g.tick(2, 1, 0xC);
+    expect(g.said("rule: the load failed: no save waits"), "save data: a failed load is said so");
+    g.start(1);
+    expect(g.get().empty() && g.said("a save this log never saw: no data"), "save data: a start after a failed load gets no other save's data");
+    g.load("SARC0002", 2);
+    g.read("SARC0001", 1, 1, false);
+    expect(g.get() == "two" && g.said("rule: a refused read"), "save data: a refused read changes nothing in the running story");
+    g.start(1);
+    expect(g.get().empty(), "save data: and no save waits after it, so a start has no data");
+
+    // A read with no story start after it
+    g.load("SARC0002", 2);
+    g.read("SARC0001", 1);
+    g.native(FakeGame::kAuto, 0, 1);
+    g.write("SARC0015", 4);
+    expect(g.kept(4) == "two", "save data: a save after a read with no start has the running story's data");
+    g.start(1);
+    expect(g.get().empty() && g.said("never saw"), "save data: and that old read is not used by a later start");
+    expect(g.kept(1) == "one" && g.kept(2) == "two", "save data: none of it changed the files");
+
+    // A damaged file, and one of another save under this save's name
+    const std::wstring at = saveDataPath(g.dir, FakeGame::key(1));
+    std::error_code e;
+    std::filesystem::copy_file(saveDataPath(g.dir, FakeGame::key(2)), at, std::filesystem::copy_options::overwrite_existing, e);
+    g.load("SARC0001", 1);
+    expect(!e && g.get().empty() && g.said("no data, it belongs to another save"), "save data: another save's file gives no data, and the log says why");
+    std::filesystem::resize_file(at, 40, e);
+    g.load("SARC0001", 1);
+    expect(!e && g.get().empty() && g.said("save data: no data, it is"), "save data: nor does a damaged one");
+}
+
+// Condition 2: only the last read before state 4 with save loaded 1 counts.
+void saveDataReadTests() {
+    for (const bool lazy : {false, true}) {
+        FakeGame g(L"savedataread", lazy);
+        g.start(0), g.put("one"), g.write("SARC0001", 1);
+        g.start(0), g.put("two"), g.write("SARC0002", 2);
+        g.start(0), g.put("now");
+        g.read("SARC0001", 1);
+        expect(g.get() == "now", "save data: a read alone changes nothing");
+        g.read("SARC0002", 2);
+        g.read("SettingsProfileSettings", 50, 2);
+        g.read("Player", 51, 3);
+        g.tick(2, 1), g.tick(3, 1, 0xB), g.tick(3, 1), g.tick(6, 1);
+        char now[8];  // asked without files(), so the lazy pass still has that read's file to come
+        expect(saveDataGet("mod", now, 8) == 3 && !memcmp(now, "now", 3), "save data: nor does the way to state 4");
+        g.log.clear();
+        g.tick(4, 1);
+        if (lazy) {
+            char b[8];
+            expect(saveDataGet("mod", b, 8) == -4 && saveDataSet("mod", "x", 1) == -4, "save data: a story whose file isn't read yet says so");
+        }
+        expect(g.get() == "two", "save data: state 4 with save loaded 1 takes the last read's");
+        expect(g.said("event: {\"new_game\": false, \"slot\": \"SARC0002\", \"data\": true}"), "save data: story_started comes after the data, with its slot");
+        g.tick(4, 1), g.tick(7, 0);
+        expect(g.get() == "two", "save data: state 4 counts once");
+    }
+}
+
+// Conditions 3 and 5: a failed write and a New Game leave the other saves' data as it was.
+void saveDataWriteTests() {
+    FakeGame g(L"savedatawrite");
+    g.start(0), g.put("one"), g.write("SARC0001", 1);
+    const std::wstring first = saveDataPath(g.dir, FakeGame::key(1));
+    const std::string before = bytesOf(first);
+    g.put("two");
+    g.log.clear();
+    g.writeStart("SARC0001", 2), g.writeEnd(false);
+    expect(!g.hasFile(2) && g.said("rule: the write failed"), "save data: a save the system refused gets no file");
+    g_writerRefuses = true;
+    g.writeStart("SARC0001", 2);
+    g_writerRefuses = false;
+    expect(!g.hasFile(2) && g.said("rule: the write was not handed over"), "save data: nor one that was not handed over");
+    std::error_code e;
+    std::filesystem::create_directories(saveDataPath(g.dir, FakeGame::key(3)) + L".tmp", e);
+    g.write("SARC0001", 3);
+    expect(!g.hasFile(3) && g.said("save data: not kept, the file can't be made"), "save data: a file that can't be written is in the log");
+    expect(!before.empty() && bytesOf(first) == before && g.get() == "two", "save data: after each of them the older key's file is the same, byte for byte");
+    g.write("SARC0001", 4);
+    expect(g.kept(4) == "two" && bytesOf(first) == before, "save data: the next good write has its own file");
+
+    g.log.clear();
+    g.start(0);
+    expect(g.get().empty() && g.said("event: {\"new_game\": true, \"slot\": \"\", \"data\": false}"), "save data: New Game starts empty");
+    g.write("SARC0001", 5);
+    expect(!g.hasFile(5), "save data: a save with no data gets no file");
+    g.put("new"), g.write("SARC0001", 6), g.put("");
+    expect(g.kept(6) == "new" && bytesOf(first) == before && g.kept(4) == "two", "save data: and New Game changes no other save's file, in the same slot too");
+    g.load("SARC0001", 1);
+    expect(g.get() == "one", "save data: the first save still loads with its data");
+    g.load("SARC0001", 5);
+    expect(g.get().empty(), "save data: and the one made without data without");
+    // The picture is made when the autosave is asked for, not when it is written
+    g.load("SARC0001", 1);
+    g.native(FakeGame::kAuto, 0, 1), g.put("later"), g.write("SARC0015", 7);
+    g.pause(0), g.put("last"), g.write("SARC0000", 8);
+    expect(g.kept(7) == "one" && g.kept(8) == "later", "save data: a save has the data of its picture");
+}
+
+// Condition 4, in run 1's order: (0,0), (1,0), (0,1), (1,1), then the retry put number 1 back.
+void saveDataMemoryTests() {
+    FakeGame g(L"savedatamemory");
+    const auto saves = [&] {
+        g.start(0);
+        g.put("A"), g.memory(0, 0);
+        g.put("B"), g.memory(1, 0);
+        g.put("C"), g.memory(0, 1);
+        g.put("D"), g.memory(1, 1);
+        g.put("E");
+    };
+    saves();
+    g.native(FakeGame::kRetry, 1, 1);
+    expect(g.get() == "#-4", "save data: no data between the retry and the memory save");
+    g.log.clear();
+    g.restore(1);
+    expect(g.get() == "B" && g.said("rule: the data of that memory save is back"), "save data: memory save 1 has the data as it was at (1,0)");
+    g.put("F"), g.restore(1);
+    expect(g.get() == "B", "save data: a second retry gives the same");
+    g.write("SARC0015", 1);
+    expect(g.kept(1) == "B", "save data: and a save after it has that data");
+    g.restore(0);
+    expect(g.get() == "A", "save data: memory save 0 has the data as it was at (0,0)");
+    saves();
+    g.memory(1, 0);  // writes over number 1 and never ends
+    g.restore(1);
+    expect(g.get().empty(), "save data: a memory save that never ended brings no data, not the older one's");
+    saves();
+    g.native(FakeGame::kRetry, 1, 0);
+    expect(g.get() == "E", "save data: a refused retry changes nothing");
+    g.start(0), g.restore(1);
+    expect(g.get().empty(), "save data: a memory save of the story before brings no data");
+}
+
+// Condition 6: run 1's log (b64r1-caeaddd), line by line. A mod changes its data in between.
+void saveDataRun1Tests() {
+    for (const bool lazy : {false, true}) {
+        FakeGame g(L"savedatarun1", lazy);
+        constexpr uint8_t dfa7 = 1, fd6d = 2, k512c = 3, cdff = 4, k6183 = 5, ef5b = 6;  // the story saves' keys
+        g.read("Player", 40, 3), g.read("SettingsProfileSettings", 41, 2);             // 1, 2
+        g.read("SARC0015", dfa7);                                                      // 3
+        g.tick(0, 0), g.tick(1, 0), g.tick(2, 0), g.tick(2, 0, 10);                    // 4 to 7
+        g.read("SARC0015", dfa7);                                                      // 8
+        g.tick(2, 1), g.tick(3, 1, 11), g.tick(3, 1), g.tick(6, 1);                    // 9 to 12
+        expect(g.get() == "#-4", "run 1 replayed: no data before the first story start");
+        g.tick(4, 1), g.tick(7, 0);                                                    // 13, 14
+        expect(g.get().empty(), "run 1 replayed: a save made before ViceHook kept data loads empty");
+        g.write("Player", 42, 3);                                                      // 15 to 17
+        g.put("a"), g.native(FakeGame::kAuto, 0, 1), g.put("b");                       // 18
+        g.write("SARC0015", fd6d);                                                     // 19 to 21
+        g.native(FakeGame::kAuto, 0, 1), g.put("c"), g.write("SARC0015", k512c);       // 22 to 25
+        g.put("d"), g.write("SARC0015", cdff);                                         // 26 to 28, no picture
+        g.put("e"), g.native(FakeGame::kAuto, 0, 1), g.put("f"), g.write("SARC0015", k6183);  // 29 to 32
+        g.pause(0), g.put("g"), g.write("SARC0000", ef5b);                             // 33 to 37
+        g.put("h"), g.pause(1), g.pause(1);                                            // 38 to 41
+        expect(g.kept(fd6d) == "a" && g.kept(k512c) == "b" && g.kept(cdff) == "d" && g.kept(k6183) == "e" && g.kept(ef5b) == "f" && !g.hasFile(dfa7),
+               "run 1 replayed: each save has the data of its own picture, the one with no picture what was there");
+        g.tick(0, 0), g.tick(1, 0), g.tick(2, 0), g.tick(2, 0, 10);                    // 42 to 45
+        g.read("SARC0000", ef5b);                                                      // 46
+        g.tick(2, 1), g.tick(3, 1, 11), g.tick(3, 1), g.tick(6, 1);                    // 47 to 50
+        g.log.clear();
+        g.tick(4, 1), g.native(FakeGame::kFlow, 0, 1), g.tick(7, 0), g.native(FakeGame::kFlow, 1, 1);  // 51 to 54
+        expect(g.get() == "f" && g.said("\"slot\": \"SARC0000\", \"data\": true"), "run 1 replayed: the load in the running story has the pause save's data");
+        g.write("Player", 43, 3);                                                      // 56 to 58
+        g.put("i"), g.memory(0, 0), g.native(FakeGame::kQueue, 0, 1);                  // 59, 60
+        g.put("j"), g.memory(1, 0), g.native(FakeGame::kQueue, 1, 1);                  // 61, 62
+        g.native(FakeGame::kQueue, 0, 0), g.native(FakeGame::kQueue, 1, 0);            // 63, 64
+        g.put("k"), g.memory(0, 1), g.put("l"), g.memory(1, 1), g.put("m");            // 65, 66
+        g.native(FakeGame::kRetry, 1, 1), g.restore(1);                                // 67 to 69
+        expect(g.get() == "j", "run 1 replayed: the retry puts back the data memory save 1 was made with");
+        g.tick(0, 0), g.tick(1, 0), g.tick(3, 0), g.tick(6, 0);                        // 70 to 73
+        g.log.clear();
+        g.tick(4, 0), g.native(FakeGame::kFlow, 0, 0), g.tick(7, 0), g.native(FakeGame::kFlow, 1, 0);  // 74 to 77
+        expect(g.get().empty() && g.said("\"new_game\": true"), "run 1 replayed: New Game is empty");
+        g.memory(0, 0), g.native(FakeGame::kQueue, 0, 1), g.memory(1, 0), g.native(FakeGame::kQueue, 1, 1);  // 78 to 81
+        g.memory(0, 1), g.memory(1, 1), g.write("Player", 44, 3);                      // 82 to 86
+        const std::pair<uint8_t, const char*> all[] = {{dfa7, ""}, {fd6d, "a"}, {k512c, "b"}, {cdff, "d"}, {k6183, "e"}, {ef5b, "f"}};
+        bool same = true;
+        for (auto& [seed, data] : all) g.load("SARC0015", seed), same = same && g.get() == data;
+        expect(same, "run 1 replayed: at the end every save still loads with its own data");
+    }
+}
+
+void saveDataCallTests() {
+    char b[8] = {};
+    expect(saveDataSet("mod", "x", 1) == 0 && saveDataGet("mod", b, 8) == -5, "save data calls: switched off, set and get say so");
+    FakeGame g(L"savedatacalls");
+    g.start(0);
+    const std::string big(SaveSession::kValueMax + 1, 'x');
+    const uint32_t most = SaveSession::kValueMax;
+    expect(saveDataSet(nullptr, "x", 1) == -1 && saveDataSet("", "x", 1) == -1 && saveDataSet(std::string(65, 'n').c_str(), "x", 1) == -1 &&
+               saveDataSet("\xFF", "x", 1) == -1 && saveDataSet("mod", nullptr, 1) == -1 && saveDataGet("", b, 8) == -1,
+           "save data calls: a bad name or no bytes is refused");
+    expect(saveDataSet(std::string(64, 'n').c_str(), "x", 1) == 1 && saveDataSet("mod", big.data(), most) == 1 &&
+               saveDataSet("mod", big.data(), most + 1) == -2 && saveDataGet("mod", nullptr, 0) == static_cast<int>(most),
+           "save data calls: the longest name and value fit, one more byte doesn't and the old value stays");
+    b[4] = 'z';
+    expect(saveDataGet("mod", b, 4) == static_cast<int>(most) && b[3] == 'x' && b[4] == 'z', "save data calls: a small buffer isn't written past");
+    int r = 1, n = 2;
+    for (; r == 1 && n < 40; n++) r = saveDataSet(("n" + std::to_string(n)).c_str(), big.data(), most);
+    expect(r == -6 && n == 17, "save data calls: the total stops at 256 KB");
+    g.start(0);
+    for (n = 0, r = 1; r == 1 && n < 200; n++) r = saveDataSet(("n" + std::to_string(n)).c_str(), "x", 1);
+    expect(r == -3 && n == 129 && saveDataSet("n5", "y", 1) == 1 && saveDataSet("n5", nullptr, 0) == 1 && saveDataSet("new", "x", 1) == 1,
+           "save data calls: 128 names, an old one can still change and a removed one makes room");
+    std::atomic<int> bad{0};
+    std::vector<std::thread> threads;
+    g.start(0);
+    for (int t = 0; t < 8; t++)
+        threads.emplace_back([&bad, t] {
+            const std::string name = "t" + std::to_string(t);
+            for (uint32_t i = 0; i < 2000; i++) {
+                uint32_t got = 0;
+                if (saveDataSet(name.c_str(), &i, 4) != 1 || saveDataGet(name.c_str(), &got, 4) != 4 || got != i) bad++;
+            }
+        });
+    for (auto& t : threads) t.join();
+    expect(!bad, "save data calls: eight threads at once, each reads what it set");
 }
 
 // The line on a save's folder: what makes a run SETUP, and what doesn't.
@@ -3254,6 +3687,8 @@ int wmain(int argc, wchar_t** argv) {
     saveHoldTests();
     saveSessionTests();    saveKeyAndFolderTests();    saveHookTests();    saveWriterTests();    saveLogHeldTests();
     saveSignalTests();
+    saveDataFileTests();    saveDataUnsureTests();    saveDataReadTests();    saveDataWriteTests();    saveDataMemoryTests();
+    saveDataRun1Tests();    saveDataCallTests();
     saveFolderLineTests();
     inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    wheelRemoveTests();
     eventTests();

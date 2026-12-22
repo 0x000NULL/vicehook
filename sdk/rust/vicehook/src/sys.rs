@@ -641,4 +641,8 @@ extern "C" {
     pub fn rpfModJobOutput(job: i32, out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.13.0.
     pub fn rpfModInfo(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn saveDataSet(name: *const c_char, data: *const c_void, size: u32) -> i32;
+    /// Since ViceHook next.
+    pub fn saveDataGet(name: *const c_char, out: *mut c_void, cap: u32) -> i32;
 }

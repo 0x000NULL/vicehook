@@ -1356,6 +1356,7 @@ void selftestVehMods();
 void selftestUpdates();
 void selftestBundle();
 void selftestCube();
+bool selftestSaveData();
 void selftestTcVar();
 void selftestMap();
 void selftestWardrobe();
@@ -2160,6 +2161,7 @@ void selftest() {
              reload ? "loaded into a running world" : "a fresh start");
     logLine(said);
     if (selftestOnly("hold")) return logLine("selftest: hold: in the world, no checks (for the console and the pipe)");
+    if (selftestSaveData()) return selftestDone("(part)");
     // T1: every run starts the same: noon and sunny weather, whatever the save left
     CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE);
     MISC::SET_WEATHER_TYPE(joaat("sunny"), TRUE, TRUE, TRUE, 0.0f, TRUE, FALSE);
@@ -2199,6 +2201,28 @@ void selftest() {
     selftestDone();
 }
 
+
+// ---- words "savedataget" and "savedataset1" to "savedataset9": B64, mod data in story saves. One call and its answer in
+// the log, nothing else in the world changes, so a run can ask between saves and loads. The run compares the answers.
+bool selftestSaveData() {
+    static const char* const kName = "vhtest";
+    int digit = 0;
+    for (int i = 1; i <= 9; i++)
+        if (selftestOnly(("savedataset" + std::to_string(i)).c_str())) digit = i;
+    if (!digit && !selftestOnly("savedataget")) return false;
+    char d[120], out[32] = {};
+    if (digit) {
+        const char v = (char)('0' + digit);
+        const int set = saveDataSet(kName, &v, 1), size = saveDataGet(kName, out, sizeof(out) - 1);
+        snprintf(d, sizeof(d), "answer %d, read back size %d \"%s\"", set, size, size > 0 ? out : "");
+        check(("saveDataSet " + std::to_string(digit)).c_str(), set == 1 && size == 1 && out[0] == v, d);
+    } else {
+        const int size = saveDataGet(kName, out, sizeof(out) - 1);
+        snprintf(d, sizeof(d), "answer %d \"%s\"", size, size > 0 ? out : "");
+        stInfo("saveDataGet", d);
+    }
+    return true;
+}
 
 // ---- part "drive": G14, driving styles and pilot task arguments (docs/DRIVING.md). A car with a driver on a road near
 // the W10 spot, one driving style per step, each read back from the game: wander with the scripts' most common style,

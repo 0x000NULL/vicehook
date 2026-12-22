@@ -83,7 +83,7 @@ void frameDrop(HMODULE module);
 void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
 void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
 void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1
-void saveLogStart();              // savelog.cpp: ViceHook.ini [debug] save_log=1
+void saveLogStart(bool log, const std::wstring& dataDir);  // savelog.cpp: [debug] save_log=1, [saves] mod_data=1 (its folder, or "")
 void saveLogTick();               // savelog.cpp: its native watches (the tick); nothing while it is off
 void saveLogReleased(uint64_t id, uint64_t arg, uint64_t result);  // savelog.cpp: a held save native was made; same
 bool nativeHeld();                // trace.cpp: in a watcher: this call was held (holdGameSaves), the game didn't run it

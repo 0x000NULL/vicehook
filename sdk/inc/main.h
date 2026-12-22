@@ -1600,6 +1600,16 @@ VH_API int rpfModJobOutput(int job, char* out, int cap);
 // UTF-8 into OUT, cut to CAP bytes; returns the whole length. ViceHook.ini [vicerpf] exe= and game= set the first two.
 VH_API int rpfModInfo(char* out, int cap);
 
+// ---- Mod data in story saves. Any thread. Since next. ----
+// Keeps SIZE bytes under NAME in every story save made from now on. SIZE 0 removes it. Data set while a save is being
+// made goes in the next one. Returns 1, or 0 not available (ViceHook.ini [saves] mod_data=1 turns it on), -1 bad name
+// (1 to 64 bytes of UTF-8), -2 over 16 KB, -3 128 names already used, -4 no story yet, -6 the save would go over 256 KB
+// in total. After any of these the old data stays.
+VH_API int saveDataSet(const char* name, const void* data, uint32_t size);
+// Copies up to CAP bytes of NAME to OUT and returns its full size. 0: this story has none. -1 bad name,
+// -4 no story yet (wait for the story_started event), -5 not available.
+VH_API int saveDataGet(const char* name, void* out, uint32_t cap);
+
 // ---- Exported by a plugin -------------------------------------------------
 // extern "C" __declspec(dllexport) void ViceHookOnLoad();
 // Optional. ViceHook calls it once per load, right after it loads the plugin, outside the loader lock: for work the
