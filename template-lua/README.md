@@ -10,8 +10,9 @@ What's in it:
 - `mod/` is the mod as it installs. It has `manifest.ini`, and a `main.lua` with one menu page, one hotkey (F12)
   and one saved value.
 - `tests/` has its tests, which run offline with stock Lua 5.4.
-- `tools/` has five files and a folder. `fake-game.lua` is a stand-in for the whole Lua API. `natives.lua` has the natives a mod
-  can call. `vh.d.lua` is the API for editors. `test.lua` is the test runner. `package.ps1` makes the zip.
+- `tools/` has six files and a folder. `fake-game.lua` is a stand-in for the whole Lua API. `natives.lua` has the natives a mod
+  can call. `vh.lua` has the parts of the API written in Lua. `vh.d.lua` is the API for editors. `test.lua` is
+  the test runner. `package.ps1` makes the zip.
   `lib/` has the libraries built into ViceHook, such as `mission`, so the tests can `require` them. They don't go in
   the zip.
 

@@ -770,10 +770,11 @@ text is drawn on the left, with the mission's `title` and the seconds left when 
 
 A mission fails with `"out of time"` when a step passes its limit, and with `"you died"` when the player dies.
 
-A step's `stop()` is called once, however the step ends: done, failed, stopped, or the mod reloaded or closed (the
+A step's `stop()` is called once when the step is done, fails or is stopped, or when the mod is reloaded or closed (the
 library uses `vh.on_unload` for that). Put back there what the step changed. `done()` and `stop()` may stop the mission or
 start another one. When `mission.start` stops a mission and that step's `stop()` starts another, `mission.start` is
-an error and the other one keeps running.
+an error and the other one keeps running. It is also an error while the mod unloads. An uncaught error turns the mod
+off without calling `stop()`.
 
 [examples/delivery](../examples/delivery) is a small one.
 
