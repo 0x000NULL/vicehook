@@ -9,7 +9,8 @@ An MCP client (Claude Code, Claude Desktop, an editor) starts it as a command. I
     claude mcp add vicehook -- python C:\\path\\to\\vicehook\\tools\\mcp.py
 
 The game needs ViceHook.ini [pipe] on = 1. Every tool goes through \\\\.\\pipe\\ViceHook, so only programs of your own
-Windows user on this PC reach the game. The tools:
+Windows user on this PC reach the game. When the ini has another [pipe] name, set VICEHOOK_PIPE to it.
+The tools:
 
     console      any console line (natives, flow, spawn, perf...), the lines it printed
     native       one native by name with its arguments, as the console takes them
@@ -41,7 +42,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import live  # noqa: E402  (tools/live.py: the pipe client and the part runner)
 
-PIPE = os.environ.get("VICEHOOK_PIPE", live.PIPE)
+PIPE = live.PIPE  # VICEHOOK_PIPE, else ViceHook
 VERSION = "1"
 
 TOOLS = [
@@ -269,7 +270,7 @@ def call(name, a):
         kind = a.get("kind", "overlay")
         if kind == "window":
             path = os.path.join(tempfile.gettempdir(), "vicehook-window.png")
-            if not live.window_picture(live.game_pid(), path):
+            if not live.window_picture(live.game_pid(PIPE), path):
                 raise ToolError("no game window found (larp.exe or victory.exe)")
         else:
             mods = mods_folder()
@@ -304,7 +305,7 @@ def call(name, a):
         out = os.path.join(tempfile.gettempdir(), "vicehook-live", time.strftime("%Y%m%d-%H%M%S-") +
                            "".join(c if c.isalnum() or c in "-_" else "_" for c in a["part"]))
         res = live.run_part(mods, a["part"], a.get("plugin", "ViceHookTest"), a.get("asi") or [], out=out,
-                            minutes=float(a.get("minutes", 5)), pid=live.game_pid(), pipe=PIPE,
+                            minutes=float(a.get("minutes", 5)), pid=live.game_pid(PIPE), pipe=PIPE,
                             say=lambda s: None)  # stdout is this server's JSON-RPC: the view goes in the answer instead
         keep = [l for l in res["lines"] if live.CHECK.search(l) or "selftest: done" in l]
         out = text("\n".join(([res["view"]] if res.get("view") else []) + keep + [live.summary(res, a["part"])]))
@@ -312,14 +313,14 @@ def call(name, a):
             out["isError"] = True
         return out
     if name == "fixture":
-        ok, how = live.fixture(a["name"], a.get("place"), PIPE, live.game_pid(), tempfile.gettempdir())
+        ok, how = live.fixture(a["name"], a.get("place"), PIPE, live.game_pid(PIPE), tempfile.gettempdir())
         out = text(how)
         if not ok:
             out["isError"] = True
         return out
     if name == "player":
         if a.get("teleport"):
-            ok, how = live.fixture("onfoot", a["teleport"], PIPE, live.game_pid(), tempfile.gettempdir())
+            ok, how = live.fixture("onfoot", a["teleport"], PIPE, live.game_pid(PIPE), tempfile.gettempdir())
             if not ok:
                 raise ToolError("the teleport didn't take: " + how)
         at = value(ask("GET_ENTITY_COORDS me false"))
@@ -353,7 +354,7 @@ def call(name, a):
         except ValueError:
             pass
         out = ["frame: " + frame, "pools: " + "; ".join(ask("pools"))]
-        mem = game_memory(live.game_pid())
+        mem = game_memory(live.game_pid(PIPE))
         out.append("game memory: %.0f MB working set, %.0f MB private" % mem if mem else "game memory: no game process")
         out += ["plugins: " + l for l in ask("perf")]
         return text("\n".join(out))

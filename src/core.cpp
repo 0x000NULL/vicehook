@@ -1593,7 +1593,7 @@ DWORD WINAPI start(void*) {
         frameInFrameSetting(true);
     }
     winmacStart();
-    if (GetPrivateProfileIntW(L"pipe", L"on", 0, hookIniPath().c_str())) pipeStart(L"\\\\.\\pipe\\ViceHook");
+    if (GetPrivateProfileIntW(L"pipe", L"on", 0, hookIniPath().c_str())) pipeStart(pipeNameSetting(hookIniPath()));
     size_t natives = 0;
     for (int i = 0;; i++) {
         if ((g_base = findGameImage())) {

@@ -1139,6 +1139,30 @@ void pipeTests() {
                got.find("\n{\"ok\":true,\"lines\":[\"pad: pressed for 100 ms\"]}") != std::string::npos && took >= 9500 && took < 15000,
            "pipe: a line no script takes (the pause menu) is answered unrun after 10 s, and pad still gets through");
     pipeRun();  // nothing left queued from it
+    // two games on one PC: a second name listens beside the first, each answering its own clients
+    const std::wstring was = g_dir;
+    g_dir = scratch(L"vh-pipename");
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    auto named = [](const std::string& text) {
+        if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fwrite(text.data(), 1, text.size(), f), fclose(f);
+        return pipeNameSetting(hookIniPath());
+    };
+    const std::wstring standard = L"\\\\.\\pipe\\ViceHook";
+    expect(named("") == standard && named("[pipe]\r\non = 1\r\n") == standard, "pipe: named ViceHook when the ini gives no name");
+    expect(named("[pipe]\r\non = 1\r\nname = game-2_b.x\r\n") == L"\\\\.\\pipe\\game-2_b.x", "pipe: [pipe] name names it");
+    expect(named("[pipe]\r\nname = a b\r\n") == standard && named("[pipe]\r\nname = ..\\x\r\n") == standard &&
+               named("[pipe]\r\nname =\r\n") == standard && named("[pipe]\r\nname = ..\r\n") == standard &&
+               named("[pipe]\r\nname = " + std::string(65, 'a') + "\r\n") == standard &&
+               named("[pipe]\r\nname = " + std::string(64, 'a') + "\r\n") == L"\\\\.\\pipe\\" + std::wstring(64, L'a'),
+           "pipe: a name with a space or a backslash, an empty one, only dots or one over 64 characters is not used");
+    const std::wstring second = pipeName + L"-2";
+    const HANDLE other = CreateNamedPipeW(second.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE, 1, 4096, 4096, 0, nullptr);
+    got = pipeAsk(name, "key F7 1\n", 1);
+    expect(other != INVALID_HANDLE_VALUE && got.rfind("{\"ok\":true", 0) == 0, "pipe: answers on its own name while another pipe has a second one");
+    CloseHandle(other);
+    DeleteFileW(hookIniPath().c_str());
+    RemoveDirectoryW(g_dir.c_str());
+    g_dir = was;
 }
 
 // where and log, the console lines tools/mcp.py uses (lua needs the game's Lua host: checked in game)

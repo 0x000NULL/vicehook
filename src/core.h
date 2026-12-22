@@ -214,6 +214,7 @@ std::vector<std::string> consoleMenuLines();
 // for an error. The pipe uses it so those two answer while scripts are held (the pause menu).
 bool consolePress(const std::string& line, std::string* text, bool* ok);
 // pipe.cpp: the control pipe ([pipe] on = 1 in ViceHook.ini). pipeRun runs the lines that wait (the console's script).
+std::wstring pipeNameSetting(const std::wstring& ini);  // the pipe's full path, from INI's [pipe] name (ViceHook when there is none or it's no name)
 void pipeStart(const std::wstring& name);
 void pipeRun();
 // Cells as the types say (a parameter letter string, or a return type); raw hex when the cells don't fit.

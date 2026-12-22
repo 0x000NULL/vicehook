@@ -1,9 +1,9 @@
 // The control pipe (docs/CONSOLE.md "Control pipe"): off unless ViceHook.ini has [pipe] on = 1. Then
 // \\.\pipe\ViceHook takes console lines, one per line, from programs of the same Windows user on this PC (an editor, a
 // macro pad, a script), runs each in the console's script as if typed into ViceHook's console, so natives work, the
-// console open or not ("pad" and "key" at once,
-// on the pipe's thread, as they only set input), and answers each with one
+// console open or not ("pad" and "key" at once, on the pipe's thread, as they only set input), and answers each with one
 // line of JSON: {"ok":true,"lines":["..."]}. ok is false when a line it printed was an error.
+// [pipe] name = gives it another name, for a second game on the same PC.
 #include <windows.h>
 
 #include <sddl.h>
@@ -48,14 +48,19 @@ DWORD WINAPI serve(void*) {
     PSECURITY_DESCRIPTOR sd = nullptr;
     ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;;GA;;;OW)", SDDL_REVISION_1, &sd, nullptr);
     SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
-    while (!g_stop) {
+    for (bool said = false; !g_stop;) {
         HANDLE pipe = CreateNamedPipeW(g_name.c_str(), PIPE_ACCESS_DUPLEX,
                                        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1,
                                        64 * 1024, 64 * 1024, 0, sd ? &sa : nullptr);
         if (pipe == INVALID_HANDLE_VALUE) {
-            vhLog("pipe: %ls could not be made (%lu)", g_name.c_str(), GetLastError());
+            const DWORD e = GetLastError();
+            vhLog("pipe: %ls could not be made (%lu)%s", g_name.c_str(), e,
+                  e == ERROR_PIPE_BUSY || e == ERROR_ACCESS_DENIED
+                      ? ": another program has that name, a second game most likely. Give this one its own: [pipe] name = in ViceHook.ini"
+                      : "");
             break;
         }
+        if (!said) vhLog("pipe: listening on %ls ([pipe] on = 1 in ViceHook.ini)", g_name.c_str()), said = true;
         if (ConnectNamedPipe(pipe, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED) {
             std::string buf;
             char chunk[4096];
@@ -102,11 +107,25 @@ DWORD WINAPI serve(void*) {
 }
 }  // namespace
 
+std::wstring pipeNameSetting(const std::wstring& ini) {
+    wchar_t w[128] = L"";
+    GetPrivateProfileStringW(L"pipe", L"name", L"ViceHook", w, 128, ini.c_str());
+    std::wstring name = w;
+    // only dots would be read as a folder (\\.\pipe\..)
+    const bool good = name.find_first_not_of(L'.') != std::wstring::npos && name.size() <= 64 && std::all_of(name.begin(), name.end(), [](wchar_t c) {
+        return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9') || c == L'-' || c == L'_' || c == L'.';
+    });
+    if (!good) {
+        vhLog("ViceHook.ini: [pipe] name = %ls is not a pipe name (1 to 64 letters, digits, - _ .): ViceHook is used", w);
+        name = L"ViceHook";
+    }
+    return L"\\\\.\\pipe\\" + name;
+}
+
 void pipeStart(const std::wstring& name) {
     g_name = name;
     g_stop = false;
     if (HANDLE t = CreateThread(nullptr, 0, serve, nullptr, 0, nullptr)) CloseHandle(t);
-    vhLog("pipe: listening on %ls ([pipe] on = 1 in ViceHook.ini)", name.c_str());
 }
 
 // Each waiting line runs as a console line; its printed lines go back. Called from the console's script (console.cpp,

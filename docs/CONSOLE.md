@@ -202,7 +202,21 @@ Then `\\.\pipe\ViceHook` takes console lines, one per line, and answers each wit
 `ok` is false when a line the command printed was an error. Each line runs in the console's own script, as if typed
 into the console, the console open or closed, so `reload`, native calls and `flow` all work. Before 0.15.0 the lines
 ran outside any script, and native calls through the pipe were refused. Only programs of your own Windows user on this PC can
-connect; the pipe refuses other users and other computers. From PowerShell:
+connect; the pipe refuses other users and other computers.
+
+Since next: two games on one PC each need their own pipe name. Add a `name` line to one game's ViceHook.ini:
+
+```ini
+[pipe]
+on = 1
+name = ViceHook-2
+```
+
+That game then listens on `\\.\pipe\ViceHook-2`. A name is 1 to 64 letters, digits, `-`, `_` or `.`; ViceHook.log says so
+when it can't use one, and the name stays `ViceHook`. When both games have the same name, only the first one listens.
+For the tools below, set the environment variable `VICEHOOK_PIPE` to the name, or give `tools/live.py` `--pipe NAME`.
+
+From PowerShell:
 
 ```powershell
 $p = New-Object IO.Pipes.NamedPipeClientStream '.', 'ViceHook', 'InOut'

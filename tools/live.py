@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Checks a plugin in a game that is already running, through ViceHook's control pipe. No reboot between checks.
 
-    python tools/live.py pipe LINE
+    python tools/live.py pipe LINE [--pipe NAME]
     python tools/live.py run MODS PART [--plugin ViceHookTest] [--asi FILE ...] [--out DIR] [--minutes 10] [--pid PID]
-                             [--specs DIR]
+                             [--specs DIR] [--pipe NAME]
     python tools/live.py selftest
 
 The game runs with ViceHook.ini [pipe] on = 1 and a test plugin (ViceHookTest.asi, or ViceMenu.asi) whose word file
@@ -76,7 +76,7 @@ import threading
 import time
 import zlib
 
-PIPE = "ViceHook"
+PIPE = os.environ.get("VICEHOOK_PIPE") or "ViceHook"  # the game's [pipe] name in ViceHook.ini
 ASK_PICTURE = re.compile(r"selftest: picture (\S+) (overlay|window|frame)\s*$")
 ASK_PRESS = re.compile(r"selftest: press (\S+) (.+?)\s*$")
 ASK_PIPE = re.compile(r"selftest: pipeask (\S+) (.+?)\s*$")
@@ -430,7 +430,16 @@ def legend_pictures(pid, shots, name, tab=0, pipe=PIPE, shoot=None, walk=False):
     return "; ".join(said) + ("" if said[-1:] and "still" in said[-1] else ", back in the game")
 
 
-def game_pid():
+def game_pid(pipe=PIPE):
+    """The process that answers on the pipe, so the right one of two games. Without one, a running larp or victory."""
+    try:
+        import msvcrt
+        with open(r"\\.\pipe" + "\\" + pipe, "r+b", buffering=0) as f:
+            pid = ctypes.c_ulong()
+            if ctypes.windll.kernel32.GetNamedPipeServerProcessId(ctypes.c_void_p(msvcrt.get_osfhandle(f.fileno())), ctypes.byref(pid)):
+                return pid.value
+    except (ImportError, OSError):
+        pass
     for exe in ("larp.exe", "victory.exe"):
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + exe, "/FO", "CSV", "/NH"], capture_output=True,
                              text=True).stdout
@@ -584,7 +593,7 @@ def fixture(name, place=None, pipe=PIPE, pid=0, shots=None):
             pipe_send("pad CONNECT", name=pipe)
             pipe_send("pad BACK 200", name=pipe)
             wait(2.5)
-            if window_picture(pid or game_pid(), probe) and map_screen(probe) in ("map", "index"):
+            if window_picture(pid or game_pid(pipe), probe) and map_screen(probe) in ("map", "index"):
                 return True, "the pause map is open"
         return False, "the pause map didn't open after 3 BACK presses"
     if name == "checking":  # set at boot (the save), so only checked here: ViceHook's console line money
@@ -682,7 +691,7 @@ def hud_up(pipe):
 def take_picture(kind, png, mods, pid, pipe):
     """A window picture (PrintWindow) or ViceHook's frame or overlay picture moved to PNG. Says how it went."""
     if kind == "window":
-        return "taken" if window_picture(pid or game_pid(), png) else "no window"
+        return "taken" if window_picture(pid or game_pid(pipe), png) else "no window"
     src = os.path.join(mods, "ViceFrame.png" if kind == "frame" else "ViceOverlay.png")
     if os.path.exists(src):
         os.remove(src)
@@ -786,7 +795,7 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                 m = ASK_PAUSE.search(line)
                 if m:
                     png = os.path.join(shots, m.group(1) + ".png")
-                    a = pause_picture(pid or game_pid(), png, pipe)
+                    a = pause_picture(pid or game_pid(pipe), png, pipe)
                     res["asks"].append("pausepic %s -> %s" % (m.group(1), a))
                     if os.path.exists(png):
                         open(os.path.join(asks_dir, m.group(1) + ".done"), "w").close()
@@ -811,7 +820,7 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                 if m:
                     name = m.group(1)
                     try:
-                        a = pausemap_pictures(pid or game_pid(), shots, name, pipe)
+                        a = pausemap_pictures(pid or game_pid(pipe), shots, name, pipe)
                     except (RuntimeError, OSError) as e:
                         a = "failed: %s" % e
                     res["asks"].append("pausemappic %s -> %s" % (name, a))
@@ -825,7 +834,7 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                 if m:
                     name, tab, walk = m.group(1), int(m.group(2) or 0), bool(m.group(3))
                     try:
-                        a = legend_pictures(pid or game_pid(), shots, name, tab, pipe, walk=walk)
+                        a = legend_pictures(pid or game_pid(pipe), shots, name, tab, pipe, walk=walk)
                     except (RuntimeError, OSError) as e:
                         a = "failed: %s" % e
                     res["asks"].append("legendpic %s%s -> %s" % (name, " tab=%d" % tab if tab else " walk" if walk else "", a))
@@ -1288,6 +1297,7 @@ def selftest():
                summary(res, "unread"))
         res = run_part(mods, "x", plugin="MyTest", out=os.path.join(tmp, "r4"), minutes=0.05, pipe=name + "none")
         expect("no game on the pipe says so", res["verdict"] == "RELOAD FAILED", "; ".join(res["asks"]))
+        expect("the game's process is the one that answers on the pipe", game_pid(name) == os.getpid(), "")
         game.stop = True
         pipe_send("", timeout=1, name=name)  # lets the server's loop see stop
     print("live selftest: %s" % ("PASS" if not fails else "FAIL: " + ", ".join(fails)))
@@ -1308,14 +1318,16 @@ def main():
     r.add_argument("--minutes", type=float, default=10)
     r.add_argument("--pid", type=int, default=0)
     r.add_argument("--specs", default=SPECS)
+    for q in (p, r):
+        q.add_argument("--pipe", default=PIPE, help="the game's [pipe] name in ViceHook.ini (else VICEHOOK_PIPE, else ViceHook)")
     sub.add_parser("selftest")
     a = ap.parse_args()
     if a.cmd == "selftest":
         return selftest()
     if a.cmd == "pipe":
-        print(pipe_send(" ".join(a.line)))
+        print(pipe_send(" ".join(a.line), name=a.pipe))
         return 0
-    res = run_part(a.mods, a.part, a.plugin, a.asi, a.out, a.minutes, a.pid, specs=a.specs)
+    res = run_part(a.mods, a.part, a.plugin, a.asi, a.out, a.minutes, a.pid, pipe=a.pipe, specs=a.specs)
     for line in res["lines"]:
         m = re.search(r"(?:selftest|live|shot) (PASS|FAIL).*|selftest: done.*", line)
         if m and (CHECK.search(line) or "done" in m.group(0)):
