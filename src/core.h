@@ -330,7 +330,7 @@ struct StationsLook {
     uint32_t last = 0;                  // the highest place on the radio row
     int stations = 0;
 };
-StationsLook stationsLook(uint8_t* mgr, uint32_t hash, decltype(&memRead) read = memRead);  // radio.cpp; READ: selftest counts them
+StationsLook stationsLook(uint8_t* mgr, uint32_t hash, BOOL (*read)(const void*, void*, size_t));  // radio.cpp; READ is memRead, selftest counts them
 void radioStandDown();     // radio.cpp: every station out and the game's own list back (anti-cheat stand-down)
 bool handlingDecode(uint8_t* h, uint32_t* objId, uint32_t* data, uint8_t** lookup, uint8_t** has, uint8_t** comp, const char** why);
 bool wheelsDecode(uint8_t* h, uint8_t** wheelComp, uint8_t** wheelOf, const char** why);  // handling.cpp: the tyre-burst native's wheel functions

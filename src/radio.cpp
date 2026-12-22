@@ -299,7 +299,7 @@ bool wheelListGiveBack(uint8_t* mgr) {
 }
 
 // Two reads a station, whatever is looked for: its record's address, then the record's hash (+8) and row place (+0x0C)
-StationsLook stationsLook(uint8_t* mgr, uint32_t hash, decltype(&memRead) read) {
+StationsLook stationsLook(uint8_t* mgr, uint32_t hash, BOOL (*read)(const void*, void*, size_t)) {
     StationsLook look;
     const int32_t n = *reinterpret_cast<int32_t*>(mgr + 0x840);
     for (; look.stations < n && look.stations < 256; look.stations++) {
@@ -334,7 +334,7 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     uint8_t* mgr = manager();
     std::lock_guard<std::mutex> lock(g_lock);
     step("ready");
-    const StationsLook look = stationsLook(mgr, hash);
+    const StationsLook look = stationsLook(mgr, hash, memRead);
     step("stations");
     if (look.found) return vhLog("radioStationAdd: %s is a station already", id), 0;
     if (!look.symphonyRecord) return vhLog("radioStationAdd: Symphony FM's station isn't there"), 0;
