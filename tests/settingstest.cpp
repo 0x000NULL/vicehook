@@ -725,6 +725,22 @@ int main() {
     }
     }
 
+    {   // [lua] memory_mb has no page: a save writes back what the file had
+        const auto saved = [](const char* text, int* mb, int* bad) {
+            LuaMemory m;
+            m.read(Ini::parse(text), bad);
+            *mb = m.mb;
+            Ini out;
+            m.write(out);
+            const std::string* v = out.get("lua", "memory_mb");
+            return v ? *v : std::string("(none)");
+        };
+        int mb = 0, bad = 0;
+        check(saved("[lua]\nmemory_mb = 128\n", &mb, &bad) == "128" && mb == 128 && !bad, "lua memory: a save keeps memory_mb");
+        check(saved("[menu]\nlanguage = en\n", &mb, &bad) == "(none)" && mb == 64 && !bad, "lua memory: not in the file is 64 MB, and no line is added");
+        check(saved("[lua]\nmemory_mb = 4096\n", &mb, &bad) == "4096" && mb == 64 && bad == 1,
+              "lua memory: a value out of range counts as bad, is 64 MB, and stays in the file to be put right");
+    }
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);
     return g_fail ? 1 : 0;
 }
