@@ -4,7 +4,7 @@ ViceMenu (0.9.0 and newer) runs Lua mods, and since 0.16.0 `ViceLua.asi` runs th
 ([below](#without-vicemenu)). Each mod is a folder `scripts\<mod>\` in the mods folder, next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). Its README has the steps. Or copy
-`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 67 short mods to copy from. For a complete mod,
+`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 68 short mods to copy from. For a complete mod,
 look at `examples/garage/` in [ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
 For editors, `tools/vh.d.lua` in the template has the whole `vh` API and every native name as type stubs for the
@@ -743,8 +743,8 @@ for `<name>.lua` in the mod's own folder, then in `scripts\lib\` beside the mods
 are folders: `require("ui.list")` loads `ui\list.lua`. A name is letters, digits, `_` and `-` in parts joined by
 dots, so a module can't be loaded from outside those two folders. The module gets its name as `...`.
 
-Since next, a name found in neither folder can be a library built into ViceHook. There are four: `mission`,
-`debugdraw`, `nav` and `hudkit`, all below.
+Since next, a name found in neither folder can be a library built into ViceHook. There are five: `mission`,
+`debugdraw`, `nav`, `hudkit` and `npc`, all below.
 
 A mod offers functions to other mods with `vh.exports`, and calls another mod's with `vh.import`:
 
@@ -957,6 +957,71 @@ A wrong argument, option or theme name is an error where you wrote it. Everythin
 closed. Each mod has its own pieces and theme, so two mods that use the same place draw over each other.
 
 [examples/getaway](../examples/getaway) uses most of it.
+
+## A cast of characters
+
+Since next. `require("npc")` spawns peds that take orders, and tells you when one dies, arrives or gets near the player. It removes them
+all when the mod reloads or closes. It is built into ViceLua and ViceMenu; an `npc.lua` in the mod's folder or in `scripts\lib` is used
+instead.
+
+```lua
+local npc = require("npc")
+local guard = npc.spawn("s_m_x_aa_privatesecurityhighend_00", pos, {side = "friend", weapon = 0x29EB8AE0})
+if guard then guard:follow("player") end
+```
+
+`npc.spawn(model, pos, opts) -> character, or nil and why` takes a model name or a model key. It waits a few frames, as `vh.spawn_ped`
+does. `opts` can have these:
+
+| Option | Default | What it does |
+|---|---|---|
+| `name` | `"npc"` | A name for your own use. |
+| `heading` | 0 | Which way it looks, in radians. |
+| `side` | `"neutral"` | `"friend"`, `"neutral"` or `"enemy"`. |
+| `weapon` | none | A weapon it gets, as a name or a hash. |
+| `near` | 5 | How near the player counts for `on_near`, in metres. |
+| `on_arrive(who)` | none | `go` got there. |
+| `on_give_up(who, reason)` | none | `go` didn't get there, with a reason of `nav.walk`. |
+| `on_near(who)` | none | It is within `near` of the player. It comes again after they were 1.5 times as far apart. |
+| `on_death(who, reason)` | none | `"dead"`, or `"gone"` when the game took the ped. |
+
+You can set the callbacks, `near` and `name` on the character later too: `who.on_near = function(who) end`.
+
+| Function | What it does |
+|---|---|
+| `who.ped` | The ped, for `vh.native`. |
+| `who:alive()` | Whether it lives. |
+| `who:pos()` | Where it is. nil when the ped is gone. |
+| `who:side(side)` | Changes the side. With no argument it only gives it. |
+| `who:order()` | The order it is on: `stay`, `go`, `follow`, `guard`, `fight`, `leave` or `none`. |
+| `who:remove()` | Deletes the ped, with no event. false when that was done before. |
+
+A character has one order at a time, and a new one ends the old one:
+
+| Order | What it does |
+|---|---|
+| `who:stay()` | Stands where it is. |
+| `who:go(pos, opts)` | Walks to `pos`, then stays. `opts` are those of [`nav.walk`](#getting-a-ped-or-a-car-somewhere) without `on_end` and `on_stuck`. |
+| `who:follow(target)` | Keeps near the target, and stays when the target is gone. It finishes a fight first. |
+| `who:guard(pos, radius)` | Runs to `pos` and fights the other side within `radius` metres of it (15 by default). It lets go at 1.5 times that and goes back. |
+| `who:fight(target)` | Fights until the target is dead, then stays. |
+| `who:leave()` | Wanders off, and is deleted when it is 60 m from the player. `on_death` doesn't come any more. Not tried in the game yet. |
+
+A target is another character, an entity or `"player"`. An order gives true, or nil and why: `"no such ped"`, `"the ped is dead"`,
+`"no such target"`, `"the mod is closing"`, or a reason of `nav.walk`. `npc.spawn` gives nil with `"no such model"`,
+`"the model is no ped"`, `"the game refused the model"` or `"the mod is closing"`. A wrong argument or option is an error.
+
+`npc.group{a, b, c}` makes a group. It has all the orders, and each gives the number of characters that took it. `go` and `guard` spread
+them round the place. It also has `alive()` (how many live), `members()`, `side(side)` and `clear()`, which removes them all. A spawn that
+gave nil is skipped.
+
+A side only matters to `guard`. An enemy doesn't attack by itself: give it `guard` or `fight`. A guard knows the characters of your mod and
+the player, not the game's own peds or another mod's. A friend also gets the player's relationship group.
+
+The library looks twice a second of game time, so nothing happens while the game is paused. The peds ignore noise and fights that aren't
+their order. A dead one stays until you remove it or the mod reloads. An uncaught error turns the mod off without that, and the peds stay.
+
+[examples/lookout](../examples/lookout) has two enemies on guard and a friend who fights them.
 
 ## Messages and time
 

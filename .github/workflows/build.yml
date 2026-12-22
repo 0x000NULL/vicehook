@@ -215,6 +215,9 @@ jobs:
       - name: getaway example tests (and the hudkit library)
         working-directory: examples/getaway
         run: ..\..\build\Release\lua.exe test.lua
+      - name: lookout example tests (and the npc library)
+        working-directory: examples/lookout
+        run: ..\..\build\Release\lua.exe test.lua
       - name: hud example tests
         working-directory: examples/hud
         run: ..\..\build\Release\lua.exe test.lua

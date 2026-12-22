@@ -25,7 +25,7 @@
 // ViceLua.asi and scripts\vh-delete), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
-// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
+// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "luakept" what a Lua mod set over good and bad saves of its files (with ViceLua.asi and
@@ -1449,6 +1449,7 @@ void selftestMission();
 void selftestDebugDraw();
 void selftestNav();
 void selftestHudKit();
+void selftestNpc();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -2169,7 +2170,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -7816,9 +7817,9 @@ void selftestDebugDraw() {
 // that died or got out, a frozen one that moved, a car still on its way at the end, a paused or slow game, or a player who isn't outdoors near
 // a road. A ped or car that never set off is a FAIL. on_end has to run once for each trip that ended. Only tested offline (examples/errand/test.lua):
 // lost, timeout, replaced, stop, the marker, run, style, offroad, and that a new try gets a stuck one going again.
-bool navAnswered(const std::string& s) {  // false: SETUP or FAIL is logged and the part is over
-    if (s == "error: no answer") return stInfo("nav SETUP", "the errand mod did not answer: the rest was not tested"), false;
-    if (s.rfind("error: ", 0) == 0) return check("nav: the errand mod and its library run", false, s.c_str()), false;
+bool navAnswered(const std::string& s, const std::string& part = "nav", const std::string& mod = "errand") {  // false: SETUP or FAIL is logged and the part is over
+    if (s == "error: no answer") return stInfo((part + " SETUP").c_str(), ("the " + mod + " mod did not answer: the rest was not tested").c_str()), false;
+    if (s.rfind("error: ", 0) == 0) return check((part + ": the " + mod + " mod and its library run").c_str(), false, s.c_str()), false;
     return true;
 }
 std::vector<std::string> navSplit(const std::string& s, char by) {
@@ -8122,6 +8123,205 @@ void selftestHudKit() {
     keyboardHandlerUnregister(hudKitKeys);
     // The mod as it was, whatever ended the part
     modLua("getaway", "local kit = require('hudkit') kit.clear() kit.theme.bar, kit.theme.size = K_BAR or kit.theme.bar, K_SIZE or kit.theme.size return 'ok'");
+}
+// part "npc" (B71): examples/lookout is in scripts\lookout and its npc is the library built into ViceLua. Six characters on two lines
+// beside the road: one goes 20 m, one follows the player from 20 m away, one walks 7 m to its post and guards it, one stands 10 m from that
+// post, and one leaves. The controls: a frozen one with the same 20 m has to give up as stuck (18 s) with no on_arrive, and the guard has to
+// leave the one near its post alone until its side becomes "enemy". Then the guard has to kill it and stay on guard. Everyone is logged once
+// a second. What isn't the library's doing is SETUP and not FAIL: one that was held up on its way or died early, a frozen one that moved, or
+// a player who isn't outdoors near a road.
+void npcRun() {
+    char d[600];
+    auto lua = [](const char* code) { return modLua("lookout", code); };
+    auto answered = [](const std::string& s) { return navAnswered(s, "npc", "lookout"); };
+    auto isFile = [](const wchar_t* f) { return GetFileAttributesW(besideMe(f).c_str()) != INVALID_FILE_ATTRIBUTES; };
+    auto nearRoad = [] { return drive::flat(ENTITY::GET_ENTITY_COORDS(me(), TRUE), kRoad) <= 50.f; };
+    for (const wchar_t* f : {L"scripts\\lookout\\npc.lua", L"scripts\\lib\\npc.lua", L"scripts\\lookout\\nav.lua", L"scripts\\lib\\nav.lua"})
+        if (isFile(f)) return stInfo("npc SETUP", "an npc.lua or nav.lua in scripts is used instead of the built-in one: nothing was tested");
+    // An error in the library names its file
+    const std::string from = lua("return select(2, pcall(require('npc').spawn, 1, setmetatable({}, {__index = function() error('here', 2) end})))");
+    if (!answered(from)) return;
+    stInfo("npc library", from.c_str());
+    if (from.rfind("lib/npc.lua:", 0)) return stInfo("npc SETUP", "the mod did not load the built-in library: nothing was tested");
+
+    // Right after loading the game can put the player back in the penthouse, so each try starts outdoors. The lines are on the player's side
+    // of the road and at least 6 m from its middle
+    const char* kPlaces =
+        "local nav, n = require('nav'), vh.native local me = n('PLAYER::PLAYER_PED_ID') "
+        "if n('ENTITY::IS_ENTITY_DEAD', me) then return 'why the player is dead' end "
+        "if n('PED::IS_PED_IN_ANY_VEHICLE', me, false, false, false) then return 'why the player is in a vehicle' end "
+        "local at = n('ENTITY::GET_ENTITY_COORDS', me, true) local road = nav.road(at, 200) "
+        "if not road then return 'why there is no road within 200 m' end "
+        "local dx, dy = -math.sin(road.heading), math.cos(road.heading) local rx, ry = at.x - road.pos.x, at.y - road.pos.y "
+        "local along, side = rx * dx + ry * dy, rx * dy - ry * dx local way, by = side < 0 and -1 or 1, math.max(math.abs(side) + 3, 6) "
+        "local function on(a, line) local s = way * (by + line) "
+        "return {x = road.pos.x + dx * (along + a) + dy * s, y = road.pos.y + dy * (along + a) - dx * s, z = at.z} end "
+        "NPC = {heading = road.heading, t = {}, peds = {}, list = {}, "
+        "spots = {goer = on(0, 0), frozen = on(0, 3), follower = on(-20, 0), guard = on(-4, 3), foe = on(-21, 3), leaver = on(24, 3)}, "
+        "goals = {goer = on(20, 0), frozen = on(20, 3), guard = on(-11, 3)}} "
+        "return string.format('player %.1f %.1f %.1f, %.1f m from the middle of the road, heading %.2f', at.x, at.y, at.z, side, road.heading)";
+    std::string got;
+    int moves = 0;
+    bool outdoors = false;
+    for (const ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end;) {
+        moves += spriteOutdoors();
+        got = lua(kPlaces);
+        if (!answered(got)) return;
+        outdoors = nearRoad();
+        if (outdoors && got.rfind("why ", 0)) break;
+        pump(1000);
+    }
+    snprintf(d, sizeof(d), "%d moves, outdoors %d", moves, outdoors);
+    stInfo("npc: outdoors", d);
+    if (!outdoors) return stInfo("npc SETUP", "the player did not stay outdoors: nothing was tested");
+    if (got.rfind("why ", 0) == 0) return stInfo("npc SETUP", (got.substr(4) + ": nothing was tested").c_str());
+    stInfo("npc: places", got.c_str());
+
+    enum { kGoer, kFrozen, kFollower, kGuard, kFoe, kLeaver, kCount };
+    const char* kNames[kCount] = {"goer", "frozen", "follower", "guard", "foe", "leaver"};
+    for (const char* name : kNames) {  // one at a time, a model can take a while to load
+        const std::string code = std::string("local k = '") + name + "' local t = {ev = {}} "
+            "local function note(what) return function(_, why) t.ev[#t.ev + 1] = what .. (why and '_' .. why:gsub(' ', '_') or '') "
+            "if t.was and not t.took then t.took = vh.game_time() - t.was end end end "
+            "local o = {name = k, heading = NPC.heading, on_death = note('death'), on_arrive = note('arrive'), on_give_up = note('give_up')} "
+            "if k == 'follower' then o.side, o.on_near = 'friend', note('near') end "
+            "if k == 'guard' then o.side, o.weapon = 'friend', 0x29EB8AE0 end "
+            "local who, why = require('npc').spawn(k == 'guard' and 's_m_x_aa_privatesecurityhighend_00' or "
+            "'a_m_y_aa_tourist_casual_mixed_mid_00', NPC.spots[k], o) if not who then return 'why ' .. why end "
+            "t.who, NPC.t[k] = who, t NPC.list[#NPC.list + 1], NPC.peds[#NPC.peds + 1] = who, who.ped "
+            "return k .. ', side ' .. who:side() .. ', armed ' .. tostring(who.armed)";
+        const std::string s = lua(code.c_str());
+        if (!answered(s)) return;
+        stInfo("npc: spawned", s.c_str());
+        if (s.rfind("why ", 0) == 0) return stInfo("npc SETUP", (std::string(name) + " did not spawn, " + s.substr(4) + ": nothing was tested").c_str());
+    }
+    pump(2000);  // they land
+    const std::string began = lua(
+        "local n, t = vh.native, NPC.t for k, v in pairs(t) do if not v.who:alive() then return 'why ' .. k .. ' is gone or dead' end end "
+        "n('ENTITY::FREEZE_ENTITY_POSITION', t.frozen.who.ped, true) "
+        "local function flat(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) end NPC.flat = flat "
+        "for _, v in pairs(t) do v.from, v.was = v.who:pos(), vh.game_time() end local out = {} "
+        "local function gave(k, ok, why) out[#out + 1] = k .. ' ' .. (ok and t[k].who:order() or 'refused, ' .. tostring(why)) end "
+        "gave('goer', t.goer.who:go(NPC.goals.goer)) gave('frozen', t.frozen.who:go(NPC.goals.frozen)) "
+        "gave('follower', t.follower.who:follow('player')) gave('guard', t.guard.who:guard(NPC.goals.guard, 15)) "
+        "gave('foe', t.foe.who:stay()) gave('leaver', t.leaver.who:leave()) return table.concat(out, ', ')");
+    if (!answered(began)) return;
+    if (began.rfind("why ", 0) == 0) return stInfo("npc SETUP", (began.substr(4) + ": nothing was tested").c_str());
+    const bool took = began == "goer go, frozen go, follower follow, guard guard, foe stay, leaver leave";
+    check("npc: all six take their orders", took, began.c_str());
+    if (!took) return;
+
+    // order, events, alive, in combat, metres moved from the start, metres to go (to the player for the follower and the leaver), seconds to
+    // the first event or until now, seconds in one place, then the place. All measured here and not by the library
+    const char* kLook =
+        "local n, out = vh.native, {} local now, me = vh.game_time(), n('ENTITY::GET_ENTITY_COORDS', n('PLAYER::PLAYER_PED_ID'), true) "
+        "for _, k in ipairs({'goer', 'frozen', 'follower', 'guard', 'foe', 'leaver'}) do local t = NPC.t[k] local at = t.who:pos() "
+        "if at then t.at = at t.moved = math.max(t.moved or 0, NPC.flat(at, t.from)) "
+        "if not t.spot or NPC.flat(at, t.spot) >= 1 then t.spot, t.since = at, now end end at = t.at or t.from "
+        "out[#out + 1] = string.format('%s %s %d %d %.1f %.1f %.1f %.1f at %.1f %.1f %.1f%s', t.who:order(), #t.ev > 0 and table.concat(t.ev, '+') or '-', "
+        "t.who:alive() and 1 or 0, t.who:alive() and n('PED::IS_PED_IN_COMBAT', t.who.ped, nil) and 1 or 0, t.moved or 0, "
+        "NPC.flat(at, NPC.goals[k] or (k == 'foe' and t.from) or me), (t.took or now - t.was) / 1000, (now - (t.since or now)) / 1000, "
+        "at.x, at.y, at.z, t.who:pos() and '' or ', no ped') end return table.concat(out, ';')";
+    struct Seen { char order[16], events[96]; int alive, combat; float moved, left, took, still; } seen[kCount] = {};
+    auto look = [&] {  // false: SETUP or FAIL is logged and the part is over
+        got = lua(kLook);
+        if (!answered(got)) return false;
+        const std::vector<std::string> rows = navSplit(got, ';');
+        for (int i = 0; i < kCount; i++) {
+            Seen& s = seen[i];
+            if ((int)rows.size() != kCount ||
+                sscanf_s(rows[i].c_str(), "%15s %95s %d %d %f %f %f %f", s.order, (unsigned)sizeof(s.order), s.events, (unsigned)sizeof(s.events),
+                         &s.alive, &s.combat, &s.moved, &s.left, &s.took, &s.still) != 8)
+                return stInfo("npc SETUP", ("the part can't read its own line: " + got).c_str()), false;
+            stInfo((std::string("npc: ") + kNames[i]).c_str(), rows[i].c_str());
+        }
+        if (!nearRoad()) return stInfo("npc SETUP", "the player was moved away from the road: the rest was not tested"), false;
+        return true;
+    };
+    auto had = [&](int i, const char* what) { return strstr(seen[i].events, what) != nullptr; };
+    auto say = [&](int i) {
+        const Seen& s = seen[i];
+        snprintf(d, sizeof(d), "order %s, events %s, after %.1f s, moved %.1f m, %.1f m to go, %.1f s in one place", s.order, s.events, s.took, s.moved,
+                 s.left, s.still);
+        return d;
+    };
+    int early = 0;  // looks with the guard in a fight while the other one is neutral
+    for (const ULONGLONG end = GetTickCount64() + 60000; GetTickCount64() < end;) {
+        pump(1000);
+        if (!look()) return;
+        early += seen[kGuard].combat;
+        const bool walked = seen[kLeaver].moved > 8.f || !seen[kLeaver].alive;
+        if (strcmp(seen[kGoer].events, "-") && strcmp(seen[kFrozen].events, "-") && strcmp(seen[kFollower].events, "-") && walked &&
+            seen[kGuard].left <= 3.f)
+            break;
+    }
+    auto walks = [&](int i, const char* name, bool ok) {
+        const Seen& s = seen[i];
+        // On its way and then in one place, well short of the goal: something was in the way
+        const bool heldUp = s.moved > 3.f && s.left > 5.f && s.still >= 4.f;
+        if (!ok && had(i, "death")) stInfo("npc SETUP", (std::string("the ") + kNames[i] + " died or was taken: " + say(i)).c_str());
+        else if (!ok && heldUp) stInfo("npc SETUP", (std::string("the ") + kNames[i] + " set off and was held up on the way: " + say(i)).c_str());
+        else check(name, ok, say(i));
+    };
+    walks(kGoer, "npc: go arrives, with one on_arrive, and it stays there",
+          !strcmp(seen[kGoer].events, "arrive") && !strcmp(seen[kGoer].order, "stay") && seen[kGoer].moved > 10.f && seen[kGoer].left <= 3.f);
+    const Seen& ice = seen[kFrozen];
+    if (ice.moved > 1.f || had(kFrozen, "death")) stInfo("npc SETUP", (std::string("the frozen one moved or died, so it is no control: ") + say(kFrozen)).c_str());
+    else check("npc: the frozen one gives up as stuck, with no on_arrive",
+               !strcmp(ice.events, "give_up_stuck") && !strcmp(ice.order, "stay") && ice.took >= 17.5f && ice.took <= 23.f, say(kFrozen));
+    walks(kFollower, "npc: follow comes to the player, with on_near",
+          had(kFollower, "near") && !strcmp(seen[kFollower].order, "follow") && seen[kFollower].moved > 8.f && seen[kFollower].left <= 8.f);
+    walks(kGuard, "npc: the guard walks to its post",
+          !strcmp(seen[kGuard].order, "guard") && !strcmp(seen[kGuard].events, "-") && seen[kGuard].moved > 3.f && seen[kGuard].left <= 3.5f);
+    if (had(kLeaver, "death")) stInfo("npc SETUP", (std::string("the leaver died or was taken: ") + say(kLeaver)).c_str());
+    else check("npc: leave walks off", seen[kLeaver].moved > 8.f, say(kLeaver));
+    if (!seen[kGuard].alive || !seen[kFoe].alive) return stInfo("npc SETUP", "the guard or the one near its post died early: the guard's fight was not tested");
+    snprintf(d, sizeof(d), "%d looks with the guard in a fight, the neutral one is %.1f m from where it stood", early, seen[kFoe].left);
+    check("npc: the guard leaves the neutral one alone", early == 0, d);
+
+    got = lua("local g, f = NPC.t.guard.who, NPC.t.foe.who local far = NPC.flat(f:pos(), NPC.goals.guard) f:side('enemy') "
+              "return string.format('%.1f m from the post, side %s', far, f:side())");
+    if (!answered(got)) return;
+    stInfo("npc: the foe is an enemy now", got.c_str());
+    if (atof(got.c_str()) > 15.) return stInfo("npc SETUP", "it is outside the guard's 15 m: the guard's fight was not tested");
+    int fought = 0;
+    for (const ULONGLONG end = GetTickCount64() + 45000; GetTickCount64() < end && seen[kFoe].alive;) {
+        pump(1000);
+        if (!look()) return;
+        fought += seen[kGuard].combat;
+    }
+    pump(4000);  // the guard sees that it is over
+    if (!look()) return;
+    const Seen &guard = seen[kGuard], &foe = seen[kFoe];
+    snprintf(d, sizeof(d), "%d looks in a fight, the enemy is %s, its events %s", fought, foe.alive ? "alive" : "dead", foe.events);
+    check("npc: the guard fights once it is an enemy", fought > 0 || !foe.alive, d);
+    if (foe.alive || !strcmp(foe.events, "death_gone")) {
+        stInfo("npc SETUP", "the enemy was not killed: on_death and the end of the fight were not tested");
+    } else {
+        check("npc: on_death comes once, with dead", !strcmp(foe.events, "death_dead"), foe.events);
+        if (!guard.alive) stInfo("npc SETUP", "the guard died: the end of the fight was not tested");
+        else check("npc: the guard stays on guard and its fight is over", !strcmp(guard.order, "guard") && !guard.combat, say(kGuard));
+    }
+
+    got = lua("local g = require('npc').group(NPC.list) NPC.group = g local before, was = 0, g:alive() local n = vh.native "
+              "for _, p in ipairs(NPC.peds) do if n('ENTITY::DOES_ENTITY_EXIST', p) then before = before + 1 end end g:clear() "
+              "return string.format('%d peds, %d alive', before, was)");
+    if (!answered(got)) return;
+    pump(1000);
+    const std::string after = lua("local left = 0 for _, p in ipairs(NPC.peds) do if vh.native('ENTITY::DOES_ENTITY_EXIST', p) then left = left + 1 end end "
+                                  "return left .. ' peds, ' .. NPC.group:alive() .. ' alive'");
+    if (!answered(after)) return;
+    if (atoi(got.c_str()) == 0) return stInfo("npc SETUP", "no ped was left to clear: clear was not tested");
+    check("npc: clear removes everyone", after == "0 peds, 0 alive", (got + " before, " + after + " after").c_str());
+}
+void selftestNpc() {
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("npc SETUP", "no ViceLua.asi: nothing was tested");
+    if (GetFileAttributesW(besideMe(L"scripts\\lookout\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return stInfo("npc SETUP", "the lookout mod is not installed: nothing was tested");
+    eventSubscribe(g_module, "vicehook.lua.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    npcRun();
+    // The mod as it was, whatever ended the part. A spawn that answered late is in the list by now
+    modLua("lookout", "if NPC then for _, who in ipairs(NPC.list) do who:remove() end end NPC = nil return 'ok'");
 }
 // part "iteminfolua": the same from a Lua mod under ViceLua (scripts\\vh-fields). The mod leaves one item added; the reload that follows must give it back
 // (part "iteminfoafter", with the key the Lua mod used).
