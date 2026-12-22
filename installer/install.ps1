@@ -989,10 +989,10 @@ function Get-GameDir {
     $dir = $GameDir
     if (-not $dir -and [IO.File]::Exists($settingsFile)) { try { $dir = ([IO.File]::ReadAllText($settingsFile) | ConvertFrom-Json).gameDir } catch { } }
     if (-not $dir -and $ask) { $dir = Read-Host 'The game folder (the one with game_scarlett_master.exe)' }
-    if (-not $dir) { Write-Host "A package's data\ needs the game folder: give it with -GameDir <folder>. Nothing was changed."; exit 1 }
     # Quotes come with a pasted path. A \ at the end would take the closing quote with it when vicerpf gets a path with a space
-    $dir = $dir.Trim('"', ' ')
+    $dir = "$dir".Trim('"', ' ')
     if ($dir.Length -gt 3) { $dir = $dir.TrimEnd('\') }
+    if (-not $dir) { Write-Host "A package's data\ needs the game folder: give it with -GameDir <folder>. Nothing was changed."; exit 1 }
     if (-not [IO.File]::Exists((Join-Path $dir 'game_scarlett_master.exe'))) { Write-Host "No game_scarlett_master.exe in $dir`: that is not the game folder. Nothing was changed."; exit 1 }
     if (-not $DryRun) {
         New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile) | Out-Null

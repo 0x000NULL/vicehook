@@ -487,6 +487,13 @@ $calls = if (Test-Path "$t\vicerpf\calls.txt") { [IO.File]::ReadAllText("$t\vice
 Assert-Run 'package with data: a game folder in quotes with a \ at the end reaches vicerpf without them' 0 '^  data +installed by vicerpf' `
     ($calls -match "^mod install `"$([regex]::Escape($spaced))`" ")
 Remove-Item -LiteralPath $r -Recurse -Force
+$r = New-Tree
+New-Item -ItemType Directory -Force -Path "$r\LocalAppData\ViceHook" | Out-Null
+[IO.File]::WriteAllText("$r\LocalAppData\ViceHook\installer.json", '{"gameDir": "\"\""}')
+Invoke-Install $r @('-Mod', $full, '-MinFreeGB', '0', '-Vicerpf', $fake, '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'package with data: only quotes for a game folder is no game folder' 1 "^A package's data\\ needs the game folder" `
+    (-not (Test-Path "$r\$mods\Demo.asi"))
+Remove-Item -LiteralPath $r -Recurse -Force
 
 # data/a can't be a file and a folder: unpacking stops there, as it does on a full disk
 $r = New-Tree
