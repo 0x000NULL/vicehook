@@ -5,3 +5,6 @@
   put ViceHook in the one in AppData. Now it names that one, and still says what to do if your build loads no mods.
 - **A VODKA that a portable AmericasLauncher names is found every time.** The installer could skip it when it came across VODKA
   first.
+- **`install.bat` takes a zip from a shared folder.** A zip on `\\server\share` could not be opened.
+- **A zip with two Lua mods in it gets a clear answer.** The installer names them and says to get each mod's own zip, or copy the
+  folders in yourself.
