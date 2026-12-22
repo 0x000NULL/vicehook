@@ -639,6 +639,100 @@ end)
         check("exports: nil arguments and results are counted", ng.logged("count 4 3 nil 3 nil"), last(ng));
     }
 
+    // A script that calls its own export from a handler: both sides are the same state.
+    put(L"own\\self.luau", R"(
+vise.exports.provide("count", function(...) return select("#", ...), ... end)
+vise.exports.provide("down", function(n) return n == 0 and "end" or vise.exports.call("down", n - 1) end)
+vise.exports.provide("ring", function() local t = {} t.t = t return 1, t end)
+vise.exports.provide("inf", function() return 1 / 0 end)
+vise.exports.provide("boom", function() error("no") end)
+vise.events.on("t.go", function()
+  local r = table.pack(vise.exports.call("count", "a", nil))
+  vise.log("own " .. r.n .. " " .. tostring(r[1]) .. " " .. tostring(r[2]) .. " " .. tostring(r[3]))
+  vise.log("down " .. tostring(vise.exports.call("down", 20)))
+  for _, name in ipairs({"ring", "inf", "boom"}) do
+    local ok, why = pcall(vise.exports.call, name)
+    vise.log(name .. " " .. tostring(ok) .. " " .. tostring(why))
+  end
+  vise.log("after " .. tostring(vise.exports.call("count", 1)))
+end)
+)");
+    {
+        FakeGame og;
+        lu::Host oh(og);
+        oh.loadAll(g_root + L"\\own");
+        goes(og, oh);
+        std::string all;
+        for (auto& e : og.logs) all += e + " | ";
+        check("exports: a script's call to its own export passes just its arguments", og.logged("own 3 2 a nil"), all);
+        check("exports: a script's own exports can call each other", og.logged("down end"), all);
+        check("exports: a result that can't be copied is an error", all.find("ring false") != std::string::npos &&
+              all.find("result 2: tables nested deeper than 32") != std::string::npos &&
+              all.find("result 1: a number that is not finite") != std::string::npos, all);
+        check("exports: an error in an export leaves the next call right", all.find("boom false") != std::string::npos && og.logged("after 1"), all);
+    }
+
+    // An exporter with no memory left: the error is its own call's, and both scripts stay on.
+    put(L"full\\bank.luau", R"(
+local hold = {}
+vise.exports.provide("fill", function()
+  for size = 20, 4, -1 do
+    while pcall(function() hold[#hold + 1] = buffer.create(2 ^ size) end) do end
+  end
+end)
+vise.exports.provide("take", function(t) return #t end)
+)");
+    put(L"full\\shop.luau", R"(
+local list = {}
+for i = 1, 20000 do list[i] = "text " .. i end
+vise.events.on("t.go", function()
+  pcall(vise.exports.call, "fill")
+  vise.log("take " .. tostring(pcall(vise.exports.call, "take", list)))
+end)
+)");
+    {
+        FakeGame fg;
+        lu::Host fh(fg);
+        fh.loadAll(g_root + L"\\full");
+        goes(fg, fh);
+        std::string all;
+        for (auto& e : fg.logs) all += e + " | ";
+        check("exports: an exporter with no memory left gives its caller an error, and both stay on",
+              fg.logged("take false") && fh.find("bank")->on && fh.find("shop")->on, all);
+    }
+
+    // A tick handler that adds others while it runs
+    put(L"ticks\\more.luau", R"(
+local n = 0
+vise.on_tick(function()
+  for _ = 1, 7 do vise.on_tick(function() n += 1 vise.wait(60000) end) end
+  vise.wait(0)
+  vise.log("ticks " .. n)
+  vise.wait(60000)
+end)
+)");
+    {
+        FakeGame tg;
+        lu::Host th(tg);
+        th.loadAll(g_root + L"\\ticks");
+        for (int i = 0; i < 3; i++) tg.now += 16, th.frame();
+        check("ticks: a handler can add others while it runs", tg.logged("ticks 7") && th.find("more")->on, last(tg));
+    }
+
+    // A store from before the limit, over 64 KiB, gets smaller one key at a time.
+    put(L"over\\.data\\old.json", "{\"a\":\"" + std::string(70000, 'x') + "\",\"b\":\"" + std::string(70000, 'y') + "\",\"c\":1}");
+    put(L"over\\old.luau", R"(
+local s = vise.storage
+vise.log("over " .. tostring(s.set("d", 1)) .. " " .. tostring(s.remove("a")) .. " " .. tostring(s.remove("b")) .. " " ..
+  tostring(s.set("d", 1)) .. " " .. tostring(s.get("c")))
+)");
+    {
+        FakeGame vg;
+        lu::Host vh(vg);
+        vh.loadAll(g_root + L"\\over");
+        check("storage: a store over 64 KiB can shrink one key at a time", vg.logged("over false true true true 1"), last(vg));
+    }
+
     // tests/luaumods/vh-luautest.luau, the script the self-test's "luau" part drives in the game, on the stand-in
     {
         std::string text;

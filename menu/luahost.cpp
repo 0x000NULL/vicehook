@@ -4439,6 +4439,7 @@ bool Host::reloadMod(size_t index, bool storeBack) {
     // The old version's vh.ask_text goes with it: its function is in the state closed here. One the new version made
     // while it loaded stays, and is its own from here on (it had no place in the list yet).
     if (askMod_ == static_cast<long>(index)) cancelAsk();
+    old.on = false;  // a cleanup function that runs in the close calls no export of its own
     if (old.L) lua_close(old.L);
     mods_[index] = std::move(fresh);
     if (askNew_ && askMod_ < 0) askMod_ = static_cast<long>(index);

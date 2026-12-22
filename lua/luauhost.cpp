@@ -431,6 +431,14 @@ int exportsList(lua_State* L) {
         if (owner.first->on) lua_pushstring(L, name.c_str()), lua_rawseti(L, -2, ++k);
     return 1;
 }
+// The error message on top, without lua_tostring's conversion, which can need memory
+static std::string errorText(lua_State* L) {
+    if (lua_type(L, -1) == LUA_TSTRING) return lua_tostring(L, -1);
+    if (lua_type(L, -1) != LUA_TNUMBER) return "error";
+    char b[32];
+    snprintf(b, sizeof(b), "%.14g", lua_tonumber(L, -1));
+    return b;
+}
 // One export call inside another, over every script: each has a VM of its own, so none of them sees how deep the calls are.
 constexpr int kExportDepth = 32;
 struct ExportDepth {
@@ -440,7 +448,32 @@ struct ExportDepth {
     ExportDepth(const ExportDepth&) = delete;
     ExportDepth& operator=(const ExportDepth&) = delete;
 };
-// Another script's function: the arguments and results cross as JSON copies (two VMs share no values)
+// Another script's side of a call: its function, called with ARGS (a JSON list of N values), and what it gives back as JSON.
+// WHY says what went wrong.
+struct Crossing {
+    int fn, n;
+    std::string args, results, why;
+    int got = 0;
+};
+int crossOver(lua_State* T) {  // a protected call in that script's state: it can be at its memory cap
+    Crossing& c = *static_cast<Crossing*>(lua_touserdata(T, 1));
+    lua_settop(T, 0);
+    if (!decode(T, c.args)) return c.why = "vise.exports.call: the arguments", 0;
+    if (!lua_checkstack(T, c.n + 2)) return c.why = "vise.exports.call: too many arguments", 0;
+    lua_getref(T, c.fn);
+    for (int k = 1; k <= c.n; k++) lua_rawgeti(T, 1, k);
+    lua_call(T, c.n, LUA_MULTRET);
+    c.got = lua_gettop(T) - 1;
+    c.results = "[";
+    for (int k = 1; k <= c.got; k++) {
+        if (k > 1) c.results += ',';
+        if (std::string why; !encode(T, 1 + k, c.results, 0, &why) || !fits(c.results, &why))
+            return c.why = "vise.exports.call: result " + std::to_string(k) + ": " + why, 0;
+    }
+    c.results += ']';
+    return 0;
+}
+// The arguments and results cross as JSON copies (two VMs share no values)
 int exportsCall(lua_State* L) {
     auto& all = scriptOf(L).host->exportsByName();
     auto it = all.find(luaL_checkstring(L, 1));
@@ -448,49 +481,31 @@ int exportsCall(lua_State* L) {
     if (scriptOf(L).host->exportDepth() >= kExportDepth)
         return LERR(L, "vise.exports.call: more than %d calls to exports inside each other", kExportDepth);
     const ExportDepth inside(scriptOf(L).host->exportDepth());
-    std::string args = "[", why;
-    for (int i = 2; i <= lua_gettop(L); i++) {
-        if (i > 2) args += ',';
-        if (!encode(L, i, args, 0, &why)) return LERR(L, "vise.exports.call: argument %d: %s", i - 1, why.c_str());
+    Crossing c{it->second.second, lua_gettop(L) - 1};  // N is not the list's length: a nil at its end or in it counts
+    c.args = "[";
+    for (int i = 1; i <= c.n; i++) {
+        if (i > 1) c.args += ',';
+        if (!encode(L, i + 1, c.args, 0, &c.why)) return LERR(L, "vise.exports.call: argument %d: %s", i, c.why.c_str());
     }
-    args += ']';
-    Script& t = *it->second.first;
-    lua_State* T = t.L;
-    const int top = lua_gettop(T);
-    lua_getref(T, it->second.second);
-    if (!decode(T, args)) return lua_settop(T, top), LERR(L, "vise.exports.call: the arguments");
-    const int n = lua_gettop(L) - 1;  // not the list's length: a nil at its end or in it counts
-    if (!lua_checkstack(T, n + 1)) return lua_settop(T, top), LERR(L, "vise.exports.call: too many arguments");
-    for (int k = 1; k <= n; k++) lua_rawgeti(T, top + 2, k);
-    lua_remove(T, top + 2);
-    std::string results = "[";
+    c.args += ']';
     // The call runs on what is left of the caller's instructions, and what it used comes off them. In this order: both can be
     // the same script.
     Script& s = scriptOf(L);
+    Script& t = *it->second.first;
+    lua_State* T = t.L;
     const int64_t budget = t.budget;
     t.budget = s.budget;
-    const int st = lua_pcall(T, n, LUA_MULTRET, 0);
+    const int st = lua_cpcall(T, crossOver, &c);
     const int64_t left = t.budget;
     t.budget = budget;
     s.budget = left;
-    if (st != LUA_OK) {
-        std::string err = lua_tostring(T, -1) ? lua_tostring(T, -1) : "error";
-        lua_settop(T, top);
-        return LERR(L, "%s", err.c_str());
-    }
-    const int got = lua_gettop(T) - top;
-    for (int k = 1; k <= got; k++) {
-        if (k > 1) results += ',';
-        encode(T, top + k, results, 0, &why);
-        if (!fits(results, &why)) return lua_settop(T, top), LERR(L, "vise.exports.call: result %d: %s", k, why.c_str());
-    }
-    results += ']';
-    lua_settop(T, top);
-    if (!decode(L, results)) return 0;
+    if (st != LUA_OK) c.why = errorText(T), lua_pop(T, 1);
+    if (st != LUA_OK || !c.why.empty()) return LERR(L, "%s", c.why.c_str());
+    if (!decode(L, c.results)) return LERR(L, "vise.exports.call: the results can't be copied");
     const int at = lua_gettop(L);
-    luaL_checkstack(L, got, "too many results");
-    for (int k = 1; k <= got; k++) lua_rawgeti(L, at, k);
-    return got;
+    luaL_checkstack(L, c.got, "too many results");
+    for (int k = 1; k <= c.got; k++) lua_rawgeti(L, at, k);
+    return c.got;
 }
 
 // ---- natives ---------------------------------------------------------------------------------------------------
@@ -848,13 +863,14 @@ void pushStore(lua_State* L) {
     lua_getref(L, s.store);
 }
 // Writes the store on top. False: it is over 64 KiB, or the file can't be written. The caller puts the old value back
-// then, so a value that was refused can't stop every save after it.
-bool saveStore(lua_State* L) {
+// then, so a value that was refused can't stop every save after it. SMALLER: a key came out, so an older store that is
+// over the limit can shrink one key at a time.
+bool saveStore(lua_State* L, bool smaller = false) {
     Script& s = scriptOf(L);
     std::string json, why;
     if (!encode(L, -1, json, 0, &why)) return false;
     if (json == "[]") json = "{}";
-    if (json.size() > 64 * 1024) return false;
+    if (json.size() > 64 * 1024 && !smaller) return false;
     CreateDirectoryW((s.host->dir() + L"\\.data").c_str(), nullptr);
     return writeAll(storePath(s), json);
 }
@@ -893,7 +909,7 @@ int storageRemove(lua_State* L) {
     const bool had = !lua_isnil(L, 3);
     lua_pushnil(L), lua_setfield(L, 2, k);
     lua_pushvalue(L, 2);
-    const bool ok = saveStore(L);
+    const bool ok = saveStore(L, true);
     if (!ok) lua_pushvalue(L, 3), lua_setfield(L, 2, k);
     return lua_pushboolean(L, had && ok), 1;
 }
@@ -1837,14 +1853,6 @@ Script* Host::find(const std::string& name) {
 
 // A script at its memory cap: any call that makes a string, a table or a thread can fail, and a Luau error outside a
 // protected call ends the game. So what the host makes in a script's state goes through refSafe() or lua_cpcall.
-// The error message on top, without lua_tostring's conversion, which can need memory
-static std::string errorText(lua_State* L) {
-    if (lua_type(L, -1) == LUA_TSTRING) return lua_tostring(L, -1);
-    if (lua_type(L, -1) != LUA_TNUMBER) return "error";
-    char b[32];
-    snprintf(b, sizeof(b), "%.14g", lua_tonumber(L, -1));
-    return b;
-}
 template <class F>
 struct Making { F* make; int ref; };
 template <class F>

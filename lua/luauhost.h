@@ -3,6 +3,7 @@
 // host uses). Our own code; only Luau itself (Roblox, MIT) comes from outside. Script thread only.
 #pragma once
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -28,7 +29,7 @@ struct Script {
     bool on = false;
     std::string error;
     struct Tick { int fn; lua_State* co = nullptr; int coRef = -1; uint64_t due = 0; };
-    std::vector<Tick> ticks;         // vise.on_tick: each a coroutine; vise.wait parks it until DUE
+    std::deque<Tick> ticks;          // vise.on_tick: each a coroutine; vise.wait parks it until DUE. One that runs can add one.
     std::vector<int> unloadFns;      // vise.on_unload
     struct Timer { int id; uint64_t due, every; int fn; };
     std::vector<Timer> timers;
