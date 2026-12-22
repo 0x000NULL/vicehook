@@ -1130,6 +1130,7 @@ void onTick() {
     pluginFaultsDrain();
     eventsTick(true);
     asScript(entityOwnersTick);
+    saveLogTick();
     const double t1 = perf ? perfMs() : 0;
     runScripts();
     if (g_reload.exchange(false)) reloadPlugins();
@@ -1774,6 +1775,7 @@ DWORD WINAPI start(void*) {
     }
     if (GetPrivateProfileIntW(L"debug", L"pause_probe", 0, hookIniPath().c_str())) pauseProbeStart();
     if (GetPrivateProfileIntW(L"debug", L"pad_probe", 0, hookIniPath().c_str())) padProbeStart();
+    if (GetPrivateProfileIntW(L"debug", L"save_log", 0, hookIniPath().c_str())) saveLogStart();
     if (GetPrivateProfileIntW(L"ui", L"hide_cursor", 0, hookIniPath().c_str())) cursorStart();
     if (GetPrivateProfileIntW(L"ui", L"skip_intro", 0, hookIniPath().c_str())) introSkipStart();
     overlayStart();
