@@ -54,6 +54,7 @@
 
 #include "../sdk/inc/natives.h"
 #include "../menu/weaponlist.h"
+#include "gaps.h"
 
 namespace {
 
@@ -10596,13 +10597,26 @@ void selftestRadioFreshOff() {
     radioStationRemove(ours);
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
+// The time of each Present, kept by the game's own present thread: the script is held up itself while a call runs
+double g_presentAt[16384];
+std::atomic<int> g_presentTimes{0};
+double qpcMs() {
+    LARGE_INTEGER now, f;
+    QueryPerformanceCounter(&now), QueryPerformanceFrequency(&f);
+    return 1000.0 * now.QuadPart / f.QuadPart;
+}
+void presentTime(const VhPresent*, void*) {
+    const int i = g_presentTimes.load();
+    if (i < static_cast<int>(std::size(g_presentAt))) g_presentAt[i] = qpcMs(), g_presentTimes = i + 1;
+}
 // ---- part "radiorow": B13, our station picked on the car's radio row by the pad, as a player would. The car's menu
 // held open on its RADIO row, the radio switched on with A if it's off, then RIGHT one step at a time, each step let
 // settle (a retune lags the highlight, and a step retunes only while the radio is on), until the radio is on ours. Then
 // the menu let go: ours must stay on, with the radio on, for 12 s, and ViceHook must play its files. The row opened again
 // must ask the game for our title label (ViceHook.log says when it does), and the label must be the playing file's name.
-// While ours is in, the wheel's list must be ViceHook's (another address, one more entry, room for 64), and the game's own
-// when it's out. A "selftest SETUP" line means the run couldn't test it (no car): neither a pass nor a FAIL of B13.
+// Both adds are timed: does the picture freeze while a station is added, and for how long (tests/gaps.h)? SETUP when the
+// Presents don't tell. While ours is in, the wheel's list must be ViceHook's (another address, one more entry, room for
+// 64), and the game's own when it's out. A "selftest SETUP" line means the run couldn't test it (no car): neither a pass nor a FAIL of B13.
 void selftestRadioRow() {
     char d[600];
     // [radio] listen=1: ours with no files of its own, so a person can hear what the game plays under it
@@ -10624,12 +10638,43 @@ void selftestRadioRow() {
     snprintf(asked, sizeof(asked), "text labels: the game asked for label %08X", joaat(("vh_radio_title_" + std::to_string(0x5CF9AF69u)).c_str()));
     const int asked0 = logCount(asked);
     const bool saw = wheel(&list[0], &many[0], &room[0]);
-    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
-    if (!ours) return check("B13: radioStationAdd adds a station", false, "0: ViceHook.log says why");
+    int watch = 0;
+    double from = 0, to = 0;
+    auto watchStart = [&] {  // 1.5 s of the game as it is, the control
+        g_presentTimes = 0;
+        watch = presentRegister(presentTime, nullptr);
+        WAIT(500);  // the callback's own start isn't part of it
+        g_presentTimes = 0;
+        WAIT(1500);
+    };
+    auto timedAdd = [&] {
+        from = qpcMs();
+        const uint32_t station = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+        to = qpcMs();
+        return station;
+    };
+    auto watchEnd = [&](const char* which) {
+        auto last = [] { const int k = g_presentTimes.load(); return k ? g_presentAt[k - 1] : 0.0; };
+        while (watch && last() < to + 1000 && qpcMs() < to + 10000) WAIT(0);
+        presentUnregister(watch);
+        const PresentGaps gaps = presentGaps({g_presentAt, g_presentAt + g_presentTimes.load()}, from, to);
+        const std::string what = std::string("B13: the picture doesn't freeze while a station is added, ") + which;
+        if (!watch) setupMiss(what.c_str(), "not measured: Present isn't hooked");
+        else if (gaps.verdict == PresentGaps::NotMeasured) setupMiss(what.c_str(), gaps.says.c_str());
+        else check(what.c_str(), gaps.verdict == PresentGaps::NoFreeze, gaps.says.c_str());
+        bool read = false;  // ViceHook's line with the time of each step, among the part's own
+        const std::string log = readFileText(besideMe(L"ViceHook.log"), &read);
+        const size_t at = log.rfind("radioStationAdd times, ");
+        stInfo("B13: the add's steps in ms", at == std::string::npos ? "no line in ViceHook.log" : log.substr(at, log.find_first_of("\r\n", at) - at).c_str());
+    };
+    watchStart();
+    const uint32_t ours = timedAdd();
+    if (!ours) return presentUnregister(watch), check("B13: radioStationAdd adds a station", false, "0: ViceHook.log says why");
     const bool sawIn = wheel(&list[2], &many[2], &room[2]);
     snprintf(d, sizeof(d), "before %p, %u of %u; with ours %p, %u of %u", list[0], many[0], room[0], list[2], many[2], room[2]);
     check("B13: with our station in, the radio wheel's list is ViceHook's, one entry longer",
           saw && sawIn && list[2] != list[0] && many[2] == many[0] + 1 && room[2] == 64, d);
+    watchEnd("the first time");
     const bool plugged = menuPress("radiorow-connect", "CONNECT");
     Vehicle v{};
     seatInCar(v);
@@ -10649,10 +10694,10 @@ void selftestRadioRow() {
         snprintf(d, sizeof(d), "before %p, %u of %u; after %p, %u of %u", list[0], many[0], room[0], list[1], many[1], room[1]);
         check("B13: with our station out, the radio wheel's list is the game's own again",
               saw && sawAgain && list[0] == list[1] && many[0] == many[1] && room[0] == room[1], d);
-        WAIT(500);
+        watchStart();
         look(names[1], &unlocked[1], &now[1], &index[1]);
-        const uint32_t again = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
-        WAIT(500);
+        const uint32_t again = timedAdd();
+        watchEnd("the second time");
         look(names[2], &unlocked[2], &now[2], &index[2]);
         bool same = unlocked[1] == unlocked[0] - 1 && unlocked[2] == unlocked[0] && again == ours;
         int first = -1;

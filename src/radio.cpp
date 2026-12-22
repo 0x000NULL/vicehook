@@ -298,8 +298,34 @@ bool wheelListGiveBack(uint8_t* mgr) {
     return true;
 }
 
+// Two reads a station, whatever is looked for: its record's address, then the record's hash (+8) and row place (+0x0C)
+StationsLook stationsLook(uint8_t* mgr, uint32_t hash, decltype(&memRead) read) {
+    StationsLook look;
+    const int32_t n = *reinterpret_cast<int32_t*>(mgr + 0x840);
+    for (; look.stations < n && look.stations < 256; look.stations++) {
+        uint8_t* s = reinterpret_cast<uint8_t**>(mgr + 0x40)[look.stations];
+        uint8_t* rec = nullptr;
+        uint32_t of[2] = {};  // hash, row place
+        if (!s || !read(s + 0x360, &rec, 8) || !rec || !read(rec + 8, of, 8)) continue;
+        if (of[0] == hash && !look.found) look.found = s;
+        if (of[0] == kSymphony && !look.symphonyRecord) look.symphonyRecord = rec;
+        look.last = std::max(look.last, of[1]);
+    }
+    return look;
+}
+
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder) {
     if (!id || !*id || !name || !*name) return vhLog("radioStationAdd: an id and a name"), 0;
+    const double began = perfMs();
+    double last = began;
+    std::string took;
+    auto step = [&](const char* what) {  // the time since the step before, for the log: a script's add holds the whole frame
+        const double now = perfMs();
+        char b[64];
+        snprintf(b, sizeof(b), "%s%s %.2f", took.empty() ? "" : ", ", what, now - last);
+        took += b;
+        last = perfMs();
+    };
     if (!ready("radioStationAdd")) return 0;
     HMODULE module = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -307,10 +333,11 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     const uint32_t hash = joaatLower(id);
     uint8_t* mgr = manager();
     std::lock_guard<std::mutex> lock(g_lock);
-    if (objectOf(mgr, hash)) return vhLog("radioStationAdd: %s is a station already", id), 0;
-    uint8_t* symphony = objectOf(mgr, kSymphony);
-    uint8_t* srcRecord = nullptr;
-    if (!symphony || !memRead(symphony + 0x360, &srcRecord, 8) || !srcRecord) return vhLog("radioStationAdd: Symphony FM's station isn't there"), 0;
+    step("ready");
+    const StationsLook look = stationsLook(mgr, hash);
+    step("stations");
+    if (look.found) return vhLog("radioStationAdd: %s is a station already", id), 0;
+    if (!look.symphonyRecord) return vhLog("radioStationAdd: Symphony FM's station isn't there"), 0;
     if (*reinterpret_cast<int32_t*>(mgr + 0x840) >= 256) return vhLog("radioStationAdd: no room for another station"), 0;
     uint8_t* record = static_cast<uint8_t*>(VirtualAlloc(nullptr, kRecord, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
     auto fail = [&](const char* why) {  // nothing of it stays in the game
@@ -318,34 +345,32 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
         if (g_stations.empty()) wheelListGiveBack(mgr);
         return vhLog("radioStationAdd: %s", why), 0u;
     };
-    if (!record || !memRead(srcRecord, record, kRecord)) return fail("Symphony FM's record unreadable");
+    if (!record || !memRead(look.symphonyRecord, record, kRecord)) return fail("Symphony FM's record unreadable");
     memcpy(record + 8, &hash, 4);
     // Its place on the radio row (+0x0C, unique per station, 1000 apart in the game's data): after every other one
-    uint32_t order = 0;
-    for (int i = 0; i < *reinterpret_cast<int32_t*>(mgr + 0x840) && i < 256; i++) {
-        uint8_t* rec = nullptr;
-        uint32_t o = 0;
-        if (uint8_t* st = reinterpret_cast<uint8_t**>(mgr + 0x40)[i]; st && memRead(st + 0x360, &rec, 8) && rec && memRead(rec + 0x0C, &o, 4))
-            order = std::max(order, o);
-    }
-    order += 1000;
+    const uint32_t order = look.last + 1000;
     memcpy(record + 0x0C, &order, 4);
     // The game streams a station's track lists or the row skips it (B13), so ours keeps Symphony FM's, turned down by
     // the record's volume offset (+0x10, dB): ViceHook's own files are what the player hears.
     // shortcut: -60 dB is the quietest that still streamed (B13, 2026-12-20; -100 is skipped); a silent track list of
     // our own would need audio in the game's files
     memcpy(record + 0x10, &kQuiet, 4);
+    step("record");
     // the wheel's list: ours from now on, with room; the new entry borrows Symphony FM's icon
     if (!wheelReady(mgr) || *reinterpret_cast<uint16_t*>(mgr + 0x10) >= kListRoom) return fail("no room on the radio wheel for another station");
     uint64_t icon = 0;
     if (const uint8_t* e = wheelEntry(mgr, kSymphony)) memcpy(&icon, e + 8, 8);
+    step("wheel list");
     const PatternResult& b = pattern(P_RADIO_BUILD);
     auto alloc = reinterpret_cast<void* (*)(size_t)>(b.at + 10 + *reinterpret_cast<const int32_t*>(b.at + 6));
     auto build = reinterpret_cast<void (*)(void*, const void*)>(b.at + 29 + *reinterpret_cast<const int32_t*>(b.at + 25));
     uint8_t* object = static_cast<uint8_t*>(alloc(0x660));
     if (!object) return fail("the game gave no memory for it");
+    step("alloc");
     build(object, record);
+    step("build");
     reinterpret_cast<void (*)(void*)>(pattern(P_RADIO_INIT).at)(object);  // the setup the game gives each station at boot
+    step("init");
     wheelAdd(mgr, hash, icon);
     // Among the unlocked stations: the game tunes only the first +0x964 of its array (the unlocked ones, counted when it
     // sorts them), and moves the car's radio on from any station past them, ours too when picked on the car's radio row
@@ -353,11 +378,16 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     stationInsert(reinterpret_cast<uint8_t**>(mgr + 0x40), *reinterpret_cast<int32_t*>(mgr + 0x840),
                   *reinterpret_cast<int32_t*>(mgr + 0x964), object);
     *reinterpret_cast<uint8_t*>(mgr + 0x978) = 1;  // the game counts and sorts the stations again
+    step("insert");
     textLabelSetFor(module, hash, name);
+    step("name label");
     const uint32_t title = joaatLower("vh_radio_title_" + std::to_string(hash));
     textLabelSetFor(module, title, "");
+    step("title label");
     g_stations.push_back({hash, module, tracksIn(folder), object, record, title, icon, GetTickCount64()});
     vhLog("radioStationAdd: %s (0x%08X) \"%s\", %zu tracks, row place %u", id, hash, name, g_stations.back().tracks.size(), order);
+    step("files and log");
+    vhLog("radioStationAdd times, 0x%08X: %.2f ms over %d stations (%s)", hash, last - began, look.stations, took.c_str());
     return hash;
 }
 

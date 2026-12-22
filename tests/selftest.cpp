@@ -3,6 +3,7 @@
 //   selftest.exe <path>\game_scarlett_master.exe   also the native scan against a game dump (maps
 //                                                  the exe as an image, binds natives by id as in game)
 #include "../src/core.cpp"
+#include "gaps.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -2350,6 +2351,54 @@ int wmain(int argc, wchar_t** argv) {
         ok = ok && now == list && n == 3 && room == 3 && !memcmp(list, was, sizeof(was));
         ok = ok && !wheelListGiveBack(mgr);  // the game's own already
         expect(ok, "radio: the wheel's list is ours while a station is in, and the game's own list, count and room come back after");
+    }
+    {  // B13: one walk over the game's stations finds ours, Symphony FM's record and the highest row place
+        alignas(8) static uint8_t mgr[0x980], stations[12][0x368], records[12][0x10];
+        static int reads;
+        auto counted = [](const void* at, void* out, size_t size) -> BOOL { return reads++, memRead(at, out, size); };
+        const int32_t n = 12;
+        memcpy(mgr + 0x840, &n, 4);
+        for (uint32_t i = 0; i < 12; i++) {
+            uint8_t *s = stations[i], *rec = records[i];
+            const uint32_t hash = i == 3 || i == 9 ? 0x52D5C2C4u : 100 + i, place = i == 7 ? 90000 : 1000 * (i + 1);  // the highest is not the last one
+            memcpy(rec + 8, &hash, 4), memcpy(rec + 0x0C, &place, 4);
+            if (i == 5) rec = nullptr;                             // a station without a record
+            if (i == 6) rec = reinterpret_cast<uint8_t*>(0x10);    // one whose record can't be read
+            memcpy(s + 0x360, &rec, 8);
+            if (i == 4) s = nullptr;                               // an empty place
+            memcpy(mgr + 0x40 + 8 * i, &s, 8);
+        }
+        reads = 0;
+        const StationsLook none = stationsLook(mgr, 555, counted);
+        const int once = reads;
+        const StationsLook early = stationsLook(mgr, 101, counted);  // found before the highest place
+        printf("  stationsLook: 12 stations, %d reads, highest place %u, with an early find %u\n", once, none.last, early.last);
+        expect(!none.found && none.stations == 12 && none.symphonyRecord == records[3] && early.found == stations[1] && early.symphonyRecord == records[3],
+               "radio: the walk finds the station asked for and Symphony FM's record, past an empty place and records it can't read");
+        expect(none.last == 90000 && early.last == 90000, "radio: the walk gives the highest place on the radio row, wherever it is in the list");
+        expect(once > 0 && once <= 2 * 12, "radio: the walk reads each station once, two reads each");
+    }
+    {  // B13: whether the picture froze, from the times of the Presents (what radiorow says in game)
+        auto times = [](double stop, double from, double hitch) {  // 60 a second for 4 s, none for STOP ms after FROM, one early gap of HITCH
+            std::vector<double> at;
+            for (double t = 0; t < 4000; t += 16) {
+                if (t > from && t < from + stop) continue;
+                if (t > 500 && t < 500 + hitch) continue;
+                at.push_back(t);
+            }
+            return at;
+        };
+        const PresentGaps smooth = presentGaps(times(0, 0, 0), 1500, 1501), froze = presentGaps(times(677, 1500, 0), 1500, 2170);
+        const PresentGaps later = presentGaps(times(300, 1800, 0), 1500, 1501), rough = presentGaps(times(200, 1500, 400), 1500, 1690);
+        std::vector<double> cut = times(0, 0, 0);
+        while (cut.back() > 2000) cut.pop_back();
+        printf("  presentGaps: %s\n", froze.says.c_str());
+        expect(smooth.verdict == PresentGaps::NoFreeze && smooth.during == 16 && froze.verdict == PresentGaps::Froze && froze.during >= 677 && froze.during < 710 && froze.normal == 16,
+               "present gaps: a call that holds the game for 670 ms is a freeze of that length, a short one is none");
+        expect(later.verdict == PresentGaps::NoFreeze && later.after >= 300, "present gaps: a stall that begins after the call is told apart from the call's own");
+        expect(rough.verdict == PresentGaps::NotMeasured && presentGaps({}, 1500, 1501).verdict == PresentGaps::NotMeasured &&
+                   presentGaps(cut, 1500, 1501).verdict == PresentGaps::NotMeasured,
+               "present gaps: no Presents before or after the call, or as much stutter before it, is not measured");
     }
     expect(!radioStationStreams(1000, 1000) && !radioStationStreams(1000, 60999) && radioStationStreams(1000, 61000),
            "radio: a tune in a station's first minute is held, and goes through from 60 s on");
