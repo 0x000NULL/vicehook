@@ -946,8 +946,9 @@ colours and sizes all pieces use, and you can change it at any time:
 
 Timers and toasts use the game's clock, so they stop while the game is paused.
 
-A question takes Enter or A as yes, and Backspace, Esc or B as no. The game doesn't get those keys, or the pad, while it is up.
-A key you already hold doesn't count until you let go. With a menu open over it, the question waits. Two questions are asked one
+A question takes Enter or A as yes, and Backspace, Esc or B as no. The game doesn't get those keys, or the pad's d-pad, A and B,
+while it is up. A key you already hold doesn't count until you let go. With ViceMenu open over it, the question waits. A `vh.ui`
+window doesn't make it wait. Call `vh.ui.focus(nil)` or hide the window before you ask. Two questions are asked one
 after the other.
 
 A wrong argument, option or theme name is an error where you wrote it. Everything a mod made goes when the mod is reloaded or
