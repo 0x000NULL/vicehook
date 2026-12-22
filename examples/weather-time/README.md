@@ -6,7 +6,8 @@ Copy the contents of `mod` to `scripts\weather-time` beside `ViceMenu.asi` (Vice
 Then pick ViceMenu > Lua mods > Reload Lua mods.
 
 Your picks are kept. When the mod loads, it sets your weather again, and your hour too if the clock was stopped.
-"Forget my picks" lets the game take over again. It uses `vh.store`, `vh.after` and `vh.joaat`
+"Back to normal" gives the weather back to the game. "Forget my picks" does that too, starts the clock and forgets what
+you picked. The game's own weather is back in about a minute. It uses `vh.store`, `vh.after` and `vh.joaat`
 ([docs/lua-api.md](../../docs/lua-api.md)).
 
 The test runs offline in the Lua template's stand-in game. From this folder, run
