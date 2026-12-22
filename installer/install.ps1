@@ -226,6 +226,8 @@ $official = @{
     '16a8d026483c51e9a2d2f133d8690190ce1d77a815e4bbb84b9c38a7abb8529c' = 'ViceMenu.asi 0.28.1'
     '46392d8109bb86ebf2135725b2ad0a5aefc13c855d362841b74a8f68cbeb6db0' = 'ViceHook.dll 0.29.2'
     '9c2341c313ea049d875b67561889d152b2dec3a143d783273701208ea7eda835' = 'ViceMenu.asi 0.29.2'
+    '0b8416fbcf78ddceace2c2ef60ddd261437c609666d1826975e29f41b9caa17c' = 'ViceHook.dll 0.30.0'
+    '0ef6d514f45cd4b30e95f32f44be08cb3fb354299f5d4c65d886cd2e25e762c6' = 'ViceMenu.asi 0.30.0'
 }
 
 # Mods that ship their own ViceHook.dll, by the plugin they put beside it
