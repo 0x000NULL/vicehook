@@ -1490,10 +1490,18 @@ function Remove-OldFiles([string]$dir, $lines, [string[]]$keep, $others) {
         if ($left) { [ordered]@{ file = $f; sha256 = "$($x.sha256)" } } elseif (-not $DryRun) { Remove-EmptyUp $dir $f }
     }
 }
+# Runs vicerpf with ARGUMENTS and gives its lines; the exit code is in $LASTEXITCODE. vicerpf writes its warnings to the
+# error output, and Windows PowerShell 5.1 with 'Stop' ends this script and vicerpf at the first one. A vicerpf that can't
+# start (a virus scanner took it) leaves the last program's exit code, so that is set to -1 first.
+function Invoke-Vicerpf([string[]]$arguments) {
+    $ErrorActionPreference = 'Continue'
+    $global:LASTEXITCODE = -1
+    try { & (Get-Vicerpf) @arguments 2>&1 | ForEach-Object { "$_" } } catch { "$_" }
+}
 # The data mod NAME, taken out of the mods folder DIR by vicerpf. Returns $false when it could not be.
 function Remove-Data([string]$dir, [string]$name) {
     if ($DryRun) { Write-Host ($row -f 'data', "would be removed by vicerpf mod uninstall ($name)"); return $true }
-    $out = & (Get-Vicerpf) mod uninstall $GameDir $name --mods $dir 2>&1
+    $out = Invoke-Vicerpf 'mod', 'uninstall', $GameDir, $name, '--mods', $dir
     $code = $LASTEXITCODE
     foreach ($l in $out) { Write-Host "    $l" }
     if ($code -ne 0) { Write-Host ($row -f 'data', "NOT removed: vicerpf mod uninstall failed (exit $code)"); return $false }
@@ -1656,22 +1664,27 @@ function Install-Package([string]$dir, $m) {
             } elseif ($DryRun) { Write-Host ($row -f 'data', "would be installed by vicerpf mod install ($($m.Data))") }
             else {
                 $tmp = Join-Path ([IO.Path]::GetTempPath()) "vicemod-$($m.Id)-$PID"
-                if (Test-Dir $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
-                foreach ($e in @($zip.Entries | Where-Object { $_.Name -and $_.FullName -like 'data/*' })) {
-                    $out = Join-Path $tmp ($e.FullName.Substring(5).Replace('/', '\'))
-                    New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null
-                    [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $out, $true)
+                $why = $null
+                try {
+                    if (Test-Dir $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+                    foreach ($e in @($zip.Entries | Where-Object { $_.Name -and $_.FullName -like 'data/*' })) {
+                        $out = Join-Path $tmp ($e.FullName.Substring(5).Replace('/', '\'))
+                        New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null
+                        [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $out, $true)
+                    }
+                    $loader = Join-Path (Split-Path (Get-Vicerpf)) 'vicerpf_mods.dll'
+                    if (-not [IO.File]::Exists((Join-Path $dir 'vicerpf_mods.dll')) -and [IO.File]::Exists($loader)) {
+                        Copy-Item -LiteralPath $loader -Destination $dir
+                        Write-Host ($row -f 'vicerpf_mods.dll', "added (vicerpf's mod loader, from $(Split-Path $loader))")
+                    }
+                } catch { $why = $_.Exception.GetBaseException().Message }  # a full disk: the record is still written
+                if (-not $why) {
+                    $out = Invoke-Vicerpf 'mod', 'install', $GameDir, $tmp, '--mods', $dir
+                    if ($LASTEXITCODE -ne 0) { $why = "vicerpf mod install failed (exit $LASTEXITCODE)" }
+                    foreach ($l in $out) { Write-Host "    $l" }
                 }
-                $loader = Join-Path (Split-Path (Get-Vicerpf)) 'vicerpf_mods.dll'
-                if (-not [IO.File]::Exists((Join-Path $dir 'vicerpf_mods.dll')) -and [IO.File]::Exists($loader)) {
-                    Copy-Item -LiteralPath $loader -Destination $dir
-                    Write-Host ($row -f 'vicerpf_mods.dll', "added (vicerpf's mod loader, from $(Split-Path $loader))")
-                }
-                $out = & (Get-Vicerpf) mod install $GameDir $tmp --mods $dir 2>&1
-                $code = $LASTEXITCODE
-                foreach ($l in $out) { Write-Host "    $l" }
                 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
-                if ($code -ne 0) { Write-Host ($row -f 'data', "NOT installed: vicerpf mod install failed (exit $code)"); $record.data = $dataWas; $ok = $false }
+                if ($why) { Write-Host ($row -f 'data', "NOT installed: $why"); $record.data = $dataWas; $ok = $false }
                 else { Write-Host ($row -f 'data', "installed by vicerpf ($($m.Data))") }
             }
         }
