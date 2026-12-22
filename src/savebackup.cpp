@@ -651,7 +651,8 @@ std::string dropBackup(const std::wstring& own, const std::wstring& name, const 
     return {};
 }
 
-// Keeps the backup just made and the newest others, 10 in all. Runs only after a new backup is whole.
+// Keeps the backup just made and the newest others, 10 in all. A name later than justMade is from a clock that was wrong,
+// so those count as the oldest. Runs only after a new backup is whole.
 void prune(const std::wstring& own, const std::wstring& justMade, const std::wstring& source, const Options& opt) {
     std::vector<Item> items;
     if (const DWORD e = listFolder(own, items)) return opt.log("old copies not looked at, can't list them" + because(e));
@@ -666,7 +667,10 @@ void prune(const std::wstring& own, const std::wstring& justMade, const std::wst
         if (why.empty()) ours.push_back(i.name);
         else opt.log("left " + utf8(i.name) + " alone: " + why);
     }
-    std::sort(ours.rbegin(), ours.rend());
+    std::sort(ours.begin(), ours.end(), [&](const std::wstring& a, const std::wstring& b) {  // the ones to keep first
+        const bool aheadA = a > justMade, aheadB = b > justMade;
+        return aheadA != aheadB ? aheadB : a > b;
+    });
     for (size_t i = kKeep - 1; i < ours.size(); i++) {
         const std::string why = dropBackup(own, ours[i], source);
         opt.log(why.empty() ? "deleted the old copy " + utf8(ours[i]) : "left " + utf8(ours[i]) + " alone: " + why);
@@ -734,15 +738,19 @@ public:
     void done() { keep = true; }
 };
 
-// Finds the newest backup with a record of ours. True when it is whole: every file in it is there with its size.
-bool newestWhole(const std::wstring& own, const std::wstring& source, std::wstring& newest, Record& record) {
+// Finds the newest backup with a record of ours that is not later than now. True when it is whole: every file in it is
+// there with its size. ahead is the latest one past now, or empty.
+bool newestWhole(const std::wstring& own, const std::wstring& source, const std::wstring& now, std::wstring& newest,
+                 Record& record, std::wstring& ahead) {
     std::vector<Item> items;
     if (listFolder(own, items)) return false;
     for (const Item& i : items) {
         Record r;
-        if (!isStamp(i.name) || !i.folder() || i.reparse || i.name <= newest) continue;
+        const bool late = i.name > now;
+        if (!isStamp(i.name) || !i.folder() || i.reparse || i.name <= (late ? ahead : newest)) continue;
         if (!readRecord(own + L"\\" + i.name, source, r).empty()) continue;
-        newest = i.name, record = std::move(r);
+        if (late) ahead = i.name;
+        else newest = i.name, record = std::move(r);
     }
     for (const auto& [path, f] : record.files) {
         WIN32_FILE_ATTRIBUTE_DATA a{};
@@ -810,11 +818,11 @@ Result backUpOrStop(const std::wstring& saves, const Options& opt) {
     const std::wstring name = stampOf(now);
 
     Record before;
-    std::wstring newest;
-    const bool whole = newestWhole(own, saves, newest, before);
-    if (newest > name)  // the clock was ahead once, or was set back. Names sort by time, so the new copy sorts below it
-        opt.log("the newest copy " + utf8(newest) + " is ahead of this PC's clock, " + utf8(name) +
-                ", and counts as the newest until then");
+    std::wstring newest, ahead;
+    const bool whole = newestWhole(own, saves, name, newest, before, ahead);
+    if (!ahead.empty())  // the clock was ahead once, or was set back
+        opt.log("the copy " + utf8(ahead) + " is ahead of this PC's clock, " + utf8(name) +
+                ", and counts as an old one until then");
     if (whole && before.files == record.files) {
         opt.log("complete, nothing new since " + utf8(newest) + ": " + what + " in " + took() + ", from " + utf8(saves));
         return Result::Same;

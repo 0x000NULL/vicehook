@@ -475,8 +475,8 @@ static void pruning() {
     }
 
     {
-        Pc pc("the newest copy is ahead of the clock");
-        const std::string ahead = "the newest copy 20270101-090000 is ahead of this PC's clock, 20261222-10000";
+        Pc pc("a copy is ahead of the clock");
+        const std::string ahead = "the copy 20270101-090000 is ahead of this PC's clock, 20261222-10000";
         const auto lines = [&] {
             size_t n = 0;
             for (const auto& l : pc.log) n += l.find("is ahead of") != std::string::npos;
@@ -487,12 +487,34 @@ static void pruning() {
         check(pc.run() == Result::Made && lines() == 0, "a line without an older copy");
         check(pc.run() == Result::Same && lines() == 0, "a line for the same second");
         pc.opt.now = clock;
-        check(pc.run() == Result::Same && lines() == 1 && hasIn(pc.log, ahead), "one line when nothing is new");
         check(pc.next() && lines() == 1 && hasIn(pc.log, ahead), "one line with a new copy");
+        check(hasIn(pc.log, "counts as an old one until then"), "the line does not say how the copy counts");
+        check(pc.run() == Result::Same && hasIn(pc.log, "nothing new since 20261222-100000"),
+              "the same saves were copied again");
+        check(lines() == 1 && hasIn(pc.log, ahead), "one line when nothing is new");
+        check(pc.copies().size() == 2, "not two copies");
         fs::remove(pc.own() / L"20270101-090000\\saves" / kAuto / L"v7\\0");
-        check(pc.next() && lines() == 1 && hasIn(pc.log, ahead), "one line when the newest copy lost a file");
+        check(pc.run() == Result::Same && lines() == 1, "a file lost from the copy ahead made a new copy");
         fs::remove_all(pc.own() / L"20270101-090000");
         check(pc.next() && lines() == 0, "a line once the clock is past every copy");
+    }
+
+    {
+        Pc pc("old copies go when some are ahead of the clock");
+        const auto clock = pc.opt.now;
+        for (WORD day = 1; day <= 3; day++) {
+            pc.opt.now = [day] { return SYSTEMTIME{2027, 1, 0, day, 9, 0, 0, 0}; };
+            put(pc.saves / kPlayer / L"v1\\0", "ahead " + std::to_string(day));
+            check(pc.run() == Result::Made, "no copy ahead of the clock");
+        }
+        pc.opt.now = clock;
+        for (int i = 0; i < 7; i++) check(pc.next(), "no copy");
+        check(pc.copies().size() == 10 && pc.copies().count(L"20270101-090000"), "one went before there were 11");
+        for (const wchar_t* gone : {L"20270101-090000", L"20270102-090000", L"20270103-090000", L"20261222-100000"}) {
+            check(pc.copies().count(gone) == 1, narrow(gone) + " went too early");
+            check(pc.next() && pc.copies().size() == 10 && !pc.copies().count(gone), narrow(gone) + " did not go next");
+        }
+        check(pc.copies().count(L"20261222-100010") == 1, "the copy just made went");
     }
 
     // Each of these spoils one old copy in its own way. It has to stay, with all that is in it.
