@@ -51,14 +51,18 @@ std::wstring g_copies;  // the plugin copies' folder; empty: files are loaded wh
 int g_copyCount;
 
 // ---- Hooks of modules -----------------------------------------------------------------------------------------------
-struct ModuleHook {
-    const ModuleInfo* owner;
-    void* target;
+// A hooked function keeps its MinHook entry for good, because MH_RemoveHook frees the way to the original, and a thread
+// that was on its way into the detour may still need it. MinHook ties an entry to one detour and two copies of a module
+// have two, so the entry leads to a gate: a jump of ViceHook's own that is turned to the copy that has the hook now, and
+// to the game's code when none has. Taking a hook out turns the gate and disables the entry; nothing is ever freed.
+struct Hooked {
+    std::string bytes;         // its first bytes, read before the first hook on it
+    uint8_t* gate;             // jmp [gate + 8]
+    void* original;            // MinHook's way to the game's code; null: no entry yet
+    const ModuleInfo* owner;   // null: the hook is out
     volatile LONG* inside;
-    bool stuck;  // off, but a thread never came out of the detour: MinHook's code for it stays
 };
-std::vector<ModuleHook> g_hooks;
-std::map<void*, std::string> g_original;  // each hooked function's first bytes, read before the first hook on it
+std::map<void*, Hooked> g_hooks;
 std::mutex g_hookLock;
 
 bool drained(volatile LONG* inside, DWORD ms) {
@@ -70,65 +74,79 @@ bool drained(volatile LONG* inside, DWORD ms) {
     return true;
 }
 
+void turn(const Hooked& h, void* to) { InterlockedExchangePointer(reinterpret_cast<void* volatile*>(h.gate + 8), to); }
+
+uint8_t* makeGate() {
+    const uint8_t jump[8] = {0xFF, 0x25, 0x02, 0, 0, 0, 0xCC, 0xCC};  // jmp [rip + 2]: the address in the 8 bytes after these
+    auto* gate = static_cast<uint8_t*>(VirtualAlloc(nullptr, 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    if (!gate) return nullptr;
+    memcpy(gate, jump, sizeof(jump));
+    FlushInstructionCache(GetCurrentProcess(), gate, sizeof(jump));
+    return gate;
+}
+
 BOOL hostHook(const ModuleInfo* self, void* target, void* detour, void** original, volatile LONG* inside) {
     if (!self || !target || !detour || !original || !inside || stoodDown()) return FALSE;
     std::lock_guard<std::mutex> lock(g_hookLock);
-    for (size_t i = 0; i < g_hooks.size(); i++)  // one that was stuck may be free by now
-        if (g_hooks[i].target == target && g_hooks[i].stuck && drained(g_hooks[i].inside, 0) && MH_RemoveHook(target) == MH_OK) {
-            g_hooks.erase(g_hooks.begin() + i);
-            break;
-        }
-    if (!g_original.count(target)) {
+    if (!g_hooks.count(target)) {
         char bytes[kOriginal];
         if (!memRead(target, bytes, sizeof(bytes))) return vhLog("module %s: the function to hook can't be read", self->name), FALSE;
-        g_original[target].assign(bytes, sizeof(bytes));
+        g_hooks[target].bytes.assign(bytes, sizeof(bytes));
     }
-    MH_STATUS s = MH_CreateHook(target, detour, original);
-    if (s == MH_OK && (s = MH_EnableHook(target)) != MH_OK) MH_RemoveHook(target);
+    Hooked& h = g_hooks[target];
+    if (h.owner) return vhLog("module %s: the function is hooked already", self->name), FALSE;
+    if (!h.gate && !(h.gate = makeGate())) return vhLog("module %s: no memory for the hook", self->name), FALSE;
+    MH_STATUS s = MH_OK;
+    if (!h.original) {
+        void* way = nullptr;
+        if ((s = MH_CreateHook(target, h.gate, &way)) == MH_OK) h.original = way;
+    }
+    if (s == MH_OK) {
+        *original = h.original;
+        turn(h, detour);
+        s = MH_EnableHook(target);
+        if (s == MH_ERROR_ENABLED) s = MH_OK;  // it could not be disabled the last time
+        if (s != MH_OK) turn(h, h.original);
+    }
     if (s != MH_OK) return vhLog("module %s: the hook failed (%s)", self->name, MH_StatusToString(s)), FALSE;
-    g_hooks.push_back({self, target, inside, false});
+    h.owner = self;
+    h.inside = inside;
     return TRUE;
 }
 
-// Takes hook AT out of the game, then out of MinHook once no thread is in the detour, which still needs MinHook's way to
-// the original. false: a thread stayed in there, so the hook is off but kept. The caller holds g_hookLock.
-bool takeOut(size_t at) {
-    ModuleHook& h = g_hooks[at];
-    MH_DisableHook(h.target);
+// Takes the hook on TARGET out of the game and gives the threads in the detour a second to come out. One that stays longer,
+// or gets to the detour late, still ends well: the detour and its way to the original are never freed. The caller holds g_hookLock.
+void takeOut(void* target, Hooked& h) {
+    turn(h, h.original);
+    const MH_STATUS s = MH_DisableHook(target);
+    if (s != MH_OK) vhLog("module %s: the hook could not be taken out (%s); it leads to the game's own code", h.owner->name, MH_StatusToString(s));
     Sleep(20);  // a thread on the detour's first instructions gets to its counter
-    if (!drained(h.inside, kDrainMs)) {
-        h.stuck = true;
-        vhLog("module %s: a thread is still in its hook after 1 second; the hook is off and stays in memory", h.owner->name);
-        return false;
-    }
-    MH_RemoveHook(h.target);
-    g_hooks.erase(g_hooks.begin() + at);
-    return true;
+    if (!drained(h.inside, kDrainMs)) vhLog("module %s: a thread is still in its hook after 1 second; the hook is off", h.owner->name);
+    h.owner = nullptr;
+    h.inside = nullptr;
 }
 
 BOOL hostUnhook(const ModuleInfo* self, void* target) {
     std::lock_guard<std::mutex> lock(g_hookLock);
-    for (size_t i = 0; i < g_hooks.size(); i++)
-        if (g_hooks[i].owner == self && g_hooks[i].target == target && !g_hooks[i].stuck) return takeOut(i);
-    return FALSE;
+    const auto it = g_hooks.find(target);
+    if (it == g_hooks.end() || !self || it->second.owner != self) return FALSE;
+    takeOut(target, it->second);
+    return TRUE;
 }
 
 // Every hook OWNER still has comes out: how many there were
 int hooksOut(const ModuleInfo* owner) {
     std::lock_guard<std::mutex> lock(g_hookLock);
     int n = 0;
-    for (size_t i = 0; i < g_hooks.size();) {
-        if (g_hooks[i].owner != owner || g_hooks[i].stuck) { i++; continue; }
-        n++;
-        if (!takeOut(i)) i++;
-    }
+    for (auto& [target, h] : g_hooks)
+        if (h.owner == owner) takeOut(target, h), n++;
     return n;
 }
 
 int hooksOf(const ModuleInfo* owner) {
     std::lock_guard<std::mutex> lock(g_hookLock);
     int n = 0;
-    for (const ModuleHook& h : g_hooks) n += h.owner == owner && !h.stuck;
+    for (const auto& [target, h] : g_hooks) n += h.owner == owner;
     return n;
 }
 
@@ -136,11 +154,11 @@ int hooksOf(const ModuleInfo* owner) {
 std::string bytesBack() {
     std::lock_guard<std::mutex> lock(g_hookLock);
     int back = 0;
-    for (const auto& [target, was] : g_original) {
+    for (const auto& [target, h] : g_hooks) {
         char now[kOriginal];
-        back += memRead(target, now, sizeof(now)) && !memcmp(now, was.data(), sizeof(now));
+        back += memRead(target, now, sizeof(now)) && !memcmp(now, h.bytes.data(), sizeof(now));
     }
-    return "the game's own bytes are back at " + std::to_string(back) + " of " + std::to_string(g_original.size());
+    return "the game's own bytes are back at " + std::to_string(back) + " of " + std::to_string(g_hooks.size());
 }
 
 // ---- What a module gets ---------------------------------------------------------------------------------------------
@@ -151,8 +169,7 @@ BOOL hostRead(const void* address, void* out, size_t size) { return memRead(addr
 const ModuleHost kHost = {sizeof(ModuleHost), vhLog, hostPattern, hostRead, hostStoodDown, hostHook, hostUnhook, vehiclePointer, hostAsScript};
 
 // ---- Files ----------------------------------------------------------------------------------------------------------
-// SAFE MODE (B67) goes here: return true while it is on. Asked before any module file is loaded, at the start and at a
-// swap, so ViceHookModules is skipped with the plugins and every feature stays the built-in one.
+// Safe mode (B67) has to wire this: true while it is on, so no module file is loaded, at the start or at a swap.
 bool modulesHeldBack() { return false; }
 
 std::wstring moduleFile(const Slot& s) { return vhDir() + L"\\ViceHookModules\\" + std::wstring(s.name, s.name + strlen(s.name)) + L".asi"; }

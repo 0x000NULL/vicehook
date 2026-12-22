@@ -4269,7 +4269,9 @@ std::string pipeSay(const std::string& line) {
     const ULONGLONG end = GetTickCount64() + 15000;
     while (GetTickCount64() < end) {
         pipe = CreateFileW(L"\\\\.\\pipe\\ViceHook", GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-        if (pipe != INVALID_HANDLE_VALUE || GetLastError() != ERROR_PIPE_BUSY) break;  // busy: the run script is on it
+        const DWORD error = GetLastError();
+        // busy: the run script is on it; not found: the pipe is made again after each client
+        if (pipe != INVALID_HANDLE_VALUE || (error != ERROR_PIPE_BUSY && error != ERROR_FILE_NOT_FOUND)) break;
         WAIT(50);
     }
     if (pipe == INVALID_HANDLE_VALUE) return "";
@@ -4289,6 +4291,27 @@ std::string pipeSay(const std::string& line) {
     return reply;
 }
 bool has(const std::string& s, const char* what) { return s.find(what) != std::string::npos; }
+// WHAT, "sha256 " and a whole hash of 64 hex digits after it, not the "?" of a file that couldn't be read
+bool hasHash(const std::string& s, const char* what) {
+    const std::string start = std::string(what) + "sha256 ";
+    const size_t at = s.find(start);
+    if (at == std::string::npos) return false;
+    size_t n = 0;
+    while (at + start.size() + n < s.size() && isxdigit(static_cast<unsigned char>(s[at + start.size() + n]))) n++;
+    return n == 64;
+}
+// Can a car be made here now? Three tries, and it goes again. Asked before the plate checks, which count a failed spawn as theirs.
+bool carCanBeMade() {
+    const SpawnModel* car = findModel("banshee");
+    for (int i = 0; i < 3 && car; i++) {
+        Vehicle v{};
+        const bool made = spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &v) && v.valid();
+        if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+        pump(1000);
+        if (made) return true;
+    }
+    return false;
+}
 // Asks for a swap with FILE of ViceHookModuleTest in place (null: no file, the built-in one) and gives what `module` says after it
 std::string moduleSwap(const wchar_t* file) {
     const std::wstring place = besideMe(L"ViceHookModules\\plates.asi");
@@ -4310,7 +4333,14 @@ void selftestModPlates() {
     std::string m = pipeSay("module");
     if (m.empty()) return setup("the control pipe did not answer ([pipe] on = 1 in ViceHook.ini)");
     if (!has(m, "plates: built in") || !has(m, "swaps 0")) return setup("plates is not the built-in one at the start: " + m.substr(0, 400));
+    if (!carCanBeMade()) return setup("no test car could be made here");
     CreateDirectoryW(besideMe(L"ViceHookModules").c_str(), nullptr);
+    // Later on: what was checked before it stands, the built-in one goes back, and the part ends
+    const auto noCar = [](int step) {
+        moduleSwap(nullptr);
+        RemoveDirectoryW(besideMe(L"ViceHookModules").c_str());
+        logLine(("SETUP modplates: no test car could be made at step " + std::to_string(step) + "; that step and the ones after it were not tested").c_str());
+    };
 
     logLine("modplates: 1, the built-in one");
     selftestPlates();
@@ -4320,12 +4350,14 @@ void selftestModPlates() {
     logLine("modplates: 2, a file in its place");
     m = moduleSwap(L"first");
     check("modules 2: the file takes its place, named with its build and hash; the setup's own bytes were back in between",
-          has(m, "build first, sha256 ") && has(m, back), m.c_str());
+          hasHash(m, "build first, ") && has(m, back), m.c_str());
+    if (!carCanBeMade()) return noCar(2);
     selftestPlates();
 
     logLine("modplates: 3, a second build");
     m = moduleSwap(L"second");
-    check("modules 3: the second build takes its place", has(m, "build second, sha256 ") && has(m, "swaps 2") && has(m, back), m.c_str());
+    check("modules 3: the second build takes its place", hasHash(m, "build second, ") && has(m, "swaps 2") && has(m, back), m.c_str());
+    if (!carCanBeMade()) return noCar(3);
     selftestPlates();
 
     logLine("modplates: 4, 20 swaps while cars are made");
@@ -4337,24 +4369,28 @@ void selftestModPlates() {
         char text[16], t[16] = {}, want[16];
         snprintf(text, sizeof(text), "MOD %02d", i);
         snprintf(want, sizeof(want), "%-8s", text);
-        if (spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &v) && v.valid()) made++;
-        const BOOL set = v.valid() && vehiclePlateSet(v, text);
+        const bool there = spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &v) && v.valid();
+        const BOOL set = there && vehiclePlateSet(v, text);
         pump(i * 70);  // the game sets the plate up about a second after the car is made: before, in and after that
         const std::string after = moduleSwap(i % 2 ? L"second" : L"first");
         const bool took = has(after, i % 2 ? "build second" : "build first") && has(after, ("swaps " + std::to_string(3 + i)).c_str());
-        const bool read = v.valid() && vehiclePlateGet(v, t, sizeof(t)) && !strcmp(t, want);
+        const bool read = there && vehiclePlateGet(v, t, sizeof(t)) && !strcmp(t, want);
         const std::string counted = pipeSay("module");
         const bool hook = has(counted, "hooks 1,"), whole = has(after, back);
-        swapped += took, oneHook += hook, bytes += whole, kept += set && read;
-        if ((!took || !hook || !whole || !set || !read) && wrong.empty())
+        // The hook goes in at the first plate call, so only a swap with a car made for it says anything about the hooks
+        made += there, swapped += took, bytes += whole, oneHook += there && hook, kept += set && read;
+        if ((!took || !whole || (there && (!hook || !set || !read))) && wrong.empty())
             wrong = "; first wrong at swap " + std::to_string(i + 1) + ": set " + std::to_string(set) + ", read '" + t + "', " + counted.substr(0, 700);
         if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
     }
     char d[1200];
     snprintf(d, sizeof(d), "%d cars made, %d swapped, %d with one hook after, %d with the setup's own bytes back, %d plates as set%s", made, swapped, oneHook, bytes, kept, wrong.c_str());
-    if (made < 20) logLine((std::string("SETUP modplates 4: not every car was made: ") + d).c_str());
-    check("modules 4: 20 swaps while cars are made: one hook after each, the setup's own bytes back in each", swapped == 20 && oneHook == 20 && bytes == 20, d);
-    if (made == 20) check("modules 4: each car keeps the plate it was given over its swap", kept == 20, d);
+    check("modules 4: 20 swaps one after the other: each taken, the setup's own bytes back in each", swapped == 20 && bytes == 20, d);
+    // A made car with a wrong count or plate is a FAIL however many there are; too few right ones prove nothing
+    const bool enough = made >= 15;
+    if (!enough) logLine((std::string("SETUP modplates 4: fewer than 15 of 20 cars were made, so the hooks and plates were not tested enough: ") + d).c_str());
+    if (enough || oneHook != made) check("modules 4: one hook after each swap a car was made for", oneHook == made, d);
+    if (enough || kept != made) check("modules 4: each car made keeps the plate it was given over its swap", kept == made, d);
 
     logLine("modplates: 5, files that have to be refused");
     const struct { const wchar_t* file; const char* why; const char* what; } bad[] = {

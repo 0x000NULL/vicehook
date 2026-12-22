@@ -4,6 +4,9 @@
 
 #include "../src/module.h"
 
+#include <cctype>
+#include <functional>
+
 namespace {
 int g_failed;
 void expect(bool ok, const char* what) {
@@ -115,6 +118,16 @@ bool says(const std::string& what) {
     if (!yes) printf("     no \"%s\" in:\n%s", what.c_str(), all.c_str());
     return yes;
 }
+// WHAT with a whole SHA-256 after it: 64 hex digits, not the "?" of a file that couldn't be read
+bool saysHash(const std::string& what) {
+    const std::string all = text();
+    const size_t at = all.find(what + "sha256 ");
+    size_t n = 0;
+    if (at != std::string::npos)
+        for (size_t i = at + what.size() + 7; i < all.size() && isxdigit(static_cast<unsigned char>(all[i])); i++) n++;
+    if (n != 64) printf("     no \"%ssha256 \" with 64 hex digits (%zu) in:\n%s", what.c_str(), n, all.c_str());
+    return n == 64;
+}
 std::wstring place() { return g_dir + L"\\ViceHookModules\\plates.asi"; }
 bool file(const wchar_t* name) {  // null: no file
     if (!name) return DeleteFileW(place().c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND;
@@ -164,14 +177,58 @@ DWORD WINAPI setupRuns(void*) {
     runSetup(0);
     return 0;
 }
+
+// The checks of a game that starts with a file in ViceHookModules already, each in a process of its own: NAME is the file
+void bootChecks(const std::wstring& name, const std::function<bool()>& bytesBack) {
+    modulesStart(g_shadowRoot);
+    if (name == L"first") {
+        expect(saysHash("took the built-in one's place: ViceHookModules\\plates.asi, build first, ") && saysHash("plates: ViceHookModules\\plates.asi, build first, ") && says("hooks 0, swaps 0"),
+               "a file there at the start takes the built-in one's place, and the log says so");
+    } else {
+        const std::string why = name == L"faults" ? "refused: start faulted (" : name == L"testmodule" ? "refused: start said no (" : "refused: ";
+        expect(says(why) && says("; the built-in one runs") && says("plates: built in") && says("hooks 0, swaps 0") && bytesBack(),
+               "a file there at the start that can't run is refused, its hook is out, and the built-in one runs");
+    }
+    expect(platesWork() && says("hooks 1, swaps 0") && !bytesBack(), "plates work after that start, with one hook");
+}
+
+// Runs this program again for bootChecks: a fresh process, where nothing was hooked or loaded before
+bool bootWith(const wchar_t* name) {
+    wchar_t me[MAX_PATH];
+    GetModuleFileNameW(nullptr, me, MAX_PATH);
+    std::wstring line = L"\"" + std::wstring(me) + L"\" \"" + g_from + L"\" --boot " + name;
+    printf("     a fresh start with %ls.asi in place\n", name);
+    fflush(stdout);
+    STARTUPINFOW si = {sizeof(si)};
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) return false;
+    DWORD code = 99;
+    if (WaitForSingleObject(pi.hProcess, 60000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 98), WaitForSingleObject(pi.hProcess, 5000);
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread), CloseHandle(pi.hProcess);
+    if (code) printf("     it ended with %lu\n", code);
+    return code == 0;
+}
+
+int ended() {
+    file(nullptr);
+    if (g_log) fclose(g_log), g_log = nullptr;
+    sweepShadows();
+    RemoveDirectoryW((g_dir + L"\\ViceHookModules").c_str());
+    RemoveDirectoryW(g_dir.c_str());
+    RemoveDirectoryW(g_shadowRoot.c_str());
+    printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
+    return g_failed ? 1 : 0;
+}
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
     if (argc < 2) { fprintf(stderr, "usage: moduletest <folder of module files>\n"); return 2; }
     g_from = argv[1];
+    const std::wstring boot = argc > 3 && !wcscmp(argv[2], L"--boot") ? argv[3] : L"";
     wchar_t t[MAX_PATH];
     GetTempPathW(MAX_PATH, t);
-    const std::wstring tmp = t;
+    const std::wstring tmp = std::wstring(t) + (boot.empty() ? L"" : L"boot-");
     g_dir = tmp + L"vh-moduletest-mods";
     g_shadowRoot = tmp + L"vh-moduletest-copies";
     CreateDirectoryW(g_dir.c_str(), nullptr);
@@ -186,6 +243,12 @@ int wmain(int argc, wchar_t** argv) {
     memcpy(before, g_page, sizeof(before));
     const auto bytesBack = [&] { memcpy(now, g_page, sizeof(now)); return !memcmp(before, now, sizeof(now)); };
 
+    if (!boot.empty()) {
+        if (!file(boot.c_str())) { printf("FAIL the file to start with is missing\n"); return 1; }
+        bootChecks(boot, bytesBack);
+        return ended();
+    }
+
     // Step 1: no file
     char got[16];
     expect(!vehiclePlateGet(car(0), got, sizeof(got)) && !vehiclePlateSet(car(0), "A") && !getHookFeature("vehiclePlateGet"),
@@ -195,11 +258,11 @@ int wmain(int argc, wchar_t** argv) {
     expect(platesWork() && getHookFeature("vehiclePlateSet") && says("hooks 1, swaps 0") && !bytesBack(), "no file: plates work, with one hook");
 
     // Steps 2 and 3: swaps while it runs
-    expect(swapTo(L"first") && says("plates: ViceHookModules\\plates.asi, build first, sha256 ") && says("last: swapped to") &&
+    expect(swapTo(L"first") && saysHash("plates: ViceHookModules\\plates.asi, build first, ") && says("last: swapped to") &&
                says("0 hooks left by it, the game's own bytes are back at 1 of 1") && bytesBack(),
            "a file takes the built-in one's place: named with its build and hash, and the game's bytes were back in between");
     expect(platesWork() && says("hooks 1, swaps 1"), "plates work from the file, with one hook");
-    expect(swapTo(L"second") && says("build second") && platesWork() && says("hooks 1, swaps 2"), "a second build takes its place, and plates work");
+    expect(swapTo(L"second") && saysHash("build second, ") && platesWork() && says("hooks 1, swaps 2"), "a second build takes its place, and plates work");
     expect(!moduleSwapAsk("nosuch") && !moduleSwapAsk(""), "a name that is no module is refused");
 
     // Step 5: files that don't fit. Each is refused and the old one still serves.
@@ -262,22 +325,37 @@ int wmain(int argc, wchar_t** argv) {
            "a stop that faults: its hook is taken out and the next one runs");
     SetEnvironmentVariableA("VH_TESTMOD", nullptr);
 
-    // A thread that stays in the game's setup, under the detour, for longer than a stop waits
+    // A thread that stays in the game's setup, under the old detour, for longer than a stop waits
     {
         newCars();
         g_setupMs = 2500;
         const LONG runs = g_setupRuns;
         HANDLE in = CreateThread(nullptr, 0, setupRuns, nullptr, 0, nullptr);
         Sleep(200);
+        g_setupMs = 0;  // for the runs after this one
         const bool swapped = swapTo(L"first") && says("build first") && says("hooks 0") && bytesBack() && g_setupRuns == runs;
-        vehiclePlateGet(car(0), got, sizeof(got));  // can't hook yet
-        const bool notYet = says("hooks 0");
+        const bool atOnce = platesWork() && says("hooks 1") && WaitForSingleObject(in, 0) == WAIT_TIMEOUT;
+        const LONG before2 = g_setupRuns;
         finish(in);
-        g_setupMs = 0;
-        const bool ended = g_setupRuns == runs + 1;
-        Sleep(5200);  // a failed hook is tried again after 5 seconds
-        expect(swapped && notYet && ended && platesWork() && says("hooks 1"),
-               "a thread stays in the hook for over a second: the game's bytes are back, the thread ends well, and the next build hooks later");
+        expect(swapped && atOnce && g_setupRuns == before2 + 1 && platesWork() && says("hooks 1"),
+               "a thread stays in the old hook for over a second: the game's bytes are back, the next build hooks at once and works, and the thread ends well");
+    }
+    // A thread that is in the old detour and not counted yet when its hook comes out: it needs the way to the original later
+    for (const bool hookedAgain : {false, true}) {
+        SetEnvironmentVariableA("VH_TESTMOD", "late");
+        const bool there = swapTo(L"testmodule") && says("hooks 1");
+        SetEnvironmentVariableA("VH_TESTMOD", nullptr);
+        const LONG runs = g_setupRuns;
+        HANDLE in = CreateThread(nullptr, 0, setupRuns, nullptr, 0, nullptr);
+        Sleep(100);
+        const bool swapped = swapTo(L"second") && says("build second") && bytesBack() && g_setupRuns == runs;
+        const bool works = !hookedAgain || platesWork();
+        const bool stillIn = WaitForSingleObject(in, 0) == WAIT_TIMEOUT;
+        const LONG before2 = g_setupRuns;
+        finish(in);
+        expect(there && swapped && works && stillIn && g_setupRuns == before2 + 1 && platesWork() && says("hooks 1"),
+               hookedAgain ? "a thread that reaches the old hook late, after the next build hooked: both end well"
+                           : "a thread that reaches the old hook late, after it was taken out: it ends well");
     }
 
     // Step 4: 20 swaps with the setup running on another thread all the time
@@ -301,20 +379,12 @@ int wmain(int argc, wchar_t** argv) {
     }
     expect(swapTo(nullptr) && says("plates: built in") && says("last: swapped to built in") && bytesBack() && platesWork(), "with the file gone a swap goes back to the built-in one");
 
-    // Step 2 as the game starts: the file is there already
-    file(L"first");
-    modulesStart(g_shadowRoot);
-    expect(says("took the built-in one's place: ViceHookModules\\plates.asi, build first, sha256 ") && says("plates: ViceHookModules\\plates.asi"), "a file there at the start takes the built-in one's place, and the log says so");
-    file(L"oldversion");
-    modulesStart(g_shadowRoot);
-    expect(says("; the built-in one runs") && says("plates: built in"), "a file for another version at the start is refused, and the built-in one runs");
+    // As the game starts, with the file there already
+    expect(bootWith(L"first"), "started with a file: it serves");
+    expect(bootWith(L"faults"), "started with a file whose start hooks and then faults: the built-in one serves");
+    SetEnvironmentVariableA("VH_TESTMOD", "no");
+    expect(bootWith(L"testmodule"), "started with a file whose start says no: the built-in one serves");
+    SetEnvironmentVariableA("VH_TESTMOD", nullptr);
 
-    file(nullptr);
-    if (g_log) fclose(g_log), g_log = nullptr;
-    sweepShadows();
-    RemoveDirectoryW((g_dir + L"\\ViceHookModules").c_str());
-    RemoveDirectoryW(g_dir.c_str());
-    RemoveDirectoryW(g_shadowRoot.c_str());
-    printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
-    return g_failed ? 1 : 0;
+    return ended();
 }
