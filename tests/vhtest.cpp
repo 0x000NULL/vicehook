@@ -7661,11 +7661,14 @@ Shop shopNow(uint8_t* root, uint32_t shop) {
     }
     return s;
 }
-// whether TEXT is in ViceHook.log after its first FROM bytes
+// whether TEXT comes in ViceHook.log after its first FROM bytes. The log's own thread writes the lines, so it looks for up to 3 s
 bool loggedSince(size_t from, const char* text) {
-    bool ok = false;
-    const std::string log = readFileText(besideMe(L"ViceHook.log"), &ok);
-    return ok && log.size() >= from && log.find(text, from) != std::string::npos;
+    for (const ULONGLONG end = GetTickCount64() + 3000;; WAIT(50)) {
+        bool ok = false;
+        const std::string log = readFileText(besideMe(L"ViceHook.log"), &ok);
+        if (ok && log.size() >= from && log.find(text, from) != std::string::npos) return true;
+        if (GetTickCount64() >= end) return false;
+    }
 }
 size_t logSize() {
     bool ok = false;
@@ -7733,22 +7736,37 @@ void selftestItemReload() {
     const Shop gun0 = shopNow(g_root, kGunShop), other0 = shopNow(g_root, kOtherShop);
     const auto shopText = [](const Shop& gun, const Shop& other) { return "gun counter " + gun.text() + ", 0xE7D23526 " + other.text(); };
     const auto offers = [] { return (counterOffers(kNew, kNewCat) ? 1 : 0) | (counterOffers(kOld, kOldCat) ? 2 : 0); };  // 1 the added item, 2 the removed one
-    const auto shopsUndo = [] { shopItemRemove(kGunShop, kNew, kNewCat), shopItemAdd(kGunShop, kOld, kOldCat), shopItemRemove(kOtherShop, kNew, kNewCat); };
+    // the other shop gets the counter's first pair it doesn't list itself: adding one it has changes nothing (0xF591E1D5 is from its own list)
+    const auto pairsOf = [](uint32_t shop) {
+        std::vector<uint32_t> p(static_cast<size_t>((std::max)(shopItems(shop, nullptr, 0), 0)) * 2);
+        if (!p.empty()) shopItems(shop, p.data(), static_cast<int>(p.size() / 2));
+        return p;
+    };
+    const auto lists = [](const std::vector<uint32_t>& p, uint32_t item, uint32_t cat) {
+        for (size_t i = 0; i < p.size(); i += 2)
+            if (p[i] == item && p[i + 1] == cat) return true;
+        return false;
+    };
+    const std::vector<uint32_t> gunPairs = pairsOf(kGunShop), otherPairs = pairsOf(kOtherShop);
+    uint32_t extra = 0, extraCat = 0;
+    for (size_t i = 0; i < gunPairs.size() && !extra && !otherPairs.empty(); i += 2)
+        if (gunPairs[i] && gunPairs[i + 1] && !lists(otherPairs, gunPairs[i], gunPairs[i + 1])) extra = gunPairs[i], extraCat = gunPairs[i + 1];
+    const auto shopsUndo = [&] { shopItemRemove(kGunShop, kNew, kNewCat), shopItemAdd(kGunShop, kOld, kOldCat), shopItemRemove(kOtherShop, extra, extraCat); };
     const bool shopCalls = getHookFeature("shopItemAdd") == 1 && getHookFeature("shopItemRemove") == 1 && getHookFeature("shopItems") == 1;
     check("shop list reload: the shop calls are known on this build", shopCalls, "");
-    const bool shops = shopCalls && gun0.read && other0.read && gun0.cap && other0.cap && offers() == 2;
+    const bool shops = shopCalls && gun0.read && other0.read && gun0.cap && other0.cap && extra && !lists(gunPairs, kNew, kNewCat) && lists(gunPairs, kOld, kOldCat) && offers() == 2;
     if (!shops) {
-        snprintf(d, sizeof(d), "; the counter offers %d (2 wanted: 1 the item to add, 2 the one to remove)", offers());
-        shopSetup("a shop has no record, its list was changed already (capacity 0), or the gun counter doesn't offer what it should; the shops are not tested: " + shopText(gun0, other0) + d);
+        snprintf(d, sizeof(d), "; the counter offers %d (2 wanted: 1 the item to add, 2 the one to remove); for the other shop %08X in %08X (0: none it doesn't list)", offers(), extra, extraCat);
+        shopSetup("a shop has no record, its list was changed already (capacity 0), there is no item to add to the other shop, or the gun counter doesn't offer what it should; the shops are not tested: " + shopText(gun0, other0) + d);
     }
     Shop gun1, other1;
     if (shops) {
-        const bool gunAdd = shopItemAdd(kGunShop, kNew, kNewCat), gunRemove = shopItemRemove(kGunShop, kOld, kOldCat), otherAdd = shopItemAdd(kOtherShop, kNew, kNewCat);
+        const bool gunAdd = shopItemAdd(kGunShop, kNew, kNewCat), gunRemove = shopItemRemove(kGunShop, kOld, kOldCat), otherAdd = shopItemAdd(kOtherShop, extra, extraCat);
         gun1 = shopNow(g_root, kGunShop), other1 = shopNow(g_root, kOtherShop);
         const int now = offers();
         const bool changed = gunAdd && gunRemove && otherAdd && now == 1 && gun1.read && gun1.list != gun0.list && !gun1.cap && gun1.count == gun0.count &&
                              other1.read && other1.list != other0.list && !other1.cap && other1.count == other0.count + 1;
-        snprintf(d, sizeof(d), "gun counter add %d, remove %d, other shop add %d; the counter offers %d; before: ", gunAdd, gunRemove, otherAdd, now);
+        snprintf(d, sizeof(d), "gun counter add %d, remove %d, other shop add %d (%08X in %08X); the counter offers %d; before: ", gunAdd, gunRemove, otherAdd, extra, extraCat, now);
         check("shop list reload: before it, both shops have a list of ours with capacity 0, and the counter offers the added item and not the removed one", changed,
               (d + shopText(gun0, other0) + "; with ours: " + shopText(gun1, other1)).c_str());
         if (!changed) {
@@ -7766,7 +7784,7 @@ void selftestItemReload() {
         int n = 0;
         std::istringstream words(steps);
         for (std::string w; words >> w;) {
-            if (w.rfind("pic:", 0) == 0) continue;  // live.py fails a run for a picture without a spec, and this part has none
+            if (w.rfind("pic:", 0) == 0) Sleep(2300);  // no picture, live.py fails a run for one without a spec. The pause is what one took, the menu needs it
             else if (w.rfind("wait:", 0) == 0) Sleep(static_cast<DWORD>(atoi(w.c_str() + 5)));
             else askOffThread("itemreload-pad-" + std::to_string(++n), "pad " + w, "pipeask"), Sleep(700);
         }
