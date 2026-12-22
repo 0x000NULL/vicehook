@@ -11,8 +11,8 @@ root = pathlib.Path(__file__).resolve().parent.parent
 out = root / "sdk/rust/vicehook/src"
 
 # C types of exports.txt -> Rust. Structs the crate doesn't define are opaque pointers here.
-SCALAR = {"void": "()", "BOOL": "BOOL", "bool": "bool", "int": "i32", "DWORD": "u32", "float": "f32", "size_t": "usize",
-          "int64_t": "i64", "uint32_t": "u32", "uint64_t": "u64", "uint8_t": "u8", "char": "c_char", "wchar_t": "u16",
+SCALAR = {"void": "()", "BOOL": "BOOL", "bool": "bool", "int": "i32", "DWORD": "u32", "float": "f32", "double": "f64",
+          "size_t": "usize", "int64_t": "i64", "uint32_t": "u32", "uint64_t": "u64", "uint8_t": "u8", "char": "c_char", "wchar_t": "u16",
           "HMODULE": "HMODULE", "Entity": "Entity", "Ped": "Entity", "Vehicle": "Entity", "Object": "Entity",
           "Vector3": "Vector3"}
 FNPTR = {"KeyboardHandler": "Option<KeyboardHandler>"}

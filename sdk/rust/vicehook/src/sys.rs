@@ -366,9 +366,9 @@ extern "C" {
     /// Since ViceHook next.
     pub fn animSceneState(id: i32, state: *mut u32) -> i32;
     /// Since ViceHook next.
-    pub fn animSceneSet(id: i32, var: u32, kind: i32, value: *mut c_void) -> BOOL;
+    pub fn animSceneSet(id: i32, var: u32, kind: i32, value: f64) -> BOOL;
     /// Since ViceHook next.
-    pub fn animSceneGet(id: i32, var: u32, kind: i32, out: *mut c_void) -> BOOL;
+    pub fn animSceneGet(id: i32, var: u32, kind: i32, out: *mut f64) -> BOOL;
     /// Since ViceHook next.
     pub fn animSceneList(out: *mut i32, cap: i32) -> i32;
     /// Since ViceHook 0.25.0.
@@ -568,9 +568,9 @@ extern "C" {
     /// Since ViceHook 0.20.0.
     pub fn gameFieldInfo(name: *const c_char, out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.20.0.
-    pub fn gameFieldGet(e: Entity, name: *const c_char, value: *mut c_void) -> BOOL;
+    pub fn gameFieldGet(e: Entity, name: *const c_char, value: *mut f64) -> BOOL;
     /// Since ViceHook 0.20.0.
-    pub fn gameFieldSet(e: Entity, name: *const c_char, value: *mut c_void) -> BOOL;
+    pub fn gameFieldSet(e: Entity, name: *const c_char, value: f64) -> BOOL;
     /// Since ViceHook 0.20.0.
     pub fn inputClaim(module: HMODULE, owner: *const c_char, keys: *const i32, count: i32, label: *const c_char) -> i32;
     /// Since ViceHook 0.20.0.
