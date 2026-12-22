@@ -44,7 +44,7 @@ The server talks to the client over stdin and stdout, and to the game over the p
 | `menu` | The menu as JSON. Since 0.17.0 |
 | `picture` | A PNG of the overlay, the game's frame or the game's window |
 | `reload` | Copies new `.asi` files to the mods folder, then reloads the plugins |
-| `run_part` | Runs one part of a test plugin and gives its PASS and FAIL lines |
+| `run_part` | Runs one part of a test plugin and gives its PASS and FAIL lines. Since next, its SETUP lines too |
 | `fixture` | Puts the game in a [ready state](test-in-the-game.md#ready-states). Since 0.20.0 |
 | `player` | Where the player is. With `teleport`, moves them. Since 0.21.0 |
 | `world` | The clock and the weather, read or set. Since 0.21.0 |

@@ -96,6 +96,8 @@ Keep these two forms, because the runner looks for them:
 - `selftest PASS` or `selftest FAIL` on each check's line
 - `selftest: done` on the last line
 
+Since next, log `selftest SETUP: WHAT (WHY)` for a thing the part couldn't test, like `selftest SETUP: brake check (no road here)`. A part with that line and no failure ends as `SETUP`, not `PASS`.
+
 Build it like [your first plugin](first-plugin.md).
 
 ## Run it
@@ -117,7 +119,7 @@ It copies the plugin in, writes `basics` to the word file, reloads the plugins a
 | `NO DONE LINE` | The part didn't finish in time. That's 10 minutes, or `--minutes N` |
 | `RELOAD FAILED` | The game didn't answer `reload`. Check that the pipe is on |
 | `GAME ENDED` | The game closed during the part. Only with `--pid` |
-| `SETUP` | Since next. The game on the pipe uses another mods folder than the one you gave, or it can't tell. The part didn't run and nothing was written |
+| `SETUP` | Since next. The game on the pipe uses another mods folder than the one you gave, or it can't tell. Then the part didn't run and nothing was written. Or the part ran with no failure, but logged a `selftest SETUP` line for something it couldn't test |
 
 It exits 0 for `PASS` and 1 for the others, so a script can use it.
 
