@@ -870,8 +870,10 @@ VH_API BOOL settingsRowRemove(int id);
 // that plays peds through its states. animSceneMake makes one by the scene's name hash (joaat of the file name, as
 // "scripted@activities@gym@squat"); ORIGIN (x, y, z, heading) places it, or null for the file's own origin. ViceHook holds
 // the scene until animSceneRelease or until the plugin is unloaded; 16 from all plugins. Returns an id, or 0 (ViceHook.log
-// says why). animSceneBind puts an entity in under one of the scene's entries (a ped's is usually "ped") before
-// animSceneStart, as the game's scripts do; animSceneEnter walks a ped into a scene that plays (TASK_ENTER_ANIM_SCENE).
+// says why). To play a ped in one, animSceneStart it, wait until animSceneState says playing, and then animSceneEnter the
+// ped under one of the scene's entries (a ped's is usually "ped"): that walks the ped into the playing scene
+// (TASK_ENTER_ANIM_SCENE). animSceneBind puts an entity in under an entry before animSceneStart, as the game's scripts do,
+// but we have not seen it play a ped.
 // animSceneState gives bit 0 loaded, bit 1 started and bit 2 playing, and STATE (may be null) the current state's hash; -1
 // for no such scene. animSceneSet and animSceneGet take a variable by hash and its KIND (VH_SCENE_BOOL, _INT, _FLOAT or
 // _HASH; a hash goes as a whole number). animSceneList gives every held scene's id (the count, as the other lists).

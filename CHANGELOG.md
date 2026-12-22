@@ -8,8 +8,8 @@
 
 - **Anim scenes for plugins and Lua mods: `animSceneMake` and the other `animScene` calls.** An anim scene is the game's .zas state
   machine: states, transitions on the scene's own variables, and the peds and props it plays. A plugin makes one by name (stock, or a loose
-  file through vicerpf), places it, binds a ped or walks one in, starts it, and sets and reads its bool, int, float and hash variables, which
-  is how the game's scripts move a scene from state to state. ViceHook holds the scene until the plugin lets it go or unloads (16 from all
+  file through vicerpf), places it, starts it, walks a ped in (`animSceneEnter`), and sets and reads its bool, int, float and hash variables,
+  which is how the game's scripts move a scene from state to state. ViceHook holds the scene until the plugin lets it go or unloads (16 from all
   plugins). Lua mods get the same as `vh.anim_scene` (make, release, bind, start, enter, state, list, has, set_bool, set_int, set_float,
   set_hash, get_bool, get_int, get_float, get_hash), 4 per mod, released when the mod unloads or reloads (W8).
 

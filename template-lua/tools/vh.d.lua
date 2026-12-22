@@ -749,7 +749,8 @@ function vh.anim_scene.make(scene, origin) end
 ---@param id integer
 ---@return boolean
 function vh.anim_scene.release(id) end
----Puts ENTITY in the scene under ENTRY (a ped's entry is usually "ped"), before vh.anim_scene.start, as the game's scripts do. true when the scene took it (since next).
+---Puts ENTITY in the scene under ENTRY (a ped's entry is usually "ped"), before vh.anim_scene.start, as the game's scripts do. true when the scene took it.
+---We have not seen a bound ped play the scene: use vh.anim_scene.enter for a ped (since next).
 ---@param id integer
 ---@param entry string|integer
 ---@param entity any
@@ -759,7 +760,7 @@ function vh.anim_scene.bind(id, entry, entity) end
 ---@param id integer
 ---@return boolean?, string?
 function vh.anim_scene.start(id) end
----Walks PED into a scene that plays, under ENTRY (TASK_ENTER_ANIM_SCENE) (since next).
+---The way to play a ped in a scene: call vh.anim_scene.start, wait until vh.anim_scene.state says playing, then call this. It walks PED into the playing scene under ENTRY, usually "ped" (TASK_ENTER_ANIM_SCENE) (since next).
 ---@param id integer
 ---@param ped any
 ---@param entry string|integer
