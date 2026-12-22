@@ -10226,12 +10226,12 @@ void selftestOwners() {
 // ---- part "textinput": a Lua mod's window with a vh.ui.text_input, with ViceMenu.asi and scripts\vh-textinput. The keys come
 // from the run script's pipe. Enter on the text row opens ViceMenu's name page, a text is typed and saved: the page must
 // stay closed for 2.5 s, the mod gets the text once, and its window still hears keys. Then the page is opened again and
-// left with Backspace. Control: the mod asks again by itself once, and the same measurement has to see that page come
-// back. A key the pipe lost, a mod or a menu that doesn't answer is SETUP, not FAIL.
-int g_tiKeys;  // presses that reached this plugin, so a key the pipe lost is known
-void tiKeys(DWORD, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
-    if (!isUpNow) g_tiKeys++;
-}
+// left with Backspace. ViceMenu was closed, so it closes with the page both times. Control: the mod asks again by itself
+// once, and the same measurement has to see that page come back. Then the same over an open ViceMenu, with the mod's own
+// vh.input_owner on top. Last the plugins are reloaded, and the mod's vh.on_unload has to have run before that. A key the
+// pipe lost, a mod or a menu that doesn't answer is SETUP, not FAIL; a mod that an error turned off is a FAIL.
+int g_tiKeys, g_tiUps;  // presses and releases that reached this plugin, so a key the pipe lost is known
+void tiKeys(DWORD, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) { ++(isUpNow ? g_tiUps : g_tiKeys); }
 struct TiState {
     int open = 0, asks = 0, answers = 0, toggles = 0;
     std::string value, text;
@@ -10257,14 +10257,25 @@ bool tiState(TiState* s, int ms = 3000) {
         if (c == '\t') c = '|';
     return true;
 }
-bool tiRead(TiState* s) { return tiState(s) || tiSetup("the mod vh-textinput did not answer"); }
-// Presses KEYS one after the other. False (logged as SETUP) when one was not sent or did not arrive.
+// The mod did not answer: an error turned it off (a FAIL, with ViceHook.log's line), or nobody knows why (SETUP).
+bool tiMute() {
+    const std::string log = logSinceLoad();
+    const size_t at = log.find("Lua mod vh-textinput turned off: ");
+    if (at == std::string::npos) return tiSetup("the mod vh-textinput did not answer");
+    check("textinput: the mod runs", false, log.substr(at, std::min<size_t>(log.find('\n', at) - at, 300)).c_str());
+    return false;
+}
+bool tiRead(TiState* s) { return tiState(s) || tiMute(); }
+// Presses KEYS one after the other, each after the last one was let go. False (logged as SETUP) when one was not sent or
+// did not arrive.
 bool tiPress(std::initializer_list<const char*> keys) {
     for (const char* k : keys) {
-        const int before = g_tiKeys;
+        const int before = g_tiKeys, ups = g_tiUps;
         if (!press(k)) return tiSetup(std::string("the run script did not send ") + k);
         if (g_tiKeys != before + 1)
             return tiSetup(std::string(k) + " arrived " + std::to_string(g_tiKeys - before) + " times instead of once");
+        if (!waitUntil([&] { return g_tiUps > ups; }, 1500)) return tiSetup(std::string(k) + " was not let go within 1.5 s");
+        WAIT(0);
     }
     return true;
 }
@@ -10300,7 +10311,14 @@ int tiStaysClosed(int asks, std::string* d) {
     *d = b;
     return back ? 0 : 1;
 }
-// The menu that ViceMenu opened under the name page is closed, so the next keys are the mod's window's alone.
+// ViceMenu was closed before the name page, so it is closed again after it: a check. False when it isn't, or on SETUP.
+bool tiMenuGone(const char* what) {
+    std::string t = menuTree();
+    if (t.empty()) return tiSetup("ViceMenu did not send its pages");
+    check(what, treeOpen(t).empty(), treeOpen(t).empty() ? "closed" : ("open on \"" + treeOpen(t) + "\"").c_str());
+    return treeOpen(t).empty();
+}
+// Closes ViceMenu when it is open, so the next keys are the mod's window's alone.
 bool tiCloseMenu() {
     std::string t = menuTree();
     if (t.empty()) return tiSetup("ViceMenu did not send its pages");
@@ -10330,7 +10348,7 @@ void tiSteps() {
     if (!tiRead(&s)) return;
     check("textinput: the mod gets the typed text exactly once", s.answers == 1 && s.value == "ab7", s.text.c_str());
     if (r != 1) return;
-    if (!tiCloseMenu() || !tiPress({"DOWN", "ENTER"}) || !tiRead(&s)) return;
+    if (!tiMenuGone("textinput: ViceMenu closes with the page after Save") || !tiPress({"DOWN", "ENTER"}) || !tiRead(&s)) return;
     check("textinput: after it the window is open, its cursor did not move and it hears keys", s.open && s.toggles == 1 && s.asks == 1, s.text.c_str());
     if (!s.open || s.toggles != 1) return;
 
@@ -10341,12 +10359,13 @@ void tiSteps() {
     if (!tiPress({"DOWN", "ESC"}) || !tiRead(&s)) return;
     check("textinput: Escape on the name page does not close the mod's window", s.open && s.toggles == 1, s.text.c_str());
     if ((r = tiPage(true, &title)) < 0) return;
-    if (r == 1 && !tiPress({"BACK", "BACK", "BACK", "BACK"})) return;  // the three letters, then out
+    if (r != 1) return check("textinput: Down and Escape leave the name page open", false, ("open on \"" + title + "\"").c_str());
+    if (!tiPress({"BACK", "BACK", "BACK", "BACK"})) return;  // the three letters, then out
     if ((r = tiStaysClosed(2, &d)) < 0 || !tiRead(&s)) return;
     check("textinput: Backspace on an empty name leaves the page; the window stays, with the text it had",
           r == 1 && s.open && s.answers == 1 && s.value == "ab7", (d + "; the mod: " + s.text).c_str());
     if (r != 1 || !s.open) return;
-    if (!tiCloseMenu() || !tiPress({"DOWN", "ENTER"}) || !tiRead(&s)) return;
+    if (!tiMenuGone("textinput: ViceMenu closes with the page after backing out") || !tiPress({"DOWN", "ENTER"}) || !tiRead(&s)) return;
     check("textinput: after leaving, the window's cursor did not move and it hears keys", s.open && s.toggles == 2 && s.asks == 2, s.text.c_str());
     if (!s.open || s.toggles != 2) return;
 
@@ -10370,11 +10389,48 @@ void tiSteps() {
     if (!was.open) return check("textinput: the window is open before the last Escape", false, was.text.c_str());
     if (!tiPress({"ESC"}) || !tiRead(&s)) return;
     check("textinput: with no name page open Escape closes the mod's window", !s.open, s.text.c_str());
+    if (s.open) return;
+
+    // ViceMenu is open, and the mod's window over it has the input to itself (vh.input_owner)
+    if (!tiPress({"F4"})) return;
+    std::string t = menuTree();
+    if (treeOpen(t).empty() || !treeInput(t)) return void(tiSetup("F4 did not open ViceMenu"));
+    const std::string under = treeOpen(t);
+    eventEmit("vhtext.start", "{}");
+    eventEmit("vhtext.owner", "{}");
+    for (int i = 0; i < 10; i++) WAIT(0);
+    if (!tiRead(&s)) return;
+    t = menuTree();
+    if (!s.open || s.asks || treeInput(t)) return void(tiSetup("the mod's window did not take the input from ViceMenu: " + s.text));
+    if (!tiPress({"ENTER"})) return;
+    if ((r = tiPage(true, &title)) < 0 || !tiRead(&s)) return;
+    t = menuTree();
+    check("textinput: over an open menu and under a mod's own input owner, the name page opens and has the keys",
+          r == 1 && s.asks == 1 && treeInput(t), ("open on \"" + title + "\", input " + std::to_string(treeInput(t)) + "; the mod: " + s.text).c_str());
+    if (r != 1 || !treeInput(t)) return;
+    if (!tiPress({"C", "9", "ENTER"})) return;
+    if ((r = tiStaysClosed(1, &d)) < 0 || !tiRead(&s)) return;
+    check("textinput: there too the mod gets the text once and the page stays closed", r == 1 && s.answers == 1 && s.value == "c9",
+          (d + "; the mod: " + s.text).c_str());
+    if (r != 1) return;
+    if (!tiPress({"DOWN", "ENTER"}) || !tiRead(&s)) return;
+    t = menuTree();
+    check("textinput: the menu under it stays open without the keys, and the window hears them",
+          treeOpen(t) == under && !treeInput(t) && s.open && s.toggles == 1 && s.asks == 1,
+          ("ViceMenu open on \"" + treeOpen(t) + "\", input " + std::to_string(treeInput(t)) + "; the mod: " + s.text).c_str());
 }
 void selftestTextInput() {
     if (!GetModuleHandleW(L"ViceMenu.asi")) return void(tiSetup("no ViceMenu.asi beside this plugin"));
     if (GetFileAttributesW(besideMe(L"scripts\\vh-textinput\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
         return void(tiSetup("no scripts\\vh-textinput"));
+    const std::wstring marker = besideMe(L"shots\\textinput-reloaded");
+    if (DeleteFileW(marker.c_str())) {  // the reload that the end of this part asked for
+        const std::string log = logSinceLoad(true);
+        const size_t gone = log.rfind("plugins unloaded"), said = log.rfind("Lua vh-textinput: vhtext unload reload");
+        if (gone == std::string::npos) return void(tiSetup("ViceHook.log has no line of the plugin reload"));
+        return check("textinput: a plugin reload runs the mod's vh.on_unload first", said != std::string::npos && said < gone,
+                     said == std::string::npos ? "the mod's line is not in ViceHook.log" : said < gone ? "its line is before \"plugins unloaded\"" : "its line is after \"plugins unloaded\"");
+    }
     if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return void(tiSetup("no run script to press keys"));
     static bool sub = false;
     if (!sub)
@@ -10382,14 +10438,21 @@ void selftestTextInput() {
     TiState s;
     bool there = false;
     for (int i = 0; i < 10 && !there; i++) there = tiState(&s);
-    if (!there) return void(tiSetup("the mod vh-textinput did not answer within 30 s"));
+    if (!there) return void(tiMute());
     const std::string t = menuTree();
     if (t.empty() || !treeOpen(t).empty()) return void(tiSetup(t.empty() ? "ViceMenu did not send its pages" : "ViceMenu is already open on \"" + treeOpen(t) + "\""));
     keyboardHandlerRegister(tiKeys);
     tiSteps();
     keyboardHandlerUnregister(tiKeys);
-    if (!treeOpen(menuTree()).empty()) press("F4");  // a step that stopped early leaves the menu open
     eventEmit("vhtext.stop", "{}");
+    for (int i = 0; i < 10; i++) WAIT(0);
+    if (!treeOpen(menuTree()).empty()) press("F4");
+    if (!tiState(&s)) return void(tiMute());
+    CloseHandle(CreateFileW(marker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr));
+    logLine("selftest: textinput: reloading the plugins");
+    carryOverReload();
+    logLine("selftest: pipeask textinput-reload reload");  // this instance goes; the next one goes on above
+    for (;;) WAIT(1000);
 }
 
 // ---- part "entowner": B32, who an entity belongs to. This plugin spawns a car beside the player and tags it as

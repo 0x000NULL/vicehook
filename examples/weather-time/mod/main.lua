@@ -6,7 +6,7 @@ local WEATHER = {
   {"Heavy rain", "am_heavyrain"}, {"Thunderstorm", "am_thunder_storm"}, {"Hurricane", "hurricane"},
 }
 local saved = vh.store.get("state")
-local s = saved or {weather = 1, hour = 12, stopped = false}
+local s = saved or {weather = 1, hour = 12, stopped = false, normal = true}  -- normal: no weather picked
 if not WEATHER[s.weather] then s.weather = 1 end
 
 local function setWeather()

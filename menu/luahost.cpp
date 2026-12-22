@@ -4015,6 +4015,7 @@ bool Host::reloadMod(size_t index) {
                   fresh->error);
         game_.notify("Lua mod " + old.name + ": the edit did not load, the last good version keeps running: " +
                      fresh->error.substr(0, fresh->error.find('\n')));
+        if (askNew_ && askMod_ < 0) cancelAsk();  // what the new version asked while it loaded goes with it
         if (fresh->L) lua_close(fresh->L);
         return false;
     }
