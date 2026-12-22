@@ -2961,6 +2961,162 @@ void keyClaimTests() {
 
 // A script that doesn't wait: named at 2 s, 15 s and 25 s, once each per run, with the time left before the game's own
 // watchdog ends it 30 s after its last frame (B50)
+// B90: the give-back of a catalogue table and the checks right before a swap, on a made-up catalogue: HOLDER is the game's global, a table object has its array at +0x58, the count at +0x60 and the capacity
+// at +0x62, a row is 8 bytes (key, value).
+struct FakeTable {
+    alignas(8) uint8_t mgr[0x80] = {};
+    void put(uint8_t* base, uint16_t count, uint16_t cap) { memcpy(mgr + 0x58, &base, 8), memcpy(mgr + 0x60, &count, 2), memcpy(mgr + 0x62, &cap, 2); }
+    uint8_t* base() const { uint8_t* b; return memcpy(&b, mgr + 0x58, 8), b; }
+    uint16_t count() const { uint16_t n; return memcpy(&n, mgr + 0x60, 2), n; }
+    uint16_t cap() const { uint16_t n; return memcpy(&n, mgr + 0x62, 2), n; }
+    bool is(const uint8_t* b, uint16_t n, uint16_t c) const { return base() == b && count() == n && cap() == c; }
+};
+FakeTable g_fake, g_fakeNew;
+uint8_t* g_fakeHolder;
+int g_fakeWaits;
+struct { uint8_t* base; uint16_t count, cap; } g_fakeSeen;  // what was in during the wait
+
+// itemInfoAdd and itemInfoRemove themselves, with a made-up catalogue at the addresses the patterns would have found
+uint8_t* g_catalog[0x1A0];  // the item table's global is at +0xC80
+uint8_t* fakeItemLookup(uint8_t* mgr, uint32_t key) {
+    uint8_t* base;
+    uint16_t n;
+    memcpy(&base, mgr + 0x58, 8), memcpy(&n, mgr + 0x60, 2);
+    for (uint16_t i = 0; i < n; i++)
+        if (uint32_t k; memcpy(&k, base + i * 0x68, 4), k == key) return base + i * 0x68 + 8;
+    return nullptr;
+}
+bool fakeCatalogReady(uint8_t* root) { return root == reinterpret_cast<uint8_t*>(g_catalog); }
+void itemCopyTests() {
+    OnScriptThread on;
+    const EnginePattern used[] = {P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_CATALOG_READY, P_ITEM_CAPACITY};
+    void* const at[] = {reinterpret_cast<void*>(&fakeItemLookup), &g_catalog[0xC80 / 8], reinterpret_cast<void*>(&fakeCatalogReady), &g_catalog[0]};
+    PatternResult was[4];
+    for (int i = 0; i < 4; i++) {
+        PatternResult& p = const_cast<PatternResult&>(pattern(used[i]));
+        was[i] = p, p.at = static_cast<uint8_t*>(at[i]);
+    }
+    static uint8_t rows[2 * 0x68];
+    const uint32_t keys[2] = {100, 200};
+    for (int i = 0; i < 2; i++) memset(rows + i * 0x68, 0x11 * (i + 1), 0x68), memcpy(rows + i * 0x68, &keys[i], 4), memcpy(rows + i * 0x68 + 0x10, &keys[i], 4);
+    g_fake.put(rows, 2, 2), g_catalog[0xC80 / 8] = g_fake.mgr;
+    auto is = [](uint32_t key, uint8_t fill) {  // the row of KEY: both hashes are its own, the rest is FILL
+        const uint8_t* info = fakeItemLookup(g_fake.mgr, key);
+        uint32_t k = 0;
+        if (info) memcpy(&k, info + 8, 4);
+        return info && k == key && info[-4] == fill && info[0x5F] == fill;
+    };
+    expect(itemInfoAdd(150, 100) && itemInfoAdd(170, 150) && g_fake.count() == 4 && is(150, 0x11) && is(170, 0x11), "B90: an item copied from an added one is in");
+    expect(itemInfoRemove(150) && !itemInfoHas(150) && is(170, 0x11), "B90: it stays whole when the one it was copied from is taken out");
+    expect(itemInfoAdd(180, 200) && is(170, 0x11) && is(180, 0x22) && g_fake.count() == 4, "B90: and the next add goes through");
+    expect(itemInfoRemove(180) && itemInfoRemove(170) && g_fake.is(rows, 2, 2) && !itemInfoRemove(170), "B90: with the last one out the game's own table is back");
+    expect(itemInfoAdd(150, 100), "B90: an item is in before the reload");
+    itemInfoDrop();
+    expect(g_fake.is(rows, 2, 2) && !itemInfoHas(150), "B90: a plugin reload gives the game's own table back");
+    for (int i = 0; i < 4; i++) const_cast<PatternResult&>(pattern(used[i])) = was[i];
+}
+
+void tableBackTests() {
+    constexpr uint32_t kRow = 8;
+    const CatalogReadyFn yes = [](uint8_t*) { return true; }, no = [](uint8_t*) { return false; };
+    uint8_t root[8] = {};
+    uint32_t game[3][2] = {{10, 1}, {20, 2}, {30, 3}}, fresh[2][2] = {{10, 7}, {40, 8}};
+    uint8_t *own = reinterpret_cast<uint8_t*>(game), *other = reinterpret_cast<uint8_t*>(fresh);
+    auto row = [&](uint32_t key, uint32_t value) {
+        TableRow r{key, std::vector<uint8_t>(kRow)};
+        memcpy(r.bytes.data(), &key, 4), memcpy(r.bytes.data() + 4, &value, 4);
+        return r;
+    };
+    auto holds = [](const uint8_t* arr, std::initializer_list<uint32_t> want) { return arr && !memcmp(arr, want.begin(), want.size() * 4); };
+    void (*const realWait)() = g_swapWait;
+    const auto look = [] { g_fakeWaits++, g_fakeSeen = {g_fake.base(), g_fake.count(), g_fake.cap()}; };
+    TableSwap s;
+    auto start = [&] {
+        g_fake.put(own, 3, 5), g_fakeHolder = g_fake.mgr, g_fakeWaits = 0, g_fakeSeen = {}, g_swapWait = look;
+        s = TableSwap{"item", 0x58, 0x60, 0x62};
+    };
+    auto add = [&](std::vector<TableRow> rows) {  // as itemInfoAdd does it
+        uint16_t n = 0;
+        uint8_t* mgr = swapManager(&g_fakeHolder);
+        if (!swapBeginAt(s, mgr, yes, root).empty()) return false;
+        uint8_t* arr = tableMerge(s.origBase, s.origCount, kRow, std::move(rows), 8, &n);
+        return arr && swapPutAt(s, &g_fakeHolder, mgr, arr, n, true, yes, root).empty();
+    };
+    auto back = [&](bool anyCount = false) { return swapBack(s, &g_fakeHolder, g_fake.mgr, kRow, anyCount); };
+
+    uint16_t n = 0;
+    expect(holds(tableMerge(own, 3, kRow, {row(25, 9), row(5, 4), row(35, 6)}, 2, &n), {5, 4, 10, 1, 20, 2, 25, 9, 30, 3, 35, 6, 0, 0, 0, 0}) && n == 6, "B90: a merged table has the added rows by their keys and empty rows after them");
+    // 25 is a copy of 5, an added row. 5 is taken out: 25 keeps its bytes
+    expect(holds(tableMerge(own, 3, kRow, {row(25, 4)}, 1, &n), {10, 1, 20, 2, 25, 4, 30, 3, 0, 0}) && n == 4, "B90: a kept row needs nothing of the row it was copied from");
+    std::vector<uint8_t> big(0xFFFFu * kRow);
+    expect(!tableMerge(big.data(), 0xFFFF, kRow, {row(1, 1)}, 1, &n) && !tableMerge(nullptr, 3, kRow, {}, 1, &n), "B90: no table over 65,535 rows, and none from rows that can't be read");
+
+    // the last one out: a clean copy with spare rows, the wait, the game's own array, its capacity
+    start();
+    expect(add({row(15, 9), row(25, 9)}) && g_fake.count() == 5 && g_fake.cap() == 0, "B90: two rows are in");
+    expect(back().empty() && g_fake.is(own, 3, 5) && !s.ours && g_fakeWaits == 1, "B90: the game's own array, count and capacity are back after one wait");
+    expect(g_fakeSeen.base == s.clean && g_fakeSeen.base != own && g_fakeSeen.count == 3 && !g_fakeSeen.cap && holds(s.clean, {10, 1, 20, 2, 30, 3, 0, 0, 0, 0}),
+           "B90: during the wait a clean copy is in: the game's rows, then empty ones for a reader with the old count");
+    const uint8_t* clean = s.clean;
+    expect(add({row(15, 9)}) && back().empty() && s.clean == clean && g_fakeWaits == 2, "B90: the clean copy is used again");
+    game[1][1] = 22;
+    expect(add({row(15, 9)}) && back().empty() && s.clean != clean && holds(s.clean, {10, 1, 20, 22, 30, 3}) && g_fake.is(own, 3, 5), "B90: a new clean copy once the game's rows changed");
+    game[1][1] = 2;
+    expect(!back().empty() && g_fakeWaits == 3, "B90: nothing to give back when nothing of ours is in");
+
+    // something else changed the row count
+    start();
+    expect(add({row(15, 9)}) && g_fake.count() == 4, "B90: one row is in");
+    uint8_t* ours = g_fake.base();
+    g_fake.put(ours, 5, 0);
+    expect(!add({row(15, 9), row(25, 9)}) && g_fake.is(ours, 5, 0), "B90: no add when something else changed the count, and nothing is written");
+    expect(swapPutAt(s, &g_fakeHolder, g_fake.mgr, own, 3, false, nullptr, nullptr).find("something else changed the item table: it has 5 records, and it had 4") == 0 && g_fake.is(ours, 5, 0),
+           "B90: no smaller table either, and the reason has both counts");
+    expect(back().find("something else changed") == 0 && g_fake.is(ours, 5, 0) && !g_fakeWaits, "B90: the last one stays in too");
+    expect(back(true).empty() && g_fake.is(own, 3, 5), "B90: a reload still gives the game's own table back");
+    start();
+    expect(swapBeginAt(s, g_fake.mgr, yes, root).empty(), "B90: an add began");
+    g_fake.put(own, 2, 5);
+    expect(!swapPutAt(s, &g_fakeHolder, g_fake.mgr, other, 4, true, yes, root).empty() && g_fake.is(own, 2, 5), "B90: a first add whose table lost a row meanwhile writes nothing");
+
+    // the game loads its catalogue again: a new table object, and the old one is freed
+    start();
+    expect(swapBeginAt(s, g_fake.mgr, yes, root).empty(), "B90: an add began before the reload");
+    g_fakeNew.put(other, 2, 2), g_fakeHolder = g_fakeNew.mgr;
+    expect(swapPutAt(s, &g_fakeHolder, g_fake.mgr, own, 4, true, yes, root).find("loaded its item catalogue again") != std::string::npos && g_fake.is(own, 3, 5) && g_fakeNew.is(other, 2, 2),
+           "B90: a table object replaced while the new array was made: neither is written");
+    g_fakeHolder = g_fake.mgr;
+    expect(swapPutAt(s, &g_fakeHolder, g_fake.mgr, other, 4, true, no, root).find("loading again") != std::string::npos && g_fake.is(own, 3, 5), "B90: an add asks again whether the catalogue is loaded");
+    expect(add({row(15, 9)}), "B90: a row is in before the reload");
+    ours = g_fake.base(), g_fakeHolder = g_fakeNew.mgr;
+    expect(!swapPutAt(s, &g_fakeHolder, g_fake.mgr, own, 3, false, nullptr, nullptr).empty() && !back().empty() && g_fake.is(ours, 4, 0) && !g_fakeWaits, "B90: no removal writes to the old table object");
+    g_fakeHolder = nullptr;
+    expect(!back(true).empty() && g_fake.is(ours, 4, 0), "B90: nor does a reload of the plugins, with no table object there");
+    // the same during the wait
+    g_fakeHolder = g_fake.mgr;
+    g_swapWait = [] { g_fakeWaits++, g_fakeHolder = g_fakeNew.mgr; };
+    expect(back().empty() && g_fakeWaits == 1 && g_fake.is(s.clean, 3, 0) && g_fakeNew.is(other, 2, 2) && !s.ours && !s.origBase, "B90: replaced during the wait: nothing more is written, and the saved values are forgotten");
+    start();
+    g_swapWait = [] { g_fake.put(g_fakeNew.base(), 2, 2); };
+    expect(add({row(15, 9)}) && back().empty() && g_fake.is(other, 2, 2) && !s.ours, "B90: a new array in the same table object during the wait is left alone");
+    start();
+    expect(add({row(15, 9)}), "B90: a row is in");
+    g_fake.put(other, 2, 2);
+    expect(back(true).empty() && g_fake.is(other, 2, 2) && !s.ours && !g_fakeWaits, "B90: a reload leaves a table the game loaded alone");
+
+    start();
+    expect(add({row(15, 9)}) && swapSizes(s) == "the game's own item table has 3 records and room for 5" && swapSizes(s).empty(), "B90: the game's own count and capacity are told once");
+    expect(back().empty() && add({row(15, 9)}) && swapSizes(s).empty(), "B90: and not again after a give-back");
+    g_swapWait = realWait;
+    LARGE_INTEGER hz, from, to;
+    QueryPerformanceFrequency(&hz), QueryPerformanceCounter(&from);
+    const bool gone = back().empty() && g_fake.is(own, 3, 5);
+    QueryPerformanceCounter(&to);
+    const double ms = 1000.0 * static_cast<double>(to.QuadPart - from.QuadPart) / static_cast<double>(hz.QuadPart);
+    expect(gone && ms >= 0.9 && ms < 1000, "B90: the give-back with the real wait");
+    itemCopyTests();
+}
+
 void stallTests() {
     HMODULE k = GetModuleHandleW(L"kernel32.dll");
     int st = 0;
@@ -3068,6 +3224,7 @@ int wmain(int argc, wchar_t** argv) {
         put(game, 100, 50);
         expect(!swapBeginAt(u, mgr, yes, root).empty() && !u.origBase, "B54: a capacity below the count is refused: the field is not what it was");
     }
+    tableBackTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",

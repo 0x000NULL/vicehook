@@ -340,6 +340,14 @@ struct TableSwap {
     uint8_t* origBase = nullptr;
     uint16_t origCount = 0, origCap = 0;
     uint8_t* ours = nullptr;
+    uint16_t oursCount = 0;    // the count written with OURS: another one means that something else changed the table
+    uint8_t* clean = nullptr;  // the game's rows with spare empty ones after them (swapBack), made once and never freed
+    uint16_t cleanCount = 0;
+    bool told = false;         // swapSizes has said its line
+};
+struct TableRow {
+    uint32_t key;                // the u32 the row starts with, which the table is sorted by
+    std::vector<uint8_t> bytes;  // the whole row
 };
 using CatalogReadyFn = bool (*)(uint8_t* root);
 bool catalogReadyAt(CatalogReadyFn fn, uint8_t* root);
@@ -348,6 +356,13 @@ std::string swapBeginAt(TableSwap& s, uint8_t* mgr, CatalogReadyFn ready, uint8_
 bool swapLost(TableSwap& s, uint8_t* mgr);
 bool swapPublish(TableSwap& s, uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows);
 void swapForget(TableSwap& s);
+uint8_t* tableMerge(const uint8_t* src, uint32_t count, uint32_t record, std::vector<TableRow> extra, uint32_t spare, uint16_t* outCount);
+uint8_t* swapManager(const void* holder);
+std::string swapPut(TableSwap& s, const void* holder, uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows);
+std::string swapPutAt(TableSwap& s, const void* holder, uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows, CatalogReadyFn ready, uint8_t* root);
+std::string swapBack(TableSwap& s, const void* holder, uint8_t* mgr, uint32_t record, bool anyCount = false);
+std::string swapSizes(TableSwap& s);
+extern void (*g_swapWait)();  // swapBack's wait, about 2 ms; the self-test puts its own in
 void weaponStatsDrop();    // weaponstats.cpp: every weapon stat ViceHook changed given back, on reload
 std::string camViewCrashNote(const void* faultAt);  // camview.cpp: the redirect's state for the crash report
 bool camViewPatchRelForTest(uint8_t* call, int32_t was, int32_t now);  // camview.cpp: the byte rules, for the self-test
