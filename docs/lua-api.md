@@ -32,6 +32,9 @@ The limits:
   turned off.
 - A mod can use 64 MB of memory. `memory_mb = 128` under `[lua]` in ViceMenu.ini changes that for every mod (8 to
   1024), from the next load.
+- A value that is copied as JSON can be at most as long as that memory limit. This covers what goes into and comes out
+  of an export, `vh.json.encode`, `vh.emit`, `vh.store` and `vh.keep`. Past it is an error your mod can catch with
+  `pcall`. A table is written out each time it is met, so one table used in many places counts each time. Since next.
 - Since 0.12.0 ViceMenu times each mod. One that takes more than 5 ms a frame, on average, is named once in
   ViceHook.log and in a notification. ViceMenu > Lua mods > Time per frame shows each mod's time.
   `vh.perf() -> avg, most` gives a mod its own (`vh.perf("reset")` starts both again, since 0.16.0): the average in ms per frame over about a second, and the most in one
@@ -787,6 +790,10 @@ local now = bank.deposit(500)
 - An error in the other mod's function comes back as an error to the caller, with its message. The other mod stays
   on.
 - Calling a mod that is off, or a name it doesn't export, is an error. `vh.exports.name = nil` takes one back.
+- Since next, a call runs on what is left of the caller's 50 million instructions, and what it used comes off them. So
+  two mods that call each other share one limit.
+- Since next, at most 32 calls to exports can run inside each other, over all mods. One more is an error.
+- The name of an export is a string. Anything else is an error since next.
 - `vh.imports()` (since 0.16.0) lists every running mod that exports something, by folder, with the names:
   `vh.imports().bank` is `{"deposit"}`.
 - [examples/exports](../examples/exports) has two mods that call each other.

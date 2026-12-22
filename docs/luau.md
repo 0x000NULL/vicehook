@@ -94,5 +94,9 @@ isn't in ViceHook on purpose: a wrong slot crashes the game. Plugins can do that
 ## Limits
 
 - 16 MB of memory per script, and a call that runs too long (an endless loop) turns that script off alone.
+- A value that is copied as JSON (through an export, an event or `vise.storage`) can be at most 16 MB as JSON. Past it
+  is an error the script can catch with `pcall`. A table used in many places counts each time. Since next.
+- A call to an export runs on what is left of the caller's instructions, and at most 32 calls to exports can run inside
+  each other. Since next.
 - `require` loads only `scripts\lib\<name>.luau`.
 - Up to 8 tick handlers, 8 unload handlers, 64 event listeners and 256 timers per script.
