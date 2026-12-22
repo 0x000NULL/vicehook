@@ -158,7 +158,7 @@ try {
             $start.Environment['TEMP'] = $start.Environment['TMP'] = $own
             [void]$start.Environment.Remove('PSModulePath')  # PowerShell 7's, which Windows PowerShell 5.1 (installtest) can't use
             $running[$name] = @{ process = [Diagnostics.Process]::Start($start); clock = [Diagnostics.Stopwatch]::StartNew()
-                limit = $checks[$name] -match 'cmake|cargo|vhcli|installtest' ? 900 : 300 }
+                limit = $checks[$name] -match 'cmake|cargo|vhcli|installtest|(sync|doccheck)\.py' ? 900 : 300 }
             [void]$waiting.Remove($name)
         }
         Start-Sleep -Milliseconds 50

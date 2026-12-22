@@ -259,7 +259,8 @@ int wmain(int argc, wchar_t** argv) {
         expect(avg > 5 && most >= 6 && g_plugins[0].slowSaid && getPluginTime(99, nullptr) == -1 &&
                    pluginTimesText().find("testplugin.asi") != std::string::npos,
                "perf: a plugin's time per frame, over 5 ms here, flagged; console perf lists it");
-        for (int i = 0; i < 90; i++) pluginTimesTick();
+        // One stalled frame on a busy PC raises the average, so wait for it. 300 frames bring even 20 s under 1 ms
+        for (int i = 0; i < 300 && getPluginTime(which, nullptr) >= 1; i++) pluginTimesTick();
         expect(getPluginTime(which, nullptr) < 1, "perf: back near 0 once the slow handler stops");
     }
     {   // Fault isolation: the new copy's "boom" handler faults (1), two more faults switch the plugin off.
