@@ -26,7 +26,7 @@ in each other's way.
 - `vise.log`, `on_tick` with `vise.wait`/`WAIT`, `on_unload`, `joaat`, `joaat_lit`, `mm3_64`, `version`, `platform`,
   `stats`, `vise.time`, `vise.perf`, `vise.hot.keep` and `take` through a reload, `vise.exports` between scripts.
 - `vise.native.call` with the signature strings (`"h,b->v3"` and the rest), by name, by `0x...` hash, `resolve`,
-  `handle_valid`. Handles are 16-byte strings and a `v3` is three numbers, in and out. Since next, a `buf` reaches the
+  `handle_valid`. Handles are 16-byte strings and a `v3` is three numbers, in and out. Since 0.31.0, a `buf` reaches the
   native on a 16-byte boundary, as a copy that comes back after the call. Put vectors at offsets that divide by 16.
   To delete an entity, make sure it's there, make it a mission entity, then pass its handle as a `buf`. Don't do it to
   the player's own ped or the car they're using.
@@ -41,14 +41,14 @@ in each other's way.
 - `vise.input`: keys by code or name, the pad's buttons by Xbox or PlayStation names, sticks, triggers, pad type.
 - `vise.events` (on ViceHook's event bus, so plugins and Lua mods hear them too; an emit with no payload sends `null`),
   `vise.timer`, `vise.storage` (kept in `scripts\.data\<script>.json`).
-  Since next, a file there that isn't a JSON object is kept as `<script>.json.bad` and the store starts empty. One that can't
+  Since 0.31.0, a file there that isn't a JSON object is kept as `<script>.json.bad` and the store starts empty. One that can't
   be read (another program has it open) is left as it is: each `vise.storage` call is an error until it can be read.
 - `vise.ini.read("mymod.ini")`, ViceHook's own, not VISE's. It reads an `.ini` in your mod's folder: the package's
   folder, or `scripts` for a plain script. You get `t.Section.key`, always as text, so use `tonumber` for a number.
   Keys above the first `[Section]` are in `t[""]`. Names match by exact case, and the last of two equal keys wins.
   Lines that start with `;` or `#` are comments, and one can follow a `[Section]` if it
   doesn't end in `]`. A missing file or one over 8 MB gives
-  `nil` and why. A path out of the folder or a Windows device name like `con.ini` is an error. Since next.
+  `nil` and why. A path out of the folder or a Windows device name like `con.ini` is an error. Since 0.31.0.
 - `vise.audio`: `play`, `play_at`, `move`, `stop`, `playing`. ViceHook hears from the game camera, so `listener`
   does nothing.
 - `vise.ui`: drawing in pixels with colours from 0 to 1 (`draw_rect`, `draw_text`, `draw_line`, `draw_image`,
@@ -62,7 +62,7 @@ in each other's way.
 
 ## Windows and canvases
 
-Since next, for this whole section.
+Since 0.31.0, for this whole section.
 
 - **A click goes to one widget.** It is the one under the mouse, in the window on top. A button that was already down
   when the window opened is not a click. Widgets are the size they are drawn, so a click beside a button does nothing.
@@ -96,11 +96,11 @@ isn't in ViceHook on purpose: a wrong slot crashes the game. Plugins can do that
 - 16 MB of memory per script, and a call that runs too long (an endless loop) turns that script off alone.
 - A value that is copied as JSON (through an export, an event or `vise.storage`) can be at most 16 MB as JSON. Past it
   is an error the script can catch with `pcall`. A table used in many places counts each time. An event has a
-  smaller limit of its own, 32 KiB, and so does `vise.storage`. Since next.
+  smaller limit of its own, 32 KiB, and so does `vise.storage`. Since 0.31.0.
 - A call to an export runs on what is left of the caller's instructions, and at most 32 calls to exports can run inside
-  each other. Since next.
+  each other. Since 0.31.0.
 - `vise.storage` holds up to 64 KiB of JSON for each script. A `set`, `remove` or `clear` that can't be saved gives `false`
-  and keeps what was there. Since next. Change a copy of the table `vise.storage.get` gives you, not the table itself:
+  and keeps what was there. Since 0.31.0. Change a copy of the table `vise.storage.get` gives you, not the table itself:
   if it gets too big that way, later saves fail too, until the script reloads.
 - `require` loads only `scripts\lib\<name>.luau`.
 - Up to 8 tick handlers, 8 unload handlers, 64 event listeners and 256 timers per script.

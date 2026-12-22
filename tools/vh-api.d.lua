@@ -60,8 +60,8 @@ function vh.native(name, ...) end
 function vh.page(title, kind) end
 function vh.back() end
 ---Shows ViceMenu's name page with a title and a text already typed; fn gets what the player saves. true, or false and the reason
----while another mod's name page is open: that mod keeps its page, so ask again later (since next; before, the second mod took the page).
----Without ViceMenu (ViceLua) it is always false, since next: there is no menu to ask with.
+---while another mod's name page is open: that mod keeps its page, so ask again later (since 0.31.0; before, the second mod took the page).
+---Without ViceMenu (ViceLua) it is always false, since 0.31.0: there is no menu to ask with.
 ---@param title string
 ---@param start string
 ---@param fn fun(text: string)
@@ -723,27 +723,27 @@ function vh.settings_row_add(tab, label, fn) end
 function vh.settings_row_remove(id) end
 ---Adds a radio station that plays the music (wav, mp3, flac, wma, m4a, aac) in one folder of the mod, the mod's own when nil. Folders inside it are not read.
 ---It plays when vh.radio.tune tunes to it. nil and why for a missing or empty folder, an id in use, a game whose radio isn't ready yet (try again later), no room for one more, or a game build whose radio ViceHook doesn't know.
----The mod's stations go away when it closes, reloads or is turned off (since next).
+---The mod's stations go away when it closes, reloads or is turned off (since 0.31.0).
 ---@param id string
 ---@param name string
 ---@param folder? string
 ---@return integer?, string?
 function vh.radio.add(id, name, folder) end
----Takes one of the mod's stations away, by its number or id: true once, false for one that isn't the mod's (since next).
+---Takes one of the mod's stations away, by its number or id: true once, false for one that isn't the mod's (since 0.31.0).
 ---@param station integer|string
 ---@return boolean?, string?
 function vh.radio.remove(station) end
----Gives one of the mod's stations a picture of the game's UI store as its icon, by the picture's name or number (since next).
+---Gives one of the mod's stations a picture of the game's UI store as its icon, by the picture's name or number (since 0.31.0).
 ---@param station integer|string
 ---@param key string|integer
 ---@return boolean?, string?
 function vh.radio.icon(station, key) end
----Tunes the player's car to a station, by its number or id. 0 gives the car its own station back. false when there is no such station, the player isn't in a car, or the car's radio can't be tuned (since next).
+---Tunes the player's car to a station, by its number or id. 0 gives the car its own station back. false when there is no such station, the player isn't in a car, or the car's radio can't be tuned (since 0.31.0).
 ---A tune that fails has already ended the one before it, so the car is back on its own station.
 ---@param station integer|string
 ---@return boolean?, string?
 function vh.radio.tune(station) end
----The number of the station the radio is on, playing or not. nil when there is none (since next).
+---The number of the station the radio is on, playing or not. nil when there is none (since 0.31.0).
 ---@return integer?, string?
 function vh.radio.now() end
 ---Anim scenes (the game's .zas state machines: states, transitions on the scene's own variables, and the peds and props it plays). Makes one by its name or hash ("scripted@activities@gym@squat"),

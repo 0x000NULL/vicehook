@@ -90,14 +90,14 @@ VH_API void blockGameKey(int vk);
 // HID reports or through GameInput still reaches the game. The player can turn every hold off with "pad FREE" in the
 // console or [input] pad_holds=0 in ViceHook.ini; the call answers the same then.
 // For a combo (LB and RS) without losing LB: hold RS while getPadState has LB down, and LB while it has RS down.
-// Since next (GetProcAddress for older ones).
+// Since 0.31.0 (GetProcAddress for older ones).
 #define VH_PADMASK_LT 0x10000
 #define VH_PADMASK_RT 0x20000
 #define VH_PADMASK_LEFT_STICK 0x40000
 #define VH_PADMASK_RIGHT_STICK 0x80000
 VH_API BOOL holdGamePad(HMODULE module, const char* owner, uint32_t mask);
 // The text a press of key VK (a virtual-key code, as a KeyboardHandler gets it) types with the Shift, Ctrl and Alt keys
-// held now, AltGr included: what ViceHook's console inserts. Since next it uses the keyboard layout of the game's
+// held now, AltGr included: what ViceHook's console inserts. Since 0.31.0 it uses the keyboard layout of the game's
 // window, before that the calling thread's. UTF-8 into OUT, cut to CAP bytes at a whole character; returns the whole
 // length, 0 for a key that types nothing (F1, the arrows, Enter, Backspace, Ctrl+C, a dead key, a pad button) and for a
 // VK above 255. Caps Lock is not read, and dead keys don't combine. Any thread. Since ViceHook 0.10.0 (GetProcAddress
@@ -738,7 +738,7 @@ VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
 // the sound files in FOLDER (WAV, MP3, FLAC, WMA, M4A, AAC; by name) one after another with audioPlay; the game itself
 // plays nothing on it. radioStationTune puts the player's car radio on a station (the game's or ours; 0 gives the car
 // its own choice back); radioStationNow: the station the player's radio plays, 0 for none. A plugin's stations go when
-// it is unloaded, and the car gets its own station back if that plugin tuned it (since next). Script thread. Since
+// it is unloaded, and the car gets its own station back if that plugin tuned it (since 0.31.0). Script thread. Since
 // 0.24.0. A station's files play only while the radio is switched on (since 0.27.0; before that they also played with it
 // off). radioStationNow is the selected station, on or off.
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder);

@@ -1,4 +1,0 @@
-- **Mod packages with file names that don't belong are now refused.** Uninstall and `-RemoveMod` name each file they leave alone.
-- `install.bat -Uninstall` now says it when the list names only files outside the mods folder. It said the list can't be read.
-- `install.bat -RemoveMod` says it when it can't read what a package installed, and changes nothing. It stopped with an error.
-- `install.bat -Uninstall` goes on with the next mods folder when an empty folder is in use. It stopped there.

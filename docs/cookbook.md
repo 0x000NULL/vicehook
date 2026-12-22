@@ -1085,7 +1085,7 @@ end)
 
 ## 64. A mission in a few lines
 
-`require("mission")` runs a list of steps and shows the one you're on. Since next.
+`require("mission")` runs a list of steps and shows the one you're on. Since 0.31.0.
 
 ```lua
 local mission = require("mission")
@@ -1106,7 +1106,7 @@ end)
 ## 65. See your mod's positions, areas and entities in the world
 
 `require("debugdraw")` draws in the world. This one marks a car, and the 5 m round the spot it was put at. F15 turns it on and off.
-Since next.
+Since 0.31.0.
 
 ```lua
 local dd = require("debugdraw")
@@ -1135,7 +1135,7 @@ end)
 ## 66. Send a ped somewhere and know when it gets there
 
 `require("nav")` watches the ped for you. This one walks 30 m, with a marker on the map until it ends. `nav.drive` does the same for a car.
-Since next.
+Since 0.31.0.
 
 ```lua
 local nav = require("nav")
@@ -1166,7 +1166,7 @@ vh.hotkey("F15", function() if trip then trip:stop() end end)
 ## 67. Show a timer, a bar and a question
 
 `require("hudkit")` has the pieces of a HUD. This one asks first, then gives you a minute to walk 200 m. The bar fills as you go.
-F16 asks. Since next.
+F16 asks. Since 0.31.0.
 
 ```lua
 local hudkit = require("hudkit")
@@ -1205,7 +1205,7 @@ end)
 ## 68. A bodyguard who fights whoever comes near
 
 `require("npc")` gives you characters that take orders. F15 brings a bodyguard who comes with you and an enemy 25 m ahead. The bodyguard
-goes for the enemy when you get within 12 m of it. Since next.
+goes for the enemy when you get within 12 m of it. Since 0.31.0.
 
 ```lua
 local npc = require("npc")

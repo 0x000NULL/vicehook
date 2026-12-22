@@ -18,13 +18,13 @@ Where it looks:
 |---|---|
 | VIctory and its forks | `%LOCALAPPDATA%\victory\mods` (made if missing) |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
-| larp | `%LOCALAPPDATA%\larp\mods`, `%LARP_MODS_DIR%`, and the `mods` folders beside each `larp.exe` and beside its `bin` folder. Since next, `%LARP_MODS_DIR%` is left out for larp-more-better and for a larp with its own launcher (`larp-launcher.exe`): they set it themselves |
+| larp | `%LOCALAPPDATA%\larp\mods`, `%LARP_MODS_DIR%`, and the `mods` folders beside each `larp.exe` and beside its `bin` folder. Since 0.31.0, `%LARP_MODS_DIR%` is left out for larp-more-better and for a larp with its own launcher (`larp-launcher.exe`): they set it themselves |
 | VODKA | `%LARP_MODS_DIR%`, `%LOCALAPPDATA%\VODKA\mods`, the extra mods folder set in VODKA's launcher, and the `mods` folder beside each `vodka.exe` |
 
 It looks for `larp.exe` and `vodka.exe` on every fixed drive and in your user folder. It goes up to 5 folders deep,
 which can take a minute. A copy with no `mods` folder next to it gets skipped and named. A backup is an example.
 
-Since next. It also finds the other runners in [Other layers](#other-layers), and the ones AmericasLauncher and
+Since 0.31.0. It also finds the other runners in [Other layers](#other-layers), and the ones AmericasLauncher and
 VILauncher put in `AppData`. If a runner it knows loads no mods, the installer tells you what to do.
 
 larp and VODKA run the first `ViceHook.dll` they find in their folders. So out of one larp's or VODKA's folders, the
@@ -106,7 +106,7 @@ each official release by its SHA-256.
   you in game. Then you run `install.bat` again.
 - A replaced file that isn't an official build gets copied to a `ViceHook-backup` folder first. That folder is next
   to the mods folder.
-- Since next. If a mods folder it installs to has an older `vicerpf_mods.dll` of ours, the installer replaces it with
+- Since 0.31.0. If a mods folder it installs to has an older `vicerpf_mods.dll` of ours, the installer replaces it with
   the one in the zip. It copies the old one to `ViceHook-backup` first. It keeps a build it doesn't know and tells you.
   It doesn't add one to a folder that has none. If an earlier run stopped halfway and left only
   `vicerpf_mods.dll.new`, it puts the zip's one in place. If the game is open, close it and run `install.bat` again.
@@ -134,7 +134,7 @@ Run `install.bat -Uninstall`. It removes the files listed in each folder's `Vice
 changed since then is kept, and so are `ViceMenu.ini`, `ViceHook.ini` and `scripts\`. A folder installed before
 0.12.0 has no list, so it removes the official builds it finds there.
 
-Since next: it also removes the listed files you turned off (`.off` or `.disabled`), even if you updated while they were off.
+Since 0.31.0: it also removes the listed files you turned off (`.off` or `.disabled`), even if you updated while they were off.
 It removes the menu you had before too, if you switched with this version or a later one. After a switch with an older
 version, delete the other menu's files by hand: `ViceMenu.asi.off`, or `Kerosene.asi` and the `Kerosene` folder.
 The list stays while a changed file is kept. Delete that file and run `install.bat -Uninstall` again to finish.
@@ -198,7 +198,7 @@ installs into the mods folders there, by the same rules as install.bat.
 It looks in `$WINEPREFIX`, `~/.wine`, Steam's Proton prefixes (also the Flatpak's), Lutris's (`~/Games` and each
 game's `prefix` in `~/.config/lutris/games`), Heroic's, Bottles' and umu's. In each prefix it takes VIctory's,
 darner's and larp's mods folders under `AppData/Local`, and the mods folder beside a `larp.exe` or `vodka.exe`.
-Since next. It also looks in the prefixes AmericasLauncher, VILauncher and larp keep in `~/.local/share`, and finds
+Since 0.31.0. It also looks in the prefixes AmericasLauncher, VILauncher and larp keep in `~/.local/share`, and finds
 the other runners in [Other layers](#other-layers). I only tested that on made-up folders, not on a real Linux setup.
 It doesn't read AmericasLauncher's `config.json`. If you had it build VODKA in a folder of your own choice, name that
 VODKA's `mods` folder with `--mods-folder`.
@@ -257,7 +257,7 @@ found. [COMPAT.md](COMPAT.md) has what was run under each layer, and when.
 | ReVIctory | `<game folder>\mods`, then `%LOCALAPPDATA%\revictory\mods`. Set `VICTORY_MODS=1` under **Launch Overrides** in its launcher, or it loads none |
 | A build from VILauncher | the `mods` folder of the layer it built, in VILauncher's `target` folder. A VIctory it built loads `%LOCALAPPDATA%\victory\mods` instead |
 
-Since next, the installer finds the last five by itself.
+Since 0.31.0, the installer finds the last five by itself.
 
 If AmericasLauncher built your VODKA, the files go in `mods`. They don't go in `release` or in `release\deps`. Make
 the `mods` folder if it isn't there. AmericasLauncher 3.5.4 and later also has VODKA load
@@ -307,7 +307,7 @@ ViceHook reads that anyway.
 
 ViceHook also reads PlayStation pads itself, straight from Windows. It does that under every layer. It's there for the
 larp builds without `SDL3.dll`, which read these pads the same way. It takes a DualSense, a DualSense Edge and a
-DualShock 4, over USB or Bluetooth. Since next that includes a DualShock 4 over Bluetooth. That part was tested with
+DualShock 4, over USB or Bluetooth. Since 0.31.0 that includes a DualShock 4 over Bluetooth. That part was tested with
 made-up reports. No real pad has tried it yet. After you plug a pad in again, or change from USB to Bluetooth, ViceHook
 finds it within a few seconds. `ViceHook.log` has an `input: PlayStation pad` line when it starts and stops reading one.
 These pads' buttons reach the menu and the game at the same time.
@@ -345,7 +345,7 @@ check=1
 `console_key` opens the native console. Without that line it's the key left of 1. `reload_key` reloads the plugins.
 Without that line it's `Insert`.
 
-Since next, the key left of 1 is right on most keyboards: `` ` `` on a US one, `²` on a French one and `^` on a German
+Since 0.31.0, the key left of 1 is right on most keyboards: `` ` `` on a US one, `²` on a French one and `^` on a German
 one. Before, a French or German keyboard had the console on `ù` or `ö`. A `console_key` line works as it did, so
 `` console_key=` `` is still `ù` on a French keyboard. Take the line out to get the key left of 1. A keyboard with a digit
 there, like a Hungarian one, or a key that switches the input method, like a Japanese one, keeps the old key. If the
@@ -388,11 +388,11 @@ which opens the account picker. It is off by default. `ViceHook.log` says how ma
 `[natives] file_bytes=0` turns off one step of how ViceHook finds the game's natives. When another program has
 written a jump over a native's first bytes, ViceHook matches that native on the game file's own bytes instead
 (added in 0.25.0). It is on by default. Turn it off only if ViceHook crashes at startup and `ViceHook.log` stops
-before "natives bound". Natives that another program patched are then not found. Since next, the tick then
+before "natives bound". Natives that another program patched are then not found. Since 0.31.0, the tick then
 also goes on the first bytes of `PLAYER_PED_ID`, where another mod can clash with it.
 
 `[debug] tick_entry=1` puts the tick, which every plugin runs on, on the first bytes of `PLAYER_PED_ID`, as older
-versions did. Since next, it comes from a call inside that function. Add this line only if plugins stop running after
+versions did. Since 0.31.0, it comes from a call inside that function. Add this line only if plugins stop running after
 an update. Another mod that checks or hooks those bytes can then clash with ViceHook. The `tick on PLAYER_PED_ID` line
 in `ViceHook.log` says which way is in use and why. With `perf_log=1`, the `script ticks` line counts the ticks from
 each place.
@@ -406,9 +406,9 @@ each place.
 reading the home screen". With this line those give nothing back. Plugins' own phone apps (`phoneAppAdd`) still work.
 
 `[saves] backup=0` turns off the copy ViceHook makes of your saves at startup. `folder=` in the same part names the
-runner's data folder, for a runner ViceHook doesn't know. See [Copies of your saves](#copies-of-your-saves). (Since next.)
+runner's data folder, for a runner ViceHook doesn't know. See [Copies of your saves](#copies-of-your-saves). (Since 0.31.0.)
 
-`[input] pad_holds=0` gives the game your whole pad, whatever plugins ask. Since next, a plugin can keep some buttons or
+`[input] pad_holds=0` gives the game your whole pad, whatever plugins ask. Since 0.31.0, a plugin can keep some buttons or
 sticks from the game while it uses them itself (`holdGamePad`). `ViceHook.log` says which plugin keeps what, and so
 does `pad HOLDS` in the console. START always reaches the game.
 
@@ -450,7 +450,7 @@ These lines in `ViceHook.ini` are for ViceHook's own tests. Do not use them for 
 
 ## Copies of your saves
 
-Since next. ViceHook copies your saves once each time it starts, and keeps the last 10 copies. It only reads the
+Since 0.31.0. ViceHook copies your saves once each time it starts, and keeps the last 10 copies. It only reads the
 runner's save folder. It never changes anything in there.
 
 - **What:** every save of the runner you started, the autosave too. ViceHook knows the folders of larp, GIMZZY's

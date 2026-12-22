@@ -134,7 +134,7 @@ The About page shows:
 - which engine patterns resolved
 - where `ViceHook.log` is
 
-Since next, "Copy the troubleshooting link" copies the address of [Troubleshooting](TROUBLESHOOTING.md), the page of
+Since 0.31.0, "Copy the troubleshooting link" copies the address of [Troubleshooting](TROUBLESHOOTING.md), the page of
 common problems and fixes.
 
 "Copy for bug report" copies those lines to the clipboard as plain text. Paste them into an issue, and attach
@@ -433,7 +433,7 @@ Something else can change the file while the game is running, like a mod manager
 again within a second. Whatever changed takes effect as if you'd set it in the menu. If ViceMenu can't read a value,
 that setting keeps its default and ViceMenu says how many it skipped. Delete the file to start over.
 
-Since next. If another program has the file open when the game starts, ViceMenu starts with its defaults, saves nothing and
+Since 0.31.0. If another program has the file open when the game starts, ViceMenu starts with its defaults, saves nothing and
 keeps trying. It uses your settings once it can read them. `ViceHook.log` says so both times.
 
 ```ini

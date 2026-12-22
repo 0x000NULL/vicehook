@@ -38,7 +38,7 @@ Other commands:
   Since 0.6.0 it also works while the game isn't in front. It's there because a capture of the game window doesn't
   show the overlay.
 - `pad A [ms]` holds pad buttons down for a moment (150 ms unless given) on pad slot 0, a pad plugged in or not:
-  `A`, `B`, `X`, `Y`, `START`, `BACK`, `LB`, `RB`, `UP`, `DOWN`, `LEFT`, `RIGHT`, several at once. Since next also the
+  `A`, `B`, `X`, `Y`, `START`, `BACK`, `LB`, `RB`, `UP`, `DOWN`, `LEFT`, `RIGHT`, several at once. Since 0.31.0 also the
   stick clicks, `LS` and `RS`. The game and
   plugins see them. It's for test scripts sending lines through the control pipe, where no keys file reaches.
   After the first press, or after `pad CONNECT`, slot 0 stays a connected pad with nothing pressed. larp polls an
@@ -47,7 +47,7 @@ Other commands:
   `pad LX=-1 RT 3000` steers fully left with the throttle down for 3 seconds. Since 0.26.0.
 - `pad HOLDS` lists the pad buttons and sticks that plugins keep from the game, and which plugin keeps them. If your pad
   does nothing in the game, look here first. `pad FREE` gives the game the whole pad, whatever plugins ask, until you
-  restart the game or send `pad KEEP`. For good, put `pad_holds=0` under `[input]` in `ViceHook.ini`. Since next.
+  restart the game or send `pad KEEP`. For good, put `pad_holds=0` under `[input]` in `ViceHook.ini`. Since 0.31.0.
 - `key F4 [ms]` holds keys down for a moment (150 ms unless given) for plugins such as ViceMenu, the game in front or
   not: `F1` to `F24`, `ENTER`, `ESC`, `BACK`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `TAB`, `SPACE`, `DELETE`, a letter or a
   digit, several at once. The game itself doesn't get them. It's for test scripts, like `pad`.
@@ -208,7 +208,7 @@ into the console, the console open or closed, so `reload`, native calls and `flo
 ran outside any script, and native calls through the pipe were refused. Only programs of your own Windows user on this PC can
 connect; the pipe refuses other users and other computers.
 
-Since next: two games on one PC each need their own pipe name. Add a `name` line to one game's ViceHook.ini:
+Since 0.31.0: two games on one PC each need their own pipe name. Add a `name` line to one game's ViceHook.ini:
 
 ```ini
 [pipe]
@@ -242,11 +242,11 @@ python tools/live.py run <mods folder> pipe --asi build\Release\ViceHookTest.asi
 It copies the plugin in, writes the part's word to the word file, sends `reload`, and reads the part's `selftest`
 lines from `ViceHook.log` until it says done. It answers what the part asks for on the way: overlay and frame
 pictures through the pipe, window pictures with PrintWindow, key presses and pipe lines. Then it puts `hold` back.
-Since next: it asks the game for its mods folder first. It stops with `SETUP` and the reason, before it writes anything, when
+Since 0.31.0: it asks the game for its mods folder first. It stops with `SETUP` and the reason, before it writes anything, when
 that is not the folder you gave. It also stops when it can't tell: no game answers, the ViceHook is older than 0.16.0 and
 doesn't say its folder, or the folder can't be seen from here. `--any-folder` goes on without the check in those last two
 cases. A folder known to be another one always stops.
-Since next: a part that could not test something logs `selftest SETUP: WHAT (WHY)`. With such a line and no FAIL the part ends as
+Since 0.31.0: a part that could not test something logs `selftest SETUP: WHAT (WHY)`. With such a line and no FAIL the part ends as
 `SETUP`, not `PASS`, and the exit code is 1.
 A part whose feature is something drawn asks for `selftest: fixedpic NAME [window|frame|overlay] [SECONDS]`
 before and after its change. The first one puts a scripted camera 3 m behind the player and 8 m up, looking at
