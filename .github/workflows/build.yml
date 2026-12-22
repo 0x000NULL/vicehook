@@ -9,6 +9,8 @@ permissions:
 concurrency:
   group: build-${{ (github.ref == 'refs/heads/main' || github.ref_type == 'tag') && github.run_id || github.ref }}
   cancel-in-progress: true
+# In a pwsh step with several commands only the last one's exit code counts. $PSNativeCommandUseErrorActionPreference = $true
+# on its first line makes each of them stop the step.
 jobs:
   # installer/install.sh against made-up Wine and Proton prefixes (Steam, Lutris, Heroic, Bottles, umu) and a WinMac
   # folder, on Linux and on macOS (no sha256sum there)
@@ -118,12 +120,14 @@ jobs:
       # The site's API reference: every export and every vh function has a page with a description.
       - name: apidocs
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/apidocs.py selftest
           python tools/apidocs.py check
       # The docs against the code: each Lua function, event, ini key and console command has a doc entry. With the release
       # tags in the checkout it also checks the "Newer than" versions in docs/lua-api.md.
       - name: doccheck
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/doccheck.py selftest
           python tools/doccheck.py
       - name: overlaytest
@@ -257,6 +261,7 @@ jobs:
       - name: Rust crate and template
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/rustsys.py
           git diff --exit-code -- sdk/rust/vicehook/src
           cargo test --manifest-path sdk/rust/vicehook/Cargo.toml
@@ -278,6 +283,7 @@ jobs:
       - name: VS Code extension
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/vscodenatives.py check
           node vscode/test/test.js
           python tools/vsix.py build/vicehook-dev.vsix 0.0.0
@@ -290,6 +296,7 @@ jobs:
       - name: TypeScript types and example
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/jsnatives.py
           npx -y -p typescript@5.9.3 tsc -p examples/js
           git diff --exit-code -- js/types/vh.d.ts examples/js/spawn-car.js
@@ -316,6 +323,7 @@ jobs:
       - name: phone app example builds
         working-directory: examples/phone-app
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
           cmake --build build --config Release
       # The porting guides' worked ports (docs/porting): the VISE and ScriptHook VI plugins as written and their
@@ -323,6 +331,7 @@ jobs:
       - name: porting examples build
         working-directory: examples/ports
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
           cmake --build build --config Release
       - name: porting example tests
@@ -336,15 +345,22 @@ jobs:
         run: python tools/bundle.py selftest
       - name: abi check
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/abi.py selftest
           python tools/gen_natives.py selftest
           python tools/nativenames.py selftest
           python tools/nativenames.py check
           python tools/abi.py check build\Release\ViceHook.dll
-          python tools/sync.py selftest
-          python tools/sync.py check
-          python tools/changes.py selftest
-          python tools/changes.py check
+      # Copies and generated files are current, and the changelog entries in changes/ are well formed. A step each: a step with
+      # several commands only fails on its last one.
+      - name: sync selftest
+        run: python tools/sync.py selftest
+      - name: sync check
+        run: python tools/sync.py check
+      - name: changes selftest
+        run: python tools/changes.py selftest
+      - name: changes check
+        run: python tools/changes.py check
       - name: wait for live selftest and installtest
         wait: [live, installtest]
   # The test-mod action (.github/actions/test-mod) on Linux, as a mod's own repository would use it: on a new Lua mod
