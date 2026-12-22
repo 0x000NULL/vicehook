@@ -1429,6 +1429,17 @@ foreach ($c in @(
         (@(Get-ChildItem $r -Recurse | ForEach-Object FullName) -join '|') -eq $before)
 }
 
+# larp's own mods folder is used: the note says that one, not "no mods folder"
+foreach ($c in @(
+    @{ what = 'a larp'; tree = 'Games\X\larp.exe', "$la\larp\" },
+    @{ what = 'GIMZZY'; tree = "$la\gimzzylarp\bin\larp.exe", "$la\larp\mods\" }
+)) {
+    $r = New-Runner $c.tree
+    Invoke-Install $r
+    Assert-Run "runners: $($c.what) with no mods folder beside it, and larp's own in AppData" 0 '^\W*Found larp at .*\. It has no `mods` folder beside it, so larp uses its own, .*\\LocalAppData\\larp\\mods\. .*make a `mods` folder beside it.*xinput1_4\.dll' (
+        ((Get-Targets $r) -join '|') -eq "$la\larp\mods" -and (Get-Hash "$r\$la\larp\mods\ViceHook.dll") -eq $mine -and -not ($out -match 'with no mods folder'))
+}
+
 $r = New-Runner 'Games\Keyed\larp.exe', 'Games\Keyed\mods\.keystone\'
 Invoke-Install $r
 Assert-Run 'runners: a mods folder beside larp.exe that is Keystone''s is left alone' 1 '^Found Keystone at ' (-not (Test-Path "$r\Games\Keyed\mods\ViceHook.dll"))
@@ -1514,6 +1525,11 @@ $r = New-Runner 'My VODKA\vodka.exe'
 Set-Text "$r\$config" (@{ VodkaInstallDir = "$r\My VODKA" } | ConvertTo-Json)
 Invoke-Install $r '-DryRun'
 Assert-Run 'runners: VODKA in VodkaInstallDir' 0 '^VODKA: .*\\My VODKA\\mods$'
+
+$r = New-Runner 'Games\VODKA\vodka.exe'  # the search meets this one before the config that names it
+Set-Text "$r\Games\x\AmericasLauncher\config.json" (@{ VodkaInstallDir = "$r\Games\VODKA" } | ConvertTo-Json)
+Invoke-Install $r '-DryRun'
+Assert-Run 'runners: VODKA met by the search before the AmericasLauncher that names it' 0 '^VODKA: .*\\Games\\VODKA\\mods$' (-not ($out -match 'no mods folder beside it'))
 
 # TRAP: a folder in the tree with a runner for each of the three settings, named in a way that must not be followed
 foreach ($bad in '{ not json', '', '[]', 'null', '"text"', '{"CustomRunnersDir":5,"VodkaInstallDir":["C:\\x"]}', '{"CustomRunnersDir":{"a":1},"VodkaInstallDir":true}',

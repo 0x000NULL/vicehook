@@ -132,6 +132,9 @@ tree "$la/CNF-Larp/bin/larp.exe"
 tells 'the original CNF-Larp' "If your build loads no mods (GIMZZY, the original CNF-Larp), also put ViceHook's"
 tree "$la/gimzzylarp/bin/larp.exe"
 tells 'GIMZZY' "If your build loads no mods (GIMZZY, the original CNF-Larp), also put ViceHook's"
+tree "$la/gimzzylarp/bin/larp.exe" "$la/larp/mods/"
+loads "GIMZZY with larp's own mods folder" "$la/larp/mods"
+check "the same: says larp uses its own mods folder" 'echo "$out" | grep -qF "so larp uses its own, $H/$la/larp/mods. If your build loads no mods" && ! echo "$out" | grep -q "with no mods folder"'
 tree "$al/Vesper/vesper/vesper.exe"
 tells 'Vesper' 'It has no mod loader'
 tree "$la/Kelvaroq/"

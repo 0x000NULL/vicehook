@@ -1062,6 +1062,7 @@ function Add-Runner([string]$dir, [string]$name, [string]$kind = '', [string]$la
     $beside = @($beside | Where-Object { -not (Test-Keystone $_) })
     $there = @($beside | Where-Object { Test-Dir $_ })
     if ($kind -eq 'loads' -and -not $there -and $beside) { $there = @($beside[0]) }
+    $usesHome = $false  # larp gets its own mods folder in AppData
     if ($layer -eq 'VODKA') { Add-Order $layer ($there + $extra + $lmd); $script:vodkas++ }
     elseif (-not $isLarp) { Add-Order $layer $there }
     # The original CNF-Larp doesn't load larp's own mods folder either, so that one is not made for it
@@ -1071,10 +1072,12 @@ function Add-Runner([string]$dir, [string]$name, [string]$kind = '', [string]$la
         $shared = if (-not $dir.StartsWith("$LocalAppData\larp-more-better\", 'OrdinalIgnoreCase') -and
             -not ($parent -and [IO.File]::Exists((Join-Path $parent 'larp-launcher.exe')))) { $lmd }
         Add-Order $layer ($there + $larpHome + $shared)
+        $usesHome = [bool]$larpHome
     }
     if (-not $beside) { }  # only Keystone's, which has its own note
     elseif (-not $there) {
         if ($layer -eq 'VODKA') { $script:skipped += "$layer at $exe (no mods folder beside it)" }
+        elseif ($usesHome) { Add-Note "Found larp at $exe. It has no ``mods`` folder beside it, so larp uses its own, $larpHome. If your build loads no mods (GIMZZY, the original CNF-Larp), make a ``mods`` folder beside it, run this again, and put ViceHook's ``xinput1_4.dll`` beside ``larp.exe``. That is not tested on the original CNF-Larp." }
         elseif ($isLarp) { Add-Note "Found larp at $exe, with no mods folder. Make a ``mods`` folder beside it and run this again. If your build loads no mods (GIMZZY, the original CNF-Larp), also put ViceHook's ``xinput1_4.dll`` beside ``larp.exe``. That is not tested on the original CNF-Larp." }
         elseif ($layer -eq 'Kovak') {
             if (-not (Test-Dir "$AppData\app.kovak\mods")) { Add-Note "Found Kovak at $exe, with no mods folder. Its mods folder is ``%APPDATA%\app.kovak\mods``: if yours loads mods, make it and run this again." }
@@ -1186,11 +1189,12 @@ Write-Host "Looking for the runners' programs in $($SearchRoot -join ', ') (up t
 $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
 $queue = New-Object 'System.Collections.Generic.Queue[object]'
 foreach ($r in $SearchRoot) { if (Test-Dir $r) { $queue.Enqueue(@([IO.Path]::GetFullPath($r), 0)) } }
+$dirs = New-Object 'System.Collections.Generic.List[string]'
 while ($queue.Count) {
     $dir, $d = $queue.Dequeue()
     if (-not $seen.Add($dir)) { continue }
     if ((Split-Path $dir -Leaf) -eq 'AmericasLauncher') { Add-AmericasLauncher $dir }  # beside a portable AmericasLauncher
-    Add-RunnersIn $dir
+    $dirs.Add($dir)
     if ((Split-Path $dir -Leaf) -eq 'mods') { [void](Test-Keystone $dir) }
     if ($d -ge $Depth) { continue }
     try {
@@ -1203,6 +1207,8 @@ while ($queue.Count) {
         }
     } catch { }  # a folder this user can't read
 }
+# After every launcher was read: a VODKA that one names is known to load mods, so it is not skipped
+foreach ($dir in $dirs) { Add-RunnersIn $dir }
 # ReVIctory: mods in the game folder first, then its own
 if ((Test-Dir $LocalAppData) -and (Test-Dir "$LocalAppData\revictory")) {
     Add-Order 'ReVIctory' ($gameMods + "$LocalAppData\revictory\mods")
