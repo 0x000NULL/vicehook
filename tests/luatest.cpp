@@ -736,6 +736,22 @@ vh.on_frame(function() n = n + 1 if n == 1 then try() elseif n == 2 then again()
         const std::string after = read();
         check("store: the next call reads it again and keeps what it had", kg.noted("again 41") &&
               after.find("\"old\":41") != std::string::npos && after.find("\"new\":2") != std::string::npos, after);
+        // read in main.lua: the mod is turned off, and loaded again when the file can be read within 5 seconds
+        for (const bool late : {false, true}) {
+            put(L"storelock\\held\\main.lua", "local old = vh.store.get('old')\nvh.on_frame(function() vh.notify('alive ' .. old) end)\n");
+            FakeGame rg;
+            lh::Host rh(rg);
+            held = CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            rh.loadAll(lkDir);
+            const bool off = !rh.mods()[0]->on;
+            for (int i = 0; i < (late ? 14 : 4); i++) rg.now += 600, rh.frame();
+            const bool still = !rh.mods()[0]->on;
+            CloseHandle(held);
+            for (int i = 0; i < 4; i++) rg.now += 600, rh.frame();
+            const auto lines = std::count_if(rg.logs.begin(), rg.logs.end(), [](const std::string& s) { return s.find("turned off") != std::string::npos; });
+            check(late ? "store: a mod whose store.json stays in use for longer stays off" : "store: a mod turned off by a store.json in use runs once it can be read",
+                  off && still && lines == 1 && rh.mods()[0]->on == !late && rg.noted("alive 41") == !late, rh.mods()[0]->error);
+        }
     }
 
     // ---- require (the mod's folder, then scripts\lib) and vh.exports / vh.import between mods
@@ -4080,12 +4096,15 @@ vh.bone_transform(ped, 5, V, 0, 0, 1, 1, 1)
 vh.map_sprite("dict", "new" .. V)
 vh.map_sprite_swap(91, "dict", "tex" .. V)
 vh.ui_picture_swap(92, "dict", "pic" .. V)
+vh.text_label(31, "text " .. V .. " again")
+vh.weapon_stat_set(81, "recoil", V + 10)
 )";
         CreateDirectoryW((g_root + L"\\named").c_str(), nullptr);
         put(L"named\\w\\main.lua", ("V = 1\n" + sets).c_str());
         lh::Host nh(ng);
         nh.loadAll(g_root + L"\\named");
         const std::string first = ng.all();
+        check("named things: a name set twice has the second value", ng.set["label31"] == "text 1 again" && ng.set["stat81recoil"] == "11", first);
         check("named things: the first version sets them all", nh.mods()[0]->on && ng.set.size() == 14 && ng.shop == std::vector<uint32_t>{51, 8},
               nh.mods()[0]->error + " " + first);
         put(L"named\\w\\main.lua", ("V = 2\n" + sets + "error('late mistake')\n").c_str());
@@ -4097,13 +4116,107 @@ vh.ui_picture_swap(92, "dict", "pic" .. V)
         const bool good = nh.reloadMod(0);
         std::string want = first;
         const std::pair<const char*, const char*> now[] = {{"text 1", "text 2"}, {"time41=1", "time41=2"}, {"=501", "=502"}, {"/601", "/602"},
-            {"=701", "=702"}, {"=101", "=102"}, {"recoil=1", "recoil=2"}, {"camera=2", "camera=0"}, {"rot5=100", "rot5=200"},
+            {"=701", "=702"}, {"=101", "=102"}, {"recoil=11", "recoil=12"}, {"camera=2", "camera=0"}, {"rot5=100", "rot5=200"},
             {"move5=100111", "move5=200111"}, {"new1", "new2"}, {"tex1", "tex2"}, {"pic1", "pic2"}};
         for (const auto& [a, b] : now)
             if (const size_t at = want.find(a); at != std::string::npos) want.replace(at, strlen(a), b);
         check("named things: after a good edit the game has what the new version set", good && want != first && ng.all() == want, ng.all());
         nh.close();
         check("named things: and all of it goes when the mod closes", ng.set.empty() && ng.shop == std::vector<uint32_t>{50, 1}, ng.all());
+    }
+    // the game takes 40 item changes a run (src/iteminfo.cpp): an edit that adds the same items again uses none
+    {
+        struct ItemGame : FakeGame {
+            std::map<uint32_t, uint32_t> items;
+            int changes = 0;
+            int itemInfoAdd(uint32_t k, uint32_t c) override {
+                if (changes >= 40 || items.count(k)) return 0;
+                return items[k] = c, changes++, 1;
+            }
+            int itemInfoRemove(uint32_t k) override {
+                if (!items.count(k) || (changes >= 40 && items.size() > 1)) return 0;
+                items.erase(k);
+                if (!items.empty()) changes++;
+                return 1;
+            }
+            int itemInfoHas(uint32_t k) override { return items.count(k) ? 1 : 0; }
+        } ig;
+        const std::wstring dir = g_root + L"\\keptitems";
+        CreateDirectoryW(dir.c_str(), nullptr);
+        const std::string add = "for i = 1, 5 do vh.item_info_add(100 + i, 5) end\n";
+        const auto edit = [](const std::string& text) { put(L"keptitems\\m\\main.lua", text.c_str()); };
+        edit(add);
+        lh::Host ih(ig);
+        ih.loadAll(dir);
+        const auto all = ig.items;
+        bool good = all.size() == 5 && ig.changes == 5, bad = true;
+        for (int i = 0; i < 30; i++) edit(add), good = good && ih.reloadMod(0) && ig.items == all, edit(add + "error('x')\n"), bad = bad && !ih.reloadMod(0) && ig.items == all;
+        check("item keys: 30 good and 30 failing saves of the same five use no item change", good && bad && ig.changes == 5 &&
+              ih.mods()[0]->itemInfos.size() == 5 && !ig.logged("could not be set again"), std::to_string(ig.changes));
+        edit("error('early')\n");
+        ih.reloadMod(0);
+        check("item keys: an edit that fails before it adds them leaves them in", ig.items == all && ig.changes == 5 && ih.mods()[0]->itemInfos.size() == 5);
+        edit("vh.item_info_add(103, 5)\nvh.item_info_remove(103)\nvh.item_info_add(101, 6)\nerror('x')\n");
+        ih.reloadMod(0);
+        check("item keys: an edit that removed one and changed another before it failed: both are back", ig.items == all &&
+              ih.mods()[0]->itemInfos.size() == 5, std::to_string(ig.items.size()));
+        edit("vh.item_info_add(101, 5)\nvh.item_info_add(102, 6)\nvh.notify('has ' .. tostring(vh.item_info_has(101)) .. ' ' .. tostring(vh.item_info_has(104)))\n");
+        const bool fewer = ih.reloadMod(0);
+        check("item keys: one it adds from another item is changed, and one it no longer adds goes", fewer && ig.noted("has true false") &&
+              ig.items == std::map<uint32_t, uint32_t>{{101, 5}, {102, 6}}, std::to_string(ig.items.size()));
+        ig.changes = 39;
+        edit("vh.item_info_add(101, 7)\nerror('x')\n");
+        ih.reloadMod(0);
+        check("item keys: when the 40 changes are used the log says to restart the game", ig.items == std::map<uint32_t, uint32_t>{{102, 6}} &&
+              ih.mods()[0]->itemInfos.size() == 1 && ig.logged("could not be set again") && ig.logged("restart the game"));
+        ih.close();
+        check("item keys: closing takes out what the game still lets go", ih.mods().empty());
+    }
+    // two mods set the same names: the last to set one has it, and an edit or stop of the other leaves it alone
+    {
+        struct TwoGame : FakeGame {
+            std::map<std::string, std::string> set;
+            bool labelSet(uint32_t k, const std::string& t) override { return set["label" + std::to_string(k)] = t, true; }
+            void labelClear(uint32_t k) override { set.erase("label" + std::to_string(k)); }
+            int weaponStatSet(uint32_t, const char* n, double v) override { return set[n] = std::to_string(static_cast<int>(v)), 1; }
+            int weaponStatClear(uint32_t, const char* n) override { return set.erase(n), 1; }
+            int cameraViewModeSet(int m) override { return m == -1 ? set.erase("camera") : (set["camera"] = std::to_string(m), 0), 1; }
+            int boneSet(Entity, int, float x, float, float) override { return set["rot"] = std::to_string(static_cast<int>(x)), 1; }
+            void boneClear(Entity, int) override { set.erase("rot"); }
+            int boneTransformSet(Entity, int, const float o[3], const float*) override { return set["move"] = std::to_string(static_cast<int>(o[0])), 1; }
+            void boneTransformClear(Entity, int) override { set.erase("move"); }
+        } tg;
+        tg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        tg.results[0xD1F0E9882BD42914ull] = {1};  // DOES_ENTITY_EXIST
+        const std::wstring dir = g_root + L"\\twomods";
+        CreateDirectoryW(dir.c_str(), nullptr);
+        const std::string names = R"(
+local ped = vh.native("PLAYER::PLAYER_PED_ID")
+vh.text_label(31, "from " .. V)
+vh.weapon_stat_set(81, "recoil", V)
+vh.camera_view_mode_set(V == 1 and 2 or 0)
+vh.bone_rotation(ped, 5, V, 0, 0)
+)";
+        put(L"twomods\\a\\main.lua", ("V = 1\n" + names + "vh.text_label(32, 'only a')\nvh.bone_transform(ped, 5, 7, 0, 0, 1, 1, 1)\n").c_str());
+        put(L"twomods\\b\\main.lua", ("V = 2\n" + names).c_str());
+        lh::Host th(tg);
+        th.loadAll(dir);
+        const auto want = tg.set; const auto all = [&] { std::string t; for (const auto& e : tg.set) t += e.first + "=" + e.second + " "; return t; };
+        check("two mods: the last to load has the names both set", want.size() == 6 && want.at("label31") == "from 2" && want.at("move") == "7");
+        put(L"twomods\\a\\main.lua", "error('early')\n");
+        th.reloadMod(0);
+        check("two mods: a failed edit of the first leaves the second's values", tg.set == want, all());
+        put(L"twomods\\a\\main.lua", ("V = 3\n" + names + "error('late')\n").c_str());
+        th.reloadMod(0);
+        check("two mods: also when it set them before it failed", tg.set == want, all());
+        put(L"twomods\\a\\main.lua", "vh.on_frame(function() vh.text_label(31, 'a again') end)\n");
+        th.reloadMod(0);
+        check("two mods: an edit that sets fewer names takes out only its own", tg.set.size() == 4 && tg.set["label31"] == "from 2" && !tg.set.count("label32"), all());
+        tg.now += 16, th.frame();
+        put(L"twomods\\b\\main.lua", "-- nothing\n");
+        th.reloadMod(1);
+        check("two mods: a name set again on a frame is the setter's, and stays when the other stops setting it",
+              tg.set == std::map<std::string, std::string>{{"label31", "a again"}}, all());
     }
 
     // Tidy up the temp folder.

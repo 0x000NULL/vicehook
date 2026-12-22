@@ -427,6 +427,8 @@ struct Mod : NamedThings {  // the named things are given back when the mod clos
     struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too
     std::vector<Choice> choices;
     int nextChoice = 1;
+    bool loading = false;                   // main.lua is running: other mods' lists stay as they are until it has loaded
+    std::vector<std::pair<uint32_t, uint32_t>> keptItems;  // the old version's items, left in the game over a reload: adding one again costs no change
     bool trial = false;
     double frameMs = 0;                     // its Lua time in the frame being counted
     double avgMs = 0, maxMs = 0;            // per frame: an average over about a second, the most in the last 2 s
@@ -457,6 +459,8 @@ struct Mod : NamedThings {  // the named things are given back when the mod clos
     std::vector<EventSub> eventSubs;
     int store = -2;                         // vh.store: its table in the registry, read from store.json on first use
     bool storeBlocked = false;              // store.json is there but could not be read at the last try: log it once
+    bool storeRetried = false;              // this load is the one made because store.json could be read again
+    int storeWait = 0;                      // turned off at load by a store.json in use: how many more looks at it
     int modules = -2;                       // require: what each module returned, by name (a table in the registry)
     std::vector<std::pair<std::string, int>> exports;  // vh.exports.<name> = function
     size_t mem = 0;
@@ -490,7 +494,10 @@ public:
     void frame();                         // events and keys since the last frame, timers, then every vh.on_frame
     // Reloads one mod from its files. While its last version runs, an edit that fails to load is dropped and that
     // version keeps running (false). Called by frame() when a mod's .lua files change (checked twice a second).
-    bool reloadMod(size_t index);
+    bool reloadMod(size_t index, bool storeBack = false);  // STOREBACK: a mod store.json had turned off, not an edit
+    // NAMES (labels, stats, views...) are M's now, the last mod to set them: they leave every other mod's lists, so what
+    // that mod gives back or sets again later is not M's.
+    void nowMine(const Mod& m, const NamedThings& names);
     std::map<std::string, std::map<std::string, std::string>>& kept() { return kept_; }  // vh.keep, per mod, as JSON
     bool bound(int vk) const;             // a mod has a hotkey on VK
     bool hotkey(int vk);                  // runs them; false when none
@@ -538,7 +545,7 @@ private:
     void resume(Mod& m, lua_State* co, int ref);
     void dropGameThings(Mod& m);  // its map markers, phone tiles and sounds
     void dropNamed(Mod& m);       // only the NamedThings
-    int putBack(Mod& m, const NamedThings& had, const std::vector<Mod::Swap>& swaps);  // how many the game refused
+    void putBack(Mod& m, const NamedThings& had, const std::vector<Mod::Swap>& swaps);  // logs how many the game refused
     bool load(Mod& m);
 
     Game& game_;
