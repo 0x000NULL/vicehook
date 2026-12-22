@@ -276,8 +276,8 @@ return function(vh)
         if it.step ~= nil and not (step and step > 0 and step < math.huge) then
           error("vh.settings " .. it.key .. ": the step is a number over 0", 2)
         end
-        if step and (it.max - it.min) / step > 10000 then  -- each step is a choice on the page
-          error("vh.settings " .. it.key .. ": the step is too small, at most 10000 steps from min to max", 2)
+        if step and (it.max - it.min) / step == math.huge then
+          error("vh.settings " .. it.key .. ": the step is too small", 2)
         end
       elseif t ~= "boolean" and t ~= "string" then
         error("vh.settings " .. it.key .. ": the default is a boolean, a number, a string or one of options", 2)
@@ -314,6 +314,7 @@ return function(vh)
           page:toggle(it.label, v, function(on) set(key, on) end)
         elseif type(it.default) == "number" then
           local step = tonumber(it.step) or (it.max - it.min) / 10
+          step = step * math.ceil((it.max - it.min) / step / 10000)  -- each step is a choice on the page: 10000 at most
           local steps, at = {}, 1
           for k = 0, math.floor((it.max - it.min) / step + 1e-6) do
             local n = math.min(it.min + k * step, it.max)

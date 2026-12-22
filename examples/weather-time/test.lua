@@ -55,19 +55,19 @@ fake.select(P, "Back to normal")
 check("Back to normal: the game picks the weather again, in about a minute",
   #fake.called("MISC::CLEAR_WEATHER_TYPE_PERSIST") == 1 and fake.last_note():find("in about a minute", 1, true) ~= nil)
 fake.restart()
-fake.frame()
+fake.frame(2)
 check("the next load leaves the weather alone and keeps the clock", #fake.called("MISC::SET_WEATHER_TYPE") == 0 and
   last("CLOCK::PAUSE_CLOCK")[1] == true)
 fake.select(P, "Weather")
 fake.restart()
-fake.frame()
+fake.frame(2)
 check("a new pick is kept again", #fake.called("MISC::SET_WEATHER_TYPE") == 1)
 
 fake.select(P, "Forget my picks")
 fake.restart()
 fake.select(P, "Hour")
 fake.restart()
-fake.frame()
+fake.frame(2)
 check("only an hour picked: the next load leaves the weather alone", #fake.called("MISC::SET_WEATHER_TYPE") == 0 and
   fake.item(P, "Hour").value == 14)
 

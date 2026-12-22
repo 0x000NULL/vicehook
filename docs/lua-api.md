@@ -34,7 +34,8 @@ The limits:
   1024), from the next load.
 - A value that is copied as JSON can be at most as long as that memory limit. This covers what goes into and comes out
   of an export, `vh.json.encode`, `vh.emit`, `vh.store` and `vh.keep`. Past it is an error your mod can catch with
-  `pcall`. A table is written out each time it is met, so one table used in many places counts each time. Since next.
+  `pcall`. A table is written out each time it is met, so one table used in many places counts each time. Events and saved data
+  have smaller limits of their own: 32 KiB for `vh.emit` and 4 MB for `vh.store`. Since next.
 - Since 0.12.0 ViceMenu times each mod. One that takes more than 5 ms a frame, on average, is named once in
   ViceHook.log and in a notification. ViceMenu > Lua mods > Time per frame shows each mod's time.
   `vh.perf() -> avg, most` gives a mod its own (`vh.perf("reset")` starts both again, since 0.16.0): the average in ms per frame over about a second, and the most in one
@@ -425,7 +426,7 @@ if cfg.hud then ... end
 | Default | Item on the page |
 |---|---|
 | a boolean | ON/OFF |
-| a number, with `min`, `max` and `step` (over 0, at most 10000 steps; a tenth of the range when left out) | a choice of every step |
+| a number, with `min`, `max` and `step` (over 0; a tenth of the range when left out). Over 10000 steps, the page shows every second one, every third one and so on | a choice of every step |
 | any value, with `options` | a choice of the options |
 | a string | an item that opens the name page to type it |
 

@@ -4983,6 +4983,7 @@ vh.settings({
   {key = "tenth", label = "Tenth", default = 0.1, min = 0, max = 0.3, step = 0.1},
   {key = "plain", label = "Plain", default = 5, min = 0, max = 10},
   {key = "text", label = "Text", default = 2, min = 0, max = 5, step = "2"},
+  {key = "many", label = "Many", default = 49, min = 0, max = 50000, step = 1},
 }, function(k, v) vh.notify(k .. " in range " .. tostring(v <= (k == "tenth" and 0.3 or 10))) end)
 for _, step in ipairs({0, -1, "x", "0"}) do
   local ok, why = pcall(vh.settings, {{key = "x", label = "X", default = 1, min = 0, max = 2, step = step}})
@@ -4999,6 +5000,7 @@ odd("endless", 0, math.huge, 1)
 odd("whole", math.mininteger, math.maxinteger, 1)
 odd("small", 0, 2, 1e-4)
 odd("fine", 0, 10000, 1)
+odd("none", 0, 1e300, 1e-300)
 )");
     {
         FakeGame sg;
@@ -5007,7 +5009,7 @@ odd("fine", 0, 10000, 1)
         lh::Mod* cm = sh.find("cfg");
         auto shown = [&](int item) {
             std::string s;
-            if (!cm || cm->pages.empty() || cm->pages[0].items.size() != 4) return s;
+            if (!cm || cm->pages.empty() || cm->pages[0].items.size() != 5) return s;
             for (auto& o : cm->pages[0].items[item].options) s += o + " ";
             return s + "at " + std::to_string(*cm->pages[0].items[item].value);
         };
@@ -5021,10 +5023,12 @@ odd("fine", 0, 10000, 1)
         check("settings: a step of 0 or less, or not a number, is an error",
               sg.noted("step 0 false") && sg.noted("step -1 false") && sg.noted("step x false") && sg.noted("the step is a number over 0"),
               cm->error);
-        check("settings: an endless step, or more than 10000 steps, is an error",
+        check("settings: an endless step is an error",
               sg.noted("odd huge false") && sg.noted("odd nan false") && sg.noted("odd endless false") && sg.noted("odd whole false") &&
-                  sg.noted("odd tiny true") && sg.noted("odd small false") && sg.noted("odd fine true"),
+                  sg.noted("odd tiny true") && sg.noted("odd none false") && sg.noted("odd small true") && sg.noted("odd fine true"),
               cm->error);
+        check("settings: over 10000 steps the page shows every fifth one", shown(4).rfind("0 5 10 15 ", 0) == 0 &&
+              shown(4).find(" 49995 50000 at 10") != std::string::npos, shown(4).substr(0, 40));
         check("settings: a step can be a string that is a number over 0", shown(3) == "0 2 4 at 1" && sg.noted("step 0 false"), shown(3));
     }
 
