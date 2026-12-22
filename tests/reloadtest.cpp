@@ -66,6 +66,31 @@ int wmain(int argc, wchar_t** argv) {
         expect(both && runsA == 2 && runsB == 2 && g_scripts.empty(),
                "scriptRegisterAdditionalThread: two scripts of one module both run; scriptUnregister ends both");
     }
+    // One registered by a script that runs already starts the next frame. When one of a module's scripts faults, the
+    // other goes on.
+    {
+        static int runsA, runsB;
+        static HMODULE mod = reinterpret_cast<HMODULE>(static_cast<uintptr_t>(0x52000));
+        scriptRegister(mod, [] {
+            scriptRegisterAdditionalThread(mod, [] {
+                runsB++;
+                scriptWait(0);
+                *reinterpret_cast<volatile int*>(static_cast<uintptr_t>(0x10)) = 1;
+            });
+            for (;;) { runsA++; scriptWait(0); }
+        });
+        runScripts();
+        const bool later = runsA == 1 && runsB == 0;
+        runScripts();
+        const bool both = runsA == 2 && runsB == 1;
+        runScripts();
+        runScripts();
+        expect(later && both && runsA == 4 && runsB == 1 && g_scripts.size() == 1,
+               "scriptRegisterAdditionalThread: from a running script it starts the next frame; its fault leaves the module's other script running");
+        scriptUnregister(mod);
+        runScripts();
+        expect(runsA == 4 && g_scripts.empty(), "scriptUnregister ends the script that was left");
+    }
     // A script that faults: the log says where, as module+offset, and the address it wrote.
     {
         wchar_t t[MAX_PATH];
@@ -203,6 +228,68 @@ int wmain(int argc, wchar_t** argv) {
     VhMenuItem bad{sizeof(VhMenuItem), VH_ITEM_CHOICE, "No options"};
     expect(menuItemAdd(page1, &bad) == -1 && menuPageAdd(nullptr, "") == 0 && menuItemAdd(999, &info) == -1,
            "menu: a choice without options, an empty title, an unknown page are refused");
+    {   // Two pages of another module: each kind's values, what a menu may use, a callback that faults, and the clean-up
+        static HMODULE mod = reinterpret_cast<HMODULE>(static_cast<uintptr_t>(0x53000));
+        static int used, usedPage, usedItem, usedValue;
+        auto use = [](int page, int item, int value, void* ctx) { ++*static_cast<int*>(ctx), usedPage = page, usedItem = item, usedValue = value; };
+        auto item = [](int k, const char* text, VhMenuCallback fn = nullptr) {
+            VhMenuItem i{sizeof(VhMenuItem), k, text};
+            i.callback = fn, i.ctx = &used;
+            return i;
+        };
+        const int a = menuPageAdd(mod, "A"), b = menuPageAdd(mod, "B");
+        VhMenuItem choice = item(VH_ITEM_CHOICE, "Colour", use), link = item(VH_ITEM_LINK, "To B", use), note = item(VH_ITEM_INFO, "Note", use);
+        VhMenuItem slide = item(VH_ITEM_SLIDER, "Size", use), toggle = item(VH_ITEM_TOGGLE, "Lights");
+        choice.options = "red\ngreen\nblue", choice.value = 9;
+        link.link = b;
+        slide.min = -5, slide.max = 5, slide.step = 1, slide.value = -99;
+        VhMenuItem noLink = link, noStep = slide, crossed = slide, small = choice;
+        noLink.link = 999, noStep.step = 0, crossed.min = 6, small.size--;
+        const bool made = menuItemAdd(a, &choice) == 0 && menuItemAdd(a, &link) == 1 && menuItemAdd(a, &note) == 2 && menuItemAdd(a, &slide) == 3 &&
+                          menuItemAdd(a, &toggle) == 4;
+        auto kindOnly = item(VH_ITEM_INFO + 1, "No kind"), below = item(VH_ITEM_ACTION - 1, "No kind"), blank = item(VH_ITEM_ACTION, "");
+        const uint32_t before = menuRegistryVersion();
+        expect(made && menuItemAdd(a, &noLink) == -1 && menuItemAdd(a, &noStep) == -1 && menuItemAdd(a, &crossed) == -1 && menuItemAdd(a, &small) == -1 &&
+                   menuItemAdd(a, &kindOnly) == -1 && menuItemAdd(a, &below) == -1 && menuItemAdd(a, &blank) == -1 && menuItemAdd(a, nullptr) == -1 &&
+                   menuPageInfo(a, nullptr, 0) == 5 && menuRegistryVersion() == before,
+               "menu: a link to no page, a slider without a step or with its ends crossed, a short struct, an unknown kind and no label are refused and add nothing");
+        auto value = [&](int i) {
+            VhMenuItem o{sizeof(VhMenuItem)};
+            return menuItemInfo(a, i, &o, nullptr, 0, nullptr, 0) < 0 ? -1000 : o.value;
+        };
+        const bool first3 = value(0) == 2 && value(3) == -5;
+        const bool set = menuItemSet(a, 0, 1) && value(0) == 1 && menuItemSet(a, 0, -1) && value(0) == 0 && menuItemSet(a, 3, 99) && value(3) == 5 &&
+                         menuItemSet(a, 4, 55) && value(4) == 1;
+        const uint32_t v1 = menuRegistryVersion();
+        const bool told = v1 != before;
+        const bool same = menuItemSet(a, 3, 5) && menuItemSet(a, 4, 1) && menuRegistryVersion() == v1;
+        expect(first3 && set && told && same && used == 0 && !menuItemSet(a, 5, 1) && !menuItemSet(a, -1, 1) && !menuItemSet(999, 0, 1) && menuRegistryVersion() == v1,
+               "menu: menuItemSet keeps a choice, a slider and a toggle in range and calls no callback; the version changes with a value, not when it is the same");
+        const bool picked = menuItemUse(a, 0, 7) && used == 1 && usedPage == a && usedItem == 0 && usedValue == 2 && value(0) == 2;
+        expect(picked && !menuItemUse(a, 1, 0) && !menuItemUse(a, 2, 0) && !menuItemUse(a, 5, 0) && !menuItemUse(a, -1, 0) && !menuItemUse(999, 0, 0) && used == 1 &&
+                   menuItemUse(a, 4, 0) && value(4) == 0 && used == 1,
+               "menu: menuItemUse gives the callback the value it kept; a link, a note and an unknown item are refused; an item without a callback is fine");
+        char l[4] = "", o[6] = "";
+        VhMenuItem out{sizeof(VhMenuItem)}, tooSmall{sizeof(VhMenuItem) - 1};
+        expect(menuItemInfo(a, 0, &out, l, sizeof(l), o, sizeof(o)) == VH_ITEM_CHOICE && !strcmp(l, "Col") && !strcmp(o, "red\ng") && !out.label && !out.options &&
+                   !out.callback && !out.ctx && menuItemInfo(a, 0, &tooSmall, nullptr, 0, nullptr, 0) == -1 && menuItemInfo(a, 0, nullptr, nullptr, 0, nullptr, 0) == -1 &&
+                   menuItemInfo(a, 5, &out, nullptr, 0, nullptr, 0) == -1,
+               "menu: menuItemInfo cuts the texts to their buffers and gives no pointer of the plugin's");
+        const bool last = menuPageOpen(a) && menuPageOpen(b) && !menuPageOpen(999) && menuTakeOpen() == b && menuTakeOpen() == 0;
+        VhMenuItem boom = item(VH_ITEM_ACTION, "Boom", [](int, int, int, void*) { *reinterpret_cast<volatile int*>(static_cast<uintptr_t>(0x10)) = 1; });
+        const int at = menuItemAdd(b, &boom);
+        const bool asked = menuPageOpen(b);
+        const uint32_t v2 = menuRegistryVersion();
+        const bool faulted = !menuItemUse(b, at, 0);
+        expect(last && at == 0 && asked && faulted && menuPageInfo(b, nullptr, 0) == -1 && menuPageInfo(a, nullptr, 0) == 5 && menuRegistryVersion() != v2 && menuTakeOpen() == 0,
+               "menu: the last page asked for opens; a callback that faults removes its page only, and a page that is gone doesn't open");
+        const bool open = menuPageOpen(a);
+        const uint32_t v3 = menuRegistryVersion();
+        menuDrop(mod);
+        const uint32_t v4 = menuRegistryVersion();
+        menuDrop(mod);
+        expect(open && menuTakeOpen() == 0 && pageNow() == page1 && v4 != v3 && menuRegistryVersion() == v4, "menu: an unloaded module's pages go, the other plugin's stays");
+    }
     wchar_t raw[MAX_PATH];
     g_modNameW(first, raw, MAX_PATH);
     expect(_wcsnicmp(raw, g_shadowRoot.c_str(), g_shadowRoot.size()) == 0, "loaded from a copy");
@@ -231,7 +318,28 @@ int wmain(int argc, wchar_t** argv) {
     unloadHandlerRegister(first, unloadB);
     unloadHandlerRegister(first, reinterpret_cast<void (*)()>(GetProcAddress(first, "onUnload")));
     unloadHandlerRegister(GetModuleHandleW(nullptr), unloadB);  // not a plugin: never run
+    // Scripts of the plugin: two that run, one that faults, one that is still waiting for its first frame. One fault of a
+    // script and one of a menu callback count, and take only that script and that page.
+    static int pluginRuns[3];
+    scriptRegister(first, [] { for (;;) { pluginRuns[0]++; scriptWait(0); } });
+    scriptRegisterAdditionalThread(first, [] { for (;;) { pluginRuns[1]++; scriptWait(0); } });
+    scriptRegisterAdditionalThread(first, [] { *reinterpret_cast<volatile int*>(static_cast<uintptr_t>(0x10)) = 1; });
+    runScripts();
+    const int faultsScript = g_plugins[0].faults;
+    const int itsPage = pageNow(), boomPage = menuPageAdd(first, "Boom");
+    VhMenuItem boomItem{sizeof(VhMenuItem), VH_ITEM_ACTION, "Boom"};
+    boomItem.callback = [](int, int, int, void*) { *reinterpret_cast<volatile int*>(static_cast<uintptr_t>(0x10)) = 1; };
+    const bool boomed = menuItemAdd(boomPage, &boomItem) == 0 && !menuItemUse(boomPage, 0, 0);
+    expect(g_plugins[0].module == first && faultsScript == 1 && boomed && g_plugins[0].faults == 2 && !g_plugins[0].off && menuPageInfo(boomPage, nullptr, 0) == -1 &&
+               itsPage > 0 && menuPageInfo(itsPage, nullptr, 0) > 0 && g_scripts.size() == 2,
+           "faults: a plugin's script and its menu callback each count one; its other scripts and its other page stay");
+    runScripts();
+    scriptRegisterAdditionalThread(first, [] { for (;;) { pluginRuns[2]++; scriptWait(0); } });
     reloadPlugins();
+    runScripts();
+    runScripts();
+    expect(pluginRuns[0] == 2 && pluginRuns[1] == 2 && pluginRuns[2] == 0 && g_scripts.empty() && g_pending.empty(),
+           "scriptRegisterAdditionalThread: a reload ends every script of the unloaded plugin, one that hasn't started too");
     expect(g_unloadOrder == "AfB", "unload handlers ran once, in order, past the one that faulted");
     expect(g_unloadModule == first && !g_current, "an unload handler runs as a script of its module");
     expect(!g_unloadWaited, "scriptWait returns at once in an unload handler");

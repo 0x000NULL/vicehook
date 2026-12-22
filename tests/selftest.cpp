@@ -590,6 +590,14 @@ void saveHoldTests() {
     expect(holdGameSaves(0) == 1, "dropped: only op 0 still waits");
     traceTick();
     expect(g_autoCalls == 2 && g_saveCalls == 7 && holdGameSaves(0) == 0, "the dropped autosave isn't made; op 0 is");
+    holdGameSaves(10000);
+    game(0), game(1), autosave();
+    dropHeldSaves(0), dropHeldSaves(~7u);
+    const bool allKept = holdGameSaves(10000) == 7;
+    dropHeldSaves(~0u);
+    const bool noneLeft = holdGameSaves(0) == 0;
+    traceTick();
+    expect(allKept && noneLeft && g_autoCalls == 2 && g_saveCalls == 7, "dropHeldSaves: 0 and unknown bits drop nothing; every bit drops all three");
     // Refused again and again: retried each tick, then dropped (the give-up time shortened for the test).
     saveGiveUpForTest(300);
     holdGameSaves(10000);
@@ -610,6 +618,25 @@ void saveHoldTests() {
     expect(autosave() == 1 && g_autoCalls == 5 && holdGameSaves(0) == 4, "untracing keeps the autosave's hook");
     traceTick();
     expect(g_autoCalls == 6, "and it is made at release");
+    // Dropped while the game refuses it: not tried again, and the next refused save gets the whole give-up time.
+    saveGiveUpForTest(300);
+    g_autoAnswer = 0;
+    holdGameSaves(10000);
+    autosave();
+    holdGameSaves(0);
+    traceTick();
+    dropHeldSaves(4);
+    traceTick();
+    const bool dropped = g_autoCalls == 7 && holdGameSaves(0) == 0;
+    Sleep(350);
+    holdGameSaves(10000);
+    autosave();
+    holdGameSaves(0);
+    traceTick();
+    expect(dropped && g_autoCalls == 8 && holdGameSaves(0) == 4, "dropHeldSaves: a refused save isn't tried again, and the next one starts its own give-up time");
+    dropHeldSaves(4);
+    g_autoAnswer = 1;
+    saveGiveUpForTest(10000);
     expect(autosaveRunning() == -1, "autosaveRunning: -1 before the engine pattern is found");
 }
 
@@ -1152,6 +1179,22 @@ void inputTests() {
                "mouse: VH_BLOCK_MOUSE eats clicks and the wheel over the game, not a release the game saw pressed; getMouseState sees them all");
         inputEndFrame(), inputEndFrame();
         expect(mouseHookForTest(WM_LBUTTONDOWN, &m, over) == 0, "mouse: the block lapses the next frame");
+        {   // B30: an owner under another one gets no buttons and no wheel, and has them back once it is on top
+            const int mine = inputOwnerPush(GetModuleHandleW(nullptr), "selftest", 0);
+            getMouseState(&ms);
+            const bool top = ms.buttons == 1 && ms.wheel == wheel0 + WHEEL_DELTA;
+            const int above = inputOwnerPush(GetModuleHandleW(L"user32.dll"), "a menu", 0);
+            getMouseState(&ms);
+            const bool under = ms.buttons == 0 && ms.wheel == 0;
+            inputOwnerPop(above);
+            getMouseState(&ms);
+            expect(top && under && ms.buttons == 1 && ms.wheel == wheel0 + WHEEL_DELTA, "getMouseState: no buttons and no wheel for an input owner under another one");
+            inputOwnerPop(mine);
+            VhMouse small{sizeof(VhMouse) - 1};
+            small.x = 0.5f, small.y = 0.25f, small.buttons = 77, small.wheel = 88, small.inside = 99;
+            expect(!getMouseState(&small) && small.x == 0.5f && small.y == 0.25f && small.buttons == 77 && small.wheel == 88 && small.inside == 99,
+                   "getMouseState: a struct that is too small is refused and not written");
+        }
         mouseHookForTest(WM_LBUTTONUP, &m, over);
         // VH_BLOCK_MOUSE_POINTER: under a layer holding the cursor at 640 360, a move to 650 355 is kept from the game and
         // moves getMouseState's own pointer 10 right and 5 up from the centre; not held, moves reach the game
@@ -1405,6 +1448,25 @@ void hookIniTests() {
     start("\xEF\xBB\xBF; ViceHook.ini\r\n[keys]\r\nreload_key=F7\r\n");
     expect(getHookKey(VH_KEY_RELOAD) == VK_F7,
            "ViceHook.ini: saved with a UTF-8 BOM, its keys are read when a comment line comes first");
+    {   // setHookKey changes its own line and nothing else of the player's file; a refused key writes nothing
+        auto file = [] {
+            std::string s;
+            if (FILE* f = _wfopen(hookIniPath().c_str(), L"rb")) {
+                char b[1024];
+                s.assign(b, fread(b, 1, sizeof(b), f));
+                fclose(f);
+            }
+            return s;
+        };
+        const std::string head = "; my notes\r\n[keys]\r\nconsole_key=", tail = "\r\nreload_key=F7\r\nmine=1\r\n\r\n[pipe]\r\nname=game2\r\n[debug]\r\nperf_log=1\r\n";
+        start(head + "F12" + tail);
+        const bool refused = !setHookKey(VH_KEY_CONSOLE, VK_F7) && !setHookKey(VH_KEY_CONSOLE, VK_LBUTTON) && !setHookKey(-1, VK_F5) &&
+                             file() == head + "F12" + tail && getHookKey(VH_KEY_CONSOLE) == VK_F12;
+        const bool set = setHookKey(VH_KEY_CONSOLE, VK_F9);
+        const std::string now = file();
+        if (now != head + "F9" + tail) printf("  ViceHook.ini holds: %s\n", now.c_str());
+        expect(refused && set && now == head + "F9" + tail, "setHookKey: only its own line of ViceHook.ini changes, and a refused key writes nothing");
+    }
     start("");
     expect(setHookKey(VH_KEY_RELOAD, '0') && !setHookKey(VH_KEY_CONSOLE, '0') && !setHookKey(VH_KEY_RELOAD, VK_LBUTTON) &&
                !setHookKey(VH_KEY_RELOAD, VK_GAMEPAD_A) && !setHookKey(2, VK_F5) && setHookKey(VH_KEY_CONSOLE, 0),
@@ -2950,12 +3012,19 @@ void audioTests() {
     expect(played > 0 && vol == 0, "audio: a WAV decodes and plays (samples played)");
     for (int i = 0; i < 100 && audioPlaying(id) == 1; i++) Sleep(20);
     expect(audioPlaying(id) == 0, "audio: a sound played once is done after it");
+    auto volumeSet = [&](int sound, float v) {  // what audioState says after it; the sound is over or silent, so nothing is heard
+        float now = -1;
+        return audioVolume(sound, v) && audioState(sound, nullptr, &now) ? now : -1.f;
+    };
+    expect(volumeSet(id, 0.25f) == 0.25f && volumeSet(id, 7) == 1 && volumeSet(id, -3) == 0, "audio: audioVolume is kept from 0 to 1");
     const int at = audioPlayAt(wav.c_str(), there, 20, 1, TRUE);
     float atVol = -1;
     audioState(at, nullptr, &atVol);
     expect(at > 0 && atVol == 0, "audio: audioPlayAt is silent until the frame places it");
+    expect(volumeSet(at, 0.5f) == 0, "audio: audioVolume on a sound at a place isn't heard before the frame places it");
     expect(audioMove(at, Vector3{1, 2, 3}) && !audioMove(id, there), "audio: audioMove moves a sound at a place, not another");
     expect(audioStop(at) && audioPlaying(at) == -1 && audioStop(id), "audio: audioStop stops it");
+    expect(!audioVolume(at, 1) && !audioVolume(id, 1), "audio: audioVolume refuses a stopped sound");
     DeleteFileW(wav.c_str());
 }
 
@@ -3468,6 +3537,7 @@ void inputOwnerTests() {
            "input owners: no name, or one over 100 bytes, is refused");
     inputOwnersDrop(menu);
     expect(inputOwnerTop(name, sizeof(name)) == 0, "input owners: an unloaded plugin's owners go");
+    expect(!inputOwnerIsTop(0) && !inputOwnerIsTop(-1) && !inputOwnerIsTop(p) && !inputOwnerIsTop(m2), "input owners: with no owner left no id is on top, 0 and the old ones too");
     int many = 0;
     for (int i = 0; i < 70; i++) many += inputOwnerPush(other, "many", 0) > 0;
     expect(many == 64, "input owners: at most 64");
@@ -3511,9 +3581,12 @@ void keyClaimTests() {
     expect(strstr(text, "--\n\xC2\xB2: the console (ViceHook)\nInsert: reload") && strstr(text, "\xC2\xB2: whistle (lua:patrol), also ViceHook: the console\n"),
            "key claims: the console's key is named as the keyboard prints it, like \xC2\xB2 on a French one");
     consoleKeyFollow(VK_OEM_3, L'`');
+    inputRelease(0), inputRelease(-1), inputRelease(999999);
+    expect(inputConflicts(two, with, sizeof(with)) == 1 && inputConflicts(c2, nullptr, 0) == 1, "key claims: releasing an id nobody has takes no claim away");
+    inputRelease(one);
     inputRelease(one);
     expect(inputConflicts(two, with, sizeof(with)) == 0 && inputConflicts(one, with, sizeof(with)) == -1,
-           "key claims: a released claim conflicts with nothing and is gone");
+           "key claims: a released claim conflicts with nothing and is gone, and releasing it again takes no other one away");
     inputClaimsDrop(b);
     expect(inputConflicts(two, nullptr, 0) == -1 && inputConflicts(c2, nullptr, 0) == -1 && inputConflicts(c1, nullptr, 0) == 0,
            "key claims: a reload drops the unloaded module's claims only");
@@ -4245,6 +4318,11 @@ int wmain(int argc, wchar_t** argv) {
         char pats[256];
         getPatterns(pats, sizeof(pats));
         expect(std::string(pats).rfind("0 of 143 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        char cut[8] = {'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'}, one[2] = {'x', 'x'}, none[1] = {'x'};
+        const int whole = getPatterns(nullptr, 0);
+        expect(whole > 255 && getPatterns(nullptr, 100) == whole && getPatterns(cut, 5) == whole && !strcmp(cut, "0 of") && cut[5] == 'x' &&
+                   getPatterns(one, 1) == whole && !one[0] && one[1] == 'x' && getPatterns(none, 0) == whole && getPatterns(none, -1) == whole && none[0] == 'x',
+               "getPatterns: gives the whole length, cuts to the buffer and writes nothing past it");
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
