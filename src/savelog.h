@@ -1,6 +1,7 @@
 // B64, mod data in story saves: the parts that need no game, so tests/selftest.cpp can run them (savelog.cpp).
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -21,7 +22,7 @@ std::string saveKeyText(const SaveKey& k);                          // the tag's
 class SaveSession {
 public:
     using Set = std::map<std::string, std::string>;  // name -> bytes
-    enum class Start { Same, Load, NewGame };         // what a story start turned out to be
+    enum class Start { Load, NewGame, Unseen };       // UNSEEN: a save was loaded, but none waited here
     enum class Picture { Autosave, Pause };
 
     bool set(const std::string& name, const std::string& bytes);  // empty bytes remove it; false: no story yet
@@ -37,12 +38,13 @@ public:
     // The system's answer to that write, or OK false when it was never handed over. True: it went through, and OUT is the
     // set to keep under its key. After a failure the set is gone, and nothing was kept yet.
     bool written(bool ok, Set* out);
-    // The game took a story save (OK), with DATA kept for it, or refused it. The last one before the start counts.
+    // The game took a story save (OK), with DATA kept for it, or refused it, which changes nothing: the last one it
+    // took before the start counts.
     void loaded(bool ok, const SaveKey& key, const Set& data);
-    // The story's flow starts. A waiting load is used up. With none it is a New Game, unless the story never ended: a
-    // mission can stop and start the flow, and that changes nothing.
-    Start start();
-    void left();  // the story ended. What in the game says so isn't known yet: run 1's log has to show it.
+    // A story starts. SAVELOADED is the game's own word for it (the session's byte in state 4). True takes the save that
+    // waits. False is a New Game: no data, and a save that waits was refused later on, so it goes too.
+    Start start(bool saveLoaded);
+    void left();  // the story ended. Nothing calls it yet.
 
     // The two saves in memory (_QUEUE_SAVEGAME_OPERATION 0 and 1): started, finished, put back.
     void memoryStart(uint32_t slot);
@@ -84,7 +86,21 @@ using SaveFn = uint64_t(__fastcall*)(uint64_t, uint64_t, uint64_t, uint64_t);
 std::string saveLogFind(void** out);
 std::string saveLogInstall();  // all hooks or none: "" or the reason
 int saveLogHooked();           // how many are in
+
+// What tells a load from a New Game. Each part is checked alone, and what doesn't match is left out: null or false.
+enum SaveSignal { kSignalTick, kSignalNewGame, kSaveSignals };
+struct SaveSignals {
+    void* at[kSaveSignals]{};
+    const uint32_t* front = nullptr;  // the front-end's state
+    bool loadByte = false;            // the session's +0x1AC
+};
+std::vector<std::string> saveSignalFind(SaveSignals* out);  // a reason for each part that is left out
+std::vector<std::string> saveSignalInstall();               // the same, with the hooks in
 SaveFn saveLogOriginalForTest(SaveHook which, SaveFn original);  // set before any thread calls the hook; gives the old one
 uint64_t saveLogCallForTest(SaveHook which, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
 void saveLogOnForTest(bool on);  // as if the hooks were in, for the native watches
-std::vector<std::string> saveLogDrainForTest();  // the lines the log thread would write, without the folder search
+// the signals' own functions and what is read, as saveSignalInstall leaves them
+void saveSignalSetForTest(SaveFn tick, SaveFn newGame, const uint32_t* front, bool loadByte);
+uint64_t saveSignalCallForTest(SaveSignal which, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
+// The lines the log thread would write. With HOMES also the folder of each save, looked for once, after BEFORELOOK.
+std::vector<std::string> saveLogDrainForTest(const std::vector<SaveHome>* homes = nullptr, const std::function<void()>& beforeLook = {});
