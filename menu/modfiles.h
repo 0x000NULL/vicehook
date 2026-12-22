@@ -8,6 +8,13 @@
 
 namespace vm {
 
+// The file name S as Windows takes it. The menu keeps names in UTF-8; CP is for a name that came in another code page.
+inline std::wstring wideName(const std::string& s, UINT cp = CP_UTF8) {
+    std::wstring w(static_cast<size_t>(MultiByteToWideChar(cp, 0, s.data(), static_cast<int>(s.size()), nullptr, 0)), L'\0');
+    MultiByteToWideChar(cp, 0, s.data(), static_cast<int>(s.size()), &w[0], static_cast<int>(w.size()));
+    return w;
+}
+
 // True when everything under DIR can be read and is a plain file or folder, DIR too.
 inline bool plainTree(const std::wstring& dir) {
     const DWORD at = GetFileAttributesW(dir.c_str());

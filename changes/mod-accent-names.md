@@ -1,0 +1,1 @@
+- **A mod whose plugin has an accent in its file name now installs from the menu.** It can be switched off and removed there too.

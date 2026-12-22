@@ -329,6 +329,15 @@ int main() {
             SetFileAttributesW((from + L"\\lib").c_str(), FILE_ATTRIBUTE_READONLY);
             check(vm::removeTree(from) && GetFileAttributesW(from.c_str()) == INVALID_FILE_ATTRIBUTES && get(fresh + L"\\kept.txt") == "kept",
                   "mod files: the folder is removed, files outside it stay");
+            // A plugin with an accent in its name is found under its real name, the one the unpacked file has.
+            const auto accent = vm::planZip({"vicemod.json", "asi/Caf\xC3\xA9.asi"}, R"({"id": "cafe", "name": "x", "version": "1"})");
+            const std::wstring wide = accent.asi.size() == 1 ? vm::wideName(accent.asi[0]) : L"";
+            check(accent.ok && wide == L"Caf\u00E9.asi", "mod files: a plugin's name with an accent");
+            check(vm::wideName("Caf\xE9.asi", 1252) == L"Caf\u00E9.asi" && vm::wideName("").empty(), "mod files: a name in a Windows code page");
+            put(t + L"\\Caf\u00E9.asi", "plugin");
+            check(MoveFileExW((t + L"\\" + wide).c_str(), (fresh + L"\\" + wide).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) &&
+                      get(fresh + L"\\Caf\u00E9.asi") == "plugin",
+                  "mod files: a plugin with an accent in its name is moved");
             check(vm::removeTree(t) && GetFileAttributesW(t.c_str()) == INVALID_FILE_ATTRIBUTES, "mod files: the test's folder is removed");
         }
 
