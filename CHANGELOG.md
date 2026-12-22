@@ -45,9 +45,9 @@
 
 - **The mod loader in the zip is signed now.** `vicerpf\vicerpf_mods.dll` is vicerpf-modloader 0.2.5. It fixes a crash under VODKA when a mod's
   loose streamed file replaces one of the game's, and a mods folder on a real drive G: works under VODKA now. A damaged game .exe no longer
-  stops the game: the mod loader then does nothing, so its mods don't load. Updating ViceHook does not replace a
-  `vicerpf_mods.dll` that is already in your mods folder. If you have one there, close the game and copy the one from the zip's `vicerpf` folder
-  over it. Keep only one copy: two copies of 0.2.5 no longer both run, but an older copy beside it still does.
+  stops the game. Updating ViceHook does not replace a `vicerpf_mods.dll` that is already in your mods folder.
+  If you have one there, close the game and copy the one from the zip's `vicerpf` folder over it. Keep only one copy: two copies of 0.2.5 no
+  longer both run, but an older copy beside it still does.
 
 - **The vicerpf in the zip is 0.9.8, and it's signed.** It was 0.8.0, which wasn't. The installer downloads the same version when a mod needs vicerpf and
   the PC has none.

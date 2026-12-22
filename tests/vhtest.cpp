@@ -4346,7 +4346,8 @@ void texswapLights(Vehicle v, const char* picture) {
     CAM::POINT_CAM_AT_COORD(cam, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(v, vec(0, 0, 0.2f)));
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
     WAIT(4000);  // the first scripted camera of a session shows black for a while
-    shot(picture);
+    if (ENTITY::DOES_ENTITY_EXIST(v)) shot(picture);
+    else setupMiss("W27: a picture of the banshee's tail lights", (std::string(picture) + ": the car was gone before it").c_str());
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
 }
