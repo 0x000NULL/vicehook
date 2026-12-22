@@ -3,6 +3,7 @@
 //   selftest.exe <path>\game_scarlett_master.exe   also the native scan against a game dump (maps
 //                                                  the exe as an image, binds natives by id as in game)
 #include "../src/core.cpp"
+#include "../src/savelog.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -1683,6 +1684,228 @@ void stallTests() {
            "a script that doesn't wait is named in the log at 2 s, 15 s and 25 s, once each, with the time left");
 }
 
+// B64 (savelog.cpp): which mod data belongs to the running story, by lists of what the game does.
+void saveSessionTests() {
+    using S = SaveSession;
+    const auto keyOf = [](uint8_t n) { SaveKey k{}; k.tag[0] = n; k.length = 1000; return k; };
+    const S::Set a{{"mod", "A"}}, b{{"mod", "B"}};
+    SaveKey drop{};
+    {
+        S s;
+        expect(!s.set("mod", "x") && s.current().empty(), "save data: before a story nothing can be set");
+        s.loaded(true, keyOf(1), a);
+        expect(s.current().empty(), "save data: a load that was read is not current before the story starts");
+        expect(s.start() == S::Start::Load && s.current() == a, "save data: load, then start: the save's data");
+        expect(s.start() == S::Start::Same && s.current() == a, "save data: a flow stop and start in a mission changes nothing");
+        s.set("mod", "changed");
+        s.loaded(false, keyOf(2), b);
+        expect(s.start() == S::Start::Same && s.current().at("mod") == "changed", "save data: a refused load changes nothing");
+        s.loaded(true, keyOf(2), b);
+        expect(s.start() == S::Start::Load && s.current() == b, "save data: a load in a running story takes that save's data");
+        s.left();
+        expect(s.start() == S::Start::NewGame && s.current().empty(), "save data: New Game after a loaded story is empty");
+    }
+    {
+        S s;
+        expect(s.start() == S::Start::NewGame && s.current().empty(), "save data: a start with no load is a New Game");
+        S t;
+        t.loaded(true, keyOf(1), a);
+        t.loaded(true, keyOf(2), b);
+        expect(t.start() == S::Start::Load && t.current() == b, "save data: of two loads the last one counts");
+        S u;
+        u.loaded(true, keyOf(1), a);
+        u.loaded(false, keyOf(2), {});
+        expect(u.start() == S::Start::NewGame && u.current().empty(), "save data: a load, then a refused one: nothing waits");
+        S v;
+        v.loaded(true, keyOf(1), {});
+        expect(v.start() == S::Start::Load && v.current().empty(), "save data: a save made without mod data reads empty");
+    }
+    {
+        S s;
+        bool none = false;
+        s.start();
+        s.set("mod", "1");
+        s.picture(S::Picture::Autosave);
+        s.set("mod", "2");
+        s.picture(S::Picture::Pause);  // the save screen, closed without a save
+        s.set("mod", "3");
+        expect(s.write("SARC0015", keyOf(1), &none).at("mod") == "1" && !none && !s.written(true, &drop),
+               "save data: an autosave takes its own picture, not the save screen's");
+        expect(s.write("SARC0015", keyOf(2), &none).at("mod") == "3" && none, "save data: a picture is used once, then the data as it is now");
+        expect(s.written(false, &drop) && drop == keyOf(2) && !s.written(false, &drop), "save data: a failed write names its key, once");
+        expect(s.write("SARC0003", keyOf(3), &none).at("mod") == "2" && !none, "save data: another slot takes the save screen's picture");
+        s.picture(S::Picture::Pause);
+        s.loaded(true, keyOf(4), a);
+        s.start();
+        expect(s.write("SARC0003", keyOf(5), &none) == a && none, "save data: a picture of the story before is gone after a load");
+        s.set("mod", "");
+        expect(s.current().empty(), "save data: empty bytes remove a name");
+    }
+    {
+        S s;
+        s.start();
+        s.set("mod", "1");
+        s.memoryStart(0);
+        s.set("mod", "2");
+        expect(!s.memoryRestore(0, true) && s.current().at("mod") == "2", "save data: a memory save that never finished puts nothing back");
+        s.memoryDone(0);
+        expect(!s.memoryRestore(0, false) && !s.memoryRestore(1, true) && !s.memoryRestore(9, true) && s.current().at("mod") == "2",
+               "save data: a failed retry, the other slot and a bad slot change nothing");
+        expect(s.memoryRestore(0, true) && s.current().at("mod") == "1", "save data: a mission retry puts the data of the memory save back");
+        s.set("mod", "3");
+        expect(s.memoryRestore(0, true) && s.current().at("mod") == "1", "save data: and a second retry does too");
+    }
+}
+
+// A made-up blob 0 of a story save.
+std::vector<uint8_t> fakeBlob(uint32_t length, uint8_t seed) {
+    std::vector<uint8_t> v(length);
+    for (uint32_t i = 0; i < length; i++) v[i] = static_cast<uint8_t>(i * 7 + seed);
+    const uint32_t story = 1;
+    if (length >= 12) memcpy(v.data() + 8, &story, 4);
+    return v;
+}
+
+void saveKeyAndFolderTests() {
+    namespace fs = std::filesystem;
+    std::vector<uint8_t> blob = fakeBlob(5000, 3), other = blob;
+    SaveKey k{}, k2{};
+    expect(saveKeyOf(blob.data(), blob.size(), &k) && saveKeyOf(other.data(), other.size(), &k2) && k == k2, "save key: a copy of a save has the same key");
+    other[4990] ^= 1;
+    expect(saveKeyOf(other.data(), other.size(), &k2) && !(k == k2), "save key: one other byte in the tag, another key");
+    other = blob;
+    other[0x21] ^= 1;
+    expect(saveKeyOf(other.data(), other.size(), &k2) && !(k == k2), "save key: another time, another key");
+    expect(!saveKeyOf(blob.data(), 0x170, &k2) && !saveKeyOf(nullptr, 5000, &k2) && !saveKeyOf(blob.data(), size_t(kSaveBlobMax) + 1, &k2),
+           "save key: too short, too long and null are refused");
+
+    expect(pathInside(L"C:\\run\\data\\x", L"c:\\RUN\\data") && !pathInside(L"C:\\run\\data2\\x", L"C:\\run\\data") &&
+               !pathInside(L"C:\\run\\data", L"C:\\run\\data") && !pathInside(L"C:\\x", L""),
+           "save folder: inside means under the folder, not a name that only starts the same");
+
+    const std::wstring top = scratch(L"savehomes"), own = top + L"\\run\\data", real = top + L"\\real\\data";
+    const auto put = [&](const std::wstring& home, const wchar_t* version, const std::vector<uint8_t>& bytes) {
+        const fs::path dir = fs::path(home) / L"7952987A\\saves\\0009000000000001\\title\\SARC0015~0123456789abcdef" / version;
+        std::error_code e;
+        fs::create_directories(dir, e);
+        FILE* f = _wfopen((dir / L"0").c_str(), L"wb");
+        if (f) fwrite(bytes.data(), 1, bytes.size(), f), fclose(f);
+        return dir.wstring();
+    };
+    const std::vector<uint8_t> second = fakeBlob(5000, 9);
+    SaveKey kSecond{}, kGone{};
+    saveKeyOf(second.data(), second.size(), &kSecond);
+    kGone = k;
+    kGone.time++;
+    const std::vector<SaveHome> homes{{own, L"test", true}, {real, L"test", false}};
+    put(own, L"v1", second);
+    const std::wstring at = put(own, L"v2", blob);
+    fs::create_directories(real);
+    SavePlace p = savePlaceOf(homes, "SARC0015", k);
+    std::error_code e;
+    expect(p.own && fs::equivalent(p.folder, at, e), "save folder: found by its key among a save's versions, inside the run's folder");
+    p = savePlaceOf(homes, "SARC0015", kGone);
+    expect(!p.own && p.folder.empty(), "save folder: a save that is nowhere is not found, and not called inside");
+    expect(saveFolderFind(own, "SARC0014", k).empty() && saveFolderFind(own, "..\\*", k).empty() && saveFolderFind(top + L"\\none", "SARC0015", k).empty(),
+           "save folder: another slot, a name that is a path and a missing folder find nothing");
+    put(real, L"v7", blob);
+    p = savePlaceOf(homes, "SARC0015", k);
+    expect(!p.own && !p.folder.empty() && !p.other.empty(), "save folder: a second copy outside the run's folder is reported");
+    const std::vector<uint8_t> third = fakeBlob(6000, 1);
+    SaveKey kThird{};
+    saveKeyOf(third.data(), third.size(), &kThird);
+    put(real, L"v8", third);
+    p = savePlaceOf(homes, "SARC0015", kThird);
+    expect(!p.own && !p.folder.empty() && p.other.empty(), "save folder: a save only outside the run's folder is outside");
+    fs::remove_all(top, e);
+
+    wchar_t was[1024];
+    const DWORD had = GetEnvironmentVariableW(L"LARP_DATA_DIR", was, 1024);
+    SetEnvironmentVariableW(L"LARP_DATA_DIR", (own + L"\\").c_str());
+    bool ownFirst = false, player = false;
+    for (auto& h : saveHomes()) {
+        if (h.own && h.dir == own) ownFirst = true;
+        if (!h.own && h.from.find(L"victory") != std::wstring::npos) player = true;
+    }
+    SetEnvironmentVariableW(L"LARP_DATA_DIR", had && had < 1024 ? was : nullptr);
+    expect(ownFirst && player, "save folder: the run's folder is LARP_DATA_DIR, and the player's own folders are looked at too");
+}
+
+// The detours over stand-ins for the game's functions.
+uint64_t g_saveArgs[4];
+int g_saveCalls;
+uint64_t __fastcall fakeSaveFn(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
+    g_saveCalls++;
+    g_saveArgs[0] = a, g_saveArgs[1] = b, g_saveArgs[2] = c, g_saveArgs[3] = d;
+    return 0x1122334455667701ull;
+}
+
+void saveHookTests() {
+    // Off or an unknown build: nothing goes in
+    const uint32_t build = g_build;
+    g_build = 1;
+    void* at[kSaveHooks]{};
+    expect(saveLogHooked() == 0 && !saveLogFind(at).empty() && !saveLogInstall().empty() && saveLogHooked() == 0,
+           "save log: an unknown game build gets no hook");
+    saveLogTick();  // off: it must not touch the natives
+    g_build = build;
+
+    const auto passes = [&](SaveHook h, uint64_t a) {
+        g_saveCalls = 0;
+        const uint64_t r = saveLogCallForTest(h, &fakeSaveFn, a, 0xAAAABBBBCCCCDDDDull, 3, 0xFFFFFFFFFFFFFFFFull);
+        return r == 0x1122334455667701ull && g_saveCalls == 1 && g_saveArgs[0] == a && g_saveArgs[1] == 0xAAAABBBBCCCCDDDDull &&
+               g_saveArgs[2] == 3 && g_saveArgs[3] == 0xFFFFFFFFFFFFFFFFull;
+    };
+    bool all = true;
+    for (int h = 0; h < kSaveHooks; h++) all = passes(static_cast<SaveHook>(h), 0) && passes(static_cast<SaveHook>(h), 0x10) && all;
+    expect(all, "save log: every hook calls the game's function once with its arguments and gives its result, even on a bad pointer");
+    saveLogDrainForTest();
+
+    std::vector<uint8_t> object(0x800), blob = fakeBlob(5000, 5);
+    const auto dword = [&](uint32_t off, uint32_t v) { memcpy(object.data() + off, &v, 4); };
+    const uint8_t* p = blob.data();
+    memcpy(object.data() + 0x648, &p, 8);
+    memcpy(object.data() + 0x650, &p, 8);
+    memcpy(object.data() + 0x3D8, "SARC0015", 9);
+    memcpy(object.data() + 0x420, "SARC0003", 9);
+    dword(0x758, 5000);
+    dword(0, 5);
+    const uint64_t o = reinterpret_cast<uint64_t>(object.data());
+    const auto has = [](const std::vector<std::string>& lines, const char* what) {
+        for (auto& l : lines)
+            if (l.find(what) != std::string::npos) return true;
+        return false;
+    };
+    saveLogCallForTest(kSaveWrite, &fakeSaveFn, o, 0, 0, 0);
+    saveLogCallForTest(kSaveWritten, &fakeSaveFn, o, 0, 0, 0);
+    SaveKey k{};
+    saveKeyOf(blob.data(), blob.size(), &k);
+    std::vector<std::string> lines = saveLogDrainForTest();
+    expect(has(lines, "write start") && has(lines, "write end, gave") && has(lines, "written, state 5, slot SARC0015, kind 1") &&
+               has(lines, saveKeyText(k).c_str()) && has(lines, "rule: this save had no picture"),
+           "save log: a write gives its start, its end and the system's answer, with slot, kind and key");
+    dword(0, 7);
+    saveLogCallForTest(kSaveRead, &fakeSaveFn, o, 0, 0, 0);
+    lines = saveLogDrainForTest();
+    expect(has(lines, "read, state 7, slot SARC0003") && has(lines, "rule: a story save waits"), "save log: a load gives its slot and waits for the story");
+    dword(0, 1);
+    memcpy(object.data() + 0x420, "Player\0\0", 9);
+    saveLogCallForTest(kSaveRead, &fakeSaveFn, o, 0, 0, 0);
+    expect(!has(saveLogDrainForTest(), "rule:"), "save log: a refused player save leaves the waiting story save alone");
+    memcpy(object.data() + 0x420, "SARC0003", 9);
+    saveLogCallForTest(kSaveRead, &fakeSaveFn, o, 0, 0, 0);
+    expect(has(saveLogDrainForTest(), "rule: a refused read"), "save log: a refused story save waits for nothing");
+    for (int i = 0; i < 700; i++) saveLogCallForTest(kSaveMemoryFlag, &fakeSaveFn, 0, 1, 0, 0);
+    lines = saveLogDrainForTest();
+    expect(lines.size() == 513 && has(lines, "188 lines were dropped"), "save log: a full log drops lines and counts them, it never waits");
+    // The rule at the hooks, from several threads at once: every line comes out whole
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 4; t++)
+        threads.emplace_back([&] { for (int i = 0; i < 100; i++) saveLogCallForTest(kSaveMemoryFlag, &fakeSaveFn, 1, 1, 0, 0); });
+    for (auto& t : threads) t.join();
+    expect(saveLogDrainForTest().size() == 400, "save log: four threads at once, no line lost under the limit");
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
@@ -1692,6 +1915,7 @@ int wmain(int argc, wchar_t** argv) {
     offThreadTests();
     tracerTests();
     saveHoldTests();
+    saveSessionTests();    saveKeyAndFolderTests();    saveHookTests();
     inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    wheelRemoveTests();
     eventTests();
     memoryTests();
@@ -2210,6 +2434,9 @@ int wmain(int argc, wchar_t** argv) {
                "flow pass natives F704 / B348 / D247 bound as in build 1.0.2.1");
         for (auto& fn : kFns)
             expect(g_base[fn.rva - 1] == 0xCC && memcmp(g_base + fn.rva, fn.head, 16) == 0, fn.what);
+        void* saves[kSaveHooks]{};
+        const std::string why = saveLogFind(saves);
+        expect(why.empty(), why.empty() ? "save log: its six functions, each once and at its place in build 1.0.2.1" : why.c_str());
         // The engine patterns (patterns.cpp): each matches exactly once in this exe, at the address the code called
         // or read before they replaced it.
         ULONGLONG t0 = GetTickCount64();

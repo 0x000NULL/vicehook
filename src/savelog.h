@@ -1,0 +1,84 @@
+// B64, mod data in story saves: the parts that need no game, so tests/selftest.cpp can run them (savelog.cpp).
+#pragma once
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+// What tells one save from another: the last 32 bytes of blob 0 (the game's tag over all before them), blob 0's length
+// and the time in its header. A copy of a save has the same key, a new save another one.
+struct SaveKey {
+    uint8_t tag[32];
+    uint64_t time;
+    uint32_t length;
+    bool operator==(const SaveKey& o) const;
+};
+constexpr uint32_t kSaveBlobMin = 0x171, kSaveBlobMax = 64u << 20;  // blob 0: a header of 0x170 bytes, then the data
+bool saveKeyOf(const uint8_t* blob, size_t length, SaveKey* out);   // false: not a size blob 0 can have
+std::string saveKeyText(const SaveKey& k);                          // the tag's first 16 hex digits, the length and the time
+
+// Which data belongs to the running story. Plain code: no lock, no file, one thread at a time.
+class SaveSession {
+public:
+    using Set = std::map<std::string, std::string>;  // name -> bytes
+    enum class Start { Same, Load, NewGame };         // what a story start turned out to be
+    enum class Picture { Autosave, Pause };
+
+    bool set(const std::string& name, const std::string& bytes);  // empty bytes remove it; false: no story yet
+    const Set& current() const { return current_; }
+    bool inStory() const { return inStory_; }
+
+    // The game took its own picture of the story: the autosave was asked for, or the pause menu's save screen opened.
+    void picture(Picture which);
+    // A story save was handed to the system: the set that goes with it. It is the picture of its kind (SARC0015 is the
+    // autosave), used up by this, or the set as it is now when there is none (NOPICTURE true).
+    Set write(const std::string& slot, const SaveKey& key, bool* noPicture = nullptr);
+    // The system's answer to that write. True: DROP is the key whose file has to go, the write failed.
+    bool written(bool ok, SaveKey* drop);
+    // The game took a story save (OK), with DATA kept for it, or refused it. The last one before the start counts.
+    void loaded(bool ok, const SaveKey& key, const Set& data);
+    // The story's flow starts. A waiting load is used up. With none it is a New Game, unless the story never ended: a
+    // mission can stop and start the flow, and that changes nothing.
+    Start start();
+    void left();  // the story ended. What in the game says so isn't known yet: run 1's log has to show it.
+
+    // The two saves in memory (_QUEUE_SAVEGAME_OPERATION 0 and 1): started, finished, put back.
+    void memoryStart(uint32_t slot);
+    void memoryDone(uint32_t slot);
+    bool memoryRestore(uint32_t slot, bool ok);  // true: the set was put back
+
+private:
+    struct Copy { bool has = false; Set set; };
+    Set current_;
+    bool inStory_ = false, waiting_ = false, writing_ = false;
+    Set waitingSet_;
+    SaveKey writingKey_{};
+    Copy picture_[2], started_[2], done_[2];
+};
+
+// The folders a layer can keep saves in. OWN: the ones this run's variables name.
+struct SaveHome {
+    std::wstring dir, from;
+    bool own;
+};
+std::vector<SaveHome> saveHomes();
+// The version folder under ROOT (...\7952987A\saves\<user>\<title>\<name>~<16 hex>\v<N>) whose blob 0 has KEY, with
+// links resolved, or empty. Reads only.
+std::wstring saveFolderFind(const std::wstring& root, const std::string& name, const SaveKey& key);
+bool pathInside(const std::wstring& path, const std::wstring& dir);  // PATH is in DIR (both full paths; any case)
+// Where a save is. OWN: it is in one of the run's own folders and in no other.
+struct SavePlace {
+    bool own = false;
+    std::wstring folder, other;  // OTHER: a second copy of the same save outside the run's folders
+};
+SavePlace savePlaceOf(const std::vector<SaveHome>& homes, const std::string& name, const SaveKey& key);
+
+// The hooks.
+enum SaveHook { kSaveWrite, kSaveWritten, kSaveRead, kSavePause, kSaveMemoryFlag, kSaveMemoryRestore, kSaveHooks };
+using SaveFn = uint64_t(__fastcall*)(uint64_t, uint64_t, uint64_t, uint64_t);
+// Looks for every function: OUT gets kSaveHooks addresses. The reason when one isn't there exactly once at its place.
+std::string saveLogFind(void** out);
+std::string saveLogInstall();  // all hooks or none: "" or the reason
+int saveLogHooked();           // how many are in
+uint64_t saveLogCallForTest(SaveHook which, SaveFn original, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
+std::vector<std::string> saveLogDrainForTest();  // the lines the log thread would write, without the folder search
