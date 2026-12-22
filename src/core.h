@@ -78,6 +78,18 @@ void overlayLayerStop();  // ends a layerBegin left open on this thread (a scrip
 void phonePictureSet(const uint32_t* px, int w, int h);  // present.cpp: the picture of the phone's layer (512 x 1024 premultiplied BGRA), px null: none
 std::string phoneScreenStatus();                          // present.cpp: the console's `phone`
 bool phoneScreenLayer(int layer);                         // overlay.cpp: which recorded layer is the phone's screen, 0 none
+int phoneScreenState();  // present.cpp: the phone open (1), closed (0), or its screen not seen yet, so can't tell (-1). Starts nothing.
+// gamestate.cpp: is the player free. One reading of the game, each 1, 0 or -1 for can't tell; its VH_STATE_* bits; and
+// the tick's part, a reading a frame once someone asked.
+struct GameRead {
+    int loading = -1, fadedOut = -1, fading = -1, map = -1, pauseMenu = -1, paused = -1, switching = -1, cutscene = -1, dead = -1,
+        shopMenu = -1, phone = -1, menu = -1;
+    int player = -1;  // the player has a ped
+};
+uint32_t gameStateBits(const GameRead& r, uint32_t* known);
+void gameStateSet(const GameRead& r);  // the reading callers get from now on, for 250 ms
+bool gameStateWanted();
+void gameStateTick();  // as a script
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
 void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
@@ -221,6 +233,7 @@ void inputPadPollForTest(ULONGLONG now);                       // tests only: on
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned
+bool nativeAnswered();             // the last nativeCall ran and returned: not missing, refused, cut off or faulted
 uint64_t* nativeCallUncounted(); // nativeCall for the console: no fault cutoff, its faults don't count
 
 // console.cpp
@@ -278,7 +291,8 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_AMMO_POOL, P_AMMO_VT, P_MOVER, P_VEH_CONTROL, P_PEDAL_WRITE, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_HEAT_COMP, P_HEAT_CLEAR, P_AWARD_LOOKUP, P_AWARD_MGR, P_COST_LOOKUP, P_COST_MGR,
                      P_CATALOG_READY, P_ITEM_CAPACITY, P_AWARD_CAPACITY, P_COST_CAPACITY,
                      P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_VEH_STORE, P_CHASSIS_DESC, P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD,
-                     P_SETTINGS_GROUP_SHOWN, P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY, P_SETTINGS_SELECT, P_SETTINGS_ROW_AT, P_SCENE_METHODS, P_COUNT };
+                     P_SETTINGS_GROUP_SHOWN, P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY, P_SETTINGS_SELECT, P_SETTINGS_ROW_AT, P_SCENE_METHODS,
+                     P_UI_APP_OPEN, P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST, P_LOADING_SCREEN, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once

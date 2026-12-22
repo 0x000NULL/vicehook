@@ -313,6 +313,7 @@ inline const ExportLine kExports[] = {
     {"requestPluginReload", "0.9.1"},
     {"setPerfLog", "0.9.1"},
     {"gameInView", "0.9.1"},
+    {"gameState", "next"},
     {"rpfModInstall", "0.13.0"},
     {"rpfModUninstall", "0.13.0"},
     {"rpfModList", "0.13.0"},

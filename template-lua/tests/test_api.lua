@@ -85,6 +85,22 @@ test("phone: a layer of the mod's own goes on the phone's screen, hide gives it 
   eq(fake.phone_layer, nil, "a layer that is freed comes off the phone first")
   fails(function() vh.phone.show(1.5) end, "a layer number")
 end)
+test("game_state: free at first, then the first state that is on is the reason", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local s = vh.game_state()
+  eq(s.free, true, "free")
+  eq(s.reason, nil, "no reason")
+  eq(s.cutscene, false, "no cutscene")
+  eq(s.pause_menu, false, "no pause menu")
+  fake.phone_open = true
+  eq(vh.game_state().reason, "phone", "the phone")
+  fake.game_states = {cutscene = true}
+  s = vh.game_state()
+  eq(s.free, false, "not free")
+  eq(s.reason, "cutscene", "the cutscene comes before the phone")
+  eq(s.phone, true, "and the phone is still open")
+end)
 test("phone: home_apps is {} until the phone has been seen, selected_app is nil until a tile has focus", function()
   fake.load("mod")
   local vh = fake.mod_vh

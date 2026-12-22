@@ -145,6 +145,7 @@ A word in the file runs only part of it:
 - `helpers`: money, giving an item, time-cycle modifiers, outfits and `worldGetAll`
 - `frame`: drawing in the game's own frame (`ViceHook.ini` `[overlay]` `in_frame` on or off)
 - `lock`: a native that faults while it holds the natives' lock
+- `playerfree`: `gameState` in the load, free play, the phone, the pause menu and the map (needs the run script)
 - `drill`: a build ViceHook doesn't know (see [NEW-BUILD.md](NEW-BUILD.md))
 - `pausemap`: the run script's way into the map's index (`selftest: pausemappic`, see [CONSOLE.md](CONSOLE.md))
 

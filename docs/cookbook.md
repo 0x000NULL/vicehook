@@ -1235,3 +1235,24 @@ vh.hotkey("F15", function()
   starting = false
 end)
 ```
+
+## 69. Show your HUD only while the player is free
+
+`vh.game_state()` says what is in the way: a loading screen, a fade, a cutscene, a menu and more. This one draws a line of text
+while the player is free, and F16 says what is in the way now. Since next.
+
+```lua
+vh.phone.is_open()  -- starts the watching, so the phone counts too
+
+vh.on_frame(function()
+  local s = vh.game_state()
+  if s and (s.free or s.reason == "menu" and not s.not_ready) then  -- "menu": a mod's menu is open, and the HUD may stay
+    vh.draw.text("Free to go", 0.02, 0.5, 0.02, 0xFFFFFFFF)
+  end
+end)
+
+vh.hotkey("F16", function()
+  local s, why = vh.game_state()
+  vh.notify(not s and why or s.free and "You're free" or "Not now: " .. s.reason)
+end)
+```

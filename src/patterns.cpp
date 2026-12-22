@@ -50,6 +50,12 @@ constexpr char kWeatherSeason[] =
 constexpr char kCompWalk[] =
     "0F B6 05 ? ? ? ? 01 C0 48 8D 04 40 8A 4C 07 18 80 F9 1E 0F 84 ? ? ? ? 0F B6 C1 48 8B 94 C7 A0 00 00 00 48 85 D2 74 09 48 8B 06 48 89 F1 FF 50 60 48 89 F9 E8 ? ? ? ? 0F B6 0D ? ? ? ? 0F B6 8C 08 C0 00 00 00 48 81 F9 FF 00 00 00";
 
+// The time update's code that keeps two of the game's three pause bytes: SET_GAME_PAUSED's (paused_script, at +31, one byte of
+// the instruction after it) and the black or loading screen's (paused_screen, at +8). Read in one match. The two bytes at +2
+// and +22 are its requests, not its answer.
+constexpr char kPauseBytes[] =
+    "8A 05 ? ? ? ? 38 05 ? ? ? ? 74 06 88 05 ? ? ? ? 80 3D ? ? ? ? 01 75 0E C6 05 ? ? ? ? 01 C6 05 ? ? ? ? 00";
+
 struct Pattern {
     const char* name;
     const char* bytes;
@@ -567,6 +573,21 @@ const Pattern kPatterns[P_COUNT] = {
     // a builtin's code pointer at start-up: mov edi, [rip]; test rdi, rdi; je; mov rcx, [rip + global]; xor eax, eax; mov edx, edi;
     // mov r8, [rcx + rax*8]. Build 1.0.2.1: the code at game+0x165D4DA, the global game+0x98C4848.
     {"scene_methods", "8B 3D ? ? ? ? 48 85 FF 74 ? 48 8B 0D ? ? ? ? 31 C0 89 FA 4C 8B 04 C1", 14, "animSceneMake and the other animScene calls"},
+    // ui_app_open: is one of the game's own screens open, bool(u32 name hash) (B83, gameState); build 1.0.2.1 game+0x5B7D380. False
+    // with no list of screens yet, and for a name that isn't in it. The whole pattern is needed: a shorter one also matches a
+    // twin at game+0x1883D80. It searches the list with no lock: the game's thread only.
+    {"ui_app_open", "56 48 83 EC 20 89 CE E8 ? ? ? ? 48 85 C0 74 15 0F B7 50 28 48 8B 48 20 41 89 F0 48 83 C4 20 5E E9 ? ? ? ? 31 C0 48 83 C4 20 5E C3 CC CC E9", -1,
+     "gameState's map and pause menu"},
+    // The game's three pause bytes, any of them not 0 while the game is paused. Build 1.0.2.1: the code at game+0x22265C3, the bytes
+    // at game+0xABBE2E0 and +0xABBE2E1; the code at game+0x2226990 (or [rip], cl; ret; int3s; not cl; and [rip], cl; ret), the byte
+    // at game+0x7446278, one bit for each kind of request, the pause menu's among them.
+    {"paused_script", kPauseBytes, 31, "gameState's paused", 1},
+    {"paused_screen", kPauseBytes, 8, "gameState's paused"},
+    {"pause_request", "08 0D ? ? ? ? C3 CC CC CC CC CC CC CC CC CC F6 D1 20 0D ? ? ? ? C3", 2, "gameState's paused"},
+    // loading_screen: the dword that is not 0 while a loading screen is up, what GET_IS_LOADING_SCREEN_ACTIVE looks at; found in the
+    // code that sets it, build 1.0.2.1 game+0x22572D0, the dword game+0x7453ED0.
+    {"loading_screen", "56 48 83 EC 20 8B 05 ? ? ? ? 39 C8 75 06 48 83 C4 20 5E C3 89 CE 89 C1 89 F2 E8 ? ? ? ? 89 35 ? ? ? ? EB E7", 7,
+     "gameState's loading on a thread of your own"},
 };
 
 PatternResult g_found[P_COUNT];

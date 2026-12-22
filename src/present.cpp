@@ -586,6 +586,7 @@ CreateRtvFn g_createRtv;
 Barrier7Fn g_barrier7;
 std::atomic<ID3D12Resource*> g_phoneRt{nullptr};   // the phone's target (held: a reference of ours)
 std::atomic<bool> g_phoneTrack{false};             // phoneScreenShow or phoneScreenOpen was called: the hooks look
+std::atomic<ULONGLONG> g_phoneSince{0};            // when that was
 std::atomic<bool> g_phoneHasPic{false};            // a picture is to be drawn
 std::atomic<ULONGLONG> g_phoneLastEnd{0};          // when the UI's pass was last seen to end
 std::atomic<uint32_t> g_phoneSync{0x1200}, g_phoneAccess{0x880}, g_phoneLayout{1};  // what the game's barrier leaves the target in
@@ -1150,14 +1151,24 @@ std::string phoneScreenStatus() {  // the console's `phone`
              g_phoneRt.load() ? "found" : "not seen", last && GetTickCount64() - last < 700 ? "open" : "not open", g_phoneInjected.load());
     return b;
 }
+void phoneTrackStart() {
+    if (!g_phoneTrack.exchange(true)) g_phoneSince = GetTickCount64();
+}
+int phoneScreenState() {
+    if (!g_phoneRt.load()) return -1;  // never seen: the phone may have been open since before the watching began
+    const ULONGLONG last = g_phoneLastEnd.load(), since = g_phoneSince.load();
+    const ULONGLONG now = GetTickCount64();  // after the two, or a pass that ends in between lies ahead of it
+    if (last && now - last < 700) return 1;
+    return since && now - since >= 700 ? 0 : -1;
+}
 VH_API BOOL phoneScreenShow(int layer) {
     if (!ensureHooks() || !hookPhoneScreen()) return FALSE;
-    g_phoneTrack = true;
+    phoneTrackStart();
     return phoneScreenLayer(layer) ? TRUE : FALSE;
 }
 VH_API BOOL phoneScreenOpen() {
     if (!ensureHooks() || !hookPhoneScreen()) return FALSE;
-    g_phoneTrack = true;  // from now on the phone's UI pass is looked for
+    phoneTrackStart();  // from now on the phone's UI pass is looked for
     const ULONGLONG last = g_phoneLastEnd.load();
     return last && GetTickCount64() - last < 700;
 }

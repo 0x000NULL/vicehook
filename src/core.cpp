@@ -1134,6 +1134,7 @@ void onTick() {
     const bool perf = g_perfLog.load(std::memory_order_relaxed);
     const double t0 = perf ? perfMs() : 0;
     overlayBeginFrame();
+    if (gameStateWanted()) asScript(gameStateTick);  // first, so key handlers and scripts of this frame get this frame's
     pollKeyboard();
     pluginFaultsDrain();
     eventsTick(true);
@@ -1904,6 +1905,7 @@ VH_API void nativePush64(uint64_t cell) {
     if (GetCurrentThreadId() == g_tickThread && g_argc < 32) g_args[g_argc++] = cell;
 }
 
+bool g_answered = false;  // nativeAnswered; the tick thread's
 uint64_t* callNative(bool counted) {
     if (GetCurrentThreadId() != g_tickThread) {
         thread_local uint64_t none[16];
@@ -1914,6 +1916,7 @@ uint64_t* callNative(bool counted) {
     }
     memset(g_ret, 0, sizeof(g_ret));
     g_lastFault = 0;
+    g_answered = false;
     if (!g_current) {
         warnOnce(g_id, "called outside a script fiber: refused");
         return g_ret;
@@ -1932,6 +1935,7 @@ uint64_t* callNative(bool counted) {
     NativeContext ctx{g_args, g_ret, g_argc, 4};
     const uint32_t held = nativeLockHeld();
     int code = callHandler(it->second, &ctx);
+    g_answered = !code;
     if (code) {
         // A handler that faulted after taking the natives' lock left it held: the game's next native would hang
         if (const int n = nativeLockReleaseTo(held))
@@ -1960,6 +1964,7 @@ VH_API uint64_t* nativeCall() { return callNative(true); }
 uint64_t* nativeCallUncounted() { return callNative(false); }
 
 int nativeLastFault() { return g_lastFault; }
+bool nativeAnswered() { return g_answered; }
 
 VH_API BOOL nativeExists(uint64_t id) { return g_natives.count(id) ? TRUE : FALSE; }
 

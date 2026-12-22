@@ -4,7 +4,7 @@ ViceMenu (0.9.0 and newer) runs Lua mods, and since 0.16.0 `ViceLua.asi` runs th
 ([below](#without-vicemenu)). Each mod is a folder `scripts\<mod>\` in the mods folder, next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). Its README has the steps. Or copy
-`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 68 short mods to copy from. For a complete mod,
+`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 69 short mods to copy from. For a complete mod,
 look at `examples/garage/` in [ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
 For editors, `tools/vh.d.lua` in the template has the whole `vh` API and every native name as type stubs for the
@@ -448,6 +448,7 @@ first frame after it is due.
 | `vh.cancel_all() -> n` | Since 0.16.0. Stops every timer of the mod; gives how many. |
 | `vh.wait(ms)` | Pauses the function a timer runs, and goes on `ms` later (0 or left out: in the next frame). The rest of the mod and the game run meanwhile. Only inside a function `vh.after` or `vh.every` runs; anywhere else it is an error. A mod's code holds up the whole frame until it returns or waits, so do long work (a loop over thousands of items) in a `vh.after` function with a `vh.wait(0)` every few hundred items. The game ends itself 30 s after its last frame, and ViceHook can't hold that off. ViceHook.log names ViceLua.asi (or ViceMenu.asi) when its script hasn't waited at 2 s, 15 s and 25 s, with the time left. |
 | `vh.game_time() -> ms` | The game's own clock (`GET_GAME_TIMER`), which stops while the game is paused. |
+| `vh.game_state() -> state or nil, why` | Since next. Whether the player is free. `state.free` is true when none of the states is on, and `state.reason` is the first one that is, by name. Each state is also a field, true or false: `loading`, `faded_out`, `fading`, `map`, `pause_menu`, `paused`, `switching`, `cutscene`, `dead`, `shop_menu`, `phone`, `menu` and `not_ready`. A state that can't be told has no field, such as `phone` until the phone has been opened once after the first `vh.phone.is_open()`. No test run has seen `map`, `pause_menu`, `paused`, `switching`, `cutscene` and `shop_menu` on yet: they come from reading the game's code. `menu` is a mod's menu that holds the input, such as ViceMenu. No Lua runs with the pause menu up. It can't tell that a mission took the controls away, or that the player stands in a shop with no menu open. nil and why in an older ViceHook. |
 
 A step-by-step job with `vh.wait`:
 

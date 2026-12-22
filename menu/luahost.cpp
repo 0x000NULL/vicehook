@@ -542,6 +542,30 @@ int vhSession(lua_State* L) {
     return 1;
 }
 
+// vh.game_state (B83): a field for each state that can be told, free, and the first one that is on as reason. A state that
+// can't be told has no field.
+int vhGameState(lua_State* L) {
+    static const struct { uint32_t bit; const char* name; } kStates[] = {  // in the order to show them in
+        {VH_STATE_LOADING, "loading"},       {VH_STATE_FADED_OUT, "faded_out"}, {VH_STATE_FADING, "fading"},
+        {VH_STATE_MAP, "map"},               {VH_STATE_PAUSE_MENU, "pause_menu"}, {VH_STATE_PAUSED, "paused"},
+        {VH_STATE_SWITCHING, "switching"},   {VH_STATE_CUTSCENE, "cutscene"},   {VH_STATE_DEAD, "dead"},
+        {VH_STATE_SHOP_MENU, "shop_menu"},   {VH_STATE_PHONE, "phone"},         {VH_STATE_MENU, "menu"},
+        {VH_STATE_NOT_READY, "not_ready"},
+    };
+    uint32_t on = 0, known = 0;
+    if (gameOf(L).gameState(&on, &known) < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    lua_createtable(L, 0, 15);
+    const char* reason = nullptr;
+    for (const auto& s : kStates) {
+        if (!(known & s.bit)) continue;
+        if ((on & s.bit) && !reason) reason = s.name;
+        lua_pushboolean(L, (on & s.bit) != 0), lua_setfield(L, -2, s.name);
+    }
+    lua_pushboolean(L, on == 0), lua_setfield(L, -2, "free");
+    if (reason) lua_pushstring(L, reason), lua_setfield(L, -2, "reason");
+    return 1;
+}
+
 // ---- entity values ------------------------------------------------------------------------------------------
 
 int entityEq(lua_State* L) {
@@ -3805,7 +3829,7 @@ void openApi(lua_State* L, Mod& m) {
         {"key_down", vhKeyDown},      {"key_pressed", vhKeyPressed}, {"on_key", vhOnKey},
         {"pad", vhPad},               {"mouse", vhMouse},         {"block_input", vhBlockInput},
         {"after", vhAfter},           {"every", vhEvery},         {"cancel", vhCancel},
-        {"wait", vhWait},             {"game_time", vhGameTime},
+        {"wait", vhWait},             {"game_time", vhGameTime}, {"game_state", vhGameState},
         {"on", vhOn},                 {"off", vhOff},             {"emit", vhEmit},
         {"import", vhImport},         {"buffer", vhBuffer},       {"has", vhHas},
         {"joaat", vhJoaat},           {"model_hash", vhJoaat},

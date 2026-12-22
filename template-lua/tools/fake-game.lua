@@ -30,6 +30,8 @@
 --                                       fake.blocked: what vh.block_input asked for in the last frame
 --   fake.frame(n)                       also runs vh.after and vh.every functions that are due (fake.now moves
 --                                       fake.frame_ms each frame) and wakes vh.wait;  fake.game_time: vh.game_time()
+--   fake.game_states = {cutscene = true}   what vh.game_state() says is on (nothing: the player is free);  the phone is
+--                                       fake.phone_open
 --   fake.event("player_died", "{}")     an event from the bus (a JSON text) for vh.on handlers in the next frame;
 --                                       fake.emitted: what the mod sent with vh.emit ({name =, json =} each)
 --   fake.files["store.json"]            vh.store's file, JSON text, as ViceHook keeps it
@@ -897,6 +899,18 @@ local function api()
     coroutine.yield(ms)
   end
   function vh.game_time() return fake.game_time end
+  function vh.game_state()
+    local s = {phone = fake.phone_open == true}
+    local names = {"loading", "faded_out", "fading", "map", "pause_menu", "paused", "switching", "cutscene", "dead", "shop_menu",
+                   "phone", "menu", "not_ready"}
+    for _, name in ipairs(names) do
+      if fake.game_states[name] ~= nil then s[name] = fake.game_states[name] == true
+      elseif s[name] == nil then s[name] = false end
+      if s[name] and not s.reason then s.reason = name end
+    end
+    s.free = s.reason == nil
+    return s
+  end
   -- vh.json: the same rules as ViceHook's (lists 1..n, objects with string keys, 64 deep at most).
   local function encode(v, depth, out)
     local t = type(v)
@@ -2152,6 +2166,7 @@ function fake.restart(noLoad)
   fake.plate_ms, fake.plate = 1000, "FAKE  01"
   fake.thumbs, fake.next_thumb = {}, nil
   fake.phone_open, fake.phone_layer, fake.phone_home, fake.phone_focus = nil, nil, nil, nil
+  fake.game_states = {}
   fake.phone_badges, fake.phone_wallpaper, fake.phone_mod_apps, fake.phone_generation = nil, nil, nil, nil
   fake.phone_threads, fake.phone_states, fake.phone_contacts, fake.phone_sims = nil, nil, nil, nil
   fake.phone_reminders = nil

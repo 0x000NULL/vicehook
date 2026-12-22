@@ -178,6 +178,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `requestPluginReload()` | the same as `pluginsReload()`; since 0.9.1 |
 | `setPerfLog(on)` | the game thread's timings in `ViceHook.log` every 10 s, as `perf_log=1` in `ViceHook.ini` does; since 0.9.1 |
 | `gameInView()` | TRUE while the game is in front (keys reach keyboard handlers only then), or in plain view behind another program (pad buttons still reach them); since 0.9.1, plain view since 0.10.0 |
+| `gameState(&known)` | whether the player is free: 0, or `VH_STATE_*` bits for what is in the way; see [Is the player free](#is-the-player-free); since next |
 
 A made item lasts one session. Make the item and the award each time the plugin starts, and grant the award again if the player has none of the item:
 
@@ -217,6 +218,47 @@ A plugin that calls it like this doesn't load on a ViceHook without it. To run o
 const auto isDown = reinterpret_cast<BOOL (*)(int)>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "keyIsDown"));
 if (isDown && isDown('W')) { /* W is held */ }
 ```
+
+## Is the player free
+
+`gameState(&known)` says what stands between the player and the game. It returns 0 when none of the states below is on. Since next.
+
+```cpp
+phoneScreenOpen();  // once, when your plugin starts: the phone can be told from the first time it opens after that
+
+uint32_t known = 0;
+const uint32_t state = gameState(&known);
+if (state == 0) startMyScene();                                  // none of the states is on
+if ((state & ~(VH_STATE_PHONE | VH_STATE_MENU)) == 0) drawMyHud();  // the phone and menus are fine here
+```
+
+Each state is a bit. The lowest bit that is set is the best one to show as the reason.
+
+| Bit | On while |
+|---|---|
+| `VH_STATE_LOADING` | a loading screen is up |
+| `VH_STATE_FADED_OUT` | the picture is black |
+| `VH_STATE_FADING` | the picture fades in or out |
+| `VH_STATE_MAP` | the map is open |
+| `VH_STATE_PAUSE_MENU` | the pause menu is open |
+| `VH_STATE_PAUSED` | the game is paused by anything |
+| `VH_STATE_SWITCHING` | the game switches between its characters |
+| `VH_STATE_CUTSCENE` | a cutscene plays |
+| `VH_STATE_DEAD` | the player is dead or dying |
+| `VH_STATE_SHOP_MENU` | the menu of a shop's rack is open |
+| `VH_STATE_PHONE` | the phone is open. Call `phoneScreenOpen()` once first: it can be told from the first time the phone is opened after that |
+| `VH_STATE_MENU` | a mod's menu holds the input with `inputOwnerPush`. ViceMenu does while it is open |
+| `VH_STATE_NOT_READY` | nothing says yet that the player is in the world |
+
+- `known` gets the bits that can be told now. A bit that is missing from it means "can't tell". Pass null if you don't need it.
+- With the pause menu up no script runs. A thread of your own gets `VH_STATE_PAUSED` and `VH_STATE_NOT_READY` there once
+  the last frame is 250 ms old. It can't tell the map or the pause menu then.
+- The map, pause menu, paused, switching, cutscene and shop menu bits come from reading the game's code. No test run has
+  seen them on yet.
+- It can't say that a mission took the controls away. It can't say that the player stands in a shop with no menu open.
+- Any thread may call it. The first call starts the reading, once a frame.
+
+Lua has [`vh.game_state()`](lua-api.md#timers-and-waiting) with a field for each state.
 
 ## Phone tiles
 

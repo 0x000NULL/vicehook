@@ -136,7 +136,7 @@ save one of its `.lua` files, and an edit with a mistake leaves the old version 
 To write one, start from [template-lua/](template-lua/). It's also on GitHub as
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). It has offline tests that run against a
 stand-in game. The API is in [docs/lua-api.md](docs/lua-api.md).
-[docs/cookbook.md](docs/cookbook.md) has 68 short mods to copy from. `.\vh.bat` in the release zip makes, tests,
+[docs/cookbook.md](docs/cookbook.md) has 69 short mods to copy from. `.\vh.bat` in the release zip makes, tests,
 packages and deploys a mod from the command line ([docs/vh.md](docs/vh.md)). A Lua mod needs no other
 download. Since next. In VS Code, the ViceHook extension
 (`vicehook-<version>.vsix` in each release, [vscode/README.md](vscode/README.md)) completes native names, shows the

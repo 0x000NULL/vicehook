@@ -16,6 +16,23 @@
 ---@field clear fun(self: vh.Page)
 ---@field title fun(self: vh.Page, text: string)
 ---@field open fun(self: vh.Page)
+---@class vh.GameState
+---@field free boolean no state that can be told is on
+---@field reason? string the first one that is on, by its field name; nil when free
+---@field loading? boolean
+---@field faded_out? boolean
+---@field fading? boolean
+---@field map? boolean
+---@field pause_menu? boolean
+---@field paused? boolean
+---@field switching? boolean
+---@field cutscene? boolean
+---@field dead? boolean
+---@field shop_menu? boolean
+---@field phone? boolean
+---@field menu? boolean
+---@field not_ready boolean
+
 ---@class vh.Buffer
 ---@field i32 fun(self: vh.Buffer, offset: integer): integer
 ---@field u32 fun(self: vh.Buffer, offset: integer): integer
@@ -284,6 +301,10 @@ function vh.cancel(id) end
 function vh.wait(ms) end
 ---@return integer
 function vh.game_time() end
+---Whether the player is free, and what is in the way. A state that can't be told has no field. nil and why in an older ViceHook.
+---@return vh.GameState? state
+---@return string? why
+function vh.game_state() end
 ---@param fn fun(name: string, value: any)
 ---@return integer
 function vh.on(name, fn) end

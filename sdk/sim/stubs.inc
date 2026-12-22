@@ -294,6 +294,7 @@ VH_API BOOL setHookKey(int which, int vk) { simCalled("setHookKey"); return {}; 
 VH_API void requestPluginReload() { simCalled("requestPluginReload"); }
 VH_API void setPerfLog(BOOL on) { simCalled("setPerfLog"); }
 VH_API BOOL gameInView() { simCalled("gameInView"); return {}; }
+VH_API uint32_t gameState(uint32_t* known) { simCalled("gameState"); return {}; }
 VH_API int rpfModInstall(const char* utf8Path) { simCalled("rpfModInstall"); return {}; }
 VH_API int rpfModUninstall(const char* utf8Name) { simCalled("rpfModUninstall"); return {}; }
 VH_API int rpfModList() { simCalled("rpfModList"); return {}; }

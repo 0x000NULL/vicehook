@@ -631,6 +631,8 @@ extern "C" {
     pub fn setPerfLog(on: BOOL);
     /// Since ViceHook 0.9.1.
     pub fn gameInView() -> BOOL;
+    /// Since ViceHook next.
+    pub fn gameState(known: *mut u32) -> u32;
     /// Since ViceHook 0.13.0.
     pub fn rpfModInstall(utf8Path: *const c_char) -> i32;
     /// Since ViceHook 0.13.0.

@@ -1579,6 +1579,35 @@ VH_API void setPerfLog(BOOL on);
 // front. Any thread. Since ViceHook 0.9.1 (GetProcAddress for older ones); the game in plain view counts since
 // 0.10.0.
 VH_API BOOL gameInView();
+// Is the player free to act? The states that are on now, as VH_STATE_* bits; 0 when none that can be told is on. KNOWN
+// (may be null) gets the bits that can be told now: a bit that is not in KNOWN is "can't tell", never "no". The bits are
+// in the order to show them in, so the lowest one set is the reason to give.
+//   LOADING     a loading screen is up             FADED_OUT, FADING  the picture is black, or on its way in or out
+//   MAP, PAUSE_MENU, PAUSED  the game's own screens, and the game paused by anything
+//   SWITCHING   the game's character switch        CUTSCENE           a cutscene plays
+//   DEAD        the player is dead or dying        SHOP_MENU          the menu of a shop's rack is open
+//   PHONE       the phone is open                  MENU               a mod's menu holds the input (inputOwnerPush)
+//   NOT_READY   nothing says yet that the player is in the world: early in the start, or no frame for 250 ms
+// Leave out what your mod doesn't mind: (gameState(nullptr) & ~VH_STATE_PHONE) == 0. No script runs with the pause menu
+// up: there a thread of your own gets PAUSED and NOT_READY, and MAP and PAUSE_MENU can't be told. Call
+// phoneScreenOpen once first: PHONE is told from the first time the phone is opened after that. MAP, PAUSE_MENU, PAUSED,
+// SWITCHING, CUTSCENE and SHOP_MENU come from reading the game's code: no test run has seen them on yet. Among the
+// things it never says: that a mission took the controls away, and that the player stands in a shop with no menu open.
+// The states are read once a frame, from the first call on. Any thread. Since next.
+#define VH_STATE_LOADING 1u
+#define VH_STATE_FADED_OUT 2u
+#define VH_STATE_FADING 4u
+#define VH_STATE_MAP 8u
+#define VH_STATE_PAUSE_MENU 16u
+#define VH_STATE_PAUSED 32u
+#define VH_STATE_SWITCHING 64u
+#define VH_STATE_CUTSCENE 128u
+#define VH_STATE_DEAD 256u
+#define VH_STATE_SHOP_MENU 512u
+#define VH_STATE_PHONE 1024u
+#define VH_STATE_MENU 2048u
+#define VH_STATE_NOT_READY 0x80000000u
+VH_API uint32_t gameState(uint32_t* known);
 
 // vicerpf mods, since ViceHook 0.13.0 (GetProcAddress for older ones). A vicerpf mod (a folder with vicerpf-mod.json,
 // or a zip of one: github.com/0x000NULL/vicerpf) changes the game's own files: textures in its texture stores and

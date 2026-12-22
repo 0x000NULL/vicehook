@@ -2682,6 +2682,33 @@ vh.notify(string.format("thumb %s %s|%s %s|%s %s|%s %s", tostring(a), tostring(a
               tg.notes.empty() ? "" : tg.notes[0]);
     }
 
+    // ---- is the player free (B83): a field for each state that can be told, the first one on as the reason
+    struct StateGame : FakeGame {
+        uint32_t on = 0, known = 0;
+        bool old = false;
+        int gameState(uint32_t* o, uint32_t* k) override { return old ? -1 : (*o = on, *k = known, 1); }
+    };
+    CreateDirectoryW((g_root + L"\\gamestate").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\gamestate\\p").c_str(), nullptr);
+    put(L"gamestate\\p\\main.lua", R"(
+local s, why = vh.game_state()
+if not s then vh.notify("state nil " .. why) return end
+vh.notify(string.format("state %s %s|%s %s %s %s", tostring(s.free), tostring(s.reason), tostring(s.cutscene), tostring(s.phone), tostring(s.map), tostring(s.not_ready)))
+)");
+    auto stateSays = [&](uint32_t on, uint32_t known, bool old, const char* want) {
+        StateGame sg;
+        sg.on = on, sg.known = known, sg.old = old;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\gamestate");
+        check((std::string("game_state: ") + want).c_str(), sg.noted(want), sg.notes.empty() ? "" : sg.notes[0]);
+        sh.close();
+    };
+    const uint32_t kTold = VH_STATE_CUTSCENE | VH_STATE_PHONE | VH_STATE_NOT_READY;
+    stateSays(0, kTold, false, "state true nil|false false nil false");
+    stateSays(VH_STATE_PHONE | VH_STATE_CUTSCENE, kTold, false, "state false cutscene|true true nil false");
+    stateSays(VH_STATE_NOT_READY, VH_STATE_NOT_READY, false, "state false not_ready|nil nil nil true");
+    stateSays(0, 0, true, "state nil needs a newer ViceHook");
+
     // ---- the phone's screen (B14): show takes only a layer of the mod's own (a foreign one is nil and a reason, not an error),
     // hide only the mod's own, a layer freed while it is the phone's screen is taken off first, a mod's close takes its layer off
     // the phone before it frees the layer, and a ViceHook without the exports gives nil and "needs a newer ViceHook" (is_open false)

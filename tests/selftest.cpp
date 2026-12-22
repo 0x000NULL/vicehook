@@ -2084,7 +2084,8 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0xABBE940, 0x65FB960, 0x4D9F7C0, 0x4EC2D10, 0x5299A50, 0xB1ED80, 0xABB75A0, 0xC7FF90, 0x2AED210, 0x312600, 0xABB81F8, 0x1907320, 0xABB9AA8,
                                           0x52D3CD0, 0x57B4581, 0x57A93D2, 0x57B1B5C,
                                           0x23A5590, 0x23A5790, 0x1943A10, 0x6DC9BC0,
-                                          0x239D470, 0x239E120, 0x239E1F0, 0x239C710, 0x230F020, 0x5A0ECA0, 0x23ACCD0, 0x23ACD20, 0x98C4848};
+                                          0x239D470, 0x239E120, 0x239E1F0, 0x239C710, 0x230F020, 0x5A0ECA0, 0x23ACCD0, 0x23ACD20, 0x98C4848,
+                                          0x5B7D380, 0xABBE2E0, 0xABBE2E1, 0x7446278, 0x7453ED0};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -2496,8 +2497,6 @@ void padHoldTests() {
     inputPadPollForTest(GetTickCount64());
 }
 
-// B26: key claims. Two owners of the same keys conflict, a combo matches in any order, ViceHook's console key is
-// known, the page's text lists the claims, and release and a reload's drop take claims away.
 // A plugin that goes while the car is tuned to one of the game's stations: its unload gives the car its own station back.
 void radioTuneTests() {
     static uint8_t mgr[0x980], radio[0x400], request[0x18], stock[0x368], own[0x368], stockRec[0x10], ownRec[0x10];
@@ -2525,6 +2524,57 @@ void radioTuneTests() {
     radioDrop(self);
     expect(asked() == own, "radioDrop: the unload of the plugin that tuned gives the car its own station back");
     for (EnginePattern p : {P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER}) at(p, nullptr);
+}
+
+// gameState: the bits of a made-up reading, what a thread gets from a fresh one and from none, and a menu's bit. The
+// natives themselves need the game.
+void gameStateTests() {
+    printf("\n## Is the player free (B83)\n\n");
+    uint32_t known = 0;
+    GameRead r;
+    expect(gameStateBits(r, &known) == VH_STATE_NOT_READY && known == VH_STATE_NOT_READY,
+           "game state: nothing told is not ready, and no other state is known");
+    r.loading = r.fadedOut = r.fading = r.switching = r.cutscene = r.dead = r.shopMenu = r.menu = 0, r.player = 1;
+    const uint32_t kTold = VH_STATE_LOADING | VH_STATE_FADED_OUT | VH_STATE_FADING | VH_STATE_SWITCHING | VH_STATE_CUTSCENE | VH_STATE_DEAD |
+                           VH_STATE_SHOP_MENU | VH_STATE_MENU | VH_STATE_NOT_READY;
+    expect(gameStateBits(r, &known) == 0 && known == kTold && gameStateBits(r, nullptr) == 0,
+           "game state: free with the pause menu, the map and the phone left out of what is known");
+    GameRead no = r;
+    no.player = 0;
+    expect(gameStateBits(no, nullptr) == VH_STATE_NOT_READY, "game state: no player in the world isn't free");
+    no = r, no.fadedOut = no.fading = -1;
+    expect(gameStateBits(no, &known) == VH_STATE_NOT_READY && !(known & (VH_STATE_FADED_OUT | VH_STATE_FADING)),
+           "game state: fades that can't be told aren't free");
+    no = r, no.loading = -1;
+    expect(gameStateBits(no, nullptr) == VH_STATE_NOT_READY, "game state: loading that can't be told isn't free");
+    static const struct { int GameRead::*field; uint32_t bit; } kEach[] = {
+        {&GameRead::loading, VH_STATE_LOADING},     {&GameRead::fadedOut, VH_STATE_FADED_OUT},    {&GameRead::fading, VH_STATE_FADING},
+        {&GameRead::map, VH_STATE_MAP},             {&GameRead::pauseMenu, VH_STATE_PAUSE_MENU},  {&GameRead::paused, VH_STATE_PAUSED},
+        {&GameRead::switching, VH_STATE_SWITCHING}, {&GameRead::cutscene, VH_STATE_CUTSCENE},     {&GameRead::dead, VH_STATE_DEAD},
+        {&GameRead::shopMenu, VH_STATE_SHOP_MENU},  {&GameRead::phone, VH_STATE_PHONE},           {&GameRead::menu, VH_STATE_MENU}};
+    bool each = true;
+    uint32_t last = 0;
+    for (const auto& e : kEach) {
+        GameRead one = r;
+        one.*e.field = 1;
+        each = each && gameStateBits(one, &known) == e.bit && (known & e.bit) && e.bit > last;
+        last = e.bit;
+    }
+    expect(each && VH_STATE_NOT_READY > last, "game state: each state has its own bit, in the order to show them in");
+
+    // Nobody has ticked here, so there is no reading yet
+    expect(gameState(&known) & VH_STATE_NOT_READY && !(known & VH_STATE_CUTSCENE) && known & VH_STATE_MENU && gameStateWanted(),
+           "game state: with no reading a thread is told not ready, and the tick reads from now on");
+    r.cutscene = 1;
+    gameStateSet(r);
+    expect(gameState(&known) == VH_STATE_CUTSCENE && known == kTold, "game state: any thread gets the frame's reading");
+    const int owner = inputOwnerPush(GetModuleHandleW(L"user32.dll"), "A menu", 0);
+    expect(gameState(nullptr) == (VH_STATE_CUTSCENE | VH_STATE_MENU), "game state: a menu that holds the input counts at once");
+    inputOwnerPop(owner);
+    expect(gameState(nullptr) == VH_STATE_CUTSCENE, "game state: and stops counting when it closes");
+    Sleep(300);
+    expect(gameState(&known) == VH_STATE_NOT_READY && !(known & VH_STATE_CUTSCENE), "game state: a reading of 300 ms ago says nothing about now");
+    expect(phoneScreenState() == -1, "game state: the phone can't be told before it is watched");
 }
 
 void inputOwnerTests() {
@@ -2556,6 +2606,8 @@ void inputOwnerTests() {
     inputOwnersDrop(other);
 }
 
+// B26: key claims. Two owners of the same keys conflict, a combo matches in any order, ViceHook's console key is
+// known, the page's text lists the claims, and release and a reload's drop take claims away.
 void keyClaimTests() {
     printf("\n## Key claims (B26)\n\n");
     HMODULE a = GetModuleHandleW(L"kernel32.dll"), b = GetModuleHandleW(L"user32.dll");
@@ -2638,6 +2690,7 @@ int wmain(int argc, wchar_t** argv) {
     inputOwnerTests();
     radioTuneTests();
     padHoldTests();
+    gameStateTests();
     stallTests();
     consoleLineTests();
     audioTests();
@@ -2716,7 +2769,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 136 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 141 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -3204,8 +3257,29 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "136 of 136 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "141 of 141 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
+        // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both
+        {
+            auto target = [](const char* bytes, int disp) -> uint8_t* {
+                int n = 0;
+                uint8_t* m = static_cast<uint8_t*>(patternFind(bytes, &n));
+                if (n != 1) return nullptr;
+                int32_t to;
+                memcpy(&to, m + disp, 4);
+                return m + disp + 4 + to;
+            };
+            expect(pattern(P_PAUSE_REQUEST).at && target("08 0D ? ? ? ? C3 CC CC CC CC CC CC CC CC CC F6 D1 20 0D ? ? ? ? C3", 20) == pattern(P_PAUSE_REQUEST).at,
+                   "game state: the pause request is set and cleared at one address");
+            expect(pattern(P_LOADING_SCREEN).at &&
+                       target("56 48 83 EC 20 8B 05 ? ? ? ? 39 C8 75 06 48 83 C4 20 5E C3 89 CE 89 C1 89 F2 E8 ? ? ? ? 89 35 ? ? ? ? EB E7", 34) ==
+                           pattern(P_LOADING_SCREEN).at,
+                   "game state: the loading screen's dword is compared and written at one address");
+            uint32_t known = 0;
+            const uint32_t on = gameState(&known), plain = VH_STATE_LOADING | VH_STATE_PAUSED;
+            expect((known & plain) == plain && !(on & plain) && on & VH_STATE_NOT_READY && !(known & (VH_STATE_MAP | VH_STATE_PAUSE_MENU)),
+                   "game state: with no frame a thread still tells loading and paused (both 0 in the exe on disk), not the screens");
+        }
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {
             VehPartsCode d{};

@@ -33,7 +33,9 @@
 // "luaradio" a Lua mod's own station (L2; with ViceLua.asi and scripts\vh-radio), "stall" a script that
 // doesn't wait for 20 s and the game runs on (B50), "tickcall" the tick beside another mod's hook on
 // PLAYER_PED_ID's first bytes, and the ticks and frames a second (B82; also with ViceHook.ini [debug] tick_call_drill=1, and with
-// tick_entry=1 for the rates of the old hook), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
+// tick_entry=1 for the rates of the old hook), "playerfree" gameState in the load, free play, the phone, the pause menu and
+// the map (B83; needs the run script, and the Lua mod "garage" for the Lua half),
+// "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <psapi.h>
@@ -50,6 +52,7 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <mutex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -1336,6 +1339,9 @@ void selftestPlates();
 void selftestModPlates();
 void selftestPaintNearest();
 void selftestPhoneScreen();
+void selftestPlayerFree();
+void freeWatchStart();
+void freeWatchStop();
 void selftestTexSwap();
 void selftestTexSwapBack();
 void selftestTexSwapRemove();
@@ -2113,6 +2119,7 @@ void selftestAlertPress() {
 void selftest() {
     // Checked when the plugins are reloaded (Insert) after the self-test: natives work in an unload handler.
     unloadHandlerRegister(g_module, [] {
+        freeWatchStop();
         char d[96];
         Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
         snprintf(d, sizeof(d), "player ped valid %d at %.1f %.1f %.1f", me().valid(), at.x, at.y, at.z);
@@ -2138,6 +2145,7 @@ void selftest() {
             logLine(b);
         }
     }
+    if (selftestOnly("playerfree")) freeWatchStart();  // sees the load
     logLine("selftest: waiting for the player ped");
     // The world settles 15 s after loading. A reload into a running world (tools/live.py) needs 1 s, but hud's toast and
     // phone's open failed after 1 s in a game that had run other parts, so those two keep 15 s. "settle N" in the word
@@ -2176,7 +2184,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -5139,6 +5147,337 @@ void selftestPhoneScreen() {
     snprintf(d, sizeof(d), closed ? "closed after %d cancels" : "still open after %d cancels", cancels);
     check("B14: phoneScreenOpen says the phone is closed once it is", closed, d);
     layerFree(layer);
+}
+
+// ---- part "playerfree": B83, gameState and vh.game_state. A thread of this part reads the state every 20 ms from the
+// start of the game's load on and keeps each change, so the log has the load, the pause menu and the map, where no script
+// may run. The steps: free play with no press, a menu of this plugin's, the phone, the pause menu (START, B) and the map
+// (BACK, B). Needs the run script for the pad; the Lua half needs the Lua mod "garage". What the setup can't do says SETUP.
+// The control for the map and the pause menu is a walk of our own over the game's list of screens (build 1.0.2.1 only).
+struct FreeSeen { ULONGLONG at; uint32_t on, known; };
+std::mutex g_freeLock;
+std::vector<FreeSeen> g_freeSeen;  // each change, at most 400
+std::atomic<bool> g_freeStop{false};
+std::thread& g_freeThread = *new std::thread;  // never freed: destroying a running thread at the game's exit would crash it
+std::atomic<ULONGLONG> g_freeScriptAt{0};  // when this script last ran: the drive's thread sees the game hold the scripts
+ULONGLONG g_freeGap = 0;                   // the longest time between two frames of this script since freeGapStart
+void freeGapStart() { g_freeGap = 0, g_freeScriptAt = GetTickCount64(); }
+void freeFrame() {  // one frame, for the drive's thread and the gap
+    WAIT(0);
+    const ULONGLONG now = GetTickCount64();
+    g_freeGap = std::max(g_freeGap, now - g_freeScriptAt);
+    g_freeScriptAt = now;
+}
+std::string freeNames(uint32_t on) {
+    static const char* const kNames[] = {"loading", "faded_out", "fading", "map", "pause_menu", "paused",
+                                         "switching", "cutscene", "dead", "shop_menu", "phone", "menu"};
+    std::string s;
+    for (int i = 0; i < 12; i++)
+        if (on & (1u << i)) s += (s.empty() ? "" : "+") + std::string(kNames[i]);
+    if (on & VH_STATE_NOT_READY) s += s.empty() ? "not_ready" : "+not_ready";
+    return s.empty() ? "free" : s;
+}
+std::string freeKnown(uint32_t known) { return (known &= ~VH_STATE_NOT_READY) ? freeNames(known) : "nothing"; }
+bool g_freeLoadSeen = false;  // the game was loading or not faded in when the watching began
+void freeWatchStart() {
+    if (g_freeThread.joinable() || lacks("gameState")) return;
+    g_freeLoadSeen = DLC::GET_IS_LOADING_SCREEN_ACTIVE() || !CAM::IS_SCREEN_FADED_IN();
+    g_freeStop = false;
+    g_freeThread = std::thread([] {
+        uint32_t lastOn = 0, lastKnown = 0;
+        for (bool first = true; !g_freeStop; Sleep(20)) {
+            uint32_t known = 0;
+            const uint32_t on = gameState(&known);
+            if (!first && on == lastOn && known == lastKnown) continue;
+            first = false, lastOn = on, lastKnown = known;
+            std::lock_guard<std::mutex> lock(g_freeLock);
+            if (g_freeSeen.size() < 400) g_freeSeen.push_back({GetTickCount64(), on, known});
+        }
+    });
+}
+void freeWatchStop() {
+    g_freeStop = true;
+    if (g_freeThread.joinable()) g_freeThread.join();
+}
+// Every bit the thread saw from FROM to TO, the state it started in included.
+uint32_t freeSeenBits(ULONGLONG from, ULONGLONG to) {
+    std::lock_guard<std::mutex> lock(g_freeLock);
+    uint32_t bits = 0;
+    for (size_t i = 0; i < g_freeSeen.size(); i++) {
+        const ULONGLONG end = i + 1 < g_freeSeen.size() ? g_freeSeen[i + 1].at : ~0ull;
+        if (g_freeSeen[i].at > to || end <= from) continue;
+        bits |= g_freeSeen[i].on;
+    }
+    return bits;
+}
+// What the thread sees in MS of frames. A gap of a quarter second between frames reads as not_ready, as it should, so a window
+// with nothing but that and such a gap is watched once more. HITCH: the second one had it too.
+uint32_t freeWindow(int ms, bool* hitch) {
+    uint32_t seen = 0;
+    for (int n = 0; n < 2; n++) {
+        freeGapStart();
+        const ULONGLONG from = GetTickCount64();
+        while (GetTickCount64() < from + ms) freeFrame();
+        seen = freeSeenBits(from, GetTickCount64());
+        *hitch = seen == VH_STATE_NOT_READY && g_freeGap >= 200;
+        if (!*hitch) break;
+    }
+    return seen;
+}
+bool freeListFull() {
+    std::lock_guard<std::mutex> lock(g_freeLock);
+    return g_freeSeen.size() >= 400;
+}
+void freeSetup(const char* why) { logLine((std::string("selftest SETUP: playerfree: ") + why).c_str()); }
+void freeLogChanges() {  // every change, for a FAIL to be read from
+    std::lock_guard<std::mutex> lock(g_freeLock);
+    char d[700];
+    for (const FreeSeen& s : g_freeSeen) {
+        snprintf(d, sizeof(d), "selftest: playerfree: +%llu ms %s (can be told: %s)", s.at - g_freeSeen.front().at, freeNames(s.on).c_str(),
+                 freeKnown(s.known).c_str());
+        logLine(d);
+    }
+}
+// The control: a screen's app in the game's own list, walked by hand on the game's thread. The list is sorted by hash, an entry is
+// 16 bytes (the hash, the app at +8), and the app's byte at +0x3A is 0 closed, 2 open, 3 opening. 0: not found.
+bool freeBuild() { return getGameVersion() == 1794606036; }
+uint8_t* freeApp(uint32_t hash) {
+    const uint8_t* const base = static_cast<const uint8_t*>(getGameBase());
+    uint8_t *manager = nullptr, *entries = nullptr, *app = nullptr;
+    uint16_t count = 0;
+    if (!freeBuild() || !base || !memRead(base + 0x9E24E10, &manager, 8) || !manager || !memRead(manager + 0x20, &entries, 8) || !entries ||
+        !memRead(manager + 0x28, &count, 2))
+        return nullptr;
+    for (int i = 0; i < count; i++) {
+        uint32_t h = 0;
+        if (!memRead(entries + i * 16, &h, 4)) return nullptr;
+        if (h == hash) return memRead(entries + i * 16 + 8, &app, 8) ? app : nullptr;
+    }
+    return nullptr;
+}
+int freeAppState(const uint8_t* app) {  // -1: can't tell
+    uint8_t s = 0;
+    return app && memRead(app + 0x3A, &s, 1) ? s : -1;
+}
+std::string freePauseBytes() {  // the game's three pause bytes and the loading dword, raw: any thread
+    const uint8_t* const base = static_cast<const uint8_t*>(getGameBase());
+    uint8_t a = 0, b = 0, c = 0;
+    uint32_t load = 0;
+    if (!freeBuild() || !base || !memRead(base + 0xABBE2E0, &a, 1) || !memRead(base + 0xABBE2E1, &b, 1) || !memRead(base + 0x7446278, &c, 1) ||
+        !memRead(base + 0x7453ED0, &load, 4))
+        return "not read";
+    char d[80];
+    snprintf(d, sizeof(d), "script %02X screen %02X request %02X loading %u", a, b, c, load);
+    return d;
+}
+bool freeHeld() {
+    const ULONGLONG at = g_freeScriptAt;  // before the clock, or a frame in between lies ahead of it
+    return GetTickCount64() - at > 1500;
+}
+void freePicture(const char* name) {  // from the drive's thread: Sleep, never WAIT
+    logLine((std::string("selftest: picture ") + name + " window").c_str());
+    const std::wstring base = besideMe(L"shots\\") + std::wstring(name, name + strlen(name));
+    for (ULONGLONG end = GetTickCount64() + 15000; GetTickCount64() < end; Sleep(100))
+        if (DeleteFileW((base + L".done").c_str()) || DeleteFileW((base + L".none").c_str())) return;
+}
+struct FreeDrive {
+    bool held = false, read = false, closed = false;  // the pause menu held the scripts, still did after it was read, and let them go again
+    bool shut = false;                           // at the end neither screen is open and scripts run
+    uint32_t pauseOn = 0, pauseKnown = 0;        // what the thread was told with the pause menu up
+    int pauseApp = -1;                           // the pause menu's app then, by our own walk
+    std::string pauseBytes;
+    bool mapHeld = false, mapClosed = false;
+    uint32_t mapOn = 0, mapKnown = 0;
+    int mapApp = -1;
+    std::string mapBytes;
+    std::atomic<uint8_t*> pauseAt{nullptr}, mapAt{nullptr};  // the two apps, found by the script each frame
+    std::atomic<bool> finished{false};
+};
+FreeDrive g_freeDrive;
+// B until the scripts run again and the map is closed, every 2 s, at most a minute.
+bool freeShut() { return !freeHeld() && freeAppState(g_freeDrive.mapAt) < 1 && freeAppState(g_freeDrive.pauseAt) < 1; }
+bool freeBack() {
+    for (int n = 0; n < 30; n++) {
+        if (freeShut()) return true;
+        askFrom("pad B");
+        Sleep(2000);
+    }
+    return freeShut();
+}
+void freeDriveThread() {
+    FreeDrive& d = g_freeDrive;
+    for (int n = 0; n < 3 && !d.held; n++) {  // the first press can come before the game polls the pad
+        askFrom("pad START");
+        for (int i = 0; i < 40 && !(d.held = freeHeld()); i++) Sleep(100);
+    }
+    if (!d.held) Sleep(2000), d.held = freeHeld();  // it can open late, after the last press
+    if (d.held) {
+        Sleep(1000);
+        freePicture("playerfree-pause");
+        d.pauseOn = gameState(&d.pauseKnown);
+        d.pauseApp = freeAppState(d.pauseAt), d.pauseBytes = freePauseBytes();
+        d.read = freeHeld();  // still up after the picture, so the reading is of the menu
+        d.closed = freeBack();
+        if (d.closed) {
+            Sleep(3000);
+            askFrom("pad BACK");
+            Sleep(3000);
+            freePicture("playerfree-map");
+            for (int i = 0; i < 20; i++, Sleep(100)) {  // a hitch in the picture is not the map's answer
+                d.mapOn = gameState(&d.mapKnown);
+                if (d.mapKnown & VH_STATE_MAP || freeHeld()) break;
+            }
+            d.mapApp = freeAppState(d.mapAt), d.mapBytes = freePauseBytes();
+            d.mapHeld = freeHeld();
+            askFrom("pad B");
+            Sleep(1500);
+            d.mapClosed = freeBack();
+        }
+    }
+    d.shut = d.held ? freeShut() : freeBack();  // not held, but a screen can be open all the same
+    if (freeHeld()) {  // the script may never run again, so what it would have said is said here
+        char s[400];
+        snprintf(s, sizeof(s), "the %s did not close in a minute, so nothing after it was tested; with the pause menu up: %s; can be told: %s; %s",
+                 d.closed ? "map" : "pause menu", freeNames(d.pauseOn).c_str(), freeKnown(d.pauseKnown).c_str(), d.pauseBytes.c_str());
+        freeSetup(s);
+        freeLogChanges();
+    }
+    d.finished = true;
+}
+void selftestPlayerFree() {
+    char d[700];
+    if (lacks("gameState")) return check("B83: this ViceHook has gameState", false, "an older ViceHook.dll");
+    const auto setup = freeSetup;
+    freeWatchStart();  // a reload into a running world: no load to see
+    const bool inPlay = waitUntil([] { return CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN() &&
+                                              !DLC::GET_IS_LOADING_SCREEN_ACTIVE(); }, 60000);
+    if (!inPlay) {
+        freeWatchStop();
+        freeLogChanges();
+        return setup("no free play within 60 s: no gameplay camera, or a fade or loading screen; nothing was tested");
+    }
+    pump(2000);
+    ULONGLONG began = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_freeLock);
+        if (!g_freeSeen.empty()) began = g_freeSeen.front().at;
+    }
+    // The load: only when the game was started for this run, and the scripts ran early enough to see it
+    if (!g_live && !g_freeLoadSeen) setup("the scripts first ran after the load, so the loading screen and the fades were not tested");
+    else if (g_live) setup("loaded into a running world, so the loading screen and the fades were not tested");
+    else {
+        const uint32_t load = freeSeenBits(began, GetTickCount64());
+        check("B83: the game's load reads as loading, faded out or fading", load & (VH_STATE_LOADING | VH_STATE_FADED_OUT | VH_STATE_FADING), freeNames(load).c_str());
+    }
+
+    // Free play and no press
+    uint32_t known = 0;
+    bool hitch = false;
+    const uint32_t now = gameState(&known);
+    uint32_t seen = freeWindow(3000, &hitch);
+    snprintf(d, sizeof(d), "the script: %s; the thread, for 3 s: %s; can be told: %s", freeNames(now).c_str(), freeNames(seen).c_str(),
+             freeKnown(known).c_str());
+    if (freeListFull()) setup("400 changes in the load, no room for more, so free play was not tested for a thread");
+    else if (hitch) setup("a quarter second and more between frames, twice, so free play was not tested for a thread");
+    else check("B83: the player is free in free play, for a script and for a thread", !now && !seen, d);
+    const uint32_t kAll = VH_STATE_MENU * 2 - 1 - VH_STATE_PHONE;
+    check("B83: every state but the phone can be told in free play", (known & kAll) == kAll, d);
+    if (now || seen) stInfo("B83: a phone card or a cutscene here is SETUP, not a fault", "see the pictures and the changes below");
+
+    // A menu of this plugin's
+    const int owner = inputOwnerPush(g_module, "Free test", 0);
+    const uint32_t with = gameState(nullptr);
+    inputOwnerPop(owner);
+    const uint32_t after = gameState(nullptr);
+    snprintf(d, sizeof(d), "open: %s; closed: %s", freeNames(with).c_str(), freeNames(after).c_str());
+    check("B83: a mod's menu that holds the input reads as menu, and no longer when it closes", with == (now | VH_STATE_MENU) && after == now, d);
+
+    // Lua, in the same frames of free play
+    const std::string lua = pipeAsk("playerfree-lua", "lua @garage local s, why = vh.game_state() return s and tostring(s.free) .. ' ' .. tostring(s.reason) .. ' cutscene=' .. tostring(s.cutscene) or why");
+    if (lua.rfind("{\"ok\":true", 0) != 0) setup(("the Lua mod garage gave no answer, so Lua was not tested: " + lua.substr(0, 200)).c_str());
+    else check("B83: vh.game_state says free in free play", lua.find("true nil cutscene=false") != std::string::npos, lua.substr(0, 300).c_str());
+
+    // The phone
+    pipeAsk("playerfree-pad", "pad CONNECT");
+    phoneScreenOpen();  // starts the watching
+    pump(1500);
+    gameState(&known);
+    bool open = false;
+    for (int n = 0; n < 6 && !open; n++) {  // pads 0, 1, 2, twice, as the phone part does
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(n % 3, joaat("INPUT_PHONE"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    if (!open) setup("the phone did not open in 6 tries, so its state was not tested");
+    else {
+        pump(200);
+        const uint32_t on = gameState(nullptr);
+        const std::string luaOn = pipeAsk("playerfree-lua-phone", "lua @garage local s = vh.game_state() return tostring(s.free) .. ' ' .. tostring(s.reason)");
+        bool closed = false;
+        for (int n = 0; n < 6 && !closed; n++) {
+            for (int pad = 0; pad < 3; pad++)
+                for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+            for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 2000 && !(closed = phoneScreenOpen() == FALSE);) WAIT(100);
+        }
+        pump(1000);
+        const uint32_t off = gameState(nullptr);
+        snprintf(d, sizeof(d), "open: %s; closed (%d): %s; could be told before: %d; Lua, open: %s", freeNames(on).c_str(), closed, freeNames(off).c_str(),
+                 (known & VH_STATE_PHONE) != 0, luaOn.substr(0, 200).c_str());
+        check("B83: the phone reads as phone while it is open", on == VH_STATE_PHONE, d);
+        if (closed) check("B83: the player is free again with the phone away", !off, d);
+        else setup("the phone did not close in 6 tries, so the way back was not tested");
+        if (luaOn.rfind("{\"ok\":true", 0) == 0) check("B83: vh.game_state gives phone as the reason", luaOn.find("false phone") != std::string::npos, d);
+    }
+
+    // The pause menu and the map: a thread drives them, as the pause menu holds this script
+    FreeDrive& r = g_freeDrive;
+    freeGapStart();
+    std::thread drive(freeDriveThread);
+    // Each frame a script gets, the map and pause menu bits against our own walk. The bits are of the frame's start, so one frame of
+    // difference is a change in between; two in a row are not.
+    int frames = 0, differ = 0, worst = 0, mapFrames = 0, pauseFrames = 0, both = 0;
+    while (!r.finished) {
+        freeFrame();
+        uint8_t* const pauseApp = freeApp(0x01C46AD2), * const mapApp = freeApp(0x8646B488);
+        r.pauseAt = pauseApp, r.mapAt = mapApp;
+        uint32_t k = 0;
+        const uint32_t on = gameState(&k);
+        if (!freeBuild() || !(k & VH_STATE_MAP) || !(k & VH_STATE_PAUSE_MENU)) continue;
+        const bool mapOpen = freeAppState(mapApp) == 2, pauseOpen = freeAppState(pauseApp) == 2;
+        frames++, mapFrames += mapOpen, pauseFrames += pauseOpen;
+        both += (mapOpen && on & VH_STATE_MAP) || (pauseOpen && on & VH_STATE_PAUSE_MENU);
+        differ = mapOpen != ((on & VH_STATE_MAP) != 0) || pauseOpen != ((on & VH_STATE_PAUSE_MENU) != 0) ? differ + 1 : 0;
+        worst = std::max(worst, differ);
+    }
+    drive.join();
+    snprintf(d, sizeof(d), "%d frames, the map open in %d, the pause menu in %d; gameState said so too in %d; at most %d in a row differed", frames, mapFrames,
+             pauseFrames, both, worst);
+    if (worst >= 2 || both) check("B83: map and pause_menu say what the game's own list of screens says", worst < 2 && both, d);
+    else setup((std::string("no script ran for two frames with the map or the pause menu open, so those two bits were not seen on: ") + d).c_str());
+    if (!r.read) setup("START did not open the pause menu, or it closed before it was read; it and the map were not tested");
+    else {
+        snprintf(d, sizeof(d), "%s; can be told: %s; %s; the menu's app %d (2 is open); picture playerfree-pause", freeNames(r.pauseOn).c_str(),
+                 freeKnown(r.pauseKnown).c_str(), r.pauseBytes.c_str(), r.pauseApp);
+        check("B83: with the pause menu up a thread is told paused, and not loading", r.pauseOn & VH_STATE_PAUSED && !(r.pauseOn & VH_STATE_LOADING), d);
+        snprintf(d, sizeof(d), "%s; can be told: %s; %s; the map's app %d (2 is open); scripts held %d; closed %d; picture playerfree-map",
+                 freeNames(r.mapOn).c_str(), freeKnown(r.mapKnown).c_str(), r.mapBytes.c_str(), r.mapApp, r.mapHeld, r.mapClosed);
+        if (!freeBuild()) setup("another game build, so whether the map was open can't be told, and it was not tested");
+        else if (r.closed && r.mapApp != 2) setup((std::string("BACK did not open the map, so it was not tested: ") + d).c_str());
+        else if (r.closed && !r.mapHeld && !(r.mapKnown & VH_STATE_MAP)) setup((std::string("frames too far apart for 2 s with the map open, so it was not tested: ") + d).c_str());
+        else if (r.closed && !r.mapHeld) check("B83: the open map reads as map", r.mapOn & VH_STATE_MAP, d);
+        else if (r.closed) stInfo("B83: the map holds the scripts, so a thread can't tell it", d);
+    }
+
+    if (!r.shut) setup("the pause menu or the map did not close in time, so free play after them was not tested");
+    else {
+        pump(3000);
+        seen = freeWindow(2000, &hitch);
+        if (freeListFull()) setup("400 changes, no room for more, so free play at the end was not tested");
+        else if (hitch) setup("a quarter second and more between frames, twice, so free play at the end was not tested");
+        else if (phoneScreenOpen()) setup("the phone is still open, so free play at the end was not tested");
+        else check("B83: the player is free again at the end", !seen, freeNames(seen).c_str());
+    }
+    freeWatchStop();
+    freeLogChanges();
 }
 
 // ---- part "phonemany": B14, more than six tiles. The list's array has room for 16 and the game puts 10 of its own in it,

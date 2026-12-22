@@ -452,6 +452,10 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::phoneScreenOpen)>("phoneScreenOpen");
         return fn ? fn() != FALSE : -1;
     }
+    int gameState(uint32_t* on, uint32_t* known) override {
+        static auto fn = hookProc<decltype(::gameState)>("gameState");
+        return fn ? (*on = fn(known), 1) : -1;
+    }
     int phoneHome(std::vector<uint32_t>* ids) override {
         static auto fn = hookProc<decltype(::phoneHomeApps)>("phoneHomeApps");
         if (!fn) return -1;
