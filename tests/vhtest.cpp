@@ -1405,6 +1405,7 @@ void selftestHeatFieldsAfter();
 void selftestHeatFieldsLua();
 void selftestHeatFieldsTier();
 void selftestRootLift();
+void selftestFitCheck();
 void selftestWardrobeList();
 void selftestWardrobeListAfter();
 void selftestShopList();
@@ -2145,7 +2146,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5912,6 +5913,209 @@ void selftestShopListAfter() {
     snprintf(d, sizeof(d), "after the reload: %zu shops list the piece, %d of them offer the made item, itemPriceHas of it %d", hits.size(), offeredAny, itemPriceHas(kShopItem) != FALSE);
     stInfo("B54 S3b after reload", d);
     check("B54 S3b: after the reload no shop offers the made item and its price is gone", !hits.empty() && offeredAny == 0 && !itemPriceHas(kShopItem), d);
+}
+
+// ---- part "fitcheck": B54 S3c, a made item asked about through the item database natives the store uses. It stands on a save copy with no store open and no pictures. It is not read only: itemInfoAdd and itemPriceAdd
+// swap the game's item table and cost table for bigger copies, and the part puts the game's own back at the end and checks that it did, also when an add was refused.
+// What is asked: the script's equip check calls ITEMDATABASE_FILLOUT_ITEM_INFO for a 40-byte struct and passes its +4 (the item's kind word) to _ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY, and the store reads tags and costs.
+// itemInfoAdd copies the like's info record (the tags hang off it) and itemPriceAdd its cost record, so for the made item those natives must answer what they answer for the like.
+// Slots are different: the slot natives read another table of the same manager (sorted 0x38-byte records from the pointer at +0x08, a u16 count at +0x10), which itemInfoAdd does not touch. So the made item's slots are
+// logged as INFO, and only the natives' answer for an item that has a slot record is checked. A line named "B54 S3c SETUP" means the run could not test something. The item manager's address
+// is build 1.0.2.1's, so on any other build the part only says SETUP.
+static const uint32_t kFitBuild = 1794606036u;  // getGameVersion of 1.0.2.1
+struct FitItem { int fits, has, tags; uint32_t tag[8]; };  // an item's slot counts and its first usable tags, read from the game's tables
+static const uint8_t* fitRecordRaw(const uint8_t* recs, int count, int stride, uint32_t key) {  // the record with KEY at +0 in a table sorted by it
+    int lo = 0, hi = recs ? count : 0;
+    while (lo < hi) {
+        const int mid = (lo + hi) / 2;
+        if (*reinterpret_cast<const uint32_t*>(recs + static_cast<size_t>(mid) * stride) < key) lo = mid + 1;
+        else hi = mid;
+    }
+    const uint8_t* r = recs && lo < count ? recs + static_cast<size_t>(lo) * stride : nullptr;
+    return r && *reinterpret_cast<const uint32_t*>(r) == key ? r : nullptr;
+}
+static bool fitItemRaw(uint32_t item, FitItem* out) {
+    *out = {};
+    __try {
+        const uint8_t* mgr = *reinterpret_cast<const uint8_t* const*>(static_cast<const uint8_t*>(getGameBase()) + 0xABB75A0);
+        if (!mgr) return false;
+        const uint8_t* slot = fitRecordRaw(*reinterpret_cast<const uint8_t* const*>(mgr + 0x08), *reinterpret_cast<const uint16_t*>(mgr + 0x10), 0x38, item);
+        if (slot) out->has = *reinterpret_cast<const uint16_t*>(slot + 0x20), out->fits = *reinterpret_cast<const uint16_t*>(slot + 0x30);
+        const uint8_t* info = fitRecordRaw(*reinterpret_cast<const uint8_t* const*>(mgr + 0x58), *reinterpret_cast<const uint16_t*>(mgr + 0x60), 0x68, item);
+        if (!info) return false;
+        // The game's lookup returns the record + 8, and from there the tags are at +0x30 and their u16 count at +0x38: 8 bytes each, the tag first. The tag native answers 0 for the tags 0 and -1.
+        const uint8_t* tags = *reinterpret_cast<const uint8_t* const*>(info + 8 + 0x30);
+        const int n = *reinterpret_cast<const uint16_t*>(info + 8 + 0x38);
+        for (int i = 0; tags && i < n && out->tags < 8; i++) {
+            const uint32_t t = *reinterpret_cast<const uint32_t*>(tags + i * 8);
+            if (t != 0 && t != 0xFFFFFFFFu) out->tag[out->tags++] = t;
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        *out = {};
+        return false;
+    }
+}
+static uint32_t firstSlottedRaw() {  // the first item of the slot table that fits a slot and has an info record to copy
+    __try {
+        const uint8_t* mgr = *reinterpret_cast<const uint8_t* const*>(static_cast<const uint8_t*>(getGameBase()) + 0xABB75A0);
+        const uint8_t* recs = mgr ? *reinterpret_cast<const uint8_t* const*>(mgr + 0x08) : nullptr;
+        const int n = mgr ? *reinterpret_cast<const uint16_t*>(mgr + 0x10) : 0;
+        for (int i = 0; recs && i < n; i++) {
+            const uint8_t* r = recs + static_cast<size_t>(i) * 0x38;
+            const uint32_t key = *reinterpret_cast<const uint32_t*>(r);
+            if (key && *reinterpret_cast<const uint16_t*>(r + 0x30) && fitRecordRaw(*reinterpret_cast<const uint8_t* const*>(mgr + 0x58), *reinterpret_cast<const uint16_t*>(mgr + 0x60), 0x68, key)) return key;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return 0;
+}
+// One of the two arrays behind a cost struct: a 0x28-byte header (the count at +8, the entry size at +0x10), then the entries. The game fills the first USED bytes of each entry, so those are what is read.
+struct CostArray { uint32_t count, size; uint8_t entries[32 * 8]; };
+static bool costArrayRaw(const uint8_t* cost, int at, uint32_t used, CostArray* out) {
+    *out = {};
+    __try {
+        const uint8_t* p = *reinterpret_cast<const uint8_t* const*>(cost + at);
+        if (!p) return false;
+        out->count = *reinterpret_cast<const uint32_t*>(p + 8), out->size = *reinterpret_cast<const uint32_t*>(p + 0x10);
+        if (out->count > 32 || out->size < used || out->size > 64) return false;
+        for (uint32_t i = 0; i < out->count; i++) memcpy(out->entries + i * used, p + 0x28 + static_cast<size_t>(i) * out->size, used);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+static std::string hexOf(const uint8_t* p, size_t n) {
+    std::string s;
+    char h[4];
+    for (size_t i = 0; i < n; i++) snprintf(h, sizeof(h), "%02X", p[i]), s += h;
+    return s;
+}
+void selftestFitCheck() {
+    char d[1000];
+    if (getGameVersion() != kFitBuild) {
+        snprintf(d, sizeof(d), "the part reads the game's tables at build 1.0.2.1's addresses and this is build %u, so nothing was tested", getGameVersion());
+        return stInfo("B54 S3c SETUP", d);
+    }
+    const bool known = getHookFeature("itemInfoAdd") != 0 && getHookFeature("itemPriceAdd") != 0;
+    check("B54 S3c: the item and price calls are known on this build", known, "");
+    if (!known) return;
+    const uint32_t made = 0xB54C5001u, madeSlot = 0xB54C5002u;
+    // The like is a priced piece the player wears, one with a tag when there is one. The slot like is a priced piece they wear that has slots, else the first item of the game's slot table.
+    static VhWornPiece worn[512];
+    const int nWorn = std::min(pedWorn(me(), worn, 512), 512);
+    uint32_t like = 0, slotLike = 0;
+    FitItem likeIs{}, slotIs{};
+    int priced = 0, tagged = 0, slotted = 0;
+    for (int i = 0; i < nWorn; i++) {
+        if (!itemPriceHas(worn[i].item)) continue;
+        FitItem f;
+        const bool read = fitItemRaw(worn[i].item, &f);
+        priced++, tagged += f.tags > 0, slotted += f.fits + f.has > 0;
+        if (!like || (read && f.tags > 0 && likeIs.tags == 0)) like = worn[i].item, likeIs = f;
+        if (!slotLike && read && f.fits + f.has > 0) slotLike = worn[i].item, slotIs = f;
+    }
+    const bool slotWorn = slotLike != 0;
+    if (!slotLike && (slotLike = firstSlottedRaw()) != 0) fitItemRaw(slotLike, &slotIs);
+    snprintf(d, sizeof(d), "%d pieces worn, %d priced, %d of those with a tag, %d with slots; the like %08X (%d tags), the slot like %08X (%s)", nWorn, priced, tagged, slotted, like, likeIs.tags, slotLike,
+             slotWorn ? "worn" : "from the slot table");
+    stInfo("B54 S3c likes", d);
+    if (!like) return stInfo("B54 S3c SETUP", "the player wears no piece with a price, so nothing was tested");
+    // The last check of every run that added something. Each remove is tried on its own, also after an add that said no: the add can put its table in and still not find the item in it.
+    bool infoIn = false, priceIn = false, slotIn = false;
+    auto takeOut = [&] {
+        const bool price = itemPriceRemove(made) != FALSE, info = itemInfoRemove(made) != FALSE, slot = itemInfoRemove(madeSlot) != FALSE;
+        const bool left = itemInfoHas(made) || itemPriceHas(made) || itemInfoHas(madeSlot);
+        auto say = [](bool in, bool removed) { return removed ? "taken out" : in ? "the remove was refused" : "was not added"; };
+        char t[300];
+        snprintf(t, sizeof(t), "price: %s; item: %s; second item: %s; still there: price %d, item %d, second item %d", say(priceIn, price), say(infoIn, info), say(slotIn, slot), itemPriceHas(made) != FALSE,
+                 itemInfoHas(made) != FALSE, itemInfoHas(madeSlot) != FALSE);
+        check("B54 S3c: the made items and the price are taken out again", !left && (price || !priceIn) && (info || !infoIn) && (slot || !slotIn), t);
+    };
+    infoIn = itemInfoAdd(made, like) != FALSE;
+    priceIn = infoIn && itemPriceAdd(made, like) != FALSE;
+    const bool there = infoIn && priceIn && itemInfoHas(made) && itemPriceHas(made);
+    snprintf(d, sizeof(d), "itemInfoAdd %d, itemPriceAdd %s; known %d, priced %d (ViceHook.log says why an add was refused)", infoIn, !infoIn ? "not tried" : priceIn ? "1" : "0", itemInfoHas(made) != FALSE,
+             itemPriceHas(made) != FALSE);
+    check("B54 S3c: an item can be made like a worn priced piece, and it is known and priced", there, d);
+    if (!there) return takeOut();
+    auto valid = [&](uint32_t k) { return vh::invoke<int>(0x77CCC02E92A2AE4Eull, k, 0) & 0xFF; };  // _ITEMDATABASE_IS_KEY_VALID(key, 0)
+    check("B54 S3c: the game's own key check says both are valid items and a key nobody made is not", valid(like) == 1 && valid(made) == 1 && valid(0xB54C5003u) == 0, "");
+
+    // Word 0 is the item's own key, from the copied record's second key at +0x10. The game does not write word 9, so that one is 0 for both.
+    alignas(16) uint32_t ia[64] = {}, ib[64] = {};
+    const int fa = vh::invoke<int>(0x4023EC4D016F5443ull, like, ia, 0) & 0xFF, fb = vh::invoke<int>(0x4023EC4D016F5443ull, made, ib, 0) & 0xFF;  // ITEMDATABASE_FILLOUT_ITEM_INFO(key, struct, 0)
+    int diff = 0;
+    for (int i = 1; i < 10; i++) diff += ia[i] != ib[i];
+    snprintf(d, sizeof(d), "FILLOUT_ITEM_INFO like %d: %s; made %d: %s; kind word (+0x04) %08X/%08X; +0x18 %08X/%08X; %d of words 1 to 9 differ", fa, hexOf(reinterpret_cast<uint8_t*>(ia), 40).c_str(), fb,
+             hexOf(reinterpret_cast<uint8_t*>(ib), 40).c_str(), ia[1], ib[1], ia[6], ib[6], diff);
+    stInfo("B54 S3c item info", d);
+    check("B54 S3c: the item info struct starts with each item's own key, and the made item has the like's words 1 to 9", fa == 1 && fb == 1 && ia[0] == like && ib[0] == made && ia[1] != 0 && diff == 0, d);
+
+    auto hasTag = [&](uint32_t k, uint32_t t) { return vh::invoke<int>(0xA52A97A900A04A9Full, k, t, 0) & 0xFF; };  // _ITEMDATABASE_DOES_ITEM_HAVE_TAG(key, tag, 0)
+    if (likeIs.tags == 0) stInfo("B54 S3c SETUP", "no priced piece the player wears has a tag, so the tags were not tested");
+    else {
+        int both = 0;
+        std::string text;
+        for (int i = 0; i < likeIs.tags; i++) {
+            const int ta = hasTag(like, likeIs.tag[i]), tb = hasTag(made, likeIs.tag[i]);
+            both += ta == 1 && tb == 1;
+            char h[32];
+            snprintf(h, sizeof(h), "%08X %d/%d ", likeIs.tag[i], ta, tb), text += h;
+        }
+        const int na = hasTag(like, 0xB54C5004u), nb = hasTag(made, 0xB54C5004u);
+        snprintf(d, sizeof(d), "the like's tags (like/made): %sand a tag nothing has %d/%d", text.c_str(), na, nb);
+        stInfo("B54 S3c tags", d);
+        check("B54 S3c: the made item has every tag read from the like's record, and neither has a tag nothing has", both == likeIs.tags && na == 0 && nb == 0, d);
+    }
+
+    const uint32_t cnA = vh::invoke<uint32_t>(0x6D2FBEBBFE02252Cull, like, 0), cnB = vh::invoke<uint32_t>(0x6D2FBEBBFE02252Cull, made, 0);  // _ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT(key, 0)
+    alignas(16) uint8_t ca[512] = {}, cb[512] = {};
+    const int ga = vh::invoke<int>(0x985DA88A988D57C3ull, like, 0, ca, 0, 0) & 0xFF, gb = vh::invoke<int>(0x985DA88A988D57C3ull, made, 0, cb, 0, 0) & 0xFF;  // _ITEMDATABASE_GET_ACQUIRE_COST(key, 0, out, 0, 0)
+    snprintf(d, sizeof(d), "costs count like %u, made %u; first cost like %d: %s; made %d: %s", cnA, cnB, ga, hexOf(ca, 0x20).c_str(), gb, hexOf(cb, 0x20).c_str());
+    stInfo("B54 S3c costs", d);
+    if (cnA == 0 || ga != 1) stInfo("B54 S3c SETUP", "the game's own natives give no cost for the like, so the costs were not compared");
+    else check("B54 S3c: the made item has as many costs as the like, and the first one starts with the same 12 bytes", cnA == cnB && gb == 1 && memcmp(ca, cb, 12) == 0, d);
+    // The rest of the struct is two pointers the native fills per call (at +0x10 and +0x18), so they differ and what they lead to is compared. An entry of the first array is 8 bytes, of the second 4.
+    if (cnA != 0 && ga == 1) {
+        static constexpr uint32_t kUsed[2] = {8, 4};
+        CostArray a[2], b[2];
+        int likeRead = 0, madeRead = 0;
+        for (int i = 0; i < 2; i++) likeRead += costArrayRaw(ca, 16 + i * 8, kUsed[i], &a[i]), madeRead += costArrayRaw(cb, 16 + i * 8, kUsed[i], &b[i]);
+        std::string text;
+        bool same = true;
+        for (int i = 0; i < 2; i++) {
+            char h[120];
+            snprintf(h, sizeof(h), "%sarray %d: count %u/%u, entry size %u/%u, ", i ? "; " : "", i + 1, a[i].count, b[i].count, a[i].size, b[i].size), text += h;
+            text += "first entries " + hexOf(a[i].entries, std::min<size_t>(std::min(a[i].count, 32u), 4) * kUsed[i]) + "/" + hexOf(b[i].entries, std::min<size_t>(std::min(b[i].count, 32u), 4) * kUsed[i]);
+            same &= a[i].count == b[i].count && a[i].size == b[i].size && memcmp(a[i].entries, b[i].entries, sizeof(a[i].entries)) == 0;
+        }
+        snprintf(d, sizeof(d), "(like/made) %s; arrays read %d/%d of 2", text.c_str(), likeRead, madeRead);
+        stInfo("B54 S3c cost entries", d);
+        if (likeRead < 2) stInfo("B54 S3c SETUP", "a cost array of the like could not be read (the INFO line before this has the counts and sizes), so the entries were not compared");
+        else if (a[0].count == 0) stInfo("B54 S3c SETUP", "the like's first cost has no entry, so there was nothing to compare");
+        else check("B54 S3c: the entries of the made item's first cost can be read and are the like's (the same counts, entry sizes and bytes)", madeRead == 2 && same, d);
+    }
+
+    // The slots, on a second made item because the like may have none. INFO for the made one: with no slot record of its own it should answer 0, which is a limit of itemInfoAdd and not a wrong layout.
+    auto fits = [&](uint32_t k) { return vh::invoke<uint32_t>(0x403064B9D68F2E29ull, k, 0); };  // _ITEMDATABASE_GET_FITS_SLOT_COUNT(key, 0)
+    auto has = [&](uint32_t k) { return vh::invoke<uint32_t>(0xA86288EFBB6EAF97ull, k, 0); };   // _ITEMDATABASE_GET_HAS_SLOT_COUNT(key, 0)
+    if (!slotLike || slotIs.fits + slotIs.has == 0) stInfo("B54 S3c SETUP", "no item with slots was found, so the slots were not tested");
+    else {
+        const uint32_t fa2 = fits(slotLike), ha2 = has(slotLike);
+        snprintf(d, sizeof(d), "%08X: fits %u and has %u slots by the natives, %d and %d in the slot table", slotLike, fa2, ha2, slotIs.fits, slotIs.has);
+        check("B54 S3c: the slot natives answer from the slot table for an item that has slots", fa2 == static_cast<uint32_t>(slotIs.fits) && ha2 == static_cast<uint32_t>(slotIs.has), d);
+        slotIn = itemInfoAdd(madeSlot, slotLike) != FALSE;
+        snprintf(d, sizeof(d), "itemInfoAdd %d for %08X (ViceHook.log says why it was refused)", slotIn, slotLike);
+        check("B54 S3c: a second item can be made, like an item that has slots", slotIn, d);
+        if (slotIn) {
+            const uint32_t fb2 = fits(madeSlot), hb2 = has(madeSlot);
+            snprintf(d, sizeof(d), "an item made like %08X fits %u and has %u slots, the like %u and %u: %s", slotLike, fb2, hb2, fa2, ha2,
+                     fb2 + hb2 == 0 ? "itemInfoAdd makes no slot record" : "the made item has slots, which the reading of the game did not expect");
+            stInfo("B54 S3c slots of a made item", d);
+        }
+    }
+    takeOut();
 }
 
 // ---- part "rootlift": B38, lifting a whole ped with pedBoneTransformSet. Runs b38rl1 and b38rl2 found that on this game the offset on SKEL_PELVIS (0xDB88) lifts the legs (a foot read rose 0.410 m for 0.4 m) and the
