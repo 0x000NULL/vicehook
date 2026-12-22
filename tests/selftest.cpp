@@ -1833,9 +1833,9 @@ void saveKeyAndFolderTests() {
 
 // The detours over stand-ins for the game's functions.
 uint64_t g_saveArgs[4];
-int g_saveCalls;
+int g_saveHookCalls;
 uint64_t __fastcall fakeSaveFn(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
-    g_saveCalls++;
+    g_saveHookCalls++;
     g_saveArgs[0] = a, g_saveArgs[1] = b, g_saveArgs[2] = c, g_saveArgs[3] = d;
     return 0x1122334455667701ull;
 }
@@ -1851,9 +1851,9 @@ void saveHookTests() {
     g_build = build;
 
     const auto passes = [&](SaveHook h, uint64_t a) {
-        g_saveCalls = 0;
+        g_saveHookCalls = 0;
         const uint64_t r = saveLogCallForTest(h, &fakeSaveFn, a, 0xAAAABBBBCCCCDDDDull, 3, 0xFFFFFFFFFFFFFFFFull);
-        return r == 0x1122334455667701ull && g_saveCalls == 1 && g_saveArgs[0] == a && g_saveArgs[1] == 0xAAAABBBBCCCCDDDDull &&
+        return r == 0x1122334455667701ull && g_saveHookCalls == 1 && g_saveArgs[0] == a && g_saveArgs[1] == 0xAAAABBBBCCCCDDDDull &&
                g_saveArgs[2] == 3 && g_saveArgs[3] == 0xFFFFFFFFFFFFFFFFull;
     };
     bool all = true;
@@ -2435,7 +2435,11 @@ int wmain(int argc, wchar_t** argv) {
         for (auto& fn : kFns)
             expect(g_base[fn.rva - 1] == 0xCC && memcmp(g_base + fn.rva, fn.head, 16) == 0, fn.what);
         void* saves[kSaveHooks]{};
+        // As in game, the build is the exe's own time stamp: the search refuses a build ViceHook doesn't know
+        const uint32_t wasBuild = g_build;
+        g_build = reinterpret_cast<IMAGE_NT_HEADERS*>(g_base + reinterpret_cast<IMAGE_DOS_HEADER*>(g_base)->e_lfanew)->FileHeader.TimeDateStamp;
         const std::string why = saveLogFind(saves);
+        g_build = wasBuild;
         expect(why.empty(), why.empty() ? "save log: its six functions, each once and at its place in build 1.0.2.1" : why.c_str());
         // The engine patterns (patterns.cpp): each matches exactly once in this exe, at the address the code called
         // or read before they replaced it.
