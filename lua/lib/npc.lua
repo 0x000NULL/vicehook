@@ -19,7 +19,8 @@ local CHECK_MS = 500
 local BEHIND, BESIDE = 8, 4     -- metres: a follower runs from the first and stops at the second
 local FOLLOW_AGAIN_MS = 5000    -- a follower still behind gets its task again
 local FIGHT_AGAIN_MS = 15000    -- how long a fight may take to start before the task is given again
-local POST = 3                  -- metres from its post that a guard may be
+local POST = 3                  -- metres from its post that a guard may be, on the ground
+local POST_HEIGHT = 10          -- and up or down, as nav.walk counts it
 local POST_AGAIN_MS = 10000     -- after a guard couldn't get back
 local GONE = 60                 -- metres from the player where one that leaves is deleted
 local AGAIN = 1.5               -- times the radius: where a guard lets go, and where on_near can come again
@@ -101,25 +102,34 @@ local function keepFighting(who, job, now)
   elseif now >= job.again then attack(who, job, job.foe) end
 end
 
+-- Whether the target is one that a guard fights. The mod can change a side at any time.
+local function against(who, target)
+  if target == "player" then return who.is == "enemy" end
+  return who.is ~= "neutral" and target.is ~= "neutral" and target.is ~= who.is and target.doing ~= "leave"
+end
+
 -- The nearest one of the other side within the guard's radius of its post, or nil
 local function intruder(who, job)
-  if who.is == "neutral" then return nil end
   local best, nearest = nil, job.radius
   local function look(target)
+    if not against(who, target) then return end
     local ped = pedOf(target)
     if not living(ped) then return end
     local d = distance(where(ped), job.pos)
     if d <= nearest then best, nearest = target, d end
   end
-  if who.is == "enemy" then look("player") end
-  for _, other in ipairs(cast) do
-    if other.is ~= "neutral" and other.is ~= who.is and other.doing ~= "leave" then look(other) end
-  end
+  look("player")
+  for _, other in ipairs(cast) do look(other) end
   return best
 end
 
+local function atPost(who, job)
+  local at = where(who.ped)
+  return distance({x = at.x, y = at.y, z = job.pos.z}, job.pos) <= POST and math.abs(at.z - job.pos.z) <= POST_HEIGHT
+end
+
 local function toPost(who, job)
-  local trip = walk(who, job.pos, {run = true, radius = POST - 1}, function(state)
+  local trip = walk(who, job.pos, {run = true, radius = POST - 1, height = POST_HEIGHT}, function(state)
     if state == "arrived" then stand(who)
     elseif state == "gave_up" then job.wait = vh.game_time() + POST_AGAIN_MS
     elseif state == "stopped" then drop(who) end
@@ -152,7 +162,9 @@ end
 function WORK.guard(who, job, now)
   if job.foe then
     local foe = pedOf(job.foe)
-    if living(foe) and distance(where(foe), job.pos) <= job.radius * AGAIN then return keepFighting(who, job, now) end
+    if living(foe) and against(who, job.foe) and distance(where(foe), job.pos) <= job.radius * AGAIN then
+      return keepFighting(who, job, now)
+    end
     job.foe, job.wait = nil, nil
     clearTask(who)
     stand(who)
@@ -164,9 +176,7 @@ function WORK.guard(who, job, now)
     if trip then trip:stop() end
     return attack(who, job, foe)
   end
-  if not who.trip and now >= (job.wait or 0) and distance(where(who.ped), job.pos) > POST then
-    toPost(who, job)
-  end
+  if not who.trip and now >= (job.wait or 0) and not atPost(who, job) then toPost(who, job) end
 end
 function WORK.leave(who)
   if distance(where(who.ped), where(player())) > GONE then who:remove() end
@@ -314,8 +324,7 @@ function Character:go(pos, opts)
   local why = unfit(self)
   if why then return nil, why end
   begin(self, "go")
-  local trip
-  trip, why = walk(self, pos, opts, function(state, reason)
+  local ok, trip, no = pcall(walk, self, pos, opts, function(state, reason)
     if state == "lost" then return end  -- the next check sees that it died
     self.doing = state == "stopped" and "none" or "stay"
     if state == "stopped" then return end  -- the mod gave the ped a trip of its own
@@ -324,9 +333,10 @@ function Character:go(pos, opts)
       if self.on_arrive then self:on_arrive() end
     elseif self.on_give_up then self:on_give_up(reason) end
   end)
-  if trip then return true end
+  if ok and trip then return true end
   self.doing = "none"
-  return nil, why
+  if not ok then error(trip, 0) end  -- an option nav.walk doesn't take
+  return nil, no
 end
 
 function Character:follow(target)
