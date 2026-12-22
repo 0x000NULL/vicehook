@@ -194,9 +194,12 @@ Entity mover() {
     return v.valid() ? v : me();
 }
 
+ULONGLONG g_watchUntil;  // a teleport's landing is watched until then (watchLanding), 0 when it isn't
+
 // A teleport that left E where it was is tried once more, unfrozen (an M29 run, 2026-12-17: after one interior every
 // teleport left the player in place), and the log says so.
 void teleport(Entity e, Vector3 p) {
+    if (e == mover()) g_watchUntil = 0;  // the menu moves the player itself: that is no fall
     ENTITY::SET_ENTITY_COORDS(e, p, FALSE, FALSE, FALSE, FALSE, -1.0f);
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
     if ((at.x - p.x) * (at.x - p.x) + (at.y - p.y) * (at.y - p.y) < 25.f) return;
@@ -457,7 +460,7 @@ void step(float fwd, float up) {
 // it loaded in about 3 s. Under larp the ground native faults while it isn't loaded (issue #9), so it is only asked
 // once HAS_COLLISION_LOADED_AROUND_ENTITY says so (in game it answered false, then true, exactly as the ground native).
 struct {
-    int phase;  // 0 idle, 1 waiting for ground, 2 placed, held until the collision there loads
+    int phase;  // 0 idle, 1 waiting for ground, 2 placed, held until the ground there is steady
     bool landed;  // the last one found the ground
     const char* label;  // a landmark's name, or nullptr for the waypoint
     Vector3 dest;
@@ -469,7 +472,18 @@ struct {
     ULONGLONG since;
     bool back;                 // phase 2: put back at FROM, as the ground never loaded
     std::vector<Entity> held;  // phase 2: all it froze (the car too, when the player gets out of it meanwhile)
+    float ground;              // phase 2: the ground's height under the player, NaN before it is read
+    bool again;                // phase 2: the watch holds them once more, maybe under a bridge or a roof by now
+    float street;              // the ground's height at the first let-go, NaN when it wasn't read: no bridge or roof
+    ULONGLONG steadyAt;        // phase 2: since when it is loaded with the ground at that height, 0 while it isn't
+    ULONGLONG look;            // phase 2: the next log line; after it, the next look at the landing
+    std::vector<Entity> watched;  // after phase 2: what it let go
 } g_tp;
+
+// How long the ground must stay loaded and at one height before the player is let go, and how long the landing is
+// watched after that. "Loaded" alone isn't enough: in a game run it was yes right after the hop, no 2.6 s later, then
+// yes again while the car sank (2026-12-22).
+constexpr ULONGLONG kSteadyMs = 2000, kWatchMs = 10000;
 
 float holdZ(Vector3 d) { return std::max(150.f, d.z + 50.f); }  // above most ground; inside a hill is fine, held
 
@@ -487,7 +501,19 @@ void letGo() {
     g_tp.held.clear();
 }
 
-// Phase 2: something else has moved the player since (Back to where I was, a respawn)
+// The ground under AT, for a teleport: no answer after two faults (see groundZ).
+bool probeGround(Vector3 at, float* z) {
+    bool faulted = false;
+    if (g_tp.faults >= 2 || groundZ(at, z, &faulted)) return g_tp.faults < 2;
+    if (faulted) {
+        char l[128];
+        snprintf(l, sizeof(l), "ViceMenu: the ground probe faulted at %.0f %.0f (%d for this teleport)", at.x, at.y, ++g_tp.faults);
+        logLine(l);
+    }
+    return false;
+}
+
+// Phase 2 and the watch after it: something else has moved the player since (Back to where I was, a respawn)
 bool movedSince(Vector3 at) {
     const float dx = at.x - g_tp.at.x, dy = at.y - g_tp.at.y;
     return dx * dx + dy * dy >= 625.f;
@@ -498,6 +524,7 @@ void teleportToward(Vector3 dest, const char* label = nullptr, DWORD waitMs = 80
     if (!g_tp.phase || (g_tp.phase == 2 && movedSince(ENTITY::GET_ENTITY_COORDS(mover(), FALSE))))
         rememberSpot(), g_tp.from = g_undo.back();
     letGo();
+    g_watchUntil = 0;
     g_tp.back = false;
     g_tp.label = label;
     g_tp.dest = dest;
@@ -523,48 +550,156 @@ void holdStill(Entity e) {
     if (std::find(g_tp.held.begin(), g_tp.held.end(), e) == g_tp.held.end()) g_tp.held.push_back(e);
 }
 
-// Phase 2 from here: E stays where it is now until the collision there loads, MS at most.
-void holdForGround(Entity e, ULONGLONG ms) {
+// Phase 2 from here: E stays where it is now until the ground there is steady, MS at most.
+void holdForGround(Entity e, ULONGLONG ms, bool again = false) {
     holdStill(e);
+    g_tp.again = again;
     g_tp.phase = 2;
     g_tp.at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
     g_tp.since = GetTickCount64();
     g_tp.until = g_tp.since + ms;
-    g_tp.loadedAt = 0;
+    g_tp.loadedAt = g_tp.steadyAt = g_tp.look = g_watchUntil = 0;
+    g_tp.ground = std::numeric_limits<float>::quiet_NaN();
+}
+
+// What is left of the hold's time, for a hold that goes on somewhere else
+ULONGLONG holdLeft() {
+    const ULONGLONG now = GetTickCount64();
+    return g_tp.until > now ? g_tp.until - now : 0;
+}
+
+// The ground never got steady: back where the player was, held there too, 10 s at most.
+void putBack(Entity e) {
+    g_tp.back = true;
+    g_tp.landed = false;
+    ENTITY::FREEZE_ENTITY_POSITION(e, FALSE);
+    teleport(e, g_tp.from);
+    holdForGround(e, 10000);
+    notify("The ground did not load: back where you were");
+}
+
+// For a while after the player was let go: the ground there can still unload. Then the player, and the car they came
+// in, are held again, and put back on the landing spot if they sank.
+void watchLanding() {
+    const ULONGLONG now = GetTickCount64();
+    if (now < g_tp.look) return;
+    g_tp.look = now + 100;
+    const Entity e = mover();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE), spot = g_tp.at;
+    if (now > g_watchUntil || movedSince(at)) {
+        g_watchUntil = 0;
+        return;
+    }
+    if (std::find(g_tp.watched.begin(), g_tp.watched.end(), e) == g_tp.watched.end()) g_tp.watched.push_back(e);
+    const bool loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) != FALSE;
+    float z = std::numeric_limits<float>::quiet_NaN();
+    const int faults = g_tp.faults;
+    const bool got = loaded && probeGround(spot, &z);
+    // A probe that faulted says nothing about the ground: then loaded has to do
+    const bool same = loaded && (got ? std::fabs(z - g_tp.ground) < 0.5f : faults >= 2 || g_tp.faults > faults);
+    // Gone, the own character parked while the player is another model, or the player in the car: not on its own
+    auto skip = [&](Entity h) {
+        return !ENTITY::DOES_ENTITY_EXIST(h) || h == g_ownPedFwd() || (h == me() && !(h == e));
+    };
+    // Under the landing spot and under the ground there. The spot is 1 m above the ground and a car comes to rest at
+    // about ground height, so 1.5 m. Down a step or a slope is no fall, and neither is walking under a roof. With no
+    // answer about the ground it takes 2.5 m.
+    auto close = [&](const Vector3& p) {
+        const float dx = p.x - spot.x, dy = p.y - spot.y;
+        return dx * dx + dy * dy < 9.f;
+    };
+    auto sunk = [&](Entity h) {
+        const Vector3 p = ENTITY::GET_ENTITY_COORDS(h, FALSE);
+        if (!close(p) || p.z >= spot.z - 1.5f) return false;
+        float under = 0;
+        if (!loaded || !probeGround(p, &under)) return p.z < spot.z - 2.5f;
+        return p.z < under - 0.5f && under < spot.z + 1.f;
+    };
+    std::vector<Entity> sank;
+    for (Entity h : g_tp.watched)
+        if (!skip(h) && sunk(h)) sank.push_back(h);
+    // With the hold's time used up, only a real fall counts
+    if (sank.empty() && (same || now > g_tp.until)) return;
+    char l[160];
+    snprintf(l, sizeof(l), "ViceMenu: teleport: the landing gave way %llu ms after it: loaded %d, ground %.1f (was %.1f), z %.1f (was %.1f), sank %d",
+             now - (g_watchUntil - kWatchMs), loaded, z, g_tp.ground, at.z, spot.z, static_cast<int>(sank.size()));
+    logLine(l);
+    if (now > g_tp.until) return putBack(e);
+    // Only what sank goes back up, and the player on foot who stands where the car goes: on top of it, not into it.
+    if (!sank.empty() && e == me() && close(at) && std::find(sank.begin(), sank.end(), e) == sank.end()) sank.push_back(e);
+    for (Entity h : sank) teleport(h, vec(spot.x, spot.y, spot.z + (h == me() && g_tp.watched.size() > 1 ? 2.f : 0.f)));
+    for (Entity h : g_tp.watched)
+        if (!skip(h)) holdStill(h);
+    holdForGround(e, holdLeft(), true);
+    if (close(at)) g_tp.at = spot;  // the next watch goes by the landing too, not by a spot 1 m down or 2 m up
 }
 
 void tickWaypointTeleport() {
-    if (!g_tp.phase) return;
+    if (!g_tp.phase) {
+        if (g_watchUntil) watchLanding();
+        return;
+    }
     Entity e = mover();
     Vector3 d = g_tp.dest;
     if (g_tp.phase == 2) {
         // Collision that loaded around the held spot 150 m up can stop short of the ground: in an M29 run the player was
-        // put on ground at z 4 and fell through to -134. Held still until it reads as loaded here for half a second.
+        // put on ground at z 4 and fell through to -134. Held still until it reads as loaded here and the ground stays at
+        // one height, both for kSteadyMs without a break.
         // Time running out is no reason to let go: a test car went through a street that took over 5 s (2026-12-22).
         const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
         STREAMING::REQUEST_COLLISION_AT_COORD(at);
         holdStill(e);
         const ULONGLONG now = GetTickCount64();
         g_tp.loadedAt = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) ? (g_tp.loadedAt ? g_tp.loadedAt : now) : 0;
-        const bool loaded = g_tp.loadedAt && now - g_tp.loadedAt >= 500;
-        // Loaded just now, at the end of the time or after a pause: it gets its half second too
-        if (!loaded && (g_tp.loadedAt || now <= g_tp.until)) return;
-        // Never loaded: back where the player was, held there too, 10 s at most.
-        const bool goBack = !loaded && !g_tp.back && !movedSince(at);
-        char l[128];
-        snprintf(l, sizeof(l), "ViceMenu: teleport: %s after %llu ms, loaded %d, z %.1f", goBack ? "put back" : "let go",
-                 now - g_tp.since, loaded, at.z);
-        logLine(l);
-        if (goBack) {
-            g_tp.back = true;
-            g_tp.landed = false;
-            ENTITY::FREEZE_ENTITY_POSITION(e, FALSE);
-            teleport(e, g_tp.from);
-            holdForGround(e, 10000);
-            return notify("The ground did not load: back where you were");
+        // The ground is asked after half a second of loaded, as in phase 1. Loaded alone has to do back where the player
+        // was, or where something else has put them (it can be indoors or on water), and after two faults.
+        float z = std::numeric_limits<float>::quiet_NaN();
+        const bool ask = g_tp.loadedAt && now - g_tp.loadedAt >= 500;
+        const bool blind = g_tp.back || g_tp.faults >= 2 || movedSince(at);
+        const bool got = ask && !blind && probeGround(at, &z);
+        if (blind ? ask : got && std::fabs(z - g_tp.ground) < 0.2f) {
+            if (!g_tp.steadyAt) g_tp.steadyAt = now;
+        } else {
+            g_tp.ground = got ? z : std::numeric_limits<float>::quiet_NaN();
+            g_tp.steadyAt = 0;
         }
+        const bool steady = g_tp.steadyAt && now - g_tp.steadyAt >= kSteadyMs;
+        char l[160];
+        if (now >= g_tp.look) {
+            g_tp.look = now + 500;
+            snprintf(l, sizeof(l), "ViceMenu: teleport: held %llu ms, loaded %d, at the spot %d, ground %.2f, z %.2f", now - g_tp.since,
+                     g_tp.loadedAt != 0, ENTITY::HAS_COLLISION_LOADED_AROUND_POSITION(g_tp.at) != FALSE, z, at.z);
+            logLine(l);
+        }
+        // Loaded just now, at the end of the time or after a pause: it gets its second too
+        if (!steady && (now <= g_tp.until || g_tp.steadyAt || (g_tp.loadedAt && now - g_tp.loadedAt < 1000))) return;
+        // Under the ground (a ped's own height is about 1 m above its feet). Held once more by the watch, only the street
+        // of the landing counts, not a bridge or a roof over the player.
+        const bool under = steady && !blind && at.z < g_tp.ground + (e == me() ? 0.5f : -0.5f) &&
+                           (!g_tp.again || std::fabs(g_tp.ground - g_tp.street) < 1.f);
+        const bool lift = under || (steady && !blind && !g_tp.landed && at.z > g_tp.ground + 3.f);
+        const bool goBack = (!steady && !g_tp.back && !movedSince(at)) || (under && now > g_tp.until);
+        snprintf(l, sizeof(l), "ViceMenu: teleport: %s after %llu ms, steady %d, ground %.1f, z %.1f",
+                 goBack ? "put back" : lift ? "put on the ground" : "let go", now - g_tp.since, steady, g_tp.ground, at.z);
+        logLine(l);
+        if (goBack) return putBack(e);
+        if (lift) {
+            // Left up high as no ground was found, and now there is some, or the ground came up over the player as it
+            // loaded: onto it (onto the water over it, if there is any), held there too
+            float w = 0;
+            const bool wet = water::calmWater(vec(at.x, at.y, 500.f), &w) && w > g_tp.ground + 0.5f;
+            teleport(e, vec(at.x, at.y, (wet ? w : g_tp.ground) + 1.0f));
+            g_tp.landed = true;
+            return holdForGround(e, holdLeft(), g_tp.again);
+        }
+        if (!g_tp.again) g_tp.street = g_tp.ground;
+        // The watch asks at the landing spot, so what it goes by comes from there too: the player can have walked up a step
+        float spotGround;
+        if (!blind && probeGround(g_tp.at, &spotGround)) g_tp.ground = spotGround;
+        g_tp.watched = g_tp.held;
         letGo();
         g_tp.phase = 0;
+        g_watchUntil = steady && !g_tp.back && !movedSince(at) ? now + kWatchMs : 0;
         return;
     }
     STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, holdZ(d)));
@@ -574,14 +709,7 @@ void tickWaypointTeleport() {
     const bool loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) != FALSE;
     const ULONGLONG now = GetTickCount64();
     g_tp.loadedAt = loaded ? (g_tp.loadedAt ? g_tp.loadedAt : now) : 0;
-    bool faulted = false;
-    const bool got = loaded && now - g_tp.loadedAt >= 500 && g_tp.faults < 2 && groundZ(d, &z, &faulted);
-    if (faulted) {
-        char l[128];
-        snprintf(l, sizeof(l), "ViceMenu: the ground probe faulted at %.0f %.0f (%d for this teleport)", d.x, d.y, ++g_tp.faults);
-        logLine(l);
-    }
-    if (got) {
+    if (loaded && now - g_tp.loadedAt >= 500 && probeGround(d, &z)) {
         // Ground under water (a region's point off a key's shore, Corsair Key, area 10, in M29 runs): the nearest dry
         // ground within 150 m instead, if there is any. A probe that faults ends the search (ViceHook stops the native
         // after three in a row).
@@ -597,6 +725,7 @@ void tickWaypointTeleport() {
                     if (groundZ(p, &gz, &fault) && gz > w + 0.2f) d.x = p.x, d.y = p.y, z = gz, dry = true;
                 }
             }
+            if (fault) g_tp.faults++;
         }
         teleport(e, vec(d.x, d.y, z + 1.0f));
         holdForGround(e, 30000);
@@ -3015,6 +3144,7 @@ void watchCar() {
 void pump(int ms) {
     for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
         watchCar();
+        tickWaypointTeleport();
         g_lua.frame();
         std::string t, st;
         size_t a, b;
@@ -4222,8 +4352,10 @@ void keepVehiclesAway() {
 bool standsOnGround(char* why, size_t n, void (*each)() = nullptr) {
     const Entity e = mover();
     auto wait = [&] {
-        if (!each) return WAIT(1000);
-        for (ULONGLONG end = GetTickCount64() + 1000; GetTickCount64() < end; WAIT(0)) each();
+        for (ULONGLONG end = GetTickCount64() + 1000; GetTickCount64() < end; WAIT(0)) {
+            if (each) each();
+            tickWaypointTeleport();
+        }
     };
     wait();
     float z0 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z;
