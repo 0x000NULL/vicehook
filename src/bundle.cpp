@@ -214,6 +214,8 @@ std::string infoText() {
         getPluginInfo(i, name, sizeof(name), &error);
         snprintf(b, sizeof(b), "  %s  error %u%s\n", name, error, error == VH_PLUGIN_SWITCHED_OFF ? " (switched off)" : "");
         o += b;
+        char why[1024] = "";
+        if (error && getPluginNeeds(i, why, sizeof(why)) > 0) o += std::string("    it ") + why + "\n";
     }
     char patterns[8192] = "";
     getPatterns(patterns, sizeof(patterns));

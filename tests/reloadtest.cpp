@@ -45,6 +45,87 @@ std::string env(const char* name) {
 }
 }  // namespace
 
+// B68: one plugin per way to fail, one that loads and one switched off. The log lists each with its reason, and
+// getPluginNeeds gives the same reason to the menu.
+static void loadReportTest(const std::wstring& good) {
+    const std::wstring built = good.substr(0, good.find_last_of(L"\\/") + 1), dir = g_dir, at = g_dir + L"\\report",
+                       log = at + L"\\ViceHook.log";
+    CreateDirectoryW(at.c_str(), nullptr);
+    std::vector<std::wstring> files;
+    auto put = [&](const std::wstring& from, const wchar_t* as) {
+        files.push_back(at + L"\\" + as);
+        if (!CopyFileW(from.c_str(), files.back().c_str(), FALSE)) printf("  no %ls\n", from.c_str());
+    };
+    auto text = [&](const wchar_t* as, const char* what) {
+        files.push_back(at + L"\\" + as);
+        if (FILE* f = _wfopen(files.back().c_str(), L"wb")) fputs(what, f), fclose(f);
+    };
+    wchar_t wow[MAX_PATH] = L"";
+    GetSystemWow64DirectoryW(wow, MAX_PATH);
+    g_dir = at;
+    std::string report;
+    auto load = [&] {
+        g_log = _wfsopen(log.c_str(), L"w", _SH_DENYNO);
+        reloadPlugins();
+        fclose(g_log);
+        g_log = nullptr;
+        report.clear();
+        if (FILE* f = _wfopen(log.c_str(), L"r")) {
+            char b[1024];
+            while (fgets(b, sizeof(b), f)) report += b;
+            fclose(f);
+        }
+        report.erase(0, report.find("load report"));
+        printf("%s", report.c_str());
+    };
+    auto why = [](const char* file) {
+        for (int i = 0; i < getPluginCount(); i++) {
+            char name[128] = "", b[1024] = "";
+            getPluginInfo(i, name, sizeof(name), nullptr);
+            if (!strcmp(name, file) && getPluginNeeds(i, b, sizeof(b)) > 0) return std::string(b);
+        }
+        return std::string();
+    };
+    auto refused = [&](const char* file, const char* reason, const char* advice) {
+        const std::string w = why(file);
+        expect(w.find(reason) != std::string::npos && w.find(advice) != std::string::npos &&
+                   report.find(std::string("  Refused  ") + file + ": it " + w) != std::string::npos,
+               (std::string("load report: ") + file + ": it " + w).c_str());
+    };
+    put(good, L"good.asi");
+    put(good, L"off.asi.off");
+    put(built + L"loadfix\\fixneed.dll", L"nodll.asi");
+    put(std::wstring(wow) + L"\\version.dll", L"old32.asi");
+    text(L"broken.asi", "<html>not a plugin</html>");
+    put(good, L"newer.asi");
+    text(L"newer.manifest.ini", "[plugin]\nmin_vicehook = 99.0.0\n");
+    put(built + L"loadfix\\fixchain.dll", L"chain.asi");
+    put(built + L"loadfix\\fixneed.dll", L"fixneed.dll");
+    loadreport::skipped(L"left.asi");
+    load();
+    expect(report.find("load report, plugins: 1 loaded, 5 refused, 2 skipped") == 0, "load report: the counts");
+    expect(report.find("  Loaded  good.asi\n") != std::string::npos && why("good.asi").empty(), "load report: the good plugin is Loaded");
+    expect(report.find("  Skipped  left.asi: it was left out because safe mode is on") != std::string::npos,
+           "load report: a plugin safe mode left out is Skipped");
+    expect(report.find("  Skipped  off.asi: it is switched off") != std::string::npos, "load report: a switched off plugin is Skipped");
+    refused("nodll.asi", "needs fixdep.dll, which isn't on this PC", "Put fixdep.dll in the mods folder");
+    refused("chain.asi", "needs fixneed.dll, and fixneed.dll needs fixdep.dll, which isn't on this PC", "Put fixdep.dll");
+    refused("old32.asi", "is a 32-bit file", "Get the 64-bit version of the mod");
+    refused("broken.asi", "isn't a complete plugin file", "Download the mod again");
+    refused("newer.asi", "needs ViceHook 99.0.0 or newer", "run its install.bat");
+    for (auto& f : files) DeleteFileW(f.c_str());
+    files.clear();
+    put(built + L"loadfix\\fixneed.dll", L"noexport.asi");
+    put(good, L"fixdep.dll");
+    load();
+    refused("noexport.asi", "needs fixDep from fixdep.dll", "Get the fixdep.dll that comes with the mod");
+    g_dir = dir;
+    reloadPlugins();
+    for (auto& f : files) DeleteFileW(f.c_str());
+    DeleteFileW(log.c_str());
+    RemoveDirectoryW(at.c_str());
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc < 2) { fprintf(stderr, "usage: reloadtest <testplugin.asi>\n"); return 2; }
 
@@ -469,6 +550,7 @@ int wmain(int argc, wchar_t** argv) {
         reloadPlugins();
         modGuardStart(L"", L"", nullptr, nullptr);
     }
+    loadReportTest(argv[1]);
     sweepShadows();
     RemoveDirectoryW(g_dir.c_str());
     RemoveDirectoryW(g_shadowRoot.c_str());

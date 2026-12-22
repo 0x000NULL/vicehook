@@ -247,6 +247,11 @@ vh.notify("sandbox " .. table.concat(r, " "))
     check("load: alpha made 2 pages with its items", alpha && alpha->pages.size() == 2 && alpha->pages[0].items.size() == 11);
     check("load: a mod that needs a newer ViceHook is not run", !find(h, "newer")->on && !g.noted("newer ran") &&
                                                                  find(h, "newer")->error.find("needs ViceHook 9.0.0") != std::string::npos);
+    check("load report: a mod that runs", g.logged("  Loaded  alpha"));
+    check("load report: a mod that needs a newer ViceHook, and what to do",
+          g.logged("  Refused  newer: it needs ViceHook 9.0.0") && g.logged("Get the newest ViceHook and run its install.bat"));
+    check("load report: a mod with a mistake in its script, and what to do",
+          g.logged("  Refused  delta: it has a mistake in its script (") && g.logged("send its author this line"));
     check("load: the log counts the mods", g.logged("Lua mods: ") && running == 7, std::to_string(running));
     check("load: the menu is told to build the pages", h.takeDirty());
 
@@ -3836,6 +3841,8 @@ vh.ask_text("Name", "", function(t) vh.notify("asked " .. tostring(t)) end)
         check("vicelua: frames, hotkeys and vh.on_key run with no menu, and a settings page doesn't stop the mod",
               vg.noted("one frame true") && vg.noted("one hotkey") && vg.noted("one key A"));
         check("vicelua: vh.ask_text is dropped with no menu to ask", !vg.noted("asked") && [&] { std::string t1, t2; return !r.host->takeAsk(&t1, &t2); }());
+        check("load report: a mod switched off on the Mods page is skipped",
+              vg.logged("load report, Lua mods: 1 loaded, 0 refused, 1 skipped") && vg.logged("  Skipped  two: it is switched off"));
         const size_t logs = vg.logs.size();
         r.check(true);
         r.check(true);

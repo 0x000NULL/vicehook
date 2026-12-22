@@ -3684,6 +3684,16 @@ Mod* Host::find(const std::string& folder) {
     return nullptr;
 }
 
+// MOD's line of the load report, in the words of the plugins' one (src/loadreport.cpp).
+static std::string reportLine(const Mod& m, bool loaded) {
+    if (loaded) return "Loaded  " + m.folder;
+    if (m.switchedOff) return "Skipped  " + m.folder + ": it is switched off. Switch it on again on the Mods page.";
+    const std::string why = m.error.substr(0, m.error.find('\n'));
+    if (m.needsUpdate) return "Refused  " + m.folder + ": it " + why + ". Get the newest ViceHook and run its install.bat.";
+    return "Refused  " + m.folder + ": it has a mistake in its script (" + why +
+           "). Look for a newer version of the mod, or send its author this line.";
+}
+
 int Host::loadAll(const std::wstring& dir) {
     libDir_ = dir + L"\\lib";
     if (!mods_.empty() && game_.emit("mods_reloading", "{}") < 0) event("mods_reloading", "{}");
@@ -3710,7 +3720,8 @@ int Host::loadAll(const std::wstring& dir) {
             list.push_back({f, &b});
     }
     std::sort(list.begin(), list.end(), [](auto& a, auto& b) { return a.first < b.first; });
-    int running = 0;
+    int running = 0, refused = 0, skipped = 0;
+    std::vector<std::string> report;
     for (auto& [f, b] : list) {
         auto m = std::make_unique<Mod>();
         m->folder = m->name = narrow(f);
@@ -3719,7 +3730,10 @@ int Host::loadAll(const std::wstring& dir) {
         if (b) m->builtinManifest = b->manifest, m->builtinMain = b->main;
         m->stamp = luaStamp(m->dir);
         mods_.push_back(std::move(m));
-        if (load(*mods_.back())) {
+        const bool loaded = load(*mods_.back());
+        report.push_back(reportLine(*mods_.back(), loaded));
+        if (!loaded) (mods_.back()->switchedOff ? skipped : refused)++;
+        if (loaded) {
             running++;
             std::string json = "{\"mod\":";
             jsonString(json, mods_.back()->folder.data(), mods_.back()->folder.size());
@@ -3728,6 +3742,11 @@ int Host::loadAll(const std::wstring& dir) {
         }
     }
     char line[96];
+    if (!report.empty()) {
+        snprintf(line, sizeof(line), "load report, Lua mods: %d loaded, %d refused, %d skipped", running, refused, skipped);
+        game_.log(line);
+        for (auto& l : report) game_.log("  " + l);
+    }
     snprintf(line, sizeof(line), "Lua mods: %d of %d running", running, static_cast<int>(mods_.size()));
     game_.log(line);
     return running;
@@ -3762,10 +3781,12 @@ bool Host::load(Mod& m) {
         uint32_t v = game_.version();
         char have[16];
         snprintf(have, sizeof(have), "%u.%u.%u", v >> 16, (v >> 8) & 0xFF, v & 0xFF);
+        m.needsUpdate = true;
         fail(m, "needs ViceHook " + m.minVersion + " or newer (this is " + have + ")");
         return false;
     }
     if (m.minApi > kApi) {
+        m.needsUpdate = true;
         fail(m, "needs Lua API " + std::to_string(m.minApi) + " or newer (this ViceMenu has " + std::to_string(kApi) + ")");
         return false;
     }

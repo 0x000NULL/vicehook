@@ -570,7 +570,10 @@ set aside	保留中
 Set aside by ViceHook: %s	ViceHookが保留にしました: %s
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本体：止めるには ViceMenu.asi を削除してください
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	ダウンロードと ViceMenu.asi の横にある zip。Lua モッドとゲームデータなしのパッケージはここでインストールします。
-not loaded	未読み込み
+refused	読み込み拒否
+skipped	スキップ
+Run install.bat to update ViceHook and ViceMenu	install.bat を実行して ViceHook と ViceMenu を更新してください
+Look for a newer version of this mod, or tell its author	このModの新しいバージョンを探すか、作者に知らせてください
 off	オフ
 on	オン
 switched off by ViceHook	ViceHook がオフにしました

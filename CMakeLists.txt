@@ -102,7 +102,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_lua.h "// Made by CMakeLists
 add_library(gamepictures STATIC src/ttpf.cpp)
 
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/modguard.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp src/thumbs.cpp src/handling.cpp src/animscene.cpp
+add_library(ViceHook SHARED src/core.cpp src/loadreport.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/modguard.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp src/thumbs.cpp src/handling.cpp src/animscene.cpp
   src/version.rc)
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures delayimp)
@@ -304,7 +304,7 @@ install(CODE [[
 
 # ViceHook's sources without core.cpp, which each of these tests includes itself: compiled once for selftest, reloadtest,
 # visetest and shvitest. A new src/*.cpp goes here and in ViceHook above, which compiles its own with the shipped flags.
-add_library(vhsrc OBJECT src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/modguard.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
+add_library(vhsrc OBJECT src/loadreport.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/modguard.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
 target_link_libraries(vhsrc PUBLIC minhook psapi gamepictures)
 target_compile_options(vhsrc PUBLIC /EHa)
 
@@ -348,6 +348,17 @@ add_executable(crashtest tests/crashtest.cpp src/crash.cpp src/modguard.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
 add_executable(reloadtest tests/reloadtest.cpp)
 target_link_libraries(reloadtest PRIVATE vhsrc)
+# DLLs for its load report cases (tests/loadfix.cpp): fixchain needs fixneed, fixneed needs fixdep
+foreach(kind dep need chain)
+  add_library(fix${kind} SHARED tests/loadfix.cpp)
+  string(TOUPPER ${kind} KIND)
+  target_compile_definitions(fix${kind} PRIVATE FIX_${KIND})
+  # Not beside the test: Windows looks there too, and the DLL a case leaves out would be found
+  set_target_properties(fix${kind} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/loadfix")
+  add_dependencies(reloadtest fix${kind})
+endforeach()
+target_link_libraries(fixneed PRIVATE fixdep)
+target_link_libraries(fixchain PRIVATE fixneed)
 
 # The C example plugin (examples/c/spawn-car.c): main.h alone, in C11
 add_library(spawn-car-c SHARED examples/c/spawn-car.c)

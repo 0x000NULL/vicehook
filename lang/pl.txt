@@ -570,7 +570,10 @@ set aside	odłożona
 Set aside by ViceHook: %s	Odłożona przez ViceHook: %s
 ViceMenu itself: remove ViceMenu.asi to stop it	Sam ViceMenu: usuń ViceMenu.asi, aby go zatrzymać
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zipy w Pobranych i obok ViceMenu.asi. Mod Lua lub pakiet bez danych gry instaluje się tutaj.
-not loaded	nie załadowano
+refused	odrzucono
+skipped	pominięto
+Run install.bat to update ViceHook and ViceMenu	Uruchom install.bat, aby zaktualizować ViceHook i ViceMenu
+Look for a newer version of this mod, or tell its author	Poszukaj nowszej wersji tego moda albo powiadom autora
 off	wył.
 on	wł.
 switched off by ViceHook	wyłączony przez ViceHook

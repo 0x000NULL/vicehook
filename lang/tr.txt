@@ -570,7 +570,10 @@ set aside	kenara alındı
 Set aside by ViceHook: %s	ViceHook kenara aldı: %s
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu'nün kendisi: durdurmak için ViceMenu.asi'yi kaldır
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	İndirilenler'deki ve ViceMenu.asi'nin yanındaki zipler. Bir Lua modu ya da oyun verisi olmayan paket burada kurulur.
-not loaded	yüklenmedi
+refused	reddedildi
+skipped	atlandı
+Run install.bat to update ViceHook and ViceMenu	ViceHook ve ViceMenu güncellemek için install.bat çalıştırın
+Look for a newer version of this mod, or tell its author	Bu modun daha yeni bir sürümünü arayın veya yapımcısına bildirin
 off	kapalı
 on	açık
 switched off by ViceHook	ViceHook tarafından kapatıldı

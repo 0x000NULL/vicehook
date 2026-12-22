@@ -383,6 +383,7 @@ struct Mod {
     std::string folder, name, version, author, minVersion;
     std::string repo;  // manifest.ini repo: owner/name on GitHub, whose latest release the Mods page compares
     bool switchedOff = false;  // switched off on the Mods page: listed, not run
+    bool needsUpdate = false;  // not run: it asks for a newer ViceHook or Lua API
     int minApi = 0;  // manifest.ini min_api: the vh.api level the mod needs
     uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
     std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off

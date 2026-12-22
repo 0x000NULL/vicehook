@@ -23,6 +23,7 @@
 #include "core.h"
 #include "logwriter.h"
 #include "crash.h"
+#include "loadreport.h"
 #include "modguard.h"
 #include "../sdk/inc/main.h"
 
@@ -1185,7 +1186,7 @@ struct PluginEntry {
     std::wstring file;
     DWORD error;
     float avgMs = -1, maxMs = -1;  // getPluginTime: -1 for one that isn't loaded
-    std::string needs;             // VH_PLUGIN_NEEDS: what its manifest asks for that isn't here
+    std::string needs;             // why it isn't loaded, in plain words (loadreport.h)
 };
 std::vector<PluginEntry> g_pluginList;
 std::mutex g_pluginListLock;
@@ -1346,6 +1347,7 @@ size_t loadPlugins() {
     struct Publish {  // whichever way this returns, the list is what was tried
         std::vector<PluginEntry>& list;
         ~Publish() {
+            loadreport::write(g_dir);
             std::lock_guard<std::mutex> lock(g_pluginListLock);
             g_pluginList.swap(list);
         }
@@ -1372,6 +1374,7 @@ size_t loadPlugins() {
             vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
             if (std::string why; modGuardCheck(fd.cFileName, why) == ModAside::aside)
                 vhLog("plugin %s is set aside (%s), but something else loaded it, so ViceHook can't leave it out", name, why.c_str());
+            loadreport::loaded(fd.cFileName);
             continue;
         }
         std::string why;
@@ -1385,7 +1388,7 @@ size_t loadPlugins() {
         if (const std::string needs = pluginNeeds(g_dir, fd.cFileName, kHookVersion, g_self); !needs.empty()) {
             vhLog("plugin %s not loaded: it %s", name, needs.c_str());
             showNotification((std::string(name) + " not loaded: it " + needs).c_str());
-            list.push_back({fd.cFileName, VH_PLUGIN_NEEDS, -1, -1, needs});
+            list.push_back({fd.cFileName, VH_PLUGIN_NEEDS, -1, -1, loadreport::refused(g_dir, fd.cFileName, VH_PLUGIN_NEEDS, needs)});
             continue;
         }
         if (!copies.empty()) {
@@ -1412,7 +1415,9 @@ size_t loadPlugins() {
             } else {  // any other error, or a 127 for another DLL's import
                 vhLog("plugin %s did not load (Windows error %lu)", name, err);
             }
-            list.push_back({fd.cFileName, err ? err : ERROR_DLL_INIT_FAILED});
+            if (!err) err = ERROR_DLL_INIT_FAILED;
+            const std::string known = *missing ? "needs " + std::string(missing) + ", which this ViceHook doesn't have" : "";
+            list.push_back({fd.cFileName, err, -1, -1, loadreport::refused(g_dir, fd.cFileName, err, known)});
             continue;
         }
         MODULEINFO mi{};
@@ -1420,6 +1425,7 @@ size_t loadPlugins() {
         auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
         g_plugins.push_back({m, lo, lo + mi.SizeOfImage, list.size()});
         list.push_back({fd.cFileName, 0});
+        loadreport::loaded(fd.cFileName);
         FARPROC onLoad = GetProcAddress(m, "ViceHookOnLoad");
         vhLog("plugin %s loaded%s", name, onLoad ? ", calling its ViceHookOnLoad" : "");
         DWORD fault = onLoad ? callOnLoad(onLoad) : 0;
