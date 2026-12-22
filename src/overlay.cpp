@@ -90,7 +90,7 @@ namespace {
 // BLUR_ (drawBlur: its strength in pts[0]) never reach painting: overlayEndFrame puts a layer's items in its place and
 // takes the blurs out for the present hook. GRAD_ (drawGradient): the second colour in align, across in font, the corner
 // radius and line width (fractions of the window's height) in pts[0] and pts[1]. CLIP_ON_ (clipBegin) keeps what is
-// drawn after it inside its rectangle until its CLIP_OFF_ (clipEnd).
+// drawn after it inside its rectangle until its CLIP_OFF_ (clipEnd); align 1: a refused one, a marker that clips nothing.
 enum Kind { RECT_, TEXT_, IMAGE_, POLY_, LINE_, MASK_ON_, MASK_OFF_, ADD_, LAYER_, BLUR_, GRAD_, CLIP_ON_, CLIP_OFF_ };
 struct Item {
     Kind kind;
@@ -1307,16 +1307,18 @@ HRESULT paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory*
     HRESULT result = S_OK;
     rt->SetTransform(D2D1::Matrix3x2F::Translation(-area.l, -area.t));
     // One stack for masks and clips, as Direct2D pops them in reverse order: an endMask or clipEnd first closes what
-    // was opened inside it and is still open. A refused beginMask's marker has no layer.
+    // was opened inside it and is still open. A refused beginMask's marker has no layer, a refused clipBegin's no clip.
     struct Open {
         bool clip;
         MaskLayer m;
+        bool refused = false;  // a clip's
     };
     std::vector<Open> masks;
     int open = 0;  // the masks with a layer, and the clips
     auto pop = [&] {
         Open o = masks.back();
         masks.pop_back();
+        if (o.refused) return;
         if (o.clip) {
             rt->PopAxisAlignedClip();
             --open;
@@ -1343,9 +1345,10 @@ HRESULT paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory*
         } else if (it.kind == MASK_OFF_) {
             close(false);
         } else if (it.kind == CLIP_ON_) {
+            masks.push_back({true, {}, it.align != 0});
+            if (it.align) continue;
             rt->PushAxisAlignedClip(D2D1::RectF(it.x * w, it.y * h, (it.x + it.w) * w, (it.y + it.h) * h),
                                     D2D1_ANTIALIAS_MODE_ALIASED);  // whole pixels, as the software path clips
-            masks.push_back({true, {}});
             ++open;
         } else if (it.kind == CLIP_OFF_) {
             close(true);
@@ -1775,6 +1778,7 @@ void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items)
     // A mask paints what is inside it onto a cleared picture, kept here with the picture from before it; its endMask
     // scales that by the grid and puts it over the picture from before. A refused beginMask's marker keeps nothing.
     // A clip keeps a copy of the picture at its clipBegin; its clipEnd puts back every pixel outside its rectangle.
+    // A refused clipBegin's marker keeps nothing either.
     struct Open {
         const Item* mask;
         std::vector<uint32_t> under;
@@ -1786,6 +1790,7 @@ void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items)
         Open o = std::move(masks.back());
         masks.pop_back();
         if (o.clip) {
+            if (o.clip->align) return;
             --open;
             const Item& c = *o.clip;
             const int l = static_cast<int>(c.x * s.fw + 0.5f) - s.ox, t = static_cast<int>(c.y * s.fh + 0.5f) - s.oy;
@@ -1827,8 +1832,10 @@ void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items)
             if (o == masks.rend()) continue;  // an end without its begin does nothing
             for (size_t k = static_cast<size_t>(o - masks.rbegin()) + 1; k; --k) pop();
         } else if (it.kind == CLIP_ON_) {
-            masks.push_back({nullptr, std::vector<uint32_t>(s.px, s.px + n), &it});
+            masks.push_back({nullptr, {}, &it});
+            if (it.align) continue;
             ++open;
+            masks.back().under.assign(s.px, s.px + n);
         } else if (it.kind == GRAD_) {
             softGradient(s, it);
         } else if (it.kind == ADD_) {
@@ -3127,8 +3134,8 @@ VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint
 }
 
 VH_API void clipBegin(float x, float y, float w, float h) {
-    // clips nothing, wherever layerDraw moves it, so its clipEnd doesn't close the clip around it
-    if (!allFinite({x, y, w, h})) x = y = -1000, w = h = 2001;
+    // else a marker that clips nothing, so its clipEnd doesn't close the clip around it
+    if (!allFinite({x, y, w, h})) return build({CLIP_ON_, 0, 0, 0, 0, 0, 1, {}});
     build({CLIP_ON_, x, y, std::max(0.f, w), std::max(0.f, h), 0, 0, {}});
 }
 VH_API void clipEnd() { build({CLIP_OFF_, 0, 0, 0, 0, 0, 0, {}}); }

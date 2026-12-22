@@ -591,6 +591,12 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     both(listOf([&] { drawImageAdd(tex, 0, 0, 1, 1, 0x00FF0080); }), {{{32, 16}, 0xFF00FF00}},
          "drawImageAdd: light on a transparent picture is opaque");
     both(listOf([&] {
+             clipBegin(NAN, 0, 1, 1);  // refused
+             drawImageAdd(tex, 0, 0, 1, 1, 0x00FF0080);
+             clipEnd();
+         }),
+         {{{32, 16}, 0xFF00FF00}}, "drawImageAdd draws inside a refused clipBegin");
+    both(listOf([&] {
              drawRect(0, 0, 1, 1, 0x000000FF);
              drawImageAdd(tex, 0.25f, 0, 0.5f, 1, 0x40404080);
              drawRect(0.9f, 0, 0.1f, 1, 0xFF000080);  // drawn after it, still with Direct2D

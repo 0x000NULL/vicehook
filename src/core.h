@@ -45,6 +45,7 @@ const NativeInfo* nativeByName(const std::string& upper);
 const NativeInfo* nativeTable(size_t* count);
 void* nativeHandler(uint64_t id);  // the bound handler (hooks may sit in front of it), or null
 bool scriptCanWait();               // a script fiber runs on the tick thread (not an unload handler)
+HMODULE scriptCaller(void* ret);    // script thread: the module RET is in; the running script's when that is ViceHook or none (a tail call)
 bool scriptCanCall();               // natives run here: the tick thread with a script current (fiber, unload handler, asScript)
 bool onScriptThread();              // the tick thread: a script fiber, a keyboard handler, ViceHook's own tick work
 bool nativeHooked(uint64_t id);    // PLAYER_PED_ID, where ViceHook's own tick comes in

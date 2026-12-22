@@ -2435,10 +2435,10 @@ void radioTuneTests() {
     auto at = [](EnginePattern p, void* where) { const_cast<PatternResult&>(pattern(p)).at = static_cast<uint8_t*>(where); };
     at(P_RADIO_MANAGER, &mgrPtr), at(P_RADIO_BUILD, mgr), at(P_RADIO_EMITTER, reinterpret_cast<void*>(&Emitter::call));
     OnScriptThread on;
-    static Script standIn{nullptr, nullptr};
+    const HMODULE self = GetModuleHandleW(nullptr), crt = LoadLibraryW(L"ucrtbase.dll"), hook = g_self;
+    static Script standIn{self, nullptr};
     standIn.fiber = &standIn;  // a script that may wait
     g_current = &standIn;
-    const HMODULE self = GetModuleHandleW(nullptr), crt = LoadLibraryW(L"ucrtbase.dll");
     using Search = void* (*)(const void*, const void*, size_t, size_t, int (*)(const void*, const void*));
     const auto search = reinterpret_cast<Search>(GetProcAddress(crt, "bsearch"));
     auto otherTunes = [&](uint32_t station) {
@@ -2457,6 +2457,17 @@ void radioTuneTests() {
     expect(asked() == stock, "radioDrop: another plugin's unload leaves the tune alone");
     radioDrop(crt);
     expect(asked() == own, "radioDrop: the unload of the plugin that tuned gives the car its own station back");
+    otherTunes(0x1234);
+    expect(!radioStationTune(0x9999) && asked() == stock && radioStationTune(0) && asked() == stock,
+           "radioStationTune: a failed tune leaves another plugin's tune, and its owner, alone");
+    expect(radioStationTune(0x1234) && (otherTunes(0), asked() == stock) && !radioStationTune(0x9999) && asked() == own,
+           "radioStationTune: a tune over another plugin's takes it over, and a failed one then ends it");
+    g_self = crt;  // now the call from ucrtbase.dll looks like a plugin's tail call: its return address is in ViceHook
+    otherTunes(0x1234);
+    g_self = hook;
+    expect(asked() == stock && radioStationTune(0) && asked() == own,
+           "radioStationTune: a tail call counts as the running script's plugin");
+    otherTunes(0);
     g_current = nullptr;
     for (EnginePattern p : {P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER}) at(p, nullptr);
 }
