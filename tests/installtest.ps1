@@ -902,6 +902,23 @@ Invoke-Install $r @('-Uninstall')
 Assert-Run 'a list that could not be read: the next install writes a whole one, and -Uninstall works again' 0 '^  ViceHook\.dll +removed$' `
     (-not (Test-Path "$r\$rec") -and -not (Test-Path "$r\$vh"))
 
+# A list that also names a file outside the mods folder, with its right SHA-256: that file stays, and the rest goes
+foreach ($c in @(@{ what = '..\'; line = { '..\beside.txt' }; at = "$mods\..\beside.txt" },
+                 @{ what = 'C:\'; line = { "$r\whole.txt" }; at = 'whole.txt' },
+                 @{ what = '\'; line = { "$r\rooted.txt".Substring(2) }; at = 'rooted.txt' })) {
+    $r = New-Tree
+    Invoke-Install $r
+    $out1 = "$r\$($c.at)"
+    [IO.File]::WriteAllText($out1, 'not from the installer')
+    $doc = [IO.File]::ReadAllText("$r\$rec") | ConvertFrom-Json
+    $doc.files = @([pscustomobject]@{ file = (& $c.line); sha256 = (Get-Hash $out1).Replace('-', '') }) + @($doc.files)
+    [IO.File]::WriteAllText("$r\$rec", ($doc | ConvertTo-Json -Depth 3))
+    $name = Split-Path $out1 -Leaf
+    Invoke-Install $r @('-Uninstall')
+    Assert-Run "a list with a $($c.what) line: -Uninstall passes over it and takes the rest out" 0 '^  ViceHook\.dll +removed$' `
+        ((Test-Path -LiteralPath $out1) -and (& $left) -eq '' -and -not ($out -match [regex]::Escape($name)))
+}
+
 # A list that can't be written, in both of two mods folders: each says so, and both get their files
 $lmdRec = 'lmd\ViceHook-installed.json'
 $r = New-Tree
@@ -1204,6 +1221,7 @@ function Get-FileSha([string]$p) { (Get-Hash $p).Replace('-', '').ToLower() }
 $luaZip = New-Zip "$ld\clock.zip" @{ 'scripts/clock/main.lua' = 'vh.log("clock")' }
 $wheelZip = New-Zip "$ld\wheel.zip" @{ 'README.md' = 'read me'; 'mods/Wheel.asi' = 'the wheel plugin'; 'mods/Wheel/config.ini' = 'size=1'; 'mods/Wheel/art/a.png' = 'png' }
 $badZip = New-Zip "$ld\hook.zip" @{ 'mods/Hook.asi' = 'a plugin'; 'mods/ViceHook.dll' = 'a ViceHook of its own' }
+$recZip = New-Zip "$ld\list-in-zip.zip" @{ 'mods/Own.asi' = 'a plugin'; 'mods/ViceHook-installed.json' = '{}' }
 $slashZip = New-Zip "$ld\morph.zip" @{ 'mods\Morph.asi' = 'a plugin zipped with \ between folders'; 'mods\Morph.png' = 'png' }
 function New-ListEntry([string]$id, [string]$file, $copy = $null, [string]$url = '', [string]$sha = '', [long]$size = 0) {
     $e = [ordered]@{ id = $id; name = "The $id mod"; author = 'someone'; repo = "someone/$id"; version = '1.0.0'; summary = "what $id does"
@@ -1218,6 +1236,7 @@ $listDoc = [ordered]@{ schema = 1; updated = '2026-12-18'; mods = @(
     (New-ListEntry 'badhash' $luaZip -sha ('0' * 64)),
     (New-ListEntry 'faraway' $luaZip -url 'https://example.com/clock.zip'),
     (New-ListEntry 'hook' $badZip @(@{ from = 'mods/'; to = '' })),
+    (New-ListEntry 'ownlist' $recZip @(@{ from = 'mods/'; to = '' })),
     (New-ListEntry 'morph' $slashZip @(@{ from = 'mods/Morph.asi'; to = 'Morph.asi' }, @{ from = 'mods/Morph.png'; to = 'Morph.png' }))) }
 $listFile = "$ld\list.json"
 [IO.File]::WriteAllText($listFile, ($listDoc | ConvertTo-Json -Depth 5))
@@ -1251,6 +1270,7 @@ foreach ($c in @(
     @{ id = 'badhash'; what = 'a download that is not the approved file'; pat = '^badhash: the download is not the file the list approved' },
     @{ id = 'faraway'; what = 'a download that is not a GitHub release file'; pat = '^faraway: its download is not a GitHub release file' },
     @{ id = 'hook'; what = 'a copy rule that would put ViceHook.dll in the mods folder'; pat = '^hook: it would put ViceHook\.dll in the mods folder' },
+    @{ id = 'ownlist'; what = 'a copy rule that would put ViceHook-installed.json in the mods folder'; pat = '^ownlist: it would put ViceHook-installed\.json in the mods folder' },
     @{ id = 'nothere'; what = 'an id the list does not have'; pat = '^nothere is not in the mod list' })) {
     $r = New-Tree
     Invoke-Install $r (@('-FromList', $c.id) + $lst)

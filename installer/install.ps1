@@ -724,7 +724,7 @@ if ($ListMods -or $FromList) {
         foreach ($e in @($list.mods)) { Write-Host ("  {0,-24} {1} {2} by {3}: {4}" -f $e.id, $e.name, $e.version, $e.author, $e.summary) }
         if (-not $FromList) { exit 0 }
     }
-    $never = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'xinput1_4.dll', 'vicerpf_mods.dll', 'Kerosene.asi'
+    $never = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'xinput1_4.dll', 'vicerpf_mods.dll', 'Kerosene.asi', 'ViceHook-installed.json'
     foreach ($id in $FromList) {
         $e = @($list.mods | Where-Object { $_.id -eq $id })[0]
         if (-not $e) { Write-Host "$id is not in the mod list. Nothing was changed. (-ListMods shows it.)"; exit 1 }
@@ -1517,12 +1517,12 @@ function Get-OnOrOff([string]$to) { @($to, "$to.off", "$to.disabled") | Where-Ob
 
 # The ViceHook-installed.json of the mods folder DIR. For a folder installed before 0.12.0 (no list), one of the official
 # builds there. Throws when the file can't be read, or names no file: an install never writes one like that, so it is
-# what a write that stopped halfway left.
+# what a write that stopped halfway left. A line that names a place outside DIR is left out.
 function Read-Installed([string]$dir) {
     $recFile = Join-Path $dir 'ViceHook-installed.json'
     if ([IO.File]::Exists($recFile)) {
         $rec = [IO.File]::ReadAllText($recFile) | ConvertFrom-Json
-        $list = @($rec.files | Where-Object { $_.file -and $_.sha256 })
+        $list = @($rec.files | Where-Object { $_.file -and $_.sha256 -and "$($_.file)" -notmatch '\.\.|:|^[\\/]' })
         if (-not $list) { throw 'no files listed' }
         return [pscustomobject]@{ version = $rec.version; menu = $rec.menu; kerosene = $rec.kerosene; files = $list }
     }
@@ -1566,6 +1566,7 @@ function Uninstall-Here([string]$dir) {
     try { $rec = Read-Installed $dir }
     catch { Write-Host "  ViceHook-installed.json can't be read: nothing removed"; return $false }
     if (-not $rec.files -and -not [IO.File]::Exists($recFile)) { Write-Host '  Nothing of ViceHook here (no ViceHook-installed.json, and no official build)'; return $true }
+    $inside = [IO.Path]::GetFullPath($dir).TrimEnd('\') + '\'
     $ok = $true
     $left = @()
     foreach ($f in @($rec.files | Group-Object -Property file)) {
@@ -1575,6 +1576,7 @@ function Uninstall-Here([string]$dir) {
         foreach ($to in $there) {
             $name = $f.Name + $to.Substring((Join-Path $dir $f.Name).Length)
             try {
+                if (-not [IO.Path]::GetFullPath($to).StartsWith($inside, [StringComparison]::OrdinalIgnoreCase)) { Write-Host ($row -f $name, 'kept: it is not in this mods folder'); $keep = $true; continue }
                 if (@($f.Group | ForEach-Object { $_.sha256 }) -notcontains (Get-Sha256 ([IO.File]::ReadAllBytes($to)))) { Write-Host ($row -f $name, 'kept: it changed since this installer put it there'); $keep = $true; continue }
                 if (-not $DryRun) { Remove-Item -LiteralPath $to -Force }
                 Write-Host ($row -f $name, "${would}removed")

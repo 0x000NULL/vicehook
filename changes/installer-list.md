@@ -1,0 +1,1 @@
+- **Uninstall only removes files inside the mods folder.**
