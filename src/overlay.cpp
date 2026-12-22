@@ -2304,6 +2304,7 @@ struct OverlayPerf {
 
 DWORD WINAPI overlayThread(void*) {
     const bool perMonitor = setPerMonitorDpi();
+    frameHooksEarly();  // first: the game's swap chain can come a second later
     WNDCLASSW wc{};
     wc.lpfnWndProc = DefWindowProcW;
     wc.hInstance = GetModuleHandleW(nullptr);

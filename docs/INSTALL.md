@@ -373,7 +373,24 @@ ViceHook's threads.
 `in_frame=1` draws the overlay (ViceMenu and every plugin's drawing) into the game's own picture, before it goes to
 the screen, instead of in a window of its own over the game. So a game capture in OBS or a recording app shows the
 menu. It is off by default. It needs the game's frames to go through `dxgi.dll`'s swap chain: when none is seen for
-2 s, the overlay goes back to its window. HDR pictures (a 16-bit back buffer) show it too dark.
+2 s, the overlay goes back to its window.
+
+`hdr_white=150` sets how bright the overlay's white is when the game runs in HDR, in nits (80 to 2000). It goes under
+`[overlay]` and is only used with `in_frame=1`. Since next. `hdr_white=0`, or no line, is automatic. That is the
+value of `LARP_HDR_PAPER_WHITE` or `DARNER_HDR_PAPER_WHITE` when the game starts with one of them set (held to 80 to
+500), else 150.
+ViceHook does not read the paper white you set in a translation layer's own menu or settings file, so put the same
+number here. HDR10 and scRGB pictures are converted. A plugin's blur (`drawBlur`) is not drawn on HDR10. When
+the display has HDR off, nothing is converted on a float (16-bit) picture.
+
+A layer sets the colour space when it makes its picture, and Windows can't be asked for it later. So with `in_frame=1`
+ViceHook watches for it as soon as its overlay starts. It can still miss it. Then the overlay stays in its own window on a
+10-bit picture, and `ViceHook.log` says `no colour space seen`. Try changing the resolution once in the game's settings, or
+turn HDR off and on there, so the layer sets it again. A float picture needs none of that.
+
+Some layers have their own white for the game's HUD. gimzzy uses the SDR white from Windows' display settings, and
+kelvaroq uses `KELVAROQ_HDR_UI_NITS` (200 when it is not set). There the menu's white and the HUD's differ until you set
+`hdr_white` to the same number.
 
 `[ui] hide_cursor=1` hides the mouse cursor over the game once the mouse has been still over it for 3 s, so it doesn't sit in the middle of the picture while you play on a pad. It comes back as soon as you move the
 mouse. It stays shown while a plugin uses the mouse pointer (ViceMenu's). It is off by default. The console's `cursor`

@@ -503,7 +503,8 @@ function vh.draw.text_styled(text, x, y, w, h, style) end
 ---Adds a layer from vh.layer_begin to this frame, moved dx, dy (0 to 1 of the window).
 function vh.draw.layer(layer, dx, dy) end
 ---The game's picture blurred in the rectangle (strength a fraction of the window's height, 0 to 1), then tint (0xRRGGBBAA)
----over it. The blur needs ViceHook.ini [overlay] in_frame=1; in the overlay's window only the tint shows.
+---over it. The blur needs ViceHook.ini [overlay] in_frame=1; in the overlay's window, and on an HDR10
+---picture, only the tint shows.
 function vh.draw.blur(x, y, w, h, strength, tint) end
 ---A rectangle filled with a fade from `from` to `to` (0xRRGGBBAA), top to bottom, or left to right when `across` is true.
 ---`radius` rounds the corners and `line`, when over 0, draws only the outline that wide (fractions of the window's height).

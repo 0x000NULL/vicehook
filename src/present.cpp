@@ -3,19 +3,23 @@
 // same for every swap chain). At each present, before the game's picture goes out:
 //   - plugins' presentRegister callbacks get an open D3D12 command list with the back buffer as a render target;
 //   - with ViceHook.ini [overlay] in_frame=1, the overlay's finished picture (overlay.cpp paints it as before, into
-//     memory) is drawn over the back buffer through D3D11On12 and Direct2D, and its window stays hidden.
-// The hook goes in only when one of those asks for it, so with the setting off and no plugin using it nothing changes.
+//     memory) is drawn over the back buffer through D3D11On12 and Direct2D, and its window stays hidden. On an HDR
+//     swap chain a shader of ours draws it instead, converted to the chain's colour space (SetColorSpace1 is hooked).
+// The hooks go in only when one of those asks for it, so with the setting off and no plugin using it nothing changes.
+// With in_frame=1 dxgi.dll's go in as the overlay's thread starts (frameHooksEarly): a layer sets an HDR colour space when
+// it makes its swap chain, and DXGI can't be asked for it later. Nothing is drawn before the rest goes in.
 // When no present is seen for 2 s (a layer whose swap chain isn't dxgi.dll's), the overlay window is used again.
 #define VICEHOOK_BUILDING
 #include <windows.h>
 #include <d2d1_3.h>
 #include <d3d11on12.h>
 #include <d3d12.h>
-#include <dxgi1_4.h>
+#include <dxgi1_6.h>
 #include <wincodec.h>
 
 #include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -92,6 +96,27 @@ struct Chain {
     ID2D1Effect* blurFx = nullptr;
     uint64_t picSerial = 0;
     bool overlayBroken = false;
+    // the overlay on an HDR swap chain
+    std::vector<ID3D11RenderTargetView*> hdrTargets;
+    ID3D11VertexShader* hdrVs = nullptr;
+    ID3D11PixelShader* hdrPs = nullptr;
+    ID3D11Buffer* hdrConst = nullptr;
+    ID3D11BlendState* hdrBlend = nullptr;
+    ID3D11SamplerState* hdrSampler = nullptr;
+    ID3D11RasterizerState* hdrRaster = nullptr;
+    ID3D11Texture2D* hdrTex = nullptr;  // the overlay's picture for the shader
+    ID3D11ShaderResourceView* hdrPic = nullptr;
+    int hdrPicW = 0, hdrPicH = 0;
+    uint64_t hdrSerial = 0;
+    bool hdrBroken = false;
+    bool wasHdr = false;  // the overlay was converted on this chain once
+    DXGI_FORMAT brokenFormat = DXGI_FORMAT_UNKNOWN;  // what overlayBroken was found on
+    int hdrTold = -1;  // the last state in the log
+    // the display the window is on (displayHdr)
+    IDXGIFactory1* displays = nullptr;
+    HMONITOR display = nullptr;
+    bool displayIsHdr = false;
+    ULONGLONG displayAsked = 0;
     // frameshot
     ID3D12CommandAllocator* shotAlloc = nullptr;
     ID3D12GraphicsCommandList* shotList = nullptr;
@@ -114,7 +139,9 @@ void dropBuffers(Chain& c) {
     drop(c.blurCopy);
     drop(c.blurTex);
     for (auto*& t : c.targets) drop(t);
+    for (auto*& t : c.hdrTargets) drop(t);
     for (auto*& w : c.wrapped) drop(w);
+    c.hdrTargets.clear();
     c.targets.clear();
     c.wrapped.clear();
     if (c.c11) c.c11->ClearState(), c.c11->Flush();
@@ -122,16 +149,33 @@ void dropBuffers(Chain& c) {
     c.buffers = 0;
 }
 
-void dropChain(Chain& c) {
-    dropBuffers(c);
-    drop(c.pic);
-    drop(c.blurFx);
+void dropDevices(Chain& c) {  // what overlayDevices makes
     drop(c.dc);
     drop(c.d2dev);
     drop(c.d2f);
     drop(c.on12);
     drop(c.c11);
     drop(c.d11);
+}
+
+void dropHdrDevices(Chain& c) {  // what hdrDevices makes
+    drop(c.hdrVs);
+    drop(c.hdrPs);
+    drop(c.hdrConst);
+    drop(c.hdrBlend);
+    drop(c.hdrSampler);
+    drop(c.hdrRaster);
+}
+
+void dropChain(Chain& c) {
+    dropBuffers(c);
+    drop(c.pic);
+    drop(c.hdrPic);
+    drop(c.hdrTex);
+    dropHdrDevices(c);
+    drop(c.displays);
+    drop(c.blurFx);
+    dropDevices(c);
     drop(c.list);
     drop(c.shotList);
     drop(c.shotAlloc);
@@ -262,7 +306,7 @@ bool overlayDevices(Chain& c) {
     if (FAILED(D3D11On12CreateDevice(c.dev, D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, &q, 1, 0, &c.d11, &c.c11,
                                      nullptr)) ||
         FAILED(c.d11->QueryInterface(IID_PPV_ARGS(&c.on12))))
-        return false;
+        return dropDevices(c), false;
     IDXGIDevice* dx = nullptr;
     const D2D1_FACTORY_OPTIONS fo{D2D1_DEBUG_LEVEL_NONE};
     bool ok = SUCCEEDED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &fo,
@@ -270,34 +314,41 @@ bool overlayDevices(Chain& c) {
               SUCCEEDED(c.d11->QueryInterface(IID_PPV_ARGS(&dx))) && SUCCEEDED(c.d2f->CreateDevice(dx, &c.d2dev)) &&
               SUCCEEDED(c.d2dev->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &c.dc));
     drop(dx);
+    if (!ok) dropDevices(c);  // the next try makes them again
     return ok;
 }
 
-bool overlayTargets(Chain& c) {
-    if (c.targets.size() == c.buffers) return true;
-    for (UINT i = 0; i < c.buffers; i++) {
+bool overlayWrapped(Chain& c) {  // the back buffers for D3D11
+    while (c.wrapped.size() < c.buffers) {
         ID3D12Resource* bb = nullptr;
         ID3D11Resource* w = nullptr;
+        const D3D11_RESOURCE_FLAGS f{D3D11_BIND_RENDER_TARGET, 0, 0, 0};
+        const bool ok = SUCCEEDED(c.sc->GetBuffer(static_cast<UINT>(c.wrapped.size()), IID_PPV_ARGS(&bb))) &&
+                        SUCCEEDED(c.on12->CreateWrappedResource(bb, &f, D3D12_RESOURCE_STATE_PRESENT,
+                                                                D3D12_RESOURCE_STATE_PRESENT, IID_PPV_ARGS(&w)));
+        drop(bb);
+        if (!ok) return drop(w), false;
+        c.wrapped.push_back(w);
+    }
+    return true;
+}
+bool overlayTargets(Chain& c) {  // and for Direct2D
+    if (c.targets.size() == c.buffers) return true;
+    const bool wrapped = overlayWrapped(c);
+    for (UINT i = 0; i < c.buffers; i++) {
         IDXGISurface* s = nullptr;
         ID2D1Bitmap1* t = nullptr;
-        const D3D11_RESOURCE_FLAGS f{D3D11_BIND_RENDER_TARGET, 0, 0, 0};
         const auto props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
                                                    D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_PREMULTIPLIED));
-        const bool ok = SUCCEEDED(c.sc->GetBuffer(i, IID_PPV_ARGS(&bb))) &&
-                        SUCCEEDED(c.on12->CreateWrappedResource(bb, &f, D3D12_RESOURCE_STATE_PRESENT,
-                                                                D3D12_RESOURCE_STATE_PRESENT, IID_PPV_ARGS(&w))) &&
-                        SUCCEEDED(w->QueryInterface(IID_PPV_ARGS(&s))) &&
+        const bool ok = wrapped && SUCCEEDED(c.wrapped[i]->QueryInterface(IID_PPV_ARGS(&s))) &&
                         SUCCEEDED(c.dc->CreateBitmapFromDxgiSurface(s, &props, &t));
-        drop(bb);
         drop(s);
         if (!ok) {
-            drop(w);
             drop(t);
             vhLog("frame: Direct2D can't draw on the back buffer (format %d)", static_cast<int>(c.format));
             dropBuffers(c);
             return false;
         }
-        c.wrapped.push_back(w);
         c.targets.push_back(t);
     }
     return true;
@@ -363,10 +414,188 @@ void drawBlurs(Chain& c, const std::vector<BlurPass>& passes) {
     c.blurFx->SetInput(0, nullptr);
 }
 
+// ---- the overlay on an HDR swap chain. The overlay's picture is sRGB. Drawn as it is on such a chain its colours come
+// out wrong, and Direct2D can't draw on a 10-bit back buffer at all. So a pixel shader turns each colour into light (power
+// 2.2) with white at g_white nits, and then into what the chain holds: scRGB (linear, 1.0 is 80 nits) or HDR10 (BT.2020
+// colours through the PQ curve). The chain says which one with SetColorSpace1, and DXGI can't be asked for it later, so
+// hkColourSpace keeps the value on the swap chain itself. When the hook went in too late to see the call:
+//   - a 10-bit chain is not guessed. DXGI takes it for sRGB until it is told otherwise, and an HDR display shows such a
+//     chain too, so nothing we can read tells the two apart. The overlay's window is used until the next call.
+//   - a float chain is scRGB: DXGI takes it for that from the start.
+// A float chain is converted only while its window is on a display with HDR on. With HDR off, and with another colour
+// space, the picture is drawn as on any other chain (a 10-bit one: in the overlay's window).
+const GUID kColourSpaceKey = {0x6f0b1c52, 0x3a7e, 0x4d0b, {0x9c, 0x41, 0x5e, 0x88, 0x27, 0xd3, 0x16, 0xa4}};
+std::atomic<int> g_white{150};
+std::atomic<int> g_displayForced{-1};  // frameDisplayHdr
+std::atomic<bool> g_colourHooked{false};  // hkColourSpace is in
+// Whether the display the chain's window is on (the most of it) has HDR on. Windows is asked at most twice a second, and
+// the displays are listed again only when the window is on another one or Windows says the list is old, as after HDR is
+// turned on or off.
+bool displayHdr(Chain& c) {
+    const int forced = g_displayForced;
+    if (forced >= 0) return forced != 0;
+    const ULONGLONG now = GetTickCount64();
+    if (c.displayAsked && now - c.displayAsked < 500) return c.displayIsHdr;
+    c.displayAsked = now;
+    HWND w = nullptr;
+    const HMONITOR m = SUCCEEDED(c.sc->GetHwnd(&w)) && w ? MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) : nullptr;
+    if (m && m == c.display && c.displays && c.displays->IsCurrent()) return c.displayIsHdr;
+    drop(c.displays);
+    c.display = m;
+    c.displayIsHdr = false;
+    if (!m || FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&c.displays)))) return false;
+    IDXGIAdapter1* a = nullptr;
+    for (UINT i = 0; !c.displayIsHdr && SUCCEEDED(c.displays->EnumAdapters1(i, &a)); i++) {
+        IDXGIOutput* o = nullptr;
+        for (UINT k = 0; !c.displayIsHdr && SUCCEEDED(a->EnumOutputs(k, &o)); k++) {
+            IDXGIOutput6* o6 = nullptr;
+            DXGI_OUTPUT_DESC1 d{};
+            if (SUCCEEDED(o->QueryInterface(IID_PPV_ARGS(&o6))) && SUCCEEDED(o6->GetDesc1(&d)) && d.Monitor == m)
+                c.displayIsHdr = d.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+            drop(o6);
+            drop(o);
+        }
+        drop(a);
+    }
+    return c.displayIsHdr;
+}
+
+enum Hdr { kNotHdr, kScRgb, kHdr10 };
+Hdr hdrOf(Chain& c) {
+    if (c.format != DXGI_FORMAT_R16G16B16A16_FLOAT && c.format != DXGI_FORMAT_R10G10B10A2_UNORM) return kNotHdr;
+    UINT space = 0, size = sizeof(space);
+    const bool known = SUCCEEDED(c.sc->GetPrivateData(kColourSpaceKey, &size, &space)) && size == sizeof(space);
+    Hdr h = kNotHdr;
+    const bool scRgb = c.format == DXGI_FORMAT_R16G16B16A16_FLOAT && (!known || space == DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709);
+    if (scRgb && displayHdr(c)) h = kScRgb;
+    if (known && c.format == DXGI_FORMAT_R10G10B10A2_UNORM && space == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020) h = kHdr10;
+    const bool watched = g_colourHooked;
+    const int state = h != kNotHdr ? h : scRgb ? 5 : known ? 3 : watched ? 4 : 6;
+    if (c.hdrTold != state) {
+        c.hdrTold = state;
+        if (h != kNotHdr) vhLog("frame: the game's picture is %s: the overlay is converted, its white at %d nits", h == kHdr10 ? "HDR10" : known ? "HDR (scRGB)" : "HDR (scRGB, as Windows takes a float picture)", g_white.load());
+        else if (scRgb) vhLog("frame: the game's picture is float on a display with HDR off: the overlay is not converted");
+        else if (known) vhLog("frame: format %d with colour space %u: the overlay is not converted", static_cast<int>(c.format), space);
+        else if (!watched) vhLog("frame: a 10-bit picture, and its colour space can't be watched here: if the game is in HDR the overlay uses its own window");
+        else vhLog("frame: a 10-bit picture and no colour space seen, as when it was set before ViceHook watched: if the game is in HDR the overlay uses its own window until the picture's size, or HDR, is changed in the game");
+    }
+    return h;
+}
+
+typedef HRESULT(WINAPI* D3DCompileFn)(LPCVOID, SIZE_T, LPCSTR, const void*, void*, LPCSTR, LPCSTR, UINT, UINT, ID3DBlob**, ID3DBlob**);
+struct HdrConst { float rect[4]; float white, hdr10, pad[2]; };  // rect: left, top, right, bottom, -1..1
+const char kHdrShader[] = R"(
+cbuffer C : register(b0) { float4 rect; float white; float hdr10; float2 pad; };
+Texture2D pic : register(t0);
+SamplerState smp : register(s0);
+void VS(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD0) {
+    uv = float2(id & 1, id >> 1);
+    pos = float4(lerp(rect.xy, rect.zw, uv), 0, 1);
+}
+float4 PS(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
+    float4 c = pic.Sample(smp, uv);
+    float3 light = pow(saturate(c.rgb / max(c.a, 0.0001)), 2.2) * white;
+    float3 o = light / 80;
+    if (hdr10 > 0) {
+        float3 wide = float3(dot(light, float3(0.6274039, 0.3292830, 0.0433131)),
+                             dot(light, float3(0.0690973, 0.9195404, 0.0113623)),
+                             dot(light, float3(0.0163914, 0.0880133, 0.8955953)));
+        float3 p = pow(wide / 10000, 0.1593017578125);
+        o = pow((0.8359375 + 18.8515625 * p) / (1 + 18.6875 * p), 78.84375);
+    }
+    return float4(o * c.a, c.a);
+}
+)";
+
+bool hdrDevices(Chain& c) {
+    if (c.hdrRaster) return true;
+    static HMODULE comp = LoadLibraryW(L"d3dcompiler_47.dll");
+    const auto compile = comp ? reinterpret_cast<D3DCompileFn>(GetProcAddress(comp, "D3DCompile")) : nullptr;
+    if (!compile) return false;
+    ID3DBlob *vs = nullptr, *ps = nullptr;
+    D3D11_BUFFER_DESC bd{sizeof(HdrConst), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0};
+    D3D11_BLEND_DESC bl{};
+    bl.RenderTarget[0] = {TRUE, D3D11_BLEND_ONE, D3D11_BLEND_INV_SRC_ALPHA, D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE,
+                          D3D11_BLEND_INV_SRC_ALPHA, D3D11_BLEND_OP_ADD, D3D11_COLOR_WRITE_ENABLE_ALL};
+    D3D11_SAMPLER_DESC sd{};
+    sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sd.ComparisonFunc = D3D11_COMPARISON_NEVER;
+    D3D11_RASTERIZER_DESC rd{};
+    rd.FillMode = D3D11_FILL_SOLID, rd.CullMode = D3D11_CULL_NONE, rd.DepthClipEnable = TRUE;
+    const bool ok =
+        SUCCEEDED(compile(kHdrShader, sizeof(kHdrShader) - 1, nullptr, nullptr, nullptr, "VS", "vs_4_0", 0, 0, &vs, nullptr)) &&
+        SUCCEEDED(compile(kHdrShader, sizeof(kHdrShader) - 1, nullptr, nullptr, nullptr, "PS", "ps_4_0", 0, 0, &ps, nullptr)) &&
+        SUCCEEDED(c.d11->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &c.hdrVs)) &&
+        SUCCEEDED(c.d11->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &c.hdrPs)) &&
+        SUCCEEDED(c.d11->CreateBuffer(&bd, nullptr, &c.hdrConst)) && SUCCEEDED(c.d11->CreateBlendState(&bl, &c.hdrBlend)) &&
+        SUCCEEDED(c.d11->CreateSamplerState(&sd, &c.hdrSampler)) && SUCCEEDED(c.d11->CreateRasterizerState(&rd, &c.hdrRaster));
+    drop(vs);
+    drop(ps);
+    if (!ok) dropHdrDevices(c);
+    return ok;
+}
+bool hdrViews(Chain& c) {
+    if (!overlayWrapped(c)) return false;
+    while (c.hdrTargets.size() < c.wrapped.size()) {
+        ID3D11RenderTargetView* v = nullptr;
+        if (FAILED(c.d11->CreateRenderTargetView(c.wrapped[c.hdrTargets.size()], nullptr, &v))) return false;
+        c.hdrTargets.push_back(v);
+    }
+    return true;
+}
+// g_pic (g_picLock is held), W x H, as a texture
+bool hdrUpload(Chain& c, int w, int h) {
+    if (c.hdrPic && c.hdrSerial == g_picSerial) return true;
+    if (c.hdrPicW != w || c.hdrPicH != h) drop(c.hdrPic), drop(c.hdrTex);
+    if (!c.hdrPic) {
+        const D3D11_TEXTURE2D_DESC td{static_cast<UINT>(w), static_cast<UINT>(h), 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, {1, 0},
+                                      D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0};
+        drop(c.hdrTex);
+        if (FAILED(c.d11->CreateTexture2D(&td, nullptr, &c.hdrTex)) ||
+            FAILED(c.d11->CreateShaderResourceView(c.hdrTex, nullptr, &c.hdrPic)))
+            return false;
+        c.hdrPicW = w, c.hdrPicH = h;
+    }
+    c.c11->UpdateSubresource(c.hdrTex, 0, nullptr, g_pic.data(), w * 4, 0);
+    c.hdrSerial = g_picSerial;
+    return true;
+}
+void drawHdr(Chain& c, UINT i, Hdr hdr, const D2D1_RECT_F& r) {
+    const HdrConst k{{r.left / c.width * 2 - 1, 1 - r.top / c.height * 2, r.right / c.width * 2 - 1, 1 - r.bottom / c.height * 2},
+                     static_cast<float>(g_white.load()), hdr == kHdr10 ? 1.f : 0.f, {}};
+    const D3D11_VIEWPORT vp{0, 0, static_cast<float>(c.width), static_cast<float>(c.height), 0, 1};
+    ID3D11DeviceContext* x = c.c11;
+    x->UpdateSubresource(c.hdrConst, 0, nullptr, &k, 0, 0);
+    x->ClearState();
+    x->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+    x->VSSetShader(c.hdrVs, nullptr, 0);
+    x->VSSetConstantBuffers(0, 1, &c.hdrConst);
+    x->PSSetShader(c.hdrPs, nullptr, 0);
+    x->PSSetConstantBuffers(0, 1, &c.hdrConst);
+    x->PSSetShaderResources(0, 1, &c.hdrPic);
+    x->PSSetSamplers(0, 1, &c.hdrSampler);
+    x->RSSetState(c.hdrRaster);
+    x->RSSetViewports(1, &vp);
+    x->OMSetBlendState(c.hdrBlend, nullptr, 0xffffffff);
+    x->OMSetRenderTargets(1, &c.hdrTargets[i], nullptr);
+    x->Draw(4, 0);
+    x->ClearState();
+}
+
 void drawOverlay(Chain& c) {
+    Hdr hdr = c.hdrBroken ? kNotHdr : hdrOf(c);
+    if (hdr != kNotHdr) c.wasHdr = true;
+    // HDR went on or off: tried again. A chain that never was HDR stays in the overlay's window, as before HDR was known.
+    if (c.overlayBroken && (hdr != kNotHdr || (c.wasHdr && c.format != c.brokenFormat))) c.overlayBroken = false;
     if (c.overlayBroken) return;
     std::vector<OverlayBlur> blurs;
     overlayBlurRects(&blurs);
+    if (hdr == kHdr10 && !blurs.empty()) {
+        static bool told = false;  // once
+        if (!told) told = true, vhLog("frame: drawBlur can't draw on an HDR10 picture: no blur");
+        blurs.clear();
+    }
     RECT box{};
     int cw = 0, ch = 0;
     bool picture = false;
@@ -376,12 +605,19 @@ void drawOverlay(Chain& c) {
         if (!picture && blurs.empty()) return;
         box = g_picBox, cw = g_picCW, ch = g_picCH;
         const int w = box.right - box.left, h = box.bottom - box.top;
-        if (!overlayDevices(c) || !overlayTargets(c)) {
+        if (hdr != kNotHdr && !(overlayDevices(c) && (blurs.empty() || overlayTargets(c)) && hdrDevices(c) && hdrViews(c) &&
+                                (!picture || hdrUpload(c, w, h)))) {
+            c.hdrBroken = true;
+            hdr = kNotHdr;
+            vhLog("frame: the overlay can't be converted to HDR here");
+        }
+        if (hdr == kNotHdr && (!overlayDevices(c) || !overlayTargets(c))) {
             c.overlayBroken = true;
+            c.brokenFormat = c.format;
             vhLog("frame: the overlay can't be drawn in the game's frame here: its window is used");
             return;
         }
-        if (picture && (c.picSerial != g_picSerial || !c.pic)) {
+        if (picture && hdr == kNotHdr && (c.picSerial != g_picSerial || !c.pic)) {
             if (c.pic && (c.picW != w || c.picH != h)) drop(c.pic);
             if (!c.pic) {
                 const auto props = D2D1::BitmapProperties(
@@ -395,18 +631,20 @@ void drawOverlay(Chain& c) {
         }
     }
     const UINT i = c.sc->GetCurrentBackBufferIndex();
-    if (i >= c.targets.size()) return;
+    if (i >= c.wrapped.size()) return;
     const float sx = static_cast<float>(c.width) / cw, sy = static_cast<float>(c.height) / ch;
     c.on12->AcquireWrappedResources(&c.wrapped[i], 1);
     const std::vector<BlurPass> passes = blurs.empty() ? std::vector<BlurPass>() : copyBlurs(c, i, blurs);
-    c.dc->SetTarget(c.targets[i]);
-    c.dc->BeginDraw();
-    if (!passes.empty()) drawBlurs(c, passes);
-    if (picture && c.pic)
-        c.dc->DrawBitmap(c.pic, D2D1::RectF(box.left * sx, box.top * sy, box.right * sx, box.bottom * sy), 1.0f,
-                         D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-    c.dc->EndDraw();
-    c.dc->SetTarget(nullptr);
+    const D2D1_RECT_F at = D2D1::RectF(box.left * sx, box.top * sy, box.right * sx, box.bottom * sy);
+    if (hdr == kNotHdr || !passes.empty()) {
+        c.dc->SetTarget(c.targets[i]);
+        c.dc->BeginDraw();
+        if (!passes.empty()) drawBlurs(c, passes);
+        if (picture && hdr == kNotHdr && c.pic) c.dc->DrawBitmap(c.pic, at, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        c.dc->EndDraw();
+        c.dc->SetTarget(nullptr);
+    }
+    if (hdr != kNotHdr && picture) drawHdr(c, i, hdr, at);
     c.on12->ReleaseWrappedResources(&c.wrapped[i], 1);
     c.c11->Flush();
 }
@@ -542,16 +780,19 @@ typedef HRESULT(STDMETHODCALLTYPE* ResizeFn)(IDXGISwapChain*, UINT, UINT, UINT, 
 typedef HRESULT(STDMETHODCALLTYPE* Resize1Fn)(IDXGISwapChain3*, UINT, UINT, UINT, DXGI_FORMAT, UINT, const UINT*,
                                               IUnknown* const*);
 typedef void(STDMETHODCALLTYPE* ExecuteFn)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*);
+typedef HRESULT(STDMETHODCALLTYPE* ColourSpaceFn)(IDXGISwapChain3*, DXGI_COLOR_SPACE_TYPE);
 PresentFn g_present;
 ExecuteFn g_execute;
 Present1Fn g_present1;
 ResizeFn g_resize;
 Resize1Fn g_resize1;
+ColourSpaceFn g_colourSpace;
 thread_local int t_inPresent;  // Present1 may call Present inside dxgi: the frame is drawn on once
 
 void phoneScreenAge();  // the phone's screen (below)
+std::atomic<bool> g_hooked{false};      // every hook is in: frames can be drawn on
 void beforePresent(IDXGISwapChain* sc, UINT flags) {
-    if (t_inPresent++ || (flags & DXGI_PRESENT_TEST)) return;
+    if (t_inPresent++ || (flags & DXGI_PRESENT_TEST) || !g_hooked) return;
     g_lastPresent = GetTickCount64();
     IDXGISwapChain3* sc3 = nullptr;
     if (FAILED(sc->QueryInterface(IID_PPV_ARGS(&sc3)))) return;
@@ -581,7 +822,6 @@ void beforePresent(IDXGISwapChain* sc, UINT flags) {
 // (docs/research/phone-screen.md).
 typedef void(STDMETHODCALLTYPE* CreateRtvFn)(ID3D12Device*, ID3D12Resource*, const D3D12_RENDER_TARGET_VIEW_DESC*, D3D12_CPU_DESCRIPTOR_HANDLE);
 typedef void(STDMETHODCALLTYPE* Barrier7Fn)(ID3D12GraphicsCommandList7*, UINT32, const D3D12_BARRIER_GROUP*);
-typedef HRESULT(WINAPI* D3DCompileFn)(LPCVOID, SIZE_T, LPCSTR, const void*, void*, LPCSTR, LPCSTR, UINT, UINT, ID3DBlob**, ID3DBlob**);
 CreateRtvFn g_createRtv;
 Barrier7Fn g_barrier7;
 std::atomic<ID3D12Resource*> g_phoneRt{nullptr};   // the phone's target (held: a reference of ours)
@@ -888,7 +1128,10 @@ void beforeResize(IDXGISwapChain* sc) {
     std::lock_guard<std::mutex> lock(g_chainLock);
     IDXGISwapChain3* sc3 = nullptr;
     if (SUCCEEDED(sc->QueryInterface(IID_PPV_ARGS(&sc3)))) {
-        if (sc3 == g_chain.sc) dropBuffers(g_chain);
+        if (sc3 == g_chain.sc) {
+            dropBuffers(g_chain);
+            g_chain.hdrBroken = false;  // tried again with the new buffers
+        }
         sc3->Release();
     }
 }
@@ -901,9 +1144,15 @@ HRESULT STDMETHODCALLTYPE hkResize1(IDXGISwapChain3* sc, UINT n, UINT w, UINT h,
     beforeResize(sc);
     return g_resize1(sc, n, w, h, f, fl, mask, queues);
 }
+HRESULT STDMETHODCALLTYPE hkColourSpace(IDXGISwapChain3* sc, DXGI_COLOR_SPACE_TYPE s) {  // kept for hdrOf when it is taken
+    const HRESULT hr = g_colourSpace(sc, s);
+    const UINT space = s;
+    if (SUCCEEDED(hr)) sc->SetPrivateData(kColourSpaceKey, sizeof(space), &space);
+    return hr;
+}
 
-std::atomic<bool> g_hooked{false};
 std::mutex g_hookLock;
+bool g_dxgiHooked;  // dxgi.dll's functions are hooked (g_hookLock)
 ULONGLONG g_hookTried;
 int g_hookFails;
 
@@ -965,8 +1214,11 @@ bool hookPhoneScreen() {
     return done = ok;
 }
 
-// dxgi.dll's swap chain functions, from a WARP swap chain on a hidden window of our own
-void installHooks() {
+// dxgi.dll's swap chain functions, from a WARP swap chain on a hidden window of our own. Making the device can load DLLs.
+// frameHooksEarly runs while plugins load, so it calls this without g_hookLock: a DllMain that waits for the lock would hang
+// us both. installHooks holds the lock, so the calls that lead there are not for DllMain (main.h).
+struct SwapFns { void *present, *present1, *resize, *resize1, *colour; };
+bool findSwapChain(SwapFns* out) {
     HWND w = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 8, 8, nullptr, nullptr, nullptr, nullptr);
     IDXGIFactory2* f = nullptr;
     ID3D11Device* d = nullptr;
@@ -982,20 +1234,34 @@ void installHooks() {
         if (SUCCEEDED(f->CreateSwapChainForHwnd(d, w, &sd, nullptr, nullptr, &sc))) vt = *reinterpret_cast<void***>(sc);
     }
     IDXGISwapChain3* sc3 = nullptr;
-    bool ok = vt && SUCCEEDED(sc->QueryInterface(IID_PPV_ARGS(&sc3)));
+    const bool ok = vt && SUCCEEDED(sc->QueryInterface(IID_PPV_ARGS(&sc3)));
     if (ok) {
         void** vt3 = *reinterpret_cast<void***>(sc3);
-        ok = hookAt(vt[13], reinterpret_cast<void*>(&hkResize), reinterpret_cast<void**>(&g_resize)) &&
-             hookAt(vt3[39], reinterpret_cast<void*>(&hkResize1), reinterpret_cast<void**>(&g_resize1)) &&
-             hookAt(vt[8], reinterpret_cast<void*>(&hkPresent), reinterpret_cast<void**>(&g_present)) &&
-             hookAt(vt[22], reinterpret_cast<void*>(&hkPresent1), reinterpret_cast<void**>(&g_present1));
+        *out = {vt[8], vt[22], vt[13], vt3[39], vt3[38]};
     }
     if (sc3) sc3->Release();
     if (sc) sc->Release();
     if (d) d->Release();
     if (f) f->Release();
     if (w) DestroyWindow(w);
-    ok = ok && hookExecute();
+    return ok;
+}
+bool hookSwapChain(const SwapFns& f) {  // g_hookLock is held
+    if (g_dxgiHooked) return true;
+    const bool ok = hookAt(f.resize, reinterpret_cast<void*>(&hkResize), reinterpret_cast<void**>(&g_resize)) &&
+                    hookAt(f.resize1, reinterpret_cast<void*>(&hkResize1), reinterpret_cast<void**>(&g_resize1)) &&
+                    hookAt(f.present, reinterpret_cast<void*>(&hkPresent), reinterpret_cast<void**>(&g_present)) &&
+                    hookAt(f.present1, reinterpret_cast<void*>(&hkPresent1), reinterpret_cast<void**>(&g_present1));
+    if (ok) {
+        g_colourHooked = hookAt(f.colour, reinterpret_cast<void*>(&hkColourSpace), reinterpret_cast<void**>(&g_colourSpace));
+        if (!g_colourHooked) vhLog("frame: could not hook SetColorSpace1: an HDR10 picture is not seen, and the overlay stays in its window there");
+    }
+    return g_dxgiHooked = ok;
+}
+
+void installHooks() {
+    SwapFns f{};
+    const bool ok = (g_dxgiHooked || (findSwapChain(&f) && hookSwapChain(f))) && hookExecute();
     g_hooked = ok;
     if (ok) vhLog("frame: the swap chain's Present is hooked");
     else if (g_hookFails++ < 3) vhLog("frame: could not hook the swap chain's Present (tried again in 5 s)");
@@ -1134,7 +1400,18 @@ void winmacStart() {
 }
 
 // ---- for overlay.cpp
+void frameDisplayHdr(int state) { g_displayForced = state; }
 void frameInFrameSetting(bool on) { g_inFrame = on; }  // the hook goes in from the overlay's thread (frameInFrameNow)
+int frameWhiteSetting(int nits) {
+    if (nits > 0) return g_white = std::clamp(nits, 80, 2000);
+    for (const wchar_t* name : {L"LARP_HDR_PAPER_WHITE", L"DARNER_HDR_PAPER_WHITE"}) {
+        wchar_t v[32];
+        const DWORD n = GetEnvironmentVariableW(name, v, 32);
+        const double d = n > 0 && n < 32 ? wcstod(v, nullptr) : 0;
+        if (d > 0) return g_white = static_cast<int>(std::clamp(d, 80., 500.) + 0.5);
+    }
+    return g_white = 150;
+}
 void phonePictureSet(const uint32_t* px, int w, int h) {  // overlay.cpp: the picture of the phone's layer, or none (px null)
     {
         std::lock_guard<std::mutex> lock(g_phonePicMx);
@@ -1172,6 +1449,25 @@ VH_API BOOL phoneScreenOpen() {
     const ULONGLONG last = g_phoneLastEnd.load();
     return last && GetTickCount64() - last < 700;
 }
+
+// Only dxgi.dll's hooks. hookExecute makes a D3D12 device, and that has to wait: a layer can still pick its D3D12 version or
+// its debug layer until the first one is made. When this fails, ensureHooks tries again at the first drawing.
+void frameHooksEarly() {
+    if (!g_inFrame || g_wmOn) return;
+    const ULONGLONG t0 = GetTickCount64();
+    bool ok = false;
+    for (int n = 0; !ok && n < 3; n++) {
+        if (n) Sleep(100);
+        SwapFns f{};
+        if (!findSwapChain(&f)) continue;
+        std::lock_guard<std::mutex> lock(g_hookLock);
+        ok = hookSwapChain(f);
+    }
+    const int ms = static_cast<int>(GetTickCount64() - t0);
+    if (ok) vhLog("frame: the swap chain is watched before the first drawing (%d ms)", ms);
+    else vhLog("frame: could not hook the swap chain at the start (%d ms), tried again at the first drawing", ms);
+}
+
 bool frameInFrameNow() {
     if (g_wmOn && GetTickCount64() - g_wmTick.load() < 2000) return true;  // WinMac's Metal mode takes the picture
     if (g_inFrame && !g_hooked) ensureHooks();

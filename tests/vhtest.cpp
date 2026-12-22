@@ -5,7 +5,8 @@
 //
 // A word in ViceHookTest.selftest runs one part instead of the default one: "drill" a build ViceHook doesn't know (with
 // ViceHook.ini [debug] pretend_build), "lock" a native faulting under the natives' lock, "frame" drawing in the game's
-// own frame (ViceHook.ini [overlay] in_frame on or off), "hud" the game's HUD from plugins (B11), "helpers" the helpers
+// own frame (ViceHook.ini [overlay] in_frame on or off), "hdr" the overlay's colours in an HDR10 frame (B63; with in_frame=1
+// and HDR on in Windows and the game), "hud" the game's HUD from plugins (B11), "helpers" the helpers
 // for menus (B18, B5), "others KEY" another project's plugin on the VISE or ScriptHook VI host, "phone" a phone tile,
 // "marker" map markers, "draw" the 0.11.0 drawing calls, "pipe" natives through the control pipe (K1, needs the run
 // script), "textlabel" text labels from plugins (W2, needs the run script), "loose" loose files through vicerpf_mods.dll
@@ -907,9 +908,9 @@ void selftestHelpers() {
 // callback clears the top-left corner cyan and the overlay draws a magenta box, and the frame as presented (frameshot
 // through the control pipe: PrintWindow pictures of larp's window come back black) must show both. Off: the swap
 // chain isn't hooked, and the frame has no magenta box (the overlay is in its own window).
-int g_frameCalls;
+int g_frameCalls, g_frameFormat;
 // A PNG read back with Windows' imaging: its size, and the pixel at (X, Y) as 0xAARRGGBB; false when it can't be read
-bool pngPixel(const std::wstring& path, int x, int y, uint32_t* argb, int* w, int* h) {
+bool pngRect(const std::wstring& path, int x, int y, int rw, int rh, uint32_t* argb, int* w, int* h) {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);  // a different mode already set is fine
     IWICImagingFactory* f = nullptr;
     IWICBitmapDecoder* dec = nullptr;
@@ -921,17 +922,97 @@ bool pngPixel(const std::wstring& path, int x, int y, uint32_t* argb, int* w, in
         SUCCEEDED(f->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) &&
         SUCCEEDED(dec->GetFrame(0, &fr)) && SUCCEEDED(fr->GetSize(&pw, &ph)) && SUCCEEDED(f->CreateFormatConverter(&conv)) &&
         SUCCEEDED(conv->Initialize(fr, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) &&
-        x >= 0 && y >= 0 && x < static_cast<int>(pw) && y < static_cast<int>(ph)) {
-        const WICRect r{x, y, 1, 1};
-        ok = SUCCEEDED(conv->CopyPixels(&r, 4, 4, reinterpret_cast<BYTE*>(argb)));
+        x >= 0 && y >= 0 && rw > 0 && rh > 0 && x + rw <= static_cast<int>(pw) && y + rh <= static_cast<int>(ph)) {
+        const WICRect r{x, y, rw, rh};
+        ok = SUCCEEDED(conv->CopyPixels(&r, 4 * rw, 4 * rw * rh, reinterpret_cast<BYTE*>(argb)));
     }
     for (IUnknown* u : {static_cast<IUnknown*>(conv), static_cast<IUnknown*>(fr), static_cast<IUnknown*>(dec), static_cast<IUnknown*>(f)})
         if (u) u->Release();
     *w = static_cast<int>(pw), *h = static_cast<int>(ph);
     return ok;
 }
+bool pngPixel(const std::wstring& path, int x, int y, uint32_t* argb, int* w, int* h) { return pngRect(path, x, y, 1, 1, argb, w, h); }
+bool pngWhole(const std::wstring& path, std::vector<uint32_t>* px, int* w, int* h) {
+    uint32_t one = 0;
+    if (!pngPixel(path, 0, 0, &one, w, h)) return false;
+    px->resize(static_cast<size_t>(*w) * *h);
+    return pngRect(path, 0, 0, *w, *h, px->data(), w, h);
+}
+// ---- part "hdr": B63. White and red boxes of the overlay in an HDR10 frame, read back as numbers. captureScreen keeps the
+// top 8 of the 10 bits, so white at 150 nits (code 562) reads as 140. The control is the same places without the overlay.
+double pqCode(double nits) {  // 0..255 of the PQ curve
+    const double p = pow(nits / 10000, 2610. / 16384);
+    return 255.75 * pow((3424. / 4096 + 2413. / 128 * p) / (1 + 2392. / 128 * p), 2523. / 32);
+}
+void selftestHdr() {
+    const std::wstring ini = besideMe(L"ViceHook.ini"), dir = besideMe(L"shots\\");
+    const int white = GetPrivateProfileIntW(L"overlay", L"hdr_white", 0, ini.c_str());
+    if (!GetPrivateProfileIntW(L"overlay", L"in_frame", 0, ini.c_str()) || white < 80 || white > 2000)
+        return setupMiss("the overlay in an HDR10 frame", "ViceHook.ini needs [overlay] in_frame=1 and hdr_white=150");
+    CreateDirectoryW(dir.c_str(), nullptr);
+    const auto boxes = [] {
+        drawRect(0.40f, 0.45f, 0.1f, 0.1f, 0xFFFFFFFF);
+        drawRect(0.50f, 0.45f, 0.1f, 0.1f, 0xFF0000FF);
+        WAIT(0);
+    };
+    g_frameFormat = 0;
+    const int id = presentRegister([](const VhPresent* p, void*) { g_frameFormat = static_cast<int>(p->format); }, nullptr);
+    for (ULONGLONG end = GetTickCount64() + 3000; GetTickCount64() < end;) boxes();
+    presentUnregister(id);
+    char b[300];
+    snprintf(b, sizeof(b), "the back buffer's format is %d (24 is 10-bit)", g_frameFormat);
+    stInfo("hdr", b);
+    if (g_frameFormat != 24) return setupMiss("the overlay in an HDR10 frame", "the frame isn't HDR10: HDR is off, or the layer makes another kind");
+    // a 10-bit frame can be SDR too. ViceHook.log has the colour space it saw last
+    const std::string log = logSinceLoad(true);
+    const auto last = [&](const char* line) { const size_t at = log.rfind(line); return at == std::string::npos ? -1ll : static_cast<long long>(at); };
+    const long long isHdr10 = last("frame: the game's picture is HDR10"), other = last("frame: format 24 with colour space");
+    const long long unseen = std::max(last("frame: a 10-bit picture and no colour space seen"),
+                                      last("frame: a 10-bit picture, and its colour space can't be watched"));
+    if (other > isHdr10 && other > unseen) return setupMiss("the overlay in an HDR10 frame", "the 10-bit frame isn't HDR10 (ViceHook.log has its colour space)");
+    if (isHdr10 <= unseen) return setupMiss("the overlay in an HDR10 frame", "no colour space seen: HDR is off and the layer never sets one, or HDR is on and ViceHook missed it");
+    check("ViceHook saw the frame's colour space", true, "HDR10");
+    const std::wstring game = dir + L"hdr-game.png", full = dir + L"hdr-overlay.png";
+    DeleteFileW(game.c_str()), DeleteFileW(full.c_str());
+    const int idGame = captureScreen(narrow(game).c_str(), FALSE), idFull = captureScreen(narrow(full).c_str(), TRUE);
+    int sGame = 0, sFull = 0;
+    for (ULONGLONG end = GetTickCount64() + 8000; GetTickCount64() < end && (!sGame || !sFull);) {
+        boxes();
+        sGame = captureScreenState(idGame), sFull = captureScreenState(idFull);
+    }
+    uint32_t v[4] = {};  // white and red with the overlay, then the same places without it
+    int w = 0, h = 0, dw = 0, dh = 0;
+    bool ok = pngPixel(full, 0, 0, &v[0], &w, &h);
+    for (int i = 0; i < 4; i++) ok = ok && pngPixel(i < 2 ? full : game, w * (i % 2 ? 55 : 45) / 100, h / 2, &v[i], &dw, &dh);
+    if (sGame != 1 || sFull != 1 || !ok) {
+        snprintf(b, sizeof(b), "states %d %d, %dx%d", sGame, sFull, w, h);
+        return setupMiss("the overlay in an HDR10 frame: the frame could not be saved or read", b);
+    }
+    const auto is = [](uint32_t c, double r, double g, double bl) {
+        return fabs((c >> 16 & 255) - r) <= 2 && fabs((c >> 8 & 255) - g) <= 2 && fabs((c & 255) - bl) <= 2;
+    };
+    const double wh = pqCode(white);
+    if (is(v[2], wh, wh, wh)) return setupMiss("the overlay in an HDR10 frame", "the game's own picture has the wanted white there: look somewhere else");
+    const double r = pqCode(0.6274039 * white), g = pqCode(0.0690973 * white), bl = pqCode(0.0163914 * white);
+    if (is(v[3], r, g, bl)) return setupMiss("the overlay in an HDR10 frame", "the game's own picture has the wanted red there: look somewhere else");
+    snprintf(b, sizeof(b), "at %d nits, wanted %.0f %.0f %.0f: %u %u %u; the game's own there: %u %u %u", white, wh, wh, wh, v[0] >> 16 & 255,
+             v[0] >> 8 & 255, v[0] & 255, v[2] >> 16 & 255, v[2] >> 8 & 255, v[2] & 255);
+    check("the overlay's white is converted to HDR10", is(v[0], wh, wh, wh), b);
+    snprintf(b, sizeof(b), "wanted %.0f %.0f %.0f: %u %u %u; the game's own there: %u %u %u", r, g, bl, v[1] >> 16 & 255, v[1] >> 8 & 255,
+             v[1] & 255, v[3] >> 16 & 255, v[3] >> 8 & 255, v[3] & 255);
+    check("the overlay's red is converted to HDR10", is(v[1], r, g, bl), b);
+    // for a person at the screen: the menu's white beside the HUD's
+    shot("hdr-look", "frame", boxes);
+}
+// Two pictures of one frame, asked from the callback: the one without the overlay in a frame's callback, so the next frame
+// takes it before its callbacks run, and the one with it in that next frame's callback
+std::string g_pairGame, g_pairFull;
+int g_pairIds[2];
+std::atomic<int> g_pairStep{0};  // 1 and 2 are asked for next, 3 both were
 void frameCyan(const VhPresent* p, void*) {
     g_frameCalls++;
+    if (g_pairStep == 1) g_pairIds[0] = captureScreen(g_pairGame.c_str(), FALSE), g_pairStep = 2;
+    else if (g_pairStep == 2) g_pairIds[1] = captureScreen(g_pairFull.c_str(), TRUE), g_pairStep = 3;
     const float cyan[4] = {0, 1, 1, 1};
     const D3D12_RECT r{0, 0, p->width / 20, p->height / 20};
     static_cast<ID3D12GraphicsCommandList*>(p->commandList)
@@ -983,6 +1064,37 @@ void selftestFrame() {
                   rgb(fMid) == 0xFF00FF && rgb(gCorner) != 0x00FFFF && rgb(gMid) != 0xFF00FF, b);
         check("B31: captureScreen refuses a path that isn't a .png in a folder that exists", captureScreen("C:\\no-such-folder\\x.png", FALSE) == 0 &&
               captureScreen((dir.size() ? narrow(dir + L"x.txt") : std::string("x.txt")).c_str(), FALSE) == 0 && captureScreen("", FALSE) == 0, "");
+        // B63: nothing but the two boxes is changed, in two pictures of one frame. They stay in the shots folder
+        std::vector<uint32_t> alone, drawn;
+        int differ = -1, x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        bool boxes = false;  // the two boxes are in the one picture and not in the other
+        int sa = 0, so = 0;
+        g_pairGame = narrow(dir + L"pair-game.png"), g_pairFull = narrow(dir + L"pair-overlay.png");
+        DeleteFileW((dir + L"pair-game.png").c_str()), DeleteFileW((dir + L"pair-overlay.png").c_str());
+        g_pairStep = 1;
+        for (ULONGLONG end = GetTickCount64() + 8000; GetTickCount64() < end && (!sa || !so);) {
+            magenta();
+            if (g_pairStep == 3) sa = captureScreenState(g_pairIds[0]), so = captureScreenState(g_pairIds[1]);
+        }
+        const int step = g_pairStep.exchange(0);
+        if (sa == 1 && so == 1 && pngWhole(dir + L"pair-game.png", &alone, &gw, &gh) && pngWhole(dir + L"pair-overlay.png", &drawn, &fw, &fh) && gw == fw && gh == fh) {
+            const size_t inCorner = static_cast<size_t>(fw) * (fh / 40) + fw / 40, inBox = static_cast<size_t>(fw) * (fh / 2) + fw / 2;
+            boxes = rgb(drawn[inCorner]) == 0x00FFFF && rgb(drawn[inBox]) == 0xFF00FF && rgb(alone[inCorner]) != 0x00FFFF && rgb(alone[inBox]) != 0xFF00FF;
+            differ = 0, x0 = fw, y0 = fh, x1 = y1 = -1;
+            for (int y = 0; y < fh; y++)
+                for (int x = 0; x < fw; x++) {
+                    const bool corner = x <= fw / 20 && y <= fh / 20;
+                    const bool box = x >= fw * 45 / 100 - 2 && x <= fw * 55 / 100 + 2 && y >= fh * 45 / 100 - 2 && y <= fh * 55 / 100 + 2;
+                    const size_t i = static_cast<size_t>(y) * fw + x;
+                    if (corner || box || rgb(alone[i]) == rgb(drawn[i])) continue;
+                    differ++, x0 = std::min(x0, x), y0 = std::min(y0, y), x1 = std::max(x1, x), y1 = std::max(y1, y);
+                }
+        }
+        if (differ < 0) snprintf(b, sizeof(b), "a frame could not be saved or read: step %d, states %d %d, %dx%d and %dx%d", step, sa, so, gw, gh, fw, fh);
+        else if (!boxes) snprintf(b, sizeof(b), "%dx%d: the boxes aren't in the one picture alone, so it shows nothing; %d other pixels differ", fw, fh, differ);
+        else if (!differ) snprintf(b, sizeof(b), "%dx%d, every pixel the same", fw, fh);
+        else snprintf(b, sizeof(b), "%dx%d: %d other pixels differ, from %d,%d to %d,%d", fw, fh, differ, x0, y0, x1, y1);
+        check("B63: outside the two boxes the frame is the game's own, each pixel", boxes && differ == 0, b);
     }
     const bool gone = presentUnregister(id) != FALSE;
     WAIT(200);
@@ -2227,7 +2339,7 @@ void selftest() {
     logLine("selftest: the start: 12:00, weather sunny");
     pump(settle * 1000);
     struct Part { const char* word; void (*run)(); };
-    static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
+    static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame}, {"hdr", selftestHdr},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers}, {"modmeekeys", selftestModmeeKeys},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
                                   {"pipe", [] { selftestPipe(); selftestPipeSpawn(); }},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"pausesave", selftestPauseSave}, {"pausesave2", selftestPauseSave2}, {"animscene", selftestAnimScene}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},

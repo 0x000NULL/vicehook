@@ -146,6 +146,8 @@ A word in the file runs only part of it:
 - `bankout`: money out of BuckMe checking (`moneyAdd` with a negative amount). It needs a copied save in a test home, and
   `vh-bankout.txt` beside the plugin with `home=` (that home) and `save=` (the original of the copy, which must not change)
 - `frame`: drawing in the game's own frame (`ViceHook.ini` `[overlay]` `in_frame` on or off)
+- `hdr`: the overlay's white and red in an HDR10 frame (`[overlay]` `in_frame=1` and `hdr_white=150`, and HDR on in
+  Windows and in the game)
 - `lock`: a native that faults while it holds the natives' lock
 - `playerfree`: `gameState` in the load, free play, the phone, the pause menu and the map (needs the run script)
 - `raycast`: `raycast` and `worldToScreen` with a car 6 m ahead, the ground, the sky and the camera (needs the run script)

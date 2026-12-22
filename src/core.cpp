@@ -1721,6 +1721,7 @@ DWORD WINAPI start(void*) {
     }
     if (GetPrivateProfileIntW(L"overlay", L"in_frame", 0, hookIniPath().c_str())) {
         vhLog("overlay: in_frame=1: drawn in the game's own frame once frames are seen, else in its window");
+        frameWhiteSetting(static_cast<int>(GetPrivateProfileIntW(L"overlay", L"hdr_white", 0, hookIniPath().c_str())));
         frameInFrameSetting(true);
     }
     winmacStart();

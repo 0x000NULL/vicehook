@@ -361,7 +361,7 @@ VH_API void layerFree(int layer);
 // window's height (about how far a pixel spreads; 0 to 1, up to 250 pixels), then TINT (0xRRGGBBAA, alpha 0 for none)
 // over it as drawRect draws it. Draw the panel after it, every frame. Only the game's own picture is blurred, not what
 // the overlay draws. The blur needs the overlay drawn in the game's frame (ViceHook.ini [overlay] in_frame=1); in the
-// overlay's own window only the tint shows. Any thread. Since 0.21.0.
+// overlay's own window, and on an HDR10 picture, only the tint shows. Any thread. Since 0.21.0.
 VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint);
 // A rectangle filled with a fade from FROM to TO (0xRRGGBBAA each), top to bottom, or left to right when ACROSS is not
 // 0. RADIUS rounds its corners and LINE, when over 0, draws only its outline that wide, inside the rectangle (both
@@ -1429,10 +1429,11 @@ VH_API int phoneReminders(VhPhoneReminder* out, int cap);
 // Colours blend as anywhere else, so a box that isn't opaque lets the game's screen show through. Record the layer again
 // and the screen changes (a few ms later). LAYER 0 gives the game's own screen back. FALSE for a layer that isn't there,
 // or when the game's phone can't be drawn on here (the first call puts the hooks in, and ViceHook.log says what it
-// found). One layer at a time: the last call wins. Any thread. Since 0.24.0.
+// found). One layer at a time: the last call wins. Any thread, but not from DllMain. Since 0.24.0.
 VH_API BOOL phoneScreenShow(int layer);
 // Whether the phone's screen was drawn in the last moments, so whether the phone is open. FALSE until the phone has been
-// seen after the first call to this or to phoneScreenShow (that call starts the looking). Any thread. Since 0.24.0.
+// seen after the first call to this or to phoneScreenShow (that call starts the looking). Any thread, but not from
+// DllMain. Since 0.24.0.
 VH_API BOOL phoneScreenOpen();
 
 // ---- Sound ----------------------------------------------------------------
@@ -1469,7 +1470,8 @@ VH_API BOOL audioMove(int id, Vector3 pos);
 // and scissor set to it). Record into it and return: ViceHook runs it before the game's picture goes out. Don't wait
 // in FN, and don't close or execute the list. INFO is valid during the call only. A callback that faults is removed,
 // and those of a plugin go when it is unloaded. presentSeen tells whether a frame went through the hook in the last
-// 2 s: under a layer whose swap chain isn't dxgi.dll's, none does.
+// 2 s: under a layer whose swap chain isn't dxgi.dll's, none does. On an HDR picture ViceHook converts its own overlay,
+// not what FN draws: look at INFO's format.
 typedef struct VhPresent {
     uint32_t size;      // sizeof(VhPresent)
     void* swapChain;    // IDXGISwapChain3*
@@ -1482,7 +1484,7 @@ typedef struct VhPresent {
     uint32_t format;    // its DXGI_FORMAT
 } VhPresent;
 typedef void (*VhPresentFn)(const VhPresent* info, void* ctx);
-// An id above 0, or 0 when the swap chain's Present can't be hooked here. Any thread.
+// An id above 0, or 0 when the swap chain's Present can't be hooked here. Any thread, but not from DllMain.
 VH_API int presentRegister(VhPresentFn fn, void* ctx);
 VH_API BOOL presentUnregister(int id);
 VH_API BOOL presentSeen();
@@ -1490,8 +1492,8 @@ VH_API BOOL presentSeen();
 // its folder must exist; an existing file is replaced). The frame is taken when the game next presents it, so this
 // returns at once with a request id above 0, or 0 when it is refused (no swap chain ViceHook hooks, a bad path, or 8
 // requests waiting; ViceHook.log says which). OVERLAY FALSE gives the game's picture alone, as it is before ViceHook's
-// overlay and the plugins' present callbacks draw; TRUE has those in it too (in_frame drawing). Any thread. Newer than
-// 0.20.0.
+// overlay and the plugins' present callbacks draw; TRUE has those in it too (in_frame drawing). Any thread, but not from
+// DllMain. Since 0.21.0.
 VH_API int captureScreen(const char* utf8Path, BOOL overlay);
 // 0 while the request waits, 1 once the file is written, -1 when it failed or no frame took it in 10 s (or no such id).
 // A file is complete only at 1. Any thread.
