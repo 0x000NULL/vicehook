@@ -11,6 +11,7 @@ inline const ExportLine kExports[] = {
     {"nativeExists", "0.1.0"},
     {"keyboardHandlerRegister", "0.1.0"},
     {"keyboardHandlerUnregister", "0.1.0"},
+    {"keyIsDown", "next"},
     {"blockGameInput", "0.2.0"},
     {"blockGameKey", "0.9.0"},
     {"blockGamePad", "next"},

@@ -27,6 +27,8 @@ extern "C" {
     pub fn keyboardHandlerRegister(handler: Option<KeyboardHandler>);
     /// Since ViceHook 0.1.0.
     pub fn keyboardHandlerUnregister(handler: Option<KeyboardHandler>);
+    /// Since ViceHook next.
+    pub fn keyIsDown(vk: i32) -> BOOL;
     /// Since ViceHook 0.2.0.
     pub fn blockGameInput(what: u32);
     /// Since ViceHook 0.9.0.

@@ -546,6 +546,7 @@ void WINAPI scriptEntry(void* p) {
 std::mutex g_kbLock;
 std::vector<KeyboardHandler> g_keyboard;
 BYTE g_keyWas[256];
+bool g_keySent[256];  // B84: the handlers got this key's press and not its release yet
 
 // ViceHook's own keys: ` opens the console and Insert reloads the plugins, unless ViceHook.ini (beside ViceHook.dll)
 // says otherwise, or a plugin changes them with setHookKey (Kerosene's Settings > Hotkeys > Reload Plugins):
@@ -739,13 +740,6 @@ const struct { WORD bit; BYTE vk; } kPadKeys[] = {
     {XINPUT_GAMEPAD_RIGHT_THUMB, VK_GAMEPAD_RIGHT_THUMBSTICK_BUTTON},
 };
 
-bool gameHasFocus() {
-    HWND fg = GetForegroundWindow();
-    DWORD pid = 0;
-    GetWindowThreadProcessId(fg, &pid);
-    return fg && pid == GetCurrentProcessId();
-}
-
 bool callKeyHandler(KeyboardHandler h, int vk, BYTE scan, bool alt, bool down) {  // no C++ objects here (__try)
     __try {
         h(vk, 1, scan, FALSE, alt, down ? FALSE : TRUE, down ? FALSE : TRUE);
@@ -771,33 +765,17 @@ void pollKeyboard() {
     padPressSay();
     uint8_t triggers = (padOk ? padTriggersRaw() : 0) | (padPressedNow() >> 10 & 3);  // kPadLT, kPadRT
     inputPadKeysUpdate(pad, triggers);  // B57: [padkeys] combos
-    for (int vk = 1; vk < 255; vk++) {
-        bool down;
-        if (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) {
-            down = false;
-            for (auto& k : kPadKeys) if (k.vk == vk) down = (pad & k.bit) != 0;
-            if (vk == VK_GAMEPAD_LEFT_TRIGGER) down = (triggers & 1) != 0;
-            if (vk == VK_GAMEPAD_RIGHT_TRIGGER) down = (triggers & 2) != 0;
-        } else {
-            down = (focus && keyDownRaw(vk)) || keyPressedPoll(vk);
-        }
-        if (down == (g_keyWas[vk] != 0)) continue;
-        g_keyWas[vk] = down;
-        // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins (ViceHook.ini or
-        // setHookKey can move either, or take it away). Their presses and releases don't reach plugins.
-        if (vk == g_hookKeys[VH_KEY_CONSOLE]) {
-            if (down) consoleKeyTypes() ? consoleKey(vk) : consoleToggle();
-            continue;
-        }
-        if (vk == g_hookKeys[VH_KEY_RELOAD]) { if (down) requestReload(); continue; }
-        if (consoleOpen()) {
-            if (down) consoleKey(vk);
-            continue;
-        }
+    uint32_t padHeld = 0;  // bit n: the key VK_GAMEPAD_A + n
+    for (auto& k : kPadKeys) if (pad & k.bit) padHeld |= 1u << (k.vk - VK_GAMEPAD_A);
+    if (triggers & 1) padHeld |= 1u << (VK_GAMEPAD_LEFT_TRIGGER - VK_GAMEPAD_A);
+    if (triggers & 2) padHeld |= 1u << (VK_GAMEPAD_RIGHT_TRIGGER - VK_GAMEPAD_A);
+    inputPadHeldUpdate(padHeld);  // for keyIsDown
+    auto send = [&](int vk, bool down) {
+        g_keySent[vk] = down;
         BYTE scan = static_cast<BYTE>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
-        for (auto h : hs)
-            if (down && inputOwnerWithheld(moduleOf(reinterpret_cast<const void*>(h)))) {
-                continue;  // B30: its owner is under another one; a release still reaches it
+        for (auto& h : hs)
+            if (!h || (down && inputOwnerWithheld(moduleOf(reinterpret_cast<const void*>(h))))) {
+                continue;  // it faulted in this poll, or B30: its owner is under another one (a release still reaches it)
             } else if (const double t0 = perfMs(); !callKeyHandler(h, vk, scan, alt, down) || (keyTime(h, perfMs() - t0), false)) {  // dropped, and counted against its plugin
                 {
                     std::lock_guard<std::mutex> lock(g_kbLock);
@@ -808,8 +786,38 @@ void pollKeyboard() {
                                    reinterpret_cast<LPCWSTR>(h), &m);
                 vhLog("keyboard handler %p (module %p) faulted: unregistered", reinterpret_cast<void*>(h), m);
                 pluginFault(m, "its keyboard handler");
+                h = nullptr;
             }
+    };
+    for (int vk = 1; vk < 255; vk++) {
+        const bool down = vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT
+                              ? (padHeld >> (vk - VK_GAMEPAD_A) & 1) != 0
+                              : (focus && keyDownRaw(vk)) || keyPressedPoll(vk);
+        if (down == (g_keyWas[vk] != 0)) continue;
+        g_keyWas[vk] = down;
+        // B84: a release goes to the handlers when they got the press, whatever the key does by now (setHookKey can make it
+        // one of ViceHook's own in between), and never without one (a key typed in the console).
+        if (!down) {
+            if (g_keySent[vk]) send(vk, false);
+            continue;
+        }
+        // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins (ViceHook.ini or
+        // setHookKey can move either, or take it away). Their presses don't reach plugins.
+        if (vk == g_hookKeys[VH_KEY_CONSOLE]) {
+            consoleKeyTypes() ? consoleKey(vk) : consoleToggle();
+        } else if (vk == g_hookKeys[VH_KEY_RELOAD]) {
+            requestReload();
+        } else if (consoleOpen()) {
+            consoleKey(vk);
+        } else {
+            send(vk, true);
+        }
     }
+    // B84: the console takes the keyboard, so the keys the handlers hold as down go up for them now. Before, one let go
+    // while the console was open stayed held for them until its next press.
+    if (consoleOpen())
+        for (int vk = 1; vk < 255; vk++)
+            if (g_keySent[vk]) send(vk, false);
 }
 
 // Only while no script fiber runs: a dead script's fiber is deleted where it
@@ -1040,7 +1048,7 @@ const wchar_t* antiCheatLoaded() {
         if (GetModuleHandleW(m)) return m;
     return nullptr;
 }
-bool g_stoodDown;
+std::atomic<bool> g_stoodDown{false};  // keyIsDown reads it from any thread
 ULONGLONG g_acCheckedAt;
 
 // The other copy may be any build: a fault in its logLine or getHookVersion is caught.

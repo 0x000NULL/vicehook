@@ -625,6 +625,134 @@ void padSpreadTests() {
     expect(all && g_padGap <= 3500 + frame, "pads: each empty slot is asked again within 3.5 s");
 }
 
+int g_upDowns, g_upUps, g_otherKeys;  // what the handler got: Up's presses, its releases, any other key
+void countKeys(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) { ++(key != VK_UP ? g_otherKeys : isUpNow ? g_upUps : g_upDowns); }
+SHORT WINAPI noneHeld(int) { return 0; }
+SHORT WINAPI allHeld(int) { return static_cast<SHORT>(0x8000); }
+
+// B84: keyIsDown, and the releases the key poll sends when the console opens. The keys, the pads and the game's focus are
+// stand-ins, so neither the keyboard nor the window in front matters.
+void keyIsDownTests() {
+    printf("\n## Is a key held (B84)\n\n");
+    const auto oldPad = inputPadSourceForTest(+[](DWORD, _XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; });
+    const HKL oldLayout = g_consoleKeyLayout;
+    const bool oldAuto = g_consoleKeyAuto.exchange(false);  // the console's key stays put, whatever window is in front
+    const int oldConsole = g_hookKeys[VH_KEY_CONSOLE].exchange(VK_OEM_3), oldReload = g_hookKeys[VH_KEY_RELOAD];
+    auto press = [](int vk) { keyPress(vk, 0), pollKeyboard(), pollKeyboard(); };  // down in one poll, up in the next
+    inputEndFrame(), inputEndFrame();
+    inputFocusForTest(1);
+    inputKeySourceForTest(&upHeld);
+    expect(keyDownRaw(VK_UP), "keyIsDown: setup: the stand-in keyboard holds Up");
+    expect(keyIsDown(VK_UP) && !keyIsDown(VK_DOWN), "keyIsDown: Up is held and Down isn't");
+    BOOL there = FALSE;
+    std::thread([&there] { there = keyIsDown(VK_UP); }).join();
+    expect(there, "keyIsDown: the same from another thread");
+    inputKeySourceForTest(&noneHeld);
+    expect(!keyIsDown(VK_UP), "keyIsDown: FALSE once Up is let go");
+    inputKeySourceForTest(&upHeld);
+
+    inputFocusForTest(0);
+    expect(!keyIsDown(VK_UP) && keyDownRaw(VK_UP), "keyIsDown: FALSE while another program is in front, with Up held");
+    keyPress(VK_F6, 5000);
+    const bool line = keyIsDown(VK_F6) && keyIsDown(VK_F6);
+    keyPress(VK_F6, 0);
+    pollKeyboard(), pollKeyboard();
+    expect(line && !keyIsDown(VK_F6), "keyIsDown: a key line's press reads as held for its time, with no focus");
+    inputFocusForTest(1);
+
+    blockGameKey(VK_UP);
+    inputEndFrame();
+    expect(keyIsDown(VK_UP) && GetAsyncKeyState(VK_UP) >= 0, "keyIsDown: a key kept from the game still reads as held, where GetAsyncKeyState says up");
+    inputEndFrame();
+    blockGameInput(VH_BLOCK_KEYBOARD);
+    inputEndFrame();
+    expect(keyIsDown(VK_UP) && GetAsyncKeyState(VK_UP) >= 0, "keyIsDown: the same with the whole keyboard kept from the game");
+    inputEndFrame();
+
+    inputKeySourceForTest(&allHeld);
+    keyPress(255, 5000);
+    expect(keyIsDown(1) && keyIsDown(VK_OEM_CLEAR) && !keyIsDown(0) && !keyIsDown(-1) && !keyIsDown(255) && !keyIsDown(256) && !keyIsDown(9999),
+           "keyIsDown: codes 1 to 254 only, with every key held");
+    keyPress(255, 0);
+    expect(!keyIsDown(VK_GAMEPAD_A), "keyIsDown: a pad button never comes from the keyboard");
+    inputKeySourceForTest(&upHeld);
+
+    HMODULE self = GetModuleHandleW(nullptr), menu = GetModuleHandleW(L"user32.dll");
+    const int mine = inputOwnerPush(self, "selftest", 0);
+    const bool top = keyIsDown(VK_UP);
+    const int over = inputOwnerPush(menu, "a menu", 0);
+    const bool under = keyIsDown(VK_UP);
+    inputOwnerPop(over);
+    expect(mine > 0 && over > 0 && top && !under && keyIsDown(VK_UP), "keyIsDown: FALSE for a plugin whose input owner is under another one");
+    inputOwnerPop(mine);
+
+    g_stoodDown = true;
+    const bool off = !keyIsDown(VK_UP);
+    g_stoodDown = false;
+    expect(off, "keyIsDown: FALSE once ViceHook has stood down");
+
+    Sleep(20);  // the pads are read once per step of the clock (up to 16 ms)
+    padPress(XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_DPAD_UP | kPadRT, 5000);
+    pollKeyboard();
+    const bool held = keyIsDown(VK_GAMEPAD_A) && keyIsDown(VK_GAMEPAD_DPAD_UP) && keyIsDown(VK_GAMEPAD_RIGHT_TRIGGER) && !keyIsDown(VK_GAMEPAD_B) && !keyIsDown(VK_GAMEPAD_LEFT_TRIGGER);
+    padPress(0, 0);
+    Sleep(20);
+    pollKeyboard();
+    expect(held && !keyIsDown(VK_GAMEPAD_RIGHT_TRIGGER) && !keyIsDown(VK_GAMEPAD_A) && !keyIsDown(VK_GAMEPAD_DPAD_UP), "keyIsDown: pad buttons and a trigger, held and let go");
+    inputPadHeldUpdate(1u << (VK_GAMEPAD_RIGHT_TRIGGER - VK_GAMEPAD_A));
+    const bool trigger = keyIsDown(VK_GAMEPAD_RIGHT_TRIGGER);
+    Sleep(520);
+    expect(trigger && !keyIsDown(VK_GAMEPAD_RIGHT_TRIGGER), "keyIsDown: a pad button is not held once no frame runs (the pause menu)");
+
+    // The console. Up goes down for the handler, the console opens over it, Up is let go or stays held in there.
+    inputKeySourceForTest(&noneHeld);
+    pollKeyboard();
+    keyboardHandlerRegister(&countKeys);
+    g_upDowns = g_upUps = g_otherKeys = 0;
+    auto got = [](int downs, int ups) {
+        const bool ok = g_upDowns == downs && g_upUps == ups && !g_otherKeys;
+        if (!ok) printf("  Up: %d press(es), %d release(s); other keys: %d\n", g_upDowns, g_upUps, g_otherKeys);
+        return ok;
+    };
+    inputKeySourceForTest(&upHeld);
+    pollKeyboard();
+    expect(got(1, 0), "key handlers: Up's press");
+    keyPress(VK_OEM_3, 0);
+    pollKeyboard();
+    expect(consoleOpen() && got(1, 1), "key handlers: a held key gets its release in the poll that opens the console");
+    expect(!keyIsDown(VK_UP) && keyDownRaw(VK_UP), "keyIsDown: FALSE while the console is open, with Up held");
+    pollKeyboard();
+    inputKeySourceForTest(&noneHeld);
+    pollKeyboard();
+    press('A'), press(VK_BACK);
+    expect(got(1, 1), "key handlers: Up let go in the console sends no second release, and a key typed there sends nothing");
+    press(VK_OEM_3);
+    expect(!consoleOpen() && got(1, 1), "key handlers: nothing when the console closes");
+
+    inputKeySourceForTest(&upHeld);
+    pollKeyboard();
+    press(VK_OEM_3), press(VK_OEM_3);
+    expect(!consoleOpen() && got(2, 2) && keyIsDown(VK_UP),
+           "key handlers: a key still held when the console closes gets no new press, and keyIsDown says held at once");
+    inputKeySourceForTest(&noneHeld);
+    pollKeyboard();
+    expect(got(2, 2), "key handlers: that key's release isn't sent twice");
+
+    inputKeySourceForTest(&upHeld);
+    pollKeyboard();
+    g_hookKeys[VH_KEY_RELOAD] = VK_UP;  // setHookKey while it is held
+    inputKeySourceForTest(&noneHeld);
+    pollKeyboard();
+    expect(got(3, 3), "key handlers: a key that becomes ViceHook's own while held still gets its release");
+
+    keyboardHandlerUnregister(&countKeys);
+    g_hookKeys[VH_KEY_CONSOLE] = oldConsole, g_hookKeys[VH_KEY_RELOAD] = oldReload;
+    g_consoleKeyAuto = oldAuto, g_consoleKeyLayout = oldLayout;
+    inputPadSourceForTest(oldPad);
+    inputFocusForTest(-1);
+    inputKeySourceForTest(&upHeld);  // as inputTests leaves it
+}
+
 // ViceHook.ini with [keys] console_key and reload_key by key name and [debug] perf_log,
 // read as start() reads it, from a folder of its own; then what setHookKey writes, read back.
 void hookIniTests() {
@@ -2502,6 +2630,7 @@ int wmain(int argc, wchar_t** argv) {
     tracerTests();
     saveHoldTests();
     inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    wheelRemoveTests();
+    keyIsDownTests();
     eventTests();
     memoryTests();
     pipeTests();

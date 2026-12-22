@@ -52,12 +52,23 @@ VH_API BOOL nativeExists(uint64_t id);
 // also arrive while the game is in plain view behind another program (gameInView). Pad buttons
 // (see getPadState: XInput, and SDL 3 under larp) arrive here too, as VK_GAMEPAD_A ... VK_GAMEPAD_VIEW
 // (winuser.h): A B X Y, the shoulders, the triggers, the d-pad, Menu and View.
-// No keys reach plugins while ViceHook's console is open. Register and unregister from any thread; a handler
-// unregistered off the script thread may still get that frame's keys.
+// No key presses reach plugins while ViceHook's console is open. Since next the keys a handler holds as down get their
+// release when the console opens. Before that, one let go in the console never got it. A key still held when the
+// console closes gets no new press. A handler can get a release whose press it never got (one registered while the key
+// was held). Register and unregister from any thread; a handler unregistered off the script thread may still get that
+// frame's keys.
 typedef void (*KeyboardHandler)(DWORD key, WORD repeats, BYTE scanCode, BOOL isExtended,
                                 BOOL isWithAlt, BOOL wasDownBefore, BOOL isUpNow);
 VH_API void keyboardHandlerRegister(KeyboardHandler handler);
 VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
+// TRUE while key VK (a virtual-key code, 1 to 254) is held now. Mouse buttons (VK_LBUTTON) and pad buttons
+// (VK_GAMEPAD_A ...) work too. A plugin that only asks "is W held" needs no KeyboardHandler with it. A key kept from
+// the game (blockGameKey, blockGameInput, blockGamePad) still reads as held, where GetAsyncKeyState says it is up. FALSE while
+// another program is in front, while ViceHook's console is open, for a plugin whose input owner is under another one
+// (inputOwnerPush), and for any other code. A pad button also counts while the game is in plain view behind another
+// program (gameInView). It is as the last frame read it, and FALSE once no frame has run for half a second (the pause
+// menu). A key still held when the console closes reads TRUE again at once. Any thread. Since next (GetProcAddress for older ones).
+VH_API BOOL keyIsDown(int vk);
 // Keeps input from the game for this frame: call it every frame you need it
 // (it lapses on its own). The game reads the keyboard through the layer, which
 // is blocked for every key; for pads only the d-pad, A and B are blocked: Xbox

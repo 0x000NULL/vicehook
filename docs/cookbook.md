@@ -877,6 +877,7 @@ end)
 ## 51. Do something while a key is held
 
 `vh.key_down` is true while the key is down. Hold Numpad 9 to push the car forward.
+Since next the names `SHIFT`, `CTRL`, `ALT` and `LBUTTON` work too.
 
 ```lua
 vh.on_frame(function()

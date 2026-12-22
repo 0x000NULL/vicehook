@@ -443,8 +443,8 @@ god=1
 runRate=2                ; choices are the option's index, 0 = the first
 [keys]                   ; F1..F24, NUMPAD0..NUMPAD9, A..Z, 0..9, RETURN, ESCAPE, SPACE, TAB, BACK, INSERT,
 open=F4                  ; DELETE, HOME, END, PRIOR, NEXT, UP, DOWN, LEFT, RIGHT, MULTIPLY, ADD, SUBTRACT,
-up=NUMPAD8               ; DIVIDE, DECIMAL, or 0xNN (a Windows virtual-key code)
-down=NUMPAD2
+up=NUMPAD8               ; DIVIDE, DECIMAL, or 0xNN (a Windows virtual-key code). Since next also SHIFT, CTRL
+down=NUMPAD2             ; and ALT
 left=NUMPAD4
 right=NUMPAD6
 select=NUMPAD5

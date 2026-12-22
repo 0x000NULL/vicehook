@@ -93,6 +93,11 @@ int main() {
     for (int vk = 1; vk < 255; vk++)
         if (vkFromName(vkName(vk)) != vk) round = false, printf("  vk 0x%02X -> %s\n", vk, vkName(vk).c_str());
     check(round, "every key name reads back as its key");
+    check(vkFromName("shift") == VK_SHIFT && vkFromName("CTRL") == VK_CONTROL && vkFromName("Alt") == VK_MENU &&
+              vkFromName("LBUTTON") == VK_LBUTTON && vkFromName("RBUTTON") == VK_RBUTTON && vkFromName("MBUTTON") == VK_MBUTTON,
+          "Shift, Ctrl, Alt and the mouse buttons have names");
+    check(vkName(VK_SHIFT) == "0x10" && vkName(VK_CONTROL) == "0x11" && vkName(VK_MENU) == "0x12" && vkName(VK_LBUTTON) == "0x01",
+          "those keys are still written as hex, as before they had names");
     check(vkLabel(VK_NUMPAD5) == "Num 5" && vkLabel(VK_MULTIPLY) == "Num *" && vkLabel(VK_F4) == "F4", "screen labels");
 
     // 0.7: menu keys with a second key each, routing, hotkeys and their conflicts, the update answer.

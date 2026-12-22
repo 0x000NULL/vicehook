@@ -10,6 +10,7 @@
 #include <xinput.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -33,7 +34,7 @@ struct Result {
 
 constexpr uint32_t kText = 0xE8EAF2FF, kDim = 0x9AA0B4FF, kAccent = 0xFF3E9AFF, kOk = 0x2EE6D6FF, kErr = 0xFF6B6BFF;
 
-bool g_open;
+std::atomic<bool> g_open;  // keyIsDown asks from any thread; only the script thread changes it
 std::string g_input;
 size_t g_cursor;
 std::vector<Line> g_lines;

@@ -60,7 +60,8 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `scriptWait(ms)` / `WAIT(ms)` | give the frame back; resume after `ms` (0 = next frame). A script holds up the whole frame until it waits, so long work (a loop over thousands of items) must wait every few hundred. The game ends itself 30 s after its last frame: its hang watchdog checks once a second that a frame went by, and after 30 checks with none it stops the game on purpose. Any stall counts, so a slow console or pipe line does too. ViceHook can't hold that off. ViceHook.log names a script that hasn't waited at 2 s, 15 s and 25 s, with the time left. Since 0.1.0. |
 | `nativeInit(id)`, `nativePush64(cell)`, `nativeCall()` | call a native by its 64-bit id; `natives.h` wraps all 6,829. Since 0.1.0. |
 | `nativeExists(id)` | whether the id was found in the running game. Since 0.1.0. |
-| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); pad buttons (also while the game is in plain view behind another program) (XInput, and SDL 3 under larp) arrive as `VK_GAMEPAD_*`. Since 0.1.0. |
+| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); pad buttons (also while the game is in plain view behind another program) (XInput, and SDL 3 under larp) arrive as `VK_GAMEPAD_*`. Since 0.1.0. Since next the keys a handler holds as down get their release when ViceHook's console opens, and one still held when it closes gets no new press. |
+| `keyIsDown(vk)` | TRUE while that key is held, so a plugin that only asks "is W held" needs no keyboard handler. It takes a virtual-key code from 1 to 254, also a mouse button (`VK_LBUTTON`) or a pad button (`VK_GAMEPAD_A`). It still reads a key or pad button you keep from the game with `blockGameKey` or `blockGamePad`. FALSE while another program is in front, while ViceHook's console is open, for a plugin whose input owner is under another one (`inputOwnerPush`), and for any other code. TRUE also while ViceMenu is open. A pad button also counts while the game is in plain view behind another program. It is as the last frame read it, and FALSE once no frame has run for half a second (the pause menu). A key still held when the console closes reads TRUE again at once. Any thread; since next. [An example](#is-a-key-held) |
 | `flowRun(line, out, cap)` | the console's `flow` command (`line` is what follows `flow`); output lines in `out`; 1 when none is an error; build 1.0.2.1, script thread only; since 0.6.0 |
 | `getFlowState(&flow)`, `setFlowRunning(run)`, `getFlowActiveNodes(out, cap)` | the story flow without reading `flowRun`'s text: IsRunning, whether the runner ticks (it doesn't while a mission is in progress), whether a jump is busy, the active nodes' count and ids (-1 when it can't tell); StopFlow / StartFlow, refused while a jump runs and, for a start, while the runner doesn't tick unless `setFlowRunning` itself stopped the flow; each call searches the script heaps, so not every frame; build 1.0.2.1, script thread only; since 0.10.0 |
 | `getMouseState(&mouse)` | the cursor over the game's window (`x`, `y` 0 to 1, `inside`), the buttons held and a running wheel total; it counts clicks kept from the game too; set `mouse.size` first; any thread; since 0.12.0. `blockGameInput(VH_BLOCK_MOUSE)` keeps clicks and the wheel over the game's window from it for a frame (a release whose press the game got still reaches it); since 0.12.0. `VH_BLOCK_MOUSE_POINTER` does the same, and while a layer pins the hidden cursor for its camera (larp's keyboard and mouse) it keeps mouse moves from the game too and `x`, `y` follow the mouse from the window's centre, for a pointer you draw; since 1.0.0 |
@@ -196,6 +197,26 @@ loads as it is with `game-picture:<name>`, the texture's name as the game names 
 or `game-picture:#<key>` with its 16-digit name64 key. It keeps its own size and transparency, halved while a side is
 over 2048, and stays loaded until `releaseTexture`. Draw it with `drawImage`. The same `-2` and `-1` rules apply.
 A picture stored with chunk codec 4 isn't read yet and gives `-1` when drawn. Since 0.16.0.
+
+## Is a key held
+
+`keyIsDown` says whether a key is held now. This script shows a line of text while Shift and W are both held:
+
+```cpp
+void ScriptMain() {
+    for (;;) {
+        if (keyIsDown(VK_SHIFT) && keyIsDown('W')) drawText("Sprinting", 0.02f, 0.95f, 0.025f, 0xFFFFFFFF, 0);
+        WAIT(0);
+    }
+}
+```
+
+A plugin that calls it like this doesn't load on a ViceHook without it. To run on those too, ask for it by name:
+
+```cpp
+const auto isDown = reinterpret_cast<BOOL (*)(int)>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "keyIsDown"));
+if (isDown && isDown('W')) { /* W is held */ }
+```
 
 ## Phone tiles
 

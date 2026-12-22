@@ -898,6 +898,32 @@ bool keyPressedPoll(int vk) {
 }
 WORD padPressedNow() { return pressedNow(); }
 
+std::atomic<int> g_focusForTest{-1};
+void inputFocusForTest(int focus) { g_focusForTest = focus; }
+bool gameHasFocus() {
+    if (const int f = g_focusForTest.load(std::memory_order_relaxed); f >= 0) return f != 0;
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    return fg && pid == GetCurrentProcessId();
+}
+
+// B84: is this key held. Pads are read by the keyboard poll alone, so their keys come from its last look, which counts for
+// 500 ms: no poll runs in the pause menu, and a button must not stay held there.
+std::atomic<uint32_t> g_padHeld;
+std::atomic<ULONGLONG> g_padHeldAt;
+void inputPadHeldUpdate(uint32_t held) {
+    g_padHeld.store(held, std::memory_order_relaxed);
+    g_padHeldAt.store(GetTickCount64(), std::memory_order_relaxed);
+}
+VH_API BOOL keyIsDown(int vk) {
+    if (vk <= 0 || vk >= 255 || stoodDown() || consoleOpen() || inputOwnerWithheld(moduleOf(_ReturnAddress()))) return FALSE;
+    if (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT)
+        return (g_padHeld.load(std::memory_order_relaxed) >> (vk - VK_GAMEPAD_A) & 1) &&
+               GetTickCount64() - g_padHeldAt.load(std::memory_order_relaxed) < 500;
+    return keyPressedNow(vk) || (gameHasFocus() && keyDownRaw(vk));
+}
+
 void padPressSay() {
     if (!g_pressToSay.load() || GetTickCount64() < g_pressUntil.load() || !g_pressToSay.exchange(false)) return;
     vhLog("pad press over: the layer read XInput slot 0 %d times and SDL buttons %d times while it was down",

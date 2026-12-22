@@ -12,7 +12,8 @@ sim = root / "sdk/sim"
 # What sdk/sim/vhsim.cpp does itself
 HAND = {"scriptRegister", "scriptUnregister", "scriptRegisterAdditionalThread", "scriptWait", "nativeInit", "nativePush64",
         "nativeCall", "keyboardHandlerRegister", "keyboardHandlerUnregister", "unloadHandlerRegister", "showNotification",
-        "logLine", "menuPageAdd", "menuItemAdd", "menuItemSet", "getHookVersion", "drawText", "drawRect"}
+        "logLine", "menuPageAdd", "menuItemAdd", "menuItemSet", "getHookVersion", "drawText", "drawRect",
+        "keyIsDown"}
 
 
 def stubs():

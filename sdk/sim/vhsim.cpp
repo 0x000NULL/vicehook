@@ -94,6 +94,8 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler) {
     for (auto& k : g_keys)
         if (k == handler) k = nullptr;
 }
+int g_heldKey = 0;  // the key sim_key holds
+VH_API BOOL keyIsDown(int vk) { return vk > 0 && vk < 255 && vk == g_heldKey; }
 VH_API void unloadHandlerRegister(HMODULE, void (*handler)()) { g_unloads.push_back(handler); }
 VH_API void showNotification(const char* utf8) { note(std::string("toast: ") + (utf8 ? utf8 : "")); }
 VH_API void logLine(const char* utf8) { note(std::string("log: ") + (utf8 ? utf8 : "")); }
@@ -165,12 +167,14 @@ extern "C" __declspec(dllexport) BOOL sim_select(const char* path) {
     return FALSE;
 }
 
-// A key press: down, a tick, up, as ViceHook passes one to the keyboard handlers
+// A key press: down, a tick, up, as ViceHook passes one to the keyboard handlers. keyIsDown says held for that tick.
 extern "C" __declspec(dllexport) void sim_key(int vk) {
     note("key " + std::to_string(vk));
+    g_heldKey = vk;
     for (auto k : g_keys)
         if (k) k(static_cast<DWORD>(vk), 1, 0, FALSE, FALSE, FALSE, FALSE);
     sim_tick();
+    g_heldKey = 0;
     for (auto k : g_keys)
         if (k) k(static_cast<DWORD>(vk), 1, 0, FALSE, FALSE, TRUE, TRUE);
 }

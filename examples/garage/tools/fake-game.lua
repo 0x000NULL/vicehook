@@ -59,7 +59,8 @@ local signatures = dofile(here .. "natives.lua")
 
 local KEYS = {RETURN = 1, ENTER = 1, ESCAPE = 1, SPACE = 1, TAB = 1, BACK = 1, INSERT = 1, DELETE = 1, HOME = 1,
   END = 1, PRIOR = 1, PAGEUP = 1, NEXT = 1, PAGEDOWN = 1, UP = 1, DOWN = 1, LEFT = 1, RIGHT = 1, MULTIPLY = 1,
-  ADD = 1, SUBTRACT = 1, DIVIDE = 1, DECIMAL = 1}
+  ADD = 1, SUBTRACT = 1, DIVIDE = 1, DECIMAL = 1, SHIFT = 1, CTRL = 1, ALT = 1, LBUTTON = 1, RBUTTON = 1,
+  MBUTTON = 1}
 local DEVICES = {con = 1, prn = 1, aux = 1, nul = 1, ["conin$"] = 1, ["conout$"] = 1}
 for i = 1, 9 do DEVICES["com" .. i], DEVICES["lpt" .. i] = 1, 1 end
 

@@ -160,6 +160,11 @@ inline const KeyName kKeyNames[] = {
     {"DOWN", VK_DOWN}, {"LEFT", VK_LEFT}, {"RIGHT", VK_RIGHT}, {"MULTIPLY", VK_MULTIPLY}, {"ADD", VK_ADD},
     {"SUBTRACT", VK_SUBTRACT}, {"DIVIDE", VK_DIVIDE}, {"DECIMAL", VK_DECIMAL},
 };
+// B84: read, never written: vkName still gives these keys as 0x10 and so on, which older ViceMenus read and vh.on_key passes
+inline const KeyName kKeyAliases[] = {
+    {"SHIFT", VK_SHIFT}, {"CTRL", VK_CONTROL}, {"ALT", VK_MENU},
+    {"LBUTTON", VK_LBUTTON}, {"RBUTTON", VK_RBUTTON}, {"MBUTTON", VK_MBUTTON},
+};
 
 inline int vkFromName(const std::string& raw) {
     std::string s;
@@ -169,6 +174,8 @@ inline int vkFromName(const std::string& raw) {
     if (s.size() > 1 && s[0] == 'F' && parseInt(s.substr(1), &n) && n >= 1 && n <= 24) return VK_F1 + static_cast<int>(n) - 1;
     if (s.size() == 7 && s.compare(0, 6, "NUMPAD") == 0 && isdigit(static_cast<unsigned char>(s[6]))) return VK_NUMPAD0 + (s[6] - '0');
     for (auto& k : kKeyNames)
+        if (s == k.name) return k.vk;
+    for (auto& k : kKeyAliases)
         if (s == k.name) return k.vk;
     if (s.size() > 2 && s[0] == '0' && s[1] == 'X' && parseInt(raw, &n) && n > 0 && n < 255) return static_cast<int>(n);
     return 0;

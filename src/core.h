@@ -209,6 +209,9 @@ void padConnect();                  // slot 0 reads as a connected pad from now 
 void keyPress(int vk, DWORD ms);
 bool keyPressedNow(int vk);
 bool keyPressedPoll(int vk);        // the key poll's view: also down once more if no poll saw the press yet
+bool gameHasFocus();                // a window of the game is in front. Any thread
+void inputFocusForTest(int focus);  // tests only: 1 in front, 0 not, -1 ask Windows again
+void inputPadHeldUpdate(uint32_t held);  // the pad keys held as the keyboard poll read them, for keyIsDown: bit n is VK_GAMEPAD_A + n
 DWORD inputPadHookForTest(DWORD slot, void* xinputState, void* originalGetState);  // tests: hkPad over ORIGINAL
 void copyUtf8(char* out, int cap, const char* s);  // S into OUT (CAP bytes with the 0), cut at a whole UTF-8 character
 struct _XINPUT_STATE;

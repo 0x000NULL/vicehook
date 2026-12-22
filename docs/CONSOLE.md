@@ -5,7 +5,8 @@
 Press `` ` `` in game. That's the key left of 1, unless [`ViceHook.ini`](INSTALL.md#vicehookini) moves it. Type a
 native's name and its arguments. The result shows up below it. Every call and result also goes to
 `ViceConsole.log`. So you end up with a record you can use to name the natives that don't have a name yet.
-While the console is open, keys don't reach the game or plugins.
+While the console is open, keys don't reach the game or plugins. Since next a key you hold as it opens counts as let go
+for plugins and Lua mods.
 
 ```
 SET_CLOCK_TIME 12 0 0
