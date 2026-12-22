@@ -1948,12 +1948,13 @@ DWORD WINAPI start(void*) {
     modGuardSafeKey(g_safeKey ? keyName(g_safeKey) : "");
     if (const std::string search = modGuardStart(g_dir, g_shadowRoot, g_self, g_modNameW); !search.empty()) {
         vhLog("%s", search.c_str());
-        showNotification(search.c_str());
+        for (const std::string& s : modGuardNotices(search)) showNotification(s.c_str());
     }
     if (modGuardSafeMode()) {
         const bool ini = GetPrivateProfileIntW(L"safe", L"mode", 0, hookIniPath().c_str()) != 0;
         const std::string say = std::string("Safe mode: ViceHook loads no plugin and no Lua mod. ") +
-                                (ini ? "To leave it, type \"mods safe off\" in the console and start the game again."
+                                (ini ? "To leave it, type \"mods safe off\" in the console or set mode=0 under [safe] in ViceHook.ini, "
+                                       "then start the game again."
                                      : "Start the game again without the key to leave it.");
         vhLog("%s", say.c_str());
         showNotification(say.c_str());
@@ -2340,7 +2341,7 @@ void pluginFault(HMODULE module, const char* what) {
             if (p.entry < g_pluginList.size()) g_pluginList[p.entry].error = VH_PLUGIN_SWITCHED_OFF, file = g_pluginList[p.entry].file;
         }
         vhLog("plugin %s switched off: it faulted 3 times (the last in %s); reload plugins to try it again", utf8(file).c_str(), what);
-        if (modGuardStrikes(file, what)) vhLog("plugin %s is set aside: the next start leaves it out", utf8(file).c_str());
+        if (modGuardStrikes(file, module, what)) vhLog("plugin %s is set aside: the next start leaves it out", utf8(file).c_str());
         char msg[160];
         snprintf(msg, sizeof(msg), "Plugin %s switched off: it kept crashing (see ViceHook.log)", utf8(file).c_str());
         showNotification(msg);

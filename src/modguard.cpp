@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <mutex>
 
+#include "../menu/settings.h"
 #include "core.h"
 #include "culprit.h"
 
@@ -27,6 +28,7 @@ std::vector<std::string> g_guardOn;    // turned back on, but their line couldn'
 bool g_safe = false;                   // safe mode, for this whole run
 Culprit g_round;                       // the search as this start runs it: an answer changes the file, not this
 std::atomic<int> g_roundLive{0};       // its round while a crash still counts for it, else 0
+bool g_roundLost = false;              // a search was there but this start doesn't run its round: it answers nothing
 
 std::string narrow(const std::wstring& w) {
     std::string s(WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr), 0);
@@ -53,14 +55,27 @@ std::wstring listPath() { return g_guardDir + L"\\ViceHook-setaside.txt"; }
 std::wstring searchPath() { return g_guardDir + L"\\ViceHook-culprit.txt"; }
 std::wstring iniPath() { return g_guardDir + L"\\ViceHook.ini"; }
 
-std::string slurp(const std::wstring& path) {
+std::string slurp(const std::wstring& path, bool* ok = nullptr) {  // OK: read, or no such file
     std::string text;
     if (FILE* f = _wfopen(path.c_str(), L"rb")) {
         char b[4096];
         for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0;) text.append(b, n);
+        if (ok) *ok = !ferror(f);
         fclose(f);
+    } else if (ok) {
+        *ok = GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES;
     }
     return text;
+}
+
+bool replaceFile(const std::wstring& path, const std::string& text) {  // a game that dies in here leaves the old file whole
+    const std::wstring fresh = path + L".new";
+    FILE* f = _wfopen(fresh.c_str(), L"wb");
+    if (!f) return false;
+    const bool ok = fputs(text.c_str(), f) >= 0;
+    if (fclose(f) == 0 && ok && MoveFileExW(fresh.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    DeleteFileW(fresh.c_str());
+    return false;
 }
 
 std::string stampOf(const std::wstring& path) {
@@ -74,9 +89,18 @@ std::string stampOf(const std::wstring& path) {
 
 std::string textOf(const Line& l) { return l.file + "|" + l.stamp + "|" + l.kind + "|" + l.time + "|" + l.where + "\n"; }
 
-std::vector<Line> readLines() {
-    const std::string text = slurp(listPath());
+constexpr const char* kListUnread = "ViceHook-setaside.txt in the mods folder can't be read. Is it open in another program?";
+
+// OK false: the file is there, but it can't be read. Its lines aren't known then, so nothing may write over them.
+std::vector<Line> readLines(bool* ok = nullptr) {
+    static bool s_said = false;
+    bool read;
+    const std::string text = slurp(listPath(), &read);
+    if (!read && !s_said) vhLog("%s Until it can be, a plugin that was set aside loads.", kListUnread);
+    s_said = !read;
+    if (ok) *ok = read;
     std::vector<Line> out;
+    if (!read) return out;
     for (size_t a = 0; a < text.size();) {
         size_t end = text.find('\n', a);
         if (end == std::string::npos) end = text.size();
@@ -102,11 +126,10 @@ bool writeLines(const std::vector<Line>& lines) {
     bool ok = true;
     if (lines.empty()) {
         ok = DeleteFileW(listPath().c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND;
-    } else if (FILE* f = _wfopen(listPath().c_str(), L"wb")) {
-        for (const Line& l : lines) ok = fputs(textOf(l).c_str(), f) >= 0 && ok;
-        ok = fclose(f) == 0 && ok;
     } else {
-        ok = false;
+        std::string text;
+        for (const Line& l : lines) text += textOf(l);
+        ok = replaceFile(listPath(), text);
     }
     if (!ok) vhLog("ViceHook-setaside.txt can't be written: is it read-only, or open in another program?");
     return ok;
@@ -123,6 +146,9 @@ bool has(const std::vector<std::string>& names, const std::string& file) {
         if (same(n, file)) return true;
     return false;
 }
+
+// The file isn't the one the line is about: it gets a new chance. A Lua mod's line has no stamp.
+bool changed(const Line& l) { return l.stamp != "-" && l.stamp != stampOf(g_guardDir + L"\\" + widen(l.file)); }
 
 bool drop(std::vector<Line>& lines, const std::string& file) {
     for (size_t i = 0; i < lines.size(); i++)
@@ -146,6 +172,12 @@ std::string timeNow() {
     return when;
 }
 
+std::wstring pathOf(HMODULE m) {  // the file M was loaded from, which may be a copy; "" when that isn't known
+    wchar_t p[MAX_PATH] = L"";
+    const DWORD n = (g_guardName ? g_guardName : GetModuleFileNameW)(m, p, MAX_PATH);
+    return n && n < MAX_PATH ? p : L"";
+}
+
 // The plugin whose own code AT is in. Only a .asi loaded from the mods folder, or from a copy of it, is one: an address
 // in the game, in ViceHook, in Windows or in a DLL a plugin brought along names nobody.
 bool blame(const void* at, const char* kind, Line& out) {
@@ -154,10 +186,7 @@ bool blame(const void* at, const char* kind, Line& out) {
         !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             static_cast<LPCWSTR>(at), &m) || !m || m == g_guardSelf || m == GetModuleHandleW(nullptr))
         return false;
-    wchar_t p[MAX_PATH] = L"";
-    const DWORD n = (g_guardName ? g_guardName : GetModuleFileNameW)(m, p, MAX_PATH);
-    if (!n || n >= MAX_PATH) return false;
-    const std::wstring path = p;
+    const std::wstring path = pathOf(m);
     const size_t slash = path.rfind(L'\\');
     if (slash == std::wstring::npos || path.size() < slash + 6 || _wcsicmp(path.c_str() + path.size() - 4, L".asi")) return false;
     const std::wstring dir = path.substr(0, slash), copies = g_guardCopies + L"\\";
@@ -178,21 +207,29 @@ bool append(const Line& l) {
     return fclose(f) == 0 && ok;
 }
 
+bool putLine(const Line& l) {
+    bool ok;
+    std::vector<Line> lines = readLines(&ok);
+    if (!ok) return append(l);  // the newest line of a plugin counts, so the others can stay
+    drop(lines, l.file);
+    lines.push_back(l);
+    return writeLines(lines);
+}
+
 // Its line goes in for the next start; a plugin reload in this run tries it again
 bool setAside(const Line& l) {
     std::lock_guard<std::mutex> lock(g_guardLock);
-    std::vector<Line> lines = readLines();
-    drop(lines, l.file);
-    lines.push_back(l);
     take(g_guardOn, l.file);
     take(g_guardRun, l.file);
     g_guardRun.push_back(l.file);
-    return writeLines(lines);
+    return putLine(l);
 }
 
 // ---- B67: the culprit search. The rules are src/culprit.h's; here are its file and its words. Call with the lock held.
 constexpr const char* kAnswer = "Look for the problem, then type \"culprit bad\" in the console if it happened, or "
                                 "\"culprit good\" if it didn't. A crash with a crash report counts as bad by itself.";
+
+constexpr const char* kChance = "One crash can be chance, so the mod that is left is checked once more. ";
 
 std::string g_safeKeyName = "F8";  // "" when safe_key=none
 
@@ -205,53 +242,60 @@ std::string restart() {
 
 std::string count(size_t n, const char* one, const char* more) { return std::to_string(n) + " " + (n == 1 ? one : more); }
 
-bool saveSearch(const Culprit& c) {
-    const std::wstring path = searchPath(), fresh = path + L".new";  // a game that dies in here leaves the old file whole
-    FILE* f = _wfopen(fresh.c_str(), L"wb");
-    if (!f) return false;
-    const bool ok = fputs(culpritText(c).c_str(), f) >= 0;
-    if (fclose(f) == 0 && ok && MoveFileExW(fresh.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
-    DeleteFileW(fresh.c_str());
-    return false;
-}
+bool saveSearch(const Culprit& c) { return replaceFile(searchPath(), culpritText(c)); }
 
-void endSearch() {
+constexpr const char* kUnread = "ViceHook-culprit.txt in the mods folder can't be read. Is it open in another program?";
+
+// "", or what to add when the file stays: the next start would go on with the search
+std::string endSearch() {
     g_roundLive = 0;
-    DeleteFileW(searchPath().c_str());
+    if (DeleteFileW(searchPath().c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND) return "";
+    return " ViceHook-culprit.txt in the mods folder can't be deleted. Delete it yourself, or the next start reads it again.";
 }
 
 // The search came to an end: what it says about it. A mod it found is set aside like one that crashed, from START on
 // ("This start" or "The next start").
 std::string closeSearch(const Culprit& c, const std::string& start) {
-    endSearch();
     if (c.end == CulpritEnd::noMod)
-        return "The culprit search is over: the problem happens with all of these mods off too, so none of them is at fault. "
-               "What is left is ViceMenu, ViceHook, the game itself, or a plugin that another ASI loader loads.";
+        return std::string("The culprit search is over: the problem happens with all of these mods off too, so none of them is at fault. "
+               "What is left is ViceMenu, ViceHook, the game itself, or a plugin that another ASI loader loads.") + endSearch();
     if (c.end == CulpritEnd::notAgain)
-        return "The culprit search is over: the problem never came back, so it names no mod. Type \"culprit start\" when it "
-               "happens again.";
+        return std::string("The culprit search is over: the problem never came back, so it names no mod. Type \"culprit start\" when it "
+               "happens again.") + endSearch();
+    if (c.end == CulpritEnd::once)
+        return std::string("The culprit search is over: it came down to one crash, and that didn't come back, so it names no mod. "
+               "Type \"culprit start\" when it happens again.") + endSearch();
     const std::string mod = c.suspects[0];
-    std::vector<Line> lines = readLines();
-    drop(lines, mod);
-    lines.push_back({mod, mod.find('\\') == std::string::npos ? stampOf(g_guardDir + L"\\" + widen(mod)) : "-", "search", timeNow(), "-"});
     take(g_guardOn, mod);
-    if (!writeLines(lines))
+    const bool wrote = putLine({mod, mod.find('\\') == std::string::npos ? stampOf(g_guardDir + L"\\" + widen(mod)) : "-", "search", timeNow(), "-"});
+    const std::string kept = endSearch();  // after its line: a game that dies between the two doesn't lose the answer
+    if (!wrote)
         return "The culprit search is over: it is " + mod + ". ViceHook-setaside.txt in the mods folder can't be written, so "
-               "ViceHook can't leave it out: switch it off yourself.";
+               "ViceHook can't leave it out: switch it off yourself." + kept;
     return "The culprit search is over: it is " + mod + ". " + start + " leaves it out and has every other mod back. To turn it "
            "back on: ViceMenu's Mods page, or \"mods on " + mod + "\" in the console. If the problem still happens, type "
-           "\"culprit start\" again: a second mod may cause it too.";
+           "\"culprit start\" again: a second mod may cause it too." + kept;
 }
 
-// A line that really keeps its mod off (a host that crashed stays on, unless the search found it).
-bool isOff(const Line& l) { return !isHost(l.file) || l.kind == "search"; }
+// A line that really keeps its mod off (a host that crashed stays on, unless the search found it; so does a new file).
+bool isOff(const Line& l) { return (!isHost(l.file) || l.kind == "search") && !changed(l); }
+
+// The Lua mods switched off on the Mods page: ViceMenu.ini's [mods] off, which ViceLua goes by too
+std::vector<std::string> luaOff() {
+    const vm::Ini ini = vm::Ini::parse(slurp(g_guardDir + L"\\ViceMenu.ini"));
+    std::vector<std::string> out;
+    for (const std::string& n : vm::splitNames(ini.get("mods", "off"), 64)) out.push_back("scripts\\" + n);
+    return out;
+}
 
 // Every mod a start can leave out: the .asi files but ViceMenu and ViceLua (their Lua mods are listed one by one), and
-// the Lua mods. One that is set aside already is off in every start, so it can't be the cause.
+// the Lua mods. One that is set aside or switched off already is off in every start, so it can't be the cause.
 std::vector<std::string> searchable() {
     std::vector<std::string> out;
     const std::vector<Line> lines = readLines();
+    const std::vector<std::string> off = luaOff();
     auto add = [&](const std::string& mod) {
+        if (has(off, mod)) return;
         for (const Line& l : lines)
             if (same(l.file, mod) && isOff(l)) return;
         out.push_back(mod);
@@ -277,34 +321,57 @@ std::vector<std::string> searchable() {
 
 size_t offNow(const Culprit& c) { return c.suspects.size() - culpritOn(c).size() + c.dropped.size(); }
 
-bool gone(const std::string& mod) {  // the player removed it, or switched it off
-    return GetFileAttributesW((g_guardDir + L"\\" + widen(mod)).c_str()) == INVALID_FILE_ATTRIBUTES;
+bool gone(const std::string& mod) {  // the player removed it, or switched a plugin off (it becomes Foo.asi.off)
+    const std::wstring path = g_guardDir + L"\\" + widen(mod) + (mod.find('\\') == std::string::npos ? L"" : L"\\main.lua");
+    return GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES;
+}
+
+// A suspect that was removed or switched off since the search began: a start without it says nothing about the others, and
+// they would be blamed for what it did. The search ends here then. Returns what to say, or "".
+std::string stopIfLost(const Culprit& c) {
+    const std::vector<std::string> off = luaOff();
+    for (const std::string& mod : c.suspects) {
+        const bool left = !gone(mod);
+        if (left && !has(off, mod)) continue;
+        const bool switched = left || !gone(mod + ".off");
+        return "The culprit search stopped: " + mod + (switched ? " is switched off" : " is gone from the mods folder") +
+               ", so it can't be checked. If the problem is still there, type \"culprit start\" again." + endSearch();
+    }
+    return "";
 }
 
 // In safe mode the search stands still, but the start before it may still need its answer.
 std::string waitingSearch() {
-    const Culprit c = culpritRead(slurp(searchPath()));
+    bool ok;
+    const Culprit c = culpritRead(slurp(searchPath(), &ok));
+    if (!ok) return kUnread;
     if (!c.round || c.ran < c.round || c.crashed == c.round) return "";
     return "The culprit search waits for an answer about start " + std::to_string(c.round) + ". Type \"culprit bad\" in the "
-           "console if the problem happened, or if the game hung or closed by itself. Type \"culprit good\" if it didn't.";
+           "console if the problem happened or the game hung, or \"culprit good\" if it didn't.";
 }
 
 // This start's round. Returns what to tell the player.
 std::string runSearch() {
-    Culprit c = culpritRead(slurp(searchPath()));
+    bool ok;
+    Culprit c = culpritRead(slurp(searchPath(), &ok));
+    if (!ok) {
+        g_roundLost = true;
+        return std::string("If a culprit search is going, it stands still for this start, with every mod on. ") + kUnread;
+    }
     if (!c.round) return "";
+    g_roundLost = true;  // until its round runs
     std::string say;
-    const std::vector<Line> lines = readLines();
+    const std::vector<Line> lines = readLines(&ok);
+    if (!ok) return std::string("The culprit search stands still for this start, with every mod on. ") + kListUnread;
     for (const auto* list : {&c.suspects, &c.cleared})
         for (const std::string& mod : *list)
             for (const Line& l : lines)
-                if (same(l.file, mod) && isOff(l)) {
-                    endSearch();
+                if (same(l.file, mod) && isOff(l))
                     return "The culprit search stopped: " + mod + " is set aside, because " + whyOf(l) +
-                           ". If the problem is still there, type \"culprit start\" again.";
-                }
+                           ". If the problem is still there, type \"culprit start\" again." + endSearch();
+    if (const std::string lost = stopIfLost(c); !lost.empty()) return lost;
     if (c.crashed == c.round) {
-        culpritAnswer(c, true);
+        culpritAnswer(c, true, true);
         say = "The last start crashed, so it counts as bad. ";
         if (c.end != CulpritEnd::searching) return say + closeSearch(c, "This start");
     } else if (c.ran == c.round) {  // the same mods again: a hang or a closed game answers nothing by itself
@@ -315,19 +382,17 @@ std::string runSearch() {
     }
     for (const std::string& mod : searchable())  // added since the search began: off, or it could hide what is at fault
         if (!has(c.suspects, mod) && !has(c.cleared, mod) && !has(c.dropped, mod)) c.dropped.push_back(mod);
-    for (auto* list : {&c.suspects, &c.dropped}) list->erase(std::remove_if(list->begin(), list->end(), gone), list->end());
-    if (c.suspects.empty()) {
-        endSearch();
-        return say + "The culprit search stopped: the mods it still had to try are gone from the mods folder.";
-    }
+    c.dropped.erase(std::remove_if(c.dropped.begin(), c.dropped.end(), gone), c.dropped.end());
     c.ran = c.round;
     if (!saveSearch(c)) {
         g_roundLive = 0;
         return "The culprit search can't write ViceHook-culprit.txt in the mods folder, so every mod is on.";
     }
     g_round = c;
+    g_roundLost = false;
     g_roundLive = c.round;
     const int more = culpritLeft(c) - 1;
+    if (c.again) say += kChance;
     return say + "Culprit search, start " + std::to_string(c.round) + ": " + count(offNow(c), "mod is", "mods are") + " off, " +
            (more > 0 ? "at most " + count(static_cast<size_t>(more), "start", "starts") + " after this one. " : "the last start. ") + kAnswer;
 }
@@ -344,8 +409,23 @@ std::string modGuardStart(const std::wstring& dir, const std::wstring& copies, H
     g_guardDir = dir;
     g_round = {};
     g_roundLive = 0;
+    g_roundLost = false;
     if (dir.empty()) g_safe = false;
     return dir.empty() ? "" : g_safe ? waitingSearch() : runSearch();
+}
+
+std::vector<std::string> modGuardNotices(const std::string& say) {
+    constexpr size_t kFits = 190;  // characters on one line at 16:9
+    std::vector<std::string> out;
+    for (size_t a = 0; a < say.size();) {
+        const size_t dot = say.find(". ", a);
+        const std::string one = say.substr(a, dot == std::string::npos ? dot : dot + 1 - a);
+        a = dot == std::string::npos ? say.size() : dot + 2;
+        if (!out.empty() && out.back().size() + 1 + one.size() <= kFits) out.back() += " " + one;
+        else if (out.size() == 2) break;
+        else out.push_back(one);
+    }
+    return out;
 }
 
 bool modGuardSafeLook(const std::wstring& ini, int key, bool (*down)(int)) {
@@ -376,9 +456,13 @@ std::string modGuardSafeSet(bool on) {
 std::string modGuardCulprit(const std::string& word) {
     if (g_guardDir.empty()) return "the culprit search isn't ready yet";
     std::lock_guard<std::mutex> lock(g_guardLock);
-    Culprit c = culpritRead(slurp(searchPath()));
+    bool ok;
+    Culprit c = culpritRead(slurp(searchPath(), &ok));
+    if (!ok && word != "stop") return kUnread;
     if (word == "start") {
         if (c.round) return "a search is going already: \"culprit\" shows it, \"culprit stop\" ends it";
+        readLines(&ok);
+        if (!ok) return kListUnread;
         const std::vector<std::string> mods = searchable();
         if (mods.empty()) return "there is no mod to look through: only ViceMenu and ViceLua, or none";
         c = culpritBegin(mods);
@@ -386,16 +470,18 @@ std::string modGuardCulprit(const std::string& word) {
         return "looking through " + count(mods.size(), "mod", "mods") + ", at most " +
                count(static_cast<size_t>(culpritLeft(c)), "start", "starts") + ". " + restart() + ": it says what to do";
     }
-    if (!c.round) return "no search is going: \"culprit start\" looks for the mod behind a problem by leaving half of them out of each start";
+    if (ok && !c.round) return "no search is going: \"culprit start\" looks for the mod behind a problem by leaving half of them out of each start";
     if (word == "stop") {
-        endSearch();
+        if (const std::string kept = endSearch(); !kept.empty()) return "the search can't be ended." + kept;
         return "the search is over, and every mod is back from the next start";
     }
+    if (const std::string lost = stopIfLost(c); !lost.empty()) return lost;
     const bool bad = word == "bad";
     if (c.ran < c.round)
         return bad || word == "good" ? "that start is answered already. " + restart()
                                      : "start " + std::to_string(c.round) + " is next, at most " +
                                            count(static_cast<size_t>(culpritLeft(c)), "start", "starts") + " to go. " + restart();
+    if (g_roundLost) return "this start has every mod on, so it answers nothing. " + restart();
     if (c.crashed == c.round && word.empty())
         return "start " + std::to_string(c.round) + " crashed, so it counts as bad. " + restart();
     if (!bad && word != "good") {
@@ -409,7 +495,7 @@ std::string modGuardCulprit(const std::string& word) {
     g_roundLive = 0;
     if (c.end != CulpritEnd::searching) return closeSearch(c, "The next start");
     if (!saveSearch(c)) return "ViceHook-culprit.txt couldn't be written in the mods folder: try that again";
-    return "noted: " + count(c.suspects.size(), "mod", "mods") + " left, at most " +
+    return "noted: " + std::string(c.again ? kChance : "") + count(c.suspects.size(), "mod", "mods") + " left, at most " +
            count(static_cast<size_t>(culpritLeft(c)), "start", "starts") + " to go. " + restart();
 }
 
@@ -430,10 +516,11 @@ bool modGuardFault(const void* at) {
     return blame(at, "script", l) && !isHost(l.file) && setAside(l);
 }
 
-bool modGuardStrikes(const std::wstring& file, const char* what) {
+bool modGuardStrikes(const std::wstring& file, HMODULE module, const char* what) {
     const std::string name = narrow(file);
     if (g_guardDir.empty() || name.empty() || isHost(name)) return false;
-    return setAside({name, stampOf(g_guardDir + L"\\" + file), "faults", timeNow(), what});
+    const std::wstring path = pathOf(module);  // not the mods folder's: a fixed one may be there by now
+    return !path.empty() && setAside({name, stampOf(path), "faults", timeNow(), what});
 }
 
 ModAside modGuardCheck(const std::wstring& file, std::string& why, bool look) {
@@ -447,14 +534,14 @@ ModAside modGuardCheck(const std::wstring& file, std::string& why, bool look) {
         if (!same(l.file, name)) continue;
         const Line found = l;
         const bool again = look ? has(g_guardRun, name) : take(g_guardRun, name);
-        const bool changed = found.stamp != "-" && found.stamp != stampOf(g_guardDir + L"\\" + file);
+        const bool fresh = changed(found);
         const bool host = isHost(name) && found.kind != "search";
-        if (!again && !changed && !host) return why = whyOf(found), ModAside::aside;
+        if (!again && !fresh && !host) return why = whyOf(found), ModAside::aside;
         if (look) break;
         drop(lines, name);
         writeLines(lines);
-        if (changed) vhLog("plugin %s was set aside, but its file has changed since: loaded again", name.c_str());
-        if (host && !changed) return why = whyOf(found), ModAside::host;
+        if (fresh) vhLog("plugin %s was set aside, but its file has changed since: loaded again", name.c_str());
+        if (host && !fresh) return why = whyOf(found), ModAside::host;
         break;
     }
     if (culpritHolds(g_round, name)) return why = "the culprit search has it off for this start", ModAside::held;
@@ -464,9 +551,10 @@ ModAside modGuardCheck(const std::wstring& file, std::string& why, bool look) {
 int modGuardTurnOn(const std::string& file) {
     if (g_guardDir.empty()) return 0;
     std::lock_guard<std::mutex> lock(g_guardLock);
-    std::vector<Line> lines = readLines();
-    if (has(g_guardOn, file) || !drop(lines, file)) return 0;
-    if (writeLines(lines)) {
+    bool ok;
+    std::vector<Line> lines = readLines(&ok);
+    if (has(g_guardOn, file) || (ok && !drop(lines, file))) return 0;
+    if (ok && writeLines(lines)) {
         vhLog("plugin %s turned back on: the next plugin load tries it again", file.c_str());
         return 1;
     }
