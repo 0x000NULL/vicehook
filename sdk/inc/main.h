@@ -78,10 +78,11 @@ VH_API void blockGameInput(uint32_t what);
 // still reach the game. Since ViceHook 0.9.0 (ViceMenu keeps its own keys from the game with it).
 VH_API void blockGameKey(int vk);
 // The text a press of key VK (a virtual-key code, as a KeyboardHandler gets it) types with the Shift, Ctrl and Alt keys
-// held now, AltGr included, in the calling thread's keyboard layout: what ViceHook's console inserts. UTF-8 into OUT,
-// cut to CAP bytes at a whole character; returns the whole length, 0 for a key that types nothing (F1, the arrows,
-// Enter, Backspace, Ctrl+C, a dead key, a pad button) and for a VK above 255. Caps Lock is not read, and dead keys don't combine. Any thread. Since ViceHook 0.10.0
-// (GetProcAddress for older ones).
+// held now, AltGr included: what ViceHook's console inserts. Since next it uses the keyboard layout of the game's
+// window, before that the calling thread's. UTF-8 into OUT, cut to CAP bytes at a whole character; returns the whole
+// length, 0 for a key that types nothing (F1, the arrows, Enter, Backspace, Ctrl+C, a dead key, a pad button) and for a
+// VK above 255. Caps Lock is not read, and dead keys don't combine. Any thread. Since ViceHook 0.10.0 (GetProcAddress
+// for older ones).
 VH_API int keyToText(DWORD vk, char* out, int cap);
 // Every pad ViceHook reads, merged: XInput pads (Xbox pads, and anything
 // DS4Windows or Steam shows as one) and, under a layer that reads controllers
@@ -1518,8 +1519,8 @@ VH_API int getHookBuild(char* out, int cap);
 // can't be written. Any thread. The console's `bundle` does the same. Since 0.21.0.
 VH_API BOOL supportBundle(char* outPath, int cap);
 
-// ViceHook's own keys: VH_KEY_CONSOLE (the key left of 1 unless changed) opens the console, VH_KEY_RELOAD (Insert unless changed)
-// reloads every plugin. Their presses never reach keyboardHandler. getHookKey: the key's virtual-key code, 0 for none,
+// ViceHook's own keys: VH_KEY_CONSOLE (the key left of 1 on most keyboards unless changed) opens the console,
+// VH_KEY_RELOAD (Insert unless changed) reloads every plugin. Their presses never reach keyboardHandler. getHookKey: the key's virtual-key code, 0 for none,
 // -1 for an unknown `which`. setHookKey: vk 0 takes the key away; saved in ViceHook.ini beside ViceHook.dll ([keys]
 // console_key, reload_key), so it holds from the next start's first frame too. FALSE for a mouse or pad button, or the
 // other one's key. requestPluginReload: the plugins reload after this frame's scripts (the calling plugin too), as

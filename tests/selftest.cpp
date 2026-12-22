@@ -727,6 +727,12 @@ int layoutKey(const wchar_t* dll, int scan) {
 void consoleKeyTests() {
     printf("\n## Console key on each keyboard (B80)\n\n");
     auto press = [](int vk) { keyPress(vk, 0), pollKeyboard(), pollKeyboard(); };  // down in one poll, up in the next
+    // Leaves the console closed with an empty line. A key that types nothing on this PC closed it with text on the line.
+    auto clear = [&](int key) {
+        if (!consoleOpen()) press(key);
+        for (int i = 0; i < 4; ++i) press(VK_BACK);
+        press(key);
+    };
     const struct { const wchar_t* dll; const char* name; int vk; } kLayouts[] = {
         {L"kbdus.dll", "US", VK_OEM_3}, {L"kbdfr.dll", "French", VK_OEM_7}, {L"kbdgr.dll", "German", VK_OEM_5},
         {L"kbduk.dll", "UK", VK_OEM_8}, {L"kbdit.dll", "Italian", VK_OEM_5}};
@@ -751,27 +757,38 @@ void consoleKeyTests() {
     press(VK_OEM_5), press('A'), press(VK_OEM_5);
     const std::string typed = consoleInput(), want = n > 0 ? std::string(a) + sign : "";
     printf("  typed: %s\n", typed.c_str());
-    if (consoleOpen()) press(VK_BACK), press(VK_BACK), press(VK_OEM_5);
+    clear(VK_OEM_5);
     // The key's name isn't enough: VK_OEM_3 is ; on a Czech keyboard and ' on a Brazilian one
     consoleKeyFollow(VK_OEM_3, L';');
     const bool named = hookKeyText(VH_KEY_CONSOLE) == ";";
-    keyToText(VK_OEM_3, sign, sizeof(sign));
+    const bool types = keyToText(VK_OEM_3, sign, sizeof(sign)) > 0;
     press(VK_OEM_3);
     const std::string emptyHelp = consoleKeysHelp();
     press('A'), press(VK_OEM_3);
     const std::string czech = consoleInput(), textHelp = consoleKeysHelp();
-    if (consoleOpen()) press(VK_BACK), press(VK_BACK), press(VK_OEM_3);
+    clear(VK_OEM_3);
     printf("  typed: %s\n  header, empty line: %s\n  header, with text: %s\n", czech.c_str(), emptyHelp.c_str(), textHelp.c_str());
-    expect(named && czech == std::string(a) + sign && !consoleOpen(), "console key: VK_OEM_3 with another character than ` is named by it and types it too");
+    // On a US-International keyboard VK_OEM_3 is a dead key: it types nothing, so it closes the console
+    expect(named && czech == (types ? std::string(a) + sign : "") && !consoleOpen(), "console key: VK_OEM_3 with another character than ` is named by it and types it too");
     auto ends = [](const std::string& s, const std::string& end) { return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0; };
-    expect(ends(emptyHelp, "   ; or Esc closes") && ends(textHelp, "scroll   Esc closes"),
+    expect(ends(emptyHelp, "   ; or Esc closes") && ends(textHelp, types ? "scroll   Esc closes" : "   ; or Esc closes"),
            "console header: names the console's key while it closes, and only Esc once that key types");
     expect(typed == want && !consoleOpen(), "console key: types its own character once the line has text, and closes an empty one");
     consoleKeyFollow(VK_OEM_3, L'`');
     press(VK_OEM_3), press('A'), press(VK_OEM_3);
     const bool usCloses = !consoleOpen();
-    press(VK_OEM_3), press(VK_BACK), press(VK_OEM_3);
+    clear(VK_OEM_3);
     expect(usCloses && !consoleOpen(), "console key: ` still closes the console with text on the line");
+    // A UK keyboard's ` is on another key. VK_OEM_5 stands in for it where it types something, so not on a German PC.
+    if (n > 0) {
+        consoleKeyFollow(VK_OEM_5, L'`');
+        press(VK_OEM_5), press('A'), press(VK_OEM_5);
+        expect(!consoleOpen(), "console key: a ` on another key than VK_OEM_3, as on a UK keyboard, closes it with text on the line too");
+        if (consoleOpen()) press(VK_ESCAPE);
+        clear(VK_OEM_5);
+    } else {
+        printf("  skipped: VK_OEM_5 types nothing on this PC, so it can't stand in for a UK keyboard's key\n");
+    }
 
     // Each layout this PC has loaded, asked live as the window's is, against its own layout file. Only those: loading one
     // more would change the keyboards of whoever is signed in. A switch while the game runs needs the game.
@@ -786,6 +803,7 @@ void consoleKeyTests() {
         if (RegGetValueW(HKEY_LOCAL_MACHINE, id, L"Layout File", RRF_RT_REG_SZ, nullptr, dll, &size)) continue;
         wchar_t ch = 0;
         const int left = keyLeftOf1(loaded[i], &ch), file = layoutKey(dll, 0x29);
+        if (left == VK_OEM_AUTO || left == VK_OEM_ENLW) continue;  // a Japanese keyboard's input method key: kbdjpn.dll says VK_OEM_3
         g_hookKeys[VH_KEY_CONSOLE] = 0, g_consoleKeyLayout = nullptr;
         consoleKeyFollow(loaded[i]);
         const int live = getHookKey(VH_KEY_CONSOLE);
@@ -1789,8 +1807,11 @@ void keyClaimTests() {
                strstr(text, "F10: its menu (larp)\n"),
            "key claims: the page's text has each claim with who else has its keys, ViceHook's keys, then the runners'");
     consoleKeyFollow(VK_OEM_7, 0xB2);
+    const int quote[] = {VK_OEM_7};
+    const int same = inputClaim(nullptr, "lua:patrol", quote, 1, "whistle");
     inputClaimsText(text, sizeof(text));
-    expect(strstr(text, "--\n\xC2\xB2: the console (ViceHook)\nInsert: reload") != nullptr,
+    inputRelease(same);
+    expect(strstr(text, "--\n\xC2\xB2: the console (ViceHook)\nInsert: reload") && strstr(text, "\xC2\xB2: whistle (lua:patrol), also ViceHook: the console\n"),
            "key claims: the console's key is named as the keyboard prints it, like \xC2\xB2 on a French one");
     consoleKeyFollow(VK_OEM_3, L'`');
     inputRelease(one);

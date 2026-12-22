@@ -1909,14 +1909,15 @@ VH_API int getHookKey(int which) { return which >= 0 && which < VH_KEY_COUNT ? g
 VH_API BOOL setHookKey(int which, int vk) {
     if (!onScriptThread() || which < 0 || which >= VH_KEY_COUNT || !hookKeyUsable(vk)) return FALSE;
     if (vk && g_hookKeys[1 - which] == vk) return FALSE;  // the console and the reload can't share a key
+    const std::string was = hookKeyText(which);
     if (which == VH_KEY_CONSOLE) g_consoleKeyAuto = false;
-    const int was = g_hookKeys[which].exchange(vk);
+    g_hookKeys[which] = vk;
     if (vk) g_keyWas[vk] = 1;  // the press that picked it (if it's still down) isn't one for the new job
     const std::wstring key(kHookKeyIni[which], kHookKeyIni[which] + strlen(kHookKeyIni[which]));
     const std::string text = keyIniText(vk);
     const std::wstring wtext(text.begin(), text.end());
     const BOOL saved = WritePrivateProfileStringW(L"keys", key.c_str(), wtext.c_str(), hookIniPath().c_str());
-    vhLog("%s: %s -> %s%s", kHookKeyIni[which], keyText(was).c_str(), text.c_str(),
+    vhLog("%s: %s -> %s%s", kHookKeyIni[which], was.c_str(), text.c_str(),
           saved ? " (ViceHook.ini)" : " (ViceHook.ini couldn't be written: for this game run only)");
     return TRUE;
 }
@@ -1935,11 +1936,13 @@ HKL keyboardLayout() {
     return layout ? layout : GetKeyboardLayout(0);
 }
 
-// An Italian keyboard has \ on the key left of 1: it types once the console's line has text. A ` on VK_OEM_3 never does.
+// An Italian keyboard has \ on the key left of 1: it types once the console's line has text. A ` never does, on VK_OEM_3
+// (no character kept) or on VK_OEM_8, where a UK keyboard has it.
 bool consoleKeyTypes() {
     const int vk = g_hookKeys[VH_KEY_CONSOLE];
+    const wchar_t ch = g_consoleKeyChar;
     char typed[32];
-    return g_consoleKeyAuto && (vk != VK_OEM_3 || g_consoleKeyChar) && !consoleInput().empty() && keyToText(vk, typed, sizeof(typed)) > 0;
+    return g_consoleKeyAuto && ch != L'`' && (vk != VK_OEM_3 || ch) && !consoleInput().empty() && keyToText(vk, typed, sizeof(typed)) > 0;
 }
 
 std::string hookKeyText(int which) {

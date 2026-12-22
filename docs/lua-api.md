@@ -789,7 +789,7 @@ local now = bank.deposit(500)
 | `vh.vehicle_paint_nearest(vehicle, slot, rgb) -> part, colour, distance` | Since 0.27.0. As `vh.paint_nearest`, and puts that part on the car, as `vh.add_part` does. Slot 1 colours the body; what the other slots colour is not named. nil and `"the game would not put that part on this vehicle"` when it won't. |
 | `vh.spawn_ped(model, at, heading) -> entity or nil` | The same for a ped. |
 | `vh.spawn_object(model, at) -> entity or nil` | The same for an object. |
-| `vh.delete_entity(entity) -> bool` | Since next. Deletes a vehicle, ped or object. True when it was there and the game was told to delete it, false for nil or an entity that's gone. The player's own ped and the car they sit in are left alone, also false. It deletes what other mods and the game made too, so check `vh.entity_owner` first for one you didn't spawn. |
+| `vh.delete_entity(entity) -> bool` | Since next. Deletes a vehicle, ped or object. True when it was there and the game was told to delete it, false for nil or an entity that's gone. The player's own ped and the car they're using are left alone, also false. It deletes what other mods and the game made too, so check `vh.entity_owner` first for one you didn't spawn. |
 | `vh.model_key(entity) -> key` | The entity's 64-bit model key. natives.h types `GET_ENTITY_MODEL` as a 32-bit Hash; this gives the whole key. |
 | `vh.model_name(key) -> name, kind` | The name in ViceMenu's spawn lists and `"vehicle"`, `"ped"` or `"object"`. nil when the key is in no list. |
 | `vh.find_model(name) -> key, kind` | The reverse: a spawn-list name such as `"banshee"` to its key. |

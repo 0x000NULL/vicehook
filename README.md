@@ -234,7 +234,7 @@ reload_key=Insert
 perf_log=1
 ```
 
-Without those lines, the console is on the key left of 1 and the reload is on `Insert`. The key names and the rest are in [docs/INSTALL.md](docs/INSTALL.md#vicehookini).
+Without those lines, the console is on the key left of 1 on most keyboards and the reload is on `Insert`. The key names and the rest are in [docs/INSTALL.md](docs/INSTALL.md#vicehookini).
 
 ## Shipping ViceHook with your mod
 

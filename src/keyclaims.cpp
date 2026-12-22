@@ -63,7 +63,7 @@ std::vector<int> sorted(const int* keys, int n) {
     return v;
 }
 
-// "Alt+P", "F7", "Mouse 4", "Pad A + Pad RB": modifier keys first
+// "Alt+P", "F7", "Mouse 4", "Pad A + Pad RB": modifier keys first. The console's key has the name its own line gives it.
 std::string comboText(const std::vector<int>& keys) {
     std::vector<int> k = keys;
     auto mod = [](int vk) { return vk == VK_CONTROL || vk == VK_SHIFT || vk == VK_MENU; };
@@ -72,7 +72,7 @@ std::string comboText(const std::vector<int>& keys) {
     for (int vk : k) {
         if (!s.empty()) s += "+";
         s += vk == VK_MENU ? "Alt" : vk == VK_SHIFT ? "Shift" : vk == VK_CONTROL ? "Ctrl" : vk == VK_XBUTTON1 ? "Mouse 4"
-           : vk == VK_XBUTTON2 ? "Mouse 5" : keyName(vk);
+           : vk == VK_XBUTTON2 ? "Mouse 5" : vk == getHookKey(VH_KEY_CONSOLE) ? hookKeyText(VH_KEY_CONSOLE) : keyName(vk);
     }
     return s;
 }

@@ -29,7 +29,7 @@ in each other's way.
   `handle_valid`. Handles are 16-byte strings and a `v3` is three numbers, in and out. Since next, a `buf` reaches the
   native on a 16-byte boundary, as a copy that comes back after the call. Put vectors at offsets that divide by 16.
   To delete an entity, make sure it's there, make it a mission entity, then pass its handle as a `buf`. Don't do it to
-  the player's own ped or the car they sit in.
+  the player's own ped or the car they're using.
 
   ```lua
   if vise.native.call("ENTITY::DOES_ENTITY_EXIST", "h->b", car) then
@@ -44,7 +44,8 @@ in each other's way.
 - `vise.ini.read("mymod.ini")`, ViceHook's own, not VISE's. It reads an `.ini` in your mod's folder: the package's
   folder, or `scripts` for a plain script. You get `t.Section.key`, always as text, so use `tonumber` for a number.
   Keys above the first `[Section]` are in `t[""]`. Names match by exact case, and the last of two equal keys wins.
-  Lines that start with `;` or `#` are comments, and one can follow a `[Section]`. A missing file or one over 8 MB gives
+  Lines that start with `;` or `#` are comments, and one can follow a `[Section]` if it
+  doesn't end in `]`. A missing file or one over 8 MB gives
   `nil` and why. A path out of the folder or a Windows device name like `con.ini` is an error. Since next.
 - `vise.audio`: `play`, `play_at`, `move`, `stop`, `playing`. ViceHook hears from the game camera, so `listener`
   does nothing.
