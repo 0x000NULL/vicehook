@@ -1370,6 +1370,8 @@ void selftestBlackboard();
 void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
+void selftestSaveRestore();
+void selftestSaveRestored();
 void selftestSprite();
 void selftestSpriteDbg();
 void selftestCatalog();
@@ -2179,6 +2181,7 @@ void selftest() {
                                   {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
+                                  {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
@@ -4108,6 +4111,76 @@ void selftestWardrobeAfter() {
     const int count = itemCount(me(), kPiece), unlocked = vh::invoke<int>(0x49FBF18A3B499F38ull, kPiece, 0u) & 0xFF;
     snprintf(d, sizeof(d), "%08X after a fresh boot from the saved game: count %d, unlocked %d", kPiece, count, unlocked);
     check("W5: the granted piece is still in the wardrobe after a save and a fresh boot", count >= 1 && unlocked, d);
+}
+
+// ---- parts "saverestore" and "saverestored": B69, a copy of the saves put back, over two boots. Boot 1 grants the W5
+// piece, has the game write its autosave, and queues the copy ViceHook made at that boot's start, which is from before the
+// grant. Boot 2 starts on the same save folder and reads the piece: without the restore the count is 1 (part wardrobeafter),
+// with it 0. Both parts touch only a runner's test home: a save folder anywhere else is SETUP and nothing is done.
+constexpr uint32_t kRestorePiece = 0xE3C07CEB;
+void restoreSetup(const char* part, const std::string& why) { logLine((std::string("SETUP ") + part + ": " + why + "; nothing was tested").c_str()); }
+
+// Waits until ViceHook is done with the saves. Gives the state, and savesInfo's three lines.
+int savesSettled(std::string (&line)[3]) {
+    int state = savesState();
+    for (const ULONGLONG end = GetTickCount64() + 120000; state == VH_SAVES_BUSY && GetTickCount64() < end; state = savesState()) pump(1000);
+    char info[2048] = {};
+    savesInfo(info, sizeof(info));
+    std::string* at = line;
+    for (std::string& l : line) l.clear();
+    for (const char* c = info; *c; c++) {
+        if (*c != '\n') *at += *c;
+        else if (++at == line + 3) break;
+    }
+    return state;
+}
+bool inTestHome(std::string folder) {
+    for (char& c : folder) c = c == '/' ? '\\' : static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    return folder.find("\\layers\\larp\\home\\") != std::string::npos;
+}
+// The newest copy that is, or isn't, one from before a restore. The list has one JSON object a line, the newest first.
+std::string newestCopy(bool before) {
+    std::string list(256 << 10, '\0');
+    savesList(list.data(), static_cast<int>(list.size()));
+    list.resize(strlen(list.c_str()));
+    const std::string mark = before ? "\"before\": true" : "\"before\": false", id = "\"id\": \"";
+    for (size_t from = 0; from < list.size();) {
+        const size_t end = std::min(list.find('\n', from), list.size());
+        const std::string l = list.substr(from, end - from);
+        const size_t a = l.find(id);
+        if (a != std::string::npos && l.find(mark) != std::string::npos) return l.substr(a + id.size(), l.find('"', a + id.size()) - a - id.size());
+        from = end + 1;
+    }
+    return "";
+}
+
+void selftestSaveRestore() {
+    std::string line[3];
+    int state = savesSettled(line);
+    if (!inTestHome(line[0])) return restoreSetup("saverestore", "the save folder is '" + line[0] + "', not one in the larp test home");
+    if (state != VH_SAVES_IDLE) return restoreSetup("saverestore", "the saves are in state " + std::to_string(state) + ", not idle: " + line[2]);
+    const std::string id = newestCopy(false);
+    if (id.empty()) return restoreSetup("saverestore", "there is no copy of the saves: " + line[2]);
+    if (itemCount(me(), kRestorePiece) != 0) return restoreSetup("saverestore", "the save already has the piece the test grants");
+    selftestWardrobeSave();
+    if (itemCount(me(), kRestorePiece) < 1) return restoreSetup("saverestore", "the piece was not granted");
+    const int asked = savesRestore(id.c_str());
+    state = savesSettled(line);
+    char d[900];
+    snprintf(d, sizeof(d), "copy %s of %s; savesRestore %d, state %d; %s", id.c_str(), line[0].c_str(), asked, state, line[2].c_str());
+    check("B69: the copy from before the grant is queued for the next start", asked == 1 && state == VH_SAVES_PENDING && line[1] == id, d);
+}
+
+void selftestSaveRestored() {
+    std::string line[3];
+    const int state = savesSettled(line);
+    if (!inTestHome(line[0])) return restoreSetup("saverestored", "the save folder is '" + line[0] + "', not one in the larp test home");
+    char d[900];
+    snprintf(d, sizeof(d), "state %d; %s; the copy from before the restore: %s", state, line[2].c_str(), newestCopy(true).c_str());
+    check("B69: the queued copy was put in at this start", state == VH_SAVES_IDLE && line[2].find("is back in place") != std::string::npos && !newestCopy(true).empty(), d);
+    const int count = itemCount(me(), kRestorePiece);
+    snprintf(d, sizeof(d), "%08X count %d (the last boot saved the game with 1)", kRestorePiece, count);
+    check("B69: the game loaded the saves of the copy, from before the grant", count == 0, d);
 }
 
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod

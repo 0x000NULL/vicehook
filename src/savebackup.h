@@ -45,6 +45,8 @@ struct Options {
     std::function<void(const char*)> step;                                // tests: something on the disk just changed
     DWORD onlineWaitMs = 60000;                                           // how long files kept online only get to arrive
     DWORD retryMs = 250;                                                  // the wait before a save is read again
+    DWORD renameMs = 2000;                                                // how long a folder in use may block a rename
+    std::function<std::string()> otherGame;                               // another game that runs. Empty: not asked
 };
 
 enum class Result { Made, Same, None };  // None: no backup, and the log says why
@@ -70,11 +72,22 @@ struct InUse {
     bool alone = false;
 };
 
+// One line of the process list.
+struct Program {
+    DWORD pid = 0, parent = 0;
+    std::wstring name;
+};
+// The name of another runner's program in the list, or nothing. A runner may start itself again as a child, so the
+// programs that started this one don't count when they have its name.
+std::string otherRunner(const std::vector<Program>& all, DWORD self);
+
 // The steps of a restore. mods is the folder ViceHook.dll is in. Those that give text give why not, or nothing.
 std::string noRestoreHere(const Host& host, const std::wstring& mods);  // a runner that may read a save before us
 std::string queueRestore(const std::wstring& mods, const std::wstring& saves, const std::string& id, const Options& opt);
-std::string cancelRestore(const std::wstring& mods, const Options& opt);
+// saves: the save folder of this start, to name what a broken record leaves beside it.
+std::string cancelRestore(const std::wstring& mods, const Options& opt, const std::wstring& saves = {});
 std::string queuedRestore(const std::wstring& mods);  // the queued copy's id, or nothing
+bool restoreBegun(const std::wstring& mods);          // the copy is not only queued: a start has moved a folder already
 
 struct Applied {
     // Kept: waits for another start. CalledOff: the saves are as they were. Stuck: they are still set aside
@@ -87,18 +100,18 @@ std::wstring iniFolder(const std::wstring& ini);  // [saves] folder= without the
 
 // ---- The running game ----
 
-// Puts a queued copy in. Only from DllMain: later the runner may have read a save. Without a queued one it asks Windows
-// for one file name and returns.
+// Tells other ViceHooks that this game uses its saves, and puts a queued copy in. Only from DllMain: later the runner may
+// have read a save.
 void applySavedRestore(const std::wstring& mods, void (*log)(const char* fmt, ...));
 
 // Starts the start-up copy, and the end of a restore, on a thread of its own and returns at once. ini is ViceHook.ini's path.
 void startSaveBackup(const std::wstring& ini, void (*log)(const char* fmt, ...));
 
 struct Status {
-    enum { Off = -1, Idle, Busy, Pending } state = Off;
+    enum { Off = -1, Idle, Busy, Pending, Finishing } state = Off;
     std::string saves, queued, last;  // the folder, the queued copy's id, what the last command or start did
 };
-Status status();
+Status status();  // reads the queue file on every call, so not in every frame
 std::vector<Backup> listNow();
 // Each runs on a thread of its own. They give why it did not start, or nothing; status().last then has the result.
 std::string backUpNow();

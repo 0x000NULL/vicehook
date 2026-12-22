@@ -1609,6 +1609,8 @@ VH_API int rpfModInfo(char* out, int cap);
 #define VH_SAVES_IDLE 0
 #define VH_SAVES_BUSY 1     // copying, checking or cleaning up
 #define VH_SAVES_PENDING 2  // a copy is put in at the next start
+#define VH_SAVES_FINISHING 3  // a start has begun to put it in. The next one finishes it, and savesCancel is too late
+// Reads the queue file on every call. Ask it a few times a second at most, not in every frame.
 VH_API int savesState();
 // Three lines: the save folder, the id of the queued copy, what the last start or call did. A line can be empty. No id
 // with VH_SAVES_PENDING: the record can't be read, and savesCancel deletes it. UTF-8 into OUT, cut to CAP bytes; returns

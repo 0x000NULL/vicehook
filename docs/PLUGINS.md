@@ -475,7 +475,9 @@ if (savesState() == VH_SAVES_PENDING) { /* it goes in when the game starts again
 ```
 
 `savesBackup` makes a copy now and `savesCancel` takes a queued one back. `savesInfo` gives the save folder, the queued id
-and what the last call did. The saves of the running game don't change. Ask the player before you call `savesRestore`,
+and what the last call did. `savesState` gives `VH_SAVES_FINISHING` after a start that put a copy in, until the old saves are
+kept as a copy. It can also mean that a start stopped halfway. It is too late to cancel then. Each call reads a file, so don't
+call `savesState` every frame. The saves of the running game don't change. Ask the player before you call `savesRestore`,
 because it replaces all their saves. Not run in the game yet.
 
 ## Texture swaps
