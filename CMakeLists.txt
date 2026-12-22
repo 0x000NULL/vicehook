@@ -302,11 +302,16 @@ install(CODE [[
   endif()
 ]])
 
+# ViceHook's sources without core.cpp, which each of these tests includes itself: compiled once for selftest, reloadtest,
+# visetest and shvitest. A new src/*.cpp goes here and in ViceHook above, which compiles its own with the shipped flags.
+add_library(vhsrc OBJECT src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
+target_link_libraries(vhsrc PUBLIC minhook psapi gamepictures)
+target_compile_options(vhsrc PUBLIC /EHa)
+
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
 # (without an argument: the console's argument parser only)
-add_executable(selftest tests/selftest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
-target_link_libraries(selftest PRIVATE minhook psapi gamepictures)
-target_compile_options(selftest PRIVATE /EHa)
+add_executable(selftest tests/selftest.cpp)
+target_link_libraries(selftest PRIVATE vhsrc)
 
 # Plugin loading and hot reload with a stand-in plugin: build/Release/reloadtest.exe build/Release/testplugin.asi
 # The SDK header as plain C (tests/capi.c): it compiles as C11 and links against ViceHook.lib. Built, never run.
@@ -341,9 +346,8 @@ target_compile_options(PhoneAppExample PRIVATE /W4 /WX /utf-8)
 # The crash report in a child process that dies: build/Release/crashtest.exe build/Release/testplugin.asi
 add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
-add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
-target_link_libraries(reloadtest PRIVATE minhook psapi gamepictures)
-target_compile_options(reloadtest PRIVATE /EHa)
+add_executable(reloadtest tests/reloadtest.cpp)
+target_link_libraries(reloadtest PRIVATE vhsrc)
 
 # The C example plugin (examples/c/spawn-car.c): main.h alone, in C11
 add_library(spawn-car-c SHARED examples/c/spawn-car.c)
@@ -355,15 +359,13 @@ set_target_properties(spawn-car-c PROPERTIES SUFFIX ".asi" C_STANDARD 11 C_STAND
 add_library(visestubcore SHARED tests/visestubcore.cpp)
 add_library(visestub SHARED tests/visestub.cpp)
 set_target_properties(visestub PROPERTIES SUFFIX ".asi")
-add_executable(visetest tests/visetest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
-target_link_libraries(visetest PRIVATE minhook psapi gamepictures)
-target_compile_options(visetest PRIVATE /EHa)
+add_executable(visetest tests/visetest.cpp)
+target_link_libraries(visetest PRIVATE vhsrc)
 add_dependencies(visetest visestub visestubcore)
 add_library(shvistub SHARED tests/shvistub.cpp)
 set_target_properties(shvistub PROPERTIES SUFFIX ".asi")
-add_executable(shvitest tests/shvitest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
-target_link_libraries(shvitest PRIVATE minhook psapi gamepictures)
-target_compile_options(shvitest PRIVATE /EHa)
+add_executable(shvitest tests/shvitest.cpp)
+target_link_libraries(shvitest PRIVATE vhsrc)
 add_dependencies(shvitest shvistub)
 
 # The game's frame (src/present.cpp) on a WARP swap chain: presentRegister, the overlay in the frame, a resize
