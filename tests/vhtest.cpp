@@ -7211,7 +7211,8 @@ int missionPlace(const char* what, Vector3 to, const char* want, int ms, std::st
     for (const ULONGLONG end = last + ms; GetTickCount64() < end;) {
         WAIT(0);
         at = ENTITY::GET_ENTITY_COORDS(p, TRUE);
-        const bool in = drive::flat(at, to) <= 2.9f && fabsf(at.z - to.z) <= 5.f;  // well within the step's 3 m and 10 m
+        // TO can be 1.5 m from the mod's own place (see missionRun), so 1.4 m from it is within the step's 3 m
+        const bool in = drive::flat(at, to) <= 1.4f && fabsf(at.z - to.z) <= 5.f;
         const ULONGLONG t = GetTickCount64();
         if (in && was) inside += t - last;
         was = in, last = t;
@@ -7253,21 +7254,29 @@ void missionRun() {
     std::string s;
     // Which library: the mod's folder wins over scripts\lib, and that over the built-in one, as in vhRequire
     auto isFile = [](const wchar_t* f) { return GetFileAttributesW(besideMe(f).c_str()) != INVALID_FILE_ATTRIBUTES; };
+    const char* other = isFile(L"scripts\\delivery\\mission.lua") ? "scripts\\delivery\\mission.lua"
+                        : isFile(L"scripts\\lib\\mission.lua")    ? "scripts\\lib\\mission.lua" : nullptr;
+    if (other) return stInfo("mission SETUP", (std::string(other) + " is used instead of the built-in library: nothing was tested").c_str());
     const std::string from = missionLua("return tostring(select(2, pcall(require('mission').step, 'x', print, 5)))");  // its error names the file
     if (missionLost(from) || missionBroke(from)) return;
-    const char* lib = isFile(L"scripts\\delivery\\mission.lua") ? "scripts\\delivery\\mission.lua"
-                      : isFile(L"scripts\\lib\\mission.lua")    ? "scripts\\lib\\mission.lua"
-                      : from.rfind("lib/mission.lua:", 0) == 0  ? "built-in" : "unknown";
+    const char* lib = from.rfind("lib/mission.lua:", 0) == 0 ? "built-in" : "unknown";
     stInfo("mission library", (std::string(lib) + ", " + from).c_str());
     if (strcmp(lib, "built-in")) return stInfo("mission SETUP", "the mod did not load the built-in mission library: nothing was tested");
     const std::string watch = missionLua("MISSION_ADD = vh.marker_add vh.marker_add = function(...) MISSION_MARKER = MISSION_ADD(...) return MISSION_MARKER end return 'ok'");
     if (missionLost(watch) || missionBroke(watch)) return;
     const Ped p = me();
-    const int moves = spriteOutdoors();  // the save starts on the penthouse stool, with no floor 15 m ahead
+    // The save starts on the penthouse stool, with no floor 15 m ahead. Soon after loading the game can put the player back there
+    // (b71-40255f23), so he is moved again until he has stayed outdoors for 15 s
+    int moves = 0;
+    bool stayed = false;
+    for (const ULONGLONG end = GetTickCount64() + 120000; !stayed && GetTickCount64() < end;) {
+        moves += spriteOutdoors();
+        stayed = !waitUntil([&] { return drive::flat(ENTITY::GET_ENTITY_COORDS(p, TRUE), kRoad) > 50.f; }, 15000);
+    }
     Vector3 at = ENTITY::GET_ENTITY_COORDS(p, TRUE);
-    snprintf(d, sizeof(d), "%d moves, at %.1f %.1f %.1f", moves, at.x, at.y, at.z);
+    snprintf(d, sizeof(d), "%d moves, stayed %d, at %.1f %.1f %.1f", moves, stayed, at.x, at.y, at.z);
     stInfo("mission: outdoors", d);
-    if (drive::flat(at, kRoad) > 50.f) return stInfo("mission SETUP", "the player did not get outdoors: nothing was tested");
+    if (!stayed) return stInfo("mission SETUP", "the player did not stay outdoors: nothing was tested");
     auto ahead = [&](float m) { return ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, m, 0)); };
     float best = 1e9f, facing = 0, z1 = 0, z2 = 0;
     for (int i = 0; i < 8; i++) {  // the way with the most level ground
