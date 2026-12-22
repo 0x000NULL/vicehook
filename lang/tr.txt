@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	Para hilesi çalışmadı (ne
 The clipboard could not be opened	Pano açılamadı
 The flow did not answer (ViceHook.log says why)	Akış yanıt vermedi (nedeni ViceHook.log içinde)
 The game is saving: try again in a moment	Oyun kaydediyor: biraz sonra tekrar dene
+Off: ViceHook can't hold the game's saves (ViceHook.log says why)	Kapalı: ViceHook oyunun kayıtlarını bekletemiyor (nedeni ViceHook.log içinde)
 The game is saving: you are your own character until it's done	Oyun kaydediyor: bitene kadar kendi karakterinsin
 The game refused %s (ViceHook.log says why)	Oyun %s isteğini reddetti (nedeni ViceHook.log içinde)
 The game would not let you be %s	Oyun %s olmana izin vermedi

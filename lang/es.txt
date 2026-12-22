@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	El truco de dinero no funcion
 The clipboard could not be opened	No se pudo abrir el portapapeles
 The flow did not answer (ViceHook.log says why)	El flujo no respondió (ViceHook.log dice por qué)
 The game is saving: try again in a moment	El juego está guardando: prueba en un momento
+Off: ViceHook can't hold the game's saves (ViceHook.log says why)	Desactivado: ViceHook no puede retener los guardados del juego (el motivo está en ViceHook.log)
 The game is saving: you are your own character until it's done	El juego está guardando: eres tu propio personaje hasta que termine
 The game refused %s (ViceHook.log says why)	El juego rechazó %s (ViceHook.log dice por qué)
 The game would not let you be %s	El juego no te dejó ser %s

@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	Kod na gotówkę nie zadział
 The clipboard could not be opened	Nie można otworzyć schowka
 The flow did not answer (ViceHook.log says why)	Flow nie odpowiedział (powód w ViceHook.log)
 The game is saving: try again in a moment	Gra zapisuje: spróbuj za chwilę
+Off: ViceHook can't hold the game's saves (ViceHook.log says why)	Wyłączone: ViceHook nie może wstrzymać zapisów gry (powód w ViceHook.log)
 The game is saving: you are your own character until it's done	Gra zapisuje: do końca zapisu jesteś swoją postacią
 The game refused %s (ViceHook.log says why)	Gra odrzuciła %s (powód w ViceHook.log)
 The game would not let you be %s	Gra nie pozwoliła ci być: %s

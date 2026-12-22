@@ -741,10 +741,17 @@ constexpr DWORD kSaveHoldMs = 600000;
 // plugin can hold saves itself (holdGameSaves has one holder).
 bool g_holdingSaves;
 
+// Takes the hold before the player becomes another ped. False, with a message and nothing held, when the game's saves can't
+// be held, or when a running autosave can't be seen: a save could then take the model.
+bool holdSaves() {
+    if (autosaveRunning() < 0 || holdGameSaves(kSaveHoldMs) == 0xFFFFFFFFu)
+        return notify("Off: ViceHook can't hold the game's saves (ViceHook.log says why)"), false;
+    return g_holdingSaves = true;
+}
+
 bool changeModel(const SpawnModel& m) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
-    holdGameSaves(kSaveHoldMs);  // from now on the game's saves wait (guardSaves)
-    g_holdingSaves = true;
+    if (!holdSaves()) return false;  // from now on the game's saves wait (guardSaves)
     if (gameSaving()) return notify("The game is saving: try again in a moment"), false;
     forgetIfReplaced();
     Ped cur = me();
@@ -829,8 +836,7 @@ Ped nearestPed() {
 bool playAs(Ped t) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     if (!t.valid()) return notify("No one near you: aim at someone or go closer"), false;
-    holdGameSaves(kSaveHoldMs);
-    g_holdingSaves = true;
+    if (!holdSaves()) return false;
     if (gameSaving()) return notify("The game is saving: try again in a moment"), false;
     forgetIfReplaced();
     Ped cur = me();

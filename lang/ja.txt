@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	お金のチートが実行�
 The clipboard could not be opened	クリップボードを開けませんでした
 The flow did not answer (ViceHook.log says why)	フローが応答しませんでした（理由は ViceHook.log）
 The game is saving: try again in a moment	ゲームはセーブ中です：少し待ってからもう一度
+Off: ViceHook can't hold the game's saves (ViceHook.log says why)	オフ：ViceHookがゲームのセーブを止めておけません（理由はViceHook.log）
 The game is saving: you are your own character until it's done	ゲームはセーブ中です：終わるまで自分のキャラクターです
 The game refused %s (ViceHook.log says why)	ゲームが %s を拒否しました（理由は ViceHook.log）
 The game would not let you be %s	ゲームが %s になることを許可しませんでした
