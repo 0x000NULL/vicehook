@@ -54,7 +54,9 @@ and then writes MODS/shots/NAME.done. Once the part is done, tools/shotcheck.py 
 specs (--specs, default tests/shots) and each "shot PASS|FAIL" line counts as a check of the part: a picture that
 fails its spec, never came or has no spec fails the part. With --pid it stops when the game ends ("GAME ENDED"). The part "crash" ends
 the game on purpose: it passes when the game ended and a new MODS/ViceHook-crash.txt names vh-crash.asi. Afterwards the word file says "hold" again, so a later reload runs nothing. It
-prints the PASS and FAIL lines and one summary line, and exits 0 only when the part said done with no FAIL.
+prints the PASS, FAIL and SETUP lines and one summary line, and exits 0 only when the part said done with no FAIL and
+no SETUP. A part logs "selftest SETUP: <what> (<why>)" for a thing it could not test, such as no car or no road there. A
+part with such a line and no FAIL ends as SETUP: it didn't fail, but it didn't pass either.
 
 Before it writes anything, `run` asks the game on the pipe for its mods folder ("where"). Unless that folder is MODS it
 stops with "SETUP" and the reason, and makes no OUT: no answer, a ViceHook older than 0.16.0 (it doesn't know "where"), a
@@ -96,6 +98,8 @@ CAR = "0x4892BE1F9E76DE37"  # banshee
 CHECKING_SAVE = r"H:\GTA6\save-backups\b18-recal-20261218"  # a test copy of a save with BuckMe checking open
 ASK_FIXED = re.compile(r"selftest: fixedpic (\S+)(?: (window|frame|overlay))?(?: (\d+(?:\.\d+)?))?\s*$")
 CHECK = re.compile(r"(?:selftest|live|shot) (PASS|FAIL)\b")
+# a thing the part could not test: "selftest SETUP: ...", or the older INFO line whose name ends in SETUP
+SETUPS = re.compile(r"selftest (?:SETUP\b|INFO: [^(]*\bSETUP \()")
 DONE = re.compile(r"selftest: done")
 HOLD = re.compile(r"selftest: hold: in the world")
 RELOADED = re.compile(r"plugins unloaded|Plugins reloaded")
@@ -763,10 +767,11 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
     """Reloads the plugins with PART in the plugin's word file and answers its asks, then checks the pictures against
     SPECS. Returns a dict: verdict (PASS, FAIL, NO DONE LINE, GAME ENDED, RELOAD FAILED or SETUP), passes, fails, lines,
     asks, seconds, out, view. SETUP: the part didn't run and nothing was written, OUT neither, as the game on the pipe
-    isn't known to use MODS (folder_check, which takes ANY_FOLDER); "setup" says why."""
+    isn't known to use MODS (folder_check, which takes ANY_FOLDER); "setup" says why. Or the part ran with no FAIL, but
+    said it could not test something: "setups" counts those lines, and "setup" is empty."""
     t0 = time.time()
     out = out or os.path.join(mods, "live-results", time.strftime("%Y%m%d-%H%M%S-") + re.sub(r"[^\w-]", "_", part))
-    res = {"verdict": "", "passes": 0, "fails": 0, "lines": [], "asks": [], "seconds": 0.0, "out": out, "view": ""}
+    res = {"verdict": "", "passes": 0, "fails": 0, "setups": 0, "lines": [], "asks": [], "seconds": 0.0, "out": out, "view": ""}
     res["setup"], note = folder_check(mods, pipe, any_folder)
     if res["setup"]:
         res["verdict"] = "SETUP"
@@ -941,8 +946,9 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                 f.write("\n".join(shot + [""]))
         res["passes"] = sum(1 for l in res["lines"] if CHECK.search(l) and "PASS" in CHECK.search(l).group(0))
         res["fails"] = sum(1 for l in res["lines"] if CHECK.search(l) and "FAIL" in CHECK.search(l).group(0))
+        res["setups"] = sum(1 for l in res["lines"] if SETUPS.search(l))
         res["verdict"] = ("GAME ENDED" if ended and not done else "NO DONE LINE" if not done else
-                          "FAIL" if res["fails"] else "PASS")
+                          "FAIL" if res["fails"] else "SETUP" if res["setups"] else "PASS")
         res["ended"] = ended
         return res
     finally:
@@ -969,7 +975,7 @@ def summary(res, part):
     """The part's one line. When it didn't pass, the likely causes ViceHook logged: pad presses the layer never read
     (larp polls an empty pad slot only now and then: a ViceHook older than pad CONNECT, 2026-12-17), and the game
     covered during the part (a player's pad waits then; the script's own presses don't)."""
-    if res["verdict"] == "SETUP":
+    if res.get("setup"):
         return "live: SETUP part %s: not run, nothing was written: %s" % (part, res["setup"])
     why = []
     if res["verdict"] != "PASS":
@@ -978,8 +984,9 @@ def summary(res, part):
         covered = [a[len("during the part: "):] for a in res["asks"] if a.startswith("during the part: ")]
         if covered:
             why.append("covered during the part (%s)" % covered[-1])
-    return "live: %s part %s: %d PASS, %d FAIL, %d asks answered; %.1f s from reload to done; results %s%s" % (
-        res["verdict"], part, res["passes"], res["fails"], len(res["asks"]), res["seconds"], res["out"],
+    setups = ", %d SETUP" % res["setups"] if res.get("setups") else ""
+    return "live: %s part %s: %d PASS, %d FAIL%s, %d asks answered; %.1f s from reload to done; results %s%s" % (
+        res["verdict"], part, res["passes"], res["fails"], setups, len(res["asks"]), res["seconds"], res["out"],
         "; likely: " + ", ".join(why) if why else "")
 
 
@@ -1309,6 +1316,19 @@ def selftest():
         res = run_part(mods, "three", plugin="MyTest", out=os.path.join(tmp, "r2"), minutes=0.5, pipe=name)
         expect("a failing check fails the part", res["verdict"] == "FAIL" and res["fails"] == 1, summary(res, "three"))
 
+        ok, done1 = "selftest PASS [strict]: one", "selftest: done (part): 1 PASS (0 accepted), 0 FAIL"
+        for what, script, verdict, n in (
+                ("a SETUP line makes a part with no FAIL end as SETUP", [ok, "selftest SETUP: brake bias (no road there)", done1], "SETUP", 1),
+                ("so does an INFO line whose name ends in SETUP", [ok, "selftest INFO: B54 S3c SETUP (no item with slots)", done1], "SETUP", 1),
+                ("an INFO line that only has the word in it doesn't", [ok, "selftest INFO: the pair (after SETUP (once))", done1], "PASS", 0),
+                ("a FAIL beside a SETUP line is still a FAIL", ["selftest SETUP: two (no car)", "selftest FAIL [strict]: one (it broke)",
+                                                                "selftest: done (part): 0 PASS, 1 FAIL"], "FAIL", 1)):
+            game.script = script
+            res = run_part(mods, "setup", plugin="MyTest", out=os.path.join(tmp, "r2s"), minutes=0.5, pipe=name)
+            line = summary(res, "setup")
+            expect(what, res["verdict"] == verdict and res["setups"] == n and line.startswith("live: %s part setup: " % verdict) and
+                   ("%d SETUP" % n in line) == bool(n) and "not run" not in line, line)
+
         game.script = ["selftest PASS [strict]: four"]
         res = run_part(mods, "four", plugin="MyTest", out=os.path.join(tmp, "r3"), minutes=0.05, pipe=name)
         expect("a part with no done line is not a pass", res["verdict"] == "NO DONE LINE", summary(res, "four"))
@@ -1464,8 +1484,8 @@ def main():
     res = run_part(a.mods, a.part, a.plugin, a.asi, a.out, a.minutes, a.pid, pipe=a.pipe, specs=a.specs,
                    any_folder=a.any_folder)
     for line in res["lines"]:
-        m = re.search(r"(?:selftest|live|shot) (PASS|FAIL).*|selftest: done.*", line)
-        if m and (CHECK.search(line) or "done" in m.group(0)):
+        m = re.search(r"(?:selftest|live|shot) (PASS|FAIL).*|selftest (?:SETUP|INFO).*|selftest: done.*", line)
+        if m and (CHECK.search(line) or SETUPS.search(line) or "selftest: done" in m.group(0)):
             print(m.group(0))
     print(summary(res, a.part))
     return 0 if res["verdict"] == "PASS" else 1
