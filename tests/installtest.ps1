@@ -1257,7 +1257,13 @@ Invoke-Install $r @('-DryRun', '-ModsFolder', "$r\second\mods") $ps1
 Assert-Run 'mod loader: a dry run does not finish a half-done swap' 0 'victory\\mods: would be put in place' ((& $is "$ml.new" $zipHash) -and -not (Test-Path "$r\$ml"))
 Invoke-Install $r @('-ModsFolder', "$r\second\mods") $ps1
 Assert-Run 'mod loader: a half-done swap is finished' 0 'victory\\mods: put in place, an earlier run stopped halfway' ((& $is $ml $zipHash) -and (& $no2nd))
-Assert-Run "mod loader: another .new is left alone" 0 '^  ViceHook\.dll +added' ((& $is 'second\mods\vicerpf_mods.dll.new' $dummyHash) -and -not (Test-Path "$r\second\mods\vicerpf_mods.dll"))
+Assert-Run "mod loader: another .new is left alone, and said" 0 "second\\mods: kept, it is a build this installer doesn't know" ((& $is 'second\mods\vicerpf_mods.dll.new' $dummyHash) -and -not (Test-Path "$r\second\mods\vicerpf_mods.dll"))
+
+$r = New-Tree @{ "$ml.new" = $old }  # the same from an older zip
+Invoke-Install $r @('-DryRun') $ps1
+Assert-Run 'mod loader: a dry run leaves an older .new as it is' 0 'victory\\mods: would be put in place' ((& $is "$ml.new" $oldHash) -and -not (Test-Path "$r\$ml"))
+Invoke-Install $r @() $ps1
+Assert-Run "mod loader: only an older .new of ours is there: the zip's loader goes in" 0 'victory\\mods: replaced \(was ' ((& $is $ml $zipHash) -and (& $no2nd))
 
 $r = New-Tree @{ $ml = $dummy }  # and an old zip: its loader is one of the older ones
 Put $old $zipped

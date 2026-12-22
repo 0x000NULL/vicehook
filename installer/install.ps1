@@ -336,25 +336,30 @@ function Update-ModLoaders([string]$zipped) {
         $to = Join-Path $dir 'vicerpf_mods.dll'
         $temp = "$to.new"
         if (-not [IO.File]::Exists($to)) {
-            # An earlier run that could neither swap nor move left only the new file
+            # An earlier run that could neither swap nor move left only the new file: the zip's, or an older one of ours
             if ($kept -contains $dir -or -not [IO.File]::Exists($temp)) { continue }
+            $older = $false
             try {
                 $left = Read-Bytes $temp
                 if ($null -eq $left) { throw 'unreadable' }
-                if ((Get-Sha256 $left) -ne $wantHash) { continue }
+                $hash = Get-Sha256 $left
+                if ($hash -notin $wantHash, $loaderPin.Sha256 -and -not $oldLoaders[$hash]) {
+                    Write-Host "vicerpf_mods.dll.new in ${dir}: kept, it is a build this installer doesn't know"
+                    continue
+                }
                 $say = 'would be put in place, an earlier run stopped halfway'
                 if (-not $DryRun) {
                     [IO.File]::Move($temp, $to)
                     $say = 'put in place, an earlier run stopped halfway'
                     if ($script:changed -notcontains $dir) { $script:changed += $dir }
+                    $older = $hash -ne $wantHash
                 }
             } catch {
                 $script:failed++
                 $say = "NOT in place: vicerpf_mods.dll.new could not be renamed (in use? close the game and run this again)"
             }
-            Write-Host "vicerpf_mods.dll in ${dir}: $say"
-            continue
-        }
+            if (-not $older) { Write-Host "vicerpf_mods.dll in ${dir}: $say"; continue }
+        }  # an older one: replaced below, as if it had been there
         $say = 'NOT replaced (in use? close the game and run this again)'
         try {
             $have = Read-Bytes $to
