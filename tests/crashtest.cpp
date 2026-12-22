@@ -341,6 +341,38 @@ int wmain(int argc, wchar_t** argv) {
         DeleteFileW((mods + L"\\C.asi").c_str());
         expect(stopped(type("bad"), "C.asi is gone") && !exists(list), "and the same when it is removed while the second one runs");
 
+        // A start that hung or closed with no report is answered in the next one, with or without F8: that can be chance too
+        for (const bool key : {true, false}) {
+            for (const bool back : {false, true}) {
+                search(4);
+                type("good");
+                start();
+                auto lost = [&] {
+                    if (!key) return void(start());
+                    modGuardStart(L"", L"", nullptr, nullptr);
+                    modGuardSafeLook(mods + L"\\ViceHook.ini", 'Q', [](int) { return true; });
+                    modGuardStart(mods, L"", nullptr, nullptr);
+                };
+                lost();
+                say = type("bad");
+                expect(!in(say, "over: it is") && in(say, "checked once more") && !exists(list),
+                       key ? "one hang answered under F8 names no mod yet" : "one hang answered in the next start names no mod yet");
+                start();
+                if (back) lost();
+                say = type(back ? "bad" : "good");
+                expect(back ? in(say, "over: it is C.asi") && exists(list) : in(say, "names no mod") && !exists(list),
+                       back ? "the mod is named when it hangs again" : "and none is when it doesn't come back");
+            }
+        }
+        search(4);
+        put(mods + L"\\E.asi", "");
+        std::string why;
+        expect(off(L"E.asi") && modGuardCheck(L"E.asi", why) == ModAside::held, "a mod that comes in while a round runs is off in that start too");
+        expect(!off(L"A.asi") && !off(L"ViceMenu.asi") && !off(L"scripts\\builtin"), "the round's own mods, ViceMenu and its Lua mods stay on");
+        type("stop");
+        start();
+        expect(!off(L"E.asi"), "and it is on again after the search");
+
         // Three faults of a plugin that runs from a copy: the line is about that copy, not about what is in the mods folder
         const std::wstring copies = mods + L"\\copies", copy = copies + L"\\A.asi", a = mods + L"\\A.asi";
         CreateDirectoryW(copies.c_str(), nullptr);

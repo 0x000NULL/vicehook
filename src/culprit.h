@@ -11,7 +11,7 @@ enum class CulpritEnd {
     found,     // suspects[0] is at fault
     noMod,     // it happens with every suspect off as well
     notAgain,  // it never happened, with every mod on in the last launch
-    once,      // it rests on one crash that didn't come back: that may be the game's or a driver's, so no mod is named
+    once,      // it rests on one crash or hang that didn't come back: that may be the game's or a driver's, so no mod is named
 };
 
 struct Culprit {
@@ -22,7 +22,7 @@ struct Culprit {
     int ran = 0;                        // the last round a launch has run: a round can't be answered before that
     int crashed = 0;                    // the round the game crashed in: it counts as "it happened"
     bool good = false, bad = false;     // whether any launch so far went well, or badly
-    bool chance = false;                // the last bad launch is known from its crash alone: nobody said it was the problem
+    bool chance = false;                // the last bad launch only crashed, hung or closed: nobody saw the problem itself
     bool again = false;                 // this launch checks the last suspect once more because of that
     CulpritEnd end = CulpritEnd::searching;
 };
@@ -30,7 +30,7 @@ struct Culprit {
 Culprit culpritBegin(const std::vector<std::string>& mods);
 std::vector<std::string> culpritOn(const Culprit& c);         // the suspects this round runs
 bool culpritHolds(const Culprit& c, const std::string& mod);  // whether MOD is off this round (a mod it doesn't know is on)
-// Moves on to the next round, or to an end. CRASH: only a crash says that it happened, not the player.
+// Moves on to the next round, or to an end. CRASH: the launch crashed, hung or closed, which can be chance.
 void culpritAnswer(Culprit& c, bool happened, bool crash = false);
 int culpritLeft(const Culprit& c);                            // at most this many launches to go, this one included
 

@@ -28,6 +28,7 @@ std::vector<std::string> g_guardOn;    // turned back on, but their line couldn'
 bool g_safe = false;                   // safe mode, for this whole run
 Culprit g_round;                       // the search as this start runs it: an answer changes the file, not this
 std::atomic<int> g_roundLive{0};       // its round while a crash still counts for it, else 0
+bool g_reran = false;                  // this start runs the same mods as the last one, which got no answer
 bool g_roundLost = false;              // a search was there but this start doesn't run its round: it answers nothing
 
 std::string narrow(const std::wstring& w) {
@@ -229,7 +230,7 @@ bool setAside(const Line& l) {
 constexpr const char* kAnswer = "Look for the problem, then type \"culprit bad\" in the console if it happened, or "
                                 "\"culprit good\" if it didn't. A crash with a crash report counts as bad by itself.";
 
-constexpr const char* kChance = "One crash can be chance, so the mod that is left is checked once more. ";
+constexpr const char* kChance = "One crash or hang can be chance, so the mod that is left is checked once more. ";
 
 std::string g_safeKeyName = "F8";  // "" when safe_key=none
 
@@ -263,7 +264,7 @@ std::string closeSearch(const Culprit& c, const std::string& start) {
         return std::string("The culprit search is over: the problem never came back, so it names no mod. Type \"culprit start\" when it "
                "happens again.") + endSearch();
     if (c.end == CulpritEnd::once)
-        return std::string("The culprit search is over: it came down to one crash, and that didn't come back, so it names no mod. "
+        return std::string("The culprit search is over: it came down to one crash or hang, and that didn't come back, so it names no mod. "
                "Type \"culprit start\" when it happens again.") + endSearch();
     const std::string mod = c.suspects[0];
     take(g_guardOn, mod);
@@ -375,6 +376,7 @@ std::string runSearch() {
         say = "The last start crashed, so it counts as bad. ";
         if (c.end != CulpritEnd::searching) return say + closeSearch(c, "This start");
     } else if (c.ran == c.round) {  // the same mods again: a hang or a closed game answers nothing by itself
+        g_reran = true;
         say = "The last start got no answer, so this one runs the same mods. If the game hung or closed by itself, " +
               (g_safeKeyName.empty() ? std::string("set mode=1 under [safe] in ViceHook.ini, start the game")
                                      : "hold " + g_safeKeyName + " while the game starts") +
@@ -392,7 +394,7 @@ std::string runSearch() {
     g_roundLost = false;
     g_roundLive = c.round;
     const int more = culpritLeft(c) - 1;
-    if (c.again) say += kChance;
+    if (c.again && !g_reran) say += kChance;  // said at the start before, and only two notices fit
     return say + "Culprit search, start " + std::to_string(c.round) + ": " + count(offNow(c), "mod is", "mods are") + " off, " +
            (more > 0 ? "at most " + count(static_cast<size_t>(more), "start", "starts") + " after this one. " : "the last start. ") + kAnswer;
 }
@@ -410,6 +412,7 @@ std::string modGuardStart(const std::wstring& dir, const std::wstring& copies, H
     g_round = {};
     g_roundLive = 0;
     g_roundLost = false;
+    g_reran = false;
     if (dir.empty()) g_safe = false;
     return dir.empty() ? "" : g_safe ? waitingSearch() : runSearch();
 }
@@ -491,7 +494,7 @@ std::string modGuardCulprit(const std::string& word) {
                 if (culpritHolds(c, m)) off += (off.empty() ? "" : ", ") + m;
         return "start " + std::to_string(c.round) + ", with these off: " + (off.empty() ? "none" : off) + ". " + kAnswer;
     }
-    culpritAnswer(c, bad);
+    culpritAnswer(c, bad, g_safe || g_reran);  // about a start that hung or closed by itself: that can be chance too
     g_roundLive = 0;
     if (c.end != CulpritEnd::searching) return closeSearch(c, "The next start");
     if (!saveSearch(c)) return "ViceHook-culprit.txt couldn't be written in the mods folder: try that again";
@@ -544,7 +547,11 @@ ModAside modGuardCheck(const std::wstring& file, std::string& why, bool look) {
         if (host && !fresh) return why = whyOf(found), ModAside::host;
         break;
     }
-    if (culpritHolds(g_round, name)) return why = "the culprit search has it off for this start", ModAside::held;
+    // One that came in while the round runs (switched on in game) is off too: what it does would be blamed on a suspect.
+    // ViceMenu's own Lua mods have no file, and are never looked through.
+    const bool stranger = g_round.round && !same(name, "ViceMenu.asi") && !same(name, "ViceLua.asi") && !gone(name) &&
+                          !has(g_round.suspects, name) && !has(g_round.cleared, name) && !has(g_round.dropped, name);
+    if (stranger || culpritHolds(g_round, name)) return why = "the culprit search has it off for this start", ModAside::held;
     return ModAside::no;
 }
 
