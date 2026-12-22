@@ -13,7 +13,7 @@ through the pipe, and reads the part's lines from MODS/ViceHook.log until "selft
 the part asks of a run script, as the boot-per-run script does:
 
     selftest: picture NAME overlay|frame   "overlayshot" or "frameshot" through the pipe, the PNG moved to OUT/shots
-    selftest: picture NAME window          PrintWindow of the game's window (--pid, or the larp or victory process)
+    selftest: picture NAME window          PrintWindow of the game's window (--pid, or the one on the pipe)
     selftest: press NAME KEYS              "key KEYS" through the pipe
     selftest: pipeask NAME LINE            LINE through the pipe, the answer in MODS/shots/NAME.txt
     selftest: fixedpic NAME [KIND] [S]     a picture (KIND window, the default, or frame or overlay) from one fixed
@@ -69,7 +69,6 @@ import os
 import re
 import shutil
 import struct
-import subprocess
 import sys
 import tempfile
 import threading
@@ -432,8 +431,7 @@ def legend_pictures(pid, shots, name, tab=0, pipe=PIPE, shoot=None, walk=False):
 
 def game_pid(pipe=PIPE):
     """The process that answers on the pipe, so the right one of two games. The pipe is away for a moment after each
-    client, so it's tried for 3 s. Without one, a running larp or victory, but only for the standard name: with a name of
-    its own there may be two games, and 0 is better than the other one."""
+    client, so it's tried for 3 s. 0 when nothing answers: a game picked by its program's name could be another one."""
     t0 = time.time()
     while True:
         try:
@@ -449,14 +447,6 @@ def game_pid(pipe=PIPE):
         if time.time() - t0 > 3:
             break
         time.sleep(0.02)
-    if pipe.lower() != "vicehook":
-        return 0
-    for exe in ("larp.exe", "victory.exe"):
-        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + exe, "/FO", "CSV", "/NH"], capture_output=True,
-                             text=True).stdout
-        m = re.search(r'^"[^"]+","(\d+)"', out, re.M)
-        if m:
-            return int(m.group(1))
     return 0
 
 
@@ -717,13 +707,45 @@ def take_picture(kind, png, mods, pid, pipe):
     return a
 
 
+def game_folder(pipe=PIPE):
+    """The mods folder of the game that answers on the pipe, or "" when it doesn't say (no game, or a ViceHook older than
+    its where line)."""
+    try:
+        lines = json.loads(pipe_send("where", timeout=20, name=pipe)).get("lines") or []
+    except (ValueError, AttributeError):
+        return ""
+    return next((t[len("mods folder: "):].strip() for t in lines if t.startswith("mods folder: ")), "")
+
+
+def other_folder(mods, folder):
+    """True when MODS isn't FOLDER, the game's own. Asks Windows whether they are one folder, so case, slashes, short names
+    and links don't matter. A FOLDER that can't be seen from here can't be compared, which is not a difference."""
+    if not folder or not os.path.isdir(folder):
+        return False
+    if not os.path.isdir(mods):
+        return True
+    try:
+        return not os.path.samefile(mods, folder)
+    except OSError:
+        return os.path.normcase(os.path.realpath(mods)) != os.path.normcase(os.path.realpath(folder))
+
+
 def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, pid=0, pipe=PIPE, say=print,
              specs=SPECS):
     """Reloads the plugins with PART in the plugin's word file and answers its asks, then checks the pictures against
-    SPECS. Returns a dict: verdict (PASS, FAIL, NO DONE LINE or RELOAD FAILED), passes, fails, lines, asks, seconds,
-    out, view."""
+    SPECS. Returns a dict: verdict (PASS, FAIL, NO DONE LINE, RELOAD FAILED or WRONG FOLDER), passes, fails, lines, asks,
+    seconds, out, view. WRONG FOLDER: the game on the pipe has another mods folder than MODS, and nothing was written."""
     t0 = time.time()
     out = out or os.path.join(mods, "live-results", time.strftime("%Y%m%d-%H%M%S-") + re.sub(r"[^\w-]", "_", part))
+    res = {"verdict": "", "passes": 0, "fails": 0, "lines": [], "asks": [], "seconds": 0.0, "out": out, "view": ""}
+    folder = game_folder(pipe)
+    if other_folder(mods, folder):
+        res["verdict"] = "WRONG FOLDER"
+        res["wrong"] = "the game on the pipe %s uses the mods folder %s, not %s. Nothing was copied." % (
+            pipe, folder, os.path.abspath(mods))
+        return res
+    if folder and not os.path.isdir(folder):
+        say("part %s: the game's mods folder %s can't be seen from here, so it was not compared" % (part, folder))
     shots = os.path.join(out, "shots")
     os.makedirs(shots, exist_ok=True)
     asks_dir = os.path.join(mods, "shots")
@@ -735,7 +757,6 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
         shutil.copy2(a, mods)
     tail = LogTail(os.path.join(mods, "ViceHook.log"))
     word = os.path.join(mods, plugin + ".selftest")
-    res = {"verdict": "", "passes": 0, "fails": 0, "lines": [], "asks": [], "seconds": 0.0, "out": out}
     camera, paused = FixedCamera(pipe), False
     with open(word, "w") as f:
         f.write(part)
@@ -921,6 +942,8 @@ def summary(res, part):
     """The part's one line. When it didn't pass, the likely causes ViceHook logged: pad presses the layer never read
     (larp polls an empty pad slot only now and then: a ViceHook older than pad CONNECT, 2026-12-17), and the game
     covered during the part (a player's pad waits then; the script's own presses don't)."""
+    if res["verdict"] == "WRONG FOLDER":
+        return "live: WRONG FOLDER part %s: %s" % (part, res["wrong"])
     why = []
     if res["verdict"] != "PASS":
         if res.get("unread"):
@@ -942,6 +965,7 @@ class FakeGame:
     def __init__(self, mods, name, script):
         self.mods, self.name, self.script, self.got = mods, name, script, []
         self.view = "view: the game is in front (pads reach it)"
+        self.folder = mods  # what "where" says; "" as a ViceHook without that line
         self.at, self.seated, self.stubborn, self.driving = (100.0, -200.0, 10.0), False, False, False
         self.checking, self.sticky, self.stuck_in = "not open", 0, False
         self.log = os.path.join(mods, "ViceHook.log")
@@ -977,6 +1001,8 @@ class FakeGame:
         if line == "view":  # asked at every part's start: kept out of got, which tests compare whole
             v = self.view if isinstance(self.view, str) else self.view.pop(0) if len(self.view) > 1 else self.view[0]
             return '{"ok":true,"lines":["%s"]}' % v
+        if line == "where":  # the same
+            return json.dumps({"ok": True, "lines": ["mods folder: " + self.folder, "log: x"] if self.folder else ["where"]})
         self.got.append(line)
         if line == "reload":
             threading.Thread(target=self.play, daemon=True).start()
@@ -1308,6 +1334,48 @@ def selftest():
                summary(res, "unread"))
         res = run_part(mods, "x", plugin="MyTest", out=os.path.join(tmp, "r4"), minutes=0.05, pipe=name + "none")
         expect("no game on the pipe says so", res["verdict"] == "RELOAD FAILED", "; ".join(res["asks"]))
+        # The game's own mods folder against the one the part is run in
+        game.script = ["selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+        new_asi = os.path.join(tmp, "New.asi")
+        with open(new_asi, "w") as f:
+            f.write("new")
+        elsewhere = os.path.join(tmp, "a longer folder name")
+        os.makedirs(os.path.join(elsewhere, "shots"))
+        kept = os.path.join(elsewhere, "shots", "old.txt")
+        with open(kept, "w") as f:
+            f.write("kept")
+        game.got = []
+        res = run_part(elsewhere, "x", plugin="MyTest", asi=[new_asi], out=os.path.join(tmp, "other"), minutes=0.5, pipe=name)
+        left = sorted(os.path.relpath(os.path.join(d, f), elsewhere) for d, _, fs in os.walk(elsewhere) for f in fs)
+        expect("another folder than the game's: stops before it writes, removes or sends anything",
+               res["verdict"] == "WRONG FOLDER" and left == [os.path.join("shots", "old.txt")] and game.got == []
+               and not os.path.exists(os.path.join(tmp, "other")), "%s; %s; %s" % (res["verdict"], left, game.got))
+        expect("the stop names both folders", mods in summary(res, "x") and elsewhere in summary(res, "x"), summary(res, "x"))
+        res = run_part(os.path.join(tmp, "not there"), "x", plugin="MyTest", out=os.path.join(tmp, "other"), minutes=0.5, pipe=name)
+        expect("a folder that isn't there is not the game's, and isn't made",
+               res["verdict"] == "WRONG FOLDER" and not os.path.exists(os.path.join(tmp, "not there")), res["verdict"])
+        res = run_part(mods.upper().replace("\\", "/") + "/", "x", plugin="MyTest", asi=[new_asi], out=os.path.join(tmp, "case"),
+                       minutes=0.5, pipe=name)
+        expect("the game's folder in other case and slashes runs", res["verdict"] == "PASS"
+               and os.path.exists(os.path.join(mods, "New.asi")), summary(res, "x"))
+        short = ctypes.create_unicode_buffer(1024)
+        ctypes.windll.kernel32.GetShortPathNameW(elsewhere, short, 1024)
+        if short.value and short.value.lower() != elsewhere.lower():  # a drive may have short names off
+            expect("a short name is the same folder", not other_folder(short.value, elsewhere), short.value)
+        else:
+            print("no short names on this drive: that check is left out")
+        import _winapi
+        link = os.path.join(tmp, "link")
+        _winapi.CreateJunction(mods, link)
+        try:
+            expect("a link to the game's folder is the same folder", not other_folder(link, mods) and not other_folder(mods, link), "")
+        finally:
+            os.rmdir(link)  # the link only
+        for folder, what in (("", "a ViceHook that doesn't know where"), (os.path.join(tmp, "unseen"), "a folder that can't be seen from here")):
+            game.folder = folder
+            res = run_part(mods, "x", plugin="MyTest", out=os.path.join(tmp, "unknown"), minutes=0.5, pipe=name)
+            expect(what + " goes on as before", res["verdict"] == "PASS", summary(res, "x"))
+        game.folder = mods
         found = [(pipe_send("where", timeout=5, name=name), game_pid(name))[1] for _ in range(50)]
         expect("the game's process is the one that answers on the pipe, also right after another client",
                found == [os.getpid()] * 50, "%d of 50" % found.count(os.getpid()))

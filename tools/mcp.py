@@ -271,7 +271,7 @@ def call(name, a):
         if kind == "window":
             path = os.path.join(tempfile.gettempdir(), "vicehook-window.png")
             if not live.window_picture(live.game_pid(PIPE), path):
-                raise ToolError("no game window found (larp.exe or victory.exe)")
+                raise ToolError("no game window found on the pipe %s" % PIPE)
         else:
             mods = mods_folder()
             path = os.path.join(mods, "ViceFrame.png" if kind == "frame" else "ViceOverlay.png")

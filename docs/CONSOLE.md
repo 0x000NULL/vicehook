@@ -238,6 +238,8 @@ python tools/live.py run <mods folder> pipe --asi build\Release\ViceHookTest.asi
 It copies the plugin in, writes the part's word to the word file, sends `reload`, and reads the part's `selftest`
 lines from `ViceHook.log` until it says done. It answers what the part asks for on the way: overlay and frame
 pictures through the pipe, window pictures with PrintWindow, key presses and pipe lines. Then it puts `hold` back.
+Since next: it asks the game for its mods folder first. When that is not the folder you gave, it stops and says so before
+it copies anything.
 A part whose feature is something drawn asks for `selftest: fixedpic NAME [window|frame|overlay] [SECONDS]`
 before and after its change. The first one puts a scripted camera 3 m behind the player and 8 m up, looking at
 where the player stood, and the part's end takes it away, so both pictures show the same view. Before each picture
