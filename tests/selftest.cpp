@@ -2306,7 +2306,7 @@ void padHoldTests() {
     int startLines = 0, holdLines = 0;
     for (auto& l : said) {
         startLines += l.second.find("asked to keep START from the game") != std::string::npos;
-        holdLines += l.second.find("input: other mod keeps ") != std::string::npos;
+        holdLines += l.second.find("input: other mod keeps ") != std::string::npos && l.second.find("keeps nothing") == std::string::npos;
     }
     expect(!start && mixed && again && !zero && read().Gamepad.wButtons == (0xF3FF & ~XINPUT_GAMEPAD_Y) && startLines == 1,
            "pad hold: START always gets through, the rest of its mask is held, and the log says so once");
@@ -2349,7 +2349,7 @@ void padHoldTests() {
     // what plugins read: a stick pushed through the pipe, alone and while both sticks and RS are held
     OnScriptThread script;  // getPadState refuses any other thread
     void* const noPad = reinterpret_cast<void*>(+[](DWORD, XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; });
-    consolePress("pad RX=1 RS 1500", &line, &ok);
+    consolePress("pad RX=1 RS 4000", &line, &ok);
     XINPUT_STATE before{}, game{};
     inputPadHookForTest(0, &before, noPad);
     expect(ok && before.Gamepad.wButtons & XINPUT_GAMEPAD_RIGHT_THUMB && before.Gamepad.sThumbRX > 30000, "pad hold: with nothing held the game reads pad RX=1 RS");
@@ -2363,7 +2363,7 @@ void padHoldTests() {
     expect(ok && got && mine.buttons & XINPUT_GAMEPAD_RIGHT_THUMB && mine.thumbRX > 30000 && !(game.Gamepad.wButtons & XINPUT_GAMEPAD_RIGHT_THUMB) &&
                !game.Gamepad.sThumbRX, "pad hold: getPadState still sees the held stick and button, the game doesn't");
     inputEndFrame();
-    Sleep(1600);
+    for (int i = 0; i < 600 && padPressedNow(); i++) Sleep(10);
     padPressSay();
     inputPadPollForTest(GetTickCount64());
 }

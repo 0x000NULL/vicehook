@@ -1377,6 +1377,7 @@ void selftestDressed();
 void selftestThumbs();
 void selftestHandling();
 void selftestPadHold();
+void selftestPipeSpawn();
 void selftestCursor();
 void selftestIntroSkip();
 void selftestMassReload();
@@ -2168,7 +2169,7 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers}, {"modmeekeys", selftestModmeeKeys},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"animscene", selftestAnimScene}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
+                                  {"pipe", [] { selftestPipe(); selftestPipeSpawn(); }},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"animscene", selftestAnimScene}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
@@ -2373,12 +2374,33 @@ Sail sail(Entity boat, Vector3 start, Vector3 target, int ms, Entity who) {
 }
 }  // namespace drive
 
+std::string pipeAsk(const char* name, const char* line, const std::function<void()>& frame = nullptr);
+// The rest of part "pipe": the console's spawn puts a car 3 m ahead of the player, facing the player's way. Headings are radians.
+void selftestPipeSpawn() {
+    char d[500];
+    ENTITY::SET_ENTITY_HEADING(me(), 2.f);
+    WAIT(500);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    const float h = ENTITY::GET_ENTITY_HEADING(me());
+    const std::string reply = pipeAsk("pipeask-spawn", "spawn vehicle 0x4892BE1F9E76DE37");
+    Entity car{};
+    unsigned long long a = 0, b = 0;
+    const size_t open = reply.find("= entity ");
+    if (open != std::string::npos && sscanf_s(reply.c_str() + open, "= entity %llx:%llx", &a, &b) == 2) car.a = a, car.b = b;
+    if (!car.valid()) return logLine(("selftest SETUP: the console's spawn made no car, so its place was not tested: " + reply.substr(0, 300)).c_str());
+    const Vector3 c = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+    const float ch = ENTITY::GET_ENTITY_HEADING(car);
+    const float dx = c.x - (at.x - 3.f * sinf(h)), dy = c.y - (at.y + 3.f * cosf(h)), turn = remainderf(ch - h, 6.2831853f);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    snprintf(d, sizeof(d), "the player at %.2f %.2f facing %.2f, the car at %.2f %.2f facing %.2f (radians)", at.x, at.y, h, c.x, c.y, ch);
+    check("K1: the console's spawn puts a car 3 m ahead, facing the player's way", dx * dx + dy * dy < 2.25f && fabsf(turn) < 0.3f, d);
+}
+
 // ---- part "handling": W21, one vehicle's handling. At the drive part's road (the same fixture and road node), two
 // banshees with a driver each: the top speed set on car A only (8 m/s) reads back on A and not on B, and the game's own
 // estimate follows on A only; car A's mass set to 4 times reads back on A only, and driven by AI from standing for 10 s
 // A covers clearly less road than B, its mass still held after the drive (the game resets it while driving, ViceHook
 // writes it again). Then vehicleHandlingReset gives A its model's values back.
-std::string pipeAsk(const char* name, const char* line, const std::function<void()>& frame = nullptr);
 void selftestHandling() {
     using namespace drive;
     if (lacks("vehicleHandlingSet")) return check("W21: vehicleHandlingSet", false, "this ViceHook.dll has no vehicleHandlingSet");
@@ -6575,7 +6597,7 @@ void selftestShopListAfter() {
 // A worn piece may have no tag. Then the tags are tested on a third made item, like the first item of the info table whose tags the game confirms.
 // The slots hang off the item's kind word: the slot natives take that word and not the item key, and look it up in another table of the same manager (sorted 0x38-byte records from the pointer at +0x08, a u16 count
 // at +0x10). The copied info record carries the word, so a made item has its like's slots. _ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY takes the item, the kind word of the HOLDER and a slot, so it is the slot check
-// that asks about the made item itself. A line named "B54 S3c SETUP" means the run could not test something. The item manager's address is build 1.0.2.1's, so on any other build the part only says SETUP.
+// that asks about the made item itself. A line "selftest SETUP: B54 S3c" means the run could not test something. The item manager's address is build 1.0.2.1's, so on any other build the part only says SETUP.
 static const uint32_t kFitBuild = 1794606036u;  // getGameVersion of 1.0.2.1
 struct FitItem {  // an item's kind word, slot counts, first slots it fits and first usable tags, read from the game's tables
     uint32_t kind;
@@ -6666,7 +6688,7 @@ void selftestFitCheck() {
     char d[1000];
     if (getGameVersion() != kFitBuild) {
         snprintf(d, sizeof(d), "the part reads the game's tables at build 1.0.2.1's addresses and this is build %u, so nothing was tested", getGameVersion());
-        return stInfo("B54 S3c SETUP", d);
+        return logLine((std::string("selftest SETUP: B54 S3c: ") + d).c_str());
     }
     const bool known = getHookFeature("itemInfoAdd") != 0 && getHookFeature("itemPriceAdd") != 0;
     check("B54 S3c: the item and price calls are known on this build", known, "");
@@ -6708,7 +6730,7 @@ void selftestFitCheck() {
     snprintf(d, sizeof(d), "%d pieces worn, %d priced, %d of those with an entry in the first cost, %d with a tag, %d that fit a slot; the like %08X (kind %08X, cost entry %d, %d tags), the tag like %08X (%s, %d tags, %d tagged items looked at)",
              nWorn, priced, costed, tagged, slotted, like, likeIs.kind, likeRank >= 2, likeIs.tags, tagLike, tagLike == like ? "the like" : "from the info table", tagIs.tags, tagItems);
     stInfo("B54 S3c likes", d);
-    if (!like) return stInfo("B54 S3c SETUP", "the player wears no piece with a price, so nothing was tested");
+    if (!like) return logLine("selftest SETUP: B54 S3c: the player wears no piece with a price, so nothing was tested");
     // The last check of every run that added something. Each remove is tried on its own, also after an add that said no: the add can put its table in and still not find the item in it.
     bool infoIn = false, priceIn = false, tagIn = false;
     auto takeOut = [&] {
@@ -6741,7 +6763,7 @@ void selftestFitCheck() {
     check("B54 S3c: the item info struct starts with each item's own key, and the made item has the like's words 1 to 9", fa == 1 && fb == 1 && ia[0] == like && ib[0] == made && ia[1] != 0 && diff == 0, d);
 
     // The tags, on the like when it has some, else on the third made item. One check either way, and a refused add fails it.
-    if (!tagLike) stInfo("B54 S3c SETUP", "neither the like nor any item of the info table has a tag, so the tags were not tested");
+    if (!tagLike) logLine("selftest SETUP: B54 S3c: neither the like nor any item of the info table has a tag, so the tags were not tested");
     else {
         const bool own = tagLike == like;
         if (!own) tagIn = itemInfoAdd(madeTag, tagLike) != FALSE;
@@ -6765,7 +6787,7 @@ void selftestFitCheck() {
     const int ga = vh::invoke<int>(0x985DA88A988D57C3ull, like, 0, ca, 0, 0) & 0xFF, gb = vh::invoke<int>(0x985DA88A988D57C3ull, made, 0, cb, 0, 0) & 0xFF;  // _ITEMDATABASE_GET_ACQUIRE_COST(key, 0, out, 0, 0)
     snprintf(d, sizeof(d), "costs count like %u, made %u; first cost like %d: %s; made %d: %s", cnA, cnB, ga, hexOf(ca, 0x20).c_str(), gb, hexOf(cb, 0x20).c_str());
     stInfo("B54 S3c costs", d);
-    if (cnA == 0 || ga != 1) stInfo("B54 S3c SETUP", "the game's own natives give no cost for the like, so the costs were not compared");
+    if (cnA == 0 || ga != 1) logLine("selftest SETUP: B54 S3c: the game's own natives give no cost for the like, so the costs were not compared");
     else check("B54 S3c: the made item has as many costs as the like, and the first one starts with the same 12 bytes", cnA == cnB && gb == 1 && memcmp(ca, cb, 12) == 0, d);
     // The rest of the struct is two pointers the native fills per call (at +0x10 and +0x18), so they differ and what they lead to is compared. An entry of the first array is 8 bytes, of the second 4.
     if (cnA != 0 && ga == 1) {
@@ -6783,8 +6805,8 @@ void selftestFitCheck() {
         }
         snprintf(d, sizeof(d), "(like/made) %s; arrays read %d/%d of 2", text.c_str(), likeRead, madeRead);
         stInfo("B54 S3c cost entries", d);
-        if (likeRead < 2) stInfo("B54 S3c SETUP", "a cost array of the like could not be read (the INFO line before this has the counts and sizes), so the entries were not compared");
-        else if (a[0].count == 0) stInfo("B54 S3c SETUP", "the like's first cost has no entry, so there was nothing to compare");
+        if (likeRead < 2) logLine("selftest SETUP: B54 S3c: a cost array of the like could not be read (the INFO line before this has the counts and sizes), so the entries were not compared");
+        else if (a[0].count == 0) logLine("selftest SETUP: B54 S3c: the like's first cost has no entry, so there was nothing to compare");
         else check("B54 S3c: the entries of the made item's first cost can be read and are the like's (the same counts, entry sizes and bytes)", madeRead == 2 && same, d);
     }
 
@@ -7826,14 +7848,14 @@ void selftestNames3() {
 // second add of the same key and an add of a key with no source are refused, itemInfoRemove takes one back and leaves the other, and the last remove gives the game's
 // table back. One key is left added when the part ends: part "iteminfoafter", run after the reload, must find it gone.
 static const uint32_t kInfoKeyA = 0xB54A0001u, kInfoKeyB = 0xB54A0002u;
-// The item catalogue as it is now: the root, the game's own ready answer, the item table's object, and its count and capacity (+0x60, +0x62). Read only.
+// The item catalogue as it is now: the root, the game's own ready answer, the item table's object, and its array, count and capacity (+0x58, +0x60, +0x62). Read only.
 struct ItemCatalog {
     bool found = false, ready = false;  // the game's code was found; its ready answer
-    uint8_t *root = nullptr, *table = nullptr;
+    uint8_t *root = nullptr, *table = nullptr, *base = nullptr;
     unsigned count = 0, cap = 0;
     std::string text() const {
-        char d[120];
-        snprintf(d, sizeof(d), "root %p ready %d table %p count %u +0x62 %u", root, ready, table, count, cap);
+        char d[160];
+        snprintf(d, sizeof(d), "root %p ready %d table %p array %p count %u +0x62 %u", root, ready, table, base, count, cap);
         return found ? d : "code not found";
     }
 };
@@ -7850,7 +7872,7 @@ static ItemCatalog itemCatalogNow() {
     c.root = global - 0xC80;
     c.table = *reinterpret_cast<uint8_t**>(global);
     c.ready = readyFn(c.root);
-    if (c.table) c.count = *reinterpret_cast<uint16_t*>(c.table + 0x60), c.cap = *reinterpret_cast<uint16_t*>(c.table + 0x62);
+    if (c.table) c.base = *reinterpret_cast<uint8_t**>(c.table + 0x58), c.count = *reinterpret_cast<uint16_t*>(c.table + 0x60), c.cap = *reinterpret_cast<uint16_t*>(c.table + 0x62);
     return c;
 }
 void selftestItemInfo() {
@@ -7891,13 +7913,14 @@ void selftestItemInfo() {
     check("B54: the last item is taken out, the table is the game's again", itemInfoRemove(kInfoKeyB) && !itemInfoHas(kInfoKeyB) && itemInfoHas(clone), "");
     const ItemCatalog cat2 = itemCatalogNow();
     stInfo("B54: the item catalogue", ("before the first add: " + cat0.text() + "; an item in: " + cat1.text() + "; all taken out: " + cat2.text()).c_str());
-    if (cat1.table != cat0.table || cat2.table != cat0.table)
+    // a load of the catalogue keeps the table's object and gives it a new array with a capacity; ours have capacity 0
+    if (cat1.table != cat0.table || cat2.table != cat0.table || (cat2.base != cat0.base && cat2.cap))
         logLine("selftest SETUP: B54 the game loaded its item catalogue again during the part, so the capacity was not tested");
     else {
         snprintf(d, sizeof(d), "capacity %u, count %u to %u", cat1.cap, cat0.count, cat1.count);
         check("B54: with an item in, the catalogue is ready and the table's capacity is 0", cat1.ready && cat1.cap == 0 && cat1.count == cat0.count + 1, d);
         snprintf(d, sizeof(d), "capacity %u and count %u, %u and %u before the first add", cat2.cap, cat2.count, cat0.cap, cat0.count);
-        check("B54: with all taken out, the table has its first capacity and count again", cat2.ready && cat2.cap == cat0.cap && cat2.count == cat0.count, d);
+        check("B54: with all taken out, the table has its first array, capacity and count again", cat2.ready && cat2.base == cat0.base && cat2.cap == cat0.cap && cat2.count == cat0.count, d);
     }
     check("B54: one is added again and left for the reload", itemInfoAdd(kInfoKeyA, clone) && itemInfoHas(kInfoKeyA), "");
 }
@@ -9280,13 +9303,14 @@ using Fn = uint64_t (*)(uint64_t, uint64_t, uint64_t, uint64_t);
 Fn g_loadOrig, g_taskOrig;
 uint8_t* g_root;
 std::atomic<bool> g_arm{false}, g_ran{false};
-std::atomic<int> g_loadCalls{0}, g_taskCalls{0}, g_taskOther{0};
+std::atomic<int> g_loadCalls{0}, g_loadIn{0}, g_taskCalls{0}, g_taskOther{0};
 std::atomic<DWORD> g_loadThread{0}, g_taskThread{0}, g_taskOtherThread{0};
 bool g_readyBefore, g_readyAfter;
 long g_stateBefore, g_stateAfter;
 Tables g_right;  // the tables as the function returned
 // the story load's "is the catalogue there, else clear and load it"
 uint64_t onLoad(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
+    struct In { In() { g_loadIn++; } ~In() { g_loadIn--; } } in;
     g_loadCalls++;
     if (!g_arm.exchange(false)) return g_loadOrig(a, b, c, d);
     g_loadThread = GetCurrentThreadId();
@@ -9313,6 +9337,8 @@ struct Guard {  // every way out: the hooks go, and the saves the game asked for
     int load = 0, task = 0;
     ~Guard() {
         g_arm = false;
+        // a load still running returns into onLoad: let it, or it comes back to a hook that is gone
+        for (ULONGLONG end = GetTickCount64() + 60000; g_loadIn && GetTickCount64() < end;) WAIT(100);
         if (load) hookRemove(load);
         if (task) hookRemove(task);
         dropHeldSaves(7);
@@ -9399,7 +9425,8 @@ void selftestItemReload() {
     for (int i = 0; i < 25; i++) holdGameSaves(kHold), WAIT(200);
     const ItemCatalog cat2 = itemCatalogNow();
     const Tables t2 = tablesNow(g_root);
-    bool fresh = back && cat2.ready && t2.read;
+    const bool loaded = back && cat2.ready && t2.read;
+    bool fresh = loaded;
     for (int i = 0; i < 3; i++) fresh = fresh && t2.t[i].base && t2.t[i].cap && t2.t[i].base != t1.t[i].base && t2.t[i].base != t0.t[i].base;
     snprintf(d, sizeof(d), "the load's function ran %d times; when armed: ready %d and state %ld, set to 0 by this test, then the game's own clear and load: state %ld and ready %d as it returned; ready %d now. ",
              g_loadCalls.load(), g_ran ? g_readyBefore : -1, g_ran ? g_stateBefore : -1, g_ran ? g_stateAfter : -1, g_ran ? g_readyAfter : -1, cat2.ready);
@@ -9408,12 +9435,16 @@ void selftestItemReload() {
     snprintf(d, sizeof(d), "the load's function on %lu, the loader (%s) %d calls on %lu and %d on another (%lu), this part on %lu", g_loadThread.load(), guard.task ? "hooked" : "not hooked", g_taskCalls.load(),
              g_taskThread.load(), g_taskOther.load(), g_taskOtherThread.load(), GetCurrentThreadId());
     stInfo("item table reload: threads", d);
-    if (!fresh) {
+    if (!loaded) {
         const int left = removeAll();
-        return setup("the game did not load its catalogue again (" + std::string(!g_ran ? "the story load never asked for it" : !back ? "the game was not back in play, or the catalogue not ready" : "a table still has an old array or no capacity") +
+        return setup("the game did not load its catalogue again (" + std::string(!g_ran ? "the story load never asked for it" : !back ? "the game was not back in play, or the catalogue not ready" : "the catalogue is not ready, or a table can't be read") +
                      "), so nothing was tested; removed again: " + std::to_string(left));
     }
-    check("item table reload: the game cleared and loaded its catalogue again: all three tables have a new array", true, t2.text().c_str());
+    check("item table reload: the game cleared and loaded its catalogue again: all three tables have a new array", fresh, t2.text().c_str());
+    if (!fresh) {
+        removeAll();
+        return;
+    }
 
     const int found = oursFound();
     snprintf(d, sizeof(d), "ours found (1 item, 2 award, 4 price): %d; the game's own item, award and price found: %d", found, gamesOwn());
@@ -12672,6 +12703,7 @@ bool triple(const char* what, const Press& p) {
     snprintf(d, sizeof(d), "A %.2f, B held %.2f, C %.2f %s (moved is over %.1f, still under %.1f); getPadState saw it %d %d %d; read %d %d %d times; "
              "before C %s%s%s", s[0].got, s[1].got, s[2].got, p.unit, p.moves, p.still, s[0].seen, s[1].seen, s[2].seen, s[0].reads, s[1].reads,
              s[2].reads, holds.substr(0, 200).c_str(), s[1].miss.empty() ? "" : "; B's miss: ", s[1].miss.c_str());
+    if (holds.find("pad holds are off") != std::string::npos) return setup(what, (std::string("the pad holds are turned off (pad FREE or [input] pad_holds=0): ") + d).c_str()), false;
     const bool stuck = holds.find("vhtest keeps") != std::string::npos;  // this part's own hold outlived its last call
     const bool held = s[1].got < p.still && s[1].seen;
     // B is judged first: when it could test the hold and the hold failed, a miss in C can't turn that into SETUP

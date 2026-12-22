@@ -47,9 +47,16 @@ std::atomic<uint64_t> g_keyBlockNext[4];
 constexpr WORD kPadNav = XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_LEFT |
                          XINPUT_GAMEPAD_DPAD_RIGHT | XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B;
 
+// A tick ended in the last half second. The tick time is read first: a tick that ends between the two reads would else be
+// later than the clock, and the difference wraps round to a huge number.
+bool ticking() {
+    const ULONGLONG at = g_blockAt.load();
+    return GetTickCount64() - at < 500;
+}
+
 bool blocked(uint32_t what) {
     // A block lapses when ticks stop (pause menu, loading): never strand the player.
-    return (g_block.load(std::memory_order_relaxed) & what) && GetTickCount64() - g_blockAt.load() < 500;
+    return (g_block.load(std::memory_order_relaxed) & what) && ticking();
 }
 }  // namespace
 bool inputBlocked(uint32_t what) { return blocked(what); }
@@ -80,7 +87,7 @@ std::atomic<uint32_t> g_padHoldSeq;       // up by one each time g_padHold chang
 std::atomic<uint32_t> g_padKept[XUSER_MAX_COUNT];  // per XInput slot: held back while down, so still held back until let go
 uint32_t padHoldNow() {
     const uint32_t h = g_padHold.load(std::memory_order_relaxed);
-    return h && GetTickCount64() - g_blockAt.load() < 500 ? h : 0;  // lapses when ticks stop, as blocked() does
+    return h && ticking() ? h : 0;  // lapses when ticks stop, as blocked() does
 }
 
 std::string padMaskText(uint32_t mask) {
@@ -124,7 +131,7 @@ void padHoldsEndFrame() {
 
 bool keyBlocked(int vk) {
     return vk > 0 && vk < 256 && (g_keyBlock[vk >> 6].load(std::memory_order_relaxed) >> (vk & 63) & 1) &&
-           GetTickCount64() - g_blockAt.load() < 500;
+           ticking();
 }
 
 // B57: a VISE plugin that reads the keyboard itself (GetAsyncKeyState, Modmee's F5) also sees the keys the pipe or console "key" line

@@ -78,7 +78,8 @@ VH_API void blockGameInput(uint32_t what);
 // still reach the game. Since ViceHook 0.9.0 (ViceMenu keeps its own keys from the game with it).
 VH_API void blockGameKey(int vk);
 // Keeps the pad buttons, triggers and sticks in MASK from the game for this frame: call it every frame you need it, from
-// any thread, as blockGameInput. The rest of the pad still reaches the game, and getPadState still sees all of it. MASK:
+// any thread, as blockGameInput. The rest of the pad still reaches the game, and getPadState still sees all of it. Read the
+// pad with getPadState: a plugin's own XInputGetState call gets the cut pad, as the game does. MASK:
 // XINPUT_GAMEPAD_* bits and the VH_PADMASK_* below. OWNER is the name the log and the console's "pad HOLDS" show, null
 // for the module's file name. The masks of every owner add up; one that stops calling gives back only its own. A plugin
 // that is unloaded or faults has let go by the next frame, and so does a script in a longer WAIT.
