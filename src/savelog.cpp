@@ -394,7 +394,7 @@ template <int Which>
 uint64_t __fastcall hkPlain(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     // The memory flag's setter only sets it. The other two get a line before the call as well: a save they start can be
     // written on another thread before they return.
-    if (Which != kSaveMemoryFlag) g_ring.push(seen(Which, a, b));
+    if constexpr (Which != kSaveMemoryFlag) g_ring.push(seen(Which, a, b));
     const uint64_t r = g_orig[Which](a, b, c, d);
     Seen s = seen(Which, a, b);
     s.after = true;
