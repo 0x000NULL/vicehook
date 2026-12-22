@@ -178,8 +178,18 @@ VH_API void drawImage(int texture, float x, float y, float w, float h, float opa
 // drawn from the next frame on (FALSE for an id that createTextureFromPixels didn't make). -1 for no pixels, a
 // width or height of 0 or below, or over 8192. Each call makes a new texture: make one and give it new pixels with
 // setTexturePixels. Any thread. Newer than ViceHook 0.14.2 (GetProcAddress for older ones).
+// Since next a plugin can hold 512 MB of these (width * height * 4 bytes each, at least 16 KB). Past that
+// createTextureFromPixels returns -1, and setTexturePixels returns FALSE and keeps the old pixels. All of a plugin's go
+// when it is unloaded or reloaded.
 VH_API int createTextureFromPixels(const uint32_t* bgra, int width, int height);
 VH_API BOOL setTexturePixels(int texture, const uint32_t* bgra, int width, int height);
+// Any thread. Frees a texture createTextureFromPixels made: its pixels and its copy on the GPU go, and they no longer
+// count against the plugin's 512 MB. The id is dead at once: drawing it draws nothing, also in a list already
+// published or in a layer, and it is never given out again. Any plugin that has the id can free it, as with
+// setTexturePixels: free only your own. An id can be a large number after a free, so don't use it as an index.
+// FALSE for any other id: a path's (releaseTexture), ViceHook's own (gameAtlasSdf) or one freed before. Since next
+// (GetProcAddress; older builds don't have it).
+VH_API BOOL freeTexture(int texture);
 // A message in the corner of the screen for a few seconds; up to five stack.
 // Any thread.
 VH_API void showNotification(const char* utf8);

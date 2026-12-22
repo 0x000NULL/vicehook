@@ -65,6 +65,13 @@ extern "C" __declspec(dllexport) void ViceHookOnLoad() {
         *nowhere = 1;
     }
 }
+// A texture made from this plugin's code. The result is kept first: a tail call would make it the caller's texture.
+extern "C" __declspec(dllexport) int makeTexture(int w, int h) {
+    static uint32_t px[64 * 64];
+    volatile int id = -1;
+    if (auto make = hook<int(const uint32_t*, int, int)>("createTextureFromPixels"); make && w * h <= 64 * 64) id = make(px, w, h);
+    return id;
+}
 extern "C" __declspec(dllexport) int onLoadCalls() { return g_onLoads; }
 // For crashtest: a fault nothing catches.
 extern "C" __declspec(dllexport) void crashNow() { *static_cast<volatile int*>(nullptr) = 1; }

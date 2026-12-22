@@ -160,6 +160,7 @@ struct PerfStat {
 void overlayStart();
 void overlaySnapshot();    // the next overlay frame drawn is saved as ViceOverlay.png
 void overlayPreloadStop(); // ends preloadTextures' worker and waits for it (a plugin reload); a preload starts it again
+void overlayTexturesDrop(const std::vector<HMODULE>& unloaded); // a reload: the textures these plugins made from pixels go
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list

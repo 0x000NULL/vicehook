@@ -1594,8 +1594,13 @@ void reloadPlugins() {
     asScript(picturesDrop);
     asScript(handlingDrop);
     purgeDead();
-    for (auto& p : g_plugins) FreeLibrary(p.module);
+    std::vector<HMODULE> unloaded;
+    for (auto& p : g_plugins) {
+        unloaded.push_back(p.module);
+        FreeLibrary(p.module);
+    }
     g_plugins.clear();
+    overlayTexturesDrop(unloaded);
     if (!g_shadowRoot.empty()) sweepShadows();  // the old copies are free now: reloads don't pile them up in %TEMP%
     vhLog("plugins unloaded (%zu), loading them again", before);
     size_t after = loadPlugins();

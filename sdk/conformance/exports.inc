@@ -25,6 +25,7 @@ inline const ExportLine kExports[] = {
     {"drawImage", "0.2.0"},
     {"createTextureFromPixels", "0.15.0"},
     {"setTexturePixels", "0.15.0"},
+    {"freeTexture", "next"},
     {"showNotification", "0.2.0"},
     {"drawTextFont", "0.11.0"},
     {"drawPoly", "0.11.0"},

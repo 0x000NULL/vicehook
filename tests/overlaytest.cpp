@@ -638,7 +638,11 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     return failed;
 }
 
-// preloadTextures and releaseTexture.
+}  // namespace
+std::vector<Item> published(const std::function<void()>& draw);  // below, with the layers
+namespace {
+
+// preloadTextures, releaseTexture and freeTexture.
 int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const wchar_t* image) {
     int failed = 0;
     auto expect = [&](bool ok, const char* what) {
@@ -664,8 +668,7 @@ int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     DcPicture pic;
     if (!pic.make(d2d, 64, 32)) { printf("FAIL no DC picture\n"); return 1; }
     const dirty::Box whole{0, 0, 64, 32};
-    auto paintImage = [&](int id) {
-        const auto items = listOf([&] { drawImage(id, 0, 0, 1, 1, 1.f); });
+    auto paintList = [&](const std::vector<Item>& items) {
         std::vector<dirty::Box> boxes;
         for (auto& it : items) boxes.push_back(itemBox(pic.rt, dw, wic, it, 64, 32));
         g_texFrame++;
@@ -673,6 +676,7 @@ int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
         GdiFlush();
         return ok ? std::vector<uint32_t>(pic.px, pic.px + 64 * 32) : std::vector<uint32_t>();
     };
+    auto paintImage = [&](int id) { return paintList(listOf([&] { drawImage(id, 0, 0, 1, 1, 1.f); })); };
 
     // Preloaded on the worker, then drawn without decoding again: the file is gone by then.
     const std::wstring a = tempFile(L"vh-overlaytest-preload-a.png"), b = tempFile(L"vh-overlaytest-preload-b.png");
@@ -728,6 +732,170 @@ int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
                createTextureFromPixels(reds.data(), 4, 9000) == -1 && setTexturePixels(ida, reds.data(), 64, 32) == FALSE &&
                setTexturePixels(-1, reds.data(), 64, 32) == FALSE && setTexturePixels(bad, reds.data(), 64, 32) == FALSE,
            "bad pixels and sizes are refused, and setTexturePixels only takes a texture made from pixels");
+
+    // freeTexture. The textures are a plugin's here: MODULEs that own nothing else.
+    const HMODULE mod = GetModuleHandleW(L"kernel32.dll"), other = GetModuleHandleW(L"user32.dll");
+    const std::vector<uint32_t> blue64(64 * 32, 0xFF0000FFu);
+    auto held = [&](HMODULE m) { std::lock_guard<std::mutex> lock(g_texLock); return g_texOwned[m].bytes; };
+    auto empty = [](const std::vector<uint32_t>& px) { return !px.empty() && std::all_of(px.begin(), px.end(), [](uint32_t p) { return p == 0; }); };
+    auto slotOf = [](int id) { return id & (kTexSlots - 1); };
+    const int one = addPixels(mod, reds.data(), 64, 32);
+    const bool oneRed = red(paintImage(one)[16 * 64 + 32]) && tex(slotOf(one)).bitmap;
+    const bool freedOne = freeTexture(one) == TRUE;
+    const bool blankNow = empty(paintImage(one));
+    const int early = addPixels(mod, blue64.data(), 64, 32);  // before the overlay thread's next pass
+    expect(oneRed && freedOne && blankNow && slotOf(early) != slotOf(one) && tex(slotOf(one)).bitmap,
+           "freeTexture: the id draws nothing at once, and its bitmap and slot wait for the overlay thread");
+    const bool tended = tendTextures(nullptr), tendedAgain = tendTextures(nullptr);
+    const int two = addPixels(mod, blue64.data(), 64, 32);
+    expect(tended && !tendedAgain && slotOf(two) == slotOf(one) && two != one, "freeTexture: the slot is used again, with another id");
+    expect(blue(paintImage(two)[16 * 64 + 32]) && empty(paintImage(one)), "freeTexture: the old id draws nothing, not the slot's new picture");
+    int iw = 0, ih = 0;
+    releaseTexture(one), preloadTextures(&one, 1);
+    expect(!setTexturePixels(one, reds.data(), 64, 32) && !freeTexture(one) && !getImageInfo(one, &iw, &ih, nullptr, nullptr) &&
+               !texturePixels(wic, one, &iw, &ih) && !tex(slotOf(two)).drop && blue(paintImage(two)[16 * 64 + 32]),
+           "freeTexture: no call takes the old id, and none reaches the new picture through it");
+    expect(!freeTexture(ida) && !freeTexture(idp) && !freeTexture(-1) && !freeTexture(bad), "freeTexture: only a plugin's texture made from pixels");
+    {
+        Soft soft;
+        std::vector<uint32_t> softPx(64 * 32);
+        const int three = addPixels(mod, reds.data(), 64, 32);
+        const Soft::Image* before = softImage(soft, wic, three);
+        const bool drew = before && before->px[0] == reds[0];
+        freeTexture(three);
+        const bool gone = !softImage(soft, wic, three);
+        const int four = addPixels(mod, reds.data(), 64, 32);
+        softImage(soft, wic, four);
+        freeTexture(four);
+        tendTextures(&soft);
+        expect(drew && gone && soft.images.empty(), "freeTexture: the software overlay lets go of its copy too");
+    }
+    {   // a slot has a last generation: after it, the slot is left alone
+        const int last = addPixels(mod, reds.data(), 8, 8);
+        std::vector<int> seen;
+        int id = last;
+        const size_t slots = g_textures.size();
+        for (int i = 0; i < 3 * kTexGenerations * int(g_texFree.size() + 1) && i < 20000; i++) freeTexture(id), id = addPixels(mod, reds.data(), 8, 8), seen.push_back(id);
+        std::sort(seen.begin(), seen.end());
+        expect(seen.front() >= 0 && std::adjacent_find(seen.begin(), seen.end()) == seen.end() && g_textures.size() <= slots + 10,
+               "freeTexture: thousands of times over, no id comes twice and hardly a slot is added");
+        freeTexture(id);
+    }
+    {   // a recorded layer keeps the id it was recorded with, not the picture
+        const int five = addPixels(mod, reds.data(), 64, 32);
+        const int layer = layerBegin(0);
+        drawImage(five, 0, 0, 1, 1, 1.f);
+        layerEnd();
+        const auto list = published([&] { layerDraw(layer, 0, 0); });
+        const bool drew = list.size() == 1 && red(paintList(list)[16 * 64 + 32]);
+        freeTexture(five);
+        const bool oldList = empty(paintList(list));  // the list already published
+        tendTextures(nullptr);
+        std::vector<int> more;  // until the slot is used again
+        while (more.size() < 50 && (more.empty() || slotOf(more.back()) != slotOf(five))) more.push_back(addPixels(mod, blue64.data(), 64, 32));
+        const bool reused = slotOf(more.back()) == slotOf(five) && blue(paintImage(more.back())[16 * 64 + 32]);
+        const auto later = published([&] { layerDraw(layer, 0, 0); });
+        expect(drew && oldList && reused && later.size() == 1 && empty(paintList(list)) && empty(paintList(later)),
+               "freeTexture: a layer recorded with it draws nothing, also once the slot has a new picture");
+        for (int id : more) freeTexture(id);
+        layerFree(layer);
+        published([] {});
+    }
+    freeTexture(early), freeTexture(two);
+    expect(held(mod) == 0, "freeTexture: every byte is given back");
+    {   // Any plugin that has the id can free it, as with setTexturePixels. The call here comes from neither owner.
+        const int his = addPixels(other, reds.data(), 64, 64), mine = addPixels(mod, reds.data(), 64, 64);
+        const bool both = held(other) == (16 << 10) && held(mod) == (16 << 10);
+        const bool freed = freeTexture(his) && held(other) == 0 && held(mod) == (16 << 10) && textureOf(mine);
+        expect(both && freed && freeTexture(mine) && held(mod) == 0, "freeTexture from another module: the bytes go back to the one that made it");
+    }
+
+    // The limit, here 1 MB: 512 x 256 is half of it.
+    expect(g_texOwnedMax == size_t(512) << 20, "a plugin can hold 512 MB of pixels");
+    g_texOwnedMax = 1 << 20;
+    const std::vector<uint32_t> big(512 * 512, 0xFFFF0000u);
+    const int half = addPixels(mod, big.data(), 512, 256), tiny = addPixels(mod, big.data(), 8, 8);
+    const bool smallCharged = held(mod) == (512 << 10) + (16 << 10);
+    const bool refused = addPixels(mod, big.data(), 512, 256) == -1 && !setTexturePixels(tiny, big.data(), 512, 257);
+    const bool kept8 = tex(slotOf(tiny)).pw == 8 && held(mod) == (512 << 10) + (16 << 10);
+    expect(half >= 0 && tiny >= 0 && smallCharged && refused && kept8, "the limit: no new texture past it, none grows past it, and the old pixels stay");
+    expect(addPixels(other, big.data(), 512, 256) >= 0 && createTextureFromPixels(big.data(), 512, 512) >= 0,
+           "the limit is a plugin's own: another plugin and ViceHook itself still get theirs");
+    const bool shrunk = setTexturePixels(half, big.data(), 512, 128) && held(mod) == (256 << 10) + (16 << 10);
+    const bool grown = setTexturePixels(tiny, big.data(), 512, 256) && held(mod) == 768 << 10;
+    freeTexture(tiny);
+    expect(shrunk && grown && held(mod) == 256 << 10 && addPixels(mod, big.data(), 512, 256) >= 0, "the limit: a smaller picture and a freed one make room again");
+    // A plugin that asks for small ones without end, as a script could: it stops.
+    int got = 0;
+    while (got < 1000 && addPixels(mod, big.data(), 1, 1) >= 0) got++;
+    expect(got == 16, "the limit: tiny textures come to an end too");
+    g_texOwnedMax = size_t(512) << 20;
+
+    // A distance field's parts go with it.
+    const int fieldTex = addPixels(mod, big.data(), 64, 64);
+    const SdfKey part{fieldTex, 0, 0, 8, 8, 8, 8, 0xFFFFFFFFu, 4};
+    const int partTex = createTextureFromPixels(big.data(), 8, 8);
+    {
+        std::lock_guard<std::mutex> lock(g_sdfLock);
+        g_sdfMade[part] = {partTex, 256, ++g_sdfTick};
+        g_sdfBytes += 256;
+    }
+    const size_t sdfBytes = g_sdfBytes;
+    freeTexture(fieldTex);
+    expect(!g_sdfMade.count(part) && g_sdfBytes == sdfBytes - 256 && !textureOf(partTex), "freeTexture: the parts drawImagePartSdf made of it go too");
+
+    // Unloaded: everything that plugin made goes, nobody else's.
+    const size_t otherHeld = held(other);
+    overlayTexturesDrop({mod});
+    expect(held(mod) == 0 && otherHeld > 0 && held(other) == otherHeld && textureOf(idp) && textureOf(ida), "unloaded: a plugin's textures go, the others stay");
+    overlayTexturesDrop({other});
+    tendTextures(nullptr);
+    {   // loaded again, at the same address even: a whole new share, and its end is said again
+        auto told = [&] { std::lock_guard<std::mutex> lock(g_texLock); return g_texOwned[mod].told; };
+        const bool fresh = !told();
+        g_texOwnedMax = 1 << 20;
+        const int all = addPixels(mod, big.data(), 512, 512);
+        const bool full = all >= 0 && !told() && addPixels(mod, big.data(), 1, 1) == -1 && told() && held(mod) == 1 << 20;
+        overlayTexturesDrop({mod});
+        const bool anew = !told() && !textureOf(all) && addPixels(mod, big.data(), 512, 512) >= 0;
+        g_texOwnedMax = size_t(512) << 20;
+        overlayTexturesDrop({mod});
+        tendTextures(nullptr);
+        expect(fresh && full && anew && held(mod) == 0, "the limit: a plugin loaded again has all of it, and is refused past it again");
+    }
+
+    // Made, drawn and freed on another thread while this one paints: an id shows its own colour or nothing.
+    {
+        std::atomic<int> shown{-1};
+        std::atomic<bool> stop{false};
+        std::thread script([&] {
+            for (int i = 0; !stop; i++) {
+                const int id = addPixels(mod, i & 1 ? reds.data() : blue64.data(), 64, 32);
+                shown = id;
+                if (i % 7 == 0) Sleep(1);
+                freeTexture(id);
+            }
+        });
+        std::map<int, int> colours;  // 1 red, 2 blue: one id must never show both
+        int wrong = 0, drawn = 0, passes = 0;
+        for (const ULONGLONG end = GetTickCount64() + 1500; GetTickCount64() < end; passes++) {
+            const int id = shown;
+            tendTextures(nullptr);
+            for (int k = 0; k < 3; k++) {
+                const auto px = paintImage(id);
+                if (px.empty() || empty(px)) continue;
+                const int c = red(px[16 * 64 + 32]) ? 1 : blue(px[16 * 64 + 32]) ? 2 : 3;
+                drawn++;
+                wrong += c == 3 || (colours.count(id) && colours[id] != c);
+                colours[id] = c;
+            }
+        }
+        stop = true;
+        script.join();
+        tendTextures(nullptr);
+        printf("  %d passes, %d drawn, %zu ids, %zu slots\n", passes, drawn, colours.size(), g_textures.size());
+        expect(drawn > 0 && !wrong && held(mod) == 0, "freed on another thread while this one paints: its own picture or nothing");
+    }
 
     // A cap on the work queued, and preloaded pixels count against kDecodedMax: past it, tendTextures lets them go.
     std::vector<std::wstring> copies;
@@ -1242,7 +1410,7 @@ Made lastStyled(const std::function<void()>& draw) {
     if (g_building.empty() || g_building.back().kind != IMAGE_) return m;
     m.tex = g_building.back().align;
     std::lock_guard<std::mutex> lock(g_texLock);
-    const Texture& t = g_textures[m.tex];
+    const Texture& t = *textureOf(m.tex);
     m.w = t.pw, m.h = t.ph, m.px = t.pixels ? t.pixels->data() : nullptr;
     return m;
 }

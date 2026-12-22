@@ -14,6 +14,7 @@ VH_API int createTexture(const char* utf8Path) { simCalled("createTexture"); ret
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity) { simCalled("drawImage"); }
 VH_API int createTextureFromPixels(const uint32_t* bgra, int width, int height) { simCalled("createTextureFromPixels"); return {}; }
 VH_API BOOL setTexturePixels(int texture, const uint32_t* bgra, int width, int height) { simCalled("setTexturePixels"); return {}; }
+VH_API BOOL freeTexture(int texture) { simCalled("freeTexture"); return {}; }
 VH_API void drawTextFont(const char* utf8, float x, float y, float size, uint32_t rgba, int align, int font) { simCalled("drawTextFont"); }
 VH_API void drawPoly(const float* xy, int n, uint32_t rgba) { simCalled("drawPoly"); }
 VH_API void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba) { simCalled("drawLine"); }

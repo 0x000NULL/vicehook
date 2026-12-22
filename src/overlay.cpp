@@ -50,6 +50,7 @@
 #include <dwmapi.h>
 #include <dwrite_1.h>
 #include <wincodec.h>
+#include <intrin.h>
 
 #include <algorithm>
 #include <atomic>
@@ -153,10 +154,39 @@ struct Texture {
     // playing: the first drawImage after info was known.
     std::shared_ptr<const anim::Info> info;
     ULONGLONG start = 0;
+    // A texture made from pixels can be freed (freeTexture) and its slot used again, by another one made from pixels.
+    // generation counts those uses and is part of the id, so an id from before the free fits nothing any more.
+    int generation = 0;
+    HMODULE owner = nullptr;  // the module that made it (pixels only), and what it counts against that one's limit
+    size_t charge = 0;
+    bool seen = false;      // the overlay thread asked for it: it may hold a bitmap or a software copy
+    bool freed = false;     // the id is dead; the overlay thread lets go of its copy at the top of its next pass
+    bool recycled = false;  // ... and has: the slot is in g_texFree, or used up
 };
 std::mutex g_texLock;
 std::vector<Texture> g_textures;
 std::map<std::wstring, int> g_texIds;  // a path registered again (a plugin reloaded) keeps its id
+
+// An id is the slot in its low 20 bits and the slot's generation in the 11 above, so it stays a positive int. A slot's
+// first texture is generation 0: ids count up from 0 until something is freed. Generations don't start over. A slot
+// that had them all is left alone.
+constexpr int kTexSlotBits = 20, kTexSlots = 1 << kTexSlotBits, kTexGenerations = 1 << 11;
+std::deque<int> g_texFree;  // slots to use again, the one freed longest ago first
+// What each module's textures made from pixels hold. Past the limit it gets no more. One picture of the largest size
+// (8192 x 8192) is 256 MB. A small one counts as 16 KB, so the number of them has an end too.
+struct TexOwned { size_t bytes = 0; bool told = false; };
+std::map<HMODULE, TexOwned> g_texOwned;
+size_t g_texOwnedMax = size_t(512) << 20;  // changed only by overlaytest
+constexpr size_t kTexMinCharge = 16 << 10;
+
+// Under g_texLock: the texture of an id, or null for an id never given out or freed since.
+Texture* textureOf(int id) {
+    if (id < 0) return nullptr;
+    const size_t slot = static_cast<size_t>(id & (kTexSlots - 1));
+    if (slot >= g_textures.size()) return nullptr;
+    Texture& t = g_textures[slot];
+    return t.freed || t.generation != id >> kTexSlotBits ? nullptr : &t;
+}
 // Decoded images kept (a 400 x 225 one is 360 KB; a plugin may show thousands): past this, the one drawn longest ago
 // is let go and decoded again when next drawn. Never one drawn in the frame being painted.
 constexpr size_t kDecodedMax = 64;
@@ -492,6 +522,30 @@ void freeDecoded(Texture& t) {
     t.framePx.clear();
 }
 
+// Under g_texLock: a freed texture's slot can be used again. Its bitmap and software copy are gone.
+void recycleSlot(size_t slot) {
+    Texture& t = g_textures[slot];
+    const int next = t.generation + 1;
+    t = Texture();
+    t.freed = t.recycled = true;
+    if (next >= kTexGenerations) return;
+    t.generation = next;
+    g_texFree.push_back(static_cast<int>(slot));
+}
+
+// Under g_texLock: frees a texture made from pixels. Its id is dead from here on. A bitmap is only released on the
+// overlay thread, between two passes (tendTextures), and the slot waits for that.
+bool freePixels(int id) {
+    Texture* t = textureOf(id);
+    if (!t || !t->pixels) return false;
+    g_texOwned[t->owner].bytes -= t->charge;
+    t->charge = 0;
+    t->pixels.reset();
+    t->freed = true;
+    if (!t->seen) recycleSlot(static_cast<size_t>(id & (kTexSlots - 1)));
+    return true;
+}
+
 // Past kDecodedMax textures with a bitmap or decoded pixels, the ones drawn longest ago are let go (preloaded ones
 // never drawn first). Never one drawn in the frame being painted. Overlay thread (it releases bitmaps), under
 // g_texLock.
@@ -515,8 +569,10 @@ ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
     int pw = 0, ph = 0;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
-        if (id < 0 || id >= static_cast<int>(g_textures.size())) return nullptr;
-        auto& t = g_textures[id];
+        Texture* live = textureOf(id);
+        if (!live) return nullptr;
+        Texture& t = *live;
+        t.seen = true;
         t.used = g_texFrame;
         if (t.made != t.version) {  // new pixels: the bitmap of the old ones goes
             if (t.bitmap) t.bitmap->Release();
@@ -558,7 +614,12 @@ ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
     }
     if (!bmp) vhLog("overlay: could not decode texture %d", id);
     std::lock_guard<std::mutex> lock(g_texLock);
-    Texture& t = g_textures[id];
+    Texture* live = textureOf(id);
+    if (!live) {  // freed meanwhile
+        if (bmp) bmp->Release();
+        return nullptr;
+    }
+    Texture& t = *live;
     t.bitmap = bmp;
     t.failed = !bmp;
     if (!frames.empty()) keepAnimation(t, info, std::move(frames));
@@ -583,7 +644,9 @@ ID2D1Bitmap* frameBitmap(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id,
     int w = 0, h = 0;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
-        Texture& t = g_textures[id];
+        Texture* live = textureOf(id);
+        if (!live) return first;
+        Texture& t = *live;
         const int n = static_cast<int>(t.framePx.size());
         if (n < 2 || !t.info || static_cast<int>(t.more.size()) != n - 1) return first;
         frame %= n;
@@ -599,7 +662,7 @@ ID2D1Bitmap* frameBitmap(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id,
     rt->CreateBitmap(D2D1::SizeU(w, h), px->data(), w * 4, props, &bmp);
     if (!bmp) return first;
     std::lock_guard<std::mutex> lock(g_texLock);
-    Texture& t = g_textures[id];
+    Texture& t = g_textures[id];  // an animation comes from a file: never freed, its id is its slot
     if (static_cast<int>(t.more.size()) != static_cast<int>(t.framePx.size()) - 1 || frame > static_cast<int>(t.more.size())) {
         bmp->Release();  // let go meanwhile (releaseTexture runs on this thread, so only a preload could): frame 0 now
         return first;
@@ -619,8 +682,9 @@ std::shared_ptr<const std::vector<uint32_t>> texturePixels(IWICImagingFactory* w
     gamepic::Request game;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
-        if (id < 0 || id >= static_cast<int>(g_textures.size())) return nullptr;
-        auto& t = g_textures[id];
+        Texture* live = textureOf(id);
+        if (!live) return nullptr;
+        Texture& t = *live;
         t.used = g_texFrame;
         t.additive = true;
         if (t.pixels) {  // createTextureFromPixels / setTexturePixels: the pixels themselves, no file to decode
@@ -732,16 +796,26 @@ DWORD WINAPI preloadThread(void*) {
 // soft: the software path's own copies, or null.
 struct Soft;
 void dropSoftImage(Soft* soft, int id);
-void tendTextures(Soft* soft) {
+bool tendTextures(Soft* soft) {
+    bool freed = false;
     std::lock_guard<std::mutex> lock(g_texLock);
     for (size_t id = 0; id < g_textures.size(); ++id) {
         Texture& t = g_textures[id];
+        if (t.freed) {
+            if (t.recycled) continue;
+            freeDecoded(t);
+            dropSoftImage(soft, t.generation << kTexSlotBits | static_cast<int>(id));
+            recycleSlot(id);
+            freed = true;
+            continue;
+        }
         if (!t.drop || t.loading) continue;  // a preload still running sees drop and throws its result away
         freeDecoded(t);
         t.failed = t.additive = t.drop = false;
-        dropSoftImage(soft, static_cast<int>(id));
+        dropSoftImage(soft, t.generation << kTexSlotBits | static_cast<int>(id));
     }
     evictTextures();
+    return freed;
 }
 
 // drawTextFont's fonts; 0 is drawText's. Any other number draws as 0. The GDI
@@ -1554,13 +1628,18 @@ void softText(Soft& s, const Item& it) {
 }
 
 Soft::Image* softImage(Soft& s, IWICImagingFactory* wic, int id) {
+    uint32_t version = 0;
+    bool live = false;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        if (Texture* t = textureOf(id)) live = t->seen = true, version = t->version;
+    }
+    if (!live) {  // never given out, or freed
+        s.images.erase(id);
+        return nullptr;
+    }
     auto found = s.images.find(id);
     if (found != s.images.end()) {
-        uint32_t version = 0;
-        {
-            std::lock_guard<std::mutex> lock(g_texLock);
-            if (id >= 0 && id < static_cast<int>(g_textures.size())) version = g_textures[id].version;
-        }
         if (found->second.version == version) {
             found->second.used = g_texFrame;
             return found->second.failed ? nullptr : &found->second;
@@ -1583,8 +1662,12 @@ Soft::Image* softImage(Soft& s, IWICImagingFactory* wic, int id) {
     std::shared_ptr<const std::vector<uint32_t>> cpu;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
-        if (id < 0 || id >= static_cast<int>(g_textures.size())) return nullptr;
-        Texture& t = g_textures[id];
+        Texture* now = textureOf(id);
+        if (!now) {  // freed meanwhile
+            s.images.erase(id);
+            return nullptr;
+        }
+        Texture& t = *now;
         path = t.path;
         img.version = t.version;
         if (const auto& p = t.pixels) {  // pixels given in memory (createTextureFromPixels)
@@ -2329,6 +2412,7 @@ DWORD WINAPI overlayThread(void*) {
     int dibW = 0, dibH = 0;
     bool shown = false;
     bool again = false;  // paint once more on the next pass (just shown)
+    bool texturesFreed = false;  // freeTexture since the last paint
     std::vector<Item> items;
     Why lastWhy = Why::Ok;
     HWND lastFg = nullptr, placedOn = nullptr;
@@ -2361,7 +2445,7 @@ DWORD WINAPI overlayThread(void*) {
             g_dirty = false;
             if (newList) items = g_published;
         }
-        tendTextures(soft ? &sw : nullptr);
+        if (tendTextures(soft ? &sw : nullptr)) texturesFreed = true;  // the picture may still show one
         if (!soft && rt) phonePaintTick(rt, dw, wic, phonePaint);  // B14
         const ULONGLONG now = GetTickCount64();
         if (!g_perfLog.load(std::memory_order_relaxed)) {
@@ -2476,7 +2560,7 @@ DWORD WINAPI overlayThread(void*) {
         lastOrg = org;
         lastW = w;
         lastH = h;
-        if (!newList && shown && !moved && !again && !snap && !repaintAll) {
+        if (!newList && shown && !moved && !again && !snap && !repaintAll && !texturesFreed) {
             // Kept above the game: a window made topmost after this one (a scaler's picture) would cover it. Raised
             // only then: raising it every half second moved it in the z-order for nothing.
             if (overlay && !inFrameShown && now - raisedAt >= 500) {
@@ -2486,8 +2570,8 @@ DWORD WINAPI overlayThread(void*) {
             }
             continue;
         }
-        const bool fresh = !shown || moved || again || snap || repaintAll;  // the whole picture, not the part changed
-        again = false;
+        const bool fresh = !shown || moved || again || snap || repaintAll || texturesFreed;  // the whole picture, not the part changed
+        again = texturesFreed = false;
         const bool perf = g_perfLog.load(std::memory_order_relaxed);
         if (perf && ovPerf.since == 0) ovPerf.since = perfMs();
 
@@ -3137,8 +3221,9 @@ VH_API void clipEnd() { build({CLIP_OFF_, 0, 0, 0, 0, 0, 0, {}}); }
 static int playingFrame(int texture) {
     if (!g_anyAnimation.load(std::memory_order_relaxed)) return 0;
     std::lock_guard<std::mutex> lock(g_texLock);
-    if (texture < 0 || texture >= static_cast<int>(g_textures.size())) return 0;
-    Texture& t = g_textures[texture];
+    Texture* live = textureOf(texture);
+    if (!live) return 0;
+    Texture& t = *live;
     if (!t.info || t.info->frames() < 2) return 0;
     const ULONGLONG now = GetTickCount64();
     if (!t.start) t.start = now;
@@ -3161,8 +3246,9 @@ VH_API void preloadTextures(const int* ids, int n) {
     bool queued = false;
     for (int i = 0; i < n && g_preloadQueue.size() < kDecodedMax; ++i) {
         const int id = ids[i];
-        if (id < 0 || id >= static_cast<int>(g_textures.size())) continue;
-        Texture& t = g_textures[id];
+        Texture* live = textureOf(id);
+        if (!live || live->pixels) continue;  // made from pixels: nothing to decode
+        Texture& t = *live;
         if (t.bitmap || t.cpu || t.failed || t.loading) continue;
         t.loading = true;
         g_preloadQueue.push_back(id);
@@ -3180,7 +3266,7 @@ VH_API void preloadTextures(const int* ids, int n) {
 
 VH_API void releaseTexture(int texture) {
     std::lock_guard<std::mutex> lock(g_texLock);
-    if (texture >= 0 && texture < static_cast<int>(g_textures.size())) g_textures[texture].drop = true;
+    if (Texture* t = textureOf(texture)) t->drop = true;
 }
 
 VH_API float getTextWidth(const char* utf8, float size) {
@@ -3215,6 +3301,7 @@ VH_API int createTexture(const char* utf8Path) {
         std::lock_guard<std::mutex> lock(g_texLock);
         if (auto it = g_texIds.find(name); it != g_texIds.end())
             return g_textures[it->second].failed ? -1 : it->second;
+        if (g_textures.size() >= kTexSlots) return -1;
         g_textures.push_back({{}, r});
         return g_texIds[name] = static_cast<int>(g_textures.size() - 1);
     }
@@ -3227,34 +3314,106 @@ VH_API int createTexture(const char* utf8Path) {
     }
     std::lock_guard<std::mutex> lock(g_texLock);
     if (auto it = g_texIds.find(p); it != g_texIds.end()) return it->second;
+    if (g_textures.size() >= kTexSlots) return -1;
     g_textures.push_back({p});
     return g_texIds[p] = static_cast<int>(g_textures.size() - 1);
 }
 
 // Pixels from memory (premultiplied BGRA, 0xAARRGGBB as a uint32, row after row): a picture a plugin made or read
 // itself, with no file written. Copied; the same rules as createTexture after that.
-VH_API int createTextureFromPixels(const uint32_t* bgra, int width, int height) {
+namespace {
+HMODULE ownModule() {  // ViceHook's own pictures (thumbnails, the game's atlas, styled text) have limits of their own
+    static const HMODULE self = moduleOf(reinterpret_cast<const void*>(&freePixels));
+    return self;
+}
+size_t texCharge(int w, int h) { return std::max(static_cast<size_t>(w) * h * 4, kTexMinCharge); }
+
+// Under g_texLock: whether OWNER may hold WANT bytes in place of HELD. *say: refused for the first time.
+bool texRoom(HMODULE owner, size_t held, size_t want, bool* say) {
+    if (owner == ownModule() || want <= held) return true;
+    TexOwned& o = g_texOwned[owner];
+    if (o.bytes - held + want <= g_texOwnedMax) return true;
+    *say = !o.told;
+    o.told = true;
+    return false;
+}
+void sayTexLimit(HMODULE owner) {
+    char path[MAX_PATH] = "";
+    if (owner) GetModuleFileNameA(owner, path, MAX_PATH);
+    const char* name = strrchr(path, '\\');
+    vhLog("overlay: %s has %zu MB of textures made from pixels, the most a plugin can have: it gets no more until it frees some (freeTexture)",
+          !*path ? "a plugin" : name ? name + 1 : path, g_texOwnedMax >> 20);
+}
+
+int addPixels(HMODULE owner, const uint32_t* bgra, int width, int height) {
     if (!bgra || width <= 0 || height <= 0 || width > 8192 || height > 8192) return -1;
-    auto px = std::make_shared<const std::vector<uint32_t>>(bgra, bgra + static_cast<size_t>(width) * height);
-    std::lock_guard<std::mutex> lock(g_texLock);
-    Texture t;
-    t.pixels = std::move(px);
-    t.pw = width, t.ph = height;
-    g_textures.push_back(std::move(t));
-    return static_cast<int>(g_textures.size() - 1);
+    const size_t charge = texCharge(width, height);
+    ownModule();  // looked up once, before the lock: it takes the loader's
+    bool say = false, room;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        room = texRoom(owner, 0, charge, &say);  // before the copy, and again after it
+    }
+    if (room) {
+        auto px = std::make_shared<const std::vector<uint32_t>>(bgra, bgra + static_cast<size_t>(width) * height);
+        std::lock_guard<std::mutex> lock(g_texLock);
+        if (g_texFree.empty() && g_textures.size() >= kTexSlots) return -1;
+        room = texRoom(owner, 0, charge, &say);
+        if (room) {
+            int slot = static_cast<int>(g_textures.size());
+            if (g_texFree.empty()) g_textures.emplace_back();
+            else slot = g_texFree.front(), g_texFree.pop_front();
+            Texture t;
+            t.generation = g_textures[slot].generation;
+            t.pixels = std::move(px);
+            t.pw = width, t.ph = height;
+            t.owner = owner;
+            t.charge = charge;
+            g_texOwned[owner].bytes += charge;
+            g_textures[slot] = std::move(t);
+            return g_textures[slot].generation << kTexSlotBits | slot;
+        }
+    }
+    if (say) sayTexLimit(owner);
+    return -1;
+}
+}  // namespace
+
+// noinline: the return address is what says whose texture it is.
+VH_API __declspec(noinline) int createTextureFromPixels(const uint32_t* bgra, int width, int height) {
+    return addPixels(moduleOf(_ReturnAddress()), bgra, width, height);
 }
 // New pixels for a texture createTextureFromPixels made (any size): drawn from the next frame on. FALSE for an id
-// that isn't one of those.
+// that isn't one of those, and past the limit of the plugin that made it (the old pixels stay).
 VH_API BOOL setTexturePixels(int texture, const uint32_t* bgra, int width, int height) {
     if (!bgra || width <= 0 || height <= 0 || width > 8192 || height > 8192) return FALSE;
-    auto px = std::make_shared<const std::vector<uint32_t>>(bgra, bgra + static_cast<size_t>(width) * height);
-    std::lock_guard<std::mutex> lock(g_texLock);
-    if (texture < 0 || texture >= static_cast<int>(g_textures.size()) || !g_textures[texture].pixels) return FALSE;
-    Texture& t = g_textures[texture];
-    t.pixels = std::move(px);
-    t.pw = width, t.ph = height;
-    ++t.version;
-    return TRUE;
+    const size_t charge = texCharge(width, height);
+    HMODULE owner = nullptr;
+    bool say = false, room;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        const Texture* t = textureOf(texture);
+        if (!t || !t->pixels) return FALSE;
+        owner = t->owner;
+        room = texRoom(owner, t->charge, charge, &say);
+    }
+    if (room) {
+        auto px = std::make_shared<const std::vector<uint32_t>>(bgra, bgra + static_cast<size_t>(width) * height);
+        std::lock_guard<std::mutex> lock(g_texLock);
+        Texture* t = textureOf(texture);
+        if (!t || !t->pixels) return FALSE;  // freed meanwhile
+        room = texRoom(owner, t->charge, charge, &say);
+        if (room) {
+            g_texOwned[owner].bytes += charge - t->charge;
+            t->charge = charge;
+            t->pixels.swap(px);  // the old ones go after the lock
+            t->pw = width, t->ph = height;
+            ++t->version;
+            return TRUE;
+        }
+    }
+    if (say) sayTexLimit(owner);
+    return FALSE;
 }
 
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity) {
@@ -3331,19 +3490,20 @@ VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh
     if (!overlayClientSize(&W, &H)) return;
     SdfKey k{texture, sx, sy, sw, sh, std::clamp(static_cast<int>(std::lround(w * W)), 1, 2048),
              std::clamp(static_cast<int>(std::lround(h * H)), 1, 2048), rgba, spread};
+    std::shared_ptr<const std::vector<uint32_t>> src;
+    int tw = 0, th = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        const Texture* t = textureOf(texture);
+        if (!t || !t->pixels) return;  // a picture from pixels only, and not one freed: its parts are gone too
+        src = t->pixels, tw = t->pw, th = t->ph;
+    }
     int made = -1;
     {
         std::lock_guard<std::mutex> lock(g_sdfLock);
         if (auto it = g_sdfMade.find(k); it != g_sdfMade.end()) it->second.used = ++g_sdfTick, made = it->second.texture;
     }
     if (made < 0) {
-        std::shared_ptr<const std::vector<uint32_t>> src;
-        int tw = 0, th = 0;
-        {
-            std::lock_guard<std::mutex> lock(g_texLock);
-            if (texture >= static_cast<int>(g_textures.size()) || !g_textures[texture].pixels) return;  // a picture from pixels only
-            src = g_textures[texture].pixels, tw = g_textures[texture].pw, th = g_textures[texture].ph;
-        }
         const std::vector<uint32_t> px = sdfCoverage(*src, tw, th, k);
         const size_t bytes = px.size() * 4;
         int reuse = -1;
@@ -3366,6 +3526,74 @@ VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh
     drawImage(made, x, y, w, h, 1.f);
 }
 
+namespace {
+// Frees textures made from pixels, and the parts drawImagePartSdf made of them. How many it freed. The two locks are
+// never held together.
+int freeAll(const std::vector<int>& ids) {
+    std::vector<int> dead;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        for (int id : ids)
+            if (freePixels(id)) dead.push_back(id);
+    }
+    if (dead.empty()) return 0;
+    const int n = static_cast<int>(dead.size());
+    std::sort(dead.begin(), dead.end());
+    std::vector<int> parts;
+    {
+        std::lock_guard<std::mutex> lock(g_sdfLock);
+        for (auto it = g_sdfMade.begin(); it != g_sdfMade.end();) {
+            if (!std::binary_search(dead.begin(), dead.end(), it->first.texture)) { ++it; continue; }
+            g_sdfBytes -= it->second.bytes;
+            parts.push_back(it->second.texture);
+            it = g_sdfMade.erase(it);
+        }
+    }
+    if (!parts.empty()) {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        for (int id : parts) freePixels(id);
+    }
+    if (g_wake) SetEvent(g_wake);  // the overlay thread lets go of the bitmaps, and paints without them
+    return n;
+}
+}  // namespace
+
+VH_API BOOL freeTexture(int texture) {
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        const Texture* t = textureOf(texture);
+        if (!t || !t->pixels || t->owner == ownModule()) return FALSE;  // gameAtlasSdf's are ViceHook's own
+    }
+    return freeAll({texture}) > 0;
+}
+
+// Tick thread, after a reload's FreeLibrary calls and before the plugins load again: the textures the plugins made from
+// pixels go. Also those of a module that went with its plugin (a helper DLL), and of code in no module (JIT code).
+// Textures of a path stay: the plugin gets the same id again.
+void overlayTexturesDrop(const std::vector<HMODULE>& unloaded) {
+    std::map<HMODULE, bool> gone;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        for (auto& [owner, held] : g_texOwned) gone[owner] = false;
+    }
+    for (auto& [owner, is] : gone)  // not under g_texLock: moduleOf takes the loader's lock
+        is = owner != ownModule() && (!owner || std::find(unloaded.begin(), unloaded.end(), owner) != unloaded.end() || moduleOf(owner) != owner);
+    std::vector<int> ids;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        for (size_t slot = 0; slot < g_textures.size(); ++slot) {
+            const Texture& t = g_textures[slot];
+            if (t.freed || !t.pixels) continue;
+            if (auto it = gone.find(t.owner); it != gone.end() && it->second) ids.push_back(t.generation << kTexSlotBits | static_cast<int>(slot));
+        }
+    }
+    const int n = freeAll(ids);
+    if (n) vhLog("overlay: freed %d textures of the plugins unloaded", n);
+    std::lock_guard<std::mutex> lock(g_texLock);
+    for (auto& [owner, is] : gone)
+        if (auto it = g_texOwned.find(owner); is && it != g_texOwned.end() && !it->second.bytes) g_texOwned.erase(it);
+}
+
 VH_API void drawImageFrame(int texture, int frame, float x, float y, float w, float h, float opacity) {
     auto a = static_cast<uint32_t>(std::clamp(opacity, 0.f, 1.f) * 255.f + 0.5f);
     if (texture < 0 || a == 0 || frame < 0 || !allFinite({x, y, w, h})) return;
@@ -3379,8 +3607,9 @@ VH_API BOOL getImageInfo(int texture, int* width, int* height, int* frames, int*
     std::wstring path;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
-        if (texture < 0 || texture >= static_cast<int>(g_textures.size())) return FALSE;
-        const Texture& t = g_textures[texture];
+        const Texture* live = textureOf(texture);
+        if (!live) return FALSE;
+        const Texture& t = *live;
         info = t.info;
         int w = 0, h = 0;
         if (!info && t.game.raw && !t.failed && ttpf::size(t.game.key, &w, &h)) {  // game-picture: its size from the index
@@ -3418,7 +3647,9 @@ VH_API BOOL getImageInfo(int texture, int* width, int* height, int* frames, int*
         if (SUCCEEDED(com)) CoUninitialize();
         if (!ok) return FALSE;
         std::lock_guard<std::mutex> lock(g_texLock);
-        Texture& t = g_textures[texture];
+        Texture* live = textureOf(texture);
+        if (!live) return FALSE;  // freed meanwhile
+        Texture& t = *live;
         if (!t.info) t.info = std::make_shared<const anim::Info>(std::move(read));
         if (t.info->frames() > 1) g_anyAnimation = true;
         info = t.info;
@@ -3687,8 +3918,9 @@ int coverGame(const std::string& font, const std::wstring& s, const VhTextStyle&
     std::shared_ptr<const std::vector<uint32_t>> field;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
-        if (tex < 0 || tex >= static_cast<int>(g_textures.size()) || !g_textures[tex].pixels) return -1;
-        field = g_textures[tex].pixels, tw = g_textures[tex].pw, th = g_textures[tex].ph;
+        const Texture* t = textureOf(tex);
+        if (!t || !t->pixels) return -1;
+        field = t->pixels, tw = t->pw, th = t->ph;
     }
     // The font's ascent and descent from the default atlas when it's made, else a usual 0.8 and 0.25 of the em
     float ascent = 0.8f, descent = 0.25f;

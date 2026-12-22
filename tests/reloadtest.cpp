@@ -229,7 +229,17 @@ int wmain(int argc, wchar_t** argv) {
     unloadHandlerRegister(first, unloadB);
     unloadHandlerRegister(first, reinterpret_cast<void (*)()>(GetProcAddress(first, "onUnload")));
     unloadHandlerRegister(GetModuleHandleW(nullptr), unloadB);  // not a plugin: never run
+    // Textures: what the plugin made from pixels goes with it. The host's own and a path's stay.
+    auto makeTexture = reinterpret_cast<int (*)(int, int)>(GetProcAddress(first, "makeTexture"));
+    const uint32_t dot[4] = {};
+    const int texPlugin = makeTexture ? makeTexture(8, 8) : -1, texHost = createTextureFromPixels(dot, 2, 2);
+    char exeA[MAX_PATH] = "";
+    GetModuleFileNameA(nullptr, exeA, MAX_PATH);
+    const int texPath = createTexture(exeA);  // any file: it is never drawn
+    expect(texPlugin >= 0 && texHost >= 0 && texPath >= 0 && setTexturePixels(texPlugin, dot, 2, 2), "textures: made by the plugin, the host and from a path");
     reloadPlugins();
+    expect(!setTexturePixels(texPlugin, dot, 2, 2) && !freeTexture(texPlugin), "textures: a reload frees the plugin's");
+    expect(setTexturePixels(texHost, dot, 2, 2) && createTexture(exeA) == texPath, "textures: a reload keeps the host's, and a path's id");
     expect(g_unloadOrder == "AfB", "unload handlers ran once, in order, past the one that faulted");
     expect(g_unloadModule == first && !g_current, "an unload handler runs as a script of its module");
     expect(!g_unloadWaited, "scriptWait returns at once in an unload handler");

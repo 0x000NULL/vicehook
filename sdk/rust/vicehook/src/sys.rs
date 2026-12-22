@@ -55,6 +55,8 @@ extern "C" {
     pub fn createTextureFromPixels(bgra: *const u32, width: i32, height: i32) -> i32;
     /// Since ViceHook 0.15.0.
     pub fn setTexturePixels(texture: i32, bgra: *const u32, width: i32, height: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn freeTexture(texture: i32) -> BOOL;
     /// Since ViceHook 0.2.0.
     pub fn showNotification(utf8: *const c_char);
     /// Since ViceHook 0.11.0.
