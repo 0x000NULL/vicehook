@@ -49,7 +49,7 @@ picks for every folder.
 ### Add a mod
 
 Since next. Drop the mod's zip on `install.bat` in Explorer. It takes the same zips as `-Mod`: a Lua mod, or a mod package
-([PACKAGE.md](PACKAGE.md)). You can drop several at once. If one of them can't be installed, none is, and it says why:
+([PACKAGE.md](PACKAGE.md)). You can drop several at once. They are all checked first. If one is bad, none goes in, and it says why:
 
 - **Not a zip, or only part of one:** download it again.
 - **A folder:** drop the zip as you downloaded it, not the unzipped folder.

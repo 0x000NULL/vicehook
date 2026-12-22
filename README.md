@@ -38,8 +38,9 @@ what to do after that.
 
 1. Run the game once under your layer (larp, VODKA, darner or another VIctory-family layer), then close it.
 2. Open the [latest release](https://github.com/0x000NULL/vicehook/releases/latest), download
-   `ViceHook-<version>-windows-x64.zip` and unzip it to a folder. That's the only file you need. The other zips there are
-   for developers, except `garage`, which is a mod.
+   `ViceHook-<version>-windows-x64.zip` and unzip it to a folder. Most players need only that file. The other zips there are
+   for developers, except `garage`, which is a mod, `ViceHook-loader`, for a layer that loads no mods by itself, and
+   `ViceHook-dotnet`, for C# mods.
 3. Run `install.bat`. It finds the mods folder for each layer on the PC and copies `ViceHook.dll` there. It asks
    which menu you want: Kerosene (press Enter), ViceMenu or none. Kerosene is downloaded from
    [its latest release](https://github.com/ACDevkit/Kerosene/releases/latest) and checked first.

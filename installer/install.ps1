@@ -98,7 +98,7 @@
 #   -RemoveLoader <folder>   remove it from that folder, only if it is the ViceHook loader
 [CmdletBinding(PositionalBinding = $false)]
 param(
-    [Parameter(ValueFromRemainingArguments = $true)][string[]]$Dropped = @(),  # files dropped on install.bat: as -Mod
+    [Parameter(ValueFromRemainingArguments = $true)][string[]]$Zips = @(),  # files dropped on install.bat: as -Mod
     [string[]]$Mod = @(),
     [string[]]$FromList = @(),
     [switch]$ListMods,
@@ -304,12 +304,16 @@ function Backup-File([string]$bak, [string]$name, [byte[]]$bytes) {
 # The ViceHook loader, by the name of the log it writes (UTF-16): ours, an older one, and the one Kerosene ships
 function Test-Loader([byte[]]$b) { $null -ne $b -and [Text.Encoding]::Unicode.GetString($b).Contains('ViceHookLoader.log') }
 
+$unknown = @($Zips | Where-Object { $_ -like '-*' })
+if ($unknown) { Write-Host "$($unknown[0]) is not an option of install.bat. docs\INSTALL.md lists them. Nothing was changed."; exit 1 }
+
 # -Loader and -RemoveLoader: one file beside a layer's program, and nothing else
 if ($Loader -and $RemoveLoader) { Write-Host 'Give -Loader or -RemoveLoader, not both.'; exit 1 }
 if ($Loader -or $RemoveLoader) {
     # Of the other options only -Replace, -DryRun, -LoaderFrom and -LocalAppData (where a backup goes with no folder above
     # the program) mean something here; a refused one would otherwise be dropped with a success line
-    $refused = @('Dropped', 'Mod', 'RemoveMod', 'ModsFolder', 'SearchRoot', 'Depth', 'From', 'DarnerHome', 'LarpModsDir', 'AppData') | Where-Object { $PSBoundParameters.ContainsKey($_) }
+    if ($Zips) { Write-Host "$($Zips[0]) can't be given with -$(if ($Loader) { 'Loader' } else { 'RemoveLoader' }). A path with a space in it needs quotes around it. Nothing was changed."; exit 1 }
+    $refused = @('Mod', 'RemoveMod', 'ModsFolder', 'SearchRoot', 'Depth', 'From', 'DarnerHome', 'LarpModsDir', 'AppData') | Where-Object { $PSBoundParameters.ContainsKey($_) }
     if ($refused) {
         Write-Host "-$($refused -join ', -') can't be given with -$(if ($Loader) { 'Loader' } else { 'RemoveLoader' }): it only $(if ($Loader) { 'puts the loader beside' } else { 'removes the loader from' }) the program. Run install.bat again without -$(if ($Loader) { 'Loader' } else { 'RemoveLoader' }) for the rest."
         exit 1
@@ -570,14 +574,16 @@ function Read-Vmod([string]$path, [string[]]$names) {
 $Mod = @($Mod | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 # Files dropped on install.bat: one full path each, commas and all. cmd cuts a path Explorer didn't quote at an & and
 # takes a ^ out, so install.bat hands its whole command line over too: when all of it after install.bat is full paths,
-# those are the files.
-if ("$env:VICEHOOK_CMDLINE" -match '(?i)\s/c\s+""[^"]*\\install\.bat"\s+(.*)"\s*$') {
-    $paths = @([regex]::Matches($Matches[1], '"([^"]*)"|([^"\s]+)') | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value })
-    if ($paths -and -not @($paths | Where-Object { $_ -notmatch '^([A-Za-z]:\\|\\\\)' })) { $Dropped = $paths }
+# those are the files. Only for that install.bat: another mod's may call it. With an & (VICEHOOK_CUT) the paths come from
+# here alone.
+$paths = @()
+if ("$env:VICEHOOK_CMDLINE" -match '(?i)\s/c\s+""([^"]*\\install\.bat)"\s+(.*)"\s*$' -and $Matches[1] -eq $env:VICEHOOK_BAT) {
+    $paths = @([regex]::Matches($Matches[2], '"([^"]*)"|([^"\s]+)') | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value })
+    if (@($paths | Where-Object { $_ -notmatch '^([A-Za-z]:\\|\\\\)' })) { $paths = @() }
 }
-$unknown = @($Dropped | Where-Object { $_ -like '-*' })
-if ($unknown) { Write-Host "$($unknown[0]) is not an option of install.bat. docs\INSTALL.md lists them. Nothing was changed."; exit 1 }
-$Mod = @($Mod) + @($Dropped | Where-Object { $_ })
+if ($paths) { $Zips = $paths }
+elseif ($env:VICEHOOK_CUT) { Write-Host 'A file name with an & in it can''t be read here. Rename the zip without the &, then drop it on install.bat again. Nothing was changed.'; exit 1 }
+$Mod = @($Mod) + @($Zips | Where-Object { $_ })
 $FromList = @($FromList | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $RemoveMod = @($RemoveMod | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 
