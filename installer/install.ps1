@@ -129,14 +129,14 @@ param(
     [switch]$NoPrompt,
     [string]$VictoryHome = $env:VICTORY_HOME,
     [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.8.0/vicerpf-v0.8.0-windows-x64.zip',
-    [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.2/vicerpf_mods.dll',
+    [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.5/vicerpf_mods.dll',
     [string[]]$GameProcess = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'darner')  # a package waits for these to close
 )
 $ErrorActionPreference = 'Stop'
 # The vicerpf release a package's data\ is installed with when none is on this PC, and its zip's SHA-256. Since 0.4.0
-# its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader, the release vicerpf 0.8.0 names (0.2.2).
+# its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader (0.2.5, the first signed one).
 $vicerpfPin = @{ Version = '0.8.0'; Sha256 = '01832a8eaa9ac4c40dca39d818ddb1c5ecaaa3ff6e1aca72c7783b735d853a5e' }
-$loaderPin = @{ Version = '0.2.2'; Sha256 = '2726fcc232bed54659b34a2b39702d8ca5a6cbfeb3ddfaee63c2ecf7b0229473' }
+$loaderPin = @{ Version = '0.2.5'; Sha256 = '345c13d16087f68435574a35525fad9b110b6db51bbcfe0513bc300c277df789' }
 if (-not $From) { $From = Join-Path $PSScriptRoot 'bin' }  # Windows PowerShell 5.1 has no $PSScriptRoot in param defaults
 
 # bin\ViceHook.dll and bin\ViceMenu.asi of every official release zip, by SHA-256

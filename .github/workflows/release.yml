@@ -121,12 +121,12 @@ jobs:
         env:
           SIGNED: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
         run: if ($env:SIGNED) { ./tools/release.ps1 $env:VERSION -Prebuilt } else { ./tools/release.ps1 $env:VERSION }
-      # A relink in release.ps1 would put unsigned files in the zips: every shipped copy of a signed file must still be signed
+      # A relink in release.ps1 would put unsigned files in the zips: every shipped copy of a signed file must still be signed, and so must vicerpf's mod loader
       - name: Check the shipped files are signed
         if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
         shell: pwsh
         run: |
-          $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll', 'ViceHook.NET.dll'
+          $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll', 'ViceHook.NET.dll', 'vicerpf_mods.dll'
           $names += (Get-ChildItem build\loader\Release\*.dll).Name
           $shipped = Get-ChildItem stage, build\loader-stage, build\dotnet-stage, build\Release\ViceHookConformance.asi -Recurse -File -ErrorAction SilentlyContinue | Where-Object Name -in $names
           if (-not ($shipped | Where-Object Name -eq 'ViceHook.dll')) { throw "no ViceHook.dll found in stage" }
