@@ -2,7 +2,8 @@
 # and VODKA. Double-click install.bat, or run: powershell -ExecutionPolicy Bypass -File install.ps1
 #
 # It copies the .dll and .asi files from the bin folder beside it (ViceHook.dll, ViceMenu.asi) into each mods folder.
-# Nothing else in the folder is touched: ViceMenu.ini (your settings) and other mods stay. A layer that isn't
+# An older vicerpf_mods.dll of ours there is replaced with the zip's (Update-ModLoaders). Nothing else in the folder
+# is touched: ViceMenu.ini (your settings) and other mods stay. A layer that isn't
 # installed is skipped. At the end it lists the folders it changed.
 #
 # The ViceHook.dll already in a folder is read (never loaded) and known by its SHA-256 or by its exports:
@@ -136,7 +137,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 # The vicerpf release a package's data\ is installed with when none is on this PC, and its zip's SHA-256. Since 0.4.0
-# its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader (0.2.5, the first signed one).
+# its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader (0.2.5, the first signed one). When the loader's pin
+# moves on, add the old one to $oldLoaders.
 $vicerpfPin = @{ Version = '0.9.8'; Sha256 = '01629656fb641089729c09b0bc1877943507cedcb6e7145b6b042a827081f1d8' }
 $loaderPin = @{ Version = '0.2.5'; Sha256 = '345c13d16087f68435574a35525fad9b110b6db51bbcfe0513bc300c277df789' }
 if (-not $From) { $From = Join-Path $PSScriptRoot 'bin' }  # Windows PowerShell 5.1 has no $PSScriptRoot in param defaults
@@ -299,6 +301,68 @@ function Backup-File([string]$bak, [string]$name, [byte[]]$bytes) {
         try { $s.Write($bytes, 0, $bytes.Length) } finally { $s.Dispose() }
     }
     $to
+}
+
+# Our own older vicerpf_mods.dll, by SHA-256: Update-ModLoaders replaces these and no other build.
+# The numbers are vicerpf-modloader's. vicerpf 0.3 had one of its own in its zip.
+$oldLoaders = @{
+    'ebce460600a07ed0efec0e7220fad242899e0127394312e7cd2858bcc2740f0d' = 'from vicerpf 0.3.0'
+    '531d2093e8612ae07903bd1e1cc1f15b80b4b32041ff2009146378efd896e396' = 'from vicerpf 0.3.1'
+    '981c9a3402d25f3f2697ff60573576ac12ee40cccf22200f9b46eb63f33c2b2e' = 'from vicerpf 0.3.3'
+    'c43ca84a588084a69473dbc3c9eac19ab47a9ff41f4df845ac2d98999abda084' = 'from vicerpf 0.3.4'
+    '0d09b392b65ce32cadcd727a5a9a7bc158ed28572deb2f0e100a0cea0310ea69' = '0.1.0'
+    '7914c16d3349c9a123355cc4f73e91dd1a6ff98d6b621649fe9865c31ba44de2' = '0.1.1'
+    '6e7fdf778cfdf6bfda37163cb4cfe75550572338e2643a6ba6164bf11c8a008f' = '0.2.0'
+    '342c9e718b0dc9620e2ac4603783f467f84d5818d8e1c18af46782f7485c58bb' = '0.2.1'
+    '2726fcc232bed54659b34a2b39702d8ca5a6cbfeb3ddfaee63c2ecf7b0229473' = '0.2.2'
+    '525e9577c5acf8c3c684839bbc1cc7c98d0941414545eeddd3ce821baecc4062' = '0.2.3'
+    'e4d6ed852ab97eef9cec891f29a19dd342445b5a404b7e5f0015e3ff0d7bd7c5' = '0.2.4'
+}
+# Puts the zip's vicerpf_mods.dll ($zipped) over an older one of ours in each mods folder. A build it doesn't know
+# stays, and a folder without one gets none. The layers load every .dll in the folder, so the backup goes beside it,
+# and the new file is written under a name they don't load, then swapped in: a copy that fails leaves the old one whole.
+# The one this script is pinned to counts as older when the zip has another: -Update runs the installed script on a newer zip.
+function Update-ModLoaders([string]$zipped) {
+    $want = Read-Bytes $zipped
+    if ($null -eq $want) { return }  # a zip without the loader
+    $wantHash = Get-Sha256 $want
+    if ($oldLoaders[$wantHash]) { return }  # an old zip's loader could be older than the one in the folder
+    foreach ($dir in @($targets.Keys)) {
+        $to = Join-Path $dir 'vicerpf_mods.dll'
+        if (-not [IO.File]::Exists($to)) { continue }
+        $say = 'NOT replaced (in use? close the game and run this again)'
+        $temp = "$to.new"
+        try {
+            $have = Read-Bytes $to
+            if ($null -eq $have) { throw 'unreadable' }
+            $hash = Get-Sha256 $have
+            if ($hash -eq $wantHash) { continue }
+            $was = if ($hash -eq $loaderPin.Sha256) { $loaderPin.Version } else { $oldLoaders[$hash] }
+            if (-not $was) { Write-Host "vicerpf_mods.dll in ${dir}: kept, it is a build this installer doesn't know"; continue }
+            if ($kept -contains $dir) { Write-Host "vicerpf_mods.dll in ${dir}: an older one ($was), kept with the rest of the folder"; continue }
+            # In use? Probed in a dry run too, as for ViceHook.dll above
+            if (-not ([IO.File]::GetAttributes($to) -band [IO.FileAttributes]::ReadOnly)) { [IO.File]::Open($to, 'Open', 'ReadWrite', 'None').Dispose() }
+            $parent = [IO.Path]::GetDirectoryName($dir)
+            $bak = Join-Path $(if ($parent) { $parent } else { $LocalAppData }) 'ViceHook-backup'
+            $say = "NOT replaced: it could not be backed up to $bak"
+            $say = "replaced (was $was); backup: $(Backup-File $bak 'vicerpf_mods.dll' $have)"
+            if ($DryRun) { $say = "would be $say" }
+            else {
+                $done = $say
+                $say = 'NOT replaced (in use? close the game and run this again)'
+                [IO.File]::WriteAllBytes($temp, $want)
+                [IO.File]::SetAttributes($to, 'Normal')  # Replace refuses a read-only file
+                try { [IO.File]::Replace($temp, $to, [NullString]::Value) }
+                catch { if ([IO.File]::Exists($to)) { throw }; [IO.File]::Move($temp, $to) }  # it can fail with the old one gone already
+                $say = $done
+                if ($script:changed -notcontains $dir) { $script:changed += $dir }
+            }
+        } catch {
+            $script:failed++
+            if (-not $DryRun -and [IO.File]::Exists($to) -and [IO.File]::Exists($temp)) { try { [IO.File]::Delete($temp) } catch { } }
+        }
+        Write-Host "vicerpf_mods.dll in ${dir}: $say"
+    }
 }
 
 # The ViceHook loader, by the name of the log it writes (UTF-16): ours, an older one, and the one Kerosene ships
@@ -1597,7 +1661,8 @@ if ($files) {
 $vicerpfHome = Join-Path $LocalAppData 'ViceHook\vicerpf'
 $bundled = @((Join-Path (Split-Path $From) 'vicerpf'), (Join-Path $PSScriptRoot 'vicerpf')) |
     Where-Object { [IO.File]::Exists((Join-Path $_ 'vicerpf.exe')) } | Select-Object -First 1
-if ($bundled -and $files -and -not $failed -and -not ($mods -or $RemoveMod -or $Uninstall -or $Toggle -or $Doctor)) {
+$installing = $bundled -and $files -and -not ($mods -or $RemoveMod -or $Uninstall -or $Toggle -or $Doctor)
+if ($installing -and -not $failed) {
     if ($DryRun) { Write-Host "vicerpf would be copied to $vicerpfHome" }
     else {
         try {
@@ -1610,6 +1675,8 @@ if ($bundled -and $files -and -not $failed -and -not ($mods -or $RemoveMod -or $
         } catch { Write-Host "vicerpf could not be copied to ${vicerpfHome}: $_ (plugins can't install vicerpf mods until it is; close the game and run this again)" }
     }
 }
+# Also when a folder failed above: the others still get theirs, and one in use says so itself
+if ($installing) { Update-ModLoaders (Join-Path $bundled 'vicerpf_mods.dll') }
 $stillUsed = @($targets.Keys | Where-Object { [IO.File]::Exists((Join-Path $_ 'ViceHook.dll')) })
 if ($Uninstall -and -not $DryRun -and -not $failed -and -not $stillUsed -and [IO.File]::Exists((Join-Path $vicerpfHome 'vicerpf.exe'))) {
     try { Remove-Item -LiteralPath $vicerpfHome -Recurse -Force; Write-Host "Removed $vicerpfHome" }
