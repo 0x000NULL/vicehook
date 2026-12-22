@@ -1099,6 +1099,176 @@ Invoke-Install $r @() $ps1
 Assert-Run 'mod loader: a zip without the loader changes nothing' 0 '^vicerpf copied to ' ((& $quiet) -and (& $is $ml $oldHash) -and -not (Test-Path "$r\$bak"))
 }
 
+if ($Part -eq 'runners') {
+# B70 and B62: every runner's own folders. Its program is an empty file. $list: a path in the tree, a folder when it ends in \
+function New-Runner([string[]]$list) {
+    $r = New-Tree
+    Remove-Item -LiteralPath "$r\LocalAppData\victory" -Recurse -Force  # no VIctory: only the runner is there
+    foreach ($p in $list) {
+        if ($p.EndsWith('\')) { New-Item -ItemType Directory -Force -Path "$r\$p" | Out-Null } else { Put $dummy "$r\$p" }
+    }
+    $r
+}
+function Set-Text([string]$path, [string]$text) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $path) | Out-Null
+    [IO.File]::WriteAllText($path, $text)
+}
+# The mods folders the last run named, without the tree's own path
+function Get-Targets([string]$r) {
+    @($script:out | Where-Object { $_ -match '^\S.*: ([A-Za-z]:\\.*)$' } | ForEach-Object { if ($_ -match ': ([A-Za-z]:\\.*)$') { $Matches[1].Replace("$r\", '') } } |
+        Where-Object { $_ -match '\\mods$' } | Sort-Object)
+}
+$la = 'LocalAppData'
+$al = "$la\AmericasLauncher\sources\vodka\target\release"
+$make = 'make a `mods` folder'
+
+# Each runner that loads mods: its tree, and the only folders a dry run may name
+foreach ($c in @(
+    @{ what = 'larp-more-better, unzipped'; tree = 'Games\LMB\bin\larp.exe', 'Games\LMB\mods\'; want = 'Games\LMB\mods' },
+    @{ what = 'larp-more-better from AmericasLauncher'; tree = "$la\larp-more-better\bin\larp.exe", "$la\larp-more-better\mods\"; want = "$la\larp-more-better\mods" },
+    @{ what = 'larp-more-better with no mods folder yet'; tree = , "$la\larp-more-better\bin\larp.exe"; want = "$la\larp-more-better\mods" },
+    @{ what = 'LarpCity from AmericasLauncher'; tree = "$la\CNF-Larp-Community\bin\larp.exe", "$la\CNF-Larp-Community\mods\"; want = "$la\CNF-Larp-Community\mods" },
+    @{ what = 'a larp not in bin, with its launcher above'; tree = 'Games\L\app\larp.exe', 'Games\L\larp-launcher.exe', 'Games\L\mods\'; want = 'Games\L\mods' },
+    @{ what = 'Larp-AMD'; tree = "$la\CNF-Larp-AMD\bin\larp.exe", "$la\CNF-Larp-AMD\mods\"; want = "$la\CNF-Larp-AMD\mods" },
+    @{ what = 'MiniXS'; tree = "$la\minixs\MiniXS.exe", "$la\minixs\mods\"; want = "$la\minixs\mods" },
+    @{ what = 'Kovak and Vodka-RDNA'; tree = 'AppData\app.kovak\mods\', 'AppData\app.vglalala.vodka-rdna\mods\'; want = 'AppData\app.kovak\mods', 'AppData\app.vglalala.vodka-rdna\mods' },
+    @{ what = 'Nerr'; tree = 'Games\Nerr\larp-nerr.exe', 'Games\Nerr\mods\'; want = 'Games\Nerr\mods'; say = 'LARP_LOAD_MODS=1' },
+    @{ what = 'ReVIctory'; tree = , "$la\revictory\"; want = "$la\revictory\mods"; say = 'VICTORY_MODS=1' },
+    @{ what = "Bogdy's VIctory, installed and one of its launcher's versions"; tree = "$la\VIctoryBogdy\victory-amd.exe", "$la\VIctoryBogdy\mods\", "$la\VIctoryBogdy\launcher\versions\v2.4.0\victory-nvidia.exe", "$la\VIctoryBogdy\launcher\versions\v2.4.0\mods\"
+       want = "$la\VIctoryBogdy\launcher\versions\v2.4.0\mods", "$la\VIctoryBogdy\mods" },
+    @{ what = 'a build from VILauncher'; tree = "$la\VILauncher\target\a_b\bin\larp.exe", "$la\VILauncher\target\a_b\mods\"; want = "$la\VILauncher\target\a_b\mods" },
+    @{ what = 'a VODKA that AmericasLauncher built, no mods folder yet, not its deps folder'; tree = "$al\vodka.exe", "$al\deps\vodka.exe"; want = "$al\mods" },
+    @{ what = 'the same with an AmericasLauncher in a folder of its own'; tree = 'Games\AmericasLauncher\sources\vodka\target\release\vodka.exe', 'Games\AmericasLauncher\sources\vodka\target\release\deps\vodka.exe'
+       want = 'Games\AmericasLauncher\sources\vodka\target\release\mods' }
+)) {
+    $r = New-Runner $c.tree
+    Invoke-Install $r '-DryRun'
+    $got = Get-Targets $r
+    Assert-Run "runners: $($c.what)" 0 $(if ($c.say) { $c.say } else { 'would be ' }) (($got -join '|') -eq ($c.want -join '|') -and
+        -not ($out -match $make) -and -not (Get-ChildItem $r -Recurse -Filter 'ViceHook.dll'))
+}
+
+# Each one that loads no mods: its message, nothing placed, no folder made. A real run, not a dry one.
+$found = 'Found larp at .*, with no mods folder\. Make a `mods` folder beside it and run this again\. If your build loads no mods \(GIMZZY, the original CNF-Larp\)'
+foreach ($c in @(
+    @{ what = 'the original CNF-Larp'; tree = , "$la\CNF-Larp\bin\larp.exe"; say = "$found.*xinput1_4\.dll" },
+    @{ what = 'the original CNF-Larp, built in a folder of its own'; tree = , 'Games\CNF-Larp\target\release\larp.exe'; say = "$found.*xinput1_4\.dll" },
+    @{ what = 'GIMZZY'; tree = , "$la\gimzzylarp\bin\larp.exe"; say = $found },
+    @{ what = 'GIMZZY with larp''s data folder'; tree = "$la\gimzzylarp\bin\larp.exe", "$la\larp\"; say = $found },
+    @{ what = 'Vesper'; tree = 'Games\Vesper\VesperLauncher.exe', 'Games\Vesper\vesper\vesper.exe'; say = '^Found Vesper at .*\\vesper\.exe\. It has no mod loader' },
+    @{ what = 'Kelvaroq'; tree = "$la\Kelvaroq\mods\", 'Games\Kelvaroq\native\kelvaroq-engine.exe'; say = '^Found Kelvaroq\. .*ViceHookKelvaroq\.dll' },
+    @{ what = 'Keystone in a game folder'; tree = , 'Games\Game\mods\.keystone\boot\'; say = '^Found Keystone at .*\\Game\\mods\. It only loads mods with a `mod\.json`' },
+    @{ what = 'Kovak'; tree = , 'Games\Kovak\kovak.exe'; say = '^Found Kovak at .*Its mods folder is `%APPDATA%\\app\.kovak\\mods`' },
+    @{ what = 'Leonida'; tree = 'Games\Leonida\leonida.exe', 'Games\Leonida\mods\'; say = '^Found Leonida at .*mod\.json' }
+)) {
+    $r = New-Runner $c.tree
+    $before = @(Get-ChildItem $r -Recurse | ForEach-Object FullName) -join '|'
+    Invoke-Install $r
+    $once = @($out -match $c.say).Count -eq 1
+    Assert-Run "runners: $($c.what): a message, nothing installed" 1 $c.say ($once -and @($out -match '^Nothing installed: ').Count -and -not ($out -match 'No layer found|make that folder') -and
+        (@(Get-ChildItem $r -Recurse | ForEach-Object FullName) -join '|') -eq $before)
+}
+
+$r = New-Runner 'Games\Keyed\larp.exe', 'Games\Keyed\mods\.keystone\'
+Invoke-Install $r
+Assert-Run 'runners: a mods folder beside larp.exe that is Keystone''s is left alone' 1 '^Found Keystone at ' (-not (Test-Path "$r\Games\Keyed\mods\ViceHook.dll"))
+
+# ViceHook already in a folder that is Keystone's now: updated, listed and removed like any other
+foreach ($exe in 'Games\Keyed\larp.exe', 'Games\Keyed\other.exe') {
+    $r = New-Runner $exe, 'Games\Keyed\mods\.keystone\'
+    Put $lean "$r\Games\Keyed\mods\ViceHook.dll"
+    Invoke-Install $r '-Replace'
+    Assert-Run "runners: an older ViceHook in Keystone's mods folder beside $(Split-Path $exe -Leaf) is updated" 0 '^  ViceHook\.dll +' (
+        (Get-Hash "$r\Games\Keyed\mods\ViceHook.dll") -eq $mine -and -not ($out -match 'Found Keystone'))
+}
+$r = New-Runner 'Games\Keyed\larp.exe', 'Games\Keyed\mods\'
+Invoke-Install $r
+New-Item -ItemType Directory -Path "$r\Games\Keyed\mods\.keystone" | Out-Null
+Invoke-Install $r '-Doctor'
+Assert-Run 'runners: -Doctor lists ViceHook in a mods folder that became Keystone''s' $code '\\Games\\Keyed\\mods' (-not ($out -match 'Found Keystone'))
+Invoke-Install $r '-Uninstall'
+Assert-Run 'runners: -Uninstall takes ViceHook out of it' 0 '^  ViceHook\.dll +removed$' (-not (Test-Path "$r\Games\Keyed\mods\ViceHook.dll"))
+
+# LARP_MODS_DIR is not for larp-more-better, or for a larp that its own launcher starts
+foreach ($c in @(
+    @{ what = 'larp-more-better'; tree = "$la\larp-more-better\bin\larp.exe", "$la\larp-more-better\mods\"; want = "$la\larp-more-better\mods" },
+    @{ what = 'a larp with its launcher'; tree = 'Games\L\bin\larp.exe', 'Games\L\larp-launcher.exe', 'Games\L\mods\'; want = 'Games\L\mods' }
+)) {
+    $r = New-Runner $c.tree
+    Put $lean "$r\Lmd\mods\ViceHook.dll"
+    Invoke-Install $r '-DryRun' "$repo\installer\install.ps1" "$r\Lmd\mods"
+    Assert-Run "runners: $($c.what) with ViceHook in LARP_MODS_DIR: only its own mods folder" 0 'would be ' (((Get-Targets $r) -join '|') -eq $c.want)
+}
+
+$r = New-Runner "$la\CNF-Larp\bin\larp.exe", 'Games\LMB\bin\larp.exe', 'Games\LMB\mods\'
+Invoke-Install $r
+Assert-Run 'runners: one that loads no mods beside one that does: only that one gets the files' 0 $found ((Get-Hash "$r\Games\LMB\mods\ViceHook.dll") -eq $mine -and -not (Test-Path "$r\$la\CNF-Larp\mods"))
+
+# Bogdy's own ViceHook.dll: replaced, said, and kept in the backup
+$r = New-Runner "$la\VIctoryBogdy\victory-amd.exe"
+Put $fork "$r\$la\VIctoryBogdy\mods\ViceHook.dll"
+Put $dummy "$r\$la\VIctoryBogdy\mods\BogdyMenu.asi"
+$was = Get-Hash $fork
+Invoke-Install $r '-Replace'
+$kept = @(Get-ChildItem "$r\$la\VIctoryBogdy\ViceHook-backup" -Recurse -File -ErrorAction SilentlyContinue | Where-Object { (Get-Hash $_.FullName) -eq $was })
+Assert-Run 'runners: Bogdy''s own ViceHook.dll is replaced, said so, and backed up; its menu stays' 0 '^Bogdy''s VIctory comes with its own ViceHook\.dll' (
+    $kept.Count -eq 1 -and (Get-Hash "$r\$la\VIctoryBogdy\mods\ViceHook.dll") -eq $mine -and (Test-Path "$r\$la\VIctoryBogdy\mods\BogdyMenu.asi"))
+
+# VILauncher with a folder of its own choice
+$r = New-Runner 'VIL\target\a_b\bin\larp.exe', 'VIL\target\a_b\mods\'
+Set-Text "$r\AppData\VILauncher\settings.json" (@{ install_dir = "$r\VIL" } | ConvertTo-Json)
+Invoke-Install $r '-DryRun'
+Assert-Run 'runners: a build in the folder set in VILauncher' 0 '^larp: .*\\VIL\\target\\a_b\\mods$'
+
+# ReVIctory loads the game folder's mods first, so a ViceHook there is the one updated
+$r = New-Runner "$la\revictory\", 'Games\GTA6\victory.exe', 'Games\GTA6\game_scarlett_master.exe'
+Put $lean "$r\Games\GTA6\mods\ViceHook.dll"
+Invoke-Install $r '-DryRun'
+Assert-Run 'runners: ReVIctory with ViceHook in the game folder: that one is updated' 0 '^ReVIctory: .*\\Games\\GTA6\\mods$' ((Get-Targets $r) -join '|' -eq 'Games\GTA6\mods')
+$r = New-Runner "$la\revictory\", 'Games\Bogdy\victory.exe'
+Put $lean "$r\Games\Bogdy\mods\ViceHook.dll"
+Invoke-Install $r '-DryRun'
+Assert-Run 'runners: ReVIctory beside an unzipped VIctory of Bogdy''s: no game there, so not the game folder' 0 '^ReVIctory: ' (((Get-Targets $r) -join '|') -eq "$la\revictory\mods")
+
+# B62: AmericasLauncher's config
+$config = "$la\AmericasLauncher\config.json"
+$built = 'Runners\sources\vodka\target\release'
+$r = New-Runner "$built\vodka.exe"
+Set-Text "$r\$config" (@{ CustomRunnersDir = "$r\Runners"; VodkaInstallDir = '' } | ConvertTo-Json)
+Invoke-Install $r
+Assert-Run 'runners: VODKA built under CustomRunnersDir: installed in mods beside it' 0 '^VODKA \(built by AmericasLauncher\): ' ((Get-Hash "$r\$built\mods\ViceHook.dll") -eq $mine -and -not (Test-Path "$r\$built\ViceHook.dll"))
+
+$r = New-Runner "$al\vodka.exe", "$la\vodka\vodka.exe"
+Put $lean "$r\$la\vodka\mods\ViceHook.dll"
+Invoke-Install $r '-Replace'
+Assert-Run 'runners: AmericasLauncher''s VODKA with ViceHook in the installed VODKA too: both updated' 0 '^VODKA \(built by AmericasLauncher\): ' (
+    (Get-Hash "$r\$al\mods\ViceHook.dll") -eq $mine -and (Get-Hash "$r\$la\vodka\mods\ViceHook.dll") -eq $mine)
+
+$r = New-Runner "$al\vodka.exe"
+Put $lean "$r\$la\vodka\mods\ViceHook.dll"  # the mods folder is left, its vodka.exe is not there
+Invoke-Install $r '-Replace'
+Assert-Run 'runners: the same with only the mods folder left there' 0 '^VODKA \(built by AmericasLauncher\): ' (
+    (Get-Hash "$r\$al\mods\ViceHook.dll") -eq $mine -and (Get-Hash "$r\$la\vodka\mods\ViceHook.dll") -eq $mine)
+
+$r = New-Runner 'My VODKA\vodka.exe'
+Set-Text "$r\$config" (@{ VodkaInstallDir = "$r\My VODKA" } | ConvertTo-Json)
+Invoke-Install $r '-DryRun'
+Assert-Run 'runners: VODKA in VodkaInstallDir' 0 '^VODKA: .*\\My VODKA\\mods$'
+
+# TRAP: a folder in the tree with a runner for each of the three settings, named in a way that must not be followed
+foreach ($bad in '{ not json', '', '[]', 'null', '"text"', '{"CustomRunnersDir":5,"VodkaInstallDir":["C:\\x"]}', '{"CustomRunnersDir":{"a":1},"VodkaInstallDir":true}',
+    '{"CustomRunnersDir":"\\\\no-such-host\\share","VodkaInstallDir":"..\\.."}', '{"CustomRunnersDir":"C:\\no such folder","VodkaInstallDir":"C:\\a<b>|?*"}', '{"CustomRunnersDir":"C:\\","VodkaInstallDir":"C:"}',
+    '{"CustomRunnersDir":"\\\\?\\TRAP","VodkaInstallDir":"\\\\?\\TRAP"}', '{"CustomRunnersDir":["TRAP"],"VodkaInstallDir":["TRAP"]}') {
+    $r = New-Runner "$al\vodka.exe", 'Trap\vodka.exe', 'Trap\mods\', 'Trap\sources\vodka\target\release\vodka.exe', 'Trap\target\a_b\bin\larp.exe', 'Trap\target\a_b\mods\'
+    $what = if ($bad) { $bad } else { 'nothing' }
+    $bad = $bad.Replace('TRAP', "$r\Trap".Replace('\', '\\'))
+    Set-Text "$r\$config" $bad
+    Set-Text "$r\AppData\VILauncher\settings.json" $bad.Replace('CustomRunnersDir', 'install_dir')
+    Invoke-Install $r '-DryRun'
+    Assert-Run "runners: a config with $what is skipped" 0 '^VODKA \(built by AmericasLauncher\): ' (((Get-Targets $r) -join '|') -eq "$al\mods" -and -not ($out -match '\\Trap'))
+}
+}
+
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
 Remove-Item -LiteralPath $t -Recurse -Force
 Write-Host 'PASS'

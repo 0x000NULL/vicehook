@@ -28,11 +28,15 @@
 #            beside its bin folder
 #   VODKA    %LARP_MODS_DIR%, %LOCALAPPDATA%\VODKA\mods, the launcher's extra mods folder (in
 #            %APPDATA%\app.skuza.vodka\launcher-config.json), and the mods folder beside each vodka.exe it finds
+#            and beside the one AmericasLauncher builds or installs (its config.json says where)
+#   others   ReVIctory, Bogdy's VIctory, Nerr, Kovak, MiniXS, Vodka-RDNA and the builds VILauncher makes: see
+#            Add-Runner and "The runners in AppData" below, and docs\INSTALL.md
+# A runner that loads no mods, or that needs a step by hand first, is named with what to do. Nothing goes in it.
 # larp and VODKA run the first ViceHook.dll in those folders, so of one larp's or VODKA's folders only those that
 # already hold ViceHook (or a ViceMenu.ini) are updated; with none, a new install goes to the first larp loads, or to
 # the one beside vodka.exe.
-# larp.exe and vodka.exe are looked for on every fixed drive and in your user folder, up to -Depth folders deep (it
-# can take a minute); a copy with no mods folder beside it (or beside its bin folder) is skipped, and named.
+# The runners' programs are looked for on every fixed drive and in your user folder, up to -Depth folders deep (it can
+# take a minute); one with no mods folder beside it (or beside its bin folder) is named, and nothing goes beside it.
 #
 # The menu: Kerosene (github.com/ACDevkit/Kerosene) by default, or ViceMenu, or none. A new install asks once (Enter
 # picks Kerosene; -NoPrompt picks it without asking); -Menu Kerosene|ViceMenu|None picks for every folder. Without
@@ -940,6 +944,131 @@ function Write-LoaderNote([string]$dir) {
     }
 }
 
+# What the user is told about runners that load no mods, or need a step by hand: each line once, after the search
+$notes = New-Object 'System.Collections.Generic.List[string]'
+function Add-Note([string]$text) { if (-not $notes.Contains($text)) { $notes.Add($text) } }
+# <dir>\mods is Keystone's when it has a .keystone folder: it loads only mods with a mod.json, so never a target.
+# With ViceHook in it already, it is one, to update it or take it out.
+$keystones = @()
+function Test-Keystone([string]$mods) {
+    if (-not (Test-Dir (Join-Path $mods '.keystone'))) { return $false }
+    if (@('ViceHook.dll', 'ViceMenu.ini', 'ViceHook-installed.json' | Where-Object { [IO.File]::Exists("$mods\$_") })) {
+        $script:keystones += $mods
+        return $false
+    }
+    Add-Note "Found Keystone at $mods. It only loads mods with a ``mod.json``, so nothing was installed there."
+    $true
+}
+function Test-HasHook([string]$mods) { [IO.File]::Exists("$mods\ViceHook.dll") -or [IO.File]::Exists("$mods\ViceMenu.ini") }
+# A folder named in another program's JSON config, or nothing: a missing file, a broken one, or a value that isn't a
+# folder on a drive of this PC (never a network path or drive) is the same as no value.
+function Get-ConfigDir([string]$file, [string]$key) {
+    try {
+        if (-not [IO.File]::Exists($file)) { return }
+        $v = ([IO.File]::ReadAllText($file) | ConvertFrom-Json).$key
+        if ($v -isnot [string] -or $v -notmatch '^[A-Za-z]:[\\/]') { return }
+        if (([IO.DriveInfo]$v.Substring(0, 1)).DriveType -eq 'Network') { return }
+        $v = [IO.Path]::GetFullPath($v).TrimEnd('\')
+        if ($v.Length -gt 2 -and (Test-Dir $v)) { $v }
+    } catch { }
+}
+
+# The programs of the runners ViceHook knows -> the runner's name. The original CNF-Larp, GIMZZY's build and the larps
+# that load mods are all named larp.exe: only a mods folder tells them apart.
+$runners = @{
+    'larp.exe' = 'larp'; 'larp-nerr.exe' = 'larp (Nerr)'; 'vodka.exe' = 'VODKA'; 'kovak.exe' = 'Kovak'; 'MiniXS.exe' = 'MiniXS'
+    'victory-amd.exe' = "Bogdy's VIctory"; 'victory-nvidia.exe' = "Bogdy's VIctory"; 'victory-intel.exe' = "Bogdy's VIctory"
+    'vesper.exe' = 'Vesper'; 'kelvaroq-engine.exe' = 'Kelvaroq'; 'leonida.exe' = 'Leonida'
+}
+$kelvaroqNote = "Found Kelvaroq. It needs ViceHook's adapter: open its Mods page, choose Add a script hook, and pick ``ViceHookKelvaroq.dll`` from the loader zip."
+$skipped = @()
+$larps = @()     # the folders a larp.exe is in
+$vodkas = 0
+$gameMods = @()  # mods folders with ViceHook beside a victory.exe: ReVIctory loads the one in the game folder first
+$handled = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+# One runner's program: adds its mods folder, or the note that says why there is none. $kind is for the folders checked
+# by name: 'loads' is a runner known to load mods (its mods folder is made), 'none' one known not to.
+function Add-Runner([string]$dir, [string]$name, [string]$kind = '', [string]$layer = $runners[$name]) {
+    $exe = Join-Path $dir $name
+    if (-not $handled.Add($exe)) { return }
+    if ($layer -eq 'Vesper') { Add-Note "Found Vesper at $exe. It has no mod loader, so nothing was installed there."; return }
+    if ($layer -eq 'Kelvaroq') { Add-Note $kelvaroqNote; return }
+    if ($layer -eq 'Leonida') { Add-Note "Found Leonida at $exe. It only loads mods with a ``mod.json``, so nothing was installed there."; return }
+    if (-not (Test-Vise $dir)) { return }
+    $isLarp = $layer -like 'larp*'
+    # The mods folder beside the exe and, for a larp in bin\, the one beside bin\, which larp loads first. A larp in a
+    # folder of another name loads the one above it too: taken when larp's launcher is there or ViceHook already is.
+    # Only a mods folder that exists: copies of the exe (backups, build folders) have none.
+    $own = Join-Path $dir 'mods'
+    $beside = @($own)
+    if (($parent = Split-Path $dir)) {
+        $above = Join-Path $parent 'mods'
+        if ((Split-Path $dir -Leaf) -eq 'bin' -or ($isLarp -and ([IO.File]::Exists((Join-Path $parent 'larp-launcher.exe')) -or
+            (-not (Test-Dir $own) -and (Test-HasHook $above))))) { $beside = @($above, $own) }
+    }
+    $beside = @($beside | Where-Object { -not (Test-Keystone $_) })
+    $there = @($beside | Where-Object { Test-Dir $_ })
+    if ($kind -eq 'loads' -and -not $there -and $beside) { $there = @($beside[0]) }
+    if ($layer -eq 'VODKA') { Add-Order $layer ($there + $extra + $lmd); $script:vodkas++ }
+    elseif (-not $isLarp) { Add-Order $layer $there }
+    # The original CNF-Larp doesn't load larp's own mods folder either, so that one is not made for it
+    elseif ($kind -eq 'none' -and -not $there -and -not (Test-Dir "$larpHome")) { }
+    else {
+        # larp-more-better and larp's own launcher set LARP_MODS_DIR themselves
+        $shared = if (-not $dir.StartsWith("$LocalAppData\larp-more-better\", 'OrdinalIgnoreCase') -and
+            -not ($parent -and [IO.File]::Exists((Join-Path $parent 'larp-launcher.exe')))) { $lmd }
+        Add-Order $layer ($there + $larpHome + $shared)
+    }
+    if (-not $beside) { }  # only Keystone's, which has its own note
+    elseif (-not $there) {
+        if ($layer -eq 'VODKA') { $script:skipped += "$layer at $exe (no mods folder beside it)" }
+        elseif ($isLarp) { Add-Note "Found larp at $exe, with no mods folder. Make a ``mods`` folder beside it and run this again. If your build loads no mods (GIMZZY, the original CNF-Larp), also put ViceHook's ``xinput1_4.dll`` beside ``larp.exe``. That is not tested on the original CNF-Larp." }
+        elseif ($layer -eq 'Kovak') {
+            if (-not (Test-Dir "$AppData\app.kovak\mods")) { Add-Note "Found Kovak at $exe, with no mods folder. Its mods folder is ``%APPDATA%\app.kovak\mods``: if yours loads mods, make it and run this again." }
+        }
+        else { Add-Note "Found $layer at $exe, with no mods folder. If yours loads mods, make a ``mods`` folder beside it and run this again." }
+    }
+    elseif ($name -eq 'larp-nerr.exe') { Add-Note "Nerr loads mods only with LARP_LOAD_MODS=1. Its Mods page turns that on (Load local DLL and ASI mods)." }
+    elseif ($layer -eq "Bogdy's VIctory" -and $files -and ($b = Read-Bytes "$($there[0])\ViceHook.dll") -and -not $official[($h = Get-Sha256 $b)] -and $h -ne $new['ViceHook.dll']) {
+        Add-Note "Bogdy's VIctory comes with its own ViceHook.dll, in $($there[0]). When this install replaces it, the old one is kept in ViceHook-backup beside that mods folder."
+    }
+    Write-LoaderNote $dir
+    if ($isLarp) {
+        $script:larps += $dir
+        if ([IO.File]::Exists((Join-Path $dir 'ViceHook.dll')) -and -not [IO.File]::Exists((Join-Path $dir 'vise_core.dll'))) {
+            Write-Host "Warning: $dir\ViceHook.dll, beside larp.exe (where Riptide puts it), can load instead of the one in mods: move it out of that folder."
+        }
+    }
+}
+# Every runner's program in one folder
+function Add-RunnersIn([string]$dir, [string]$kind = '') {
+    # listed first: a folder this user can't read has none, and an error in Add-Runner still shows
+    $exes = @(try { [IO.Directory]::GetFiles($dir, '*.exe') | Split-Path -Leaf } catch { })
+    foreach ($name in $exes) {
+        if ($runners.ContainsKey($name)) { Add-Runner $dir $name $kind }
+        # without the game beside it, it is another VIctory, unzipped
+        elseif ($name -eq 'victory.exe' -and [IO.File]::Exists("$dir\game_scarlett_master.exe") -and (Test-HasHook "$dir\mods")) { $script:gameMods += "$dir\mods" }
+    }
+}
+# VODKA as AmericasLauncher has it: built in sources\ of its own folder or of CustomRunnersDir, and the release it
+# installs in VodkaInstallDir. VODKA always loads mods beside its exe. AmericasLauncher 3.5.4 and later also has it load
+# the mods folder of the installed one, first, and a second file of the same name is skipped: ViceHook there is updated too.
+function Add-AmericasLauncher([string]$root) {
+    $config = Join-Path $root 'config.json'
+    $installed = Get-ConfigDir $config 'VodkaInstallDir'
+    if ($installed -and [IO.File]::Exists("$installed\vodka.exe")) { Add-Runner $installed 'vodka.exe' 'loads' }
+    foreach ($r in $root, (Get-ConfigDir $config 'CustomRunnersDir')) {
+        $release = "$r\sources\vodka\target\release"
+        if (-not $r -or -not [IO.File]::Exists("$release\vodka.exe") -or -not $handled.Add("$release\vodka.exe") -or -not (Test-Vise $release)) { continue }
+        $script:vodkas++
+        Add-Target 'VODKA (built by AmericasLauncher)' "$release\mods"
+        foreach ($m in $(if ($installed) { "$installed\mods" }), "$LocalAppData\VODKA\mods", $extra, $lmd) {
+            if ($m -and (Test-HasHook $m)) { Add-Order 'VODKA' $m }
+        }
+        Write-LoaderNote $release
+    }
+}
+
 # VODKA's launcher gives the vodka.exe it starts an extra mods folder (as LARP_MODS_DIR), which VODKA loads first
 $extra = $null
 $config = if (Test-Dir $AppData) { Join-Path $AppData 'app.skuza.vodka\launcher-config.json' }
@@ -951,7 +1080,6 @@ if ($config -and [IO.File]::Exists($config)) {
 }
 $lmd = if (Test-Dir $LarpModsDir) { $LarpModsDir }  # larp and VODKA load it too
 $larpHome = $null  # larp's own mods folder, the last in every larp.exe's order
-$vodkas = 0
 if (Test-Dir $LocalAppData) {
     # VIctory keeps its data in VICTORY_HOME when that is set
     if (-not (Test-Dir $VictoryHome) -and (Test-Dir (Join-Path $LocalAppData 'victory')) -and (Test-Vise (Join-Path $LocalAppData 'victory'))) {
@@ -964,64 +1092,78 @@ if (Test-Dir $LocalAppData) {
     if (Test-Dir (Join-Path $LocalAppData 'larp')) { $larpHome = Join-Path $LocalAppData 'larp\mods' }
     # VODKA's setup installs it here, where the search below doesn't look (it skips AppData). VODKA loads the extra
     # folder first; a new install goes beside vodka.exe, where Kerosene's loader looks too.
-    if ([IO.File]::Exists((Join-Path $LocalAppData 'VODKA\vodka.exe')) -and (Test-Vise (Join-Path $LocalAppData 'VODKA'))) {
-        Add-Order 'VODKA' (Join-Path $LocalAppData 'VODKA\mods'), $extra, $lmd
-        Write-LoaderNote (Join-Path $LocalAppData 'VODKA')
-        $vodkas++
+    if ([IO.File]::Exists((Join-Path $LocalAppData 'VODKA\vodka.exe'))) { Add-Runner (Join-Path $LocalAppData 'VODKA') 'vodka.exe' 'loads' }
+    # The runners in AppData, by name: the search skips it. The first two are known to load mods, the next two only by
+    # AmericasLauncher's word, and the last two are known not to.
+    foreach ($n in 'larp-more-better', 'CNF-Larp-Community') { Add-RunnersIn "$LocalAppData\$n\bin" 'loads' }
+    foreach ($n in 'CNF-Larp-AMD\bin', 'minixs') { Add-RunnersIn "$LocalAppData\$n" }
+    foreach ($n in 'CNF-Larp', 'gimzzylarp') { Add-RunnersIn "$LocalAppData\$n\bin" 'none' }
+    # Bogdy's launcher keeps each version in a folder of its own, some with only a victory.exe
+    foreach ($dir in @("$LocalAppData\VIctoryBogdy") + @(try { [IO.Directory]::GetDirectories("$LocalAppData\VIctoryBogdy\launcher\versions") } catch { })) {
+        foreach ($name in 'victory-amd.exe', 'victory-nvidia.exe', 'victory-intel.exe', 'victory.exe') {
+            if ([IO.File]::Exists("$dir\$name")) { Add-Runner $dir $name '' "Bogdy's VIctory"; break }
+        }
+    }
+    Add-AmericasLauncher "$LocalAppData\AmericasLauncher"
+    # VILauncher builds a runner in target\<owner>_<repo> of its own folder or of the one set in it
+    $settings = if (Test-Dir $AppData) { Get-ConfigDir "$AppData\VILauncher\settings.json" 'install_dir' }
+    foreach ($root in "$LocalAppData\VILauncher", "$LocalAppData\Mandyhub", "$LocalAppData\VI Launcher", $settings) {
+        if (-not $root) { continue }
+        foreach ($build in @(try { [IO.Directory]::GetDirectories("$root\target") } catch { })) {
+            foreach ($sub in '', '\bin', '\Larp', '\Larp\bin', '\target\release') { Add-RunnersIn "$build$sub" }
+        }
     }
 }
+if (Test-Dir $AppData) {
+    foreach ($n in @('Vodka-RDNA', 'app.vglalala.vodka-rdna'), @('Kovak', 'app.kovak')) {
+        if ((Test-Dir "$AppData\$($n[1])\mods") -and -not (Test-Keystone "$AppData\$($n[1])\mods")) { Add-Order $n[0] "$AppData\$($n[1])\mods" }
+    }
+}
+foreach ($r in $LocalAppData, $AppData) { if ($r -and (Test-Dir "$r\Kelvaroq")) { Add-Note $kelvaroqNote } }
 if (Test-Dir $DarnerHome) { Add-Target 'darner' (Join-Path $DarnerHome 'mods') }
 if ((Test-Dir $VictoryHome) -and (Test-Vise $VictoryHome)) { Add-Target 'VIctory' (Join-Path $VictoryHome 'mods') }
 
-# larp.exe and vodka.exe: a breadth-first walk, skipping system folders and links.
+# The runners elsewhere: a breadth-first walk, skipping system folders and links.
 if (-not $SearchRoot) {
     $SearchRoot = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady } |
                     ForEach-Object { $_.RootDirectory.FullName }) + @($env:USERPROFILE)
 }
 $skip = @('Windows', '$Recycle.Bin', 'System Volume Information', 'ProgramData', 'AppData', 'node_modules', '.git')
-Write-Host "Looking for larp.exe and vodka.exe in $($SearchRoot -join ', ') (up to $Depth folders deep; this can take a minute)..."
-$skipped = @()
-$larps = @()  # the folders a larp.exe is in
+Write-Host "Looking for the runners' programs in $($SearchRoot -join ', ') (up to $Depth folders deep; this can take a minute)..."
 $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
 $queue = New-Object 'System.Collections.Generic.Queue[object]'
 foreach ($r in $SearchRoot) { if (Test-Dir $r) { $queue.Enqueue(@([IO.Path]::GetFullPath($r), 0)) } }
 while ($queue.Count) {
     $dir, $d = $queue.Dequeue()
     if (-not $seen.Add($dir)) { continue }
-    foreach ($name in 'larp.exe', 'vodka.exe') {
-        $exe = Join-Path $dir $name
-        if (-not [IO.File]::Exists($exe)) { continue }
-        $layer = if ($name -eq 'vodka.exe') { 'VODKA' } else { 'larp' }
-        if (-not (Test-Vise $dir)) { continue }
-        # The mods folder beside the exe and, for an exe in bin\ (larp's layout), the one beside bin\, which larp loads
-        # first. Only where that mods folder exists: copies of the exe (backups, build folders) have none.
-        $beside = @(Join-Path $dir 'mods')
-        if ((Split-Path $dir -Leaf) -eq 'bin') { $beside = @(Join-Path (Split-Path $dir) 'mods') + $beside }
-        $beside = @($beside | Where-Object { Test-Dir $_ })
-        if ($layer -eq 'VODKA') { Add-Order $layer ($beside + $extra + $lmd); $vodkas++ } else { Add-Order $layer ($beside + $larpHome + $lmd) }
-        if (-not $beside) { $skipped += "$layer at $exe (no mods folder beside it)" }
-        Write-LoaderNote $dir
-        if ($layer -eq 'larp') {
-            $larps += $dir
-            if ([IO.File]::Exists((Join-Path $dir 'ViceHook.dll')) -and -not [IO.File]::Exists((Join-Path $dir 'vise_core.dll'))) {
-                Write-Host "Warning: $dir\ViceHook.dll, beside larp.exe (where Riptide puts it), can load instead of the one in mods: move it out of that folder."
-            }
-        }
-    }
+    if ((Split-Path $dir -Leaf) -eq 'AmericasLauncher') { Add-AmericasLauncher $dir }  # beside a portable AmericasLauncher
+    Add-RunnersIn $dir
+    if ((Split-Path $dir -Leaf) -eq 'mods') { [void](Test-Keystone $dir) }
     if ($d -ge $Depth) { continue }
     try {
         foreach ($sub in [IO.Directory]::EnumerateDirectories($dir)) {
             $leaf = Split-Path $sub -Leaf
+            # cargo's own copies of a program it built: never the one that is started (-Uninstall still looks)
+            if ($leaf -eq 'deps' -and $dir -match '\\(release|debug)$' -and -not $Uninstall) { continue }
             if ($skip -contains $leaf -or ([IO.File]::GetAttributes($sub) -band [IO.FileAttributes]::ReparsePoint)) { continue }
             $queue.Enqueue(@($sub, ($d + 1)))
         }
     } catch { }  # a folder this user can't read
 }
+# ReVIctory: mods in the game folder first, then its own
+if ((Test-Dir $LocalAppData) -and (Test-Dir "$LocalAppData\revictory")) {
+    Add-Order 'ReVIctory' ($gameMods + "$LocalAppData\revictory\mods")
+    Add-Note 'ReVIctory loads mods only with VICTORY_MODS=1: set it under Launch Overrides in its launcher.'
+}
 if ($larpHome -and -not $larps) { Add-Order 'larp' $larpHome, $lmd }
 if ($extra -and -not $vodkas) { Add-Order 'VODKA' $extra, $lmd }
 if ($lmd -and -not ($larpHome -or $larps -or $extra -or $vodkas)) { Add-Target 'larp / VODKA (LARP_MODS_DIR)' $lmd }
+foreach ($m in $keystones) {  # no runner beside it named this one
+    if (@($targets.Keys) -notcontains [IO.Path]::GetFullPath($m).TrimEnd('\') -and (Test-Vise (Split-Path $m))) { Add-Target 'Keystone' $m }
+}
 foreach ($m in $ModsFolder) { Add-Target 'given' $m }
 foreach ($s in $skipped) { Write-Host "Skipped ${s}: make that folder, or name it with -ModsFolder" }
+if (-not $Uninstall) { foreach ($n in $notes) { Write-Host $n } }
 if ($files -and -not $larps -and (Test-Dir $LocalAppData) -and (Test-Dir (Join-Path $LocalAppData 'larp'))) {
     Write-Host "No larp.exe found. larp loads the mods folders beside its program first: if a mod put a ViceHook.dll there, run install.bat -ModsFolder <that folder>."
 }
@@ -1033,6 +1175,10 @@ if (-not $targets.Count -and @($viseAnswers.Values | Where-Object { -not $_ }).C
 }
 if (-not $targets.Count) {
     Write-Host ""
+    if ($notes.Count -and -not $Uninstall) {
+        Write-Host "Nothing installed: the runners found load no mods, or need the step above first."
+        exit 1
+    }
     Write-Host "No layer found. Run the game once under your layer, or name the mods folder: install.bat -ModsFolder <folder>"
     exit 1
 }
