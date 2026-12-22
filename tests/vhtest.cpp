@@ -10763,12 +10763,40 @@ bool viewIs(int want) {
     for (int i = 0; i < 360 && v != want; i++) pump(17), v = cameraViewMode();
     return v == want;
 }
-// How far the elbow moves when the turn on it now is given back: near 0 when there is none.
+// The elbow once it has held within 3 degrees for 80 frames (8 readings 10 apart), as vh-luatest reads it: in first person the
+// bones' places follow a turn some frames late, and the player's own animation moves the elbow now and then. -1: it never held.
+float heldElbow() {
+    float last = elbowAngle();
+    for (int looks = 0, still = 0; looks < 60; looks++) {
+        for (int f = 0; f < 10; f++) WAIT(0);
+        const float e = elbowAngle();
+        still = fabsf(e - last) < 3.f ? still + 1 : 0;
+        last = e;
+        if (still >= 8) return e;
+    }
+    return -1.f;
+}
+// How far the elbow moves when the turn on it now is given back: near 0 when there is none, -1 when the elbow never held.
 float bend() {
-    const float with = elbowAngle();
+    const float with = heldElbow();
     pedBoneRotationClear(me(), kForearm);
-    for (int f = 0; f < 3; f++) WAIT(0);
-    return fabsf(with - elbowAngle());
+    const float without = heldElbow();
+    return with < 0 || without < 0 ? -1.f : fabsf(with - without);
+}
+// The same for a turn of Z degrees the part sets itself: the smaller of two, so one move of the player's own doesn't count as it.
+float worth(float z, std::string* said) {
+    float least = 180.f;
+    for (int i = 0; i < 2; i++) {
+        pedBoneRotationClear(me(), kForearm);
+        const float back = heldElbow();
+        pedBoneRotationSet(me(), kForearm, 0.f, 0.f, z);
+        const float turned = heldElbow();
+        char b[64];
+        snprintf(b, sizeof(b), "%s%+.0f: %.0f>%.0f", said->empty() ? "" : ", ", z, back, turned);
+        *said += b;
+        least = std::min(least, back < 0 || turned < 0 ? 0.f : fabsf(turned - back));
+    }
+    return least;
 }
 Now read(int stage) {
     Now n;
@@ -10787,7 +10815,7 @@ Now read(int stage) {
     n.is[3] = viewIs(stage ? 2 : 0), n.said[3] = "the view reads " + std::to_string(cameraViewMode());
     const float moved = bend();
     snprintf(d, sizeof(d), "giving the turn back moved the elbow %.1f degrees, the turn is worth %.1f", moved, g_bend);
-    n.is[4] = (moved > g_bend / 2) == (stage != 0), n.said[4] = d;
+    n.is[4] = moved >= 0 && (moved > g_bend / 2) == (stage != 0), n.said[4] = d;
     const BOOL item = itemInfoHas(kItem), price = itemPriceHas(kItem);
     n.is[5] = (item != FALSE) == (stage != 0), n.said[5] = "the game finds the item " + std::to_string(item);
     n.is[6] = (price != FALSE) == (stage != 0), n.said[6] = "the game finds its price " + std::to_string(price);
@@ -10860,11 +10888,9 @@ void run() {
     // The turn is measured in first person, where the stages are read.
     float z = 80.f;
     std::string pairs;
-    g_bend = first ? turnPairs(z, &pairs) : 0;
-    if (first && g_bend < 40.f) {
-        pairs += " | ";
-        if (const float other = turnPairs(-z, &pairs); other > g_bend) g_bend = other, z = -z;
-    }
+    g_bend = first ? worth(z, &pairs) : 0;
+    if (first && g_bend < 40.f)
+        if (const float other = worth(-z, &pairs); other > g_bend) g_bend = other, z = -z;
     pedBoneRotationClear(me(), kForearm);
     cameraViewModeSet(-1);
     const bool third = viewIs(0);
