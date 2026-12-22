@@ -3,5 +3,8 @@
   thread is still in stays in memory until the game closes, and `ViceHook.log` says so. The new copy loads and runs. This
   also covers a VISE or ScriptHook VI plugin whose start failed, and a hook a module takes out. docs/PLUGINS.md has the
   cases ViceHook can't see, and when each reload keeps one more copy.
+- **ViceHook's own late hooks leave a plugin's hook on the same function alone.** Bone poses, `pedsDressed` and the pictures
+  took it off when their own hook was refused, and that could crash the game. The overlay counted its hook as on when it
+  wasn't. Now it says so in `ViceHook.log` and tries again.
 - A VISE plugin can use its host's log until its DLL is gone. Before, a call from its DllMain during a reload crashed the
   game.

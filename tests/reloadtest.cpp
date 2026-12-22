@@ -142,7 +142,7 @@ extern "C" __declspec(dllexport) __declspec(noinline) int pedCaller(int x) {  //
 }
 namespace {
 
-const wchar_t* const kHookCases[] = {L"parked", L"parked-vise", L"tick", L"ped", L"ped-first", L"tick-slots", L"locked", L"init-vise", L"init-shvi", L"free", L"own-thread", L"again", L"slots", L"detach-log"};
+const wchar_t* const kHookCases[] = {L"parked", L"parked-vise", L"tick", L"ped", L"ped-first", L"tick-slots", L"locked", L"init-vise", L"init-shvi", L"free", L"own-thread", L"again", L"slots", L"detach-log", L"refused", L"stale"};
 int parked() {  // what the parked thread's call returns once it may go on
     g_hold.letGo();
     DWORD n = 0;
@@ -160,6 +160,8 @@ size_t logged(const char* what) {  // how many log lines have it
     for (std::string line; std::getline(f, line);) n += line.find(what) != std::string::npos;
     return n;
 }
+int (*g_hookedFnOriginal)(int);
+int hookedFnTwice(int x) { return g_hookedFnOriginal(x) * 2; }  // a detour of ViceHook's own
 constexpr const char* kKept = "a game thread is still in one of its hooks";
 bool sawAll() {  // the last reload's line: it saw every thread there was
     std::ifstream f(caseDir(L"log.txt"));
@@ -294,6 +296,41 @@ int hookCase(const std::wstring& name, const std::wstring& stub) {
         expect(parked() == 117 && g_hookedFn(100) == 107, "the parked thread comes back, the hook is out");
         reloadPlugins();
         expect(g_plugins.empty() && logged("needs a game restart to reload") == 2, "the next reload says it again");
+    } else if (is(L"refused")) {
+        // ViceHook's own late hooks (the bone poses, pedsDressed, the pictures) on a function a plugin has hooked
+        int (*volatile ten)(int) = addTen;
+        const OwnHook own[] = {{reinterpret_cast<void*>(&addTen), reinterpret_cast<void*>(&addTenDetour), reinterpret_cast<void**>(&g_addTenOriginal)},
+                               {reinterpret_cast<void*>(&hookedFn), reinterpret_cast<void*>(&hookedFnTwice), reinterpret_cast<void**>(&g_hookedFnOriginal)}};
+        loadPlugins();
+        expect(stubPark(), "a thread is in the plugin's detour");
+        expect(hookAll(own, 2) == MH_ERROR_ALREADY_CREATED && ten(5) == 15, "ViceHook's two hooks are refused, and its first is out again");
+        expect(!gateLeadsTo(own[1].target, own[1].detour) && g_hookedFn(100) == 117, "the plugin's hook still runs");
+        DeleteFileW(asi.c_str());
+        reloadPlugins();
+        expect(hookAll(own, 2) == MH_OK && gateLeadsTo(own[1].target, own[1].detour) && g_hookedFn(100) == 214 && ten(5) == 30,
+               "with the plugin gone both go on");
+        expect(parked() == 117 && logged(kKept) == 1, "the parked thread comes back with the right number");
+    } else if (is(L"stale")) {
+        HMODULE m = LoadLibraryW(asi.c_str());
+        void* fn = reinterpret_cast<void*>(GetProcAddress(m, "stubFn"));
+        int (*volatile call)(int) = reinterpret_cast<int (*)(int)>(fn);
+        auto open = [&](int (**way)(int)) { return gateOpen(fn, reinterpret_cast<void*>(&addTenDetour), reinterpret_cast<void**>(way)); };
+        expect(open(&g_addTenOriginal) == MH_OK && call(100) == 218 && gateClose(fn) == MH_OK && call(100) == 109, "a hook on a function in a DLL, and out again");
+        int (*first)(int) = g_addTenOriginal;  // a thread that is still in the detour goes back through this
+        DWORD was;
+        VirtualProtect(fn, 1, PAGE_EXECUTE_READWRITE, &was);
+        *static_cast<uint8_t*>(fn) = 0xCC;  // as another mod's hook changes them
+        expect(open(&g_addTenOriginal) == MH_OK && first(100) == 109 && call(100) == 218, "its first bytes changed: the way back from the first hook stays");
+        gateClose(fn);
+        FreeLibrary(m);
+        void* page = reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(fn) & ~uintptr_t(0xFFFF));
+        const bool there = VirtualAlloc(page, 0x10000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE) == page;
+        expect(there, "other code where the DLL was");
+        if (there) {
+            memset(fn, 0xCC, 32);
+            memcpy(fn, "\x8D\x41\x03\xC3", 4);  // x + 3
+            expect(open(&g_addTenOriginal) == MH_OK && g_addTenOriginal(100) == 103 && call(100) == 206, "a hook there leads to the new code");
+        }
     } else {
         expect(false, "no such case");
     }

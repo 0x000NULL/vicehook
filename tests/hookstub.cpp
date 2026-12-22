@@ -53,6 +53,9 @@ DWORD WINAPI ownThread(void*) {
 }
 }  // namespace
 
+// A function in this DLL for the test program to hook
+extern "C" __declspec(dllexport) __declspec(noinline) int stubFn(int x) { volatile int n = 9; return x + n; }
+
 extern "C" __declspec(dllexport) void ViceHookOnLoad() {
     if (Env("HOOK_WAY") == "own")
         inExe<int(HMODULE, void*, void*, void**, const void*, int)>("hookInstall")(

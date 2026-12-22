@@ -535,8 +535,8 @@ lists it with `VH_PLUGIN_NEEDS`.
   stops loading at the 16th reload and needs a game restart. `ViceHook.log` says there is no room.
 - **What ViceHook can't see**, so a reload can still crash the game: a hook the plugin set with a library of its own, a
   thread the game has parked in a detour on a stack that no thread is running on, a detour called from a thread that has no
-  code of the game further up its stack, a caller that got there without a plain call instruction, and a detour more than 2
-  MB down a stack.
+  code of the game further up its stack, a caller that got there without a plain call instruction, a detour more than 2
+  MB down a stack, and a copy that stayed in memory whose hook then calls into another plugin that was freed.
 
 A plugin can ask for the same reload with `pluginsReload()`. A mod manager would do that after switching a plugin on
 or off. `getPluginCount()` and `getPluginInfo()` list the plugins of the last load. That includes the ones that

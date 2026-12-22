@@ -18,6 +18,7 @@
 #include "../sdk/inc/main.h"
 #include "core.h"
 #include "callpatch.h"
+#include "gate.h"
 
 #include <MinHook.h>
 #include <intrin.h>
@@ -102,17 +103,13 @@ bool ensureHooks() {
     auto* pass = pattern(P_POSE_PASS).at;
     void* local = pattern(P_POSE_LOCAL).at;
     g_local = reinterpret_cast<LocalFn>(local);
-    MH_STATUS s = MH_CreateHook(pass, reinterpret_cast<void*>(&hkPass), reinterpret_cast<void**>(&g_pass));
-    if (s == MH_OK) s = MH_EnableHook(pass);
-    if (s != MH_OK) {
-        MH_RemoveHook(pass);
+    if (const MH_STATUS s = gateOpen(pass, reinterpret_cast<void*>(&hkPass), reinterpret_cast<void**>(&g_pass)); s != MH_OK) {
         vhLog("bone poses: hooking the pose pass failed (%s)", MH_StatusToString(s));
         return false;
     }
     // MinHook moved the pass's first bytes; the call sits further in, untouched
     if (!pointCall(pass + kFetchCall, local, reinterpret_cast<void*>(&hkLocal))) {
-        MH_DisableHook(pass);
-        MH_RemoveHook(pass);
+        gateClose(pass);
         vhLog("bone poses: the pass's call of the pose fetch isn't where it was in build 1.0.2.1 (+0x%zX)", kFetchCall);
         return false;
     }

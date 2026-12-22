@@ -23,6 +23,7 @@
 
 #include "../sdk/inc/main.h"
 #include "core.h"
+#include "gate.h"
 #include <MinHook.h>
 
 #pragma comment(lib, "d3d11.lib")
@@ -906,12 +907,15 @@ std::mutex g_hookLock;
 ULONGLONG g_hookTried;
 int g_hookFails;
 
-// A hook made by an earlier try that failed later on is enabled again (its trampoline is kept)
+// Ours from an earlier try that failed later on still counts. Another mod's hook on the function doesn't: ours wouldn't
+// run, so the try fails, and one after that hook is gone works.
 bool hookAt(void* target, void* detour, void** orig) {
-    const MH_STATUS made = MH_CreateHook(target, detour, orig);
-    if (made != MH_OK && made != MH_ERROR_ALREADY_CREATED) return false;
-    const MH_STATUS on = MH_EnableHook(target);
-    return on == MH_OK || on == MH_ERROR_ENABLED;
+    const MH_STATUS s = gateOpen(target, detour, orig);
+    if (s == MH_OK || gateLeadsTo(target, detour)) return true;
+    static std::atomic<void*> said{nullptr};  // once, not every 5 s
+    if (s == MH_ERROR_ALREADY_CREATED && said.exchange(target) != target)
+        vhLog("frame: another hook is on the function at %p, so ViceHook's own can't go on it until that one is gone", target);
+    return false;
 }
 
 // The queue's ExecuteCommandLists (d3d12's code, the same for every queue), from a WARP device of our own
