@@ -129,6 +129,9 @@ Since next: it also removes the listed files you turned off (`.off` or `.disable
 and the menu you had before you switched. The list stays while a changed file is kept. Delete that file and run
 `install.bat -Uninstall` again to finish.
 
+If the list can't be read, nothing is removed and the list stays. Run `install.bat` to write a new one, then
+`install.bat -Uninstall`.
+
 By hand: delete the two files. Leave `ViceHook.dll` if another mod in the folder still uses it.
 
 ViceHook writes `ViceHook.log` in the same folder. Look there first if something doesn't work.

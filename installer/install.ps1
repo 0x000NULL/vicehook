@@ -69,7 +69,7 @@
 #                            .sha256 file, and install that (-UpdateUrl <zip> for another zip, with <zip>.sha256)
 #   -Uninstall               remove what this installer put in each folder (ViceHook-installed.json; before 0.12.0,
 #                            the official builds there), turned-off files too. A file changed since is kept and stays
-#                            listed; ViceMenu.ini and scripts\ are kept
+#                            listed; ViceMenu.ini and scripts\ are kept. A list that can't be read removes nothing
 #   -Doctor                  check each folder and say what is wrong: a missing or unknown ViceHook.dll, a ViceMenu.asi
 #                            from another release, a second ViceHook, the loader in a mods folder, files turned off,
 #                            and a plugin whose manifest (<name>.manifest.ini) asks for an export, a newer ViceHook or
@@ -958,7 +958,7 @@ function Add-Target([string]$layer, [string]$mods) {
 function Add-Order([string]$layer, [string[]]$order) {
     $order = @($order | Where-Object { $_ })
     if (-not $order) { return }
-    $has = @($order | Where-Object { [IO.File]::Exists("$_\ViceHook.dll") -or [IO.File]::Exists("$_\ViceMenu.ini") })
+    $has = @($order | Where-Object { Test-HasHook $_ })
     foreach ($m in @(if ($has) { $has } else { $order[0] })) {
         $label = if ($m -eq $extra) { "VODKA (launcher's extra mods folder)" } elseif ($m -eq $lmd) { 'larp / VODKA (LARP_MODS_DIR)' } else { $layer }
         Add-Target $label $m
@@ -1003,7 +1003,11 @@ function Test-Keystone([string]$mods) {
     Add-Note "Found Keystone at $mods. It only loads mods with a ``mod.json``, so nothing was installed there."
     $true
 }
-function Test-HasHook([string]$mods) { [IO.File]::Exists("$mods\ViceHook.dll") -or [IO.File]::Exists("$mods\ViceMenu.ini") }
+# -Uninstall takes a folder with only the list too: ViceHook.dll can be gone or turned off while other files are left
+function Test-HasHook([string]$mods) {
+    [IO.File]::Exists("$mods\ViceHook.dll") -or [IO.File]::Exists("$mods\ViceMenu.ini") -or
+        ($Uninstall -and [IO.File]::Exists("$mods\ViceHook-installed.json"))
+}
 # A folder named in another program's JSON config, or nothing: a missing file, a broken one, or a value that isn't a
 # folder on a drive of this PC (never a network path or drive) is the same as no value.
 function Get-ConfigDir([string]$file, [string]$key) {
@@ -1493,12 +1497,15 @@ function Remove-Package([string]$dir, [string]$id) {
 function Get-OnOrOff([string]$to) { @($to, "$to.off", "$to.disabled") | Where-Object { [IO.File]::Exists($_) } }
 
 # The ViceHook-installed.json of the mods folder DIR. For a folder installed before 0.12.0 (no list), one of the official
-# builds there. Throws when the file can't be read.
+# builds there. Throws when the file can't be read, or names no file: an install never writes one like that, so it is
+# what a write that stopped halfway left.
 function Read-Installed([string]$dir) {
     $recFile = Join-Path $dir 'ViceHook-installed.json'
     if ([IO.File]::Exists($recFile)) {
         $rec = [IO.File]::ReadAllText($recFile) | ConvertFrom-Json
-        return [pscustomobject]@{ version = $rec.version; menu = $rec.menu; kerosene = $rec.kerosene; files = @($rec.files | Where-Object { $_.file }) }
+        $list = @($rec.files | Where-Object { $_.file -and $_.sha256 })
+        if (-not $list) { throw 'no files listed' }
+        return [pscustomobject]@{ version = $rec.version; menu = $rec.menu; kerosene = $rec.kerosene; files = $list }
     }
     $list = @(foreach ($n in 'ViceHook.dll', 'ViceMenu.asi') {
         foreach ($at in Get-OnOrOff (Join-Path $dir $n)) {
@@ -1508,14 +1515,32 @@ function Read-Installed([string]$dir) {
     })
     [pscustomobject]@{ version = $null; menu = $null; kerosene = $null; files = $list }
 }
+# Written to a file beside it, then swapped in: a write that stops halfway leaves the old list whole. Throws when the list
+# can't be replaced (read-only, in use).
 function Write-Installed([string]$dir, $version, $menu, $kerosene, $list) {
     $rec = [ordered]@{ version = $version; menu = $menu; files = @($list) }
     if ($kerosene) { $rec.kerosene = $kerosene }
-    [IO.File]::WriteAllText((Join-Path $dir 'ViceHook-installed.json'), ($rec | ConvertTo-Json -Depth 3))
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($rec | ConvertTo-Json -Depth 3))
+    $to = Join-Path $dir 'ViceHook-installed.json'
+    $temp = "$to.new"
+    $had = [IO.File]::Exists($to)
+    try {
+        $out = [IO.File]::Create($temp)
+        try { $out.Write($bytes, 0, $bytes.Length); $out.Flush($true) } finally { $out.Dispose() }
+        if ($had) {
+            try { [IO.File]::Replace($temp, $to, [NullString]::Value) }
+            catch { if ([IO.File]::Exists($to)) { throw }; [IO.File]::Move($temp, $to) }  # the old one went, the new one didn't come
+        } else { [IO.File]::Move($temp, $to) }
+    } catch {
+        # The new one stays when it is the only one left
+        if (-not $had -or [IO.File]::Exists($to)) { try { [IO.File]::Delete($temp) } catch { } }
+        throw
+    }
 }
 
 # What this installer put in the mods folder DIR, taken out again: the files Read-Installed lists, on or turned off, whose
-# SHA-256 still matches. The list stays with the files that were kept, so a later -Uninstall can finish. Settings stay.
+# SHA-256 still matches. A name can be there twice, with the SHA-256 of our copy that is on and of our older one that is
+# off. The list stays with the files that were kept, so a later -Uninstall can finish. Settings stay.
 function Uninstall-Here([string]$dir) {
     $would = if ($DryRun) { 'would be ' } else { '' }
     $recFile = Join-Path $dir 'ViceHook-installed.json'
@@ -1524,22 +1549,28 @@ function Uninstall-Here([string]$dir) {
     if (-not $rec.files -and -not [IO.File]::Exists($recFile)) { Write-Host '  Nothing of ViceHook here (no ViceHook-installed.json, and no official build)'; return $true }
     $ok = $true
     $left = @()
-    foreach ($f in $rec.files) {
-        $there = @(Get-OnOrOff (Join-Path $dir $f.file))
-        if (-not $there) { Write-Host ($row -f $f.file, 'already gone'); continue }
+    foreach ($f in @($rec.files | Group-Object -Property file)) {
+        $there = @(Get-OnOrOff (Join-Path $dir $f.Name))
+        if (-not $there) { Write-Host ($row -f $f.Name, 'already gone'); continue }
         $keep = $false
         foreach ($to in $there) {
-            $name = $f.file + $to.Substring((Join-Path $dir $f.file).Length)
+            $name = $f.Name + $to.Substring((Join-Path $dir $f.Name).Length)
             try {
-                if ((Get-Sha256 ([IO.File]::ReadAllBytes($to))) -ne $f.sha256) { Write-Host ($row -f $name, 'kept: it changed since this installer put it there'); $keep = $true; continue }
+                if (@($f.Group | ForEach-Object { $_.sha256 }) -notcontains (Get-Sha256 ([IO.File]::ReadAllBytes($to)))) { Write-Host ($row -f $name, 'kept: it changed since this installer put it there'); $keep = $true; continue }
                 if (-not $DryRun) { Remove-Item -LiteralPath $to -Force }
                 Write-Host ($row -f $name, "${would}removed")
             } catch { Write-Host ($row -f $name, 'NOT removed (in use? close the game and run this again)'); $ok = $false; $keep = $true }
         }
-        if ($keep) { $left += $f }
+        if ($keep) { $left += $f.Group }
     }
     if (-not $DryRun -and [IO.File]::Exists($recFile)) {
-        if ($left) { Write-Installed $dir $rec.version $rec.menu $rec.kerosene $left } else { Remove-Item -LiteralPath $recFile -Force }
+        try {
+            if ($left) { Write-Installed $dir $rec.version $rec.menu $rec.kerosene $left }
+            else { foreach ($old in $recFile, "$recFile.new") { if ([IO.File]::Exists($old)) { Remove-Item -LiteralPath $old -Force } } }
+        } catch {
+            Write-Host "  ViceHook-installed.json NOT $(if ($left) { 'updated' } else { 'removed' }) (read-only or in use? close the game and run this again)"
+            $ok = $false
+        }
     }
     if (-not $DryRun -and (Test-Dir "$dir\Kerosene")) {  # its folders, once empty (Kerosene's own settings stay)
         @(Get-ChildItem -LiteralPath "$dir\Kerosene" -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending) + @(Get-Item -LiteralPath "$dir\Kerosene") |
@@ -1610,9 +1641,9 @@ function Doctor-Here([string]$dir) {
     }
     if ([IO.File]::Exists($recFile)) {
         try {
-            foreach ($f in @(([IO.File]::ReadAllText($recFile) | ConvertFrom-Json).files)) {
-                $b = Read-Bytes (Join-Path $dir $f.file)
-                if ($null -ne $b -and (Get-Sha256 $b) -ne $f.sha256) { Say $f.file 'changed since install.bat put it there' }
+            foreach ($f in @((Read-Installed $dir).files | Group-Object -Property file)) {
+                $b = Read-Bytes (Join-Path $dir $f.Name)
+                if ($null -ne $b -and @($f.Group | ForEach-Object { $_.sha256 }) -notcontains (Get-Sha256 $b)) { Say $f.Name 'changed since install.bat put it there' }
             }
         } catch { Say 'ViceHook-installed.json' "can't be read" $true }
     }
@@ -1831,7 +1862,8 @@ foreach ($dir in @($targets.Keys)) {
         }
     }
     # What is here now, for -Uninstall: each file of bin\ (and Kerosene's) that is this release's, and what the list had
-    # before for one that isn't (turned off, in use, the other menu's), while that file is here
+    # before for one that isn't (turned off, in use, the other menu's), while that file is here. A name can be listed twice:
+    # this release's copy that is on, and our older one that is off beside it.
     if ($here -and -not $DryRun -and (Test-Dir $dir)) {
         $was = try { Read-Installed $dir } catch { $null }
         $want = @($here | ForEach-Object { [ordered]@{ file = $_.Name; sha256 = $new[$_.Name] } })
@@ -1839,9 +1871,20 @@ foreach ($dir in @($targets.Keys)) {
         else { $want += @($k.Files.Keys | ForEach-Object { [ordered]@{ file = $_; sha256 = Get-Sha256 $k.Files[$_] } }) }  # it failed part way
         $list = @($want | Where-Object { $null -ne ($b = Read-Bytes (Join-Path $dir $_.file)) -and (Get-Sha256 $b) -eq $_.sha256 })
         $names = @($list | ForEach-Object { $_.file })
-        $list += @($was.files | Where-Object { $_ -and $names -notcontains $_.file -and (Get-OnOrOff (Join-Path $dir $_.file)) })
+        $list += @(foreach ($f in @($was.files | Where-Object { $_ })) {
+            $there = @(Get-OnOrOff (Join-Path $dir $f.file))
+            if ($names -notcontains $f.file) { if ($there) { $f } }
+            elseif ($f.sha256 -ne @($list | Where-Object { $_.file -eq $f.file })[0].sha256 -and
+                @($there | Where-Object { $null -ne ($b = Read-Bytes $_) -and (Get-Sha256 $b) -eq $f.sha256 })) { $f }
+        })
         $kv = if ($k -and $names -contains 'Kerosene.asi') { $k.Version } else { $was.kerosene }
-        if ($list) { Write-Installed $dir $(if ($names -contains 'ViceHook.dll') { $mine } else { $was.version }) $menuHere $kv $list }
+        if ($list) {
+            try { Write-Installed $dir $(if ($names -contains 'ViceHook.dll') { $mine } else { $was.version }) $menuHere $kv $list }
+            catch {
+                Write-Host '  ViceHook-installed.json NOT written, so -Uninstall won''t know these files (read-only or in use? fix that and run this again)'
+                $failed++
+            }
+        }
     }
     # The layers load every .dll in a mods folder, a second ViceHook too
     if ($files -and (Test-Dir $dir)) {
