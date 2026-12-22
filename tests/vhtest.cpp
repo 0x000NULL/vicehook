@@ -431,7 +431,7 @@ void selftestMarker() {
     // than behind, so a pin 8 m north could fall off its edge) before and after VH_MARKER_COLOUR_ORANGE (shots
     // marker-colour-*: the frames the game presents, the minimap's corner compared by tools/shotcheck.py)
     {
-        const float yaw = CAM::GET_GAMEPLAY_CAM_ROT(2).z * 3.14159265f / 180.f;
+        const float yaw = CAM::GET_GAMEPLAY_CAM_ROT(2).z;  // radians
         const int pin = mapMarkerAdd(at(-sinf(yaw) * 5.f, cosf(yaw) * 5.f), VH_MARKER_WAYPOINT);
         // The game's idle camera hides the HUD, minimap and all, once the player has stood still a while: a pad press
         // through the run script (selftest: pipeask) ends it
@@ -10534,16 +10534,36 @@ void selftestPadHold() {
     pipeAsk("b77-connect", "pad CONNECT");
     pump(2000);
 
-    // the right stick: how far the camera turns from where it was, so a camera that only shakes adds nothing up
-    float turned = 0, last = 0;
-    bool was = false;
+    // the right stick: how far the camera turns from where it was. GET_GAMEPLAY_CAM_ROT gives radians. The second measure
+    // is the way from the camera to the player, which has no unit to get wrong.
+    constexpr float kDeg = 57.29578f, kTurn = 6.2831853f;
+    float turned = 0, pitched = 0, orbit = 0, look = 0, lastOrbit = 0;
+    Vector3 first{}, last{};
+    int ticks = 0, idleCam = 0, gameCam = 0;
     ph::Press stick{"b77-stick", "pad RX=1 3000", VH_PADMASK_RIGHT_STICK, 3000, 20.f, 2.f, "degrees"};
-    stick.before = [&] { return turned = 0, was = false, std::string(); };
+    stick.before = [&] { return turned = pitched = orbit = look = 0, ticks = idleCam = gameCam = 0, std::string(); };
     stick.measure = [&](int) {
-        const float now = CAM::GET_GAMEPLAY_CAM_ROT(2).z;
-        if (was) turned += fmodf(now - last + 540.f, 360.f) - 180.f;
-        last = now, was = true;
-        return fabsf(turned);
+        const Vector3 now = CAM::GET_GAMEPLAY_CAM_ROT(2), c = CAM::GET_GAMEPLAY_CAM_COORD();
+        const Vector3 me1 = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+        const float way = atan2f(me1.y - c.y, me1.x - c.x);
+        if (ticks++) {
+            turned += remainderf(now.z - last.z, kTurn), pitched += remainderf(now.x - last.x, kTurn);
+            orbit += remainderf(way - lastOrbit, kTurn);
+        } else first = now;
+        last = now, lastOrbit = way;
+        idleCam += CAM::IS_CINEMATIC_IDLE_CAM_RENDERING() != 0, gameCam += CAM::IS_GAMEPLAY_CAM_RENDERING() != 0;
+        for (int pad = 0; pad < 3; pad++) {
+            const float v = PAD::GET_CONTROL_NORMAL(pad, joaat("INPUT_LOOK_LR"));
+            if (fabsf(v) > fabsf(look)) look = v;
+        }
+        return fabsf(turned) * kDeg;
+    };
+    stick.after = [&] {
+        char s[400];
+        snprintf(s, sizeof(s), "raw z %.4f to %.4f, raw x %.4f to %.4f; turned %.1f degrees, pitch %.1f, camera round the player %.1f; "
+                 "INPUT_LOOK_LR at most %.2f; %d ticks, gameplay camera in %d, idle camera in %d", first.z, last.z, first.x, last.x,
+                 turned * kDeg, pitched * kDeg, orbit * kDeg, look, ticks, gameCam, idleCam);
+        stInfo("b77-stick: camera", s);
     };
     ph::triple("B77: the right stick held from the game: the camera stands still, and getPadState sees the stick", stick);
 
