@@ -1102,3 +1102,32 @@ vh.page("Mission"):action("Start", function()
   }
 end)
 ```
+
+## 65. See your mod's positions, areas and entities in the world
+
+`require("debugdraw")` draws in the world. This one marks a car, and the 5 m round the spot it was put at. F15 turns it on and off.
+Since next.
+
+```lua
+local dd = require("debugdraw")
+local GREEN = 0x5CE07AFF
+local spot, car
+
+vh.page("Debug view"):action("Put a car 10 m ahead", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  spot = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 10, z = 0})
+  if car then vh.delete_entity(car) end
+  local model = vh.find_model("banshee")
+  car = model and vh.spawn_vehicle(model, spot, 0)
+  dd.show(true)
+end)
+
+vh.hotkey("F15", function() dd.show() end)
+
+vh.on_frame(function()
+  if not (dd.shown() and spot) then return end
+  dd.sphere(spot, 5, GREEN)
+  dd.text(spot, "the spot", GREEN)
+  dd.entity(car, nil, {box = true})
+end)
+```
