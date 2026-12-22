@@ -482,6 +482,41 @@ vise.log(string.format("timecycle %.1f %s %.1f %s %s %s %s", before, tostring(se
     auto goes = [](FakeGame& eg, lu::Host& eh) { eg.logs.clear(), eh.event("t.go", "{}"), eg.now += 16, eh.frame(); };
     auto last = [](FakeGame& eg) { return eg.logs.empty() ? std::string("no log") : eg.logs.back(); };
 
+    auto said = [&](FakeGame& eg) { return last(eg).substr(last(eg).find(": ") + 2); };  // without "Luau <name>: "
+
+    // A value that is refused doesn't stay behind and stop every save after it.
+    put(L"refused\\keep.luau", R"(
+local s = vise.storage
+s.set("runs", 1)
+s.set("name", "a")
+local big = s.set("runs", string.rep("x", 70000))
+vise.log("after " .. tostring(big) .. " " .. tostring(s.get("runs")) .. " " .. tostring(s.set("name", "b")) .. " " ..
+  tostring(s.remove("runs")) .. " " .. tostring(s.set("runs", 2)))
+)");
+    {
+        FakeGame rg;
+        lu::Host rh(rg);
+        rh.loadAll(g_root + L"\\refused");
+        check("storage: a value that is too big leaves the old one, and the next save works", rg.logged("after false 1 true true true"),
+              rg.logs.empty() ? "no log" : rg.logs.front());
+        // The file can't be written: each call says so and nothing changes.
+        put(L"refused\\held.luau", R"(
+local s = vise.storage
+s.set("runs", 1)
+vise.events.on("t.go", function()
+  vise.log("held " .. tostring(s.set("runs", 2)) .. " " .. tostring(s.remove("runs")) .. " " .. tostring(s.clear()) .. " " ..
+    tostring(s.get("runs")))
+end)
+)");
+        rh.loadAll(g_root + L"\\refused");
+        const HANDLE held = CreateFileW((g_root + L"\\refused\\.data\\held.json").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                        OPEN_EXISTING, 0, nullptr);
+        goes(rg, rh);
+        CloseHandle(held);
+        check("storage: a save that fails gives false and keeps what was there",
+              held != INVALID_HANDLE_VALUE && said(rg) == "held false false false 1", last(rg));
+    }
+
     // A table is written out each time it is met: 22 tables that hold the next one twice are 4 million of them, 25 MB as JSON.
     put(L"big\\bank.luau", R"(
 local tree = {1}

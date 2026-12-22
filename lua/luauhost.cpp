@@ -847,7 +847,9 @@ void pushStore(lua_State* L) {
     }
     lua_getref(L, s.store);
 }
-bool saveStore(lua_State* L) {  // the store on top
+// Writes the store on top. False: it is over 64 KiB, or the file can't be written. The caller puts the old value back
+// then, so a value that was refused can't stop every save after it.
+bool saveStore(lua_State* L) {
     Script& s = scriptOf(L);
     std::string json, why;
     if (!encode(L, -1, json, 0, &why)) return false;
@@ -873,30 +875,39 @@ int storageSet(lua_State* L) {
     lua_settop(L, 2);
     std::string json, why;
     if (!encode(L, 2, json, 0, &why)) return LERR(L, "vise.storage.set: %s", why.c_str());
-    pushStore(L);
+    pushStore(L);          // 3
+    lua_getfield(L, 3, k);  // 4: the value before
     if (lua_isnil(L, 2)) lua_pushnil(L);
-    else decode(L, json);  // a copy
-    lua_setfield(L, -2, k);
-    return lua_pushboolean(L, saveStore(L)), 1;
+    else if (!decode(L, json)) return LERR(L, "vise.storage.set: that value can't be saved");  // a copy
+    lua_setfield(L, 3, k);
+    lua_pushvalue(L, 3);
+    const bool ok = saveStore(L);
+    if (!ok) lua_pushvalue(L, 4), lua_setfield(L, 3, k);
+    return lua_pushboolean(L, ok), 1;
 }
 int storageRemove(lua_State* L) {
     const char* k = storeKey(L);
-    pushStore(L);
-    lua_getfield(L, -1, k);
-    const bool had = !lua_isnil(L, -1);
-    lua_pop(L, 1);
-    lua_pushnil(L), lua_setfield(L, -2, k);
-    saveStore(L);
-    return lua_pushboolean(L, had), 1;
+    lua_settop(L, 1);
+    pushStore(L);          // 2
+    lua_getfield(L, 2, k);  // 3: the value before
+    const bool had = !lua_isnil(L, 3);
+    lua_pushnil(L), lua_setfield(L, 2, k);
+    lua_pushvalue(L, 2);
+    const bool ok = saveStore(L);
+    if (!ok) lua_pushvalue(L, 3), lua_setfield(L, 2, k);
+    return lua_pushboolean(L, had && ok), 1;
 }
 int storageClear(lua_State* L) {
     Script& s = scriptOf(L);
     pushStore(L);
-    lua_pop(L, 1);
-    lua_unref(L, s.store);
     lua_newtable(L);
-    s.store = lua_ref(L, -1);
-    return lua_pushboolean(L, saveStore(L)), 1;
+    const bool ok = saveStore(L);
+    if (ok) {
+        const int ref = lua_ref(L, -1);
+        lua_unref(L, s.store);
+        s.store = ref;
+    }
+    return lua_pushboolean(L, ok), 1;
 }
 int storageKeys(lua_State* L) {
     pushStore(L);
