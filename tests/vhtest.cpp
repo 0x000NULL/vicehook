@@ -1962,7 +1962,7 @@ void selftestAnimScene() {
     for (int i = 0; i < 300 && !((st = animSceneState(id, nullptr)) & 4); i++) WAIT(0);
     const BOOL entered = animSceneEnter(id, p, 0x34D90761 /* ped */);
     snprintf(d, sizeof(d), "start %d, state bits %d, enter %d", started, st, entered);
-    check("animscene: animSceneStart plays it and animSceneEnter walks the player in", started && (st & 4) && entered, d);
+    check("animscene: animSceneStart plays it, its state says started and playing, and animSceneEnter walks the player in", started && (st & 6) == 6 && entered, d);
     uint32_t now = 0, seen[8] = {};
     int nSeen = 0;
     for (int i = 0; i < 1500 && now != 0xCEF7197E; i++) {  // about 50 s
@@ -2903,23 +2903,34 @@ void selftestHandling() {
                   v1[1] > 5.f && v1[0] < v1[1] * 0.85f && fabsf(wm2 - wm0) < 0.001f,
               d);
     }
-    // the brake bias at 0.1, braked with the pad from 14 m/s as the brake force check is (w29b-f39ac69: 7.6 and 7.7 m against
-    // B's 5.7 and 5.3, 1.33 and 1.45 times; w29b-a785f41: 5.8 against 2.9)
+    // the brake bias at 0.1, braked with the pad from 14 m/s as the brake force check is. Judged by the time to stop: b41r3-327abab
+    // had 1.16 s against B's 0.67 (7.7 m against 4.8). Two stock cars stopped 4.9 and 6.2 m on (w29b-f39ac69) and B once after 2.9 m
+    // (w29b-a785f41), so the two runs only compare when A stops at all, B stops in 0.5 to 0.9 s and both start within 0.5 m/s of each other. The
+    // pair is made again once when they don't, and then it is SETUP: nothing was learned about the brakes.
     {
-        freshPair();
         float bb0 = -1, bbB0 = -1, bb1 = -1, bbB1 = -1, bb2 = -1, bbF[2] = {}, bbT[2] = {-1, -1}, bbD[2] = {};
-        vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_BIAS, &bb0), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_BIAS, &bbB0);
-        const BOOL bbSet = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_BIAS, 0.1f), bbPast = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_BIAS, 1.5f);
-        vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_BIAS, &bb1), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_BIAS, &bbB1);
-        for (int i = 0; i < 2; i++) brake(i, &bbF[i], &bbT[i], &bbD[i]);
+        BOOL bbSet = FALSE, bbPast = FALSE;
+        bool steady = false;
+        for (int round = 0; round < 2 && !steady; round++) {
+            freshPair();
+            vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_BIAS, &bb0), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_BIAS, &bbB0);
+            bbSet = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_BIAS, 0.1f), bbPast = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_BIAS, 1.5f);
+            vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_BIAS, &bb1), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_BIAS, &bbB1);
+            for (int i = 0; i < 2; i++) brake(i, &bbF[i], &bbT[i], &bbD[i]);
+            steady = bbT[0] > 0.f && bbT[1] >= 0.5f && bbT[1] <= 0.9f && fabsf(bbF[0] - bbF[1]) <= 0.5f;
+            if (steady || round) break;
+            snprintf(d, sizeof(d), "A from %.1f m/s in %.2f s, B from %.1f in %.2f s", bbF[0], bbT[0], bbF[1], bbT[1]);
+            stInfo("handling: the brake bias runs can't be compared, the pair made again once", d);
+        }
         vehicleHandlingReset(fc[0]);
         vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_BIAS, &bb2);
         snprintf(d, sizeof(d), "brake bias A %.3f B %.3f; A to 0.1: %d (1.5: %d), now A %.3f B %.3f; braking with the pad from about 14 m/s: A from %.1f stopped in %.2f s, %.1f m, B from %.1f in %.2f s, %.1f m (player in the seat A %d B %d); A after vehicleHandlingReset %.3f",
                  bb0, bbB0, bbSet, bbPast, bb1, bbB1, bbF[0], bbT[0], bbD[0], bbF[1], bbT[1], bbD[1], sat[0], sat[1], bb2);
-        check("W29: the brake bias moved to the rear on one banshee makes it stop later while the other stops as before, and reset gives it back",
-              bbSet && !bbPast && fabsf(bb0 - 0.58f) < 0.01f && fabsf(bbB0 - bb0) < 0.001f && fabsf(bb1 - 0.1f) < 0.0001f && fabsf(bbB1 - bbB0) < 0.001f &&
-                  bbT[1] > 0.f && bbD[1] > 1.f && bbD[0] > bbD[1] * 1.2f && fabsf(bb2 - bb0) < 0.001f,
-              d);
+        const bool values = bbSet && !bbPast && fabsf(bb0 - 0.58f) < 0.01f && fabsf(bbB0 - bb0) < 0.001f && fabsf(bb1 - 0.1f) < 0.0001f &&
+                            fabsf(bbB1 - bbB0) < 0.001f && fabsf(bb2 - bb0) < 0.001f;
+        if (values && !steady) logLine((std::string("selftest SETUP: W29: the brake bias moved to the rear on one banshee makes it stop later while the other stops as before, and reset gives it back (the two runs can't be compared: ") + d + ")").c_str());
+        else check("W29: the brake bias moved to the rear on one banshee makes it stop later while the other stops as before, and reset gives it back",
+                   values && bbT[0] > bbT[1] * 1.25f, d);
     }
     // a held car deleted: the hold lets go (DOES_ENTITY_EXIST, the handle's component checked each frame), so a car made
     // in its place, likely in the same pool slot, keeps its own mass and nothing is written through the old one

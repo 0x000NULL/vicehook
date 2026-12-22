@@ -184,7 +184,7 @@ def release_tags(root):
             if re.match(r"^v\d+\.\d+\.\d+$", t) and t not in NOT_RELEASED]
 
 
-EXEMPT = ("CHANGELOG.md", "docs/release-notes/", "docs/compat/", "src/updates.cpp", "tests/oldsdk/", "tools/doccheck.py")
+EXEMPT = ("CHANGELOG.md", "docs/release-notes/", "docs/compat/", "src/updates.cpp", "tests/oldsdk/", "tools/doccheck.py", "tools/changes.py")
 TEXT = (".md", ".h", ".cpp", ".lua", ".txt", ".ps1", ".py", ".json", ".cs", ".rs", ".ts", ".c", ".zig")
 NEWER = re.compile(r"[Nn]ewer than (\d+\.\d+\.\d+)")
 NEXT = re.compile(r"(?<![`\"'])\b([Ss])ince next\b(?![`\"'])")  # `Since next` in backticks or quotes is the docs describing it
@@ -387,6 +387,8 @@ def selftest_window():
 
 def selftest():
     assert not set(NOT_RELEASED) & set(release_tags(ROOT)), "a tag in NOT_RELEASED counted as a release"
+    # its docstring and selftest have the phrase as plain text: since-next must not rewrite them
+    assert "tools/changes.py" not in note_files(ROOT), "tools/changes.py counted as a file with version notes"
     selftest_window()
     with tempfile.TemporaryDirectory() as d:
         root = pathlib.Path(d)

@@ -496,6 +496,32 @@ $bad = New-Zip "$t\carries-vicehook.zip" @{ 'vicemod.json' = $manifest; 'asi/Vic
 Invoke-Install $r (@('-Mod', $bad) + $pkg)
 Assert-Run 'a package carrying ViceHook.dll: refused' 1 'a package never carries ViceHook\.dll' (-not (Test-Path "$r\$mods\ViceHook.dll"))
 
+# File names that don't belong in a package. tests/vhcli.ps1 has the same names for vh deploy
+$odd = @(
+    'asi/ViceHook.dll', 'asi/vicehook.DLL', 'asi/ViceMenu.asi', 'asi/version.dll', 'asi/readme.txt', 'asi/sub/x.asi',
+    'asi/x.asi.', 'asi/x.asi ', "asi/x`n.asi", 'asi/x.asi:y', 'asi/VICEHO~1.DLL', 'scripts/demo/con.txt', 'scripts/demo/x.lua.',
+    'scripts/demo/x ', "scripts/demo/x`ty.lua", 'scripts/demo/x?.lua', 'scripts/demo//x.lua', 'scripts/demo/../x.lua', '../x.txt',
+    '../mods2/x.txt', '/x.txt', 'C:/x.txt', 'scripts\demo\x.lua', 'asi\x.asi', "scripts/demo/x`ty/", 'other/x.txt')
+$r = New-Tree
+[IO.File]::WriteAllText("$r\$mods\Other.asi", 'here before')
+$all = { @(Get-ChildItem -LiteralPath $r -Recurse -Force | ForEach-Object { "$($_.FullName) $(if (-not $_.PSIsContainer) { $_.Length; $_.LastWriteTimeUtc.Ticks })" }) -join "`n" }
+$was = & $all
+$taken = @(foreach ($n in $odd) {
+    $bad = New-Zip "$t\odd-name.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin'; 'scripts/demo/main.lua' = 'x'; ($n -replace '[\x00-\x1f]', '^') = 'x' }
+    $raw = [Text.Encoding]::GetEncoding(28591)  # Windows PowerShell can't make a zip with every name: written in after
+    [IO.File]::WriteAllText($bad, $raw.GetString([IO.File]::ReadAllBytes($bad)).Replace(($n -replace '[\x00-\x1f]', '^'), $n), $raw)
+    Invoke-Install $r (@('-Mod', $bad) + $pkg)
+    Remove-Item -LiteralPath $bad
+    if ($code -ne 1 -or (& $all) -ne $was) { $n -replace '[\x00-\x1f]', '?' }
+})
+Write-Host "$(if ($taken) { 'FAIL' } else { 'pass' }) packages with file names that don't belong: refused, nothing written ($($odd.Count)) $taken"
+if ($taken) { $fails++ }
+$good = New-Zip "$t\plain-names.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin'; 'asi/Demo Helper.v2.dll' = 'its dll'
+                                       'scripts/demo/main.lua' = 'x'; 'scripts/demo/lib/' = ''; 'scripts/demo/lib/console.lua' = 'x' }
+Invoke-Install $r (@('-Mod', $good) + $pkg)
+Assert-Run 'a package with an .asi, a .dll and a Lua part: installed' 0 '.' `
+    ((Test-Path "$r\$mods\Demo.asi") -and (Test-Path "$r\$mods\Demo Helper.v2.dll") -and (Test-Path "$r\$mods\scripts\demo\lib\console.lua"))
+
 # The same mod with loose data (data/<mount>/<path>, no vicerpf-mod.json): copied to loose\<id>, where vicerpf_mods.dll
 # reads it in place of the game's files. No vicerpf, no game folder, nothing rebuilt.
 $looseZip = New-Zip "$t\demo-loose.zip" @{
@@ -559,6 +585,63 @@ $r = New-Tree
 Invoke-Install $r (@('-Mod', $packed, '-MinFreeGB', '0') + $pkg)
 Assert-Run 'a package made by tools\vicemod.ps1 installs' 0 '^  scripts\\demo +added$' `
     ((Test-Path "$r\$mods\Demo.asi") -and (Test-Path "$r\$mods\scripts\demo\lib\util.lua"))
+
+# A mod's saved values (vh.store's store.json): an update keeps the player's, a first install takes the zip's
+[IO.File]::WriteAllText("$src\lua\store.json", '{"from":"zip"}')
+[IO.File]::WriteAllText("$src\lua\store.json.bad", '{broken')
+[IO.File]::WriteAllText("$src\lua\lib\store.json", '{"from":"zip"}')
+$null = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repo\tools\vicemod.ps1" -Manifest "$src\vicemod.json" -Scripts "$src\lua" -Out $packed
+$z = [IO.Compression.ZipFile]::OpenRead($packed)
+$inside = @($z.Entries | ForEach-Object { $_.FullName } | Sort-Object) -join ' '
+$z.Dispose()
+$script:code = 0; $script:text = $inside
+Assert-Run 'tools\vicemod.ps1 leaves the store.json at the top of the Lua folder out' 0 '.' `
+    ($inside -eq 'scripts/demo/lib/store.json scripts/demo/lib/util.lua scripts/demo/main.lua vicemod.json')
+foreach ($kind in 'package', 'Lua mod zip') {
+    $in = @{ 'scripts/demo/main.lua' = 'new'; 'scripts/demo/Store.json' = '{"from":"zip"}'; 'scripts/demo/lib/store.json' = 'new' }
+    if ($kind -eq 'package') { $in['vicemod.json'] = $manifest }
+    $stored = New-Zip "$t\stored-$($kind.Length).zip" $in
+    $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+    Invoke-Install $r @('-Mod', $stored, '-NoPrompt', '-GameProcess', 'no-such-game')
+    Assert-Run "a $kind with a store.json, first install: it is installed" 0 '^  scripts\\demo +added' `
+        ([IO.File]::ReadAllText("$r\$mods\scripts\demo\store.json") -eq '{"from":"zip"}')
+    [IO.File]::WriteAllText("$r\$mods\scripts\demo\store.json", '{"from":"player"}')
+    foreach ($f in 'main.lua', 'lib\store.json') { [IO.File]::WriteAllText("$r\$mods\scripts\demo\$f", 'old') }
+    Invoke-Install $r @('-Mod', $stored, '-NoPrompt', '-GameProcess', 'no-such-game')
+    Assert-Run "a $kind with a store.json, update: the player's is kept, the other files are the new ones" 0 '^  scripts\\demo +updated' `
+        ([IO.File]::ReadAllText("$r\$mods\scripts\demo\store.json") -eq '{"from":"player"}' -and
+         [IO.File]::ReadAllText("$r\$mods\scripts\demo\main.lua") -eq 'new' -and
+         [IO.File]::ReadAllText("$r\$mods\scripts\demo\lib\store.json") -eq 'new')
+}
+
+# A zip Windows can list but not unpack (LZMA): refused, and the installed mod stays as it was
+$lzma = @{
+    'Lua mod zip' = 'UEsDBD8AAgAOAAAAIVxuCNoeFwAAAAQAAAAVAAAAc2NyaXB0cy9kZW1vL21haW4ubHVhCQQFAF0AAIAAABbgfGUH/////4AAAABQSwECPwA/AAIADgAAACFc' +
+        'bgjaHhcAAAAEAAAAFQAAAAAAAAAAAAAAgAEAAAAAc2NyaXB0cy9kZW1vL21haW4ubHVhUEsFBgAAAAABAAEAQwAAAEoAAAAAAA=='
+    'package' = 'UEsDBBQAAAAAAAAAIVzyB+z8LQAAAC0AAAAMAAAAdmljZW1vZC5qc29ueyJpZCI6ImRlbW8iLCJuYW1lIjoiRGVtbyIsInZlcnNpb24iOiIyLjAuMCJ9UEsD' +
+        'BD8AAgAOAAAAIVxuCNoeFwAAAAQAAAAVAAAAc2NyaXB0cy9kZW1vL21haW4ubHVhCQQFAF0AAIAAABbgfGUH/////4AAAABQSwMEPwACAA4AAAAhXA2+1RoU' +
+        'AAAAAQAAABwAAABkYXRhL2NvbW1vbi9kYXRhL3ZlcnNpb24udHh0CQQFAF0AAIAAABlB+////+AAAABQSwECFAAUAAAAAAAAACFc8gfs/C0AAAAtAAAADAAA' +
+        'AAAAAAAAAAAAgAEAAAAAdmljZW1vZC5qc29uUEsBAj8APwACAA4AAAAhXG4I2h4XAAAABAAAABUAAAAAAAAAAAAAAIABVwAAAHNjcmlwdHMvZGVtby9tYWlu' +
+        'Lmx1YVBLAQI/AD8AAgAOAAAAIVwNvtUaFAAAAAEAAAAcAAAAAAAAAAAAAACAAaEAAABkYXRhL2NvbW1vbi9kYXRhL3ZlcnNpb24udHh0UEsFBgAAAAADAAMA' +
+        'xwAAAO8AAAAAAA=='
+}
+foreach ($kind in $lzma.Keys) {
+    $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+    $in = @{ 'scripts/demo/main.lua' = '-- 1' }
+    if ($kind -eq 'package') { $in['vicemod.json'] = $manifest; $in['data/common/data/version.txt'] = '1' }
+    $one = New-Zip "$t\one-$($kind.Length).zip" $in
+    Invoke-Install $r @('-Mod', $one, '-NoPrompt', '-GameProcess', 'no-such-game')
+    $files = { @(Get-ChildItem -LiteralPath $r -Recurse -Force -File | ForEach-Object { "$($_.FullName) $((Get-FileHash -LiteralPath $_.FullName).Hash)" }) -join "`n" }
+    $was = & $files
+    [IO.File]::WriteAllBytes("$t\lzma.zip", [Convert]::FromBase64String($lzma[$kind]))
+    Invoke-Install $r @('-Mod', "$t\lzma.zip", '-NoPrompt', '-GameProcess', 'no-such-game')
+    Assert-Run "a $kind that can't be unpacked: refused, the installed mod as it was" 1 "lzma\.zip can't be unpacked: .+ Nothing was changed\.$" `
+        ((& $files) -eq $was -and [IO.File]::ReadAllText("$r\$mods\scripts\demo\main.lua") -eq '-- 1')
+    $in['scripts/demo/main.lua'] = '-- 2'
+    $two = New-Zip "$t\two-$($kind.Length).zip" $in
+    Invoke-Install $r @('-Mod', $two, '-NoPrompt', '-GameProcess', 'no-such-game')
+    Assert-Run "a $kind that can be: updates it" 0 '^  scripts\\demo +updated' ([IO.File]::ReadAllText("$r\$mods\scripts\demo\main.lua") -eq '-- 2')
+}
 
 # VIctory with VICTORY_HOME set keeps its data there, not in %LOCALAPPDATA%\victory
 $r = New-Tree

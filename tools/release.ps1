@@ -22,19 +22,25 @@
 #                                            the same, for a pass whose record says the vodka setup was not run (it
 #                                            can't run on a Remote Desktop session). Every setup that ran must still be
 #                                            clean, and the reason goes into the installer commit's message
+#   pwsh tools/release.ps1 0.6.0 -Finish -Pass <file> -KnownIssues "<check>|<check>"
+#                                            a pass with failed checks that go out as known issues: every failed check
+#                                            by its exact name with | between them, each one also under the heading
+#                                            "Known issues" in the draft's text on GitHub. Still refused: a crash, a run that didn't reach its end, a missing setup, a changed
+#                                            real save folder (homeguard), an unsigned file, and a failed part that isn't
+#                                            in $olderParts below ("part <name>" there: only those can be known issues)
 #
 #   pwsh tools/release.ps1 0.28.2 -Publish -Commit <full SHA>, then -Finish -Commit <the same> -Pass <file>
 #                                            a fix release of an older line, while main has gone on: the tag goes on that
 #                                            commit instead of HEAD. It must be a commit of main with build.yml passed on
-#                                            it, and its own version, notes and tag are checked. The templates stay as
-#                                            they are, since main's have a newer SDK
+#                                            it, and its own version, notes and tag are checked. The template repos stay as they are
+#                                            when a higher version is already out
 #
 # A dry run of the release workflow itself, from main, with no tag: gh workflow run release.yml -f version=0.6.0. It
 # makes the draft dryrun-v0.6.0, titled DRY RUN, to delete after a look.
 #
 # Needs: Visual Studio 2022 (C++), CMake, Python, git, and gh signed in (a plain run reads the published releases). The
 # site mirror is not done here: the steps for projects.ethanaldrich.net are printed at the end.
-param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish, [string]$Pass, [string]$PassWaived, [switch]$Prebuilt, [string]$Commit)
+param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish, [string]$Pass, [string]$PassWaived, [switch]$Prebuilt, [string]$Commit, [string]$KnownIssues)
 $ErrorActionPreference = 'Stop'
 # -Pass as given, from the folder this was started in: the line after moves to the repository
 if ($Pass) { $Pass = [IO.Path]::GetFullPath($Pass, (Get-Location).Path) }
@@ -59,6 +65,72 @@ function Get-PartsFault([string[]]$record, [string]$version) {
     if ($left[0] -ne '  parts left out: none' -and [version]$version -ge [version]'0.29.0') {
         return "left parts out ($($left[0].Substring(18))): only a version before 0.29 may"
     }
+}
+
+# The parts whose failure can go out as a known issue. Every other part is a headline feature and blocks the release, a new
+# one too, until somebody adds it here.
+$olderParts = 'shop', 'shopkeep', 'shopreload', 'worn', 'body', 'massreload', 'pipe', 'helpers'
+
+# Whether no published release (TAGS, without drafts) has a higher version than VERSION.
+function Test-NewestRelease([string]$version, [string[]]$tags) {
+    -not ($tags | Where-Object { $_ -match '^v(\d+\.\d+\.\d+)$' -and [version]$Matches[1] -gt [version]$version })
+}
+
+# Why a pass record with failed checks can't go out with KNOWN as its known issues, or nothing. NOTES is the draft's text:
+# only names under its heading "Known issues" count, so "Fixed the health bar" elsewhere does not name the check "health".
+function Get-KnownFault([string[]]$record, [string[]]$known, [string]$notes, [string[]]$notRun) {
+    if ($record -notcontains 'crash files: 0' -or ($record -match '^  crash file: ')) { return 'has a crash file' }
+    $names = @()
+    foreach ($setup in 'nomenu', 'kerosene', 'menu', 'parts', 'vodka') {
+        if ($setup -in $notRun) { continue }
+        $at = @(0..($record.Count - 1) | Where-Object { $record[$_] -match "^setup ${setup}: " })
+        if ($at.Count -ne 1) { return "has no '$setup' setup" }
+        if ($record[$at[0]] -notmatch '^setup \S+: (?:NOT CLEAN|clean); runs 2, finished with 0 FAIL \d, failed (\d+), flaky (\d+), crash files 0$') { return "has a '$setup' setup without 2 whole runs" }
+        $bad = [int]$Matches[1] + [int]$Matches[2]
+        $block = @()
+        for ($i = $at[0] + 1; $i -lt $record.Count -and $record[$i].StartsWith('  '); $i++) { $block += $record[$i] }
+        if ($block -notcontains '  reached the end: 2 of 2') { return "has a run of '$setup' that did not reach its end" }
+        $here = @($block | Where-Object { $_ -match '^  failed check \([12] of 2 runs\): .' } | ForEach-Object { $_ -replace '^  failed check \([^)]*\): ' })
+        if ($here.Count -ne $bad) { return "counts $bad failed checks in '$setup' and names $($here.Count)" }
+        if ([bool]$bad -ne $record[$at[0]].StartsWith("setup ${setup}: NOT CLEAN;")) { return "has a '$setup' setup whose result does not match its $bad failed checks" }
+        foreach ($n in $here) {
+            if ($setup -eq 'parts' -and ($n -cnotlike 'part *' -or $n.Substring(5) -cnotin $olderParts)) { return "has a failure that is never a known issue: $n" }
+        }
+        $names += $here
+    }
+    if (-not $names) { return 'has no failed check: run -Finish without -KnownIssues' }
+    foreach ($n in $names) {
+        if ($n -like '*homeguard*') { return "has a changed real save folder ($n), which is never a known issue" }
+        if ($n -ceq 'part live') { return "has a failure that is never a known issue: $n" }
+        if ($n -like 'crash:*') { return "has a crash ($n), which is never a known issue" }
+        if ($n -cnotin $known) { return "has a failed check that is not in -KnownIssues: $n" }
+    }
+    $under = $false
+    $listed = @(foreach ($line in $notes -split '\r?\n') {
+            if ($line -match '^#{1,6}\s') { $under = $line -match '^#{1,6}\s+known issues\s*:?\s*$' } elseif ($under) { $line }
+        })
+    if (-not $listed) { return "is for a draft whose text has no 'Known issues' section" }
+    foreach ($k in $known) {
+        if ($k -cnotin $names) { return "has no failed check named '$k'" }
+        # whole words: "part shopkeep" in the text does not name "part shop"
+        if (-not ($listed -cmatch "(?<!\w)$([regex]::Escape($k))(?!\w)")) { return "is for a draft whose Known issues section does not name '$k'" }
+    }
+}
+# The DLLs and .asi files in the draft's zips without a valid signature of ours. vicerpf_mods.dll comes from its own
+# release, pinned by SHA-256 in installer/install.ps1.
+function Get-Unsigned([string]$folder) {
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) "vicehook-signed-$PID"
+    try {
+        foreach ($z in Get-ChildItem $folder -Filter *.zip) {
+            [IO.Compression.ZipFile]::ExtractToDirectory($z.FullName, "$tmp\$($z.BaseName)")
+        }
+        $files = @(Get-ChildItem $tmp -Recurse -File | Where-Object { $_.Extension -in '.dll', '.asi' -and $_.Name -ne 'vicerpf_mods.dll' })
+        if (-not $files) { return 'no DLL found' }
+        foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature $f.FullName
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'CN=(Ethan Aldrich|Microsoft Corporation|\.NET)\b') { "$($f.Name) ($($sig.Status))" }
+        }
+    } finally { if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force } }
 }
 
 if ($Publish -and $Finish) { throw "-Publish, test the files in the game, then -Finish: one at a time" }
@@ -377,6 +449,9 @@ if ($Finish) {
             throw '-PassWaived needs a short reason on one line (80 characters at most) for the installer commit'
         }
     }
+    # One string, not a list: pwsh -File can't pass a list. No check's name has a | in it.
+    $known = @($KnownIssues -split '\|' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ($PSBoundParameters.ContainsKey('KnownIssues') -and -not $known) { throw '-KnownIssues needs the name of a failed check' }
     $notRun = @($record | Where-Object { $_ -match '^setup (\S+): not run; ' } | ForEach-Object { ($_ -split ':')[0].Substring(6) })
     $result = 'result: CLEAN'
     if ($notRun) {
@@ -385,15 +460,23 @@ if ($Finish) {
         if ($bad) { throw "the pass file $Pass has setups not run that can't be waived: $($bad -join ', ')" }
         $result = "result: CLEAN, NOT RUN: $($notRun -join ', ')"
     }
+    if ($known) { $result = 'result: NOT CLEAN' }
     foreach ($line in "release pass: ViceHook $Version", "ViceHook.dll sha256: $dll", 'crash files: 0', $result) {
         if ($record -notcontains $line) { throw "the pass file $Pass lacks '$line': -Finish publishes only files whose release pass was clean" }
     }
     foreach ($setup in 'nomenu', 'kerosene', 'menu', 'parts', 'vodka') {
         if ($setup -in $notRun) { continue }
-        if (-not ($record -match "^setup ${setup}: clean; runs 2,")) { throw "the pass file $Pass has no clean '$setup' setup with 2 runs" }
+        if (-not $known -and -not ($record -match "^setup ${setup}: clean; runs 2,")) { throw "the pass file $Pass has no clean '$setup' setup with 2 runs" }
     }
     $fault = Get-PartsFault $record $Version
     if ($fault) { throw "the pass file $Pass $fault" }
+    if ($known) {
+        $text = @(Run gh release view "v$Version" --json body -q .body) -join "`n"
+        $fault = Get-KnownFault $record $known $text $notRun
+        if ($fault) { throw "the pass file $Pass $fault" }
+    }
+    $unsigned = @(Get-Unsigned $draft)
+    if ($unsigned) { throw "not signed in the draft's zips: $($unsigned -join ', ')" }
     $waived = if ($notRun) { " (release pass: $($notRun -join ', ') not run: $($PassWaived.Trim()))" } else { '' }
     # Only what was tested goes out: a re-run of the workflow puts new bytes in the draft.
     $id = Run gh release view "v$Version" --json databaseId -q .databaseId
@@ -418,7 +501,8 @@ if ($Finish) {
             throw "the draft's $($f.Name) is not the one in ${draft}: run -Publish again and test that"
         }
     }
-    $prev = Run gh release list --exclude-drafts --limit 100 --json tagName -q '.[].tagName' | Where-Object { $_ -ne "v$Version" } | Select-Object -First 1
+    $out = @(Run gh release list --exclude-drafts --limit 100 --json tagName -q '.[].tagName')
+    $prev = $out | Where-Object { $_ -ne "v$Version" } | Select-Object -First 1
     Run gh release edit "v$Version" --draft=false
 
     # The release before points to the latest, in the words every older page starts with.
@@ -456,7 +540,7 @@ if ($Finish) {
         git -C $tmp rev-parse -q --verify refs/remotes/origin/main *> $null
         if (-not $LASTEXITCODE) { Run git -C $tmp checkout -q -B main origin/main }  # whatever the default branch is
         Get-ChildItem $tmp -Force | Where-Object Name -ne '.git' | Remove-Item -Recurse -Force
-        Run git archive -o "$tmp.tar" "HEAD:$dir"  # tracked files only: no build/ or dist/
+        Run git archive -o "$tmp.tar" "refs/tags/v${Version}:$dir"  # the release's own files, tracked ones only: no build/ or dist/
         # Windows' own tar: from a Git Bash prompt, PATH finds GNU tar first, which takes C: for a host name.
         Run "$env:SystemRoot\System32\tar.exe" -xf "$tmp.tar" -C $tmp
         Remove-Item "$tmp.tar"
@@ -468,12 +552,13 @@ if ($Finish) {
         }
         Remove-Item $tmp -Recurse -Force
     }
-    if ($Commit) {
-        Write-Host "The template repos stay as they are: main's templates have a newer SDK than $Version"
-    } else {
+    # A fix of an older line would put its older templates over the newer ones
+    if (Test-NewestRelease $Version $out) {
         Publish-Template template vicehook-plugin-template 'Start a C++ plugin (.asi) for ViceHook, the GTA VI script hook: builds as it is, with a one-item menu.'
         Publish-Template template-lua vicehook-lua-template 'Start a Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI), with offline tests against a stand-in game.'
         Publish-Template template-rust vicehook-rust-template 'Start a Rust plugin (.asi) for ViceHook, the GTA VI script hook: builds as it is, F7 puts a car in front of you.'
+    } else {
+        Write-Host "The template repos stay as they are: a higher version than $Version is already out."
     }
 }
 

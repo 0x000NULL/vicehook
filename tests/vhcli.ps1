@@ -25,14 +25,54 @@ try {
         Check 'lua: vh new makes the mod with its id and name' ($r.ok -and (Select-String -Path "$m\mod\manifest.ini" -Pattern '^id = ci-lua-mod$' -Quiet) -and (Select-String -Path "$m\mod\manifest.ini" -Pattern '^name = CI Lua Mod$' -Quiet)) $r.out
         $r = Vh test $m -Lua $Lua
         Check 'lua: vh test runs the template''s tests and they pass' ($r.ok -and $r.out -match 'tests passed \(lua\)') $r.out
+        foreach ($f in 'store.json', 'store.json.bad') { Set-Content "$m\mod\$f" '{"from":"my own play"}' }
         $r = Vh package $m
         $zip = Join-Path $m 'dist\ci-lua-mod-0.1.0.zip'
         Check 'lua: vh package makes dist\ci-lua-mod-0.1.0.zip' ($r.ok -and (Test-Path $zip)) $r.out
         $r = Vh deploy $zip -Mods $mods
         Check 'lua: vh deploy puts it in the mods folder''s scripts\ci-lua-mod' ($r.ok -and (Test-Path "$mods\scripts\ci-lua-mod\main.lua") -and (Test-Path "$mods\scripts\ci-lua-mod\manifest.ini")) $r.out
         Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $names = ([IO.Compression.ZipFile]::OpenRead($zip)).Entries.FullName
+        $z = [IO.Compression.ZipFile]::OpenRead($zip)
+        $names = $z.Entries.FullName
+        $z.Dispose()
+        Check 'lua: vh package leaves store.json out' (-not ($names -match 'store\.json')) ($names -join ', ')
+        $z = [IO.Compression.ZipFile]::Open($zip, 'Update')
+        $w = New-Object IO.StreamWriter($z.CreateEntry('scripts/ci-lua-mod/store.json').Open()); $w.Write('zip'); $w.Dispose()
+        $z.Dispose()
+        $r = Vh deploy $zip -Mods $mods
+        $store = "$mods\scripts\ci-lua-mod\store.json"
+        Check 'lua: vh deploy puts in a store.json where there is none' ($r.ok -and [IO.File]::ReadAllText($store) -eq 'zip') $r.out
+        [IO.File]::WriteAllText($store, 'player'); Set-Content "$mods\scripts\ci-lua-mod\main.lua" 'old'
+        $r = Vh deploy $zip -Mods $mods
+        Check 'lua: vh deploy keeps the store.json that is there and updates the rest' ($r.ok -and [IO.File]::ReadAllText($store) -eq 'player' -and [IO.File]::ReadAllText("$mods\scripts\ci-lua-mod\main.lua").Trim() -ne 'old') $r.out
         Check 'lua: the zip is a package install.bat takes (vicemod.json, scripts\ci-lua-mod\)' ('vicemod.json' -in $names -and ($names -contains 'scripts/ci-lua-mod/main.lua') -and -not ($names | Where-Object { $_ -notmatch '^(vicemod.json|scripts/ci-lua-mod/.+)$' })) ($names -join ', ')
+        # the same names as in tests/installtest.ps1
+        $odd = @(
+            'asi/ViceHook.dll', 'asi/vicehook.DLL', 'asi/ViceMenu.asi', 'asi/version.dll', 'asi/readme.txt', 'asi/sub/x.asi',
+            'asi/x.asi.', 'asi/x.asi ', "asi/x`n.asi", 'asi/x.asi:y', 'asi/VICEHO~1.DLL', 'scripts/demo/con.txt', 'scripts/demo/x.lua.',
+            'scripts/demo/x ', "scripts/demo/x`ty.lua", 'scripts/demo/x?.lua', 'scripts/demo//x.lua', 'scripts/demo/../x.lua', '../x.txt',
+            '../mods2/x.txt', '/x.txt', 'C:/x.txt', 'scripts\demo\x.lua', 'asi\x.asi', "scripts/demo/x`ty/", 'other/x.txt')
+        $put = {
+            param([string[]]$entries)
+            Remove-Item "$t\names.zip" -ErrorAction SilentlyContinue
+            $z = [IO.Compression.ZipFile]::Open("$t\names.zip", 'Create')
+            foreach ($n in $entries) {
+                $w = New-Object IO.StreamWriter($z.CreateEntry($n).Open())
+                $w.Write($(if ($n -eq 'vicemod.json') { '{"id": "demo", "name": "Demo", "version": "1.0.0"}' } else { 'x' })); $w.Dispose()
+            }
+            $z.Dispose()
+        }
+        $all = { @(Get-ChildItem $t -Recurse -Force | Where-Object { $_.Name -ne 'names.zip' } | ForEach-Object { "$($_.FullName) $(if (-not $_.PSIsContainer) { $_.Length; $_.LastWriteTimeUtc.Ticks })" }) -join "`n" }
+        New-Item -ItemType Directory -Force "$t\mods2" | Out-Null
+        $was = & $all
+        $taken = @(foreach ($n in $odd) {
+            & $put 'vicemod.json', 'asi/Demo.asi', 'scripts/demo/main.lua', $n
+            if ((Vh deploy "$t\names.zip" -Mods $mods).ok -or (& $all) -ne $was) { $n -replace '[\x00-\x1f]', '?' }
+        })
+        Check "deploy refuses packages with file names that don't belong and writes nothing ($($odd.Count))" (-not $taken) ($taken -join ', ')
+        & $put 'vicemod.json', 'asi/Demo.asi', 'asi/Demo Helper.v2.dll', 'scripts/demo/main.lua', 'scripts/demo/lib/', 'scripts/demo/lib/console.lua'
+        $r = Vh deploy "$t\names.zip" -Mods $mods
+        Check 'deploy takes a package with an .asi, a .dll and a Lua part' ($r.ok -and (Test-Path "$mods\Demo.asi") -and (Test-Path "$mods\Demo Helper.v2.dll") -and (Test-Path "$mods\scripts\demo\lib\console.lua")) $r.out
         $r = Vh deploy $zip -Mods $t
         Check 'deploy refuses a folder with no ViceHook.dll' (-not $r.ok -and $r.out -match 'no ViceHook.dll') $r.out
     }

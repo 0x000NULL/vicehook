@@ -56,15 +56,16 @@ Before a release is published, its own files run in the game, two fresh boots pe
 | ViceHook's self-test, no ViceMenu | VODKA 0.8.1 |
 
 A run fails on any FAIL line, on a result that differs between the two boots, and on any `ViceHook-crash.txt` it
-leaves behind. A release goes out only when every run is clean.
+leaves behind. A release goes out only when every run is clean, or when every failed check is a named
+[known issue](#known-issues-in-a-release). A crash file always holds it back.
 The pass record names the parts that ran and the parts left out. Only a version before 0.29 may leave parts out, since
 it lacks the functions they test.
 
 VODKA can't draw on a Remote Desktop session. With no frame, the game's own hang watchdog ends it after 30 s: an
 access violation writing address 0 at the game image's +0x2215C35. That looks like a crash but says nothing about
 ViceHook. So on Remote Desktop the VODKA setup is not run. A release can still go out then,
-but only when the other four setups are clean, and the installer commit's message says VODKA wasn't run and why.
-A setup that ran and failed always holds the release back.
+but only when the other four setups are clean or have only named known issues, and the installer commit's message says
+VODKA wasn't run and why. `-PassWaived` never covers a setup that ran and failed. Only `-KnownIssues` can, check by check.
 
 ## Which setup is checked by what
 
@@ -88,3 +89,30 @@ Reports from players on them are welcome.
 A crash a player reports gets a check that fails on the build with the crash and passes on the fix, before the fix
 ships. It's a CI test when it can run without the game, else a self-test part in the release pass. The release
 note's line for the fix names the check.
+
+## Known issues in a release
+
+The release pass boots the game twice in each of its five setups: ViceHook alone, with Kerosene, with ViceMenu, a list
+of ViceHookTest parts, and VODKA. A release with failed checks can still go out, if each one is a known issue:
+
+1. Put the exact name of every failed check under a `## Known issues` heading in the draft's text on GitHub. A name
+   anywhere else in the text doesn't count. A failed part is `part <name>`.
+2. Run `pwsh tools/release.ps1 <version> -Finish -Pass <file> -KnownIssues "<check>|<check>"` with the same names,
+   all in one string with a `|` between them.
+
+A check that failed in one of the two runs counts the same as one that failed in both. The pass record has the names, on
+its `failed check (1 of 2 runs): <name>` lines.
+
+These always stop the release, named or not:
+
+- a crash, or a crash file
+- a run that did not reach its end, a setup with fewer than two runs, or a setup that is missing (`-PassWaived` lets only VODKA
+  be left out)
+- a changed real save folder
+- a DLL or `.asi` that is not signed (`vicerpf_mods.dll` is not checked here, the installer has its SHA-256)
+- a failed part that is not in `$olderParts` in `tools/release.ps1`. Those are `shop`, `shopkeep`, `shopreload`,
+  `worn`, `body`, `massreload`, `pipe` and `helpers`. Every other part tests a headline feature, and a new part counts
+  as one until it is added there.
+
+The script knows headline features only in the parts setup. For a failed check in another setup, you decide if it breaks
+a headline feature or a save before you name it.

@@ -172,7 +172,7 @@ function vh.phone.sims() end
 ---@param sim integer
 ---@return integer[]?, string?
 function vh.phone.sim_threads(sim) end
----Since next. The home screen's reminders card as the phone last showed it, each {source = a thread's, account's or news item's id,
+---Since 0.30.0. The home screen's reminders card as the phone last showed it, each {source = a thread's, account's or news item's id,
 ---title = text, action = text (nil for none), kind = "text"|"social"|"news" (nil when not known), title_key, action_key}. {} until
 ---the phone has been opened; after it closes, the copy from the last time it was open. nil and a reason without it in this ViceHook.
 ---@return {source: integer, title: string?, action: string?, kind: "text"|"social"|"news"|nil, title_key: integer, action_key: integer?}[]?, string?
@@ -744,43 +744,44 @@ function vh.settings_row_add(tab, label, fn) end
 function vh.settings_row_remove(id) end
 ---Anim scenes (the game's .zas state machines: states, transitions on the scene's own variables, and the peds and props it plays). Makes one by its name or hash ("scripted@activities@gym@squat"),
 ---at ORIGIN {x, y, z, heading} or at the file's own origin when nil. The mod holds it until vh.anim_scene.release or until it unloads or reloads; 4 per mod, 16 from every plugin.
----Its id, or nil and a reason. Script thread (a mod's tick) only (since next).
+---Its id, or nil and a reason. Script thread (a mod's tick) only (since 0.30.0).
 ---@param scene string|integer
 ---@param origin? {x: number, y: number, z: number, heading: number?}
 ---@return integer?, string?
 function vh.anim_scene.make(scene, origin) end
----Releases one of the mod's scenes: true once, false for an id that isn't the mod's or is gone already (since next).
+---Releases one of the mod's scenes: true once, false for an id that isn't the mod's or is gone already (since 0.30.0).
 ---@param id integer
 ---@return boolean
 function vh.anim_scene.release(id) end
----Puts ENTITY in the scene under ENTRY (a ped's entry is usually "ped"), before vh.anim_scene.start, as the game's scripts do. true when the scene took it (since next).
+---Puts ENTITY in the scene under ENTRY (a ped's entry is usually "ped"), before vh.anim_scene.start, as the game's scripts do. true when the scene took it.
+---We have not seen a bound ped play the scene: use vh.anim_scene.enter for a ped (since 0.30.0).
 ---@param id integer
 ---@param entry string|integer
 ---@param entity any
 ---@return boolean?, string?
 function vh.anim_scene.bind(id, entry, entity) end
----Starts the scene (since next).
+---Starts the scene (since 0.30.0).
 ---@param id integer
 ---@return boolean?, string?
 function vh.anim_scene.start(id) end
----Walks PED into a scene that plays, under ENTRY (TASK_ENTER_ANIM_SCENE) (since next).
+---The way to play a ped in a scene: call vh.anim_scene.start, wait until vh.anim_scene.state says playing, then call this. It walks PED into the playing scene under ENTRY, usually "ped" (TASK_ENTER_ANIM_SCENE) (since 0.30.0).
 ---@param id integer
 ---@param ped any
 ---@param entry string|integer
 ---@return boolean?, string?
 function vh.anim_scene.enter(id, ped, entry) end
----{loaded, started, playing, state = the current state's hash}, or nil and "no such scene" (since next).
+---{loaded, started, playing, state = the current state's hash}, or nil and "no such scene" (since 0.30.0).
 ---@param id integer
 ---@return {loaded: boolean, started: boolean, playing: boolean, state: integer}?, string?
 function vh.anim_scene.state(id) end
----The ids of the mod's scenes (since next).
+---The ids of the mod's scenes (since 0.30.0).
 ---@return integer[]
 function vh.anim_scene.list() end
----Whether ID is one of the mod's scenes and the game still has it (since next).
+---Whether ID is one of the mod's scenes and the game still has it (since 0.30.0).
 ---@param id integer
 ---@return boolean
 function vh.anim_scene.has(id) end
----Sets a scene variable by name or hash. true when it was set, false for a scene not the mod's (since next).
+---Sets a scene variable by name or hash. true when it was set, false for a scene not the mod's (since 0.30.0).
 ---@param id integer
 ---@param var string|integer
 ---@param value boolean
@@ -801,7 +802,7 @@ function vh.anim_scene.set_float(id, var, value) end
 ---@param value string|integer
 ---@return boolean?, string?
 function vh.anim_scene.set_hash(id, var, value) end
----Reads a scene variable by name or hash (0 or false for one never set), or nil and "no such scene" (since next).
+---Reads a scene variable by name or hash (0 or false for one never set), or nil and "no such scene" (since 0.30.0).
 ---@param id integer
 ---@param var string|integer
 ---@return boolean?, string?
@@ -918,7 +919,7 @@ function vh.ui_picture_restore(key) end
 ---@return integer?
 function vh.item_count(ped, item) end
 ---The keys of the items in the player's wardrobe (as vh.item_count takes them), in the game's order, items a mod granted included. #list is how many; read it once and index into it.
----nil and a reason for a ped that isn't the player's, a wardrobe not readable yet, or a ViceHook without it (since next).
+---nil and a reason for a ped that isn't the player's, a wardrobe not readable yet, or a ViceHook without it (since 0.30.0).
 ---@param ped any
 ---@return integer[]?, string?
 function vh.wardrobe(ped) end

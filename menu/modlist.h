@@ -51,6 +51,50 @@ inline bool plainId(const std::string& id) {
     return true;
 }
 
+// One part of a path in a zip: true when Windows keeps the name as it is written. Get-BadName in installer/install.ps1
+// and Test-PartName in tools/vh.ps1 are the same rule.
+inline bool plainPart(const std::string& s) {
+    if (s.empty() || s.back() == '.' || s.back() == ' ') return false;  // "." and ".." too
+    for (char c : s)
+        if (static_cast<unsigned char>(c) < 0x20 || strchr("\\:*?\"<>|", c)) return false;
+    std::string stem = s.substr(0, s.find('.'));
+    const std::string ext = stem.size() == s.size() ? "" : s.substr(stem.size() + 1);
+    const size_t tilde = stem.find('~');  // a short name, ABCDEF~1.EXT: up to 6 characters, however many bytes each takes
+    if (tilde != std::string::npos && tilde > 0 && tilde + 1 < stem.size() && stem.size() - tilde <= 7 &&
+        stem.find_first_not_of("0123456789", tilde + 1) == std::string::npos && ext.find('.') == std::string::npos) {
+        auto chars = [](const std::string& t) {
+            return std::count_if(t.begin(), t.end(), [](char c) { return (c & 0xC0) != 0x80; });
+        };
+        if (chars(stem.substr(0, tilde)) <= 6 && chars(ext) <= 3) return false;
+    }
+    while (!stem.empty() && stem.back() == ' ') stem.pop_back();  // names Windows keeps for devices
+    for (const char* dev : {"con", "prn", "aux", "nul", "conin$", "conout$"})
+        if (_stricmp(stem.c_str(), dev) == 0) return false;
+    if (_strnicmp(stem.c_str(), "com", 3) == 0 || _strnicmp(stem.c_str(), "lpt", 3) == 0) {
+        const std::string n = stem.substr(3);
+        if ((n.size() == 1 && isdigit(static_cast<unsigned char>(n[0]))) || n == "\xC2\xB9" || n == "\xC2\xB2" || n == "\xC2\xB3")
+            return false;
+    }
+    return true;
+}
+
+// FILE is an .asi or .dll a package may have in asi/: not a file of ViceHook's or a loader's. $NotInPackage in
+// installer/install.ps1 and tools/vh.ps1, and tools/vicemod.ps1, have the same list.
+inline bool pluginFile(const std::string& file) {
+    const std::string ext = file.size() < 4 ? "" : file.substr(file.size() - 4);
+    if (_stricmp(ext.c_str(), ".asi") != 0 && _stricmp(ext.c_str(), ".dll") != 0) return false;
+    for (const char* never : {
+            "ViceHook.dll", "ViceMenu.asi", "ViceLua.asi", "ViceLuau.asi", "ViceModSdk.asi", "ViceJS.asi",
+            "vicerpf_mods.dll", "xinput1_1.dll", "xinput1_2.dll", "xinput1_3.dll", "xinput1_4.dll",
+            "xinput9_1_0.dll", "version.dll", "winmm.dll", "dinput8.dll", "dxgi.dll", "dsound.dll", "winhttp.dll",
+            "wininet.dll", "d3d9.dll", "d3d10.dll", "d3d11.dll", "d3d12.dll", "bink2w64.dll"})
+        if (_stricmp(file.c_str(), never) == 0) return false;
+    return true;
+}
+
+// True when BYTES start as a zip file does.
+inline bool zipStart(const std::string& bytes) { return bytes.compare(0, 4, "PK\x03\x04") == 0; }
+
 // What a zip would put in the mods folder, from its entry names (as tar -tf lists them, '/' between parts; folders end
 // in '/') and, for a mod package, its vicemod.json. OK false with WHY when ViceMenu won't install it.
 struct ZipPlan {
@@ -64,21 +108,18 @@ inline ZipPlan planZip(const std::vector<std::string>& entries, const std::strin
     ZipPlan p;
     std::vector<std::string> names;
     for (auto& e : entries) {
-        if (e.empty() || e.back() == '/') continue;  // a folder
-        if (e[0] == '/' || e.find('\\') != std::string::npos || e.find(':') != std::string::npos) {
-            p.why = "an entry with an unsafe path: " + e;
-            return p;
-        }
-        for (size_t a = 0; a <= e.size();) {  // no "..", "." or empty part
-            size_t b = e.find('/', a);
-            const std::string part = e.substr(a, b == std::string::npos ? std::string::npos : b - a);
-            if (part.empty() || part == "." || part == "..") {
-                p.why = "an entry with an unsafe path: " + e;
+        const bool folder = !e.empty() && e.back() == '/';
+        const std::string path = folder ? e.substr(0, e.size() - 1) : e;
+        for (size_t a = 0; a <= path.size();) {
+            const size_t b = std::min(path.find('/', a), path.size());
+            if (!plainPart(path.substr(a, b - a))) {
+                p.why = "a file name that doesn't belong in a mod: ";
+                for (char c : e) p.why += static_cast<unsigned char>(c) < 0x20 ? '?' : c;
                 return p;
             }
-            a = b == std::string::npos ? e.size() + 1 : b + 1;
+            a = b + 1;
         }
-        names.push_back(e);
+        if (!folder) names.push_back(e);
     }
     auto has = [&](const std::string& n) { return std::find(names.begin(), names.end(), n) != names.end(); };
     if (has("vicemod.json")) {
@@ -93,11 +134,10 @@ inline ZipPlan planZip(const std::vector<std::string>& entries, const std::strin
             if (n == "vicemod.json") continue;
             if (n.rfind("asi/", 0) == 0 && n.find('/', 4) == std::string::npos) {
                 const std::string f = n.substr(4);
-                for (const char* never : {"ViceHook.dll", "ViceMenu.asi", "xinput1_4.dll", "vicerpf_mods.dll"})
-                    if (_stricmp(f.c_str(), never) == 0) {
-                        p.why = f + " comes from its own release, never in a package";
-                        return p;
-                    }
+                if (!pluginFile(f)) {
+                    p.why = "asi/" + f + " doesn't belong in a package: only a mod's own .asi and .dll files go there";
+                    return p;
+                }
                 p.asi.push_back(f);
             } else if (n.rfind(sp, 0) == 0) {
                 p.scripts = true;

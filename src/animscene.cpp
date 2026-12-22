@@ -293,7 +293,9 @@ VH_API int animSceneState(int id, uint32_t* state) {
     const uint64_t zero[1] = {};
     callMethod(obj, M_LOADED, zero, 1, loaded), callMethod(obj, M_STARTED, zero, 1, started), callMethod(obj, M_PLAYING, zero, 1, playing);
     if (state && callMethod(obj, M_STATE, nullptr, 0, now)) *state = static_cast<uint32_t>(now[0]);
-    return (static_cast<uint8_t>(loaded[0]) ? 1 : 0) | (static_cast<uint8_t>(started[0]) ? 2 : 0) | (static_cast<uint8_t>(playing[0]) ? 4 : 0);
+    // The game says no to started while the scene plays (docs/compat/larp-20261221-w8-scenes.txt: bits 5), so playing counts as started.
+    const bool plays = static_cast<uint8_t>(playing[0]) != 0, begun = plays || static_cast<uint8_t>(started[0]) != 0;
+    return (static_cast<uint8_t>(loaded[0]) ? 1 : 0) | (begun ? 2 : 0) | (plays ? 4 : 0);
 }
 
 VH_API BOOL animSceneSet(int id, uint32_t var, int kind, double value) {

@@ -102,27 +102,10 @@ std::string jsonText(const std::string& s) {
     return out + "\"";
 }
 
-// Every file under FROM into TO (folders made), replacing files of the same name; others in TO are kept.
-bool moveTree(const std::wstring& from, const std::wstring& to) {
-    CreateDirectoryW(to.c_str(), nullptr);
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((from + L"\\*").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return false;
-    bool ok = true;
-    do {
-        const std::wstring name = fd.cFileName;
-        if (name == L"." || name == L"..") continue;
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ok = moveTree(from + L"\\" + name, to + L"\\" + name) && ok;
-        else ok = MoveFileExW((from + L"\\" + name).c_str(), (to + L"\\" + name).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) && ok;
-    } while (FindNextFileW(h, &fd));
-    FindClose(h);
-    return ok;
-}
-
 // Installs ZIP (a Lua mod zip, or a mod package without game data) into this mods folder: its Lua part to
-// scripts\<id>\ (the files the mod saved there kept), its plugins beside ViceMenu.asi (a file they replace backed up in
-// ViceHook-backup beside this folder), and a package's record in ViceHook-mods\<id>.json, as install.bat -Mod does,
-// so install.bat -RemoveMod takes it out again. Says how it went with modNote. Any thread.
+// scripts\<id>\ (the files the mod saved there kept, its store.json too), its plugins beside ViceMenu.asi (a file they
+// replace backed up in ViceHook-backup beside this folder), and a package's record in ViceHook-mods\<id>.json, as
+// install.bat -Mod does, so install.bat -RemoveMod takes it out again. Says how it went with modNote. Any thread.
 bool installZip(const std::wstring& zip) {
     std::string list, json, bytes, why;
     const std::string name = narrow(zip.substr(zip.find_last_of(L"\\/") + 1));
@@ -135,13 +118,15 @@ bool installZip(const std::wstring& zip) {
     const bool ours = vm::zipEntries(bytes, &zipped, &why);
     std::vector<std::string> entries;
     for (const vm::ZipEntry& e : zipped) entries.push_back(e.name);
+    if (!ours && !vm::zipStart(bytes)) return modNote(name + ": not installed (" + why + ")"), false;
     if (!ours && !runTar(L"-tf \"" + zip + L"\"", &list))
         return modNote(name + ": not installed (" + why + "; tar.exe could not read it either)"), false;
+    list = narrow(vm::wideName(list, CP_ACP));  // tar.exe lists the names in the Windows code page
     for (size_t at = 0; at < list.size();) {
         size_t nl = list.find('\n', at);
         std::string e = list.substr(at, nl == std::string::npos ? std::string::npos : nl - at);
         at = nl == std::string::npos ? list.size() : nl + 1;
-        while (!e.empty() && (e.back() == '\r' || e.back() == ' ')) e.pop_back();
+        if (!e.empty() && e.back() == '\r') e.pop_back();
         if (!e.empty()) entries.push_back(e);
     }
     if (std::find(entries.begin(), entries.end(), "vicemod.json") != entries.end()) {
@@ -153,24 +138,23 @@ bool installZip(const std::wstring& zip) {
     if (!plan.ok) return modNote(name + ": not installed (" + plan.why + ")"), false;
     if (plan.data) return modNote(name + ": it changes game data: install it with install.bat -Mod, with the game closed"), false;
     const std::wstring dir = modsDir(), tmp = dir + L"\\ViceHook-install-tmp";
-    toRecycleBin(tmp, false);
-    CreateDirectoryW(tmp.c_str(), nullptr);
+    vm::removeTree(tmp);
+    if (!CreateDirectoryW(tmp.c_str(), nullptr))
+        return modNote(name + ": not installed (ViceHook-install-tmp in the mods folder is in use)"), false;
     bool ok = true;
     if (!ours) ok = runTar(L"-xf \"" + zip + L"\" -C \"" + tmp + L"\"", nullptr);
-    for (const vm::ZipEntry& e : zipped) {  // planZip has checked every name: no "..", no drive, no leading '/'
+    for (const vm::ZipEntry& e : zipped) {  // planZip has checked every name
         if (!ok || e.name.empty() || e.name.back() == '/') continue;
         std::string data;
         if (!vm::zipRead(bytes, e, &data, &why)) {
-            toRecycleBin(tmp, false);
+            vm::removeTree(tmp);
             return modNote(name + ": not installed (" + why + ")"), false;
         }
         std::wstring out = tmp;
         for (size_t a = 0; a < e.name.size();) {  // each folder on the way, then the file
             const size_t b = e.name.find('/', a);
             const std::string part = e.name.substr(a, b == std::string::npos ? std::string::npos : b - a);
-            std::wstring w(part.size(), L'\0');  // UTF-8, as zips name their files
-            w.resize(MultiByteToWideChar(CP_UTF8, 0, part.data(), static_cast<int>(part.size()), &w[0], static_cast<int>(w.size())));
-            out += L"\\" + w;
+            out += L"\\" + vm::wideName(part);
             if (b == std::string::npos) break;
             CreateDirectoryW(out.c_str(), nullptr);
             a = b + 1;
@@ -179,15 +163,19 @@ bool installZip(const std::wstring& zip) {
         ok = f && fwrite(data.data(), 1, data.size(), f) == data.size();
         if (f) ok = fclose(f) == 0 && ok;
     }
+    if (ok && !vm::plainTree(tmp)) {  // before the first move
+        vm::removeTree(tmp);
+        return modNote(name + ": not installed (it has something that isn't a plain file or folder)"), false;
+    }
     std::string record;
     if (ok && plan.scripts) {
         CreateDirectoryW((dir + L"\\scripts").c_str(), nullptr);
-        const std::wstring id = std::wstring(plan.id.begin(), plan.id.end());
-        ok = moveTree(tmp + L"\\scripts\\" + id, dir + L"\\scripts\\" + id);
+        const std::wstring id = vm::wideName(plan.id);
+        ok = vm::moveTree(tmp + L"\\scripts\\" + id, dir + L"\\scripts\\" + id);
     }
     for (const std::string& a : plan.asi) {
         if (!ok) break;
-        const std::wstring w(a.begin(), a.end()), to = dir + L"\\" + w;
+        const std::wstring w = vm::wideName(a), to = dir + L"\\" + w;
         if (GetFileAttributesW(to.c_str()) != INVALID_FILE_ATTRIBUTES) {
             const std::wstring bak = dir.substr(0, dir.find_last_of(L"\\/")) + L"\\ViceHook-backup";
             CreateDirectoryW(bak.c_str(), nullptr);
@@ -196,11 +184,11 @@ bool installZip(const std::wstring& zip) {
         ok = MoveFileExW((tmp + L"\\asi\\" + w).c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED);
         record += std::string(record.empty() ? "" : ",") + "{\"file\":" + jsonText(a) + ",\"sha256\":\"" + sha256Of(to) + "\"}";
     }
-    toRecycleBin(tmp, false);
+    vm::removeTree(tmp);
     if (!ok) return modNote(name + ": not all of it was installed (a file in use?)", plan.scripts, !plan.asi.empty()), false;
     if (plan.package) {
         CreateDirectoryW((dir + L"\\ViceHook-mods").c_str(), nullptr);
-        const std::wstring rec = dir + L"\\ViceHook-mods\\" + std::wstring(plan.id.begin(), plan.id.end()) + L".json";
+        const std::wstring rec = dir + L"\\ViceHook-mods\\" + vm::wideName(plan.id) + L".json";
         if (FILE* f = _wfopen(rec.c_str(), L"wb")) {
             fprintf(f, "{\"id\":%s,\"name\":%s,\"version\":%s,\"asi\":[%s],\"scripts\":%s,\"data\":null}\n", jsonText(plan.id).c_str(),
                     jsonText(plan.name).c_str(), jsonText(plan.version).c_str(), record.c_str(), plan.scripts ? "true" : "false");
@@ -383,7 +371,7 @@ void buildModList() {
             p.items.push_back(info("Built into ViceMenu: scripts\\time holds what it saved"));
         else
             p.items.push_back(action("Remove (to the Recycle Bin)", [folder] {
-                if (!toRecycleBin(besideMe((L"scripts\\" + std::wstring(folder.begin(), folder.end())).c_str())))
+                if (!toRecycleBin(besideMe((L"scripts\\" + vm::wideName(folder)).c_str())))
                     return notifyf("%s: not removed (a file in use?)", folder.c_str());
                 notifyf("%s removed (it is in the Recycle Bin)", folder.c_str());
                 g_luaReload = g_keepModsPage = true;
@@ -414,7 +402,7 @@ void buildModList() {
             flag = !a.off;
             const std::string file = a.file;
             p.items.push_back(toggle("On", &flag, [file](bool v) {
-                const std::wstring w = besideMe(std::wstring(file.begin(), file.end()).c_str()), off = w + L".off";
+                const std::wstring w = besideMe(vm::wideName(file).c_str()), off = w + L".off";
                 if (!MoveFileExW(v ? off.c_str() : w.c_str(), v ? w.c_str() : off.c_str(), 0))
                     return notifyf("%s: not switched (a file in use?)", file.c_str());
                 notifyf(v ? "%s on: plugins reload" : "%s off: plugins reload", file.c_str());
@@ -428,7 +416,7 @@ void buildModList() {
             const std::string file = a.file + (a.off ? ".off" : "");
             const bool loaded = !a.off && !a.error;
             p.items.push_back(action("Remove (to the Recycle Bin)", [file, loaded] {
-                if (!toRecycleBin(besideMe(std::wstring(file.begin(), file.end()).c_str())))
+                if (!toRecycleBin(besideMe(vm::wideName(file).c_str())))
                     return notifyf("%s: not removed (a file in use?)", file.c_str());
                 notifyf("%s removed (it is in the Recycle Bin)", file.c_str());
                 if (loaded) modNote("", false, true);

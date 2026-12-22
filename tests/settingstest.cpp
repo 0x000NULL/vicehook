@@ -8,6 +8,7 @@
 #include "../menu/hash64.h"
 #include "../menu/profiles.h"
 #include "../menu/modlist.h"
+#include "../menu/modfiles.h"
 #include "../menu/zipread.h"
 #include "../menu/weaponlist.h"
 #include "../menu/spawnlist.h"
@@ -307,6 +308,70 @@ int main() {
                   "zip writer: a zip it makes reads back");
         }
 
+        // An update keeps the player's saved values (vh.store's store.json), and a first install takes the zip's.
+        {
+            wchar_t base[MAX_PATH];
+            GetTempPathW(MAX_PATH, base);
+            const std::wstring t = std::wstring(base) + L"vh-modfiles-" + std::to_wstring(GetCurrentProcessId());
+            const std::wstring from = t + L"\\from", to = t + L"\\to", fresh = t + L"\\fresh";
+            auto put = [](const std::wstring& p, const char* text) {
+                FILE* f = nullptr;
+                if (_wfopen_s(&f, p.c_str(), L"wb") == 0) fputs(text, f), fclose(f);
+            };
+            auto get = [](const std::wstring& p) {
+                std::string s;
+                FILE* f = nullptr;
+                if (_wfopen_s(&f, p.c_str(), L"rb") == 0) {
+                    for (int c; (c = fgetc(f)) != EOF;) s += static_cast<char>(c);
+                    fclose(f);
+                }
+                return s;
+            };
+            auto unpack = [&] {
+                for (auto& p : {t, from, from + L"\\lib"}) CreateDirectoryW(p.c_str(), nullptr);
+                put(from + L"\\main.lua", "new"), put(from + L"\\Store.json", "zip"), put(from + L"\\lib\\store.json", "zip");
+            };
+            unpack();
+            check(vm::moveTree(from, fresh) && get(fresh + L"\\main.lua") == "new" && get(fresh + L"\\store.json") == "zip" &&
+                      get(fresh + L"\\lib\\store.json") == "zip",
+                  "mod files: a first install takes the zip's store.json");
+            unpack();
+            for (auto& p : {to, to + L"\\lib"}) CreateDirectoryW(p.c_str(), nullptr);
+            put(to + L"\\main.lua", "old"), put(to + L"\\store.json", "player"), put(to + L"\\lib\\store.json", "old");
+            check(vm::moveTree(from, to) && get(to + L"\\main.lua") == "new" && get(to + L"\\store.json") == "player",
+                  "mod files: an update keeps the player's store.json and replaces the rest");
+            check(get(to + L"\\lib\\store.json") == "zip", "mod files: a store.json in a folder of the mod is the mod's own");
+            for (auto& p : {from, to, fresh}) {
+                for (auto f : {L"\\lib\\store.json", L"\\store.json", L"\\main.lua"}) DeleteFileW((p + f).c_str());
+                RemoveDirectoryW((p + L"\\lib").c_str()), RemoveDirectoryW(p.c_str());
+            }
+            // Only plain files and folders are moved, and removing the folder leaves everything outside it.
+            unpack();
+            check(vm::plainTree(from), "mod files: plain files and folders are fine");
+            CreateDirectoryW(fresh.c_str(), nullptr);
+            put(fresh + L"\\kept.txt", "kept");
+            const std::wstring link = from + L"\\lib\\data";
+            _wsystem((L"mklink /J \"" + link + L"\" \"" + fresh + L"\" >nul").c_str());
+            check(GetFileAttributesW((link + L"\\kept.txt").c_str()) != INVALID_FILE_ATTRIBUTES, "mod files: the test's folder is set up");
+            check(!vm::plainTree(from) && !vm::plainTree(link), "mod files: anything else is refused");
+            check(!vm::moveTree(from, to) && !vm::moveTree(link, to) && get(fresh + L"\\kept.txt") == "kept" &&
+                      GetFileAttributesW((to + L"\\lib\\data").c_str()) == INVALID_FILE_ATTRIBUTES,
+                  "mod files: anything else is not moved");
+            SetFileAttributesW((from + L"\\lib").c_str(), FILE_ATTRIBUTE_READONLY);
+            check(vm::removeTree(from) && GetFileAttributesW(from.c_str()) == INVALID_FILE_ATTRIBUTES && get(fresh + L"\\kept.txt") == "kept",
+                  "mod files: the folder is removed, files outside it stay");
+            // A plugin with an accent in its name is found under its real name, the one the unpacked file has.
+            const auto accent = vm::planZip({"vicemod.json", "asi/Caf\xC3\xA9.asi"}, R"({"id": "cafe", "name": "x", "version": "1"})");
+            const std::wstring wide = accent.asi.size() == 1 ? vm::wideName(accent.asi[0]) : L"";
+            check(accent.ok && wide == L"Caf\u00E9.asi", "mod files: a plugin's name with an accent");
+            check(vm::wideName("Caf\xE9.asi", 1252) == L"Caf\u00E9.asi" && vm::wideName("").empty(), "mod files: a name in a Windows code page");
+            put(t + L"\\Caf\u00E9.asi", "plugin");
+            check(MoveFileExW((t + L"\\" + wide).c_str(), (fresh + L"\\" + wide).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) &&
+                      get(fresh + L"\\Caf\u00E9.asi") == "plugin",
+                  "mod files: a plugin with an accent in its name is moved");
+            check(vm::removeTree(t) && GetFileAttributesW(t.c_str()) == INVALID_FILE_ATTRIBUTES, "mod files: the test's folder is removed");
+        }
+
         // M10: what the Mods page installs from a zip, and the versions it reads.
         {
             auto lua = planZip({"scripts/", "scripts/radio/", "scripts/radio/main.lua", "scripts/radio/util.lua"}, "");
@@ -330,6 +395,21 @@ int main() {
                 refused += !planZip(z, vm).ok;
             refused += !planZip({"vicemod.json", "asi/x.asi"}, R"({"id": "a b", "name": "x", "version": "1"})").ok;
             check(refused == 13, "zip: two ids, unsafe paths, no main.lua, stray files, our own DLLs, a bad id refused (13)");
+            // The same names as in tests/installtest.ps1, and three only this rule sees.
+            std::string taken;
+            for (const char* n : {
+                     "asi/ViceHook.dll", "asi/vicehook.DLL", "asi/ViceMenu.asi", "asi/version.dll", "asi/readme.txt", "asi/sub/x.asi",
+                     "asi/x.asi.", "asi/x.asi ", "asi/x\n.asi", "asi/x.asi:y", "asi/VICEHO~1.DLL", "scripts/phone-app/con.txt",
+                     "scripts/phone-app/x.lua.", "scripts/phone-app/x ", "scripts/phone-app/x\ty.lua", "scripts/phone-app/x?.lua",
+                     "scripts/phone-app//x.lua", "scripts/phone-app/../x.lua", "../x.txt", "../mods2/x.txt", "/x.txt", "C:/x.txt",
+                     "scripts\\phone-app\\x.lua", "asi\\x.asi", "scripts/phone-app/x\ty/", "other/x.txt",
+                     "scripts/phone-app/COM1", "scripts/phone-app/lpt\xC2\xB9.txt", "scripts/phone-app/nul .txt"})
+                if (planZip({"vicemod.json", "asi/PhoneApp.asi", "scripts/phone-app/main.lua", n}, vm).ok) taken += std::string(" ") + n;
+            check(taken.empty(), ("zip: file names that don't belong are refused" + taken).c_str());
+            check(planZip({"vicemod.json", "asi/PhoneApp.ASI", "asi/Phone Helper.v2.dll", "scripts/phone-app/", "scripts/phone-app/main.lua",
+                           "scripts/phone-app/lib/console.lua", "scripts/phone-app/.luarc.json", "scripts/phone-app/com10.lua"}, vm).ok,
+                  "zip: a package with an .asi, a .dll and a Lua part");
+            check(zipStart("PK\x03\x04rest") && !zipStart("PK") && !zipStart("PKG/main.lua") && !zipStart(""), "zip: how a zip file starts");
             check(versionIn("v1.2.0") == 0x010200 && versionIn("garage-1.10.3") == 0x010A03 && versionIn("1.2") == 0 &&
                       versionIn("x") == 0 && versionIn("v300.0.0") == 0,
                   "versions: the first a.b.c of a tag");
