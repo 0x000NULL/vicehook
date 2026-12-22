@@ -339,10 +339,14 @@ const uint32_t* g_front;  // null: its place wasn't proved, not read. Set before
 bool g_loadByte;
 std::atomic<uint64_t> g_tickLast{~0ull};
 
-// How many writes each story slot has had, so the folder search knows when the save it looks for was written over.
-std::atomic<uint32_t> g_slotWrites[32];
+// How many writes each slot has had, so the folder search knows when the save it looks for was written over: the story's
+// slots by number, then the player's and the settings', which the game writes often.
+constexpr uint32_t kStorySlots = 32;
+std::atomic<uint32_t> g_slotWrites[kStorySlots + 2];
 
 std::atomic<uint32_t>* slotWrites(const char* slot) {
+    if (strcmp(slot, "Player") == 0) return &g_slotWrites[kStorySlots];
+    if (strcmp(slot, "SettingsProfileSettings") == 0) return &g_slotWrites[kStorySlots + 1];
     if (strncmp(slot, "SARC", 4) != 0) return nullptr;
     uint32_t n = 0;
     int digits = 0;
@@ -350,7 +354,7 @@ std::atomic<uint32_t>* slotWrites(const char* slot) {
         if (*c < '0' || *c > '9' || digits == 4) return nullptr;
         n = n * 10 + static_cast<uint32_t>(*c - '0');
     }
-    return digits && n < std::size(g_slotWrites) ? &g_slotWrites[n] : nullptr;
+    return digits && n < kStorySlots ? &g_slotWrites[n] : nullptr;
 }
 
 uint32_t slotWriteCount(const char* slot) {
@@ -760,7 +764,7 @@ void drain(Say say, Look look) {
         if (std::string r = ruleOf(s); !r.empty()) say("savelog #" + std::to_string(s.order) + " rule: " + r);
         if (s.hasKey && ((s.hook == kSaveWritten && s.state == 5) || (s.hook == kSaveRead && s.state == 7))) look(s);
     }
-    if (const uint32_t n = g_ring.dropped.exchange(0)) say("savelog: " + std::to_string(n) + " lines were dropped, the ring was full");
+    if (const uint32_t n = g_ring.dropped.exchange(0)) say("savelog SETUP: " + std::to_string(n) + " lines were dropped, the ring was full");
 }
 
 // The line on where a save is. "savelog SETUP:" is what a run looks for: this run can't be trusted, and it stops there.
@@ -921,15 +925,21 @@ std::vector<std::string> saveSignalInstall() {
     return why;
 }
 
+std::string saveNotReadLine(const std::string& why) { return "savelog SETUP: not read, " + why; }
+std::string saveNativesLine(int on) {
+    return std::string(on == 4 ? "savelog: " : "savelog SETUP: ") + std::to_string(on) +
+           " of 4 natives watched (story flow, autosave, memory save, retry)";
+}
+
 void saveLogStart() {
     if (std::string why = saveLogInstall(); !why.empty()) {
         vhLog("savelog SETUP: off, %s. No save hook is in", why.c_str());
         return;
     }
     vhLog("savelog: %d hooks are in (ViceHook.ini [debug] save_log=1). They only log", kSaveHooks);
-    // The saves can be logged without these, so a missing one doesn't spoil the rest
+    // The saves are still logged without these, but the run can't answer what it is for
     const std::vector<std::string> unread = saveSignalInstall();
-    for (const std::string& why : unread) vhLog("savelog: not read, %s", why.c_str());
+    for (const std::string& why : unread) vhLog("%s", saveNotReadLine(why).c_str());
     if (unread.empty()) vhLog("savelog: the session's state, the front-end's state and New Game are read too");
     if (HANDLE h = CreateThread(nullptr, 0, logThread, nullptr, 0, nullptr)) CloseHandle(h);
     else vhLog("savelog SETUP: the log thread didn't start (%lu), nothing is logged", GetLastError());
@@ -949,14 +959,14 @@ void saveLogReleased(uint64_t id, uint64_t arg, uint64_t result) {
 void saveLogTick() {
     if (!g_hooked.load(std::memory_order_relaxed)) return;
     static ULONGLONG next;
-    static bool said;
+    static int said = -1;
     const ULONGLONG now = GetTickCount64();
     if (now < next) return;
     next = now + 1000;
     int on = 0;
     for (uint64_t id : {kFlow, kAuto, kQueue, kRetry}) on += nativeWatch(id, &onNative) ? 1 : 0;
-    if (!said) vhLog("savelog: %d of 4 natives watched (story flow, autosave, memory save, retry)", on);
-    said = true;
+    if (on != said) vhLog("%s", saveNativesLine(on).c_str());  // again only when it changes
+    said = on;
 }
 
 SaveFn saveLogOriginalForTest(SaveHook which, SaveFn original) { return std::exchange(g_orig[which], original); }
