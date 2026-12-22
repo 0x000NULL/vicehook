@@ -51,12 +51,32 @@ in each other's way.
   does nothing.
 - `vise.ui`: drawing in pixels with colours from 0 to 1 (`draw_rect`, `draw_text`, `draw_line`, `draw_image`,
   `draw_rect_outline`, clip boxes, `canvas_*`, `load_font`, `measure_text`, `viewport_size`), and simple windows
-  of rows (`window`, `text`, `button`, `checkbox`, `slider_float`, `slider_int`, `separator`, colours) used with the
-  mouse.
+  of rows (`window`, `text`, `button`, `checkbox`, `slider_float`, `slider_int`, `separator`, `same_line`, colours) used
+  with the mouse. More about both is [below](#windows-and-canvases).
 - `vise.gameui`: notices, the HUD message types, prompts, choices (`group` and a message's answers, up to four, on
   the A, B, X and Y buttons), phone tiles, the mission flag, text labels (`text_set`,
   `text_clear`, `text_key`), and the `VISE::_SET_TEXT_LABEL`, `_CLEAR_TEXT_LABEL` and `_GET_TEXT_LABEL` natives.
 - `vise.story` (the flow and the mission list), `vise.subtitle`, and `vise.anim`'s clips by dictionary.
+
+## Windows and canvases
+
+Since next, for this whole section.
+
+- **A click goes to one widget.** It is the one under the mouse, in the window on top. A button that was already down
+  when the window opened is not a click. Widgets are the size they are drawn, so a click beside a button does nothing.
+- **A slider follows the mouse** from the press on it until you let go, also past its ends.
+- **The game doesn't get the mouse buttons** while the mouse is on a window that has a button, checkbox or slider. A window
+  with only text lets clicks through.
+- **`same_line()`** puts the next widget to the right of the last one, in the same row. If it doesn't fit there, it gets a
+  new row. Twice in a row is the same as once, and before the first widget it does nothing.
+  If your script skips a widget, `same_line` goes by the last one that was drawn. So put the `same_line` inside the same
+  `if` as the widget it belongs to, or the next widget ends up beside an older one.
+- **Colours and clip boxes** you leave pushed are put back after each call of your script. What a clip box hides can't be
+  clicked.
+- **`canvas_update(id, buffer, stride)`** takes RGBA8 rows of the canvas's own size. `stride` is the bytes from one row to
+  the next. Leave it out when there is no gap. It gives `false` if the buffer is too small or the canvas isn't yours.
+- **`canvas_draw(id, x, y, w, h, r, g, b, a)`** uses only `a`, the opacity. ViceHook has no tint for an image yet.
+- **`canvas_destroy(id)`** gives the canvas back. The canvases of a script that stops are given back too.
 
 ## What isn't here yet
 

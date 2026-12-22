@@ -4,6 +4,8 @@
 // With a folder: loads every .luau in it (modules in its lib\) and says which load and which don't.
 #include <windows.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -54,17 +56,56 @@ struct FakeGame : lh::Game {
     uint64_t session() override { return 1; }
     uint64_t ticks() override { return now; }
     uint32_t version() override { return 0x001000; }
-    void drawRect(float, float, float, float, uint32_t) override {}
+    // What a frame drew, in pixels of a w x h window, and the mouse the test sets between frames.
+    struct Rect { float x, y, w, h; uint32_t rgba; };
+    struct Text { std::string s; float x, y; uint32_t rgba; };
+    struct Image { int id; float x, w, opacity; };
+    std::vector<Rect> rects;
+    std::vector<Text> texts;
+    std::vector<Image> images;
+    std::vector<uint32_t> blocks;
+    int w = 1280, h = 720, masks = 0, screens = 0;  // masks: open now
+    bool hasMouse = true, inside = true;
+    float mx = 0, my = 0;
+    int buttons = 0;
+    std::map<int, std::pair<int, int>> canvases;  // textures from pixels, and their size now
+    std::vector<uint32_t> lastPixels;
+    bool screen(int* sw, int* sh) override { return screens++, *sw = w, *sh = h, w > 0; }
+    void mask(const uint8_t* a, int, int) override { masks += a ? 1 : -1; }
+    int pixels(int id, const uint32_t* px, int pw, int ph) override {
+        if (id >= 0 && !canvases.count(id)) return -1;
+        if (id < 0) id = static_cast<int>(canvases.size()) + 100;
+        lastPixels.assign(px, px + static_cast<size_t>(pw) * ph);
+        return canvases[id] = {pw, ph}, id;
+    }
+    const Text* text(const std::string& s) const {
+        for (auto& t : texts) if (t.s == s) return &t;
+        return nullptr;
+    }
+    std::vector<Rect> filled(uint32_t rgba) const {
+        std::vector<Rect> out;
+        for (auto& r : rects) if (r.rgba == rgba) out.push_back(r);
+        return out;
+    }
+    int count(const std::string& line) const {
+        int n = 0;
+        for (auto& l : logs) n += l.size() >= line.size() && l.compare(l.size() - line.size(), line.size(), line) == 0;
+        return n;
+    }
+    void drawRect(float x, float y, float rw, float rh, uint32_t c) override { rects.push_back({x * w, y * h, rw * w, rh * h, c}); }
     void drawLine(float, float, float, float, float, uint32_t) override {}
     void drawPoly(const float*, int, uint32_t) override {}
-    void drawText(const std::string&, float, float, float, uint32_t, int, int) override {}
-    void drawImage(int, float, float, float, float, float) override {}
-    float textWidth(const std::string& s, float size) override { return static_cast<float>(s.size()) * size; }
+    void drawText(const std::string& s, float x, float y, float, uint32_t c, int, int) override { texts.push_back({s, x * w, y * h, c}); }
+    void drawImage(int id, float x, float, float iw, float, float o) override { images.push_back({id, x * w, iw * w, o}); }
+    float textWidth(const std::string& s, float size) override { return static_cast<float>(s.size()) * size * 0.25f; }  // 7 px a letter
     std::wstring lastTexture;
     int texture(const std::wstring& path) override { lastTexture = path; return -1; }
     bool pad(VhPad*) override { return false; }
-    bool mouse(float*, float*, bool*, int*) override { return false; }
-    void block(uint32_t, int) override {}
+    bool mouse(float* x, float* y, bool* in, int* b) override {
+        if (!hasMouse) return *x = *y = 0, *in = false, *b = 0, false;
+        return *x = mx / w, *y = my / h, *in = inside, *b = buttons, true;
+    }
+    void block(uint32_t what, int) override { blocks.push_back(what); }
     std::vector<std::string> emitted;  // name, a space, the payload as JSON
     int emit(const std::string& n, const std::string& j) override { return emitted.push_back(n + " " + j), -1; }  // no bus: the host delivers itself
     std::map<uint32_t, std::string> labels;
@@ -403,6 +444,231 @@ vise.log(string.format("timecycle %.1f %s %.1f %s %s %s %s", before, tostring(se
         }
         check("luau part: tests/luaumods/vh-luautest.luau reports 9 checks, all pass, then ready (run from the repo's root)",
               ready && ok == 9 && bad.empty(), std::to_string(ok) + " pass; " + bad);
+    }
+
+    // ---- vise.ui windows with the mouse. One script a folder; the mouse is set between frames.
+    int uiN = 0;
+    auto uiDir = [&](const std::string& script) {
+        const std::wstring d = L"ui" + std::to_wstring(++uiN);
+        put(d + L"\\w.luau", script);
+        return g_root + L"\\" + d;
+    };
+    auto step = [](FakeGame& g, lu::Host& h) {
+        g.rects.clear(), g.texts.clear(), g.images.clear(), g.blocks.clear();
+        g.now += 16, h.frame();
+    };
+    auto press = [&](FakeGame& g, lu::Host& h, float x, float y) { g.mx = x, g.my = y, g.buttons = 1, step(g, h); };
+    auto click = [&](FakeGame& g, lu::Host& h, float x, float y) { press(g, h, x, y), g.buttons = 0, step(g, h); };
+    auto clickText = [&](FakeGame& g, lu::Host& h, const char* s) {
+        const auto* t = g.text(s);
+        if (t) click(g, h, t->x + 2, t->y + 4);
+    };
+    {
+        FakeGame g;
+        lu::Host h(g);
+        h.loadAll(uiDir(R"x(vise.ui.on_hud(function() vise.ui.window("T", function()
+  if vise.ui.button("Aa") then vise.log("hit A") end
+  if vise.ui.button("Bb") then vise.log("hit B") end
+end) end))x"));
+        step(g, h);
+        clickText(g, h, "Bb");
+        check("ui: the second button of a window sees its click", g.count("hit B") == 1 && !g.count("hit A"));
+        clickText(g, h, "Aa");
+        check("ui: the first button sees its own", g.count("hit A") == 1 && g.count("hit B") == 1);
+    }
+    {
+        FakeGame g;
+        lu::Host h(g);
+        h.loadAll(uiDir(R"x(vise.ui.on_hud(function() vise.ui.window("T", function()
+  if vise.ui.button("Aa") then vise.log("hit A") end
+  vise.ui.same_line()
+  if vise.ui.button("Bb") then vise.log("hit B") end
+end) end))x"));
+        step(g, h);
+        const auto b = g.filled(0x303840FF);
+        check("ui: two same_line buttons are side by side, not one over the other",
+              b.size() == 2 && b[0].y == b[1].y && b[1].x >= b[0].x + b[0].w);
+        clickText(g, h, "Bb");
+        check("ui: a press on the right one is not the left one's too", g.count("hit B") == 1 && !g.count("hit A"));
+        clickText(g, h, "Aa");
+        check("ui: a press on the left one is not the right one's too", g.count("hit A") == 1 && g.count("hit B") == 1);
+    }
+    // The rest of what a script can see: a press is one click on the top window, and what is hidden doesn't get it.
+    const std::string two = R"x(vise.ui.on_hud(function() vise.ui.window("T", function()
+  if vise.ui.button("Aa") then vise.log("hit A") end
+  local v, c = vise.ui.slider_float("S", 5, 0, 10)
+  if c then vise.log(string.format("slide %.1f", v)) end
+end) end))x";
+    {
+        FakeGame g;
+        lu::Host h(g);
+        g.buttons = 1, g.mx = 110, g.my = 140;  // held since before the window opened
+        h.loadAll(uiDir(two));
+        step(g, h), step(g, h);
+        const auto* a = g.text("Aa");
+        if (a) press(g, h, a->x + 2, a->y + 4), step(g, h);
+        check("ui: a button held when a window opens is not a click", a && !g.count("hit A"));
+        g.buttons = 0, step(g, h);
+        const auto box = g.filled(0x303840FF);  // the button, then the slider's track
+        const float x0 = box.back().x, x1 = x0 + box.back().w, ty = box.back().y;
+        press(g, h, box[0].x + 5, box[0].y + 5);
+        press(g, h, x0 + 20, ty);
+        check("ui: a press held from a button onto a slider doesn't move it", g.count("hit A") == 1 && !g.count("slide 0.0") &&
+              std::none_of(g.logs.begin(), g.logs.end(), [](const std::string& s) { return s.find("slide") != std::string::npos; }));
+        g.buttons = 0, step(g, h);
+        press(g, h, x0 + (x1 - x0) * 0.8f, ty);
+        const bool at8 = g.count("slide 8.0") == 1;
+        press(g, h, x1 + 200, ty + 100);
+        g.inside = false;
+        press(g, h, x0 - 400, ty);
+        check("ui: a slider follows a held press past its ends", at8 && g.count("slide 10.0") == 1 && g.count("slide 0.0") == 1);
+        g.inside = true, g.buttons = 0, step(g, h);
+        const size_t logs = g.logs.size();
+        g.mx = x0 + 10, step(g, h);
+        check("ui: a slider lets go with the button", g.logs.size() == logs);
+        g.hasMouse = false, step(g, h);  // the game's window lost the front
+        g.hasMouse = true;
+        press(g, h, box[0].x + 5, box[0].y + 5);
+        check("ui: the press that brings the game back to the front is not a click", g.count("hit A") == 1);
+        g.buttons = 0, step(g, h);
+        click(g, h, box[0].x + 5, box[0].y + 5);
+        check("ui: the next one is", g.count("hit A") == 2);
+        g.w = 2560, g.h = 1440, step(g, h);
+        const auto big = g.filled(0x303840FF);
+        check("ui: a window keeps its pixels when the game's window changes size",
+              big.size() == 2 && std::fabs(big[0].x - box[0].x) < 0.01f && std::fabs(big[0].h - box[0].h) < 0.01f);
+        click(g, h, big[0].x + 5, big[0].y + 5);
+        check("ui: and its button is still where it is drawn", g.count("hit A") == 3);
+        g.w = 0, step(g, h);  // no size: the last one is kept. FakeGame draws at w = 0, so the click says it
+        g.w = 2560;
+        const int reads = g.screens;
+        step(g, h);
+        check("ui: the window's size is read once a frame", g.screens == reads + 1);
+    }
+    {
+        FakeGame g;
+        lu::Host h(g);
+        h.loadAll(uiDir(R"x(local n = 0
+vise.ui.on_hud(function()
+  n += 1
+  vise.ui.window("Under", function() if vise.ui.button("Under it") then vise.log("hit U") end end)
+  vise.ui.window("Over", function()
+    vise.ui.text("plain")
+    if vise.ui.button("Over it") then vise.log("hit O") end
+  end)
+  vise.ui.window("HUD " .. n, function() vise.ui.text("speed") end, {x = 600, y = 100})
+  vise.ui.window("Count " .. n, function() if vise.ui.button("Counts") then vise.log("hit C") end end, {x = 600, y = 300})
+end))x"));
+        step(g, h);
+        const auto *under = g.text("Under it"), *over = g.text("Over it"), *plain = g.text("plain"), *speed = g.text("speed");
+        const bool drawn = under && over && plain && speed;
+        check("ui: the windows are drawn", drawn, g.logs.empty() ? "" : g.logs.back());
+        if (drawn) {
+            const float ux = under->x + 2, uy = under->y + 4, ox = over->x + 2, oy = over->y + 4, sx = speed->x + 2, sy = speed->y + 4;
+            click(g, h, ux, uy);
+            check("ui: a press on the top window doesn't reach the button under it", !g.count("hit U"));
+            click(g, h, ox, oy);
+            check("ui: the top window's button gets it", g.count("hit O") == 1);
+            clickText(g, h, "Counts");
+            check("ui: a window whose title changes each frame is still clicked", g.count("hit C") == 1);
+            g.mx = ox, g.my = oy, step(g, h);
+            check("ui: the game gets no clicks while the cursor is on a window with a button",
+                  g.blocks.size() == 1 && g.blocks[0] == 4);
+            g.mx = sx, g.my = sy, step(g, h);
+            check("ui: a window of text alone leaves them to the game", g.blocks.empty());
+            press(g, h, ox, oy), press(g, h, 1200, 700);
+            check("ui: a press begun on a window stays off the game until it ends", g.blocks.size() == 1);
+            g.buttons = 0, step(g, h);
+            check("ui: and not after", g.blocks.empty());
+        }
+    }
+    {
+        FakeGame g;
+        lu::Host h(g);
+        h.loadAll(uiDir(R"x(vise.ui.on_hud(function()
+  vise.ui.pop_clip_rect()
+  vise.ui.window("T", function()
+    vise.ui.push_clip_rect(0, 0, 1280, 140)
+    if vise.ui.button("Cut") then vise.log("hit cut") end
+    vise.ui.pop_clip_rect()
+    vise.ui.same_line() vise.ui.same_line()
+    if vise.ui.button("Next") then vise.log("hit next") end
+    vise.ui.same_line()
+    vise.ui.button("A label that is much too long to fit on what is left of the row")
+    vise.ui.window("Inner", function() vise.ui.text("in") end, {x = 700, y = 100})
+    vise.ui.text("after")
+  end, {x = 100, y = 100})
+  vise.ui.same_line()
+end))x"));
+        step(g, h);
+        const auto *cut = g.text("Cut"), *next = g.text("Next"), *longer = g.text("A label that is much too long to fit on what is left of the row");
+        const auto *title = g.text("T"), *after = g.text("after"), *in = g.text("in");
+        const bool drawn = cut && next && longer && title && after && in;
+        check("ui: clip, same_line and a window in a window are drawn", drawn && g.masks == 0, g.logs.empty() ? "" : g.logs.back());
+        if (drawn) {
+            check("ui: same_line twice is once", next->y == cut->y && next->x > cut->x);
+            check("ui: a widget with no room left starts a new row", longer->y > next->y && longer->x == cut->x);
+            check("ui: the outer window goes on after an inner one", after->x == title->x && after->y > longer->y && in->x > 700);
+            const float cx = cut->x + 2, cy = cut->y;
+            click(g, h, cx, 146);
+            const int hidden = g.count("hit cut");
+            click(g, h, cx, cy < 138 ? 138.0f : 139.0f);
+            check("ui: a button is clicked where its clip box shows it, not where it is hidden", !hidden && g.count("hit cut") == 1);
+        }
+    }
+    {
+        FakeGame g;
+        lu::Host h(g);
+        const std::wstring d = L"ui" + std::to_wstring(++uiN);
+        put(d + L"\\a.luau", R"x(local id = vise.ui.canvas_create(2, 2)
+vise.ui.on_hud(function()
+  vise.ui.push_clip_rect(0, 0, 10, 10)
+  vise.ui.push_color("text", 1, 0, 0, 1)
+  vise.ui.window("Bad", function() error("stop here") end)
+end))x");
+        put(d + L"\\b.luau", R"x(vise.ui.on_hud(function()
+  vise.ui.window("Good", function() vise.ui.text("clean") end)
+end))x");
+        h.loadAll(g_root + L"\\" + d);
+        step(g, h);
+        const auto* t = g.text("clean");
+        check("ui: a script that fails leaves no colour or clip box behind", t && t->rgba == 0xF2F2F7FF && g.masks == 0);
+    }
+    {
+        FakeGame g;
+        lu::Host h(g);
+        const std::string dir8 = "local U = vise.ui\n";
+        h.loadAll(uiDir(dir8 + R"x(local id = U.canvas_create(2, 2)
+local b = buffer.create(16)
+buffer.writeu32(b, 0, 0xFF0000FF)
+buffer.writeu32(b, 12, 0xFF00FF00)
+vise.log(string.format("full %s", tostring(U.canvas_update(id, b))))
+vise.log(string.format("small %s", tostring(U.canvas_update(id, buffer.create(15)))))
+vise.log(string.format("stride %s %s %s", tostring(U.canvas_update(id, b, 7)), tostring(U.canvas_update(id, b, -8)), tostring(U.canvas_update(id, b, 12))))
+vise.log(string.format("other %s %s %s", tostring(U.canvas_update(id + 50, b)), tostring(U.canvas_draw(id + 50, 0, 0, 9, 9)), tostring(U.canvas_destroy(id + 50))))
+U.canvas_update(id, b, 8)
+local shown = true
+U.on_hud(function()
+  if not shown then return end
+  shown = false
+  U.canvas_draw(id, 10, 10, 20, 20)
+  vise.log(string.format("drawn %s", tostring(U.canvas_draw(id, 50, 10, 40, 20, 1, 0, 0, 0.25))))
+  vise.log(string.format("gone %s %s", tostring(U.canvas_destroy(id)), tostring(U.canvas_destroy(id))))
+  vise.log(string.format("again %s", tostring(U.canvas_create(4, 4) == id)))
+end))x"));
+        check("canvas: update with no stride takes the canvas's own rows", g.count("full true") == 1, g.logs.empty() ? "" : g.logs.back());
+        check("canvas: its pixels arrive as premultiplied BGRA", g.lastPixels == std::vector<uint32_t>{0xFFFF0000, 0, 0, 0xFF00FF00});
+        check("canvas: a buffer that is too small is refused", g.count("small false") == 1);
+        check("canvas: so are strides that don't fit", g.count("stride false false false") == 1);
+        check("canvas: another script's canvas is not touched", g.count("other false false false") == 1);
+        step(g, h);
+        check("canvas: draw takes an opacity and says true", g.count("drawn true") == 1 && g.images.size() == 2 && g.images[0].opacity == 1 &&
+              g.images[1].opacity == 0.25f && std::fabs(g.images[1].w - 40) < 0.01f);
+        check("canvas: destroy works once, and the texture is used again",
+              g.count("gone true false") == 1 && g.count("again true") == 1 && g.canvases.size() == 1);
+        h.close();
+        check("canvas: a script's canvases shrink to a pixel when it closes",
+              g.canvases.size() == 1 && g.canvases.begin()->second == std::pair<int, int>(1, 1));
     }
 
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";

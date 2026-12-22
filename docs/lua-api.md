@@ -371,7 +371,7 @@ end)
 | `vh.ui.text_input(text, value) -> value` | Opens ViceMenu's name page (`vh.ask_text`) to type a new value. The new value comes back a frame after the player saves it. |
 | `vh.ui.list(text, options, index) -> index` | `options` as rows under `text`; returns the index of the one picked. |
 | `vh.ui.separator()` | Since 0.16.0. A line across the window, in a row of its own. |
-| `vh.ui.same_line()` | Since 0.16.0. The next widget goes in the right half of the row before it. Best after a short label or a button. |
+| `vh.ui.same_line()` | Since 0.16.0. The next widget goes in the right half of the row before it, and the one before keeps the left half. Best after a short label or a button. |
 | `vh.ui.push_color(name, color)`, `vh.ui.pop_color(count)` | Since 0.16.0. Changes one of the colours (`bg`, `bar`, `hot`, `accent`, `text`, `dim`, `box`) for what is drawn after it, until `pop_color` puts back the last `count` (1 by default). |
 
 - Keys: Up and Down move the highlight, Enter uses it, Left and Right move a slider, Escape or Backspace backs out.

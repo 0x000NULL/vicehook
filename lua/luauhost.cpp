@@ -976,19 +976,7 @@ int menuPoll(lua_State* L) { return lua_pushnil(L), 1; }
 
 // ---- vise.ui: pixels, colours 0..1 ----------------------------------------------------------------------------------
 
-struct Ui {
-    int w = 0, h = 0;
-    float x = 0, y = 0, width = 0;  // the window being built, in pixels
-    float row = 0;
-    bool inWindow = false;
-    uint32_t colors[6] = {};        // vise.ui.push_color's targets (0: the default)
-    std::vector<std::pair<int, uint32_t>> pushed;  // what each push replaced
-};
-Ui& ui(lua_State* L) {
-    static Ui u;
-    if (!u.w && !gameOf(L).screen(&u.w, &u.h)) u.w = 1280, u.h = 720;
-    return u;
-}
+Ui& ui(lua_State* L) { return scriptOf(L).host->ui(); }
 uint32_t rgba(lua_State* L, int i) {
     auto c = [&](int k) { const double v = luaL_optnumber(L, i + k, k == 3 ? 1 : 0); return static_cast<uint32_t>(std::clamp(v, 0.0, 1.0) * 255 + 0.5); };
     return c(0) << 24 | c(1) << 16 | c(2) << 8 | c(3);
@@ -1042,6 +1030,11 @@ int uiMeasure(lua_State* L) {
     return lua_pushnumber(L, gameOf(L).textWidth(s, fy(L, kText)) * ui(L).w), lua_pushnumber(L, kText), 2;
 }
 int uiViewport(lua_State* L) { return lua_pushnumber(L, ui(L).w), lua_pushnumber(L, ui(L).h), 2; }
+Ui::Rect uiCut(const Ui& u, Ui::Rect r) {  // R as far as the clip box in force shows it
+    if (u.clips.empty()) return r;
+    const Ui::Rect& c = u.clips.back();
+    return {std::max(r.x0, c.x0), std::max(r.y0, c.y0), std::min(r.x1, c.x1), std::min(r.y1, c.y1)};
+}
 int uiClip(lua_State* L) {
     constexpr int kGrid = 512;
     auto px = [&](double v, int whole) { return static_cast<int>(std::clamp(v / whole, 0.0, 1.0) * kGrid + 0.5); };
@@ -1050,12 +1043,34 @@ int uiClip(lua_State* L) {
     std::vector<uint8_t> grid(kGrid * kGrid, 0);
     for (int r = y0; r < y1; r++) memset(grid.data() + r * kGrid + x0, 255, static_cast<size_t>(std::max(0, x1 - x0)));
     gameOf(L).mask(grid.data(), kGrid, kGrid);
+    ui(L).clips.push_back(uiCut(ui(L), {x, y, x + w, y + h}));  // what is hidden doesn't click either
     return 0;
 }
-int uiUnclip(lua_State* L) { return gameOf(L).mask(nullptr, 0, 0), 0; }
+int uiUnclip(lua_State* L) {
+    if (ui(L).clips.empty()) return 0;
+    ui(L).clips.pop_back();
+    return gameOf(L).mask(nullptr, 0, 0), 0;
+}
 // A window of rows: text, buttons, checkboxes and sliders, used with the mouse.
 constexpr double kRow = 26, kGap = 8;
 uint32_t uiColor(lua_State* L, int slot, uint32_t def) { return ui(L).colors[slot] ? ui(L).colors[slot] : def; }
+// The window's place in this frame's list, under its id of the last frame. It is known again by its title, or by its
+// number and place when the title changed (a count in it).
+size_t uiBox(Ui& u, const std::string& script, const std::string& title, double x, double y, double w) {
+    int nth = 0, twin = 0;
+    for (auto& b : u.boxes)
+        if (b.script == script) nth++, twin += b.title == title;
+    Ui::Box* was = nullptr;
+    for (auto& b : u.last)
+        if (!was && b.script == script && b.title == title && twin-- == 0) was = &b;
+    if (!was)
+        for (auto& b : u.last)
+            if (b.script == script && b.nth == nth && b.x == x && b.y == y) was = &b;
+    if (was && was->matched) was = nullptr;
+    if (was) was->matched = true;
+    u.boxes.push_back({was ? was->id : u.nextId++, script, title, nth, x, y, uiCut(u, {x, y, x + w, y + kRow})});
+    return u.boxes.size() - 1;
+}
 int uiWindow(lua_State* L) {
     const char* title = luaL_checkstring(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
@@ -1069,84 +1084,106 @@ int uiWindow(lua_State* L) {
     }
     gameOf(L).drawRect(fx(L, x), fy(L, y), fx(L, w), fy(L, kRow), uiColor(L, 5, 0x1E2530FF));
     gameOf(L).drawText(title, fx(L, x + kGap), fy(L, y + 5), fy(L, kText), uiColor(L, 1, 0xF2F2F7FF), 0, 0);
-    u.x = static_cast<float>(x), u.y = static_cast<float>(y + kRow), u.width = static_cast<float>(w), u.row = 0, u.inWindow = true;
+    const Ui::Layout outer = u.at;
+    u.at = {x, y + kRow, w};
+    u.at.open = true;
+    u.at.box = uiBox(u, scriptOf(L).name, title, x, y, w);
     lua_pushvalue(L, 2);
     const int st = lua_pcall(L, 0, 0, 0);
-    u.inWindow = false;
+    u.at = outer;
     if (st != LUA_OK) lua_error(L);
     return 0;
 }
-double uiRowY(lua_State* L) {
+// Where the next widget goes: a row of its own, or with same_line after the last one if WIDTH pixels are left there.
+struct Place { double x, y; };
+Place uiPlace(lua_State* L, double width) {
     Ui& u = ui(L);
-    if (!u.inWindow) luaL_error(L, "vise.ui widgets go inside vise.ui.window");
-    const double y = u.y + u.row * kRow;
-    u.row++;
-    gameOf(L).drawRect(fx(L, u.x), fy(L, y), fx(L, u.width), fy(L, kRow), uiColor(L, 0, 0x101418E8));
-    return y;
+    Ui::Layout& at = u.at;
+    if (!at.open) luaL_error(L, "vise.ui widgets go inside vise.ui.window");
+    const bool same = at.same && at.row > 0 && at.end + kGap + width <= at.x + at.width - 4;
+    at.same = false;
+    if (same) return {at.end + kGap, at.y + (at.row - 1) * kRow};
+    const double y = at.y + at.row++ * kRow;
+    gameOf(L).drawRect(fx(L, at.x), fy(L, y), fx(L, at.width), fy(L, kRow), uiColor(L, 0, 0x101418E8));
+    Ui::Box& box = u.boxes[at.box];
+    box.r.y1 = uiCut(u, {at.x, y, at.x + at.width, y + kRow}).y1;
+    return {at.x + 4, y};
 }
-bool uiClicked(lua_State* L, double y) {
-    float mx, my;
-    bool inside;
-    int buttons;
-    static bool was;
-    if (!gameOf(L).mouse(&mx, &my, &inside, &buttons)) return false;
-    const bool down = (buttons & 1) != 0, click = down && !was;
-    was = down;
-    const Ui& u = ui(L);
-    return click && inside && mx * u.w >= u.x && mx * u.w <= u.x + u.width && my * u.h >= y && my * u.h < y + kRow;
+double uiTextWidth(lua_State* L, const char* s) { return gameOf(L).textWidth(s, fy(L, kText)) * ui(L).w; }
+void uiLabel(lua_State* L, const char* s, double x, double y) {
+    gameOf(L).drawText(s, fx(L, x), fy(L, y + 5), fy(L, kText), uiColor(L, 1, 0xF2F2F7FF), 0, 0);
+}
+// Whether this frame's press is on R of the window being built. One widget gets it, and it is gone.
+bool uiClicked(lua_State* L, const Ui::Rect& r) {
+    Ui& u = ui(L);
+    Ui::Box& box = u.boxes[u.at.box];
+    box.live = true;
+    if (!u.press || u.press != box.id || !uiCut(u, r).has(u.mx, u.my)) return false;
+    return u.press = 0, true;
 }
 int uiText(lua_State* L) {
-    const double y = uiRowY(L);
-    gameOf(L).drawText(luaL_checkstring(L, 1), fx(L, ui(L).x + kGap), fy(L, y + 5), fy(L, kText), uiColor(L, 1, 0xF2F2F7FF), 0, 0);
+    const char* s = luaL_checkstring(L, 1);
+    const double w = uiTextWidth(L, s);
+    const Place p = uiPlace(L, w);
+    uiLabel(L, s, p.x + 4, p.y);
+    ui(L).at.end = p.x + 4 + w;
     return 0;
 }
 int uiButton(lua_State* L) {
-    const double y = uiRowY(L);
-    gameOf(L).drawRect(fx(L, ui(L).x + 4), fy(L, y + 2), fx(L, ui(L).width - 8), fy(L, kRow - 4), uiColor(L, 2, 0x303840FF));
-    gameOf(L).drawText(luaL_checkstring(L, 1), fx(L, ui(L).x + kGap), fy(L, y + 5), fy(L, kText), uiColor(L, 1, 0xF2F2F7FF), 0, 0);
-    return lua_pushboolean(L, uiClicked(L, y)), 1;
+    const char* s = luaL_checkstring(L, 1);
+    const double w = std::min(uiTextWidth(L, s) + 2 * kGap, std::max(ui(L).at.width - 8, 0.0));
+    const Place p = uiPlace(L, w);
+    gameOf(L).drawRect(fx(L, p.x), fy(L, p.y + 2), fx(L, w), fy(L, kRow - 4), uiColor(L, 2, 0x303840FF));
+    uiLabel(L, s, p.x + kGap, p.y);
+    ui(L).at.end = p.x + w;
+    return lua_pushboolean(L, uiClicked(L, {p.x, p.y + 2, p.x + w, p.y + kRow - 2})), 1;
 }
 int uiCheckbox(lua_State* L) {
     const char* label = luaL_checkstring(L, 1);
     bool on = lua_toboolean(L, 2) != 0;
-    const double y = uiRowY(L);
-    const bool changed = uiClicked(L, y);
+    const double w = std::min(4 + 22 + uiTextWidth(L, label), std::max(ui(L).at.width - 8, 0.0));
+    const Place p = uiPlace(L, w);
+    const bool changed = uiClicked(L, {p.x, p.y + 2, p.x + w, p.y + kRow - 2});
     if (changed) on = !on;
-    gameOf(L).drawRect(fx(L, ui(L).x + kGap), fy(L, y + 6), fx(L, 14), fy(L, 14), on ? 0x3E9AFFFF : 0x303840FF);
-    gameOf(L).drawText(label, fx(L, ui(L).x + kGap + 22), fy(L, y + 5), fy(L, kText), uiColor(L, 1, 0xF2F2F7FF), 0, 0);
+    gameOf(L).drawRect(fx(L, p.x + 4), fy(L, p.y + 6), fx(L, 14), fy(L, 14), on ? 0x3E9AFFFF : 0x303840FF);
+    uiLabel(L, label, p.x + 4 + 22, p.y);
+    ui(L).at.end = p.x + w;
     return lua_pushboolean(L, on), lua_pushboolean(L, changed), 2;
 }
+// A slider takes the rest of its row. It follows the mouse from a press on it until the button goes up, past its ends too.
 int uiSlider(lua_State* L, bool whole) {
     const char* label = luaL_checkstring(L, 1);
     double v = luaL_checknumber(L, 2);
     const double lo = luaL_checknumber(L, 3), hi = luaL_checknumber(L, 4);
-    const double y = uiRowY(L);
+    const Place p = uiPlace(L, 120);
     Ui& u = ui(L);
-    float mx, my;
-    bool inside;
-    int buttons;
+    const double left = p.x - 4, right = u.at.x + u.at.width, x0 = left + (right - left) * 0.45, x1 = right - kGap;
+    u.at.end = right;
+    const int nth = u.at.sliders++;
+    const uint64_t win = u.boxes[u.at.box].id;
+    if (uiClicked(L, {x0, p.y + 2, x1, p.y + kRow - 2})) u.slide = win, u.slider = nth;
     bool changed = false;
-    const double x0 = u.x + u.width * 0.45, x1 = u.x + u.width - kGap;
-    if (gameOf(L).mouse(&mx, &my, &inside, &buttons) && (buttons & 1) && inside && my * u.h >= y && my * u.h < y + kRow &&
-        mx * u.w >= x0 && mx * u.w <= x1 && hi > lo) {
-        double nv = lo + (mx * u.w - x0) / (x1 - x0) * (hi - lo);
+    if (u.slide == win && u.slider == nth && hi > lo && x1 > x0) {
+        double nv = lo + std::clamp((u.mx - x0) / (x1 - x0), 0.0, 1.0) * (hi - lo);
         if (whole) nv = std::round(nv);
         changed = nv != v, v = nv;
     }
-    v = std::clamp(v, lo, hi);
-    gameOf(L).drawText(label, fx(L, u.x + kGap), fy(L, y + 5), fy(L, kText), uiColor(L, 1, 0xF2F2F7FF), 0, 0);
-    gameOf(L).drawRect(fx(L, x0), fy(L, y + kRow * 0.45), fx(L, x1 - x0), fy(L, kRow * 0.1), 0x303840FF);
-    gameOf(L).drawRect(fx(L, x0), fy(L, y + kRow * 0.45), fx(L, (x1 - x0) * (hi > lo ? (v - lo) / (hi - lo) : 0)), fy(L, kRow * 0.1), 0x3E9AFFFF);
+    if (hi > lo) v = std::clamp(v, lo, hi);
+    uiLabel(L, label, left + kGap, p.y);
+    gameOf(L).drawRect(fx(L, x0), fy(L, p.y + kRow * 0.45), fx(L, x1 - x0), fy(L, kRow * 0.1), 0x303840FF);
+    gameOf(L).drawRect(fx(L, x0), fy(L, p.y + kRow * 0.45), fx(L, (x1 - x0) * (hi > lo ? (v - lo) / (hi - lo) : 0)), fy(L, kRow * 0.1), 0x3E9AFFFF);
     return lua_pushnumber(L, v), lua_pushboolean(L, changed), 2;
 }
 int uiSliderFloat(lua_State* L) { return uiSlider(L, false); }
 int uiSliderInt(lua_State* L) { return uiSlider(L, true); }
 int uiSeparator(lua_State* L) {
-    const double y = uiRowY(L);
-    gameOf(L).drawRect(fx(L, ui(L).x + kGap), fy(L, y + kRow / 2), fx(L, ui(L).width - 2 * kGap), fy(L, 1), 0x303840FF);
+    const Place p = uiPlace(L, 20);
+    Ui::Layout& at = ui(L).at;
+    at.end = at.x + at.width;
+    gameOf(L).drawRect(fx(L, p.x + 4), fy(L, p.y + kRow / 2), fx(L, at.end - kGap - p.x - 4), fy(L, 1), 0x303840FF);
     return 0;
 }
-int uiSameLine(lua_State* L) { if (ui(L).row > 0) ui(L).row--; return 0; }  // the next row draws over the last: kept simple
+int uiSameLine(lua_State* L) { return ui(L).at.same = true, 0; }
 int uiPushColor(lua_State* L) {
     static const char* const kTargets[] = {"window_bg", "text", "button", "button_hover", "border", "title_bg"};
     int slot = -1;
@@ -1171,34 +1208,46 @@ int uiPopColor(lua_State* L) {
 int uiCanvasCreate(lua_State* L) {
     const int w = luaL_checkinteger(L, 1), h = luaL_checkinteger(L, 2);
     if (w < 1 || h < 1 || w > 4096 || h > 4096) return lua_pushnil(L), 1;
-    std::vector<uint32_t> px(static_cast<size_t>(w) * h, 0);
-    const int id = gameOf(L).pixels(-1, px.data(), w, h);
+    const int id = scriptOf(L).host->canvas(w, h);
     if (id < 0) return lua_pushnil(L), 1;
+    scriptOf(L).canvases[id] = {w, h};
     return lua_pushnumber(L, id), 1;
 }
-int uiCanvasUpdate(lua_State* L) {  // RGBA8 bytes; the size comes from the buffer and the stride
+// RGBA8 rows of the canvas's own size, STRIDE bytes apart (none: no gap). False for a canvas of another script or a
+// buffer too small for it.
+int uiCanvasUpdate(lua_State* L) {
     const int id = luaL_checkinteger(L, 1);
     size_t n = 0;
     const auto* b = static_cast<const uint8_t*>(lua_tobuffer(L, 2, &n));
     if (!b) return LERR(L, "vise.ui.canvas_update: a buffer of RGBA8 pixels");
-    const int stride = luaL_optinteger(L, 3, 0);
-    if (stride <= 0) return lua_pushboolean(L, 0), 1;  // the width is needed to know the rows
-    const int w = stride / 4, h = static_cast<int>(n / static_cast<size_t>(stride));
-    std::vector<uint32_t> px(static_cast<size_t>(w) * h);
-    for (int r = 0; r < h; r++)
-        for (int c = 0; c < w; c++) {
+    const int given = luaL_optinteger(L, 3, 0);
+    const auto it = scriptOf(L).canvases.find(id);
+    if (it == scriptOf(L).canvases.end() || given < 0) return lua_pushboolean(L, 0), 1;
+    const size_t w = it->second.first, h = it->second.second, stride = given ? given : w * 4;
+    if (stride < w * 4 || n < stride * (h - 1) + w * 4) return lua_pushboolean(L, 0), 1;
+    std::vector<uint32_t> px(w * h);
+    for (size_t r = 0; r < h; r++)
+        for (size_t c = 0; c < w; c++) {
             const uint8_t* p = b + r * stride + c * 4;
             const uint32_t a = p[3];  // premultiplied BGRA for ViceHook
             px[r * w + c] = a << 24 | (p[0] * a / 255) << 16 | (p[1] * a / 255) << 8 | (p[2] * a / 255);
         }
-    return lua_pushboolean(L, gameOf(L).pixels(id, px.data(), w, h) >= 0), 1;
+    return lua_pushboolean(L, gameOf(L).pixels(id, px.data(), it->second.first, it->second.second) >= 0), 1;
 }
-int uiCanvasDraw(lua_State* L) {
-    gameOf(L).drawImage(luaL_checkinteger(L, 1), fx(L, luaL_checknumber(L, 2)), fy(L, luaL_checknumber(L, 3)),
-                        fx(L, luaL_checknumber(L, 4)), fy(L, luaL_checknumber(L, 5)), static_cast<float>(luaL_optnumber(L, 6, 1)));
-    return 0;
+int uiCanvasDraw(lua_State* L) {  // id, x, y, w, h, r, g, b, a: only A is used, ViceHook has no tint for an image
+    const int id = luaL_checkinteger(L, 1);
+    const float x = fx(L, luaL_checknumber(L, 2)), y = fy(L, luaL_checknumber(L, 3));
+    const float w = fx(L, luaL_checknumber(L, 4)), h = fy(L, luaL_checknumber(L, 5));
+    const double a = std::clamp(luaL_optnumber(L, 9, 1), 0.0, 1.0);
+    if (!scriptOf(L).canvases.count(id)) return lua_pushboolean(L, 0), 1;
+    gameOf(L).drawImage(id, x, y, w, h, static_cast<float>(a));
+    return lua_pushboolean(L, 1), 1;
 }
-int uiCanvasDestroy(lua_State* L) { return lua_pushboolean(L, 1), 1; }
+int uiCanvasDestroy(lua_State* L) {
+    const int id = luaL_checkinteger(L, 1);
+    if (!scriptOf(L).canvases.erase(id)) return lua_pushboolean(L, 0), 1;
+    return scriptOf(L).host->dropCanvas(id), lua_pushboolean(L, 1), 1;
+}
 int uiPushFont(lua_State* L) { return lua_pushboolean(L, 0), 1; }
 int uiPopFont(lua_State*) { return 0; }
 
@@ -1732,6 +1781,7 @@ bool Host::run(Script& s, lua_State* L, int nargs) {
     const uint64_t t0 = GetTickCount64();
     const int st = lua_pcall(L, nargs, 0, 0);
     s.tickMs += GetTickCount64() - t0;
+    uiDone();
     if (st != LUA_OK) {
         const std::string why = lua_tostring(L, -1) ? lua_tostring(L, -1) : "error";
         lua_pop(L, 1);
@@ -1747,7 +1797,64 @@ void Host::dropGameThings(Script& s) {
     for (int id : s.prompts) game_.hudClear(200, id);
     for (auto& c : s.choices)
         for (int p : c.prompts) game_.hudClear(200, p);
-    s.sounds.clear(), s.labels.clear(), s.prompts.clear(), s.choices.clear();
+    for (auto& c : s.canvases) dropCanvas(c.first);
+    s.sounds.clear(), s.labels.clear(), s.prompts.clear(), s.choices.clear(), s.canvases.clear();
+}
+
+int Host::canvas(int w, int h) {
+    const std::vector<uint32_t> px(static_cast<size_t>(w) * h, 0);
+    if (!freeCanvases_.empty() && game_.pixels(freeCanvases_.back(), px.data(), w, h) >= 0) {
+        const int id = freeCanvases_.back();
+        return freeCanvases_.pop_back(), id;
+    }
+    return game_.pixels(-1, px.data(), w, h);
+}
+
+void Host::dropCanvas(int id) {
+    const uint32_t none = 0;
+    game_.pixels(id, &none, 1, 1);
+    freeCanvases_.push_back(id);
+}
+
+Ui& Host::ui() {
+    if (!ui_.sized) {
+        int w = 0, h = 0;
+        if (game_.screen(&w, &h) && w > 0 && h > 0) ui_.w = w, ui_.h = h;
+        else if (!ui_.w) ui_.w = 1280, ui_.h = 720;
+        ui_.sized = true;
+    }
+    return ui_;
+}
+
+void Host::uiFrame() {
+    ui_.sized = false;
+    ui_.last.swap(ui_.boxes), ui_.boxes.clear();
+    Ui& u = ui_.last.empty() ? ui_ : ui();  // finding the window's size isn't free
+    float x = 0, y = 0;
+    bool inside = false;
+    int buttons = 0;
+    const bool there = game_.mouse(&x, &y, &inside, &buttons);
+    const bool down = !there || (buttons & 1);  // no mouse counts as held: the click that brings the game back isn't one
+    const bool click = down && !u.down;
+    u.down = down, u.press = 0;
+    u.mx = static_cast<double>(x) * u.w, u.my = static_cast<double>(y) * u.h;
+    if (!there || !down) u.held = false, u.slide = 0;
+    if (!there) return;
+    bool block = u.held;
+    if (inside)
+        for (auto& b : u.last)
+            if (b.r.has(u.mx, u.my)) {
+                block |= b.live;
+                if (click) u.press = b.id, u.held |= b.live;
+            }
+    if (block) game_.block(4, 0);  // VH_BLOCK_MOUSE: a click on a window isn't the game's too
+}
+
+void Host::uiDone() {
+    for (; !ui_.clips.empty(); ui_.clips.pop_back()) game_.mask(nullptr, 0, 0);
+    memset(ui_.colors, 0, sizeof(ui_.colors));
+    ui_.pushed.clear();
+    ui_.at = {};
 }
 
 void Host::fail(Script& s, const std::string& why) {
@@ -1797,7 +1904,9 @@ bool Host::load(Script& s) {
     if (!compileInto(T, text, "=" + s.name + ".luau", &why)) return s.error = why, false;
     s.on = true;
     s.budget = kBudget;
-    if (lua_pcall(T, 0, 0, 0) != LUA_OK) {
+    const int st = lua_pcall(T, 0, 0, 0);
+    uiDone();
+    if (st != LUA_OK) {
         s.error = lua_tostring(T, -1) ? lua_tostring(T, -1) : "error";
         s.on = false;
         return false;
@@ -1993,6 +2102,7 @@ void Host::resumeTick(Script& s, Script::Tick& t, double dt) {
     const uint64_t t0 = GetTickCount64();
     const int st = lua_resume(t.co, nullptr, nargs);
     s.tickMs += GetTickCount64() - t0;
+    uiDone();
     if (st == LUA_YIELD) {
         const double ms = lua_gettop(t.co) > 0 ? lua_tonumber(t.co, -1) : 0;
         lua_settop(t.co, 0);
@@ -2012,6 +2122,7 @@ void Host::frame() {
     const uint64_t now = game_.ticks();
     const double dt = lastFrame_ ? (now - lastFrame_) / 1000.0 : 0;
     lastFrame_ = now;
+    uiFrame();
     if (now - watchedAt_ >= 500) {  // edited files reload, one script at a time
         watchedAt_ = now;
         for (size_t i = 0; i < scripts_.size(); i++)

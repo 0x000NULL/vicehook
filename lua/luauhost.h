@@ -44,12 +44,56 @@ struct Script {
     // the notice's id for answers (NOTICE then holds the notice's kind for cancel).
     struct Choice { int id; std::vector<int> prompts; bool notice; };
     std::vector<Choice> choices;
+    std::map<int, std::pair<int, int>> canvases;  // vise.ui.canvas_create: each texture and the size it was made with
     int store = -1;                  // vise.storage: its table in the registry, read from .data\<name>.json on first use
     bool down[256] = {}, pressed[256] = {};  // vise.input, per script: what changed since its last tick
     size_t mem = 0;
     int64_t budget = 0;
     uint64_t tickMs = 0;             // time in its handlers, for vise.perf
     class Host* host = nullptr;
+};
+
+// vise.ui's state, one for the host: the window being built, and the mouse as one frame sees it. Pixels.
+struct Ui {
+    int w = 0, h = 0;     // the game's window, the last size it gave
+    bool sized = false;   // asked for in this frame
+    struct Layout {       // the window being built; a window inside another gives the outer one's back
+        double x = 0, y = 0, width = 0;
+        int row = 0;             // rows begun
+        double end = 0;          // where the last widget drawn ends
+        bool same = false;       // same_line: the next widget goes after END if it fits
+        bool open = false;
+        size_t box = 0;          // its place in BOXES
+        int sliders = 0;         // drawn so far
+    } at;
+    struct Rect {
+        double x0, y0, x1, y1;
+        bool has(double x, double y) const { return x >= x0 && x < x1 && y >= y0 && y < y1; }
+    };
+    std::vector<Rect> clips;                       // push_clip_rect's, each cut to the one before
+    uint32_t colors[6] = {};                       // push_color's targets (0: the default)
+    std::vector<std::pair<int, uint32_t>> pushed;  // what each push replaced
+
+    // The windows drawn, the topmost last. A press goes by the last frame's, because this frame's aren't known yet
+    // when its first widget is drawn.
+    struct Box {
+        uint64_t id;             // the same from frame to frame
+        std::string script, title;
+        int nth;                 // the script's windows so far in the frame
+        double x, y;
+        Rect r;                  // what of it shows
+        bool live = false;       // has a widget the mouse works on
+        bool matched = false;    // a window of this frame took its id
+    };
+    std::vector<Box> boxes, last;
+    uint64_t nextId = 1;
+
+    double mx = 0, my = 0;
+    bool down = true;            // no press before the button was seen up
+    uint64_t press = 0;          // the window a press of this frame is for, until a widget takes it
+    bool held = false;           // the button is down since a press on a window with widgets
+    uint64_t slide = 0;          // the window whose slider follows the mouse until the button goes up
+    int slider = 0;              // which one in it
 };
 
 class Host {
@@ -86,7 +130,10 @@ public:
     // For the bindings (luauhost.cpp).
     bool run(Script& s, lua_State* L, int nargs);  // calls the function under its args; turns the script off on error
     void fail(Script& s, const std::string& why);
-    void dropGameThings(Script& s);  // sounds, labels, prompts and choices go back to the game
+    void dropGameThings(Script& s);  // sounds, labels, prompts, choices and canvases go back to the game
+    Ui& ui();                        // with the game window's size read once a frame
+    int canvas(int w, int h);        // an empty texture, one given back if there is one; -1 if it can't be made
+    void dropCanvas(int id);         // one pixel from here on, and free for the next canvas
     static constexpr size_t kMemCap = 16u << 20;    // per script VM
     static constexpr int64_t kBudget = 50000000;    // VM interrupts per call, about instructions
 
@@ -96,6 +143,8 @@ private:
     void unload(Script& s, const char* reason);
     bool reload(size_t i);
     void resumeTick(Script& s, Script::Tick& t, double dt);
+    void uiFrame();  // reads the mouse for the frame and picks the window a press is for
+    void uiDone();   // after a script's call: what it left pushed doesn't reach the next one
 
     lh::Game& game_;
     std::wstring dir_;
@@ -105,6 +154,8 @@ private:
     std::map<std::string, std::pair<Script*, int>> exports_;  // name -> owner and its function ref
     std::vector<std::pair<std::string, std::string>> events_;
     bool down_[256] = {};
+    Ui ui_;
+    std::vector<int> freeCanvases_;  // ViceHook can't free a texture, so they are used again
     uint64_t lastFrame_ = 0, watchedAt_ = 0;
     std::string labelOut_;  // VISE::_GET_TEXT_LABEL's text, until the next call
     std::set<uint32_t> held_;  // VISE::_SET_TIMECYCLE_VAR_OVERRIDE's variables: kept across one script's reload, as in VISE
