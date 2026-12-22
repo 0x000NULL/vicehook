@@ -305,11 +305,12 @@ void phonePeek(uint64_t, const uint64_t* args, int argc, const uint64_t* ret) {
 // the game's own controls (INPUT_* names from its UI files), and the phone script's events say what happened. The
 // id is no app's and the icon is the game's placeholder (APP_ICON_DEFAULT). Selecting the tile opens nothing without
 // a UI mod (examples/phone-app); what is checked is that the game reports the select on our id and carries on.
-// Set by selftest(): the plugin was loaded into a running world (a reload in a live game, tools/live.py)
+// Set by selftest(): the ped was there at the first tick. It is after a reload in a live game, and it can be at a
+// game start
 bool g_live;
 
 void selftestPhone() {
-    const int fpsMs = g_live ? 5000 : 20000;  // the frame rate over 20 s on a fresh start, 5 s in a live game
+    const int fpsMs = g_live ? 5000 : 20000;  // the frame rate over 5 s when the ped was there at the first tick, else 20 s
     const uint32_t id = 0x56485401;  // "VHT" 1
     const uint32_t launch = 0xE15DE0A1;  // the home screen's select parameter, LaunchFocusedApp
     const Hash phone = joaat("INPUT_PHONE");
@@ -1350,9 +1351,9 @@ void selftestPhoneScreen();
 void selftestPlayerFree();
 void freeWatchStart();
 void freeWatchStop();
-extern bool g_freeLoadSeen;
+extern bool g_freeLoadSeen, g_freeFirst;
 uint32_t freeSeenBits(ULONGLONG from, ULONGLONG to);
-std::wstring freeLoadPath();
+void freeFirstLoad();
 void freeLoadSave(uint32_t bits);
 void selftestTexSwap();
 void selftestTexSwapBack();
@@ -2165,32 +2166,41 @@ void selftest() {
             logLine(b);
         }
     }
-    if (!me().valid()) DeleteFileW(freeLoadPath().c_str());  // an earlier game's
-    if (selftestOnly("playerfree") || (selftestOnly("hold") && !me().valid())) freeWatchStart();  // sees the load
+    freeFirstLoad();
+    if (g_freeFirst && (selftestOnly("playerfree") || selftestOnly("hold"))) freeWatchStart();  // sees the load
     logLine("selftest: waiting for the player ped");
-    // The world settles 15 s after loading. A reload into a running world (tools/live.py) needs 1 s, but hud's toast and
-    // phone's open failed after 1 s in a game that had run other parts, so those two keep 15 s. "settle N" in the word
-    // file asks for N seconds.
+    // The world settles 15 s after loading. "settle N" in the word file asks for N seconds; tools/live.py asks for 1
+    // after a reload in a live game. A ped at the first tick doesn't tell the two apart: it can be there at a game
+    // start too.
     const bool reload = me().valid();
     g_live = reload;
     for (int i = 0; !me().valid(); i++) {
         if (i % 20 == 0) logLine("selftest: no player ped yet");
         WAIT(500);
     }
-    int settle = reload && !selftestOnly("hud") && !selftestOnly("phone") ? 1 : 15;
+    int settle = 15;
+    bool asked = false;
     {
         bool ok = false;
         const std::string word = readFileText(besideMe(kWordFile), &ok);
         const size_t at = word.find("settle ");
-        if (at != std::string::npos) settle = std::clamp(atoi(word.c_str() + at + 7), 0, 120);
+        asked = at != std::string::npos;
+        if (asked) settle = std::clamp(atoi(word.c_str() + at + 7), 0, 120);
     }
     char said[160];
-    snprintf(said, sizeof(said), "selftest: player ped found, checking in %d s (%s)", settle,
-             reload ? "loaded into a running world" : "a fresh start");
+    snprintf(said, sizeof(said), "selftest: player ped found, checking in %d s (%s, the ped was %s)", settle,
+             asked ? "settle in the word file" : "the default", reload ? "there at the first tick" : "waited for");
     logLine(said);
     if (selftestOnly("hold")) {
+        if (g_freeFirst && g_freeLoadSeen) {  // the ped can be there before the load is over
+            const bool over = waitUntil([] { return CAM::IS_SCREEN_FADED_IN() && !DLC::GET_IS_LOADING_SCREEN_ACTIVE(); }, 60000);
+            if (over) freeLoadSave(freeSeenBits(0, GetTickCount64()));  // a load seen in part only doesn't count
+            logLine(over ? "selftest: hold: watched the load to its end, for playerfree"
+                         : "selftest: hold: the load didn't end in 60 s, so playerfree can't test it in this game");
+        } else if (g_freeFirst && !lacks("gameState")) {
+            logLine("selftest: hold: no loading screen or fade at the first tick, so playerfree can't test the load in this game");
+        }
         freeWatchStop();
-        if (!reload && g_freeLoadSeen) freeLoadSave(freeSeenBits(0, GetTickCount64()));
         return logLine("selftest: hold: in the world, no checks (for the console and the pipe)");
     }
     // T1: every run starts the same: noon and sunny weather, whatever the save left
@@ -5206,7 +5216,11 @@ std::string freeKnown(uint32_t known) { return (known &= ~VH_STATE_NOT_READY) ? 
 bool g_freeLoadSeen = false;  // the game was loading or not faded in when the watching began
 void freeWatchStart() {
     if (g_freeThread.joinable() || lacks("gameState")) return;
-    g_freeLoadSeen = DLC::GET_IS_LOADING_SCREEN_ACTIVE() || !CAM::IS_SCREEN_FADED_IN();
+    const BOOL loading = DLC::GET_IS_LOADING_SCREEN_ACTIVE(), faded = CAM::IS_SCREEN_FADED_IN();
+    g_freeLoadSeen = loading || !faded;
+    char said[120];
+    snprintf(said, sizeof(said), "selftest: playerfree: the watching begins: loading screen %d, faded in %d", loading, faded);
+    logLine(said);
     g_freeStop = false;
     g_freeThread = std::thread([] {
         uint32_t lastOn = 0, lastKnown = 0;
@@ -5225,7 +5239,8 @@ void freeWatchStop() {
     if (g_freeThread.joinable()) g_freeThread.join();
 }
 // A game started on "hold" is the one tools/live.py runs parts in. It watches the load too and leaves what it saw in a file, for a
-// playerfree run in the same game: the first line says which game, by its process id and start time.
+// playerfree run in the same game: the first line says which game, by its process id and start time. The second is what it saw, or
+// "-" for nothing. The plugin's first load in a game writes the "-", whatever its part, so a later reload isn't taken for the start.
 std::wstring freeLoadPath() { return besideMe(L"vh-playerfree-load.txt"); }
 std::string freeThisGame() {
     FILETIME start{}, end, kernel, user;
@@ -5240,12 +5255,26 @@ void freeLoadSave(uint32_t bits) {
         fclose(f);
     }
 }
-bool freeLoadRead(uint32_t* bits) {  // false: no file, or another game's
+std::string freeLoadText() {  // the second line on; empty: no file, or another game's
     bool ok = false;
     const std::string text = readFileText(freeLoadPath(), &ok), game = freeThisGame() + "\n";
-    if (!ok || text.rfind(game, 0) != 0) return false;
-    *bits = strtoul(text.c_str() + game.size(), nullptr, 10);
+    return ok && text.rfind(game, 0) == 0 ? text.substr(game.size()) : "";
+}
+bool freeLoadRead(uint32_t* bits) {  // false: nothing was seen of this game's load
+    const std::string text = freeLoadText();
+    if (text.empty() || text[0] == '-') return false;
+    *bits = strtoul(text.c_str(), nullptr, 10);
     return true;
+}
+bool g_freeFirst = false;  // the plugin's first load in this game. The ped can't tell: it can be there at a game start too
+void freeFirstLoad() {
+    if (!freeLoadText().empty()) return;
+    // The game can have started without the word file or this plugin: then its log has a reload already
+    g_freeFirst = logSinceLoad(true).find("plugins unloaded") == std::string::npos;
+    if (FILE* f = _wfopen(freeLoadPath().c_str(), L"wb")) {
+        fprintf(f, "%s\n-\n", freeThisGame().c_str());
+        fclose(f);
+    }
 }
 // Every bit the thread saw from FROM to TO, the state it started in included.
 uint32_t freeSeenBits(ULONGLONG from, ULONGLONG to) {
@@ -5421,12 +5450,12 @@ void selftestPlayerFree() {
         std::lock_guard<std::mutex> lock(g_freeLock);
         if (!g_freeSeen.empty()) began = g_freeSeen.front().at;
     }
-    // The load: only when the game was started for this run, and the scripts ran early enough to see it
+    // The load: seen by this run when the game was started for it, or left in the file by a start on "hold"
     uint32_t load = 0;
-    if (g_live && !freeLoadRead(&load)) setup("loaded into a running world, and this game's start left no reading of its load, so the loading screen and the fades were not tested");
-    else if (!g_live && !g_freeLoadSeen) setup("the scripts first ran after the load, so the loading screen and the fades were not tested");
+    if (!g_freeFirst && !freeLoadRead(&load)) setup("a reload, and this game's start left no reading of its load, so the loading screen and the fades were not tested");
+    else if (g_freeFirst && !g_freeLoadSeen) setup("no loading screen or fade at the first tick, so the loading screen and the fades were not tested");
     else {
-        if (!g_live) load = freeSeenBits(began, GetTickCount64());
+        if (g_freeFirst) load = freeSeenBits(began, GetTickCount64());
         check("B83: the game's load reads as loading, faded out or fading", load & (VH_STATE_LOADING | VH_STATE_FADED_OUT | VH_STATE_FADING), freeNames(load).c_str());
     }
 

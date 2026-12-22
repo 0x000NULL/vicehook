@@ -159,17 +159,23 @@ counts so far go to the new copy of the plugin and the done line counts the whol
 - `others KEY`: another project's plugin on the VISE or ScriptHook VI host, opened with KEY
 - `pipe`: `GET_ENTITY_COORDS` sent through the control pipe with the console closed (needs the run script)
 - `crash`: `vh-crash.asi` crashes the game, for its crash report
-- `hold`: no checks, only in the world, for the console and the pipe. At a game start it leaves what `gameState` said in the load in
-  `vh-playerfree-load.txt` beside the plugin, so `playerfree` can check the load when it is run later in the same game
+- `hold`: no checks, only in the world, for the console and the pipe. At a game start it watches the load to its end, 60 s
+  at most, and leaves what `gameState` said in `vh-playerfree-load.txt` beside the plugin. So `playerfree` can check the
+  load when it is run later in the same game. With no loading screen or fade at the first tick, or no end of the load in
+  60 s, it leaves no reading and the log says so
 - `pausesave`, `pausesave2`: the pause menu's Save refused and let through (B92), only on a copied save, through
   `tests/pausesave.py`
 - `boneperf`: what four bones held turned cost, from the perf log's own lines (45 s, on foot, no other mod that turns bones)
 
-It waits 15 s after reaching the world before it checks anything. Loaded into a world that is already running, by a
-reload in a live game (`tools/live.py`), it waits 1 s, except `hud` and `phone`, which keep 15 s. `settle N` in the
-file sets the wait to N seconds. The line `selftest: player ped found, checking in N s (...)` says which. Checks that
-look for a line in `ViceHook.log` read only what was logged since the plugins were last loaded, so a line from an
-earlier run in the same game can't pass them. `phone` measures frame rates over 5 s each in a live game, not 20 s.
+It waits 15 s after reaching the world before it checks anything. `settle N` in the file sets the wait to N seconds. Put
+it first, as `drive` and `others` read the words after them as their own: `settle 1 drive`. `tools/live.py` writes
+`settle 1` for you, as its game is running already, except for `hud`, `phone` and the whole self-test, which keep 15 s.
+The line `selftest: player ped found, checking in N s (...)` says how long. A part that reloads the plugins itself
+(`limits`, `massreload`, `textlabel`, `textinput`) waits again after each reload, so `settle 1` saves 14 s each time.
+
+Checks that look for a line in `ViceHook.log` read only what was logged since the plugins were last loaded, so a line
+from an earlier run in the same game can't pass them. `phone` measures frame rates over 5 s each, not 20 s, when the ped
+was there at the first tick.
 
 ## ViceMenu's self-test
 
@@ -204,5 +210,7 @@ A word in the file runs only part of it:
 - `camangles`: only gun mode Push and Fly, against the way the camera looks. A `camangles SETUP` line means the step
   after it was not tested
 
-It waits 15 s after reaching the world. After a reload in a live game it waits 1 s, except `garage`, `guard` and
-`edge`, which keep 15 s; `settle N` in the file sets it, and the "checking in N s" line says which.
+It waits 15 s after reaching the world. `settle N` in the file sets the wait to N seconds, for example
+`settle 1 weather1`. `tools/live.py` writes `settle 1` for you, except for `garage`, `guard`, `edge` and the whole
+self-test, which keep 15 s. The "checking in N s" line says how long. With `settle 1` at a game start, the first
+teleport can land before the ground has loaded.
