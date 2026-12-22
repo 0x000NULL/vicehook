@@ -3601,10 +3601,23 @@ void selftestLetGo() {
                       !ENTITY::GET_ENTITY_COLLISION_DISABLED(car) && held(me()), d);
             S.noclip = false, stopNoclip();
         }
-    } else {
-        leaveVehicleForTest();
     }
     if (step >= count) return SetEnvironmentVariableW(L"VICEMENU_LETGO", nullptr), selftestDone("(part)");
+    // The control: free and visible before the hold. The game holds the player itself while it loads them in (frozen, not
+    // visible, high up), and then a step says nothing about ViceMenu
+    auto free = [&] {
+        return !held(me()) && ENTITY::IS_ENTITY_VISIBLE(me()) && !STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS() && CAM::IS_SCREEN_FADED_IN();
+    };
+    const ULONGLONG began = GetTickCount64();
+    while (!free() && GetTickCount64() - began < (step ? 3000 : 60000)) WAIT(100);
+    const bool isFree = free();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    snprintf(d, sizeof(d), "%s, after %llu ms: frozen %d, visible %d, switching %d, faded in %d, at %.1f %.1f %.1f", kSteps[step],
+             GetTickCount64() - began, held(me()), ENTITY::IS_ENTITY_VISIBLE(me()), STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS(),
+             CAM::IS_SCREEN_FADED_IN(), at.x, at.y, at.z);
+    stInfo(isFree ? "letgo: before the hold" : "letgo SETUP", d);
+    if (!isFree) return SetEnvironmentVariableW(L"VICEMENU_LETGO", nullptr), selftestDone("(part)");
+    if (step == 0) leaveVehicleForTest();
     Ped e{};
     if (step == 0) S.noclip = true, tickNoclip();
     if (step == 1) S.freeze = true, ENTITY::FREEZE_ENTITY_POSITION(me(), TRUE);
@@ -6469,10 +6482,13 @@ void scriptMain() {
     // teleport, a model change, no-clip and Freeze in place are over after it: the player is let go here or stays frozen
     if (auto atUnload = hookProc<decltype(::unloadHandlerRegister)>("unloadHandlerRegister"))
         atUnload(g_module, [] {
+            const Ped was = me();
+            const bool frozen = was.valid() && ENTITY::_IS_ENTITY_FROZEN(was);
             endParking();
             letGo();
             stopNoclip();
             if (S.freeze) ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE);
+            if (frozen) logLine(ENTITY::_IS_ENTITY_FROZEN(was) ? "unload: the player stays frozen, ViceMenu doesn't hold them" : "unload: let go of the player");
             g_lua.close("reload");
         });
     g_lua.loadAll(besideMe(L"scripts"));
