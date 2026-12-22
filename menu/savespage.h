@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -15,13 +16,15 @@ namespace vm {
 enum class SaveState { Off = -1, Idle = 0, Busy = 1, Pending = 2, Finishing = 3, Asking = 4 };  // VH_SAVES_...
 struct SavesInfo {
     std::string saves, queued, last;  // the save folder, the queued copy's id, what the last start or call did
-    bool operator==(const SavesInfo&) const = default;
+    bool operator==(const SavesInfo& o) const { return saves == o.saves && queued == o.queued && last == o.last; }
+    bool operator!=(const SavesInfo& o) const { return !(*this == o); }
 };
 struct SaveCopy {
     std::string id, time;  // time: YYYYMMDD-HHMMSS, the PC's own time
     bool before = false;   // made from the saves a restore set aside
     std::vector<std::string> saves;
-    bool operator==(const SaveCopy&) const = default;
+    bool operator==(const SaveCopy& o) const { return id == o.id && time == o.time && before == o.before && saves == o.saves; }
+    bool operator!=(const SaveCopy& o) const { return !(*this == o); }
 };
 
 inline SaveState saveState(int s) { return s < -1 || s > 4 ? SaveState::Busy : static_cast<SaveState>(s); }
@@ -111,8 +114,8 @@ inline SavesSaid savesSaid(const std::string& last) {
 inline bool savesNotice(SaveState s, const SavesInfo& info, std::string& told) {
     if (s == SaveState::Busy) return false;
     const auto starts = [&](const char* t) { return info.last.rfind(t, 0) == 0; };
-    const bool restore = starts("the copy ") || starts("the restore ") || starts("the saves are in ");
-    if (info.last.empty() || (s == SaveState::Off && !restore)) {  // Off: the text is why the folder is not known
+    const bool restore = starts("the copy ") || starts("the restore ") || starts("the saves are ");
+    if (!restore) {  // nothing to say, a copy's own text, or (Off) why the folder is not known
         if (s == SaveState::Idle) told.clear();
         return false;
     }

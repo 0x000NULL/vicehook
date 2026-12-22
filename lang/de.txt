@@ -749,3 +749,37 @@ Updates	Updates
 Warn when a save starts with mods on	Warnen, wenn ein Speichern mit aktiven Mods beginnt
 Saving with mods on: %s. The save may not load without them.	Speichern mit aktiven Mods: %s. Der Spielstand lässt sich ohne sie womöglich nicht laden.
 and %d more	und %d weitere
+Save backups	Spielstand-Sicherungen
+Put these saves back?	Diese Spielstände zurückholen?
+Put these saves back at the next start? Saves made since then are kept as a backup.	Diese Spielstände beim nächsten Start zurückholen? Seitdem erstellte Spielstände bleiben als Sicherung erhalten.
+No, keep my saves	Nein, meine Spielstände behalten
+Yes, put them back	Ja, zurückholen
+Reading the backups...	Sicherungen werden gelesen...
+No backups yet	Noch keine Sicherungen
+Last backup: %s, 1 save	Letzte Sicherung: %s, 1 Spielstand
+Last backup: %s, %d saves	Letzte Sicherung: %s, %d Spielstände
+today %s	heute %s
+yesterday %s	gestern %s
+Back up now	Jetzt sichern
+Off: ViceHook doesn't know the save folder	Aus: ViceHook kennt den Ordner der Spielstände nicht
+Working on the backups...	Sicherungen werden bearbeitet...
+Restart the game to finish	Starte das Spiel neu, um es abzuschließen
+The record of the restore can't be read. Cancel the restore to delete it.	Der Eintrag zur Wiederherstellung ist nicht lesbar. Brich die Wiederherstellung ab, um ihn zu löschen.
+The next start finishes the restore. It is too late to cancel it.	Der nächste Start schließt die Wiederherstellung ab. Zum Abbrechen ist es zu spät.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Noch nicht zurückgeholt: Deine Spielstände sind neuer als deine Auswahl, oder die PC-Uhr wurde zurückgestellt. Trotzdem zurückholen?
+Chosen backup: %s	Gewählte Sicherung: %s
+Put the chosen backup back	Gewählte Sicherung zurückholen
+Cancel the restore	Wiederherstellung abbrechen
+A new backup is made	Neue Sicherung erstellt
+Nothing is new since the last backup	Seit der letzten Sicherung ist nichts neu
+No backup made: ViceHook.log says why	Keine Sicherung erstellt: Der Grund steht in ViceHook.log
+The restore is cancelled	Die Wiederherstellung ist abgebrochen
+Your saves are back in place	Deine Spielstände sind wieder da
+Restoring your saves: %s	Wiederherstellung deiner Spielstände: %s
+%s (before a restore)	%s (vor einer Wiederherstellung)
+Choose one to put it back:	Wähle eine, um sie zurückzuholen:
+Backups	Sicherungen
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHooks Kopien deiner Spielstände. Erstelle eine neue oder hole eine beim nächsten Start zurück.
+Copies your saves now, if anything in them is new since the last backup.	Kopiert deine Spielstände jetzt, wenn darin seit der letzten Sicherung etwas neu ist.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	Fragt noch einmal. Ja holt sie beim nächsten Start zurück, obwohl deine Spielstände neuer sind.
+Your saves stay as they are. The backup stays in the list.	Deine Spielstände bleiben, wie sie sind. Die Sicherung bleibt in der Liste.

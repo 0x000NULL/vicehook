@@ -749,3 +749,37 @@ Updates	Actualizaciones
 Warn when a save starts with mods on	Avisar cuando se guarda con mods activos
 Saving with mods on: %s. The save may not load without them.	Guardando con mods activos: %s. Puede que la partida no cargue sin ellos.
 and %d more	y %d más
+Save backups	Copias de las partidas
+Put these saves back?	¿Restaurar estas partidas?
+Put these saves back at the next start? Saves made since then are kept as a backup.	¿Restaurar estas partidas en el próximo inicio? Las partidas guardadas desde entonces se conservan como copia.
+No, keep my saves	No, conservar mis partidas
+Yes, put them back	Sí, restaurarlas
+Reading the backups...	Leyendo las copias...
+No backups yet	Aún no hay copias
+Last backup: %s, 1 save	Última copia: %s, 1 partida
+Last backup: %s, %d saves	Última copia: %s, %d partidas
+today %s	hoy %s
+yesterday %s	ayer %s
+Back up now	Hacer una copia ahora
+Off: ViceHook doesn't know the save folder	Desactivado: ViceHook no conoce la carpeta de las partidas
+Working on the backups...	Trabajando con las copias...
+Restart the game to finish	Reinicia el juego para terminar
+The record of the restore can't be read. Cancel the restore to delete it.	No se puede leer el registro de la restauración. Cancela la restauración para borrarlo.
+The next start finishes the restore. It is too late to cancel it.	El próximo inicio termina la restauración. Ya es tarde para cancelarla.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Aún sin restaurar: tus partidas son más nuevas que tu elección, o se atrasó el reloj del PC. ¿Restaurarlas de todos modos?
+Chosen backup: %s	Copia elegida: %s
+Put the chosen backup back	Restaurar la copia elegida
+Cancel the restore	Cancelar la restauración
+A new backup is made	Se ha hecho una copia nueva
+Nothing is new since the last backup	No hay nada nuevo desde la última copia
+No backup made: ViceHook.log says why	No se hizo la copia: ViceHook.log dice por qué
+The restore is cancelled	La restauración está cancelada
+Your saves are back in place	Tus partidas están restauradas
+Restoring your saves: %s	Restauración de tus partidas: %s
+%s (before a restore)	%s (antes de una restauración)
+Choose one to put it back:	Elige una para restaurarla:
+Backups	Copias
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	Las copias que ViceHook hace de tus partidas. Haz una nueva o restaura una en el próximo inicio.
+Copies your saves now, if anything in them is new since the last backup.	Copia tus partidas ahora, si hay algo nuevo en ellas desde la última copia.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	Pregunta otra vez. Con Sí se restaura en el próximo inicio, aunque tus partidas sean más nuevas.
+Your saves stay as they are. The backup stays in the list.	Tus partidas se quedan como están. La copia sigue en la lista.

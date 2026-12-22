@@ -19,6 +19,7 @@
 #include "../menu/scenariolist.h"
 #include "../menu/cliplist.h"
 #include "../menu/interiorlabels.h"
+#include "../menu/savespage.h"
 
 #include <set>
 
@@ -851,6 +852,142 @@ int main() {
         check(saved("[menu]\nlanguage = en\n", &mb, &bad) == "(none)" && mb == 64 && !bad, "lua memory: not in the file is 64 MB, and no line is added");
         check(saved("[lua]\nmemory_mb = 4096\n", &mb, &bad) == "4096" && mb == 64 && bad == 1,
               "lua memory: a value out of range counts as bad, is 64 MB, and stays in the file to be put right");
+    }
+    // B69: the Save backups page. SavesDesk stands between the page and the thread that calls ViceHook.
+    {
+        const std::string text =
+            "{\"id\": \"20261222-211400\", \"before\": false, \"time\": \"20261222-211400\", \"runner\": \"larp\", \"bytes\": 12, \"saves\": [\"Player\", \"SARC0001\"]}\n"
+            "{\"id\": \"20261221-090000-before\", \"before\": true, \"time\": \"20261221-090000\", \"runner\": \"larp\", \"bytes\": 9, \"saves\": [\"a \\\"b\\\"\"]}\n"
+            "{\"time\": \"20261220-090000\", \"saves\": []}\n";
+        const auto two = parseSavesList(text);
+        check(two.size() == 2 && two[0].id == "20261222-211400" && !two[0].before && two[0].saves.size() == 2 && two[0].saves[1] == "SARC0001",
+              "saves: the list is read, and a line with no id is left out");
+        check(two.size() == 2 && two[1].before && two[1].saves.size() == 1 && two[1].saves[0] == "a \"b\"", "saves: a copy from before a restore");
+        check(parseSavesList("").empty(), "saves: an empty list");
+        std::string many;
+        for (int i = 0; i < 500; i++) many += text.substr(0, text.find('\n') + 1);
+        check(parseSavesList(many).size() == 500, "saves: a long list");
+        const SavesInfo three = parseSavesInfo("C:\\saves\nID\nthe restore waits: another game");
+        check(three.saves == "C:\\saves" && three.queued == "ID" && three.last == "the restore waits: another game", "saves: savesInfo's three lines");
+        check(parseSavesInfo("").last.empty() && parseSavesInfo("x").saves == "x", "saves: a short savesInfo");
+        check(saveState(-7) == SaveState::Busy && saveState(9) == SaveState::Busy && saveState(-1) == SaveState::Off, "saves: an unknown state is Busy");
+
+        // Each state's line and buttons
+        const SavesInfo none, queued{"s", "ID", ""};
+        auto is = [](const SavesView& v, SavesLine line, bool backUp, bool cancel, bool putIn, bool choose) {
+            return v.line == line && v.backUp == backUp && v.cancel == cancel && v.putIn == putIn && v.choose == choose;
+        };
+        check(is(savesView(false, false, SaveState::Idle, none), SavesLine::Reading, 0, 0, 0, 0), "saves page: nothing known yet");
+        check(is(savesView(true, false, SaveState::Off, none), SavesLine::Off, 0, 0, 0, 0), "saves page: OFF has no button");
+        check(is(savesView(true, false, SaveState::Idle, none), SavesLine::Idle, 1, 0, 0, 1), "saves page: IDLE backs up and lets you choose");
+        check(is(savesView(true, false, SaveState::Busy, none), SavesLine::Busy, 0, 0, 0, 0), "saves page: BUSY has no button");
+        check(is(savesView(true, true, SaveState::Idle, none), SavesLine::Busy, 0, 0, 0, 0), "saves page: BUSY while a call is on its way");
+        check(is(savesView(true, false, SaveState::Pending, queued), SavesLine::Pending, 1, 1, 0, 1), "saves page: PENDING can be cancelled");
+        check(is(savesView(true, false, SaveState::Pending, none), SavesLine::Unreadable, 0, 1, 0, 0), "saves page: a record that can't be read");
+        check(is(savesView(true, false, SaveState::Finishing, queued), SavesLine::Finishing, 0, 0, 0, 0), "saves page: FINISHING can't be cancelled");
+        check(is(savesView(true, false, SaveState::Asking, queued), SavesLine::Asking, 1, 1, 1, 1), "saves page: ASKING puts in or cancels");
+
+        // What ViceHook said last
+        check(savesSaid("") == SavesSaid::Nothing && savesSaid("a new copy is made") == SavesSaid::Made &&
+                  savesSaid("nothing is new since the last copy") == SavesSaid::Same &&
+                  savesSaid("no copy made, ViceHook.log says why") == SavesSaid::NotMade &&
+                  savesSaid("the restore is cancelled") == SavesSaid::Cancelled &&
+                  savesSaid("the copy ID is put in at the next start") == SavesSaid::Queued &&
+                  savesSaid("the copy ID is back in place") == SavesSaid::BackInPlace,
+              "saves: each known result has its own text");
+        check(savesSaid("the restore can't start, SARC0001 is half written") == SavesSaid::Text &&
+                  savesSaid("the copy ID is put in at the next start, but not while this is so: a game is open") == SavesSaid::Text,
+              "saves: a refusal is shown as ViceHook wrote it");
+
+        // The desk: a worker thread that answers what it is told
+        SavesGot answer;
+        answer.state = SaveState::Idle;
+        answer.info.saves = "s";
+        answer.copies = two;
+        SavesJob job;
+        auto serve = [&](SavesDesk& d, uint64_t now, bool open) {  // one job, answered; false: nothing was due
+            job = {};
+            if (!d.next(now, open, job)) return false;
+            SavesGot g = answer;
+            g.listed = job.list;
+            if (!g.listed) g.copies.clear();
+            d.got(g);
+            return true;
+        };
+        SavesDesk d;
+        check(!serve(d, 1000, false), "saves: nothing is asked while the page is closed");
+        d.opened();
+        check(serve(d, 1000, true) && job.call == SavesJob::None && job.list && d.haveList && d.copies.size() == 2 && d.dirty, "saves: opening the page reads the list");
+        d.dirty = false;
+        int looks = 0, lists = 0;
+        for (uint64_t t = 1001; t <= 11000; t++)
+            if (serve(d, t, true)) looks++, lists += job.list;
+        check(looks == 20 && lists == 0 && !d.dirty, "saves: two looks a second, the list only when something changed");
+        check(d.next(12000, true, job) && !d.next(13000, true, job), "saves: one job at a time");
+        d.got(answer);
+
+        // The question
+        d.choose(two[0].id);
+        check(d.ask == two[0].id && !d.working(), "saves: choosing a copy only asks");
+        check(serve(d, 20000, true) && job.call == SavesJob::None, "saves: nothing is queued while the question is open");
+        d.no();
+        check(serve(d, 21000, true) && job.call == SavesJob::None && !d.yes(), "saves: no queues nothing, and a yes after it neither");
+        d.choose(two[1].id);
+        d.dirty = false;
+        check(d.yes() && d.working() && d.dirty && d.view().line == SavesLine::Busy && d.ask.empty(), "saves: yes shows the page at work");
+        check(!d.yes() && !d.backUp() && !d.cancel(), "saves: no second call while one is on its way");
+        answer.state = SaveState::Pending, answer.info.queued = two[1].id, answer.info.last = "the copy X is put in at the next start";
+        check(serve(d, 21001, true) && job.call == SavesJob::Restore && job.id == two[1].id, "saves: yes queues the chosen copy, at once");
+        check(d.view().line == SavesLine::Pending && !d.working(), "saves: the page then waits for the restart");
+        check(serve(d, 21501, true) && job.call == SavesJob::None && job.list, "saves: the list is read again after a call");
+        check(d.cancel() && serve(d, 21502, true) && job.call == SavesJob::Cancel, "saves: a queued copy can be cancelled");
+        answer.state = SaveState::Idle, answer.info.queued.clear(), answer.info.last = "the restore can't start, SARC0001 is half written";
+        check(serve(d, 22100, true) && d.info.last == answer.info.last && d.view().choose, "saves: a refusal reaches the page, and you can choose again");
+        check(d.backUp() && serve(d, 22101, true) && job.call == SavesJob::BackUp && job.id.empty(), "saves: back up now");
+        answer.state = SaveState::Finishing;
+        serve(d, 23000, true);
+        d.choose(two[0].id);
+        check(d.ask.empty() && !d.cancel() && !d.backUp(), "saves: nothing can be chosen or cancelled while a start finishes");
+        SavesDesk lost;
+        lost.opened();
+        check(lost.next(1000, true, job), "saves: a job with no thread");
+        lost.failed();
+        check(!lost.known && lost.next(1500, true, job) && job.list, "saves: is asked again");
+        SavesDesk start;
+        start.starting = true;
+        answer.state = SaveState::Busy;
+        check(serve(start, 1000, false) && !job.list && serve(start, 1500, false), "saves: the start's result is waited for with the menu closed");
+
+        // The notice, once per restore
+        std::string told;
+        const SavesInfo back{"s", "", "the copy ID is back in place"}, waits{"s", "ID", "the restore waits: another game is open"};
+        check(savesNotice(SaveState::Idle, back, told) && told.empty(), "saves: a restore that worked is told");
+        check(!savesNotice(SaveState::Idle, none, told), "saves: the next start says nothing");
+        check(!savesNotice(SaveState::Idle, {"s", "", "a new copy is made"}, told), "saves: a copy is no restore");
+        check(!savesNotice(SaveState::Busy, back, told), "saves: nothing is told before the start is done");
+        check(!savesNotice(SaveState::Off, {"", "", "ViceHook doesn't know this runner"}, told), "saves: off says nothing");
+        check(savesNotice(SaveState::Pending, waits, told) && !savesNotice(SaveState::Pending, waits, told), "saves: one that waits is told once");
+        check(savesNotice(SaveState::Asking, {"s", "ID", "the restore waits: the saves are newer"}, told), "saves: and again when it asks");
+        check(savesNotice(SaveState::Idle, {"s", "", "the restore was called off: a link"}, told) && told.empty(), "saves: one that failed is told");
+        check(savesNotice(SaveState::Finishing, {"s", "ID", "the saves are still in vicehook-before-1: locked"}, told), "saves: and one that is stuck");
+
+        // Words
+        const SaveTime now = saveTime("20270101-080000");
+        check(saveDay(saveTime("20270101-000000"), now) == SaveDay::Today && saveDay(saveTime("20261231-235959"), now) == SaveDay::Yesterday &&
+                  saveDay(saveTime("20261230-235959"), now) == SaveDay::Other && saveDay(saveTime("20270102-000000"), now) == SaveDay::Other,
+              "saves: today and yesterday, over a new year too");
+        check(saveClock(saveTime("20261222-211400"), true) == "9:14 PM" && saveClock(saveTime("20261222-000500"), true) == "12:05 AM" &&
+                  saveClock(saveTime("20261222-211400"), false) == "21:14" && saveDate(saveTime("20261222-211400")) == "2026-12-22",
+              "saves: a copy's time");
+        check(!saveTime("").ok && !saveTime("20261322-211400").ok && !saveTime("2026122x-211400").ok, "saves: a time that is none");
+        check(fitNames({"Player", "SARC0001", "SARC0002", "SARC0003"}, 20) == "Player, SARC0001 +2" && fitNames({"a", "b"}, 20) == "a, b" &&
+                  fitNames({"SARC0001", "b"}, 1) == "SARC0001 +1" && fitNames({}, 9).empty(),
+              "saves: as many names as fit");
+        const auto lines = wrapText("one two three", 7);
+        check(lines.size() == 2 && lines[0] == "one two" && lines[1] == "three", "saves: a long line is cut at a space");
+        check(wrapText("abcdefgh", 3).size() == 3 && wrapText("", 3).empty(), "saves: a word too long for a line");
+        check(wrapText("\xE4\xBD\xA0\xE5\xA5\xBD\xE4\xBD\xA0", 4) == std::vector<std::string>({"\xE4\xBD\xA0\xE5\xA5\xBD", "\xE4\xBD\xA0"}),
+              "saves: Chinese is cut between characters");
     }
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);
     return g_fail ? 1 : 0;

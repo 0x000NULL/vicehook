@@ -749,3 +749,37 @@ Updates	Aktualizacje
 Warn when a save starts with mods on	Ostrzegaj, gdy zapis zaczyna się z aktywnymi modami
 Saving with mods on: %s. The save may not load without them.	Zapis z aktywnymi modami: %s. Zapis może się nie wczytać bez nich.
 and %d more	i %d więcej
+Save backups	Kopie zapisów gry
+Put these saves back?	Przywrócić te zapisy?
+Put these saves back at the next start? Saves made since then are kept as a backup.	Przywrócić te zapisy przy następnym starcie? Zapisy zrobione od tamtej pory zostaną jako kopia.
+No, keep my saves	Nie, zostaw moje zapisy
+Yes, put them back	Tak, przywróć je
+Reading the backups...	Odczytywanie kopii...
+No backups yet	Nie ma jeszcze kopii
+Last backup: %s, 1 save	Ostatnia kopia: %s, zapisy: 1
+Last backup: %s, %d saves	Ostatnia kopia: %s, zapisy: %d
+today %s	dzisiaj %s
+yesterday %s	wczoraj %s
+Back up now	Zrób kopię teraz
+Off: ViceHook doesn't know the save folder	Wyłączone: ViceHook nie zna folderu zapisów
+Working on the backups...	Praca nad kopiami...
+Restart the game to finish	Uruchom grę ponownie, by dokończyć
+The record of the restore can't be read. Cancel the restore to delete it.	Nie da się odczytać wpisu o przywracaniu. Anuluj przywracanie, by go usunąć.
+The next start finishes the restore. It is too late to cancel it.	Następny start dokończy przywracanie. Jest za późno, by je anulować.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Jeszcze nie przywrócono: twoje zapisy są nowsze niż twój wybór albo cofnięto zegar komputera. Przywrócić mimo to?
+Chosen backup: %s	Wybrana kopia: %s
+Put the chosen backup back	Przywróć wybraną kopię
+Cancel the restore	Anuluj przywracanie
+A new backup is made	Zrobiono nową kopię
+Nothing is new since the last backup	Od ostatniej kopii nie ma nic nowego
+No backup made: ViceHook.log says why	Nie zrobiono kopii: powód jest w ViceHook.log
+The restore is cancelled	Przywracanie anulowano
+Your saves are back in place	Twoje zapisy są przywrócone
+Restoring your saves: %s	Przywracanie zapisów: %s
+%s (before a restore)	%s (przed przywróceniem)
+Choose one to put it back:	Wybierz jedną, by ją przywrócić:
+Backups	Kopie
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	Kopie twoich zapisów zrobione przez ViceHook. Zrób nową albo przywróć jedną przy następnym starcie.
+Copies your saves now, if anything in them is new since the last backup.	Kopiuje teraz twoje zapisy, jeśli jest w nich coś nowego od ostatniej kopii.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	Pyta jeszcze raz. Tak przywraca ją przy następnym starcie, choć twoje zapisy są nowsze.
+Your saves stay as they are. The backup stays in the list.	Twoje zapisy zostają takie, jakie są. Kopia zostaje na liście.

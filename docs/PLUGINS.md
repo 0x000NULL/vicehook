@@ -480,7 +480,8 @@ kept as a copy. It can also mean that a start stopped halfway. It is too late to
 means that a copy is queued, but the saves are more than a day newer than that or the PC's clock was set back. The next start
 changes nothing then. Ask the player, and call `savesRestore` with the same id to put it in, or `savesCancel` to drop it.
 Each call reads the queue file and the dates of the saves, so don't call `savesState` every frame. The saves of the running game don't change. Ask the player before you call `savesRestore`,
-because it replaces all their saves. Not run in the game yet.
+because it replaces all their saves. ViceMenu's Save backups page (Main → Mods) uses these calls. The restore is tested in
+the game on larp only.
 
 ## Texture swaps
 

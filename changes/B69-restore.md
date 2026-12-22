@@ -2,6 +2,6 @@
   start, before the game reads your saves. The saves you had are kept as a copy too, so you can undo it. `saves cancel` takes it
   back, and `saves backup` makes a copy now. Close every other runner first. If you play on for more than a
   day before that start, it asks you again and changes nothing. docs/INSTALL.md says when a restore waits, and it has the steps by
-  hand. This is tested offline only so far, not in the game.
+  hand. Tested in the game on larp only.
 - **Plugins can use the copies of the saves.** `savesState`, `savesInfo`, `savesList`, `savesBackup`, `savesRestore` and
   `savesCancel` are new exports. docs/PLUGINS.md has an example.

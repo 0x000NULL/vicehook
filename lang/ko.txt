@@ -749,3 +749,37 @@ Updates	업데이트
 Warn when a save starts with mods on	모드가 켜진 상태에서 저장이 시작될 때 경고
 Saving with mods on: %s. The save may not load without them.	모드가 켜진 상태로 저장 중: %s. 모드 없이는 저장 파일을 불러오지 못할 수 있습니다.
 and %d more	외 %d개
+Save backups	세이브 백업
+Put these saves back?	이 세이브로 되돌릴까요?
+Put these saves back at the next start? Saves made since then are kept as a backup.	다음 시작 때 이 세이브로 되돌릴까요? 그 뒤에 만든 세이브는 백업으로 보관됩니다.
+No, keep my saves	아니요, 지금 세이브 유지
+Yes, put them back	예, 되돌리기
+Reading the backups...	백업을 읽는 중...
+No backups yet	아직 백업이 없습니다
+Last backup: %s, 1 save	마지막 백업: %s, 세이브 1개
+Last backup: %s, %d saves	마지막 백업: %s, 세이브 %d개
+today %s	오늘 %s
+yesterday %s	어제 %s
+Back up now	지금 백업
+Off: ViceHook doesn't know the save folder	꺼짐: ViceHook가 세이브 폴더를 모릅니다
+Working on the backups...	백업 작업 중...
+Restart the game to finish	완료하려면 게임을 다시 시작하세요
+The record of the restore can't be read. Cancel the restore to delete it.	복원 기록을 읽을 수 없습니다. 복원을 취소하면 삭제됩니다.
+The next start finishes the restore. It is too late to cancel it.	다음 시작 때 복원이 끝납니다. 이제 취소할 수 없습니다.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	아직 되돌리지 않음: 세이브가 선택한 때보다 새것이거나 PC 시계가 뒤로 돌려졌습니다. 그래도 되돌릴까요?
+Chosen backup: %s	선택한 백업: %s
+Put the chosen backup back	선택한 백업으로 되돌리기
+Cancel the restore	복원 취소
+A new backup is made	새 백업을 만들었습니다
+Nothing is new since the last backup	마지막 백업 이후 새로운 것이 없습니다
+No backup made: ViceHook.log says why	백업을 만들지 못함: 이유는 ViceHook.log에 있습니다
+The restore is cancelled	복원을 취소했습니다
+Your saves are back in place	세이브를 되돌렸습니다
+Restoring your saves: %s	세이브 복원: %s
+%s (before a restore)	%s (복원 전)
+Choose one to put it back:	되돌릴 백업을 선택하세요:
+Backups	백업
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHook가 만든 세이브 사본입니다. 새로 만들거나 다음 시작 때 하나로 되돌리세요.
+Copies your saves now, if anything in them is new since the last backup.	마지막 백업 이후 새로운 것이 있으면 지금 세이브를 복사합니다.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	한 번 더 묻습니다. 예를 고르면 세이브가 더 새것이어도 다음 시작 때 되돌립니다.
+Your saves stay as they are. The backup stays in the list.	세이브는 지금 그대로 남습니다. 백업도 목록에 남습니다.
