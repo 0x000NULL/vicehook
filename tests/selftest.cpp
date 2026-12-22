@@ -935,6 +935,11 @@ void buildTests() {
     for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE}) set(p, true);
     expect(getHookFeature("itemCount") == 0 && itemCount(Ped{1, 1}, 0x279FB9DF) == -1, "itemCount: 0 and -1 on an unknown build");
     expect(getHookFeature("itemAwardGrant") == 0 && itemAwardGrant(0xA7328FCC) == 0, "itemAwardGrant: off on an unknown build, and 0 off the script thread");
+    VhPhoneCall call;
+    memset(&call, 0x5A, sizeof(call));
+    const VhPhoneCall callWas = call;
+    expect(getHookFeature("phoneCall") == 0 && phoneCall(&call) == -1 && phoneCall(nullptr) == -1 && !memcmp(&call, &callWas, sizeof(call)),
+           "phoneCall: off and -1 on an unknown build, and OUT left alone");
     expect(streamFiles(0, nullptr, 0) == -1 && streamFiles(VH_STREAM_CLIP_DICTIONARY, nullptr, 0) == -1, "streamFiles: -1 without vicerpf_mods.dll");
     expect(spawn && getHookFeature("getFlowState") == 0,
            "getHookFeature: spawning once pin and unpin are found; the flow not on a build whose programs are unknown");
@@ -2517,6 +2522,10 @@ int wmain(int argc, wchar_t** argv) {
         const std::string bad = flowReaderSelfTest();
         expect(bad.empty(), ("flow's guarded reader keeps a region for the frame and still refuses what was freed, made PAGE_NOACCESS or "
                              "is a guard page" + (bad.empty() ? std::string() : ": " + bad)).c_str());
+    }
+    {
+        const std::string bad = callStateSelfTest();
+        expect(bad.empty(), ("phoneCall follows made-up calls from start to end and refuses bad pointers" + (bad.empty() ? std::string() : ": " + bad)).c_str());
     }
     importTests();
     twoCopiesTests();  // last: it leaves ViceHook copies loaded

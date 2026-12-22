@@ -1122,8 +1122,11 @@ std::string flowReaderSelfTest() {
     return bad;
 }
 
+static void phoneCallTick();  // below, with phoneCall
+
 void flowTick() {
     g_flowFrame++;
+    phoneCallTick();
     if (g_phoneSelectNew.exchange(false)) {  // an item of the phone was chosen: tell the plugins
         char json[80];
         snprintf(json, sizeof(json), "{\"focused\":%u,\"item\":%u,\"home\":%s}", g_phoneSelectOn.load(), g_phoneSelect.load(),
@@ -2048,8 +2051,293 @@ VH_API int phoneSimThreads(uint32_t sim, uint32_t* out, int cap) {
     return -1;
 }
 
+// ---- The phone's calls (phoneCall) ------------------------------------------------------------------------------
+// The story's call manager, 17CA1D94:T2388, holds the call that is on now. Read in the scripts, not yet seen in game:
+//   manager  T2388: +8 its T2020 (whose +24 is the current call, null for none), +44 the contact the player is dialling.
+//            Dialling a contact with no call to give shows the dial screen for about 20 s and never makes a call object.
+//   call     T2014: +8 handle, +20 conversation, +24 its set, +40 contact, +48 direction (0 incoming), +64 flags,
+//            +96 state (2 ended), +97 phase (-1 queued, 0 1 dialling, 2 3 ringing, 4 to 6 talking, 7 ended)
+// The game drops the call right after phase 7, so the last one is kept and its end is told from the pointer going null
+// or the handle changing. Nothing here writes to the game.
+namespace {
+constexpr uint32_t kCallTypes[3] = {2388, 2020, 2014};
+constexpr uint32_t kCallAnswered = 2, kCallStopped = 4, kCallHungUp = 8, kCallTalk = 64, kCallMainDone = 128, kCallHeard = 256;
+constexpr size_t kCallManagers = 8;
+struct CallRaw { int handle; uint32_t conversation, set, contact, flags; int direction, state, phase; };
+struct CallWatch {
+    VhPhoneCall now{0, 0, 0, 0, 0, 0, 0, -1, 0};
+    bool talked = false;
+    bool gone = true;      // the game dropped the call: the next one is new, even with the same handle
+    uint32_t dialled = 0;  // the dialled contact already told of
+    uint64_t at = 0;       // the call object last read
+};
+struct CallFinder {
+    CallWatch watch;
+    uint64_t prog = 0, rec[3] = {};
+    std::vector<uint64_t> managers;  // [0] is the one read
+    ULONGLONG progAt = 0, nextScan = 0;
+    uint64_t frame = ~0ull;  // the tick the watch was last brought up to date
+};
+CallFinder g_call;
+std::atomic<bool> g_callDrop{false};
+
+bool callOn(const VhPhoneCall& c) { return c.state >= VH_CALL_RINGING && c.state <= VH_CALL_TALKING; }
+
+void callEnd(CallWatch& w) {
+    const uint32_t f = w.now.flags;
+    w.now.state = VH_CALL_ENDED;
+    if ((f & kCallHeard) || ((f & kCallMainDone) && !(f & (kCallStopped | kCallHungUp)))) w.now.end = VH_CALL_HEARD;
+    else w.now.end = w.talked || (f & (kCallAnswered | kCallTalk)) ? VH_CALL_HUNG_UP : VH_CALL_NOT_ANSWERED;
+}
+
+// One tick of the watch: RAW is the current call, null for none, DIALLED the contact being dialled. A call that another
+// one replaces is ended first, and the new one is told of a tick later.
+void callStep(CallWatch& w, const CallRaw* raw, uint32_t dialled) {
+    if (!raw) {
+        const bool dialOnly = callOn(w.now) && !w.now.handle;
+        if (!dialled) w.dialled = 0;
+        if (dialOnly && dialled == w.now.contact) return;
+        if (callOn(w.now)) return callEnd(w), w.gone = true, void();
+        w.gone = true;
+        if (!dialled || dialled == w.dialled) return;
+        w = CallWatch{};
+        w.now.state = VH_CALL_DIALING, w.now.contact = w.dialled = dialled, w.now.direction = VH_CALL_OUTGOING;
+        w.gone = false;
+        return;
+    }
+    const bool same = !w.gone && w.now.handle == raw->handle;
+    const bool dialOnly = callOn(w.now) && !w.now.handle && w.now.contact == raw->contact && raw->direction;
+    if (!same && !dialOnly && callOn(w.now)) return callEnd(w), w.gone = true, void();
+    if (raw->phase < 0) return;  // queued: it hasn't started
+    w.dialled = dialled;
+    if (!same && !dialOnly) w.now = VhPhoneCall{0, 0, 0, 0, 0, 0, 0, -1, 0}, w.talked = false;
+    w.gone = false;
+    const bool ended = w.now.state == VH_CALL_ENDED || raw->phase == 7 || raw->state == 2;
+    if (raw->phase >= 4 && raw->phase <= 6) w.talked = true;
+    w.now.contact = raw->contact, w.now.direction = raw->direction ? VH_CALL_OUTGOING : VH_CALL_INCOMING;
+    w.now.set = raw->set, w.now.conversation = raw->conversation, w.now.handle = raw->handle;
+    w.now.phase = raw->phase, w.now.flags = raw->flags;
+    if (ended) callEnd(w);
+    else w.now.state = raw->phase <= 1 ? VH_CALL_DIALING : raw->phase <= 3 ? VH_CALL_RINGING : VH_CALL_TALKING;
+}
+
+// The call object at AT, if it is one and its fields are in range.
+bool callObject(uint64_t at, uint64_t rec, CallRaw& r) {
+    uint8_t b[100];
+    uint64_t head;
+    auto i32 = [&](size_t o) { int32_t v; return memcpy(&v, b + o, 4), v; };
+    if (!heapPtr(at) || !rd(at, b, sizeof(b))) return false;
+    memcpy(&head, b, 8);
+    r = {i32(8), static_cast<uint32_t>(i32(20)), static_cast<uint32_t>(i32(24)), static_cast<uint32_t>(i32(40)),
+         static_cast<uint16_t>(i32(64)), b[48], static_cast<int8_t>(b[96]), static_cast<int8_t>(b[97])};
+    return rec && (head & kHeaderMask) == rec && r.direction <= 2 && r.state >= 0 && r.state <= 2 && r.phase >= -1 && r.phase <= 7;
+}
+
+// -1 when MANAGER doesn't read as the call manager, 0 with no current call, 1 with one in R (its address in AT).
+int callRead(uint64_t manager, const uint64_t (&rec)[3], CallRaw& r, uint32_t& dialled, uint64_t& at) {
+    uint64_t m[6], q[4];
+    if (!rec[0] || !rec[1] || !heapPtr(manager) || !rd(manager, m, sizeof(m)) || (m[0] & kHeaderMask) != rec[0]) return -1;
+    if (!heapPtr(m[1]) || !rd(m[1], q, sizeof(q)) || (q[0] & kHeaderMask) != rec[1]) return -1;
+    dialled = static_cast<uint32_t>(m[5] >> 32), at = q[3];
+    return !at ? 0 : callObject(at, rec[2], r) ? 1 : -1;
+}
+
+// Brings the watch up to date from MANAGER; false when it can't be read, and the watch is left as it was.
+bool callSample(CallWatch& w, uint64_t manager, const uint64_t (&rec)[3]) {
+    CallRaw r;
+    uint32_t dialled = 0;
+    uint64_t at = 0;
+    const int got = callRead(manager, rec, r, dialled, at);
+    if (got < 0) return false;
+    // The object the game just dropped is still there for a moment, with the flags that say how the call ended
+    if (w.at && at != w.at && !w.gone && callObject(w.at, rec[2], r) && r.handle == w.now.handle)
+        w.now.flags = r.flags, w.talked |= r.phase >= 4 && r.phase <= 6;
+    if (got && at != w.at) callObject(at, rec[2], r);  // R was used for the old one
+    callStep(w, got ? &r : nullptr, dialled);
+    w.at = at;
+    return true;
+}
+
+void callLog(const std::string& why) {
+    static std::string last;
+    if (why != last) vhLog("phoneCall: %s", why.empty() ? "readable again" : why.c_str()), last = why;
+}
+
+// The story's program, from the current script's imports or another running script's; 0 when none has it.
+uint64_t storyProgram() {
+    const uint64_t thread = scriptThread();
+    if (const uint64_t p = thread ? importOf(q64(thread + 0x20), kStoryProgram) : 0) return p;
+    uint32_t ids[64];
+    const int running = scriptList(ids, nullptr, 64);
+    for (int i = 0; i < running && i < 64; i++)
+        if (const uint64_t w = wrapperOf(ids[i]), p = w ? importOf(q64(w + 0x270), kStoryProgram) : 0; p) return p;
+    return 0;
+}
+
+// One read a tick. A manager that doesn't read any more (the script heap moved it) is dropped.
+bool callUpdate() {
+    CallFinder& c = g_call;
+    if (c.frame == g_flowFrame.load()) return !c.managers.empty();
+    if (c.managers.size() > 1 && !callOn(c.watch.now))  // more than one: take one that has a call
+        for (uint64_t& m : c.managers) {
+            CallRaw r;
+            uint32_t dialled = 0;
+            uint64_t at = 0;
+            if (const int got = callRead(m, c.rec, r, dialled, at); got == 1 || (!got && dialled)) {
+                std::swap(m, c.managers[0]);
+                break;
+            }
+        }
+    while (!c.managers.empty() && !callSample(c.watch, c.managers[0], c.rec)) c.managers.erase(c.managers.begin());
+    if (c.managers.empty()) return false;
+    c.frame = g_flowFrame.load();
+    return true;
+}
+
+// Finds the manager when there is none, at most once a second, or once in 10 s while the heap has none.
+bool callReady() {
+    CallFinder& c = g_call;
+    const ULONGLONG now = GetTickCount64();
+    if (!c.progAt || now - c.progAt >= 1000) {
+        const uint64_t p = storyProgram();
+        if (p != c.prog) {  // another story session: what was read before is over
+            c = CallFinder{};
+            c.prog = p;
+            for (int i = 0; i < 3; i++)
+                if (c.rec[i] = p ? typeRecord(p, kCallTypes[i]) : 0; !typeIs(c.rec[i], kStoryProgram, kCallTypes[i])) c.rec[i] = 0;
+        }
+        c.progAt = now;
+    }
+    if (!c.prog) return callLog("no running script has the story's program"), false;
+    if (!c.rec[0] || !c.rec[1] || !c.rec[2]) return callLog("the call types aren't where they should be"), false;
+    if (callUpdate()) return callLog(""), true;
+    if (now < c.nextScan) return false;
+    scanHeaps([&](uint64_t obj, uint64_t h) {
+        CallRaw r;
+        uint32_t dialled;
+        uint64_t at;
+        if (h == c.rec[0] && c.managers.size() < kCallManagers && callRead(obj, c.rec, r, dialled, at) >= 0) c.managers.push_back(obj);
+    });
+    c.nextScan = GetTickCount64() + (c.managers.empty() ? 10000 : 1000);
+    vhLog("phoneCall: looked for the call manager in %llu ms, found %zu%s", GetTickCount64() - now, c.managers.size(),
+          c.managers.size() > 1 ? ", reading the one with a call" : "");
+    if (!callUpdate()) return callLog("the call manager wasn't found"), false;
+    return callLog(""), true;
+}
+}  // namespace
+
+// Once a tick from flowTick, after a plugin has asked: a call that ends between two of its reads is still told of.
+static void phoneCallTick() {
+    if (g_callDrop.exchange(false)) g_call = CallFinder{};
+    if (!g_call.managers.empty()) callUpdate();
+}
+
+VH_API int phoneCall(VhPhoneCall* out) {
+    if (!onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty() || !callReady()) return -1;
+    if (out) *out = g_call.watch.now;
+    return callOn(g_call.watch.now) ? 1 : 0;
+}
+
+// selftest: the call watch on a made-up manager, holder and two calls in memory. "" when all hold, else what didn't.
+std::string callStateSelfTest() {
+    std::string bad;
+    auto expect = [&](bool ok, const char* what) { if (!ok) bad += std::string(bad.empty() ? "" : "; ") + what; };
+    uint8_t* mem = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!mem) return "VirtualAlloc failed";
+    const uint64_t base = reinterpret_cast<uint64_t>(mem), mgr = base + 0x100, holder = base + 0x200, one = base + 0x300, two = base + 0x400;
+    const uint64_t rec[3] = {0x11110, 0x22220, 0x33330};
+    auto p64 = [&](uint64_t at, uint64_t v) { memcpy(mem + (at - base), &v, 8); };
+    auto p32 = [&](uint64_t at, uint32_t v) { memcpy(mem + (at - base), &v, 4); };
+    auto call = [&](uint64_t at, int handle, uint32_t contact, int direction, int phase, uint16_t flags) {
+        p64(at, rec[2] | 0x4000000000000000ull);  // the high byte is the collector's
+        p32(at + 8, handle), p32(at + 20, 0x5C9364DD), p32(at + 24, 0x2521F1C2), p32(at + 40, contact), p32(at + 64, flags);
+        mem[at - base + 48] = static_cast<uint8_t>(direction), mem[at - base + 97] = static_cast<uint8_t>(phase);
+        mem[at - base + 96] = static_cast<uint8_t>(phase < 0 ? 0 : phase == 7 ? 2 : 1);
+    };
+    auto current = [&](uint64_t at) { p64(holder + 24, at); };
+    auto dial = [&](uint32_t contact) { p32(mgr + 44, contact); };
+    p64(mgr, rec[0]), p64(mgr + 8, holder), p64(holder, rec[1]);
+    CallWatch w;
+    const VhPhoneCall& c = w.now;
+    auto step = [&] { return g_flowFrame++, callSample(w, mgr, rec); };
+    auto ended = [&](int how) { return c.state == VH_CALL_ENDED && c.end == how; };
+    constexpr uint32_t A = 0x2913C629, B = 0xDFA7F6E3;
+
+    expect(step() && c.state == VH_CALL_NONE && c.phase == -1 && !c.contact && !c.handle, "idle is no call");
+    call(one, 7, A, 0, -1, 0), current(one);
+    expect(step() && c.state == VH_CALL_NONE, "a queued call isn't ringing yet");
+    call(one, 7, A, 0, 2, 1), step();
+    call(one, 7, A, 0, 3, 1);
+    expect(step() && c.state == VH_CALL_RINGING && c.contact == A && c.handle == 7 && c.direction == VH_CALL_INCOMING && c.phase == 3 &&
+               c.conversation == 0x5C9364DD && c.set == 0x2521F1C2 && c.flags == 1 && !c.end, "an incoming call rings, with its details");
+    call(one, 7, A, 0, 4, 2 | 64);
+    expect(step() && c.state == VH_CALL_TALKING, "answered is talking");
+    call(one, 7, A, 0, 5, 2 | 64);
+    expect(step() && c.state == VH_CALL_TALKING, "waiting for a reply is still talking");
+    call(one, 7, A, 0, 7, 2 | 64 | 128 | 256);
+    expect(step() && ended(VH_CALL_HEARD), "heard to the end");
+    current(0);
+    expect(step() && step() && ended(VH_CALL_HEARD) && c.contact == A && c.handle == 7, "the last call is kept after the game drops it");
+
+    call(one, 7, B, 0, 3, 1), current(one);
+    expect(step() && c.state == VH_CALL_RINGING && c.contact == B && !c.end, "a new call with the same handle is a new call");
+    call(one, 7, B, 0, 7, 1 | 8);
+    expect(step() && ended(VH_CALL_NOT_ANSWERED), "declined");
+    current(0), step();
+    call(one, 8, B, 0, 3, 1), current(one), step(), current(0);
+    expect(step() && ended(VH_CALL_NOT_ANSWERED) && c.contact == B && c.handle == 8, "never answered, the end not seen");
+
+    call(one, 9, A, 1, 0, 0), current(one);
+    expect(step() && c.state == VH_CALL_DIALING && c.direction == VH_CALL_OUTGOING, "an outgoing call dials");
+    call(one, 9, A, 1, 4, 64), step();
+    call(one, 9, A, 1, 7, 64 | 8);
+    expect(step() && ended(VH_CALL_HUNG_UP), "hung up");
+    current(0), step();
+    call(one, 10, A, 0, 4, 2 | 64), current(one), step();
+    call(one, 10, A, 0, 7, 2 | 64 | 256), current(0);
+    expect(step() && ended(VH_CALL_HEARD), "a call cleared before its end was seen takes the flags left in it");
+    call(one, 11, A, 0, 4, 2 | 64), current(one), step(), p64(one, 0), current(0);
+    expect(step() && ended(VH_CALL_HUNG_UP), "a call cleared and its object gone still ends");
+
+    call(one, 12, A, 0, 4, 2 | 64), current(one), step();
+    call(two, 13, B, 0, 3, 1), current(two);
+    expect(step() && ended(VH_CALL_HUNG_UP) && c.contact == A && c.handle == 12, "a call that another replaces ends first");
+    expect(step() && c.state == VH_CALL_RINGING && c.contact == B && c.handle == 13, "and the other is told of next");
+    current(0), step();
+
+    dial(B);
+    expect(step() && step() && c.state == VH_CALL_DIALING && c.contact == B && !c.handle && c.direction == VH_CALL_OUTGOING && c.phase == -1,
+           "dialling a contact with no call object");
+    dial(0);
+    expect(step() && ended(VH_CALL_NOT_ANSWERED) && c.contact == B, "and nobody answers");
+    dial(A), step(), call(one, 14, A, 1, 1, 0), current(one);
+    expect(step() && c.state == VH_CALL_DIALING && c.handle == 14 && c.contact == A, "a call object made while dialling is the same call");
+    call(one, 14, A, 1, 7, 64 | 256), step(), current(0);
+    expect(step() && step() && ended(VH_CALL_HEARD) && c.handle == 14, "the dialled contact left behind isn't a second call");
+    dial(0), step(), dial(A);
+    expect(step() && c.state == VH_CALL_DIALING && !c.handle, "dialling it again is");
+    dial(0), step();
+
+    call(one, 15, A, 0, 3, 1), current(one), step();
+    const VhPhoneCall was = c;
+    auto refused = [&](const char* what) { expect(!step() && !memcmp(&was, &c, sizeof(was)), what); };
+    current(0x10), refused("a bad call pointer is refused");
+    current(base + 0x100000000000ull), refused("an unmapped call pointer is refused");
+    current(holder), refused("a call pointer to another type is refused");
+    call(one, 15, A, 0, 55, 1), current(one), refused("a phase out of range is refused");
+    call(one, 15, A, 0, 3, 1), p64(mgr, 0x44440), refused("a manager whose header changed is refused");
+    p64(mgr, rec[0]), p64(mgr + 8, 0x123), refused("a bad holder pointer is refused");
+    p64(mgr + 8, holder);
+    expect(step() && c.state == VH_CALL_RINGING && c.handle == 15, "and it reads on when it is right again");
+    VirtualFree(mem, 0, MEM_RELEASE);
+    g_flowFrame++;
+    expect(!callSample(w, mgr, rec), "freed memory is refused");
+    return bad;
+}
+
 // reloadPlugins: the plugins that added the tiles are about to be unloaded (watchersDrop takes the watcher).
 void phoneAppsDrop() {
+    g_callDrop = true;
     std::lock_guard<std::mutex> lock(g_phoneMx);
     g_reminderN = 0;
     g_phoneRead = false, g_homeN = 0, g_phoneFocus = 0, g_phoneSelectNew = false, g_homeSig = 0;

@@ -400,6 +400,7 @@ float audioGain(float d, float range);  // audioPlayAt: how loud, of its own vol
 // stop/start, the game's flow jump)
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t);
 std::string flowReaderSelfTest();  // selftest: the guarded reader's region cache ("" when it holds)
+std::string callStateSelfTest();  // selftest: phoneCall's watch on made-up calls; "" or what is wrong
 std::string storyCash();   // script fiber: runs the "playercash" story cheat; "" or why not
 void phoneAppsDrop();      // script thread, a reload: forgets every plugin's phoneAppAdd tile
 int phoneListCount(uint64_t list, uint32_t* lastId);  // selftest: the app list's shape check

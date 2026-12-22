@@ -1331,6 +1331,7 @@ void selftestPhoneMany();
 void selftestPhonePill();
 void selftestPhoneApp();
 void selftestPhoneReminders();
+void selftestPhoneCall();
 void selftestB48Off();
 void selftestTickFallback();
 void selftestStall();
@@ -2147,7 +2148,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"phonecall", selftestPhoneCall}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -5093,6 +5094,112 @@ void selftestPhoneReminders() {
     check("B41: with the phone put away, phoneReminders gives the same copy (nothing read from the closed phone)", closed && n2 == n && after == want, d);
 }
 
+// ---- part "phonecall": B41, the call on the phone. Boot with live.ps1 -NoPresses, on a copied save, and never save. Opens
+// the phone, walks to the Contacts tile and picks the row that has focus: at most two accepts, never a third (a third could
+// answer something the contact's page opened). phoneCall is read every frame and each change is logged beside the game's own
+// natives. A contact with nothing to say is dialed for about 20 s, then the phone gives up: phoneCall must say dialing, a
+// contact of phoneContacts, outgoing, then ended, not answered. If the contact has a call of its own the part backs out at
+// once, it is part of the story. No dialing, or a story call, is a SETUP line and no check: the pictures tell whether the
+// phone was dialing while phoneCall said nothing, which is a FAIL.
+void selftestPhoneCall() {
+    char d[600];
+    if (lacks("phoneCall")) return check("B41: phoneCall", false, "this ViceHook.dll has no phoneCall");
+    static const char* const kState[] = {"none", "ringing", "dialing", "talking", "ended"};
+    VhPhoneCall now = {}, last = {};
+    int answer = -2;
+    const ULONGLONG t0 = GetTickCount64();
+    const Entity ped = PLAYER::PLAYER_PED_ID();
+    auto look = [&] {  // one frame's look, a line for each change
+        VhPhoneCall c = {};
+        const int a = phoneCall(&c);
+        if (a == answer && !memcmp(&c, &last, sizeof(c))) return;
+        answer = a, last = now = c;
+        char s[400];
+        snprintf(s, sizeof(s), "%llu ms: %d %s, contact %08X, direction %d, end %d, set %08X, conversation %08X, handle %d, phase %d, flags %X; phone task %d, scripted conversation %d",
+                 GetTickCount64() - t0, a, c.state >= 0 && c.state < 5 ? kState[c.state] : "?", c.contact, c.direction, c.end, c.set, c.conversation,
+                 c.handle, c.phase, c.flags, PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(ped, FALSE), AUDIO::IS_SCRIPTED_CONVERSATION_PLAYING(c.handle));
+        stInfo("B41 call", s);
+    };
+    auto wait = [&](int ms, const std::function<bool()>& until) {
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + ms; WAIT(0)) {
+            look();
+            if (until && until()) return true;
+        }
+        return false;
+    };
+    phoneFocusedApp();  // starts the looking
+    phoneScreenOpen();
+    pipeAsk("phonecall-pad", "pad CONNECT");
+    int pad = 0;
+    auto press = [&](const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f), look();
+        wait(500, nullptr);
+    };
+    auto putAway = [&] {  // cancel on each pad until the phone is away
+        for (int k = 0; k < 8 && phoneScreenOpen(); k++) {
+            for (int p = 0; p < 3; p++)
+                for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f), look();
+            wait(1500, nullptr);
+        }
+    };
+    auto setup = [&](const char* why) {
+        stInfo("B41 call", (std::string("SETUP: ") + why).c_str());
+        putAway();
+    };
+    look();
+    if (now.state != VH_CALL_NONE) return setup("there was a call before the part began");
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {
+        pad = tryN % 3;
+        press("INPUT_PHONE");
+        open = wait(3500, [] { return phoneScreenOpen() != FALSE; });
+    }
+    if (!open) return setup("the phone never opened");
+    wait(2500, nullptr);
+    for (int k = 0; k < 3 && !phoneFocusedApp(); k++) press("INPUT_GAME_MENU_CANCEL");  // back to the home screen
+    static const char* const kSnake[] = {"INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_DOWN",
+                                         "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_DOWN"};
+    const uint32_t app = joaat("contacts");
+    for (int k = 0; phoneFocusedApp() != app && k < 40; k++) press(kSnake[k % std::size(kSnake)]);
+    if (phoneFocusedApp() != app) return setup("the Contacts tile never had focus");
+    press("INPUT_GAME_MENU_ACCEPT");
+    wait(3000, nullptr);
+    shot("phonecall-list", "frame", look);
+    const auto up = [&] { return now.state != VH_CALL_NONE; };
+    press("INPUT_GAME_MENU_ACCEPT");  // the row with focus
+    bool dialed = up() || wait(4000, up);
+    if (!dialed) {
+        shot("phonecall-page", "frame", look);
+        press("INPUT_GAME_MENU_ACCEPT");  // and the first thing on the contact's page
+        dialed = up() || wait(4000, up);
+    }
+    if (!dialed) {
+        shot("phonecall-dial", "frame", look);
+        snprintf(d, sizeof(d), "phoneCall answered %d and saw no call after two accepts in Contacts. If phonecall-dial shows Dialing this is a FAIL", answer);
+        return setup(d);
+    }
+    const VhPhoneCall first = now;
+    const ULONGLONG dialAt = GetTickCount64();
+    bool story = first.handle != 0;
+    if (!story) shot("phonecall-dial", "frame", [&] { look(), story = story || now.handle != 0; });
+    if (!story) wait(45000, [&] { return (story = story || now.handle != 0) || now.state == VH_CALL_ENDED || now.state == VH_CALL_NONE; });
+    const VhPhoneCall end = now;
+    const ULONGLONG dialMs = GetTickCount64() - dialAt;
+    if (!story) wait(3000, [&] { return story = now.handle != 0; });  // a story call may only show once the dialing is over
+    if (story) return setup("this contact has a call of its own, so the part backed out. Its lines above are worth reading, but they are not the check");
+    static VhPhoneContact contacts[200];
+    const int n = phoneContacts(contacts, 200);
+    bool known = false;
+    for (int i = 0; i < n && i < 200; i++) known |= contacts[i].contact == first.contact;
+    snprintf(d, sizeof(d), "%s, contact %08X, one of the %d contacts %d, direction %d, handle %d, phase %d", first.state >= 0 && first.state < 5 ? kState[first.state] : "?",
+             first.contact, n, known, first.direction, first.handle, first.phase);
+    check("B41: phoneCall says the phone is dialing, out, to one of the player's contacts", first.state == VH_CALL_DIALING && first.direction == VH_CALL_OUTGOING && known, d);
+    snprintf(d, sizeof(d), "%s after %llu ms (about 20000 expected), contact %08X, end %d, answer %d",
+             end.state >= 0 && end.state < 5 ? kState[end.state] : "?", dialMs, end.contact, end.end, answer);
+    check("B41: when nobody answers phoneCall says ended, not answered, with the same contact",
+          end.state == VH_CALL_ENDED && end.end == VH_CALL_NOT_ANSWERED && end.contact == first.contact && answer == 0, d);
+    putAway();
+}
 // ---- part "stall": B50, a script that doesn't wait for 20 s. The game's hang watchdog ends the game 30 s after its
 // last frame; 20 s stays under that, so the game must run on, and ViceHook.log must have named this plugin at 2 s and
 // 15 s with the time left. A crash here (or a stall past 30 s) is the bug this part is for.
