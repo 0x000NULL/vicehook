@@ -51,6 +51,37 @@ int main() {
     check(back.bad == 0 && back.rows.size() == 3 && *back.get("keys", "open") == "F4" && *back.get("menu", "look") == "2",
           "round trip");
 
+    // A comment after a [header]. A line that ends in ] reads as it always did, whatever the name holds.
+    {
+        Ini c = Ini::parse("[Keys] ; my keys\na=1\n[Two]# x\nb=2\n[Three]\t;[old]x\nc=3\n[a]b] ; c\nd=4\n[set; one]\ne=5\n");
+        auto is = [&c](const char* s, const char* k, const char* v) { return c.get(s, k) && *c.get(s, k) == v; };
+        check(c.bad == 0 && is("Keys", "a", "1") && is("Two", "b", "2") && is("Three", "c", "3") && is("a]b", "d", "4") &&
+                  is("set; one", "e", "5"), "a ; or # comment after a [header] is left out of its name");
+        Ini kept = Ini::parse("[profile: a] ; b]\na=1\n[x]y]\nb=2\n[z] text\nc=3\n[] ; none\nd=4\n[open ; no end\ne=5\n");
+        check(kept.bad == 3 && kept.get("profile: a] ; b", "a") && kept.get("x]y", "b") && kept.get("?", "c") && kept.get("?", "d") &&
+                  kept.get("?", "e"), "a name with a ] in it keeps its meaning, and text after the ] is still a bad header");
+
+        // Every section and name ViceMenu writes, read by the rule from before and by this one
+        auto before = [](const std::string& text) {
+            std::vector<std::string> sections;
+            for (size_t at = 0, nl; at < text.size(); at = nl + 1) {
+                nl = std::min(text.find('\n', at), text.size());
+                const std::string line = Ini::trim(text.substr(at, nl - at));
+                if (!line.empty() && line[0] == '[')
+                    sections.push_back(line.back() != ']' || line.size() < 3 ? "?" : Ini::trim(line.substr(1, line.size() - 2)));
+            }
+            return sections;
+        };
+        Ini full;
+        for (const char* s : {"menu", "keys", "hotkeys", "spawn", "places", "loadout: a;b", "profile: [night] ; #2", "profile: x]", "outfit: # ;"})
+            full.set(s, "k", s);
+        const Ini again = Ini::parse(full.text());
+        const std::vector<std::string> old = before(full.text());
+        bool same = again.bad == 0 && again.rows.size() == full.rows.size() && old.size() == full.rows.size();
+        for (size_t i = 0; same && i < old.size(); i++) same = again.rows[i].section == old[i] && again.rows[i].value == old[i];
+        check(same, "a ViceMenu.ini reads the same as before, odd profile names too");
+    }
+
     // Key names.
     check(vkFromName("F4") == VK_F4 && vkFromName("f24") == VK_F24 && vkFromName("F25") == 0, "F keys");
     check(vkFromName("numpad8") == VK_NUMPAD8 && vkFromName("NUMPAD") == 0, "numpad keys");

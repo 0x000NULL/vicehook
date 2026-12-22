@@ -38,6 +38,17 @@ struct Ini {
         return a == std::string::npos ? "" : s.substr(a, b - a + 1);
     }
 
+    // Where a [header]'s last ] is, 0 when there is none. A ] at the line's end is always it, so a name may hold one.
+    // Otherwise it's the first ] with nothing but a ; or # comment after it.
+    static size_t headerEnd(const std::string& line) {
+        if (line.back() == ']') return line.size() - 1;
+        for (size_t at = line.find(']'); at != std::string::npos; at = line.find(']', at + 1)) {
+            const size_t next = line.find_first_not_of(" \t", at + 1);
+            if (line[next] == ';' || line[next] == '#') return at;
+        }
+        return 0;
+    }
+
     static Ini parse(const std::string& text) {
         Ini ini;
         std::string section;
@@ -48,8 +59,9 @@ struct Ini {
             at = nl == std::string::npos ? text.size() + 1 : nl + 1;
             if (line.empty() || line[0] == ';' || line[0] == '#') continue;
             if (line[0] == '[') {
-                if (line.back() != ']' || line.size() < 3) { ini.bad++; section = "?"; continue; }
-                section = trim(line.substr(1, line.size() - 2));
+                const size_t end = headerEnd(line);
+                if (end < 2) { ini.bad++; section = "?"; continue; }
+                section = trim(line.substr(1, end - 1));
                 continue;
             }
             size_t eq = line.find('=');

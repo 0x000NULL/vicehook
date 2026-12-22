@@ -43,12 +43,14 @@ std::wstring wide(const std::string& s) {
     MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), w.data(), static_cast<int>(w.size()));
     return w;
 }
-bool readAll(const std::wstring& path, std::string* out) {
+bool readAll(const std::wstring& path, std::string* out, bool* cut = nullptr) {  // CUT: it's over 8 MB, the rest is left out
     FILE* f = _wfopen(path.c_str(), L"rb");
     if (!f) return false;
     char b[8192];
     out->clear();
-    for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0 && out->size() < (8u << 20);) out->append(b, n);
+    size_t n;
+    while ((n = fread(b, 1, sizeof(b), f)) > 0 && out->size() < (8u << 20)) out->append(b, n);
+    if (cut) *cut = n > 0;
     fclose(f);
     return true;
 }
@@ -860,6 +862,23 @@ int storageKeys(lua_State* L) {
 
 // ---- ini ---------------------------------------------------------------------------------------------------------
 
+// A Windows device in any part of a path (con.ini, sub\nul.x.ini): opening one is no file, and can wait for ever
+bool namesDevice(const std::string& path) {
+    static const char* kDevices[] = {"con", "prn", "aux", "nul", "conin$", "conout$"};
+    for (size_t at = 0, end; at <= path.size(); at = end + 1) {
+        end = std::min(path.find('\\', at), path.size());
+        std::string stem = path.substr(at, end - at);
+        stem = stem.substr(0, stem.find('.'));
+        stem.erase(stem.find_last_not_of(' ') + 1);
+        for (const char* d : kDevices)
+            if (_stricmp(stem.c_str(), d) == 0) return true;
+        if (_strnicmp(stem.c_str(), "com", 3) != 0 && _strnicmp(stem.c_str(), "lpt", 3) != 0) continue;
+        const std::string n = stem.substr(3);  // Windows takes the raised digits for 1 to 3 as well
+        if ((n.size() == 1 && n[0] >= '1' && n[0] <= '9') || n == "\xC2\xB9" || n == "\xC2\xB2" || n == "\xC2\xB3") return true;
+    }
+    return false;
+}
+
 // vise.ini.read("name.ini"): {[section] = {[key] = "value"}} of a file in the mod's own folder (a package's folder, or the
 // scripts folder for a plain script), read as ViceMenu reads its own. nil and why when it isn't there. No path outside it.
 int iniRead(lua_State* L) {
@@ -868,10 +887,12 @@ int iniRead(lua_State* L) {
     std::replace(rel.begin(), rel.end(), '/', '\\');
     if (rel.rfind("@\\", 0) == 0) rel = rel.substr(2);
     if (rel.size() < 5 || _stricmp(rel.c_str() + rel.size() - 4, ".ini") != 0 || rel[0] == '\\' ||
-        rel.find(':') != std::string::npos || rel.find("..") != std::string::npos)
+        rel.find(':') != std::string::npos || rel.find("..") != std::string::npos || namesDevice(rel))
         luaL_error(L, "\"%s\" is not an .ini file in the mod's folder", lua_tostring(L, 1));
     std::string text;
-    if (!readAll((s.pkg.empty() ? s.host->dir() : s.pkg) + L"\\" + wide(rel), &text)) return nilWith(L, "can't read the file");
+    bool cut = false;
+    if (!readAll((s.pkg.empty() ? s.host->dir() : s.pkg) + L"\\" + wide(rel), &text, &cut)) return nilWith(L, "can't read the file");
+    if (cut) return nilWith(L, "the file is over 8 MB");
     if (text.rfind("\xEF\xBB\xBF", 0) == 0) text.erase(0, 3);  // Notepad's mark, or the first line isn't a [section]
     const vm::Ini ini = vm::Ini::parse(text);
     lua_newtable(L);

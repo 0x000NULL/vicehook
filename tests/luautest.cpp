@@ -277,6 +277,8 @@ int wmain(int argc, wchar_t** argv) {
             "\xEF\xBB\xBF[Keys]\r\n; a comment\r\n# another\r\n  open  =  F7  \r\nopen2=a ; b = c\r\n[ Text ]\r\n"
             "name = Jos\xC3\xA9 \xE6\x97\xA5\r\nempty =\r\nname2=1\r\nname2=2\r\n");
         put(L"in\\scripts\\sub\\top.ini", "speed=1.5\n[a]\nx=1");
+        put(L"in\\scripts\\big.ini", "[a]\nx=1\n;" + std::string(8u << 20, '.') + "\n[b]\ny=2\n");
+        put(L"in\\scripts\\head.ini", "[Keys] ; my keys\nopen=F7\n[Two]# x\nx=1\n");
         put(L"in\\outside.ini", "secret=1\n");
         put(L"in\\scripts\\note.txt", "x=1\n");
         put(L"in\\scripts\\plain.luau", R"x(
@@ -287,6 +289,16 @@ local s = vise.ini.read("@/sub/top.ini")
 vise.log("top " .. s[""].speed .. " " .. s.a.x .. " " .. type(s.a.x))
 local none, why = vise.ini.read("gone.ini")
 vise.log("gone " .. tostring(none) .. " " .. why)
+local big, over = vise.ini.read("big.ini")
+vise.log("big " .. tostring(big) .. " " .. tostring(over))
+local h = vise.ini.read("head.ini")
+vise.log("head " .. tostring(h.Keys and h.Keys.open) .. " " .. tostring(h.Two and h.Two.x))
+local devices = 0
+for _, p in {"con.ini", "sub/nul.ini", "COM1.x.ini", "aux/x.ini", "@/prn.ini", "Lpt9 .ini", "com\u{B2}.ini", "conin$.ini"} do
+  local ok, why = pcall(vise.ini.read, p)
+  if not ok and why:find("is not an .ini file", 1, true) then devices += 1 end
+end
+vise.log("devices " .. devices .. " " .. select(2, vise.ini.read("com10.ini")) .. ", " .. select(2, vise.ini.read("console.ini")))
 local refused = 0
 for _, p in {"../outside.ini", "sub/../../outside.ini", "C:/x.ini", "/x.ini", "@/../outside.ini", "note.txt", ".ini", ""} do
   if not pcall(vise.ini.read, p) then refused += 1 end
@@ -306,6 +318,10 @@ vise.log("refused " .. refused)
         check("ini: keys above any section are under \"\", and every value is a string", ig.logged("top 1.5 1 string"));
         check("ini: a missing file is nil and why", ig.logged("gone nil can't read the file"));
         check("ini: a path out of the mod's folder or a file that isn't an .ini is an error", ig.logged("refused 8"));
+        check("ini: a file over 8 MB is nil and why, not the first part of it", ig.logged("big nil the file is over 8 MB"));
+        check("ini: a ; or # comment after a [section] is left out", ig.logged("head F7 1"));
+        check("ini: a Windows device name is an error in any folder and case, com10 and console are plain names",
+              ig.logged("devices 8 can't read the file, can't read the file"));
         check("ini: a package reads its own folder, not the scripts folder", ig.logged("pkgini F9 F9"));
     }
 

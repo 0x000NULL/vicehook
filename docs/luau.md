@@ -44,8 +44,8 @@ in each other's way.
 - `vise.ini.read("mymod.ini")`, ViceHook's own, not VISE's. It reads an `.ini` in your mod's folder: the package's
   folder, or `scripts` for a plain script. You get `t.Section.key`, always as text, so use `tonumber` for a number.
   Keys above the first `[Section]` are in `t[""]`. Names match by exact case, and the last of two equal keys wins.
-  Lines that start with `;` or `#` are comments. A missing file gives `nil` and why, a path out of the folder is an
-  error. Since next.
+  Lines that start with `;` or `#` are comments, and one can follow a `[Section]`. A missing file or one over 8 MB gives
+  `nil` and why. A path out of the folder or a Windows device name like `con.ini` is an error. Since next.
 - `vise.audio`: `play`, `play_at`, `move`, `stop`, `playing`. ViceHook hears from the game camera, so `listener`
   does nothing.
 - `vise.ui`: drawing in pixels with colours from 0 to 1 (`draw_rect`, `draw_text`, `draw_line`, `draw_image`,
