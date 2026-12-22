@@ -711,7 +711,56 @@ Assert-Run '-Toggle: a path is refused' 1 'is not a \.asi or \.dll file name$'
 Invoke-Install $r @('-Uninstall')
 Assert-Run '-Uninstall: the recorded ViceHook.dll removed' 0 '^  ViceHook\.dll +removed$' (-not (Test-Path "$r\$vh"))
 Assert-Run '-Uninstall: a file changed since is kept, so are the settings' 0 '^  ViceMenu\.asi +kept: it changed since' `
-    ((Test-Path "$r\$vm") -and (Test-Path "$r\$mods\ViceMenu.ini") -and -not (Test-Path "$r\$rec"))
+    ((Test-Path "$r\$vm") -and (Test-Path "$r\$mods\ViceMenu.ini"))
+$listed = { if (Test-Path "$r\$rec") { @(([IO.File]::ReadAllText("$r\$rec") | ConvertFrom-Json).files | ForEach-Object { $_.file } | Sort-Object) -join ' ' } else { '' } }
+Assert-Run '-Uninstall: the list stays, with only the changed file' 0 '.' ((& $listed) -eq 'ViceMenu.asi')
+Invoke-Install $r @('-Uninstall', '-DryRun')
+Assert-Run '-Uninstall, dry run: the list stays' 0 '^  ViceMenu\.asi +kept: it changed since' ((& $listed) -eq 'ViceMenu.asi')
+Remove-Item -LiteralPath "$r\$vm"
+Invoke-Install $r @('-Uninstall')
+Assert-Run '-Uninstall: run again once the changed file is gone, it finishes' 0 '^  ViceMenu\.asi +already gone$' `
+    (-not (Test-Path "$r\$rec") -and (Test-Path "$r\$mods\ViceMenu.ini"))
+
+# Files turned off during an update: the older version stays in the list, and -Uninstall takes it out by the list
+$both = "$t\twobins"
+foreach ($v in 'old', 'new') {
+    New-Item -ItemType Directory -Force -Path "$both\$v\bin" | Out-Null
+    Copy-Item -LiteralPath "$bin\ViceHook.dll", "$bin\ViceMenu.asi" -Destination "$both\$v\bin"
+    foreach ($n in 'ViceLuau.asi', 'ViceLua.asi') { [IO.File]::WriteAllText("$both\$v\bin\$n", "$n, $v") }
+}
+$left = { @(Get-ChildItem -LiteralPath "$r\$mods" -Recurse -File | ForEach-Object { $_.Name } | Sort-Object) -join ' ' }
+$mainBin = $bin
+$r = New-Tree @{ "$mods\Mine.asi.off" = $dummy }
+try {
+    $bin = "$both\old\bin"
+    Invoke-Install $r
+    Move-Item -LiteralPath "$r\$mods\ViceLuau.asi" -Destination "$r\$mods\ViceLuau.asi.off"
+    Move-Item -LiteralPath "$r\$mods\ViceLua.asi" -Destination "$r\$mods\ViceLua.asi.disabled"
+    $bin = "$both\new\bin"
+    Invoke-Install $r
+} finally { $bin = $mainBin }
+Assert-Run 'turned off, then an update: the list still names every file' 1 '^  ViceLuau\.asi +is turned off here' `
+    ((& $listed) -eq 'ViceHook.dll ViceLua.asi ViceLuau.asi ViceMenu.asi')
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'turned off, then an update: -Uninstall leaves no file of ours, and what is not listed' 0 '^  ViceLuau\.asi\.off +removed$' `
+    ((& $left) -eq 'Mine.asi.off')
+
+# The same with the turned-off file edited: kept, still listed, and taken out of the list once it is gone
+$r = New-Tree
+try {
+    $bin = "$both\old\bin"
+    Invoke-Install $r
+    Move-Item -LiteralPath "$r\$mods\ViceLuau.asi" -Destination "$r\$mods\ViceLuau.asi.off"
+    [IO.File]::AppendAllText("$r\$mods\ViceLuau.asi.off", ' edited')
+    $bin = "$both\new\bin"
+    Invoke-Install $r
+} finally { $bin = $mainBin }
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'turned off and edited: -Uninstall keeps it and still lists it' 0 '^  ViceLuau\.asi\.off +kept: it changed since' `
+    ((& $left) -eq 'ViceHook-installed.json ViceLuau.asi.off' -and (& $listed) -eq 'ViceLuau.asi')
+Remove-Item -LiteralPath "$r\$mods\ViceLuau.asi.off"
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'turned off and edited: once it is gone, -Uninstall takes the list out too' 0 '^  ViceLuau\.asi +already gone$' ((& $left) -eq '')
 
 # A way back: ViceMenu.asi held by the game (readable, not writable) after ViceHook.dll was replaced puts the old
 # ViceHook.dll back, so the folder keeps a pair that runs together
@@ -931,6 +980,25 @@ Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
 Assert-Run 'Kerosene: an update of a folder with Kerosene keeps Kerosene' 0 '^  Kerosene +v9\.9\.9, already this version$' (& $kOnly $r)
 Invoke-Install $r @('-Menu', 'ViceMenu')
 Assert-Run 'Kerosene: -Menu ViceMenu turns ViceMenu back on' 0 '^  ViceMenu\.asi +turned on$' ((Test-Path "$r\$vm") -and -not (Test-Path "$r\$vm.off"))
+# The menu switched either way: -Uninstall takes the menu before it out too, on or turned off
+$oursLeft = { param($r) @(Get-ChildItem -LiteralPath "$r\$mods" -Recurse -File | Where-Object { $_.Name -ne 'ViceMenu.ini' }).Count }
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'Kerosene, then ViceMenu: -Uninstall takes both out' 0 '^  Kerosene\.asi +removed$' `
+    ((& $oursLeft $r) -eq 0 -and (Test-Path "$r\$mods\ViceMenu.ini"))
+$r = New-Tree
+Invoke-Install $r @('-Menu', 'ViceMenu')
+Invoke-Install $r @('-KeroseneUrl', $good, '-Menu', 'Kerosene')
+Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')  # and an update after it
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'ViceMenu, then Kerosene: -Uninstall takes ViceMenu.asi.off out too' 0 '^  ViceMenu\.asi\.off +removed$' ((& $oursLeft $r) -eq 0)
+# Kerosene turned off during an update: its files stay listed
+$r = New-Tree
+Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
+Invoke-Install $r @('-Toggle', 'Kerosene.asi')
+Invoke-Install $r @('-KeroseneUrl', $good, '-Menu', 'Kerosene')
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'Kerosene turned off, then an update: -Uninstall takes it out' 0 '^  Kerosene\.asi\.off +removed$' `
+    ((& $oursLeft $r) -eq 0 -and -not (Test-Path "$r\$mods\Kerosene"))
 }
 
 if ($Part -eq 'modlist') {
