@@ -1088,6 +1088,13 @@ $r = New-Tree @{ $ml = $old; $bak = $dummy }  # a file where the backup folder g
 Invoke-Install $r @() $ps1
 Assert-Run 'mod loader: no backup, no replacing' 1 'victory\\mods: NOT replaced: it could not be backed up to ' (& $is $ml $oldHash)
 
+$r = New-Tree @{ "$ml.new" = $zipped; 'second\mods\vicerpf_mods.dll.new' = $dummy }  # a swap that stopped halfway, and a .new that isn't the zip's
+Invoke-Install $r @('-DryRun', '-ModsFolder', "$r\second\mods") $ps1
+Assert-Run 'mod loader: a dry run does not finish a half-done swap' 0 'victory\\mods: would be put in place' ((& $is "$ml.new" $zipHash) -and -not (Test-Path "$r\$ml"))
+Invoke-Install $r @('-ModsFolder', "$r\second\mods") $ps1
+Assert-Run 'mod loader: a half-done swap is finished' 0 'victory\\mods: put in place, an earlier run stopped halfway' ((& $is $ml $zipHash) -and (& $no2nd))
+Assert-Run "mod loader: another .new is left alone" 0 '^  ViceHook\.dll +added' ((& $is 'second\mods\vicerpf_mods.dll.new' $dummyHash) -and -not (Test-Path "$r\second\mods\vicerpf_mods.dll"))
+
 $r = New-Tree @{ $ml = $dummy }  # and an old zip: its loader is one of the older ones
 Put $old $zipped
 [IO.File]::WriteAllText($swap, [IO.File]::ReadAllText($ps1).Replace($row, "$row`n    '$($dummyHash.Replace('-', ''))' = '0.0.2'"))

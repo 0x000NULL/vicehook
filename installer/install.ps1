@@ -333,9 +333,28 @@ function Update-ModLoaders([string]$zipped) {
     if ($oldLoaders[$wantHash]) { return }  # an old zip's loader could be older than the one in the folder
     foreach ($dir in @($targets.Keys)) {
         $to = Join-Path $dir 'vicerpf_mods.dll'
-        if (-not [IO.File]::Exists($to)) { continue }
-        $say = 'NOT replaced (in use? close the game and run this again)'
         $temp = "$to.new"
+        if (-not [IO.File]::Exists($to)) {
+            # An earlier run that could neither swap nor move left only the new file
+            if ($kept -contains $dir -or -not [IO.File]::Exists($temp)) { continue }
+            try {
+                $left = Read-Bytes $temp
+                if ($null -eq $left) { throw 'unreadable' }
+                if ((Get-Sha256 $left) -ne $wantHash) { continue }
+                $say = 'would be put in place, an earlier run stopped halfway'
+                if (-not $DryRun) {
+                    [IO.File]::Move($temp, $to)
+                    $say = 'put in place, an earlier run stopped halfway'
+                    if ($script:changed -notcontains $dir) { $script:changed += $dir }
+                }
+            } catch {
+                $script:failed++
+                $say = "NOT in place: vicerpf_mods.dll.new could not be renamed (in use? close the game and run this again)"
+            }
+            Write-Host "vicerpf_mods.dll in ${dir}: $say"
+            continue
+        }
+        $say = 'NOT replaced (in use? close the game and run this again)'
         try {
             $have = Read-Bytes $to
             if ($null -eq $have) { throw 'unreadable' }
