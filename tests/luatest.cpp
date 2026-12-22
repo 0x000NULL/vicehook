@@ -4868,6 +4868,47 @@ end)
               std::to_string(ag.stopped.size()));
     }
 
+    // vh.spawn_ped and vh.spawn_object: the kind, place and heading the game is asked for, and what comes back
+    {
+        struct SpawnGame : FakeGame {
+            std::vector<std::string> asked;
+            bool spawn(lh::ModelKind kind, uint64_t model, Vector3 at, float heading, Entity* out) override {
+                char b[96];
+                snprintf(b, sizeof(b), "%s %llX %g %g %g %g", kind == lh::PED ? "ped" : kind == lh::OBJECT ? "object" : "vehicle",
+                         static_cast<unsigned long long>(model), at.x, at.y, at.z, heading);
+                asked.push_back(b);
+                if (model == 5) return false;
+                return out->a = 20 + kind, out->b = 9, true;
+            }
+        } sg;
+        CreateDirectoryW((g_root + L"\\spawns").c_str(), nullptr);
+        put(L"spawns\\s\\main.lua", R"(
+local at = {x = 1, y = -2, z = 3.5}
+local key = 0xABCDEF0123456789  -- all 64 bits: the high one is set
+local ped, thing = vh.spawn_ped(key, at, 0.5), vh.spawn_object(key, at)
+vh.notify("spawned " .. tostring(ped ~= nil) .. " " .. tostring(thing ~= nil) .. " " .. tostring(ped == thing))
+vh.native("ENTITY::GET_ENTITY_MODEL", ped)
+vh.native("ENTITY::GET_ENTITY_MODEL", thing)
+vh.notify("refused " .. tostring(vh.spawn_ped(5, at, 0)) .. " " .. tostring(vh.spawn_object(5, at)))
+vh.notify("errors " .. tostring(pcall(vh.spawn_ped, "ped", at)) .. " " .. tostring(pcall(vh.spawn_ped, key)) .. " " ..
+  tostring(pcall(vh.spawn_object, nil, at)) .. " " .. tostring(pcall(vh.spawn_object, key, 7)))
+)");
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\spawns");
+        const auto last = [&] { return sg.notes.empty() ? sg.logs.empty() ? "" : sg.logs.back() : sg.notes.back(); };
+        check("spawn_ped and spawn_object: the kind, the whole key, the place and the heading (0 when left out) reach the game",
+              sg.asked == std::vector<std::string>{"ped ABCDEF0123456789 1 -2 3.5 0.5", "object ABCDEF0123456789 1 -2 3.5 0", "ped 5 1 -2 3.5 0", "object 5 1 -2 3.5 0"},
+              sg.asked.empty() ? last() : sg.asked[0] + " / " + sg.asked.back());
+        std::vector<uint64_t> handles;
+        for (const auto& c : sg.calls)
+            if (c.second.size() == 2 && c.second[1] == 9) handles.push_back(c.second[0]);
+        check("spawn_ped and spawn_object: each gives the entity the game made, which a native takes",
+              sg.noted("spawned true true false") && handles == std::vector<uint64_t>{uint64_t{20} + lh::PED, uint64_t{20} + lh::OBJECT}, last());
+        check("spawn_ped and spawn_object: nil when the game makes none", sg.noted("refused nil nil"), last());
+        check("spawn_ped and spawn_object: a key that isn't a number and a place that isn't a vector are errors",
+              sg.noted("errors false false false false") && sg.asked.size() == 4, last());
+    }
+
     // ---- vh.hud (B11): the game's own HUD through ViceHook's hud* exports
     struct HudGame : FakeGame {
         std::vector<std::string> shown;
@@ -4905,6 +4946,67 @@ vh.notify("hud errors " .. tostring(pcall(vh.hud.tip, "")) .. " " .. tostring(pc
         hg2.cleared.clear();
         hh2.loadAll(hudDir);
         check("hud: a mod's prompts are deleted when it reloads", !hg2.cleared.empty() && hg2.cleared[0] == std::make_pair(200, 3));
+    }
+
+    {   // vh.hud.tip and vh.hud.toast: their kinds, the default times, a time of the mod's, and nil when the game takes none
+        struct TipGame : HudGame {
+            int hudShow(int kind, const std::string& title, const std::string& text, float s) override {
+                const int id = HudGame::hudShow(kind, title, text, s);
+                return text == "None" ? 0 : id;
+            }
+        } tg;
+        CreateDirectoryW((g_root + L"\\hudtip").c_str(), nullptr);
+        put(L"hudtip\\h\\main.lua", R"(
+local a, b = vh.hud.tip("A tip"), vh.hud.toast("A toast")
+local c, d = vh.hud.tip("Short tip", 2), vh.hud.toast("Long toast", 60)
+vh.notify(string.format("tips %s %s %s %s", a, b, c, d))
+vh.notify("none " .. tostring(vh.hud.tip("None")) .. " " .. tostring(vh.hud.toast("None")))
+vh.notify("times " .. tostring(pcall(vh.hud.tip, "x", 0)) .. " " .. tostring(pcall(vh.hud.toast, "x", 60.5)))
+)");
+        lh::Host th(tg);
+        th.loadAll(g_root + L"\\hudtip");
+        check("hud: tip and toast reach ViceHook with their texts, 7.5 and 5 s when no time is given, and the mod's own times",
+              tg.shown == std::vector<std::string>{"4||A tip|75", "11||A toast|50", "4||Short tip|20", "11||Long toast|600", "4||None|75", "11||None|50"},
+              tg.shown.empty() ? "" : tg.shown[0] + " / " + tg.shown.back());
+        check("hud: tip and toast give their ids, nil when the game takes none, and a time of 0 or over 60 s is an error",
+              tg.noted("tips 1 2 3 4") && tg.noted("none nil nil") && tg.noted("times false false"));
+    }
+
+    {   // vh.hud.objective_clear: takes the objective away (kind 0), and nothing else of the mod's
+        HudGame hc;
+        CreateDirectoryW((g_root + L"\\hudclear").c_str(), nullptr);
+        put(L"hudclear\\h\\main.lua", R"(
+vh.hud.objective("Go to the marker")
+vh.hud.hint("Body")
+vh.hud.objective_clear()
+vh.notify("cleared")
+)");
+        lh::Host hch(hc);
+        hch.loadAll(g_root + L"\\hudclear");
+        check("hud: objective_clear takes the objective away and leaves the mod's hint",
+              hc.noted("cleared") && hc.shown.size() == 2 && hc.cleared == std::vector<std::pair<int, int>>{{0, 0}});
+    }
+
+    // vh.anim.exists: a name or its joaat, and the game's answer to it
+    {
+        struct DictGame : FakeGame {
+            std::vector<uint64_t> asked;
+            bool call(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
+                if (id != 0xF280EAF2AC80BB34ull) return FakeGame::call(id, cells, n, ret, why);
+                asked.push_back(cells[0]);
+                return ret[0] = cells[0] == 0x00BC1543, true;  // joaat("dict@a")
+            }
+        } dg;
+        CreateDirectoryW((g_root + L"\\dicts").c_str(), nullptr);
+        put(L"dicts\\d\\main.lua", R"(
+vh.notify("dict " .. tostring(vh.anim.exists("dict@a")) .. " " .. tostring(vh.anim.exists(vh.joaat("dict@a"))) .. " " ..
+  tostring(vh.anim.exists("dict@b")) .. " " .. tostring(pcall(vh.anim.exists)))
+)");
+        lh::Host dh(dg);
+        dh.loadAll(g_root + L"\\dicts");
+        constexpr uint64_t a = 0x00BC1543, b = 0x2E1AF000;  // joaat("dict@a"), joaat("dict@b")
+        check("anim.exists: true for a dictionary the game has, by name or by joaat, false for another; no name is an error",
+              dg.noted("dict true true false false") && dg.asked == std::vector<uint64_t>{a, a, b}, dg.notes.empty() ? "" : dg.notes[0]);
     }
 
     // vh.hud.choices: up to 4 prompts on A, B, X and Y (hudPromptFor), the one pressed, and clear

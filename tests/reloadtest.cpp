@@ -38,6 +38,8 @@ void unloadB() {
     g_unloadOrder += "B";
     unloadHandlerRegister(g_unloadModule, unloadA);  // too late: never run
 }
+int g_unloads;
+void unloadCounts() { g_unloads++; }
 std::string env(const char* name) {
     char b[64] = "";
     GetEnvironmentVariableA(name, b, sizeof(b));
@@ -310,6 +312,25 @@ int wmain(int argc, wchar_t** argv) {
     reloadPlugins();  // the earlier copy folder is free now
     expect(g_unloadOrder == "AfB" && env("VH_TEST_DETACH") == "no onUnload" && g_unload.size() == 1,
            "unload handlers are forgotten with their plugin: the next reload runs none");
+    {   // requestPluginReload: any code may call it, so nothing is unloaded inside the call. The next tick reloads, once
+        g_frameCount = [](NativeContext* c) { static int frame; c->ret[0] = ++frame; };
+        g_thisThread = [](NativeContext* c) { c->ret[0] = 1; };
+        g_chosen = 1, g_chosenSeen = 0, g_acCheckedAt = GetTickCount64();
+        const HMODULE was = g_plugins.empty() ? nullptr : g_plugins[0].module;
+        unloadHandlerRegister(was, unloadCounts);
+        requestPluginReload();
+        requestPluginReload();
+        expect(was && g_plugins.size() == 1 && g_plugins[0].module == was && !g_unloads, "requestPluginReload: the plugins stay loaded until the tick");
+        tickGuarded();
+        expect(g_unloads == 1 && g_plugins.size() == 1 && onLoads(g_plugins[0].module) == 1, "requestPluginReload: the next tick unloads the plugin and loads it again");
+        if (!g_plugins.empty()) unloadHandlerRegister(g_plugins[0].module, unloadCounts);
+        const int64_t frame = g_lastFrame;
+        tickGuarded();
+        expect(g_lastFrame == frame + 1 && g_unloads == 1 && g_plugins.size() == 1, "requestPluginReload: asked twice before a tick, it is one reload");
+        reloadPlugins();
+        expect(g_unloads == 2, "requestPluginReload: the handler that counts was there for the second tick");
+        g_frameCount = g_thisThread = nullptr, g_chosen = -1;
+    }
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
     sweepShadows();

@@ -7,6 +7,7 @@
 #include "../src/modfiles.h"
 #include "../src/bonetable.h"
 #include "../src/labeltable.h"
+#include "../src/ttpf.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1765,6 +1766,21 @@ void buildTests() {
         expect(id > 0 && swapped && otherKept && pageKept && knownFile && otherFileKept && dropped,
                "texture swap: a matching read becomes a memory read of ours into the same place; another size, a page "
                "destination, the same piece of another store file and a dropped plugin's swap leave the read alone");
+
+        // textureSwapRemove: only that swap goes, and only once
+        std::vector<uint8_t> second(8192, 0x3C);
+        const int one = textureSwapAddFor(owner, "ttdb_vehicles_loose_1_1.ttpf", 0x1ff83900, 3108, 8192, ours.data());
+        const int two = textureSwapAddFor(owner, nullptr, 0x20000000, 3108, 8192, second.data());
+        Req next = zlib;
+        next.offset = 0x20000000;
+        const bool bothOn = textureSwapForTest(&zlib, &copy) == &copy && textureSwapForTest(&next, &copy) == &copy;
+        const bool counted = textureSwapReads(one) == 1 && textureSwapReads(two) == 1 && textureSwapReads(0) == -1;
+        const bool wrong = textureSwapRemove(0) || textureSwapRemove(two + 100);
+        const bool gone = textureSwapRemove(one) && textureSwapReads(one) == -1 && textureSwapForTest(&zlib, &copy) == &zlib;
+        const bool stays = textureSwapForTest(&next, &copy) == &copy && static_cast<const uint8_t*>(copy.source)[0] == 0x3C && textureSwapReads(two) == 2;
+        const bool again = textureSwapRemove(one);
+        expect(one > 0 && two > one && bothOn && counted && !wrong && gone && stays && !again && textureSwapRemove(two) && textureSwapReads(two) == -1,
+               "textureSwapRemove: the game reads its own texture again, another swap stays, and a second remove or an unknown id is FALSE");
     }
     {  // padPress: slot 0 reads as a pad with the buttons down for the time given, even with no pad there
         auto none = [](DWORD, XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; };
@@ -3199,6 +3215,185 @@ void radioTuneTests() {
     for (EnginePattern p : {P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER}) at(p, nullptr);
 }
 
+// A plugin's station on made-up radio structures: radioStationIcon changes the icon of that station and nothing else.
+void radioIconTests() {
+    constexpr uint32_t kSymphonyFm = 0x52D5C2C4, kGameStation = 0x1234;
+    constexpr uint64_t kSymphonyIcon = 0xAABBCCDD11223344ull, kIcon = 0x8877665544332211ull;
+    static uint8_t mgr[0x980], symphony[0x660], other[0x660], symphonyRec[0x200], otherRec[0x200], made[2][0x660], code[0x20];
+    static uint8_t gameList[2 * 0x18];
+    static uint8_t* mgrPtr = mgr;
+    static int makes;
+    struct Engine {
+        static uint8_t* emitter(uint8_t*) { return nullptr; }
+        static void* alloc(size_t n) { return makes < 2 && n == sizeof(made[0]) ? made[makes++] : nullptr; }
+        static void build(void* object, const void* record) { memcpy(static_cast<uint8_t*>(object) + 0x360, &record, 8); }
+    };
+    auto store = [](uint8_t* to, auto v) { memcpy(to, &v, sizeof(v)); };
+    store(symphonyRec + 8, kSymphonyFm), store(otherRec + 8, kGameStation);
+    store(symphony + 0x360, &symphonyRec[0]), store(other + 0x360, &otherRec[0]);
+    store(gameList, kGameStation), store(gameList + 8, uint64_t{0x77});
+    store(gameList + 0x18, kSymphonyFm), store(gameList + 0x20, kSymphonyIcon);
+    store(mgr + 0x08, &gameList[0]), store(mgr + 0x10, uint16_t{2}), store(mgr + 0x12, uint16_t{2});
+    store(mgr + 0x40, &other[0]), store(mgr + 0x48, &symphony[0]), store(mgr + 0x840, 2);
+    // the two calls P_RADIO_BUILD finds: the distance to the allocator at +6, to the station's maker at +25
+    store(code + 6, static_cast<int32_t>(reinterpret_cast<uint8_t*>(&Engine::alloc) - (code + 10)));
+    store(code + 25, static_cast<int32_t>(reinterpret_cast<uint8_t*>(&Engine::build) - (code + 29)));
+    auto at = [](EnginePattern p, void* where) { const_cast<PatternResult&>(pattern(p)).at = static_cast<uint8_t*>(where); };
+    at(P_RADIO_MANAGER, &mgrPtr), at(P_RADIO_BUILD, code), at(P_RADIO_EMITTER, reinterpret_cast<void*>(&Engine::emitter));
+    static Script standIn{nullptr, nullptr};
+    standIn.fiber = &standIn;  // a script that may wait
+    {
+        OnScriptThread on;
+        g_current = &standIn;
+        const uint32_t a = radioStationAdd("vh_test_a", "A", nullptr), b = radioStationAdd("vh_test_b", "B", nullptr);
+        auto list = [] {  // the wheel's list as it is now: its entries, 0x18 bytes each
+            uint8_t* p = nullptr;
+            uint16_t n = 0;
+            memcpy(&p, mgr + 0x08, 8), memcpy(&n, mgr + 0x10, 2);
+            return std::vector<uint8_t>(p, p + n * 0x18);
+        };
+        auto icon = [&](int i) { uint64_t v = 0; return memcpy(&v, list().data() + i * 0x18 + 8, 8), v; };
+        const std::vector<uint8_t> first = list();
+        expect(a && b && a != b && first.size() == 4 * 0x18 && !memcmp(first.data(), gameList, sizeof(gameList)) && icon(2) == kSymphonyIcon && icon(3) == kSymphonyIcon,
+               "radioStationAdd: two stations after the game's own, each with Symphony FM's icon at first");
+        std::vector<uint8_t> want = first;
+        memcpy(want.data() + 2 * 0x18 + 8, &kIcon, 8);
+        expect(radioStationIcon(a, kIcon) && list() == want, "radioStationIcon: all 64 bits of that station's icon, and no other byte of the wheel's list");
+        expect(!radioStationIcon(kGameStation, 1) && !radioStationIcon(kSymphonyFm, 1) && !radioStationIcon(0x9999, 1) && !radioStationIcon(0, 1) && list() == want,
+               "radioStationIcon: FALSE for the game's stations and for none, with the list as it was");
+        g_current = nullptr;
+        expect(!radioStationIcon(a, 1) && list() == want, "radioStationIcon: FALSE outside a script");
+        g_current = &standIn;
+        expect(radioStationRemove(a) && !radioStationIcon(a, 1) && list().size() == 3 * 0x18 && icon(2) == kSymphonyIcon,
+               "radioStationIcon: FALSE for a station taken out, and the one that moved up keeps its icon");
+        expect(radioStationIcon(b, kIcon) && icon(2) == kIcon && icon(1) == kSymphonyIcon, "radioStationIcon: finds a station that moved up in the list");
+        g_current = nullptr;
+        radioDrop(GetModuleHandleW(L"kernel32.dll"));
+        const bool stays = list().size() == 3 * 0x18;
+        radioDrop(GetModuleHandleW(nullptr));
+        int32_t count = 0;
+        memcpy(&count, mgr + 0x840, 4);
+        expect(stays && count == 2 && list() == std::vector<uint8_t>(gameList, gameList + sizeof(gameList)),
+               "radioDrop: a plugin's unload takes its own stations out, and the game's list reads as at first");
+    }
+    for (EnginePattern p : {P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER}) at(p, nullptr);
+}
+
+// The game's picture lookups made up: what each was asked for last.
+struct PictureAsk {
+    void* provider;
+    uint32_t use;
+    uint64_t dictionary;  // the store's key for the UI store lookup
+    uint32_t texture;
+    const void* rect;
+    bool operator==(const PictureAsk& o) const {
+        return provider == o.provider && use == o.use && dictionary == o.dictionary && texture == o.texture && rect == o.rect;
+    }
+} g_txdAsk, g_storeAsk;
+uint8_t g_bankRecord[0x70];
+__declspec(noinline) void* __fastcall fakeTxdImage(void* provider, uint32_t use, uint64_t dictionary, uint32_t texture, const void* rect) {
+    g_txdAsk = {provider, use, dictionary, texture, rect};
+    return &g_txdAsk;
+}
+__declspec(noinline) void* __fastcall fakeStoreImage(void* self, const uint8_t* args, uint64_t key, const void* rect) {
+    g_storeAsk = {self, *reinterpret_cast<const uint32_t*>(args + 0x10), key, 0, rect};
+    return &g_storeAsk;
+}
+__declspec(noinline) void* __fastcall fakeSpriteRecord(uint32_t sprite) {
+    volatile uint32_t asked = sprite;
+    return asked == 0x8A7166BC ? g_bankRecord : nullptr;  // joaat("blip_location_bank")
+}
+bool g_txdSlow;                       // the dictionary "slow" is still loading
+std::vector<uint64_t> g_txdReleased;  // what SET_STREAMED_TEXTURE_DICT_AS_NO_LONGER_NEEDED got
+void fakeTxdExists(NativeContext* c) { c->ret[0] = c->args[0] == ttpf::name64("mine") || c->args[0] == ttpf::name64("slow"); }
+void fakeTxdLoaded(NativeContext* c) { c->ret[0] = c->args[0] == ttpf::name64("mine") || !g_txdSlow; }
+void fakeTxdRelease(NativeContext* c) { g_txdReleased.push_back(c->args[0]); }
+
+// A mod's pictures for the game's own: the swaps change the lookup of that sprite or picture only, and restoring gives it back.
+void pictureSwapTests() {
+    constexpr uint64_t kBlips = 0x6D1CC0F2D54799BBull, kPhoneIcon = 0x1111222233334444ull, kTile = 0x5555666677778888ull;
+    constexpr uint32_t kShop = 0xA1B2C3D4, kGarage = 0x0BADF00D, kBank = 0x8A7166BC;
+    const uint64_t mine = ttpf::name64("mine");
+    constexpr uint32_t gold = 0x4D12DEE9, blue = 0x8A5573EA;  // joaat("gold"), joaat("blue")
+    auto at = [](EnginePattern p, void* where) { const_cast<PatternResult&>(pattern(p)).at = static_cast<uint8_t*>(where); };
+    void* (__fastcall *volatile txd)(void*, uint32_t, uint64_t, uint32_t, const void*) = &fakeTxdImage;
+    void* (__fastcall *volatile store)(void*, const uint8_t*, uint64_t, const void*) = &fakeStoreImage;
+    void* (__fastcall *volatile record)(uint32_t) = &fakeSpriteRecord;
+    memcpy(g_bankRecord + 0x10, &kBlips, 8), memcpy(g_bankRecord + 0x1C, &kBank, 4);
+    static int provider, rect;
+    alignas(8) uint8_t self[0x20] = {}, args[0x14] = {};
+    void* const itsProvider = &provider;
+    memcpy(self + 0x18, &itsProvider, 8), args[0x10] = 9;
+    auto sprite = [&](uint32_t s) { g_txdAsk = {}; txd(&provider, 5, kBlips, s, &rect); return g_txdAsk; };
+    auto own = [&](uint32_t s) { return sprite(s) == PictureAsk{&provider, 5, kBlips, s, &rect}; };             // the game's own picture
+    auto swapped = [&](uint32_t s, uint32_t t) { return sprite(s) == PictureAsk{&provider, 5, mine, t, &rect}; };  // the mod's
+    auto uiOwn = [&](uint64_t key) {
+        g_txdAsk = g_storeAsk = {};
+        return store(self, args, key, &rect) == &g_storeAsk && g_storeAsk == PictureAsk{self, 9, key, 0, &rect} && !g_txdAsk.dictionary;
+    };
+    auto uiSwapped = [&](uint64_t key, uint32_t t) {
+        g_txdAsk = g_storeAsk = {};
+        return store(self, args, key, &rect) == &g_txdAsk && g_txdAsk == PictureAsk{&provider, 9, mine, t, &rect} && !g_storeAsk.dictionary;
+    };
+    constexpr uint64_t kNatives[] = {0x883D2D2F45FE9C4Dull, 0x4B9BA7B224E42F80ull, 0xEAF6001B418DA6E2ull, 0x089D534D7DCD0C82ull};
+    void (*const fakes[])(NativeContext*) = {&fakeTxdExists, &fakeNative, &fakeTxdLoaded, &fakeTxdRelease};
+    for (int i = 0; i < 4; i++) g_natives[kNatives[i]] = reinterpret_cast<void*>(fakes[i]);
+    MH_Initialize();
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    g_current = &standIn;
+    expect(!mapSpriteSwap(kShop, "mine", "gold") && !uiPictureSwap(kPhoneIcon, "mine", "gold"), "picture swaps: FALSE while the game's lookups aren't found");
+    at(P_TXD_IMAGE, reinterpret_cast<void*>(&fakeTxdImage)), at(P_UI_STORE_IMAGE, reinterpret_cast<void*>(&fakeStoreImage));
+    at(P_SPRITE_RECORD, reinterpret_cast<void*>(&fakeSpriteRecord));
+    g_txdSlow = true;
+    expect(!mapSpriteSwap(0, "mine", "gold") && !mapSpriteSwap(kShop, "none", "gold") && !mapSpriteSwap(kShop, nullptr, "gold") && !mapSpriteSwap(kShop, "mine", "") &&
+               !mapSpriteSwap(kShop, "slow", "gold") && own(kShop),
+           "mapSpriteSwap: FALSE for sprite 0, a dictionary the game hasn't or is still loading, and no texture");
+    expect(!uiPictureSwap(0, "mine", "gold") && !uiPictureSwap(kTile, "none", "gold") && !uiPictureSwap(kTile, "mine", nullptr) && !uiPictureSwap(kTile, "slow", "gold") && uiOwn(kTile),
+           "uiPictureSwap: FALSE for key 0, a dictionary the game hasn't or is still loading, and no texture");
+    bool off = false;
+    std::thread([&] { off = !mapSpriteSwap(kShop, "mine", "gold") && !uiPictureSwap(kTile, "mine", "gold"); }).join();
+    expect(off && own(kShop) && uiOwn(kTile), "picture swaps: FALSE off the script thread");
+
+    expect(mapSpriteSwap(kShop, "mine", "gold") && swapped(kShop, gold) && own(kGarage), "mapSpriteSwap: that sprite is the mod's texture, another one is still the game's");
+    expect(mapSpriteSwap(kShop, "mine", "blue") && swapped(kShop, blue), "mapSpriteSwap: a second swap of the sprite takes the first one's place");
+    expect(mapSpriteSwap(kGarage, "mine", "gold") && uiOwn(kPhoneIcon) && uiOwn(kTile), "mapSpriteSwap: the UI store's pictures are left alone");
+    mapSpriteRestore(kShop);
+    expect(own(kShop) && swapped(kGarage, gold), "mapSpriteRestore: gives that sprite back and no other");
+    mapSpriteRestore(0x12345);
+    expect(swapped(kGarage, gold), "mapSpriteRestore: a sprite nobody swapped changes nothing");
+
+    expect(uiPictureSwap(kPhoneIcon, "mine", "gold") && uiSwapped(kPhoneIcon, gold) && uiOwn(kTile),
+           "uiPictureSwap: that key is the mod's texture, with the store's own provider and use; another one is still the game's");
+    expect(uiPictureSwap(kTile, "mine", "blue") && uiSwapped(kTile, blue), "uiPictureSwap: a second key");
+    uiPictureRestore(kPhoneIcon);
+    expect(uiOwn(kPhoneIcon) && uiSwapped(kTile, blue), "uiPictureRestore: gives that key back and no other");
+    mapSpriteRestore(0);
+    expect(own(kGarage) && uiSwapped(kTile, blue), "mapSpriteRestore: 0 gives every sprite back, and no UI picture");
+    mapSpriteSwap(kShop, "mine", "gold"), uiPictureSwap(kPhoneIcon, "mine", "gold");
+    uiPictureRestore(0);
+    expect(uiOwn(kTile) && uiOwn(kPhoneIcon) && swapped(kShop, gold), "uiPictureRestore: 0 gives every UI picture back, and no sprite");
+
+    // a sprite of the mod's own, its record a copy of the bank's
+    const uint32_t added = mapSpriteAdd("mine", "gold");
+    const auto* rec = static_cast<const uint8_t*>(record(added));
+    expect(added && rec && rec != g_bankRecord && !memcmp(rec + 0x10, &mine, 8) && !memcmp(rec + 0x1C, &gold, 4) && swapped(added, gold) && record(kBank) == g_bankRecord &&
+               !memcmp(g_bankRecord + 0x10, &kBlips, 8),
+           "mapSpriteAdd: its record names the mod's texture, and the bank's record is as it was");
+    uiPictureSwap(kTile, "mine", "gold"), g_txdReleased.clear();
+    picturesDrop();
+    std::sort(g_txdReleased.begin(), g_txdReleased.end());
+    std::vector<uint64_t> both{mine, ttpf::name64("slow")};
+    std::sort(both.begin(), both.end());
+    expect(own(kShop) && uiOwn(kTile) && !record(added) && g_txdReleased == both, "picturesDrop: gives all back and lets each dictionary go once");
+    picturesDrop();
+    expect(g_txdReleased == both, "picture swaps: a second reload has none to let go");
+
+    g_current = nullptr;
+    for (uint64_t id : kNatives) g_natives.erase(id);
+    for (EnginePattern p : {P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD}) at(p, nullptr);
+}
+
 // gameState: the bits of a made-up reading, what a thread gets from a fresh one and from none, and a menu's bit. The
 // natives themselves need the game.
 void gameStateTests() {
@@ -3844,6 +4039,105 @@ static void switchTests() {
     g_dir = wasDir;
 }
 
+// An anim scene on a made-up script engine: animSceneBind finds the scene's bind method by its name hash and gives it the entry
+// and the ped. The engine is a program with the scene's type, the object's vtable and the table of the game's own methods.
+constexpr uint32_t kSceneHashes[16] = {0x903552FE, 0x152D01D0, 0xC5177966, 0xD1C980A8, 0x5EC0ED81, 0xD54B0BF6, 0x21CAE173, 0xB1F0B127,
+                                       0x2678B63B, 0x44293574, 0x2DED4D7A, 0x990AC877, 0x9F72484A, 0x0267B6DB, 0x10A7CDD7, 0x8CECD385};
+constexpr int kSceneBind = 5;  // 0xD54B0BF6
+struct SceneCall { uint64_t* cells; uint64_t* ret; };
+std::vector<std::pair<int, std::vector<uint64_t>>> g_sceneCalls;  // each method called: its place in kSceneHashes, 5 cells
+uint64_t g_sceneReply;
+bool g_sceneFault;
+template <int M> void sceneMethod(SceneCall* c) {
+    g_sceneCalls.push_back({M, std::vector<uint64_t>(c->cells, c->cells + 5)});
+    int* volatile nowhere = nullptr;
+    if (g_sceneFault) *nowhere = 1;
+    c->ret[0] = g_sceneReply;
+}
+template <int... M> std::vector<uint64_t> sceneMethods(std::integer_sequence<int, M...>) { return {reinterpret_cast<uint64_t>(&sceneMethod<M>)...}; }
+uint64_t g_sceneStrong[4][2];  // the strong handles: where each one's object is, bit 56 set
+int g_scenePins;
+void fakePin(uint64_t* holder, uint64_t object) { holder[0] = 2 << 4 | 1, g_sceneStrong[2][0] = object | 1ull << 56, g_scenePins++; }
+void fakeUnpin(uint64_t* holder, void*) { holder[0] = 0, g_sceneStrong[2][0] = 0, g_scenePins--; }
+uint64_t g_sceneObject[2][8];  // the scene's object, and where it is after it moved
+void fakeMakeScene(NativeContext* c) { c->ret[0] = c->args[0] == 0x1234 ? reinterpret_cast<uint64_t>(g_sceneObject[0]) : 0; }
+
+extern "C" unsigned long _tls_index;     // this program's own TLS slot
+thread_local uint8_t t_gameBlock[0x3000];  // zero but while animSceneTests runs
+
+void animSceneTests() {
+    constexpr uint32_t kToken = 101, kFirst = 5, kMethods = 17;
+    static uint8_t program[0x280], module[0x38], types[3 * 136], context[8], heap[0x1620], objectType[0x88], methods[kMethods * 32], own[16][0x28];
+    static uint64_t range[3], vtable[kFirst + kMethods], ownTable[16], contextVtable[5];
+    static uint64_t* ownTablePtr = ownTable;
+    static uint64_t interfaces[2] = {0x7, uint64_t{kFirst} << 32 | kToken};  // {type token, its first vtable slot}
+    struct Engine { static void* programOf(void*) { return program; } };
+    auto store = [](uint8_t* to, auto v) { memcpy(to, &v, sizeof(v)); };
+    const std::vector<uint64_t> code = sceneMethods(std::make_integer_sequence<int, 16>());
+    for (int m = 0; m < 16; m++) {
+        const uint16_t slot = static_cast<uint16_t>(15 - m);  // not in the order of the names
+        uint8_t* e = methods + (m + 1) * 32;
+        store(e, kSceneHashes[m]), store(e + 0x10, uint16_t{0x410}), store(e + 0x12, slot);
+        vtable[kFirst + slot] = 0xFFull << 32 | m;  // 0xFF: one of the game's own methods, by its number
+        store(own[m] + 0x20, code[m]), ownTable[m] = reinterpret_cast<uint64_t>(own[m]);
+    }
+    store(methods, kSceneHashes[kSceneBind]), store(methods + 0x12, uint16_t{15});  // the bind's name without the flags: not the bind
+    store(types + 136 + 0x10, 0x4672013ED3CDCAC8ull), store(types + 136 + 0x28, &methods[0]), store(types + 136 + 0x30, kMethods);
+    store(module + 0x30, &types[0]);
+    range[0] = reinterpret_cast<uint64_t>(module), range[2] = uint64_t{kToken + 2} << 32 | (kToken - 1);
+    store(program + 0x144, 1u), store(program + 0x148, &range[0]);
+    contextVtable[4] = reinterpret_cast<uint64_t>(&Engine::programOf);
+    store(context, &contextVtable[0]);
+    store(heap + 0x1610, &g_sceneStrong[0]), store(heap + 0x161C, static_cast<uint32_t>(sizeof(g_sceneStrong[0])));
+    store(objectType + 0x58, &vtable[0]), store(objectType + 0x60, &interfaces[0]);
+    store(objectType + 0x7E, static_cast<uint16_t>(kFirst + kMethods)), store(objectType + 0x80, uint16_t{2});
+    g_sceneObject[0][0] = g_sceneObject[1][0] = reinterpret_cast<uint64_t>(objectType);
+
+    auto at = [](EnginePattern p, void* where) { return std::exchange(const_cast<PatternResult&>(pattern(p)).at, static_cast<uint8_t*>(where)); };
+    void* const was[3] = {at(P_PIN, reinterpret_cast<void*>(&fakePin)), at(P_UNPIN, reinterpret_cast<void*>(&fakeUnpin)), at(P_SCENE_METHODS, &ownTablePtr)};
+    g_natives[0x6E60C14FB1196778ull] = reinterpret_cast<void*>(&fakeMakeScene);
+    uint8_t* const base = g_base;
+    g_base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));  // the game's image: this program's
+    // The game's block is found through a slot of this thread's TLS: here the self-test's own block, with t_gameBlock where the two pointers are
+    uint8_t* const block = reinterpret_cast<uint8_t**>(__readgsqword(0x58))[_tls_index];
+    const bool room = block + 0x1470 >= t_gameBlock && block + 0x1480 <= t_gameBlock + sizeof(t_gameBlock);
+    expect(room, "anim scenes: the made-up game block is in the self-test's own TLS");
+    if (room) {
+        store(block + 0x1470, &heap[0]), store(block + 0x1478, &context[0]);
+        OnScriptThread on;
+        static Script standIn{nullptr, nullptr};
+        Script* const before = std::exchange(g_current, &standIn);
+        const Entity ped{0x1122334455667788ull, 0x99AABBCCDDEEFF00ull};
+        auto object = [](int i) { return reinterpret_cast<uint64_t>(g_sceneObject[i]); };
+        auto bound = [&](int i) {  // one call since the last look: the bind, on the object at place I
+            const auto calls = std::exchange(g_sceneCalls, {});
+            return calls.size() == 1 && calls[0].first == kSceneBind && calls[0].second == std::vector<uint64_t>{object(i), 0xCAFE0001u, ped.a, ped.b, 0};
+        };
+        const int id = animSceneMake(0x1234, nullptr);
+        expect(id > 0 && g_scenePins == 1 && g_sceneCalls.empty() && !animSceneMake(0x9999, nullptr), "animSceneMake: a scene held by its strong handle, and 0 for one the game doesn't make");
+        g_sceneReply = 0;
+        expect(animSceneBind(id, 0xCAFE0001, ped) && bound(0), "animSceneBind: the bind method gets the object, the entry and the ped's whole handle");
+        g_sceneReply = 1;
+        expect(!animSceneBind(id, 0xCAFE0001, ped) && bound(0), "animSceneBind: FALSE when the scene doesn't take the ped (the method gives 1)");
+        g_sceneReply = 0, g_sceneFault = true;
+        expect(!animSceneBind(id, 0xCAFE0001, ped) && bound(0), "animSceneBind: FALSE when the game's code faults");
+        g_sceneFault = false;
+        g_sceneStrong[2][0] = object(1) | 1ull << 56;
+        expect(animSceneBind(id, 0xCAFE0001, ped) && bound(1), "animSceneBind: follows the object when the game has moved it");
+        expect(!animSceneBind(id + 1, 0xCAFE0001, ped) && !animSceneBind(0, 0xCAFE0001, ped) && g_sceneCalls.empty(), "animSceneBind: FALSE for no such scene, and nothing is called");
+        const uint64_t held = std::exchange(g_sceneStrong[2][0], 0);
+        expect(!animSceneBind(id, 0xCAFE0001, ped) && g_sceneCalls.empty(), "animSceneBind: FALSE once the game has let the object go");
+        g_sceneStrong[2][0] = held;
+        expect(animSceneRelease(id) && !g_scenePins && !animSceneBind(id, 0xCAFE0001, ped) && !animSceneRelease(id) && g_sceneCalls.empty(),
+               "animSceneRelease: lets the object go, and the scene can't be bound after it");
+        g_current = before;
+        memset(block + 0x1470, 0, 16);
+    }
+    g_base = base;
+    g_natives.erase(0x6E60C14FB1196778ull);
+    at(P_PIN, was[0]), at(P_UNPIN, was[1]), at(P_SCENE_METHODS, was[2]);
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
@@ -3866,6 +4160,8 @@ int wmain(int argc, wchar_t** argv) {
     keyClaimTests();
     inputOwnerTests();
     radioTuneTests();
+    radioIconTests();
+    pictureSwapTests();
     shopListTests();
     padHoldTests();
     gameStateTests();
@@ -4851,6 +5147,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     tickCallTests();
     importTests();
+    animSceneTests();
     twoCopiesTests();  // last: it leaves ViceHook copies loaded
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;
