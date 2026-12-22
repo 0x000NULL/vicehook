@@ -566,6 +566,8 @@ Remove (to the Recycle Bin)	Remover (para a Lixeira)
 Time per frame: %.2f ms, at most %.2f ms	Tempo por quadro: %.2f ms, no máximo %.2f ms
 Version %s	Versão %s
 ViceHook switched it off after its code faulted three times	O ViceHook desligou depois que o código dele falhou três vezes
+set aside	separado
+Set aside by ViceHook: %s	Separado pelo ViceHook: %s
 ViceMenu itself: remove ViceMenu.asi to stop it	O próprio ViceMenu: remova ViceMenu.asi para pará-lo
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zips em Downloads e ao lado do ViceMenu.asi. Um mod de Lua ou um pacote sem dados do jogo é instalado aqui.
 not loaded	não carregado

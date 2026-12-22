@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "core.h"
+#include "modguard.h"
 #include "../sdk/inc/nativecaller.h"
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
@@ -584,6 +585,7 @@ void help() {
              "find TEXT             natives whose name contains TEXT",
              "rpfmod info | list | install PATH | uninstall NAME | job N   vicerpf mods: each starts a job (job N:",
              "   its state and vicerpf's last lines); what a job builds is used from the next start",
+             "mods [on FILE]        the plugins set aside after a crash, and what they did; on turns one back on",
              "perf                  each plugin's time per frame (one over 5 ms is named in ViceHook.log)",
              "pools                 how full the ped, vehicle and object pools are (in use / room)",
              "info NAME             a native's parameters, id, address and confidence",
@@ -990,6 +992,19 @@ void run(const std::string& line) {
                  (poolCapacity(k, &used, &room) ? std::to_string(used) + "/" + std::to_string(room) : "unreadable");
         }
         return print(s, kOk);
+    }
+    if (cmd == "MODS") {  // mods [on FILE]: the plugins the crash guard set aside
+        if (t.size() == 1) {
+            const std::vector<std::string> aside = modGuardList();
+            for (const std::string& s : aside) print(s, kOk);
+            return print(aside.empty() ? "no plugin is set aside" : "mods on FILE turns one back on", kOk);
+        }
+        std::string file;  // it may have spaces in it
+        for (size_t i = 2; i < t.size(); i++) file += (i > 2 ? " " : "") + t[i];
+        if (upper(t[1]) != "ON" || file.empty()) return print("mods, or mods on FILE (e.g. mods on Foo.asi)", kErr);
+        if (!modGuardTurnOn(file)) return print(file + " isn't set aside", kErr);
+        requestReload();
+        return print(file + " is back on: reloading the plugins", kOk);
     }
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
     if (cmd == "VIEW") return print(overlayViewText(), kOk);  // pads reach the game, or held and by what (test scripts)

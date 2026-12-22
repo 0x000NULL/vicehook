@@ -547,7 +547,8 @@ page:
 - **On** switches it off or on without leaving the game. A Lua mod switched off stays off (ViceMenu.ini `[mods]
   off=`), and the Lua mods load again. A plugin is renamed to `<name>.asi.off`, the name install.bat also keeps off,
   and the plugins reload. That reloads ViceMenu too.
-- Its version, its time per frame, and why it stopped when it did.
+- Its version, its time per frame, and why it stopped when it did. A plugin that crashed the game says **set aside**
+  (Since next): **On** loads it again.
 - **Open its page** and **Its settings** for a Lua mod.
 - **Check for a newer version**, for a mod whose manifest.ini names its GitHub repo (`repo = owner/name`). Nothing is
   asked until you pick it. Then it's one request to GitHub, as ViceHook's own update check.
