@@ -48,6 +48,7 @@ struct Options {
     DWORD retryMs = 250;                                                  // the wait before a save is read again
     DWORD renameMs = 2000;                                                // how long a folder in use may block a rename
     std::function<std::string()> otherGame;                               // another game that runs. Empty: not asked
+    std::wstring mods;                                                    // the folder with the queue, whose copy is not deleted
 };
 
 enum class Result { Made, Same, None };  // None: no backup, and the log says why
@@ -79,8 +80,12 @@ struct Program {
     std::wstring name;
 };
 // The name of another runner's program in the list, or nothing. A runner may start itself again as a child, so the
-// programs that started this one don't count when they have its name.
+// programs that started this one don't count when they have its name. Nor do the ones this one started: Kelvaroq keeps a
+// second kelvaroq-engine.exe that waits for the end of the game.
 std::string otherRunner(const std::vector<Program>& all, DWORD self);
+
+// What Options::otherGame gives when Windows can't say what runs.
+inline constexpr const char* kNoProcessList = "Windows gives no process list";
 
 // The steps of a restore. mods is the folder ViceHook.dll is in. Those that give text give why not, or nothing.
 std::string noRestoreHere(const Host& host, const std::wstring& mods);  // a runner that may read a save before us
@@ -100,7 +105,8 @@ struct Applied {
     std::string text;
 };
 Applied applyRestore(const std::wstring& mods, const Host& host, std::unique_ptr<InUse>& use, const Options& opt);
-void finishRestore(const std::wstring& mods, const std::wstring& saves, const Applied& applied, const Options& opt);
+// Keeps the replaced saves as a copy and takes the queue away. Gives why it is not finished, or nothing.
+std::string finishRestore(const std::wstring& mods, const std::wstring& saves, const Applied& applied, const Options& opt);
 std::wstring iniFolder(const std::wstring& ini);  // [saves] folder= without the profile calls, which read the registry
 
 // ---- The running game ----

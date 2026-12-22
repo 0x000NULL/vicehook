@@ -499,9 +499,9 @@ Three limits:
 - Nerr's build has the same program name as larp, `larp.exe`. ViceHook can't tell them apart, so it runs there too.
 
 If `ViceHook.log` says your saves are in a `vicehook-before-` folder and can't be put back, close the game without saving.
-Then start it again, and ViceHook tries once more. You can also rename that folder to `saves` yourself. If you did save a new
-game, that one stays in place and your older saves become a copy that says `before a restore`. Restore that copy to get them
-back.
+When the line names another game, close that one too. Then start it again, and ViceHook tries once more. You can also
+rename that folder to `saves` yourself. If you did save a new game, that one stays in place and your older saves become a
+copy that says `before a restore`. Restore that copy to get them back.
 
 By hand, when the game doesn't start:
 
