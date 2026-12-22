@@ -679,7 +679,7 @@ function vh.vehicle_pedal(vehicle, pedal, value, ms) end
 ---@return boolean? ok
 ---@return string? why
 function vh.item_info_add(new_key, clone_key) end
----Takes out an item this mod made with `vh.item_info_add`. false for any other key. nil and a reason in a ViceHook without it (since 0.29.2).
+---Takes out an item this mod made with `vh.item_info_add`. false for any other key, and while another item of the mod was copied from it: take the copy out first. nil and a reason in a ViceHook without it (since 0.29.2).
 ---@param key integer|string
 ---@return boolean? ok
 ---@return string? why

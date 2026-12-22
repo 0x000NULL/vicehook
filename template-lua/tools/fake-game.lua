@@ -1516,6 +1516,7 @@ local function api()
   function vh.item_info_remove(key)
     key = item_key(key)
     if not fake.item_infos[key] then return false end
+    for _, from in pairs(fake.item_infos) do if from == key then return false end end  -- another item was copied from it
     fake.item_infos[key] = nil
     return true
   end
@@ -1606,7 +1607,7 @@ local function api()
   end
   function vh.camera_view_mode_set(mode)
     if mode ~= -1 and mode ~= 0 and mode ~= 2 then fail("vh.camera_view_mode_set: 0, 2 or -1") end
-    if fake.camera_view.refuse then return false end
+    if fake.camera_view.refuse or (mode == -1 and not fake.camera_view.asked) then return false end  -- -1 gives back only what the mod asked for
     fake.camera_view.asked = mode ~= -1 and mode or nil
     fake.camera_view.mode = mode == -1 and 0 or mode
     return true

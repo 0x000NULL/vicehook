@@ -1631,10 +1631,10 @@ bool putNamed(std::vector<std::pair<K, V>>& list, K name, const V& value) {
     return list.push_back({name, value}), true;
 }
 // A name the mod had not set yet is its own from now on. While main.lua runs that waits until it has loaded: a load that
-// fails gives the name back to the mod that had it.
+// fails gives every name in `tried` back to the mod that had it.
 template <class Fill>
 void claim(Mod& m, Fill fill) {
-    if (m.loading) return;
+    if (m.loading) return fill(m.tried);
     NamedThings name;
     fill(name);
     m.host->nowMine(m, name);
@@ -2919,7 +2919,7 @@ int vhCameraViewModeSet(lua_State* L) {
     luaL_argcheck(L, mode == -1 || mode == 0 || mode == 2, 1, "0 (third person), 2 (first person) or -1 (give it back)");
     int& mine = modOf(L).cameraView;
     const bool none = mode == -1 && mine == -1;  // nothing of the mod's to give back: a view another mod asked for stays
-    const int r = none ? (gameOf(L).cameraViewMode() == -3 ? -3 : 0) : gameOf(L).cameraViewModeSet(static_cast<int>(mode));
+    const int r = none ? (gameOf(L).cameraViewModeKnown() ? 0 : -3) : gameOf(L).cameraViewModeSet(static_cast<int>(mode));
     if (r == -3) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     if (r == 1) mine = static_cast<int>(mode);  // refused: what the mod asked for before is still its own to give back
     if (r == 1 && mode != -1) claim(modOf(L), [&](auto& n) { n.cameraView = static_cast<int>(mode); });
@@ -3092,6 +3092,8 @@ int vhItemInfoRemove(lua_State* L) {
     auto& mine = modOf(L).itemInfos;
     const auto it = std::find_if(mine.begin(), mine.end(), [&](const auto& e) { return e.first == key; });
     if (it == mine.end()) return lua_pushboolean(L, false), 1;  // only what this mod made
+    // while another of its items was copied from it, the game would refuse every item change after this one
+    if (std::any_of(mine.begin(), mine.end(), [&](const auto& e) { return e.second == key; })) return lua_pushboolean(L, false), 1;
     if (!dropCopies(gameOf(L), modOf(L), key)) return lua_pushboolean(L, false), 1;
     const int r = gameOf(L).itemInfoRemove(key);
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
@@ -3108,6 +3110,7 @@ int vhItemInfoHas(lua_State* L) {
 // vh.award_add / remove / has (B54): an award that puts an item in the wardrobe. This mod's awards are taken out again when it closes or reloads, before its items.
 int vhAwardAdd(lua_State* L) {
     const uint32_t nk = itemArg(L, 1), item = itemArg(L, 2), like = itemArg(L, 3);
+    if (Mod& m = modOf(L); unusedItem(m, item) != m.keptItems.end()) return lua_pushboolean(L, false), 1;  // gone after this load unless the mod adds it first
     const int r = gameOf(L).awardAdd(nk, item, like);
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     if (r == 1) modOf(L).awards.push_back({nk, item, like});
@@ -3887,6 +3890,7 @@ bool Host::load(Mod& m) {
         lua_pop(m.L, 1);
         return false;
     }
+    m.tried = {};
     m.loading = true;
     const bool ok = run(m, 0);
     m.loading = false;
@@ -4065,11 +4069,10 @@ constexpr int kStoreLooks = 10;  // one every 500 ms (Host::frame)
 void Host::fail(Mod& m, const std::string& why) {
     m.on = false;
     m.error = why;
-    const NamedThings tried = m.loading ? static_cast<NamedThings&>(m) : NamedThings{};
     dropGameThings(m);
     if (m.loading)  // names of other mods that this one had set over: their values again
         for (auto& o : mods_)
-            if (o.get() != &m) putBack(*o, takeShared(*o, tried), {});
+            if (o.get() != &m) putBack(*o, takeShared(*o, m.tried), {});
     if (m.trial) return;  // reloadMod says what happened
     m.storeWait = m.loading && m.storeBlocked && !m.storeRetried ? kStoreLooks : 0;
     m.frameFns.clear();
