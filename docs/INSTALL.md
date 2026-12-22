@@ -380,6 +380,9 @@ before "natives bound". Natives that another program patched are then not found.
 (`phoneHomeApps`, `phoneHomeStatus`, `phoneFocusedApp`; added in 0.26.0), and `ViceHook.log` then says "phone:
 reading the home screen". With this line those give nothing back. Plugins' own phone apps (`phoneAppAdd`) still work.
 
+`[saves] backup=0` turns off the copy ViceHook makes of your saves at startup. `folder=` in the same part names the
+runner's data folder, for a runner ViceHook doesn't know. See [Copies of your saves](#copies-of-your-saves). (Since next.)
+
 ViceHook reads the file at startup. A plugin can move a key while the game is running with `setHookKey`. The new key
 gets written into the file. The 0 key is written as `0x30`. Kerosene's Settings > Hotkeys > Reload Plugins does
 this, because OptiScaler's overlay is on Insert too. Kerosene's own ViceHook build reads the same file, so keys you
@@ -414,3 +417,49 @@ These lines in `ViceHook.ini` are for ViceHook's own tests. Do not use them for 
 | `[debug]` `pause_probe=1` | Hooks the pause menu's list from the start and logs what the parser and the list hold. It helps when a plugin's pause row does not show. | 0.28.1 |
 | `[debug]` `pad_probe=1` | Logs, at most every 250 ms and 60 times, when the pad the game reads shows A down and no ViceHook press holds it. It looks for stray accepts in the pause menu. | 0.28.1 |
 | `[updates]` `fixtures=0` | With a `ViceHookTest` plugin loaded, the update check answers from files. `0` makes that one run ask GitHub for real. The default is `1`. It does nothing without that plugin. | 0.21.0 |
+
+## Copies of your saves
+
+Since next. ViceHook copies your saves once each time it starts, and keeps the last 10 copies. It only reads the
+runner's save folder. It never changes anything in there.
+
+- **What:** every save of the runner you started, the autosave too. ViceHook knows the folders of larp, GIMZZY's
+  build, VODKA, VIctory, foxhound, Darner and Kelvaroq.
+- **When:** at startup, in the background. The game doesn't wait for it. Saves you make later in that session are in
+  the next start's copy. When nothing changed since the last copy, it makes no new one.
+- **Where:** `%LOCALAPPDATA%\ViceHook\save-backups`. Each save folder on the PC has its own folder in there, with a name
+  like `1a2b3c4d`. In it is one folder per copy, named by date and time, like `20261222-183005`. The `backup.json` in a
+  copy says which save folder it came from, at `source`.
+- **How many:** 10 for each save folder. After a new copy, ViceHook deletes the oldest ones over 10. It only deletes a
+  copy that is just as it made it. If you rename a copy, or put a file in it, ViceHook leaves it alone for good.
+- **Off:** put this in `ViceHook.ini`:
+
+```ini
+[saves]
+backup=0
+```
+
+`ViceHook.log` has a line that starts with `save backup: complete`, with the number of saves, the size, the time it took
+and the save folder. If ViceHook can't tell for sure where the saves are, it makes no copy and says why in one line. For
+a runner it doesn't know, name the runner's data folder, the one with `7952987A` in it, as a full path:
+
+```ini
+[saves]
+folder=D:\my runner\data
+```
+
+ViceHook makes no copy when the save folder has a link in it, when a save is only online (OneDrive does that), when the
+saves are over 512 MB, or when the disk has less free space than three times their size. If the game closes during the
+copy, a folder that ends in `.partial` stays behind. It is not a whole copy, and you can delete it.
+
+### Put a copy back
+
+For now you do this by hand:
+
+1. Close the game and the runner.
+2. Find `save backup: complete` in `ViceHook.log`. The folder after `from` is your save folder. It ends in
+   `7952987A\saves`.
+3. Rename that `saves` folder to `saves-old`. Then you still have it if something goes wrong.
+4. Open the copy you want in `%LOCALAPPDATA%\ViceHook\save-backups`. Copy the `saves` folder in it to where the old one
+   was, inside `7952987A`. Copy it, don't move it.
+5. Start the game and load your save. When it's right, you can delete `saves-old`.

@@ -152,6 +152,9 @@ jobs:
         run: build\Release\rpfmodtest.exe build\Release\fakevicerpf.exe
       - name: catalogtest
         run: build\Release\catalogtest.exe build\Release\fakevicerpf.exe
+      # The start-up copy of the saves, on made-up folders in temp: tests/savebackuptest.cpp
+      - name: savebackuptest
+        run: build\Release\savebackuptest.exe
       # glbthumb (thumbGet's drawing) on a .glb made in the test: tests/thumbtest.cpp
       - name: thumbtest
         run: build\Release\thumbtest.exe

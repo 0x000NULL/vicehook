@@ -23,6 +23,7 @@
 #include "core.h"
 #include "logwriter.h"
 #include "crash.h"
+#include "savebackup.h"
 #include "../sdk/inc/main.h"
 
 // The running fiber, read through the TEB. The Windows macro GetCurrentFiber reads gs:[0x20], which Wine on macOS
@@ -1619,6 +1620,7 @@ DWORD WINAPI start(void*) {
         tellRunningCopy();
         return 0;
     }
+    savebackup::startSaveBackup(hookIniPath(), vhLog);  // on its own thread; the game does not wait for it
     crashReportStart(g_dir + L"\\ViceHook-crash.txt", crashExtra);
     crashReportExtraAt(camViewCrashNote);
     loadHookKeys();
