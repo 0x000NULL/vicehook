@@ -3719,8 +3719,8 @@ uint32_t spriteArg(lua_State* L, int i) {
 }
 void noteSwap(Mod& m, bool ui, uint64_t key, const char* dictionary, const char* texture) {
     m.host->swapOwners()[{ui, key}] = &m;
-    for (auto& s : m.swaps)
-        if (s.ui == ui && s.key == key) return void((s.dictionary = dictionary, s.texture = texture));
+    // the last swap comes last: of map sprites that draw one picture, the last swap shows
+    m.swaps.erase(std::remove_if(m.swaps.begin(), m.swaps.end(), [&](const Mod::Swap& s) { return s.ui == ui && s.key == key; }), m.swaps.end());
     m.swaps.push_back({ui, key, dictionary, texture});
 }
 // Gives back one picture the mod swapped. False for one it didn't swap, and for one another mod swapped since: that
@@ -4663,12 +4663,15 @@ void Host::putBack(Mod& m, const NamedThings& had, const std::vector<Mod::Swap>&
         if (b.rot) mine->rot = true, std::copy(b.r, b.r + 3, mine->r);
         if (b.xform) mine->xform = true, std::copy(b.t, b.t + 3, mine->t), std::copy(b.s, b.s + 3, mine->s);
     }
+    bool again = false;  // a map sprite was swapped again: the mod's later ones follow, as they may draw the same picture
     for (const auto& s : swaps) {
-        if (swapOwners_.count({s.ui, s.key})) continue;  // still its own, or another mod's by now
+        const auto o = swapOwners_.find({s.ui, s.key});
+        const bool own = o != swapOwners_.end() && o->second == &m;
+        if (o != swapOwners_.end() && (!own || s.ui || !again)) continue;  // another mod's by now, or still its own
         const int r = s.ui ? game_.uiPictureSwap(s.key, s.dictionary, s.texture)
                            : game_.mapSpriteSwap(static_cast<uint32_t>(s.key), s.dictionary, s.texture);
-        if (r > 0) swapOwners_[{s.ui, s.key}] = &m;
-        else refused++;
+        if (r > 0) swapOwners_[{s.ui, s.key}] = &m, again = again || !s.ui;
+        else if (!own) refused++;
     }
     if (refused)
         game_.log("Lua mod " + m.folder + ": " + std::to_string(refused) + " of the things it had set could not be set again. Reload Lua mods tries "

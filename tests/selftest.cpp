@@ -3985,7 +3985,7 @@ struct PictureAsk {
         return provider == o.provider && use == o.use && dictionary == o.dictionary && texture == o.texture && rect == o.rect;
     }
 } g_txdAsk, g_storeAsk;
-uint8_t g_bankRecord[0x70];
+uint8_t g_bankRecord[0x70], g_shopRecord[0x70], g_foodRecord[0x70], g_garageRecord[0x70], g_emojiRecord[0x70], g_defaultRecord[0x70];
 __declspec(noinline) void* __fastcall fakeTxdImage(void* provider, uint32_t use, uint64_t dictionary, uint32_t texture, const void* rect) {
     g_txdAsk = {provider, use, dictionary, texture, rect};
     return &g_txdAsk;
@@ -3996,7 +3996,14 @@ __declspec(noinline) void* __fastcall fakeStoreImage(void* self, const uint8_t* 
 }
 __declspec(noinline) void* __fastcall fakeSpriteRecord(uint32_t sprite) {
     volatile uint32_t asked = sprite;
-    return asked == 0x8A7166BC ? g_bankRecord : nullptr;  // joaat("blip_location_bank")
+    switch (asked) {
+        case 0x8A7166BC: return g_bankRecord;  // joaat("blip_location_bank")
+        case 0xA1B2C3D4: return g_shopRecord;
+        case 0xA1B2C3D5: return g_foodRecord;
+        case 0x0BADF00D: return g_garageRecord;
+        case 0xEFC64107: return g_emojiRecord;
+        default: return g_defaultRecord;
+    }
 }
 bool g_txdSlow;                       // the dictionary "slow" is still loading
 std::vector<uint64_t> g_txdReleased;  // what SET_STREAMED_TEXTURE_DICT_AS_NO_LONGER_NEEDED got
@@ -4008,20 +4015,26 @@ void fakeTxdRelease(NativeContext* c) { g_txdReleased.push_back(c->args[0]); }
 void pictureSwapTests() {
     constexpr uint64_t kBlips = 0x6D1CC0F2D54799BBull, kPhoneIcon = 0x1111222233334444ull, kTile = 0x5555666677778888ull;
     constexpr uint32_t kShop = 0xA1B2C3D4, kGarage = 0x0BADF00D, kBank = 0x8A7166BC;
+    constexpr uint32_t kFood = 0xA1B2C3D5, kEmoji = 0xEFC64107, kUnknown = 0x12345, kTakeaway = 0x849B1D6F, kPlain = 0x5EEDBEEF;
     const uint64_t mine = ttpf::name64("mine");
     constexpr uint32_t gold = 0x4D12DEE9, blue = 0x8A5573EA;  // joaat("gold"), joaat("blue")
     auto at = [](EnginePattern p, void* where) { const_cast<PatternResult&>(pattern(p)).at = static_cast<uint8_t*>(where); };
     void* (__fastcall *volatile txd)(void*, uint32_t, uint64_t, uint32_t, const void*) = &fakeTxdImage;
     void* (__fastcall *volatile store)(void*, const uint8_t*, uint64_t, const void*) = &fakeStoreImage;
     void* (__fastcall *volatile record)(uint32_t) = &fakeSpriteRecord;
-    memcpy(g_bankRecord + 0x10, &kBlips, 8), memcpy(g_bankRecord + 0x1C, &kBank, 4);
+    // the shop and the food sprite draw one picture that has neither's name; the emoji has none
+    auto recordOf = [&](uint8_t* r, uint64_t d, uint32_t t) { memset(r, 0, 0x70), memcpy(r + 0x10, &d, 8), memcpy(r + 0x1C, &t, 4); };
+    recordOf(g_bankRecord, kBlips, kBank), recordOf(g_shopRecord, kBlips, kTakeaway), recordOf(g_foodRecord, kBlips, kTakeaway);
+    recordOf(g_garageRecord, kBlips, kGarage), recordOf(g_emojiRecord, 0, 0), recordOf(g_defaultRecord, kBlips, kPlain);
     static int provider, rect;
     alignas(8) uint8_t self[0x20] = {}, args[0x14] = {};
     void* const itsProvider = &provider;
     memcpy(self + 0x18, &itsProvider, 8), args[0x10] = 9;
-    auto sprite = [&](uint32_t s) { g_txdAsk = {}; txd(&provider, 5, kBlips, s, &rect); return g_txdAsk; };
-    auto own = [&](uint32_t s) { return sprite(s) == PictureAsk{&provider, 5, kBlips, s, &rect}; };             // the game's own picture
-    auto swapped = [&](uint32_t s, uint32_t t) { return sprite(s) == PictureAsk{&provider, 5, mine, t, &rect}; };  // the mod's
+    // what the game draws for a sprite: the picture its record names
+    auto drawn = [&](uint32_t s) { return s == kShop || s == kFood ? kTakeaway : s; };
+    auto picture = [&](uint64_t d, uint32_t t) { g_txdAsk = {}; txd(&provider, 5, d, t, &rect); return g_txdAsk; };
+    auto own = [&](uint32_t s) { return picture(kBlips, drawn(s)) == PictureAsk{&provider, 5, kBlips, drawn(s), &rect}; };       // the game's own
+    auto swapped = [&](uint32_t s, uint32_t t) { return picture(kBlips, drawn(s)) == PictureAsk{&provider, 5, mine, t, &rect}; };  // the mod's
     auto uiOwn = [&](uint64_t key) {
         g_txdAsk = g_storeAsk = {};
         return store(self, args, key, &rect) == &g_storeAsk && g_storeAsk == PictureAsk{self, 9, key, 0, &rect} && !g_txdAsk.dictionary;
@@ -4051,6 +4064,20 @@ void pictureSwapTests() {
     expect(off && own(kShop) && uiOwn(kTile), "picture swaps: FALSE off the script thread");
 
     expect(mapSpriteSwap(kShop, "mine", "gold") && swapped(kShop, gold) && own(kGarage), "mapSpriteSwap: that sprite is the mod's texture, another one is still the game's");
+    expect(picture(kBlips, kShop) == PictureAsk{&provider, 5, kBlips, kShop, &rect} && picture(mine, kTakeaway) == PictureAsk{&provider, 5, mine, kTakeaway, &rect},
+           "mapSpriteSwap: a picture with the sprite's own name, and one of the same name in another dictionary, are left alone");
+    expect(!mapSpriteSwap(kUnknown, "mine", "blue") && !mapSpriteSwap(kEmoji, "mine", "blue") && picture(kBlips, kPlain) == PictureAsk{&provider, 5, kBlips, kPlain, &rect} &&
+               picture(0, 0) == PictureAsk{&provider, 5, 0, 0, &rect} && swapped(kShop, gold),
+           "mapSpriteSwap: FALSE for a sprite the game doesn't have and one without a picture, and nothing changes");
+    expect(mapSpriteSwap(kFood, "mine", "blue") && swapped(kShop, blue), "mapSpriteSwap: of two sprites with one picture the last swap shows");
+    expect(mapSpriteSwap(kShop, "mine", "gold") && swapped(kFood, gold), "mapSpriteSwap: the first of the two swapped again is the last swap");
+    mapSpriteSwap(kFood, "mine", "blue");
+    mapSpriteRestore(kFood);
+    expect(swapped(kShop, gold), "mapSpriteRestore: the swap before it of the same picture is back");
+    mapSpriteSwap(kFood, "mine", "blue"), mapSpriteRestore(kShop);
+    expect(swapped(kFood, blue), "mapSpriteRestore: an older swap of the same picture goes and the last one stays");
+    mapSpriteRestore(kFood);
+    expect(own(kShop) && mapSpriteSwap(kShop, "mine", "gold"), "mapSpriteRestore: with both given back the game's own picture is back");
     expect(mapSpriteSwap(kShop, "mine", "blue") && swapped(kShop, blue), "mapSpriteSwap: a second swap of the sprite takes the first one's place");
     expect(mapSpriteSwap(kGarage, "mine", "gold") && uiOwn(kPhoneIcon) && uiOwn(kTile), "mapSpriteSwap: the UI store's pictures are left alone");
     mapSpriteRestore(kShop);
@@ -4075,12 +4102,21 @@ void pictureSwapTests() {
     expect(added && rec && rec != g_bankRecord && !memcmp(rec + 0x10, &mine, 8) && !memcmp(rec + 0x1C, &gold, 4) && swapped(added, gold) && record(kBank) == g_bankRecord &&
                !memcmp(g_bankRecord + 0x10, &kBlips, 8),
            "mapSpriteAdd: its record names the mod's texture, and the bank's record is as it was");
+    const auto addedPicture = [&] { return picture(mine, gold); };
+    expect(mapSpriteSwap(added, "mine", "blue") && addedPicture() == PictureAsk{&provider, 5, mine, blue, &rect}, "mapSpriteSwap: a sprite of mapSpriteAdd takes another picture");
+    expect(mapSpriteAdd("mine", "gold") == added && addedPicture() == PictureAsk{&provider, 5, mine, gold, &rect}, "mapSpriteAdd: the same sprite again has its own picture, not the swap's");
+    mapSpriteSwap(added, "mine", "blue");
+    mapSpriteRestore(added);
+    expect(addedPicture() == PictureAsk{&provider, 5, mine, gold, &rect}, "mapSpriteRestore: and has its own again");
+    memcpy(g_bankRecord + 0x24, &kBank, 4);
+    expect(!mapSpriteSwap(kGarage, "mine", "gold") && own(kGarage), "mapSpriteSwap: FALSE when the bank's record isn't laid out as expected");
+    memset(g_bankRecord + 0x24, 0, 4);
     uiPictureSwap(kTile, "mine", "gold"), g_txdReleased.clear();
     picturesDrop();
     std::sort(g_txdReleased.begin(), g_txdReleased.end());
     std::vector<uint64_t> both{mine, ttpf::name64("slow")};
     std::sort(both.begin(), both.end());
-    expect(own(kShop) && uiOwn(kTile) && !record(added) && g_txdReleased == both, "picturesDrop: gives all back and lets each dictionary go once");
+    expect(own(kShop) && uiOwn(kTile) && record(added) == g_defaultRecord && g_txdReleased == both, "picturesDrop: gives all back and lets each dictionary go once");
     picturesDrop();
     expect(g_txdReleased == both, "picture swaps: a second reload has none to let go");
 

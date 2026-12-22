@@ -4334,6 +4334,25 @@ vh.notify("wall b sets " .. tostring(vh.phone.wallpaper_set("vh", "cyan")))
     CreateDirectoryW((g_root + L"\\pics\\a").c_str(), nullptr);
     CreateDirectoryW((g_root + L"\\pics\\b").c_str(), nullptr);
     CreateDirectoryW((g_root + L"\\pics\\c").c_str(), nullptr);
+    {   // map sprites can draw one picture, where the last swap shows: a failed edit leaves the running version's swaps in their order
+        const auto edit = [](const std::string& text) { put(L"sharedpic\\m\\main.lua", text.c_str()); };
+        CreateDirectoryW((g_root + L"\\sharedpic").c_str(), nullptr);
+        CreateDirectoryW((g_root + L"\\sharedpic\\m").c_str(), nullptr);
+        edit("vh.map_sprite_swap(5001, 'vh', 'one')\nvh.map_sprite_swap(5002, 'vh', 'two')\nvh.map_sprite_swap(5001, 'vh', 'three')\n");
+        PicGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\sharedpic");
+        sg.did.clear();
+        edit("vh.map_sprite_swap(5002, 'vh', 'bad')\nerror('x')\n");
+        const bool loaded = sh.reloadMod(0);
+        check("pictures: after an edit that fails the running version's swaps are made again in their order, the last one last",
+              !loaded && sg.did == std::vector<std::string>{"swap 5002 vh bad", "restore 5002", "swap 5002 vh two", "swap 5001 vh three"},
+              [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
+        sg.did.clear();
+        sh.close();
+        check("pictures: and each goes back once when the mod closes", sg.did == std::vector<std::string>{"restore 5002", "restore 5001"},
+              [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
+    }
     put(L"pics\\a\\main.lua", R"(
 local d1, d2, w2 = vh.picture_dictionary("vh"), vh.picture_dictionary("slow")
 local d3, w3 = vh.picture_dictionary("gone")

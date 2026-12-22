@@ -697,7 +697,11 @@ VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out);
 // no dictionary of that name. It stays loaded until the plugins reload, which also undoes everything below.
 // mapSpriteAdd gives a sprite of the mod's own for mapMarkerSprite (0 when the dictionary isn't loaded yet);
 // mapSpriteSwap answers one of the game's sprites (the joaat of its blip_ name, which the ~BLIP_...~ text icons use
-// too) with the mod's texture, and mapSpriteRestore gives it back (0: every sprite, the added ones too).
+// too) with the mod's texture, and mapSpriteRestore gives it back (0: every sprite, the added ones too). Some of the
+// game's sprites draw the same picture: a swap changes all of those, and the last swap of a picture shows. Since next
+// the swap takes the picture from the sprite's own record (before, about one sprite in four didn't change), and is FALSE
+// for a sprite the game doesn't have and for the 44 that have no picture of their own. The pause map draws a second
+// picture for a sprite that has one, such as blip_location_bank: a swap doesn't change that one.
 // uiPictureSwap answers a picture of the game's UI store (its name64 key, as phoneAppAdd's icon takes: a stock phone
 // icon, a radio tile) with the mod's texture, and uiPictureRestore gives it back (0: all of them). The UI keeps a
 // picture it has made: one already on screen changes when its screen is made again (the phone opened again, the map).
