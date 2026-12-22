@@ -341,6 +341,10 @@ jobs:
           python tools/nativenames.py selftest
           python tools/nativenames.py check
           python tools/abi.py check build\Release\ViceHook.dll
+          python tools/sync.py selftest
+          python tools/sync.py check
+          python tools/changes.py selftest
+          python tools/changes.py check
       - name: wait for live selftest and installtest
         wait: [live, installtest]
   # The test-mod action (.github/actions/test-mod) on Linux, as a mod's own repository would use it: on a new Lua mod
