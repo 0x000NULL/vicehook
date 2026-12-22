@@ -2263,6 +2263,12 @@ bool take(Key k) {
     return false;
 }
 
+// Back out of the page on top. The name page of a mod's vh.ask_text closes with no answer: the host is told.
+void popPage() {
+    if (g_stack.back() == NAME_P && g_nameFor == NAME_LUA) g_lua.askClosed();
+    g_stack.pop_back();
+}
+
 // Pages are only built again here, before any item is used: never from inside an item's own callback.
 void refreshPages() {
     if (g_rebuildAll) {
@@ -2328,12 +2334,15 @@ void refreshPages() {
         if (at >= 0 && g_stack.back() != at) g_stack.push_back(at);
         g_open = true;
     }
-    if (g_lua.takeBack() && g_stack.size() > 1) g_stack.pop_back();
+    if (g_lua.takeBack() && g_stack.size() > 1) popPage();
+    // The mod that asked was reloaded or switched off: nobody is left to give the name to
+    if (g_stack.back() == NAME_P && g_nameFor == NAME_LUA && !g_lua.askWaiting()) g_stack.pop_back();
     std::string title, start;
     if (g_lua.takeAsk(&title, &start)) {
         g_nameTitle = title;
         g_open = true;
         startNaming(NAME_LUA, start);
+        for (auto& p : g_pressed) InterlockedExchange(&p, 0);  // the press that opened it is not one on Save
     }
 }
 
@@ -2347,7 +2356,7 @@ void stepItem(Item& it, int dir) {
     }
 }
 void goBack() {
-    if (g_stack.size() > 1) g_stack.pop_back();
+    if (g_stack.size() > 1) popPage();
     else g_open = false, saveSettings(true);
 }
 std::map<int, int> g_firstRow;  // page -> the row the mouse scrolled to show first (none: the cursor centred)
@@ -5904,6 +5913,7 @@ void menuFrame(bool restored) {
     syncInputOwner();
     readHookKeys();
     handleInput();
+    g_lua.askShown(naming() && g_nameFor == NAME_LUA);
     g_lua.frame();
     tickMissionEvents();
     tickHeld();
