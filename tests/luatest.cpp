@@ -1,6 +1,7 @@
 // Lua mods without the game: menu/luahost.cpp with a stand-in game. Writes test mods into a temp folder, then checks
 // load, the menu items, hotkeys, frames, files, reload, a failing mod turned off alone (file and line in the log), and
 // the sandbox. build/Release/luatest.exe; prints PASS or FAIL.
+#include <algorithm>
 #include <windows.h>
 
 #include <cstdarg>
@@ -3839,6 +3840,112 @@ vh.notify("ui " .. type(vh.ui.window))
         check("settings: a change is told, kept in the values and saved in store.json",
               sg.noted("changed on false") && sg.noted("values false 2 a") && readText(setDir + L"\\cfg\\store.json").find("\"mode\":\"a\"") != std::string::npos,
               readText(setDir + L"\\cfg\\store.json"));
+    }
+
+    // ---- vh.ui.text_input and ViceMenu's name page: the keys typed there are not the window's. Naming stands in for
+    // the menu's side of it (menuFrame): it shows the page a frame after the ask and tells the host each frame.
+    {
+        const std::wstring askDir = g_root + L"\\asking";
+        CreateDirectoryW(askDir.c_str(), nullptr);
+        const char* window = R"(
+local open, name, on = true, "Jason", false
+vh.on_frame(function()
+  if not open then return end
+  local shown = vh.ui.window(vh.mod.name, 0.3, 0.2, 0.3, function()
+    local v = vh.ui.text_input("Name", name)
+    if v ~= name then name = v vh.notify("got " .. v) end
+    local o = vh.ui.checkbox("On", on)
+    if o ~= on then on = o vh.notify("on " .. tostring(o)) end
+  end)
+  if not shown then open = false vh.notify("closed") end
+end)
+)";
+        put(L"asking\\form\\main.lua", window);
+        FakeGame ag;
+        ag.hasPad = true;
+        lh::Host ah(ag);
+        ah.loadAll(askDir);
+        bool page = false;
+        int asks = 0;
+        auto frame = [&] {
+            std::string t, s;
+            if (page && !ah.askWaiting()) page = false;
+            if (ah.takeAsk(&t, &s)) page = true, asks++;
+            ah.askShown(page);
+            ah.frame();
+        };
+        auto down = [&](int vk) { ah.key(vk, true, page); };
+        auto tap = [&](int vk) { down(vk), frame(), ah.key(vk, false, page), frame(); };
+        auto save = [&](const char* text) { down(VK_RETURN), page = false, ah.answer(text), frame(), ah.key(VK_RETURN, false, false), frame(); };
+        auto count = [&](const std::string& what) { return std::count(ag.notes.begin(), ag.notes.end(), what); };
+        frame();
+        tap(VK_RETURN);
+        check("text_input: Enter on the row opens the name page", page && asks == 1, std::to_string(asks));
+        tap(VK_DOWN), tap(VK_RETURN), tap(VK_UP);
+        check("text_input: arrows and Enter on the name page do nothing in the window", asks == 1 && !count("on true"), std::to_string(asks));
+        tap(VK_BACK), tap(VK_ESCAPE);
+        check("text_input: Backspace and Escape on the name page leave the window open", !count("closed"));
+        save("Lucia");
+        for (int i = 0; i < 5; i++) frame();
+        check("text_input: Enter on Save gives the text once and the page stays closed",
+              !page && asks == 1 && count("got Lucia") == 1, std::to_string(asks) + " asks, got " + std::to_string(count("got Lucia")));
+        tap(VK_DOWN), tap(VK_RETURN);
+        check("text_input: the window hears keys again after it", count("on true") == 1 && asks == 1);
+        tap(VK_UP);
+        // The pad: A opens it, A saves
+        auto button = [&](unsigned b) { ag.padState.buttons = b; };
+        button(0x1000), frame(), frame();
+        check("text_input: A opens the page, and still held it does nothing more", page && asks == 2, std::to_string(asks));
+        button(0), frame(), button(0x1000), page = false, ah.answer("Raul"), frame(), frame(), button(0), frame(), frame();
+        check("text_input: A on Save doesn't ask again", !page && asks == 2 && count("got Raul") == 1, std::to_string(asks));
+        // Backing out
+        tap(VK_RETURN);
+        const bool opened = page;
+        down(VK_BACK), page = false, ah.askClosed(), frame(), ah.key(VK_BACK, false, false), frame();
+        check("text_input: backing out of the page leaves the window open", opened && asks == 3 && !count("closed"));
+        tap(VK_DOWN), tap(VK_RETURN);
+        check("text_input: and it hears keys after that too", count("on false") == 1);
+        tap(VK_UP);
+        // The mod reloads while its page is open: no stale function runs, and the new window hears keys
+        tap(VK_RETURN);
+        const bool openAgain = page;
+        check("text_input: a reload with the page open drops the ask", openAgain && ah.askWaiting() && ah.reloadMod(0) && !ah.askWaiting());
+        ah.answer("stale");
+        frame(), frame();
+        tap(VK_DOWN), tap(VK_RETURN);
+        check("text_input: the page closes and the reloaded window hears keys", !page && !count("got stale") && count("on true") == 2);
+        tap(VK_UP);
+        // An ask made while it reloads has its answer too
+        put(L"asking\\form\\main.lua", "vh.ask_text('At load', '', function(t) vh.notify('load ' .. t) end)");
+        const bool re = ah.reloadMod(0);
+        frame();
+        const bool atLoad = page;
+        save("yes");
+        check("ask_text: called while the mod reloads, it is answered", re && atLoad && count("load yes") == 1);
+        // Switched off (an error) while its page is open; a second mod's window is not held up by it
+        put(L"asking\\form\\main.lua", "vh.ask_text('Bad', '', function() end) local n = 0 vh.on_frame(function() n = n + 1 if n == 3 then error('off') end end)");
+        put(L"asking\\second\\main.lua", window);
+        ah.loadAll(askDir);
+        frame();
+        const bool bad = page;
+        tap(VK_DOWN), tap(VK_RETURN);
+        check("ask_text: a mod switched off with its page open loses the page", bad && !ah.find("form")->on && !page);
+        const int before = asks;
+        frame();
+        tap(VK_RETURN);  // the Down above was the page's, so the first row still has the highlight
+        check("ask_text: another mod's window hears keys then", page && asks == before + 1, std::to_string(asks - before));
+        // An ask nobody shows (ViceLua drops it) holds nothing up
+        put(L"asking\\form\\main.lua", window);
+        DeleteFileW((askDir + L"\\second\\main.lua").c_str());
+        ah.loadAll(askDir);
+        page = false, ah.askClosed(), ah.askShown(false), ah.frame(), ah.askShown(false), ah.frame();
+        ah.key(VK_RETURN, true, false), ah.askShown(false), ah.frame(), ah.key(VK_RETURN, false, false);
+        std::string t, s;
+        const bool asked = ah.takeAsk(&t, &s);
+        ah.cancelAsk();
+        const auto on = count("on true");
+        for (int vk : {VK_DOWN, VK_RETURN}) ah.key(vk, true, false), ah.askShown(false), ah.frame(), ah.key(vk, false, false), ah.askShown(false), ah.frame();
+        check("ask_text: an ask that is never shown holds no keys back", asked && count("on true") == on + 1);
     }
 
     // ---- toward VISE's Luau (L2, work/lua-gap.md): what L2 added

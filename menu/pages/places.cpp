@@ -47,6 +47,7 @@ void startNaming(int what, const std::string& start) {
         g_nameHeading = ENTITY::GET_ENTITY_HEADING(e);
     }
     g_dirtyPages = true;
+    g_stack.erase(std::remove(g_stack.begin(), g_stack.end(), NAME_P), g_stack.end());  // one at a time: a mod can ask while it's open
     g_stack.push_back(NAME_P);
     if (g_cursor.size() > NAME_P) g_cursor[NAME_P] = 1;  // on "Save"
 }

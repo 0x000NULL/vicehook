@@ -508,6 +508,14 @@ public:
     void select(uint32_t gen, size_t mod, size_t page, size_t item);
     void answer(const std::string& text); // the reply to vh.ask_text
     void cancelAsk();
+    // The name page of vh.ask_text closed with no answer. An ask made since then stays.
+    void askClosed() { if (!askNew_) cancelAsk(); }
+    // Whether an answer still has a mod to go to: not when it was reloaded or switched off since it asked.
+    bool askWaiting() const { return askMod_ >= 0 && askMod_ < static_cast<long>(mods_.size()) && mods_[askMod_]->on; }
+    // The menu, before each frame(): whether the name page of vh.ask_text is on the screen. asking() is true while it
+    // is and in the one frame after, when the key that closed it still reads as pressed.
+    void askShown(bool shown) { asking_ = shown || askWas_, askWas_ = shown; }
+    bool asking() const { return asking_; }
 
     std::vector<std::unique_ptr<Mod>>& mods() { return mods_; }
     Mod* find(const std::string& folder);
@@ -567,7 +575,7 @@ private:
     long openMod_ = -1, openPage_ = -1;
     long askMod_ = -1;
     int askFn_ = -2;
-    bool askNew_ = false;
+    bool askNew_ = false, asking_ = false, askWas_ = false;
     std::string askTitle_, askStart_;
     bool down_[256] = {}, pressed_[256] = {};
     std::vector<std::pair<int, bool>> keyQueue_;  // for vh.on_key, until the next frame

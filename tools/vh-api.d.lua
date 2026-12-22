@@ -62,6 +62,8 @@ function vh.back() end
 ---@param start string
 ---@param fn fun(text: string)
 function vh.ask_text(title, start, fn) end
+---@return boolean
+function vh.asking() end
 ---@param key string
 ---@param fn? fun()
 function vh.hotkey(key, fn) end

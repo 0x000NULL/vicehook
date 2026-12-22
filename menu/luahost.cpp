@@ -397,6 +397,9 @@ int vhAskText(lua_State* L) {
     return 0;
 }
 
+// vh.asking() -> bool: the name page of a mod's vh.ask_text is open, or closed in this frame.
+int vhAsking(lua_State* L) { return lua_pushboolean(L, modOf(L).host->asking()), 1; }
+
 // ---- hotkeys, frames, messages ------------------------------------------------------------------------------
 
 int vhHotkey(lua_State* L) {
@@ -3613,7 +3616,7 @@ void openApi(lua_State* L, Mod& m) {
     lua_pop(L, 1);
     static const luaL_Reg vh[] = {
         {"native", vhNative},         {"page", vhPage},           {"back", vhBack},
-        {"ask_text", vhAskText},      {"hotkey", vhHotkey},       {"on_frame", vhOnFrame},
+        {"ask_text", vhAskText},      {"asking", vhAsking},       {"hotkey", vhHotkey},       {"on_frame", vhOnFrame},
         {"notify", vhNotify},         {"log", vhLog},             {"ticks", vhTicks},
         {"version", vhVersion},       {"read_file", vhReadFile},  {"write_file", vhWriteFile},
         {"spawn_vehicle", vhSpawnVehicle}, {"spawn_ped", vhSpawnPed}, {"spawn_object", vhSpawnObject},
@@ -4196,8 +4199,12 @@ bool Host::reloadMod(size_t index, bool storeBack) {
         if (unusedItem(*fresh, it->first) != fresh->keptItems.end()) game_.itemInfoRemove(it->first);
     fresh->keptItems.clear();
     dropGameThings(old);
+    // The old version's vh.ask_text goes with it: its function is in the state closed here. One the new version made
+    // while it loaded stays, and is its own from here on (it had no place in the list yet).
+    if (askMod_ == static_cast<long>(index)) cancelAsk();
     if (old.L) lua_close(old.L);
     mods_[index] = std::move(fresh);
+    if (askNew_ && askMod_ < 0) askMod_ = static_cast<long>(index);
     gen_++;
     dirty_ = true;
     game_.log("Lua mod " + mods_[index]->folder + (!storeBack ? " reloaded after its files changed"
@@ -4389,6 +4396,7 @@ void Host::requestAsk(Mod& m, const std::string& title, const std::string& start
 bool Host::takeAsk(std::string* title, std::string* start) {
     if (!askNew_) return false;
     askNew_ = false;
+    if (!askWaiting()) return false;  // it did not load, or was switched off in the frame it asked
     *title = askTitle_, *start = askStart_;
     return true;
 }
