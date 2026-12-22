@@ -609,6 +609,7 @@ void rpfmodCommand(const std::vector<std::string>& t) {
 }
 
 // saves | saves backup | saves restore N | saves cancel: the copies of the saves (src/savebackup.cpp). N counts from the newest.
+// With no N it is the copy that is queued already, which may not be in the list any more.
 void savesCommand(const std::vector<std::string>& t) {
     const std::string sub = t.size() > 1 ? upper(t[1]) : "";
     const std::vector<savebackup::Backup> all = savebackup::listNow();
@@ -638,8 +639,9 @@ void savesCommand(const std::vector<std::string>& t) {
         why = savebackup::cancelNow();
     } else if (sub == "RESTORE") {
         const int n = t.size() > 2 ? atoi(t[2].c_str()) : 0;
-        if (n < 1 || n > static_cast<int>(all.size())) return print("restore which copy? saves lists them with a number", kErr);
-        why = savebackup::restoreNext(all[n - 1].id);
+        const std::string queued = t.size() == 2 ? savebackup::status().queued : std::string();
+        if (queued.empty() && (n < 1 || n > static_cast<int>(all.size()))) return print("restore which copy? saves lists them with a number", kErr);
+        why = savebackup::restoreNext(queued.empty() ? all[n - 1].id : queued);
     } else {
         return print("saves | saves backup | saves restore N | saves cancel", kErr);
     }

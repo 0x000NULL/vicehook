@@ -577,7 +577,8 @@ The restore stays queued and waits for the next start when:
 
 - Your saves have a file written more than a day after you queued the copy, or the PC's clock was set back since then. You may
   have played on without the copy, so ViceHook asks again. `saves` and `ViceHook.log` say which copy it is and when you queued
-  it. Type `saves restore N` for the same copy to put it in at the next start, or `saves cancel` to drop it.
+  it. Type `saves restore` with no number to put that copy in at the next start, or `saves cancel` to drop it. If it isn't in
+  the list any more, the queued one is the last of it, and `saves cancel` deletes that too.
 - Another runner is open, also one with its own save folder. Close every other game before you start.
 - You start a runner with a different save folder.
 - The drive with your saves isn't connected.
