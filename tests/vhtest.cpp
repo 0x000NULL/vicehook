@@ -4393,12 +4393,14 @@ int texswapOn(const char* picture, Vehicle* carOut, bool onlySetup) {
     waitUntil([&] { return textureSwapReads(id) > 0; }, 10000);
     snprintf(d, sizeof(d), "the swap read %d times", textureSwapReads(id));
     result("W27: the game reads the swap when the banshee comes in", textureSwapReads(id) > 0);
+    if (onlySetup && textureSwapReads(id) <= 0) return textureSwapRemove(id), texswapDrop(v), 0;  // no swap to picture
     texswapLights(v, picture);
     *carOut = v;
     return id;
 }
 void selftestTexSwap() {
     Vehicle v{};
+    DeleteFileW(besideMe(L"texswap.id").c_str());  // an older run's id would let texswapback pass with no swap
     const int id = texswapOn("texswap-on", &v, false);
     texswapDrop(v);
     if (id <= 0) return;
@@ -4429,8 +4431,10 @@ void selftestTexSwapBack() {
     char d[200];
     bool ok = false;
     const int id = atoi(readFileText(besideMe(L"texswap.id"), &ok).c_str());
-    snprintf(d, sizeof(d), "id %d from texswap.id, textureSwapReads %d", id, ok ? textureSwapReads(id) : -2);
-    check("W27: the reload took the plugin's swap away", ok && id > 0 && textureSwapReads(id) == -1, d);
+    if (!ok || id <= 0) return setupMiss("W27: the reload took the plugin's swap away", "no texswap.id: run part texswap first, then reload the plugins");
+    DeleteFileW(besideMe(L"texswap.id").c_str());
+    snprintf(d, sizeof(d), "id %d from texswap.id, textureSwapReads %d", id, textureSwapReads(id));
+    check("W27: the reload took the plugin's swap away", textureSwapReads(id) == -1, d);
     const Vehicle v = texswapCar();
     if (!v.valid()) return setupMiss("W27: the game's own tail lights are back after the reload", "no banshee was made");
     texswapLights(v, "texswap-back");

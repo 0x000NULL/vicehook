@@ -26,6 +26,32 @@
    "colour": "#983890",
    "tol": 40,
    "max": 0.01
+  },
+  {
+   "name": "the left tail light is there, in its own red",
+   "box": [
+    0.288,
+    0.57,
+    0.12,
+    0.17
+   ],
+   "expect": "colour",
+   "colour": "#763B30",
+   "tol": 30,
+   "min": 0.12
+  },
+  {
+   "name": "the right tail light is there, in its own red",
+   "box": [
+    0.592,
+    0.57,
+    0.12,
+    0.17
+   ],
+   "expect": "colour",
+   "colour": "#763B30",
+   "tol": 30,
+   "min": 0.12
   }
  ]
 }
