@@ -240,6 +240,7 @@ int ended() {
 int wmain(int argc, wchar_t** argv) {
     if (argc < 2) { fprintf(stderr, "usage: moduletest <folder of module files>\n"); return 2; }
     g_from = argv[1];
+    g_build = 1794606036;  // 1.0.2.1: plates are off on a build whose layouts nobody has checked
     const std::wstring boot = argc > 3 && !wcscmp(argv[2], L"--boot") ? argv[3] : L"";
     wchar_t t[MAX_PATH];
     GetTempPathW(MAX_PATH, t);
