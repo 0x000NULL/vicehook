@@ -46,7 +46,7 @@ Worked example: make ViceMenu's Paint 1 "Pink" (#b31b37) pure green.
 
 1. Convert the palette to text. In the game folder, with vicerpf 0.8.0 or newer:
 
-   ```
+   ```bat
    vicerpf convert "packs.rpf/packs/base/data/vehicles/vehicle_metadata.rpf/_common/albedopalettes.zmt" -o mymod
    ```
 
@@ -60,7 +60,7 @@ Worked example: make ViceMenu's Paint 1 "Pink" (#b31b37) pure green.
 
 3. Write the mod's manifest and check it:
 
-   ```
+   ```bat
    vicerpf mod init mymod
    vicerpf mod check "<game folder>" mymod
    ```
@@ -69,7 +69,7 @@ Worked example: make ViceMenu's Paint 1 "Pink" (#b31b37) pure green.
 
 4. Install it:
 
-   ```
+   ```bat
    vicerpf mod install "<game folder>" mymod
    ```
 

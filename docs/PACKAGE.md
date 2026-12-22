@@ -6,7 +6,7 @@ changed game data, or any one of them. `install.bat -Mod <zip>` installs it into
 
 ## The zip
 
-```
+```text
 vicemod.json
 asi/            plugins: .asi and .dll files, copied beside ViceHook
 scripts/<id>/   a Lua mod, main.lua and the mod's other files
@@ -47,7 +47,7 @@ For a Lua, C++ or Rust mod without game data, use [`vh`](vh.md) from the release
 For a package with `data/`, or with a plugin and a Lua mod together, use `tools\vicemod.ps1`. It isn't in the release
 zip, so get the [ViceHook source](https://github.com/0x000NULL/vicehook) and run this in its folder:
 
-```
+```bat
 powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.json -Asi build\Release\MyMod.asi -Scripts lua -Data mod -Out my-mod-1.0.0.zip
 ```
 

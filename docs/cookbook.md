@@ -12,7 +12,7 @@ are `PAGEUP`, `PAGEDOWN`, the number pad and `F13` to `F24`, since other mods us
 every menu item it makes, presses each hotkey and runs frames, timers and events. CI runs it on each push, so the
 code here always runs. `lua.exe` comes from a build of ViceHook ([BUILDING.md](BUILDING.md)). From the repo root:
 
-```
+```bat
 build\Release\lua.exe tools\cookbook-test.lua
 ```
 

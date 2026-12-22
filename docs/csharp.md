@@ -39,7 +39,7 @@ public class SpawnCar : Script
 - Each file is compiled on its own, so one file can't use a class from another. A file with an error isn't started, and
   the others keep running. The log gives the file and line of the first 10 errors:
 
-  ```
+  ```text
   ViceHook.NET: Broken.cs(4,45): error CS1002: ; expected
   ViceHook.NET: Broken.cs: not started (1 error)
   ```

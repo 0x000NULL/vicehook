@@ -26,7 +26,7 @@ Visual Studio's C++ build tools), and Git. The first build downloads the crate f
 
 The shortest way is [`vh`](vh.md), from the unzipped release:
 
-```
+```bat
 .\vh.bat new rust "My Plugin"
 .\vh.bat test my-plugin
 .\vh.bat deploy my-plugin -Mods "C:\path\to\mods"
@@ -82,13 +82,13 @@ a native's id.
 The release zip's `SDK` folder has the header and `ViceHook.lib`, so one command builds it. Get
 [`spawn-car.c`](https://github.com/0x000NULL/vicehook/blob/main/examples/c/spawn-car.c), put it beside the `SDK` folder, open "x64 Native Tools Command Prompt for VS 2022" there and run:
 
-```
+```bat
 cl /std:c11 /LD /MT /I SDK\inc spawn-car.c SDK\lib\ViceHook.lib /Fe:spawn-car-c.asi
 ```
 
 In a clone of the repository, CMake builds it too ([BUILDING.md](BUILDING.md) has the setup):
 
-```
+```bat
 cmake --build build --config Release --target spawn-car-c
 ```
 
@@ -100,7 +100,7 @@ That makes `build\Release\spawn-car-c.asi`. Put the `.asi` in the mods folder an
 `main.h` into `main.zig` first. Build ViceHook once so `build\Release` has `ViceHook.lib`, then run these from the
 repository's folder. The second command is one line:
 
-```
+```bat
 zig translate-c -target x86_64-windows-gnu -lc sdk/inc/main.h > examples/zig/main.zig
 zig build-lib -dynamic -O ReleaseSafe -target x86_64-windows-gnu -lc -L build/Release -lViceHook examples/zig/spawn-car.zig --name spawn-car-zig
 ```

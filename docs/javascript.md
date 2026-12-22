@@ -35,7 +35,7 @@ vh.onTick(() => {
 
 [`vh`](vh.md) makes a script, checks its syntax with Node and copies it to the game:
 
-```
+```bat
 .\vh.bat new js "My Script"
 .\vh.bat test my-script
 .\vh.bat deploy my-script -Mods "C:\path\to\mods"
@@ -56,7 +56,7 @@ An entity is `{a, b}`, its two 64-bit halves as BigInts. Keep it and pass it bac
 
 `vh.native` checks the call. A name it doesn't know throws, and so does the wrong number of arguments:
 
-```
+```text
 ViceJS: argc.js: a tick failed, so it is stopped: TypeError: CLOCK::SET_CLOCK_TIME takes 4 arguments, not 3
 ```
 
@@ -83,7 +83,7 @@ You need Node, and TypeScript from `npm install -g typescript`.
 `examples/js` has the example above as a `.ts` file with its `tsconfig.json`. When a native's name is wrong or it gets the
 wrong arguments, `tsc` says so before the game ever runs it:
 
-```
+```text
 bad.ts(2,4): error TS2554: Expected 3 arguments, but got 2.
 ```
 

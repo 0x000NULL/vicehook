@@ -74,7 +74,7 @@ page:action("Place a cone", function()
   local me = vh.native("PLAYER::PLAYER_PED_ID")
   local at = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 3, z = 0})
   local key = vh.find_model("prop_am_light_cone_01a")
-  local cone = key and vh.spawn_object(key, at, 0.0)
+  local cone = key and vh.spawn_object(key, at)
   if cone then cones[#cones + 1] = cone end
 end)
 
