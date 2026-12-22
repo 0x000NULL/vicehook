@@ -1160,7 +1160,7 @@ VH_API int autosaveRunning();
 // atomic, or a lock held only for a copy). It must return at once: no natives (refused there, nothing happens), no
 // waiting, no locks a script fiber holds for long. It must not write through ARGS, RET or the pointers in them. A
 // watcher that faults is dropped (logged). Up to four watchers per native; the same one twice is one. FALSE when the
-// native is unknown, is PLAYER_PED_ID (ViceHook's own hook), or can't be hooked. A reload forgets every watcher:
+// native is unknown, is PLAYER_PED_ID (ViceHook's own tick), or can't be hooked. A reload forgets every watcher:
 // register again from ScriptMain. Script thread only (from a script fiber; off it FALSE). Since ViceHook 0.10.0 (GetProcAddress for
 // older ones).
 typedef void (*NativeWatcher)(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret);
