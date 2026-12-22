@@ -520,6 +520,45 @@ end)
         check("a copy over a script's memory limit: both scripts stay on", eh.find("bank")->on && eh.find("shop")->on, last(eg));
     }
 
+    // An export runs on what is left of its caller's instructions, and a pcall doesn't give a script more of them.
+    put(L"spin\\bank.luau", R"(
+vise.exports.provide("spin", function() while true do end end)
+vise.exports.provide("work", function() for _ = 1, 20000000 do end end)
+)");
+    put(L"spin\\shop.luau", R"(
+vise.events.on("t.go", function()
+  local ok = {}
+  for i = 1, 3 do ok[i] = tostring(pcall(vise.exports.call, "work")) end
+  vise.log("work " .. table.concat(ok, " "))
+end)
+)");
+    put(L"spin\\again.luau", R"(
+vise.events.on("t.again", function()
+  for _ = 1, 5 do pcall(vise.exports.call, "spin") end
+  vise.log("again is done")
+end)
+)");
+    put(L"spin\\own.luau", R"(
+vise.events.on("t.again", function()
+  for _ = 1, 5 do pcall(function() while true do end end) end
+  vise.log("own is done")
+end)
+)");
+    {
+        FakeGame sg;
+        lu::Host sh(sg);
+        sh.loadAll(g_root + L"\\spin");
+        goes(sg, sh);
+        check("exports: what a call used comes off the caller's instructions",
+              !sg.logged("work true true true") && sh.find("bank")->on && !sh.find("shop")->on &&
+                  sh.find("shop")->error.find("ran too long") != std::string::npos, last(sg));
+        sg.logs.clear(), sh.event("t.again", "{}"), sg.now += 16, sh.frame();
+        check("exports: a script that keeps calling an endless export is turned off, the other is not",
+              !sg.logged("again is done") && !sh.find("again")->on && sh.find("bank")->on, last(sg));
+        check("loop: a script that catches its own endless loop each time is turned off", !sg.logged("own is done") && !sh.find("own")->on,
+              last(sg));
+    }
+
     // tests/luaumods/vh-luautest.luau, the script the self-test's "luau" part drives in the game, on the stand-in
     {
         std::string text;

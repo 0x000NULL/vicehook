@@ -1194,6 +1194,46 @@ item("fits", function() return #bank.fits() end)
         bh.select(bh.generation(), 1, 0, std::size(names));
         check("a copy of 1 MB still comes back", bg.notes.back() == "fits 1048576", bg.notes.back().substr(0, 200));
     }
+    // An export runs on what is left of its caller's 50 million instructions. (Without that, "again" is 20 calls of 50 million.)
+    std::wstring spinDir = g_root + L"\\exportbudget";
+    CreateDirectoryW(spinDir.c_str(), nullptr);
+    put(L"exportbudget\\bank\\main.lua", R"(
+vh.exports.spin = function() while true do end end
+vh.exports.work = function() for _ = 1, 20000000 do end end
+vh.exports.back = function() return vh.import("shop").work() end
+)");
+    put(L"exportbudget\\shop\\main.lua", R"(
+local bank, me, page = vh.import("bank"), vh.import("shop"), vh.page("Shop")
+vh.exports.work = function() for _ = 1, 20000000 do end end
+local function thrice(name, fn)
+  page:action(name, function() vh.notify(name .. " " .. tostring(pcall(fn)) .. " " .. tostring(pcall(fn)) .. " " .. tostring(pcall(fn))) end)
+end
+thrice("work", bank.work)
+thrice("back", bank.back)
+thrice("own", me.work)
+page:action("again", function()
+  for _ = 1, 20 do pcall(bank.spin) for _ = 1, 10000 do end end
+  vh.notify("again is done")
+end)
+)");
+    {
+        FakeGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(spinDir);
+        const char* names[] = {"work", "back", "own"};
+        for (size_t i = 0; i < std::size(names); i++) {
+            sg.notes.clear();
+            sh.select(sh.generation(), 1, 0, i);
+            const std::string got = sg.notes.empty() ? "no notes" : sg.notes.back();
+            check((std::string("exports: what a call used comes off the caller's instructions: ") + names[i]).c_str(),
+                  got == std::string(names[i]) + " true true false" && sh.find("shop")->on && sh.find("bank")->on, got);
+        }
+        sg.notes.clear();
+        sh.select(sh.generation(), 1, 0, 3);
+        check("exports: a mod that keeps calling an endless export is turned off, the other mod is not",
+              !sg.noted("again is done") && !sh.find("shop")->on && sh.find("shop")->error.find("ran too long") != std::string::npos &&
+                  sh.find("bank")->on, sg.notes.empty() ? "no notes" : sg.notes.back());
+    }
     // An event's payload is made in each mod's Lua before its handler runs: a mod with no memory left for it must not close the game.
     std::wstring fullDir = g_root + L"\\fullevents";
     CreateDirectoryW(fullDir.c_str(), nullptr);

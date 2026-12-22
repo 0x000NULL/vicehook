@@ -451,7 +451,16 @@ int exportsCall(lua_State* L) {
     for (int k = 1; k <= n; k++) lua_rawgeti(T, top + 2, k);
     lua_remove(T, top + 2);
     std::string results = "[";
-    if (lua_pcall(T, n, LUA_MULTRET, 0) != LUA_OK) {
+    // The call runs on what is left of the caller's instructions, and what it used comes off them. In this order: both can be
+    // the same script.
+    Script& s = scriptOf(L);
+    const int64_t budget = t.budget;
+    t.budget = s.budget;
+    const int st = lua_pcall(T, n, LUA_MULTRET, 0);
+    const int64_t left = t.budget;
+    t.budget = budget;
+    s.budget = left;
+    if (st != LUA_OK) {
         std::string err = lua_tostring(T, -1) ? lua_tostring(T, -1) : "error";
         lua_settop(T, top);
         return LERR(L, "%s", err.c_str());
@@ -1743,10 +1752,7 @@ void* alloc(void* ud, void* ptr, size_t osize, size_t nsize) {
 void interrupt(lua_State* L, int gc) {
     if (gc >= 0) return;
     Script& s = scriptOf(L);
-    if (--s.budget < 0) {
-        s.budget = Host::kBudget;  // the error's own unwinding may pass more safepoints
-        luaL_error(L, "the call ran too long (an endless loop?)");
-    }
+    if (--s.budget < 0) luaL_error(L, "the call ran too long (an endless loop?)");  // again at each one: a pcall doesn't end it
 }
 
 }  // namespace
@@ -1953,6 +1959,7 @@ void Host::unload(Script& s, const char* reason) {
             lua_getfield(s.L, LUA_REGISTRYINDEX, "vise.hot");  // vise.hot.keep's provider: its value for the next load
             if (!strcmp(reason, "reload") && lua_isnumber(s.L, -1) && s.on) {
                 lua_getref(s.L, static_cast<int>(lua_tonumber(s.L, -1)));
+                s.budget = kBudget;
                 if (lua_pcall(s.L, 0, 1, 0) == LUA_OK) {
                     std::string json, why;
                     if (encode(s.L, -1, json, 0, &why)) kept_[s.name] = json;

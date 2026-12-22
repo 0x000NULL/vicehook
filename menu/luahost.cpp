@@ -2520,10 +2520,14 @@ int callExport(lua_State* L) {
     lua_pushcfunction(O, traceback);
     lua_pushcfunction(O, runExport);
     lua_pushlightuserdata(O, &call);
+    // The call runs on what is left of the caller's instructions, and what it used comes off them. In this order: both can be
+    // the same mod.
     const int64_t budget = other->budget;
-    other->budget = kBudget;
+    other->budget = me.budget;
     const int st = lua_pcall(O, 1, 0, top + 1);
+    const int64_t left = other->budget;
     other->budget = budget;
+    me.budget = left;
     if (st != LUA_OK) {
         std::string msg = lua_tostring(O, -1) ? lua_tostring(O, -1) : "error";
         lua_settop(O, top);
