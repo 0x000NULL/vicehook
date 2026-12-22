@@ -75,8 +75,8 @@ def buffer_methods(root):
 def events(root):
     out = set()
     for t in sources(root, "src/*.cpp", "menu/*.cpp", "menu/pages/*.cpp"):
-        out |= set(re.findall(r'\b(?:emit|eventEmit)\("([a-z_0-9]+)"', t))
-        for m in re.finditer(r'\b(?:emit|eventEmit)\([^;"]*"([a-z_0-9]+)"\s*:\s*"([a-z_0-9]+)"', t):
+        out |= set(re.findall(r'\b(?:emit|eventEmit(?:From)?)\("([a-z_0-9]+)"', t))
+        for m in re.finditer(r'\b(?:emit|eventEmit(?:From)?)\([^;"]*"([a-z_0-9]+)"\s*:\s*"([a-z_0-9]+)"', t):
             out |= {m.group(1), m.group(2)}
     return {e for e in out if "." not in e and ":" not in e}
 

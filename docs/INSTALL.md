@@ -433,6 +433,16 @@ are 8 lines at most, and none by default. The combo still does what its buttons 
 ignores. The `key` line on the pipe and in the console now reaches those plugins the same way. A bad line is ignored
 and `ViceHook.log` says why.
 
+### Mod data in your story saves
+
+With this, plugins can keep data that goes with a story save (`saveDataSet`, `saveDataGet`). It is off by default. The
+data is in `mods\ViceHook\savedata`. Your saves are not changed, and they still load without ViceHook.
+
+```ini
+[saves]
+mod_data=1
+```
+
 ### Keys for testing only
 
 These lines in `ViceHook.ini` are for ViceHook's own tests. Do not use them for normal play. The four drills write a
@@ -446,6 +456,7 @@ These lines in `ViceHook.ini` are for ViceHook's own tests. Do not use them for 
 | `[debug]` `pool_bulk_fail=1` | Makes `worldGetAll`'s one read of an entity pool fail on purpose, so the slower slot by slot read runs. | 0.26.0 |
 | `[debug]` `pause_probe=1` | Hooks the pause menu's list from the start and logs what the parser and the list hold. It helps when a plugin's pause row does not show. | 0.28.1 |
 | `[debug]` `pad_probe=1` | Logs, at most every 250 ms and 60 times, when the pad the game reads shows A down and no ViceHook press holds it. It looks for stray accepts in the pause menu. | 0.28.1 |
+| `[debug]` `save_log=1` | Hooks the game's story saves from the start and logs each load, save, memory save, retry and story start. It changes no save. | next |
 | `[updates]` `fixtures=0` | With a `ViceHookTest` plugin loaded, the update check answers from files. `0` makes that one run ask GitHub for real. The default is `1`. It does nothing without that plugin. | 0.21.0 |
 
 ## Copies of your saves

@@ -582,6 +582,7 @@ void watchersDrop() {
     }
     MH_ApplyQueued();
     while (g_inWatch.load()) Sleep(0);  // a watcher returns at once: this is not a wait on the game
+    saveLogWatchAgain();
 }
 
 VH_API void dropHeldSaves(uint32_t bits) {

@@ -1108,7 +1108,10 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap);
 // player_died, entered_vehicle, left_vehicle, wanted_changed ({"level":N,"was":M}), mission_started and
 // mission_ended (the story flow's runner held and let go: build 1.0.2.1 only), save_started and save_done (the
 // free-roam autosave; not a save from the pause menu), ped_dressed ({"count":N}, once pedsDressed has been called),
-// wheel_item_chosen ({"key":N}: the player took an item of wheelItemAdd's in hand, since 0.29.2). ViceMenu raises menu_opened and menu_closed, and its Lua host
+// wheel_item_chosen ({"key":N}: the player took an item of wheelItemAdd's in hand, since 0.29.2) and, with [saves] mod_data=1,
+// story_started ({"new_game":bool,"slot":"SARC0001","data":bool,"unreadable":bool}: a save loaded, a New Game started or
+// a retry put the story back, and saveDataGet has that story's data. "unreadable": there is data that can't be read.
+// Since next). ViceMenu raises menu_opened and menu_closed, and its Lua host
 // mod_loaded ({"mod":"<folder>"}) and mods_reloading. Since ViceHook 0.12.0 (GetProcAddress for older ones).
 typedef void (*VhEventHandler)(const char* name, const char* json, void* ctx);
 VH_API int eventSubscribe(HMODULE module, const char* name, VhEventHandler handler, void* ctx);
@@ -1601,13 +1604,33 @@ VH_API int rpfModJobOutput(int job, char* out, int cap);
 VH_API int rpfModInfo(char* out, int cap);
 
 // ---- Mod data in story saves. Any thread. Since next. ----
+// Data that goes with the player's story saves: it comes back when that save loads. Off unless ViceHook.ini has
+// [saves] mod_data=1. All mods share the names and the limits, so put your mod's name in front ("mymod.gang").
+// A New Game starts with none. Read your data at story_started, not once at the start of your mod: it also comes after a
+// retry, and then the data is as it was at the checkpoint.
+// A save can end up without data: ViceHook couldn't tell which story was running, its write failed, or the game started
+// another save before that one was answered. ViceHook.log says so each time. The save itself is not changed and loads
+// without ViceHook.
+//
 // Keeps SIZE bytes under NAME in every story save made from now on. SIZE 0 removes it. Data set while a save is being
-// made goes in the next one. Returns 1, or 0 not available (ViceHook.ini [saves] mod_data=1 turns it on), -1 bad name
-// (1 to 64 bytes of UTF-8), -2 over 16 KB, -3 128 names already used, -4 no story yet, -6 the save would go over 256 KB
-// in total. After any of these the old data stays.
+// made can miss that save and goes in the next one. Returns:
+//    1  kept
+//    0  not available: turned off, an unknown game build, or ViceHook couldn't watch the game's saves (see ViceHook.log)
+//   -1  a bad name (1 to 64 bytes of UTF-8), or DATA is null
+//   -2  over 16 KB
+//   -3  all mods together have 128 names already
+//   -4  no story yet: ViceHook is still starting, no story runs, or one just started and story_started isn't out yet.
+//       From inside a story_started handler it works
+//   -6  the data of all mods together would go over 256 KB
+// After any of these but 1 the old data stays.
 VH_API int saveDataSet(const char* name, const void* data, uint32_t size);
-// Copies up to CAP bytes of NAME to OUT and returns its full size. 0: this story has none. -1 bad name,
-// -4 no story yet (wait for the story_started event), -5 not available.
+// Copies up to CAP bytes of NAME to OUT (may be null) and returns its full size, or:
+//    0  this story has none
+//   -1  a bad name
+//   -4  no story yet, or ViceHook is still starting: wait for story_started
+//   -5  not available, as 0 above
+//   -7  this save has data, but it can't be read (damaged, or another program holds the file). Not the same as none: don't
+//       start over without telling the player. Saves made from then on have only what is set again
 VH_API int saveDataGet(const char* name, void* out, uint32_t cap);
 
 // ---- Exported by a plugin -------------------------------------------------

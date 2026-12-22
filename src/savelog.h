@@ -31,6 +31,7 @@ public:
     int set(const std::string& name, const std::string& bytes);
     const Set& current() const { return current_; }
     bool inStory() const { return inStory_ && !pending_; }  // a story runs and its data is known
+    bool unreadable() const { return inStory() && bad_; }   // it was loaded with a data file that can't be read
 
     // The game took its own picture of the story: the autosave was asked for, or the pause menu's save screen opened.
     void picture(Picture which);
@@ -44,8 +45,9 @@ public:
     // The game took a story save (OK) or refused it. The running story keeps its data, and only the last read before the
     // start counts, so a refused one leaves no save waiting. Gives the read's number, for data(). 0: refused.
     uint32_t loaded(bool ok);
-    // The data kept for that read, once its file was read. Left out when the read doesn't count any more.
-    void data(uint32_t read, const Set& set);
+    // The data kept for that read, once its file was read. Left out when the read doesn't count any more. BAD: there is a
+    // file, but it can't be read. The story then says so until another one starts.
+    void data(uint32_t read, const Set& set, bool bad = false);
     // A story starts. SAVELOADED is the game's own word for it (the session's byte in state 4). True takes the save that
     // waits. False is a New Game: no data, and a save that waits was refused later on, so it goes too.
     Start start(bool saveLoaded);
@@ -65,7 +67,7 @@ private:
     struct Copy { bool has = false; Set set; };
     void goesOn();  // the story plays on, so the save that was read isn't being loaded
     Set current_;
-    bool inStory_ = false, writing_ = false, waitingHere_ = false;
+    bool inStory_ = false, writing_ = false, waitingHere_ = false, waitingBad_ = false, bad_ = false;
     uint32_t reads_ = 0;
     uint32_t waiting_ = 0;  // the read that waits for a start, WAITINGHERE once its data is in WAITINGSET
     uint32_t pending_ = 0;  // the running story's read, while its data isn't here
@@ -123,5 +125,7 @@ uint64_t saveSignalCallForTest(SaveSignal which, uint64_t a, uint64_t b, uint64_
 std::vector<std::string> saveLogDrainForTest(const std::vector<SaveHome>* homes = nullptr, const std::function<void()>& beforeLook = {});
 // As if [saves] mod_data=1 had found everything, with the files in DIR. "" turns it off. Both start with no story.
 void saveDataOnForTest(const std::wstring& dir);
-// What the file thread would do with what waits: its log lines, and "event: " with each story_started.
-std::vector<std::string> saveDataRunForTest();
+// What the file thread would do with what waits: its log lines, and "event: " with each story_started. BUS: that goes to
+// the event bus, as in the game. Else it counts as delivered at once.
+std::vector<std::string> saveDataRunForTest(bool bus = false);
+void saveNativesForTest(int on);  // as if so many were watched. -1: not looked yet

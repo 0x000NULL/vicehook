@@ -112,17 +112,19 @@ uint32_t SaveSession::loaded(bool ok) {
     // The game can still refuse it after this (0x289DED0 decrypts it, 0x289DDE0 unpacks it) and read another one, or none.
     // So this decides nothing: start() does, with what the game says it loaded.
     waitingSet_.clear();
-    waitingHere_ = false;
+    waitingHere_ = waitingBad_ = false;
     return waiting_ = ok ? ++reads_ : 0;
 }
 
-void SaveSession::data(uint32_t read, const Set& set) {
+void SaveSession::data(uint32_t read, const Set& set, bool bad) {
     if (!read) return;
     if (read == waiting_) {
         waitingSet_ = set;
         waitingHere_ = true;
+        waitingBad_ = bad;
     } else if (read == pending_) {
         current_ = set;
+        bad_ = bad;
         pending_ = 0;
     }
 }
@@ -131,6 +133,7 @@ SaveSession::Start SaveSession::start(bool saveLoaded) {
     const Start what = !saveLoaded ? Start::NewGame : waiting_ ? Start::Load : Start::Unseen;
     pending_ = what == Start::Load && !waitingHere_ ? waiting_ : 0;
     current_ = what == Start::Load ? std::move(waitingSet_) : Set{};
+    bad_ = what == Start::Load && !pending_ && waitingBad_;
     waitingSet_.clear();
     waiting_ = 0;
     inStory_ = true;
@@ -502,7 +505,12 @@ struct Job {
     SaveKey key;
     std::string slot;
     SaveSession::Set set;
+    uint32_t story = 0;  // Started: g_story when it was queued
 };
+// saveDataSet answers -4 from the start of a story, or a memory save put back, until its story_started reaches the
+// handlers: a plugin that doesn't know of the new story yet can't put the old one's values in it.
+uint32_t g_story;                  // its number
+bool g_told;                       // that one was told
 std::deque<Job> g_jobs;            // for the file thread, in order
 HANDLE g_jobsWait;                 // null in the tests
 std::atomic<bool> g_dataOn;        // [saves] mod_data=1 and every hook is in
@@ -514,7 +522,19 @@ void queueJob(Job job) {
     if (g_jobsWait) SetEvent(g_jobsWait);
 }
 
+void newStory() {
+    g_story++;
+    g_told = false;
+}
+
+void queueStarted() {
+    Job job{Job::Started};
+    job.story = g_story;
+    queueJob(std::move(job));
+}
+
 const char* startRule(bool saveLoaded) {
+    newStory();
     const SaveSession::Start what = g_rule.start(saveLoaded);
     g_newGame = what == SaveSession::Start::NewGame;
     g_slot = what == SaveSession::Start::Load ? g_waitSlot : "";
@@ -545,7 +565,7 @@ const char* ruleOf(const Seen& s, SaveSession::Set* written) {
         // Its first tick in state 4 only: that tick clears the byte
         if (s.object && s.stateNew && s.state == 4 && s.hasLoaded) {
             const char* r = startRule(s.loaded != 0);
-            queueJob({Job::Started});
+            queueStarted();
             return r;
         }
         const bool picked = s.hasFront && s.front == kFrontNewGame && (s.frontNew || s.hook == kSaveHooks + kSignalNewGame);
@@ -554,19 +574,26 @@ const char* ruleOf(const Seen& s, SaveSession::Set* written) {
     const bool story = s.hasKind && s.kind == 1;
     switch (s.hook) {
     case kSaveWrite: {
+        // The rule follows one write at a time. The game starts the next one after the answer to this one
+        const bool lost = !s.after && g_writing && (story || g_writing == s.a);
         // At the start: the system's answer can come before the writer returns
         if (s.after ? !static_cast<uint32_t>(s.result) && g_writing == s.a : g_writing == s.a) {
             g_writing = 0;
             g_rule.written(false, nullptr);
             if (s.after) return "the write was not handed over: its data goes";
         }
-        if (s.after || !story) return "";
+        if (s.after || !story)
+            return lost ? "the story save before this one was never answered: it gets no data" : "";
         bool none = false;
         if (!g_rule.write(s.slot, &none)) {
             g_writing = 0;
-            return "no story's data is known: this save gets none";
+            return lost ? "no story's data is known: this save gets none, and the one before it, never answered, gets none too"
+                        : "no story's data is known: this save gets none";
         }
         g_writing = s.a;
+        if (lost)
+            return none ? "the story save before this one was never answered: it gets no data. This save had no picture: the data as it is now"
+                        : "the story save before this one was never answered: it gets no data. This save goes with its picture";
         return none ? "this save had no picture: the data as it is now" : "this save goes with its picture";
     }
     case kSaveWritten:
@@ -599,7 +626,8 @@ const char* ruleOf(const Seen& s, SaveSession::Set* written) {
         const bool ok = static_cast<uint8_t>(s.result) != 0, back = g_rule.memoryRestore(static_cast<uint32_t>(s.a), ok);
         if (!ok) return "that memory save was not put back: no data until the next story start";
         g_newGame = false;
-        queueJob({Job::Started});
+        newStory();
+        queueStarted();
         return back ? "the data of that memory save is back" : "a memory save this log never saw is back: no data";
     }
     }
@@ -956,26 +984,30 @@ bool runJob(Say say, Emit emit) {
         const std::string why = saveDataRead(g_dataDir, job.key, &set);
         say("save data: " + (why.empty() ? std::to_string(set.size()) + " names" : "no data, " + why + ",") + " for key " + saveKeyText(job.key));
         std::lock_guard lock(g_ruleLock);
-        g_rule.data(job.read, set);
+        g_rule.data(job.read, set, !why.empty());
     } else {
         // As the story is now: the read before it in the queue is done
         std::string json;
         {
             std::lock_guard lock(g_ruleLock);
-            if (!g_rule.inStory()) return true;
+            if (!g_rule.inStory() || job.story != g_story) return true;  // it ended, or another one started and tells it
             for (const char c : g_slot)
                 if (isalnum(static_cast<unsigned char>(c))) json += c;
             json = std::string("{\"new_game\": ") + (g_newGame ? "true" : "false") + ", \"slot\": \"" + json + "\", \"data\": " +
-                   (g_rule.current().empty() ? "false" : "true") + "}";
+                   (g_rule.current().empty() ? "false" : "true") + ", \"unreadable\": " + (g_rule.unreadable() ? "true" : "false") + "}";
         }
-        emit(json);
+        emit(json, job.story);
     }
     return true;
 }
 
+void tellStory(const std::string& json, uint32_t story) {
+    if (!eventEmitFrom("story_started", json.c_str(), nullptr, story)) saveDataTold(story);  // no handler will hear of it
+}
+
 void fileLoop() {
     for (;; WaitForSingleObject(g_jobsWait, INFINITE))
-        while (runJob([](const std::string& l) { vhLog("%s", l.c_str()); }, [](const std::string& json) { eventEmit("story_started", json.c_str()); })) {}
+        while (runJob([](const std::string& l) { vhLog("%s", l.c_str()); }, tellStory)) {}
 }
 
 DWORD WINAPI fileThread(void*) {
@@ -989,6 +1021,11 @@ DWORD WINAPI fileThread(void*) {
 }
 
 }  // namespace
+
+void saveDataTold(uint32_t story) {
+    std::lock_guard lock(g_ruleLock);
+    if (story == g_story) g_told = true;  // an older one's event opens nothing
+}
 
 bool saveWriting() {
     if (g_busyFull) return true;
@@ -1101,7 +1138,10 @@ std::string saveNativesLine(int on) {
 }
 
 namespace {
-std::atomic<int> g_natives;  // how many of the 4 are watched
+constexpr int kStarting = -1;
+std::atomic<int> g_natives{kStarting};  // how many of the 4 are watched. The first tick looks
+std::atomic<bool> g_watchNow{true};     // at the next tick, not a second after the last look
+int g_nativesSaid = kStarting;          // the number the log has
 bool startThread(LPTHREAD_START_ROUTINE f) {
     HANDLE h = CreateThread(nullptr, 0, f, nullptr, 0, nullptr);
     if (h) CloseHandle(h);
@@ -1138,7 +1178,6 @@ void saveLogStart(bool log, const std::wstring& dataDir) {
         for (const std::string& why : unread) vhLog("%s", saveNotReadLine(why).c_str());
     if (log && unread.empty()) vhLog("savelog: the session's state, the front-end's state and New Game are read too");
     if (!unread.empty()) dataOff(unread[0]);
-    if (data) vhLog("save data: on (ViceHook.ini [saves] mod_data=1), the files go in %ls", dataDir.c_str());
     if (!log && !data) return;
     g_logOn = log;
     if (!startThread(logThread)) vhLog("savelog SETUP: the log thread didn't start (%lu), nothing is logged", GetLastError());
@@ -1166,26 +1205,28 @@ void sayLimit(const std::string& name, int r) {
 }  // namespace
 
 VH_API int saveDataSet(const char* name, const void* data, uint32_t size) {
-    if (!g_dataOn || g_natives != 4) return 0;
+    if (!g_dataOn) return 0;
+    if (g_natives != 4) return g_natives == kStarting ? -4 : 0;
     if (!goodName(name) || (size && !data)) return -1;
     int r;
     if (size > SaveSession::kValueMax) r = -2;
     else {
         const std::string bytes(static_cast<const char*>(size ? data : ""), size);
         std::lock_guard lock(g_ruleLock);
-        r = g_rule.set(name, bytes);
+        r = g_told ? g_rule.set(name, bytes) : -4;
     }
     if (r == -2 || r == -3 || r == -6) sayLimit(name, r);
     return r;
 }
 
 VH_API int saveDataGet(const char* name, void* out, uint32_t cap) {
-    if (!g_dataOn || g_natives != 4) return -5;
+    if (!g_dataOn) return -5;
+    if (g_natives != 4) return g_natives == kStarting ? -4 : -5;
     if (!goodName(name)) return -1;
     std::lock_guard lock(g_ruleLock);
     if (!g_rule.inStory()) return -4;
     const auto it = g_rule.current().find(name);
-    if (it == g_rule.current().end()) return 0;
+    if (it == g_rule.current().end()) return g_rule.unreadable() ? -7 : 0;
     if (out) memcpy(out, it->second.data(), std::min<size_t>(cap, it->second.size()));
     return static_cast<int>(it->second.size());
 }
@@ -1200,18 +1241,28 @@ void saveLogReleased(uint64_t id, uint64_t arg, uint64_t result) {
     note(&s);
 }
 
+// The answers are "still starting" until the next tick has looked.
+void saveLogWatchAgain() {
+    if (!g_hooked.load(std::memory_order_relaxed)) return;
+    g_natives = kStarting;
+    g_watchNow = true;
+}
+
 // The tick: the natives are watched again after a plugin reload, which drops every watcher.
 void saveLogTick() {
     if (!g_hooked.load(std::memory_order_relaxed)) return;
     static ULONGLONG next;
-    static int said = -1;
     const ULONGLONG now = GetTickCount64();
-    if (now < next) return;
+    if (!g_watchNow.exchange(false) && now < next) return;
     next = now + 1000;
     int on = 0;
     for (uint64_t id : {kFlow, kAuto, kQueue, kRetry}) on += nativeWatch(id, &onNative) ? 1 : 0;
-    if (on != said) vhLog("%s", saveNativesLine(on).c_str());  // again only when it changes
-    said = on;
+    if (on != g_nativesSaid) {  // again only when it changes
+        if (g_logOn) vhLog("%s", saveNativesLine(on).c_str());
+        if (g_dataOn && on == 4) vhLog("save data: on (ViceHook.ini [saves] mod_data=1), the files go in %ls", g_dataDir.c_str());
+        else if (g_dataOn) vhLog("save data: off, %d of 4 natives watched", on);
+    }
+    g_nativesSaid = on;
     g_natives = on;
 }
 
@@ -1244,13 +1295,21 @@ void saveDataOnForTest(const std::wstring& dir) {
     std::lock_guard lock(g_ruleLock);
     g_rule = {};
     g_writing = 0;
+    g_story = 0;
+    g_told = false;
     g_jobs.clear();
     g_dataDir = dir;
     g_dataOn = !dir.empty();
     g_natives = dir.empty() ? 0 : 4;
+    g_nativesSaid = kStarting;
 }
-std::vector<std::string> saveDataRunForTest() {
+void saveNativesForTest(int on) { g_natives = on; }
+std::vector<std::string> saveDataRunForTest(bool bus) {
     std::vector<std::string> out;
-    while (runJob([&](const std::string& l) { out.push_back(l); }, [&](const std::string& json) { out.push_back("event: " + json); })) {}
+    while (runJob([&](const std::string& l) { out.push_back(l); }, [&](const std::string& json, uint32_t story) {
+        out.push_back("event: " + json);
+        if (bus) tellStory(json, story);
+        else saveDataTold(story);
+    })) {}
     return out;
 }

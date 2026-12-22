@@ -3387,10 +3387,10 @@ void saveDataUnsureTests() {
     std::error_code e;
     std::filesystem::copy_file(saveDataPath(g.dir, FakeGame::key(2)), at, std::filesystem::copy_options::overwrite_existing, e);
     g.load("SARC0001", 1);
-    expect(!e && g.get().empty() && g.said("no data, it belongs to another save"), "save data: another save's file gives no data, and the log says why");
+    expect(!e && g.get() == "#-7" && g.said("no data, it belongs to another save"), "save data: another save's file gives no data, and the log says why");
     std::filesystem::resize_file(at, 40, e);
     g.load("SARC0001", 1);
-    expect(!e && g.get().empty() && g.said("save data: no data, it is"), "save data: nor does a damaged one");
+    expect(!e && g.get() == "#-7" && g.said("save data: no data, it is"), "save data: nor does a damaged one");
 }
 
 // Condition 2: only the last read before state 4 with save loaded 1 counts.
@@ -3415,7 +3415,7 @@ void saveDataReadTests() {
             expect(saveDataGet("mod", b, 8) == -4 && saveDataSet("mod", "x", 1) == -4, "save data: a story whose file isn't read yet says so");
         }
         expect(g.get() == "two", "save data: state 4 with save loaded 1 takes the last read's");
-        expect(g.said("event: {\"new_game\": false, \"slot\": \"SARC0002\", \"data\": true}"), "save data: story_started comes after the data, with its slot");
+        expect(g.said("event: {\"new_game\": false, \"slot\": \"SARC0002\", \"data\": true, \"unreadable\": false}"), "save data: story_started comes after the data, with its slot");
         g.tick(4, 1), g.tick(7, 0);
         expect(g.get() == "two", "save data: state 4 counts once");
     }
@@ -3445,7 +3445,7 @@ void saveDataWriteTests() {
 
     g.log.clear();
     g.start(0);
-    expect(g.get().empty() && g.said("event: {\"new_game\": true, \"slot\": \"\", \"data\": false}"), "save data: New Game starts empty");
+    expect(g.get().empty() && g.said("event: {\"new_game\": true, \"slot\": \"\", \"data\": false, \"unreadable\": false}"), "save data: New Game starts empty");
     g.write("SARC0001", 5);
     expect(!g.hasFile(5), "save data: a save with no data gets no file");
     g.put("new"), g.write("SARC0001", 6), g.put("");
@@ -3581,6 +3581,200 @@ void saveDataCallTests() {
     expect(!bad, "save data calls: eight threads at once, each reads what it set");
 }
 
+// The gate: from a story start or a restore until story_started gets to the handlers, a value set for the story before
+// is refused. It opens with no subscriber and with a full queue too.
+struct ToldGot {
+    std::string json;
+    int set = 99, count = 0;
+};
+void onStoryStarted(const char*, const char* json, void* ctx) {
+    auto* t = static_cast<ToldGot*>(ctx);
+    t->json = json, t->count++;
+    t->set = saveDataSet("mod", "new", 3);
+}
+void saveDataToldTests() {
+    HMODULE a = reinterpret_cast<HMODULE>(0x1000);
+    FakeGame g(L"savedatatold", true);
+    const auto set = [](const char* v) { return saveDataSet("mod", v, static_cast<uint32_t>(strlen(v))); };
+    const auto value = [] {
+        char b[64];
+        const int n = saveDataGet("mod", b, sizeof(b));
+        return n < 0 ? "#" + std::to_string(n) : std::string(b, n);
+    };
+    g.start(0);
+    expect(set("old") == -4, "save data: no set before the start's event is out");
+    saveDataRunForTest(true);
+    expect(set("one") == 1 && value() == "one", "save data: with no subscriber it opens by itself");
+    g.write("SARC0001", 1);
+    saveDataRunForTest(true);
+
+    ToldGot got;
+    eventSubscribe(a, "story_started", onStoryStarted, &got);
+    g.load("SARC0001", 1);
+    expect(set("old") == -4 && value() == "#-4", "save data: a mod that still holds the old value can't set it in the loaded story");
+    saveDataRunForTest(true);
+    expect(set("old") == -4 && value() == "one" && !got.count, "save data: not while story_started waits either, and the save's value is there to read");
+    eventsTick(false);
+    expect(got.count == 1 && got.set == 1 && value() == "new" &&
+               got.json == "{\"new_game\": false, \"slot\": \"SARC0001\", \"data\": true, \"unreadable\": false}",
+           "save data: a story_started handler can set");
+
+    set("A"), g.memory(0, 0), g.memory(0, 1), set("B");
+    g.restore(0);
+    expect(set("B") == -4, "save data: no set after a memory save is put back");
+    saveDataRunForTest(true);
+    expect(set("B") == -4 && value() == "A", "save data: nor while its event waits");
+    eventsTick(false);
+    expect(got.count == 2 && got.set == 1 && set("C") == 1, "save data: its handler can set, and everyone after it");
+
+    g.start(0);
+    saveDataRunForTest(true);
+    g.start(0);
+    eventsTick(false);
+    expect(got.count == 3 && got.set == -4 && set("old") == -4, "save data: an older story's event doesn't open the newer story");
+    saveDataRunForTest(true);
+    eventsTick(false);
+    expect(got.count == 4 && got.set == 1, "save data: its own event does");
+
+    int queued = 0;
+    while (queued < 5000 && eventEmit("filler", "{}")) queued++;
+    g.start(0);
+    expect(set("old") == -4, "save data: still shut after a start with a full event queue");
+    saveDataRunForTest(true);
+    expect(queued == 1024 && set("x") == 1, "save data: an event the full queue doesn't take opens it at once");
+    eventsTick(false);
+    expect(got.count == 4, "save data: and no handler heard of that one");
+    eventsDrop(a);
+}
+
+// Another program has the file open: a few tries, then the mod hears that there is data it can't read.
+void saveDataHeldTests() {
+    FakeGame g(L"savedataheld");
+    const auto hold = [&] {
+        return CreateFileW(saveDataPath(g.dir, FakeGame::key(1)).c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    };
+    const auto soon = [](HANDLE h) { return std::thread([h] { Sleep(150), CloseHandle(h); }); };
+    g.start(0), g.put("one"), g.write("SARC0001", 1);
+    expect(g.kept(1) == "one", "save data: the file to hold is there");
+
+    HANDLE h = hold();
+    std::thread t = soon(h);
+    g.load("SARC0001", 1);
+    expect(h != INVALID_HANDLE_VALUE && g.get() == "one", "save data: a file that is held for a moment is still read");
+    t.join();
+    g.log.clear();
+    h = hold();
+    g.load("SARC0001", 1);
+    expect(h != INVALID_HANDLE_VALUE && g.get() == "#-7", "save data: a file that stays held is told from no data");
+    expect(hasLine(g.log, "\"unreadable\": true}") && g.said("save data: no data, it can't be opened"),
+           "save data: story_started and the log say so too");
+    CloseHandle(h);
+    char b[8];
+    expect(g.put("two") == 1 && g.get() == "two" && saveDataGet("other", b, 8) == -7,
+           "save data: what is set after that reads back, other names are still unreadable");
+    g.start(0);
+    expect(g.get().empty() && g.said("\"unreadable\": false}"), "save data: the next story starts without it");
+
+    g.load("SARC0001", 1), g.put("two");
+    h = hold();
+    t = soon(h);
+    g.write("SARC0001", 1);
+    expect(h != INVALID_HANDLE_VALUE && g.said("1 names kept for SARC0001"), "save data: a file that is held for a moment is still written");
+    t.join();
+    expect(g.kept(1) == "two", "save data: with the new data");
+    g.put("three");
+    h = hold();
+    g.write("SARC0001", 1);
+    expect(h != INVALID_HANDLE_VALUE && g.said("save data: not kept, "), "save data: a write to a file that stays held fails, and the log says so");
+    CloseHandle(h);
+    expect(g.kept(1) == "two", "save data: and the data that was there stays");
+}
+
+// A write that starts while another waits for its answer: a line, and the first one gets no data.
+void saveDataLostTests() {
+    FakeGame g(L"savedatalost");
+    const char* const first = "the story save before this one was never answered: it gets no data.";
+    g.start(0), g.put("one");
+    g.writeStart("SARC0001", 1);
+    g.log.clear();
+    g.writeStart("SARC0002", 2);
+    expect(hasLine(g.log, first) && g.said("This save had no picture"), "save data: a write that starts while another waits is in the log");
+    g.writeEnd();
+    expect(!g.hasFile(1) && g.kept(2) == "one", "save data: the first has no data, the second has its own");
+    g.writeStart("SARC0003", 3);
+    g.native(FakeGame::kAuto, 0, 1);
+    g.log.clear();
+    g.writeStart("SARC0015", 4);
+    expect(hasLine(g.log, first) && g.said("This save goes with its picture"), "save data: the same when the second one has a picture");
+    g.native(FakeGame::kRetry, 1, 1);
+    g.log.clear();
+    g.writeStart("SARC0005", 5);
+    expect(g.said("this save gets none, and the one before it, never answered, gets none too"), "save data: and when no story's data is known");
+    g.writeEnd();
+    expect(!g.hasFile(3) && !g.hasFile(4) && !g.hasFile(5), "save data: none of those has a file");
+}
+
+// Volatile, so the linker doesn't fold the two into one function
+volatile int g_flowCalls, g_retryCalls;
+__declspec(noinline) void fakeFlow(NativeContext* c) { g_flowCalls = g_flowCalls + 1, c->ret[0] = 1; }
+__declspec(noinline) void fakeRetry(NativeContext* c) { g_retryCalls = g_retryCalls + 2, c->ret[0] = 1; }
+
+// Data needs all 4 natives watched. "Still starting" until the first look, and again after a plugin reload.
+void saveDataNativesTests() {
+    OnScriptThread here;
+    FakeGame g(L"savedatanatives");
+    char b[8];
+    const auto answers = [&](int set, int get) { return saveDataSet("mod", "x", 1) == set && saveDataGet("mod", b, 8) == get; };
+    uint64_t last = 0;
+    const auto logged = [&](const char* what) {
+        std::vector<std::pair<uint64_t, std::string>> lines;
+        const uint64_t from = last;
+        last = logHistory(from, &lines);
+        int n = 0;
+        for (auto& l : lines) n += l.second.find(what) != std::string::npos;
+        return n;
+    };
+    logged("");
+    g.start(0);
+    saveLogWatchAgain();
+    expect(answers(-4, -4), "save data: before the first look it is still starting");
+    saveLogTick();
+    expect(answers(0, -5) && logged("save data: off, 2 of 4 natives watched") == 1, "save data: with 2 of the 4 natives it is off, and one line says so");
+    saveLogWatchAgain(), saveLogTick();
+    expect(answers(0, -5) && !logged("save data: "), "save data: that line comes once");
+    g_natives[FakeGame::kFlow] = reinterpret_cast<void*>(&fakeFlow);
+    g_natives[FakeGame::kRetry] = reinterpret_cast<void*>(&fakeRetry);
+    saveLogWatchAgain(), saveLogTick();
+    expect(answers(1, 1) && logged("save data: on (ViceHook.ini [saves] mod_data=1), the files go in ") == 1, "save data: with all 4 it is on, and one line says where the files go");
+    watchersDrop();
+    expect(answers(-4, -4), "save data: a plugin reload drops the watches, and it is starting again");
+    saveLogTick();
+    expect(answers(1, 1) && !logged("save data: "), "save data: the first tick after it watches them again, with no new line");
+    watchersDrop();
+    g_natives.erase(FakeGame::kFlow);
+    g_natives.erase(FakeGame::kRetry);
+}
+
+// An unknown game build, from ViceHook's own start: the answers are "not available", no hook goes in, one line says why.
+void saveDataUnknownBuildTests() {
+    std::vector<std::pair<uint64_t, std::string>> lines;
+    const uint64_t before = logHistory(0, &lines);
+    const std::wstring dir = scratch(L"savedataunknown");
+    const uint32_t build = g_build;
+    g_build = 1;
+    saveLogStart(false, dir);
+    char b[8];
+    expect(saveDataSet("mod", "x", 1) == 0 && saveDataGet("mod", b, 8) == -5, "save data: on an unknown build set and get say it is not available");
+    g_build = build;
+    lines.clear();
+    logHistory(before, &lines);
+    int off = 0;
+    for (auto& l : lines) off += l.second.find("save data: off, ") != std::string::npos;
+    std::error_code e;
+    expect(!saveLogHooked() && off == 1 && (!std::filesystem::exists(dir, e) || std::filesystem::is_empty(dir, e)),
+           "save data: no hook, no file, and one line with the reason");
+}
+
 // The line on a save's folder: what makes a run SETUP, and what doesn't.
 void saveFolderLineTests() {
     namespace fs = std::filesystem;
@@ -3689,6 +3883,7 @@ int wmain(int argc, wchar_t** argv) {
     saveSignalTests();
     saveDataFileTests();    saveDataUnsureTests();    saveDataReadTests();    saveDataWriteTests();    saveDataMemoryTests();
     saveDataRun1Tests();    saveDataCallTests();
+    saveDataToldTests();    saveDataHeldTests();    saveDataLostTests();    saveDataNativesTests();    saveDataUnknownBuildTests();
     saveFolderLineTests();
     inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    wheelRemoveTests();
     eventTests();

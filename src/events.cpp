@@ -32,6 +32,7 @@ struct Sub {
 struct Event {
     std::string name, json;
     HMODULE skip;  // eventEmitFrom: this module's subscriptions don't get it
+    uint32_t story = 0;  // story_started: saveDataTold gets it right before the handlers do
 };
 
 std::mutex g_lock;
@@ -165,8 +166,13 @@ void eventsTick(bool game) {
     }
     if (subs.empty()) {
         g_seen = Seen();  // a later subscriber starts from what is then, not from a stale state
-        std::lock_guard<std::mutex> lock(g_lock);
-        g_queue.clear();
+        std::deque<Event> dropped;
+        {
+            std::lock_guard<std::mutex> lock(g_lock);
+            dropped.swap(g_queue);
+        }
+        for (const Event& ev : dropped)
+            if (ev.story) saveDataTold(ev.story);
         return;
     }
     bool wantMission = missionWanted(subs);
@@ -178,6 +184,7 @@ void eventsTick(bool game) {
         g_fullSaid = false;
     }
     for (const Event& ev : events) {
+        if (ev.story) saveDataTold(ev.story);  // from here a handler can set data in the new story
         for (const Sub& s : subs) {
             if ((s.name != "*" && s.name != ev.name) || (ev.skip && s.module == ev.skip)) continue;
             {
@@ -231,18 +238,22 @@ VH_API BOOL eventUnsubscribe(int id) {
 
 VH_API BOOL eventEmit(const char* name, const char* json) { return eventEmitFrom(name, json, nullptr); }
 
-bool eventEmitFrom(const char* name, const char* json, HMODULE skip) {
+bool eventEmitFrom(const char* name, const char* json, HMODULE skip, uint32_t story) {
     if (!validName(name)) return FALSE;
     if (!json) json = "null";
     const size_t n = strlen(json);
     if (n > kMaxPayload || !validUtf8(json, n)) return FALSE;
-    std::lock_guard<std::mutex> lock(g_lock);
-    if (g_subs.empty()) return TRUE;  // nobody listens: nothing to keep
+    std::unique_lock<std::mutex> lock(g_lock);
+    if (g_subs.empty()) {  // nobody listens: nothing to keep
+        lock.unlock();
+        if (story) saveDataTold(story);
+        return TRUE;
+    }
     if (g_queue.size() >= kMaxQueue) {
         if (!g_fullSaid) vhLog("events: more than %zu in one frame, \"%s\" and later ones dropped", kMaxQueue, name);
         g_fullSaid = true;
         return FALSE;
     }
-    g_queue.push_back({name, json, skip});
+    g_queue.push_back({name, json, skip, story});
     return TRUE;
 }

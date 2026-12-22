@@ -20,7 +20,8 @@ bool viseIsPlugin(HMODULE module);        // module is a loaded VISE plugin (any
 bool shviLoad(HMODULE module, const char* name);
 void shviUnload(HMODULE module);    // before the module goes: its shvi_plugin_unload, then its callbacks
 bool scriptKill(void (*main)());    // the script running MAIN ends at its next wait
-bool eventEmitFrom(const char* name, const char* json, HMODULE skip);  // eventEmit, not delivered to SKIP's subscriptions
+// eventEmit, not delivered to SKIP's subscriptions. STORY: story_started's number, for saveDataTold
+bool eventEmitFrom(const char* name, const char* json, HMODULE skip, uint32_t story = 0);
 bool inputBlocked(uint32_t what);   // a VH_BLOCK_* is held now (ViceMenu open holds the keyboard)
 bool overlayClientSize(float* w, float* h);  // the game window's client area in pixels; false before it is found
 void overlaySizeForTest(float w, float h);  // tests: overlayClientSize answers this (0: the real window)
@@ -84,6 +85,8 @@ void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
 void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
 void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1
 void saveLogStart(bool log, const std::wstring& dataDir);  // savelog.cpp: [debug] save_log=1, [saves] mod_data=1 (its folder, or "")
+void saveDataTold(uint32_t story);  // savelog.cpp: that story_started reaches its handlers now, so saveDataSet opens
+void saveLogWatchAgain();         // savelog.cpp: the watchers were dropped, the next tick puts its own back
 void saveLogTick();               // savelog.cpp: its native watches (the tick); nothing while it is off
 void saveLogReleased(uint64_t id, uint64_t arg, uint64_t result);  // savelog.cpp: a held save native was made; same
 bool nativeHeld();                // trace.cpp: in a watcher: this call was held (holdGameSaves), the game didn't run it
