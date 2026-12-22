@@ -356,6 +356,9 @@ add_executable(crashtest tests/crashtest.cpp src/crash.cpp src/modguard.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
 add_executable(reloadtest tests/reloadtest.cpp)
 target_link_libraries(reloadtest PRIVATE vhsrc)
+add_library(failstub SHARED tests/failstub.cpp)
+set_target_properties(failstub PROPERTIES SUFFIX ".asi")
+add_dependencies(reloadtest failstub)
 
 # Module swaps (src/modules.cpp): build/Release/moduletest.exe build/extra-modules/ViceHookModuleTest. The same files are for
 # the in-game part modplates (rt.ps1 -Extra build/extra-modules). Never in the zip.
