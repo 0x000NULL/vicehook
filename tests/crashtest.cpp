@@ -110,6 +110,56 @@ int wmain(int argc, wchar_t** argv) {
     printf("child with the game's filter exit 0x%08lX\n", code);
     expect(code == EXCEPTION_ACCESS_VIOLATION && text.find("In module: testplugin.asi+0x") != std::string::npos && game,
            "a filter set after ViceHook's (the game's): ViceHook takes the place back, writes its report, then that one runs");
+
+    // The culprit search over starts that end in ways nobody can count. Each start() is a new start of the game.
+    {
+        const std::wstring mods = std::wstring(tmp) + L"vh-crashtest-mods-" + std::to_wstring(GetCurrentProcessId()), ini = mods + L"\\ViceHook.ini";
+        CreateDirectoryW(mods.c_str(), nullptr);
+        auto touch = [&](const wchar_t* name) {
+            if (FILE* f = _wfopen((mods + L"\\" + name).c_str(), L"wb")) fclose(f);
+        };
+        for (const wchar_t* m : {L"A.asi", L"B.asi", L"C.asi", L"D.asi"}) touch(m);
+        auto start = [&] {
+            modGuardStart(L"", L"", nullptr, nullptr);
+            modGuardSafeLook(ini, 0, [](int) { return false; });
+            const std::string say = modGuardStart(mods, L"", nullptr, nullptr);
+            printf("  %s\n", say.c_str());
+            return say;
+        };
+        auto type = [](const char* word) {
+            const std::string say = modGuardCulprit(word);
+            printf("  > culprit %s\n  %s\n", word, say.c_str());
+            return say;
+        };
+        auto off = [](const wchar_t* m) {
+            std::string why;
+            return modGuardCheck(m, why, true) == ModAside::held;
+        };
+        auto in = [](const std::string& s, const char* what) { return s.find(what) != std::string::npos; };
+        start();
+        type("start");
+        const std::string first = start(), again = start();
+        expect(!in(first, "hold F8") && in(again, "hold F8") && in(again, "culprit bad"),
+               "a start that ended with no answer (a hang): the next one says to hold F8 and type \"culprit bad\"");
+        WritePrivateProfileStringW(L"safe", L"mode", L"1", ini.c_str());
+        const std::string safe = start();
+        expect(modGuardSafeMode() && in(safe, "culprit bad"), "safe mode says a start still waits for its answer");
+        expect(in(type("bad"), "mods safe off"), "with mode=1 in the ini, the answer says to type \"mods safe off\" first");
+        WritePrivateProfileStringW(L"safe", L"mode", L"0", ini.c_str());
+        touch(L"New.asi");
+        const std::string second = start();
+        expect(!off(L"A.asi") && off(L"B.asi") && off(L"C.asi") && off(L"D.asi"), "after \"bad\", the half that was off stays off");
+        expect(off(L"New.asi") && in(second, "4 mods are off"), "a mod added during a search is off until it ends");
+        type("stop");
+        WritePrivateProfileStringW(L"safe", L"mode", L"1", ini.c_str());
+        expect(in(type("start"), "mods safe off"), "\"culprit start\" says so too");
+        type("stop");
+        modGuardStart(L"", L"", nullptr, nullptr);
+        WritePrivateProfileStringW(nullptr, nullptr, nullptr, ini.c_str());
+        for (const wchar_t* m : {L"A.asi", L"B.asi", L"C.asi", L"D.asi", L"New.asi", L"ViceHook.ini", L"ViceHook-culprit.txt"})
+            DeleteFileW((mods + L"\\" + m).c_str());
+        expect(RemoveDirectoryW(mods.c_str()), "the search leaves no other file behind");
+    }
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;
 }

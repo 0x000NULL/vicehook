@@ -2,7 +2,8 @@
 // faults is set aside: the next start leaves it out and says which one and why. No mod file or setting is touched: the
 // list is ViceHook-setaside.txt beside ViceHook.dll, and turning the plugin back on deletes its line.
 // Safe mode (B67): a start with every plugin and Lua mod left out. The culprit search (B67, src/culprit.h) leaves out half
-// of the suspects each start. A mod is named by its file ("Foo.asi"), or "scripts\foo" for a Lua mod.
+// of the suspects each start, and every mod it has no answer for yet. A mod is named by its file
+// ("Foo.asi"), or "scripts\foo" for a Lua mod.
 #pragma once
 #include <windows.h>
 
@@ -28,6 +29,7 @@ bool modGuardStrikes(const std::wstring& file, const char* what);
 bool modGuardSafeLook(const std::wstring& ini, int key, bool (*down)(int));
 // Whether this run is in safe mode: ask before loading anything that isn't ViceHook's own.
 bool modGuardSafeMode();
+void modGuardSafeKey(const std::string& name);  // the key's name for the search's texts, "" for none ("F8" until it is set)
 std::string modGuardSafeSet(bool on);  // writes [safe] mode; the console's answer
 
 // The console's "culprit" command: WORD is "" (how it stands), "start", "good", "bad" or "stop". Returns the answer.

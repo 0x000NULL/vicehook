@@ -339,7 +339,13 @@ int modListSlot(size_t i) {
     return g_modListSlots[i];
 }
 
+// Why a mod is off for this start only, in the menu's language (WHY is src/modguard.cpp's)
+const char* heldText(const char* why) {
+    return strstr(why, "safe mode") ? tr("Safe mode is on") : tr("The culprit search has it off for this start");
+}
+
 void buildModList() {
+    static auto asideOf = hookProc<decltype(::getModAside)>("getModAside");
     static auto ptime = hookProc<decltype(::getPluginTime)>("getPluginTime");
     static auto reload = hookProc<decltype(::pluginsReload)>("pluginsReload");
     Page& top = g_pages[MODLIST_P];
@@ -358,18 +364,22 @@ void buildModList() {
         const lh::Mod& m = *mods[mi];
         const std::string folder = m.folder, label = m.version.empty() ? m.name : m.name + " " + m.version;
         char state[64];
+        char heldWhy[256] = "";
+        const bool held = m.aside && asideOf && asideOf(("scripts\\" + folder).c_str(), heldWhy, sizeof(heldWhy)) == 2;
         if (m.on) snprintf(state, sizeof(state), "%.2f ms", m.avgMs);
+        else if (held) snprintf(state, sizeof(state), "%s", tr("off for this start"));
         else snprintf(state, sizeof(state), "%s", tr(m.switchedOff ? "off" : "error"));
         Page p{label, {}};
         bool& flag = g_modListFlags["lua:" + folder];
         flag = m.on || !m.switchedOff;
-        p.items.push_back(toggle("On", &flag, [folder](bool v) { switchLuaMod(folder, v); }));
+        if (!held) p.items.push_back(toggle("On", &flag, [folder](bool v) { switchLuaMod(folder, v); }));
         if (m.on && !m.pages.empty() && m.pages[0].menu >= 0) p.items.push_back(link("Open its page", m.pages[0].menu));
         for (auto& pg : m.pages)
             if (pg.settings && pg.menu >= 0) p.items.push_back(link("Its settings", pg.menu));
         if (!m.version.empty()) p.items.push_back(info(trf("Version %s", m.version.c_str())));
         if (m.on) p.items.push_back(info(trf("Time per frame: %.2f ms, at most %.2f ms", m.avgMs, m.maxMs)));
-        if (!m.on && (!m.switchedOff || m.aside)) {
+        if (held) p.items.push_back(info(heldText(heldWhy)));
+        else if (!m.on && (!m.switchedOff || m.aside)) {
             std::string why = m.error.substr(0, m.error.find('\n'));
             p.items.push_back(info(why.size() > 80 ? why.substr(0, 77) + "..." : why));
         }
@@ -439,7 +449,7 @@ void buildModList() {
             static auto needs = hookProc<decltype(::getPluginNeeds)>("getPluginNeeds");
             char why[400] = "";
             if (needs) needs(a.index, why, sizeof(why));
-            p.items.push_back(info(a.error == VH_PLUGIN_HELD ? trf("Off for this start: %s", why) : trf("Set aside by ViceHook: %s", why)));
+            p.items.push_back(info(a.error == VH_PLUGIN_HELD ? heldText(why) : trf("Set aside by ViceHook: %s", why)));
         } else if (a.error) p.items.push_back(info(trf("Not loaded: Windows error %u (ViceHook.log)", a.error)));
         else if (avg >= 0) p.items.push_back(info(trf("Time per frame: %.2f ms, at most %.2f ms", avg, most)));
         if (!self && reload) {

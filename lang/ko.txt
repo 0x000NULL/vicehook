@@ -573,7 +573,8 @@ ViceHook switched it off after its code faulted three times	코드가 세 번 �
 set aside	보류됨
 Set aside by ViceHook: %s	ViceHook이 보류함: %s
 off for this start	이번 실행에서 꺼짐
-Off for this start: %s	이번 실행에서 꺼짐: %s
+Safe mode is on	안전 모드가 켜져 있음
+The culprit search has it off for this start	원인 모드를 찾는 중이라 이번 실행에서 꺼짐
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 자체: 멈추려면 ViceMenu.asi를 제거하세요
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	다운로드와 ViceMenu.asi 옆의 zip. Lua 모드와 게임 데이터가 없는 패키지는 여기서 설치합니다.
 not loaded	로드 안 됨

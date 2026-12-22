@@ -573,7 +573,8 @@ ViceHook switched it off after its code faulted three times	ViceHook выклю�
 set aside	отложен
 Set aside by ViceHook: %s	Отложен ViceHook: %s
 off for this start	выключен для этого запуска
-Off for this start: %s	Выключен для этого запуска: %s
+Safe mode is on	Безопасный режим включён
+The culprit search has it off for this start	Поиск виновного мода выключил его для этого запуска
 ViceMenu itself: remove ViceMenu.asi to stop it	Сам ViceMenu: убери ViceMenu.asi, чтобы остановить его
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zip-файлы в Загрузках и рядом с ViceMenu.asi. Мод Lua или пакет без данных игры устанавливается здесь.
 not loaded	не загружен

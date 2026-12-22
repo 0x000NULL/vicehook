@@ -573,7 +573,8 @@ ViceHook switched it off after its code faulted three times	コードが 3 回�
 set aside	保留中
 Set aside by ViceHook: %s	ViceHookが保留にしました: %s
 off for this start	今回の起動ではオフ
-Off for this start: %s	今回の起動ではオフ: %s
+Safe mode is on	セーフモードがオンです
+The culprit search has it off for this start	原因のModを探しているため、今回の起動ではオフです
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本体：止めるには ViceMenu.asi を削除してください
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	ダウンロードと ViceMenu.asi の横にある zip。Lua モッドとゲームデータなしのパッケージはここでインストールします。
 not loaded	未読み込み

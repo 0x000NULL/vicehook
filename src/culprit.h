@@ -1,6 +1,7 @@
 // The culprit search (B67): which mod causes a problem, found by halving. Each launch runs the mods already cleared
-// plus half of the suspects, and "it happened" or "it didn't" picks the half that is left. Only the rules and the text
-// of ViceHook-culprit.txt are here, with no Windows in them: src/modguard.cpp reads the file and holds the mods back.
+// plus half of the suspects, and "it happened" or "it didn't" picks the half that is left. The other half stays off after
+// "it happened": it may hold a second mod with the same fault. Only the rules and the text of ViceHook-culprit.txt are
+// here, with no Windows in them: src/modguard.cpp reads the file and holds the mods back.
 #pragma once
 #include <string>
 #include <vector>
@@ -15,6 +16,7 @@ enum class CulpritEnd {
 struct Culprit {
     std::vector<std::string> suspects;  // "Foo.asi", or "scripts\foo" for a Lua mod
     std::vector<std::string> cleared;   // shown to be fine: on in every launch from then on
+    std::vector<std::string> dropped;   // off in every launch until the search ends
     int round = 0;                      // 1 for the first launch; 0: no search
     int ran = 0;                        // the last round a launch has run: a round can't be answered before that
     int crashed = 0;                    // the round the game crashed in: it counts as "it happened"
