@@ -2706,6 +2706,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void* exiting) {
               utf8(name).c_str(), utf8(used).c_str());
         if (!first) vhLog("remove this file, or rename it ViceHook.dll if it is your only ViceHook");  // else: start()
     }
+    if (!g_off) savebackup::applySavedRestore(g_dir, vhLog);  // before the runner can read a save
     if (HANDLE t = CreateThread(nullptr, 0, start, nullptr, 0, nullptr)) CloseHandle(t);
     return TRUE;
 }

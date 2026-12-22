@@ -72,6 +72,9 @@ Other commands:
   starts a pass (one at most each minute). See `[updates]` in [INSTALL.md](INSTALL.md#vicehookini). Since 0.21.0.
 - `rpfmod info | list | install PATH | uninstall NAME | job N` runs vicerpf mods. Each of the first four starts a job. `job N` gives
   its state and vicerpf's last lines. What a job builds is used from the next start. Since 0.13.0.
+- `saves` lists the copies of your saves, the newest first, with a number. `saves backup` makes a copy now. `saves restore N` checks
+  copy `N` and puts it in at the next start. `saves cancel` takes that back. Your saves don't change while the game runs. See
+  [Copies of your saves](INSTALL.md#copies-of-your-saves). Since next.
 - `textures [add STORE OFFSET STORED SIZE FILE | replace STORE KEY PNG | remove ID]` swaps textures in the game's storage. It is for
   testing. Since 0.25.0.
 - `phone` says how the phone's screen stands. `phone show LAYER` puts a recorded layer on it (as `phoneScreenShow`) and `phone hide`

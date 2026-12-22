@@ -521,8 +521,8 @@ These lines in `ViceHook.ini` are for ViceHook's own tests. Do not use them for 
 
 ## Copies of your saves
 
-Since 0.31.0. ViceHook copies your saves once each time it starts, and keeps the last 10 copies. It only reads the
-runner's save folder. It never changes anything in there.
+Since 0.31.0. ViceHook copies your saves once each time it starts, and keeps the last 10 copies. Making a copy only reads
+the runner's save folder. ViceHook changes that folder only when you ask it to put a copy back.
 
 - **What:** every save of the runner you started, the autosave too. ViceHook knows the folders of larp, GIMZZY's
   build, VODKA, VIctory, foxhound, Darner and Kelvaroq.
@@ -533,12 +533,16 @@ runner's save folder. It never changes anything in there.
   copy says which save folder it came from, at `source`.
 - **How many:** 10 for each save folder. After a new copy, ViceHook deletes the oldest ones over 10. It only deletes a
   copy that is just as it made it. If you rename a copy, or put a file in it, ViceHook leaves it alone for good.
+  The copies it makes when you put one back are counted apart. It keeps the last 3 of those.
 - **Off:** put this in `ViceHook.ini`:
 
 ```ini
 [saves]
 backup=0
 ```
+
+That only stops the copy at startup. `saves backup` in the console still makes one. A copy you asked to put back still
+goes in at the next start, and ViceHook still keeps the saves it replaces.
 
 `ViceHook.log` has a line that starts with `save backup: complete`, with the number of saves, the size, the time it took
 and the save folder. If ViceHook can't tell for sure where the saves are, it makes no copy and says why in one line. For
@@ -555,9 +559,32 @@ copy, a folder that ends in `.partial` stays behind. It is not a whole copy, and
 
 ### Put a copy back
 
-For now you do this by hand:
+In the game:
 
-1. Close the game and the runner.
+1. Open the console (the key left of 1) and type `saves`. It lists the copies with a number, the newest first.
+2. Type `saves restore 2` for the second one. ViceHook checks every file in it and puts a copy of it next to your saves.
+   Type `saves` again to see that it is queued. `saves cancel` takes it back.
+3. Close the game and start it again with the same runner. The copy goes in before the runner reads your saves.
+
+It puts back every save in that copy, not one slot. The saves you had are kept as a copy that says `before a restore`. To undo
+it, restore that one the same way. Saves you make after step 2 are in that copy too.
+
+ViceHook doesn't touch the `storage` folder next to your saves.
+
+If the copy can't go in, your saves stay as they are and `ViceHook.log` says why, in a line with `saves:`. ViceHook waits for
+the next start when another game uses the same saves, or when you start a runner with a different save folder. It drops the restore
+when a file in the save folder isn't part of a save, or when a folder there is a link. Then you can queue it again.
+
+This works with larp, VODKA, VIctory, foxhound and Kelvaroq. It is not checked with Darner, with GIMZZY's build or with
+ViceHook in a `loader` folder, so it doesn't run there. Use the steps below for those.
+
+If `ViceHook.log` says your saves are in a `vicehook-before-` folder and can't be put back, close the game and start it
+again. ViceHook then tries once more. You can also rename that folder to `saves` yourself.
+
+By hand, when the game doesn't start:
+
+1. Close the game and the runner. If a restore is still queued, delete `ViceHook-restore.json` in the mods folder. Otherwise it
+   goes in at the next start, in place of what you put there.
 2. Find `save backup: complete` in `ViceHook.log`. The folder after `from` is your save folder. It ends in
    `7952987A\saves`.
 3. Rename that `saves` folder to `saves-old`. Then you still have it if something goes wrong.

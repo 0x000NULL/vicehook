@@ -657,6 +657,23 @@ Limits:
 - Not run in the game yet in 0.13.0: the exports were tested against a stand-in vicerpf.exe (`tests/rpfmodtest.cpp`)
   and the real vicerpf 0.4.0 outside the game. The release zip bundles vicerpf 0.9.9 now.
 
+## Copies of the saves
+
+Since next. ViceHook copies the player's saves at startup and can put one back at the next start
+([INSTALL.md](INSTALL.md#copies-of-your-saves)). A plugin can list the copies and ask for both:
+
+```cpp
+char list[8192];
+savesList(list, sizeof(list));        // one JSON object per line, the newest first
+if (savesRestore("20261222-183005"))  // an id from the list; 0: savesInfo says why
+    while (savesState() == VH_SAVES_BUSY) WAIT(100);
+if (savesState() == VH_SAVES_PENDING) { /* it goes in when the game starts again */ }
+```
+
+`savesBackup` makes a copy now and `savesCancel` takes a queued one back. `savesInfo` gives the save folder, the queued id
+and what the last call did. The saves of the running game don't change. Ask the player before you call `savesRestore`,
+because it replaces all their saves. Not run in the game yet.
+
 ## Texture swaps
 
 Since 0.25.0. A plugin can change a texture of the game's texture stores (`data\ttdb\...\*.ttpf`) while the

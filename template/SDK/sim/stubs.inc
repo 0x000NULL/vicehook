@@ -321,3 +321,9 @@ VH_API int rpfModList() { simCalled("rpfModList"); return {}; }
 VH_API int rpfModJobState(int job) { simCalled("rpfModJobState"); return {}; }
 VH_API int rpfModJobOutput(int job, char* out, int cap) { simCalled("rpfModJobOutput"); return {}; }
 VH_API int rpfModInfo(char* out, int cap) { simCalled("rpfModInfo"); return {}; }
+VH_API int savesState() { simCalled("savesState"); return {}; }
+VH_API int savesInfo(char* out, int cap) { simCalled("savesInfo"); return {}; }
+VH_API int savesList(char* out, int cap) { simCalled("savesList"); return {}; }
+VH_API int savesBackup() { simCalled("savesBackup"); return {}; }
+VH_API int savesRestore(const char* id) { simCalled("savesRestore"); return {}; }
+VH_API int savesCancel() { simCalled("savesCancel"); return {}; }
