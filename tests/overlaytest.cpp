@@ -1651,6 +1651,32 @@ int wmain(int argc, wchar_t** argv) {
     printf("%s seven toasts sent before the first frame all show, 5 and then 2\n", queued ? "pass" : "FAIL");
     ok = ok && queued;
 
+    // A toast's box is as wide as its text. A text wider than the window is cut, and a new window size is measured again.
+    for (auto& t : g_toasts) t.until = 1;  // the toasts above
+    overlaySizeForTest(1280, 720);
+    const std::string sentence = "newer.asi not loaded: it needs ViceHook 99.0.0 or newer (this is 0.29.2)";
+    showNotification(sentence.c_str());
+    showNotification("Short");
+    showNotification((sentence + sentence + sentence).c_str());
+    bool fit = true;
+    for (float w : {1280.f, 960.f}) {
+        overlaySizeForTest(w, 720);
+        overlayBeginFrame();
+        overlayToasts();
+        fit = fit && g_building.size() == 9;
+        for (size_t i = 0; fit && i < 9; i += 3) {
+            const Item &box = g_building[i], &text = g_building[i + 2];
+            const float right = text.x + textWidthPx(text.str, text.h, 720, g_softText.load()) / w;
+            fit = right < box.x + box.w && box.x + box.w < 1.f && box.w >= 0.30f;
+        }
+        fit = fit && g_building[2].str.size() > 80 && g_building[2].str.substr(g_building[2].str.size() - 3) == L"..." &&
+              g_building[3].w == 0.30f && g_building[5].str == L"Short" && g_building[6].w > 0.32f &&
+              g_building[8].str.size() == sentence.size();
+    }
+    overlaySizeForTest(0, 0);
+    printf("%s a toast's box is as wide as its text and stays on the screen\n", fit ? "pass" : "FAIL");
+    ok = ok && fit;
+
     // While the player is in another window the overlay is hidden: a toast drawn then keeps its time until the game is
     // in front again, and only then starts it.
     for (auto& t : g_toasts) t.until = 1;  // the toasts above

@@ -196,6 +196,9 @@ struct Toast {
     std::wstring text;
     ULONGLONG until;  // 0 until it can first be seen: plugins load, and may toast, about 45 s before the game's first
                       // frame, and the player may be in another window
+    std::wstring shown = {};         // TEXT, cut if the window is too narrow for it
+    float width = 0.30f;             // of its box
+    float forW = 0, forH = 0;        // the window size those two are for
 };
 std::mutex g_toastLock;
 std::vector<Toast> g_toasts;
@@ -2711,6 +2714,28 @@ void overlayBeginFrame() {
     g_building.clear();
 }
 
+// Makes T's box as wide as its text, and cuts a text that would run off the screen.
+static void fitToast(Toast& t) {
+    constexpr float kNarrowest = 0.30f, kWidest = 0.97f;
+    float w, h;
+    if (!overlayClientSize(&w, &h)) return void(t.shown = t.text);
+    if (t.forW == w && t.forH == h) return;
+    t.forW = w, t.forH = h;
+    auto width = [&](const std::wstring& s) {  // with the gaps left and right of the text
+        return textWidthPx(s, 0.019f, static_cast<int>(h), g_softText.load()) / w + 0.022f;
+    };
+    t.shown = t.text;
+    if (width(t.shown) > kWidest) {
+        size_t fits = 0, over = t.text.size();
+        while (over - fits > 1) {
+            const size_t half = (fits + over) / 2;
+            (width(t.text.substr(0, half) + L"...") <= kWidest ? fits : over) = half;
+        }
+        t.shown = t.text.substr(0, fits) + L"...";
+    }
+    t.width = std::clamp(width(t.shown), kNarrowest, kWidest);
+}
+
 // Bottom left, newest at the bottom; each fades out at the end. The 5 oldest are drawn, and the rest wait their turn.
 // A toast's time starts when it can first be seen: not while the player is in another window, where the overlay hides.
 void overlayToasts() {
@@ -2728,9 +2753,10 @@ void overlayToasts() {
         ULONGLONG left = it->until - now;
         float fade = left < kFadeMs ? static_cast<float>(left) / kFadeMs : 1.f;
         auto alpha = [&](uint32_t rgba) { return (rgba & 0xFFFFFF00) | static_cast<uint32_t>((rgba & 0xFF) * fade); };
-        build({RECT_, 0.015f, y, 0.30f, 0.040f, alpha(0x0E1118E8), 0, {}});
+        fitToast(*it);
+        build({RECT_, 0.015f, y, it->width, 0.040f, alpha(0x0E1118E8), 0, {}});
         build({RECT_, 0.015f, y, 0.004f, 0.040f, alpha(0xFF3E9AFF), 0, {}});
-        build({TEXT_, 0.026f, y + 0.009f, 0, 0.019f, alpha(0xF2F2F7FF), 0, it->text});
+        build({TEXT_, 0.026f, y + 0.009f, 0, 0.019f, alpha(0xF2F2F7FF), 0, it->shown});
     }
 }
 
