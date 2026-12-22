@@ -87,7 +87,7 @@ page:action("Delete my cones", clear)
 vh.on_unload(clear)
 ```
 
-In 0.29.2 and older, Lua has no function for this. `ENTITY::DELETE_ENTITY` wants a pointer to the entity, and a mod that passes it an entity stops with an error.
+In 0.30.0 and older, Lua has no function for this. `ENTITY::DELETE_ENTITY` wants a pointer to the entity, and a mod that passes it an entity stops with an error.
 
 ## Find a model's name
 

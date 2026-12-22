@@ -56,7 +56,7 @@ larp can have three mods folders. It goes through them in this order and runs th
 
 If you've set `LARP_MODS_DIR`, the installer looks in that folder too. Since next, it doesn't do that for a larp with its own launcher (`larp-launcher.exe`) or for larp-more-better, because they set it themselves. So keep ViceHook in one of them only. The installer updates the one that already has it. A new install goes in the first one that exists.
 
-If the installer says it skipped your larp, there's no `mods` folder next to that `larp.exe`. Make one and run it again.
+If the installer says it skipped your larp, or found it with no mods folder, make a `mods` folder next to that `larp.exe` and run it again.
 
 **If mods are gone after a crash:** larp starts in its Safe Mode after a run that was force-closed, and Safe Mode has no mods. Close the game the normal way and start it again.
 
@@ -191,15 +191,15 @@ We haven't seen the code that loads mods in these. The folder is the one America
 
 ### Launchers that don't load ViceHook by themselves
 
-Since next, the installer tells you when it finds one of these, and what to do.
+Since next, the installer tells you when it finds one of these, and what to do. It puts ViceHook in the first two once they have a `mods` folder. Both are named `larp.exe`, like the larps that load mods. It puts nothing new in the others.
 
 | Launcher | What you can do |
 |---|---|
-| The original CNF-Larp | It loads no mods. Make a `mods` folder next to `larp.exe` and put the ViceHook loader there, like for [GIMZZY's build](#gimzzys-larp-build). We haven't tested that |
+| The original CNF-Larp | It loads no mods. Put the ViceHook loader next to `larp.exe`, and make a `mods` folder there too, like for [GIMZZY's build](#gimzzys-larp-build). We haven't tested that |
 | [GIMZZY's larp build](#gimzzys-larp-build) | Use the ViceHook loader |
 | [Kelvaroq](#kelvaroq) | Add `ViceHookKelvaroq.dll` as a script hook |
 | Vesper | It has no way to load mods, and we haven't tested ViceHook there |
-| Keystone | It only loads mods with a `mod.json` |
+| Keystone | It only loads mods with a `mod.json`. If ViceHook is already in its mods folder, the installer updates it or takes it out there |
 | Leonida | It only loads mods with a `mod.json` |
 | PengVIn (Linux) | It only loads Linux mods (`.so`) |
 
@@ -208,7 +208,7 @@ We don't know if LARPSLOP loads mods. We couldn't find its source code.
 ## Good to know
 
 - **Two launchers on one PC** is fine. The installer puts ViceHook in both. Each one has its own settings, log and mods.
-- **Pads:** ViceHook reads Xbox pads, and since 0.15.0 also the DualSense and DualSense Edge, by cable or Bluetooth, and the DualShock 4 by cable. Since next it also reads a DualShock 4 over Bluetooth. No real pad has tried that part yet, only made-up reports. After you plug a pad in again, or change from cable to Bluetooth, it takes a few seconds until ViceHook finds it. These pads' buttons reach the menu and the game at the same time. If it can't open a PlayStation pad, `ViceHook.log` says `couldn't be opened for reading`.
+- **Pads:** ViceHook reads Xbox pads, and since 0.15.0 also the DualSense and DualSense Edge, by cable or Bluetooth, and the DualShock 4 by cable. Since next it also reads a DualShock 4 over Bluetooth. No real pad has tried that part yet, only made-up reports. After you plug a pad in again, or change from cable to Bluetooth, it takes a few seconds until ViceHook finds it. These pads' buttons reach the menu and the game at the same time. If it can't open a PlayStation pad, `ViceHook.log` says `couldn't be opened for reading`. It also has a line with `input: PlayStation pad` when ViceHook starts to read one and when it stops.
 - **DS4Windows:** make sure it hides the real pad. If it doesn't, ViceHook reads the real pad and the made-up Xbox pad together. Then one press can count as two, and the menu shows PlayStation buttons.
 - **An old larp build can load plugins twice.** Newer ones leave the `.asi` files next to `ViceHook.dll` to ViceHook. If a mod runs twice, get a newer larp.
 - **Another mod's ViceHook.dll:** only one can run in a game. The installer [says what it does with the one that's there](install.md#if-another-mod-put-its-own-vicehookdll-there).

@@ -39,7 +39,7 @@ If you see `ready`, ViceHook works. A problem after that is with the menu or a m
 | `plugin X is already loaded (by the layer or an ASI loader)` | Two programs load your mods. It isn't loaded twice, so this one is fine |
 | `plugin X switched off: it faulted 3 times` | That mod crashed three times, so ViceHook stopped it. The rest keeps running. Press Insert to try it again |
 | `plugin X takes ... ms a frame (over 5 ms)` | That mod is slow and the game may stutter |
-| `save backup: complete` | Since next. Your saves were copied. The line has the number of saves and the save folder. See [Copies of your saves](#copies-of-your-saves) |
+| `save backup: complete` | Since next. Your saves were copied. The line has the number of saves and the save folder. With `nothing new since`, your last copy is still the same as your saves. See [Copies of your saves](#copies-of-your-saves) |
 | `ViceLuau: Luau scripts: 3 of 3 running` | All your VISE scripts started. If the first number is lower, a line above says which one didn't and why |
 
 ## Crash report
@@ -180,10 +180,13 @@ These copies are on the same disk as your saves. So keep [a copy of your own](fi
 
 ### Put a copy back
 
-You do this by hand:
+You do this by hand. A copy has all your saves as they were at that start, so they all go back together. Saves you made after it are then only in the `saves-old` folder from step 4.
 
 1. Close the game and your launcher.
-2. Find `save backup: complete` in `ViceHook.log`. The folder after `from` is your save folder. It ends in `7952987A\saves`.
-3. Rename that `saves` folder to `saves-old`. Then you still have it if something goes wrong.
-4. Open the copy you want in `%LOCALAPPDATA%\ViceHook\save-backups`. Copy the `saves` folder in it to where the old one was, inside `7952987A`. Copy it, don't move it.
-5. Start the game and load your save. When it's right, you can delete `saves-old`.
+2. Open the copy you want in `%LOCALAPPDATA%\ViceHook\save-backups`. The date and time are in its name.
+3. Open `backup.json` in it with Notepad. `source` is the save folder this copy came from. It has each `\` twice. Make sure it's the launcher you want: each launcher has its own copies.
+4. Go to that save folder. It's named `saves`. Rename it to `saves-old`, or to another name if that one is taken. If there's no `saves` folder there, go on with step 5.
+5. Copy the `saves` folder from the copy to the same place. Copy it, don't move it.
+6. Start the game and load your save.
+
+Keep `saves-old` until you're sure you need nothing in it. ViceHook doesn't copy that folder.

@@ -37,7 +37,7 @@ For the settings with 0 and 1, 1 is on and 0 is off.
 
 | Key | Default | What it does |
 |---|---|---|
-| `console_key` | the key left of 1 | Opens [the console](console.md). In 0.29.2 and older it's [another key on some keyboards](#the-console-key-on-other-keyboards) |
+| `console_key` | the key left of 1 | Opens [the console](console.md). In 0.30.0 and older it's [another key on some keyboards](#the-console-key-on-other-keyboards) |
 | `reload_key` | `Insert` | Unloads every plugin and loads them again, see [Hot reload](hot-reload.md) |
 
 A key can be:

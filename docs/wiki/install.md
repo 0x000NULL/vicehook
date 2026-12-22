@@ -25,7 +25,7 @@ That's the only file you need. The others on that page are for something else:
 1. Start the game once with your launcher, then close it. That makes the folders ViceHook goes in.
 2. Right-click the zip and pick **Extract All**. Don't run the installer from inside the zip.
 3. Open the new folder and double-click `install.bat`. A black window opens.
-4. If it says `Looking for larp.exe and vodka.exe`, wait. It goes through your drives, and that can take a minute.
+4. If it says `Looking for ...`, wait. It goes through your drives, and that can take a minute.
 5. It asks `Menu: Kerosene (default) / ViceMenu / none`. Type `v` and press Enter for ViceMenu. The next section says what the choice means.
 6. Read the end of the window. `Changed:` lists the folders it put ViceHook in. Then press any key to close it.
 7. Start the game like you always do. Once you can walk around, press **F4**.
@@ -84,7 +84,7 @@ You can paste a path like `%LOCALAPPDATA%\victory\mods` into the File Explorer a
 
 Since next, the installer also finds [more launchers](launchers.md#more-launchers-that-load-mods), and the ones AmericasLauncher and VILauncher put on your PC. If it finds one that loads no mods, it tells you what to do.
 
-If the installer says `No layer found` or `Skipped`, tell it the folder yourself:
+If the installer says `Nothing installed: the runners found load no mods, or need the step above first`, do what the lines above it say. If it says `No layer found` or `Skipped`, tell it the folder yourself:
 
 ```bat
 install.bat -ModsFolder "D:\Games\larp\mods"
@@ -111,7 +111,7 @@ ViceMenu can tell you when there's a new version. The first time you open it, it
 
 If the installer says `NOT copied (in use? close the game and run this again)`, the game is still running. Close it and run `install.bat` again. If only some files could be copied, the installer puts the old ones back. If it says `NOT put back`, run it again before you play.
 
-**The loader for game file mods.** Since next, the installer also replaces an older `vicerpf_mods.dll` of ours with the one in the zip. It copies the old one to `ViceHook-backup` first. It keeps a build it doesn't know and tells you, and it doesn't add the file to a folder that has none. `install.bat -Update` from 0.29.2 or older can't do this yet. For that one time, download the new zip and run its `install.bat`.
+**The loader for game file mods.** Since next, the installer also replaces an older `vicerpf_mods.dll` of ours with the one in the zip. It copies the old one to `ViceHook-backup` first. It keeps a build it doesn't know and tells you, and it doesn't add the file to a folder that has none. `install.bat -Update` from 0.30.0 or older can't do this yet. For that one time, download the new zip and run its `install.bat`.
 
 ## Uninstall
 

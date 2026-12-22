@@ -121,12 +121,12 @@ One mission runs at a time in a mod. The text is on the left of the screen, with
 | `m:fail(why)` | Ends it and calls `on_fail(why)`. False when it isn't running. |
 | `m:running()`, `mission.current()` | If it runs, and the mission that runs or nil. |
 
-`opts` can have these for every kind of step: `limit` in milliseconds of game time, `start()` and `stop()`.
+If something in `spec` isn't a step, `mission.start` gives an error with its number. `opts` can have these for every kind of step: `limit` in milliseconds of game time, `start()` and `stop()`.
 
 - A mission fails with `"out of time"` when a step takes longer than its limit, and with `"you died"` when the player dies.
 - **Put back what a step changed in its `stop()`.** It runs once when the step is done, fails or is stopped, and when the mod reloads or closes. It doesn't run when an error turns the mod off.
 - `done()` and `stop()` can stop the mission or start another one. If `mission.start` stops a mission and that step's `stop()` starts another, `mission.start` gives an error and the other one goes on.
-- Don't start a mission in your own `vh.on_unload`. The library mostly stops it again right after.
+- Don't start a mission in your own `vh.on_unload`. The library mostly stops it again right after. A mission that a step's `stop()` starts while the mod reloads waits for the next frame. It only runs if the new `main.lua` fails to load, because the old one then goes on.
 - A `mission.lua` of your own, in the mod's folder or in `scripts\lib`, is used instead of this one.
 
 The [delivery example](../../examples/delivery) does the same with a hotkey, and has a test you can run without the game.
