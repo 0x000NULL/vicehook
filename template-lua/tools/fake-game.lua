@@ -8,6 +8,7 @@
 --   fake.load("mod")                    run mod/main.lua (and mod/manifest.ini) like ViceHook does
 --   fake.select("My mod", "Say hello")  use a menu item (action, toggle, choice: next option, link: opens it)
 --   fake.press("F12")                    a hotkey;  fake.frame(n): n frames;  fake.answer("text"): reply to vh.ask_text
+--                                       (fake.answer() with no text: the player backs out)
 --   fake.notes, fake.logs, fake.calls   what the mod showed, logged, and which natives it called
 --   fake.files[name]                    the mod's files;  fake.restart(): a new game session, files kept;
 --                                       fake.reload(): "Reload Lua mods" (the mod starts again, the world stays)
@@ -219,6 +220,8 @@ local function api()
     if type(title) ~= "string" then fail("ask_text needs a title") end
     fake.asked = {title = title, start = start or "", fn = fn(f)}
   end
+  -- From the frame after the mod asks until the frame the name page closes in, that one too
+  function vh.asking() return fake.ask_open or fake.ask_was end
   function vh.hotkey(key, f)
     if not keyKnown(key) then fail('unknown key "' .. tostring(key) .. '" (names as in ViceMenu.ini: F7, NUMPAD5, K, ...)') end
     fake.keys[key:upper()] = fn(f, true)
@@ -2105,6 +2108,7 @@ function fake.restart(noLoad)
     places = {Main_Button_1 = {x = 100, y = 0, w = 40, h = 40, origin_x = 0, origin_y = 0, advance = 40}}}
   fake.flow_answer = function(line) return false, "flow: no story flow in the stand-in game (" .. line .. ")" end
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
+  fake.ask_open, fake.ask_was = false, false
   fake.player = entity({kind = "ped", model = 1})
   fake.player_vehicle, fake.own = nil, nil
   fake.session = fake.session + 1
@@ -2120,6 +2124,7 @@ function fake.reload()
   fake.map_swaps, fake.ui_swaps = {}, {}
   fake.unloadFns = {}
   fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}
+  fake.ask_open, fake.ask_was = false, false
   fake.timers, fake.waits, fake.eventSubs, fake.sounds = {}, {}, {}, {}
   fake.load(assert(fake.dir, "no mod loaded"))
 end
@@ -2195,6 +2200,7 @@ end
 function fake.event(name, json) fake.eventQueue[#fake.eventQueue + 1] = {name, json} end
 function fake.frame(n)
   for _ = 1, n or 1 do
+    fake.ask_was, fake.ask_open = fake.ask_open, fake.asked ~= nil
     local evs = fake.eventQueue
     fake.eventQueue = {}
     for _, e in ipairs(evs) do
@@ -2232,8 +2238,8 @@ function fake.frame(n)
 end
 function fake.answer(text)
   local a = assert(fake.asked, "the mod asked for no text")
-  fake.asked = nil
-  a.fn(text)
+  fake.asked, fake.ask_open = nil, true
+  if text ~= nil then a.fn(text) end
 end
 function fake.last_note() return fake.notes[#fake.notes] end
 function fake.noted(pattern)

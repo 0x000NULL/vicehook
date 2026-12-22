@@ -50,7 +50,7 @@ Without ViceMenu some things have nowhere to go:
 
 - Pages (`vh.page`, `vh.settings`) aren't shown. A settings page's values stay at what was saved last, or the
   defaults.
-- `vh.ask_text` never calls back.
+- `vh.ask_text` never calls back, and `vh.asking` is always false.
 - `vh.change_model` and `vh.back_to_own` return false. That's ViceMenu's Change model.
 - There's no Reload Lua mods item. A mod still reloads by itself when you save one of its `.lua` files.
 
@@ -214,6 +214,12 @@ what they typed.
 - The name page takes letters, digits, space, `-` and `_` (Shift gives capitals), up to 40 characters.
 - Backing out calls nothing.
 
+### `vh.asking() -> true/false`
+
+Since next. True while the name page a mod asked for is open, and in the frame it closes. It is the same for every
+mod. The keys and the pad are for that page then, so a mod that reads them itself skips the frame:
+`if vh.asking() then return end`. Always false where nothing shows the page (ViceLua without ViceMenu).
+
 ## Hotkeys and frames
 
 ### `vh.hotkey(key, fn)`
@@ -368,7 +374,7 @@ end)
 | `vh.ui.button(text) -> used` | True in the frame it is used. |
 | `vh.ui.checkbox(text, on) -> on` | On and off. |
 | `vh.ui.slider(text, value, min, max, step) -> value` | A number from `min` to `max` in steps of `step` (a twentieth of the range when left out). Left and right move it a step; the mouse drags its bar. |
-| `vh.ui.text_input(text, value) -> value` | Opens ViceMenu's name page (`vh.ask_text`) to type a new value. The new value comes back a frame after the player saves it. |
+| `vh.ui.text_input(text, value) -> value` | Opens ViceMenu's name page (`vh.ask_text`) to type a new value. The new value comes back a frame after the player saves it. Since next, no mod's window reads the keys, the pad or the mouse while the page is open. |
 | `vh.ui.list(text, options, index) -> index` | `options` as rows under `text`; returns the index of the one picked. |
 | `vh.ui.separator()` | Since 0.16.0. A line across the window, in a row of its own. |
 | `vh.ui.same_line()` | Since 0.16.0. The next widget goes in the right half of the row before it, and the one before keeps the left half. A row holds two widgets, so a third one starts a new row. Best after a short label or a button. |

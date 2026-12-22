@@ -59,11 +59,15 @@ return function(vh)
       windows[title] = s
     end
     focus = focus or title
+    -- While the name page of vh.ask_text is open the mouse, the keys and the pad are its own. What is held is still
+    -- followed, so the press that closes the page is not read as a new one here.
+    local asking = vh.asking()
     local m, p = vh.mouse(), vh.pad() or {}
     local left = m and m.left or false
     local click = left and not s.left
     local moved = m and (m.x ~= s.mx or m.y ~= s.my) or false
     s.left, s.mx, s.my = left, m and m.x, m and m.y
+    if asking then m, left, click, moved = nil, false, false, false end
     local function padEdge(b) local e = p[b] and not s.pad[b] s.pad[b] = p[b] return e end
     local barH = ROW
     -- The title bar: a click takes the keys, a drag moves the window
@@ -74,7 +78,7 @@ return function(vh)
     local h = barH + (s.rows or s.n) * ROW + PAD
     if m and m.x >= s.x and m.x <= s.x + width and m.y >= s.y and m.y < s.y + h then vh.block_input("mouse") end
     if click and m.x >= s.x and m.x <= s.x + width and m.y >= s.y and m.y < s.y + h then focus = title end
-    local focused = focus == title
+    local focused = focus == title and not asking
     local up, down = padEdge("up"), padEdge("down")
     local lft, rgt, a, b = padEdge("left"), padEdge("right"), padEdge("a"), padEdge("b")
     local back = false
@@ -183,7 +187,8 @@ return function(vh)
     return value
   end
 
-  -- Text the player types on ViceMenu's name page (vh.ask_text), opened by Enter, A or a click.
+  -- Text the player types on ViceMenu's name page (vh.ask_text), opened by Enter, A or a click. The window reads no
+  -- keys, pad or mouse while the page is open.
   function ui.text_input(text, value)
     local i, y, _, used = row(true)
     local key = w.title .. "\0" .. i
