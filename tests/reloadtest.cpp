@@ -119,7 +119,22 @@ int wmain(int argc, wchar_t** argv) {
         WriteFile(bad, "not a dll", 9, &n0, nullptr);
         CloseHandle(bad);
     }
+    // The game's tick can run while the first load is still going: it leaves the plugin list alone until that is done.
+    Plugin early{};
+    early.module = reinterpret_cast<HMODULE>(static_cast<uintptr_t>(0x52000));
+    g_plugins.push_back(early);
+    pluginTime(early.module, 7), pluginFault(early.module, "a test"), pluginFaultsDrain();
+    expect(g_plugins[0].frameMs == 0 && g_plugins[0].faults == 0, "before the first load ended: no plugin time or fault is counted");
+    g_plugins.clear();
+    g_reload = true;
+    reloadAsked();
+    expect(g_reload && g_plugins.empty(), "before the first load ended: a reload asked for waits");
     expect(loadPlugins() == 1, "one plugin loaded");
+    expect(g_reload.exchange(false), "and is still asked for after it");
+    g_plugins.push_back(early);
+    pluginFaultsDrain();
+    expect(g_plugins.back().faults == 1, "a fault from before the first load ended is counted after it");
+    g_plugins.pop_back();
     {
         char name[64];
         uint32_t err = 0, err2 = 0;
@@ -613,6 +628,12 @@ int wmain(int argc, wchar_t** argv) {
         RemoveDirectoryW(mods.c_str());
         g_dir = mine, g_base = wasBase;
     }
+    CopyFileW(argv[1], (g_dir + L"\\asked.asi").c_str(), FALSE);
+    g_reload = true;
+    reloadAsked();
+    expect(!g_reload && g_plugins.size() == 1, "a reload asked for later is done by the next tick");
+    DeleteFileW((g_dir + L"\\asked.asi").c_str());
+    reloadPlugins();
     sweepShadows();
     RemoveDirectoryW(g_dir.c_str());
     RemoveDirectoryW(g_shadowRoot.c_str());
