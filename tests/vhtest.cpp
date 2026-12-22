@@ -4148,7 +4148,7 @@ Vehicle texswapCar() {
     WAIT(8000);
     const SpawnModel* car = findModel("banshee");
     Vehicle v{};
-    if (car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0)), 180.f, &v) && v.valid()) {
+    if (car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0)), 3.14159265f, &v) && v.valid()) {
         WAIT(3000);
     }
     return v;
@@ -4172,7 +4172,7 @@ void selftestTexSwap() {
     WAIT(8000);
     const SpawnModel* car = findModel("banshee");
     Vehicle v{};
-    const bool made = car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0)), 180.f, &v) && v.valid();
+    const bool made = car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0)), 3.14159265f, &v) && v.valid();
     waitUntil([&] { return textureSwapReads(id) > 0; }, 10000);
     snprintf(d, sizeof(d), "banshee made %d, the swap read %d times", made, textureSwapReads(id));
     check("W27: the game reads the swap when the banshee comes in", made && textureSwapReads(id) > 0, d);

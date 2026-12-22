@@ -4596,10 +4596,17 @@ void selftestCameraAngles() {
         else applyGunMode(2, car);
         std::string steps;
         Vector3 b = a;
+        float lx = 0, ly = 0, len = 0;  // the step before
         for (int i = 0; i < 4; i++) {
             WAIT(250);
+            const Vector3 was = b;
             b = ENTITY::GET_ENTITY_COORDS(car, FALSE);
             hit |= !touching && ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING(car);
+            // The game's flag says nothing when it was set before the push. A car that hits something turns or stops on
+            // its way, and one pushed the wrong way, or not at all, does neither: that one has to fail
+            const float sx = b.x - was.x, sy = b.y - was.y, step = std::sqrt(sx * sx + sy * sy);
+            hit |= len > 0.1f && (step < len / 3.f || degreesOff(lx, ly, sx, sy) > 30.f);
+            lx = sx, ly = sy, len = step;
             snprintf(d, sizeof(d), " %.2f %.2f %.2f,", b.x - a.x, b.y - a.y, b.z - a.z);
             steps += d;
         }
@@ -4607,7 +4614,7 @@ void selftestCameraAngles() {
         snprintf(d, sizeof(d), "looks along %.2f %.2f; moved each 250 ms%s %.0f degrees off, %.1f m up, touched before %d", w.x, w.y, steps.c_str(), off,
                  a.z - p.z, touching);
         const bool right = gone > 0.5f && (old ? off > 45.f : off < 30.f);
-        if (hit || (touching && !right) || a.z - p.z < 20.f) stInfo("camangles SETUP", (std::string(what) + ": it hit something or wasn't in the air: not tested. " + d).c_str());
+        if (hit || a.z - p.z < 20.f) stInfo("camangles SETUP", (std::string(what) + ": it hit something or wasn't in the air: not tested. " + d).c_str());
         else check(what, right, d);
         remove(car);
     }

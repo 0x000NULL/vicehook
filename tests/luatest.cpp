@@ -3729,6 +3729,119 @@ end)
         check("ui: the next Enter is one", hits() == 3, std::to_string(hits()));
     }
 
+    // ---- A press that moves the focus to another window is no press in that one: keys, pad, and a click with a key
+    CreateDirectoryW((g_root + L"\\uifocus").c_str(), nullptr);
+    put(L"uifocus\\win\\main.lua", R"(
+local one = true
+vh.on_frame(function()
+  if one then
+    one = vh.ui.window("One", 0, 0, 0.3, function()
+      if vh.ui.button("Go") then vh.notify("one") vh.ui.focus("Two") end
+    end)
+  end
+  if not vh.ui.window("Two", 0.5, 0, 0.3, function() if vh.ui.button("Act") then vh.notify("two") end end) then
+    vh.notify("two closed")
+  end
+end)
+)");
+    for (const char* by : {"Enter", "A"}) {
+        FakeGame sg;
+        sg.hasPad = true;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\uifocus");
+        auto frames = [&](int n) { for (int i = 0; i < n; i++) sg.now += 16, sh.frame(); };
+        auto hits = [&](const char* s) { return std::count(sg.notes.begin(), sg.notes.end(), std::string(s)); };
+        const bool pad = *by == 'A';
+        auto press = [&](int vk, int button) {
+            if (pad) sg.padState.buttons = button;
+            else sh.key(vk, true, false);
+            frames(1);
+            if (pad) sg.padState.buttons = 0;
+            else sh.key(vk, false, false);
+        };
+        auto said = [&] { return std::to_string(hits("one")) + " " + std::to_string(hits("two")) + " " + std::to_string(hits("two closed")); };
+        sg.mouseX = 0.9f, sg.mouseY = 0.9f, sg.mouseButtons = 0;
+        frames(3), press(VK_RETURN, 0x1000);
+        check((std::string("ui: the press that moves the focus is no press in the window that gets it, by ") + by).c_str(), hits("one") == 1 && hits("two") == 0, said());
+        frames(1), press(VK_RETURN, 0x1000);
+        check((std::string("ui: the next one is, by ") + by).c_str(), hits("one") == 1 && hits("two") == 1, said());
+        // A click on One's title takes the keys back. The same press then closes One, and only One
+        sg.mouseX = 0.1f, sg.mouseY = 0.01f, sg.mouseButtons = 1;
+        press(VK_RETURN, 0x1000);
+        check((std::string("ui: a click that takes the focus doesn't bring the key of that frame along, by ") + by).c_str(), hits("one") == 1 && hits("two") == 1, said());
+        sg.mouseButtons = 0, frames(2), press(VK_ESCAPE, 0x2000);
+        check((std::string("ui: closing a window doesn't close the one that gets the focus, by ") + by).c_str(), hits("two closed") == 0, said());
+        frames(2), press(VK_ESCAPE, 0x2000);
+        check((std::string("ui: the next one closes it, by ") + by).c_str(), hits("two closed") == 1, said());
+    }
+
+    // ---- A slider held when its window went away doesn't follow the mouse when a click opens the window again
+    CreateDirectoryW((g_root + L"\\uislide").c_str(), nullptr);
+    put(L"uislide\\win\\main.lua", R"(
+local n, v = 0, 0
+vh.on_frame(function()
+  n = n + 1
+  if n >= 6 and n <= 9 then return end
+  vh.ui.window("T", 0, 0, 0.4, function() v = vh.ui.slider("S", v, 0, 100, 1) end)
+  vh.notify("v" .. math.floor(v))
+end)
+)");
+    {
+        FakeGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\uislide");
+        auto frames = [&](int n) { for (int i = 0; i < n; i++) sg.now += 16, sh.frame(); };
+        auto last = [&] { return sg.notes.empty() ? std::string() : sg.notes.back(); };
+        sg.mouseX = 0.2f, sg.mouseY = 0.048f, sg.mouseButtons = 0;
+        frames(3), sg.mouseButtons = 1, frames(2);  // frames 4 and 5: held on the slider
+        const std::string held = last();
+        check("ui: a press on a slider moves it", !held.empty() && held != "v0", held);
+        frames(1), sg.mouseButtons = 0, frames(2), sg.mouseX = 0.35f, sg.mouseButtons = 1, frames(4);  // 10: open again
+        check("ui: a slider doesn't jump to the mouse when a click opens its window", last() == held, held + " then " + last());
+        sg.mouseButtons = 0, frames(1), sg.mouseButtons = 1, frames(1);
+        check("ui: the next press moves it", last() != held, last());
+    }
+
+    // ---- Two windows over each other: the mouse is only for the one drawn last there
+    CreateDirectoryW((g_root + L"\\uiover").c_str(), nullptr);
+    put(L"uiover\\win\\main.lua", R"(
+local n = 0
+vh.on_frame(function()
+  n = n + 1
+  vh.ui.window("Under", 0, 0, 0.4, function() if vh.ui.button("U") then vh.notify("under") end end)
+  if vh.key_down("F5") then return end
+  vh.ui.window("Over", 0.2, 0, 0.4, function() if vh.ui.button("O") then vh.notify("over") end end)
+end)
+)");
+    {
+        FakeGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\uiover");
+        auto frames = [&](int n) { for (int i = 0; i < n; i++) sg.now += 16, sh.frame(); };
+        std::string got;
+        auto click = [&](float x) {
+            sg.notes.clear();
+            sg.mouseX = x, sg.mouseY = 0.048f;
+            for (int b : {0, 1, 0}) sg.mouseButtons = b, frames(1);
+            got = std::string(sg.noted("under") ? "under " : "") + (sg.noted("over") ? "over" : "");
+            return got;
+        };
+        sg.mouseX = 0.9f, sg.mouseY = 0.9f, sg.mouseButtons = 0;
+        frames(3);
+        check("ui: a click where two windows overlap is the top one's alone", click(0.3f) == "over", got);
+        sg.notes.clear(), sh.key(VK_RETURN, true, false), frames(1), sh.key(VK_RETURN, false, false);
+        check("ui: and it gets the keys", sg.noted("over") && !sg.noted("under"));
+        check("ui: beside it the window under it takes the click", click(0.1f) == "under ", got);
+        sh.key(VK_F5, true, false), frames(1);  // Over is gone
+        check("ui: a closed window leaves no dead spot", click(0.3f) == "under ", got);
+        sh.key(VK_F5, false, false), frames(2);
+        // Both title bars are under the mouse: the drag takes the top one along and leaves the other
+        sg.mouseX = 0.3f, sg.mouseY = 0.01f, sg.mouseButtons = 1, frames(1);
+        sg.mouseX = 0.7f, frames(1), sg.mouseButtons = 0, frames(1);
+        check("ui: a drag on two title bars moves the top window alone", click(0.3f) == "under ", got);
+        check("ui: and it takes clicks where it is now", click(0.7f) == "over", got);
+    }
+
     // ---- vh.settings and vh.ui come from menu/vh.lua, built into the host
     std::wstring setDir = g_root + L"\\settings";
     CreateDirectoryW(setDir.c_str(), nullptr);

@@ -386,6 +386,8 @@ end)
 
 - Keys: Up and Down move the highlight, Enter uses it, Left and Right move a slider, Escape or Backspace backs out.
   The pad: the d-pad, A and B. The mouse: a widget under it is highlighted and a click uses it.
+- Since next, the press that gives a window the keys (`vh.ui.focus` from a button, a click, another window closing) isn't
+  a press in that window. Where two windows of a mod overlap, only the one drawn last takes the mouse.
 - While a window has the keys, the arrow keys, Enter, Escape, Backspace and the pad's d-pad, A and B don't reach the
   game. Call `vh.ui.focus(nil)` when you hide it, so they do again.
 - [examples/settings-window](../examples/settings-window) is a whole settings window, with offline tests for all three
