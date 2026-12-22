@@ -69,11 +69,27 @@ table unless that variable is set.
 
 ## 5. The known-builds table
 
-Add a row to `kBuilds` (src/core.cpp): `{timestamp, "<platform> <version>", story}`. `story` stays `false` until
-the script programs' layout has been checked against the new build. That's the layout flow, cash and tasktypes read:
-the type indexes and offsets in src/flow.cpp and src/console.cpp. Until then those features say they don't know the
-build instead of reading the wrong memory. Spawning, giving a weapon and phone tiles also stay off on a build with no
-row: their task and list layouts were read from 1.0.2.1. About shows the row's name.
+Add a row to `kBuilds` (src/core.cpp): `{timestamp, "<platform> <version>", story, layouts}`. Both flags
+are `false` at first. About shows the row's name. A build with no row is treated as if both were `false`.
+
+`story` is the script programs' layout: the type indexes and offsets in src/flow.cpp and src/console.cpp that flow,
+cash and tasktypes read. Set it to `true` when those have been checked against the new build.
+
+`layouts` is the offsets ViceHook has as plain numbers into the game's own structures. A byte pattern can still match when
+those have moved. While the flag is `false` these are off, `getHookFeature` says 0 for them, and ViceHook.log says so:
+
+- spawning, giving a weapon, money, the wardrobe and phone tiles
+- anim scenes and time cycle changes
+- vehicle handling, plates and radio stations
+- writes to the `vehicle.engine.` and `vehicle.gearbox.` fields (reads still work)
+
+The self-test can't check these in game while the flag is `false`. To check them:
+
+1. Make a private test build with `layouts` set to `true` in the new row. Don't give it to anyone.
+2. Load a copy of a save, never the real one.
+3. Run the self-test parts for everything in the list above. A layout that moved can crash the game, so run one part at a
+   time.
+4. If they all pass, commit the row with `layouts` `true`. If one fails, fix its offsets first, or leave the flag `false`.
 
 ## 6. The TLS slot
 
@@ -85,7 +101,14 @@ is N"). Spawning, pin and the flow commands depend on it. Check that line first 
 
 `newbuild.ps1 -Regenerate -VehParts <vehparts.json>` also runs vicerpf's `names build` and `index`, then
 `tools/spawnlist.py` and `tools/perflist.py`. The others are by hand. Each script says where its inputs come from:
-`tools/storylist.py` (the save editor's `storyflow.json`), `tools/landmarks.py` and `tools/weaponlist.py`.
+
+- `tools/storylist.py` (the save editor's `storyflow.json`), `tools/landmarks.py` and `tools/weaponlist.py`
+- `tools/cliplist.py`, `tools/placelist.py`, `tools/scenariolist.py` and `tools/weatherlist.py`
+- `tools/interiornames.py` and `tools/interiorlabels.py`
+- `tools/nativepictures.py`
+- `tools/gen_paintcolours.py`
+
+The button icons and fonts of `gameatlas` are read from the game's files when it runs. They only need a look in game.
 
 ## 8. Loading it
 
@@ -109,8 +132,11 @@ To see what a build ViceHook doesn't know looks like before one exists, put this
     pretend_build = 1
 
 ViceHook then takes the game for build 1. Run ViceHook's self-test with `drill` in `ViceHookTest.selftest`
-([BUILDING.md](BUILDING.md#vicehooks-self-test)). It checks that spawning, giving a weapon, phone tiles and the story
-tools are off, that ViceHook.log says why, and that natives still work. Take the line out afterwards.
+([BUILDING.md](BUILDING.md#vicehooks-self-test)). It checks that the story tools and a call of
+most kinds `layouts` covers (section 5) are off, that ViceHook.log says why, and that natives still work. Take the line out afterwards.
+
+The drill only changes the build number. The game's real layout is still the one ViceHook knows, so it shows that the
+features turn themselves off, not that a pattern would miss on a changed build.
 
 ## 9. In game
 
@@ -123,7 +149,8 @@ The order, with the hours it usually takes:
 
 1. Hour 0: copy the new build's files. Run `tools/newbuild.ps1 <folder>` and read the report.
 2. Hour 1: fix what the report says is off: the native scan, then the patterns.
-3. Hour 2: `-Regenerate`, then build and run the offline tests. Add the `kBuilds` row with `story` false.
+3. Hour 2: `-Regenerate`, then build and run the offline tests. Add the `kBuilds` row with `story` and `layouts` false.
 4. Hours 3 to 6: run the self-test in game under each layer that runs the build. Add the rows to COMPAT.md.
+   Then make the private `layouts` build and run its parts on a save copy (section 5).
 5. Then a release with the core working (mod loading, natives, the menu), and its status in COMPAT.md.
    The story tools follow once their layout is checked.
