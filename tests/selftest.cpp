@@ -1284,6 +1284,31 @@ void memoryPageTests() {
         snprintf(what, sizeof(what), "memory: a page with protection 0x%lX is read, and never written", p);
         expect(read && refused(false, true), what);
     }
+    // 16 and 17 pages are the two sides of the quick look's limit: BAD (read-only) is the last page, then just past it.
+    // The read touches all of them first. A refused write leaves every good page before BAD as it was.
+    VirtualProtect(bad, kPage, PAGE_READONLY, &old);
+    std::vector<uint8_t> other(17 * kPage, 0xA5);
+    for (size_t n : {size_t{16}, size_t{17}}) {
+        uint8_t* const from = bad - (n - 1) * kPage;
+        char what[120];
+        snprintf(what, sizeof(what), "memory: %zu pages that end on a read-only one are read, and none of them written", n);
+        bool ok = memRead(from, big.data(), n * kPage) && !memWrite(from, other.data(), n * kPage);
+        for (size_t i = 0; i < n * kPage; ++i) ok = ok && from[i] == 0x5A;
+        expect(ok, what);
+        snprintf(what, sizeof(what), "memory: %zu good pages are written and read back", n);
+        ok = memWrite(from - kPage, other.data(), n * kPage) && memRead(from - kPage, big.data(), n * kPage) &&
+             !memcmp(big.data(), other.data(), n * kPage);
+        expect(ok && bad[0] == 0x5A, what);
+        memset(from - kPage, 0x5A, n * kPage);
+    }
+    // Addresses no program can have: in the kernel, not canonical, and a range that wraps past the last address.
+    bool none = true;
+    for (uintptr_t a : {uintptr_t{0xFFFFF80000000000}, uintptr_t{0xFFFF800000001000}, uintptr_t{0x0000800000000000},
+                        uintptr_t{0x8000000000000000}, uintptr_t{0x1234567800001000}, UINTPTR_MAX - 3, UINTPTR_MAX - 7}) {
+        got = 7;
+        none = none && !memRead(reinterpret_cast<void*>(a), &got, 8) && got == 7 && !memWrite(reinterpret_cast<void*>(a), &value, 8);
+    }
+    expect(none, "memory: kernel, non-canonical and wrapping addresses are refused");
     VirtualProtect(bad, kPage, PAGE_READWRITE, &old);
     expect(memWrite(bad - 4, &value, 8) && memRead(bad - 4, &got, 8) && got == value, "memory: a write over two good pages arrives");
     expect(memRead(m, big.data(), big.size()) && !memcmp(big.data(), m, big.size()), "memory: 40 pages in one read");
@@ -1297,12 +1322,19 @@ void memoryPageTests() {
     expect(view && copy && memRead(copy, &got, 8) && got == 0 && memWrite(copy, &value, 8) && memRead(copy, &got, 8) && got == value &&
                memRead(view, &got, 8) && got == 0,
            "memory: a copy-on-write page is written, and only in its own view");
+    // The section is writable, this view of it isn't.
+    auto* look = h ? static_cast<uint8_t*>(MapViewOfFile(h, FILE_MAP_READ, 0, 0, 0)) : nullptr;
+    expect(look && view && memWrite(view, &value, 8) && *reinterpret_cast<volatile uint64_t*>(look) == value && memRead(look, &got, 8) &&
+               got == value && !memWrite(look, big.data(), 8) && memRead(view, &got, 8) && got == value,
+           "memory: a read-only view of a writable section is read, and never written");
+    if (look) UnmapViewOfFile(look);
     if (view) UnmapViewOfFile(view);
     if (copy) UnmapViewOfFile(copy);
     if (h) CloseHandle(h);
 }
 
-// A small read or write in a 64 MB region takes under 1 us. The best of many short batches, so a busy PC passes.
+// A small read or write in a 64 MB region is at least 10 times faster than VirtualQuery, which was asked every time
+// before. The times are printed, not checked: a slow PC isn't a bug. The best of many short batches, so a busy PC passes.
 void memorySpeedTest() {
     constexpr size_t kSize = 64u << 20;
     constexpr int kReads = 500;
@@ -1332,8 +1364,8 @@ void memorySpeedTest() {
     }
     VirtualFree(m, 0, MEM_RELEASE);
     char what[200];
-    snprintf(what, sizeof(what), "memory: under 1 us in a 64 MB region (read %.3f us, write %.3f us, VirtualQuery alone %.1f us)", best[0], best[1], best[2]);
-    expect(ok && best[0] < 1 && best[1] < 1, what);
+    snprintf(what, sizeof(what), "memory: a small copy in a 64 MB region is 10 times faster than VirtualQuery (read %.3f us, write %.3f us, VirtualQuery alone %.1f us)", best[0], best[1], best[2]);
+    expect(ok && best[0] * 10 < best[2] && best[1] * 10 < best[2], what);
 }
 
 void memoryTests() {
