@@ -1331,6 +1331,7 @@ void selftestPaintNearest();
 void selftestPhoneScreen();
 void selftestTexSwap();
 void selftestTexSwapBack();
+void selftestTexSwapRemove();
 void selftestPhoneRead();
 void selftestPhoneTexts();
 void selftestPhoneReload();
@@ -2157,7 +2158,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -4324,6 +4325,7 @@ bool writePngSolid(const std::wstring& path, int w, int h, uint8_t r, uint8_t g,
     fclose(f);
     return ok;
 }
+// (Part "texswapremove" takes a swap away with textureSwapRemove instead of a reload: pictures texswap-remove-on, texswap-removed.)
 // 60 s far away (the banshee's textures leave memory), then back at the road with a banshee in front, the player in it
 Vehicle texswapCar() {
     TASK::TASK_LEAVE_ANY_VEHICLE(me(), 0, 16);
@@ -4339,7 +4341,7 @@ Vehicle texswapCar() {
     }
     return v;
 }
-void selftestTexSwap() {
+int texswapOn(const char* picture, Vehicle* carOut) {  // the swap's id, 0 when there is none; the banshee in *carOut
     char d[300];
     check("W27: textureReplace and textureSwapReads are known", getHookFeature("textureReplace") != 0 && getHookFeature("textureSwapReads") != 0, "");
     const std::wstring png = besideMe(L"texswap-magenta.png");
@@ -4352,8 +4354,7 @@ void selftestTexSwap() {
     const int id = textureReplace("data/ttdb/vehicles/ttdb_vehicles.ttpf", kTailLights, narrow(png).c_str());
     snprintf(d, sizeof(d), "id %d, %llu ms (vicerpf texture encode)", id, GetTickCount64() - t0);
     check("W27: textureReplace swaps the banshee's tail-light texture", id > 0 && textureSwapReads(id) == 0, d);
-    if (id <= 0) return;
-    if (FILE* f = _wfopen(besideMe(L"texswap.id").c_str(), L"wb")) fprintf(f, "%d", id), fclose(f);
+    if (id <= 0) return 0;
     ENTITY::SET_ENTITY_COORDS(me(), kRoad, FALSE, FALSE, FALSE, FALSE, 0.f);
     WAIT(8000);
     const SpawnModel* car = findModel("banshee");
@@ -4363,7 +4364,36 @@ void selftestTexSwap() {
     snprintf(d, sizeof(d), "banshee made %d, the swap read %d times", made, textureSwapReads(id));
     check("W27: the game reads the swap when the banshee comes in", made && textureSwapReads(id) > 0, d);
     if (made) PED::SET_PED_INTO_VEHICLE(me(), v, -1), WAIT(3000);  // the camera behind the car: its tail lights
-    shot("texswap-on");
+    shot(picture);
+    if (made) *carOut = v;
+    return id;
+}
+void selftestTexSwap() {
+    Vehicle v{};
+    const int id = texswapOn("texswap-on", &v);
+    if (id <= 0) return;
+    if (FILE* f = _wfopen(besideMe(L"texswap.id").c_str(), L"wb")) fprintf(f, "%d", id), fclose(f);
+}
+void selftestTexSwapRemove() {
+    char d[200];
+    Vehicle v{};
+    const int id = texswapOn("texswap-remove-on", &v);
+    if (id <= 0) return;
+    const int before = textureSwapReads(id);
+    const BOOL first = textureSwapRemove(id);
+    const int after = textureSwapReads(id);
+    const BOOL second = textureSwapRemove(id);
+    snprintf(d, sizeof(d), "id %d: read %d times, remove %d, reads after it %d, a second remove %d", id, before, first, after, second);
+    check("W27: textureSwapRemove takes the swap away, once", first && after == -1 && !second, d);
+    if (v.valid()) {  // a banshee left here could keep the magenta texture in memory
+        TASK::TASK_LEAVE_ANY_VEHICLE(me(), 0, 16);
+        WAIT(1500);
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+    }
+    const Vehicle own = texswapCar();
+    check("W27: a banshee after the remove and 60 s away", own.valid(), "");
+    if (own.valid()) PED::SET_PED_INTO_VEHICLE(me(), own, -1), WAIT(3000);
+    shot("texswap-removed");
 }
 void selftestTexSwapBack() {
     char d[200];
