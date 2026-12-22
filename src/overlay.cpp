@@ -3332,8 +3332,15 @@ VH_API int createTexture(const char* utf8Path) {
 // Pixels from memory (premultiplied BGRA, 0xAARRGGBB as a uint32, row after row): a picture a plugin made or read
 // itself, with no file written. Copied; the same rules as createTexture after that.
 namespace {
+// The module CODE is in, as moduleOf gives it, or null. This asks for the memory at that address and not the loader,
+// so a plugin that makes a texture every frame never waits for the loader's lock.
+HMODULE codeModule(const void* code) {
+    MEMORY_BASIC_INFORMATION mi{};
+    if (!VirtualQuery(code, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || mi.Type != MEM_IMAGE) return nullptr;
+    return static_cast<HMODULE>(mi.AllocationBase);
+}
 HMODULE ownModule() {  // ViceHook's own pictures (thumbnails, the game's atlas, styled text) have limits of their own
-    static const HMODULE self = moduleOf(reinterpret_cast<const void*>(&freePixels));
+    static const HMODULE self = codeModule(reinterpret_cast<const void*>(&freePixels));
     return self;
 }
 size_t texCharge(int w, int h) { return std::max(static_cast<size_t>(w) * h * 4, kTexMinCharge); }
@@ -3358,7 +3365,6 @@ void sayTexLimit(HMODULE owner) {
 int addPixels(HMODULE owner, const uint32_t* bgra, int width, int height) {
     if (!bgra || width <= 0 || height <= 0 || width > 8192 || height > 8192) return -1;
     const size_t charge = texCharge(width, height);
-    ownModule();  // looked up once, before the lock: it takes the loader's
     bool say = false, room;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
@@ -3386,13 +3392,6 @@ int addPixels(HMODULE owner, const uint32_t* bgra, int width, int height) {
     }
     if (say) sayTexLimit(owner);
     return -1;
-}
-// The module CODE is in, as moduleOf gives it, or null. This asks for the memory at that address and not the loader,
-// so a plugin that makes a texture every frame never waits for the loader's lock.
-HMODULE codeModule(const void* code) {
-    MEMORY_BASIC_INFORMATION mi{};
-    if (!VirtualQuery(code, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || mi.Type != MEM_IMAGE) return nullptr;
-    return static_cast<HMODULE>(mi.AllocationBase);
 }
 }  // namespace
 
