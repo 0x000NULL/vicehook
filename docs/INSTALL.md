@@ -250,7 +250,7 @@ found. [COMPAT.md](COMPAT.md) has what was run under each layer, and when.
 | larp (LarpCity) | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods` |
 | GIMZZY's larp build | `<larp folder>\mods` or `<larp.exe folder>\mods`, with the ViceHook loader beside `larp.exe`: this build has no mods loader of its own |
 | Nerr (a build of larp) | the same as larp, but only while Nerr's **Load local DLL and ASI mods** is on (`LARP_LOAD_MODS=1`, off by default; its Mods page turns it on while an ASI or DLL mod is ticked) |
-| [VODKA](https://github.com/skuza-oss/vodka) (a fork of larp) | `<vodka.exe folder>\mods`, or the folder in `LARP_MODS_DIR` |
+| VODKA (a fork of larp) | `<vodka.exe folder>\mods`, or the folder in `LARP_MODS_DIR` |
 | VODKA built by AmericasLauncher | `%LOCALAPPDATA%\AmericasLauncher\sources\vodka\target\release\mods` |
 | larp-more-better | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods`. AmericasLauncher installs it in `%LOCALAPPDATA%\larp-more-better` |
 | larp (LarpCity) from AmericasLauncher | `%LOCALAPPDATA%\CNF-Larp-Community\mods` |
@@ -436,7 +436,7 @@ reload, so after `labels=0` and back to `1` it has no text until the game restar
 runner's data folder, for a runner ViceHook doesn't know. See [Copies of your saves](#copies-of-your-saves). (Since 0.31.0.)
 
 `[input] pad_holds=0` gives the game your whole pad, whatever plugins ask. Since 0.31.0, a plugin can keep some buttons or
-sticks from the game while it uses them itself (`blockGamePad`). `ViceHook.log` says which plugin keeps what, and so
+sticks from the game while it uses them itself (`holdGamePad`). `ViceHook.log` says which plugin keeps what, and so
 does `pad HOLDS` in the console. START always reaches the game.
 
 ViceHook reads the file at startup. A plugin can move a key while the game is running with `setHookKey`. The new key

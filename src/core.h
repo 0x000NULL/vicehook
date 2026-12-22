@@ -222,7 +222,7 @@ bool keyDownRaw(int vk);   // never blocked
 WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every pad (XInput and the layer's SDL 3), never blocked
 uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
-// blockGamePad's holds (B77): who keeps what in one line, every hold ignored or not (pad FREE, pad KEEP, [input] pad_holds=0),
+// holdGamePad's holds (B77): who keeps what in one line, every hold ignored or not (pad FREE, pad KEEP, [input] pad_holds=0),
 // and the mask the hooks take out now
 std::string padHoldsText();
 void padHoldsFree(bool on);

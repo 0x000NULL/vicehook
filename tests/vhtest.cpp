@@ -15163,7 +15163,7 @@ void selftestLuaRadio() {
     clean();
 }
 
-// ---- part "padhold": B77, blockGamePad: the right stick, LB, RS, LB with RS, and the right trigger, each pushed through
+// ---- part "padhold": B77, holdGamePad: the right stick, LB, RS, LB with RS, and the right trigger, each pushed through
 // the control pipe three times: A with nothing held, B while this plugin holds it from the game every frame, C with
 // nothing held again. A and C have to move the game and B must not, while getPadState shows the press in B. A press that
 // could not test it says SETUP and not FAIL: no answer on the pipe within a second, the layer never read it, the pad was in
@@ -15193,7 +15193,7 @@ struct Press {
     std::function<std::string(const std::string&)> prove;
 };
 void tick() {
-    if (g_hold) blockGamePad(g_module, "vhtest", g_hold);
+    if (g_hold) holdGamePad(g_module, "vhtest", g_hold);
     WAIT(0);
 }
 void idle(int ms) {
@@ -15331,7 +15331,7 @@ bool triple(const char* what, const Press& p) {
 void selftestPadHold() {
     using namespace drive;
     namespace ph = padhold;
-    if (lacks("blockGamePad")) return check("B77: blockGamePad", false, "this ViceHook.dll has no blockGamePad");
+    if (lacks("holdGamePad")) return check("B77: holdGamePad", false, "this ViceHook.dll has no holdGamePad");
     char d[600], owner[64] = "";
     ph::g_hold = 0;
     pump(5000);

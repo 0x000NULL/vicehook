@@ -1,4 +1,4 @@
-larp (LarpCity) 3384f9f (github.com/larpcity/larp, built from source), 2026-12-13; ViceHook 0.9.1 release build a9b78a4; vicerpf 0.3.3 main build; NVIDIA GPU, Windows 11; LARP_SAFE_MODE=0 (an earlier run was force-closed, and larp then starts without mods)
+larp (LarpCity) 3384f9f (built from source), 2026-12-13; ViceHook 0.9.1 release build a9b78a4; vicerpf 0.3.3 main build; NVIDIA GPU, Windows 11; LARP_SAFE_MODE=0 (an earlier run was force-closed, and larp then starts without mods)
 
 == ViceHook.log (game, natives, patterns, plugins, every self-test line)
 [19:27:12.450] ViceHook 0.9.1 (release a9b78a4) in <mods>

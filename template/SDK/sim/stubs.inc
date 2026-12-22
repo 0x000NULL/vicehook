@@ -4,7 +4,7 @@
 VH_API BOOL nativeExists(uint64_t id) { simCalled("nativeExists"); return {}; }
 VH_API void blockGameInput(uint32_t what) { simCalled("blockGameInput"); }
 VH_API void blockGameKey(int vk) { simCalled("blockGameKey"); }
-VH_API BOOL blockGamePad(HMODULE module, const char* owner, uint32_t mask) { simCalled("blockGamePad"); return {}; }
+VH_API BOOL holdGamePad(HMODULE module, const char* owner, uint32_t mask) { simCalled("holdGamePad"); return {}; }
 VH_API int keyToText(DWORD vk, char* out, int cap) { simCalled("keyToText"); return {}; }
 VH_API BOOL getPadState(VhPad* out) { simCalled("getPadState"); return {}; }
 VH_API int getPadKind() { simCalled("getPadKind"); return {}; }

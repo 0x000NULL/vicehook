@@ -3360,7 +3360,7 @@ void promptTests() {
            "hudPromptFor: no button, or no text, is refused");
 }
 
-// B77: blockGamePad. Chosen pad buttons, triggers and sticks kept from the game, in XInput and in SDL's reads, for as
+// B77: holdGamePad. Chosen pad buttons, triggers and sticks kept from the game, in XInput and in SDL's reads, for as
 // long as their owner asks every frame; getPadState still sees them.
 namespace padhold {
 XINPUT_GAMEPAD pad;  // what the stand-in pad has down
@@ -3393,8 +3393,8 @@ void padHoldTests() {
     HMODULE a = GetModuleHandleW(L"kernel32.dll"), b = GetModuleHandleW(L"user32.dll");
     const XINPUT_GAMEPAD all{0xF3FF, 200, 201, 1000, -2000, 3000, -4000};
     const auto frame = [&](uint32_t maskA, uint32_t maskB = 0) {
-        if (maskA) blockGamePad(a, nullptr, maskA);
-        if (maskB) blockGamePad(b, "other mod", maskB);
+        if (maskA) holdGamePad(a, nullptr, maskA);
+        if (maskB) holdGamePad(b, "other mod", maskB);
         inputEndFrame();
     };
     const auto letGo = [&] {  // no hold, and nothing down on either pad: nothing is kept back
@@ -3508,10 +3508,10 @@ void padHoldTests() {
            "pad hold: the packet number changes with the hold and stays while the hold stays, then is the pad's own again");
 
     letGo();
-    const BOOL start = blockGamePad(a, nullptr, XINPUT_GAMEPAD_START), mixed = blockGamePad(a, nullptr, XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_Y),
-               again = blockGamePad(a, nullptr, XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_Y), zero = blockGamePad(a, nullptr, 0),
-               bad1 = blockGamePad(a, nullptr, 0x0400 | XINPUT_GAMEPAD_A), bad2 = blockGamePad(a, nullptr, 0x0800),
-               bad3 = blockGamePad(a, nullptr, 1 << 20);
+    const BOOL start = holdGamePad(a, nullptr, XINPUT_GAMEPAD_START), mixed = holdGamePad(a, nullptr, XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_Y),
+               again = holdGamePad(a, nullptr, XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_Y), zero = holdGamePad(a, nullptr, 0),
+               bad1 = holdGamePad(a, nullptr, 0x0400 | XINPUT_GAMEPAD_A), bad2 = holdGamePad(a, nullptr, 0x0800),
+               bad3 = holdGamePad(a, nullptr, 1 << 20);
     inputEndFrame();
     pad = all;
     std::vector<std::pair<uint64_t, std::string>> said;
@@ -3566,7 +3566,7 @@ void padHoldTests() {
     XINPUT_STATE before{}, game{};
     inputPadHookForTest(0, &before, noPad);
     expect(ok && before.Gamepad.wButtons & XINPUT_GAMEPAD_RIGHT_THUMB && before.Gamepad.sThumbRX > 30000, "pad hold: with nothing held the game reads pad RX=1 RS");
-    blockGamePad(a, nullptr, VH_PADMASK_RIGHT_STICK | XINPUT_GAMEPAD_RIGHT_THUMB);
+    holdGamePad(a, nullptr, VH_PADMASK_RIGHT_STICK | XINPUT_GAMEPAD_RIGHT_THUMB);
     inputEndFrame();
     inputPadPollForTest(GetTickCount64());
     VhPad mine{};

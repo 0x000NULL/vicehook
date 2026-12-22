@@ -63,7 +63,7 @@ VH_API void keyboardHandlerRegister(KeyboardHandler handler);
 VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
 // TRUE while key VK (a virtual-key code, 1 to 254) is held now. Mouse buttons (VK_LBUTTON) and pad buttons
 // (VK_GAMEPAD_A ...) work too. A plugin that only asks "is W held" needs no KeyboardHandler with it. A key kept from
-// the game (blockGameKey, blockGameInput, blockGamePad) still reads as held, where GetAsyncKeyState says it is up. FALSE while
+// the game (blockGameKey, blockGameInput, holdGamePad) still reads as held, where GetAsyncKeyState says it is up. FALSE while
 // another program is in front, while ViceHook's console is open, for a plugin whose input owner is under another one
 // (inputOwnerPush), and for any other code. A pad button also counts while the game is in plain view behind another
 // program (gameInView). It is as the last frame read it, and FALSE once no frame has run for half a second (the pause
@@ -106,7 +106,7 @@ VH_API void blockGameKey(int vk);
 #define VH_PADMASK_RT 0x20000
 #define VH_PADMASK_LEFT_STICK 0x40000
 #define VH_PADMASK_RIGHT_STICK 0x80000
-VH_API BOOL blockGamePad(HMODULE module, const char* owner, uint32_t mask);
+VH_API BOOL holdGamePad(HMODULE module, const char* owner, uint32_t mask);
 // The text a press of key VK (a virtual-key code, as a KeyboardHandler gets it) types with the Shift, Ctrl and Alt keys
 // held now, AltGr included: what ViceHook's console inserts. Since 0.31.0 it uses the keyboard layout of the game's
 // window, before that the calling thread's. UTF-8 into OUT, cut to CAP bytes at a whole character; returns the whole
