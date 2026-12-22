@@ -622,6 +622,7 @@ struct Restore : Pc {  // one copy with the first saves in it, and newer saves i
             fs::remove_all(base);
             fs::copy(g_root / L"ready", base, fs::copy_options::recursive);
             mods = ready->mods, folder = ready->folder, first = ready->first;
+            opt.mods = m();
             older = ready->older, newer = ready->newer, second = ready->second;
             return;
         }
@@ -633,6 +634,7 @@ struct Restore : Pc {  // one copy with the first saves in it, and newer saves i
         }
         folder = saves.parent_path().parent_path().wstring().substr(4);
         mods = base / L"mods";
+        opt.mods = m();
         fs::create_directories(mods);
         older = contents(saves);
         check(run() == Result::Made, "the first copy failed");
@@ -968,6 +970,20 @@ static HANDLE holdFile(const fs::path& p) {
 // Starts that have to wait, folders in use, and what a stop leaves
 static void waiting() {
     {
+        Restore r("the queued copy is the oldest of 10");
+        check(r.queue(r.first).empty(), "not queued");
+        r.opt.otherGame = [] { return std::string("vodka.exe"); };  // so it waits, start after start
+        for (int i = 0; i < 9; i++) check(r.next(), "no copy");
+        check(r.copies().size() == 10, "not 10 copies");
+        put(r.saves / kPlayer / L"v1\\0", "one more");
+        check(r.start().outcome == Applied::Kept, "it doesn't wait");
+        const auto left = r.copies();
+        check(left.size() == 10 && left.count(std::wstring(r.first.begin(), r.first.end())), "the queued copy is gone, or not 10 stay");
+        r.opt.otherGame = nullptr;
+        r.newer = contents(r.saves);
+        check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.somewhere(r.newer) && r.clean(), "not put in later");
+    }
+    {
         g_case = "another runner in the process list";
         using All = std::vector<Program>;
         const auto is = [](const All& all, DWORD self, const std::string& want) {
@@ -979,6 +995,10 @@ static void waiting() {
         is({{20, 21, L"larp.exe"}, {21, 20, L"larp.exe"}}, 20, "");                       // a number used twice makes a ring
         is({{20, 10, L"larp.exe"}, {22, 10, L"larp.exe"}}, 20, "larp.exe");               // a second one beside us
         is({{20, 10, L"vodka.exe"}, {21, 20, L"larp.exe"}}, 21, "vodka.exe");
+        const Program engine{20, 10, L"kelvaroq-engine.exe"}, watcher{21, 20, L"Kelvaroq-Engine.exe"};  // --watch-shutdown
+        is({engine, watcher}, 20, "");
+        is({engine, watcher, {31, 30, L"kelvaroq-engine.exe"}}, 20, "kelvaroq-engine.exe");  // somebody else's child
+        is({engine, {21, 20, L"larp.exe"}}, 20, "larp.exe");                                // our child, but another runner
         for (const wchar_t* n : {L"Vodka.exe", L"VIctory-NVIDIA.exe", L"darner.exe", L"kelvaroq-engine.exe", L"larp-nerr.exe",
                                  L"game_scarlett_master.exe"})
             is({{20, 10, L"larp.exe"}, {30, 10, n}}, 20, narrow(n));
@@ -987,6 +1007,13 @@ static void waiting() {
         check(r.queue(r.first).empty(), "not queued");
         r.opt.otherGame = [] { return std::string("vodka.exe"); };
         untouched(r, Applied::Kept, "vodka.exe", r.newer);
+        r.opt.otherGame = [] { return std::string(kNoProcessList); };
+        {
+            const Applied a = r.start(false);
+            check(a.outcome == Applied::Kept && contents(r.saves) == r.newer && a.text.find("can't tell if another game") != std::string::npos,
+                  "with no process list it says: " + said(a));
+            check(a.text.find("Close") == std::string::npos, "it asks to close something it doesn't know: " + a.text);
+        }
         r.opt.otherGame = [] { return std::string(); };
         check(r.start().outcome == Applied::Done && contents(r.saves) == r.older, "not put in once it is closed");
     }
@@ -1028,14 +1055,26 @@ static void waiting() {
         check(r.queue(id).empty() && r.start().outcome == Applied::Done && contents(r.saves) == r.newer, "that copy doesn't bring them back");
         check(r.somewhere(made) && r.clean(), "the new game's saves are not kept");
     }
-    for (const bool runner : {false, true}) {
-        Restore r(runner ? "stopped halfway, then an unchecked runner" : "stopped halfway, then another runner runs");
+    {
+        Restore r("stopped halfway, then an unchecked runner");
         halfway(r);
-        if (runner) r.exe = L"darner.exe";
-        else r.opt.otherGame = [] { return std::string("vodka.exe"); };
-        untouched(r, Applied::Kept, runner ? "not checked" : "vodka.exe", r.newer);
+        r.exe = L"darner.exe";
+        untouched(r, Applied::Kept, "not checked", r.newer);
         check(r.beside(L"vicehook-before-").empty(), "the old saves are still set aside");
         r.exe = L"larp.exe";
+        check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.somewhere(r.newer) && r.clean(), "not put in later");
+    }
+    for (const char* other : {"vodka.exe", kNoProcessList}) {  // the old saves never go back in under a running program
+        Restore r("stopped halfway, then another runner runs");
+        const fs::path before = halfway(r);
+        const auto all = picture(r.base);
+        r.opt.otherGame = [other] { return std::string(other); };
+        const Applied a = r.start();
+        check(a.outcome == Applied::Stuck, "it goes on: " + said(a));
+        for (const std::string& s : {std::string(other), narrow(before.wstring().substr(4)), std::string("Close this game without saving")})
+            check(a.text.find(s) != std::string::npos, "the text doesn't say \"" + s + "\": " + a.text);
+        check(!fs::exists(r.saves) && contents(before) == r.newer && picture(r.base) == all, "something changed");
+        check(cancelRestore(r.m(), r.opt).find("too late") != std::string::npos, "it can be cancelled");
         r.opt.otherGame = nullptr;
         check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.somewhere(r.newer) && r.clean(), "not put in later");
     }
@@ -1163,7 +1202,10 @@ static void waiting() {
         check(r.queue(r.first).empty(), "not queued");
         r.opt.freeBytes = [](const std::wstring&) { return 100ull; };
         for (int i = 0; i < 2; i++) {
-            r.start(false);
+            const Applied a = r.apply();
+            const std::string why = finishRestore(r.m(), r.root(), a, r.opt);
+            check(why.find("not enough free space") != std::string::npos && why.find("The next start tries again") != std::string::npos,
+                  "it doesn't say why: " + why);
             check(restoreBegun(r.m()) && queuedRestore(r.m()) == r.first, "not begun while the old saves are not kept yet");
             check(cancelRestore(r.m(), r.opt).find("too late") != std::string::npos, "it can still be cancelled");
             check(r.queue(r.first).find("queued already") != std::string::npos, "it was queued again halfway");
@@ -1276,13 +1318,46 @@ static void aged() {
         r.asks("the saves are newer");
     }
     {
-        Aged r("queued again without the room");
+        Aged r("queued again, and the disk fails");
         r.plays(72 * kHour);
+        const auto now = r.opt.now;
         r.opt.now = [] { return SYSTEMTIME{2026, 12, 4, 24, 20, 0, 0, 0}; };
+        r.opt.write = [](HANDLE, const void*, DWORD) { return SetLastError(ERROR_DISK_FULL), false; };
+        check(!r.queue(r.first).empty(), "queued with no room");
+        r.opt.write = nullptr;
+        r.asks("the saves are newer");  // the old one is still queued, and its staged copy is there
+        r.opt.freeBytes = [](const std::wstring&) { return 100ull; };
+        r.requeued();  // the staged copy stays, so it needs no room
+        r.opt.freeBytes = nullptr;
+        r.goesIn();
+        r.opt.now = now;
+    }
+    {
+        Aged r("queued again, then past the limit once more");
+        r.plays(72 * kHour);
+        r.requeued();
+        r.clockNow += 48 * kHour;
+        put(r.saves / kAuto / L"v7\\1", "played on again");
+        writeAt(r.saves / kAuto / L"v7\\1", r.clockNow);
+        const Applied a = r.apply();
+        check(a.outcome == Applied::Kept && a.text.find("2026-12-24 at 20:00") != std::string::npos, "not the last time: " + said(a));
+    }
+    for (const bool room : {true, false}) {
+        Aged r("queued again with a damaged staged copy");
+        r.plays(72 * kHour);
+        const fs::path stage = r.saves.parent_path() / r.beside(L"vicehook-restore-").at(0);
+        std::string text = get(stage / kPlayer / L"v1\\0");
+        text[0] ^= 1;  // the same size
+        put(stage / kPlayer / L"v1\\0", text);
+        if (room) {
+            r.requeued();
+            r.goesIn();
+            continue;
+        }
         r.opt.freeBytes = [](const std::wstring&) { return 100ull; };
         check(!r.queue(r.first).empty(), "queued with no room");
         r.opt.freeBytes = nullptr;
-        r.asks("the saves are newer");  // the old one is still queued
+        r.asks("the saves are newer");
     }
     for (const char* t : {"", "  \"queued\": \"\",\n", "  \"queued\": \"soon\",\n", "  \"queued\": 5,\n", "  \"queued\": \"-1\",\n",
                           "  \"queued\": \"99999999999999999999999\",\n", "  \"queued\": \"9999999999999999999\",\n"}) {
@@ -1356,19 +1431,21 @@ static void aged() {
 static void stopped() {
     struct Leg { const char* name; int leg; };
     for (const Leg& l : {Leg{"stopped while queueing", 0}, Leg{"stopped while applying", 1}, Leg{"stopped while finishing", 2},
-                         Leg{"stopped while cancelling", 3}, Leg{"stopped while queueing again", 4}}) {
+                         Leg{"stopped while cancelling", 3}, Leg{"stopped while queueing again", 4},
+                         Leg{"stopped while queueing again over a damaged copy", 5}}) {
         Restore r(l.name);
         std::vector<std::string> steps;  // the disk after each one is kept in the folder snap0, snap1 and so on
         const auto snap = [](size_t n) { return g_root / (L"snap" + std::to_wstring(n)); };
         if (l.leg) check(r.queue(r.first).empty(), "not queued");
         Applied a;
         if (l.leg == 2) a = r.apply();
-        if (l.leg == 4) r.opt.now = [] { return SYSTEMTIME{2030, 1, 2, 1, 0, 0, 0, 0}; };
+        if (l.leg == 5) put(r.saves.parent_path() / r.beside(L"vicehook-restore-").at(0) / kPlayer / L"v1\\0", "damaged");
+        if (l.leg >= 4) r.opt.now = [] { return SYSTEMTIME{2030, 1, 2, 1, 0, 0, 0, 0}; };
         r.opt.step = [&](const char* what) {
             fs::copy(r.base, snap(steps.size()), fs::copy_options::recursive);
             steps.push_back(what);
         };
-        if (l.leg == 0 || l.leg == 4) check(r.queue(r.first).empty(), "not queued");
+        if (l.leg == 0 || l.leg >= 4) check(r.queue(r.first).empty(), "not queued");
         if (l.leg == 1) r.apply();
         if (l.leg == 2) finishRestore(r.m(), r.root(), a, r.opt);
         if (l.leg == 3) check(cancelRestore(r.m(), r.opt).empty(), "not cancelled");
@@ -1388,7 +1465,7 @@ static void stopped() {
             a = r.apply();
             now = contents(r.saves);
             check(now == (l.leg == 1 || l.leg == 2 || ((l.leg == 0 || l.leg == 4) && queued) ? r.older : r.newer) ||
-                      (l.leg == 3 && now == r.older && queued),
+                      ((l.leg == 3 || l.leg == 5) && now == r.older && queued),
                   where + "the game would read the wrong saves, " + said(a));
             backUp(r.root(), r.opt);
             finishRestore(r.m(), r.root(), a, r.opt);

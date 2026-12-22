@@ -701,9 +701,10 @@ std::string dropBackup(const std::wstring& own, const std::wstring& name, const 
 }
 
 // Keeps the backup just made and the newest others, keep in all. A name later than justMade is from a clock that was wrong,
-// so those count as the oldest. Runs only after a new backup is whole.
-void prune(const std::wstring& own, const std::wstring& justMade, const std::wstring& source, size_t keep,
-           const Options& opt) {
+// so those count as the oldest. The queued copy, if there is one, is always kept: a restore may wait for many starts. Runs
+// only after a new backup is whole.
+void prune(const std::wstring& own, const std::wstring& justMade, const std::wstring& queued, const std::wstring& source,
+           size_t keep, const Options& opt) {
     std::vector<Item> items;
     if (const DWORD e = listFolder(own, items)) return opt.log("old copies not looked at, can't list them" + because(e));
     std::vector<std::wstring> ours;
@@ -718,6 +719,7 @@ void prune(const std::wstring& own, const std::wstring& justMade, const std::wst
         else opt.log("left " + utf8(i.name) + " alone: " + why);
     }
     std::sort(ours.begin(), ours.end(), [&](const std::wstring& a, const std::wstring& b) {  // the ones to keep first
+        if ((a == queued) != (b == queued)) return a == queued;
         const bool aheadA = a > justMade, aheadB = b > justMade;
         return aheadA != aheadB ? aheadB : a > b;
     });
@@ -936,7 +938,7 @@ Result backUpOrStop(const std::wstring& saves, const Options& opt) {
     }
     store(own, name, saves, set, opt);
     opt.log("complete: " + set.what + " in " + took() + ", from " + utf8(saves) + " to " + utf8(own + L"\\" + name));
-    prune(own, name, saves, kKeep, opt);
+    prune(own, name, opt.mods.empty() ? std::wstring() : wide(queuedRestore(opt.mods)), saves, kKeep, opt);
     return Result::Made;
 }
 
@@ -952,6 +954,7 @@ Result backUpOrStop(const std::wstring& saves, const Options& opt) {
 
 struct Queue {
     std::wstring stamp, root;
+    std::wstring again;  // the local time when it was queued once more, as a stamp. Empty: it was not
     std::string backup;
     uint64_t queued = 0;  // when, as a UTC FILETIME number. 0: not known
     uint64_t newest = 0;  // the newest write in the saves at that time. 0: not known
@@ -967,7 +970,7 @@ std::wstring planAt(const std::wstring& mods) { return queuedAt(mods) + L".parti
 
 std::string queueText(const Queue& q) {
     return "{\n  \"made_by\": \"" + std::string(kQueueMarker) + "\",\n  \"version\": 1,\n  \"name\": " + quoted(q.stamp) +
-           ",\n  \"source\": " + quoted(q.root) + ",\n  \"backup\": " +
+           ",\n  \"again\": " + quoted(q.again) + ",\n  \"source\": " + quoted(q.root) + ",\n  \"backup\": " +
            quoted(wide(q.backup)) + ",\n  \"queued\": \"" + std::to_string(q.queued) + "\",\n  \"newest\": \"" +
            std::to_string(q.newest) + "\",\n  \"files\": [" + fileLines(q.record) + "\n  ]\n}\n";
 }
@@ -990,6 +993,8 @@ std::string readQueue(const std::wstring& path, Queue& q) {
     if (!minijson::Parser(text.data(), text.size()).value(j) || j.kind != minijson::Json::Obj || j["made_by"].str != kQueueMarker)
         return utf8(path) + " is broken";
     q.stamp = wide(j["name"].str);
+    q.again = wide(j["again"].str);
+    if (!isStamp(q.again)) q.again.clear();
     q.root = wide(j["source"].str);
     q.backup = j["backup"].str;
     q.queued = fileTime(j["queued"].str);
@@ -1107,7 +1112,7 @@ constexpr uint64_t kAskAfter = 24ull * 3600 * 10'000'000;
 // Why a queued restore needs a new yes, or nothing. The same copy queued again is that yes. Runs in DllMain too.
 std::string asksAgain(const Queue& q, const Options& opt) {
     if (look(q.root) != There::Folder) return {};  // no saves to lose
-    const std::string s = utf8(q.stamp);
+    const std::string s = utf8(q.again.empty() ? q.stamp : q.again);
     const std::string rest = "The copy " + q.backup + " was queued on " + s.substr(0, 4) + "-" + s.substr(4, 2) + "-" + s.substr(6, 2) +
                              " at " + s.substr(9, 2) + ":" + s.substr(11, 2);
     const std::string end = ". Nothing is changed. Queue the same copy again to put it in, or cancel it";
@@ -1122,20 +1127,37 @@ std::string asksAgain(const Queue& q, const Options& opt) {
     return "the saves are newer. " + rest + ", and a save was written more than a day after that" + end;
 }
 
-// The clock is behind the queue time. It may pass that time again later, so the time is taken out of the record for good.
-// When this fails the next start sees the same clock, or asks by the dates of the saves.
-void forgetTime(const std::wstring& mods, Queue q) {
-    q.queued = 0;
+std::wstring newAt(const std::wstring& mods) { return longPath(queuedAt(mods)) + L".new"; }
+
+// Puts q in place of the queue's record, in one rename. The record is the old one or the new one, never half of one. Gives
+// Windows' error, or 0. Runs in DllMain too.
+DWORD replaceRecord(const std::wstring& mods, const Queue& q, const Options& opt) {
     const std::string text = queueText(q);
-    const std::wstring to = longPath(queuedAt(mods)), from = to + L".new";
-    bool ok = false;
+    const DWORD size = static_cast<DWORD>(text.size());
+    const std::wstring from = newAt(mods);
+    DWORD e = 0;
     {
         const Handle f(CreateFileW(from.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
-        if (!f) return;
-        DWORD put = 0;
-        ok = WriteFile(f.h, text.data(), static_cast<DWORD>(text.size()), &put, nullptr) && put == text.size() && FlushFileBuffers(f.h);
+        if (!f) return GetLastError();
+        DWORD put = size;
+        if (!(opt.write ? opt.write(f.h, text.data(), size) : WriteFile(f.h, text.data(), size, &put, nullptr)) ||
+            put != size || !FlushFileBuffers(f.h))
+            e = GetLastError() ? GetLastError() : ERROR_WRITE_FAULT;
     }
-    if (!ok || !MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) DeleteFileW(from.c_str());
+    if (!e) {
+        step(opt, "new record written");
+        if (MoveFileExW(from.c_str(), longPath(queuedAt(mods)).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return 0;
+        e = GetLastError();
+    }
+    DeleteFileW(from.c_str());
+    return e;
+}
+
+// The clock is behind the queue time. It may pass that time again later, so the time is taken out of the record for good.
+// When this fails the next start sees the same clock, or asks by the dates of the saves.
+void forgetTime(const std::wstring& mods, Queue q, const Options& opt) {
+    q.queued = 0;
+    replaceRecord(mods, q, opt);
 }
 
 bool removeFile(const std::wstring& path, const Options& opt, const char* what) {
@@ -1248,7 +1270,8 @@ std::wstring backupFolder(const std::wstring& saves, const std::string& id, cons
 
 void queueOrStop(const std::wstring& mods, const std::wstring& saves, const std::string& id, const Options& opt) {
     const bool again = !isMissing(queuedAt(mods));  // the same copy may be queued again, which renews its time
-    if (Queue old; again && (!readQueue(queuedAt(mods), old).empty() || !same(old.root, saves) || old.backup != id || restoreBegun(mods)))
+    Queue old;
+    if (again && (!readQueue(queuedAt(mods), old).empty() || !same(old.root, saves) || old.backup != id || restoreBegun(mods)))
         throw Stop("a restore is queued already, cancel it first");
     if (Queue last; readQueue(planAt(mods), last).empty() && !same(last.root, saves))
         throw Stop("an old one for " + utf8(last.root) + " is not cleaned up yet, cancel it first");
@@ -1273,12 +1296,25 @@ void queueOrStop(const std::wstring& mods, const std::wstring& saves, const std:
     q.record = withoutPrefix(listed);
     if (q.record.files.empty() || q.record.files.size() != listed.files.size()) throw Stop("the copy " + id + " is not only saves");
     if (!endsWith(saves, L"\\7952987A\\saves")) throw Stop("the save folder is not the game's");
+    // The staged copy is still right, so only its time is new. A failure leaves everything as it was
+    if (again && old.record.files == q.record.files && stagedWrong(old).empty() &&
+        readBackup(old.staged(), old.record, nullptr).empty()) {
+        old.again = q.stamp;
+        old.queued = q.queued;
+        old.newest = q.newest;
+        if (const DWORD e = replaceRecord(mods, old, opt)) throw Stop("can't change " + utf8(queuedAt(mods)) + because(e));
+        step(opt, "queued again");
+        opt.log("the copy " + id + " is queued again. It is put in at the next start");
+        if (const std::string half = halfWritten(saves); !half.empty())
+            opt.log(half + ". While that is there, the next start calls the restore off");
+        return;
+    }
     for (const std::wstring& path : {q.staged(), q.before(), q.old(), ownPath(saves, true, opt) + L"\\" + q.stamp})
         if (!isMissing(path)) throw Stop("another restore has this second's name, try again");
     uint64_t bytes = 0;
     for (const Saved& f : files) bytes += f.data.size();
     needRoom(parentOf(saves), bytes, opt);
-    if (again) {  // only now: until here a failure leaves the old one queued
+    if (again) {  // its staged copy is damaged, so nothing is lost with it
         if (const std::string why = unqueue(mods, true, opt); !why.empty()) throw Stop(why);
         if (!isMissing(planAt(mods))) throw Stop("the last restore is taken back, but not cleaned up yet");
     }
@@ -1326,8 +1362,11 @@ std::string otherRunner(const std::vector<Program>& all, DWORD self) {
         return nullptr;
     };
     std::set<DWORD> own{self};
-    if (const Program* const me = find(self))
+    if (const Program* const me = find(self)) {
         for (const Program* p = find(me->parent); p && same(p->name, me->name) && own.insert(p->pid).second;) p = find(p->parent);
+        for (const Program& p : all)
+            if (p.parent == self && same(p.name, me->name)) own.insert(p.pid);
+    }
     for (const Program& p : all) {
         if (own.count(p.pid)) continue;
         for (const wchar_t* n : {L"larp.exe", L"larp-nerr.exe", L"vodka.exe", L"kovak.exe", L"minixs.exe", L"victory.exe",
@@ -1433,8 +1472,18 @@ Applied applyRestore(const std::wstring& mods, const Host& host, std::unique_ptr
                                            ". Close the game without saving. The next start puts them back, or rename that "
                                            "folder to saves yourself"};
     };
-    // The PC stopped between the two renames. This comes before every reason to wait, or the game starts with no saves
-    const bool halfway = live == There::No && aside == There::Folder;
+    const bool halfway = live == There::No && aside == There::Folder;  // the PC stopped between the two renames
+    // This comes first. Nothing goes back in under a program that may use the folder, also not the old saves
+    if (const std::string other = opt.otherGame ? opt.otherGame() : std::string(); !other.empty()) {
+        const bool blind = other == kNoProcessList;
+        const std::string why = blind ? other + ", so ViceHook can't tell if another game uses these saves"
+                                      : "another game may use these saves, " + other;
+        if (halfway)
+            return {Applied::Stuck, "the saves are still in " + utf8(q.before()) + ": " + why + ". Close this game without saving" +
+                                        (blind ? "" : ", and close the other one") + ". The next start puts them back"};
+        return waits(why + (blind ? ". The next start tries again" : ". Close it, then start again"));
+    }
+    // Before every other reason to wait, or the game starts with no saves
     if (halfway) {
         if (const DWORD e = renameFolder(before, root, opt)) return stuck(e);
         step(opt, "put back");
@@ -1442,8 +1491,6 @@ Applied applyRestore(const std::wstring& mods, const Host& host, std::unique_ptr
         live = There::Folder;
         aside = There::No;
     }
-    if (const std::string other = opt.otherGame ? opt.otherGame() : std::string(); !other.empty())
-        return waits("another game may use these saves, " + other + ". Close it, then start again");
     if (const std::string why = noRestoreHere(host, mods); !why.empty()) return waits(why);
     if (halfway && stage == There::No) return off("the staged copy is gone");
     if (live == There::Other || aside == There::Other || stage == There::Other)
@@ -1457,7 +1504,7 @@ Applied applyRestore(const std::wstring& mods, const Host& host, std::unique_ptr
     if (const std::string why = stagedWrong(q); !why.empty()) return off("the staged copy is not right, " + why);
     if (live == There::Folder) {
         if (const std::string why = asksAgain(q, opt); !why.empty()) {
-            if (q.queued && utcNow(opt) < q.queued) forgetTime(mods, q);
+            if (q.queued && utcNow(opt) < q.queued) forgetTime(mods, q, opt);
             return waits(why);
         }
         if (const std::string why = leftOut(q.root, {}, 1, true); !why.empty()) return off(why);
@@ -1476,34 +1523,40 @@ Applied applyRestore(const std::wstring& mods, const Host& host, std::unique_ptr
     return {Applied::Done, "the copy " + q.backup + " is back in place"};
 }
 
-void finishRestore(const std::wstring& mods, const std::wstring& saves, const Applied& applied, const Options& opt) {
+std::string finishRestore(const std::wstring& mods, const std::wstring& saves, const Applied& applied, const Options& opt) {
+    const auto left = [&](const std::string& why) {
+        opt.log(why);
+        return why;
+    };
     try {
         Queue q;
+        DeleteFileW(newAt(mods).c_str());  // the PC stopped before it became the record
         if (isMissing(queuedAt(mods))) {
             if (!isMissing(planAt(mods)) && (!readQueue(planAt(mods), q).empty() || same(q.root, saves))) clearPlan(mods, false, opt);
-            return;
+            return {};
         }
         if ((applied.outcome != Applied::Done && applied.outcome != Applied::CalledOff) ||
             !readQueue(queuedAt(mods), q).empty() || !same(q.root, saves) || !reachable(q))
-            return;
+            return {};
         if (look(q.before()) == There::Folder && look(q.root) == There::Folder)
             if (const std::string why = keepBefore(q, opt); !why.empty())
-                return opt.log("the saves from before the restore stay in " + utf8(q.before()) + ": " + why +
-                               ". The next start tries again");
-        if (look(q.before()) != There::No) return opt.log("left " + utf8(q.before()) + " alone");
+                return left("the saves from before the restore stay in " + utf8(q.before()) + ": " + why +
+                            ". The next start tries again");
+        if (look(q.before()) != There::No) return left("left " + utf8(q.before()) + " alone");
         if (look(q.old()) != There::No) {
-            if (const std::string why = dropOld(q, opt); !why.empty()) return opt.log("left " + utf8(q.old()) + " alone: " + why);
+            if (const std::string why = dropOld(q, opt); !why.empty()) return left("left " + utf8(q.old()) + " alone: " + why);
             std::vector<Handle> hold;
-            prune(makeOwn(saves, true, opt, hold), q.stamp, saves, kKeepBefore, opt);
+            prune(makeOwn(saves, true, opt, hold), q.stamp, {}, saves, kKeepBefore, opt);
         }
         if (look(q.staged()) == There::No) {
             removeFile(queuedAt(mods), opt, "record deleted");
         } else if (const std::string why = unqueue(mods, false, opt); !why.empty()) {
-            opt.log(why);
+            return left(why);
         }
     } catch (const std::exception& e) {
-        opt.log(std::string("the restore is not cleaned up yet, ") + e.what() + ". The next start tries again");
+        return left(std::string("the restore is not cleaned up yet, ") + e.what() + ". The next start tries again");
     }
+    return {};
 }
 
 std::vector<Backup> listBackups(const std::wstring& saves, const Options& opt) {
@@ -1604,13 +1657,13 @@ Host hostNow(const std::wstring& iniFolder) {
 // Another runner in Windows' process list, or nothing.
 std::string gameBeside() {
     const HANDLE list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (list == INVALID_HANDLE_VALUE) return "Windows gives no process list";
+    if (list == INVALID_HANDLE_VALUE) return kNoProcessList;
     std::vector<Program> all;
     PROCESSENTRY32W p{sizeof p};
     for (BOOL more = Process32FirstW(list, &p); more; more = Process32NextW(list, &p))
         all.push_back({p.th32ProcessID, p.th32ParentProcessID, p.szExeFile});
     CloseHandle(list);
-    return all.empty() ? "Windows gives no process list" : otherRunner(all, GetCurrentProcessId());
+    return all.empty() ? kNoProcessList : otherRunner(all, GetCurrentProcessId());
 }
 
 // What this start knows. ready and busy are guarded by lock; the thread that set busy owns the rest until it clears it.
@@ -1698,8 +1751,8 @@ std::string startUp(Live& l, bool copy) {
     }
     if (l.applied.outcome == Applied::Stuck) return l.applied.text;  // the saves are not in their place: touch nothing
     if (copy) backUp(w.saves, l.opt);
-    if (l.use->alone) finishRestore(l.mods, w.saves, l.applied, l.opt);
-    return l.applied.text;
+    const std::string left = l.use->alone ? finishRestore(l.mods, w.saves, l.applied, l.opt) : std::string();
+    return l.applied.text + (left.empty() || l.applied.text.empty() ? "" : ". ") + left;
 }
 
 // Why no command can run now, or nothing. Sets busy when it can.
@@ -1781,7 +1834,7 @@ void startSaveBackup(const std::wstring& ini, void (*log)(const char* fmt, ...))
         std::wstring folder(32768, L'\0');
         folder.resize(GetPrivateProfileStringW(L"saves", L"folder", L"", folder.data(), static_cast<DWORD>(folder.size()), ini.c_str()));
         Live& l = live();
-        l.mods = parentOf(ini);
+        l.mods = l.opt.mods = parentOf(ini);
         l.host = hostNow(folder);
         l.opt.log = [log](const std::string& line) { log("save backup: %s", line.c_str()); };
         l.opt.localAppData = l.host.env(L"LOCALAPPDATA");
