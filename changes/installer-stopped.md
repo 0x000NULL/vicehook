@@ -1,2 +1,0 @@
-- `install.bat -Uninstall` takes out everything after an install that stopped halfway.
-- An update of a Kerosene with many files is faster.

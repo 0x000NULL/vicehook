@@ -35,7 +35,7 @@ The limits:
 - A value that is copied as JSON can be at most as long as that memory limit. This covers what goes into and comes out
   of an export, `vh.json.encode`, `vh.emit`, `vh.store` and `vh.keep`. Past it is an error your mod can catch with
   `pcall`. A table is written out each time it is met, so one table used in many places counts each time. Events and saved data
-  have smaller limits of their own: 32 KiB for `vh.emit` and 4 MB for `vh.store`. Since next.
+  have smaller limits of their own: 32 KiB for `vh.emit` and 4 MB for `vh.store`. Since 0.31.0.
 - Since 0.12.0 ViceMenu times each mod. One that takes more than 5 ms a frame, on average, is named once in
   ViceHook.log and in a notification. ViceMenu > Lua mods > Time per frame shows each mod's time.
   `vh.perf() -> avg, most` gives a mod its own (`vh.perf("reset")` starts both again, since 0.16.0): the average in ms per frame over about a second, and the most in one
@@ -54,7 +54,7 @@ Without ViceMenu some things have nowhere to go:
 
 - Pages (`vh.page`, `vh.settings`) aren't shown. A settings page's values stay at what was saved last, or the
   defaults.
-- `vh.ask_text` never calls back, and `vh.asking` is always false. Since next, `vh.ask_text` returns `false` and
+- `vh.ask_text` never calls back, and `vh.asking` is always false. Since 0.31.0, `vh.ask_text` returns `false` and
   `"there is no menu to ask with"`.
 - `vh.change_model` and `vh.back_to_own` return false. That's ViceMenu's Change model.
 - There's no Reload Lua mods item. A mod still reloads by itself when you save one of its `.lua` files.
@@ -165,11 +165,11 @@ Since 0.12.0. Memory of `size` bytes (1 to 65,536), zeroed, for a native's point
 | `buf:i32(offset)`, `buf:u32(offset)`, `buf:i64(offset)`, `buf:f32(offset)`, `buf:u8(offset)` | Reads a number at the byte offset. |
 | `buf:set_i32(offset, v)`, `set_u32`, `set_i64`, `set_f32`, `set_u8` | Writes one. |
 | `buf:entity(offset)`, `buf:vector(offset)` | Reads an entity (16 bytes) or a vector (three floats). |
-| `buf:set_entity(offset, entity)` | Since next. Writes an entity's 16-byte handle, for a native that takes a pointer to one, like `ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED`. nil writes the empty handle. |
+| `buf:set_entity(offset, entity)` | Since 0.31.0. Writes an entity's 16-byte handle, for a native that takes a pointer to one, like `ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED`. nil writes the empty handle. |
 | `buf:string(offset)` | The text from the offset up to a 0 byte. |
 | `buf:size()` | Its size. |
 
-An offset past the end is an error. Since next, a buffer starts on a 16-byte boundary. Put vectors at offsets that divide
+An offset past the end is an error. Since 0.31.0, a buffer starts on a 16-byte boundary. Put vectors at offsets that divide
 by 16: some natives crash the game when one sits anywhere else. Natives that write more than the buffer holds overwrite memory and can crash the
 game: make it as big as the native needs.
 
@@ -216,9 +216,9 @@ Goes back one page, as Backspace does.
 Shows ViceMenu's name page with `title`, and with `start` already typed. When the player picks Save, `fn(text)` gets
 what they typed.
 
-- The page opens over a closed menu too. Since next, the menu closes again with it, unless it was open before.
-- Since next it also works while a mod's window has the keys to itself with `vh.input_owner`.
-- Since next it returns `true`, or `false` and a reason while another mod's name page is open. That mod keeps its page
+- The page opens over a closed menu too. Since 0.31.0, the menu closes again with it, unless it was open before.
+- Since 0.31.0 it also works while a mod's window has the keys to itself with `vh.input_owner`.
+- Since 0.31.0 it returns `true`, or `false` and a reason while another mod's name page is open. That mod keeps its page
   and gets its answer, so ask again later. If the player closed the menu over the page, it is gone and you can ask. Before, the second mod took the page over and the first never heard back. A
   mod can ask again over its own page.
 - The name page takes letters, digits, space, `-` and `_` (Shift gives capitals), up to 40 characters.
@@ -226,7 +226,7 @@ what they typed.
 
 ### `vh.asking() -> true/false`
 
-Since next. True while the name page a mod asked for is open, and in the frame it closes. It is the same for every
+Since 0.31.0. True while the name page a mod asked for is open, and in the frame it closes. It is the same for every
 mod. The keys and the pad are for that page then, so a mod that reads them itself skips the frame:
 `if vh.asking() then return end`. Always false where nothing shows the page (ViceLua without ViceMenu).
 
@@ -253,7 +253,7 @@ Calls `fn()` every frame, after the menu's input. Keep it short. For work that n
 ### `vh.on_unload(fn)`
 
 Since 0.16.0. Calls `fn(reason)` just before the mod closes: `"reload"` when its files changed or Reload Lua mods runs,
-`"shutdown"` when ViceLua stands aside for ViceMenu. Since next, `"reload"` also when Insert reloads the plugins. On an
+`"shutdown"` when ViceLua stands aside for ViceMenu. Since 0.31.0, `"reload"` also when Insert reloads the plugins. On an
 edit it runs before the new `main.lua` does, unless the edit has a syntax mistake: then nothing changes. Natives work in
 it. On Insert a call that waits for the game, like a spawn or an outfit, is refused and logged. Several run newest
 first. Use it to put back what the mod changed in the game, like a weather it set. Nothing runs when the game itself
@@ -330,11 +330,11 @@ integers `0xRRGGBBAA`, and alpha 0 draws nothing.
 | `vh.anim_scene.get_int(id, var) -> integer` | Since 0.30.0. The same for a whole number (0 when never set). |
 | `vh.anim_scene.get_float(id, var) -> number` | Since 0.30.0. The same for a number (0 when never set). |
 | `vh.anim_scene.get_hash(id, var) -> integer` | Since 0.30.0. The same for a hash (0 when never set). |
-| `vh.radio.add(id, name[, folder]) -> station` | Since next. Adds a radio station that plays the music in one folder of the mod: `vh.radio.add("my_station", "My Station FM", "music")`. Without `folder` it is the mod's own folder. The files are `.wav`, `.mp3`, `.flac`, `.wma`, `.m4a` or `.aac`, and folders inside it are not read. A station plays when `vh.radio.tune` tunes to it. It can't be picked on the car's radio row yet. `id` is one word that no other mod uses, and `name` is what the game calls the station. nil and a reason when the folder is missing or has no music, when the mod has the id already, or when ViceHook refuses it. `ViceHook.log` says why: the id is taken, the game's radio isn't ready yet, there is no room for one more, or ViceHook doesn't know this game build's radio. The radio may not be ready while the game starts, so try again a few seconds later. On a game build it doesn't know, trying again doesn't help. A folder outside the mod's own is an error. The mod's stations go away when it closes, reloads or is turned off. nil and `"needs a newer ViceHook"` before ViceHook 0.24.0, as for the four below. |
-| `vh.radio.remove(station) -> boolean` | Since next. Takes one of the mod's stations away. `station` is the number `vh.radio.add` gave, or the id. A car that plays it goes back to its own station. True once, false for a station that isn't the mod's or is gone already. |
-| `vh.radio.icon(station, key) -> boolean` | Since next. Gives one of the mod's stations a picture of the game's UI store as its icon. `key` is the picture's name or number, as for `vh.ui_picture_swap`. Without it the station has Symphony FM's. False for a station that isn't the mod's. |
-| `vh.radio.tune(station) -> boolean` | Since next. Tunes the player's car to a station: the mod's, another mod's or one of the game's, by number or id. `vh.radio.tune(0)` gives the car its own station back, and so does the mod's close, reload or switch-off. After an edit to `main.lua` the music stops until the new version tunes again. When another mod had tuned the car to this mod's station, it is tuned again for that mod once the new version has added the station, unless the new version calls `vh.radio.tune` itself. From ViceHook 0.27.0 the music plays only while the car's radio is on. False when there is no such station, when the player isn't in a car, or when the car's radio can't be tuned. A tune that fails has already ended the one before it, so the car is back on its own station. |
-| `vh.radio.now() -> station` | Since next. The number of the station the radio is on, whether the radio is playing or not. nil when there is none. |
+| `vh.radio.add(id, name[, folder]) -> station` | Since 0.31.0. Adds a radio station that plays the music in one folder of the mod: `vh.radio.add("my_station", "My Station FM", "music")`. Without `folder` it is the mod's own folder. The files are `.wav`, `.mp3`, `.flac`, `.wma`, `.m4a` or `.aac`, and folders inside it are not read. A station plays when `vh.radio.tune` tunes to it. It can't be picked on the car's radio row yet. `id` is one word that no other mod uses, and `name` is what the game calls the station. nil and a reason when the folder is missing or has no music, when the mod has the id already, or when ViceHook refuses it. `ViceHook.log` says why: the id is taken, the game's radio isn't ready yet, there is no room for one more, or ViceHook doesn't know this game build's radio. The radio may not be ready while the game starts, so try again a few seconds later. On a game build it doesn't know, trying again doesn't help. A folder outside the mod's own is an error. The mod's stations go away when it closes, reloads or is turned off. nil and `"needs a newer ViceHook"` before ViceHook 0.24.0, as for the four below. |
+| `vh.radio.remove(station) -> boolean` | Since 0.31.0. Takes one of the mod's stations away. `station` is the number `vh.radio.add` gave, or the id. A car that plays it goes back to its own station. True once, false for a station that isn't the mod's or is gone already. |
+| `vh.radio.icon(station, key) -> boolean` | Since 0.31.0. Gives one of the mod's stations a picture of the game's UI store as its icon. `key` is the picture's name or number, as for `vh.ui_picture_swap`. Without it the station has Symphony FM's. False for a station that isn't the mod's. |
+| `vh.radio.tune(station) -> boolean` | Since 0.31.0. Tunes the player's car to a station: the mod's, another mod's or one of the game's, by number or id. `vh.radio.tune(0)` gives the car its own station back, and so does the mod's close, reload or switch-off. After an edit to `main.lua` the music stops until the new version tunes again. When another mod had tuned the car to this mod's station, it is tuned again for that mod once the new version has added the station, unless the new version calls `vh.radio.tune` itself. From ViceHook 0.27.0 the music plays only while the car's radio is on. False when there is no such station, when the player isn't in a car, or when the car's radio can't be tuned. A tune that fails has already ended the one before it, so the car is back on its own station. |
+| `vh.radio.now() -> station` | Since 0.31.0. The number of the station the radio is on, whether the radio is playing or not. nil when there is none. |
 | `vh.phone.screen() -> {w, h}` | Since 0.24.0. The screen's size in pixels: `{w = 512, h = 1024}`. |
 | `vh.text_width(text, size) -> w` | How wide `vh.draw.text` draws that text in font 0, as a fraction of the window's width. 0 until ViceHook has found the game window. Measure again after the window changes size. |
 | `vh.font(name, weight, italic) -> font or nil` | Since 0.16.0. A font for `vh.draw.text`: a `.ttf`, `.otf` or `.ttc` file from the mod's folder, or a font installed in Windows by its name (`"Arial Black"`). `weight` 1 to 999 (400 regular, 700 bold; 0 or left out: the font's own). The same name gives the same number again. nil when there is no such font. |
@@ -391,7 +391,7 @@ end)
 | `vh.ui.button(text) -> used` | True in the frame it is used. |
 | `vh.ui.checkbox(text, on) -> on` | On and off. |
 | `vh.ui.slider(text, value, min, max, step) -> value` | A number from `min` to `max` in steps of `step` (a twentieth of the range when left out). Left and right move it a step; the mouse drags its bar. |
-| `vh.ui.text_input(text, value) -> value` | Opens ViceMenu's name page (`vh.ask_text`) to type a new value. The new value comes back a frame after the player saves it. Since next, no mod's window reads the keys, the pad or the mouse while the page is open. |
+| `vh.ui.text_input(text, value) -> value` | Opens ViceMenu's name page (`vh.ask_text`) to type a new value. The new value comes back a frame after the player saves it. Since 0.31.0, no mod's window reads the keys, the pad or the mouse while the page is open. |
 | `vh.ui.list(text, options, index) -> index` | `options` as rows under `text`; returns the index of the one picked. |
 | `vh.ui.separator()` | Since 0.16.0. A line across the window, in a row of its own. |
 | `vh.ui.same_line()` | Since 0.16.0. The next widget goes in the right half of the row before it, and the one before keeps the left half. A row holds two widgets, so a third one starts a new row. Best after a short label or a button. |
@@ -399,7 +399,7 @@ end)
 
 - Keys: Up and Down move the highlight, Enter uses it, Left and Right move a slider, Escape or Backspace backs out.
   The pad: the d-pad, A and B. The mouse: a widget under it is highlighted and a click uses it.
-- Since next, a key or pad press that gives a window of a mod the keys isn't a press in that window too. A click on a
+- Since 0.31.0, a key or pad press that gives a window of a mod the keys isn't a press in that window too. A click on a
   widget still uses it. Where two windows of a mod overlap, only the one drawn last takes the mouse. Windows of two mods
   don't know of each other: one press can work in both.
 - While a window has the keys, the arrow keys, Enter, Escape, Backspace and the pad's d-pad, A and B don't reach the
@@ -533,7 +533,7 @@ Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store
   frame.
 - A `store.json` that isn't a JSON object is renamed to `store.json.bad`, ViceHook.log says why, and the store starts
   empty. The mod still loads.
-- Since next. A `store.json` that is there but can't be read (another program has it open, or Windows denies access) is left as
+- Since 0.31.0. A `store.json` that is there but can't be read (another program has it open, or Windows denies access) is left as
   it is. Every `vh.store` call is then an error that says why, and the next call tries to read it again. When that error
   stops `main.lua` as the mod loads, the mod is turned off, and ViceHook loads it again if the file can be read within 5
   seconds. After that the mod needs Reload Lua mods. An edit that fails this way is not tried again: the version that was
@@ -551,7 +551,7 @@ Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUG
 | `vh.marker_move(id, pos)`, `vh.marker_remove(id)`, `vh.marker_name(id, label)` | Move, remove, or name one with a text label (its key, or its hash). A mod's markers go when it reloads or is turned off. |
 | `vh.marker_sprite(id, sprite)`, `vh.marker_colour(id, colour)`, `vh.marker_scale(id, scale)` | A marker's icon (a sprite hash, or its name such as `"BLIP_BANK"`), its colour (`"red"`, `"green"`, `"light_blue"`, `"yellow"`, `"gold"`, `"orange"`, `"purple"`, `"pink"`, `"white"`, `"grey"`, a blip modifier hash, or `nil` for the style's own) and its size (above 0, up to 10). Each gives `false` for an id it doesn't know. |
 | `vh.marker_info(id) -> {style, sprite, category, scale} or nil` | What the game holds for a marker now. `category` is the pause map filter row it shows under. `nil` when it can't read it. |
-| `vh.phone_app_add(id, icon)`, `vh.phone_app_remove(id)`, `vh.phone_app_shown(id)` | A tile on the phone's home screen (up to 14, since 0.29.2, six before that), as `phoneAppAdd`. A 15th returns `false`. A mod's tiles go when it reloads or is turned off. Since next, `vh.phone_app_remove` takes out only the mod's own tile and returns `false` for any other. |
+| `vh.phone_app_add(id, icon)`, `vh.phone_app_remove(id)`, `vh.phone_app_shown(id)` | A tile on the phone's home screen (up to 14, since 0.29.2, six before that), as `phoneAppAdd`. A 15th returns `false`. A mod's tiles go when it reloads or is turned off. Since 0.31.0, `vh.phone_app_remove` takes out only the mod's own tile and returns `false` for any other. |
 | `vh.flow_state() -> table or nil` | The story flow: `running`, `ticking` (false while a mission holds it), `busy`, `active` (how many nodes). nil when it can't be read. Game build 1.0.2.1. |
 | `vh.flow_active() -> {ids} or nil` | The active nodes' ids. |
 | `vh.flow(line) -> ok, text` | The console's `flow` command: `""` for the status, `"pass 0x1234ABCD"`, `"arm 0x1234ABCD"`, `"active 300"`. Build 1.0.2.1 only. |
@@ -566,7 +566,7 @@ Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUG
 | `vh.ped_body(ped) -> {{id, value}, ...} or nil, why` | Since 0.28.1. A ped's body controls, the named values the game shapes a body with: each is `{id = hash, value = number}`, the id being the joaat of the control's name. nil and the reason when ViceHook can't tell for this ped or game build, or is too old. |
 | `vh.ped_body_set(ped, id, value) -> bool or nil, why` | Since 0.28.1. Sets one body control by its id (a hash or a name) through the game's own setter. true when it reads back as set, false when the ped has no such control or the game kept another value. The value is a number from -10 to 10. The game puts back a control its animation drives. |
 | `vh.wheel_item_add(item) -> bool or nil, why` | Since 0.29.2. Puts an item of the mod's own in the player's weapon wheel, by name or hash: a weapon copy the mod's catalogue adds (research/weapon-wheel.md). From then on ViceHook gives it again whenever the game takes it away, as it does at the session start. `true` when the wheel has it. |
-| `vh.wheel_item_remove(item) -> bool or nil, why` | Since 0.29.2. Takes it out again, and so does the mod's stop or reload. An item the player had before `vh.wheel_item_add` stays. `false` when it wasn't added. Since next also `false` for an item another mod added after this one: it stays. |
+| `vh.wheel_item_remove(item) -> bool or nil, why` | Since 0.29.2. Takes it out again, and so does the mod's stop or reload. An item the player had before `vh.wheel_item_add` stays. `false` when it wasn't added. Since 0.31.0 also `false` for an item another mod added after this one: it stays. |
 | `vh.wheel_item_has(item) -> bool or nil, why` | Since 0.29.2. Whether the player's weapon wheel has the item now. |
 | `vh.give_weapon(ped, weapon)` | Gives a weapon by name (`"weapon_pistol"`) or hash. true when the ped has the weapon after the give, false when the game refused it or made no item of that key (through 0.27.1 that case was true). |
 | `vh.mem_read(address, size) -> bytes or nil` | Up to 4,096 bytes of the game's memory as a string (unpack it with `string.unpack`). nil, never a crash, for an address that can't be read. |
@@ -595,12 +595,12 @@ Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUG
 | `vh.bone_rotation(ped, bone, x, y, z) -> bool`, `vh.bone_rotation_clear(ped, bone) -> bool` | Since 0.20.0. Turns one of a ped's bones on top of its animation, `x` then `y` then `z` degrees about its own axes, every frame, until you clear it. `bone` is the game's bone tag (0 to 0xFFFF) or its name, like `"SKEL_L_FOREARM"` (tag 0xD1AB). `false` for a bone the ped hasn't; nil and `"needs a newer ViceHook"` on an older one. `vh.bone_rotation_clear` gives back only the mod's own: `false` for one it didn't turn. With no bone it gives back all of its own on that ped. Given back when the mod closes or reloads, unless the ped is gone. |
 | `vh.bone_transform(ped, bone, tx, ty, tz, sx, sy, sz) -> bool`, `vh.bone_transform_clear(ped, bone) -> bool` | Since 0.28.1. Moves and scales one of a ped's bones on top of its animation, every frame, until you clear it: `tx, ty, tz` metres are added to its place in its parent's frame and its scale is multiplied by `sx, sy, sz`, and the bones under it follow. An offset is at most 1 m each way and a scale 0.1 to 4. `bone` is a tag or a name, as for `vh.bone_rotation`. `false` for a bone the ped hasn't or a value out of range; nil and `"needs a newer ViceHook"` on an older one. **To lift a whole ped**, set the same offset on `SKEL_PELVIS` (tag 0xDB88, the legs) and `SKEL_SPINE_ROOT` (tag 0x2D31, the upper body), each moves only its own half, and `SKEL_ROOT` (0xF936) is refused; +0.4 m on both raised a foot and the head by about 0.4 m and the ped's own coordinates did not move. A bone's turn and its transform are separate: `vh.bone_transform_clear` gives back only the mod's own transform (the turn stays), `false` for one it never set. Both are given back when the mod closes or reloads. |
 | `vh.camera_view_mode() -> 0 or 2`, or nil, why | Since 0.29.2. The on-foot camera's view: 0 third person, 2 first person. nil and `"not yet"` while ViceHook catches the camera component (the first call starts it; ask again in a few frames), nil and a reason when this build isn't known or another mod has changed the game's camera call, or `"needs a newer ViceHook"`. |
-| `vh.camera_view_mode_set(mode) -> bool` | Since 0.29.2. Asks for the view every frame until you give it back: 0 third person, 2 first person, -1 gives it back (the view goes to third person first). Anything else is an error. `false` for the refusals above. The mod's request is given back when it closes or reloads. Since next, -1 gives back only the mod's own request: with none, or when another mod has asked for a view after it, it returns `false` and the view stays. |
+| `vh.camera_view_mode_set(mode) -> bool` | Since 0.29.2. Asks for the view every frame until you give it back: 0 third person, 2 first person, -1 gives it back (the view goes to third person first). Anything else is an error. `false` for the refusals above. The mod's request is given back when it closes or reloads. Since 0.31.0, -1 gives back only the mod's own request: with none, or when another mod has asked for a view after it, it returns `false` and the view stays. |
 | `vh.vehicle_wheels(vehicle) -> {{radius, rotation_speed, load, drive_share, driven}, ...} or nil, why` | Since 0.29.2. What a car's wheels are doing, one table per wheel in the game's order (the front wheels first on a car), read only: `radius` in metres, `rotation_speed` in radians a second (times the radius it is the car's speed over the ground), `load` in newtons, `drive_share` and `driven`. nil and a reason when it can't tell (not a vehicle, a game build ViceHook doesn't know) or with an older ViceHook. |
-| `vh.item_info_add(new_key, clone_key) -> bool or nil, why` | Since 0.29.2. Gives the game an item it didn't have, as a copy of another item's info: `new_key` is a name (hashed with `vh.joaat`) or the hash of the new item's id, `clone_key` the id of an item the game has. The game's own lookup finds the new key afterwards, `vh.give_weapon` does not give the player such an item: the game's give is a weapon give and turns it down. Give it through an award (`vh.award_add`, `vh.item_award`). It only makes the item known: its model, its wardrobe place and its price are not set. `true` when the game's lookup finds it, `false` for a key the game already has, an item to copy it doesn't have, a build ViceHook can't read, or while the game's item catalogue is still loading (then try again a second later). If the game loads its item catalogue again later, what the mod added is gone and it has to add it again. The mod's items are taken out when it closes. The game takes 40 item changes a run from all mods together, and adding or removing one item is one change. Once they are used, it returns `false` until the game restarts. Since next, saving an edit uses none for an item that main.lua adds again from the same `clone_key` while it loads. An item the mod adds later (on a frame, a timer or an event) is taken out and added again. Before, each save used one or two for each item. An item copied from one the edited mod no longer adds is refused (`false`), as on a fresh start. When another mod's item was copied from an item that goes, the game refuses every item change until that copy goes too. |
-| `vh.item_info_remove(key) -> bool or nil, why` | Since 0.29.2. Takes out an item this mod made with `vh.item_info_add`; `false` for any other key. Since next, also `false` while another item of the mod was copied from it: take the copy out first. |
+| `vh.item_info_add(new_key, clone_key) -> bool or nil, why` | Since 0.29.2. Gives the game an item it didn't have, as a copy of another item's info: `new_key` is a name (hashed with `vh.joaat`) or the hash of the new item's id, `clone_key` the id of an item the game has. The game's own lookup finds the new key afterwards, `vh.give_weapon` does not give the player such an item: the game's give is a weapon give and turns it down. Give it through an award (`vh.award_add`, `vh.item_award`). It only makes the item known: its model, its wardrobe place and its price are not set. `true` when the game's lookup finds it, `false` for a key the game already has, an item to copy it doesn't have, a build ViceHook can't read, or while the game's item catalogue is still loading (then try again a second later). If the game loads its item catalogue again later, what the mod added is gone and it has to add it again. The mod's items are taken out when it closes. The game takes 40 item changes a run from all mods together, and adding or removing one item is one change. Once they are used, it returns `false` until the game restarts. Since 0.31.0, saving an edit uses none for an item that main.lua adds again from the same `clone_key` while it loads. An item the mod adds later (on a frame, a timer or an event) is taken out and added again. Before, each save used one or two for each item. An item copied from one the edited mod no longer adds is refused (`false`), as on a fresh start. When another mod's item was copied from an item that goes, the game refuses every item change until that copy goes too. |
+| `vh.item_info_remove(key) -> bool or nil, why` | Since 0.29.2. Takes out an item this mod made with `vh.item_info_add`; `false` for any other key. Since 0.31.0, also `false` while another item of the mod was copied from it: take the copy out first. |
 | `vh.item_info_has(key) -> bool or nil, why` | Since 0.29.2. Whether the game's own item lookup finds a key now: its own items and the ones `vh.item_info_add` made. |
-| `vh.award_add(new_key, item, like) -> bool or nil, why` | Since 0.29.2. Gives the game an award that puts an item in the player's wardrobe: `new_key` is a name (hashed with `vh.joaat`) or the hash of the new award's id, `item` the id of an item the game's item table has (one of its own or one `vh.item_info_add` made), `like` the id of a clothing piece some award of the game gives, of the kind `item` is. The new award is that piece's award with its list reduced to `item`, placed in the wardrobe where `like` goes and given the flags it sets. Grant it with `vh.item_award(new_key)`. `true` when the game's lookup finds it. When it is refused you get `false` with no reason, and nothing changes in the game except in the rare case where the lookup can't find the new award; ViceHook.log says why: the key is 0 or the game already has it, it doesn't have the item or the like, its awards aren't loaded yet, too many awards were added this session, ViceHook can't read this game build, or the game's item catalogue is still loading (then try again a second later). If the game loads its item catalogue again later, what the mod added is gone and it has to add it again. nil and `"needs a newer ViceHook"` on an older one. **A made item does not survive a save and a load:** the game drops an item it doesn't know when it loads, and in the test a save made with the item held read 0 after the load even with the mod on, so a mod grants it again each session (an example follows the table). The mod's awards are taken out when it closes or reloads. The game takes 40 award changes a run from all mods together, apart from the 40 item changes, and adding or removing one award is one change. A save of the mod's files takes its awards out and adds them again, so it uses up to two for each. Once they are used, it returns `false` until the game restarts. Since next, it also returns `false` for an item the mod's last version made and the edited one has not added yet. |
+| `vh.award_add(new_key, item, like) -> bool or nil, why` | Since 0.29.2. Gives the game an award that puts an item in the player's wardrobe: `new_key` is a name (hashed with `vh.joaat`) or the hash of the new award's id, `item` the id of an item the game's item table has (one of its own or one `vh.item_info_add` made), `like` the id of a clothing piece some award of the game gives, of the kind `item` is. The new award is that piece's award with its list reduced to `item`, placed in the wardrobe where `like` goes and given the flags it sets. Grant it with `vh.item_award(new_key)`. `true` when the game's lookup finds it. When it is refused you get `false` with no reason, and nothing changes in the game except in the rare case where the lookup can't find the new award; ViceHook.log says why: the key is 0 or the game already has it, it doesn't have the item or the like, its awards aren't loaded yet, too many awards were added this session, ViceHook can't read this game build, or the game's item catalogue is still loading (then try again a second later). If the game loads its item catalogue again later, what the mod added is gone and it has to add it again. nil and `"needs a newer ViceHook"` on an older one. **A made item does not survive a save and a load:** the game drops an item it doesn't know when it loads, and in the test a save made with the item held read 0 after the load even with the mod on, so a mod grants it again each session (an example follows the table). The mod's awards are taken out when it closes or reloads. The game takes 40 award changes a run from all mods together, apart from the 40 item changes, and adding or removing one award is one change. A save of the mod's files takes its awards out and adds them again, so it uses up to two for each. Once they are used, it returns `false` until the game restarts. Since 0.31.0, it also returns `false` for an item the mod's last version made and the edited one has not added yet. |
 | `vh.award_remove(key) -> bool or nil, why` | Since 0.29.2. Takes out an award this mod made with `vh.award_add`; `false` for any other key. |
 | `vh.award_has(key) -> bool or nil, why` | Since 0.29.2. Whether the game's own award lookup finds a key now: its own awards and the ones `vh.award_add` made. |
 | `vh.vehicle_pedal(vehicle, pedal, value [, ms]) -> bool or nil, why` | Since 0.29.2. A short gas or brake input for a car, through the game's own driver input path: `pedal` is `"gas"` or `"brake"`, `value` 0 to 1 (anything else is an error), `ms` how long it lasts, 1 to 200 (55 if left out). It replaces what the driver is doing with that pedal for that long, so call it each frame to hold a pedal. `true` when the game took it, `false` for a vehicle with no control component. |
@@ -616,7 +616,7 @@ Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUG
 | `vh.map_sprite(dictionary, texture) -> sprite` or nil, why | Since 0.21.0. A map sprite of the mod's own from one picture of a loaded dictionary, for `vh.marker_sprite(marker, sprite)`. The map tints a sprite with its marker's colour, so use a white picture. nil and the reason when the dictionary isn't loaded yet or has no such picture. Given back when the mod closes or reloads. |
 | `vh.map_sprite_swap(sprite, dictionary, texture) -> bool`, `vh.map_sprite_restore([sprite]) -> bool` | Since 0.21.0. Answers one of the game's map sprites with a picture of the mod's, wherever the game uses it. `sprite` is the game's blip name (`"blip_safehouse"`) or its hash. `vh.map_sprite_restore` gives back one of the mod's own, or with no sprite all of its own map sprites (never another mod's). `false` for one it didn't swap, or that another mod swapped after it: that one is theirs now. A whole number only: a fraction or 0 is an error. Given back when the mod closes or reloads. |
 | `vh.ui_picture_swap(key, dictionary, texture) -> bool`, `vh.ui_picture_restore([key]) -> bool` | Since 0.21.0. The same for a picture of the game's UI store, such as a stock phone icon or a radio tile: `key` is the picture's name (`"app_icon_default"`) or its 16-digit name64 key as a number. The UI keeps a picture it has made, so one on screen changes when its screen is made again (the phone opened again, the map). |
-| `vh.text_label_clear(label)`, `vh.text_label_get(label) -> text or nil` | Since 0.16.0. Gives the game's text back; reads what the game would show now (yours or its own), nil when it has no such label. Since next, `vh.text_label_clear` clears only a text the mod set itself. A text another mod set after it stays. |
+| `vh.text_label_clear(label)`, `vh.text_label_get(label) -> text or nil` | Since 0.16.0. Gives the game's text back; reads what the game would show now (yours or its own), nil when it has no such label. Since 0.31.0, `vh.text_label_clear` clears only a text the mod set itself. A text another mod set after it stays. |
 | `vh.mem_string(address) -> text or nil` | Since 0.16.0. Text in the game's memory up to its first 0 byte, at most 4,096 bytes. nil when it can't be read. |
 | `vh.game_base() -> address` | Where the game's image starts in memory. |
 
@@ -759,14 +759,14 @@ from its files. The others keep running.
 
 - When the edited files don't load (a syntax error, or an error while `main.lua` runs), the version that was running
   keeps running. ViceHook.log and a notification say why. Nothing is tried again until the files change again.
-- Since next: what the mod set in the game by name goes before the new `main.lua` runs, so what the new version sets
+- Since 0.31.0: what the mod set in the game by name goes before the new `main.lua` runs, so what the new version sets
   stays. That is text labels, item keys, award keys, prices, shop items, weapon stats, wheel items, phone apps, time cycle
   values, the camera view and bones. When the edited files don't load, it is all set again for the version that keeps
   running. What that version's own `vh.on_unload` took down stays down.
-- Since next: the mod's radio stations go before the new `main.lua` runs too. When the edited files don't load, the
+- Since 0.31.0: the mod's radio stations go before the new `main.lua` runs too. When the edited files don't load, the
   stations, their icons and the car's tune come back, also what `vh.on_unload` took down. A mod that tunes the car and
   then fails to load gives the car back to the mod that had tuned it before.
-- Since next: when two mods set the same name (a label, a stat, a bone, the camera view...), the last one to set it has it. The other
+- Since 0.31.0: when two mods set the same name (a label, a stat, a bone, the camera view...), the last one to set it has it. The other
   mod's edit or stop leaves it alone, also when its `vh.on_unload` clears the name.
 - `vh.keep(name, value)` keeps a value through a reload of the mod, also through Reload Lua mods, but not after the
   game restarts. `vh.kept(name)` gives it back, or nil. The value is copied as `vh.json` would copy it.
@@ -785,7 +785,7 @@ for `<name>.lua` in the mod's own folder, then in `scripts\lib\` beside the mods
 are folders: `require("ui.list")` loads `ui\list.lua`. A name is letters, digits, `_` and `-` in parts joined by
 dots, so a module can't be loaded from outside those two folders. The module gets its name as `...`.
 
-Since next, a name found in neither folder can be a library built into ViceHook. There are five: `mission`,
+Since 0.31.0, a name found in neither folder can be a library built into ViceHook. There are five: `mission`,
 `debugdraw`, `nav`, `hudkit` and `npc`, all below.
 
 A mod offers functions to other mods with `vh.exports`, and calls another mod's with `vh.import`:
@@ -805,17 +805,17 @@ local now = bank.deposit(500)
 - An error in the other mod's function comes back as an error to the caller, with its message. The other mod stays
   on.
 - Calling a mod that is off, or a name it doesn't export, is an error. `vh.exports.name = nil` takes one back.
-- Since next, a call runs on what is left of the caller's 50 million instructions, and what it used comes off them. So
+- Since 0.31.0, a call runs on what is left of the caller's 50 million instructions, and what it used comes off them. So
   two mods that call each other share one limit.
-- Since next, at most 32 calls to exports can run inside each other, over all mods. One more is an error.
-- The name of an export is a string. Anything else is an error since next.
+- Since 0.31.0, at most 32 calls to exports can run inside each other, over all mods. One more is an error.
+- The name of an export is a string. Anything else is an error since 0.31.0.
 - `vh.imports()` (since 0.16.0) lists every running mod that exports something, by folder, with the names:
   `vh.imports().bank` is `{"deposit"}`.
 - [examples/exports](../examples/exports) has two mods that call each other.
 
 ## Missions
 
-Since next. `require("mission")` gives a mission as a list of steps. It is built into ViceLua and ViceMenu; a
+Since 0.31.0. `require("mission")` gives a mission as a list of steps. It is built into ViceLua and ViceMenu; a
 `mission.lua` in the mod's folder or in `scripts\lib` is used instead. One mission runs at a time in a mod. The step's
 text is drawn on the left, with the mission's `title` and the seconds left when the step has a limit.
 
@@ -844,7 +844,7 @@ one in your own `vh.on_unload`: that function usually runs before the library's,
 
 ## Drawing in the world
 
-Since next. `require("debugdraw")` draws lines, boxes, spheres and labels at places in the world, so you can see where your
+Since 0.31.0. `require("debugdraw")` draws lines, boxes, spheres and labels at places in the world, so you can see where your
 mod thinks things are. It is built into ViceLua and ViceMenu; a `debugdraw.lua` in the mod's folder or in `scripts\lib` is
 used instead. It starts off, and each mod has its own switch. Call the drawing functions every frame, from `vh.on_frame`.
 
@@ -873,7 +873,7 @@ hide it.
 
 ## Getting a ped or a car somewhere
 
-Since next. `require("nav")` sends a ped on foot, or a ped with its car, to a place, and tells you when it is there or why it
+Since 0.31.0. `require("nav")` sends a ped on foot, or a ped with its car, to a place, and tells you when it is there or why it
 didn't get there. It is built into ViceLua and ViceMenu; a `nav.lua` in the mod's folder or in `scripts\lib` is used instead.
 
 | Function | What it does |
@@ -928,7 +928,7 @@ uncaught error turns the mod off without that, and the ped keeps its last task.
 
 ## Pieces for your HUD
 
-Since next. `require("hudkit")` makes the pieces a mod's HUD usually needs: labels, bars, timers, checklists, short messages and
+Since 0.31.0. `require("hudkit")` makes the pieces a mod's HUD usually needs: labels, bars, timers, checklists, short messages and
 yes/no questions. Make a piece once and change it when something changes. The library draws it every frame. It is built into
 ViceLua and ViceMenu; a `hudkit.lua` in the mod's folder or in `scripts\lib` is used instead. For a window with buttons and
 sliders, use `vh.ui`.
@@ -1007,7 +1007,7 @@ closed. Each mod has its own pieces and theme, so two mods that use the same pla
 
 ## A cast of characters
 
-Since next. `require("npc")` spawns peds that take orders, and tells you when one dies, arrives or gets near the player. It removes them
+Since 0.31.0. `require("npc")` spawns peds that take orders, and tells you when one dies, arrives or gets near the player. It removes them
 all when the mod reloads or closes. It is built into ViceLua and ViceMenu; an `npc.lua` in the mod's folder or in `scripts\lib` is used
 instead.
 
@@ -1113,7 +1113,7 @@ their order. A dead one stays until you remove it or the mod reloads. An uncaugh
 | `vh.vehicle_paint_nearest(vehicle, slot, rgb) -> part, colour, distance` | Since 0.27.0. As `vh.paint_nearest`, and puts that part on the car, as `vh.add_part` does. Slot 1 colours the body; what the other slots colour is not named. nil and `"the game would not put that part on this vehicle"` when it won't. |
 | `vh.spawn_ped(model, at, heading) -> entity or nil` | The same for a ped. |
 | `vh.spawn_object(model, at) -> entity or nil` | The same for an object. |
-| `vh.delete_entity(entity) -> bool` | Since next. Deletes a vehicle, ped or object. True when it was there and the game was told to delete it, false for nil or an entity that's gone. The player's own ped and the car they're using are left alone, also false. It deletes what other mods and the game made too, so check `vh.entity_owner` first for one you didn't spawn. |
+| `vh.delete_entity(entity) -> bool` | Since 0.31.0. Deletes a vehicle, ped or object. True when it was there and the game was told to delete it, false for nil or an entity that's gone. The player's own ped and the car they're using are left alone, also false. It deletes what other mods and the game made too, so check `vh.entity_owner` first for one you didn't spawn. |
 | `vh.model_key(entity) -> key` | The entity's 64-bit model key. natives.h types `GET_ENTITY_MODEL` as a 32-bit Hash; this gives the whole key. |
 | `vh.model_name(key) -> name, kind` | The name in ViceMenu's spawn lists and `"vehicle"`, `"ped"` or `"object"`. nil when the key is in no list. |
 | `vh.find_model(name) -> key, kind` | The reverse: a spawn-list name such as `"banshee"` to its key. |
