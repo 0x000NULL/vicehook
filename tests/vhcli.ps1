@@ -11,8 +11,9 @@ function Check([string]$what, [bool]$ok, [string]$detail = '') {
 }
 function Vh {
     $ok = $true
+    $global:LASTEXITCODE = 0
     $out = try { & $vh @args *>&1 | Out-String } catch { $ok = $false; $_ | Out-String }
-    [pscustomobject]@{ ok = $ok; out = $out }
+    [pscustomobject]@{ ok = $ok -and -not $LASTEXITCODE; out = $out }
 }
 $t = Join-Path ([IO.Path]::GetTempPath()) "vh-cli-$PID"
 $mods = Join-Path $t 'mods'

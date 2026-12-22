@@ -308,6 +308,8 @@ install(FILES docs/INSTALL.md docs/TROUBLESHOOTING.md docs/VICEMENU.md docs/CONS
 install(FILES installer/install.ps1 installer/install.bat installer/install.sh DESTINATION .)  # finds each layer's mods folder
 # vh (tools/vh.ps1, docs/vh.md): new, test, package and deploy a mod, with the templates vh new copies
 install(FILES tools/vh.ps1 tools/vh.bat DESTINATION .)
+# the Lua that vh test runs a Lua mod's tests with, so a new modder downloads nothing else (its licence: NOTICE.md)
+install(TARGETS lua RUNTIME DESTINATION .)
 install(FILES docs/vh.md DESTINATION docs)
 install(DIRECTORY template-lua/ DESTINATION templates/lua PATTERN dist EXCLUDE PATTERN build EXCLUDE)
 install(DIRECTORY template/ DESTINATION templates/cpp PATTERN build EXCLUDE)

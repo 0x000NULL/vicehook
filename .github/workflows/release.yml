@@ -64,9 +64,9 @@ jobs:
       # Signing with Azure Artifact Signing, once the repo variable ARTIFACT_SIGNING_ACCOUNT is set (with the variables
       # ARTIFACT_SIGNING_ENDPOINT and ARTIFACT_SIGNING_PROFILE and the secrets AZURE_CLIENT_ID, AZURE_TENANT_ID and
       # AZURE_SUBSCRIPTION_ID); until then releases go out unsigned, as before. This builds what release.ps1 builds,
-      # with the same flags, and signs ViceHook's own files there; release.ps1 -Prebuilt then tests and stages those
-      # signed files without building again (a second build relinked ViceLua.asi unsigned), so the zips, their .sha256
-      # and the attestations are of signed files.
+      # with the same flags, and signs ViceHook's own files and lua.exe there; release.ps1 -Prebuilt then tests and stages
+      # those signed files without building again (a second build relinked ViceLua.asi unsigned), so the zips, their
+      # .sha256 and the attestations are of signed files.
       - name: Build to sign
         if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
         shell: pwsh
@@ -97,6 +97,7 @@ jobs:
             ${{ github.workspace }}\build\Release\ViceHook.NET.asi
             ${{ github.workspace }}\build\Release\ViceHookConformance.asi
             ${{ github.workspace }}\build\Release\ViceHookKelvaroq.dll
+            ${{ github.workspace }}\build\Release\lua.exe
             ${{ github.workspace }}\build\Release\dotnet\ViceHook.NET.dll
           # the loader, xinput1_4.dll and the same loader under its other names
           files-folder: ${{ github.workspace }}\build\loader\Release
@@ -108,7 +109,7 @@ jobs:
         if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
         shell: pwsh
         run: |
-          $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll'
+          $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll', 'lua.exe'
           $files = @($names | ForEach-Object { Get-Item "build\Release\$_" }) + @(Get-Item build\Release\dotnet\ViceHook.NET.dll) + @(Get-ChildItem build\loader\Release\*.dll)
           foreach ($f in $files) {
             $sig = Get-AuthenticodeSignature $f.FullName
@@ -126,7 +127,7 @@ jobs:
         if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
         shell: pwsh
         run: |
-          $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll', 'ViceHook.NET.dll', 'vicerpf_mods.dll', 'vicerpf.exe'
+          $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll', 'lua.exe', 'ViceHook.NET.dll', 'vicerpf_mods.dll', 'vicerpf.exe'
           $names += (Get-ChildItem build\loader\Release\*.dll).Name
           $shipped = Get-ChildItem stage, build\loader-stage, build\dotnet-stage, build\Release\ViceHookConformance.asi -Recurse -File -ErrorAction SilentlyContinue | Where-Object Name -in $names
           if (-not ($shipped | Where-Object Name -eq 'ViceHook.dll')) { throw "no ViceHook.dll found in stage" }
@@ -139,6 +140,7 @@ jobs:
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
+            stage/lua.exe
             stage/bin/ViceHook.dll
             stage/bin/ViceMenu.asi
             stage/bin/ViceLua.asi

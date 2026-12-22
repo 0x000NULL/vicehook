@@ -256,6 +256,8 @@ if (-not ($Publish -or $Finish)) {
         Run cmake --install build --config Release --prefix stage
         # The loader ships in a zip of its own, for the layers that need it: never in the main one.
         if (Get-ChildItem stage -Recurse -Filter xinput1_4.dll) { throw "stage\ holds an xinput1_4.dll: it must not be in $zip" }
+        # vh test runs a Lua mod's tests with this one, so a modder needs no other download.
+        if (-not (Test-Path stage\lua.exe)) { throw "stage\ has no lua.exe: vh test needs it beside vh.bat" }
         # vicerpf.exe and its loader go in vicerpf\, beside install.ps1, which copies them to %LOCALAPPDATA%\ViceHook\vicerpf
         # for rpfModInstall and uses them for a package's data\. They are the releases installer/install.ps1 pins (one
         # place for the versions and SHA-256), downloaded and checked here: a mismatch stops the release.
