@@ -74,7 +74,7 @@ enum class SavesLine { Reading, Off, Idle, Busy, Pending, Unreadable, Finishing,
 struct SavesView {
     SavesLine line = SavesLine::Reading;
     bool backUp = false, cancel = false, putIn = false;  // buttons. putIn: the queued copy's question again
-    bool choose = false;                                 // the copies can be chosen
+    bool choose = false;                                 // the copies can be chosen: not while one is queued
 };
 // WORKING: a call of the player's is on its way to ViceHook.
 inline SavesView savesView(bool known, bool working, SaveState s, const SavesInfo& info) {
@@ -84,9 +84,9 @@ inline SavesView savesView(bool known, bool working, SaveState s, const SavesInf
         case SaveState::Idle: return {SavesLine::Idle, true, false, false, true};
         case SaveState::Pending:
             if (info.queued.empty()) return {SavesLine::Unreadable, false, true, false, false};
-            return {SavesLine::Pending, true, true, false, true};
+            return {SavesLine::Pending, true, true, false, false};
         case SaveState::Finishing: return {SavesLine::Finishing};
-        case SaveState::Asking: return {SavesLine::Asking, true, true, true, true};
+        case SaveState::Asking: return {SavesLine::Asking, true, true, true, false};
         default: return {SavesLine::Off};
     }
 }
@@ -109,12 +109,16 @@ inline SavesSaid savesSaid(const std::string& last) {
 }
 
 // ---- The notice after the restart ----
+// The start left the saves set aside, so a save made now is made in their place: src/savebackup.cpp Applied::Stuck.
+inline bool savesStuck(const SavesInfo& info) { return info.last.rfind("the saves are ", 0) == 0; }
 // True when this start has something to say about a restore. TOLD is kept in ViceMenu.ini: a restore that still waits
-// is told once, not at every start. One that ended is told at the start that ended it: the next start's text is empty.
+// is told once, not at every start, but saves that are set aside are told every time. One that ended is told at the
+// start that ended it: the next start's text is empty.
 inline bool savesNotice(SaveState s, const SavesInfo& info, std::string& told) {
     if (s == SaveState::Busy) return false;
+    if (savesStuck(info)) return told.clear(), true;
     const auto starts = [&](const char* t) { return info.last.rfind(t, 0) == 0; };
-    const bool restore = starts("the copy ") || starts("the restore ") || starts("the saves are ");
+    const bool restore = starts("the copy ") || starts("the restore ");
     if (!restore) {  // nothing to say, a copy's own text, or (Off) why the folder is not known
         if (s == SaveState::Idle) told.clear();
         return false;
@@ -157,7 +161,10 @@ struct SavesDesk {
     bool working() const { return want_.call != SavesJob::None || (running_ && call_ != SavesJob::None); }
     SavesView view() const { return savesView(known, working(), state, info); }
 
-    void choose(const std::string& id) { if (view().choose) ask = id; }
+    void choose(const std::string& id) {
+        const SavesView v = view();
+        if (v.choose || (v.putIn && id == info.queued)) ask = id;
+    }
     void no() { ask.clear(); }
     bool yes() {
         const std::string id = ask;

@@ -785,6 +785,7 @@ Nothing is new since the last backup	마지막 백업 이후 새로운 것이 �
 No backup made: ViceHook.log says why	백업을 만들지 못함: 이유는 ViceHook.log에 있습니다
 The restore is cancelled	복원을 취소했습니다
 Your saves are back in place	세이브를 되돌렸습니다
+Close the game without saving! See Save backups	저장하지 말고 게임을 종료하세요! 세이브 백업 참고
 Restoring your saves: %s	세이브 복원: %s
 %s (before a restore)	%s (복원 전)
 Choose one to put it back:	되돌릴 백업을 선택하세요:

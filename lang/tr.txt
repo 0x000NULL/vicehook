@@ -785,6 +785,7 @@ Nothing is new since the last backup	Son yedekten beri yeni bir şey yok
 No backup made: ViceHook.log says why	Yedek alınmadı: nedeni ViceHook.log içinde
 The restore is cancelled	Geri yükleme iptal edildi
 Your saves are back in place	Kayıtların geri yüklendi
+Close the game without saving! See Save backups	Kaydetmeden oyunu kapat! Bkz. Kayıt yedekleri
 Restoring your saves: %s	Kayıtların geri yüklenmesi: %s
 %s (before a restore)	%s (geri yükleme öncesi)
 Choose one to put it back:	Geri yüklemek için birini seç:

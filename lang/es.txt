@@ -785,6 +785,7 @@ Nothing is new since the last backup	No hay nada nuevo desde la última copia
 No backup made: ViceHook.log says why	No se hizo la copia: ViceHook.log dice por qué
 The restore is cancelled	La restauración está cancelada
 Your saves are back in place	Tus partidas están restauradas
+Close the game without saving! See Save backups	¡Cierra el juego sin guardar! Mira Copias de las partidas
 Restoring your saves: %s	Restauración de tus partidas: %s
 %s (before a restore)	%s (antes de una restauración)
 Choose one to put it back:	Elige una para restaurarla:

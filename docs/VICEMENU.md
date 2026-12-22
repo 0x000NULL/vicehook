@@ -574,7 +574,9 @@ page:
   saves from before that are kept as a copy too, marked `before a restore`.
 - **Cancel the restore** drops it, until the start that puts it in.
 - After that start a notice says once if it worked, or why not. If your saves are newer than your choice, the page asks again.
-  A restore that still waits is told once (ViceMenu.ini `[saves]` `told`).
+  A restore that still waits is told once (ViceMenu.ini `[saves]` `told`). If it tells you to close the game without saving,
+  do that: your saves are set aside, and the next start puts them back. The page says why.
+- While a copy is queued you can't choose another one. Cancel the restore first.
 
 The link isn't there when ViceHook.asi is too old for it. docs/INSTALL.md says when a restore waits.
 

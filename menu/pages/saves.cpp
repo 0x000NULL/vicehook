@@ -175,16 +175,18 @@ void buildSaves() {
 }
 
 // Something new came in while the page or its question is shown. The highlight stays on its row when lines come or go.
+// Copies of one minute have the same text, so it counts how many of them are below: new ones come in above.
 void refreshSaves() {
     if (!g_saves.dirty || !g_open || g_stack.empty() || (g_stack.back() != SAVES_P && g_stack.back() != SAVES_ASK_P)) return;
     clampCursors();
     auto& items = g_pages[SAVES_P].items;
     const std::string on = items[g_cursor[SAVES_P]].label;
+    auto below = std::count_if(items.begin() + g_cursor[SAVES_P] + 1, items.end(), [&](const Item& it) { return it.label == on; });
     buildSaves();
-    for (size_t i = 0; i < items.size(); i++)
+    for (size_t i = items.size(); i-- > 0;)
         if (items[i].label == on) {
             g_cursor[SAVES_P] = static_cast<int>(i);
-            break;
+            if (!below--) break;
         }
     clampCursors();
 }
@@ -221,6 +223,7 @@ void tickSaves() {
         const std::string told = g_savesTold;
         if (vm::savesNotice(g_saves.state, g_saves.info, g_savesTold)) {
             if (vm::savesSaid(g_saves.info.last) == vm::SavesSaid::BackInPlace) notify("Your saves are back in place");
+            else if (vm::savesStuck(g_saves.info)) notify("Close the game without saving! See Save backups");  // the path is on the page
             else notifyf("Restoring your saves: %s", g_saves.info.last.c_str());
         }
         if (told != g_savesTold) saveSettings(true);

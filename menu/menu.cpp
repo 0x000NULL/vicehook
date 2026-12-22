@@ -5404,22 +5404,25 @@ void selftestSaves() {
     const vm::SaveState state = g_saves.state;
     const std::string queued = g_saves.info.queued;
     std::string rows;
-    int row = -1;
     const std::vector<Item>& items = g_pages[SAVES_P].items;
-    for (size_t i = 0; i < items.size(); i++) {
-        rows += items[i].label + " | ";
-        if (row < 0 && !g_saves.copies.empty() && items[i].action &&
-            items[i].label.rfind(savesWhen(g_saves.copies.front().time), 0) == 0) row = static_cast<int>(i);
-    }
+    for (auto& it : items) rows += it.label + " | ";
+    // The copies are the page's last rows, one each, in the order of their times
+    const std::vector<vm::SaveCopy>& copies = g_saves.copies;
+    const int row = static_cast<int>(items.size()) - static_cast<int>(copies.size());
+    bool listed = row > 0 && !items[row - 1].action;
+    for (size_t i = 0; listed && i < copies.size(); i++)
+        listed = items[row + i].action && items[row + i].label.find(savesWhen(copies[i].time)) != std::string::npos &&
+                 (!i || copies[i].time <= copies[i - 1].time);
     snprintf(d, sizeof(d), "state %d, %d copies; page: %.700s", static_cast<int>(state), static_cast<int>(g_saves.copies.size()), rows.c_str());
     if (state == vm::SaveState::Off || g_saves.copies.empty() || !g_saves.view().choose) {
         stInfo("savespage SETUP", (std::string("no copy to choose in this run: the list and the question were not tested. ") + d).c_str());
     } else {
-        check("B69: the Save backups page lists the copies, the newest first", row >= 0, d);
+        check("B69: the Save backups page lists the copies, the newest first", listed, d);
+        if (copies.size() < 2) stInfo("savespage: the order", "one copy in this run, so the order was not tested");
         stShowPage("saves-page", SAVES_P);
         g_open = true;
         g_stack = {MAIN, MODLIST_P, SAVES_P};
-        if (row >= 0) {
+        if (listed) {
             const auto pick = items[row].action;  // copies: the pages are built again meanwhile
             pick();
             const bool asked = g_stack.back() == SAVES_ASK_P;

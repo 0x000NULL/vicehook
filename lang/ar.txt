@@ -785,6 +785,7 @@ Nothing is new since the last backup	لا جديد منذ آخر نسخة احت
 No backup made: ViceHook.log says why	لم تُنشأ نسخة احتياطية: السبب في ViceHook.log
 The restore is cancelled	أُلغيت الاستعادة
 Your saves are back in place	عادت ملفات حفظك إلى مكانها
+Close the game without saving! See Save backups	أغلق اللعبة دون حفظ! راجع نسخ الحفظ الاحتياطية
 Restoring your saves: %s	استعادة ملفات حفظك: %s
 %s (before a restore)	%s (قبل استعادة)
 Choose one to put it back:	اختر واحدة لاستعادتها:

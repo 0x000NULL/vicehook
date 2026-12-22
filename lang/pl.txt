@@ -785,6 +785,7 @@ Nothing is new since the last backup	Od ostatniej kopii nie ma nic nowego
 No backup made: ViceHook.log says why	Nie zrobiono kopii: powód jest w ViceHook.log
 The restore is cancelled	Przywracanie anulowano
 Your saves are back in place	Twoje zapisy są przywrócone
+Close the game without saving! See Save backups	Zamknij grę bez zapisywania! Zobacz: Kopie zapisów gry
 Restoring your saves: %s	Przywracanie zapisów: %s
 %s (before a restore)	%s (przed przywróceniem)
 Choose one to put it back:	Wybierz jedną, by ją przywrócić:

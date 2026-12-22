@@ -785,6 +785,7 @@ Nothing is new since the last backup	С последней копии ничег
 No backup made: ViceHook.log says why	Копия не сделана: причина в ViceHook.log
 The restore is cancelled	Восстановление отменено
 Your saves are back in place	Твои сохранения возвращены
+Close the game without saving! See Save backups	Закрой игру без сохранения! См. «Копии сохранений»
 Restoring your saves: %s	Восстановление сохранений: %s
 %s (before a restore)	%s (перед восстановлением)
 Choose one to put it back:	Выбери копию, чтобы вернуть её:

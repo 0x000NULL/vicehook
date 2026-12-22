@@ -980,10 +980,10 @@ int main() {
         check(is(savesView(true, false, SaveState::Idle, none), SavesLine::Idle, 1, 0, 0, 1), "saves page: IDLE backs up and lets you choose");
         check(is(savesView(true, false, SaveState::Busy, none), SavesLine::Busy, 0, 0, 0, 0), "saves page: BUSY has no button");
         check(is(savesView(true, true, SaveState::Idle, none), SavesLine::Busy, 0, 0, 0, 0), "saves page: BUSY while a call is on its way");
-        check(is(savesView(true, false, SaveState::Pending, queued), SavesLine::Pending, 1, 1, 0, 1), "saves page: PENDING can be cancelled");
+        check(is(savesView(true, false, SaveState::Pending, queued), SavesLine::Pending, 1, 1, 0, 0), "saves page: PENDING can be cancelled, and no other copy chosen");
         check(is(savesView(true, false, SaveState::Pending, none), SavesLine::Unreadable, 0, 1, 0, 0), "saves page: a record that can't be read");
         check(is(savesView(true, false, SaveState::Finishing, queued), SavesLine::Finishing, 0, 0, 0, 0), "saves page: FINISHING can't be cancelled");
-        check(is(savesView(true, false, SaveState::Asking, queued), SavesLine::Asking, 1, 1, 1, 1), "saves page: ASKING puts in or cancels");
+        check(is(savesView(true, false, SaveState::Asking, queued), SavesLine::Asking, 1, 1, 1, 0), "saves page: ASKING puts in or cancels");
 
         // What ViceHook said last
         check(savesSaid("") == SavesSaid::Nothing && savesSaid("a new copy is made") == SavesSaid::Made &&
@@ -1038,12 +1038,25 @@ int main() {
         check(serve(d, 21001, true) && job.call == SavesJob::Restore && job.id == two[1].id, "saves: yes queues the chosen copy, at once");
         check(d.view().line == SavesLine::Pending && !d.working(), "saves: the page then waits for the restart");
         check(serve(d, 21501, true) && job.call == SavesJob::None && job.list, "saves: the list is read again after a call");
-        check(d.cancel() && serve(d, 21502, true) && job.call == SavesJob::Cancel, "saves: a queued copy can be cancelled");
+        d.choose(two[0].id);
+        check(d.ask.empty(), "saves: no other copy can be chosen while one is queued");
+        d.choose(two[1].id);
+        check(d.ask.empty(), "saves: nor the queued one again");
+        answer.state = SaveState::Asking;
+        serve(d, 21501 + kSavesEvery, true);
+        d.choose(two[0].id);
+        const bool other = d.ask.empty();
+        d.choose(two[1].id);
+        check(other && d.ask == two[1].id, "saves: ASKING asks about the queued copy only");
+        check(d.yes() && serve(d, 21501 + kSavesEvery, true) && job.call == SavesJob::Restore && job.id == two[1].id, "saves: and a yes puts that one in");
+        answer.state = SaveState::Pending;
+        serve(d, 21501 + 2 * kSavesEvery, true);
+        check(d.cancel() && serve(d, 21502 + 2 * kSavesEvery, true) && job.call == SavesJob::Cancel, "saves: a queued copy can be cancelled");
         answer.state = SaveState::Idle, answer.info.queued.clear(), answer.info.last = "the restore can't start, SARC0001 is half written";
-        check(serve(d, 22100, true) && d.info.last == answer.info.last && d.view().choose, "saves: a refusal reaches the page, and you can choose again");
-        check(d.backUp() && serve(d, 22101, true) && job.call == SavesJob::BackUp && job.id.empty(), "saves: back up now");
+        check(serve(d, 23100, true) && d.info.last == answer.info.last && d.view().choose, "saves: a refusal reaches the page, and you can choose again");
+        check(d.backUp() && serve(d, 23101, true) && job.call == SavesJob::BackUp && job.id.empty(), "saves: back up now");
         answer.state = SaveState::Finishing;
-        serve(d, 23000, true);
+        serve(d, 23700, true);
         d.choose(two[0].id);
         check(d.ask.empty() && !d.cancel() && !d.backUp(), "saves: nothing can be chosen or cancelled while a start finishes");
         SavesDesk lost;
@@ -1067,7 +1080,10 @@ int main() {
         check(savesNotice(SaveState::Pending, waits, told) && !savesNotice(SaveState::Pending, waits, told), "saves: one that waits is told once");
         check(savesNotice(SaveState::Asking, {"s", "ID", "the restore waits: the saves are newer"}, told), "saves: and again when it asks");
         check(savesNotice(SaveState::Idle, {"s", "", "the restore was called off: a link"}, told) && told.empty(), "saves: one that failed is told");
-        check(savesNotice(SaveState::Finishing, {"s", "ID", "the saves are still in vicehook-before-1: locked"}, told), "saves: and one that is stuck");
+        const SavesInfo stuck{"s", "ID", "the saves are still in vicehook-before-1: locked"};
+        check(savesNotice(SaveState::Finishing, stuck, told) && savesNotice(SaveState::Finishing, stuck, told) && savesNotice(SaveState::Idle, stuck, told) && told.empty(),
+              "saves: saves that are set aside are told at every start");
+        check(savesStuck(stuck) && !savesStuck(waits) && !savesStuck(back) && !savesStuck(none), "saves: and only they ask to close the game without saving");
 
         // Words
         const SaveTime now = saveTime("20270101-080000");
