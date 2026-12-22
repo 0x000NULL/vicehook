@@ -564,6 +564,7 @@ public:
 
     // For the Lua functions (luahost.cpp).
     bool run(Mod& m, int nargs);  // calls the function under its NARGS arguments; turns the mod off when it fails
+    void fail(Mod& m, const std::string& why);  // turns the mod off and says why
     void start(Mod& m, int fn);   // runs the function FN (a registry ref) in a coroutine of its own, where vh.wait works
     void markDirty() { dirty_ = true; }
     int& exportDepth() { return exportDepth_; }  // the calls to exports that are running inside each other
@@ -577,7 +578,6 @@ public:
 
 private:
     void unloading(Mod& m, const char* reason);
-    void fail(Mod& m, const std::string& why);
     void resume(Mod& m, lua_State* co, int ref);
     void dropGameThings(Mod& m);  // its map markers, phone tiles and sounds
     void dropNamed(Mod& m);       // only the NamedThings

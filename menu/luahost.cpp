@@ -586,6 +586,28 @@ int traceback(lua_State* L) {
     return 1;
 }
 
+// A mod at its memory cap: any call that makes a string, a table or a thread can fail, and a Lua error outside a protected
+// call ends the game. So what the host does in a mod's state goes through protect().
+template <class F>
+int protectedCall(lua_State* L) { return (*static_cast<F*>(lua_touserdata(L, 1)))(L); }
+// Calls MAKE(L), which returns how many results it pushed. RESULTS stay on the stack, or on false the message does.
+template <class F>
+bool protect(lua_State* L, int results, F make) {
+    lua_pushcfunction(L, protectedCall<F>);  // neither push needs memory
+    lua_pushlightuserdata(L, &make);
+    return lua_pcall(L, 1, results, 0) == LUA_OK;
+}
+// The error message on top, without lua_tostring's conversion, which can need memory
+const char* errorText(lua_State* L) { return lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : "error"; }
+// Pushes TEXT over the function on top. False: no memory for it, the function is gone and the mod is off.
+bool pushText(Host& h, Mod& m, const char* text, size_t size) {
+    if (protect(m.L, 1, [&](lua_State* L) { return lua_pushlstring(L, text, size), 1; })) return true;
+    const std::string why = errorText(m.L);
+    lua_pop(m.L, 2);
+    h.fail(m, why);
+    return false;
+}
+
 // ---- drawing --------------------------------------------------------------------------------------------------
 
 float num(lua_State* L, int i) { return static_cast<float>(luaL_checknumber(L, i)); }
@@ -3924,8 +3946,7 @@ void Host::unloading(Mod& m, const char* reason) {
     for (int fn : fns) {
         if (!m.on || !m.L) return;
         lua_rawgeti(m.L, LUA_REGISTRYINDEX, fn);
-        lua_pushstring(m.L, reason);
-        run(m, 1);
+        if (pushText(*this, m, reason, strlen(reason))) run(m, 1);
     }
 }
 
@@ -4280,8 +4301,17 @@ void Host::fail(Mod& m, const std::string& why) {
 }
 
 void Host::start(Mod& m, int fn) {
-    lua_State* co = lua_newthread(m.L);
-    const int ref = luaL_ref(m.L, LUA_REGISTRYINDEX);  // keeps the thread while it waits
+    lua_State* co = nullptr;
+    int ref = LUA_NOREF;  // keeps the thread while it waits
+    if (!protect(m.L, 0, [&](lua_State* L) {
+            co = lua_newthread(L);
+            ref = luaL_ref(L, LUA_REGISTRYINDEX);
+            return 0;
+        })) {
+        const std::string why = errorText(m.L);
+        lua_pop(m.L, 1);
+        return fail(m, why);
+    }
     lua_rawgeti(co, LUA_REGISTRYINDEX, fn);
     m.threads.push_back(co);
     resume(m, co, ref);
@@ -4302,9 +4332,14 @@ void Host::resume(Mod& m, lua_State* co, int ref) {
     }
     m.threads.erase(std::remove(m.threads.begin(), m.threads.end(), co), m.threads.end());
     if (st != LUA_OK) {
-        const char* msg = lua_tostring(co, -1);
-        luaL_traceback(m.L, co, msg ? msg : "error", 0);
-        std::string why = lua_tostring(m.L, -1);
+        std::string why = errorText(co);
+        const bool traced = protect(m.L, 1, [&](lua_State* L) {
+            lua_xmove(co, L, 1);
+            const char* msg = lua_tostring(L, -1);
+            luaL_traceback(L, co, msg ? msg : "error", 0);
+            return 1;
+        });
+        if (traced) why = errorText(m.L);  // no memory for the traceback: the message alone
         lua_pop(m.L, 1);
         luaL_unref(m.L, LUA_REGISTRYINDEX, ref);
         return fail(m, why);
@@ -4496,7 +4531,8 @@ void Host::frame() {
             for (int f : std::vector<int>(m.keyFns)) {
                 if (!m.on || (under && k.second)) break;  // B30: under another owner only releases come
                 lua_rawgeti(m.L, LUA_REGISTRYINDEX, f);
-                lua_pushstring(m.L, vm::vkName(k.first).c_str());
+                const std::string name = vm::vkName(k.first);
+                if (!pushText(*this, m, name.data(), name.size())) break;
                 lua_pushboolean(m.L, k.second);
                 run(m, 2);
             }
@@ -4630,8 +4666,7 @@ void Host::answer(const std::string& text) {
     if (!m.on) return;
     lua_rawgeti(m.L, LUA_REGISTRYINDEX, fn);
     luaL_unref(m.L, LUA_REGISTRYINDEX, fn);
-    lua_pushlstring(m.L, text.data(), text.size());
-    run(m, 1);
+    if (pushText(*this, m, text.data(), text.size())) run(m, 1);
 }
 
 void Host::cancelAsk() {
@@ -4648,6 +4683,7 @@ void Host::cancelAsk() {
 // "mod":"NAME" too; no such mod is ok false.
 int consolePrint(lua_State* L) {
     auto* out = static_cast<std::vector<std::string>*>(lua_touserdata(L, lua_upvalueindex(1)));
+    if (!out) return 0;  // kept by the mod after the console line ended
     std::string line;
     for (int i = 1, n = lua_gettop(L); i <= n; i++) {
         if (i > 1) line += '\t';
@@ -4658,13 +4694,10 @@ int consolePrint(lua_State* L) {
     return 0;
 }
 static int valueText(lua_State* L) { return luaL_tolstring(L, 1, nullptr), 1; }  // can run the value's __tostring: call it protected
-// Runs one console line on L: an expression gives its value, statements run; print is caught into out.
-static bool consoleExec(lua_State* L, const std::string& code, std::vector<std::string>* out) {
+static int setPrint(lua_State* L) { return lua_setglobal(L, "print"), 0; }
+// An expression gives its value, statements run. Call it protected.
+static bool consoleLine(lua_State* L, const std::string& code, std::vector<std::string>* out) {
     const int top = lua_gettop(L);
-    lua_getglobal(L, "print");  // a named mod keeps its own print afterwards
-    lua_pushlightuserdata(L, out);
-    lua_pushcclosure(L, consolePrint, 1);
-    lua_setglobal(L, "print");
     lua_pushcfunction(L, traceback);
     const std::string expr = "return " + code;
     bool ok = false;
@@ -4672,18 +4705,37 @@ static bool consoleExec(lua_State* L, const std::string& code, std::vector<std::
     else if (luaL_loadbufferx(L, expr.data(), expr.size(), "=lua", "t") != LUA_OK &&
              (lua_pop(L, 1), luaL_loadbufferx(L, code.data(), code.size(), "=lua", "t") != LUA_OK)) {
         out->push_back(lua_tostring(L, -1));
-    } else if (lua_pcall(L, 0, LUA_MULTRET, top + 2) == LUA_OK) {
+    } else if (lua_pcall(L, 0, LUA_MULTRET, top + 1) == LUA_OK) {
         ok = true;
-        for (int i = top + 3, n = lua_gettop(L); i <= n; i++) {
+        for (int i = top + 2, n = lua_gettop(L); i <= n; i++) {
             lua_pushcfunction(L, valueText);
             lua_pushvalue(L, i);
-            if (lua_pcall(L, 1, 1, top + 2) != LUA_OK) ok = false;
+            if (lua_pcall(L, 1, 1, top + 1) != LUA_OK) ok = false;
             out->push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "error");
             lua_pop(L, 1);
         }
     } else out->push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "error");
-    lua_pushvalue(L, top + 1);
-    lua_setglobal(L, "print");
+    return ok;
+}
+// Runs one console line on L, with print caught into out. A named mod has its own print back afterwards.
+static bool consoleExec(lua_State* L, const std::string& code, std::vector<std::string>* out) {
+    const int top = lua_gettop(L);
+    bool ok = false;
+    if (protect(L, 2, [&](lua_State* l) {  // the mod's print, then the console's
+            lua_getglobal(l, "print");
+            lua_pushlightuserdata(l, out);
+            lua_pushcclosure(l, consolePrint, 1);
+            lua_pushvalue(l, -1);
+            lua_setglobal(l, "print");
+            return 2;
+        })) {
+        if (!protect(L, 0, [&](lua_State* l) { return ok = consoleLine(l, code, out), 0; })) ok = false, out->push_back(errorText(L));
+        lua_pushlightuserdata(L, nullptr);
+        lua_setupvalue(L, top + 2, 1);  // out ends with this line
+        lua_pushcfunction(L, setPrint);
+        lua_pushvalue(L, top + 1);
+        lua_pcall(L, 1, 0, 0);
+    } else out->push_back(errorText(L));
     lua_settop(L, top);
     return ok;
 }

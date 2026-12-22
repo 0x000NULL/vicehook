@@ -5582,6 +5582,60 @@ vh.bone_rotation(ped, 5, V, 0, 0)
         check("two mods: it takes down what it set last itself", tg.set.empty() && tg.noted("down true true true"), all());
     }
 
+    // A mod at its memory cap: the host's own strings, tables and threads in its state fail too, and that turns the mod off.
+    // Outside a protected call it would end the game.
+    {
+        struct Case { const char* what; const char* code; void (*act)(lh::Host&, FakeGame&); };
+        static const auto step = [](lh::Host& ch, FakeGame& cg) { cg.now += 100, ch.frame(); };
+        const Case cases[] = {
+            {"timer", "vh.after(50, function() end)", [](lh::Host& ch, FakeGame& cg) { step(ch, cg); }},
+            {"vh.wait", "vh.after(0, function() vh.wait(50) local t = {} end)", [](lh::Host& ch, FakeGame& cg) { step(ch, cg); }},
+            {"key", "vh.on_key(function() end)", [](lh::Host& ch, FakeGame& cg) { ch.key(VK_F7, true, false), step(ch, cg); }},
+            {"text", "vh.ask_text('Name', '', function() end)", [](lh::Host& ch, FakeGame&) { ch.answer("a text the mod has never seen"); }}};
+        int n = 0;
+        for (auto& c : cases) {
+            const std::wstring dir = g_root + L"\\full" + std::to_wstring(n++);
+            CreateDirectoryW(dir.c_str(), nullptr);
+            put(dir.substr(g_root.size() + 1) + L"\\full\\main.lua", std::string("held = string.rep('x', 3 << 20)\n") + c.code + "\n");
+            FakeGame cg;
+            lh::Host ch(cg);
+            ch.loadAll(dir);
+            cg.now += 16, ch.frame(), cg.now += 16, ch.frame();
+            const bool on = ch.mods().size() == 1 && ch.mods()[0]->on;
+            ch.setMemoryCap(2u << 20);
+            c.act(ch, cg);
+            check((std::string("full: a mod with no memory left is turned off, for a ") + c.what).c_str(),
+                  on && !ch.mods()[0]->on && ch.mods()[0]->error.find("not enough memory") != std::string::npos,
+                  std::to_string(on) + " " + (ch.mods().empty() ? "" : ch.mods()[0]->error));
+        }
+        CreateDirectoryW((g_root + L"\\fullx").c_str(), nullptr);
+        put(L"fullx\\full\\main.lua", "held = string.rep('x', 3 << 20)\nvh.on_unload(function(why) vh.notify('gone ' .. why) end)\n");
+        FakeGame cg;
+        cg.bus = true;
+        lh::Host ch(cg);
+        ch.loadAll(g_root + L"\\fullx");
+        auto line = [&](const char* code) {
+            const size_t from = cg.emitted.size();
+            ch.event("vicehook.lua.run", std::string("{\"id\":1,\"mod\":\"full\",\"code\":\"") + code + "\"}");
+            cg.now += 16, ch.frame();
+            for (size_t i = from; i < cg.emitted.size(); i++)
+                if (cg.emitted[i].rfind("vicehook.lua.result ", 0) == 0) return cg.emitted[i].substr(20);
+            return std::string("no answer");
+        };
+        line("p = print");
+        const std::string late = line("p('late') return 1");
+        check("console: a print a mod keeps from a line does nothing after it",
+              late.find("late") == std::string::npos && late.find("\"ok\":true") != std::string::npos, late);
+        ch.setMemoryCap(2u << 20);
+        const std::string full = line("return {1, 2, 3}");
+        check("full: a console line in a mod with no memory left answers with the error, and the mod stays on",
+              full.find("\"ok\":false") != std::string::npos && full.find("not enough memory") != std::string::npos && ch.mods()[0]->on, full);
+        ch.close("a reason the mod has never seen");
+        bool said = false;
+        for (auto& l : cg.logs) said |= l.find("not enough memory") != std::string::npos;
+        check("full: closing it is safe too, and the log says why vh.on_unload didn't run", said && ch.mods().empty());
+    }
+
     // Tidy up the temp folder.
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
     STARTUPINFOW si{sizeof(si)};

@@ -933,6 +933,39 @@ end))x"));
         clickText(g, h, "Top");
         check("ui: a clipped row leaves the ones above it their clicks", g.count("hit top") == 1);
     }
+    // A script at its memory cap: what the host makes in its state fails too, and that turns the script off. Outside a
+    // protected call it would end the game.
+    {
+        const std::pair<const char*, const char*> cases[] = {
+            {"event", "vise.events.on('t.go', function() end)"},
+            {"tick handler", "local held, n = table.create(9999), 0\nvise.events.on('t.go', function()\n"
+                             "  repeat local ok, co = pcall(coroutine.create, print) n += 1 held[n] = co until not ok or n == 9999\nend)\n"
+                             "vise.on_tick(function() end)"},  // takes the last places a thread fits in
+            {"reason in vise.on_unload", "vise.on_unload(function() end)"},
+            {"vise.hot.keep", "vise.hot.keep(function() return {1, 2} end)"}};
+        int n = 0;
+        for (auto& [what, code] : cases) {
+            const std::wstring dir = L"full" + std::to_wstring(n);
+            put(dir + L"\\full.luau", std::string(code) + "\n");
+            FakeGame fg;
+            lu::Host fh(fg);
+            fh.loadAll(g_root + L"\\" + dir);
+            const bool on = fh.scripts().size() == 1 && fh.scripts()[0]->on;
+            if (on) fh.scripts()[0]->mem = size_t{1} << 30;  // every new allocation fails from here
+            std::string why;
+            if (n < 2) {
+                fh.event("t.go", n ? "{}" : ("{\"a\":\"" + std::string(5000, 'x') + "\"}").c_str()), fg.now += 16, fh.frame();
+                why = on && !fh.scripts()[0]->on ? fh.scripts()[0]->error : "still on";
+            } else {
+                fg.logs.clear();
+                fh.close(n == 2 ? "a reason it has never seen" : "reload");
+                why = n == 3 ? "not enough memory" : last(fg);
+            }
+            check((std::string("full: a script with no memory left does no harm, for a ") + what).c_str(),
+                  on && why.find("not enough memory") != std::string::npos, why);
+            n++;
+        }
+    }
 
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
     STARTUPINFOW si{sizeof(si)};

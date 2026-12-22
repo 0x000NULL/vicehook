@@ -1835,6 +1835,43 @@ Script* Host::find(const std::string& name) {
     return nullptr;
 }
 
+// A script at its memory cap: any call that makes a string, a table or a thread can fail, and a Luau error outside a
+// protected call ends the game. So what the host makes in a script's state goes through refSafe() or lua_cpcall.
+// The error message on top, without lua_tostring's conversion, which can need memory
+static std::string errorText(lua_State* L) {
+    if (lua_type(L, -1) == LUA_TSTRING) return lua_tostring(L, -1);
+    if (lua_type(L, -1) != LUA_TNUMBER) return "error";
+    char b[32];
+    snprintf(b, sizeof(b), "%.14g", lua_tonumber(L, -1));
+    return b;
+}
+template <class F>
+struct Making { F* make; int ref; };
+template <class F>
+static int makeRef(lua_State* L) {
+    auto* c = static_cast<Making<F>*>(lua_touserdata(L, 1));
+    (*c->make)(L);
+    c->ref = lua_ref(L, -1);
+    return 0;
+}
+// A registry ref to the one value that MAKE pushes, or -1 with why.
+template <class F>
+static int refSafe(lua_State* L, std::string* why, F make) {
+    Making<F> c{&make, -1};
+    if (lua_cpcall(L, makeRef<F>, &c) == LUA_OK) return c.ref;
+    *why = errorText(L);
+    lua_pop(L, 1);
+    return -1;
+}
+template <class F>
+static bool pushSafe(lua_State* L, std::string* why, F make) {
+    const int ref = refSafe(L, why, make);
+    if (ref < 0) return false;
+    lua_getref(L, ref);
+    lua_unref(L, ref);
+    return true;
+}
+
 bool Host::run(Script& s, lua_State* L, int nargs) {
     s.budget = kBudget;
     const uint64_t t0 = GetTickCount64();
@@ -1842,7 +1879,7 @@ bool Host::run(Script& s, lua_State* L, int nargs) {
     s.tickMs += GetTickCount64() - t0;
     uiDone();
     if (st != LUA_OK) {
-        const std::string why = lua_tostring(L, -1) ? lua_tostring(L, -1) : "error";
+        const std::string why = errorText(L);
         lua_pop(L, 1);
         fail(s, why);
         return false;
@@ -1966,7 +2003,7 @@ bool Host::load(Script& s) {
     const int st = lua_pcall(T, 0, 0, 0);
     uiDone();
     if (st != LUA_OK) {
-        s.error = lua_tostring(T, -1) ? lua_tostring(T, -1) : "error";
+        s.error = errorText(T);
         s.on = false;
         return false;
     }
@@ -1978,17 +2015,23 @@ void Host::unload(Script& s, const char* reason) {
         if (reason) {
             for (auto it = s.unloadFns.rbegin(); it != s.unloadFns.rend() && s.on; ++it) {
                 lua_getref(s.L, *it);
-                lua_pushstring(s.L, reason);
-                run(s, s.L, 1);
+                std::string why;
+                if (pushSafe(s.L, &why, [&](lua_State* L) { lua_pushstring(L, reason); })) run(s, s.L, 1);
+                else lua_pop(s.L, 1), fail(s, why);
             }
-            lua_getfield(s.L, LUA_REGISTRYINDEX, "vise.hot");  // vise.hot.keep's provider: its value for the next load
-            if (!strcmp(reason, "reload") && lua_isnumber(s.L, -1) && s.on) {
-                lua_getref(s.L, static_cast<int>(lua_tonumber(s.L, -1)));
+            if (!strcmp(reason, "reload") && s.on) {  // vise.hot.keep's provider: its value for the next load
                 s.budget = kBudget;
-                if (lua_pcall(s.L, 0, 1, 0) == LUA_OK) {
-                    std::string json, why;
-                    if (encode(s.L, -1, json, 0, &why)) kept_[s.name] = json;
-                }
+                std::string json;
+                lua_cpcall(s.L, [](lua_State* L) {
+                    lua_getfield(L, LUA_REGISTRYINDEX, "vise.hot");
+                    if (!lua_isnumber(L, -1)) return 0;
+                    lua_getref(L, static_cast<int>(lua_tonumber(L, -1)));
+                    lua_call(L, 0, 1);
+                    std::string text, why;
+                    if (encode(L, -1, text, 0, &why)) *static_cast<std::string*>(lua_touserdata(L, 1)) = text;
+                    return 0;
+                }, &json);
+                if (!json.empty()) kept_[s.name] = json;
             }
             lua_settop(s.L, 0);
         }
@@ -2151,9 +2194,12 @@ void Host::event(const std::string& name, const std::string& json) {
 void Host::resumeTick(Script& s, Script::Tick& t, double dt) {
     int nargs = 0;
     if (!t.co) {
-        t.co = lua_newthread(s.L);
-        t.coRef = lua_ref(s.L, -1);
-        lua_pop(s.L, 1);
+        std::string why;
+        t.coRef = refSafe(s.L, &why, [&](lua_State* L) { t.co = lua_newthread(L); });
+        if (t.coRef < 0) {
+            t.co = nullptr;
+            return fail(s, why);
+        }
         lua_getref(t.co, t.fn);
         lua_pushnumber(t.co, dt);
         nargs = 1;
@@ -2170,7 +2216,7 @@ void Host::resumeTick(Script& s, Script::Tick& t, double dt) {
         return;
     }
     if (st != LUA_OK) {
-        const std::string why = lua_tostring(t.co, -1) ? lua_tostring(t.co, -1) : "error";
+        const std::string why = errorText(t.co);
         lua_unref(s.L, t.coRef), t.co = nullptr;
         return fail(s, why);
     }
@@ -2196,8 +2242,9 @@ void Host::frame() {
             for (size_t k = 0; s.on && k < s.subs.size(); k++)
                 if (s.subs[k].name == name) {
                     lua_getref(s.L, s.subs[k].fn);
-                    if (!decode(s.L, json)) lua_pushnil(s.L);
-                    run(s, s.L, 1);
+                    std::string why;
+                    if (pushSafe(s.L, &why, [&](lua_State* L) { if (!decode(L, json)) lua_pushnil(L); })) run(s, s.L, 1);
+                    else lua_pop(s.L, 1), fail(s, why);
                 }
         }
     for (auto& sp : scripts_) {
