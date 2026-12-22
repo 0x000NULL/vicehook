@@ -58,6 +58,8 @@ Before a release is published, its own files run in the game, two fresh boots pe
 A run fails on any FAIL line, on a result that differs between the two boots, and on any `ViceHook-crash.txt` it
 leaves behind. A release goes out only when every run is clean, or when every failed check is a named
 [known issue](#known-issues-in-a-release). A crash file always holds it back.
+A SETUP line means a check could not be tested, for example because a test car was gone. It is not a pass and not a FAIL.
+A named part that ended in SETUP counts as failed, so run it again. In the other setups the pass record lists it.
 The pass record names the parts that ran and the parts left out. Only a version before 0.29 may leave parts out, since
 it lacks the functions they test.
 
