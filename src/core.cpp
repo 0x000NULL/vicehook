@@ -507,7 +507,7 @@ void moduleOffset(uintptr_t a, char* out, size_t cap) {
     if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                            reinterpret_cast<LPCWSTR>(a), &m) && GetModuleFileNameW(m, path, MAX_PATH)) {
         const wchar_t* name = wcsrchr(path, L'\\');
-        snprintf(out, cap, "%ls+0x%llX", name ? name + 1 : path,
+        snprintf(out, cap, "%s+0x%llX", utf8(name ? name + 1 : path).c_str(),
                  static_cast<unsigned long long>(a - reinterpret_cast<uintptr_t>(m)));
     } else {
         snprintf(out, cap, "%p", reinterpret_cast<void*>(a));
@@ -2050,7 +2050,8 @@ void pluginFault(HMODULE module, const char* what) {
             std::lock_guard<std::mutex> lock(g_pluginListLock);
             if (p.entry < g_pluginList.size()) g_pluginList[p.entry].error = VH_PLUGIN_SWITCHED_OFF, file = g_pluginList[p.entry].file;
         }
-        vhLog("plugin %ls switched off: it faulted 3 times (the last in %s); reload plugins to try it again", file.c_str(), what);
+        vhLog("plugin %s switched off: it faulted 3 times (the last in %s); reload plugins to try it again", utf8(file).c_str(), what);
+        if (modGuardStrikes(file, what)) vhLog("plugin %s is set aside: the next start leaves it out", utf8(file).c_str());
         char msg[160];
         snprintf(msg, sizeof(msg), "Plugin %s switched off: it kept crashing (see ViceHook.log)", utf8(file).c_str());
         showNotification(msg);
@@ -2154,7 +2155,7 @@ VH_API int getLayerName(char* out, int cap) {
 
 VH_API void pluginsReload() { requestReload(); }
 
-VH_API int turnPluginOn(const char* file) { return file && modGuardTurnOn(file) ? 1 : 0; }
+VH_API int turnPluginOn(const char* file) { return file ? modGuardTurnOn(file) : 0; }
 
 VH_API int getPluginCount() {
     std::lock_guard<std::mutex> lock(g_pluginListLock);

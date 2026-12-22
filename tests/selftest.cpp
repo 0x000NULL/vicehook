@@ -1197,6 +1197,12 @@ void consoleLineTests() {
         for (auto& l : consoleRunCaptured(line)) all += (l.second ? "!" : "") + l.first + "|";
         return all;
     };
+    bool named = true;  // the crash report tells the player to type the file's name, so it has to arrive as typed
+    for (const char* n : {"Foo.asi", "Foo (1).asi", "Foo, Bar.asi", "Two  spaces [x].asi", "on.asi"})
+        for (const std::string& l : {std::string("mods on ") + n, std::string("mods on \"") + n + "\"", std::string(" MODS  On   ") + n + " "})
+            named = named && text(l) == std::string("!") + n + " isn't set aside|";
+    expect(named && text("mods on").find("!mods, or mods on FILE") == 0 && text("mods off Foo.asi").find("!mods, or mods on FILE") == 0,
+           "console: mods on takes a file name with brackets, commas and double spaces, with or without quotes");
     const std::string where = text("where");
     expect(where.find("mods folder: ") == 0 && where.find("vh-logtest|log: ") != std::string::npos &&
                where.find("vh-logtest\\ViceHook.log|") != std::string::npos,

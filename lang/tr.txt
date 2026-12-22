@@ -540,6 +540,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	Zaman modu çalışmıy
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s denetlenecek bir GitHub deposu belirtmiyor (manifest.ini repo = owner/name)
 %s off: plugins reload	%s kapalı: eklentiler yeniden yüklenir
+%s on for this run only: ViceHook-setaside.txt can't be written	%s yalnızca bu oturumda açık: ViceHook-setaside.txt yazılamıyor
 %s on: plugins reload	%s açık: eklentiler yeniden yüklenir
 %s removed (it is in the Recycle Bin)	%s kaldırıldı (Geri Dönüşüm Kutusu'nda)
 %s: not removed (a file in use?)	%s: kaldırılmadı (dosya kullanımda mı?)
