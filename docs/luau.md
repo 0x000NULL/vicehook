@@ -34,6 +34,11 @@ in each other's way.
 - `vise.input`: keys by code or name, the pad's buttons by Xbox or PlayStation names, sticks, triggers, pad type.
 - `vise.events` (on ViceHook's event bus, so plugins and Lua mods hear them too; an emit with no payload sends `null`),
   `vise.timer`, `vise.storage` (kept in `scripts\.data\<script>.json`).
+- `vise.ini.read("mymod.ini")`, ViceHook's own, not VISE's. It reads an `.ini` in your mod's folder: the package's
+  folder, or `scripts` for a plain script. You get `t.Section.key`, always as text, so use `tonumber` for a number.
+  Keys above the first `[Section]` are in `t[""]`. Names match by exact case, and the last of two equal keys wins.
+  Lines that start with `;` or `#` are comments. A missing file gives `nil` and why, a path out of the folder is an
+  error. Since next.
 - `vise.audio`: `play`, `play_at`, `move`, `stop`, `playing`. ViceHook hears from the game camera, so `listener`
   does nothing.
 - `vise.ui`: drawing in pixels with colours from 0 to 1 (`draw_rect`, `draw_text`, `draw_line`, `draw_image`,

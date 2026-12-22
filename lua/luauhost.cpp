@@ -858,6 +858,37 @@ int storageKeys(lua_State* L) {
     return 1;
 }
 
+// ---- ini ---------------------------------------------------------------------------------------------------------
+
+// vise.ini.read("name.ini"): {[section] = {[key] = "value"}} of a file in the mod's own folder (a package's folder, or the
+// scripts folder for a plain script), read as ViceMenu reads its own. nil and why when it isn't there. No path outside it.
+int iniRead(lua_State* L) {
+    const Script& s = scriptOf(L);
+    std::string rel = luaL_checkstring(L, 1);
+    std::replace(rel.begin(), rel.end(), '/', '\\');
+    if (rel.rfind("@\\", 0) == 0) rel = rel.substr(2);
+    if (rel.size() < 5 || _stricmp(rel.c_str() + rel.size() - 4, ".ini") != 0 || rel[0] == '\\' ||
+        rel.find(':') != std::string::npos || rel.find("..") != std::string::npos)
+        luaL_error(L, "\"%s\" is not an .ini file in the mod's folder", lua_tostring(L, 1));
+    std::string text;
+    if (!readAll((s.pkg.empty() ? s.host->dir() : s.pkg) + L"\\" + wide(rel), &text)) return nilWith(L, "can't read the file");
+    if (text.rfind("\xEF\xBB\xBF", 0) == 0) text.erase(0, 3);  // Notepad's mark, or the first line isn't a [section]
+    const vm::Ini ini = vm::Ini::parse(text);
+    lua_newtable(L);
+    for (const vm::Ini::Row& r : ini.rows) {
+        if (lua_getfield(L, -1, r.section.c_str()) != LUA_TTABLE) {
+            lua_pop(L, 1);
+            lua_newtable(L);
+            lua_pushvalue(L, -1);
+            lua_setfield(L, -3, r.section.c_str());
+        }
+        lua_pushlstring(L, r.value.data(), r.value.size());
+        lua_setfield(L, -2, r.key.c_str());
+        lua_pop(L, 1);
+    }
+    return 1;
+}
+
 // ---- audio -------------------------------------------------------------------------------------------------------
 
 // A file under the scripts folder: no absolute path, no "..".
@@ -1507,6 +1538,8 @@ void openVise(lua_State* L) {
     static const luaL_Reg st[] = {{"get", storageGet}, {"set", storageSet}, {"remove", storageRemove}, {"clear", storageClear},
                                   {"keys", storageKeys}, {nullptr, nullptr}};
     lib(L, "storage", st);
+    static const luaL_Reg ini[] = {{"read", iniRead}, {nullptr, nullptr}};
+    lib(L, "ini", ini);
     static const luaL_Reg au[] = {{"play", audioPlay}, {"play_at", audioPlayAt}, {"move", audioMove}, {"stop", audioStop},
                                   {"playing", audioPlaying}, {"listener", audioListener}, {nullptr, nullptr}};
     lib(L, "audio", au);

@@ -271,6 +271,44 @@ int wmain(int argc, wchar_t** argv) {
               pg.lastTexture == g_root + L"\\pk\\packages\\vise_demo\\assets\\logo.png");
     }
 
+    // vise.ini.read: a script's own .ini in its own folder, a plain script's and a package's
+    {
+        put(L"in\\scripts\\plain.ini",
+            "\xEF\xBB\xBF[Keys]\r\n; a comment\r\n# another\r\n  open  =  F7  \r\nopen2=a ; b = c\r\n[ Text ]\r\n"
+            "name = Jos\xC3\xA9 \xE6\x97\xA5\r\nempty =\r\nname2=1\r\nname2=2\r\n");
+        put(L"in\\scripts\\sub\\top.ini", "speed=1.5\n[a]\nx=1");
+        put(L"in\\outside.ini", "secret=1\n");
+        put(L"in\\scripts\\note.txt", "x=1\n");
+        put(L"in\\scripts\\plain.luau", R"x(
+local t = vise.ini.read("plain.ini")
+vise.log(("ini [%s] [%s]"):format(t.Keys.open, t.Keys.open2))
+vise.log(("text [%s] [%s] [%s]"):format(t.Text.name, t.Text.empty, t.Text.name2))
+local s = vise.ini.read("@/sub/top.ini")
+vise.log("top " .. s[""].speed .. " " .. s.a.x .. " " .. type(s.a.x))
+local none, why = vise.ini.read("gone.ini")
+vise.log("gone " .. tostring(none) .. " " .. why)
+local refused = 0
+for _, p in {"../outside.ini", "sub/../../outside.ini", "C:/x.ini", "/x.ini", "@/../outside.ini", "note.txt", ".ini", ""} do
+  if not pcall(vise.ini.read, p) then refused += 1 end
+end
+vise.log("refused " .. refused)
+)x");
+        put(L"in\\packages\\ini_demo\\vise.mod.json", "{\"schema\": \"vise.mod.v1\", \"id\": \"ini_demo\", \"entry\": \"scripts/main.luau\"}");
+        put(L"in\\packages\\ini_demo\\plain.ini", "[Keys]\nopen=F9\n");
+        put(L"in\\packages\\ini_demo\\scripts\\main.luau",
+            "vise.log(\"pkgini \" .. vise.ini.read(\"plain.ini\").Keys.open .. \" \" .. vise.ini.read(\"@/plain.ini\").Keys.open)\n");
+        FakeGame ig;
+        lu::Host ih(ig);
+        ih.loadAll(g_root + L"\\in\\scripts");
+        check("ini: comments and spaces go, a value keeps its ; and =, and a byte order mark doesn't hide the first section",
+              ig.logged("ini [F7] [a ; b = c]"));
+        check("ini: non-ASCII text, an empty value, and the last of two lines wins", ig.logged("text [Jos\xC3\xA9 \xE6\x97\xA5] [] [2]"));
+        check("ini: keys above any section are under \"\", and every value is a string", ig.logged("top 1.5 1 string"));
+        check("ini: a missing file is nil and why", ig.logged("gone nil can't read the file"));
+        check("ini: a path out of the mod's folder or a file that isn't an .ini is an error", ig.logged("refused 8"));
+        check("ini: a package reads its own folder, not the scripts folder", ig.logged("pkgini F9 F9"));
+    }
+
     // vise.gameui.group and a HUD message with answers: a prompt per choice, a poll that gives the one pressed
     {
         put(L"hud\\hud.luau", R"x(
