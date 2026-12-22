@@ -16,6 +16,7 @@
 // index, as GET_PED_BONE_INDEX gives it, counts the bones of the parts before its own.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
+#include "boneslots.h"
 #include "core.h"
 
 #include <MinHook.h>
@@ -28,21 +29,11 @@
 
 namespace {
 
-constexpr int kMaxBones = 64;
+using boneslots::kMaxBones;
+using boneslots::Turn;
 constexpr uint64_t kGetPedBoneIndex = 0x41A551CEC0BD72F7ull;
 
-struct Turn {
-    std::atomic<bool> on{false};
-    std::atomic<const void*> skeleton{nullptr};  // resolved on the game's thread each frame
-    std::atomic<const void*> record{nullptr};
-    float q[4] = {0, 0, 0, 1};                   // written only while `on` is false
-    float pos[3] = {0, 0, 0}, scale[3] = {1, 1, 1};
-    bool rot = false, xform = false;             // what the entry has: a rotation, a position offset and a scale
-    Entity ped{};
-    int tag = 0;
-};
-Turn g_turns[kMaxBones];
-std::atomic<int> g_used{0};  // slots that are on: the hooks do nothing while it is 0
+boneslots::Table g_slots;     // the bones that are changed (src/boneslots.h)
 std::mutex g_lock;           // the script side
 bool g_hooked = false;
 ULONGLONG g_hookTried = 0;
@@ -54,7 +45,7 @@ LocalFn g_local = nullptr;
 thread_local const void* t_skeleton = nullptr;
 
 void __fastcall hkPass(void* skeleton, void* output, void* places) {
-    if (!g_used.load(std::memory_order_relaxed)) return g_pass(skeleton, output, places);
+    if (!g_slots.used.load(std::memory_order_relaxed)) return g_pass(skeleton, output, places);
     t_skeleton = skeleton;
     g_pass(skeleton, output, places);
     t_skeleton = nullptr;
@@ -72,7 +63,7 @@ void __fastcall hkLocal(float* out, const void* output, const uint16_t* places, 
     g_local(out, output, places, record);
     const void* skel = t_skeleton;
     if (!skel) return;
-    for (Turn& t : g_turns) {
+    for (Turn& t : g_slots.turns) {
         if (!t.on.load(std::memory_order_acquire) || t.record.load(std::memory_order_relaxed) != record ||
             t.skeleton.load(std::memory_order_relaxed) != skel)
             continue;
@@ -198,29 +189,13 @@ void quatFromDegrees(float x, float y, float z, float* q) {  // X, then Y, then 
     mul(t, qz, q);
 }
 
-// This bone's entry, or a free one; null when the table is full. g_lock held.
-Turn* slotFor(const Entity& ped, int tag) {
-    Turn* free = nullptr;
-    for (Turn& t : g_turns) {
-        if (t.on && t.ped == ped && t.tag == tag) return &t;
-        if (!free && !t.on) free = &t;
-    }
-    return free;
-}
-
-void recount() {
-    int n = 0;
-    for (Turn& t : g_turns) n += t.on.load();
-    g_used = n;
-}
-
 }  // namespace
 
 // Each frame on the game's thread: a ped's skeleton can change (a new model, a ped gone), so it is found again.
 void bonePosesTick() {
-    if (!g_used.load(std::memory_order_relaxed)) return;
+    if (!g_slots.used.load(std::memory_order_relaxed)) return;
     std::lock_guard<std::mutex> lock(g_lock);
-    for (Turn& t : g_turns) {
+    for (Turn& t : g_slots.turns) {
         if (!t.on.load()) continue;
         const void *skel = nullptr, *record = nullptr;
         if (!resolve(t.ped, t.tag, &skel, &record)) skel = record = nullptr;  // the ped is gone: nothing matches
@@ -231,8 +206,7 @@ void bonePosesTick() {
 
 void bonePosesDrop() {
     std::lock_guard<std::mutex> lock(g_lock);
-    for (Turn& t : g_turns) t.on = false, t.rot = t.xform = false;
-    g_used = 0;
+    g_slots.dropAll();
 }
 
 namespace {
@@ -246,29 +220,14 @@ BOOL setBone(const char* what, Ped ped, int boneTag, Fill fill) {
     if (!resolve(ped, boneTag, &skel, &record)) return vhLog("%s: no ped, skeleton or bone 0x%X", what, boneTag), FALSE;
     if (!ensureHooks()) return FALSE;
     std::lock_guard<std::mutex> lock(g_lock);
-    Turn* slot = slotFor(ped, boneTag);
-    if (!slot) return vhLog("%s: %d bones are changed already, the most", what, kMaxBones), FALSE;
-    const bool had = slot->on.load() && slot->ped == ped && slot->tag == boneTag;
-    slot->on.store(false, std::memory_order_release);  // the hooks skip it while it changes
-    if (!had) slot->rot = slot->xform = false;
-    fill(*slot);
-    slot->ped = ped, slot->tag = boneTag;
-    slot->skeleton = skel, slot->record = record;
-    slot->on.store(true, std::memory_order_release);
-    recount();
+    if (!g_slots.set(ped, boneTag, skel, record, fill)) return vhLog("%s: %d bones are changed already, the most", what, kMaxBones), FALSE;
     return TRUE;
 }
 
 // Takes the rotation (ROTATION true) or the transform off a ped's bones (BONETAG 0: all of the ped's); an entry with neither goes off.
 void dropBone(Ped ped, int boneTag, bool rotation) {
     std::lock_guard<std::mutex> lock(g_lock);
-    for (Turn& t : g_turns) {
-        if (!t.on || !(t.ped == ped) || (boneTag != 0 && t.tag != boneTag)) continue;
-        t.on.store(false, std::memory_order_release);
-        (rotation ? t.rot : t.xform) = false;
-        if (t.rot || t.xform) t.on.store(true, std::memory_order_release);
-    }
-    recount();
+    g_slots.drop(ped, boneTag, rotation);
 }
 }  // namespace
 
