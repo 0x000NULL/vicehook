@@ -409,7 +409,7 @@ GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何�
   - 播放自己文件夹里的声音文件，也可以放在世界中的某个位置，离得越远越小声（自 0.14.0 起）。
 - **沙盒：**模组不能访问自己文件夹以外的文件，没有 `os.execute`，也没有 `require`。
 - **出错时：**出错的模组只关闭它自己，`ViceHook.log` 会记下文件名和行号。
-- **完整 API：**[docs/lua-api.md](docs/lua-api.md)（英文；在发布 zip 中位于根目录：`lua-api.md`）。
+- **完整 API：**[docs/lua-api.md](docs/lua-api.md)（英文）。
 - **命令行：**发布 zip 里的 `vh.bat` 可以新建、测试、打包和部署模组（[docs/vh.md](docs/vh.md)，英文）。
 - **VS Code：**每个发布页都有 `vicehook-<版本>.vsix` 扩展（[vscode/README.md](vscode/README.md)，英文），可补全原生函数名、在代码旁显示游戏日志，并在游戏里运行 Lua。
 

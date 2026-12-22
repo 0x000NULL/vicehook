@@ -1,0 +1,34 @@
+# Words people type in the wiki's search that a page says in another way.
+# A line is a page, #heading if it's about one, then | and the words.
+check-your-download.md#windows-protected-your-pc | smartscreen unknown publisher more info run anyway
+check-your-download.md#why-does-my-antivirus-complain | virus malware trojan false positive defender
+vicemenu.md#open-the-menu | f4 open close start button
+vicemenu.md#change-the-menu-keys | rebind keybind keybinds hotkey change key
+launchers.md#larp | safemode safe mode
+launchers.md | launcher runner emulator which one
+cpp-world.md#spawn-things | delete remove despawn car vehicle ped object
+lua-spawning.md#spawn-a-car-a-person-or-an-object | delete remove despawn car vehicle ped npc prop
+menu-player.md#health-and-police | invincible godmode cops wanted stars never wanted
+menu-player.md#money-and-what-the-game-keeps | cash dollars rich
+menu-player.md#change-model | skin character animal
+menu-vehicle.md#performance-parts | tuning engine upgrade speed
+menu-vehicle.md#looks | paint colour color livery wheels rims plate tint
+menu-spawn.md#vehicles | car cars bike boat plane helicopter
+menu-spawn.md#peds | npc people animals
+menu-spawn.md#props | objects object spooner map editor
+menu-weapons.md#give-weapons | guns gun all weapons
+menu-teleport.md | tp warp travel location
+files-and-logs.md#crash-report | crash crashes ctd minidump
+files-and-logs.md#zip-everything-for-a-bug-report | support help send log
+install.md | setup how to install download
+install.md#update | upgrade new version latest
+install.md#uninstall | remove delete vicehook
+limits.md#story-mode-only | online multiplayer ban banned anticheat gta online
+limits.md#one-version-of-the-game | build version xbox ps5 steam epic update broke
+report-a-bug.md | issue problem help contact discord
+menu-settings.md | config configuration options ini
+menu-garage-story.md | save car vehicle skip mission missions
+pick-a-language.md | python lua javascript typescript csharp c# rust zig luau
+first-lua-mod.md | tutorial script beginner how to make a mod
+first-plugin.md | tutorial asi dll beginner c++ visual studio
+vicemenu.md | f4 key keys menu trainer

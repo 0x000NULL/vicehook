@@ -1,13 +1,15 @@
 # Moving a VIper mod
 
-How to move a [VIper](https://github.com/viper-community/viper) mod to a ViceHook plugin or Lua mod.
+This guide is for moving a [VIper](https://github.com/viper-community/viper) mod to a ViceHook plugin or Lua mod. It has
+a table of what each piece becomes.
 
 ViceHook doesn't load VIper mods. VIper's SDK is a `no_std` Rust crate under the GPL-3.0, built into each mod, and its
 mods run from VIper's own hook on the game's cheat-input handler. So a VIper mod is a real port, not a drop-in. The
 two can be installed side by side while you move, as long as each has its own proxy DLL.
 
 Most VIper mods are an action or a menu that calls a few game commands. Those port best to a Lua mod: no compiler,
-and the same calls by name. A mod that needs memory, hooks or patterns ports to a C++ plugin (`main.h`).
+and the same calls by name. A mod that needs memory, hooks or patterns ports to a C++ plugin (`main.h`), or stays
+in Rust with [ViceHook's crate](../rust.md).
 
 ## How the pieces map
 

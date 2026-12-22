@@ -1,15 +1,15 @@
 # Mod packages
 
-One zip for a mod that has a plugin, a Lua part and changed game data, or any one of them. `install.bat -Mod
-<zip>` installs it into every mods folder, and `install.bat -RemoveMod <id>` takes it out again. Players can also drop the
-zip on `install.bat` (since 0.30.0).
+How to put a mod in one zip that ViceHook's installer can put in and take out. The zip can hold a plugin, a Lua mod and
+changed game data, or any one of them. `install.bat -Mod <zip>` installs it into every mods folder, and
+`install.bat -RemoveMod <id>` takes it out again. Players can also drop the zip on `install.bat` (since 0.30.0).
 
 ## The zip
 
 ```
 vicemod.json
 asi/            plugins: .asi and .dll files, copied beside ViceHook
-scripts/<id>/   a Lua mod, the same layout as today's Lua zips (main.lua and the rest)
+scripts/<id>/   a Lua mod, main.lua and the mod's other files
 data/           a vicerpf mod folder (vicerpf-mod.json and the files it lists), or loose files (see below)
 ```
 
@@ -31,14 +31,21 @@ The three folders are optional, but a package has at least one. Nothing else may
 `id`, `name` and `version` are required. The id is letters, digits, `-` and `_`, and it names `scripts/<id>/`.
 `author`, `game_build` and `needs` are for people reading the zip. The installer does not check them yet.
 
-A package never carries `ViceHook.dll`, `ViceMenu.asi`, the ViceHook loader (`xinput1_4.dll`) or vicerpf's loader
-(`vicerpf_mods.dll`). They come from their own releases, and the installer refuses a package that has one. It also
-refuses the name of any other loader DLL (`version.dll`, `dinput8.dll` and so on). `asi/` takes only `.asi` and `.dll`
-files. Use plain file names in the whole zip, ones Windows keeps as you wrote them.
+A package never carries ViceHook's own files (`ViceHook.dll`, `ViceMenu.asi`, `ViceLua.asi`, `ViceLuau.asi`,
+`ViceModSdk.asi`, `ViceJS.asi`), the ViceHook loader (`xinput1_4.dll`) or vicerpf's loader (`vicerpf_mods.dll`). They
+come from their own releases, and the installer refuses a package that has one. It also refuses the name of any other
+loader DLL (`version.dll`, `dinput8.dll` and so on). `asi/` takes only `.asi` and `.dll` files. Use plain file names in the
+whole zip, ones Windows keeps as you wrote them.
 
-Today's Lua zips (only `scripts/<id>/`) and vicerpf mod folders keep working as they are.
+Lua mod zips (only `scripts/<id>/`) and vicerpf mod folders keep working as they are.
 
 ## Make one
+
+For a Lua, C++ or Rust mod without game data, use [`vh`](vh.md) from the release zip. `.\vh.bat package my-mod` makes
+`my-mod\dist\<id>-<version>.zip`.
+
+For a package with `data/`, or with a plugin and a Lua mod together, use `tools\vicemod.ps1`. It isn't in the release
+zip, so get the [ViceHook source](https://github.com/0x000NULL/vicehook) and run this in its folder:
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.json -Asi build\Release\MyMod.asi ^
@@ -98,8 +105,8 @@ themselves are not checked by ViceHook.
 - The download has to be a GitHub release file and match the list's size and SHA-256, or nothing changes.
 - A Lua mod zip or a mod package goes in as `-Mod` would install it.
 - Most mods are a plain zip with an `.asi`. For those, the entry has copy rules, and only the files they name go into
-  the mods folder. A rule never puts `ViceHook.dll`, `ViceMenu.asi`, `xinput1_4.dll`, `vicerpf_mods.dll` or
-  `Kerosene.asi` there.
+  the mods folder. A rule never puts `ViceHook.dll`, `ViceMenu.asi`, `ViceLua.asi`, `xinput1_4.dll`,
+  `vicerpf_mods.dll` or `Kerosene.asi` there.
 - `install.bat -RemoveMod <id>` takes it out again. A file you changed since is kept.
 
 `list.json`, schema 1:
@@ -141,10 +148,11 @@ beside it.
 - **VISE's one-folder package** (`vise.mod.json`, `"schema": "vise.mod.v1"`, in a folder named by its `id`): the
   folder goes to `packages\<id>\` in the mods folder, where `ViceLuau.asi` runs its `entry`. The `.asi` files its
   `plugins` list names go into the mods folder itself; `.so` files are for Linux and stay out. A plugin named like one
-  of VISE's own bridges (`vise-menu`, `vise-luau`, `vise-vfs`, `vise-mnk`) is refused, as VISE refuses it. Newer
-  than 0.27.1.
+  of VISE's own bridges (`vise-menu`, `vise-luau`, `vise-vfs`, `vise-mnk`) is refused, as VISE refuses it.
+  Since 0.28.1.
 - **VISE's `.vmod`** (`vmod.json` on top, `"schema": "vise.vmod.v1"`): the `.asi` and `.dll` files in its
-  `plugins/` folder. Every file's SHA-256 must be the one `vmod.json` lists. Since 0.15.0.
+  `plugins/` folder. Every file's SHA-256 must be the one `vmod.json` lists. `vise_core.dll` is refused like
+  ViceHook's own files. Since 0.15.0.
 
 The installer refuses, and says why: a Keystone `script`, `framework` or `data` mod, a `native` plugin (that needs
 Keystone's own loader), a `.luau` file outside `scripts/` in a `mods.json`, a `.vmod` with Luau scripts, files for

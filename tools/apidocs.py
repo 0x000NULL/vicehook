@@ -1,15 +1,14 @@
-"""Builds the API reference for the site: one page for each export of ViceHook.dll and each Lua `vh` function,
-an index of all of them, and the Lua cookbook as a page.
+"""Builds the API reference for the site: one page for each export of ViceHook.dll and each Lua `vh` function, and an index of all of them.
 
-The exports come from sdk/abi/exports.txt (name and first release) and sdk/inc/main.h (the declaration and the
-comment above it). The Lua functions come from tools/vh.d.lua (the signature) and docs/lua-api.md (what each one
-does). Natives keep their own page, natives.html, where natives.html#NAME links to one native.
+The exports come from sdk/abi/exports.txt (name and first release) and sdk/inc/main.h (the declaration and the comment above it). The Lua
+functions come from tools/vh.d.lua (the signature). What each one does, and an example, come from the wiki's pages in docs/wiki/: the
+table row or the heading that starts with the function. Natives keep their own page, natives.html, where natives.html#NAME links to one.
 
-    python tools/apidocs.py [OUT]      write OUT/api.html and OUT/api/ (default build/site); for the site, OUT is
-                                       its vicehook folder
-    python tools/apidocs.py check      build into a temp folder and fail when an export or a vh function has no
-                                       page or no description
+    python tools/apidocs.py [OUT]      write OUT/api.html and OUT/api/ (default build/site); for the site, OUT is its vicehook folder
+    python tools/apidocs.py check      build into a temp folder and fail when an export or a vh function has no page or no description
     python tools/apidocs.py selftest   the parser's own checks
+
+tools/wiki.py makes the wiki these pages link to.
 """
 import html
 import pathlib
@@ -18,171 +17,11 @@ import shutil
 import sys
 import tempfile
 
+import sitepage
+from sitepage import HOME, REPO, inline, markdown, table_cells
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SITE = "https://projects.ethanaldrich.net"
-HOME = SITE + "/vicehook/"
 BASE = HOME + "api/"
-REPO = "https://github.com/0x000NULL/vicehook"
-
-STYLE = """
-:root { color-scheme: light dark; --fg: #1b1b1b; --bg: #fff; --dim: #666; --line: #ddd; --hi: #f3f3f3; }
-@media (prefers-color-scheme: dark) { :root { --fg: #e6e6e6; --bg: #141414; --dim: #9a9a9a; --line: #333; --hi: #1f1f1f; } }
-body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
-h1 { font-size: 1.4rem; margin: .2rem 0; word-break: break-word; }
-h2 { font-size: 1.1rem; margin: 1.4rem 0 .4rem; }
-h3 { font-size: 1rem; margin: 1.2rem 0 .3rem; }
-a { color: inherit; }
-.dim, nav { color: var(--dim); }
-pre { background: var(--hi); padding: .6rem .8rem; overflow-x: auto; border-radius: 4px; font: 13px/1.4 ui-monospace, Consolas, monospace; }
-code { font: 13px ui-monospace, Consolas, monospace; }
-table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: .25rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-ul.cols { columns: 16rem; padding-left: 1.2rem; }
-"""
-
-PAGE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title}</title>
-<meta name="description" content="{desc}">
-<link rel="canonical" href="{url}">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<style>{style}</style>
-</head>
-<body>
-<nav><a href="{up}">ViceHook</a> / <a href="{up}api.html">API reference</a>{crumb}</nav>
-{body}
-<p class="dim">Made from ViceHook's <a href="{repo}">source</a> by tools/apidocs.py.</p>
-</body>
-</html>
-"""
-
-
-# ---- Markdown, just what the docs use --------------------------------------------------------------------------
-
-def inline(text):
-    """Inline markdown (code, links, bold, italics) to HTML. Code spans are cut out first so nothing inside them
-    is read as markup."""
-    parts = re.split(r"(`[^`]+`)", text)
-    out = []
-    for part in parts:
-        if len(part) > 1 and part.startswith("`") and part.endswith("`"):
-            out.append("<code>" + html.escape(part[1:-1]) + "</code>")
-            continue
-        s = html.escape(part, quote=False)
-        s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", lambda m: '<a href="%s">%s</a>' % (link(m.group(2)), m.group(1)), s)
-        s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
-        s = re.sub(r"(?<![\w*])\*([^*\s][^*]*)\*(?![\w*])", r"<em>\1</em>", s)
-        out.append(s)
-    return "".join(out)
-
-
-def link(target):
-    """A link in a doc of the repo points into the repo on GitHub; web links stay as they are."""
-    if re.match(r"[a-z]+:", target) or target.startswith("#"):
-        return html.escape(target)
-    path = (pathlib.PurePosixPath("docs") / target).as_posix()
-    parts = []
-    for p in path.split("/"):
-        if p == "..":
-            if parts:
-                parts.pop()
-        elif p != ".":
-            parts.append(p)
-    return html.escape(REPO + "/blob/main/" + "/".join(parts))
-
-
-def markdown(text, shift=0):
-    """Block markdown to HTML: headings (moved down SHIFT levels), paragraphs, fenced code, lists, tables."""
-    out, para, i = [], [], 0
-    lines = text.splitlines()
-
-    def flush():
-        if para:
-            out.append("<p>" + inline(" ".join(para)) + "</p>")
-            para.clear()
-
-    while i < len(lines):
-        line = lines[i]
-        if line.startswith("```"):
-            flush()
-            lang = line[3:].strip()
-            body = []
-            i += 1
-            while i < len(lines) and not lines[i].startswith("```"):
-                body.append(lines[i])
-                i += 1
-            cls = ' class="language-%s"' % html.escape(lang) if lang else ""
-            out.append("<pre><code%s>%s</code></pre>" % (cls, html.escape("\n".join(body))))
-            i += 1
-            continue
-        m = re.match(r"(#{1,6})\s+(.*)", line)
-        if m:
-            flush()
-            level = min(6, len(m.group(1)) + shift)
-            out.append("<h%d id=\"%s\">%s</h%d>" % (level, slug(m.group(2)), inline(m.group(2)), level))
-            i += 1
-            continue
-        if line.startswith("|"):
-            flush()
-            rows = []
-            while i < len(lines) and lines[i].startswith("|"):
-                rows.append(table_cells(lines[i]))
-                i += 1
-            out.append(table(rows))
-            continue
-        if re.match(r"\s*([-*]|\d+\.)\s", line):
-            flush()
-            ordered = bool(re.match(r"\s*\d+\.", line))
-            items = []
-            while i < len(lines) and lines[i].strip():
-                m = re.match(r"\s*([-*]|\d+\.)\s+(.*)", lines[i])
-                if m:
-                    items.append(m.group(2))
-                elif items:
-                    items[-1] += " " + lines[i].strip()
-                i += 1
-            tag = "ol" if ordered else "ul"
-            out.append("<%s>%s</%s>" % (tag, "".join("<li>" + inline(t) + "</li>" for t in items), tag))
-            continue
-        if not line.strip():
-            flush()
-        else:
-            para.append(line.strip())
-        i += 1
-    flush()
-    return "\n".join(out)
-
-
-def table_cells(line):
-    s = line.strip().strip("|")
-    cells, cur, code = [], "", False
-    for ch in s:  # a bar inside a code span is not a cell break
-        if ch == "`":
-            code = not code
-        if ch == "|" and not code:
-            cells.append(cur.strip())
-            cur = ""
-        else:
-            cur += ch
-    cells.append(cur.strip())
-    return cells
-
-
-def table(rows):
-    rows = [r for r in rows if not all(re.fullmatch(r":?-+:?", c) for c in r)]
-    if not rows:
-        return ""
-    head = "".join("<th>" + inline(c) + "</th>" for c in rows[0])
-    body = "".join("<tr>" + "".join("<td>" + inline(c) + "</td>" for c in r) + "</tr>" for r in rows[1:])
-    return "<table><thead><tr>%s</tr></thead><tbody>%s</tbody></table>" % (head, body)
-
-
-def slug(text):
-    s = re.sub(r"[^a-z0-9 _-]", "", text.lower().replace("`", ""))
-    return re.sub(r"[\s]+", "-", s.strip())
 
 
 # ---- The exports: sdk/abi/exports.txt and sdk/inc/main.h --------------------------------------------------------
@@ -238,7 +77,7 @@ def read_header(text):
         m = DECL.match(s)
         if m:
             name = m.group(1)
-            info[name] = {"line": n, "section": section, "comment": " ".join(c for c in comment if c),
+            info[name] = {"line": n, "group": [], "section": section, "comment": " ".join(c for c in comment if c),
                           "extra": "\n".join(extra), "decl": s}
             group.append(name)
             continue
@@ -248,21 +87,7 @@ def read_header(text):
     return info
 
 
-def plugins_rows(text):
-    """The one-line summaries in docs/PLUGINS.md's tables, by export name."""
-    out = {}
-    for line in text.splitlines():
-        if not line.startswith("| `"):
-            continue
-        cells = table_cells(line)
-        if len(cells) < 2:
-            continue
-        for name in re.findall(r"`(\w+)\(", cells[0]):
-            out.setdefault(name, cells[1])
-    return out
-
-
-# ---- The Lua functions: tools/vh.d.lua and docs/lua-api.md ------------------------------------------------------
+# ---- The Lua functions: tools/vh.d.lua -------------------------------------------------------------------------------
 
 def read_stubs(text):
     """[(name, params, annotations)] for each `function vh....` in vh.d.lua, in file order."""
@@ -279,253 +104,219 @@ def read_stubs(text):
     return out
 
 
-def lua_docs(text):
-    """What docs/lua-api.md says of each vh function: {name: (heading path, since, text)}. A table row whose first
-    cell names the function wins; then a ### heading that names it; then the first section that mentions it."""
-    sections, h2, h3, since = [], "", "", ""
-    cur = None
-    for line in text.splitlines():
-        m = re.match(r"#\s+(.*)", line)
-        if m and cur is None:  # the text above the first section is a section of its own, under the title
-            cur = {"h2": m.group(1), "h3": "", "lines": []}
-            sections.append(cur)
+# ---- What the wiki says of each one ----------------------------------------------------------------------------------
+
+class Item:
+    """An export or a vh function. PAGE is the wiki page that describes it (None when no page does), ANCHOR its place there."""
+    def __init__(self, name, file, decl, since, notes=(), info=None):
+        self.name, self.file, self.decl, self.since, self.notes, self.info = name, file, decl, since, list(notes), info or {}
+        self.page, self.anchor, self.text, self.section, self.example = None, "", "", "", None
+
+
+class Api:
+    def __init__(self, exports, lua, problems):
+        self.exports, self.lua, self.problems = exports, lua, problems
+        self.files = {i.file for i in exports + lua} | {"cookbook.html"}
+
+
+NAME = r"(vh(?:\.\w+)+|[A-Za-z_]\w*)\("
+
+
+def describe(page, items, problems, header=""):
+    """Gives each function PAGE describes, in a table row or a heading, its text and its place."""
+    section, anchor, since, taking = "", "", "", []
+    slugs = sitepage.Slugs()
+
+    def take(name, where, text, first):
+        item = items.get(name)
+        if not item:
+            if name.startswith("vh.") or page.path.startswith("docs/wiki/cpp-") and header and not re.search(r"\b%s\b" % name, header):
+                problems.append("%s describes %s, which isn't in the %s" % (page.path, name, "type stubs" if name.startswith("vh.") else "SDK header"))
+            return None
+        if item.page:
+            problems.append("%s and %s both describe %s: keep one" % (item.page.path, page.path, name))
+            return None
+        item.page, item.anchor, item.text, item.section = page, where, text, section
+        m = re.match(r"\s*Since (\d+\.\d+\.\d+|next)", first)
+        if not item.since and (m or since):
+            item.since = m.group(1) if m else since
+        return item
+
+    fence = None
+    for line in page.text.split("\n"):
+        m = sitepage.FENCE.match(line)
+        if fence or m:
+            fence = (None if line.strip() == fence else fence) if fence else m.group(2)
+            for item in taking:
+                item.text += line + "\n"
             continue
-        m = re.match(r"(##+)\s+(.*)", line)
+        m = re.match(r"(#{1,6})\s+(.*?)\s*#*$", line)
         if m:
-            if len(m.group(1)) == 2:
-                h2, h3 = m.group(2), ""
+            section, anchor, taking = re.sub(r"`", "", m.group(2)), slugs(m.group(2)), []
+            if len(m.group(1)) <= 2:
                 since = ""
-            else:
-                h3 = m.group(2)
-            cur = {"h2": h2, "h3": h3, "lines": []}
-            sections.append(cur)
+            hit = re.match("`" + NAME, m.group(2))
+            if hit:
+                item = take(hit.group(1), anchor, "", "")
+                taking = [item] if item else []
             continue
-        if cur is not None:
-            cur["lines"].append(line)
-            if not since:
-                ms = re.match(r"Since (\d+\.\d+\.\d+)", line)
-                if ms:
-                    since = ms.group(1)
-            cur.setdefault("since", since)
-            if since and not cur.get("since"):
-                cur["since"] = since
+        m = re.match(r"Since (\d+\.\d+\.\d+|next)", line)
+        if m:
+            since = since or m.group(1)
+            for item in taking:
+                item.since = item.since or since
+        if line.startswith("| `"):
+            cells = table_cells(line)
+            for name in re.findall("`" + NAME, cells[0]) if len(cells) > 1 else ():
+                take(name, name, cells[1], cells[1])
+        for item in taking:
+            item.text += line + "\n"
+
+
+def examples(pages, items, lang):
+    """The shortest code block of the wiki that calls each function."""
     found = {}
-    for sec in sections:
-        for line in sec["lines"]:
-            if line.startswith("| `"):
-                cells = table_cells(line)
-                for name in re.findall(r"`(vh(?:\.\w+)+)\(", cells[0]):
-                    if name not in found and len(cells) > 1:
-                        found[name] = (sec, "row", "| " + " | ".join(cells) + " |")
-    for sec in sections:
-        for name in re.findall(r"`(vh(?:\.\w+)+)\(", sec["h3"]):
-            if name not in found:
-                found[name] = (sec, "h3", "\n".join(sec["lines"]))
-    mentions = {}
-    for sec in sections:
-        for block in blocks(sec["lines"]):
-            for name in re.findall(r"\b(vh(?:\.\w+)+)(?:\(|`)", block):
-                mentions.setdefault(name, (sec, "mention", block))
-    return found, mentions
+    for page in pages:
+        for m in re.finditer(r"^```%s( part)?\n(.*?)^```" % lang, page.text, re.S | re.M):
+            code = m.group(2).rstrip()
+            if code.count("\n") > 45:
+                continue
+            for name in set(re.findall(r"(?<![\w.])" + NAME, code)):
+                if name in items and (name not in found or len(code) < len(found[name][1])):
+                    found[name] = (page, code)
+    for name, hit in found.items():
+        items[name].example = hit
 
 
-def blocks(lines):
-    """A section's paragraphs and list items, each as markdown text. A code block goes with the paragraph before it
-    when that paragraph ends in a colon, and is left out otherwise; tables are left out."""
-    out, cur, code, fence = [], [], None, ""
-    for line in lines:
-        if line.startswith("```"):
-            if code is None:
-                if cur:
-                    out.append(" ".join(cur))
-                    cur = []
-                code, fence = [], line
-            else:
-                if out and out[-1].rstrip().endswith(":"):
-                    out[-1] += "\n\n" + fence + "\n" + "\n".join(code) + "\n```"
-                code = None
-            continue
-        if code is not None:
-            code.append(line)
-            continue
-        if line.startswith("|"):
-            continue
-        if not line.strip() or re.match(r"\s*([-*]|\d+\.)\s", line):
-            if cur:
-                out.append(" ".join(cur))
-            cur = [re.sub(r"^\s*([-*]|\d+\.)\s+", "", line).strip()] if line.strip() else []
-            continue
-        cur.append(line.strip())
-    if cur:
-        out.append(" ".join(cur))
-    return out
+def read(root=ROOT, pages=None):
+    """Everything the pages say, from the repo's files. PAGES are the wiki's, when they are read already."""
+    text = lambda path: (root / path).read_text(encoding="utf-8")
+    problems, header, exports = [], read_header(text("sdk/inc/main.h")), []
+    for name, since, decl in read_exports(text("sdk/abi/exports.txt")):
+        if name not in header:
+            problems.append("export %s is in exports.txt but not declared in main.h" % name)
+        exports.append(Item(name, "c/" + name + ".html", decl, since, info=header.get(name)))
+    lua = [Item(name, "lua/" + name + ".html", "%s(%s)" % (name, params), "", notes) for name, params, notes in read_stubs(text("tools/vh.d.lua"))]
+    pages = [p for p in pages or sitepage.wiki_pages(root, []) if p.path]
+    items = {i.name: i for i in exports + lua}
+    everything = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in sorted((root / "sdk").rglob("*.h*")))
+    for page in pages:
+        if page.path.startswith("docs/wiki/"):  # a porting guide's tables name functions too, but don't describe them
+            describe(page, items, problems, everything)
+    examples(pages, {i.name: i for i in lua}, "lua")
+    examples(pages, {i.name: i for i in exports}, "cpp")
+    return Api(exports, lua, problems)
 
 
 # ---- Pages --------------------------------------------------------------------------------------------------------
 
-def page(title, desc, url, up, crumb, body):
-    return PAGE.format(title=html.escape(title), desc=html.escape(desc, quote=True), url=url, style=STYLE, up=up,
-                       crumb=crumb, body=body, repo=REPO)
+def wiki_link(source):
+    """Links in the text of the wiki page SOURCE, seen from a page in api/c/ or api/lua/."""
+    outs = {}
+
+    def resolve(target):
+        path, _, anchor = target.partition("#")
+        tail = "#" + anchor if anchor else ""
+        if path.startswith(HOME):
+            return "../../" + path[len(HOME):] + tail
+        if re.match(r"[a-z]+:", path):
+            return target
+        if not path:
+            return "../../wiki/" + source.href + tail
+        full = sitepage.join(source.path.rpartition("/")[0], path)
+        if not outs:
+            outs.update({p.path: p.href for p in sitepage.wiki_pages(ROOT, []) if p.path})
+        return "../../wiki/" + outs[full] + tail if full in outs else REPO + "/blob/main/" + full + tail
+    return resolve
 
 
-def first_sentence(text, cap=155):
-    s = re.sub(r"`", "", re.sub(r"\s+", " ", text)).strip()
-    m = re.match(r"(.{20,}?[.!?])(\s|$)", s)
-    s = m.group(1) if m else s
-    return s if len(s) <= cap else s[:cap - 3].rsplit(" ", 1)[0] + "..."
+def item_page(item, lua, by_name):
+    where = '<a href="../../wiki/%s#%s">%s</a>' % (item.page.href, item.anchor, html.escape(item.page.title)) if item.page else ""
+    since = "" if not item.since else "Since the next release" if item.since == "next" else "Since ViceHook " + item.since
+    body = ["<p class=\"dim\"><a href=\"../../api.html\">API reference</a> / %s</p>" % ("Lua" if lua else "C++"),
+            "<h1><code>%s</code></h1>" % html.escape(item.name),
+            "<p class=\"dim\">%s</p>" % ". ".join(x for x in (since, "In the wiki: " + where if where else "") if x),
+            "<pre><code>%s</code></pre>" % sitepage.highlight(item.decl, "lua" if lua else "cpp")]
+    if item.page:
+        body.append(markdown(item.text, shift=1, resolve=wiki_link(item.page)))
+    if item.notes:
+        body.append("<h2>What it takes and gives back</h2><pre><code>%s</code></pre>" % html.escape("\n".join(item.notes)))
+    if item.example and item.example[1] not in item.text:
+        page, code = item.example
+        body.append('<h2>Example</h2><pre><code>%s</code></pre><p class="dim">From <a href="../../wiki/%s">%s</a>.</p>' % (
+            sitepage.highlight(code, "lua" if lua else "cpp"), page.href, html.escape(page.title)))
+    if not lua:
+        info = item.info
+        if info.get("comment"):
+            body.append("<h2>From main.h</h2><p>%s</p>" % re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(info["comment"], quote=False)))
+        if info.get("extra", "").strip():
+            body.append("<h2>Types and constants</h2><pre><code>%s</code></pre>" % sitepage.highlight(info["extra"].strip("\n"), "cpp"))
+        others = [g for g in info.get("group", []) if g != item.name and g in by_name]
+        if others:
+            body.append("<p>Goes with %s.</p>" % ", ".join('<a href="%s.html"><code>%s</code></a>' % (g, g) for g in others))
+        body.append('<p><a href="%s/blob/main/sdk/inc/main.h#L%d">main.h, line %d</a>. <a href="%s/blob/main/STABILITY.md">What stays the same between releases</a>.</p>'
+                    % (REPO, info.get("line", 1), info.get("line", 1), REPO))
+    if item.name == "vh.native":
+        body.append('<p>Every native, with a link to each: <a href="../../natives.html">the native list</a>.</p>')
+    desc = sitepage.first_sentence(re.sub(r"^Since \S+?\. ", "", item.text.strip()) or item.info.get("comment", "") or item.name)
+    return sitepage.frame(item.name + (" - ViceHook Lua API" if lua else " - ViceHook plugin API"), "%s: %s" % (item.name, desc),
+                          BASE + item.file, "../../", '<main id="main" class="one">%s</main>' % "\n".join(body), here="API")
 
 
-def lua_file(name):
-    return name + ".html"
-
-
-def build(site):
-    """Writes SITE/api.html (the index) and the pages under SITE/api/. SITE is the site's vicehook folder, or any
-    folder to build into: only SITE/api.html and SITE/api/ are replaced."""
-    out = site / "api"
-    exports = read_exports((ROOT / "sdk/abi/exports.txt").read_text(encoding="utf-8"))
-    header = read_header((ROOT / "sdk/inc/main.h").read_text(encoding="utf-8"))
-    summaries = plugins_rows((ROOT / "docs/PLUGINS.md").read_text(encoding="utf-8"))
-    stubs = read_stubs((ROOT / "tools/vh.d.lua").read_text(encoding="utf-8"))
-    found, mentions = lua_docs((ROOT / "docs/lua-api.md").read_text(encoding="utf-8"))
-
+def build(site, root=ROOT):
+    """Writes SITE/api.html (the index) and the pages under SITE/api/. SITE is the site's vicehook folder, or any folder to build into:
+    only SITE/api.html and SITE/api/ are replaced."""
+    api, out, written = read(root), site / "api", []
     if out.exists():
         shutil.rmtree(out)
     (out / "c").mkdir(parents=True)
     (out / "lua").mkdir(parents=True)
-    problems, written = [], []
-
-    # One page per export.
-    by_section = {}
-    for name, since, decl in exports:
-        h = header.get(name)
-        if not h:
-            problems.append("export %s is in exports.txt but not declared in main.h" % name)
-            continue
-        by_section.setdefault(h["section"], []).append((name, since))
-        version = "the next release" if since == "next" else "ViceHook " + since
-        text = h["comment"] or summaries.get(name, "")
-        if not text:
-            problems.append("export %s has no comment in main.h and no row in docs/PLUGINS.md" % name)
-        body = ["<h1><code>%s</code></h1>" % html.escape(name),
-                "<p class=\"dim\">%s. Since %s.</p>" % (html.escape(h["section"]), html.escape(version)),
-                "<pre><code>%s</code></pre>" % html.escape(decl)]
-        if summaries.get(name):
-            body.append("<p><strong>In short:</strong> %s</p>" % inline(summaries[name]))
-        if h["comment"]:
-            body.append("<h2>From main.h</h2><p>%s</p>" % inline_header(h["comment"]))
-        if h["extra"].strip():
-            body.append("<h2>Types and constants</h2><pre><code>%s</code></pre>" % html.escape(h["extra"].strip("\n")))
-        others = [g for g in h.get("group", []) if g != name]
-        if others:
-            body.append("<p>Documented together with %s.</p>" % ", ".join(
-                '<a href="%s.html"><code>%s</code></a>' % (g, g) for g in others))
-        body.append('<p><a href="%s/blob/main/sdk/inc/main.h#L%d">main.h, line %d</a> &middot; '
-                    '<a href="%s/blob/main/docs/PLUGINS.md">PLUGINS.md</a> &middot; '
-                    '<a href="%s/blob/main/STABILITY.md">STABILITY.md</a></p>' % (REPO, h["line"], h["line"], REPO, REPO))
-        desc = first_sentence(summaries.get(name) or text or name)
-        (out / "c" / (name + ".html")).write_text(page(
-            name + " - ViceHook plugin API", "%s: %s" % (name, desc), BASE + "c/" + name + ".html", "../../",
-            " / <code>%s</code>" % html.escape(name), "\n".join(body)), encoding="utf-8")
-        written.append("api/c/" + name + ".html")
-
-    # One page per vh function.
-    lua_sections = {}
-    for name, params, notes in stubs:
-        hit = found.get(name) or mentions.get(name)
-        sec = hit[0] if hit else None
-        heading = (sec["h2"] + (" / " + sec["h3"] if sec and sec["h3"] else "")) if sec else ""
-        lua_sections.setdefault(sec["h2"] if sec else "Other", []).append(name)
-        body = ["<h1><code>%s(%s)</code></h1>" % (html.escape(name), html.escape(params))]
-        if sec:
-            since = sec.get("since") or ""
-            body.append("<p class=\"dim\">%s%s</p>" % (inline(heading), (". Since " + since + ".") if since else "."))
-        if notes:
-            body.append("<pre><code>%s</code></pre>" % html.escape("\n".join(notes)))
-        if name in found:
-            kind, text = found[name][1], found[name][2]
-            if kind == "row":
-                cells = table_cells(text)
-                body.append("<p><code>%s</code></p><p>%s</p>" % (html.escape(cells[0].strip("`")), inline(cells[1])))
-            else:
-                body.append(markdown(text, shift=1))
-        elif hit:
-            body.append(markdown(hit[2], shift=1))
-        else:
-            problems.append("vh function %s is in vh.d.lua but docs/lua-api.md never names it" % name)
-        if name == "vh.native":
-            body.append('<p>Every native, with a link to each: <a href="../../natives.html">the native database</a>.</p>')
-        body.append('<p><a href="%s/blob/main/docs/lua-api.md#%s">lua-api.md</a> &middot; '
-                    '<a href="../cookbook.html">the cookbook</a></p>' % (REPO, slug(sec["h2"]) if sec else ""))
-        if name in found and found[name][1] == "row":
-            desc = first_sentence(table_cells(found[name][2])[1])
-        elif name not in found and hit:
-            desc = first_sentence(hit[2])
-        else:
-            desc = first_sentence(heading or name)
-        (out / "lua" / lua_file(name)).write_text(page(
-            name + " - ViceHook Lua API", "%s: %s" % (name, desc), BASE + "lua/" + lua_file(name), "../../",
-            " / <code>%s</code>" % html.escape(name), "\n".join(body)), encoding="utf-8")
-        written.append("api/lua/" + lua_file(name))
-
-    # The cookbook.
-    cook = (ROOT / "docs/cookbook.md").read_text(encoding="utf-8")
-    (out / "cookbook.html").write_text(page(
-        "ViceHook Lua cookbook: short GTA VI Lua mods, one job each",
-        "Short Lua mods for GTA VI on ViceHook, one job each, every one run by a test.", BASE + "cookbook.html",
-        "../", " / cookbook", markdown(cook)), encoding="utf-8")
+    by_name = {i.name: i for i in api.exports + api.lua}
+    for items, lua in ((api.exports, False), (api.lua, True)):
+        for item in items:
+            if not item.page and not item.info.get("comment"):
+                api.problems.append("no wiki page describes %s" % item.name)
+            (out / item.file).write_text(item_page(item, lua, by_name), encoding="utf-8", newline="\n")
+            written.append("api/" + item.file)
+    (out / "cookbook.html").write_text(sitepage.moved("../wiki/cookbook.html", "The Lua cookbook"), encoding="utf-8", newline="\n")
     written.append("api/cookbook.html")
 
-    # The index.
+    def index(items, group):
+        groups = {}
+        for i in items:
+            groups.setdefault(group(i), []).append(i)
+        return "".join("<h3>%s</h3><ul class=\"cols\">%s</ul>" % (title, "".join(
+            '<li><a href="api/%s"><code>%s</code></a>%s</li>' % (i.file, i.name, ' <span class="dim">%s</span>' % i.since if i.since else "") for i in part))
+            for title, part in groups.items())
+
+    def lua_group(item):
+        return '<a href="wiki/%s">%s</a>' % (item.page.href, html.escape(item.page.title)) if item.page else "Other"
+
     body = ["<h1>ViceHook API reference</h1>",
-            "<p>Every function ViceHook.dll exports to C and C++ plugins, and every <code>vh</code> function Lua mods "
-            "get, each on its own page. Made from the SDK's header and the Lua stubs. %d exports, %d Lua functions."
-            "</p>" % (len(exports), len(stubs)),
-            "<p>Also: the <a href=\"api/cookbook.html\">Lua cookbook</a>, the <a href=\"natives.html\">native "
-            "database</a> (<code>natives.html#NAME</code> links to one native), <a href=\"%s/blob/main/docs/"
-            "PLUGINS.md\">writing plugins</a>, <a href=\"%s/blob/main/docs/lua-api.md\">the Lua API</a> and "
-            "<a href=\"%s/blob/main/STABILITY.md\">what stays the same</a>.</p>" % (REPO, REPO, REPO),
-            "<h2>Plugin exports (C and C++)</h2>"]
-    for sec, items in by_section.items():
-        body.append("<h3>%s</h3><ul class=\"cols\">%s</ul>" % (html.escape(sec), "".join(
-            '<li><a href="api/c/%s.html"><code>%s</code></a> <span class="dim">%s</span></li>'
-            % (n, n, "next" if s == "next" else s) for n, s in items)))
-    body.append("<h2>Lua functions</h2>")
-    for sec, items in lua_sections.items():
-        body.append("<h3>%s</h3><ul class=\"cols\">%s</ul>" % (inline(sec), "".join(
-            '<li><a href="api/lua/%s"><code>%s</code></a></li>' % (lua_file(n), n) for n in items)))
-    (site / "api.html").write_text(page(
-        "ViceHook API reference: every GTA VI plugin export and Lua function",
-        "Every ViceHook plugin export and Lua vh function for GTA VI mods, one page each, with the cookbook.",
-        HOME + "api.html", "./", "", "\n".join(body)), encoding="utf-8")
-    written.append("api.html")
-    return exports, stubs, written, problems
-
-
-def inline_header(text):
-    """main.h comments name exports in plain text and arguments in capitals; link the exports."""
-    s = html.escape(text, quote=False)
-    return re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+            "<p>Every function ViceHook.dll gives C and C++ plugins, and every <code>vh</code> function a Lua mod can call, each on its own page with its "
+            "first release. There are %d exports and %d Lua functions. To learn them in order, start with the <a href=\"wiki/first-lua-mod.html\">first Lua mod</a> or the "
+            "<a href=\"wiki/first-plugin.html\">first C++ plugin</a>.</p>" % (len(api.exports), len(api.lua)),
+            "<p>Also here: the <a href=\"wiki/cookbook.html\">Lua cookbook</a>, the <a href=\"natives.html\">native list</a> (<code>natives.html#NAME</code> opens one "
+            "native) and <a href=\"%s/blob/main/STABILITY.md\">what stays the same between releases</a>.</p>" % REPO,
+            "<p><a href=\"#lua\">Lua functions</a> or <a href=\"#c\">C++ exports</a></p>",
+            "<h2 id=\"lua\">Lua functions</h2>", index(api.lua, lua_group),
+            "<h2 id=\"c\">C++ exports</h2>", index(api.exports, lambda i: html.escape(i.info.get("section", "Other")))]
+    (site / "api.html").write_text(sitepage.frame(
+        "ViceHook API reference: every GTA VI plugin export and Lua function", "Every ViceHook plugin export and Lua vh function for GTA VI mods, one page each.",
+        HOME + "api.html", "./", '<main id="main" class="one">%s</main>' % "\n".join(body), here="API"), encoding="utf-8", newline="\n")
+    return api, written + ["api.html"]
 
 
 # ---- Commands -------------------------------------------------------------------------------------------------------
 
 def check():
     with tempfile.TemporaryDirectory() as tmp:
-        exports, stubs, written, problems = build(pathlib.Path(tmp))
-        out = pathlib.Path(tmp) / "api"
-        for name, _, _ in exports:
-            if not (out / "c" / (name + ".html")).exists():
-                problems.append("no page for export " + name)
-        for name, _, _ in stubs:
-            if not (out / "lua" / lua_file(name)).exists():
-                problems.append("no page for " + name)
-    for p in problems:
+        api, written = build(pathlib.Path(tmp))
+    for p in api.problems:
         print("apidocs: " + p)
-    print("apidocs: %d exports, %d vh functions, %d pages, %d problems"
-          % (len(exports), len(stubs), len(written), len(problems)))
-    print("apidocs check: " + ("FAIL" if problems else "PASS"))
-    return 1 if problems else 0
+    print("apidocs: %d exports, %d vh functions, %d pages, %d problems" % (len(api.exports), len(api.lua), len(written), len(api.problems)))
+    print("apidocs check: " + ("FAIL" if api.problems else "PASS"))
+    return 1 if api.problems else 0
 
 
 def selftest():
@@ -563,19 +354,31 @@ VH_API int e();
     expect("stubs", [s[0] for s in stubs], ["vh.f", "vh.ui.g"])
     expect("stub notes", stubs[0][2], ["@param x number", "@return integer"])
     expect("stub notes reset", stubs[1][2], [])
-    found, mentions = lua_docs("## Drawing\n\nSince 0.12.0. Text.\n\n| Function | What |\n|---|---|\n"
-                               "| `vh.f(x) -> n` | Does f. Uses `a|b`. |\n\n### `vh.g(y)`\n\nG text, see vh.h(1).\n")
-    expect("row found", found["vh.f"][1], "row")
-    expect("row since", found["vh.f"][0]["since"], "0.12.0")
-    expect("h3 found", found["vh.g"][1], "h3")
-    expect("mention", "vh.h" in mentions, True)
+    # The wiki's words, and the Markdown reader the pages share.
+    page = sitepage.Page("docs/wiki/lua-x.md", "g", "X", "lua-x", "X", "# X\n\nText.\n\n## Drawing\n\nSince 0.12.0. Text.\n\n| Function | What |\n|---|---|\n"
+                         "| `vh.f(x) -> n` | Does f. Uses `a|b`. |\n| `vh.k()` | Since 0.14.0. K. |\n\n### `vh.g(y)`\n\nG text.\n\n```lua part\nvh.g(1)\n# no heading\n```\n\n## Next\n\nMore.\n")
+    items = {n: Item(n, n, n, "") for n in ("vh.f", "vh.g", "vh.h", "vh.k")}
+    problems = []
+    describe(page, items, problems)
+    expect("a row's text", items["vh.f"].text, "Does f. Uses `a|b`.")
+    expect("a row takes its section's release", items["vh.f"].since, "0.12.0")
+    expect("a row's own release wins", items["vh.k"].since, "0.14.0")
+    expect("a heading's text", items["vh.g"].text.strip(), "G text.\n\n```lua part\nvh.g(1)\n# no heading\n```")
+    expect("places", (items["vh.f"].anchor, items["vh.g"].anchor), ("vh.f", "vhgy"))
+    expect("nobody describes h", items["vh.h"].page, None)
+    examples([page], items, "lua")
+    expect("an example", items["vh.g"].example[1], "vh.g(1)\n# no heading")
+    describe(page, items, problems)
+    expect("twice is a problem", len(problems), 3)
     expect("cells keep a bar in code", table_cells("| `a|b` | c |"), ["`a|b`", "c"])
-    expect("inline", inline("`x<y` and [t](lua-api.md) **b**"),
-           '<code>x&lt;y</code> and <a href="%s/blob/main/docs/lua-api.md">t</a> <strong>b</strong>' % REPO)
-    expect("link up", link("../examples/hud"), REPO + "/blob/main/examples/hud")
-    md = markdown("# T\n\nA `b`.\n\n```lua\nx = 1 < 2\n```\n\n- one\n- two\n")
-    expect("markdown", md, '<h1 id="t">T</h1>\n<p>A <code>b</code>.</p>\n<pre><code class="language-lua">x = 1 &lt; 2'
-           '</code></pre>\n<ul><li>one</li><li>two</li></ul>')
+    expect("a bar with a backslash", table_cells(r"| `a\|b` | c |"), ["`a|b`", "c"])
+    expect("inline", inline("`x<y` and [t `c`](lua-api.md) **b** *i* 2*3*4 https://a.b/c."),
+           '<code>x&lt;y</code> and <a href="%s/blob/main/docs/lua-api.md">t <code>c</code></a> <strong>b</strong> <em>i</em> 2*3*4 <a href="https://a.b/c">https://a.b/c</a>.' % REPO)
+    expect("GitHub's anchors", [sitepage.slug(t) for t in ("C# & `vh.x()` mods", "Won't start: why?", "A  b_c-d")], ["c--vhx-mods", "wont-start-why", "a--b_c-d"])
+    expect("markdown", markdown("# T\n\nA `b`.\n\n```lua\nx = 1 < 2\n```\n\n- one\n  more\n  - in\n- two\n\n1. a\n\n   ```bat\n   run\n   ```\n2. b\n\n> q\n<!-- no\n -->\n# T\n"),
+           '<h1 id="t">T</h1>\n<p>A <code>b</code>.</p>\n<pre><code class="language-lua">x = <span class="n">1</span> &lt; <span class="n">2</span></code></pre>\n'
+           '<ul><li>one more\n<ul><li>in</li></ul></li><li>two</li></ul>\n<ol><li><p>a</p>\n<pre><code class="language-bat">run</code></pre></li><li>b</li></ol>\n'
+           '<blockquote><p>q</p></blockquote>\n<h1 id="t-1">T</h1>')
     for f in fails:
         print("apidocs selftest FAIL: " + f)
     print("apidocs selftest: " + ("FAIL" if fails else "PASS"))
@@ -588,11 +391,11 @@ def main(argv):
     if argv[:1] == ["check"]:
         return check()
     out = pathlib.Path(argv[0]) if argv else ROOT / "build" / "site"
-    exports, stubs, written, problems = build(out)
-    for p in problems:
+    api, written = build(out)
+    for p in api.problems:
         print("apidocs: " + p)
     print("apidocs: wrote %d pages to %s" % (len(written), out))
-    return 1 if problems else 0
+    return 1 if api.problems else 0
 
 
 if __name__ == "__main__":

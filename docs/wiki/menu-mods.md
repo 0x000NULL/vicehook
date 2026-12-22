@@ -1,0 +1,122 @@
+# Turn mods on and off in ViceMenu, and check for updates
+
+The Mods page in ViceMenu shows every mod you have for GTA VI story mode and lets you switch, install or remove one without leaving the game. This page also covers the Lua mods page, the Plugins page and the update check.
+
+## The Mods page
+
+<!-- picture: menu-mods | the Mods page with two or three Lua mods and two plugins listed with their ms -->
+
+Since 0.12.0. Open **Mods** from the main page.
+
+| Row | What it does |
+|---|---|
+| Install from a zip | Opens [the list of zips](#install-from-a-zip) you can install. |
+| Check for newer versions | Asks GitHub about every Lua mod that names its GitHub repo. |
+| Lua mods | A heading. Your Lua mods are under it. |
+| A Lua mod, like "Speedo 1.0.0: 0.04 ms" | Opens [that mod's page](#a-lua-mods-page). It ends in its time per frame, "off" or "error". |
+| Plugins (.asi) | A heading. Your plugins are under it. |
+| A plugin, like "MyMod.asi: 0.02 ms" | Opens [that plugin's page](#a-plugins-page). It ends in its time per frame, "on", "off", "not loaded" or "switched off by ViceHook". |
+| Data mods (they change with the game closed) | A heading. It's only there if you have a mod that changes the game's files. |
+| "... : install.bat -RemoveMod ..." | One line per data mod. Close the game and run that command to remove it. |
+
+### A Lua mod's page
+
+| Row | What it does |
+|---|---|
+| On | Switches the mod off or on, and loads the Lua mods again. A mod you switch off stays off the next time you play. |
+| Open its page | Goes to the mod's own menu page, if it has one. |
+| Its settings | Goes to the mod's settings page, if it has one. |
+| Version | The version from its `manifest.ini`. |
+| Time per frame | The average, and the most it took. |
+| The error | Why the mod stopped. The whole error is in `ViceHook.log`. |
+| Check for a newer version | One request to GitHub. The row is there if the mod's `manifest.ini` has `repo = owner/name`. |
+| Remove (to the Recycle Bin) | Moves the mod's folder to the Recycle Bin, so you can get it back. |
+
+Time is built into ViceMenu. You can switch it off, but not remove it.
+
+### A plugin's page
+
+| Row | What it does |
+|---|---|
+| On | Switches the plugin off or on. Off renames it to `<name>.asi.off`. |
+| Time per frame | The average, and the most it took. |
+| ViceHook switched it off after its code faulted three times | The plugin kept crashing, so ViceHook stopped it. |
+| Not loaded: Windows error | Windows couldn't load the file. `ViceHook.log` has more. |
+| Remove (to the Recycle Bin) | Moves the `.asi` to the Recycle Bin. |
+
+Switching or removing a plugin loads all plugins again, ViceMenu too, so the menu closes for a moment. ViceMenu's own page has no switch. To stop it, close the game and remove `ViceMenu.asi`.
+
+## Install from a zip
+
+This lists the zips in your Downloads folder and beside `ViceMenu.asi`, newest first, 15 at most. If there are none, it says "No .zip in Downloads or beside ViceMenu.asi".
+
+1. Download the mod's zip. Don't unpack it.
+2. Open **Mods > Install from a zip**.
+3. Select **Install** and the zip's name.
+
+ViceMenu checks the name of every file in the zip first. It takes two kinds:
+
+| The zip | Where it goes |
+|---|---|
+| A Lua mod | `scripts\<id>\`. Files the mod saved there are kept. |
+| A mod package (it has a `vicemod.json`) | Its plugins go beside `ViceMenu.asi`, its Lua part in `scripts\<id>\`. |
+
+A plugin it replaces is copied to `ViceHook-backup` first. That folder is next to your mods folder. A package also gets a record in `ViceHook-mods`, so you can remove all of it with this:
+
+```bat
+install.bat -RemoveMod <id>
+```
+
+A package that changes the game's files can't be installed here, because the game has them open. Close the game and use `install.bat -Mod`. See [adding mods](add-mods.md).
+
+Only install mods from people you trust. The check looks at file names and where they go. It doesn't tell you if a plugin is safe.
+
+## Lua mods
+
+Since 0.9.0. **Lua mods** on the main page is the short way to your mods' own pages.
+
+| Row | What it does |
+|---|---|
+| A mod's name | Opens the mod's menu page. |
+| "...: settings" | Opens the mod's settings page. |
+| "...: running, no page" | The mod works, but it has no menu page. |
+| "...: off (...)" | The mod isn't running, and why. |
+| Reload Lua mods | Loads every Lua mod again. Use it after you add or change one. |
+| Time per frame | Shows how long each running mod takes. Since 0.12.0. |
+
+If you have none, it says where to put one: `scripts\<name>\main.lua` beside `ViceMenu.asi`. To write one, see [your first Lua mod](first-lua-mod.md).
+
+## Plugins
+
+Since 0.12.0. **Plugins** on the main page lists the pages your `.asi` plugins added to the menu. If no plugin added one, it says so. A page goes away when its plugin does, and comes back when the plugin loads again.
+
+What's on those pages is up to each plugin. To add one from your own plugin, see [menu pages in C++](cpp-menu-pages.md).
+
+## Update check
+
+The update check is off until you say yes. The first time you open the menu it asks "Check for new versions at start?". Pick Yes or No. If you press Back, it asks again the next time you start the game.
+
+You can change it later with **Misc > Check for a new version at start**. The answer is `check` under `[updates]` in [ViceHook.ini](vicehook-ini.md). Other menus on ViceHook share it.
+
+With it on, ViceHook asks GitHub once per game start for the newest ViceHook release. It asks the same for each plugin that names its releases. It sends nothing about you or your game, only the request itself: `GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest`, with the name ViceHook as its User-Agent. It doesn't download anything. If something newer is out, you see a message.
+
+**Misc > Updates** shows what it found:
+
+| Row | What it means |
+|---|---|
+| The update check is off: nothing goes online / Misc turns it on | You said no, or haven't answered yet. |
+| Asking GitHub... | It's waiting for the answer. |
+| "... is the latest" | You have the newest one. |
+| "... is out (this is ...)" | A newer one is out. Its file, SHA-256 and web address are under it. |
+| "...: no answer from GitHub" | GitHub didn't answer. Try again later. |
+| Check now | Asks again. Once a minute at most. |
+
+To compare the SHA-256 with your file, see [check your download](check-your-download.md).
+
+The two "newer version" rows on the Mods page are separate. They ask GitHub only when you pick them, even with the update check off.
+
+## Next
+
+- [Add mods](add-mods.md)
+- [Settings, profiles and language](menu-settings.md)
+- [Problems and fixes](../TROUBLESHOOTING.md)

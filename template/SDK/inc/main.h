@@ -68,7 +68,7 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
 // VH_BLOCK_MOUSE (since ViceHook 0.12.0): mouse clicks and wheel turns over the game's window. A release whose press
 // the game got still reaches it. getMouseState still sees them.
 #define VH_BLOCK_MOUSE 4
-// VH_BLOCK_MOUSE_POINTER (since ViceHook 1.0.0): VH_BLOCK_MOUSE, and while a layer holds the cursor for its camera
+// VH_BLOCK_MOUSE_POINTER (since ViceHook 0.15.0): VH_BLOCK_MOUSE, and while a layer holds the cursor for its camera
 // (GetClipCursor gives a box of a few pixels at most: larp's keyboard-and-mouse mode hides the cursor and pins it to the
 // window's centre) mouse moves are kept from the game too, and getMouseState's x and y follow the mouse from the
 // window's centre: draw a pointer of your own there. Without such a layer it is VH_BLOCK_MOUSE.
@@ -255,7 +255,7 @@ VH_API int gameAtlasAtError(const char* font, float em, char* out, int cap);
 VH_API BOOL gameAtlasAtGlyph(const char* atlasFont, float em, const char* font, uint32_t code, VhAtlasPlace* out);
 VH_API BOOL gameAtlasAtIcon(float em, const char* name, VhAtlasPlace* out);
 // Newer than ViceHook 0.19.0. The game's fonts as one signed distance field picture, sharp at any size drawn with
-// drawImagePartSdf (W17): gameAtlasSdf is every font at 32 px to the em with a 4 px reach (FONT null or "") or one
+// drawImagePartSdf: gameAtlasSdf is every font at 32 px to the em with a 4 px reach (FONT null or "") or one
 // font alone at 48 with 6, no icons; the same states as gameAtlas, SPREAD the reach for drawImagePartSdf.
 // gameAtlasSdfGlyph names the atlas (ATLASFONT) and then the glyph (FONT, CODE); its place includes the reach on every
 // side, and its pen point and advance are at the atlas' size, as the other atlases' are. Any thread.
@@ -266,7 +266,7 @@ VH_API BOOL gameAtlasSdfGlyph(const char* atlasFont, const char* font, uint32_t 
 // field's reach in the picture's pixels (gameAtlasSdf's). The overlay makes the part at that size once and keeps it, so
 // drawing the same text at the same size each frame costs no more than drawImage. Any thread. Since 0.20.0.
 VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, uint32_t rgba, float spread);
-// Styled text (B28): a style made once and used for any number of texts. TEXTSIZE is drawText's size; RGBA the fill,
+// Styled text: a style made once and used for any number of texts. TEXTSIZE is drawText's size; RGBA the fill,
 // the top colour when RGBABOTTOM (the bottom colour of a gradient from the text's highest ink to its lowest) isn't 0.
 // OUTLINE is the outline's width (a fraction of the window's height, as TEXTSIZE; drawn up to 16 pixels) in
 // OUTLINERGBA. A shadow in SHADOWRGBA (0: none) sits SHADOWX, SHADOWY away (fractions of the window's height), softened
@@ -308,7 +308,7 @@ VH_API void drawTextStyled(const char* utf8, float x, float y, float w, float h,
 // gameAtlasSdf(FONT): nothing until that atlas is ready (the first call starts it; draw it again each frame) or when it
 // failed. A character the font lacks is a gap. Any thread. Since 0.21.0.
 VH_API void drawGameText(const char* font, const char* utf8, float x, float y, float w, float h, int style);
-// Cached layers (B29): a group of drawing calls kept and drawn again with one call, for a panel that changes seldom.
+// Cached layers: a group of drawing calls kept and drawn again with one call, for a panel that changes seldom.
 // layerBegin(0) makes a layer and returns its number (1 and up; -1 past 1024 layers, or while this thread records one
 // already); layerBegin(LAYER) records that layer again. Until layerEnd, this thread's drawing calls (any of the overlay's,
 // drawTextStyled and other layers' layerDraw too) go into the layer instead of the frame; record it between two waits
@@ -339,7 +339,7 @@ VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint
                          float line);
 VH_API void clipBegin(float x, float y, float w, float h);
 VH_API void clipEnd();
-// The game's catalogues as JSON (W18): KIND is "weapon", "vehicle", "ped", "clothing", "kit", "part", "paint" or
+// The game's catalogues as JSON: KIND is "weapon", "vehicle", "ped", "clothing", "kit", "part", "paint" or
 // "shopitem". The answer is one JSON array of objects {"kind","key","id","label","name"} ("slot" too for part and paint):
 // KEY stays the same across runs, lower-case hex, 8 digits for a joaat (an item's key, a part's id) and 16 for a name64
 // (a model); LABEL is the text label (hex) and NAME its text in the language the game shows now, or "" when the game has
@@ -355,8 +355,8 @@ VH_API int catalogGetError(char* out, int cap);
 // only other models name it; -1 when it can't tell (not a vehicle, an unknown part, or the catalogues not made yet: the
 // first call starts them, as catalogGet does). Wheel steps count as named, so a rim step fits only the models that offer
 // it. addVehiclePart doesn't check this. vehiclePartValue: a wheel step's value by its field hash into OUT, as the
-// game's data gives it: VH_PART_RIM_SIZE (0.5 to 0.8), VH_PART_WHEEL_SIZE and VH_PART_WHEEL_WIDTH (changes, mostly
-// -0.2 to 0.2), and other fields of camber, spacing and offset steps; FALSE when the part has no such value. Needs
+// game's data gives it: VH_PART_RIM_SIZE (0.5 to 0.9), VH_PART_WHEEL_SIZE and VH_PART_WHEEL_WIDTH (changes, mostly
+// -0.2 to 0.2, a few bigger), and other fields of camber, spacing and offset steps; FALSE when the part has no such value. Needs
 // vicerpf 0.7.0 or newer. vehicleModFits on the script thread, vehiclePartValue any thread. Since 0.21.0.
 #define VH_PART_RIM_SIZE 0x3D37E0DFu
 #define VH_PART_WHEEL_SIZE 0x50A76E0Eu
@@ -374,7 +374,7 @@ VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out);
 // Clothing comes later. Any thread. Since 0.22.0 ("ped": since 0.28.1).
 VH_API int thumbGet(const char* kind, const char* key, int size);
 VH_API int thumbGetError(char* out, int cap);
-// One vehicle's handling, not its model's (W21). VH_HANDLING_MASS is the car's mass in kg (1565 for a banshee), in the
+// One vehicle's handling, not its model's. VH_HANDLING_MASS is the car's mass in kg (1565 for a banshee), in the
 // car's own physics: a heavier car pulls away slower and is pushed less, and the others of its model keep theirs. The
 // game sets a car's mass again every frame while someone drives it, so ViceHook hands the game the set mass there too,
 // until vehicleHandlingReset or a plugin reload. The other fields are the values of the game's vehiclehandling.zmt by their
@@ -432,7 +432,7 @@ VH_API int thumbGetError(char* out, int cap);
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value);
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out);
 VH_API void vehicleHandlingReset(Vehicle vehicle);
-// A vehicle nearby traffic treats as if its siren were on, or off again (W25). It puts the car on the game's siren list,
+// A vehicle nearby traffic treats as if its siren were on, or off again. It puts the car on the game's siren list,
 // the same list a real siren joins, so ambient drivers close ahead of it run the game's give-way check for it. In our
 // runs that check said yes only for a car with this on, and the cars it said yes for stopped, but a clean pull-over to
 // the side isn't shown yet. The siren doesn't sound or light, and IS_VEHICLE_SIREN_ON stays 0. It's
@@ -523,7 +523,6 @@ VH_API BOOL awardAdd(uint32_t newKey, uint32_t item, uint32_t like);
 VH_API BOOL awardRemove(uint32_t key);
 // Whether the game's own lookup finds an award by its key now: its own awards and the ones awardAdd made. Script thread, FALSE off it and on a build ViceHook can't read.
 VH_API BOOL awardHas(uint32_t key);
-// What a car's wheels are doing (since 0.29.2), read only. Script thread. vehicleWheels lists VEHICLE's wheels into OUT (at most CAP) as VhWheel and returns how many
 // Gives the store a price for an item (Since 0.29.2). ITEM gets the price record of LIKE, an item the game's acquire-cost table has (a clothing piece, say), so it costs what LIKE costs: ITEM is the key of an
 // item the game knows (one of its own, or one itemInfoAdd made). Script thread. TRUE when the game's own lookup finds a price for ITEM afterwards; FALSE for a key of 0, an ITEM the game already has a price for,
 // a LIKE it has none for, a build ViceHook can't find the game's code in (getHookFeature "itemPriceAdd"), when this session has swapped the table too often already (the item table's budget) or when it can't
@@ -620,7 +619,7 @@ VH_API void mapSpriteRestore(uint32_t sprite);
 VH_API BOOL uiPictureSwap(uint64_t key, const char* dictionary, const char* texture);
 VH_API void uiPictureRestore(uint64_t key);
 // Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
-// fiber. weaponKey is the 32-bit joaat of the uppercase WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
+// fiber. weaponKey is the 32-bit joaat of the WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the
 // game refused it, the ped hasn't got it after the give (a key the game makes no item of; through 0.27.1 that was TRUE) or this build is unknown;
 // ViceHook.log says why. Since ViceHook 0.6.0.
@@ -1408,7 +1407,7 @@ VH_API void* patternFind(const char* pattern, int* count);
 VH_API void* getGameImage(size_t* size);
 // Game functions and fields by name, so a plugin keeps no offsets of one build. Newer than ViceHook 0.19.0
 // (GetProcAddress for older ones). gameFn gives an engine function or global by a name that stays the same when its
-// pattern changes ("uilog.objective.set", "world.pool.vehicles"; the list is in docs/PLUGINS.md), or null when this
+// pattern changes ("uilog.objective.set", "world.pool.vehicles"; the list is in docs/wiki/cpp-engine.md), or null when this
 // build doesn't have it. Any thread. A field ("vehicle.top_speed_modifier") is read out of the code of a native that
 // uses it, with the bytes around it checked, the first time one is asked for: gameFieldInfo says what it is in OUT
 // and returns 1, or 0 with the reason when this build's code differs ("unavailable: ..."), or -1 for a name that isn't
@@ -1432,7 +1431,7 @@ VH_API int inputClaim(HMODULE module, const char* owner, const int* keys, int co
 VH_API void inputRelease(int id);
 VH_API int inputConflicts(int id, char* out, int cap);
 VH_API int inputClaimsText(char* out, int cap);
-// Who has input (B30): one stack of owners for keyboard, mouse and pad, so two menus open at once don't both take a key.
+// Who has input: one stack of owners for keyboard, mouse and pad, so two menus open at once don't both take a key.
 // A menu or window pushes an owner when it opens and pops it when it closes; only the owner on top gets input. While
 // there is one, ViceHook keeps from the game what the top owner's BLOCK asks (VH_BLOCK_* above, every frame, as
 // blockGameInput), and a plugin with an owner in the stack that isn't the top one gets no key presses in its keyboard
@@ -1446,7 +1445,7 @@ VH_API int inputOwnerPush(HMODULE module, const char* name, uint32_t block);
 VH_API BOOL inputOwnerPop(int id);
 VH_API BOOL inputOwnerIsTop(int id);
 VH_API int inputOwnerTop(char* name, int cap);
-// Shared entity ownership (B32): a tag on an entity saying which mod made it or uses it, so cleanup tools and other menus
+// Shared entity ownership: a tag on an entity saying which mod made it or uses it, so cleanup tools and other menus
 // can leave other mods' entities alone, or ask first. Tagging is only saying: nothing stops anyone deleting the entity.
 // entityOwnerSet tags ENTITY with OWNER (up to 64 bytes; a second call replaces it; null or "" takes the tag off):
 // FALSE for no such entity, an owner over 64 bytes, 4096 tagged already, or "" on an untagged one. A tag stays while
@@ -1486,8 +1485,6 @@ VH_API void pluginsReload();
 VH_API void unloadHandlerRegister(HMODULE module, void (*handler)());
 // The .asi files of the last load, in the order they were tried, loaded or not.
 VH_API int getPluginCount();
-// Plugin INDEX: its file name ("ViceMenu.asi", UTF-8) into NAME, cut to CAP bytes; ERROR gets 0 when it loaded, else
-// the Windows error LoadLibrary gave. Returns the name's whole length, or -1 for an INDEX past the end. Any thread.
 // The milliseconds of a game frame the plugin at INDEX (as getPluginInfo's) takes: its scripts, keyboard handlers,
 // event handlers and menu callbacks, averaged over about a second; MOST (may be null) gets the most in one frame in the
 // last 2 s. -1 for one that isn't loaded. One over 5 ms is named once in ViceHook.log. Any thread. Since 0.12.0.
@@ -1496,7 +1493,7 @@ VH_API float getPluginTime(int index, float* most);
 // handler, a menu callback or a native watcher): its scripts end and its handlers, pages and hooks are gone until the
 // next reload. Since ViceHook 0.12.0.
 #define VH_PLUGIN_SWITCHED_OFF 0x20564801u
-// A plugin's manifest (B33): MyPlugin.manifest.ini beside MyPlugin.asi says what the plugin needs, so a player with an
+// A plugin's manifest: MyPlugin.manifest.ini beside MyPlugin.asi says what the plugin needs, so a player with an
 // older ViceHook or without a tool is told what's missing instead of the plugin failing. Its [plugin] section:
 //   min_vicehook = 0.21.0               the oldest ViceHook it runs on
 //   exports = textStyleCreate, layerDraw ViceHook exports it calls
@@ -1508,6 +1505,8 @@ VH_API float getPluginTime(int index, float* most);
 // another reason). install.bat -Doctor checks the same. Since 0.21.0.
 #define VH_PLUGIN_NEEDS 0x20564802u
 VH_API int getPluginNeeds(int index, char* out, int cap);
+// Plugin INDEX: its file name ("ViceMenu.asi", UTF-8) into NAME, cut to CAP bytes; ERROR gets 0 when it loaded, else
+// the Windows error LoadLibrary gave. Returns the name's whole length, or -1 for an INDEX past the end. Any thread.
 VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error);
 
 // Since ViceHook 0.9.1 (GetProcAddress for older ones): this build, such as "0.9.1 release 1a2b3c4": the version,

@@ -1,18 +1,19 @@
 # Moving from a Menyoo DX12 plugin
 
-How to move a Menyoo DX12 plugin (SDK v6) to a ViceHook plugin, with a worked port. [中文](from-menyoo.zh-CN.md)
+This guide is for moving a Menyoo DX12 plugin (SDK v6) or a `.ms` macro to ViceHook. It has a worked port. [中文](from-menyoo.zh-CN.md)
 
 ViceHook doesn't load Menyoo plugins, so this one is a real port. ViceHook and Menyoo DX12 can be installed side by
 side ([COMPAT.md](../COMPAT.md#beside-other-projects)), so you can keep the Menyoo version while you move.
 
-Menyoo plugins are mostly written in Rust against its `menyoo-plugin-sdk` crate. ViceHook's SDK is C (`main.h`), so
-the worked port is C++. A Rust plugin can stay in Rust: `main.h` is plain C, so bindgen reads it. That isn't covered
-here.
+Menyoo plugins are mostly written in Rust against its `menyoo-plugin-sdk` crate. The worked port is C++. A Rust plugin
+can stay in Rust: ViceHook has a Rust crate with every native and all of `main.h` ([rust.md](../rust.md)), and
+`vh new rust my-plugin` makes a project that builds. The table below names the C functions, which are in
+`vicehook::sys` under the same names.
 
 ## The worked port
 
 [after/menu-demo.cpp](../../examples/ports/after/menu-demo.cpp) has the shape of Menyoo's own example plugin. It has
-a page with an action, a toggle, a slider and a link to a second page, and a badge drawn every frame. CI builds it.
+a page with an action, a toggle, a slider and a link to a second page, and a badge drawn every frame. CI builds it. It's in the source repository, not in the release zip, so clone it first.
 
 1. `cd examples\ports`
 2. `cmake -S . -B build -G "Visual Studio 17 2022" -A x64`
@@ -62,8 +63,8 @@ speed.value = 100, speed.min = 25, speed.max = 100, speed.step = 25;
 | `notify(title, subtitle, text)` | `showNotification(text)`, or `hudNotice` for the game's own |
 | `log_info` | `logLine` |
 | `player_pos`, `teleport_player` | `ENTITY::GET_ENTITY_COORDS`, `ENTITY::SET_ENTITY_COORDS` |
-| `set_time_scale` | `MISC::SET_TIME_SCALE`, every frame: the game resets it |
-| `set_time`, `set_weather` | `CLOCK::SET_CLOCK_TIME`, `MISC::SET_WEATHER_TYPE` |
+| `set_time_scale` | `MISC::SET_TIME_SCALE`, every frame, so it holds if something else sets it |
+| `set_time`, `set_weather` | `CLOCK::SET_CLOCK_TIME`, `MISC::SET_WEATHER_TYPE(hash, TRUE, TRUE, TRUE, 0.0f, TRUE, FALSE)`, which holds until `MISC::CLEAR_WEATHER_TYPE_PERSIST` |
 | `draw_overlay_rect`, `draw_overlay_text` (pixels) | `drawRect`, `drawText` (0 to 1 of the window, the same `0xRRGGBBAA`) |
 | `game_base`, `lookup_rva`, `safe_read` | `getGameImage`, `patternFind`: patterns, not an address map |
 | `get_trainer_feature`, `invoke_trainer_action_u64` | none: they drive Menyoo's own trainer. Call the natives instead |
@@ -73,7 +74,7 @@ A menu callback runs in the plugin's script, so it can call natives straight awa
 waits, set a flag and do it in `scriptMain`.
 
 ViceHook has no plugin description or menu header of its own. ViceMenu lists the page under Plugins by its title.
-Any other menu that reads ViceHook's page registry shows it too. [PLUGINS.md](../PLUGINS.md) has the full menu API.
+Any other menu that reads ViceHook's page registry shows it too. [Menu pages](../wiki/cpp-menu-pages.md) has the full menu API.
 
 ## Menyoo's `.ms` scripts
 
@@ -89,8 +90,8 @@ no `.ms` runner. A macro becomes a small Lua mod (`mods\scripts\<name>\main.lua`
 | `god_mode on` | `vh.native("ENTITY::SET_ENTITY_INVINCIBLE", me, true)`, every frame in `vh.on_frame` |
 | `never_wanted on` | `vh.native("PLAYER::SET_MAX_WANTED_LEVEL", 0)` and `PLAYER::CLEAR_PLAYER_WANTED_LEVEL`, every frame |
 | `set_time <h> <m>` | `vh.native("CLOCK::SET_CLOCK_TIME", h, m, 0, false)` |
-| `set_weather <id>` | `MISC::SET_WEATHER_TYPE` |
-| `set_time_scale <x>` | `MISC::SET_TIME_SCALE`, every frame: the game resets it |
+| `set_weather <id>` | `vh.native("MISC::SET_WEATHER_TYPE", hash, true, true, true, 0.0, true, false)`, which holds until `MISC::CLEAR_WEATHER_TYPE_PERSIST` |
+| `set_time_scale <x>` | `MISC::SET_TIME_SCALE`, every frame, so it holds if something else sets it |
 | `teleport <x> <y> <z>` | `ENTITY::SET_ENTITY_COORDS` |
 | `spawn_vehicle <hash>`, `spawn_ped <hash>` | `vh.spawn_vehicle(model, at, heading)`, `vh.spawn_ped(...)` |
 | `give_item <hash>` | `vh.give_weapon(me, hash)` for a weapon, `vh.item_award` for clothing |
