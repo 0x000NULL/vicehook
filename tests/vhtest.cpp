@@ -1495,7 +1495,9 @@ void selftestLua() {
         const size_t a = text.find('\t'), b = text.find('\t', a == std::string::npos ? 0 : a + 1);
         if (a == std::string::npos || b == std::string::npos) continue;
         checks++;
-        check(text.substr(a + 1, b - a - 1).c_str(), text.substr(0, a) == "1", text.substr(b + 1).c_str());
+        const std::string flag = text.substr(0, a), what = text.substr(a + 1, b - a - 1);
+        if (flag == "s") setupMiss(what.c_str(), text.substr(b + 1).c_str());
+        else check(what.c_str(), flag == "1", text.substr(b + 1).c_str());
     }
     char d[96];
     snprintf(d, sizeof(d), "%d checks reported", checks);

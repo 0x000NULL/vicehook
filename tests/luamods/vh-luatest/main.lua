@@ -1,8 +1,8 @@
 -- ViceHookTest's "lua" part (tests/vhtest.cpp) drives this mod through events and logs what it reports. It runs
 -- under ViceLua.asi with no ViceMenu (L1) and checks, in the game, the functions L2 added. Each check goes out as a
--- "vhlua.check" event: "1" or "0", a tab, what, a tab, detail.
-local function report(what, ok, detail)
-  vh.emit("vhlua.check", (ok and "1" or "0") .. "\t" .. what .. "\t" .. tostring(detail or ""))
+-- "vhlua.check" event: "1", "0" or "s" (could not be tested), a tab, what, a tab, detail.
+local function report(what, ok, detail, untested)
+  vh.emit("vhlua.check", (untested and "s" or ok and "1" or "0") .. "\t" .. what .. "\t" .. tostring(detail or ""))
 end
 
 vh.on_unload(function(why) vh.emit("vhlua.unloaded", why) end)
@@ -368,6 +368,97 @@ vh.on("vhlua.start", function()
       type(ps) == "table" and ps.open == false and ps.focused_app == nil and ps.focused_kind == "none" and math.type(ps.generation) == "integer",
       string.format("state %s %s; open %s, app %s, kind %s, generation %s", type(ps), tostring(psWhy), type(ps) == "table" and tostring(ps.open) or "-",
         type(ps) == "table" and tostring(ps.focused_app) or "-", type(ps) == "table" and tostring(ps.focused_kind) or "-", type(ps) == "table" and tostring(ps.generation) or "-"))
+    -- vh.every, vh.cancel and vh.cancel_all: a repeating timer runs until it's cancelled, a second cancel is false, and cancel_all stops the rest
+    do
+      local ticks, other, late = 0, 0, false
+      local id = vh.every(100, function() ticks = ticks + 1 end)
+      vh.wait(1000)
+      local ran, off, offAgain = ticks, vh.cancel(id), vh.cancel(id)
+      vh.wait(500)
+      local after = ticks
+      vh.every(100, function() other = other + 1 end)
+      vh.after(700, function() late = true end)
+      vh.wait(400)
+      local ran2, n = other, vh.cancel_all()
+      vh.wait(600)
+      report("lua: vh.every repeats until vh.cancel, and vh.cancel_all stops every timer of the mod",
+        ran >= 3 and off == true and offAgain == false and after == ran and ran2 >= 1 and n == 2 and other == ran2 and not late,
+        string.format("%d runs in 1 s, cancel %s then %s, %d after it; %d runs, cancel_all %s, %d after it, the later one ran %s", ran, tostring(off),
+          tostring(offAgain), after, ran2, tostring(n), other, tostring(late)))
+    end
+    -- vh.on and vh.off: the mod gets its own event with the value, and no more after vh.off
+    do
+      local sum, calls = 0, 0
+      local id = vh.on("vhlua.own", function(_, v) calls, sum = calls + 1, sum + v.n end)
+      local sent = vh.emit("vhlua.own", {n = 2})
+      vh.wait(300)
+      local first, off, offAgain = calls, vh.off(id), vh.off(id)
+      vh.emit("vhlua.own", {n = 5})
+      vh.wait(300)
+      report("lua: vh.on gets the mod's own event with its value, and vh.off ends it",
+        sent == true and first == 1 and sum == 2 and calls == 1 and off == true and offAgain == false,
+        string.format("emit %s, %d call before vh.off and %d after, sum %d; off %s then %s", tostring(sent), first, calls, sum, tostring(off), tostring(offAgain)))
+    end
+    -- vh.spawn_ped and vh.spawn_object: what comes back has the asked model and stands where it was asked for, and deleting it takes it away
+    do
+      local here = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 3, y = 3, z = 0})
+      for _, s in ipairs({{"spawn_ped", "a_m_y_aa_tourist_casual_mixed_mid_00", "ped"}, {"spawn_object", "prop_am_light_cone_01a", "object"}}) do
+        local key, kind = vh.find_model(s[2])
+        local e
+        if key and s[1] == "spawn_ped" then e = vh.spawn_ped(key, here, 0.0) elseif key then e = vh.spawn_object(key, here) end
+        local got, dist, gone
+        if e then
+          got = vh.model_key(e)
+          local c = vh.native("ENTITY::GET_ENTITY_COORDS", e, true)
+          dist = math.sqrt((c.x - here.x) ^ 2 + (c.y - here.y) ^ 2 + (c.z - here.z) ^ 2)
+          pcall(vh.delete_entity, e)
+          vh.wait(500)
+          gone = not vh.native("ENTITY::DOES_ENTITY_EXIST", e)
+        end
+        report("lua: vh." .. s[1] .. " makes the model asked for where it was asked for", e ~= nil and kind == s[3] and got == key and dist < 3 and gone,
+          string.format("%s: key %s, kind %s, made %s, its model %s, %s m away, gone after the delete %s", s[2], key and string.format("%X", key) or "nil",
+            tostring(kind), tostring(e ~= nil), got and string.format("%X", got) or "nil", dist and string.format("%.2f", dist) or "-", tostring(gone)))
+      end
+    end
+    -- vh.hud.objective, objective_text and objective_clear. The game's own objective is never replaced: then this can't be tested
+    do
+      local TEXT = "vh-luatest objective"
+      local before = vh.hud.objective_text()
+      local shown = vh.hud.objective(TEXT, 30)
+      vh.wait(500)
+      local now = vh.hud.objective_text()
+      vh.hud.objective_clear()
+      vh.wait(500)
+      local after = vh.hud.objective_text()
+      report("lua: vh.hud.objective shows a line vh.hud.objective_text reads, and objective_clear takes it away",
+        shown == true and now == TEXT and after ~= TEXT,
+        string.format("before \"%s\", shown %s, now \"%s\", after the clear \"%s\"", before, tostring(shown), now, after), not shown and before ~= "" and before ~= TEXT)
+    end
+    -- vh.anim.exists, request, loaded: a real dictionary loads, a made-up one isn't there
+    do
+      local real, fake = vh.anim.exists(DICT), vh.anim.exists("vh_luatest@no@such@dictionary")
+      local waited = 0
+      while not vh.anim.request(DICT) and waited < 10000 do
+        vh.wait(100)
+        waited = waited + 100
+      end
+      local loaded = vh.anim.loaded(DICT)
+      vh.anim.release(DICT)
+      report("lua: vh.anim.exists knows a real dictionary from a made-up one, and request loads it", real == true and fake == false and loaded == true,
+        string.format("real %s, made up %s, loaded %s after %d ms", tostring(real), tostring(fake), tostring(loaded), waited))
+    end
+    -- vh.version, model_hash, find_model and vh.json
+    do
+      local v, hash = vh.version(), vh.model_hash("PLAYER_ZERO")
+      local key, kind = vh.find_model("banshee")
+      local text = vh.json.encode({a = {1, 2.5, "x"}, b = true})
+      local t = vh.json.decode(text)
+      local bad, why = vh.json.decode("{\"a\":")
+      report("lua: vh.version, vh.model_hash, vh.find_model and vh.json give the known answers",
+        v:match("^%d+%.%d+%.%d+$") ~= nil and hash == 225514697 and key == 0x4892BE1F9E76DE37 and kind == "vehicle" and type(t) == "table" and t.b == true
+          and #t.a == 3 and t.a[1] == 1 and t.a[2] == 2.5 and t.a[3] == "x" and bad == nil and type(why) == "string",
+        string.format("version %s, hash %s, banshee %s %s, json %s, bad json: %s", v, tostring(hash), key and string.format("%X", key) or "nil", tostring(kind), text, tostring(why)))
+    end
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)
