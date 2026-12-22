@@ -105,6 +105,7 @@ Gravity	Gravité
 Green	Vert
 Ground did not load: left above the waypoint	Sol non chargé : laissé au-dessus du waypoint
 Ground did not load: placed at the waypoint height	Sol non chargé : placé à la hauteur du waypoint
+The ground did not load: back where you were	Le sol n'a pas chargé : retour là où vous étiez
 Heal and restore vitals	Soigner et restaurer les constantes
 Healed	Soigné
 Heavy fog	Brouillard épais

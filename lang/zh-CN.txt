@@ -155,6 +155,7 @@ To map waypoint	传送到地图标记点
 Teleported to the waypoint	已传送到标记点
 No waypoint set	没有设置标记点
 Ground did not load: placed at the waypoint height	地面未加载：已放置在标记点高度
+The ground did not load: back where you were	地面未加载：已回到原来的位置
 Ground did not load: left above the waypoint	地面未加载：停留在标记点上空
 Into the nearest vehicle	进入最近的载具
 No vehicle within 50 m	50 米内没有载具

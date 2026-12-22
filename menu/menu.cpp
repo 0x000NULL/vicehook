@@ -457,13 +457,18 @@ void step(float fwd, float up) {
 // it loaded in about 3 s. Under larp the ground native faults while it isn't loaded (issue #9), so it is only asked
 // once HAS_COLLISION_LOADED_AROUND_ENTITY says so (in game it answered false, then true, exactly as the ground native).
 struct {
-    int phase;  // 0 idle, 1 waiting for ground, 2 on the ground, held until its collision loads
+    int phase;  // 0 idle, 1 waiting for ground, 2 placed, held until the collision there loads
     bool landed;  // the last one found the ground
     const char* label;  // a landmark's name, or nullptr for the waypoint
     Vector3 dest;
     ULONGLONG until;
     ULONGLONG loadedAt;  // when collision first read as loaded around the player, 0 while it doesn't
     int faults;          // ground probes of this teleport that faulted
+    Vector3 from;        // where the player was before it
+    Vector3 at;          // phase 2: where the player was put, and since when
+    ULONGLONG since;
+    bool back;                 // phase 2: put back at FROM, as the ground never loaded
+    std::vector<Entity> held;  // phase 2: all it froze (the car too, when the player gets out of it meanwhile)
 } g_tp;
 
 float holdZ(Vector3 d) { return std::max(150.f, d.z + 50.f); }  // above most ground; inside a hill is fine, held
@@ -475,8 +480,25 @@ void rememberSpot() {
     if (g_undo.size() > 20) g_undo.erase(g_undo.begin());
 }
 
+// Lets go of all that phase 2 froze, but not the own character, parked frozen while the player is another model
+void letGo() {
+    for (Entity h : g_tp.held)
+        if (!(h == g_ownPedFwd()) && ENTITY::DOES_ENTITY_EXIST(h)) ENTITY::FREEZE_ENTITY_POSITION(h, FALSE);
+    g_tp.held.clear();
+}
+
+// Phase 2: something else has moved the player since (Back to where I was, a respawn)
+bool movedSince(Vector3 at) {
+    const float dx = at.x - g_tp.at.x, dy = at.y - g_tp.at.y;
+    return dx * dx + dy * dy >= 625.f;
+}
+
 void teleportToward(Vector3 dest, const char* label = nullptr, DWORD waitMs = 8000) {
-    rememberSpot();
+    // One on top of another that still waits goes back to where the first began, not to a spot with no ground yet
+    if (!g_tp.phase || (g_tp.phase == 2 && movedSince(ENTITY::GET_ENTITY_COORDS(mover(), FALSE))))
+        rememberSpot(), g_tp.from = g_undo.back();
+    letGo();
+    g_tp.back = false;
     g_tp.label = label;
     g_tp.dest = dest;
     g_tp.phase = 1;
@@ -496,6 +518,21 @@ void startWaypointTeleport() {
     teleportToward(MAP::_GET_WAYPOINT_COORDS());
 }
 
+void holdStill(Entity e) {
+    ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
+    if (std::find(g_tp.held.begin(), g_tp.held.end(), e) == g_tp.held.end()) g_tp.held.push_back(e);
+}
+
+// Phase 2 from here: E stays where it is now until the collision there loads, MS at most.
+void holdForGround(Entity e, ULONGLONG ms) {
+    holdStill(e);
+    g_tp.phase = 2;
+    g_tp.at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+    g_tp.since = GetTickCount64();
+    g_tp.until = g_tp.since + ms;
+    g_tp.loadedAt = 0;
+}
+
 void tickWaypointTeleport() {
     if (!g_tp.phase) return;
     Entity e = mover();
@@ -503,13 +540,31 @@ void tickWaypointTeleport() {
     if (g_tp.phase == 2) {
         // Collision that loaded around the held spot 150 m up can stop short of the ground: in an M29 run the player was
         // put on ground at z 4 and fell through to -134. Held still until it reads as loaded here for half a second.
-        STREAMING::REQUEST_COLLISION_AT_COORD(ENTITY::GET_ENTITY_COORDS(e, FALSE));
+        // Time running out is no reason to let go: a test car went through a street that took over 5 s (2026-12-22).
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+        STREAMING::REQUEST_COLLISION_AT_COORD(at);
+        holdStill(e);
         const ULONGLONG now = GetTickCount64();
         g_tp.loadedAt = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) ? (g_tp.loadedAt ? g_tp.loadedAt : now) : 0;
-        if ((g_tp.loadedAt && now - g_tp.loadedAt >= 500) || now > g_tp.until) {
+        const bool loaded = g_tp.loadedAt && now - g_tp.loadedAt >= 500;
+        // Loaded just now, at the end of the time or after a pause: it gets its half second too
+        if (!loaded && (g_tp.loadedAt || now <= g_tp.until)) return;
+        // Never loaded: back where the player was, held there too, 10 s at most.
+        const bool goBack = !loaded && !g_tp.back && !movedSince(at);
+        char l[128];
+        snprintf(l, sizeof(l), "ViceMenu: teleport: %s after %llu ms, loaded %d, z %.1f", goBack ? "put back" : "let go",
+                 now - g_tp.since, loaded, at.z);
+        logLine(l);
+        if (goBack) {
+            g_tp.back = true;
+            g_tp.landed = false;
             ENTITY::FREEZE_ENTITY_POSITION(e, FALSE);
-            g_tp.phase = 0;
+            teleport(e, g_tp.from);
+            holdForGround(e, 10000);
+            return notify("The ground did not load: back where you were");
         }
+        letGo();
+        g_tp.phase = 0;
         return;
     }
     STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, holdZ(d)));
@@ -544,18 +599,17 @@ void tickWaypointTeleport() {
             }
         }
         teleport(e, vec(d.x, d.y, z + 1.0f));
-        ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
-        g_tp.phase = 2;
-        g_tp.until = GetTickCount64() + 5000;
-        g_tp.loadedAt = 0;
+        holdForGround(e, 30000);
         g_tp.landed = true;
         if (g_tp.label) notifyf("At %s", g_tp.label);
         else notify("Teleported to the waypoint");
     } else if (GetTickCount64() > g_tp.until) {
-        // No ground found: the waypoint's own height, if it has one, else stay up high.
+        // No ground found: the waypoint's own height, if it has one, else stay up high. Both held like ground above;
+        // water needs no hold.
         g_tp.phase = 0;
         if (d.z > 1.f) {
             teleport(e, vec(d.x, d.y, d.z + 1.0f));
+            holdForGround(e, 30000);
             if (g_tp.label) notifyf("At %s (its ground did not load: placed at its height)", g_tp.label);
             else notify("Ground did not load: placed at the waypoint height");
         } else if (float w; water::calmWater(vec(d.x, d.y, holdZ(d)), &w)) {
@@ -563,6 +617,7 @@ void tickWaypointTeleport() {
             if (g_tp.label) notifyf("At %s (no ground found: on the water)", g_tp.label);
             else notify("No ground found: on the water");
         } else {
+            holdForGround(e, 30000);
             notify("Ground did not load: left above the waypoint");
         }
     } else {
@@ -3147,7 +3202,8 @@ void run() {
     Vector3 home = vec(kLandmarks[0].x, kLandmarks[0].y, kLandmarks[0].z);
     if (dist(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), home) > 20.f) {
         teleportToward(home);
-        for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; pump(16)) tickWaypointTeleport();
+        // A trip can wait for the ground up to 30 s, go back and hold 10 s more: every self-test wait below allows for it.
+        for (ULONGLONG end = GetTickCount64() + 53000; g_tp.phase && GetTickCount64() < end; pump(16)) tickWaypointTeleport();
         pump(1000);
     }
     home = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
@@ -3318,7 +3374,7 @@ void run() {
     if (r != std::string::npos) t2.erase(r, t2.find('\n', r + 1) - r);
     writeGarage(t2);
     teleportToward(vec(home.x + 1500.f, home.y + 1500.f, 0.f));
-    for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    for (ULONGLONG end = GetTickCount64() + 53000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     spawns = g_luaSpawned.size();
     g_lua.loadAll(besideMe(L"scripts"));
     g = modIndex("garage");
@@ -3327,7 +3383,7 @@ void run() {
     teleportToward(home);
     Entity arrived{};
     // Until the car is back AND the trip has landed: nothing else ticks the teleport, and the car can spawn first.
-    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && (g_tp.phase || g_luaSpawned.size() == spawns);) {
+    for (ULONGLONG end = GetTickCount64() + 53000; GetTickCount64() < end && (g_tp.phase || g_luaSpawned.size() == spawns);) {
         if (g_tp.phase) tickWaypointTeleport();
         pump(50);
     }
@@ -4773,7 +4829,7 @@ void selftestPlaces() {
         if (p.water || !p.in || n++ % (land / 50) != 0) continue;
         tried++;
         teleportToward(vec(p.x, p.y, 0.f), p.name, 30000);  // a far spot's ground can take more than 20 s to stream in
-        for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+        for (ULONGLONG end = GetTickCount64() + 75000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
         char stand[160];
         const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
         if (stands) {
@@ -4798,7 +4854,7 @@ void selftestPlaces() {
     WAIT(500);
     const Vector3 from = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     teleportToward(vec(kPlaces[0].x, kPlaces[0].y, 0.f), kPlaces[0].name, 20000);
-    for (ULONGLONG end = GetTickCount64() + 22000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    for (ULONGLONG end = GetTickCount64() + 65000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     Item* back = findItem("Back to where I was");
     if (back) back->action();
     WAIT(500);
@@ -4809,7 +4865,7 @@ void selftestPlaces() {
     startNaming(NAME_COORDS, "");
     g_name = std::to_string(static_cast<int>(start.x) + 40) + " " + std::to_string(static_cast<int>(start.y));
     commitName();
-    for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    for (ULONGLONG end = GetTickCount64() + 53000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     const Vector3 typed = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     char stand[160] = "";
     const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
@@ -5120,7 +5176,7 @@ void goToTestStart() {
     const size_t undo = g_undo.size();
     teleportToward(vec(-2376.f, -5621.f, 0.f), "the self-test's start", 30000);
     g_undo.resize(undo);
-    for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    for (ULONGLONG end = GetTickCount64() + 75000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     WAIT(2000);
 }
 
@@ -5440,7 +5496,7 @@ void selftest() {
     Vector3 from = ENTITY::GET_ENTITY_COORDS(m, FALSE);
     // No vehicles near the player until the landing is judged: in a 0.29.2 run they stood 2.3 m higher than where they landed.
     teleportToward(vec(from.x + 300.f, from.y + 300.f, 0.f));
-    for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0))
+    for (ULONGLONG end = GetTickCount64() + 53000; g_tp.phase && GetTickCount64() < end; WAIT(0))
         keepVehiclesAway(), tickWaypointTeleport();
     Vector3 to = ENTITY::GET_ENTITY_COORDS(m, FALSE);
     float dx = to.x - g_tp.dest.x, dy = to.y - g_tp.dest.y;
@@ -5738,7 +5794,7 @@ void selftest() {
         g_places.resize(places);
         const Landmark& lm = kLandmarks[0];
         teleportToward(vec(lm.x, lm.y, lm.z), lm.name);
-        for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+        for (ULONGLONG end = GetTickCount64() + 53000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
         Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
         snprintf(d, sizeof(d), "%s: at %.1f %.1f %.1f, landmark %.1f %.1f %.1f, ground %d", lm.name, at.x, at.y, at.z, lm.x, lm.y, lm.z,
                  g_tp.landed);
@@ -6259,7 +6315,7 @@ void scriptMain() {
     if (g_iniBad) notifyf("ViceMenu.ini: %d values not understood, left at their defaults", g_iniBad);
     // Insert unloads the plugins: the Lua mods put the game back first (vh.on_unload), as on Reload Lua mods
     if (auto atUnload = hookProc<decltype(::unloadHandlerRegister)>("unloadHandlerRegister"))
-        atUnload(g_module, [] { g_lua.close("reload"); });
+        atUnload(g_module, [] { letGo(), g_lua.close("reload"); });  // a held teleport ends here, or the player stays frozen
     g_lua.loadAll(besideMe(L"scripts"));
     bool restored = false;
     for (;;) {
