@@ -65,12 +65,12 @@ struct FakeGame : lh::Game {
     std::vector<Image> images;
     std::vector<uint32_t> blocks;
     int w = 1280, h = 720, masks = 0, screens = 0;  // masks: open now
-    bool hasMouse = true, inside = true;
+    bool hasMouse = true, inside = true, hasScreen = true;
     float mx = 0, my = 0;
     int buttons = 0;
     std::map<int, std::pair<int, int>> canvases;  // textures from pixels, and their size now
     std::vector<uint32_t> lastPixels;
-    bool screen(int* sw, int* sh) override { return screens++, *sw = w, *sh = h, w > 0; }
+    bool screen(int* sw, int* sh) override { return screens++, *sw = hasScreen ? w : 0, *sh = hasScreen ? h : 0, hasScreen; }
     void mask(const uint8_t* a, int, int) override { masks += a ? 1 : -1; }
     int pixels(int id, const uint32_t* px, int pw, int ph) override {
         if (id >= 0 && !canvases.count(id)) return -1;
@@ -539,8 +539,11 @@ end) end))x";
               big.size() == 2 && std::fabs(big[0].x - box[0].x) < 0.01f && std::fabs(big[0].h - box[0].h) < 0.01f);
         click(g, h, big[0].x + 5, big[0].y + 5);
         check("ui: and its button is still where it is drawn", g.count("hit A") == 3);
-        g.w = 0, step(g, h);  // no size: the last one is kept. FakeGame draws at w = 0, so the click says it
-        g.w = 2560;
+        g.hasScreen = false, step(g, h);
+        const auto kept = g.filled(0x303840FF);
+        click(g, h, big[0].x + 5, big[0].y + 5);
+        check("ui: with no size to be had the last one is kept", kept.size() == 2 && std::fabs(kept[0].x - big[0].x) < 0.01f && g.count("hit A") == 4);
+        g.hasScreen = true;
         const int reads = g.screens;
         step(g, h);
         check("ui: the window's size is read once a frame", g.screens == reads + 1);
@@ -660,7 +663,7 @@ end))x"));
         check("canvas: its pixels arrive as premultiplied BGRA", g.lastPixels == std::vector<uint32_t>{0xFFFF0000, 0, 0, 0xFF00FF00});
         check("canvas: a buffer that is too small is refused", g.count("small false") == 1);
         check("canvas: so are strides that don't fit", g.count("stride false false false") == 1);
-        check("canvas: another script's canvas is not touched", g.count("other false false false") == 1);
+        check("canvas: an id nobody has is refused", g.count("other false false false") == 1);
         step(g, h);
         check("canvas: draw takes an opacity and says true", g.count("drawn true") == 1 && g.images.size() == 2 && g.images[0].opacity == 1 &&
               g.images[1].opacity == 0.25f && std::fabs(g.images[1].w - 40) < 0.01f);
@@ -669,6 +672,47 @@ end))x"));
         h.close();
         check("canvas: a script's canvases shrink to a pixel when it closes",
               g.canvases.size() == 1 && g.canvases.begin()->second == std::pair<int, int>(1, 1));
+    }
+
+    {
+        FakeGame g;
+        lu::Host h(g);
+        const std::wstring d = L"ui" + std::to_wstring(++uiN);
+        put(d + L"\\a.luau", R"x(vise.log("made " .. tostring(vise.ui.canvas_create(2, 2) ~= nil)))x");
+        put(d + L"\\b.luau", R"x(vise.ui.on_hud(function()
+  local b, n = buffer.create(16), 0
+  for id = 0, 200 do
+    if vise.ui.canvas_update(id, b) or vise.ui.canvas_draw(id, 0, 0, 9, 9) or vise.ui.canvas_destroy(id) then n += 1 end
+  end
+  vise.log("taken " .. n)
+end))x");
+        h.loadAll(g_root + L"\\" + d);
+        step(g, h);
+        check("canvas: another script's canvas is not touched", g.count("made true") == 1 && g.count("taken 0") == 1 && g.images.empty() &&
+              g.canvases.size() == 1 && g.canvases.begin()->first <= 200 && g.canvases.begin()->second == std::pair<int, int>(2, 2));
+    }
+    {
+        FakeGame g;
+        lu::Host h(g);
+        h.loadAll(uiDir(R"x(vise.ui.on_hud(function()
+  for _, v in {0/0, -1/0, 1/0} do
+    vise.ui.push_clip_rect(v, v, v, v)
+    vise.ui.pop_clip_rect()
+    vise.ui.push_clip_rect(10, 10, v, 50)
+    vise.ui.pop_clip_rect()
+  end
+  vise.log("clipped")
+  vise.ui.window("T", function()
+    if vise.ui.button("Top") then vise.log("hit top") end
+    vise.ui.push_clip_rect(0, 0, 1280, 60)
+    vise.ui.button("Hidden")
+    vise.ui.pop_clip_rect()
+  end, {x = 100, y = 100})
+end))x"));
+        step(g, h);
+        check("ui: a clip box of no number or an endless one is no crash", g.count("clipped") == 1 && g.masks == 0);
+        clickText(g, h, "Top");
+        check("ui: a clipped row leaves the ones above it their clicks", g.count("hit top") == 1);
     }
 
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
