@@ -59,7 +59,8 @@ private:
     Copy picture_[2], started_[2], done_[2];
 };
 
-// The folders a layer can keep saves in. OWN: the ones this run's variables name.
+// The folders to look for a save in. OWN: the ones this run's variables name, and then there are no others. Only a run with
+// none of them set gets the layers' folders in this process's LOCALAPPDATA.
 struct SaveHome {
     std::wstring dir, from;
     bool own;
@@ -71,11 +72,11 @@ std::vector<SaveHome> saveHomes();
 std::wstring saveFolderFind(const std::wstring& root, const std::string& name, const SaveKey& key, bool* cut = nullptr);
 bool saveWriting();  // a save was given to the writer and the system hasn't answered yet
 bool pathInside(const std::wstring& path, const std::wstring& dir);  // PATH is in DIR (both full paths; any case)
-// Where a save is. OWN: it is in one of the run's own folders and in no other.
+// Where a save is: the first folder that has it. OWN: that is inside one of the run's own, links resolved.
 struct SavePlace {
     bool own = false;
     bool cut = false;  // the search was cut short, the rest is empty: look again later
-    std::wstring folder, other;  // OTHER: a second copy of the same save outside the run's folders
+    std::wstring folder;
 };
 SavePlace savePlaceOf(const std::vector<SaveHome>& homes, const std::string& name, const SaveKey& key);
 
