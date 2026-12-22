@@ -612,7 +612,15 @@ Handle holdFolder(const std::wstring& path, DWORD access) {
     return h;
 }
 
+// The handle needs DELETE, FILE_READ_ATTRIBUTES and FILE_WRITE_ATTRIBUTES.
 bool removeHeld(HANDLE h) {
+    // Windows deletes nothing that is read-only, and some players protect a save that way
+    if (FILE_BASIC_INFO b{}; GetFileInformationByHandleEx(h, FileBasicInfo, &b, sizeof b) && (b.FileAttributes & FILE_ATTRIBUTE_READONLY)) {
+        FILE_BASIC_INFO to{};  // a time of 0 stays as it is
+        to.FileAttributes = b.FileAttributes & ~static_cast<DWORD>(FILE_ATTRIBUTE_READONLY);
+        if (!to.FileAttributes) to.FileAttributes = FILE_ATTRIBUTE_NORMAL;
+        if (!SetFileInformationByHandle(h, FileBasicInfo, &to, sizeof to)) return false;
+    }
     FILE_DISPOSITION_INFO gone{TRUE};
     return SetFileInformationByHandle(h, FileDispositionInfo, &gone, sizeof gone);
 }
@@ -625,7 +633,7 @@ struct Held {
 
 // Every folder of a backup, held, and every file's size. Gives why the backup stays, or nothing.
 std::string holdTree(const std::wstring& dir, const std::wstring& rel, int depth, Held& out) {
-    Handle h = holdFolder(rel.empty() ? dir : dir + L"\\" + rel, DELETE | FILE_LIST_DIRECTORY);
+    Handle h = holdFolder(rel.empty() ? dir : dir + L"\\" + rel, DELETE | FILE_LIST_DIRECTORY | FILE_WRITE_ATTRIBUTES);
     if (!h) return rel.empty() ? "it is a link or in use" : "a link or a folder in use is in it: " + utf8(rel);
     out.folders.push_back(std::move(h));
     out.paths.push_back(rel);
@@ -665,8 +673,8 @@ std::string dropListed(const std::wstring& dir, const Record& record, bool ownRe
         if (ownRecord && !folders.count(path)) return "it holds a folder its record does not list: " + utf8(path);
     const auto dropFile = [&](const std::wstring& path) {
         {
-            const Handle f(CreateFileW(longPath(dir + L"\\" + path).c_str(), DELETE | FILE_READ_ATTRIBUTES, kShareAll,
-                                       nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+            const Handle f(CreateFileW(longPath(dir + L"\\" + path).c_str(), DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES,
+                                       kShareAll, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
             FILE_ATTRIBUTE_TAG_INFO info{};
             if (!f || !GetFileInformationByHandleEx(f.h, FileAttributeTagInfo, &info, sizeof info) ||
                 (info.FileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) || !removeHeld(f.h))
@@ -1276,13 +1284,6 @@ void queueOrStop(const std::wstring& mods, const std::wstring& saves, const std:
     if (Queue last; readQueue(planAt(mods), last).empty() && !same(last.root, saves))
         throw Stop("an old one for " + utf8(last.root) + " is not cleaned up yet, cancel it first");
     if (!clearPlan(mods, true, opt)) throw Stop("the last restore is not cleaned up yet");
-    const std::wstring from = backupFolder(saves, id, opt);
-    Record listed;
-    if (isMissing(from)) throw Stop("there is no copy " + id);
-    if (const std::string why = readRecord(from, saves, listed); !why.empty()) throw Stop("the copy " + id + " is no use: " + why);
-    std::vector<Saved> files;
-    if (const std::string why = readBackup(from, listed, &files); !why.empty())
-        throw Stop("the copy " + id + " is no use: " + why);
     if (look(saves) == There::Other) throw Stop("the save folder is a link");
     if (look(saves) == There::Folder)
         if (const std::string why = leftOut(saves, {}, 1, false); !why.empty()) throw Stop(why);
@@ -1293,12 +1294,10 @@ void queueOrStop(const std::wstring& mods, const std::wstring& saves, const std:
     q.backup = id;
     q.queued = utcNow(opt);
     if (look(saves) == There::Folder && newestWrite(saves, 1, q.newest)) q.newest = 0;
-    q.record = withoutPrefix(listed);
-    if (q.record.files.empty() || q.record.files.size() != listed.files.size()) throw Stop("the copy " + id + " is not only saves");
     if (!endsWith(saves, L"\\7952987A\\saves")) throw Stop("the save folder is not the game's");
-    // The staged copy is still right, so only its time is new. A failure leaves everything as it was
-    if (again && old.record.files == q.record.files && stagedWrong(old).empty() &&
-        readBackup(old.staged(), old.record, nullptr).empty()) {
+    // The staged copy is still right, so only its time is new. The backup may be gone by now: another mods folder with the
+    // same saves doesn't know that it is queued here. A failure leaves everything as it was
+    if (again && stagedWrong(old).empty() && readBackup(old.staged(), old.record, nullptr).empty()) {
         old.again = q.stamp;
         old.queued = q.queued;
         old.newest = q.newest;
@@ -1309,6 +1308,15 @@ void queueOrStop(const std::wstring& mods, const std::wstring& saves, const std:
             opt.log(half + ". While that is there, the next start calls the restore off");
         return;
     }
+    const std::wstring from = backupFolder(saves, id, opt);
+    Record listed;
+    if (isMissing(from)) throw Stop("there is no copy " + id);
+    if (const std::string why = readRecord(from, saves, listed); !why.empty()) throw Stop("the copy " + id + " is no use: " + why);
+    std::vector<Saved> files;
+    if (const std::string why = readBackup(from, listed, &files); !why.empty())
+        throw Stop("the copy " + id + " is no use: " + why);
+    q.record = withoutPrefix(listed);
+    if (q.record.files.empty() || q.record.files.size() != listed.files.size()) throw Stop("the copy " + id + " is not only saves");
     for (const std::wstring& path : {q.staged(), q.before(), q.old(), ownPath(saves, true, opt) + L"\\" + q.stamp})
         if (!isMissing(path)) throw Stop("another restore has this second's name, try again");
     uint64_t bytes = 0;
@@ -1459,7 +1467,6 @@ Applied applyRestore(const std::wstring& mods, const Host& host, std::unique_ptr
         return waits("it is for the saves at " + utf8(q.root) + ", and this start uses " +
                      (where.saves.empty() ? "none it can find, " + where.why : utf8(where.saves)));
     if (!use || !same(use->saves, q.root)) use = std::make_unique<InUse>(q.root);
-    if (!use->alone) return waits("another game uses these saves. Close it, then start again");
 
     const std::wstring root = longPath(q.root), staged = longPath(q.staged()), before = longPath(q.before());
     There live = look(root), aside = look(before);
@@ -1467,22 +1474,31 @@ Applied applyRestore(const std::wstring& mods, const Host& host, std::unique_ptr
     const auto off = [](const std::string& why) {
         return Applied{Applied::CalledOff, "the restore was called off: " + why + ". The saves are as before"};
     };
+    const std::string saved = ". If this game saves first, they become the copy before-" + utf8(q.stamp);
     const auto stuck = [&](DWORD e) {
         return Applied{Applied::Stuck, "the saves are in " + utf8(q.before()) + " and can't be put back" + because(e) +
                                            ". Close the game without saving. The next start puts them back, or rename that "
-                                           "folder to saves yourself"};
+                                           "folder to saves yourself" + saved};
     };
     const bool halfway = live == There::No && aside == There::Folder;  // the PC stopped between the two renames
-    // This comes first. Nothing goes back in under a program that may use the folder, also not the old saves
-    if (const std::string other = opt.otherGame ? opt.otherGame() : std::string(); !other.empty()) {
-        const bool blind = other == kNoProcessList;
-        const std::string why = blind ? other + ", so ViceHook can't tell if another game uses these saves"
-                                      : "another game may use these saves, " + other;
-        if (halfway)
-            return {Applied::Stuck, "the saves are still in " + utf8(q.before()) + ": " + why + ". Close this game without saving" +
-                                        (blind ? "" : ", and close the other one") + ". The next start puts them back"};
+    // gone: the saves are set aside and this game has none, so the player must not save
+    const auto blocked = [&](const std::string& why, bool gone, bool blind) {
+        if (gone)
+            return Applied{Applied::Stuck, "the saves are still in " + utf8(q.before()) + ": " + why + ". Close this game without saving" +
+                                               (blind ? "" : ", and close the other one") + ". The next start puts them back" + saved};
         return waits(why + (blind ? ". The next start tries again" : ". Close it, then start again"));
-    }
+    };
+    // Asked again right before each rename, as a rename and the checks can take seconds. None: nothing else runs
+    const auto otherRuns = [&](bool gone) {
+        const std::string other = opt.otherGame ? opt.otherGame() : std::string();
+        if (other.empty()) return Applied{};
+        const bool blind = other == kNoProcessList;
+        return blocked(blind ? other + ", so ViceHook can't tell if another game uses these saves"
+                             : "another game may use these saves, " + other, gone, blind);
+    };
+    // These come first. Nothing goes back in under a program that may use the folder, also not the old saves
+    if (!use->alone) return blocked("another game uses these saves", halfway, false);
+    if (Applied a = otherRuns(halfway); a.outcome != Applied::None) return a;
     // Before every other reason to wait, or the game starts with no saves
     if (halfway) {
         if (const DWORD e = renameFolder(before, root, opt)) return stuck(e);
@@ -1508,11 +1524,15 @@ Applied applyRestore(const std::wstring& mods, const Host& host, std::unique_ptr
             return waits(why);
         }
         if (const std::string why = leftOut(q.root, {}, 1, true); !why.empty()) return off(why);
+        if (Applied a = otherRuns(false); a.outcome != Applied::None) return a;
         if (const DWORD e = renameFolder(root, before, opt)) return off("the save folder is in use" + because(e));
         step(opt, "set aside");
+    } else if (Applied a = otherRuns(false); a.outcome != Applied::None) {
+        return a;
     }
     if (const DWORD e = renameFolder(staged, root, opt)) {
         if (live == There::Folder) {
+            if (Applied a = otherRuns(true); a.outcome != Applied::None) return a;
             if (const DWORD back = renameFolder(before, root, opt)) return stuck(back);
             step(opt, "put back");
         }
