@@ -83,6 +83,9 @@ struct FakeGame : lh::Game {
         *key = 0xABCDEF0123ull, *kind = lh::VEHICLE;
         return true;
     }
+    std::vector<lh::VehicleModel> vehicles() override {
+        return {{"Test car", 0xABCDEF0123ull, false}, {"addon_car", 0xF000000000000001ull, true}};
+    }
     std::vector<uint32_t> parts(Entity, bool* full) override { return *full = true, std::vector<uint32_t>{11, 22}; }
     bool addPart(Entity, uint32_t id) override { return id == 33; }
     bool removePart(Entity, uint32_t id) override { return id == 11; }
@@ -201,6 +204,9 @@ page:action("Spawn", function()
   local parts, full = vh.vehicle_parts(car)
   vh.notify(string.format("spawned %s %s %d parts %s %s", name, kind, #parts, tostring(vh.add_part(car, 33)),
     tostring(vh.spawn_vehicle(5, {x = 0, y = 0, z = 0}))))
+  local cars = vh.vehicles()
+  vh.notify(string.format("vehicles %d %s %s %s %X %s", #cars, cars[1].name, tostring(cars[1].addon), cars[2].name, cars[2].key,
+    tostring(cars[2].addon)))
   vh.notify(string.format("full %s removed %s %s session %X", tostring(full), tostring(vh.remove_part(car, 11)),
     tostring(vh.remove_part(car, 12)), vh.session()))
   vh.notify(string.format("model %s %s back %s", tostring(vh.change_model(0xBEEF)), tostring(vh.change_model(5)),
@@ -330,6 +336,7 @@ vh.notify("sandbox " .. table.concat(r, " "))
           g.calls.size() == 3 && g.calls[1].second == std::vector<uint64_t>{5, 6, 1} &&
               g.calls[2].second.size() == 3 && g.calls[2].second[2] == 0x3FC00000ull);
     h.select(gen, 0, 0, 8);  // Spawn
+    check("vehicles: the game's own and the add-on cars", g.noted("vehicles 2 Test car false addon_car F000000000000001 true"));
     check("spawn, model and parts reach the game", g.noted("spawned Test car vehicle 2 parts true nil") && g.spawned.size() == 1);
     check("parts: the full list flag, remove_part, the game session",
           g.noted("full true removed true false session 1234567890"));

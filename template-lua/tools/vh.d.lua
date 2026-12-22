@@ -103,6 +103,8 @@ function vh.model_key(entity) end
 function vh.model_name(key) end
 ---@return integer?, string?
 function vh.find_model(name) end
+---@return {name: string, key: integer, addon: boolean}[]
+function vh.vehicles() end
 ---@return boolean
 function vh.change_model(key) end
 ---@return boolean

@@ -749,3 +749,4 @@ Updates	Atualizações
 Warn when a save starts with mods on	Avisar quando um salvamento começa com mods ativos
 Saving with mods on: %s. The save may not load without them.	Salvando com mods ativos: %s. O jogo salvo pode não carregar sem eles.
 and %d more	e mais %d
+Add-on cars	Carros adicionados

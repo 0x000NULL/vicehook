@@ -749,3 +749,4 @@ Updates	更新
 Warn when a save starts with mods on	存檔開始時若有模組啟用則提醒
 Saving with mods on: %s. The save may not load without them.	正在帶模組存檔：%s。沒有這些模組時，存檔可能無法讀取。
 and %d more	另有 %d 個
+Add-on cars	附加車輛

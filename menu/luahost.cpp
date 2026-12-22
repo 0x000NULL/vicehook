@@ -511,6 +511,18 @@ int vhFindModel(lua_State* L) {
     lua_pushstring(L, kindName(k));
     return 2;
 }
+int vhVehicles(lua_State* L) {
+    const auto list = gameOf(L).vehicles();
+    lua_createtable(L, static_cast<int>(list.size()), 0);
+    for (size_t i = 0; i < list.size(); i++) {
+        lua_createtable(L, 0, 3);
+        lua_pushstring(L, list[i].name.c_str()), lua_setfield(L, -2, "name");
+        lua_pushinteger(L, static_cast<lua_Integer>(list[i].key)), lua_setfield(L, -2, "key");
+        lua_pushboolean(L, list[i].addon), lua_setfield(L, -2, "addon");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
 int vhChangeModel(lua_State* L) {
     lua_pushboolean(L, gameOf(L).changeModel(static_cast<uint64_t>(luaL_checkinteger(L, 1))));
     return 1;
@@ -3798,7 +3810,7 @@ void openApi(lua_State* L, Mod& m) {
         {"version", vhVersion},       {"read_file", vhReadFile},  {"write_file", vhWriteFile},
         {"spawn_vehicle", vhSpawnVehicle}, {"spawn_ped", vhSpawnPed}, {"spawn_object", vhSpawnObject},
         {"delete_entity", vhDeleteEntity},
-        {"model_key", vhModelKey},    {"model_name", vhModelName}, {"find_model", vhFindModel},
+        {"model_key", vhModelKey},    {"model_name", vhModelName}, {"find_model", vhFindModel}, {"vehicles", vhVehicles},
         {"change_model", vhChangeModel}, {"back_to_own", vhBackToOwn},
         {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {"remove_part", vhRemovePart},
         {"session", vhSession},       {"text_width", vhTextWidth}, {"texture", vhTexture},

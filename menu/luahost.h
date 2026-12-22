@@ -47,6 +47,7 @@ private:
 };
 
 enum ModelKind { VEHICLE, PED, OBJECT };
+struct VehicleModel { std::string name; uint64_t key; bool addon; };
 
 struct Game {
     virtual ~Game() = default;
@@ -57,6 +58,7 @@ struct Game {
     virtual bool spawn(ModelKind kind, uint64_t model, Vector3 at, float heading, Entity* out) = 0;
     virtual bool modelInfo(uint64_t key, std::string* name, ModelKind* kind) = 0;
     virtual bool findModel(const std::string& name, uint64_t* key, ModelKind* kind) = 0;
+    virtual std::vector<VehicleModel> vehicles() { return {}; }  // the game's own cars, then the add-on cars (B73)
     // The vehicle's part ids. FULL: every part it has, read from the game; else only those set through ViceMenu.
     virtual std::vector<uint32_t> parts(Entity vehicle, bool* full) = 0;
     virtual bool addPart(Entity vehicle, uint32_t id) = 0;

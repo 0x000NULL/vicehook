@@ -594,7 +594,7 @@ Entity spawnModel(int kind, const SpawnModel& m) {
     return e;
 }
 
-// Every spawn list, with the kind each spawns as.
+// Every spawn list and the add-on cars, with the kind each spawns as.
 template <typename F> void forEachModel(F f) {
     auto shelf = [&](const SpawnShelf& s, int kind) {
         for (int g = 0; g < s.count; g++)
@@ -603,6 +603,7 @@ template <typename F> void forEachModel(F f) {
     shelf(kVehicles, SPAWN_VEHICLE);
     shelf(kPeds, SPAWN_PED);
     for (auto& s : kProps) shelf(s, SPAWN_OBJECT);
+    for (const SpawnModel* m : addonModels()) f(*m, SPAWN_VEHICLE);
 }
 
 const SpawnModel* findByKey(uint64_t key, int* kind) {
@@ -626,6 +627,8 @@ const SpawnModel* findModel(const char* name) {
     if (auto m = in(kPeds)) return m;
     for (auto& s : kProps)
         if (auto m = in(s)) return m;
+    for (const SpawnModel* m : addonModels())
+        if (!strcmp(m->name, name)) return m;
     return nullptr;
 }
 
@@ -1592,6 +1595,7 @@ void buildDynamic() {
     buildHotkeys();
     buildKeysInUse();
     buildUpdates();
+    buildAddonCars();
     buildSearch();
     buildKeyPage(FAV_P, "Favourites", g_favs, "No favourites yet: Num * or Y on an option or a spawn list entry adds one");
     // Favourite options first, each working as the row itself; one whose row is gone (a Lua mod removed) is left out
@@ -2325,6 +2329,9 @@ void refreshPages() {
         buildUpdates();
         clampCursors();
     }
+    // Add-on cars: the game's list, looked at each second while the menu is open (B73)
+    static std::vector<const SpawnModel*> addons;
+    if (g_open && addonModels() != addons) addons = addonModels(), g_dirtyPages = true;
     if (g_dirtyPages) {
         g_dirtyPages = false;
         buildDynamic();

@@ -7,6 +7,19 @@
 // ---------------------------------------------------------------------------
 constexpr int kMaxResults = 200;
 
+// The add-on cars' page, and its row on top of Vehicles while there are any (B73).
+int g_vehicleShelf, g_addonPage;
+void buildAddonCars() {
+    std::vector<Item>& rows = g_pages[g_vehicleShelf].items;
+    const bool shown = !rows.empty() && rows[0].page == g_addonPage;
+    const auto cars = addonModels();
+    if (shown && cars.empty()) rows.erase(rows.begin());
+    if (cars.empty()) return;  // the page keeps its rows: someone may be on it
+    if (!shown) rows.insert(rows.begin(), link("Add-on cars", g_addonPage));
+    g_pages[g_addonPage].items.clear();
+    for (const SpawnModel* m : cars) g_pages[g_addonPage].items.push_back(spawnItem(m, SPAWN_VEHICLE));
+}
+
 void buildSearch() {
     Page& p = g_pages[SEARCH_P];
     p.title = tr("Search");

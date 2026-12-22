@@ -749,3 +749,4 @@ Updates	Aktualizacje
 Warn when a save starts with mods on	Ostrzegaj, gdy zapis zaczyna się z aktywnymi modami
 Saving with mods on: %s. The save may not load without them.	Zapis z aktywnymi modami: %s. Zapis może się nie wczytać bez nich.
 and %d more	i %d więcej
+Add-on cars	Dodane samochody
