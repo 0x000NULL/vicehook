@@ -2938,9 +2938,29 @@ std::vector<uint32_t> minus(const std::vector<uint32_t>& a, const std::vector<ui
     std::set_difference(a.begin(), a.end(), b.begin(), b.end(), std::back_inserter(d));
     return d;
 }
+// The garage part's first car, from its spawn to its first paint: a line every 500 ms, and one as soon as it is there or
+// gone, or the player is suddenly somewhere else. In some boots it was gone before the paint and nothing said why.
+float dist(Vector3 a, Vector3 b);
+struct { Vehicle car; ULONGLONG from, next; bool there; Vector3 player; } g_watch;
+void watchCar() {
+    const ULONGLONG now = GetTickCount64();
+    if (!g_watch.from) return;
+    const bool there = ENTITY::DOES_ENTITY_EXIST(g_watch.car);
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    if (now < g_watch.next && there == g_watch.there && dist(p, g_watch.player) < 25.f) return;
+    g_watch.next = now + 500, g_watch.there = there, g_watch.player = p;
+    const Vector3 c = there ? ENTITY::GET_ENTITY_COORDS(g_watch.car, FALSE) : Vector3{};
+    char l[300];
+    snprintf(l, sizeof(l), "selftest: garage car at %llu ms: there %d, at %.1f %.1f %.1f; player at %.1f %.1f %.1f, in it %d, dead %d, "
+             "loaded %d, at the car %d, wanted %d", now - g_watch.from, there, c.x, c.y, c.z, p.x, p.y, p.z, there && sameEntity(myVehicle(), g_watch.car),
+             ENTITY::IS_ENTITY_DEAD(me()), ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(me()),
+             there && ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(g_watch.car), PLAYER::GET_PLAYER_WANTED_LEVEL(me()));
+    logLine(l);
+}
 // MS of game frames, with the Lua mods' frame functions running; what a mod asks of the menu is dropped.
 void pump(int ms) {
     for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
+        watchCar();
         g_lua.frame();
         std::string t, st;
         size_t a, b;
@@ -3159,6 +3179,7 @@ void run() {
     Vehicle car = spawnModel(SPAWN_VEHICLE, *banshee);
     // Just after a teleport the area may still be streaming in and the car's parts come later: wait for them, up to 5 s
     const ULONGLONG made = GetTickCount64();
+    g_watch = {car, made, made, car.valid(), home};
     auto own = partsOf(car);
     for (pump(100); own.size() <= 3 && GetTickCount64() - made < 5000; pump(16)) own = partsOf(car);
     snprintf(d, sizeof(d), "%zu parts after %llu ms: %s", own.size(), GetTickCount64() - made, hexList(own).c_str());
@@ -3204,6 +3225,7 @@ void run() {
         l.perf ? (void)applyPerf(l.slot, l.option) : (void)applyLook(l.slot, l.option);
         uint32_t id = l.perf ? kPerf[l.slot].ids[l.option] : kLooks[l.slot].ids[l.option];
         pump(500);
+        g_watch.from = 0;  // followed up to the first paint
         auto after = partsOf(car);
         auto added = minus(after, looked);
         bool listed = std::binary_search(after.begin(), after.end(), id);
