@@ -1443,22 +1443,32 @@ const char* storeKey(lua_State* L) {
     if (n == 0 || n > kMaxKey) luaL_error(L, "a store key is a string of 1 to %d bytes", static_cast<int>(kMaxKey));
     return k;
 }
-int saveStore(lua_State* L) {  // the store table on top
+std::string writeStore(lua_State* L) {  // the store table on top; gives what went wrong, "" when it is written
     Mod& m = modOf(L);
     std::string json, why;
-    if (!jsonEncode(L, -1, json, 0, &why)) return luaL_error(L, "vh.store.set: %s", why.c_str());
-    if (json.size() > kMaxFile) return luaL_error(L, "vh.store: the store would be %d bytes, over 4 MB", static_cast<int>(json.size()));
+    if (!jsonEncode(L, -1, json, 0, &why)) return "vh.store.set: " + why;
+    if (json.size() > kMaxFile) return "vh.store: the store would be " + std::to_string(json.size()) + " bytes, over 4 MB";
     if (json == "[]") json = "{}";  // an empty store is an object
     CreateDirectoryW(m.dir.c_str(), nullptr);  // a built-in mod's folder is made on its first write
-    if (!writeAll(m.dir + L"\\store.json", json)) return luaL_error(L, "vh.store: could not write store.json");
-    return 0;
+    if (!writeAll(m.dir + L"\\store.json", json)) return "vh.store: could not write store.json";
+    return "";
+}
+int saveStore(lua_State* L, const char* k) {  // the store table on top, k's old value under it: it goes back when nothing is written
+    const std::string failed = writeStore(L);
+    if (failed.empty()) return 0;
+    lua_pushvalue(L, -2);
+    lua_setfield(L, -2, k);
+    return luaL_error(L, "%s", failed.c_str());
 }
 int storeGet(lua_State* L) {
     const char* k = storeKey(L);
     lua_settop(L, 2);  // the default, or nil, at 2 before the store goes on top
     pushStore(L);
     lua_getfield(L, -1, k);
-    if (lua_isnil(L, -1)) lua_pushvalue(L, 2);  // the default (nil when none was given)
+    if (lua_isnil(L, -1)) return lua_pushvalue(L, 2), 1;  // the default (nil when none was given)
+    if (!lua_istable(L, -1)) return 1;
+    std::string json, why;  // a copy: changing it does not change the store
+    if (!jsonEncode(L, -1, json, 0, &why) || !jsonDecode(L, json.data(), json.size(), &why)) return luaL_error(L, "vh.store.get: %s", why.c_str());
     return 1;
 }
 int storeSet(lua_State* L) {
@@ -1467,16 +1477,20 @@ int storeSet(lua_State* L) {
     std::string json, why;
     if (!jsonEncode(L, 2, json, 0, &why)) return luaL_error(L, "vh.store.set: %s", why.c_str());
     pushStore(L);
-    jsonDecode(L, json.data(), json.size(), &why);  // a copy: a table changed later does not change the store
-    lua_setfield(L, -2, k);
-    return saveStore(L);
+    lua_getfield(L, -1, k);
+    lua_insert(L, -2);  // the old value under the store
+    if (!jsonDecode(L, json.data(), json.size(), &why)) return luaL_error(L, "vh.store.set: %s", why.c_str());
+    lua_setfield(L, -2, k);  // a copy: a table changed later does not change the store
+    return saveStore(L, k);
 }
 int storeDelete(lua_State* L) {
     const char* k = storeKey(L);
     pushStore(L);
+    lua_getfield(L, -1, k);
+    lua_insert(L, -2);
     lua_pushnil(L);
     lua_setfield(L, -2, k);
-    return saveStore(L);
+    return saveStore(L, k);
 }
 
 // ---- API level, hashes --------------------------------------------------------------------------------------
@@ -2661,12 +2675,13 @@ int storeKeys(lua_State* L) {
 int storeClear(lua_State* L) {
     Mod& m = modOf(L);
     pushStore(L);
-    lua_pop(L, 1);
-    luaL_unref(L, LUA_REGISTRYINDEX, m.store);
     lua_newtable(L);
-    lua_pushvalue(L, -1);
+    const std::string failed = writeStore(L);
+    if (!failed.empty()) return luaL_error(L, "%s", failed.c_str());
+    const int old = m.store;
     m.store = luaL_ref(L, LUA_REGISTRYINDEX);
-    return saveStore(L);
+    luaL_unref(L, LUA_REGISTRYINDEX, old);
+    return 0;
 }
 int audioPlayingL(lua_State* L) {
     const int id = static_cast<int>(luaL_checkinteger(L, 1));

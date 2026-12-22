@@ -429,3 +429,23 @@ test("vh.wait(0) in a timer and vh.after(0) in an event handler go on in the nex
   fake.frame()
   eq(said[3], "three", "the frame after it")
 end)
+
+test("vh.store.set past 4 MB is an error, and the old value stays", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  vh.store.set("a", "small")
+  fails(function() vh.store.set("a", ("x"):rep(4 << 20)) end, "over 4 MB")
+  eq(vh.store.get("a"), "small", "the old value")
+  vh.store.set("b", 1)
+  eq(vh.store.get("b"), 1, "the next set")
+  vh.store.set("t", {n = 1})
+  local t = vh.store.get("t")
+  t.n, t.more = 2, ("x"):rep(4 << 20)
+  fails(function() vh.store.set("t", t) end, "over 4 MB")
+  t.more = print
+  fails(function() vh.store.set("t", t) end, "")
+  eq(vh.store.get("t").n, 1, "a table changed in place")
+  t.more = nil
+  vh.store.set("t", t)
+  eq(vh.store.get("t").n, 2, "the set that works")
+end)

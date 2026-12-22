@@ -518,7 +518,7 @@ Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store
 
 | Function | What it does |
 |---|---|
-| `vh.store.get(key, default) -> value` | The value kept under `key`, or `default` (nil if left out) when there is none. |
+| `vh.store.get(key, default) -> value` | The value kept under `key`, or `default` (nil if left out) when there is none. A table is a copy: `vh.store.set` keeps a change to it. |
 | `vh.store.set(key, value)` | Keeps `value` (anything `vh.json.encode` takes) under `key` and writes the file. A copy is kept, so changing the table later doesn't change what is kept. |
 | `vh.store.delete(key)` | Removes the key and writes the file. |
 | `vh.store.keys() -> {keys}` | Since 0.16.0. Every key, sorted. |

@@ -840,6 +840,61 @@ vh.on_frame(function() n = n + 1 if n == 1 then try() elseif n == 2 then again()
         }
     }
 
+    std::wstring bigDir = g_root + L"\\bigstore";
+    CreateDirectoryW(bigDir.c_str(), nullptr);
+    put(L"bigstore\\big\\main.lua", R"(
+local mb = string.rep("x", 1 << 20)
+vh.store.set("a", mb)
+vh.store.set("b", "small")
+local ok, why = pcall(vh.store.set, "b", string.rep(mb, 4))
+vh.notify("big " .. tostring(ok) .. " " .. tostring(why))
+vh.notify("new key " .. tostring(pcall(vh.store.set, "c", string.rep(mb, 4))))
+vh.notify("kept " .. #vh.store.get("a") .. " " .. #vh.store.get("b") .. " " .. tostring(vh.store.get("c")))
+vh.notify("next set " .. tostring(pcall(vh.store.set, "d", 1)) .. " " .. tostring(vh.store.get("d")))
+vh.store.set("t", {n = 1, list = {1, 2}})
+local function kept() local t = vh.store.get("t") return t.n .. " " .. #t.list .. " " .. type(t.more) end
+local t = vh.store.get("t")
+t.n, t.list[3] = 2, 3
+vh.notify("in place " .. kept())
+t.more = string.rep(mb, 4)
+vh.notify("in place big " .. tostring(pcall(vh.store.set, "t", t)) .. " " .. kept())
+t.more = print
+vh.notify("in place function " .. tostring(pcall(vh.store.set, "t", t)) .. " " .. kept())
+t.more = true
+vh.notify("in place good " .. tostring(pcall(vh.store.set, "t", t)) .. " " .. kept())
+local page = vh.page("Big")
+page:action("Delete", function() vh.notify("delete " .. tostring(pcall(vh.store.delete, "b")) .. " " .. tostring(vh.store.get("b"))) end)
+page:action("Clear", function() vh.notify("clear " .. tostring(pcall(vh.store.clear)) .. " " .. #vh.store.keys()) end)
+)");
+    put(L"bigstore\\two\\main.lua", R"(
+vh.store.set("settings", {a = false, b = false})
+local function told() local s = vh.store.get("settings") vh.notify("two pages " .. tostring(s.a) .. " " .. tostring(s.b)) end
+vh.settings({{key = "a", label = "A", default = false}}, told)
+vh.settings({{key = "b", label = "B", default = false}}, told)
+)");
+    {
+        FakeGame bg;
+        lh::Host bh(bg);
+        bh.loadAll(bigDir);
+        std::string all;
+        for (auto& n : bg.notes) all += n.substr(0, 80) + " / ";
+        check("store: a set past 4 MB is an error", bg.noted("big false") && bg.noted("over 4 MB") && bg.noted("new key false"), all);
+        check("store: the refused value is not kept, and the next set works", bg.noted("kept 1048576 5 nil") && bg.noted("next set true 1"), all);
+        check("store: a table from get is a copy, so a change to it is kept only by a set that works",
+              bg.noted("in place 1 2 nil") && bg.noted("in place big false 1 2 nil") && bg.noted("in place function false 1 2 nil") &&
+                  bg.noted("in place good true 2 3 boolean"), all);
+        const std::wstring block = bigDir + L"\\big\\store.json.tmp";  // a folder in the way: nothing can be written
+        auto pick = [&](size_t item) { bh.select(bh.generation(), 0, 0, item); return bg.notes.back(); };
+        CreateDirectoryW(block.c_str(), nullptr);
+        std::string del = pick(0), clear = pick(1);
+        check("store: a delete or a clear that can't be written keeps the values", del == "delete false small" && clear == "clear false 4", del + " / " + clear);
+        RemoveDirectoryW(block.c_str());
+        for (size_t p = 0; p < 2; p++) *bh.find("two")->pages[p].items[0].on = true, bh.select(bh.generation(), 1, p, 0);
+        check("settings: two settings pages of a mod both keep their values", bg.noted("two pages true true"), bg.notes.back());
+        del = pick(0), clear = pick(1);
+        check("store: a delete and a clear that are written still work", del == "delete true nil" && clear == "clear true 0", del + " / " + clear);
+    }
+
     // ---- require (the mod's folder, then scripts\lib) and vh.exports / vh.import between mods
     std::wstring rqDir = g_root + L"\\require";
     CreateDirectoryW(rqDir.c_str(), nullptr);

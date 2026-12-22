@@ -1049,18 +1049,23 @@ local function api()
   end
   local function save()
     local json = vh.json.encode(store())
+    if #json > 4 << 20 then fail("vh.store: the store would be " .. #json .. " bytes, over 4 MB") end
     fake.files["store.json"] = json == "[]" and "{}" or json
   end
   vh.store = {}
   function vh.store.get(k, default)
     local v = store()[key(k)]
     if v == nil then return default end
+    if type(v) == "table" then return vh.json.decode(vh.json.encode(v)) end  -- a copy
     return v
   end
   function vh.store.set(k, v)
     key(k)
-    store()[k] = vh.json.decode(vh.json.encode(v))
-    save()
+    local t, new = store(), vh.json.decode(vh.json.encode(v))
+    local old = t[k]
+    t[k] = new
+    local saved, why = pcall(save)
+    if not saved then t[k] = old error(why, 0) end
   end
   function vh.store.delete(k) store()[key(k)] = nil save() end
   vh.exports = {}

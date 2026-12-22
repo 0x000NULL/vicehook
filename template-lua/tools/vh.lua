@@ -289,8 +289,11 @@ return function(vh)
     local page = vh.page((vh.mod and vh.mod.name or "Mod") .. " settings", "settings")  -- once every entry is good
     local build
     local function set(key, v)
-      values[key], saved[key] = v, v
-      vh.store.set("settings", saved)
+      local now = vh.store.get("settings")  -- as it is now: the mod can have a second settings page
+      if type(now) ~= "table" then now = {} end
+      now[key] = v
+      vh.store.set("settings", now)
+      values[key] = v
       if on_change then on_change(key, v) end
     end
     function build()
