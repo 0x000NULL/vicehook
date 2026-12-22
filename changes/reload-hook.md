@@ -8,3 +8,5 @@
   wasn't. Now it says so in `ViceHook.log` and tries again.
 - A VISE plugin can use its host's log until its DLL is gone. Before, a call from its DllMain during a reload crashed the
   game.
+- Drawing on the phone's screen: a set-up that failed is tried again every 5 seconds, not on every call, and
+  `ViceHook.log` gets at most 4 lines about it.
