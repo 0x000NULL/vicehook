@@ -55,8 +55,8 @@
 # mods folder: asi\ files beside ViceHook (not checked by ViceHook: their SHA-256 is shown; a file turned off in
 # VODKA's launcher stays off; a different file of the same name is backed up first), scripts\<id>\ as for a Lua mod,
 # and data\ through vicerpf (vicerpf mod install, with vicerpf_mods.dll put beside it when missing). For data\ it needs
-# vicerpf (-Vicerpf, else on PATH, else beside this script; else it offers to download the release pinned below and
-# checks its SHA-256), the game folder (-GameDir, asked once and remembered), and free space on the mods folder's drive
+# vicerpf (-Vicerpf, else on PATH, else the newer of the one beside this script and the last installed release's; else it
+# offers to download the release pinned below and checks its SHA-256), the game folder (-GameDir, asked once and remembered), and free space on the mods folder's drive
 # (-MinFreeGB, 40 by default: a rebuild can write tens of GB). A package is refused while the game runs. What a
 # package put in a folder is listed in ViceHook-mods\<id>.json there; -RemoveMod <id> takes it out again.
 #
@@ -837,13 +837,19 @@ if ($packages -or $RemoveMod) {
 $ask = -not $NoPrompt -and -not $DryRun -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
 $settingsFile = Join-Path $LocalAppData 'ViceHook\installer.json'  # the game folder, once given
 $vicerpfExe = $null
-# vicerpf and the game folder, for a package's data\ (installing it, or removing a package that has one)
+$vicerpfHome = Join-Path $LocalAppData 'ViceHook\vicerpf'     # the last installed release's vicerpf (see the end)
+# vicerpf and the game folder, for a package's data\ (installing it, or removing a package that has one).
+# -Update puts the new vicerpf in $vicerpfHome only, so the newer of that one and the one beside this script is used.
 function Get-Vicerpf {
     if ($script:vicerpfExe) { return $script:vicerpfExe }
+    $beside = @((Join-Path $PSScriptRoot 'vicerpf\vicerpf.exe'), (Join-Path $PSScriptRoot 'vicerpf.exe')) |
+        Where-Object { [IO.File]::Exists($_) } | Select-Object -First 1
+    $newest = @($beside, (Join-Path $vicerpfHome 'vicerpf.exe')) | Where-Object { $_ -and [IO.File]::Exists($_) } |
+        Sort-Object { $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($_); [version]::new($v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart) }, { $_ -eq $beside } -Descending |
+        Select-Object -First 1
     $found = if ($Vicerpf) { $Vicerpf }
              elseif ($c = Get-Command vicerpf -CommandType Application -ErrorAction SilentlyContinue) { $c[0].Source }
-             elseif ([IO.File]::Exists((Join-Path $PSScriptRoot 'vicerpf\vicerpf.exe'))) { Join-Path $PSScriptRoot 'vicerpf\vicerpf.exe' }
-             elseif ([IO.File]::Exists((Join-Path $PSScriptRoot 'vicerpf.exe'))) { Join-Path $PSScriptRoot 'vicerpf.exe' }
+             else { $newest }
     if ($found -and [IO.File]::Exists($found)) { return ($script:vicerpfExe = $found) }
     if ($Vicerpf) { Write-Host "No vicerpf at $Vicerpf"; exit 1 }
     if ($DryRun -and $GetVicerpf) { Write-Host "vicerpf $($vicerpfPin.Version) would be downloaded"; return ($script:vicerpfExe = 'vicerpf.exe') }
@@ -1940,7 +1946,6 @@ if ($files) {
 # vicerpf.exe and its loader, which the release zip carries in vicerpf\: a copy goes to %LOCALAPPDATA%\ViceHook\vicerpf,
 # where ViceHook finds them for the plugins that install vicerpf mods from in game (rpfModInstall). With -Update the
 # zip's vicerpf\ is the downloaded one's. -Uninstall takes the copy out once no mods folder has ViceHook.dll.
-$vicerpfHome = Join-Path $LocalAppData 'ViceHook\vicerpf'
 $bundled = @((Join-Path (Split-Path $From) 'vicerpf'), (Join-Path $PSScriptRoot 'vicerpf')) |
     Where-Object { [IO.File]::Exists((Join-Path $_ 'vicerpf.exe')) } | Select-Object -First 1
 $installing = $bundled -and $files -and -not ($mods -or $RemoveMod -or $Uninstall -or $Toggle -or $Doctor)

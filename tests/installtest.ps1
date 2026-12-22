@@ -661,6 +661,42 @@ $asiOnly = New-Zip "$t\asi-only.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.as
 Invoke-Install $r (@('-Mod', $asiOnly) + $pkg)
 Assert-Run "a package's .asi turned off in VODKA's launcher stays off" 0 "^  Demo\.asi +kept off \(turned off in VODKA's launcher\)$" `
     (-not (Test-Path "$r\$mods\Demo.asi"))
+
+# The vicerpf a package's data\ goes through: -Update puts the new one in %LOCALAPPDATA%\ViceHook\vicerpf and leaves the
+# folder of the player's install.bat alone, so the newer of the two is used. Stand-ins with a version that log their calls.
+$csc = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+function New-Vicerpf([string]$version, [string]$to) {
+    New-Item -ItemType Directory -Force -Path $to | Out-Null
+    [IO.File]::WriteAllText("$t\vicerpf.cs", "[assembly: System.Reflection.AssemblyFileVersion(`"$version`")] class P { static void Main(string[] a) {
+        System.IO.File.AppendAllText(System.AppDomain.CurrentDomain.BaseDirectory + `"ran.txt`", string.Join(`" `", a)); } }")
+    & $csc /nologo "/out:$to\vicerpf.exe" "$t\vicerpf.cs" | Out-Host
+    [IO.File]::WriteAllText("$to\vicerpf_mods.dll", "the loader of $version")
+}
+$ps1 = "$t\player\install.ps1"
+Put "$repo\installer\install.ps1" $ps1
+$beside = "$t\player\vicerpf"
+$given = "$t\given"
+New-Vicerpf '0.9.10' $given
+$path = $env:PATH
+$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"  # no vicerpf on it
+try {
+    foreach ($c in @(
+        @{ what = 'after an update: the new one, not the old one beside install.bat'; old = '0.9.9'; new = '0.9.10'; used = 'home' }
+        @{ what = 'a newer one beside install.bat is used'; old = '0.9.10'; new = '0.9.9'; used = 'beside' }
+        @{ what = 'the same version in both: the one beside install.bat'; old = '0.9.9'; new = '0.9.9'; used = 'beside' }
+        @{ what = '-Vicerpf wins over both'; old = '0.9.9'; new = '0.9.10'; used = 'given'; more = @('-Vicerpf', "$given\vicerpf.exe") })) {
+        $r = New-Tree
+        $at = @{ home = "$r\LocalAppData\ViceHook\vicerpf"; beside = $beside; given = $given }
+        Remove-Item -LiteralPath "$beside\ran.txt", "$given\ran.txt" -ErrorAction SilentlyContinue
+        New-Vicerpf $c.old $beside
+        New-Vicerpf $c.new "$t\vicerpf"  # beside bin\, as in the release zip: the install copies it
+        Invoke-Install $r @() $ps1
+        Invoke-Install $r (@('-Mod', $full, '-GameDir', $game, '-MinFreeGB', '0', '-NoPrompt', '-GameProcess', 'no-such-game') + @($c.more | Where-Object { $_ })) $ps1
+        $ran = @($at.Keys | Where-Object { Test-Path "$($at[$_])\ran.txt" })
+        Assert-Run "vicerpf: $($c.what)" 0 '^  data +installed by vicerpf ' ("$ran" -eq $c.used -and
+            [IO.File]::ReadAllText("$r\$mods\vicerpf_mods.dll") -eq [IO.File]::ReadAllText("$($at[$c.used])\vicerpf_mods.dll"))
+    }
+} finally { $env:PATH = $path }
 }
 
 if ($Part -eq 'others') {
