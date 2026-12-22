@@ -1017,7 +1017,7 @@ void twoCopiesTests() {
     const std::wstring lost = L"ViceHook does not load the plugins beside it (Other.asi): move them to " + dir + L"\n";
     for (int tries = 0; tries < 60; tries++) {
         running = text(logs[0]);
-        if (running.find(lost) != npos) break;
+        if (running.find(lost) != npos && text(logs[2]).find(lost) != npos) break;  // each log has its own writer thread
         Sleep(50);
     }
     char build[64] = "";
