@@ -18,6 +18,7 @@
 #include "luanatives.h"
 #include "settings.h"
 #include "vh_lua.h"
+#include "weaponlist.h"
 #include "wholefile.h"
 
 namespace lh {
@@ -2226,9 +2227,31 @@ int vhAutosaveRunning(lua_State* L) {
     const int r = gameOf(L).autosaveRunning();
     return r < 0 ? (lua_pushnil(L), 1) : (lua_pushboolean(L, r), 1);
 }
+// The game only says no, and its log line has the hash. So a name that isn't in ViceMenu's weapon list is logged as written, once each.
+void unknownWeapon(Mod& m, std::string name, uint32_t key) {
+    for (const WeaponGroup& g : kWeapons)
+        for (int i = 0; i < g.count; i++)
+            if (g.weapons[i].key == key) return;
+    if (m.unknownWeapons.size() >= 32 || std::find(m.unknownWeapons.begin(), m.unknownWeapons.end(), key) != m.unknownWeapons.end()) return;
+    m.unknownWeapons.push_back(key);
+    if (name.size() > 80) {
+        size_t cut = 80;
+        while (cut && (name[cut] & 0xC0) == 0x80) cut--;  // not in the middle of a UTF-8 character
+        name.resize(cut);
+    }
+    for (char& c : name)
+        if (static_cast<unsigned char>(c) < 32) c = ' ';
+    char hash[16];
+    snprintf(hash, sizeof(hash), "0x%08X", key);
+    m.host->game().log("Lua " + m.folder + ": vh.give_weapon: nothing was given, and \"" + name + "\" (" + hash +
+                       ") isn't in ViceHook's weapon list. Names look like WEAPONSPEC_PISTOL_SERVICE_DEFAULT, and vh.weapons() gives each weapon's hash");
+}
 int vhGiveWeapon(lua_State* L) {
     const uint32_t key = hashArg(L, 2);
-    return lua_pushboolean(L, gameOf(L).giveWeapon(checkEntity(L, 1), key)), 1;
+    const std::string name = lua_type(L, 2) == LUA_TSTRING ? lua_tostring(L, 2) : "";
+    const bool gave = gameOf(L).giveWeapon(checkEntity(L, 1), key);
+    if (!gave && !name.empty()) unknownWeapon(modOf(L), name, key);
+    return lua_pushboolean(L, gave), 1;
 }
 // vh.wheel_item_add, vh.wheel_item_remove and vh.wheel_item_has (W26): an item of the mod's own in the weapon wheel, by name or hash
 int wheelResult(lua_State* L, int r) {
