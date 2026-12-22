@@ -199,7 +199,7 @@ Since next, the installer tells you when it finds one of these, and what to do. 
 | [GIMZZY's larp build](#gimzzys-larp-build) | Use the ViceHook loader |
 | [Kelvaroq](#kelvaroq) | Add `ViceHookKelvaroq.dll` as a script hook |
 | Vesper | It has no way to load mods, and we haven't tested ViceHook there |
-| Keystone | It only loads mods with a `mod.json`. If ViceHook is already in its mods folder, the installer updates it or takes it out there |
+| Keystone | It only loads mods with a `mod.json`. If ViceHook is already in its mods folder, the installer updates it there, and `-Uninstall` takes it out |
 | Leonida | It only loads mods with a `mod.json` |
 | PengVIn (Linux) | It only loads Linux mods (`.so`) |
 

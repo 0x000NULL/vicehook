@@ -184,9 +184,9 @@ You do this by hand. A copy has all your saves as they were at that start, so th
 
 1. Close the game and your launcher.
 2. Open the copy you want in `%LOCALAPPDATA%\ViceHook\save-backups`. The date and time are in its name.
-3. Open `backup.json` in it with Notepad. `source` is the save folder this copy came from. It has each `\` twice. Make sure it's the launcher you want: each launcher has its own copies.
-4. Go to that save folder. It's named `saves`. Rename it to `saves-old`, or to another name if that one is taken. If there's no `saves` folder there, go on with step 5.
-5. Copy the `saves` folder from the copy to the same place. Copy it, don't move it.
+3. Open `backup.json` in it with Notepad. `source` is the save folder this copy came from. It has each `\` twice. Make sure it's the launcher you want: each save folder has its own copies.
+4. Go to that save folder. It's named `saves`. Rename it to `saves-old`, or to another name if that one is taken. If there's no `saves` folder there, go on with step 5 and paste it there.
+5. Copy the `saves` folder from the copy and paste it next to `saves-old`, not inside it. Copy it, don't move it.
 6. Start the game and load your save.
 
 Keep `saves-old` until you're sure you need nothing in it. ViceHook doesn't copy that folder.
