@@ -10,6 +10,7 @@
 // one there for our station.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
+#include "../sdk/inc/natives.h"
 #include "core.h"
 
 #include <algorithm>
@@ -51,7 +52,7 @@ uint16_t g_gameRoom;
 // (A request of our own put in its list made the game hit a breakpoint when the car's menu switched the radio, with any
 // station in it: B13, homePC b13c and three runs on this PC, 2026-12-19.)
 struct Tuned { uint8_t* radio; uint8_t* request; uint8_t* was; uint8_t* object; } g_tuned;
-uint32_t g_held;  // a station of ours tuned before it has its stream: radioTick tunes it once it has
+TuneHold g_hold;  // a station of ours tuned before it has its stream: radioTick tunes it once it has
 int g_sound;
 bool g_heard;  // g_sound decoded and played: a file that never does counts as failed
 size_t g_track;
@@ -136,6 +137,14 @@ std::vector<std::wstring> tracksIn(const wchar_t* folder) {
     std::sort(out.begin(), out.end());
     return out;
 }
+// Nothing waits any more, and the log says WHY if something did
+void letGo(const char* why) {
+    const uint32_t station = g_hold.station;
+    if (tuneHoldTake(g_hold, 0, nullptr, {})) vhLog("radioStationTune: 0x%08X no longer waits (%s)", station, why);
+}
+Vehicle playerCar() {  // a native: outside g_lock, a plugin's hook on it may call in here
+    return PED::GET_VEHICLE_PED_IS_USING(PLAYER::PLAYER_PED_ID(), FALSE);
+}
 void untune() {
     if (!g_tuned.radio) return;
     uint8_t* r = g_tuned.radio;
@@ -193,7 +202,7 @@ bool removeLocked(uint8_t* mgr, uint32_t hash) {
     auto it = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == hash; });
     if (it == g_stations.end()) return false;
     if (g_tuned.radio && g_tuned.object == it->object) untune();
-    if (g_held == hash) g_held = 0;
+    if (g_hold.station == hash) letGo("removed");
     if (g_hearing == hash) stopSound();
     if (g_rowArtist == hash) g_rowTitle = 0, g_rowArtist = 0;
     if (mgr) {
@@ -213,6 +222,21 @@ bool removeLocked(uint8_t* mgr, uint32_t hash) {
 // Whether a station of ours added at ADDED has its stream by NOW (ms). One picked within about 10 s of the add got no
 // stream and the game switched the radio off; one picked after 60 s streamed (B13). Where between is not known.
 bool radioStationStreams(uint64_t added, uint64_t now) { return now - added >= 60000; }
+// STATION waits for its stream, asked on RADIO in CAR; 0 for none. True when that changed what waits: a mod that asks
+// again each frame gets false, and no second log line.
+bool tuneHoldTake(TuneHold& hold, uint32_t station, const void* radio, Vehicle car) {
+    if (!station) radio = nullptr, car = {};
+    if (hold.station == station && hold.radio == radio && hold.car == car) return false;
+    hold = {station, radio, car};
+    return true;
+}
+// What to do with the waiting tune now that the player has RADIO in CAR: 0 wait, 1 tune, 2 drop it, the player left the
+// car it was asked in. Not on another station: the game changes a car's station by itself too, and nothing tells that from
+// the player's pick (B13).
+int tuneHoldStep(const TuneHold& hold, const void* radio, Vehicle car, bool streams) {
+    if (!radio || hold.radio != radio || hold.car != car) return 2;
+    return streams ? 1 : 0;
+}
 // A file of a station's TRACKS ended, HEARD or not; FAILED counts the ones in a row that weren't. False once a whole
 // round of them failed: the station then starts no more files until the radio leaves it.
 bool radioFileEnded(bool heard, size_t& failed, size_t tracks) {
@@ -359,14 +383,17 @@ VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon) {
 VH_API BOOL radioStationTune(uint32_t station) {
     if (!ready("radioStationTune")) return FALSE;
     uint8_t* mgr = manager();
+    const Vehicle car = playerCar();
     std::lock_guard<std::mutex> lock(g_lock);
     untune();
-    g_held = 0;
-    if (!station) return TRUE;
+    if (!station) return letGo("tuned off"), TRUE;
+    if (g_hold.station != station) letGo("another tune");
     auto it = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == station; });
     const bool streams = it == g_stations.end() || radioStationStreams(it->added, GetTickCount64());
-    if (!tuneLocked(mgr, station, streams)) return FALSE;
-    if (!streams) g_held = station, vhLog("radioStationTune: 0x%08X has no stream yet, tuned a minute after its add", station);
+    if (!tuneLocked(mgr, station, streams)) return letGo("asked again, and refused"), FALSE;
+    if (streams) tuneHoldTake(g_hold, 0, nullptr, {});  // tuned now, so it has nothing to wait for
+    else if (tuneHoldTake(g_hold, station, radioOf(mgr), car))
+        vhLog("radioStationTune: 0x%08X has no stream yet, tuned a minute after its add", station);
     return TRUE;
 }
 
@@ -392,8 +419,10 @@ bool radioOn() {
 
 // Each frame, on the script thread: while the player's radio is on and on one of ours, its files play one after another
 void radioTick() {
+    bool waits;
     {
         std::lock_guard<std::mutex> lock(g_lock);
+        waits = g_hold.station != 0;
         if (g_stations.empty() && !g_sound) return g_rowTitle = 0, g_rowArtist = 0, void();
     }
     const ULONGLONG t = GetTickCount64();
@@ -407,15 +436,17 @@ void radioTick() {
     }
     const bool on = radioOn();
     const uint32_t now = on ? radioStationNow() : 0;
+    const Vehicle car = waits ? playerCar() : Vehicle{};
     std::lock_guard<std::mutex> lock(g_lock);
-    if (g_held) {
-        auto h = std::find_if(g_stations.begin(), g_stations.end(), [](const Station& s) { return s.hash == g_held; });
-        if (h == g_stations.end()) g_held = 0;
-        else if (radioStationStreams(h->added, t)) {
-            const uint32_t station = g_held;
-            g_held = 0;
-            uint8_t* mgr = manager();  // the radio the player has now, which may be another car's
-            if (mgr && tuneLocked(mgr, station, true)) vhLog("radioStationTune: 0x%08X tuned now", station);
+    if (waits && g_hold.station) {
+        const uint32_t station = g_hold.station;
+        auto h = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == station; });
+        uint8_t* mgr = manager();
+        const int step = tuneHoldStep(g_hold, radioOf(mgr), car, h != g_stations.end() && radioStationStreams(h->added, t));
+        if (step == 2) letGo("the player left that car");
+        else if (step == 1) {
+            tuneHoldTake(g_hold, 0, nullptr, {});
+            if (tuneLocked(mgr, station, true)) vhLog("radioStationTune: 0x%08X tuned now", station);
             else vhLog("radioStationTune: 0x%08X given up, a minute after its add", station);
         }
     }
@@ -465,7 +496,7 @@ void radioDrop(HMODULE module) {
 void radioStandDown() {
     uint8_t* mgr = manager();
     std::lock_guard<std::mutex> lock(g_lock);
-    g_held = 0;
+    letGo("ViceHook stands down");
     untune();  // it may be on one of the game's stations, which no removal gives back
     while (!g_stations.empty()) removeLocked(mgr, g_stations.back().hash);
     stopSound();

@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "../sdk/inc/types.h"
+
 void vhLog(const char* fmt, ...);
 // The last 512 log lines (each cut to 2048 bytes), numbered from 1: those after AFTER go into OUT. Returns the last number.
 uint64_t logHistory(uint64_t after, std::vector<std::pair<uint64_t, std::string>>* out);
@@ -297,6 +299,14 @@ const char* handlingPatchForTest(uint8_t* f, uint8_t* stub);  // selftest: the s
 void handlingUnpatchForTest();
 void radioTick();          // radio.cpp, script thread: the files of the station of ours the player hears
 void radioDrop(HMODULE module);  // radio.cpp: a plugin's stations, when it is unloaded
+// A station tuned before it has its stream, and the radio and car it was asked in (station 0: none waits)
+struct TuneHold {
+    uint32_t station = 0;
+    const void* radio = nullptr;
+    Vehicle car{};
+};
+bool tuneHoldTake(TuneHold& hold, uint32_t station, const void* radio, Vehicle car);  // radio.cpp
+int tuneHoldStep(const TuneHold& hold, const void* radio, Vehicle car, bool streams);  // radio.cpp
 void radioStandDown();     // radio.cpp: every station out and the game's own list back (anti-cheat stand-down)
 bool handlingDecode(uint8_t* h, uint32_t* objId, uint32_t* data, uint8_t** lookup, uint8_t** has, uint8_t** comp, const char** why);
 bool wheelsDecode(uint8_t* h, uint8_t** wheelComp, uint8_t** wheelOf, const char** why);  // handling.cpp: the tyre-burst native's wheel functions
