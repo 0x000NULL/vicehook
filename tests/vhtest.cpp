@@ -2668,7 +2668,8 @@ void selftestHandling() {
     // A braking run, done once more (logged) when it didn't brake: the car not 3 m/s slower 1 s in, or more than 60 m from
     // where it started (w29c-34836f1: 3 of 5 runs coasted about 30 m, the pad's brake not taken, and one car's place jumped
     // 6251 m). A run that braked and missed its check's bar still fails that check. A car the game no longer has ends the run
-    // there (brakePair makes the pair again). A run that isn't seen stopping logs the car every 0.1 s.
+    // there (brakePair makes the pair again, the W29 brake bias check doesn't). A run that isn't seen stopping logs the car
+    // every 0.1 s.
     auto brake = [&](int i, float* fromV, float* t, float* dist) {
         for (int round = 0; round < 2; round++) {
             *fromV = 0, *t = -1, *dist = 0;
@@ -2782,6 +2783,7 @@ void selftestHandling() {
         float bf0 = -1, bfB0 = -1, bf1 = -1, bfB1 = -1, bf2 = -1, bFrom[2] = {}, bT[2] = {-1, -1}, bD[2] = {};
         BOOL bfSet = FALSE, bfZero = FALSE, bfTen = FALSE;
         brakePair("brake force", [&] {
+            bf0 = bfB0 = bf1 = bfB1 = -1;  // a second pair is judged on its own values: a failed read leaves them alone
             vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_FORCE, &bf0), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_FORCE, &bfB0);
             bfSet = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, bf0 * 0.1f), bfZero = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, 0.f);
             bfTen = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, 10.f);

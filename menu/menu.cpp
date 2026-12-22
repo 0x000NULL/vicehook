@@ -3323,7 +3323,7 @@ void leaveVehicleForTest() {
     const struct { const char* name; Vector3 off; } sides[] = {
         {"left", vec(-3.f, 0, 0)}, {"right", vec(3.f, 0, 0)}, {"front", vec(0, 5.f, 0)}, {"back", vec(0, -5.f, 0)}};
     const char* where = "roof";
-    Vector3 to = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, vec(0, 0, 2.f));
+    Vector3 to = vec(at.x, at.y, at.z + 2.f);  // up in the world, not the car's own up: it can lie on its roof
     for (auto& s : sides) {
         Vector3 p = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, s.off);
         float z = 0;
