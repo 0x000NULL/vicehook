@@ -1238,6 +1238,104 @@ void consoleLineTests() {
     g_dir = was;
 }
 
+// The pages memRead and memWrite must refuse whatever way they ask Windows about them.
+void memoryPageTests() {
+    constexpr size_t kPage = 4096, kPages = 40;
+    const uint64_t value = 0x1122334455667788;
+    uint64_t got = 0;
+    DWORD old;
+    auto* m = static_cast<uint8_t*>(VirtualAlloc(nullptr, kPages * kPage, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    expect(memRead(m + kPage, &got, 8) && got == 0, "memory: a page never touched reads as zeros");
+    got = 1;
+    expect(memRead(m + 3 * kPage - 4, &got, 8) && got == 0, "memory: so does a read over two of them");
+    memset(m, 0x5A, kPages * kPage);
+    uint8_t* const bad = m + 20 * kPage;
+    auto protectOf = [](const void* p) {
+        MEMORY_BASIC_INFORMATION mi{};
+        return VirtualQuery(p, &mi, sizeof(mi)) ? mi.Protect : 0;
+    };
+    std::vector<uint8_t> big(kPages * kPage);
+    // Refused: a read (when READS says so) and a write on the page, over its start, over its end, and in a copy too
+    // long for the quick look. A refused copy changes nothing, on the good page either.
+    auto refused = [&](bool reads, bool writes) {
+        const DWORD was = protectOf(bad);
+        bool ok = true;
+        for (uint8_t* p : {bad, bad + 100, bad - 4, bad + kPage - 4}) {
+            got = 7;
+            if (reads) ok = ok && !memRead(p, &got, 8) && got == 7;
+            if (writes) ok = ok && !memWrite(p, &value, 8);
+        }
+        if (reads) ok = ok && !memRead(m, big.data(), big.size());
+        if (writes) ok = ok && !memWrite(m, big.data(), big.size());
+        ok = ok && protectOf(bad) == was;
+        uint64_t before = 0, after = 0;
+        memcpy(&before, bad - 8, 8), memcpy(&after, bad + kPage, 8);
+        return ok && before == 0x5A5A5A5A5A5A5A5A && after == before && m[0] == 0x5A;
+    };
+    VirtualProtect(bad, kPage, PAGE_READWRITE | PAGE_GUARD, &old);
+    expect(refused(true, true) && (protectOf(bad) & PAGE_GUARD), "memory: a guard page is refused, and is still a guard page after");
+    VirtualProtect(bad, kPage, PAGE_NOACCESS, &old);
+    expect(refused(true, true), "memory: a no-access page is refused, from the pages on both sides too");
+    for (DWORD p : {PAGE_READONLY, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE}) {
+        VirtualProtect(bad, kPage, p, &old);
+        got = 0;
+        const bool read = memRead(bad, &got, 8) && got == 0x5A5A5A5A5A5A5A5A;  // in the working set now
+        char what[120];
+        snprintf(what, sizeof(what), "memory: a page with protection 0x%lX is read, and never written", p);
+        expect(read && refused(false, true), what);
+    }
+    VirtualProtect(bad, kPage, PAGE_READWRITE, &old);
+    expect(memWrite(bad - 4, &value, 8) && memRead(bad - 4, &got, 8) && got == value, "memory: a write over two good pages arrives");
+    expect(memRead(m, big.data(), big.size()) && !memcmp(big.data(), m, big.size()), "memory: 40 pages in one read");
+    VirtualFree(bad, kPage, MEM_DECOMMIT);
+    expect(!memRead(bad, &got, 8) && !memRead(bad - 4, &got, 8) && !memWrite(bad - 4, &value, 8), "memory: a page given back is refused");
+    VirtualFree(m, 0, MEM_RELEASE);
+    // Copy on write: writable, and the write stays in this view.
+    HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, kPage, nullptr);
+    auto* view = h ? static_cast<uint8_t*>(MapViewOfFile(h, FILE_MAP_WRITE, 0, 0, 0)) : nullptr;
+    auto* copy = h ? static_cast<uint8_t*>(MapViewOfFile(h, FILE_MAP_COPY, 0, 0, 0)) : nullptr;
+    expect(view && copy && memRead(copy, &got, 8) && got == 0 && memWrite(copy, &value, 8) && memRead(copy, &got, 8) && got == value &&
+               memRead(view, &got, 8) && got == 0,
+           "memory: a copy-on-write page is written, and only in its own view");
+    if (view) UnmapViewOfFile(view);
+    if (copy) UnmapViewOfFile(copy);
+    if (h) CloseHandle(h);
+}
+
+// A small read or write in a 64 MB region takes under 1 us. The best of many short batches, so a busy PC passes.
+void memorySpeedTest() {
+    constexpr size_t kSize = 64u << 20;
+    constexpr int kReads = 500;
+    auto* m = static_cast<uint8_t*>(VirtualAlloc(nullptr, kSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!m) return expect(false, "memory: no 64 MB for the speed test");
+    for (size_t i = 0; i < kSize; i += 4096) m[i] = 1;
+    LARGE_INTEGER hz, t0, t1;
+    QueryPerformanceFrequency(&hz);
+    double best[3] = {1e9, 1e9, 1e9};  // read, write, and VirtualQuery alone to compare
+    bool ok = true;
+    for (int batch = 0; batch < 200; ++batch) {
+        for (int kind = 0; kind < 3; ++kind) {
+            if (kind == 2 && batch >= 5) continue;
+            const int n = kind == 2 ? 20 : kReads;
+            uint64_t v = 1;
+            MEMORY_BASIC_INFORMATION mi;
+            QueryPerformanceCounter(&t0);
+            for (int i = 0; i < n; ++i) {
+                uint8_t* p = m + static_cast<size_t>(i) * 4096 + 64;  // near the start: the most region left to walk
+                if (kind == 0) ok = memRead(p, &v, 8) && ok;
+                else if (kind == 1) ok = memWrite(p, &v, 8) && ok;
+                else ok = VirtualQuery(p, &mi, sizeof(mi)) && ok;
+            }
+            QueryPerformanceCounter(&t1);
+            best[kind] = std::min(best[kind], static_cast<double>(t1.QuadPart - t0.QuadPart) * 1e6 / static_cast<double>(hz.QuadPart) / n);
+        }
+    }
+    VirtualFree(m, 0, MEM_RELEASE);
+    char what[200];
+    snprintf(what, sizeof(what), "memory: under 1 us in a 64 MB region (read %.3f us, write %.3f us, VirtualQuery alone %.1f us)", best[0], best[1], best[2]);
+    expect(ok && best[0] < 1 && best[1] < 1, what);
+}
+
 void memoryTests() {
     int value = 1234, got = 0;
     expect(memRead(&value, &got, sizeof(got)) && got == 1234, "memory: memRead reads a valid address");
@@ -1255,6 +1353,8 @@ void memoryTests() {
     expect(!memWrite(reinterpret_cast<void*>(&memoryTests), &value, 4), "memory: code is never written");
     expect(!memRead(two, nullptr, 4) && !memRead(two, &got, 0), "memory: no output buffer or no size is refused");
     VirtualFree(two, 0, MEM_RELEASE);
+    memoryPageTests();
+    memorySpeedTest();
 }
 
 // What build 1.0.2.1 has, for the exe checks and the report.

@@ -2041,10 +2041,32 @@ constexpr DWORD kReadable = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PA
                             PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
 constexpr DWORD kWritable = PAGE_READWRITE | PAGE_WRITECOPY;  // data pages only: code is never written here
 
+// The quick yes for a few pages: all of them are in the working set with one of WANT's protections. VirtualQuery walks
+// the rest of the region to size it, 44 us in a 64 MB one; this asks about the pages alone. A guard, no-access, free
+// or never touched page is never in the working set, so false only means "ask VirtualQuery". Nothing is remembered
+// between calls (another thread can change a page), and no page is touched to find out: that would clear a guard bit,
+// and a thread's stack could not grow after it.
+bool pagesInSetAre(uintptr_t a, size_t n, DWORD want) {
+    constexpr uintptr_t kPage = 4096;
+    PSAPI_WORKING_SET_EX_INFORMATION ws[16];
+    const uintptr_t first = a / kPage, count = (a + n - 1) / kPage - first + 1;
+    if (count > ARRAYSIZE(ws)) return false;
+    for (uintptr_t i = 0; i < count; ++i) {
+        ws[i].VirtualAddress = reinterpret_cast<void*>((first + i) * kPage);
+        ws[i].VirtualAttributes.Flags = 0;
+    }
+    if (!QueryWorkingSetEx(GetCurrentProcess(), ws, static_cast<DWORD>(count * sizeof(ws[0])))) return false;
+    for (uintptr_t i = 0; i < count; ++i) {
+        const auto& v = ws[i].VirtualAttributes;
+        if (!v.Valid || v.LargePage || !(v.Win32Protection & want)) return false;  // large pages: untested, so the long way
+    }
+    return true;
+}
 // Every page of [p, p+n) is committed, not a guard page, and has one of WANT's protections.
 bool pagesAre(const void* p, size_t n, DWORD want) {
     auto a = reinterpret_cast<uintptr_t>(p);
     if (!a || n == 0 || n > (64u << 20) || a + n < a) return false;
+    if (pagesInSetAre(a, n, want)) return true;
     for (uintptr_t end = a + n; a < end;) {
         MEMORY_BASIC_INFORMATION mi{};
         if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
