@@ -50,6 +50,11 @@ ROW = re.compile(r"[a-z]\d+", re.I)
 PLUGIN_FILE = {"ViceHookTest": "tests/vhtest.cpp", "ViceMenu": "menu/menu.cpp"}
 
 
+def made(st):
+    """When a folder was made: its other time moves whenever a file in it does. Windows has it as st_ctime before Python 3.12."""
+    return getattr(st, "st_birthtime", st.st_ctime)
+
+
 def run_lines(job):
     return job["run"] if isinstance(job.get("run"), list) else [job.get("run", "")]
 
@@ -151,10 +156,12 @@ def check(job_path, home=HOME, repo=None, git=git):
                 "%s.cancel beside it; to run again, use a new name" % (name, ", ".join(used) or "results\\" + name, name))
         row = ROW.match(name)
         if row and os.path.isdir(results) and not str(job.get("more_runs") or "").strip():
-            had = [ROW.match(e.name) for e in os.scandir(results) if e.is_dir() and e.stat().st_mtime >= LIMIT_FROM]
+            had = {e.name for e in os.scandir(results) if e.is_dir() and made(e.stat()) >= LIMIT_FROM}
+            had |= {f[:-5] for f in os.listdir(jobs) if f.endswith(".json")}  # queued or running
+            had = [ROW.match(h) for h in had - {name}]
             n = sum(bool(m) and m[0].lower() == row[0].lower() for m in had)
             if n >= RUN_LIMIT:
-                err("%s has had %d runs, and a row gets %d: ship what works or park it. If it gets more, more_runs in the job "
+                err("%s has had %d runs, queued ones too, and a row gets %d: ship what works or park it. If it gets more, more_runs in the job "
                     "says who allowed it and why" % (row[0].upper(), n, RUN_LIMIT))
 
     # the commit, and what it holds
@@ -314,8 +321,12 @@ def selftest():
         expect("w12-7686a99: loose\\w12\\stream is right", f == [], "; ".join(f))
         f = job("w12-b11022f", "new", [c2 % r"E:\GTA6\research-scratch\w12ok\loose"])
         expect("w12-b11022f: a name already used (its file was removed mid-run)", has(f, "ERROR: the name w12-b11022f is taken"), "; ".join(f))
-        for i in range(6):
+        for i in range(5):  # one of them still has its job file, which is one run and not two
             os.mkdir(os.path.join(home, r"runner\results\b99s%d-0000000" % i))
+        open(os.path.join(home, r"runner\jobs\b99s0-0000000.json"), "w").close()
+        f = job("b99x-1111111", "new", [start])
+        expect("a row's sixth run is fine", not has(f, "has had"), "; ".join(f))
+        open(os.path.join(home, r"runner\jobs\b99s6-0000000.json"), "w").close()  # queued, no results yet
         f = job("b99x-1111111", "new", [start])
         g = job("b99y-1111111", "new", [start], more_runs="the owner: one more after the timer fix")
         expect("a row's seventh run is refused, unless the job says who allowed it",
