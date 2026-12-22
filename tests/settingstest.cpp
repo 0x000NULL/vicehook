@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "../menu/settings.h"
+#include "../menu/wholefile.h"
 #include "../menu/places.h"
 #include "../menu/loadouts.h"
 #include "../menu/hash64.h"
@@ -600,6 +601,29 @@ int main() {
               "props: bad lines skipped and counted, CRLF and no last newline read");
         check(setFileName(" My set_1 ") == "My set_1.txt" && setFileName("a/b\\c:d*?") == "abcd.txt" && setFileName("  ") == "",
               "props: set file names");
+    }
+
+    // ViceMenu.ini held by another program at start is not a first start: no save until it was read once.
+    {
+        wchar_t tmp[MAX_PATH];
+        GetTempPathW(MAX_PATH, tmp);
+        const std::wstring path = std::wstring(tmp) + L"vh-settingstest-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
+        DeleteFileW(path.c_str());
+        std::string text, why;
+        FirstRead none;
+        check(!none.look(path, &text, 1 << 20, &why) && none.known && !none.tell(), "first read: no file is a first start, and a save may write it");
+        if (FILE* f = _wfopen(path.c_str(), L"wb")) fputs("[menu]\ngod=1\n", f), fclose(f);
+        HANDLE held = CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        FirstRead r;
+        check(held != INVALID_HANDLE_VALUE && !r.look(path, &text, 1 << 20, &why) && !r.known && why == "another program has it open",
+              "first read: a file another program has open is not a first start, and nothing is saved");
+        check(r.tell() && !r.tell(), "first read: that is said once");
+        CloseHandle(held);
+        check(r.look(path, &text, 1 << 20, &why) && r.known && text == "[menu]\ngod=1\n" && !r.tell(),
+              "first read: the next look reads it, and a save may write it");
+        FirstRead big;
+        check(!big.look(path, &text, 4, &why) && !big.known && text.empty(), "first read: a file over the limit is not cut short and saved");
+        DeleteFileW(path.c_str());
     }
 
     // ViceMenu.ini changed on disk.
