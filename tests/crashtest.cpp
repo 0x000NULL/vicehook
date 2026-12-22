@@ -261,6 +261,8 @@ int wmain(int argc, wchar_t** argv) {
             return say;
         };
         expect(in(lua(), "looking through 3 mods"), "a Lua mod that is switched off already isn't looked through");
+        put(menu, "[mods]\r\noff=\r\n");
+        expect(off(L"scripts\\y"), "a Lua mod switched on while a round runs is off in that start");
         put(menu, "[mods]\r\noff=y|X\r\n");
         expect(stopped(type("good"), "scripts\\x is switched off"), "a Lua mod switched off while the game runs stops the search at the answer");
         lua();
@@ -372,6 +374,28 @@ int wmain(int argc, wchar_t** argv) {
         type("stop");
         start();
         expect(!off(L"E.asi"), "and it is on again after the search");
+
+        search(4);  // A is set aside while the second start runs, so that start went well without it
+        type("bad");
+        start();
+        put(list, "A.asi|-|script|2026-12-22 00:00|A.asi+0x10\n");
+        expect(stopped(type("good"), "A.asi is set aside") && !in(slurp(list), "B.asi"),
+               "a mod set aside while a round runs stops the search at the answer, and B isn't named");
+
+        clear();
+        for (int i = 0; i < 5; i++) put(mods + L"\\" + all[i], "");
+        put(list, "E.asi|-|crash|then|E.asi+0x1\n");
+        start();
+        type("start");
+        start();
+        SetFileAttributesW(list.c_str(), FILE_ATTRIBUTE_READONLY);
+        expect(modGuardTurnOn("E.asi") == 2 && off(L"E.asi"), "a mod turned on for this run only is off while a round runs");
+        SetFileAttributesW(list.c_str(), FILE_ATTRIBUTE_NORMAL);
+        put(list, "A.asi|-|script|then|A.asi+0x1\n");
+        SetFileAttributesW(list.c_str(), FILE_ATTRIBUTE_READONLY);
+        expect(off(L"A.asi") && modGuardTurnOn("A.asi") == 2 && !off(L"A.asi"), "one of the round's own mods is on again");
+        expect(stopped(type("good"), "A.asi is set aside"), "and the search still stops at the answer");
+        SetFileAttributesW(list.c_str(), FILE_ATTRIBUTE_NORMAL);
 
         // Three faults of a plugin that runs from a copy: the line is about that copy, not about what is in the mods folder
         const std::wstring copies = mods + L"\\copies", copy = copies + L"\\A.asi", a = mods + L"\\A.asi";

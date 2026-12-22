@@ -371,8 +371,9 @@ At the end ViceHook names the mod and sets it aside. Every other mod is back on.
 Mods page, or with `mods on Name.asi`. `culprit` alone says how far it is, and `culprit stop` ends it.
 
 - A half that was off in a bad start stays off until the end, and so does a mod you add during the search.
-- Leave the mods it looks through in place. If you remove one or switch it off, the search stops and names that mod. Type
-  `culprit start` again if the problem is still there.
+- Leave the mods it looks through in place. If you remove one or switch it off, the search stops and names that mod. It
+  also stops if ViceHook sets one of them aside after a crash or a fault. Type `culprit start` again if the problem is
+  still there.
 - When two mods cause the problem on their own, it names one of them. Type `culprit start` again for the other one.
 - When two mods only fail together, it names one of the two.
 - It can't leave out ViceMenu, a plugin that another ASI loader has loaded, or vicerpf's file mods.
