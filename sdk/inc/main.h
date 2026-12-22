@@ -1503,6 +1503,13 @@ VH_API float getPluginTime(int index, float* most);
 // another reason). install.bat -Doctor checks the same. Since 0.21.0.
 #define VH_PLUGIN_NEEDS 0x20564802u
 VH_API int getPluginNeeds(int index, char* out, int cap);
+// ERROR for a plugin that is set aside: its own code crashed the game, or stopped its script, in an earlier run, so
+// ViceHook leaves it out. getPluginNeeds gives what it did ("it crashed the game at Foo.asi+0x12A0 (2026-12-21 23:10)").
+// A new version of its file loads again by itself. The mod's files are never touched. Since next.
+#define VH_PLUGIN_SET_ASIDE 0x20564803u
+// Turns a set aside plugin back on, by its file name ("Foo.asi"): the next plugin load tries it (pluginsReload, or the
+// next start). 1, or 0 when it wasn't set aside. Any thread. Since next.
+VH_API int turnPluginOn(const char* file);
 VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error);
 
 // Since ViceHook 0.9.1 (GetProcAddress for older ones): this build, such as "0.9.1 release 1a2b3c4": the version,

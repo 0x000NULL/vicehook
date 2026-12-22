@@ -285,6 +285,7 @@ VH_API void pluginsReload() { simCalled("pluginsReload"); }
 VH_API int getPluginCount() { simCalled("getPluginCount"); return {}; }
 VH_API float getPluginTime(int index, float* most) { simCalled("getPluginTime"); return {}; }
 VH_API int getPluginNeeds(int index, char* out, int cap) { simCalled("getPluginNeeds"); return {}; }
+VH_API int turnPluginOn(const char* file) { simCalled("turnPluginOn"); return {}; }
 VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) { simCalled("getPluginInfo"); return {}; }
 VH_API int getHookBuild(char* out, int cap) { simCalled("getHookBuild"); return {}; }
 VH_API BOOL supportBundle(char* outPath, int cap) { simCalled("supportBundle"); return {}; }
