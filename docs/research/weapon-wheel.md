@@ -299,10 +299,12 @@ own label and picture.
 ## Its own icon, not yet its own name (2026-12-20)
 
 A copy whose three picture entries point at textures of our own (added to `ttdb_ui.ttpf` by vicerpf, served loose
-through `g:`), and whose `0xAB4B056D` label entry points at a label of ours, "VH Test Egg":
+through `g:`), and whose `0xAB4B056D` entry points at a label of ours, "VH Test Egg":
 
 - the wheel tile shows our grey picture, so the tile draws the picture of the `0x88AA32FB` entry
-- the name above it still reads "EASTER EGG", so the wheel's name doesn't come from the `0xAB4B056D` entry's label
+- the name above it still reads "EASTER EGG", so the wheel's name doesn't come from the `0xAB4B056D` entry. We took
+  that one for a label entry, but it's a picture entry: in the game's `catalog_sp.zmt` it only sits in `textures` lists.
+  The label types there are `0x73186832`, `0x1E32A1BB` and `0x00DCA6E6`
 - letting LB go with the copy picked closes the wheel. Nothing shows in the player's hand, and the game's scripts call
   no inventory or current-weapon native for it (traced): picking an entry happens in the game's own code, so a choose
   event has to watch the item the game marks as in hand, not a native call
