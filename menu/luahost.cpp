@@ -3360,7 +3360,7 @@ int vhRadioAdd(lua_State* L) {
     if (const char* why = musicFolderProblem(folder)) return lua_pushnil(L), lua_pushstring(L, why), 2;
     const int64_t s = gameOf(L).radioAdd(id, name, folder);
     if (s < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
-    if (!s) return lua_pushnil(L), lua_pushliteral(L, "refused: the id is taken, or the game's radio isn't ready yet (ViceHook.log says which)"), 2;
+    if (!s) return lua_pushnil(L), lua_pushliteral(L, "refused (ViceHook.log says why): the id is taken, the game's radio isn't ready yet, there is no room for one more, or ViceHook doesn't know this game build's radio"), 2;
     m.radioStations.push_back({static_cast<uint32_t>(s), id, name, folder, 0});
     return lua_pushinteger(L, s), 1;
 }
@@ -3368,16 +3368,17 @@ int radioAnswer(lua_State* L, int r) {
     if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     return lua_pushboolean(L, r), 1;
 }
+int notMyStation(lua_State* L) { return radioAnswer(L, gameOf(L).radioNow() < 0 ? -1 : 0); }
 int vhRadioRemove(lua_State* L) {
     Mod& m = modOf(L);
     const uint32_t station = hashArg(L, 1);
     const auto* s = radioMine(m, station);
-    if (!s) return lua_pushboolean(L, 0), 1;
+    if (!s) return notMyStation(L);
     const int r = gameOf(L).radioRemove(station);
     if (r > 0) {
         m.radioStations.erase(m.radioStations.begin() + (s - m.radioStations.data()));
         auto& tuner = m.host->radioTuner();
-        if (tuner.second == station) tuner = {nullptr, 0};  // ViceHook gave the car its own station back with it
+        if (tuner.station == station) tuner = {};  // ViceHook gave the car its own station back with it
     }
     return radioAnswer(L, r);
 }
@@ -3385,16 +3386,18 @@ int vhRadioIcon(lua_State* L) {
     const uint32_t station = hashArg(L, 1);
     const uint64_t key = pictureKeyArg(L, 2);
     auto* s = radioMine(modOf(L), station);
-    if (!s) return lua_pushboolean(L, 0), 1;
+    if (!s) return notMyStation(L);
     const int r = gameOf(L).radioIcon(station, key);
     if (r > 0) s->icon = key;
     return radioAnswer(L, r);
 }
 int vhRadioTune(lua_State* L) {
     const uint32_t station = hashArg(L, 1);
+    luaL_argcheck(L, lua_type(L, 1) != LUA_TSTRING || lua_rawlen(L, 1), 1, "an id");  // its hash is 0
+    const int64_t was = gameOf(L).radioNow();
     const int r = gameOf(L).radioTune(station);
     // A tune that fails has given the car its own station back first, so nobody holds it then either
-    if (r >= 0) modOf(L).host->radioTuner() = r && station ? std::pair<const Mod*, uint32_t>{&modOf(L), station} : std::pair<const Mod*, uint32_t>{nullptr, 0};
+    if (r >= 0) modOf(L).host->radioTuner() = r && station ? Host::RadioTune{&modOf(L), station, was, GetTickCount64()} : Host::RadioTune{};
     return radioAnswer(L, r);
 }
 int vhRadioNow(lua_State* L) {
@@ -4150,9 +4153,9 @@ void Host::dropGameThings(Mod& m) {
 }
 
 void Host::dropRadio(Mod& m) {
-    if (radioTuner_.first == &m) game_.radioTune(0), radioTuner_ = {nullptr, 0};
+    if (radioTuner_.mod == &m) game_.radioTune(0), radioTuner_ = {};
     for (const auto& s : m.radioStations) {
-        if (radioTuner_.second == s.station) radioTuner_ = {nullptr, 0};  // another mod's tune to it ends with it
+        if (radioTuner_.station == s.station) radioTuner_ = {};  // another mod's tune to it ends with it
         game_.radioRemove(s.station);
     }
     m.radioStations.clear();
@@ -4246,6 +4249,13 @@ bool Host::reloadMod(size_t index, bool storeBack) {
     fresh->stamp = luaStamp(old.dir);
     fresh->trial = old.on;
     fresh->storeRetried = storeBack;
+    // What the radio is like before the old version's vh.on_unload, to put back if the new version doesn't load. A tune
+    // counts only while the radio is on that station or hasn't had the time to follow: not when the player picked another.
+    const auto stations = old.radioStations;
+    const RadioTune tune = radioTuner_;
+    const int64_t playing = tune.mod ? game_.radioNow() : 0;
+    const bool tuned = tune.mod && (playing == static_cast<int64_t>(tune.station) ||
+                                    (playing == tune.was && GetTickCount64() - tune.at < 5000));
     // The old version's vh.on_unload runs before the new main.lua, so what it puts back can't undo what the new one
     // sets. An edit that doesn't even compile is found first and leaves the old version running untouched.
     if (old.on && !old.builtin()) {
@@ -4274,9 +4284,6 @@ bool Host::reloadMod(size_t index, bool storeBack) {
     dropNamed(old);
     // A station's id is the mod's own word, so the new version adds the same one: the old version's stations go first,
     // and come back with their icon if the new version doesn't load.
-    const auto stations = old.radioStations;
-    const bool tuned = radioTuner_.first == &old && game_.radioNow() == static_cast<int64_t>(radioTuner_.second);
-    const uint32_t tunedTo = tuned ? radioTuner_.second : 0;
     dropRadio(old);
     const bool ok = load(*fresh);
     fresh->trial = false;
@@ -4286,7 +4293,9 @@ bool Host::reloadMod(size_t index, bool storeBack) {
                 old.radioStations.push_back(s);
                 if (s.icon) game_.radioIcon(s.station, s.icon);
             }
-        if (tunedTo && game_.radioTune(tunedTo) > 0) radioTuner_ = {&old, tunedTo};
+        // This mod's tune, or another mod's that ended with this mod's station
+        if (tuned && (radioTuner_.mod != tune.mod || radioTuner_.station != tune.station) && game_.radioTune(tune.station) > 0)
+            radioTuner_ = {tune.mod, tune.station, tune.was, GetTickCount64()};
         old.stamp = fresh->stamp;  // not tried again until the files change again
         game_.log("Lua mod " + old.folder + ": the edited files did not load, so the last good version keeps running: " +
                   fresh->error);

@@ -34,7 +34,7 @@ uint8_t* g_list;  // our copy of the wheel's list, room kListRoom (the game's ow
 // The car radio's own first request, retuned in place: its station pointer swapped for ours and given back by untune.
 // (A request of our own put in its list made the game hit a breakpoint when the car's menu switched the radio, with any
 // station in it: B13, homePC b13c and three runs on this PC, 2026-12-19.)
-struct Tuned { uint8_t* radio; uint8_t* request; uint8_t* was; uint8_t* object; } g_tuned;
+struct Tuned { uint8_t* radio; uint8_t* request; uint8_t* was; uint8_t* object; HMODULE module; } g_tuned;
 int g_sound;
 size_t g_track;
 uint32_t g_hearing;
@@ -218,7 +218,10 @@ VH_API BOOL radioStationTune(uint32_t station) {
     if (!memRead(radio + 0x294, &count, 4) || !memRead(radio + 0x298, &data, 8) || !count || !data || !memRead(data, &was, 8))
         return vhLog("radioStationTune: the car's radio has no request of its own to retune"), FALSE;
     memcpy(data, &object, 8);
-    g_tuned = {radio, data, was, object};
+    HMODULE module = nullptr;  // whose tune it is, for radioDrop
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       static_cast<const wchar_t*>(_ReturnAddress()), &module);
+    g_tuned = {radio, data, was, object, module};
     return TRUE;
 }
 
@@ -264,10 +267,11 @@ void radioTick() {
     g_track++;
 }
 
-// A plugin's stations go when it is unloaded (on the script thread, through the tick: see core.cpp)
+// A plugin's stations and its tune go when it is unloaded (on the script thread, through the tick: see core.cpp)
 void radioDrop(HMODULE module) {
     uint8_t* mgr = manager();
     std::lock_guard<std::mutex> lock(g_lock);
     for (size_t i = g_stations.size(); i-- > 0;)
         if (g_stations[i].module == module && mgr) removeLocked(mgr, g_stations[i].hash);
+    if (g_tuned.radio && g_tuned.module == module) untune();  // to one of the game's stations, or another plugin's
 }

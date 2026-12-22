@@ -535,8 +535,15 @@ public:
     std::map<std::pair<bool, uint64_t>, const Mod*>& swapOwners() { return swapOwners_; }
     // The mod and its layer that are the phone's screen now (vh.phone.show; the last one wins), or no mod
     std::pair<const Mod*, int>& phoneOwner() { return phoneOwner_; }
-    // The mod that tuned the car last (vh.radio.tune) and the station it chose, or no mod
-    std::pair<const Mod*, uint32_t>& radioTuner() { return radioTuner_; }
+    // The mod that tuned the car last (vh.radio.tune) and the station it chose, or no mod. was: the station the radio
+    // was on just before, and at: when (the radio needs a moment to follow, so radioNow can still say was).
+    struct RadioTune {
+        const Mod* mod = nullptr;  // only compared, as phoneOwner_'s
+        uint32_t station = 0;
+        int64_t was = 0;
+        ULONGLONG at = 0;
+    };
+    RadioTune& radioTuner() { return radioTuner_; }
     uint32_t generation() const { return gen_; }
     bool takeDirty() { bool d = dirty_; dirty_ = false; return d; }
     // page:open() and vh.back(): taken once by the menu. Open: mod and page index, -1 none.
@@ -576,7 +583,7 @@ private:
     std::map<std::pair<bool, uint64_t>, const Mod*> swapOwners_;
     // Which mod's layer is on the phone's screen. The Mod* is only compared, never dereferenced: the mod may be gone by then.
     std::pair<const Mod*, int> phoneOwner_{nullptr, 0};
-    std::pair<const Mod*, uint32_t> radioTuner_{nullptr, 0};  // the Mod* is only compared, as phoneOwner_'s
+    RadioTune radioTuner_;
     int nextUid_ = 1;
     bool pauseDropSaid_ = false;  // the one log line about picks dropped from a full queue
     bool settingsDropSaid_ = false;  // the same for Settings rows

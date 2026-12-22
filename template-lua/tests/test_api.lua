@@ -168,7 +168,13 @@ test("radio: a station is added once, tuned to, given an icon and removed", func
   eq(vh.radio.now(), nil, "nothing plays")
   eq(vh.radio.tune(s), true, "tuned")
   eq(vh.radio.now(), s, "now")
-  eq(vh.radio.tune("nobodys_station"), false, "no such station")
+  eq(vh.radio.tune("radio_symphony_fm"), true, "a station of the game")
+  eq(vh.radio.now(), vh.joaat("radio_symphony_fm"), "and now")
+  fake.radio_no_tune = true
+  eq(vh.radio.tune(s), false, "on foot")
+  eq(vh.radio.now(), nil, "a tune that fails ends the one before it")
+  fake.radio_no_tune = nil
+  eq(pcall(vh.radio.tune, ""), false, "an empty id is an error")
   eq(vh.radio.tune(s), true, "tuned again")
   eq(vh.radio.remove(s), true, "removed")
   eq(vh.radio.now(), nil, "and the car has its own back")
