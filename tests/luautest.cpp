@@ -1078,6 +1078,54 @@ vise.log("kept " .. vise.storage.get("t").a .. " " .. vise.storage.get("t").b.c)
         th.event("t.count", "{}"), th.frame();
         check("timers: the function of a timer that has run is let go", tg.logged("freed 1"), last(tg));
     }
+    {  // cancel and clear from inside a timer: the list changes under the loop that runs it
+        put(L"tc\\tc.luau", R"(
+local ran = ""
+local function add(ms, name) return vise.timer.after(ms, function() ran ..= name end) end
+local early = vise.timer.every(5000, function() ran ..= "early " end)
+local never, own
+vise.timer.after(0, function()
+  vise.log("cancel " .. tostring(vise.timer.cancel(early)) .. " " .. tostring(vise.timer.cancel(early)) .. " " ..
+    tostring(vise.timer.cancel(never)))
+end)
+never = add(0, "never ")
+add(0, "next ")
+own = vise.timer.every(0, function() ran ..= "own " .. tostring(vise.timer.cancel(own)) .. " " end)
+add(0, "last ")
+vise.timer.after(100, function() vise.log("clear " .. vise.timer.clear()) end)
+add(100, "cleared ")
+vise.timer.every(100, function() ran ..= "cleared " end)
+vise.events.on("t.go", function() vise.log("ran " .. ran) end)
+)");
+        FakeGame cg;
+        lu::Host ch(cg);
+        ch.loadAll(g_root + L"\\tc");
+        for (int i = 0; i < 3; i++) cg.now += 16, ch.frame();
+        check("timers: cancel inside a timer is true once, also for one that is due", cg.logged("cancel true false true"), last(cg));
+        // "next" runs a frame late: the cancel moved it to a place the loop had passed
+        goes(cg, ch);
+        check("timers: the others still run, and one that cancels itself runs once", said(cg) == "ran own true next last ", last(cg));
+        cg.now += 200, ch.frame();
+        check("timers: clear inside a timer takes the two left", cg.logged("clear 2"), last(cg));
+        cg.now += 200, ch.frame(), goes(cg, ch);
+        check("timers: nothing runs after clear", said(cg) == "ran own true next last ", last(cg));
+    }
+    {  // a store file over 8 MB isn't read at all: an error in the script, and the file stays
+        const std::wstring file = g_root + L"\\huge\\.data\\huge.json";
+        put(L"huge\\.data\\huge.json", ("{\"a\":\"" + std::string(8u << 20, 'x') + "\"}").c_str());
+        put(L"huge\\huge.luau", R"(
+vise.log("huge " .. tostring(pcall(vise.storage.get, "a")) .. " " .. tostring((pcall(vise.storage.set, "n", 1))))
+)");
+        WIN32_FILE_ATTRIBUTE_DATA was{}, is{};
+        GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &was);
+        FakeGame hg;
+        lu::Host hh(hg);
+        hh.loadAll(g_root + L"\\huge");
+        GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &is);
+        check("storage: a file over 8 MB is an error and stays as it was",
+              hg.logged("huge false false") && was.nFileSizeLow > (8u << 20) && is.nFileSizeLow == was.nFileSizeLow &&
+                  !CompareFileTime(&was.ftLastWriteTime, &is.ftLastWriteTime), last(hg));
+    }
     // A script at its memory cap: what the host makes in its state fails too, and that turns the script off. Outside a
     // protected call it would end the game.
     {
