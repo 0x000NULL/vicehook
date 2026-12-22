@@ -724,6 +724,11 @@ int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     const auto glow = texturePixels(wic, idp, &gw, &gh);
     expect(glow && gw == 16 && gh == 8 && blue((*glow)[0]) && !tex(idp).failed,
            "drawImageAdd (a glow) of a texture from pixels uses its pixels, the newest");
+    const int idl = createTextureFromPixels(reds.data(), 64, 32);  // not drawn yet
+    preloadTextures(&idl, 1);
+    waitFor([&] { return !tex(idl).loading; });
+    const auto drawnLoaded = paintImage(idl);
+    expect(!tex(idl).failed && !drawnLoaded.empty() && red(drawnLoaded[16 * 64 + 32]), "preloadTextures leaves a texture from pixels as it is");
     expect(createTextureFromPixels(nullptr, 4, 4) == -1 && createTextureFromPixels(reds.data(), 0, 4) == -1 &&
                createTextureFromPixels(reds.data(), 4, 9000) == -1 && setTexturePixels(ida, reds.data(), 64, 32) == FALSE &&
                setTexturePixels(-1, reds.data(), 64, 32) == FALSE && setTexturePixels(bad, reds.data(), 64, 32) == FALSE,
