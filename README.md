@@ -183,6 +183,9 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 Build it as an x64 DLL named `*.asi`. Link it against `ViceHook.lib`. [docs/PLUGINS.md](docs/PLUGINS.md) has every
 SDK function. It also covers how GTA VI's script VM is different from GTA V's.
 
+[Play an animation clip from C++](docs/research/animation-clips.md) shows how to load a dictionary, play a stock
+clip on the player and check whether it started.
+
 Coming from VISE, ScriptHook VI or Menyoo DX12? [docs/porting/](docs/porting/) has a guide for each, with a worked
 port that CI builds: [from VISE](docs/porting/from-vise.md) (C and Luau),
 [from ScriptHook VI](docs/porting/from-scripthook-vi.md) and [from a Menyoo plugin](docs/porting/from-menyoo.md).
