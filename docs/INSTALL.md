@@ -235,13 +235,24 @@ and B from the game, the same way it does with Xbox pads. This came from ACDevki
 DualSense under larp 57b0877. I tested larp dd35cab, which doesn't load `SDL3.dll`. It uses the system's XInput, and
 ViceHook reads that anyway.
 
+ViceHook also reads PlayStation pads itself, straight from Windows. It does that under every layer. It's there for the
+larp builds without `SDL3.dll`, which read these pads the same way. It takes a DualSense, a DualSense Edge and a
+DualShock 4, over USB or Bluetooth. Since next that includes a DualShock 4 over Bluetooth. That part was tested with
+made-up reports. No real pad has tried it yet. After you plug a pad in again, or change from USB to Bluetooth, ViceHook
+finds it within a few seconds. `ViceHook.log` has an `input: PlayStation pad` line when it starts and stops reading one.
+These pads' buttons reach the menu and the game at the same time.
+
+If you use DS4Windows, make sure it hides the real pad. If it doesn't, ViceHook reads the real pad and the virtual Xbox
+pad together. Then one press can count as two buttons if you remapped them, and key hints show PlayStation shapes.
+
 VODKA loads mods the same way larp does. It leaves the `.asi` files next to `ViceHook.dll` for ViceHook. It ships
 `SDL3.dll`, and ViceHook reads its pads. ViceMenu's self-test passed in full under VODKA v0.5.5 (8c65543) on
 2026-12-11. That included the waypoint teleport. It was ViceHook 0.6.0 on build 1.0.2.1 with an NVIDIA RTX 3090 Ti.
 
 Under darner, the Gamepad input mode's Sony fallback and DualSense (Native) read the controller directly. They don't
-go through XInput. So ViceMenu's pad buttons and its input blocking don't see that controller there. The keyboard
-works. darner uses F1 for its own settings menu.
+go through XInput. So ViceMenu's input blocking doesn't work on that controller there. Its buttons should reach
+ViceMenu through ViceHook's own reading, unless darner holds the pad alone. The keyboard works. darner uses F1 for its
+own settings menu.
 
 ## ViceHook.ini
 
