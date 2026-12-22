@@ -5234,9 +5234,11 @@ void selftestRadioOff() {
 // must be the playing file's name.
 void selftestRadioRow() {
     char d[400];
-    const std::wstring dir = besideMe(L"radio-test");
+    // [radio] listen=1: ours with no files of its own, so a person can hear whether the game's music under it is silent
+    const bool listen = GetPrivateProfileIntW(L"radio", L"listen", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
+    const std::wstring dir = besideMe(listen ? L"radio-empty" : L"radio-test");
     CreateDirectoryW(dir.c_str(), nullptr);
-    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    if (!listen) writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
     const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
     menuPress("radiorow-connect", "CONNECT");
     Vehicle v{};
@@ -5310,6 +5312,27 @@ void selftestRadioRow() {
     }
     steps++;
     const bool landed = radioStationNow() == ours && isOn();
+    if (listen) {
+        auto hold = [&](const char* say, uint32_t want, int seconds) {  // true when the radio was on WANT every second
+            showNotification(say);
+            bool kept = true;
+            for (int i = 0; i < seconds; i++) WAIT(1000), kept = kept && radioStationNow() == want && isOn();
+            snprintf(d, sizeof(d), "%s: %d s, the radio on 0x%08X the whole time %d (0x%08X now)", say, seconds, want, kept, radioStationNow());
+            stInfo("B13 listen", d);
+            return kept;
+        };
+        const uint32_t symphony = 0x52D5C2C4u;
+        const bool first = landed && hold("LISTEN 1: our station, it should be silent", ours, 25);
+        radioStationTune(symphony);
+        WAIT(2000);
+        const bool second = hold("LISTEN 2: Symphony FM at its own volume", symphony, 15);
+        radioStationTune(0);
+        snprintf(d, sizeof(d), "landed %d after %d steps, ours held %d, Symphony FM held %d", landed, steps, first, second);
+        check("B13 listen: both stations played long enough to compare", first && second, d);
+        radioStationRemove(ours);
+        if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+        return;
+    }
     const int plays0 = logCount("plays on 0x5CF9AF69");
     WAIT(2000);  // the menu let go
     uint32_t later[3] = {};
