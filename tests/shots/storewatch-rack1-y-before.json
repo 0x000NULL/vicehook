@@ -1,0 +1,16 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "rack 1, before the press by Y (a scene is drawn)",
+   "box": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "expect": "drawn",
+   "accepted": "it only shows that the picture isn't blank. The part checks the rack and the camera by numbers"
+  }
+ ]
+}
