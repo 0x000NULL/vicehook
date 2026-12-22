@@ -256,6 +256,11 @@ function vh.pad() end
 function vh.mouse() end
 ---@param what "keyboard"|"pad"|string
 function vh.block_input(what) end
+---Since next. Keeps these parts of the pad from the game for this frame: names as in vh.pad, plus "lstick" and "rstick".
+---"start" and unknown names are errors. nil and why on a ViceHook without it.
+---@param ... string
+---@return boolean?, string?
+function vh.block_pad(...) end
 ---The mod's window or menu takes input over whatever is open under it, until vh.input_owner_close. Only the owner on
 ---top gets input; block is what the game loses meanwhile ("keyboard", "pad" and "mouse" with commas between).
 ---@param name string

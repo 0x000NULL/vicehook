@@ -17,7 +17,9 @@
 // mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under
 // ViceLuau.asi (L3; needs the run's files), "nofilter" the nofilter script under ViceLuau.asi holding its time-cycle
 // values (L3 on W6; needs the run's files), "fields" game fields by name (B25; with ViceLua.asi and scripts\vh-fields
-// for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "textstyle" styled text (B28;
+// for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys),
+// "padhold" pad buttons, sticks and triggers kept from the game (B77), "padholdlua" the same by a Lua mod (B77; with
+// ViceLua.asi and scripts\vh-padhold), "textstyle" styled text (B28;
 // with ViceLua.asi and scripts\vh-textstyle for the Lua half), "layers" cached layers and blur (B29; the blur with
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
@@ -1362,6 +1364,7 @@ void selftestDressed();
 void selftestThumbs();
 void selftestHandling();
 void selftestPadHold();
+void selftestPadHoldLua();
 void selftestCursor();
 void selftestIntroSkip();
 void selftestMassReload();
@@ -2155,7 +2158,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}};
+                                  {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"padholdlua", selftestPadHoldLua}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -10349,18 +10352,22 @@ void selftestRadioTune2() {
 // could not test it says SETUP and not FAIL: no answer on the pipe within a second, the layer never read it, the pad was in
 // use before it, the game did not move in A or C, or B's car does not drive with nothing held either. Each gets one more
 // try. B that moves the game twice, or once with nothing else wrong, is a FAIL. So is a hold that is still on before C.
+// Part "padholdlua" is the same with the Lua mod vh-padhold holding through vh.block_pad, and vh.pad seeing the press. It
+// also reloads the mod while it holds, and then the stick has to turn the camera again.
 namespace padhold {
-uint32_t g_hold;  // what is held each frame now
+uint32_t g_hold;    // what is held each frame now
+const char* g_mod;  // the Lua mod that holds (null: this plugin does)
+size_t g_modAt;     // the mod's events read so far
 struct Step {
     float got;         // what the game did
-    bool seen;         // getPadState showed the press
+    bool seen;         // getPadState showed the press (held by the Lua mod: vh.pad did)
     bool answered;     // the pipe said it pressed
     bool clash;        // the pad was in use before the press
     int reads;         // how often the layer read the pad during it (-1: the log has no count for it)
     std::string miss;  // why this press could not test anything (empty: it could)
 };
 struct Press {
-    const char* tag;                       // its pipe answers' file names start with this
+    std::string tag;                       // its pipe answers' file names start with this
     const char* line;                      // the pipe line
     uint32_t mask;                         // what it presses, and what B holds
     int ms;                                // how long it is down
@@ -10372,8 +10379,20 @@ struct Press {
     // after a B that stood still: the same press again with nothing held, and why B proves nothing (empty: it does)
     std::function<std::string(const std::string&)> prove;
 };
+// Holds MASK each frame from now on (0: nothing), here or in the Lua mod.
+void hold(uint32_t mask) {
+    if (mask == g_hold) return;
+    g_hold = mask;
+    if (!g_mod) return;
+    std::string names;
+    if (mask & VH_PADMASK_RIGHT_STICK) names += "rstick ";
+    if (mask & VH_PADMASK_RT) names += "rt ";
+    if (mask & XINPUT_GAMEPAD_LEFT_SHOULDER) names += "lb ";
+    if (mask & XINPUT_GAMEPAD_RIGHT_THUMB) names += "rs ";
+    eventEmit("vhpadhold.start", ("\"" + names + "\"").c_str());
+}
 void tick() {
-    if (g_hold) blockGamePad(g_module, "vhtest", g_hold);
+    if (g_hold && !g_mod) blockGamePad(g_module, "vhtest", g_hold);
     WAIT(0);
 }
 void idle(int ms) {
@@ -10438,7 +10457,8 @@ Step press(const Press& p, const std::string& name, uint32_t held) {
         stInfo(name.c_str(), s.miss.c_str());
         return s;
     }
-    g_hold = held;
+    if (g_mod) g_modAt = g_luaEvents.size();
+    hold(held);
     idle(500);
     s.clash = touched(p.mask);
     const long long from = logSize();
@@ -10454,7 +10474,14 @@ Step press(const Press& p, const std::string& name, uint32_t held) {
         tick();
     }
     idle(1500);  // held until the press is over, as a menu would
-    g_hold = 0;
+    hold(0);
+    std::string saw, mod;
+    if (g_mod && held) {
+        const bool said = luaEvent("vhpadhold.saw", &g_modAt, 3000, &saw);
+        mod = "; the mod says " + (said ? saw : "nothing");
+        s.seen = said && saw.compare(0, 2, "1\t") == 0;
+        if (!said) s.miss = "the Lua mod did not answer after its hold";
+    }
     s.reads = readsAfter(from);
     if (s.clash) s.miss = "the pad was in use before the press";
     else if (!s.answered) s.miss = "no answer from the pipe that it pressed";
@@ -10463,8 +10490,8 @@ Step press(const Press& p, const std::string& name, uint32_t held) {
     else if (!s.reads) s.miss = "the layer never read the press";
     else if (!held && s.got <= p.moves) s.miss = "the press did not move the game with nothing held";
     char d[600];
-    snprintf(d, sizeof(d), "\"%s\" with mask %05X held: the game %.2f %s, getPadState saw it %d, the layer read it %d times, answer after %d ms %s%s%s",
-             p.line, held, s.got, p.unit, s.seen, s.reads, took, r.substr(0, 120).c_str(), s.miss.empty() ? "" : "; ", s.miss.c_str());
+    snprintf(d, sizeof(d), "\"%s\" with mask %05X held: the game %.2f %s, getPadState saw it %d, the layer read it %d times, answer after %d ms %s%s%s%s",
+             p.line, held, s.got, p.unit, s.seen, s.reads, took, r.substr(0, 120).c_str(), mod.c_str(), s.miss.empty() ? "" : "; ", s.miss.c_str());
     stInfo(name.c_str(), d);
     idle(700);
     if (held && p.prove && s.miss.empty() && s.got < p.still) s.miss = p.prove(name + "-same");
@@ -10478,7 +10505,7 @@ bool triple(const char* what, const Press& p) {
     std::string holds;
     int leaks = 0;  // the presses in B that moved the game
     for (int i = 0; i < 3; i++) {
-        const std::string name = std::string(p.tag) + "-" + "abc"[i];
+        const std::string name = p.tag + "-" + "abc"[i];
         if (i == 2) {
             holds = pipeAsk((name + "-holds").c_str(), "pad HOLDS");
             stInfo((name + ": holds before it").c_str(), holds.c_str());
@@ -10495,7 +10522,7 @@ bool triple(const char* what, const Press& p) {
     snprintf(d, sizeof(d), "A %.2f, B held %.2f, C %.2f %s (moved is over %.1f, still under %.1f); getPadState saw it %d %d %d; read %d %d %d times; "
              "before C %s%s%s", s[0].got, s[1].got, s[2].got, p.unit, p.moves, p.still, s[0].seen, s[1].seen, s[2].seen, s[0].reads, s[1].reads,
              s[2].reads, holds.substr(0, 200).c_str(), s[1].miss.empty() ? "" : "; B's miss: ", s[1].miss.c_str());
-    const bool stuck = holds.find("vhtest keeps") != std::string::npos;  // this part's own hold outlived its last call
+    const bool stuck = holds.find(std::string(g_mod ? g_mod : "vhtest") + " keeps") != std::string::npos;  // this part's own hold outlived its last call
     const bool held = s[1].got < p.still && s[1].seen;
     // B is judged first: when it could test the hold and the hold failed, a miss in C can't turn that into SETUP
     const bool leaked = leaks == 2 || (leaks && s[1].got >= p.still && s[1].miss.empty());
@@ -10507,12 +10534,54 @@ bool triple(const char* what, const Press& p) {
     return ok;
 }
 }  // namespace padhold
-void selftestPadHold() {
+// The Lua mod reloads while it holds the right stick: the hold has to end with it, and the same press turn the camera again.
+// STICKHELD: the stick's three presses passed, which are this check's controls (the press turns the camera with nothing
+// held, and doesn't while the mod holds).
+void padHoldReload(const padhold::Press& stick, bool stickHeld) {
+    namespace ph = padhold;
+    const char* const what = "B77 lua: the mod reloads while it holds the right stick: the hold is gone, and the stick turns the camera again";
+    if (!stickHeld) return ph::setup(what, "not run: the right stick's own check has to pass first");
+    const std::string keeps = std::string(ph::g_mod) + " keeps";
+    std::string before, after, why, hello;
+    ph::hold(stick.mask);
+    ph::idle(1000);
+    before = pipeAsk((stick.tag + "-reload-before").c_str(), "pad HOLDS", ph::tick);
+    size_t at = g_luaEvents.size();
+    const size_t from = at;
+    eventEmit("vhpadhold.reload", "{}");
+    const bool unloaded = luaEvent("vhpadhold.unloaded", &at, 10000, &why);
+    const bool again = unloaded && luaEvent("vhpadhold.hello", &at, 10000, &hello);
+    if (!again || why != "reload" || before.find(keeps) == std::string::npos) {
+        ph::hold(0);
+        char d[600];
+        snprintf(d, sizeof(d), "%d events; unloaded %s, then %s; holds before it %s", static_cast<int>(g_luaEvents.size() - from),
+                 unloaded ? why.c_str() : "never", again ? hello.c_str() : "no load", before.substr(0, 300).c_str());
+        return ph::setup(what, d);
+    }
+    ph::g_hold = 0;  // the new copy was never told to hold, so it gets no word to stop either
+    ph::idle(1000);
+    after = pipeAsk((stick.tag + "-reload-after").c_str(), "pad HOLDS", ph::tick);
+    ph::Step s = ph::press(stick, stick.tag + "-reload", 0);
+    if (!s.miss.empty()) s = ph::press(stick, stick.tag + "-reload2", 0);
+    char d[900];
+    snprintf(d, sizeof(d), "unloaded %s, then %s; the camera %.2f %s (moved is over %.1f); the layer read it %d times; holds before %s, after %s%s%s",
+             why.c_str(), hello.c_str(), s.got, stick.unit, stick.moves, s.reads, before.substr(0, 200).c_str(), after.substr(0, 200).c_str(),
+             s.miss.empty() ? "" : "; ", s.miss.c_str());
+    const bool gone = after.find("pad: ") != std::string::npos && after.find(keeps) == std::string::npos;
+    // a press the layer read that turns nothing, twice, is the stuck hold this looks for; any other miss is the setup's
+    const bool pressed = !s.clash && s.answered && s.reads > 0;
+    if (after.find("pad: ") == std::string::npos || (gone && !pressed)) return ph::setup(what, d);
+    check(what, gone && s.got > stick.moves, d);
+}
+// The five checks, with this plugin holding or with the Lua mod MOD.
+void padHoldRun(const char* mod) {
     using namespace drive;
     namespace ph = padhold;
-    if (lacks("blockGamePad")) return check("B77: blockGamePad", false, "this ViceHook.dll has no blockGamePad");
     char d[600], owner[64] = "";
-    ph::g_hold = 0;
+    ph::g_hold = 0, ph::g_mod = mod;
+    const std::string tag = mod ? "b77l-" : "b77-";  // the Lua run's pipe answers get file names of their own
+    const auto named = [&](const char* plugin, const char* lua) { return mod ? lua : plugin; };
+    const char* const place0 = named("B77: the place", "B77 lua: the place");
     pump(5000);
     std::string why;
     const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
@@ -10525,13 +10594,13 @@ void selftestPadHold() {
     const bool foot = PED::IS_PED_ON_FOOT(p);
     snprintf(d, sizeof(d), "fixture onfoot %s; at %.1f %.1f %.1f, on foot %d, road node %d, a menu open %d %s", ready ? "took" : why.c_str(),
              at.x, at.y, at.z, foot, found, menuOpen, owner);
-    if (!found || !foot || menuOpen || flat(at, spot) >= 50.f) return ph::setup("B77: the place", d);
-    stInfo("B77: the place", d);
+    if (!found || !foot || menuOpen || flat(at, spot) >= 50.f) return ph::setup(place0, d);
+    stInfo(place0, d);
     g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
     const Vector3 back = vec(node.x + 6.f, node.y + 6.f, node.z + 1.f);
     ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, back, FALSE, FALSE, FALSE, 0.f);
     pump(1500);
-    pipeAsk("b77-connect", "pad CONNECT");
+    pipeAsk((tag + "connect").c_str(), "pad CONNECT");
     pump(2000);
 
     // the right stick: how far the camera turns from where it was. GET_GAMEPLAY_CAM_ROT gives radians. The second measure
@@ -10540,7 +10609,7 @@ void selftestPadHold() {
     float turned = 0, pitched = 0, orbit = 0, look = 0, lastOrbit = 0;
     Vector3 first{}, last{};
     int ticks = 0, idleCam = 0, gameCam = 0;
-    ph::Press stick{"b77-stick", "pad RX=1 3000", VH_PADMASK_RIGHT_STICK, 3000, 20.f, 2.f, "degrees"};
+    ph::Press stick{tag + "stick", "pad RX=1 3000", VH_PADMASK_RIGHT_STICK, 3000, 20.f, 2.f, "degrees"};
     stick.before = [&] { return turned = pitched = orbit = look = 0, ticks = idleCam = gameCam = 0, std::string(); };
     stick.measure = [&](int) {
         const Vector3 now = CAM::GET_GAMEPLAY_CAM_ROT(2), c = CAM::GET_GAMEPLAY_CAM_COORD();
@@ -10563,9 +10632,11 @@ void selftestPadHold() {
         snprintf(s, sizeof(s), "raw z %.4f to %.4f, raw x %.4f to %.4f; turned %.1f degrees, pitch %.1f, camera round the player %.1f; "
                  "INPUT_LOOK_LR at most %.2f; %d ticks, gameplay camera in %d, idle camera in %d", first.z, last.z, first.x, last.x,
                  turned * kDeg, pitched * kDeg, orbit * kDeg, look, ticks, gameCam, idleCam);
-        stInfo("b77-stick: camera", s);
+        stInfo((tag + "stick: camera").c_str(), s);
     };
-    ph::triple("B77: the right stick held from the game: the camera stands still, and getPadState sees the stick", stick);
+    const bool stickHeld = ph::triple(named("B77: the right stick held from the game: the camera stands still, and getPadState sees the stick",
+                                            "B77 lua: the right stick held by a mod: the camera stands still, and vh.pad sees the stick"), stick);
+    if (mod) padHoldReload(stick, stickHeld);
 
     // LB, RS and both: the controls the game has down with them that it hasn't without. INPUT_SCRIPT_LB and
     // INPUT_SCRIPT_RS are the ones the game's scripts ask for these two buttons.
@@ -10578,28 +10649,31 @@ void selftestPadHold() {
         return bits;
     };
     int before = 0, during = 0, closes = 0;
-    const auto buttons = [&](const char* tag, const char* line, uint32_t mask) {
-        ph::Press b{tag, line, mask, 1500, 0.5f, 0.5f, "controls"};
+    const auto buttons = [&](const std::string& name, const char* line, uint32_t mask) {
+        ph::Press b{name, line, mask, 1500, 0.5f, 0.5f, "controls"};
         b.before = [&] { return ph::idle(500), before = controls(), during = 0, std::string(); };
         b.measure = [&](int) {
             during |= controls() & ~before;
             return static_cast<float>(__popcnt(during));
         };
-        b.after = [&, tag] {
+        b.after = [&, name] {
             std::string names;
             for (int c = 0; c < 6; c++)
                 if (during >> c & 1) names += std::string(names.empty() ? "" : ", ") + kControls[c];
-            stInfo((std::string(tag) + ": controls down").c_str(), names.empty() ? "none" : names.c_str());
-            if (during) pipeAsk(("b77-close-" + std::to_string(++closes)).c_str(), "pad B 200"), pump(2000);  // closes the phone if it came up
+            stInfo((name + ": controls down").c_str(), names.empty() ? "none" : names.c_str());
+            if (during) pipeAsk((tag + "close-" + std::to_string(++closes)).c_str(), "pad B 200"), pump(2000);  // closes the phone if it came up
         };
         return b;
     };
     const uint32_t lb = XINPUT_GAMEPAD_LEFT_SHOULDER, rs = XINPUT_GAMEPAD_RIGHT_THUMB;
-    const bool lbHeld = ph::triple("B77: LB held from the game: none of its controls is down, and getPadState sees it", buttons("b77-lb", "pad LB 1500", lb));
-    const bool rsHeld = ph::triple("B77: RS held from the game: none of its controls is down, and getPadState sees it", buttons("b77-rs", "pad RS 1500", rs));
-    const char* const pair = "B77: LB and RS held from the game together: none of their controls is down, and getPadState sees both";
+    const bool lbHeld = ph::triple(named("B77: LB held from the game: none of its controls is down, and getPadState sees it",
+                                         "B77 lua: LB held by a mod: none of its controls is down, and vh.pad sees it"), buttons(tag + "lb", "pad LB 1500", lb));
+    const bool rsHeld = ph::triple(named("B77: RS held from the game: none of its controls is down, and getPadState sees it",
+                                         "B77 lua: RS held by a mod: none of its controls is down, and vh.pad sees it"), buttons(tag + "rs", "pad RS 1500", rs));
+    const char* const pair = named("B77: LB and RS held from the game together: none of their controls is down, and getPadState sees both",
+                                   "B77 lua: LB and RS held by a mod together: none of their controls is down, and vh.pad sees both");
     // a control the two share can't tell which of them leaked, so the pair counts only once each is shown held alone
-    if (lbHeld && rsHeld) ph::triple(pair, buttons("b77-pair", "pad LB RS 1500", lb | rs));
+    if (lbHeld && rsHeld) ph::triple(pair, buttons(tag + "pair", "pad LB RS 1500", lb | rs));
     else ph::setup(pair, "not pressed: LB alone and RS alone have to pass first");
 
     // the right trigger: a car's speed 3 s after the press, in a new car each time (a used one drove slower, and a seated
@@ -10613,7 +10687,7 @@ void selftestPadHold() {
         car = Entity{};
         pump(500);
     };
-    ph::Press gas{"b77-gas", "pad RT 4000", VH_PADMASK_RT, 4000, 12.f, 1.f, "m/s at 3 s"};
+    ph::Press gas{tag + "gas", "pad RT 4000", VH_PADMASK_RT, 4000, 12.f, 1.f, "m/s at 3 s"};
     gas.before = [&]() -> std::string {
         dropCar();
         speed = 0;
@@ -10642,8 +10716,32 @@ void selftestPadHold() {
         stInfo(name.c_str(), d);
         return drove > gas.moves ? "" : "the same car did not drive with nothing held either";
     };
-    ph::triple("B77: the right trigger held from the game: the car stands still, and getPadState sees the trigger", gas);
+    ph::triple(named("B77: the right trigger held from the game: the car stands still, and getPadState sees the trigger",
+                     "B77 lua: the right trigger held by a mod: the car stands still, and vh.pad sees the trigger"), gas);
     dropCar();
+}
+void selftestPadHold() {
+    if (lacks("blockGamePad")) return check("B77: blockGamePad", false, "this ViceHook.dll has no blockGamePad");
+    padHoldRun(nullptr);
+}
+void selftestPadHoldLua() {
+    namespace ph = padhold;
+    const char* const mod = "B77 lua: the test mod";
+    if (lacks("blockGamePad")) return ph::setup(mod, "this ViceHook.dll has no blockGamePad");
+    if (!GetModuleHandleW(L"ViceLua.asi")) return ph::setup(mod, "ViceLua.asi is not loaded");
+    for (const char* ev : {"vhpadhold.hello", "vhpadhold.unloaded", "vhpadhold.saw"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    std::string hello;
+    bool answered = false;
+    for (int i = 0; i < 30 && !answered; i++) {
+        size_t at = g_luaEvents.size();
+        eventEmit("vhpadhold.ask", "{}");
+        answered = luaEvent("vhpadhold.hello", &at, 1000, &hello);
+    }
+    if (!answered) return ph::setup(mod, "scripts\\vh-padhold did not answer in 30 s");
+    stInfo(mod, hello.c_str());
+    padHoldRun("ViceHookTest pad hold");
 }
 }  // namespace
 

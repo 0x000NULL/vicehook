@@ -87,6 +87,9 @@ struct Game {
     virtual bool pad(VhPad* out) = 0;
     virtual bool mouse(float* x, float* y, bool* inside, int* buttons) = 0;
     virtual void block(uint32_t what, int vk) = 0;
+    // vh.block_pad: keeps the pad's parts in MASK (blockGamePad's) from the game for this frame, under the mod's name.
+    // 1 held, 0 refused, -2 not in this ViceHook.
+    virtual int blockPad(const std::string& /*owner*/, uint32_t /*mask*/) { return -2; }
     // vh.emit: onto ViceHook's event bus (eventEmit). 1 sent, 0 refused, -1 no bus in this ViceHook (the host then
     // hands the event to its own mods). What the bus delivers comes back through Host::event.
     virtual int emit(const std::string& name, const std::string& json) = 0;

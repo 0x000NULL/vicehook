@@ -103,6 +103,12 @@ struct FakeGame : lh::Game {
     }
     std::vector<std::pair<uint32_t, int>> blocks;
     void block(uint32_t what, int vk) override { blocks.push_back({what, vk}); }
+    std::vector<std::pair<std::string, uint32_t>> padBlocks;  // vh.block_pad: the owner and the mask
+    int padBlockAnswer = 1;                                   // -2: a ViceHook without blockGamePad
+    int blockPad(const std::string& owner, uint32_t mask) override {
+        if (padBlockAnswer == 1) padBlocks.push_back({owner, mask});
+        return padBlockAnswer;
+    }
     std::vector<std::string> emitted;  // with bus: what went onto it
     bool bus = false;
     int emit(const std::string& name, const std::string& json) override {
@@ -431,6 +437,20 @@ keys:action("Block", function()
   vh.block_input("keyboard") vh.block_input("pad") vh.block_input("W")
   vh.notify("unknown key " .. tostring(pcall(vh.block_input, "NOPE")) .. " " .. tostring(pcall(vh.key_down, "NOPE")))
 end)
+keys:action("Hold", function()
+  local one = vh.block_pad("rs", "lb")
+  local p = vh.pad()
+  vh.notify("held " .. tostring(one) .. ", pad rs " .. tostring(p.rs) .. " lb " .. tostring(p.lb) .. " a " .. tostring(p.a))
+  vh.block_pad("lt", "rt", "lstick", "rstick")
+  vh.block_pad("up", "down", "left", "right", "back", "ls", "rb", "a", "b", "x", "y")
+end)
+keys:action("Hold wrong", function()
+  for _, names in ipairs({{"nope"}, {"start"}, {"rs", "start"}, {"RS"}, {}}) do
+    local ok, why = pcall(vh.block_pad, table.unpack(names))
+    vh.notify("wrong " .. (names[2] or names[1] or "none") .. ": " .. tostring(ok) .. " " .. tostring(why))
+  end
+end)
+keys:action("Hold old", function() vh.notify("old " .. table.concat({tostring(vh.block_pad("rs")), tostring(select(2, vh.block_pad("rs")))}, " ")) end)
 )");
     {
         FakeGame ig;
@@ -471,6 +491,31 @@ end)
               ig.blocks.size() == 3 && ig.blocks[0] == std::make_pair(1u, 0) && ig.blocks[1] == std::make_pair(2u, 0) &&
                   ig.blocks[2] == std::make_pair(0u, static_cast<int>('W')));
         check("input: an unknown key name is an error", last("unknown key") == "unknown key false false", last("unknown key"));
+        // vh.block_pad. The control: neither the calls above nor block_input("pad") held a button
+        const size_t others = ig.blocks.size();
+        check("input: nothing is held with vh.block_pad before a mod calls it", ig.padBlocks.empty());
+        ig.padState.buttons = 0x0080 | 0x0100;  // RS and LB
+        ih.select(ih.generation(), 0, 0, 3);
+        const lh::Mod* km = ih.find("keys");
+        const std::string owner = km ? km->name : "?";
+        check("input: block_pad holds RS and LB under the mod's name, the triggers and sticks, and every other button",
+              ig.padBlocks.size() == 3 && ig.padBlocks[0] == std::make_pair(owner, 0x0180u) &&
+                  ig.padBlocks[1] == std::make_pair(owner, 0xF0000u) && ig.padBlocks[2] == std::make_pair(owner, 0xF26Fu),
+              ig.padBlocks.empty() ? "nothing held" : ig.padBlocks[0].first.c_str());
+        check("input: vh.pad still sees the buttons block_pad holds", last("held") == "held true, pad rs true lb true a false", last("held"));
+        check("input: block_pad doesn't touch block_input", ig.blocks.size() == others);
+        ig.padBlocks.clear();
+        ih.select(ih.generation(), 0, 0, 4);
+        check("input: block_pad's error names an unknown name",
+              last("wrong nope").find("wrong nope: false") == 0 && last("wrong nope").find("unknown pad name \"nope\"") != std::string::npos &&
+                  last("wrong RS").find("unknown pad name \"RS\"") != std::string::npos, last("wrong nope"));
+        check("input: block_pad's error names start, alone or after a good name, and nothing is held",
+              ig.padBlocks.empty() && last("wrong start").find("wrong start: false") == 0 && last("wrong start").find("\"start\"") != std::string::npos,
+              last("wrong start"));
+        check("input: block_pad with no name is an error", last("wrong none").find("wrong none: false") == 0, last("wrong none"));
+        ig.padBlockAnswer = -2;
+        ih.select(ih.generation(), 0, 0, 5);
+        check("input: block_pad on a ViceHook without it gives nil and why", last("old") == "old nil needs a newer ViceHook", last("old"));
     }
 
     // ---- built-in mods (addBuiltin): loaded from memory, a folder of the same name replaces one, vh.store makes its folder
