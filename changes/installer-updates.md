@@ -1,4 +1,4 @@
-- **An update of a mod takes out what the new version doesn't have.** Old plugins, loose files and game data go, in the game and with `install.bat -Mod`. A file you changed stays. If the new version doesn't all go in, the old parts stay too.
+- **An update of a mod takes out what the new version doesn't have.** Old plugins, loose files and game data go, in the game and with `install.bat -Mod`. A file you changed stays. If a file of the new version can't be written, or there is no room for its game data, the old parts stay too.
 - A Lua part the new version doesn't have goes to `ViceHook-backup`, with what the mod saved in it.
 - `install.bat -RemoveMod` also takes out a mod's plugin that is turned off.
 - A mod's record is written whole or not at all, so a full disk can't leave half of one.

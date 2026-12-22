@@ -1570,13 +1570,16 @@ function Install-Package([string]$dir, $m) {
         }
         # An update takes out what the last version put here and this one doesn't have, once all of this one is in. Until
         # then the old parts stay, and stay in the record.
-        $allIn = $ok
+        $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($dir))
+        $free = if ($m.Data) { [math]::Floor((New-Object IO.DriveInfo $root).AvailableFreeSpace / 1GB) } else { 0 }
+        $noRoom = $m.Data -and $free -lt $MinFreeGB
+        $allIn = $ok -and -not $noRoom
         $now = @($m.Asi) + @(if ($m.Files) { $m.Files.Keys })
         $oldAsi, $oldFiles = foreach ($lines in $prev.asi, $prev.files) { , @($lines | Where-Object { $_ -and $now -notcontains "$($_.file)" }) }
         $oldLoose = @($prev.loose | Where-Object { $_ -and $m.Loose -notcontains "$($_.file)" })
         $oldScripts = -not $m.Scripts -and $prev.scripts -and (Test-Dir (Join-Path $dir "scripts\$($m.Id)"))
         if (-not $allIn) {
-            if ($oldAsi -or $oldFiles -or $oldLoose -or $oldScripts) { Write-Host "  What the last version had and this one doesn't stays, because not all of this one went in" }
+            if ($oldAsi -or $oldFiles -or $oldLoose -or $oldScripts) { Write-Host "  What the last version had and this one doesn't stays, because not all of this one went in$(if (-not $noRoom) { ': close the game and run this again' })" }
             if ($oldAsi) { $record.asi += $oldAsi }
             if ($oldFiles) { $record.files = @($record.files | Where-Object { $_ }) + $oldFiles }
             if ($oldLoose) { $record.loose += $oldLoose }
@@ -1603,10 +1606,7 @@ function Install-Package([string]$dir, $m) {
         # The last version's data, when this one has none or another one. While it can't be taken out it stays in the
         # record, and nothing else goes in beside it.
         $dataWas = if ("$($prev.data)" -and (Test-DataName "$($prev.data)")) { "$($prev.data)" }
-        $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($dir))
-        $free = if ($m.Data) { [math]::Floor((New-Object IO.DriveInfo $root).AvailableFreeSpace / 1GB) } else { 0 }
-        $noRoom = $m.Data -and $free -lt $MinFreeGB
-        $dataLeft = $dataWas -and $dataWas -ne $m.Data -and ($noRoom -or -not $allIn -or -not (Remove-Data $dir $dataWas))
+        $dataLeft = $dataWas -and $dataWas -ne $m.Data -and (-not $allIn -or -not (Remove-Data $dir $dataWas))
         if ($dataLeft -and -not $noRoom -and -not $allIn) { Write-Host ($row -f 'data', "the last version's stays ($dataWas), because not all of this one went in") }
         if ($dataLeft) { $ok = $false } elseif ($dataWas -ne $m.Data) { $dataWas = $null }
         if ($dataLeft) { $record.data = $dataWas }

@@ -852,8 +852,9 @@ Remove-Item -LiteralPath "$t\vicerpf\calls.txt" -ErrorAction SilentlyContinue
 $otherData = New-Zip "$t\other-data.zip" @{ 'vicemod.json' = $next; 'data/vicerpf-mod.json' = '{"name": "other-data", "version": "2.0.0"}'; 'data/common.rpf/a.txt' = 'a' }
 Invoke-Install $r (@('-Mod', $otherData, '-MinFreeGB', '1000000') + $pkg)
 $rec = [IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json
-Assert-Run "a package's update with no room for its data: the last version's data stays" 1 '^  data +NOT installed: \d+ GB free' `
-    (-not (Test-Path "$t\vicerpf\calls.txt") -and $rec.data -eq 'demo-data')
+Assert-Run "a package's update with no room for its data: the last version's plugin, Lua part and data stay" 1 '^  data +NOT installed: \d+ GB free' `
+    (-not (Test-Path "$t\vicerpf\calls.txt") -and $rec.data -eq 'demo-data' -and (Test-Path "$r\$mods\Demo.asi") -and
+     "$($rec.asi.file)" -eq 'Demo.asi' -and $rec.scripts -and (Test-Path "$r\$mods\scripts\demo\main.lua"))
 
 # A plugin turned off goes too, and one the player changed stays
 $r = New-Tree
