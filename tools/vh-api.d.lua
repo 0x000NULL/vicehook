@@ -47,6 +47,7 @@ vh.anim = {}
 vh.phone = {}
 vh.pause = {}
 vh.alert = {}
+vh.anim_scene = {}
 
 ---@param name vh.NativeName|integer
 ---@return any
@@ -677,16 +678,104 @@ function vh.item_info_remove(key) end
 ---@return boolean? found
 ---@return string? why
 function vh.item_info_has(key) end
----A tab of the mod's own in the game's Settings screen, after the stock tabs, with LABEL (1 to 63 bytes) on it. It shows the next time the Settings screen opens and has no rows yet:
----the player can move to it and back out. At most 2 per mod, 4 from every plugin. Its id, or nil and a reason. The mod's tabs go when it unloads or reloads (since 0.29.2).
+---A tab of the mod's own in the game's Settings screen, after the stock tabs, with LABEL (1 to 63 bytes) on it. It shows the next time the Settings screen opens. Its rows come from
+---vh.settings_row_add. At most 2 per mod, 4 from every plugin. Its id, or nil and a reason. The mod's tabs go when it unloads or reloads (since 0.29.1).
 ---This is not vh.settings, which makes the mod's own page in ViceMenu.
 ---@param label string
 ---@return integer?, string?
 function vh.settings_tab_add(label) end
----Takes one of the mod's Settings tabs out: true when it did, false for an id that is not one of this mod's (since 0.29.2).
+---Takes one of the mod's Settings tabs out, with its rows: true when it did, false for an id that is not one of this mod's (since 0.29.1).
 ---@param id integer
 ---@return boolean
 function vh.settings_tab_remove(id) end
+---A row on one of the mod's Settings tabs, under a heading with the tab's label, with LABEL (1 to 63 bytes) on it. When the player picks it, FN(id) runs on the mod's next tick;
+---nothing else happens in the game. It shows the next time the tab is shown. At most 8 per mod, 16 from every plugin. Its id, or nil and a reason. The mod's rows go when it
+---unloads or reloads, and a tab's rows go with the tab (since 0.29.1).
+---@param tab integer
+---@param label string
+---@param fn? fun(id: integer)
+---@return integer?, string?
+function vh.settings_row_add(tab, label, fn) end
+---Takes one of the mod's Settings rows out: true when it did, false for an id that is not one of this mod's or already gone (since 0.29.1).
+---@param id integer
+---@return boolean
+function vh.settings_row_remove(id) end
+---Anim scenes (the game's .zas state machines: states, transitions on the scene's own variables, and the peds and props it plays). Makes one by its name or hash ("scripted@activities@gym@squat"),
+---at ORIGIN {x, y, z, heading} or at the file's own origin when nil. The mod holds it until vh.anim_scene.release or until it unloads or reloads; 4 per mod, 16 from every plugin.
+---Its id, or nil and a reason. Script thread (a mod's tick) only (since next).
+---@param scene string|integer
+---@param origin? {x: number, y: number, z: number, heading: number?}
+---@return integer?, string?
+function vh.anim_scene.make(scene, origin) end
+---Releases one of the mod's scenes: true once, false for an id that isn't the mod's or is gone already (since next).
+---@param id integer
+---@return boolean
+function vh.anim_scene.release(id) end
+---Puts ENTITY in the scene under ENTRY (a ped's entry is usually "ped"), before vh.anim_scene.start, as the game's scripts do. true when the scene took it (since next).
+---@param id integer
+---@param entry string|integer
+---@param entity any
+---@return boolean?, string?
+function vh.anim_scene.bind(id, entry, entity) end
+---Starts the scene (since next).
+---@param id integer
+---@return boolean?, string?
+function vh.anim_scene.start(id) end
+---Walks PED into a scene that plays, under ENTRY (TASK_ENTER_ANIM_SCENE) (since next).
+---@param id integer
+---@param ped any
+---@param entry string|integer
+---@return boolean?, string?
+function vh.anim_scene.enter(id, ped, entry) end
+---{loaded, started, playing, state = the current state's hash}, or nil and "no such scene" (since next).
+---@param id integer
+---@return {loaded: boolean, started: boolean, playing: boolean, state: integer}?, string?
+function vh.anim_scene.state(id) end
+---The ids of the mod's scenes (since next).
+---@return integer[]
+function vh.anim_scene.list() end
+---Whether ID is one of the mod's scenes and the game still has it (since next).
+---@param id integer
+---@return boolean
+function vh.anim_scene.has(id) end
+---Sets a scene variable by name or hash. true when it was set, false for a scene not the mod's (since next).
+---@param id integer
+---@param var string|integer
+---@param value boolean
+---@return boolean?, string?
+function vh.anim_scene.set_bool(id, var, value) end
+---@param id integer
+---@param var string|integer
+---@param value integer
+---@return boolean?, string?
+function vh.anim_scene.set_int(id, var, value) end
+---@param id integer
+---@param var string|integer
+---@param value number
+---@return boolean?, string?
+function vh.anim_scene.set_float(id, var, value) end
+---@param id integer
+---@param var string|integer
+---@param value string|integer
+---@return boolean?, string?
+function vh.anim_scene.set_hash(id, var, value) end
+---Reads a scene variable by name or hash (0 or false for one never set), or nil and "no such scene" (since next).
+---@param id integer
+---@param var string|integer
+---@return boolean?, string?
+function vh.anim_scene.get_bool(id, var) end
+---@param id integer
+---@param var string|integer
+---@return integer?, string?
+function vh.anim_scene.get_int(id, var) end
+---@param id integer
+---@param var string|integer
+---@return number?, string?
+function vh.anim_scene.get_float(id, var) end
+---@param id integer
+---@param var string|integer
+---@return integer?, string?
+function vh.anim_scene.get_hash(id, var) end
 ---Gives the game an award that puts an item in the player's wardrobe (Since 0.29.2): `new_key` is a name (hashed with vh.joaat) or the hash of the new award's id, `item` the id of an item the game's
 ---item table has (one of its own or one `vh.item_info_add` made), `like` the id of a clothing piece some award of the game gives, of the kind `item` is. The new award is that piece's award with its list
 ---reduced to `item`, placed in the wardrobe where `like` goes and given the flags it sets. Grant it with `vh.item_award(new_key)`. true when the game's own lookup finds it, false for a key the game
@@ -786,6 +875,11 @@ function vh.ui_picture_restore(key) end
 ---@param item string|integer
 ---@return integer?
 function vh.item_count(ped, item) end
+---The keys of the items in the player's wardrobe (as vh.item_count takes them), in the game's order, items a mod granted included. #list is how many; read it once and index into it.
+---nil and a reason for a ped that isn't the player's, a wardrobe not readable yet, or a ViceHook without it (since next).
+---@param ped any
+---@return integer[]?, string?
+function vh.wardrobe(ped) end
 ---@param award string|integer
 ---@return integer?
 function vh.item_award(award) end

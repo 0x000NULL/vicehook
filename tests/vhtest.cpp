@@ -22,7 +22,7 @@
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
-// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "crash" vh-crash.asi crashing the game for its crash report,
+// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
 // doesn't wait for 20 s and the game runs on (B50), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
@@ -1903,6 +1903,108 @@ void selftestSettingsTab() {
     pauseRowRemove(rowId);
 }
 
+// ---- part "animscene": W8, an anim scene through the animScene exports. The player is moved to the gym's squat rack (the squat
+// scene's own origin; the game can put him back early in a run, so he is moved until he has stayed 10 s), the stock squat scene
+// is made there, each kind of variable goes in and reads back, the scene starts and the player is walked in as "ped". In its
+// state CEF7197E the squat scene leaves for EF5A0AD3 when both E130BA46 and 4E4E1316 are true (the .zas): the part sets them
+// and waits for the move. Then the scene is released. With ViceLua.asi and scripts\vh-fields beside it, the Lua mod does the
+// same through vh.anim_scene ("vhfields.scene").
+void selftestAnimScene() {
+    char d[500];
+    check("animscene: getHookFeature knows animSceneMake and animSceneSet", getHookFeature("animSceneMake") == 1 && getHookFeature("animSceneSet") == 1,
+          "both 1 on a supported build");
+    double v = 0;
+    check("animscene: a scene that isn't there is refused", animSceneState(9999, nullptr) == -1 && !animSceneSet(9999, 1, VH_SCENE_BOOL, 1) &&
+                                                                  !animSceneGet(9999, 1, VH_SCENE_BOOL, &v) && !animSceneRelease(9999) && animSceneList(nullptr, -1) == -1,
+          "state -1, set, get and release FALSE, a negative cap -1");
+    const Ped p = me();
+    Vector3 o;
+    o.x = 1439.715f, o.y = 1747.925f, o.z = 4.731f;
+    int stayed = 0, moves = 0;
+    for (int i = 0; i < 180 && stayed < 20; i++) {
+        const Vector3 c = ENTITY::GET_ENTITY_COORDS(p, TRUE);
+        const float dx = c.x - o.x, dy = c.y - o.y;
+        if (dx * dx + dy * dy < 4.f) stayed++;
+        else stayed = 0, moves++, ENTITY::SET_ENTITY_COORDS(p, o, FALSE, FALSE, FALSE, FALSE, -1.f), ENTITY::SET_ENTITY_HEADING(p, 0.f);
+        WAIT(500);
+    }
+    snprintf(d, sizeof(d), "moved %d times, stayed %d of 20 half seconds", moves, stayed);
+    check("animscene: the player stands at the squat rack", stayed >= 20, d);
+    const int id = animSceneMake(0x85707E08 /* scripted@activities@gym@squat */, nullptr);
+    int ids[16] = {}, n = animSceneList(ids, 16);
+    bool listed = false;
+    for (int i = 0; i < n && i < 16; i++) listed = listed || ids[i] == id;
+    snprintf(d, sizeof(d), "id %d, listed %d of %d", id, listed, n);
+    check("animscene: animSceneMake makes the squat scene and animSceneList has it", id > 0 && listed, d);
+    if (id <= 0) return;
+    int st = 0;
+    for (int i = 0; i < 300 && !((st = animSceneState(id, nullptr)) & 1); i++) WAIT(0);
+    const BOOL sb = animSceneSet(id, 0x5648A001, VH_SCENE_BOOL, 1), si = animSceneSet(id, 0x5648A002, VH_SCENE_INT, 7),
+               sf = animSceneSet(id, 0x5648A003, VH_SCENE_FLOAT, 2.5), sh = animSceneSet(id, 0x5648A004, VH_SCENE_HASH, 0xA2D62A1D);
+    WAIT(0);
+    double gb = -1, gi = -1, gf = -1, gh = -1;
+    animSceneGet(id, 0x5648A001, VH_SCENE_BOOL, &gb), animSceneGet(id, 0x5648A002, VH_SCENE_INT, &gi), animSceneGet(id, 0x5648A003, VH_SCENE_FLOAT, &gf),
+        animSceneGet(id, 0x5648A004, VH_SCENE_HASH, &gh);
+    snprintf(d, sizeof(d), "state bits %d; set %d %d %d %d; read %.0f %.0f %.2f %.0f", st, sb, si, sf, sh, gb, gi, gf, gh);
+    check("animscene: the scene loads, and a bool, an int, a float and a hash variable read back what was set",
+          (st & 1) && sb && si && sf && sh && gb == 1 && gi == 7 && gf == 2.5 && gh == static_cast<double>(0xA2D62A1Du) && !animSceneSet(id, 1, 9, 1), d);
+    const BOOL started = animSceneStart(id);
+    for (int i = 0; i < 300 && !((st = animSceneState(id, nullptr)) & 4); i++) WAIT(0);
+    const BOOL entered = animSceneEnter(id, p, 0x34D90761 /* ped */);
+    snprintf(d, sizeof(d), "start %d, state bits %d, enter %d", started, st, entered);
+    check("animscene: animSceneStart plays it and animSceneEnter walks the player in", started && (st & 4) && entered, d);
+    uint32_t now = 0, seen[8] = {};
+    int nSeen = 0;
+    for (int i = 0; i < 1500 && now != 0xCEF7197E; i++) {  // about 50 s
+        animSceneState(id, &now);
+        if (now && (!nSeen || seen[nSeen - 1] != now) && nSeen < 8) seen[nSeen++] = now;
+        WAIT(0);
+    }
+    animSceneSet(id, 0xE130BA46, VH_SCENE_BOOL, 1), animSceneSet(id, 0x4E4E1316, VH_SCENE_BOOL, 1);
+    uint32_t after = 0;
+    int frames = 0;
+    for (; frames < 150 && after != 0xEF5A0AD3; frames++) animSceneState(id, &after), WAIT(0);
+    std::string states;
+    for (int i = 0; i < nSeen; i++) states += (i ? " " : "") + std::to_string(seen[i]);
+    snprintf(d, sizeof(d), "states seen %s (hex: %08X ... %08X); after the two bools %08X in %d frames", states.c_str(), nSeen ? seen[0] : 0, now, after, frames);
+    check("animscene: in state CEF7197E, E130BA46 and 4E4E1316 set true move the scene to EF5A0AD3 (its own transition)", now == 0xCEF7197E && after == 0xEF5A0AD3, d);
+    const BOOL r1 = animSceneRelease(id), r2 = animSceneRelease(id);
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+    snprintf(d, sizeof(d), "release %d then %d; state after %d", r1, r2, animSceneState(id, nullptr));
+    check("animscene: animSceneRelease lets the scene go once", r1 && !r2 && animSceneState(id, nullptr) == -1, d);
+
+    if (!GetModuleHandleW(L"ViceLua.asi") || GetFileAttributesW(besideMe(L"scripts\\vh-fields\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return stInfo("animscene lua", "no ViceLua.asi and scripts\\vh-fields: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.sceneready", "vhfields.wardrobeready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    {  // B54's wardrobe from Lua (vh.wardrobe) against wardrobeItems, in the same run
+        uint32_t keys[512] = {};
+        const int n = wardrobeItems(me(), keys, 512);
+        char want[64] = "";
+        if (n > 0 && n <= 512) snprintf(want, sizeof(want), "%d %u %u", n, keys[0], keys[n - 1]);
+        size_t wat = g_luaEvents.size();
+        std::string got;
+        eventEmit("vhfields.wardrobe", "{}");
+        const bool said = luaEvent("vhfields.wardrobeready", &wat, 10000, &got);
+        snprintf(d, sizeof(d), "wardrobeItems: %d (%s); Lua said: %s", n, want, said ? got.c_str() : "nothing");
+        check("animscene: B54 lua: vh.wardrobe lists the same items as wardrobeItems (count, first and last key)", n > 0 && said && got == want, d);
+    }
+    size_t at = g_luaEvents.size(), from = at;
+    eventEmit("vhfields.scene", "{}");
+    const bool ready = luaEvent("vhfields.sceneready", &at, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos || text.find("W8 lua") == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("animscene: the Lua mod made a scene and set and read its variables under ViceLua (scripts\\vh-fields)", ready && checks == 5, d);
+}
+
 // ---- part "alert": B12, the game's alert pages for plugins (alertOpen). Every check that needs no pad: the limits, a page the
 // game holds, update, close, and a table of 8. A press is driven by the run script and by hand (tools/live.ps1), not by this part.
 void selftestAlert() {
@@ -2030,7 +2132,7 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers}, {"modmeekeys", selftestModmeeKeys},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
+                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"animscene", selftestAnimScene}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},

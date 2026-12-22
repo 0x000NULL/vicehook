@@ -250,7 +250,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_ITEM_DEF_BY_HASH, P_WSTAT_SPREAD, P_WSTAT_RMAX, P_WSTAT_RERR, P_WSTAT_RREC,
                      P_AMMO_POOL, P_AMMO_VT, P_MOVER, P_VEH_CONTROL, P_PEDAL_WRITE, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_HEAT_COMP, P_HEAT_CLEAR, P_AWARD_LOOKUP, P_AWARD_MGR, P_COST_LOOKUP, P_COST_MGR,
                      P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_VEH_STORE, P_CHASSIS_DESC, P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD,
-                     P_SETTINGS_GROUP_SHOWN, P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY, P_SETTINGS_SELECT, P_SETTINGS_ROW_AT, P_COUNT };
+                     P_SETTINGS_GROUP_SHOWN, P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY, P_SETTINGS_SELECT, P_SETTINGS_ROW_AT, P_SCENE_METHODS, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -335,6 +335,10 @@ bool gameFieldDecode(const char* name, uint32_t* offset, uint8_t** getter, uint8
 // spawn.cpp: the game's TLS slot, found rather than assumed (it differs between VIctory runs and darner)
 uint64_t vhScriptProgram();  // the calling script program, or 0
 uint8_t* vhGameBlock();      // the game's TLS block for this thread, or null
+uint64_t vhStrongTarget(uint32_t handle);  // where a strong handle (pin) points now, or 0
+uint64_t vhTypeRecord(uint32_t token);     // the calling program's 136-byte script type record for a type token, or 0
+uint64_t vhTypeRecordByHash(uint64_t typeHash, uint32_t* token);  // the same by the type's 64-bit hash (also where the engine's own lookup looks)
+void animScenesDrop(HMODULE module);       // animscene.cpp: a plugin's scenes, when it is unloaded (script thread)
 
 // vehparts.cpp: what the add-a-part native's code says (addresses in the game; offsets in its part component)
 struct VehPartsCode {

@@ -429,6 +429,72 @@ local function api()
     return {open = fake.phone_open == true, focused_app = kind ~= "none" and focus or nil, focused_slot = slot, focused_kind = kind,
       generation = fake.phone_generation or 0}
   end
+  -- vh.wardrobe: fake.wardrobe = {key, ...} (the player's wardrobe; nil for an empty one)
+  function vh.wardrobe(ped)
+    local out = {}
+    for i, k in ipairs(fake.wardrobe or {}) do out[i] = type(k) == "string" and vh.joaat(k) or k end
+    return out
+  end
+  -- vh.anim_scene: the mod's anim scenes are kept in fake.anim_scenes = {[id] = {scene = hash, origin, bound = {[entry] = entity},
+  -- started, entered = {[entry] = ped}, state = hash, vars = {[kind .. ":" .. hash] = value}}}; a test moves a scene by setting .state
+  vh.anim_scene = {}
+  local scene_next = 1
+  local function scene_hash(v) return type(v) == "string" and vh.joaat(v) or v end
+  local function scene_of(id) return (fake.anim_scenes or {})[id] end
+  function vh.anim_scene.make(scene, origin)
+    fake.anim_scenes = fake.anim_scenes or {}
+    local n = 0
+    for _ in pairs(fake.anim_scenes) do n = n + 1 end
+    if n >= 4 then return nil, "a mod holds at most 4 anim scenes" end
+    local id = scene_next
+    scene_next = scene_next + 1
+    fake.anim_scenes[id] = {scene = scene_hash(scene), origin = origin, bound = {}, entered = {}, state = 0, vars = {}}
+    return id
+  end
+  function vh.anim_scene.release(id)
+    if not scene_of(id) then return false end
+    fake.anim_scenes[id] = nil
+    return true
+  end
+  function vh.anim_scene.bind(id, entry, entity) local s = scene_of(id) if s then s.bound[scene_hash(entry)] = entity end return s ~= nil end
+  function vh.anim_scene.start(id) local s = scene_of(id) if s then s.started = true end return s ~= nil end
+  function vh.anim_scene.enter(id, ped, entry) local s = scene_of(id) if s then s.entered[scene_hash(entry)] = ped end return s ~= nil end
+  function vh.anim_scene.state(id)
+    local s = scene_of(id)
+    if not s then return nil, "no such scene" end
+    return {loaded = true, started = s.started or false, playing = s.started or false, state = s.state}
+  end
+  function vh.anim_scene.list()
+    local out = {}
+    for id in pairs(fake.anim_scenes or {}) do out[#out + 1] = id end
+    table.sort(out)
+    return out
+  end
+  function vh.anim_scene.has(id) return scene_of(id) ~= nil end
+  local function scene_set(kind, id, var, value)
+    local s = scene_of(id)
+    if not s then return false end
+    s.vars[kind .. ":" .. scene_hash(var)] = value
+    return true
+  end
+  local function scene_get(kind, id, var, none)
+    local s = scene_of(id)
+    if not s then return nil, "no such scene" end
+    local v = s.vars[kind .. ":" .. scene_hash(var)]
+    if v == nil then return none end
+    return v
+  end
+  function vh.anim_scene.set_bool(id, var, v) return scene_set("bool", id, var, v and true or false) end
+  function vh.anim_scene.set_int(id, var, v)
+    if math.type(v) ~= "integer" then fail("vh.anim_scene.set_int: a whole number") end
+    return scene_set("int", id, var, v)
+  end
+  function vh.anim_scene.set_float(id, var, v) return scene_set("float", id, var, v + 0.0) end
+  function vh.anim_scene.set_hash(id, var, v) return scene_set("hash", id, var, scene_hash(v)) end
+  function vh.anim_scene.get_bool(id, var) return scene_get("bool", id, var, false) end
+  function vh.anim_scene.get_int(id, var) return scene_get("int", id, var, 0) end
+  function vh.anim_scene.get_float(id, var) return scene_get("float", id, var, 0.0) end
+  function vh.anim_scene.get_hash(id, var) return scene_get("hash", id, var, 0) end
   -- vh.pause: a mod's rows in the pause menu are kept in fake.pause_rows = {[id] = {label, text, fn, opened}}; fake.pause_pick(id) is the player
   -- choosing one (the host calls its function on its next tick, so here it calls it at once)
   vh.pause = {}
@@ -1994,6 +2060,8 @@ function fake.restart(noLoad)
   fake.phone_badges, fake.phone_wallpaper, fake.phone_mod_apps, fake.phone_generation = nil, nil, nil, nil
   fake.phone_threads, fake.phone_states, fake.phone_contacts, fake.phone_sims = nil, nil, nil, nil
   fake.pause_rows = nil
+  fake.anim_scenes = nil
+  fake.wardrobe = nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.key_claims, fake.next_claim = {}, 1

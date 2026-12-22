@@ -866,6 +866,30 @@ typedef void (*VhSettingsRowFn)(int id, void* ctx);
 VH_API int settingsRowAdd(int section, const char* label, VhSettingsRowFn fn, void* ctx);
 VH_API BOOL settingsRowRemove(int id);
 
+// An anim scene: the game's .zas state machine (a stock scene or a loose one through vicerpf), with variables of its own,
+// that plays peds through its states. animSceneMake makes one by the scene's name hash (joaat of the file name, as
+// "scripted@activities@gym@squat"); ORIGIN (x, y, z, heading) places it, or null for the file's own origin. ViceHook holds
+// the scene until animSceneRelease or until the plugin is unloaded; 16 from all plugins. Returns an id, or 0 (ViceHook.log
+// says why). animSceneBind puts an entity in under one of the scene's entries (a ped's is usually "ped") before
+// animSceneStart, as the game's scripts do; animSceneEnter walks a ped into a scene that plays (TASK_ENTER_ANIM_SCENE).
+// animSceneState gives bit 0 loaded, bit 1 started and bit 2 playing, and STATE (may be null) the current state's hash; -1
+// for no such scene. animSceneSet and animSceneGet take a variable by hash and its KIND (VH_SCENE_BOOL, _INT, _FLOAT or
+// _HASH; a hash goes as a whole number). animSceneList gives every held scene's id (the count, as the other lists).
+// Script thread only. Since next (GetProcAddress; getHookFeature says if this game build is supported).
+#define VH_SCENE_BOOL 1
+#define VH_SCENE_INT 2
+#define VH_SCENE_FLOAT 3
+#define VH_SCENE_HASH 4
+VH_API int animSceneMake(uint32_t scene, const float* origin);
+VH_API BOOL animSceneRelease(int id);
+VH_API BOOL animSceneBind(int id, uint32_t entry, Entity entity);
+VH_API BOOL animSceneStart(int id);
+VH_API BOOL animSceneEnter(int id, Ped ped, uint32_t entry);
+VH_API int animSceneState(int id, uint32_t* state);
+VH_API BOOL animSceneSet(int id, uint32_t var, int kind, double value);
+VH_API BOOL animSceneGet(int id, uint32_t var, int kind, double* out);
+VH_API int animSceneList(int* out, int cap);
+
 // Texture swaps: the bytes the game reads for a piece of a texture store (data\ttdb\...\*.ttpf), swapped. A read the
 // game asks for from the store file STORE (its name, as "ttdb_vehicles.ttpf"; null for any) at file OFFSET of STOREDSIZE
 // bytes, that fills SIZE bytes, gets the SIZE bytes at BYTES instead (copied here). Those are the bytes as the game holds them once read: tiled and not compressed, as vicerpf's texture encode

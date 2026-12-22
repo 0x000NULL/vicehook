@@ -287,6 +287,48 @@ bool poolHeader(int kind, PoolHeader* h) {
 }
 }  // namespace
 
+uint64_t vhStrongTarget(uint32_t handle) { return resolveStrong(handle); }
+
+uint64_t vhTypeRecordByHash(uint64_t typeHash, uint32_t* token) {
+    const uint64_t prog = vhScriptProgram();
+    uint64_t root = 0;
+    if (prog) rd(prog + 0x270, &root, 8);
+    static uint8_t buf[136 * 4096];
+    for (uint64_t p : {prog, root}) {  // the calling program's own types, then the program the engine's own type lookup searches (+0x270)
+        uint64_t tab = 0;
+        uint32_t count = 0;
+        if (!p || !rd(p + 0x148, &tab, 8) || !rd(p + 0x144, &count, 4)) continue;
+        for (uint32_t i = 0; i < count && i < 256; i++) {
+            struct { uint64_t mod, x; uint32_t base, end; } e;
+            uint64_t recs = 0;
+            if (!rd(tab + i * 24ull, &e, 24) || e.end <= e.base || !rd(e.mod + 0x30, &recs, 8) || !recs) continue;
+            for (uint32_t first = e.base; first < e.end; first += 4096) {
+                const uint32_t n = e.end - first < 4096 ? e.end - first : 4096;
+                if (!rd(recs + (first - e.base) * 136ull, buf, n * 136ull)) break;
+                for (uint32_t k = 0; k < n; k++)
+                    if (*reinterpret_cast<uint64_t*>(buf + k * 136 + 0x10) == typeHash) {
+                        if (token) *token = first + k;
+                        return recs + (first - e.base + k) * 136ull;
+                    }
+            }
+        }
+    }
+    return 0;
+}
+
+uint64_t vhTypeRecord(uint32_t token) {
+    uint64_t prog = vhScriptProgram(), tab = 0;
+    uint32_t count = 0;
+    if (!prog || !rd(prog + 0x148, &tab, 8) || !rd(prog + 0x144, &count, 4)) return 0;
+    for (uint32_t i = 0; i < count && i < 64; i++) {
+        struct { uint64_t mod, x; uint32_t base, end; } e;
+        uint64_t recs = 0;
+        if (!rd(tab + i * 24ull, &e, 24) || token < e.base || token >= e.end || !rd(e.mod + 0x30, &recs, 8) || !recs) continue;
+        return recs + (token - e.base) * 136ull;
+    }
+    return 0;
+}
+
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
     const char* what = "spawnObject";
     if (!out || !ready(what)) return FALSE;

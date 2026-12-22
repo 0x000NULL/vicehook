@@ -560,3 +560,42 @@ vh.on("vhfields.setrow", function()
   end
   vh.emit("vhfields.setrow.ready", tostring(tab) .. "\t" .. tostring(row) .. "\t" .. tostring(why or rwhy or ""))
 end)
+
+-- W8: an anim scene from Lua (vh.anim_scene), for the animscene part: the squat scene made, each kind of variable set and read
+-- back once it is loaded, list and has, then released. Each check on "vhfields.check"; "vhfields.sceneready" when done.
+vh.on("vhfields.scene", function()
+  vh.after(0, function()
+    local id, why = vh.anim_scene.make("scripted@activities@gym@squat")
+    report("W8 lua: vh.anim_scene.make makes the squat scene", id ~= nil, tostring(id) .. " " .. tostring(why))
+    if not id then return vh.emit("vhfields.sceneready", "") end
+    local st
+    for _ = 1, 300 do
+      st = vh.anim_scene.state(id)
+      if st and st.loaded then break end
+      vh.wait(0)
+    end
+    report("W8 lua: vh.anim_scene.state says it loaded", st and st.loaded, st and string.format("loaded %s state %X", tostring(st.loaded), st.state) or "nil")
+    vh.anim_scene.set_bool(id, 0x5648A011, true)
+    vh.anim_scene.set_int(id, 0x5648A012, 7)
+    vh.anim_scene.set_float(id, 0x5648A013, 2.5)
+    vh.anim_scene.set_hash(id, 0x5648A014, "banshee")
+    vh.wait(0)
+    local b, i, f, h = vh.anim_scene.get_bool(id, 0x5648A011), vh.anim_scene.get_int(id, 0x5648A012), vh.anim_scene.get_float(id, 0x5648A013),
+      vh.anim_scene.get_hash(id, 0x5648A014)
+    report("W8 lua: set_bool, set_int, set_float and set_hash read back with get_*", b == true and i == 7 and f == 2.5 and h == vh.joaat("banshee"),
+      string.format("%s %s %s %s", tostring(b), tostring(i), tostring(f), tostring(h)))
+    local l = vh.anim_scene.list()
+    report("W8 lua: list and has know the scene", #l == 1 and l[1] == id and vh.anim_scene.has(id), string.format("list %d, has %s", #l, tostring(vh.anim_scene.has(id))))
+    local r1, r2 = vh.anim_scene.release(id), vh.anim_scene.release(id)
+    report("W8 lua: release lets it go once, and has says it is gone", r1 == true and r2 == false and not vh.anim_scene.has(id),
+      string.format("%s %s has %s", tostring(r1), tostring(r2), tostring(vh.anim_scene.has(id))))
+    vh.emit("vhfields.sceneready", "")
+  end)
+end)
+
+-- B54: the player's wardrobe from Lua (vh.wardrobe), as "count first-key last-key" on "vhfields.wardrobeready", for the animscene
+-- part to compare with wardrobeItems
+vh.on("vhfields.wardrobe", function()
+  local w, why = vh.wardrobe(vh.native("PLAYER::PLAYER_PED_ID"))
+  vh.emit("vhfields.wardrobeready", w and string.format("%d %d %d", #w, w[1] or 0, w[#w] or 0) or ("nil " .. tostring(why)))
+end)

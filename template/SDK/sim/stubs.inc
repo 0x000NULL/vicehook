@@ -162,6 +162,15 @@ VH_API int settingsSectionAdd(const char* label) { simCalled("settingsSectionAdd
 VH_API BOOL settingsSectionRemove(int id) { simCalled("settingsSectionRemove"); return {}; }
 VH_API int settingsRowAdd(int section, const char* label, VhSettingsRowFn fn, void* ctx) { simCalled("settingsRowAdd"); return {}; }
 VH_API BOOL settingsRowRemove(int id) { simCalled("settingsRowRemove"); return {}; }
+VH_API int animSceneMake(uint32_t scene, const float* origin) { simCalled("animSceneMake"); return {}; }
+VH_API BOOL animSceneRelease(int id) { simCalled("animSceneRelease"); return {}; }
+VH_API BOOL animSceneBind(int id, uint32_t entry, Entity entity) { simCalled("animSceneBind"); return {}; }
+VH_API BOOL animSceneStart(int id) { simCalled("animSceneStart"); return {}; }
+VH_API BOOL animSceneEnter(int id, Ped ped, uint32_t entry) { simCalled("animSceneEnter"); return {}; }
+VH_API int animSceneState(int id, uint32_t* state) { simCalled("animSceneState"); return {}; }
+VH_API BOOL animSceneSet(int id, uint32_t var, int kind, double value) { simCalled("animSceneSet"); return {}; }
+VH_API BOOL animSceneGet(int id, uint32_t var, int kind, double* out) { simCalled("animSceneGet"); return {}; }
+VH_API int animSceneList(int* out, int cap) { simCalled("animSceneList"); return {}; }
 VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) { simCalled("textureSwapAdd"); return {}; }
 VH_API BOOL textureSwapRemove(int id) { simCalled("textureSwapRemove"); return {}; }
 VH_API int textureReplace(const char* store, uint64_t key, const char* png) { simCalled("textureReplace"); return {}; }
