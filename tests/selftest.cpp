@@ -3459,6 +3459,21 @@ void tableBackTests() {
     expect(add({row(15, 9), row(25, 9)}) && g_fakeAddWaits == 1 && g_fake.count() == 5, "B90: a second add needs no wait: our table has spare rows");
     clean = s.clean;
     expect(back().empty() && add({row(15, 9)}) && g_fakeAddWaits == 2 && s.clean == clean && back().empty() && g_fake.is(own, 3, 5), "B90: a first add after a give-back waits again, with the same clean copy");
+    // the game's own item array is full (27,114 records, room for 27,114, seen on 1.0.2.1). Here the memory right after the last row can't be read, so a read past the end fails.
+    start(), g_fakeAddWaits = 0;
+    auto* pages = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    DWORD old = 0;
+    expect(pages && VirtualProtect(pages + 0x1000, 0x1000, PAGE_NOACCESS, &old), "B90: a page that can't be read is behind the full table");
+    if (pages) {
+        uint8_t* full = pages + 0x1000 - 3 * kRow;
+        memcpy(full, own, 3 * kRow), g_fake.put(full, 3, 3);
+        expect(add({row(35, 9)}) && g_fakeAddWaits == 1 && g_fakeSeen.base == s.clean && g_fakeSeen.count == 3 && !g_fakeSeen.cap && holds(s.clean, {10, 1, 20, 2, 30, 3, 0, 0, 0, 0}),
+               "B90: a first add to a full table waits with the clean copy in, and the count is still the game's");
+        expect(g_fake.count() == 4 && !g_fake.cap() && g_fake.base() != full && holds(g_fake.base(), {10, 1, 20, 2, 30, 3, 35, 9, 0, 0}), "B90: then the bigger table is in, with the new row last");
+        clean = s.clean;
+        expect(back().empty() && g_fakeWaits == 1 && s.clean == clean && g_fakeSeen.base == clean && g_fake.is(full, 3, 3), "B90: the full table goes back with its own count and capacity, after the same clean copy");
+        VirtualFree(pages, 0, MEM_RELEASE);
+    }
     // what can happen during that wait
     start();
     expect(!add({row(15, 9)}, [] { g_fakeHolder = g_fakeNew.mgr; }) && g_fake.is(s.clean, 3, 0) && !s.ours && !s.origBase, "B90: a table object replaced during a first add's wait: nothing more is written");
