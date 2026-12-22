@@ -350,6 +350,9 @@ uint8_t* vhGameBlock();      // the game's TLS block for this thread, or null
 uint64_t vhStrongTarget(uint32_t handle);  // where a strong handle (pin) points now, or 0
 uint64_t vhTypeRecord(uint32_t token);     // the calling program's 136-byte script type record for a type token, or 0
 uint64_t vhTypeRecordByHash(uint64_t typeHash, uint32_t* token);  // the same by the type's 64-bit hash (also where the engine's own lookup looks)
+bool animSceneWhole(int kind, double value, uint32_t* cell);  // animscene.cpp: a whole number as a scene variable's 32 bits
+// tests only: a held scene of TYPEREC, with TARGET and BLOCK for the handle table and the game's thread block; null puts the real ones back
+int animSceneFakeForTest(uint64_t (*target)(uint32_t), uint8_t* (*block)(), uint64_t typeRec);
 void animScenesDrop(HMODULE module);       // animscene.cpp: a plugin's scenes, when it is unloaded (script thread)
 
 // vehparts.cpp: what the add-a-part native's code says (addresses in the game; offsets in its part component)

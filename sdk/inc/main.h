@@ -874,7 +874,8 @@ VH_API BOOL settingsRowRemove(int id);
 // animSceneStart, as the game's scripts do; animSceneEnter walks a ped into a scene that plays (TASK_ENTER_ANIM_SCENE).
 // animSceneState gives bit 0 loaded, bit 1 started and bit 2 playing, and STATE (may be null) the current state's hash; -1
 // for no such scene. animSceneSet and animSceneGet take a variable by hash and its KIND (VH_SCENE_BOOL, _INT, _FLOAT or
-// _HASH; a hash goes as a whole number). animSceneList gives every held scene's id (the count, as the other lists).
+// _HASH; a hash goes as a whole number). A whole number that doesn't fit in 32 bits is refused: FALSE, and the variable stays
+// as it was. A scene the game drops itself gives its place back, and its id is then no scene's. animSceneList gives every held scene's id (the count, as the other lists).
 // Script thread only. Since next (GetProcAddress; getHookFeature says if this game build is supported).
 #define VH_SCENE_BOOL 1
 #define VH_SCENE_INT 2
@@ -1275,7 +1276,8 @@ VH_API int phoneSimThreads(uint32_t sim, uint32_t* out, int cap);
 // News!") and its ACTION ("View recent posts", "View article"; 0 when it has none), and its KIND, VH_REMINDER_TEXT,
 // VH_REMINDER_SOCIAL or VH_REMINDER_NEWS (0 for one not seen yet). textLabelGet gives the texts. The game builds the card
 // each time the phone opens, so this is a copy ViceHook takes while the home screen is up: 0 until the phone has been
-// opened, and after it closes the copy from the last time it was open. -1 as phoneHomeApps; the first call starts the
+// opened, and after it closes the copy from the last time it was open. A card of more than 32 reminders, or one ViceHook
+// can't read, isn't copied: the copy before it stays. -1 as phoneHomeApps; the first call starts the
 // looking. Build 1.0.2.1. Since next.
 #define VH_REMINDER_TEXT 1
 #define VH_REMINDER_SOCIAL 2

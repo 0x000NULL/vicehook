@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <limits>
 #include <map>
 #include <thread>
 
@@ -773,7 +774,35 @@ void buildTests() {
         expect(pushed.size() == 2, "timecycleVarsDrop (a reload): none listed after");
         for (EnginePattern p : {P_TC_VARS, P_TC_MANAGER, P_TC_PUSH}) at(p, nullptr);
     }
-    set(P_PIN, true), set(P_UNPIN, true);
+    {  // a scene the game drops gives its place back, once; the collector's bits in an object's header don't count
+        static uint64_t object[1], rec = 0x12340, gone = 0;
+        static uint8_t blockByte;
+        static bool onThread = true;
+        auto target = [](uint32_t) -> uint64_t { return gone ? 0 : reinterpret_cast<uint64_t>(object); };
+        auto block = []() -> uint8_t* { return onThread ? &blockByte : nullptr; };
+        object[0] = rec | 0x5A00000000000000ull;
+        const int id = animSceneFakeForTest(target, block, rec);
+        animSceneState(id, nullptr);
+        expect(id > 0 && animSceneList(nullptr, 0) == 1, "anim scenes: a held scene stays while the collector's bits change");
+        gone = 1, onThread = false, animSceneState(id, nullptr);
+        expect(animSceneList(nullptr, 0) == 1, "anim scenes: nothing is dropped by a call off the script thread");
+        onThread = true;
+        expect(animSceneState(id, nullptr) == -1 && animSceneList(nullptr, 0) == 0 && !animSceneRelease(id),
+               "anim scenes: a scene the game dropped gives its place back at the next call on it");
+        animSceneFakeForTest(nullptr, nullptr, 0);
+        uint32_t w = 0;
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        expect(animSceneWhole(VH_SCENE_INT, -2147483648.0, &w) && w == 0x80000000u && animSceneWhole(VH_SCENE_INT, 2147483647.0, &w) &&
+                   w == 0x7FFFFFFFu && animSceneWhole(VH_SCENE_HASH, 0xA2D62A1Du, &w) && w == 0xA2D62A1Du &&
+                   animSceneWhole(VH_SCENE_HASH, -1, &w) && w == 0xFFFFFFFFu,
+               "animSceneSet: whole numbers of 32 bits go in as they are, a hash also as a signed number");
+        w = 7;
+        expect(!animSceneWhole(VH_SCENE_INT, 2147483648.0, &w) && !animSceneWhole(VH_SCENE_INT, -2147483649.0, &w) &&
+                   !animSceneWhole(VH_SCENE_HASH, 4294967296.0, &w) && !animSceneWhole(VH_SCENE_INT, nan, &w) && !animSceneWhole(VH_SCENE_HASH, nan, &w) && w == 7,
+               "animSceneSet: a whole number past 32 bits and a NaN are refused");
+    }
+    set(P_PIN, true), set(P_UNPIN, true), set(P_SCENE_METHODS, true);
+    const bool scenes = getHookFeature("animSceneMake") == 1;
     bool spawn = getHookFeature("spawnVehicle") == 1;
     set(P_NEWOBJ, true), set(P_YOUNG_SPACE, true);
     const bool phone = getHookFeature("phoneAppAdd") == 1;
@@ -784,6 +813,8 @@ void buildTests() {
     expect(streamFiles(0, nullptr, 0) == -1 && streamFiles(VH_STREAM_CLIP_DICTIONARY, nullptr, 0) == -1, "streamFiles: -1 without vicerpf_mods.dll");
     expect(spawn && getHookFeature("getFlowState") == 0,
            "getHookFeature: spawning once pin and unpin are found; the flow not on a build whose programs are unknown");
+    expect(scenes && getHookFeature("animSceneMake") == 0 && animSceneMake(0x85707E08, nullptr) == 0,
+           "an unknown build: anim scenes are off with every pattern found");
     expect(phone && getHookFeature("spawnVehicle") == 0 && getHookFeature("giveWeapon") == 0 &&
                getHookFeature("phoneAppAdd") == 0 && !phoneAppAdd(0x1234, 0),
            "an unknown build: spawning, giving a weapon and phone tiles are off with every pattern found (their layouts "

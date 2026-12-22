@@ -64,6 +64,8 @@ struct Scene {
 std::mutex g_lock;
 Scene g_scenes[kScenes];
 int g_next = 1;
+uint64_t (*g_target)(uint32_t) = vhStrongTarget;  // selftest puts its own in both
+uint8_t* (*g_block)() = vhGameBlock;
 uint64_t g_methodsRec;  // the type record the methods below were found for
 MethodFn g_method[M_COUNT];
 
@@ -85,14 +87,20 @@ DWORD pinCall(EnginePattern p, void* a, void* b) {
     }
 }
 
+// The object's type record. The header's high byte is the garbage collector's and changes while the object lives.
+uint64_t typeRecOf(uint64_t obj) {
+    uint64_t header = 0;
+    return obj && rd(obj, &header) ? header & 0x00FFFFFFFFFFFFFFull : 0;
+}
+
 // The scene's script type (the interface the scene object's methods are registered on), by its 64-bit hash: the engine's own
 // start-up code looks it up by the first, then the second (build 1.0.2.1 game+0x1D7B45B and +0x1D7B53F).
 constexpr uint64_t kSceneType[2] = {0x4672013ED3CDCAC8ull, 0xC4C00828E4029999ull};
 
 // Finds the methods for the object's type, once per type record. False when one is missing (what was seen is logged once).
 bool findMethods(uint64_t obj) {
-    uint64_t rec = 0;
-    if (!rd(obj, &rec) || !rec) return false;
+    const uint64_t rec = typeRecOf(obj);
+    if (!rec) return false;
     if (rec == g_methodsRec) return true;
     static bool said;
     uint64_t vt = 0, imap = 0, global = 0, table = 0;
@@ -164,9 +172,8 @@ bool findMethods(uint64_t obj) {
 
 // The scene's object now, or 0 when it is gone (the handle points elsewhere, or at another type).
 uint64_t objectOf(const Scene& s) {
-    const uint64_t obj = vhStrongTarget(static_cast<uint32_t>(s.holder[0]));
-    uint64_t rec = 0;
-    return obj && rd(obj, &rec) && rec == s.typeRec ? obj : 0;
+    const uint64_t obj = g_target(static_cast<uint32_t>(s.holder[0]));
+    return obj && typeRecOf(obj) == s.typeRec ? obj : 0;
 }
 
 // Calls method M on the object with ARGS; RET gets the first two result cells. False on a fault.
@@ -189,20 +196,47 @@ Scene* sceneById(int id) {  // g_lock held
     return nullptr;
 }
 
+// Frees the scene's place. The handle is given back only while it still points at the scene: another object's owner may
+// have it by now.
+void releaseLocked(Scene& s) {
+    if (s.holder[0] && objectOf(s)) pinCall(P_UNPIN, s.holder, nullptr);
+    s = Scene{};
+}
+
+// Frees the place of a scene the game dropped, so it is logged once. Off the script thread no handle can be read, and
+// nothing is freed. True when S was gone.
+bool dropIfGone(Scene& s, const char* what) {
+    if (!s.id || !g_block() || objectOf(s)) return false;
+    vhLog("%s: the game dropped scene %d, its place is free again", what, s.id);
+    releaseLocked(s);
+    return true;
+}
+
 // The scene's object with its methods found, or 0 (no such scene, gone, or no methods). g_lock held.
 uint64_t ready(int id, const char* what) {
     Scene* s = sceneById(id);
-    if (!s) return 0;
+    if (!s || dropIfGone(*s, what)) return 0;
     const uint64_t obj = objectOf(*s);
-    if (!obj) return vhLog("%s: scene %d is gone", what, id), 0;
-    return findMethods(obj) ? obj : 0;
-}
-
-void releaseLocked(Scene& s) {
-    if (s.holder[0]) pinCall(P_UNPIN, s.holder, nullptr);
-    s = Scene{};
+    return obj && findMethods(obj) ? obj : 0;
 }
 }  // namespace
+
+// The 32 bits a whole number goes into the scene as, or false for one that doesn't fit KIND (or isn't a number).
+bool animSceneWhole(int kind, double value, uint32_t* cell) {
+    const double top = kind == VH_SCENE_INT ? 2147483647.0 : 4294967295.0;
+    if (!(value >= -2147483648.0 && value <= top)) return false;
+    *cell = static_cast<uint32_t>(static_cast<int64_t>(value));
+    return true;
+}
+
+int animSceneFakeForTest(uint64_t (*target)(uint32_t), uint8_t* (*block)(), uint64_t typeRec) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    g_target = target ? target : vhStrongTarget, g_block = block ? block : vhGameBlock;
+    if (!target) return 0;
+    for (auto& s : g_scenes)
+        if (!s.id) return s.id = g_next++, s.holder[0] = 1, s.typeRec = typeRec, s.id;
+    return 0;
+}
 
 void animScenesDrop(HMODULE module) {
     std::lock_guard<std::mutex> lock(g_lock);
@@ -211,21 +245,23 @@ void animScenesDrop(HMODULE module) {
 }
 
 VH_API int animSceneMake(uint32_t scene, const float* origin) {
-    if (!pattern(P_PIN).at || !pattern(P_UNPIN).at || !pattern(P_SCENE_METHODS).at)
+    if (!knownBuild() || !pattern(P_PIN).at || !pattern(P_UNPIN).at || !pattern(P_SCENE_METHODS).at)
         return vhLog("animSceneMake: anim scenes are not known on this game build"), 0;
     if (!vhGameBlock()) return vhLog("animSceneMake: call it from the script thread"), 0;
     HMODULE m = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(_ReturnAddress()), &m);
     std::lock_guard<std::mutex> lock(g_lock);
     Scene* s = nullptr;
-    for (auto& x : g_scenes)
+    for (auto& x : g_scenes) {
+        dropIfGone(x, "animSceneMake");
         if (!x.id) s = s ? s : &x;
+    }
     if (!s) return vhLog("animSceneMake: %d scenes are held already", kScenes), 0;
     nativeInit(kMakeScene);
     nativePush64(scene), nativePush64(0), nativePush64(0), nativePush64(0), nativePush64(1);  // flags 0, as the story scripts make theirs
     const uint64_t obj = nativeCall()[0];
-    uint64_t rec = 0;
-    if (!obj || !rd(obj, &rec) || !rec) return vhLog("animSceneMake: the game made no scene for 0x%08X", scene), 0;
+    const uint64_t rec = typeRecOf(obj);
+    if (!rec) return vhLog("animSceneMake: the game made no scene for 0x%08X", scene), 0;
     Scene fresh{};
     if (pinCall(P_PIN, fresh.holder, reinterpret_cast<void*>(obj)) || !static_cast<uint32_t>(fresh.holder[0]))
         return vhLog("animSceneMake: the scene could not be held"), 0;
@@ -301,10 +337,13 @@ VH_API BOOL animSceneSet(int id, uint32_t var, int kind, double value) {
     const uint64_t obj = ready(id, "animSceneSet");
     if (!obj) return FALSE;
     uint64_t a[4] = {var, 0, 0, 0};
+    uint32_t whole = 0;
+    if ((kind == VH_SCENE_INT || kind == VH_SCENE_HASH) && !animSceneWhole(kind, value, &whole))
+        return vhLog("animSceneSet: %.17g doesn't fit in 32 bits, so scene %d's variable 0x%08X was not set", value, id, var), FALSE;
     switch (kind) {
         case VH_SCENE_BOOL: a[1] = value != 0.0; return callMethod(obj, M_SET_BOOL, a, 3) ? TRUE : FALSE;
-        case VH_SCENE_INT: a[1] = static_cast<uint32_t>(static_cast<int32_t>(value)); return callMethod(obj, M_SET_INT, a, 3) ? TRUE : FALSE;
-        case VH_SCENE_HASH: a[1] = static_cast<uint32_t>(static_cast<int64_t>(value)); return callMethod(obj, M_SET_HASH, a, 3) ? TRUE : FALSE;
+        case VH_SCENE_INT: a[1] = whole; return callMethod(obj, M_SET_INT, a, 3) ? TRUE : FALSE;
+        case VH_SCENE_HASH: a[1] = whole; return callMethod(obj, M_SET_HASH, a, 3) ? TRUE : FALSE;
         case VH_SCENE_FLOAT: {
             const float f = static_cast<float>(value);
             memcpy(&a[1], &f, 4);
