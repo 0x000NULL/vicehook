@@ -5986,12 +5986,17 @@ void selftestFitCheck() {
 }
 
 // ---- part "storewatch": B54 S4 step 2 (research only; nothing is hooked: ViceHook's own nativeWatch logs what the game's scripts pass to a native after the call). A clothing store has no counter prompt: each rack opens the
-// menu. The part puts the player in front of a rack (the floor point and the heading come from the game's own map and script files, nothing of it was seen in game before), waits until the store's interior is there, waits up
-// to 30 s for a shown prompt on this rack's own point, then 6 s more (the control: no button, so nothing may open). Then A, X and Y one at a time through the control pipe, each tapped first and held 1.5 s if the tap opened
-// nothing. Three things are watched: the prompt (made, hidden, shown, removed), the blackboard key the menu session sets on the player, and the shop offer and cost natives that fill the menu. It stops pressing at the first
-// sign of a menu and backs out with B, so nothing is bought. The game's saves are held meanwhile.
-// PASS when a press started the menu session. The prompt's input is not known, so no button working is SETUP ("input not found"), never FAIL. SETUP too when the player was not in the store, was moved, wanted or fighting, or no
-// prompt was shown: that run says nothing about the buttons. SETUP as well when another point's prompt was shown within 4.5 m at the press that opened the menu: the key is the same for every rack, so it could be theirs. Only money that changed is a FAIL. The picture step taps LB, a real input, so each one is logged.
+// menu. The part puts the player in front of a rack (the floor point and the heading come from the game's own map and script files), turns the camera to it with short right-stick pulses, waits up to 30 s for a shown prompt on
+// this rack's own point, then 6 s more (the control: no button, so nothing may open). Then one press. The store script ties this prompt to the input 0xF2BB78BB (read in the script and its data), so the part sends that input by its
+// hash with SET_CONTROL_VALUE_NEXT_FRAME for 3 frames, at rack 1 and then at rack 2. If neither starts the menu, it taps Y at each as the last try: that Y is this input's button is a guess, and a tap at home first says
+// whether it was proven. A and X are never pressed: A did nothing and X made the player jump off the spot in the run before this.
+// Angles: the game's entity headings and camera rotation are radians, and SET_ENTITY_HEADING does nothing with a value past 25.13 (8 pi). The racks' headings here are degrees, so the runs before this never turned the player to a
+// rack. They go to the game in radians now, and every angle is logged in degrees with the raw value beside it. A raw camera value outside -3.2 to 3.2 means the unit is not what this part thinks: it stops (SETUP).
+// Every press goes through one function: not within 1 m of the spot, camera over 10 degrees off, within 3 m of the till, wanted, fighting, or the session's key already set means no press. Its picture before the press taps LB, a
+// real input, so the checks come 2 s after it. The menu session sets one yes/no key on the player, and before it a hash that says which kind of store point started it. A press counts when the key goes from unset to set after it
+// and the hash is the racks'. That hash is why other prompts near the rack no longer matter. Out of the menu with B, and only while the key is on. The game's saves are held meanwhile.
+// PASS when a press started the menu session, and the line says which: the input by its hash proves the menu, not the button. Each press that started nothing is its own SETUP line with what was seen, never a FAIL. A wanted
+// level, a fight, money that changed or a player drawn to the till stops the part (SETUP). Only money that changed is a FAIL.
 struct WatchRec { uint64_t id; uint64_t a[6]; uint64_t ret; uint32_t ms; };
 static WatchRec g_wrec[2048];
 static std::atomic<int> g_wn{0};
@@ -6000,8 +6005,10 @@ static uint64_t g_wids[24];
 static int g_wnids = 0;
 static std::atomic<bool> g_wOn{false};  // there is no unwatch: off, the watcher returns at once
 constexpr uint64_t kPromptMake = 0x4C941FA2C85614FEull, kPromptHide = 0xE8BB5A4A12A329E1ull, kPromptShow = 0xD3A9B7AF2AB611C6ull, kPromptRemove = 0xD00BBC05BA38C563ull;
-constexpr uint64_t kBoardSet = 0xE734F08A346BFE06ull, kBoardRemove = 0xACC865CD59098413ull;
+constexpr uint64_t kBoardSet = 0xE734F08A346BFE06ull, kBoardRemove = 0xACC865CD59098413ull, kBoardHash = 0x30E9A1F2589D3629ull, kTargetAsk = 0x3CD0DB1EC11E0857ull;
 constexpr uint32_t kRackPrompt = static_cast<uint32_t>(-1350806105), kMenuKey = 1721729530u;
+constexpr uint32_t kKindKey = 1865616709u, kRackKind = 695318621u;  // set just before the menu key: which kind of store point started the session, and the racks' value
+constexpr Hash kRackInput = 0xF2BB78BBu, kOtherInput = 0x26A18F47u, kRackAction = 0x86466347u;  // the prompt's two inputs, and the action of the first
 struct PromptRec {
     uint64_t c[8];
     int argc, handle;
@@ -6014,6 +6021,8 @@ static std::atomic<int> g_pn{0}, g_pOther{0};  // calls with the racks' first ar
 static uint64_t g_wPed[2];                    // the player's entity, set before the watch goes on
 static std::atomic<bool> g_keyOn{false};
 static std::atomic<int> g_keySets{0}, g_keyClears{0}, g_keyOthers{0};
+static std::atomic<uint32_t> g_kind{0};    // the last kind set on the player
+static std::atomic<uint64_t> g_target{0};  // what the interaction target native last gave a script
 static void storeWatcher(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret) {
     if (!g_wOn.load()) return;
     if (id == kPromptMake) {
@@ -6044,6 +6053,11 @@ static void storeWatcher(uint64_t id, const uint64_t* args, int argc, const uint
         }
         return;
     }
+    if (id == kBoardHash) {
+        if (args && argc >= 4 && static_cast<uint32_t>(args[2]) == kKindKey && args[0] == g_wPed[0] && args[1] == g_wPed[1]) g_kind = static_cast<uint32_t>(args[3]);
+        return;
+    }
+    if (id == kTargetAsk && ret) g_target = ret[0];
     if (id == kBoardSet || id == kBoardRemove) {
         if (!args || argc < 3 || static_cast<uint32_t>(args[2]) != kMenuKey) return;
         if (args[0] != g_wPed[0] || args[1] != g_wPed[1]) {
@@ -6069,7 +6083,7 @@ static void storeWatcher(uint64_t id, const uint64_t* args, int argc, const uint
     r.ret = ret ? ret[0] : 0;
 }
 void selftestStoreWatch() {
-    char d[1000];
+    char d[1300];
     static const struct { uint64_t id; const char* name; } kNat[] = {
         {0x09D93418D2E643B2ull, "CAN_START_ITEM_INTERACTION"}, {0x390A1492955C235Dull, "GET_ITEM_INTERACTION_STATE"}, {0xCAC66A344CAC8F2Aull, "_SET_ITEM_INTERACTION_STATE"},
         {0x442FF77C7FBBDA3Bull, "GET_ITEM_INTERACTION_ITEM_ID"}, {0x010C80883550D433ull, "_SET_OBJECT_INTERACTION_PRESET"}, {0x3CD0DB1EC11E0857ull, "GET_PLAYER_INTERACTION_TARGET_ENTITY"},
@@ -6079,10 +6093,11 @@ void selftestStoreWatch() {
         {0xBE0F39BFDF49C015ull, "unnamed 0xBE0F39BFDF49C015 (world shops)"}, {0x8CABC09D884F1D98ull, "unnamed 0x8CABC09D884F1D98 (world shops)"}};
     constexpr int kN = static_cast<int>(std::size(kNat));
     constexpr int kOffer = 11, kCostCount = 13, kCost = 14;
-    // The floor in front of a rack, the heading, and the rack's own point (where its prompt should be)
-    struct Rack { const char* name; float x, y, z, h, lx, ly, lz; };
+    // The floor in front of a rack, the heading to its own point in DEGREES, and that point (where its prompt should be)
+    struct Rack { const char* name; float x, y, z, deg, lx, ly, lz; };
+    constexpr float kDeg = 57.29578f;  // the game's angles are radians
     static const Rack kRacks[] = {{"rack 1", 1747.170654f, 575.888855f, 2.282562f, 232.2f, 1747.963623f, 575.274841f, 3.282562f},
-                                  {"spare rack", 1748.685791f, 573.458252f, 2.282562f, 44.4f, 1747.900269f, 574.261353f, 3.082562f}};
+                                  {"rack 2", 1748.685791f, 573.458252f, 2.282562f, 44.4f, 1747.900269f, 574.261353f, 3.082562f}};
     constexpr float kFeet = 1.0f;  // a ped's position is about 1 m above its feet; the points above are the floor
     constexpr float kPromptOff = 0.6f;  // a prompt this near the rack's own point is the rack's: other points of the store are within 4.5 m
     constexpr int kStartInterior = 395777;  // the start place's, seen in an earlier run
@@ -6099,11 +6114,11 @@ void selftestStoreWatch() {
         if (i == kOffer) offerOn = on;
     }
     const bool make = nativeWatch(kPromptMake, &storeWatcher) != FALSE, hide = nativeWatch(kPromptHide, &storeWatcher) != FALSE, show = nativeWatch(kPromptShow, &storeWatcher) != FALSE, gone = nativeWatch(kPromptRemove, &storeWatcher) != FALSE;
-    const bool set = nativeWatch(kBoardSet, &storeWatcher) != FALSE, clear = nativeWatch(kBoardRemove, &storeWatcher) != FALSE;
+    const bool set = nativeWatch(kBoardSet, &storeWatcher) != FALSE, clear = nativeWatch(kBoardRemove, &storeWatcher) != FALSE, kindOn = nativeWatch(kBoardHash, &storeWatcher) != FALSE;
     const bool pad = pipeAsk("pad CONNECT");
-    snprintf(d, sizeof(d), "prompt made %d, hidden %d, shown %d, removed %d; blackboard set %d, removed %d; shop offer %d; %d of %d item and shop natives; pad %d", make, hide, show, gone, set, clear, offerOn, watching, kN, pad);
+    snprintf(d, sizeof(d), "prompt made %d, hidden %d, shown %d, removed %d; blackboard set %d, removed %d, kind %d; shop offer %d; %d of %d item and shop natives; pad %d", make, hide, show, gone, set, clear, kindOn, offerOn, watching, kN, pad);
     stInfo("B54 store watch watches", d);
-    if (!(make && hide && show && gone && set && clear && offerOn && pad)) {
+    if (!(make && hide && show && gone && set && clear && kindOn && offerOn && pad)) {
         stSetup(kSetup, (std::string("a watch or the pad is missing, nothing was tried: ") + d).c_str());
         return;
     }
@@ -6135,7 +6150,7 @@ void selftestStoreWatch() {
     }
     const float homeH = ENTITY::GET_ENTITY_HEADING(me());
     const int homeIn = INTERIOR::GET_INTERIOR_FROM_ENTITY(me());
-    snprintf(d, sizeof(d), "still for %.1f s after %.1f s, at %.2f %.2f %.2f heading %.1f, interior %d; saves held", still / 1000.0, settle / 1000.0, home.x, home.y, home.z, homeH, homeIn);
+    snprintf(d, sizeof(d), "still for %.1f s after %.1f s, at %.2f %.2f %.2f heading %.3f raw (radians), interior %d; saves held", still / 1000.0, settle / 1000.0, home.x, home.y, home.z, homeH, homeIn);
     stInfo("B54 store watch start", d);
     if (still < 10000) {
         dropSaves();
@@ -6148,7 +6163,7 @@ void selftestStoreWatch() {
     auto money = [] { return moneyGet(VH_MONEY_WALLET) + moneyGet(VH_MONEY_STASH) + moneyGet(VH_MONEY_CHECKING) + moneyGet(VH_MONEY_SAVINGS); };
     const int64_t cash = money();
 
-    // Puts the player at a floor point, frozen until collision (and the store's interior, if asked) is there or CAP ms are over. For the store it ends early when the game takes the player away again. Milliseconds taken.
+    // Puts the player at a floor point with heading H in radians, frozen until collision (and the store's interior, if asked) is there or CAP ms are over. For the store it ends early when the game takes the player away again. Milliseconds taken.
     auto put = [&](float x, float y, float z, float h, bool interior, int cap, bool* loaded) {
         const Ped ped = me();
         ENTITY::FREEZE_ENTITY_POSITION(ped, TRUE);
@@ -6165,8 +6180,8 @@ void selftestStoreWatch() {
         return static_cast<int>(GetTickCount64() - from);
     };
 
-    auto dump = [&](const char* when) {
-        const int n = std::min(g_wn.load(), 2048);
+    auto dump = [&](const char* when, bool calls) {  // calls: each one, not only the counts
+        const int n = calls ? std::min(g_wn.load(), 2048) : 0;
         for (int i = 0; i < n; i++) {
             const WatchRec& r = g_wrec[i];
             const char* nm = "?";
@@ -6189,8 +6204,8 @@ void selftestStoreWatch() {
     auto offers = [&] { return g_wcnt[kOffer].load(); };
 
     // This rack's own prompts. The position is taken as three packed floats after the first argument; the other two ways the cells could lie are tried too, and the line says which one came nearest to the rack's point.
-    // A prompt is this rack's within 0.6 m of its look point (rack 1: or of its standing point; the spare's standing point is shared by other entries). Shown and hidden are by the last call for the handle.
-    struct Near { int shown = 0, hidden = 0, others = 0, made = 0, hides = 0, shows = 0, gone = 0; };  // others: other points' prompts, only the shown ones. The last four: every prompt this rack ever had
+    // A prompt is this rack's within 0.6 m of its look point (rack 1: or of its standing point; rack 2's standing point is shared by other entries). Shown and hidden are by the last call for the handle.
+    struct Near { int handle = 0, shown = 0, hidden = 0, others = 0, made = 0, hides = 0, shows = 0, gone = 0; };  // others: other points' prompts, only the shown ones. The last four: every prompt this rack ever had. handle: its newest shown one
     int promptLogged = 0;
     auto promptNear = [&](const Rack& rk) {
         Near found;
@@ -6217,6 +6232,7 @@ void selftestStoreWatch() {
             }
             const bool up = live && usable && r.shown.load();
             if (own) found.made++, found.hides += r.hides.load(), found.shows += r.shows.load(), found.gone += !live;
+            if (own && up) found.handle = r.handle;
             if (own && live) (up ? found.shown : found.hidden)++;
             else if (!own && by && up) found.others++;
         }
@@ -6231,161 +6247,286 @@ void selftestStoreWatch() {
 
     // Still in the store, still at the rack, not wanted and not fighting. WHY says what is wrong.
     char why[300] = "";
-    bool moved = false;  // not at the spot or not in the store: the game may have put the player back
+    auto wantedNow = [] { return PLAYER::GET_PLAYER_WANTED_LEVEL(me()); };
+    auto fighting = [] { return PED::IS_PED_IN_COMBAT(me(), Entity{}) || PED::IS_PED_IN_MELEE_COMBAT(me()); };
     auto ready = [&](const Rack& rk) {
-        const Ped ped = me();
         const Vector3 now = pos();
         const float off = dist(now, rk.x, rk.y, rk.z + kFeet);
-        const int in = INTERIOR::GET_INTERIOR_FROM_ENTITY(ped), wanted = PLAYER::GET_PLAYER_WANTED_LEVEL(ped);
-        const bool fight = PED::IS_PED_IN_COMBAT(ped, Entity{}) || PED::IS_PED_IN_MELEE_COMBAT(ped);
-        moved = !inStore(in) || off > 1.f;
-        const bool ok = !moved && wanted == 0 && !fight;
+        const int in = INTERIOR::GET_INTERIOR_FROM_ENTITY(me()), wanted = wantedNow();
+        const bool fight = fighting();
         snprintf(why, sizeof(why), "%s: at %.2f %.2f %.2f, %.2f m from the spot, interior %d, wanted %d, fighting %d", rk.name, now.x, now.y, now.z, off, in, wanted, fight);
-        return ok;
+        return inStore(in) && off <= 1.f && wanted == 0 && !fight;
     };
 
     int lbTaps = 0;
-    auto picture = [&](const char* name) {
+    auto picture = [&](const std::string& name) {
         keep();
         lbTaps++;
-        const bool ok = shot(name, "frame");
-        snprintf(d, sizeof(d), "%s taken %d; the picture step tapped LB, %d so far", name, ok, lbTaps);
+        const bool ok = shot(name.c_str(), "frame");
+        snprintf(d, sizeof(d), "%s taken %d; the picture step tapped LB, %d so far", name.c_str(), ok, lbTaps);
         stInfo("B54 store watch picture", d);
     };
+
+    constexpr float kTillX = 1748.3711f, kTillY = 580.4108f, kTillFar = 3.f, kCamOff = 10.f, kFaceOff = 20.f;
+    auto tillDist = [&] {
+        const Vector3 now = pos();
+        return std::hypot(now.x - kTillX, now.y - kTillY);
+    };
+    auto wrap = [](float a) {  // -180 to 180
+        a = std::fmod(a + 180.f, 360.f);
+        return (a < 0 ? a + 360.f : a) - 180.f;
+    };
+    // The one place that reads the camera's heading: radians from the game, degrees from here on. A raw value no angle in radians can have is kept, and nothing is pressed after it
+    float camRaw = 0.f, camBad = 0.f;
+    auto camDeg = [&] {
+        camRaw = CAM::GET_GAMEPLAY_CAM_ROT(2).z;
+        if (!(std::fabs(camRaw) <= 3.2f) && camBad == 0.f) {
+            camBad = std::isfinite(camRaw) ? camRaw : 1e9f;
+            snprintf(d, sizeof(d), "the camera's raw heading is %.3f, outside -3.2 to 3.2: not radians", camRaw);
+            stInfo("B54 store watch camera unit", d);
+        }
+        return camRaw * kDeg;
+    };
+    auto camOff = [&](const Rack& rk) { return wrap(rk.deg - camDeg()); };
+    auto faceOff = [&](const Rack& rk) { return wrap(rk.deg - ENTITY::GET_ENTITY_HEADING(me()) * kDeg); };
+    auto face = [&](const Rack& rk) { ENTITY::SET_ENTITY_HEADING(me(), wrap(rk.deg) / kDeg); };
+    // The way from the camera to the player on the ground, worked out from the two places: near the camera's heading, whatever unit the game gives that in
+    auto camWay = [&] {
+        const Vector3 c = CAM::GET_GAMEPLAY_CAM_COORD(), now = pos();
+        return std::atan2(-(now.x - c.x), now.y - c.y) * kDeg;
+    };
+
+    // The camera to the rack's heading with short right-stick pulses, as no camera setter is known. Which way the stick turns it, and how fast, comes from the pulses themselves. 40 at most.
+    float rate = 0.f;  // degrees of heading per ms of a stick at +0.6; 0: not known yet
+    auto turnCamera = [&](const Rack& rk) {
+        const float from = camOff(rk), rawFrom = camRaw, wayFrom = camWay();
+        float off = from;
+        int n = 0, probe = 150, last = 0;
+        bool said = true;
+        for (; std::fabs(off) > kCamOff - 3.f && n < 40 && said && camBad == 0.f; n++) {
+            // at most 2 s, and at most three times the last pulse, as the stick may turn faster the longer it is held
+            const int ms = rate == 0.f ? probe : std::min(static_cast<int>(std::clamp(std::fabs(off / rate), 50.f, 2000.f)), std::max(last, 150) * 3);
+            const float push = rate == 0.f || off / rate > 0 ? 0.6f : -0.6f;
+            char cmd[40];
+            snprintf(cmd, sizeof(cmd), "pad RX=%.1f %d", push, ms);
+            said = pipeAsk(cmd);
+            wait(ms + 400);
+            const float now = camOff(rk), went = wrap(off - now);
+            if (n < 3) {
+                snprintf(d, sizeof(d), "%s, pulse %d: RX %.1f for %d ms turned it %.1f degrees; raw now %.4f", rk.name, n + 1, push, ms, went, camRaw);
+                stInfo("B54 store watch pulse", d);
+            }
+            if (std::fabs(went) > 1.f) rate = went / (push > 0 ? ms : -ms);
+            else if (rate != 0.f) rate *= 0.6f;  // too short to move it: the next is longer
+            else probe = std::min(probe + 100, 500);
+            off = now, last = ms;
+        }
+        snprintf(d, sizeof(d), "%s: camera %.1f degrees off at first (raw %.4f), %.1f after %d pulses (raw %.4f; %.4f degrees per ms), pad line answered %d; the way from the camera to the player went from %.1f to %.1f, the rack is at %.1f", rk.name, from, rawFrom, off, n, camRaw, rate, said, wayFrom,
+                 camWay(), wrap(rk.deg));
+        stInfo("B54 store watch camera", d);
+        return std::fabs(off) <= kCamOff;
+    };
+
+    // The session's key: the watch decides, as it sees every script's set and remove from before the store on. The game's own getter is only logged beside it, as its name is not proven
+    auto keyRead = [] { return PED::_GET_PED_BLACKBOARD_BOOL(me(), static_cast<int>(kMenuKey)) != FALSE; };
+    auto keySet = [] { return g_keyOn.load(); };
+    auto hashRead = [] { return static_cast<uint32_t>(PED::_GET_PED_BLACKBOARD_HASH(me(), static_cast<int>(kKindKey))); };
+    auto state = [&](const Rack& rk) {
+        const Near seen = promptNear(rk);
+        ready(rk);
+        const float facing = ENTITY::GET_ENTITY_HEADING(me()), pitch = CAM::GET_GAMEPLAY_CAM_RELATIVE_PITCH(), cam = camDeg();
+        char b[1200];
+        snprintf(b, sizeof(b), "%s; heading %.1f (raw %.3f), %.1f degrees off; camera %.1f (raw %.3f), %.1f degrees off, pitch %.1f (raw %.3f), idle camera %d; %.2f m from the till; key %s (by the watch, set %d times; the getter says %d), kind watch %u getter %u; this rack's prompts %d shown, %d hidden, handle %d, option for the rack's action %d; %d other shown prompts; interaction target asked last: %llX",
+                 why, facing * kDeg, facing, faceOff(rk), cam, camRaw, wrap(rk.deg - cam), pitch * kDeg, pitch, CAM::IS_CINEMATIC_IDLE_CAM_RENDERING(), tillDist(), keySet() ? "SET" : "not set", g_keySets.load(), keyRead(),
+                 g_kind.load(), hashRead(), seen.shown, seen.hidden, seen.handle, seen.handle ? _UNNAMED::_0xE6BEECFBD2FD1986(seen.handle, kRackAction) : 0, seen.others, (unsigned long long)g_target.load());
+        return std::string(b);
+    };
+
+    std::string stop;  // why nothing more is pressed
+    // A wanted level, a fight or money that changed: the till or the staff reacted. Or the camera's unit is not radians, so where it looks is not known
+    auto trouble = [&] {
+        if (camBad != 0.f) {
+            snprintf(d, sizeof(d), "the camera's raw heading read %.3f, outside -3.2 to 3.2, so it is not radians", camBad);
+            stop = d;
+            return true;
+        }
+        const int wanted = wantedNow();
+        const bool fight = fighting();
+        const int64_t now = money();
+        if (wanted == 0 && !fight && now == cash) return false;
+        snprintf(d, sizeof(d), "the store reacted: wanted %d, fighting %d, money %lld (%lld at the start), %.2f m from the till", wanted, fight, static_cast<long long>(now), static_cast<long long>(cash), tillDist());
+        stop = d;
+        return true;
+    };
+
+    int baseOffers = 0;
+    // Player and camera to the rack, a shown prompt, and the control: 6 s with no button. False: no press here (its SETUP line is written) or STOP is set
+    auto stand = [&](const Rack& rk) {
+        bool in = false;
+        for (int go = 0; go < 2 && !in; go++) {  // once more after a throw-back
+            const int took = put(rk.x, rk.y, rk.z + kFeet, wrap(rk.deg) / kDeg, true, 60000, &in);
+            ready(rk);
+            snprintf(d, sizeof(d), "%s, try %d: collision, place and interior %s after %.1f s; %s", rk.name, go + 1, in ? "there" : "NOT there", took / 1000.0, why);
+            stInfo("B54 store watch store", d);
+        }
+        if (!in) {  // stays frozen: the next rack or the way home unfreezes
+            stSetup(kSetup, (std::string("not pressed, the store was not there twice: ") + why).c_str());
+            return false;
+        }
+        ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE);
+        wait(500);
+        if (trouble()) return false;
+        if (std::fabs(faceOff(rk)) > kFaceOff) face(rk), wait(500);
+        const float facing = ENTITY::GET_ENTITY_HEADING(me());
+        snprintf(d, sizeof(d), "%s: the player's heading reads %.1f degrees (raw %.3f), %.1f off the rack", rk.name, facing * kDeg, facing, faceOff(rk));
+        stInfo("B54 store watch facing", d);
+        const bool cam = turnCamera(rk);
+        if (trouble()) return false;
+        window();
+        Near seen;
+        bool ok = ready(rk);
+        int waited = 0;
+        for (; waited < 30000 && ok && !(seen = promptNear(rk)).shown; waited += 500) wait(500), ok = ready(rk);
+        snprintf(d, sizeof(d), "%s: this rack's prompts after %.1f s: %d shown, %d hidden; %d other shown prompts within 4.5 m", rk.name, waited / 1000.0, seen.shown, seen.hidden, seen.others);
+        stInfo("B54 store watch wait", d);
+        if (ok && seen.shown) {
+            window();
+            for (int t = 0; t < 6000 && ok; t += 500) wait(500), ok = ready(rk);
+        }
+        baseOffers = offers();
+        dump((std::string(rk.name) + ", no button").c_str(), false);
+        promptTotals(rk, "before the press");
+        stInfo("B54 store watch control", state(rk).c_str());
+        if (trouble()) return false;
+        if (keySet()) {
+            stop = std::string("the menu key was set before any button at ") + rk.name;
+            return false;
+        }
+        if (ok && seen.shown && cam) return true;
+        stSetup(kSetup, (std::string("not pressed, ") + (!ok ? "the player did not stay at the rack: " : !seen.shown ? "no shown prompt: " : "the camera did not turn to the rack: ") + state(rk)).c_str());
+        return false;
+    };
+
+    // The one place that presses: Y, or the prompt's input by its hash. It checks the spot, the camera, the till, the wanted level and the key first, and logs the state before and after. True: this press started the menu session
+    std::string pressed;  // every press so far
+    bool yProven = false;
+    auto press = [&](const Rack& rk, bool y) {
+        const std::string how = std::string(rk.name) + (y ? " by Y (tapped 300 ms)" : " by input 0xF2BB78BB (the native, 3 frames)"), file = std::string("storewatch-") + (&rk == &kRacks[0] ? "rack1" : "rack2") + (y ? "-y" : "-input");
+        picture(file + "-before");
+        wait(2000);  // its LB is over by now
+        auto may = [&] { return ready(rk) && std::fabs(camOff(rk)) <= kCamOff && tillDist() > kTillFar && !keySet() && promptNear(rk).shown; };
+        if (std::fabs(faceOff(rk)) > kFaceOff) face(rk), wait(300);  // no check: it only logs what it became, as no facing rule was seen in the script
+        bool ok = may();
+        for (int t = 0; t < 8000 && !ok && wantedNow() == 0; t += 500) {  // LB may have taken the prompt away for a moment, or turned the camera
+            if (t == 4000) turnCamera(rk);
+            wait(500), ok = may();
+        }
+        const std::string before = state(rk);
+        stInfo("B54 store watch before", (how + ": " + before).c_str());
+        if (trouble()) return false;
+        if (!ok) {
+            stSetup(kSetup, ("not pressed, " + how + ", a check before it did not hold: " + before).c_str());
+            return false;
+        }
+        window();
+        keep();
+        const int sets = g_keySets.load();
+        g_kind = 0;
+        int down = 0, downNeg = 0, frames = 0, took = 0;
+        const ULONGLONG from = GetTickCount64();
+        const bool sent = !y || pipeAsk("pad Y 300");
+        while (sent && GetTickCount64() < from + 5000 && g_keySets.load() <= sets && wantedNow() == 0) {
+            if (!y && frames < 3)
+                for (int p = 0; p < 3; p++) took += PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, kRackInput, 1.0f) != FALSE;  // the same input in each of the three control groups
+            WAIT(0);
+            frames++;
+            down += PAD::IS_CONTROL_PRESSED(0, kRackInput) != FALSE;
+            downNeg += PAD::IS_CONTROL_PRESSED(0, kOtherInput) != FALSE;
+        }
+        const bool key = g_keySets.load() > sets;
+        const int keyMs = static_cast<int>(GetTickCount64() - from);
+        // "pad" is answered at once, so Y may still be down: a press of nothing replaces it, or it could pick something in the menu
+        const bool cut = y && key && pipeAsk("pad LX=0 1");
+        if (key) wait(3000);  // the menu fills
+        const uint32_t kind = g_kind.load() ? g_kind.load() : hashRead();
+        const bool started = key && kind == kRackKind;
+        pressed += (pressed.empty() ? "" : ", ") + how;
+        snprintf(d, sizeof(d), "%s: sent %d, taken %d times; input 0xF2BB78BB down in %d and 0x26A18F47 in %d of %d frames; menu key %s after %d ms, kind %u (a rack is %u)%s; shop offers %d (%d with no button), cost counts %d, costs %d", how.c_str(), sent, took, down, downNeg, frames, key ? "went from unset to SET" : "not set", keyMs, kind,
+                 kRackKind, !y || !key ? "" : cut ? ", Y was cut" : ", cutting Y was NOT answered", offers(), baseOffers, g_wcnt[kCostCount].load(), g_wcnt[kCost].load());
+        const std::string result = d;
+        stInfo("B54 store watch press", result.c_str());
+        const std::string after = state(rk);
+        stInfo("B54 store watch after", (how + ": " + after).c_str());
+        dump(how.c_str(), true);
+        const bool reacted = trouble();
+        if (!reacted && !key && tillDist() <= kTillFar) stop = "the player was drawn to the till after " + how;
+        picture(file + "-after");
+        if (!started) stSetup(kSetup, ((key ? "another kind of menu, not a rack's: " : "started nothing: ") + result + (y && !yProven ? "; Y was unproven for this input" : "") + "; then " + after).c_str());
+        // Out with B, only while the menu is open: B is a punch outside it
+        if (keySet()) {
+            int n = 0;
+            for (; n < 6 && keySet(); n++) keep(), pipeAsk("pad B 300"), wait(2500);
+            snprintf(d, sizeof(d), "%s: B tapped %d times; menu key %s", how.c_str(), n, keySet() ? "STILL SET" : "off");
+            stInfo("B54 store watch out", d);
+            if (keySet() && stop.empty()) stop = "the menu did not close with B after " + how;
+        }
+        return started;
+    };
+
+    // 2: is Y this input's button? Tapped once at the start place, on foot, with no car near. Down proves it. Not down proves nothing: the input may be off with no prompt near
+    if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE) || VEHICLE::GET_CLOSEST_VEHICLE(home, 15.f, 0, 70).valid()) {
+        stInfo("B54 store watch y", "not tapped at home, a car is near: Y is unproven for input 0xF2BB78BB");
+    } else {
+        int down[3] = {}, early = 0, frames = 0;
+        for (int f = 0; f < 5; f++, WAIT(0)) early += PAD::IS_CONTROL_PRESSED(0, kRackInput) != FALSE;
+        const bool sent = pipeAsk("pad Y 300");
+        for (const ULONGLONG from = GetTickCount64(); GetTickCount64() < from + 1500; frames++) {
+            WAIT(0);
+            for (int p = 0; p < 3; p++) down[p] += PAD::IS_CONTROL_PRESSED(p, kRackInput) != FALSE;
+        }
+        yProven = sent && !early && down[0] + down[1] + down[2] > 0;
+        const Vector3 now = pos();
+        snprintf(d, sizeof(d), "Y tapped at home (sent %d): input 0xF2BB78BB down in %d, %d and %d of %d frames in control groups 0 to 2 (%d of 5 before the tap): Y is %s for it; the player moved %.2f m; the menu key's getter says %d here", sent, down[0], down[1], down[2], frames, early, yProven ? "proven" : "unproven", dist(now, home.x, home.y, home.z), keyRead());
+        stInfo("B54 store watch y", d);
+    }
 
     // The watch goes on before the player is put there: a prompt is made as the player comes near
     const Ped self = me();
     g_wPed[0] = self.a, g_wPed[1] = self.b;
     for (auto& r : g_prec) r.ready = 0;
-    g_pn = 0, g_pOther = 0, g_keyOn = false, g_keySets = 0, g_keyClears = 0, g_keyOthers = 0;
+    g_pn = 0, g_pOther = 0, g_keyOn = false, g_keySets = 0, g_keyClears = 0, g_keyOthers = 0, g_kind = 0, g_target = 0;
     promptLogged = 0;
     window();
     g_wOn = true;
 
-    std::string setup;             // why the run could not test it
-    const Rack* at = nullptr;      // the rack whose prompt is shown
-    std::string opened;            // the press that started the menu session
-    std::string unclear;           // the press after which the shop was asked, with no session key
-    std::string tried;
-    int baseOffers = 0;
-    std::string noPrompt;          // what each rack had instead of a shown prompt
-    for (const Rack& rk : kRacks) {
-        Near seen;
-        bool ok = false;
-        for (int go = 0; go < 2 && !ok && setup.empty(); go++) {  // once more after a throw-back
-            bool in = false;
-            const int took = put(rk.x, rk.y, rk.z + kFeet, rk.h, true, 60000, &in);
-            ready(rk);
-            snprintf(d, sizeof(d), "%s, try %d: collision, place and interior %s after %.1f s; %s", rk.name, go + 1, in ? "there" : "NOT there", took / 1000.0, why);
-            stInfo("B54 store watch store", d);
-            if (!in) {  // stays frozen: the next try or the way home unfreezes
-                if (go) setup = std::string("the store was not there twice: ") + d;
-                continue;
-            }
-            PLAYER::CLEAR_PLAYER_WANTED_LEVEL(me());
-            ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE);
-            // 2: up to 30 s for a shown prompt, then the control: 6 s with no button. The menu may not open
-            window();
-            ok = true;
-            int waited = 0;
-            for (; waited < 30000 && ok && !(seen = promptNear(rk)).shown; waited += 500) wait(500), ok = ready(rk);
-            snprintf(d, sizeof(d), "%s, try %d: this rack's prompts after %.1f s: %d shown, %d hidden; %d other shown prompts within 4.5 m", rk.name, go + 1, waited / 1000.0, seen.shown, seen.hidden, seen.others);
-            stInfo("B54 store watch wait", d);
-            if (ok && seen.shown) {
-                window();
-                for (int t = 0; t < 6000 && ok; t += 500) wait(500), ok = ready(rk);
-            }
-            stInfo("B54 store watch stand", why);
-            dump("no button");
-            baseOffers = offers();
-            if (!ok && (go || !moved)) setup = std::string("the player did not stay ready at the rack: ") + why;
-        }
-        snprintf(d, sizeof(d), "%s: %d calls with the racks' first argument, %d with another; menu key set %d, removed %d, on other peds %d; shop offers %d", rk.name, g_pn.load(), g_pOther.load(), g_keySets.load(), g_keyClears.load(), g_keyOthers.load(), baseOffers);
-        stInfo("B54 store watch control", d);
-        promptTotals(rk, "before any button");
-        if (!setup.empty()) break;
-        if (g_keyOn || g_keySets.load()) {
-            setup = "the menu key was set before any button";
-            break;
-        }
-        if (seen.shown) {
-            at = &rk;
-            break;
-        }
-        noPrompt += std::string(noPrompt.empty() ? "" : "; ") + rk.name + ": " + std::to_string(seen.hidden) + " hidden, " + std::to_string(seen.others) + " of other points shown";
-    }
-    if (!at && setup.empty()) {
-        snprintf(d, sizeof(d), "no shown prompt at either rack (%s); %d calls with the racks' first argument anywhere (%d kept at most), %d with another", noPrompt.c_str(), g_pn.load(), static_cast<int>(std::size(g_prec)), g_pOther.load());
-        setup = d;
-    }
-
-    // 3: the buttons, each tapped and then held. The windows after a press are shorter than the control's 6 s, so the shop offers can be compared
-    int othersAtPress = 0;  // other points' shown prompts within 4.5 m at the last press: the menu key is the same for every rack, so it could be theirs
-    if (at) {
-        picture("storewatch-before");
-        static const struct { const char* button; int ms, after; } kPresses[] = {{"A", 300, 5000}, {"A", 1500, 4000}, {"X", 300, 5000}, {"X", 1500, 4000}, {"Y", 300, 5000}, {"Y", 1500, 4000}};
-        for (const auto& b : kPresses) {
-            const std::string how = std::string(b.button) + (b.ms > 1000 ? " held" : " tapped");
-            // the picture's LB, or the press before, may have taken the prompt away for a moment
-            Near seen = promptNear(*at);
-            bool ok = ready(*at);
-            for (int t = 0; t < 8000 && !(seen.shown && ok); t += 500) wait(500), seen = promptNear(*at), ok = ready(*at);
-            const int sets = g_keySets.load();
-            if (!ok || !seen.shown || g_keyOn || sets != 0) {  // a key that came late, also during the picture, is nobody's: SETUP
-                snprintf(d, sizeof(d), "before %s (tried: %s): %s; this rack's prompts %d shown, %d hidden; menu key %d, set %d times", how.c_str(), tried.empty() ? "none" : tried.c_str(), why, seen.shown, seen.hidden, g_keyOn.load(), sets);
-                setup = d;
-                break;
-            }
-            othersAtPress = seen.others;
-            window();
-            char cmd[40];
-            snprintf(cmd, sizeof(cmd), "pad %s %d", b.button, b.ms);
-            keep();
-            snprintf(d, sizeof(d), "%s: %s now, %d ms", at->name, how.c_str(), b.ms);
-            stInfo("B54 store watch tap", d);
-            if (!pipeAsk(cmd)) {
-                setup = "the pad line for " + how + " was not answered";
-                break;
-            }
-            for (int t = 0; t < b.after && g_keySets.load() <= sets; t += 50) wait(50);
-            const bool key = g_keySets.load() > sets;
-            // "pad" is answered at once, so a hold may still be down: a press of nothing replaces it, or it could pick or buy in the menu
-            const bool cut = key && pipeAsk("pad LX=0 1");
-            if (key) wait(3000);  // the menu fills
-            const int asked = offers();
-            snprintf(d, sizeof(d), "%s: %s: %d other shown prompts within 4.5 m at the press; menu key %s (set %d times, removed %d)%s; shop offers %d (%d with no button), cost counts %d, costs %d", at->name, how.c_str(), othersAtPress, key ? "SET" : "not set", g_keySets.load(), g_keyClears.load(), !key ? "" : cut ? ", the press was cut" : ", cutting the press was NOT answered", asked, baseOffers, g_wcnt[kCostCount].load(),
-                     g_wcnt[kCost].load());
-            stInfo("B54 store watch press", d);
-            tried += (tried.empty() ? "" : ", ") + how;
-            dump(how.c_str());
-            if (key) opened = how;
-            else if (asked > baseOffers) unclear = how;
-            picture((std::string("storewatch-") + b.button + (b.ms > 1000 ? "-held" : "")).c_str());
-            if (!opened.empty() || !unclear.empty()) break;  // another button in a menu could buy
+    // 3: the input by its hash at both racks. If neither starts the menu, Y at both, with the player and the camera put back first
+    std::string byInput, byY;
+    trouble();
+    for (int y = 0; y < 2 && stop.empty() && byInput.empty(); y++) {
+        if (y) stInfo("B54 store watch last try", yProven ? "Y at the racks; the tap at home proved it for this input" : "Y at the racks; Y is unproven for this input");
+        for (const Rack& rk : kRacks) {
+            if (!stop.empty()) break;
+            std::string& by = y ? byY : byInput;
+            if (stand(rk) && press(rk, y != 0)) by += std::string(by.empty() ? "" : " and ") + rk.name;
         }
     }
 
-    // 4: the verdict, before the way out. No FAIL: which input the prompt takes is not known
-    if (!opened.empty() && othersAtPress > 0) {
-        snprintf(d, sizeof(d), "another rack's prompt was shown too: %s started the menu session at %s with %d other shown prompts within 4.5 m, so it is not known whose it was; tried %s", opened.c_str(), at->name, othersAtPress, tried.c_str());
-        stSetup(kSetup, d);
-    } else if (!opened.empty()) {
-        snprintf(d, sizeof(d), "%s: started by %s, %d other shown prompts within 4.5 m at the press; tried %s", at->name, opened.c_str(), othersAtPress, tried.c_str());
-        check("B54 store watch: a button at the rack's prompt starts the store menu session", true, d);
+    // 4: the verdict. No FAIL: a press that starts nothing does not say the menu is broken
+    if (!stop.empty()) stSetup(kSetup, ("stopped: " + stop + "; pressed: " + (pressed.empty() ? "nothing" : pressed)).c_str());
+    if (!byInput.empty()) {
+        snprintf(d, sizeof(d), "started by the native's input 0xF2BB78BB at %s, key unset before and set after with the racks' kind. This proves the menu, not the button; pressed: %s", byInput.c_str(), pressed.c_str());
+        check("B54 store watch: a press at the rack's prompt starts the store menu session", true, d);
+    } else if (!byY.empty()) {
+        snprintf(d, sizeof(d), "started by the button Y at %s, key unset before and set after with the racks' kind (home had Y %s); pressed: %s", byY.c_str(), yProven ? "proven" : "unproven", pressed.c_str());
+        check("B54 store watch: a press at the rack's prompt starts the store menu session", true, d);
     } else {
-        if (setup.empty() && !unclear.empty()) setup = "unclear: after " + unclear + " the shop was asked what it offers, but the menu key was not set";
-        if (setup.empty()) setup = std::string("input not found: ") + at->name + "'s prompt was shown before each press and nothing opened it; tried " + tried + ". It may take a button other than A, X and Y";
-        stSetup(kSetup, setup.c_str());
+        stSetup(kSetup, ("nothing started the store menu; pressed: " + (pressed.empty() ? "nothing" : pressed)).c_str());
     }
 
-    // 5: out of the menu with B, home, and the held saves are dropped
-    if (!opened.empty() || !unclear.empty() || g_keyOn) {
-        int n = 0;
-        for (; n < 6 && (g_keyOn || (!unclear.empty() && n < 2)); n++) keep(), pipeAsk("pad B 300"), wait(2000);
-        snprintf(d, sizeof(d), "B tapped %d times; menu key %s", n, g_keyOn ? "STILL SET" : "off");
-        stInfo("B54 store watch out", d);
-    }
-    if (at) promptTotals(*at, "at the end");
+    // 5: home, and the held saves are dropped
+    for (const Rack& rk : kRacks) promptTotals(rk, "at the end");
+    snprintf(d, sizeof(d), "%d prompts with the racks' first argument (%d kept at most), %d with another; menu key set %d, removed %d, on other peds %d", g_pn.load(), static_cast<int>(std::size(g_prec)), g_pOther.load(), g_keySets.load(), g_keyClears.load(), g_keyOthers.load());
+    stInfo("B54 store watch totals", d);
     g_wOn = false;
     const int64_t cashNow = money();
     snprintf(d, sizeof(d), "%lld before, %lld after", static_cast<long long>(cash), static_cast<long long>(cashNow));
