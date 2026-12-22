@@ -1316,6 +1316,7 @@ void selftestPictureLua();
 void selftestScripts();
 void selftestPools();
 void selftestPlates();
+void selftestModPlates();
 void selftestPaintNearest();
 void selftestPhoneScreen();
 void selftestTexSwap();
@@ -2140,7 +2141,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -4255,6 +4256,125 @@ void selftestPlates() {
     check("W23: the text is still there once the game has drawn the plate, and a second set is refused",
           got && !strcmp(t, "KT7  42Z") && !second && !strcmp(t2, "KT7  42Z"), d);
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+
+// ---- part "modplates": the plates module swapped while the game runs (src/modules.cpp). Needs the control pipe and the
+// module files of build/extra-modules beside ViceHook.dll (run -Extra). The plate checks of part plates run on the
+// built-in one first, the control, then on a file, then on a second build of it; then 20 swaps while cars are made, then
+// the three files that have to be refused. A missing piece says SETUP and nothing is swapped.
+// One console line through the pipe and its answer, "" when the pipe didn't answer: the line runs on a later tick, so
+// this waits by frames.
+std::string pipeSay(const std::string& line) {
+    HANDLE pipe = INVALID_HANDLE_VALUE;
+    const ULONGLONG end = GetTickCount64() + 15000;
+    while (GetTickCount64() < end) {
+        pipe = CreateFileW(L"\\\\.\\pipe\\ViceHook", GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (pipe != INVALID_HANDLE_VALUE || GetLastError() != ERROR_PIPE_BUSY) break;  // busy: the run script is on it
+        WAIT(50);
+    }
+    if (pipe == INVALID_HANDLE_VALUE) return "";
+    std::string reply;
+    DWORD n = 0;
+    const std::string out = line + "\n";
+    if (WriteFile(pipe, out.data(), static_cast<DWORD>(out.size()), &n, nullptr))
+        while (GetTickCount64() < end && reply.find('\n') == std::string::npos) {
+            DWORD there = 0;
+            char b[2048];
+            if (!PeekNamedPipe(pipe, nullptr, 0, nullptr, &there, nullptr)) break;
+            if (!there) { WAIT(0); continue; }
+            if (!ReadFile(pipe, b, there < sizeof(b) ? there : sizeof(b), &n, nullptr) || !n) break;
+            reply.append(b, n);
+        }
+    CloseHandle(pipe);
+    return reply;
+}
+bool has(const std::string& s, const char* what) { return s.find(what) != std::string::npos; }
+// Asks for a swap with FILE of ViceHookModuleTest in place (null: no file, the built-in one) and gives what `module` says after it
+std::string moduleSwap(const wchar_t* file) {
+    const std::wstring place = besideMe(L"ViceHookModules\\plates.asi");
+    if (file ? !CopyFileW(besideMe((std::wstring(L"ViceHookModuleTest\\") + file + L".asi").c_str()).c_str(), place.c_str(), FALSE)
+             : !DeleteFileW(place.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND)
+        return "the file could not be put there, Windows error " + std::to_string(GetLastError());
+    if (!has(pipeSay("module swap plates"), "\"ok\":true")) return "the swap line was not taken";
+    WAIT(0);
+    WAIT(0);
+    return pipeSay("module");
+}
+void selftestModPlates() {
+    const char* const back = "last stop: 0 hooks left by it, the game's own bytes are back at 1 of 1";
+    const auto setup = [](const std::string& why) { logLine(("SETUP modplates: " + why + "; nothing was tested").c_str()); };
+    if (!getHookFeature("vehiclePlateSet")) return setup("this build has no plate calls, so there is nothing to swap");
+    for (const wchar_t* f : {L"first", L"second", L"oldversion", L"othertable", L"faults"})
+        if (GetFileAttributesW(besideMe((std::wstring(L"ViceHookModuleTest\\") + f + L".asi").c_str()).c_str()) == INVALID_FILE_ATTRIBUTES)
+            return setup("ViceHookModuleTest is not beside ViceHook.dll (run with -Extra build\\extra-modules)");
+    std::string m = pipeSay("module");
+    if (m.empty()) return setup("the control pipe did not answer ([pipe] on = 1 in ViceHook.ini)");
+    if (!has(m, "plates: built in") || !has(m, "swaps 0")) return setup("plates is not the built-in one at the start: " + m.substr(0, 400));
+    CreateDirectoryW(besideMe(L"ViceHookModules").c_str(), nullptr);
+
+    logLine("modplates: 1, the built-in one");
+    selftestPlates();
+    m = pipeSay("module");
+    check("modules 1: no file: the built-in plates run with one hook", has(m, "plates: built in") && has(m, "hooks 1,"), m.c_str());
+
+    logLine("modplates: 2, a file in its place");
+    m = moduleSwap(L"first");
+    check("modules 2: the file takes its place, named with its build and hash; the setup's own bytes were back in between",
+          has(m, "build first, sha256 ") && has(m, back), m.c_str());
+    selftestPlates();
+
+    logLine("modplates: 3, a second build");
+    m = moduleSwap(L"second");
+    check("modules 3: the second build takes its place", has(m, "build second, sha256 ") && has(m, "swaps 2") && has(m, back), m.c_str());
+    selftestPlates();
+
+    logLine("modplates: 4, 20 swaps while cars are made");
+    const SpawnModel* car = findModel("banshee");
+    int made = 0, swapped = 0, oneHook = 0, bytes = 0, kept = 0;
+    std::string wrong;
+    for (int i = 0; i < 20 && car; i++) {
+        Vehicle v{};
+        char text[16], t[16] = {}, want[16];
+        snprintf(text, sizeof(text), "MOD %02d", i);
+        snprintf(want, sizeof(want), "%-8s", text);
+        if (spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &v) && v.valid()) made++;
+        const BOOL set = v.valid() && vehiclePlateSet(v, text);
+        pump(i * 70);  // the game sets the plate up about a second after the car is made: before, in and after that
+        const std::string after = moduleSwap(i % 2 ? L"second" : L"first");
+        const bool took = has(after, i % 2 ? "build second" : "build first") && has(after, ("swaps " + std::to_string(3 + i)).c_str());
+        const bool read = v.valid() && vehiclePlateGet(v, t, sizeof(t)) && !strcmp(t, want);
+        const std::string counted = pipeSay("module");
+        const bool hook = has(counted, "hooks 1,"), whole = has(after, back);
+        swapped += took, oneHook += hook, bytes += whole, kept += set && read;
+        if ((!took || !hook || !whole || !set || !read) && wrong.empty())
+            wrong = "; first wrong at swap " + std::to_string(i + 1) + ": set " + std::to_string(set) + ", read '" + t + "', " + counted.substr(0, 700);
+        if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+    }
+    char d[1200];
+    snprintf(d, sizeof(d), "%d cars made, %d swapped, %d with one hook after, %d with the setup's own bytes back, %d plates as set%s", made, swapped, oneHook, bytes, kept, wrong.c_str());
+    if (made < 20) logLine((std::string("SETUP modplates 4: not every car was made: ") + d).c_str());
+    check("modules 4: 20 swaps while cars are made: one hook after each, the setup's own bytes back in each", swapped == 20 && oneHook == 20 && bytes == 20, d);
+    if (made == 20) check("modules 4: each car keeps the plate it was given over its swap", kept == 20, d);
+
+    logLine("modplates: 5, files that have to be refused");
+    const struct { const wchar_t* file; const char* why; const char* what; } bad[] = {
+        {L"oldversion", "refused: ViceHookModules\\\\plates.asi is for ViceHook ", "modules 5: a file for another version is refused and the old one still reads plates"},
+        {L"othertable", "has the right version but was built from another src/module.h", "modules 5: a file of this version with another table is refused and the old one still reads plates"},
+        {L"faults", "refused: start faulted (", "modules 5: a file whose start faults is refused and the old one runs again and still reads plates"}};
+    for (const auto& b : bad) {
+        m = moduleSwap(b.file);
+        Vehicle v{};
+        char t[16] = {};
+        const bool ok = car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &v) && v.valid();
+        const bool plates = ok && vehiclePlateSet(v, "STILL") && vehiclePlateGet(v, t, sizeof(t)) && !strcmp(t, "STILL   ");
+        if (!ok) logLine("SETUP modplates 5: no car was made, so the plate was not read");
+        check(b.what, has(m, b.why) && has(m, "build second") && (plates || !ok), (m + " plate '" + t + "'").c_str());
+        if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+    }
+
+    m = moduleSwap(nullptr);
+    check("modules: with the file gone the built-in one is back", has(m, "plates: built in") && has(m, "last: swapped to built in"), m.c_str());
+    RemoveDirectoryW(besideMe(L"ViceHookModules").c_str());
 }
 
 // ---- part "updates": B34, the update check. With the answer off nothing goes online (no request, updatesCheck says FALSE).

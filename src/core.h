@@ -99,6 +99,16 @@ int textureSwapAddFor(HMODULE owner, const char* store, uint64_t offset, uint32_
 void textureFileForTest(const void* object, const char* path);  // selftest: a file object's path, as OpenFile gave it
 const void* textureSwapForTest(const void* request, void* copy);  // selftest: the request as the hook hands it on
 uint32_t textLabelAsked(uint32_t hash);  // how many times the game looked up a label set here (0 for one that isn't)
+// modules.cpp: built-in features that can be swapped while the game runs. An export goes through moduleEnter, which gives
+// the module's table (src/module.h), or null while none serves; a moduleLeave follows each one that gave a table.
+enum ModuleId { MODULE_PLATES, MODULE_COUNT };
+const void* moduleEnter(ModuleId id);
+void moduleLeave(ModuleId id);
+bool moduleOpen(ModuleId id);
+void modulesStart(const std::wstring& copies);  // before the plugins; COPIES: the folder for copies of the files, or empty
+bool moduleSwapAsk(const std::string& name);    // at the end of this tick; false: no such module
+void modulesTick();
+std::vector<std::string> modulesText();         // the console's `module`, and the bug report
 bool stoodDown();                  // an anti-cheat module was seen: ViceHook does nothing more
 void pluginFault(HMODULE module, const char* what);  // a plugin's code faulted: the third time it is switched off
 void pluginFaultLater(HMODULE module);  // the same from any thread: counted at the start of the next tick
@@ -309,6 +319,7 @@ void picturesDrop();       // picture.cpp, script thread: the mod's pictures out
 bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex);  // picture.cpp
 void patternsResolve(uint8_t* base);  // searches the image at BASE; logs each result
 const PatternResult& pattern(EnginePattern p);
+uint8_t* patternNamed(const char* name);  // the same by name, for modules: null when not found
 // "" when every pattern in NEED resolved, else a line saying which did not (the feature is off).
 std::string patternNeed(std::initializer_list<EnginePattern> need);
 std::string keyName(int vk);              // core.cpp: "F7", "Insert", "`"

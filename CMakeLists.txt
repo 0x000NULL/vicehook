@@ -57,6 +57,13 @@ math(EXPR VH_VERSION_MAJOR "0x${CMAKE_MATCH_1}" OUTPUT_FORMAT DECIMAL)
 math(EXPR VH_VERSION_MINOR "0x${CMAKE_MATCH_2}" OUTPUT_FORMAT DECIMAL)
 math(EXPR VH_VERSION_PATCH "0x${CMAKE_MATCH_3}" OUTPUT_FORMAT DECIMAL)
 configure_file(src/version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_version.h @ONLY)
+# The hash of src/module.h, which a module file must share with ViceHook.dll (src/modules.cpp). Line ends are left out, so
+# every checkout makes the same one.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/module.h)
+file(READ src/module.h VH_MODULE_HEADER)
+string(REPLACE "\r" "" VH_MODULE_HEADER "${VH_MODULE_HEADER}")
+string(SHA256 VH_MODULE_HASH "${VH_MODULE_HEADER}")
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_modhash.h CONTENT "#define VH_MODULE_HASH \"@VH_MODULE_HASH@\"\n" @ONLY)
 # menu/vh.lua (the parts of vh written in Lua: vh.ui, vh.settings) as bytes for menu/luahost.cpp, made again when it changes
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS menu/vh.lua)
 file(READ menu/vh.lua VH_LUA_HEX HEX)
@@ -102,7 +109,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_lua.h "// Made by CMakeLists
 add_library(gamepictures STATIC src/ttpf.cpp)
 
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp src/thumbs.cpp src/handling.cpp src/animscene.cpp
+add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/plate.cpp src/platemod.cpp src/modules.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp src/thumbs.cpp src/handling.cpp src/animscene.cpp
   src/version.rc)
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures delayimp)
@@ -304,9 +311,10 @@ install(CODE [[
 
 # ViceHook's sources without core.cpp, which each of these tests includes itself: compiled once for selftest, reloadtest,
 # visetest and shvitest. A new src/*.cpp goes here and in ViceHook above, which compiles its own with the shipped flags.
-add_library(vhsrc OBJECT src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
+add_library(vhsrc OBJECT src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/platemod.cpp src/modules.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
 target_link_libraries(vhsrc PUBLIC minhook psapi gamepictures)
 target_compile_options(vhsrc PUBLIC /EHa)
+target_include_directories(vhsrc PUBLIC ${CMAKE_CURRENT_BINARY_DIR}/generated)
 
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
 # (without an argument: the console's argument parser only)
@@ -348,6 +356,27 @@ add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
 add_executable(reloadtest tests/reloadtest.cpp)
 target_link_libraries(reloadtest PRIVATE vhsrc)
+
+# Module swaps (src/modules.cpp): build/Release/moduletest.exe build/extra-modules/ViceHookModuleTest. The same files are for
+# the in-game part modplates (rt.ps1 -Extra build/extra-modules). Never in the zip.
+function(module_file kind source)
+  add_library(module-${kind} SHARED ${source})
+  target_include_directories(module-${kind} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+  target_compile_definitions(module-${kind} PRIVATE VH_MODULE_FILE "VH_MODULE_BUILD=\"${kind}\"" ${ARGN})
+  target_compile_options(module-${kind} PRIVATE /W4 /WX /utf-8 /EHa)
+  set(to "${CMAKE_BINARY_DIR}/extra-modules/ViceHookModuleTest")
+  set_target_properties(module-${kind} PROPERTIES OUTPUT_NAME ${kind} SUFFIX ".asi" RUNTIME_OUTPUT_DIRECTORY "${to}"
+                        RUNTIME_OUTPUT_DIRECTORY_RELEASE "${to}" RUNTIME_OUTPUT_DIRECTORY_DEBUG "${to}")
+endfunction()
+module_file(first src/platemod.cpp)
+module_file(second src/platemod.cpp)
+module_file(oldversion tests/platevariant.cpp VARIANT_VERSION)
+module_file(othertable tests/platevariant.cpp VARIANT_TABLE)
+module_file(faults tests/platevariant.cpp VARIANT_FAULTS)
+module_file(testmodule tests/testmodule.cpp)
+add_executable(moduletest tests/moduletest.cpp)
+target_link_libraries(moduletest PRIVATE vhsrc)
+add_dependencies(moduletest module-first module-second module-oldversion module-othertable module-faults module-testmodule)
 
 # The C example plugin (examples/c/spawn-car.c): main.h alone, in C11
 add_library(spawn-car-c SHARED examples/c/spawn-car.c)

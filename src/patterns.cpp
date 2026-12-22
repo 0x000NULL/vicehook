@@ -649,6 +649,12 @@ void patternsResolve(uint8_t* base) {
 
 const PatternResult& pattern(EnginePattern p) { return g_found[p]; }
 
+uint8_t* patternNamed(const char* name) {
+    for (int i = 0; i < P_COUNT; i++)
+        if (!strcmp(kPatterns[i].name, name)) return g_found[i].at;
+    return nullptr;
+}
+
 std::string patternNeed(std::initializer_list<EnginePattern> need) {
     std::string missing;
     for (EnginePattern p : need)
