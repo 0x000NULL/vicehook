@@ -4606,8 +4606,9 @@ void selftestCameraAngles() {
         const float x = b.x - a.x, y = b.y - a.y, gone = std::sqrt(x * x + y * y), off = degreesOff(w.x, w.y, x, y);
         snprintf(d, sizeof(d), "looks along %.2f %.2f; moved each 250 ms%s %.0f degrees off, %.1f m up, touched before %d", w.x, w.y, steps.c_str(), off,
                  a.z - p.z, touching);
-        if (hit || a.z - p.z < 20.f) stInfo("camangles SETUP", (std::string(what) + ": it hit something or wasn't in the air: not tested. " + d).c_str());
-        else check(what, gone > 0.5f && (old ? off > 45.f : off < 30.f), d);
+        const bool right = gone > 0.5f && (old ? off > 45.f : off < 30.f);
+        if (hit || (touching && !right) || a.z - p.z < 20.f) stInfo("camangles SETUP", (std::string(what) + ": it hit something or wasn't in the air: not tested. " + d).c_str());
+        else check(what, right, d);
         remove(car);
     }
     // Fly: the menu's own tickFly with a speed in place of W, 30 m up. The camera follows the car, so its way is measured

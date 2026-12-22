@@ -10,5 +10,5 @@
   leaves on are put back after each call.
 - **`vh.ui.same_line` gives a click to one widget.** A click on the right one also pressed the left one. A row holds two
   widgets, and a third one starts a new row. It was drawn over the second.
-- **A button held down when a `vh.ui` window opens is not a click on it.** It pressed what came up under the mouse, or
-  the highlighted row with a pad's A. Now it counts once you let go and press again.
+- **The press that opens a `vh.ui` window is not a click in it.** The mouse, a pad's A or Enter also pressed what came up
+  under the mouse or the highlighted row. Now it counts once you let go and press again.
