@@ -775,6 +775,7 @@ Nothing is new since the last backup	Seit der letzten Sicherung ist nichts neu
 No backup made: ViceHook.log says why	Keine Sicherung erstellt: Der Grund steht in ViceHook.log
 The restore is cancelled	Die Wiederherstellung ist abgebrochen
 Your saves are back in place	Deine Spielstände sind wieder da
+Close the game without saving! See Save backups	Beende das Spiel ohne Speichern! Siehe Spielstand-Sicherungen
 Restoring your saves: %s	Wiederherstellung deiner Spielstände: %s
 %s (before a restore)	%s (vor einer Wiederherstellung)
 Choose one to put it back:	Wähle eine, um sie zurückzuholen:

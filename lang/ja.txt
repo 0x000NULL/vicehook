@@ -775,6 +775,7 @@ Nothing is new since the last backup	最後のバックアップから変更は�
 No backup made: ViceHook.log says why	バックアップを作れませんでした：理由は ViceHook.log にあります
 The restore is cancelled	復元を取り消しました
 Your saves are back in place	セーブを元に戻しました
+Close the game without saving! See Save backups	セーブせずにゲームを終了！「セーブのバックアップ」を参照
 Restoring your saves: %s	セーブの復元：%s
 %s (before a restore)	%s（復元前）
 Choose one to put it back:	選ぶと戻せます：

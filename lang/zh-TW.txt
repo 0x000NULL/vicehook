@@ -775,6 +775,7 @@ Nothing is new since the last backup	自上次備份以來沒有新內容
 No backup made: ViceHook.log says why	未建立備份：原因請見 ViceHook.log
 The restore is cancelled	還原已取消
 Your saves are back in place	你的存檔已還原
+Close the game without saving! See Save backups	請不要存檔，直接關閉遊戲！詳見「存檔備份」
 Restoring your saves: %s	還原存檔：%s
 %s (before a restore)	%s（還原之前）
 Choose one to put it back:	選擇一個來還原：
