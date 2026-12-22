@@ -175,7 +175,8 @@ VH_API int createTexture(const char* utf8Path);
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity);
 // A picture from memory, no file: premultiplied BGRA pixels (0xAARRGGBB as a uint32), width * height of them, row
 // after row. Copied; drawn with drawImage like a file's. setTexturePixels gives such a texture new pixels (any size),
-// drawn from the next frame on (FALSE for an id that createTextureFromPixels didn't make). -1 for no pixels, a
+// drawn from the next frame on (FALSE for an id that createTextureFromPixels didn't make). A phone screen
+// (phoneScreenShow) shows them when its layer is recorded again. -1 for no pixels, a
 // width or height of 0 or below, or over 8192. Each call makes a new texture: make one and give it new pixels with
 // setTexturePixels. Any thread. Newer than ViceHook 0.14.2 (GetProcAddress for older ones).
 // Since next a plugin can hold 512 MB of these (width * height * 4 bytes each, at least 16 KB). Past that

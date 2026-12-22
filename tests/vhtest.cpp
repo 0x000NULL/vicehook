@@ -9640,9 +9640,9 @@ void selftestAtlasSize() {
 // side, and the red one is freed while its id is still drawn (tests/shots/texfree-*.json; the green one stays in all of
 // them). Then one drawn only with drawImageAdd is freed with the draw list the same: only the frame itself shows that,
 // since an overlay picture repaints everything first, so that step reads a captured frame and needs in_frame=1. The same
-// for setTexturePixels. Then 320 made, drawn and (all but the first 20) freed, with the private and the graphics memory
-// before and after. Then a plugin reload, after which the full 512 MB has to be there again, and no more, and the log
-// has to name this plugin. A step whose setup isn't there says SETUP.
+// for setTexturePixels. Then 20 of 4 MB are kept, and 300 of 16 MB made, drawn and freed, with the private and the
+// graphics memory before and after. Then a plugin reload, after which the two kept ids are dead, the full 512 MB has to
+// be there again, and no more, and the log has to name this plugin. A step whose setup isn't there says SETUP.
 uint64_t texFreeGraphicsBytes() {  // this process's memory on the graphics cards; 0 when Windows doesn't say
     using Make = HRESULT(WINAPI*)(REFIID, void**);
     const HMODULE dxgi = LoadLibraryW(L"dxgi.dll");
@@ -9699,7 +9699,8 @@ void selftestTexFree() {
     bool ok = false;
     unsigned long markPid = 0;
     unsigned long long markTick = 0;
-    const bool marked = sscanf_s(readFileText(marker, &ok).c_str(), "%lu %llu", &markPid, &markTick) == 2;
+    int oldGreen = -1, oldKept = -1;  // the two ids kept over the reload
+    const bool marked = sscanf_s(readFileText(marker, &ok).c_str(), "%lu %llu %d %d", &markPid, &markTick, &oldGreen, &oldKept) == 4;
     if (!marked || markPid != GetCurrentProcessId() || GetTickCount64() - markTick > 120000) {
         DeleteFileW(marker.c_str());
         const int red = make(64, kRed), green = make(64, kGreen);
@@ -9717,6 +9718,8 @@ void selftestTexFree() {
         run(2000, both);
         picture("texfree-drawn", both);
         const bool freed = freeTexture(red) != FALSE, again = freeTexture(red) != FALSE;
+        snprintf(d, sizeof(d), "red %d: freeTexture gave %d, and %d the second time", red, freed, again);
+        check("B81: freeTexture frees a texture once", freed && !again, d);  // on its own: with nothing freed the slot never comes back
         run(500, both);  // red was drawn, so the overlay gives its slot back on its next pass
         // Blue has to take red's slot, or it says nothing about the old id. Slots freed earlier go first: hold those.
         const auto slot = [](int id) { return id & 0xFFFFF; };
@@ -9725,10 +9728,10 @@ void selftestTexFree() {
         while (unseen >= 0 && slot(unseen) != slot(red) && held.size() < 2000) held.push_back(unseen), unseen = make(64, kBlue);
         for (const int id : held) freeTexture(id);
         run(500, both);
-        snprintf(d, sizeof(d), "red %d in slot %d, green %d, then blue %d in slot %d after %zu others; freeTexture gave %d, and %d the second time", red, slot(red),
-                 green, unseen, unseen < 0 ? -1 : slot(unseen), held.size(), freed, again);
+        snprintf(d, sizeof(d), "red %d in slot %d, green %d, then blue %d in slot %d after %zu others", red, slot(red), green, unseen,
+                 unseen < 0 ? -1 : slot(unseen), held.size());
         if (unseen >= 0 && slot(unseen) != slot(red)) setup("the reused slot", d);
-        else check("B81: freeTexture frees a texture once, and the next one in its slot has another id", freed && !again && unseen >= 0 && unseen != red, d);
+        else check("B81: the next texture in a freed one's slot has another id", unseen >= 0 && unseen != red, d);
         picture("texfree-freed", both);
         blue = unseen;
         run(500, both);
@@ -9774,11 +9777,16 @@ void selftestTexFree() {
         }
 
         // The control first: 20 that are not freed have to show in the memory, or the number says nothing.
+        // The 300 are 16 MB each: the overlay keeps 64 pictures at most, and 64 small ones left behind would fit the bound.
         std::vector<int> ids;
         bool allMade = true;
-        const auto rounds = [&](int n, bool release) {
+        uint64_t p1 = 0, g1 = 0;
+        const auto mb = [](uint64_t now, uint64_t was) { return (static_cast<double>(now) - static_cast<double>(was)) / 1048576.0; };
+        const auto rounds = [&](int n, int side, bool release) {
             for (int i = 0; i < n; i++) {
-                const int id = make(1024, 0xFF000000u | uint32_t(i) * 7919u);
+                // Far past the bound already: stop, or 300 left behind (4800 MB) could take the game down
+                if (release && i % 10 == 9 && (mb(texFreePrivateBytes(), p1) > 1500 || mb(texFreeGraphicsBytes(), g1) > 1500)) break;
+                const int id = make(side, 0xFF000000u | uint32_t(i) * 7919u);
                 allMade = allMade && id >= 0;
                 ids.push_back(id);
                 // By time: at a high frame rate the overlay doesn't paint every frame, and an unpainted one has no graphics copy
@@ -9791,12 +9799,11 @@ void selftestTexFree() {
             }
             pump(1000);
         };
-        const auto mb = [](uint64_t now, uint64_t was) { return (static_cast<double>(now) - static_cast<double>(was)) / 1048576.0; };
         pump(1000);
         const uint64_t p0 = texFreePrivateBytes(), g0 = texFreeGraphicsBytes();
-        rounds(20, false);
-        const uint64_t p1 = texFreePrivateBytes(), g1 = texFreeGraphicsBytes();
-        rounds(300, true);
+        rounds(20, 1024, false);
+        p1 = texFreePrivateBytes(), g1 = texFreeGraphicsBytes();
+        rounds(300, 2048, true);
         uint64_t p2 = texFreePrivateBytes(), g2 = texFreeGraphicsBytes();
         for (int i = 0; i < 10 && (mb(p2, p1) >= 200 || mb(g2, g1) >= 200); i++) {  // the driver can give it back late
             pump(1000);
@@ -9805,9 +9812,9 @@ void selftestTexFree() {
         std::vector<int> sorted = ids;
         std::sort(sorted.begin(), sorted.end());
         const bool different = std::adjacent_find(sorted.begin(), sorted.end()) == sorted.end();
-        snprintf(d, sizeof(d), "20 kept: %+.0f MB private, %+.0f MB graphics; 300 freed (1200 MB in all): %+.0f MB private, %+.0f MB graphics", mb(p1, p0),
-                 mb(g1, g0), mb(p2, p1), mb(g2, g1));
-        check("B81: 320 textures of 4 MB made, 300 of them freed: each has an id of its own", allMade && different, d);
+        snprintf(d, sizeof(d), "20 of 4 MB kept: %+.0f MB private, %+.0f MB graphics; %zu of 16 MB made and freed: %+.0f MB private, %+.0f MB graphics", mb(p1, p0),
+                 mb(g1, g0), ids.size() - 20, mb(p2, p1), mb(g2, g1));
+        check("B81: 320 textures made, 300 of them freed: each has an id of its own", allMade && different && ids.size() == 320, d);
         if (!p0 || mb(p1, p0) < 40) setup("the memory", d);
         else check("B81: the memory of the 300 freed textures comes back (under 200 MB more)", mb(p2, p1) < 200, d);
         if (!g0 || !g1 || !g2 || mb(g1, g0) < 40) setup("the graphics memory", d);
@@ -9820,7 +9827,7 @@ void selftestTexFree() {
         stInfo("texfree: kept for the reload", d);
         FILE* f = _wfopen(marker.c_str(), L"wb");
         if (!f) return setup("the reload", "the marker file could not be written");
-        fprintf(f, "%lu %llu", GetCurrentProcessId(), GetTickCount64());
+        fprintf(f, "%lu %llu %d %d", GetCurrentProcessId(), GetTickCount64(), green, kept);
         fclose(f);
         logLine(reloading);
         carryOverReload();
@@ -9841,6 +9848,11 @@ void selftestTexFree() {
         check("B81: a plugin reload frees the textures of the plugins it unloads", at != std::string::npos && atoi(log.c_str() + at + 15) >= 2,
               at == std::string::npos ? "no such line in ViceHook.log" : log.substr(at, log.find('\n', at) - at).c_str());
     }
+    // The log's number is for all plugins. The two ids are this one's own.
+    const bool greenLeft = freeTexture(oldGreen) != FALSE, keptLeft = freeTexture(oldKept) != FALSE;
+    snprintf(d, sizeof(d), "freeTexture gave %d for %d and %d for %d", greenLeft, oldGreen, keptLeft, oldKept);
+    if (oldGreen < 0 || oldKept < 0) setup("the ids kept over the reload", d);
+    else check("B81: the two textures kept over the reload are gone", !greenLeft && !keptLeft, d);
     // Two of 256 MB are the whole limit: one byte left over from before the reload would refuse the second.
     MEMORYSTATUSEX ms{};
     ms.dwLength = sizeof(ms);
@@ -9856,16 +9868,19 @@ void selftestTexFree() {
     GetModuleFileNameA(g_module, me, MAX_PATH);
     const char* const file = strrchr(me, '\\');
     const std::string limit = " has 512 MB of textures made from pixels", mine = std::string("overlay: ") + (file ? file + 1 : me) + limit;
-    bool said = false, other = false;
+    bool said = false, other = false, found = false;
     for (const ULONGLONG end = GetTickCount64() + 5000; !said && GetTickCount64() < end;) {  // another thread writes the log
         WAIT(200);
         const std::string now = logSince();
+        found = !now.empty();
         said = now.find(mine) != std::string::npos;
         other = now.find(limit) != std::string::npos;
     }
     snprintf(d, sizeof(d), "ids %d and %d, the third %d, after a free %d; the log %s %.120s", one, two, three, four,
              said ? "names" : other ? "has the line, but not with the name" : "has no line for", file ? file + 1 : me);
-    check("B81: a plugin holds 512 MB of textures made from pixels, no more, a free makes room, and the log names it", one >= 0 && two >= 0 && three == -1 && given && four >= 0 && said, d);
+    const bool limited = one >= 0 && two >= 0 && three == -1 && given && four >= 0;
+    if (limited && !found) setup("the limit's line in the log", "ViceHook.log has no line of the reload");
+    else check("B81: a plugin holds 512 MB of textures made from pixels, no more, a free makes room, and the log names it", limited && said, d);
 }
 
 // ---- part "sdf": W17, the game's fonts as a signed distance field. gameAtlasSdf("pricedown") is waited for, and the
