@@ -26,7 +26,8 @@ Fixes for ViceHook only come from that releases page. Don't run a command or a f
 even if it says it's the fix.
 
 Some steps below change `ViceHook.ini`. That is a plain text file of settings beside `ViceHook.dll`. If you don't have
-one, make it in Notepad. A setting goes under its section name, like this:
+one, make it in Notepad, and check that it isn't saved as `ViceHook.ini.txt`. A setting goes under its section name, like
+this:
 
 ```
 [debug]
@@ -53,16 +54,25 @@ ready: console key ..., plugin reload key ... (ViceHook.ini [keys] console_key, 
 
 If that isn't there, look for one of these.
 
-`this copy (...) stays off: plugins use only the first ViceHook loaded as ViceHook.dll (...)` or
-`A second ViceHook (..., ...) is loaded and stays off: remove it`
+`A second ViceHook (..., ...) is loaded and stays off: remove it` or
+`... (ViceHook ...) loaded first, so plugins use it, and ... stays off: remove or move the first`
 
-There are two copies of ViceHook. Another mod may have brought its own. The line names both files. Keep the newer one,
-named `ViceHook.dll`, and delete the other. If `ZombieMode.asi` (Leonida Undead) is beside one of them, keep that one,
-because it needs its own ViceHook.
+There are two copies of ViceHook, and only one runs. Another mod may have brought its own. You can get one of these even
+if the log also has the `ready:` line. Do what the line says, but move the file to another folder instead of deleting
+it. Two mods need the ViceHook they came with:
+
+- Leonida Undead: if `ZombieMode.asi` is beside a copy, keep that copy.
+- VISE runs its plugins on its own `ViceHook.dll`. Only one ViceHook runs in a layer, so
+  [keep one of the two](INSTALL.md#when-theres-already-a-vicehookdll).
+
+The copy that stays off has a log of its own, named after its file, or `ViceHook.dll.log`. That one says
+`this copy (...) stays off: plugins use only the first ViceHook loaded as ViceHook.dll (...)`. The file in the last
+brackets is the one that runs.
 
 `... is another program named ViceHook.dll, not ViceHook: plugins can't load under it. Move that file out of the way`
 
-Move the file it names to another folder, then run the installer again.
+This one is only in the log of the copy that stays off. Move the file it names to another folder, then run the installer
+again.
 
 `no game image (...) after 10 minutes: ViceHook stays off`
 
@@ -80,7 +90,8 @@ or another mod changed those functions first.
 
 1. If you have `file_bytes=0` in `ViceHook.ini`, take it out. It can cause this.
 2. Update ViceHook.
-3. Try once with only `ViceHook.dll` and `ViceMenu.asi` in the mods folder.
+3. Try once with only `ViceHook.dll` and your menu in the mods folder. Mods can also load from the folder your layer's
+   program is in, so look there too.
 4. If it still says that, open an issue with the log.
 
 `MinHook did not start (...): ViceHook stays off` or `hooking the tick failed (...): ViceHook stays off`
@@ -90,13 +101,15 @@ too. Another mod may have changed the same function. Try step 3 above, then open
 
 ## The menu doesn't open
 
-The menu opens with **F4**, or **RB + d-pad right** on a pad. Try it with a save loaded and your character on the street.
+The installer asks which menu you want, and Enter picks Kerosene. So look for the one you have:
+`plugin Kerosene.asi loaded` or `plugin ViceMenu.asi loaded`. If neither is there, run `install.bat -Menu Kerosene` or
+`install.bat -Menu ViceMenu`. That puts one menu in and turns the other off, so you don't get two at once.
 
-Look for `plugin ViceMenu.asi loaded`. If you see
-`no .asi plugins in ... (ViceMenu.asi and other plugins go beside ViceHook.dll)` instead, copy `ViceMenu.asi` into that
-folder.
+Some steps on this page use ViceMenu's own pages, like Mods, Time per frame and About. Kerosene doesn't have those.
 
-If ViceMenu is loaded:
+Try the menu with a save loaded and your character on the street. If you have Kerosene,
+[its page](https://github.com/ACDevkit/Kerosene) says which key opens it. ViceMenu opens with **F4**, or
+**RB + d-pad right** on a pad. If ViceMenu is loaded and doesn't open:
 
 1. Look at the `open=` line in `ViceMenu.ini`. It has the key that opens the menu, `F4` unless you changed it.
 2. Try the keyboard if you were using a pad. With darner, some pad modes don't reach the menu.
@@ -114,8 +127,8 @@ menu. The [Mac steps](INSTALL.md#mac-winmac-preview) say what to use instead.
 
 ## A mod doesn't load
 
-In the menu, ViceMenu > Mods lists each mod and plugin, and you can turn them on and off there. The log says why one
-didn't start.
+The log says why a mod didn't start. If you have ViceMenu, its Mods page also lists each mod and plugin, and you can turn
+them on and off there.
 
 If you have the zip of a Lua mod or a mod package, `install.bat -Mod <mod.zip>` installs it. A plain `.asi` you copy yourself.
 
@@ -126,23 +139,26 @@ A plugin is an `.asi` file. It goes beside `ViceHook.dll`, and gets one of these
 | `plugin ... loaded` | It started. If it does nothing, ask the mod's author. |
 | `plugin ... not loaded: it needs ViceHook ... or newer (this is ...)` | Update ViceHook. |
 | `plugin ... not loaded: it needs ..., which isn't here (the mods folder, beside ViceHook.dll or on PATH)` | Put the program it names in the mods folder. The mod's page should say where to get it. |
+| `plugin ... not loaded: it needs the export ..., which this ViceHook doesn't have` | Update ViceHook. If you have the newest one, ask the mod's author. |
 | `plugin ... did not load (Windows error 127): it needs ..., which this ViceHook doesn't have (it was built for another ViceHook build)` | Update ViceHook. If you have the newest one, the mod needs a different build, so ask its author. |
 | `plugin ... did not load (Windows error ...)` | Error 126 usually means a DLL it needs is missing. Copy every file from the mod's zip again. |
 | `plugin ... is already loaded (by the layer or an ASI loader): not loaded again` | Nothing. It's running. |
 | `plugin ... switched off: it faulted 3 times (the last in ...); reload plugins to try it again` | The mod crashed three times. Update it, or send its author the log. |
 
-A Lua mod is a folder of its own, `scripts\<name>\main.lua`, beside `ViceMenu.asi`. A common mistake is one folder too
-many after unzipping, like `scripts\<name>\<name>\main.lua`. Look for:
+A Lua mod is a folder of its own, `scripts\<name>\main.lua`, beside `ViceHook.dll`. If the log doesn't name your mod at
+all, `main.lua` isn't directly in `scripts\<name>`. A common mistake is one folder too many after unzipping, like
+`scripts\<name>\<name>\main.lua`. Move the inner folder up one. If the log does name it, look for:
 
 `Lua mod ... turned off: ...`
 
-The rest of the line is the reason. `needs Lua API ... or newer (this ViceMenu has ...)` means you need a newer ViceMenu.
-`could not read it` after the path of `main.lua` means the file isn't there. If it's a file name and a line number, the
+The rest of the line is the reason. `needs Lua API ... or newer (this ViceMenu has ...)` and
+`needs ViceHook ... or newer (this is ...)` mean you should update ViceHook. `could not read it` after the path of
+`main.lua` means Windows couldn't open the file. If it's a file name and a line number, the
 mod has a mistake in it, and its author needs that line.
 
 `Luau script ... not loaded: ...` and `Luau script ... turned off: ...` are the same thing for mods that run in ViceLuau.
 
-After you fix a Lua mod, pick **Reload Lua mods** in the menu. You don't have to restart the game.
+After you fix a Lua mod, pick **Reload Lua mods** in ViceMenu, or restart the game.
 
 If ViceHook ignores your settings, look for
 `ViceHook.ini starts with a UTF-8 BOM, which hides its first section: save it without one`. In Notepad, use Save as and
@@ -164,14 +180,15 @@ ViceHook writes a line when a mod is slow:
 - `Lua mod ... takes ... ms a frame (over ... ms): the game may stutter`
 - `a script of ... has run ... s without waiting: long work must call WAIT (vh.wait in Lua) every few hundred items`
 
-Turn off the mod it names in ViceMenu > Mods and see if the game runs better. If it does, tell the mod's author.
+Take out the mod it names, or turn it off in ViceMenu > Mods, and see if the game runs better. If it does, tell the mod's
+author.
 
 If there is no such line:
 
 1. Press the <kbd>`</kbd> key (left of 1) to open ViceHook's console, type `perf` and press Enter. It lists how many ms
-   each plugin takes. At 60 FPS the game has about 16 ms for a whole frame. For Lua mods, use **Time per frame** in the
-   menu.
-2. Take out all the mods except `ViceHook.dll` and `ViceMenu.asi`, then put them back one at a time.
+   each plugin takes. At 60 FPS the game has about 16 ms for a whole frame. For Lua mods, use **Time per frame** in
+   ViceMenu.
+2. Take out all the mods except `ViceHook.dll` and your menu, then put them back one at a time.
 3. Play once with no mods at all, not even ViceHook. If it still stutters, it isn't ViceHook.
 
 If it only stutters with ViceHook in, put `perf_log=1` under `[debug]` in `ViceHook.ini` and play for a few minutes. The
@@ -184,7 +201,8 @@ is one of your mods, take it out and tell its author. Not every crash leaves thi
 
 If there is no crash file, or it names something else:
 
-1. Move everything except `ViceHook.dll` out of the mods folder and start the game. If it runs, put the mods back one at
+1. Move everything except `ViceHook.dll` out of the mods folder. Mods can also load from the folder your layer's program
+   is in, so look there too. Start the game. If it runs, put the mods back one at
    a time until it crashes again. The last one you put back is the one to report.
 2. If it crashes with only `ViceHook.dll`, look at the end of the log. If it has a `game image at` line but no
    `natives bound` line, put `file_bytes=0` under `[natives]` in `ViceHook.ini` and try again. Natives are the game's own
@@ -201,6 +219,7 @@ If you have it too, these tests help find it. Do one at a time:
 
 1. Take Kerosene and any other ViceHook plugins out of the mods folder. `ViceMenu.asi` can stay. Play for a few minutes.
 2. If it still crashes, put them back and add `file_bytes=0` under `[natives]` in `ViceHook.ini`.
+   Check that the log doesn't say `stays off`, because then ViceHook isn't running and the test says nothing.
 3. If it still crashes, take that line out and add `storage_hook=0` under `[textures]`. This needs 0.28.1 or newer. Mods
    can't swap textures while it's there.
 
@@ -215,8 +234,9 @@ The game stopped on a black screen, and the log ended with a line like this:
 a script of ViceHook.dll still hasn't waited after 15.2 s: the game ends itself in about 15 s
 ```
 
-ViceHook used a Windows call that doesn't work under Wine on macOS. 0.28.1 fixed it, so update ViceHook. If you have
-0.28.1 or newer and still see it, please open an issue with the log and your WinMac or Wine version.
+ViceHook used a Windows call that doesn't work under Wine on macOS. 0.28.1 has a fix for it, but nobody has confirmed it
+on a Mac yet. Update ViceHook, and tell us in [issue #89](https://github.com/0x000NULL/vicehook/issues/89) if it works.
+If you have 0.28.1 or newer and still see it, please open an issue with the log and your WinMac or Wine version.
 
 ## Antivirus deletes or flags a file
 
@@ -235,26 +255,28 @@ real file. If `ViceHook.dll` or `ViceMenu.asi` is gone after you installed it, l
 ## The camera is stuck in third person
 
 I don't know the cause of this one yet. It's [issue #84](https://github.com/0x000NULL/vicehook/issues/84). ViceHook
-doesn't change the view by itself, and no log line goes with it.
+doesn't change the view by itself.
 
 1. Press the game's own camera button. See if it switches the view at all.
-2. Take out all the mods except `ViceHook.dll` and `ViceMenu.asi`, and try again. If it works now, put the mods back one
+2. Take out all the mods except `ViceHook.dll` and your menu, and try again. If it works now, put the mods back one
    at a time to find which one it is.
 3. Move those two out as well, and try once more.
 
-Then write in the issue what each step did, which mods you have, and which view you're stuck in. Attach `ViceHook.log`.
+Then write in the issue what each step did, which mods you have, and which view you're stuck in. Attach `ViceHook.log`,
+and say if it has a line that starts with `camera view mode:`.
 
 ## Your model changes back when the game saves
 
 This is on purpose. The game can't save right while you play as another model, so ViceMenu puts your own character back,
-lets the game save, and then changes you again a couple of seconds later. The log has both steps:
+lets the game save, and then changes you again. That takes about 2 seconds after the save, or 15 if it didn't see one.
+If you pick another model yourself first, it leaves that one. The log has both steps:
 
 ```
 ViceMenu: the game asked to save while the player is another model: back to the own character first
 ViceMenu: the save is done: the model again
 ```
 
-In a vehicle it waits until you get out. A save from the pause menu doesn't wait for this, so change back to your own
+In a vehicle, or while you're dead, it waits. A save from the pause menu doesn't wait for this, so change back to your own
 character before you save there.
 
 If the first line is there and the second one never comes, open an issue with the log.
@@ -278,7 +300,8 @@ If the game doesn't get that far, attach these by hand:
 - which other mods you have
 - what you did, and what happened
 
-ViceMenu > About > **Copy for bug report** copies your ViceHook version, game build and layer, so you can paste them.
+If you have ViceMenu, About > **Copy for bug report** copies your ViceHook version, game build and layer, so you can paste
+them.
 
 Open the issue [here](https://github.com/0x000NULL/vicehook/issues), or ask on Discord first:
 <https://discord.gg/JMUHz5CDF3>.

@@ -282,7 +282,7 @@ install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
 install(DIRECTORY sdk/sim/ DESTINATION SDK/sim)
 install(FILES README.md CHANGELOG.md LICENSE NOTICE.md STABILITY.md docs/lua-api.md DESTINATION .)
 # The manual the README links to, under the same docs/ paths
-install(FILES docs/INSTALL.md docs/VICEMENU.md docs/CONSOLE.md docs/PLUGINS.md docs/SHIPPING.md docs/BUILDING.md
+install(FILES docs/INSTALL.md docs/TROUBLESHOOTING.md docs/VICEMENU.md docs/CONSOLE.md docs/PLUGINS.md docs/SHIPPING.md docs/BUILDING.md
               docs/TEST-LOG.md docs/COMPAT.md docs/NEW-BUILD.md docs/LAUNCHERS.md docs/luau.md DESTINATION docs)
 install(FILES installer/install.ps1 installer/install.bat installer/install.sh DESTINATION .)  # finds each layer's mods folder
 # vh (tools/vh.ps1, docs/vh.md): new, test, package and deploy a mod, with the templates vh new copies
