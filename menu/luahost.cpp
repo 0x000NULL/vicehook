@@ -3932,9 +3932,12 @@ void Host::unloading(Mod& m, const char* reason) {
 void Host::close(const char* reason) {
     if (reason)
         for (auto& m : mods_) unloading(*m, reason);
+    // Every mod is off before the first one closes: a __gc that runs then can call an export of another mod.
     for (auto& m : mods_) {
         dropGameThings(*m);
         m->on = false;
+    }
+    for (auto& m : mods_) {
         if (m->L) lua_close(m->L);
         m->L = nullptr;
     }

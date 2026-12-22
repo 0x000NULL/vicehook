@@ -1287,6 +1287,26 @@ end)
         const std::string got = rg.notes.empty() ? "no notes" : rg.notes.back();
         check("exports: calls inside each other stop at 32 over several mods, each time", got == "false 32 32", got);
     }
+    // A __gc runs when its mod closes. No other mod is on by then, whichever closes first.
+    std::wstring gcDir = g_root + L"\\exportclose";
+    CreateDirectoryW(gcDir.c_str(), nullptr);
+    for (const wchar_t* mod : {L"first", L"last"})
+        put(std::wstring(L"exportclose\\") + mod + L"\\main.lua", R"(
+vh.exports.hit = function() vh.notify("hit") end
+local function hit() for _, mod in ipairs({"first", "last"}) do pcall(function() vh.import(mod).hit() end) end end
+vh.page("Close"):action("Go", hit)
+hold = setmetatable({}, {__gc = hit})
+)");
+    {
+        FakeGame cg;
+        lh::Host ch(cg);
+        ch.loadAll(gcDir);
+        ch.select(ch.generation(), 0, 0, 0);
+        const size_t before = cg.notes.size();
+        ch.close();
+        check("exports: a __gc that runs while the mods close reaches no other mod", before == 2 && cg.notes.size() == before,
+              std::to_string(before) + " before, " + std::to_string(cg.notes.size()) + " after");
+    }
     // An event's payload is made in each mod's Lua before its handler runs: a mod with no memory left for it must not close the game.
     std::wstring fullDir = g_root + L"\\fullevents";
     CreateDirectoryW(fullDir.c_str(), nullptr);
