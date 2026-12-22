@@ -207,6 +207,9 @@ jobs:
       - name: xray example tests (and the debugdraw library)
         working-directory: examples/xray
         run: ..\..\build\Release\lua.exe test.lua
+      - name: getaway example tests (and the hudkit library)
+        working-directory: examples/getaway
+        run: ..\..\build\Release\lua.exe test.lua
       - name: hud example tests
         working-directory: examples/hud
         run: ..\..\build\Release\lua.exe test.lua

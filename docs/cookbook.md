@@ -1131,3 +1131,42 @@ vh.on_frame(function()
   dd.entity(car, nil, {box = true})
 end)
 ```
+
+## 66. Show a timer, a bar and a question
+
+`require("hudkit")` has the pieces of a HUD. This one asks first, then gives you a minute to walk 200 m. The bar fills as you go.
+F16 asks. Since next.
+
+```lua
+local hudkit = require("hudkit")
+local from, bar, timer
+
+local function stop(text)
+  bar:remove()
+  timer:remove()
+  bar = nil
+  hudkit.toast(text)
+end
+
+local function place()
+  return vh.native("ENTITY::GET_ENTITY_COORDS", vh.native("PLAYER::PLAYER_PED_ID"), true)
+end
+
+vh.hotkey("F16", function()
+  if bar then return end
+  hudkit.ask("Walk 200 m in a minute?", function(yes)
+    if not yes or bar then return end
+    from = place()
+    bar = hudkit.bar("Distance", 0)
+    timer = hudkit.timer("Time left", 60, function() stop("Too slow") end)
+  end)
+end)
+
+vh.on_frame(function()
+  if not bar then return end
+  local at = place()
+  local gone = math.sqrt((at.x - from.x) ^ 2 + (at.y - from.y) ^ 2)
+  bar:set(gone / 200)
+  if gone >= 200 then stop("You made it") end
+end)
+```

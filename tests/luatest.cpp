@@ -778,6 +778,9 @@ local dd = require("debugdraw")
 vh.notify("debugdraw " .. type(dd.line) .. " " .. tostring(dd.shown()))
 local bad = setmetatable({}, {__index = function() error("here", 2) end})
 vh.notify("names " .. select(2, pcall(dd.project, bad)):match("^[^:]+"))
+local kit = require("hudkit")
+vh.notify("hudkit " .. type(kit.bar) .. " " .. tostring(kit.label("one"):shown()))
+vh.notify("names " .. select(2, pcall(kit.label, "two", bad)):match("^[^:]+"))
 local n = 0
 mission.start{
   mission.step("one", function() n = n + 1 return n == 2 end),
@@ -798,6 +801,8 @@ mission.start{
         check("require: mission is built in, loaded once", bg.noted("built in function same true"), err);
         check("require: debugdraw is built in and starts off", bg.noted("debugdraw function false"), err);
         check("require: an error in debugdraw names the library's file", bg.noted("names lib/debugdraw.lua"), err);
+        check("require: hudkit is built in and shows a label", bg.noted("hudkit function true"), err);
+        check("require: an error in hudkit names the library's file", bg.noted("names lib/hudkit.lua"), err);
         check("require: the built-in mission runs its steps and on_done", bg.noted("mission done after 2") && bh.find("plain")->on, err);
         check("require: a mod's own mission.lua is used instead of the built-in one", bg.noted("own mission mine"));
         check("require: scripts\\lib's mission.lua is used instead of the built-in one", sg.noted("lib mission shared"));

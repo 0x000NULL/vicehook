@@ -2118,6 +2118,7 @@ function fake.reload()
   fake.text_set, fake.timecycle_set, fake.bone_set = {}, {}, {}
   fake.phone_layer = nil  -- the mod's layers go, so its screen on the phone does
   fake.map_swaps, fake.ui_swaps = {}, {}
+  for i = #fake.owners, 1, -1 do if fake.owners[i].mine then table.remove(fake.owners, i) end end
   fake.unloadFns = {}
   fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}
   fake.timers, fake.waits, fake.eventSubs, fake.sounds = {}, {}, {}, {}
