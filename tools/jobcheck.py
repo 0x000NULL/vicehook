@@ -27,6 +27,8 @@ What it checks, each from a run lost on 2026-12-18:
   skipped loose\\stream\\vh_w12.ztd, so "pictureDictionaryLoad(vh_w12) -1")
 - vicerpf's `mod loader` gets --from a loader file: without it, it downloads from GitHub, and the second PC holds a
   download for an OK (rel083-943d66f, 2026-12-20)
+- a row has had fewer than 6 runs since 2026-12-21, 8 PM: over half of that week's 651 were past a row's sixth. The row is
+  the start of the job's name (b54sw2-cd89e1a is b54). To go past 6, more_runs in the job says who allowed it and why
 """
 import argparse
 import json
@@ -43,6 +45,8 @@ SPECS_COMMIT = "4ab0eea"  # live.py: --specs, pictures checked before the verdic
 NEEDS_VICERPF = {"atlas": "gameAtlas copies the game's font files out with vicerpf"}
 LOOSE_KINDS = ("common", "platform", "audio", "g", "stream")  # what goes inside loose\<mod>\ (vicerpf mod pack --loose)
 GAME_PATH = re.compile(r"[A-Za-z]:\\GTA6(?=[\\'\"|\s]|$)(?:\\[^'\"|\s]+)*")  # GTA6 itself, not GTA6-PS5
+RUN_LIMIT, LIMIT_FROM = 6, 1797912000  # runs a row gets, counted from 2026-12-21 20:00 Pacific
+ROW = re.compile(r"[a-z]\d+", re.I)
 PLUGIN_FILE = {"ViceHookTest": "tests/vhtest.cpp", "ViceMenu": "menu/menu.cpp"}
 
 
@@ -145,6 +149,13 @@ def check(job_path, home=HOME, repo=None, git=git):
         if os.path.isdir(os.path.join(results, name)) or used:
             err("the name %s is taken (%s): a started job's file is never removed or renamed. To stop one, drop "
                 "%s.cancel beside it; to run again, use a new name" % (name, ", ".join(used) or "results\\" + name, name))
+        row = ROW.match(name)
+        if row and os.path.isdir(results) and not str(job.get("more_runs") or "").strip():
+            had = [ROW.match(e.name) for e in os.scandir(results) if e.is_dir() and e.stat().st_mtime >= LIMIT_FROM]
+            n = sum(bool(m) and m[0].lower() == row[0].lower() for m in had)
+            if n >= RUN_LIMIT:
+                err("%s has had %d runs, and a row gets %d: ship what works or park it. If it gets more, more_runs in the job "
+                    "says who allowed it and why" % (row[0].upper(), n, RUN_LIMIT))
 
     # the commit, and what it holds
     commit, src = str(job.get("commit", "")), None
@@ -303,6 +314,14 @@ def selftest():
         expect("w12-7686a99: loose\\w12\\stream is right", f == [], "; ".join(f))
         f = job("w12-b11022f", "new", [c2 % r"E:\GTA6\research-scratch\w12ok\loose"])
         expect("w12-b11022f: a name already used (its file was removed mid-run)", has(f, "ERROR: the name w12-b11022f is taken"), "; ".join(f))
+        for i in range(6):
+            os.mkdir(os.path.join(home, r"runner\results\b99s%d-0000000" % i))
+        f = job("b99x-1111111", "new", [start])
+        g = job("b99y-1111111", "new", [start], more_runs="the owner: one more after the timer fix")
+        expect("a row's seventh run is refused, unless the job says who allowed it",
+               has(f, "ERROR: B99 has had 6 runs") and not has(g, "has had"), "; ".join(f + g))
+        f = job("b9-1111111", "new", [start])
+        expect("another row's runs don't count", not has(f, "has had"), "; ".join(f))
         f = job("paths", "new", [start + r" -Extra 'E:\GTA6\research-scratch\nothere'", r"copy 'H:\GTA6\layers\x'"])
         g = job("own", "new", [start + r" -Out 'E:\GTA6\runner\results\own' -Ps5 'G:\GTA6-PS5\extracted (2)'"])
         expect("the job's own results folder and a GTA6-PS5 folder aren't faults (v30-9b238e7)", g == [], "; ".join(g))
