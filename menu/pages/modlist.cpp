@@ -305,6 +305,30 @@ std::vector<AsiEntry> asiList() {
     return out;
 }
 
+// Why the plugin at INDEX of the last load isn't running, a sentence for the player ("Needs X.dll, ..."). Empty when it
+// is, or under a ViceHook too old to say.
+std::string pluginWhy(int index) {
+    static auto needs = hookProc<decltype(::getPluginNeeds)>("getPluginNeeds");
+    char b[1024] = "";
+    if (needs && index >= 0) needs(index, b, sizeof(b));
+    b[0] = static_cast<char>(toupper(static_cast<unsigned char>(b[0])));
+    return b;
+}
+
+// TEXT as lines of at most 60 letters, broken between words.
+void addWrapped(Page& p, const std::string& text) {
+    for (size_t at = 0; at < text.size();) {
+        size_t n = text.size() - at;
+        if (n > 60) {
+            const size_t space = text.rfind(' ', at + 60);
+            n = space == std::string::npos || space <= at ? 60 : space - at;
+        }
+        p.items.push_back(info(text.substr(at, n)));
+        at += n;
+        while (at < text.size() && text[at] == ' ') at++;
+    }
+}
+
 // The zips the player can install: in Downloads and beside ViceMenu.asi, newest first, at most 15.
 std::vector<std::wstring> zipsToInstall() {
     std::vector<std::pair<uint64_t, std::wstring>> found;
@@ -386,6 +410,8 @@ void buildModList() {
         else if (!m.on && (!m.switchedOff || m.aside)) {
             std::string why = m.error.substr(0, m.error.find('\n'));
             p.items.push_back(info(why.size() > 80 ? why.substr(0, 77) + "..." : why));
+            p.items.push_back(m.needsUpdate ? info("Run install.bat to update ViceHook and ViceMenu")
+                                            : info("Look for a newer version of this mod, or tell its author"));
         }
         if (!m.repo.empty()) {
             const size_t at = mi;
@@ -422,7 +448,7 @@ void buildModList() {
         else if (a.error == VH_PLUGIN_SWITCHED_OFF) snprintf(state, sizeof(state), "%s", tr("switched off by ViceHook"));
         else if (a.error == VH_PLUGIN_SET_ASIDE) snprintf(state, sizeof(state), "%s", tr("set aside"));
         else if (a.error == VH_PLUGIN_HELD) snprintf(state, sizeof(state), "%s", tr("off for this start"));
-        else if (a.error) snprintf(state, sizeof(state), "%s", tr("not loaded"));
+        else if (a.error) snprintf(state, sizeof(state), "%s", tr("refused"));
         else if (avg >= 0) snprintf(state, sizeof(state), "%.2f ms", avg);
         else snprintf(state, sizeof(state), "%s", tr("on"));
         if (self) {
@@ -451,8 +477,10 @@ void buildModList() {
             static auto needs = hookProc<decltype(::getPluginNeeds)>("getPluginNeeds");
             char why[400] = "";
             if (needs) needs(a.index, why, sizeof(why));
-            p.items.push_back(info(a.error == VH_PLUGIN_HELD ? heldText(why) : trf("Set aside by ViceHook: %s", why)));
-        } else if (a.error) p.items.push_back(info(trf("Not loaded: Windows error %u (ViceHook.log)", a.error)));
+            if (a.error == VH_PLUGIN_HELD) p.items.push_back(info(heldText(why)));
+            else addWrapped(p, trf("Set aside by ViceHook: %s", why));
+        } else if (const std::string why = a.error ? pluginWhy(a.index) : ""; !why.empty()) addWrapped(p, why);
+        else if (a.error) p.items.push_back(info(trf("Not loaded: Windows error %u (ViceHook.log)", a.error)));
         else if (avg >= 0) p.items.push_back(info(trf("Time per frame: %.2f ms, at most %.2f ms", avg, most)));
         if (!self && reload) {
             const std::string file = a.file + (a.off ? ".off" : "");

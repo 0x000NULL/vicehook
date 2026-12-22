@@ -1658,7 +1658,12 @@ VH_API float getPluginTime(int index, float* most);
 // ERROR is VH_PLUGIN_NEEDS, and getPluginNeeds gives the reason ("needs ViceHook 0.22.0 or newer (this is 0.21.0); it
 // needs vicerpf.exe, which isn't here ..."), returning its whole length (0 for a plugin that loaded or failed for
 // another reason). install.bat -Doctor checks the same. Since 0.21.0.
+// Since next, getPluginNeeds also gives the reason of a plugin that failed any other way (a DLL that isn't there, a
+// 32-bit file, a missing export), and each reason ends with what the player can do. ViceHook.log has them all after each
+// load, under "load report".
 #define VH_PLUGIN_NEEDS 0x20564802u
+// ERROR for a plugin ViceHook left out on purpose without trying it, as safe mode does. Since next.
+#define VH_PLUGIN_SKIPPED 0x20564804u
 VH_API int getPluginNeeds(int index, char* out, int cap);
 // ERROR for a plugin that is set aside: in an earlier run its own code crashed the game, stopped its script
 // or got it switched off after three faults, so ViceHook leaves it out. getPluginNeeds gives what it did ("it crashed the game at Foo.asi+0x12A0 (2026-12-21 23:10)").

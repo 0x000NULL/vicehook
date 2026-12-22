@@ -471,6 +471,26 @@ something is missing, ViceHook doesn't load the plugin. ViceHook.log and a notif
 reason, and `getPluginInfo` gives it the error `VH_PLUGIN_NEEDS` (`getPluginNeeds` has the text). `install.bat -Doctor`
 checks the same and lists the plugin as a problem.
 
+## The load report
+
+Since next, ViceHook.log lists every plugin after each load, and every Lua mod after them. Each one is Loaded, Refused or
+Skipped. Skipped means it was left out on purpose: it is switched off, or safe mode is on. A refused one has its reason and
+what to do about it:
+
+```
+load report, plugins: 1 loaded, 2 refused, 1 skipped
+  Loaded  Garage.asi
+  Refused  Radio.asi: it needs bass.dll, which isn't on this PC. Put bass.dll in the mods folder. It usually comes in the mod's own download.
+  Refused  Old.asi: it is a 32-bit file, and the game only takes 64-bit ones. Get the 64-bit version of the mod.
+  Skipped  Trainer.asi: it is switched off. Switch it on again on the Mods page.
+load report, Lua mods: 1 loaded, 0 refused, 0 skipped
+  Loaded  hud
+```
+
+ViceMenu's Mods page shows the same reason on the plugin's own page. ViceHook reads the plugin's file to find the
+missing DLL or function. It does not run the plugin for that. `getPluginNeeds` gives the reason for every plugin that isn't
+loaded. A script under `scripts` for ViceLuau or ViceJS is not in the report.
+
 ## Update check
 
 Off until you say yes. With it off, ViceHook makes no request of any kind. The answer is `check` under `[updates]` in

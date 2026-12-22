@@ -578,7 +578,10 @@ Safe mode is on	안전 모드가 켜져 있음
 The culprit search has it off for this start	원인 모드를 찾는 중이라 이번 실행에서 꺼짐
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 자체: 멈추려면 ViceMenu.asi를 제거하세요
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	다운로드와 ViceMenu.asi 옆의 zip. Lua 모드와 게임 데이터가 없는 패키지는 여기서 설치합니다.
-not loaded	로드 안 됨
+refused	거부됨
+skipped	건너뜀
+Run install.bat to update ViceHook and ViceMenu	install.bat을 실행해 ViceHook과 ViceMenu를 업데이트하세요
+Look for a newer version of this mod, or tell its author	이 모드의 새 버전을 찾거나 제작자에게 알려 주세요
 off	꺼짐
 on	켜짐
 switched off by ViceHook	ViceHook이 껐음
