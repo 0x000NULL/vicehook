@@ -127,10 +127,7 @@ bool saveSet(const std::string& name) {
     }
     CreateDirectoryW(setsDir().c_str(), nullptr);
     std::wstring path = setsDir() + L"\\" + std::wstring(file.begin(), file.end());  // ASCII only (setFileName)
-    std::string t = vm::propSetText(recs);
-    FILE* f = _wfopen(path.c_str(), L"wb");
-    bool ok = f && fwrite(t.data(), 1, t.size(), f) == t.size();
-    if (f) ok = fclose(f) == 0 && ok;
+    const bool ok = vm::writeWhole(path, vm::propSetText(recs), 10);  // a set saved before stays if this fails
     if (ok) notifyf("Saved %d props as %s", static_cast<int>(recs.size()), file.c_str());
     else notifyf("%s could not be written", file.c_str());
     g_dirtyPages = true;

@@ -1,8 +1,9 @@
 // Whole small files (settings, a mod's store): read in one go, told apart from one that is there but can't be read
-// now, so nothing is saved over data nobody has seen. tests/settingstest.cpp checks it without the game.
+// now, so nothing is saved over data nobody has seen; and written so that a write that fails keeps the old file. tests/settingstest.cpp checks it without the game.
 #pragma once
 #include <windows.h>
 
+#include <cstdio>
 #include <string>
 
 namespace vm {
@@ -38,6 +39,24 @@ inline FileRead readWhole(const std::wstring& path, std::string* out, size_t max
     else if (err == ERROR_ACCESS_DENIED) *why = "Windows denied access to it";
     else *why = "Windows error " + std::to_string(err);
     return FileRead::Unreadable;
+}
+
+// Writes TEXT to a new file next to PATH and puts it in PATH's place, so a full disk or a crash half way leaves the old
+// file whole. False: PATH is as it was. A virus scanner can hold the old file for a moment after it was written: a file
+// in use is tried TRIES times, 20 ms apart.
+inline bool writeWhole(const std::wstring& path, const std::string& text, int tries) {
+    const std::wstring tmp = path + L".tmp";
+    FILE* f = _wfopen(tmp.c_str(), L"wb");
+    if (!f) return false;
+    bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
+    ok = fclose(f) == 0 && ok;
+    for (int i = 0; ok && i < tries; i++) {
+        if (i) Sleep(20);
+        if (MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+        if (GetLastError() != ERROR_ACCESS_DENIED && GetLastError() != ERROR_SHARING_VIOLATION) break;
+    }
+    DeleteFileW(tmp.c_str());
+    return false;
 }
 
 // ViceMenu.ini at start: until it was read once, or is known not to be there, what ViceMenu holds is only its
