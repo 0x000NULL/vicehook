@@ -52,7 +52,8 @@ PowerShell then picks `vh.ps1`, and Windows blocks scripts by default.
        .\vh.bat package my-mod
 
    That makes `my-mod\dist\<id>-<version>.zip`, a package with `vicemod.json` that `install.bat -Mod` takes. A Lua
-   mod's id and version come from its `mod\manifest.ini`. A C++ or Rust mod uses its folder's name and 1.0.0. A `.js`
+   mod's id and version come from its `mod\manifest.ini`. The version is part of the zip's name, so use letters,
+   digits, dots and dashes, like `1.2.0`. A C++ or Rust mod uses its folder's name and 1.0.0. A `.js`
    or `.cs` script isn't packaged.
 4. Deploy it to the game you test with.
 

@@ -30,6 +30,13 @@ try {
         $r = Vh package $m
         $zip = Join-Path $m 'dist\ci-lua-mod-0.1.0.zip'
         Check 'lua: vh package makes dist\ci-lua-mod-0.1.0.zip' ($r.ok -and (Test-Path $zip)) $r.out
+        $ini = [IO.File]::ReadAllText("$m\mod\manifest.ini")
+        foreach ($v in '1/2', '1:2') {
+            [IO.File]::WriteAllText("$m\mod\manifest.ini", ($ini -replace '(?m)^version = 0\.1\.0', "version = $v"))
+            $r = Vh package $m
+            Check "lua: vh package with version ${v}: says what a version can be" (-not $r.ok -and $r.out -match "The mod's version is $v, and it goes in the zip's file name") $r.out
+        }
+        [IO.File]::WriteAllText("$m\mod\manifest.ini", $ini)
         $r = Vh deploy $zip -Mods $mods
         Check 'lua: vh deploy puts it in the mods folder''s scripts\ci-lua-mod' ($r.ok -and (Test-Path "$mods\scripts\ci-lua-mod\main.lua") -and (Test-Path "$mods\scripts\ci-lua-mod\manifest.ini")) $r.out
         Add-Type -AssemblyName System.IO.Compression.FileSystem

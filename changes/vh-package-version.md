@@ -1,0 +1,1 @@
+- `vh deploy` takes a folder or zip with `[` or `]` in its name.
