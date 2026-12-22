@@ -3060,9 +3060,28 @@ std::vector<uint32_t> minus(const std::vector<uint32_t>& a, const std::vector<ui
     std::set_difference(a.begin(), a.end(), b.begin(), b.end(), std::back_inserter(d));
     return d;
 }
+// The garage part's first car, from its spawn to its first paint: a line every 500 ms, and one as soon as it is there or
+// gone. In one of four boots it was gone before the paint and nothing said why (0.30.0 pass, 2026-12-22): fallen through
+// the street, left behind by a player who moved, or taken away by the game.
+struct { Vehicle car; ULONGLONG from, next; bool there; } g_watch;
+void watchCar() {
+    const ULONGLONG now = GetTickCount64();
+    if (!g_watch.from) return;
+    const bool there = ENTITY::DOES_ENTITY_EXIST(g_watch.car);
+    if (now < g_watch.next && there == g_watch.there) return;
+    g_watch.next = now + 500, g_watch.there = there;
+    const Vector3 c = there ? ENTITY::GET_ENTITY_COORDS(g_watch.car, FALSE) : Vector3{};
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    char l[300];
+    snprintf(l, sizeof(l), "selftest: garage car at %llu ms: there %d, at %.1f %.1f %.1f; player at %.1f %.1f %.1f, in it %d, dead %d, "
+             "loaded %d, wanted %d", now - g_watch.from, there, c.x, c.y, c.z, p.x, p.y, p.z, there && sameEntity(myVehicle(), g_watch.car),
+             ENTITY::IS_ENTITY_DEAD(me()), ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(me()), PLAYER::GET_PLAYER_WANTED_LEVEL(me()));
+    logLine(l);
+}
 // MS of game frames, with the Lua mods' frame functions running; what a mod asks of the menu is dropped.
 void pump(int ms) {
     for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
+        watchCar();
         g_lua.frame();
         std::string t, st;
         size_t a, b;
@@ -3273,6 +3292,20 @@ void run() {
         for (ULONGLONG end = GetTickCount64() + 53000; g_tp.phase && GetTickCount64() < end; pump(16)) tickWaypointTeleport();
         pump(1000);
     }
+    // Only on ground that is loaded, 30 s at most: on a street still loading the car can fall through or go away. A game
+    // that never got the player there on loaded ground says nothing about Garage.
+    {
+        const ULONGLONG t0 = GetTickCount64();
+        bool loaded = false;
+        while (!(loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover())) && GetTickCount64() - t0 < 30000)
+            STREAMING::REQUEST_COLLISION_AT_COORD(ENTITY::GET_ENTITY_COORDS(mover(), FALSE)), pump(100);
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+        const float off = std::hypot(at.x - home.x, at.y - home.y);  // a teleport that found no ground puts the player back
+        snprintf(d, sizeof(d), "at %.1f %.1f %.1f, %.0f m from the landmark, loaded %d after %llu ms", at.x, at.y, at.z, off, loaded,
+                 GetTickCount64() - t0);
+        if (!loaded || off > 25.f) return stInfo("garage SETUP", (std::string(d) + ": no car was made, nothing more was tested").c_str());
+        logLine((std::string("selftest: garage ground: ") + d).c_str());
+    }
     home = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     // 2. Read-back: a fresh banshee's parts, then the parts ViceMenu adds: paint, tint, neon, rims, engine.
     const SpawnModel* banshee = findModel("banshee");
@@ -3282,6 +3315,7 @@ void run() {
     Vehicle car = spawnModel(SPAWN_VEHICLE, *banshee);
     // Just after a teleport the area may still be streaming in and the car's parts come later: wait for them, up to 5 s
     const ULONGLONG made = GetTickCount64();
+    g_watch = {car, made, made, car.valid()};
     auto own = partsOf(car);
     for (pump(100); own.size() <= 3 && GetTickCount64() - made < 5000; pump(16)) own = partsOf(car);
     snprintf(d, sizeof(d), "%zu parts after %llu ms: %s", own.size(), GetTickCount64() - made, hexList(own).c_str());
@@ -3327,6 +3361,7 @@ void run() {
         l.perf ? (void)applyPerf(l.slot, l.option) : (void)applyLook(l.slot, l.option);
         uint32_t id = l.perf ? kPerf[l.slot].ids[l.option] : kLooks[l.slot].ids[l.option];
         pump(500);
+        g_watch.from = 0;  // followed up to the first paint
         auto after = partsOf(car);
         auto added = minus(after, looked);
         bool listed = std::binary_search(after.begin(), after.end(), id);
