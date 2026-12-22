@@ -213,6 +213,92 @@ local fights = calls(COMBAT)
 play(1000)
 check("a neutral guard fights no one", calls(COMBAT) == fights)
 
+-- a guard's post, and sides that change in a fight
+fresh()
+fake.player.pos = at(500, 0)
+a = spawn("A", at(0, 0), {side = "friend"})
+a:guard(at(0, 0, 4))
+play(10000)
+check("a post 4 m above the ground is reached", calls(WALK) <= 1 and calls(STAND) <= 2 and a:order() == "guard")
+walks = calls(WALK)
+a:guard(at(0, 0, 12))
+play(1000)
+check("one 12 m above it is not", calls(WALK) > walks)
+a:remove()
+b = spawn("B", at(0, 0), {side = "enemy"})
+b:guard(at(0, 0))
+fake.player.pos = at(5, 0)
+play(1000)
+check("the guard is on the player", last(COMBAT)[1] == b.ped and last(COMBAT)[2] == fake.player)
+b:side("friend")
+fights, stands = calls(COMBAT), calls(STAND)
+play(20000)
+check("a guard that changes sides lets the player go", calls(COMBAT) == fights and calls(STAND) == stands + 1 and b:order() == "guard")
+a = spawn("A", at(5, 0), {side = "enemy"})
+play(1000)
+check("the guard is on the enemy", calls(COMBAT) == fights + 1 and last(COMBAT)[2] == a.ped)
+a:side("neutral")
+fights, stands = calls(COMBAT), calls(STAND)
+play(20000)
+check("a guard lets one go that becomes neutral", calls(COMBAT) == fights and calls(STAND) == stands + 1)
+a:side("enemy")
+play(1000)
+check("and is on it again as an enemy", calls(COMBAT) == fights + 1)
+a:leave()
+fights = calls(COMBAT)
+play(20000)
+check("a guard lets one go that leaves", calls(COMBAT) == fights)
+
+-- a wrong option to go
+fresh()
+a = spawn("A", at(0, 0))
+a:follow("player")
+check("go with a wrong option is an error, and the order is none", fails("there is no option colour", a.go, a, at(50, 0), {colour = 1})
+      and a:order() == "none")
+play(1000)
+check("and it takes orders after that", a:go(at(50, 0)) and a:order() == "go")
+
+-- every callback may remove, spawn, clear and give orders
+local CAUSE = {
+  on_death = function(who) who.ped.dead = true end,
+  on_arrive = function(who) who:go(at(20, 0)) who.ped.pos = at(20, 0) end,
+  on_give_up = function(who) who:go(at(20, 0)) end,
+  on_near = function(who) fake.player.pos = at(2, 0) end,
+}
+local DEED = {
+  remove = function(who) who:remove() end,
+  spawn = function(_, name) assert(npc.spawn("someone", at(90, 0), {name = name})):follow("player") end,
+  clear = function(_, _, group) group:clear() end,
+  order = function(who, _, group)
+    for _, one in ipairs(group:members()) do one:stay() end
+    who:follow("player")
+  end,
+}
+for _, on in ipairs({"on_death", "on_arrive", "on_give_up", "on_near"}) do
+  for _, deed in ipairs({"remove", "spawn", "clear", "order"}) do
+    fresh()
+    fake.player.pos = at(500, 0)
+    local times, other, group = 0, spawn("other", at(60, 0)), nil
+    other:go(at(400, 0))
+    local one = spawn("one", at(0, 0), {[on] = function(who)
+      times = times + 1
+      DEED[deed](who, "new", group)
+    end})
+    group = npc.group({one, other})
+    CAUSE[on](one)
+    play(25000)
+    local right = times == 1
+    if deed == "remove" then right = right and one.ped.deleted and not other.ped.deleted
+    elseif deed == "spawn" then right = right and #fake.spawned == 3
+    elseif deed == "clear" then right = right and one.ped.deleted and other.ped.deleted
+    else right = right and other:order() == "stay" and one:order() == (on == "on_death" and "none" or "follow") end
+    fake.reload()
+    local left = 0
+    for _, ped in ipairs(fake.spawned) do left = left + (ped.deleted and 0 or 1) end
+    check(on .. " may " .. deed .. ": it comes once and a reload leaves no ped", right and left == 0)
+  end
+end
+
 -- leave, gone
 fresh()
 fake.player.pos = at(0, 0)

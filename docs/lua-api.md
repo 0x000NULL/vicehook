@@ -913,13 +913,14 @@ A character has one order at a time, and a new one ends the old one:
 | `who:stay()` | Stands where it is. |
 | `who:go(pos, opts)` | Walks to `pos`, then stays. `opts` are those of [`nav.walk`](#getting-a-ped-or-a-car-somewhere) without `on_end` and `on_stuck`. |
 | `who:follow(target)` | Keeps near the target, and stays when the target is gone. It finishes a fight first. |
-| `who:guard(pos, radius)` | Runs to `pos` and fights the other side within `radius` metres of it (15 by default). It lets go at 1.5 times that and goes back. |
+| `who:guard(pos, radius)` | Runs to `pos` and fights the other side within `radius` metres of it (15 by default). It lets go at 1.5 times that, or when a side changes, and goes back. |
 | `who:fight(target)` | Fights until the target is dead, then stays. |
 | `who:leave()` | Wanders off, and is deleted when it is 60 m from the player. `on_death` doesn't come any more. Not tried in the game yet. |
 
 A target is another character, an entity or `"player"`. An order gives true, or nil and why: `"no such ped"`, `"the ped is dead"`,
 `"no such target"`, `"the mod is closing"`, or a reason of `nav.walk`. `npc.spawn` gives nil with `"no such model"`,
-`"the model is no ped"`, `"the game refused the model"` or `"the mod is closing"`. A wrong argument or option is an error.
+`"the model is no ped"`, `"the game refused the model"` or `"the mod is closing"`. A wrong argument or option is an error. If you catch one
+from `go`, the character's order is `none`.
 
 `npc.group{a, b, c}` makes a group. It has all the orders, and each gives the number of characters that took it. `go` and `guard` spread
 them round the place. It also has `alive()` (how many live), `members()`, `side(side)` and `clear()`, which removes them all. A spawn that
@@ -927,6 +928,10 @@ gave nil is skipped.
 
 A side only matters to `guard`. An enemy doesn't attack by itself: give it `guard` or `fight`. A guard knows the characters of your mod and
 the player, not the game's own peds or another mod's. A friend also gets the player's relationship group.
+
+A guard is at its post within 3 m on the ground and 10 m up or down. Its walk there has no time limit. When it can't get there it rests
+10 seconds and tries again, for as long as the order lasts, and no event tells you. It still fights whoever comes within `radius` of the
+post. Look at `who:pos()` if your mod needs the guard to be there.
 
 The library looks twice a second of game time, so nothing happens while the game is paused. The peds ignore noise and fights that aren't
 their order. A dead one stays until you remove it or the mod reloads. An uncaught error turns the mod off without that, and the peds stay.
