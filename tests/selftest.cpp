@@ -2979,6 +2979,8 @@ void audioTests() {
     expect(audioGain(0, 20) == 1 && audioGain(5, 20) == 0.75f && audioGain(10, 20) == 0.5f && audioGain(20, 20) == 0 &&
                audioGain(40, 20) == 0,
            "audio: play_at's volume falls in a straight line to silence at its range");
+    expect(audioGain(NAN, 20) == 0 && audioGain(INFINITY, 20) == 0 && audioGain(INFINITY, INFINITY) == 0 && audioGain(5, INFINITY) == 1,
+           "audio: a distance that is NaN or infinite is silent");
     char why[128] = "";
     const int none = audioPlay(L"C:\\no\\such\\file.wav", 1, FALSE);
     audioError(why, sizeof(why));
@@ -3017,12 +3019,38 @@ void audioTests() {
         return audioVolume(sound, v) && audioState(sound, nullptr, &now) ? now : -1.f;
     };
     expect(volumeSet(id, 0.25f) == 0.25f && volumeSet(id, 7) == 1 && volumeSet(id, -3) == 0, "audio: audioVolume is kept from 0 to 1");
+    expect(volumeSet(id, 0.25f) == 0.25f && volumeSet(id, NAN) == 0 && volumeSet(id, INFINITY) == 1 && volumeSet(id, -INFINITY) == 0,
+           "audio: audioVolume with a NaN is 0, with an infinity it is 1 or 0");
+    const int nanId = audioPlay(wav.c_str(), NAN, FALSE);
+    float nanVol = -1;
+    expect(nanId > 0 && audioState(nanId, nullptr, &nanVol) && nanVol == 0 && audioStop(nanId), "audio: audioPlay with a NaN volume plays at 0");
     const int at = audioPlayAt(wav.c_str(), there, 20, 1, TRUE);
     float atVol = -1;
     audioState(at, nullptr, &atVol);
     expect(at > 0 && atVol == 0, "audio: audioPlayAt is silent until the frame places it");
     expect(volumeSet(at, 0.5f) == 0, "audio: audioVolume on a sound at a place isn't heard before the frame places it");
     expect(audioMove(at, Vector3{1, 2, 3}) && !audioMove(id, there), "audio: audioMove moves a sound at a place, not another");
+    {   // The frame places it: the camera is at 0 0 0. The volume is too low to hear
+        OnScriptThread on;
+        static Script standIn{nullptr, nullptr};
+        Script* const before = std::exchange(g_current, &standIn);
+        g_natives[0xF467A691A6ACDFDFull] = reinterpret_cast<void*>(+[](NativeContext* c) { memset(c->ret, 0, 16); });  // GET_GAMEPLAY_CAM_COORD
+        auto heardAt = [&](Vector3 pos) {
+            float now = -1;
+            audioMove(at, pos), audioTick();
+            return audioState(at, nullptr, &now) ? now : -1.f;
+        };
+        audioVolume(at, 1e-4f);
+        const float quarter = heardAt(Vector3{0, 5, 0});
+        printf("  heard 5 m away of 20, at volume 0.0001: %g\n", quarter);
+        expect(std::abs(quarter - 0.75e-4f) < 1e-9f, "audio: the frame gives a sound at a place its volume times the distance's part");
+        bool silent = true;
+        for (float bad : {NAN, INFINITY, -INFINITY})
+            for (Vector3 pos : {Vector3{bad, 0, 0}, Vector3{0, bad, 0}, Vector3{0, 0, bad}}) silent = silent && heardAt(pos) == 0 && heardAt(Vector3{}) == 1e-4f;
+        expect(silent, "audio: a place that is NaN or infinite is silent, and a good one after it is heard again");
+        g_natives.erase(0xF467A691A6ACDFDFull);
+        g_current = before;
+    }
     expect(audioStop(at) && audioPlaying(at) == -1 && audioStop(id), "audio: audioStop stops it");
     expect(!audioVolume(at, 1) && !audioVolume(id, 1), "audio: audioVolume refuses a stopped sound");
     DeleteFileW(wav.c_str());

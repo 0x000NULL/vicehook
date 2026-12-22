@@ -1438,7 +1438,7 @@ VH_API int audioPlayAt(const wchar_t* path, Vector3 pos, float range, float volu
 VH_API int audioError(char* out, int cap);
 // Stops it. FALSE when ID isn't a sound.
 VH_API BOOL audioStop(int id);
-// Its volume, 0 to 1 (for audioPlayAt, the volume at POS). FALSE when ID isn't a sound.
+// Its volume, 0 to 1 (for audioPlayAt, the volume at POS). A NaN counts as 0. FALSE when ID isn't a sound.
 VH_API BOOL audioVolume(int id, float volume);
 // 1 playing or still decoding, 0 done or failed, -1 not a sound (stopped, or never one).
 VH_API int audioPlaying(int id);
