@@ -364,47 +364,47 @@ function vh.wheel_item_remove(item) end
 function vh.wheel_item_has(item) end
 ---What a ped wears, piece by piece: a list of {item = hash, category = hash}. nil and a reason when ViceHook can't tell for this ped or
 ---build, or doesn't have it (since 0.28.1).
----@param ped integer
+---@param ped vh.Entity
 ---@return {item: integer, category: integer}[]? pieces
 ---@return string? why
 function vh.ped_worn(ped) end
 ---What a ped wears with each piece's asset key: a list of {item = hash, category = hash, key = string}, in the order of `vh.ped_worn`. The
 ---key is the 12 bytes the game's own key builder makes for the piece on this ped's body from its item and pack (the high nibble of its byte 8, counting from 0, is the gender). It is absent for a piece the builder has no version of for that body. It is the key
 ---the game's asset requests and its equip command for one piece take; the equip command also wants the piece's asset requested first. nil and a reason as for `vh.ped_worn` (since 0.29.2).
----@param ped integer
+---@param ped vh.Entity
 ---@return {item: integer, category: integer, key?: string}[]? pieces
 ---@return string? why
 function vh.ped_worn_keys(ped) end
 ---Puts a piece on a ped by its key (from `vh.ped_worn_keys`, a 12-byte string), as the game's own equip does: it asks the game to load the
 ---piece, waits up to 6 s, then equips it. true when the ped wears the piece afterwards (also when it already did), false for a key that isn't
 ---one, a piece the game doesn't load or put on, or no ped. nil and a reason without that in this ViceHook (since 0.29.2).
----@param ped integer
+---@param ped vh.Entity
 ---@param key string
 ---@return boolean? worn
 ---@return string? why
 function vh.ped_worn_equip(ped, key) end
 ---Takes one piece off a ped by its item (a hash or a name). true when it is gone, false when the ped doesn't wear it or the game kept it.
----@param ped integer
+---@param ped vh.Entity
 ---@param item integer|string
 ---@return boolean? gone
 ---@return string? why
 function vh.ped_worn_remove(ped, item) end
 ---Takes every piece of 1 to 64 categories (hashes or names) off a ped. true when they are gone, false when the ped wears none of them
 ---or the game kept them.
----@param ped integer
+---@param ped vh.Entity
 ---@param categories (integer|string)[]
 ---@return boolean? gone
 ---@return string? why
 function vh.ped_worn_remove_categories(ped, categories) end
 ---A ped's body controls: a list of {id = hash, value = number}, the id being the joaat of the control's name. nil and a reason when
 ---ViceHook can't tell for this ped or build, or doesn't have it (since 0.28.1).
----@param ped integer
+---@param ped vh.Entity
 ---@return {id: integer, value: number}[]? controls
 ---@return string? why
 function vh.ped_body(ped) end
 ---Sets one body control of a ped by its id (a hash or a name), through the game's own setter. true when the control reads back as set,
 ---false when the ped has no such control or the game kept another value. The value is a number from -10 to 10.
----@param ped integer
+---@param ped vh.Entity
 ---@param id integer|string
 ---@param value number
 ---@return boolean? ok
@@ -619,12 +619,12 @@ function vh.entities_owned(owner) end
 function vh.input_release(id) end
 ---@return string
 function vh.input_claims() end
----@param entity integer? nil for a field of the world, such as "weather.snow_level"
+---@param entity vh.Entity? nil for a field of the world, such as "weather.snow_level"
 ---@param name string
 ---@return number? value
 ---@return string? why
 function vh.game_field(entity, name) end
----@param entity integer? nil for a field of the world
+---@param entity vh.Entity? nil for a field of the world
 ---@param name string
 ---@param value number
 ---@return boolean
@@ -689,13 +689,13 @@ function vh.weapon_stat_clear(weapon, stat) end
 ---The weapons a ped has out on it, each with the ammo the game keeps for it: `weapon` (the hash, as `vh.give_weapon` takes it), `magazine_size`, `rounds` in the
 ---magazine and `total` (the magazine and the spare rounds: the HUD shows rounds / total - rounds). Only a weapon the game has an object for is listed. nil and a
 ---reason when it can't tell (not a ped, a game build ViceHook doesn't know) or in a ViceHook without it (since 0.29.2).
----@param ped integer
+---@param ped vh.Entity
 ---@return {weapon: integer, magazine_size: integer, rounds: integer, total: integer}[]? list
 ---@return string? why
 function vh.ped_ammo(ped) end
 ---Sets one weapon's rounds in the magazine and total, 0 <= rounds <= total <= 100000 (anything else is an error). true when both read back, false for a weapon the ped
 ---has no object of or a value that changed meanwhile.
----@param ped integer
+---@param ped vh.Entity
 ---@param weapon integer|string
 ---@param rounds integer
 ---@param total integer
@@ -705,7 +705,7 @@ function vh.ped_ammo_set(ped, weapon, rounds, total) end
 ---A short gas or brake input for a car, through the game's own driver input path: `pedal` is `"gas"` or `"brake"`, `value` 0 to 1, `ms` how long it lasts, 1 to 200 (default 55). It replaces what the
 ---driver is doing with that pedal for that long, so to hold a pedal call it again each frame. true when the game took it, false for a vehicle with no control component. nil and a reason in a ViceHook
 ---without it (since 0.29.2).
----@param vehicle integer
+---@param vehicle vh.Entity
 ---@param pedal "gas"|"brake"
 ---@param value number
 ---@param ms? integer
@@ -713,7 +713,7 @@ function vh.ped_ammo_set(ped, weapon, rounds, total) end
 ---@return string? why
 function vh.vehicle_pedal(vehicle, pedal, value, ms) end
 ---Gives the game an item it didn't have, as a copy of another item's info (since 0.29.2): `new_key` is a name (hashed with vh.joaat) or the hash of the new item's id, `clone_key` the id of an item
----the game has. The game's own lookup finds the new key afterwards, `vh.give_item` does not give the player such an item: the game's give is a weapon give and turns it down, so give it through `vh.award_add` and `vh.item_award`. It only makes the item known: its model, its place in the wardrobe and its price are not
+---the game has. The game's own lookup finds the new key afterwards, `vh.give_weapon` does not give the player such an item: the game's give is a weapon give and turns it down, so give it through `vh.award_add` and `vh.item_award`. It only makes the item known: its model, its place in the wardrobe and its price are not
 ---set. true when the game's lookup finds it, false for a key the game already has, an item to copy it doesn't have or a game build ViceHook can't read, nil and a reason in a ViceHook without it. The
 ---mod's items are taken out when it closes or reloads.
 ---@param new_key integer|string
@@ -899,7 +899,7 @@ function vh.item_price_has(item) end
 ---What a car's wheels are doing, one table per wheel in the game's order (the front ones first on a car): `radius` in metres, `rotation_speed` in radians a second (times the radius it
 ---is the car's speed over the ground), `load` the force the car presses on the wheel with in newtons, `drive_share` how much of the engine's drive the wheel gets (0 for none) and
 ---`driven`. Read only. nil and a reason when it can't tell (not a vehicle, a game build ViceHook doesn't know) or in a ViceHook without it (since 0.29.2).
----@param vehicle integer
+---@param vehicle vh.Entity
 ---@return {radius: number, rotation_speed: number, load: number, drive_share: number, driven: boolean}[]? wheels
 ---@return string? why
 function vh.vehicle_wheels(vehicle) end
@@ -924,7 +924,7 @@ function vh.vehicle_plate_set(vehicle, text) end
 function vh.paint_nearest(slot, rgb) end
 ---As vh.paint_nearest, and puts that part on the car (as vh.add_part does). Slot 1 colours the body; what the other slots colour
 ---is not named. nil and the reason when the game would not put the part on this vehicle.
----@param vehicle Entity
+---@param vehicle vh.Entity
 ---@param slot integer
 ---@param rgb integer|string
 ---@return integer?, integer|string?, number?
