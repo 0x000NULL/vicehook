@@ -1045,6 +1045,7 @@ void onTick() {
             MH_DisableHook(MH_ALL_HOOKS);
             handlingStandDown();  // its patch isn't a MinHook hook
             cursorStandDown();    // nor is the game window's procedure
+            radioStandDown();     // nor are the radio's lists
             vhLog("anti-cheat %ls loaded: ViceHook stands down (offline story mode only)", ac);
             return;
         }
@@ -2257,7 +2258,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "mapSprite", 9) || !strcmp(name, "pictureDictionaryLoad")) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
     if (!strncmp(name, "uiPicture", 9)) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
     if (!strncmp(name, "vehiclePlate", 12)) return found({P_PLATE_SETUP, P_VEHICLE_POOL, P_ENTITY_HANDLE});
-    if (!strncmp(name, "radioStation", 12)) return found({P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER});
+    if (!strncmp(name, "radioStation", 12)) return knownBuild() && found({P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER, P_RADIO_INIT});
     if (!strcmp(name, "itemAwardGrant")) return knownBuild() && found({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE, P_NO_TRANSACTION});
     if (!strncmp(name, "hudObjective", 12)) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});
     if (!strncmp(name, "hudSubtitle", 11)) return found({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA});

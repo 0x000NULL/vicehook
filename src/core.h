@@ -235,7 +235,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_TC_VARS, P_TC_MANAGER, P_TC_PUSH, P_NEW_ARRAY, P_SHOP_CATALOG,
                      P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL,
                      P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_PLATE_SETUP,
-                     P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER,
+                     P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER, P_RADIO_INIT,
                      P_WEATHER_SNOW, P_WEATHER_FORCED, P_WEATHER_OVER, P_WEATHER_FROZEN, P_WEATHER_OVERRIDE,
                      P_WEATHER_STAY, P_WEATHER_RELEASING, P_WEATHER_HOLD, P_WEATHER_SCRIPTED, P_WEATHER_DAYOFF,
                      P_WEATHER_TIMEOFF, P_WEATHER_SEASON_COUNT, P_WEATHER_SEASON, P_WEATHER_SEASON_PART,
@@ -297,6 +297,7 @@ const char* handlingPatchForTest(uint8_t* f, uint8_t* stub);  // selftest: the s
 void handlingUnpatchForTest();
 void radioTick();          // radio.cpp, script thread: the files of the station of ours the player hears
 void radioDrop(HMODULE module);  // radio.cpp: a plugin's stations, when it is unloaded
+void radioStandDown();     // radio.cpp: every station out and the game's own list back (anti-cheat stand-down)
 bool handlingDecode(uint8_t* h, uint32_t* objId, uint32_t* data, uint8_t** lookup, uint8_t** has, uint8_t** comp, const char** why);
 bool wheelsDecode(uint8_t* h, uint8_t** wheelComp, uint8_t** wheelOf, const char** why);  // handling.cpp: the tyre-burst native's wheel functions
 void handlingWheelsFakeForTest(uint8_t* wheelComp, uint8_t* wheelOf);

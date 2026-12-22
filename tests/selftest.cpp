@@ -1218,7 +1218,7 @@ void memoryTests() {
 // What build 1.0.2.1 has, for the exe checks and the report.
 // The engine patterns' addresses before patterns.cpp replaced them.
 const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680, 0x27993D0, 0x11FC930, 0xAB3CD80, 0x2EDE700, 0x11FC840, 0xABB6918, 0xABBE8C8, 0xABBE2E8, 0x2A6520, 0x5897A00, 0x3338D40, 0x44CD584, 0x44BC7A0, 0x44F2520, 0x27F76F0, 0x27F7D40, 0xAB83DC8, 0x237EA50, 0x5A7A130, 0x29E8D30, 0x508D30, 0x7BC6828, 0x37580D0, 0xB85CF0, 0x2EB7360, 0x2EB6CA0, 0x129270, 0xAB7ED20, 0xAB468C0, 0x52A9890, 0xAEB590, 0xABB8E50, 0x526E340, 0x4E258A0, 0x4DA5740, 0x4DA5A80, 0x1A2FED0, 0x4037A10, 0x1CC3750, 0x1293F30,
-                                          0xAB5CDF8, 0x19843AC, 0x4FD4560,
+                                          0xAB5CDF8, 0x19843AC, 0x4FD4560, 0x242ECB0,
                                           0xAB46408, 0xAB461CC, 0xAB461B0, 0xAB461D0, 0xAB46418,
                                           0xAB461C5, 0xAB461C6, 0xAB461C8, 0xAB461E8, 0xAB46140,
                                           0xAB46144, 0xAB46540, 0xAB46548, 0xAB4654C,
@@ -1509,6 +1509,11 @@ void stallTests() {
            "a script that doesn't wait is named in the log at 2 s, 15 s and 25 s, once each, with the time left");
 }
 
+void stationInsert(uint8_t** arr, int32_t& count, int32_t& unlocked, uint8_t* station);  // src/radio.cpp
+bool stationErase(uint8_t** arr, int32_t& count, int32_t& unlocked, const uint8_t* station);
+bool wheelListTake(uint8_t* mgr);
+void wheelListErase(uint8_t* mgr, uint32_t hash);
+bool wheelListGiveBack(uint8_t* mgr);
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
@@ -1564,7 +1569,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 132 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 133 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -1957,6 +1962,53 @@ int wmain(int argc, wchar_t** argv) {
         printf("  paintNearest: Pink in Paint 1 -> part %08X colour %06X distance %.3f; pure green -> %06X at %.1f\n", part, colour, dist, gc, gd);
         expect(exact && green && slots, "paintNearest with no game: Pink is found exactly, green gets a green one with a distance, slots 0 and 6 are refused");
     }
+    {  // B13: a station of ours goes in at the end of the game's unlocked ones (it tunes only those), and comes out again
+        uint8_t* arr[40] = {};
+        uint8_t* was[40] = {};
+        uint8_t names[40];
+        for (int i = 0; i < 30; i++) arr[i] = was[i] = names + i;
+        int32_t count = 30, unlocked = 22;
+        uint8_t ours = 0, other = 0;
+        stationInsert(arr, count, unlocked, &ours);
+        bool ok = count == 31 && unlocked == 23 && arr[22] == &ours && arr[30] == was[29];
+        for (int i = 0; i < 22; i++) ok = ok && arr[i] == was[i];  // every unlocked station keeps its index
+        stationInsert(arr, count, unlocked, &other);  // another plugin's after ours
+        ok = ok && arr[22] == &ours && arr[23] == &other && unlocked == 24 && count == 32;
+        ok = ok && stationErase(arr, count, unlocked, &ours) && stationErase(arr, count, unlocked, &other) && count == 30 &&
+             unlocked == 22 && !stationErase(arr, count, unlocked, &ours);
+        for (int i = 0; i < 40; i++) ok = ok && arr[i] == was[i];  // the order exactly as it was
+        int32_t c2 = 3, u2 = 9;  // a count past the array: clamped
+        uint8_t* small[5] = {names, names + 1, names + 2};
+        stationInsert(small, c2, u2, &ours);
+        ok = ok && small[3] == &ours && c2 == 4 && u2 == 4;
+        expect(ok, "radio: a station goes in after the game's unlocked ones, which keep their places, and comes out leaving the order as it was");
+    }
+    {  // B13: the wheel's list is swapped for ours while a station of ours is in, and the game's own comes back after
+        alignas(8) uint8_t mgr[0x20] = {};
+        alignas(8) uint8_t list[3 * 0x18] = {}, was[sizeof(list)];
+        for (uint32_t i = 100; i < 103; i++) memcpy(list + (i - 100) * 0x18, &i, 4);
+        memcpy(was, list, sizeof(list));
+        uint8_t* game = list;
+        const uint16_t three = 3;
+        memcpy(mgr + 8, &game, 8), memcpy(mgr + 0x10, &three, 2), memcpy(mgr + 0x12, &three, 2);
+        uint16_t n = 0, room = 0;
+        uint8_t* now = nullptr;
+        auto look = [&] { memcpy(&now, mgr + 8, 8), memcpy(&n, mgr + 0x10, 2), memcpy(&room, mgr + 0x12, 2); };
+        bool ok = wheelListTake(mgr);
+        look();
+        ok = ok && now != list && n == 3 && room == 64 && !memcmp(now, was, sizeof(was));
+        const uint32_t ours = 555;
+        const uint16_t four = 4;
+        if (ok) memcpy(now + 3 * 0x18, &ours, 4), memcpy(mgr + 0x10, &four, 2);
+        ok = ok && !wheelListGiveBack(mgr);  // four don't fit the game's own list: ours stays
+        wheelListErase(mgr, ours);
+        wheelListErase(mgr, ours);  // not there any more: nothing changes
+        ok = wheelListGiveBack(mgr) && ok;
+        look();
+        ok = ok && now == list && n == 3 && room == 3 && !memcmp(list, was, sizeof(was));
+        ok = ok && !wheelListGiveBack(mgr);  // the game's own already
+        expect(ok, "radio: the wheel's list is ours while a station is in, and the game's own list, count and room come back after");
+    }
     if (argc >= 2) {
         // #87: under a layer the first scan can be of the layer's own exe, before the game is mapped. That scan maps
         // the exe's file; the game's scan must map the game's file, not read the game's offsets in the exe's
@@ -2052,7 +2104,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "132 of 132 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "133 of 133 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {

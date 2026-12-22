@@ -24,7 +24,8 @@
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
-// own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
+// own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "radiorow" it is picked on the
+// car's radio row with the pad (B13; [radio] listen=1 in ViceHook.ini plays it with no files, to hear what is under it), "stall" a script that
 // doesn't wait for 20 s and the game runs on (B50), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1368,6 +1369,7 @@ void selftestRadio();
 void selftestRadioOff();
 void selftestRadioTune2();
 void selftestRadioFreshOff();
+void selftestRadioRow();
 void selftestBoneGone();
 void selftestBoneXform();
 void selftestAmmo();
@@ -2145,7 +2147,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"radiorow", selftestRadioRow}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -9638,7 +9640,7 @@ int logCount(const char* text) {
 // Outdoors in a car of MODEL, again until it holds: a run (homePC b13b-24d6187) left the player on foot in the loft. A
 // seated player isn't moved, and the save can start in the penthouse, where a car can't stand.
 void seatInCar(Vehicle& v, uint64_t model = 0x4892BE1F9E76DE37ull) {  // a banshee unless asked
-    for (int i = 0; i < 4 && !PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE); i++) {
+    for (int i = 0; i < 8 && !PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE); i++) {
         TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
         if (ENTITY::IS_ENTITY_ATTACHED(me())) ENTITY::DETACH_ENTITY(me(), TRUE, TRUE);
         INTERIOR::CLEAR_ROOM_FOR_ENTITY(me());
@@ -9646,6 +9648,9 @@ void seatInCar(Vehicle& v, uint64_t model = 0x4892BE1F9E76DE37ull) {  // a bansh
         ENTITY::SET_ENTITY_COORDS(me(), vec(655.6f, 369.7f, 6.f), FALSE, FALSE, FALSE, FALSE, -1.0f);
         STREAMING::REQUEST_COLLISION_AT_COORD(vec(655.6f, 369.7f, 6.f));
         WAIT(5000);
+        // still in the loft the save starts in: no car there, it lands upside down (2026-12-20 14:35, 2026-12-21 17:21)
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+        if (std::abs(at.x - 655.6f) > 50 || std::abs(at.y - 369.7f) > 50 || at.z > 50) continue;
         if (!v.valid() || !ENTITY::DOES_ENTITY_EXIST(v))
             spawnVehicle(model, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)), ENTITY::GET_ENTITY_HEADING(me()), &v);
         if (v.valid()) PED::SET_PED_INTO_VEHICLE(me(), v, -1);
@@ -9788,6 +9793,141 @@ void selftestRadioFreshOff() {
     radioStationRemove(ours);
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
+// ---- part "radiorow": B13, our station picked on the car's radio row by the pad, as a player would. The car's menu
+// held open on its RADIO row, the radio switched on with A if it's off, then RIGHT one step at a time, each step let
+// settle (a retune lags the highlight, and a step retunes only while the radio is on), until the radio is on ours. Then
+// the menu let go: ours must stay on, with the radio on, for 12 s, ViceHook must play its files, and the row's title
+// must be the playing file's name. A line starting "SETUP" means the run couldn't test it (no car): not a FAIL of B13.
+void selftestRadioRow() {
+    char d[400];
+    // [radio] listen=1: ours with no files of its own, so a person can hear what the game plays under it
+    const bool listen = GetPrivateProfileIntW(L"radio", L"listen", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
+    const std::wstring dir = besideMe(listen ? L"radio-empty" : L"radio-test");
+    CreateDirectoryW(dir.c_str(), nullptr);
+    if (!listen) writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    int n = 0;
+    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
+    auto radioOf = reinterpret_cast<uint8_t* (*)(uint8_t*)>(patternFind("56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", &n));
+    uint8_t* mgr = impl ? *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3)) : nullptr;
+    auto wheel = [&](uint8_t** list, uint16_t* count, uint16_t* room) {  // the radio wheel's list: address, count, room
+        return mgr && memRead(mgr + 8, list, 8) && memRead(mgr + 0x10, count, 2) && memRead(mgr + 0x12, room, 2);
+    };
+    uint8_t* list[2] = {};
+    uint16_t many[2] = {}, room[2] = {};
+    const bool saw = wheel(&list[0], &many[0], &room[0]);
+    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+    menuPress("radiorow-connect", "CONNECT");
+    Vehicle v{};
+    seatInCar(v);
+    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return check("SETUP: the player isn't in a car, so B13 wasn't tested", false, "not seated"), (void)radioStationRemove(ours);
+    {  // ours goes in after the game's unlocked stations: none of theirs may change index, nor the car's own station
+        auto look = [](uint32_t* names, int* unlocked, uint32_t* now, int* index) {
+            *unlocked = AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS();
+            for (int i = 0; i < 64; i++) names[i] = i < *unlocked ? static_cast<uint32_t>(AUDIO::GET_RADIO_STATION_NAME(i)) : 0;
+            *now = radioStationNow(), *index = AUDIO::GET_PLAYER_RADIO_STATION_INDEX();
+        };
+        uint32_t names[3][64], now[3];
+        int unlocked[3], index[3];
+        look(names[0], &unlocked[0], &now[0], &index[0]);
+        radioStationRemove(ours);
+        const bool sawAgain = wheel(&list[1], &many[1], &room[1]);
+        snprintf(d, sizeof(d), "before %p, %u of %u; after %p, %u of %u", list[0], many[0], room[0], list[1], many[1], room[1]);
+        check("B13: with our station out, the radio wheel's list is the game's own again",
+              saw && sawAgain && list[0] == list[1] && many[0] == many[1] && room[0] == room[1], d);
+        WAIT(500);
+        look(names[1], &unlocked[1], &now[1], &index[1]);
+        const uint32_t again = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+        WAIT(500);
+        look(names[2], &unlocked[2], &now[2], &index[2]);
+        bool same = unlocked[1] == unlocked[0] - 1 && unlocked[2] == unlocked[0] && again == ours;
+        int first = -1;
+        for (int i = 0; i < 64; i++)
+            if (names[2][i] != names[0][i] || (i < unlocked[1] && names[1][i] != names[0][i])) {
+                if (first < 0) first = i;
+                same = false;
+            }
+        snprintf(d, sizeof(d), "unlocked %d, without ours %d, with it again %d (added again 0x%08X); the car's station 0x%08X/0x%08X/0x%08X at index %d/%d/%d; first name that moved: index %d (0x%08X / 0x%08X / 0x%08X)",
+                 unlocked[0], unlocked[1], unlocked[2], again, now[0], now[1], now[2], index[0], index[1], index[2], first,
+                 first < 0 ? 0 : names[0][first], first < 0 ? 0 : names[1][first], first < 0 ? 0 : names[2][first]);
+        check("B13: ours in and out of the game's unlocked stations moves none of theirs, nor the car's station",
+              same && now[0] == now[1] && now[1] == now[2] && index[0] == index[1] && index[1] == index[2], d);
+    }
+    auto isOn = [&] {  // both must say on: +0x200 is 1 too in a car whose radio nobody has switched yet (B46)
+        uint8_t* r = mgr && radioOf ? radioOf(mgr) : nullptr;
+        uint32_t s = 0;
+        uint8_t playing = 0;
+        return r && memRead(r + 0x200, &s, 4) && s == 1 && memRead(r + 0x3d8, &playing, 1) && playing == 1;
+    };
+    auto settle = [] {  // the menu held a frame at a time while the radio retunes
+        for (ULONGLONG t = GetTickCount64() + 600; GetTickCount64() < t;) menuHeld(16);
+        for (int k = 0; k < 300 && AUDIO::IS_RADIO_RETUNING(); k++) menuHeld(16);
+        for (ULONGLONG t = GetTickCount64() + 600; GetTickCount64() < t;) menuHeld(16);
+    };
+    // A station picked within about 10 s of being added gets no stream and the game switches the radio off; a minute
+    // after, it streams (B13, 2026-12-20): the documented wait ([radio] wait_s in ViceHook.ini to try another)
+    WAIT(1000 * GetPrivateProfileIntW(L"radio", L"wait_s", 60, besideMe(L"ViceHook.ini").c_str()));
+    // The row stepped as a player would, RIGHT one tile at a time, each step let settle and pictured (the pictures are
+    // the pacing the row needs: without them it jammed on one tile, and with 1.3 s or 3.3 s between presses too), A
+    // after a step that leaves the radio off, until ours. No picture once on ours: a picture blocks the pipe while the
+    // menu is open, and a press landing after it stepped past ours (12:42, 12:44); radiorepeat landed this way and
+    // kept ours 10 times of 10 (13:26).
+    menuHeld(1500);
+    int steps = 0;
+    for (; steps < 34 && radioStationNow() != ours; steps++) {
+        char name[32];
+        snprintf(name, sizeof(name), "radiorow-r-%02d", steps);
+        menuPress(name, "RIGHT 120");
+        settle();
+        if (!isOn()) {
+            snprintf(name, sizeof(name), "radiorow-a-%02d", steps);
+            menuPress(name, "A 120");
+            settle();
+        }
+        if (radioStationNow() == ours) break;
+        snprintf(name, sizeof(name), "radiorow-s-%02d", steps);
+        shot(name, "frame", [] { menuHeld(16); });
+    }
+    steps++;
+    const bool landed = radioStationNow() == ours && isOn();
+    if (listen) {
+        auto hold = [&](const char* say, uint32_t want, int seconds) {  // true when the radio was on WANT every second
+            showNotification(say);
+            bool kept = true;
+            for (int i = 0; i < seconds; i++) WAIT(1000), kept = kept && radioStationNow() == want && isOn();
+            snprintf(d, sizeof(d), "%s: %d s, the radio on 0x%08X the whole time %d (0x%08X now)", say, seconds, want, kept, radioStationNow());
+            stInfo("B13 listen", d);
+            return kept;
+        };
+        const uint32_t symphony = 0x52D5C2C4u;
+        const bool first = landed && hold("LISTEN 1: our station with no files, the game under it at -60 dB", ours, 25);
+        radioStationTune(symphony);
+        WAIT(2000);
+        const bool second = hold("LISTEN 2: Symphony FM at its own volume", symphony, 15);
+        radioStationTune(0);
+        snprintf(d, sizeof(d), "landed %d after %d steps, ours held %d, Symphony FM held %d", landed, steps, first, second);
+        check("B13 listen: both stations played long enough to compare", first && second, d);
+        radioStationRemove(ours);
+        if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+        return;
+    }
+    const int plays0 = logCount("plays on 0x5CF9AF69");
+    WAIT(2000);  // the menu let go
+    uint32_t later[3] = {};
+    bool on[3] = {};
+    for (int i = 0; i < 3; i++) WAIT(4000), later[i] = radioStationNow(), on[i] = isOn();
+    const int plays = logCount("plays on 0x5CF9AF69");
+    char title[64] = {};
+    textLabelGet(joaat(("vh_radio_title_" + std::to_string(ours)).c_str()), title, sizeof(title));
+    shot("radiorow-after", "frame", [] { WAIT(0); });
+    snprintf(d, sizeof(d), "after %d steps on ours %d; 4, 8, 12 s later 0x%08X/%d 0x%08X/%d 0x%08X/%d (ours 0x%08X); 'plays on' lines %d -> %d; the row's title \"%s\"",
+             steps, landed, later[0], on[0], later[1], on[1], later[2], on[2], ours, plays0, plays, title);
+    const bool titled = !strcmp(title, "1 low") || !strcmp(title, "2 mid") || !strcmp(title, "3 high");
+    check("B13: picked on the car's radio row with the pad, the radio on, our station stays, ViceHook plays it and the row names the file",
+          landed && later[0] == ours && later[1] == ours && later[2] == ours && on[0] && on[1] && on[2] && plays > plays0 && titled, d);
+    radioStationRemove(ours);
+    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+
 // ---- part "radiotune2": B13, radioStationTune after its in-place fix. Tuned three times in a row (ours, the stock
 // Symphony FM, ours) then back with 0, nothing may be left half-swapped: the car's own station back. Then the radio
 // switched off from the car's menu and tuned while off, on again, and back with 0. The car's own request count is logged
