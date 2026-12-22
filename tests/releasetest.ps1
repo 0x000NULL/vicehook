@@ -39,6 +39,7 @@ function Pass([string]$name, [string[]]$drop, [hashtable]$swap) {
     $lines = @('release pass: ViceHook 9.9.9', "ViceHook.dll sha256: $dllHash", 'bin: x')
     foreach ($s in 'nomenu', 'kerosene', 'menu', 'parts', 'vodka') {
         $lines += "setup ${s}: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0"
+        $lines += '  reached the end: 2 of 2'
         if ($s -eq 'parts') { $lines += '  parts run: shop, ammo', '  parts left out: none' }
     }
     $lines += 'crash files: 0', 'result: CLEAN', 'finished: now'
@@ -73,6 +74,12 @@ function global:Fake {
 function global:git { Fake git @args }
 function global:gh { Fake gh @args }
 function global:Start-Sleep { }
+# The made-up zip's files are text: this says who signed them. 'bad' as SIGNED makes ViceHook.dll unsigned.
+$global:signed = 'good'
+function global:Get-AuthenticodeSignature([string]$file) {
+    $ok = $global:signed -eq 'good' -or $file -notlike '*ViceHook.dll'
+    [pscustomobject]@{ Status = $(if ($ok) { 'Valid' } else { 'NotSigned' }); SignerCertificate = [pscustomobject]@{ Subject = 'CN=Ethan Aldrich, C=US' } }
+}
 if ((Get-Command git).CommandType -ne 'Function' -or (Get-Command gh).CommandType -ne 'Function') { throw 'the stand-ins are not in place' }
 
 function Test-Release([string]$name, [hashtable]$mode, [object[]]$answers, [string]$want) {
@@ -150,6 +157,46 @@ Test-Release '-Finish, a pass of other files' @{ Finish = $true; Pass = (Pass 'o
 Test-Release '-Finish, parts left out' @{ Finish = $true; Pass = (Pass 'short' -swap @{ '  parts left out: none' = '  parts left out: ammo' }) } $finish 'left parts out \(ammo\)'
 Test-Release '-Finish, no parts boots' @{ Finish = $true; Pass = (Pass 'noparts' -drop 'setup parts') } $finish "no clean 'parts' setup"
 Test-Release '-Finish -Commit, the tag elsewhere' @{ Finish = $true; Pass = $good; Commit = $fix } (@('^git rev-parse refs/tags/v9\.9\.9\^\{commit\}$', $other) + $older + $finish) 'the tag v9\.9\.9 is not on c{40}'
+$global:signed = 'bad'
+Test-Release '-Finish, an unsigned DLL in the draft' @{ Finish = $true; Pass = $good } $finish 'not signed in the draft.s zips: ViceHook\.dll \(NotSigned\)'
+$global:signed = 'good'
+# -KnownIssues: failed checks that go out named in the draft's text
+$menuBad = 'setup menu: NOT CLEAN; runs 2, finished with 0 FAIL 1, failed 0, flaky 1, crash files 0'
+$menuWas = 'setup menu: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0'
+$one = 'waypoint teleport found the ground'
+function Known([string]$name, [string[]]$drop, [hashtable]$swap = @{}) {
+    $all = @{ $menuWas = @($menuBad, "  failed check (1 of 2 runs): $one"); 'result: CLEAN' = 'result: NOT CLEAN' }
+    foreach ($k in $swap.Keys) { $all[$k] = $swap[$k] }
+    Pass $name -drop $drop -swap $all
+}
+$body = @('^gh release view v9\.9\.9 --json body -q \.body$', "Known issues: a teleport ($one).")
+function Tries([string]$name, [string]$pass, [string]$want, [string[]]$known = @($one), [object[]]$with = $body) {
+    Test-Release "-Finish -KnownIssues, $name" @{ Finish = $true; Pass = $pass; KnownIssues = $known } ($with + $digests + $finish) $want
+    if ($want -notmatch 'stopped at the release before') { Check "-Finish -KnownIssues, ${name}: nothing published" (-not ($global:said -match '--draft=false')) }
+}
+$digests = '^gh api repos/0x000NULL/vicehook/releases/42/assets$', (@(Get-ChildItem $draft | ForEach-Object { @{ name = $_.Name; digest = "sha256:$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())" } }) | ConvertTo-Json -Compress)
+Tries 'named in both places' (Known 'k-ok') 'stopped at the release before'
+Tries 'a check not on the list' (Known 'k-two' -swap @{ $menuWas = @(($menuBad -replace 'flaky 1', 'flaky 2'), "  failed check (1 of 2 runs): $one", '  failed check (2 of 2 runs): heal') }) 'not in -KnownIssues: heal'
+Tries 'a listed check that did not fail' (Known 'k-extra') "no failed check named 'heal'" @($one, 'heal')
+Tries 'not in the draft text' (Known 'k-notes') 'text does not name' @($one) @('^gh release view v9\.9\.9 --json body', 'No issues.')
+Tries 'a crash file' (Known 'k-crash' -swap @{ 'crash files: 0' = 'crash files: 1' }) "lacks 'crash files: 0'"
+Tries 'a crash file only listed' (Known 'k-crash2' -swap @{ $menuWas = @($menuBad, "  failed check (1 of 2 runs): $one", '  crash file: X') }) 'has a crash file'
+$short = Get-Content (Known 'k-end')
+$at = [array]::IndexOf($short, $menuBad)
+for ($i = $at + 1; $short[$i] -ne '  reached the end: 2 of 2'; $i++) { }
+$short[$i] = '  reached the end: 1 of 2'
+Set-Content "$global:root\pass-k-end.txt" $short
+Tries 'a run that did not reach its end' "$global:root\pass-k-end.txt" 'did not reach its end'
+Tries 'one run only' (Known 'k-runs' -swap @{ $menuWas = @(($menuBad -replace 'runs 2', 'runs 1'), "  failed check (1 of 2 runs): $one") }) 'without 2 whole runs'
+Tries 'a missing setup' (Known 'k-setup' -drop 'setup kerosene') "has no 'kerosene' setup"
+Tries 'a failed part' (Known 'k-part' -swap @{ 'setup parts: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0' = @('setup parts: NOT CLEAN; runs 2, finished with 0 FAIL 1, failed 0, flaky 1, crash files 0', '  failed check (1 of 2 runs): part ammo') }) 'a failed part' @($one, 'part ammo')
+Tries 'a changed save folder' (Known 'k-home' -swap @{ $menuWas = @($menuBad, '  failed check (1 of 2 runs): homeguard: no file in a real home changed') }) 'changed real save folder' @('homeguard: no file in a real home changed')
+Tries 'a count that does not match' (Known 'k-count' -swap @{ $menuWas = $menuBad }) 'counts 1 failed checks'
+Tries 'a clean pass' $good "lacks 'result: NOT CLEAN'"
+$global:signed = 'bad'
+Tries 'an unsigned DLL' (Known 'k-sign') 'not signed in the draft'
+$global:signed = 'good'
+Check 'the templates come from the tag' ((Get-Content $release -Raw) -match 'git archive -o "\$tmp\.tar" "refs/tags/v\$\{Version\}:\$dir"')
 Test-Release '-Finish, a pass not clean' @{ Finish = $true; Pass = (Pass 'notclean' -swap @{ 'result: CLEAN' = 'result: NOT CLEAN' }) } $finish "lacks 'result: CLEAN'"
 Test-Release '-Finish, a crash file in the pass' @{ Finish = $true; Pass = (Pass 'crash' -swap @{ 'crash files: 0' = 'crash files: 1' }) } $finish "lacks 'crash files: 0'"
 Test-Release '-Finish, no VODKA boots' @{ Finish = $true; Pass = (Pass 'novodka' -drop 'setup vodka') } $finish "no clean 'vodka' setup"
