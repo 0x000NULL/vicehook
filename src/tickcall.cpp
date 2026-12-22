@@ -30,7 +30,7 @@
 
 namespace {
 
-constexpr size_t kLen = 0x59, kCallAt = 0x1A;
+constexpr size_t kLen = kTickCallLen, kCallAt = 0x1A;
 constexpr size_t kFirst = 0x0E;  // another mod's jump may be on these: up to 14 bytes, whole instructions
 // the handler; the four places are filled in per build (lea, call lock, call fetch, jmp unlock)
 constexpr uint8_t kShape[kLen] = {
