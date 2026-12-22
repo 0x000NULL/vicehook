@@ -573,7 +573,7 @@ VH_API int vehicleWheels(Ped vehicle, VhWheel* out, int cap);
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls
 // scriptWait. Model keys are the game's 64-bit keys (GET_ENTITY_MODEL in the console shows one), not 32-bit
 // hashes. FALSE when the game refused it or this game build is unknown; ViceHook.log says why. spawnPed shows the new
-// ped (SET_ENTITY_VISIBLE): the game creates it hidden.
+// ped (SET_ENTITY_VISIBLE): the game creates it hidden. HEADING is in radians, as in the game's own natives.
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
@@ -782,7 +782,7 @@ VH_API BOOL updatesCheck();
 VH_API int updatesStatus(int* requests);
 // What the last pass found: ViceHook first, then each plugin that names a repo, newer or not. Returns how many (cap 0 counts).
 VH_API int updatesList(VhUpdate* out, int cap);
-// Spawns a ped as spawnPed does, then puts OUTFIT (from outfitSave) on it. FALSE when either failed (*OUT is set when
+// Spawns a ped as spawnPed does (HEADING in radians), then puts OUTFIT (from outfitSave) on it. FALSE when either failed (*OUT is set when
 // the ped was made). Script fiber only. Since ViceHook 0.14.0.
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out);
 
@@ -891,7 +891,7 @@ VH_API BOOL settingsRowRemove(int id);
 
 // An anim scene: the game's .zas state machine (a stock scene or a loose one through vicerpf), with variables of its own,
 // that plays peds through its states. animSceneMake makes one by the scene's name hash (joaat of the file name, as
-// "scripted@activities@gym@squat"); ORIGIN (x, y, z, heading) places it, or null for the file's own origin. ViceHook holds
+// "scripted@activities@gym@squat"); ORIGIN (x, y, z, heading in radians) places it, or null for the file's own origin. ViceHook holds
 // the scene until animSceneRelease or until the plugin is unloaded; 16 from all plugins. Returns an id, or 0 (ViceHook.log
 // says why). To play a ped in one, animSceneStart it, wait until animSceneState says playing, and then animSceneEnter the
 // ped under one of the scene's entries (a ped's is usually "ped"): that walks the ped into the playing scene
