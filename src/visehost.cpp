@@ -35,6 +35,7 @@ struct Plugin {
     vise_host_api_v1 host{};
     std::vector<Callback> ticks, huds;
     ULONGLONG last = 0;
+    bool ending = false;  // its shutdown was called
 };
 struct Script {
     HMODULE module = nullptr;
@@ -541,9 +542,21 @@ void undo(HMODULE module) {
         it = g_menuPages.erase(it);
     }
 }
-void shutDown(Plugin& p) {
-    auto down = reinterpret_cast<vise_plugin_shutdown_fn>(GetProcAddress(p.module, "vise_plugin_shutdown"));
-    if (down && !guardShutdown(down, &p.host)) vhLog("VISE plugin %s: vise_plugin_shutdown faulted", p.name.c_str());
+// Its vise_plugin_shutdown, once. Without g_lock: it may wait for a thread of its own that is calling the host. False
+// when it is already on its way out: whoever called it cleans up.
+bool shutDown(HMODULE module) {
+    Plugin* p = nullptr;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        for (Plugin& q : g_plugins)
+            if (q.module == module) p = &q;
+        if (!p) return true;  // not one of ours, or its init failed and it had its shutdown then
+        if (p->ending) return false;
+        p->ending = true;
+    }
+    auto down = reinterpret_cast<vise_plugin_shutdown_fn>(GetProcAddress(module, "vise_plugin_shutdown"));
+    if (down && !guardShutdown(down, &p->host)) vhLog("VISE plugin %s: vise_plugin_shutdown faulted", p->name.c_str());
+    return true;
 }
 
 HMODULE callerOf(void* ret) {
@@ -729,8 +742,8 @@ bool viseLoad(HMODULE module, const char* name) {
     if (fault) vhLog("VISE plugin %s: vise_plugin_init faulted (0x%08lX)", name, fault);
     if (st != VISE_OK) {
         vhLog("VISE plugin %s: vise_plugin_init returned %s: its callbacks are not run", name, vise_status_name(st));
+        shutDown(module);
         std::lock_guard<std::recursive_mutex> lock(g_lock);
-        shutDown(p);
         undo(module);
         g_pluginModules[slot].store(nullptr);
         p.module = nullptr, p.failed = module;
@@ -748,10 +761,10 @@ bool viseLoad(HMODULE module, const char* name) {
 // Before the module goes (a reload): its shutdown, then everything it registered. Its ViceHook scripts, event
 // subscriptions and hooks go with the module's (core.cpp's reload).
 void viseUnload(HMODULE module) {
+    if (!shutDown(module)) return;
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     for (Plugin& p : g_plugins) {
         if (p.module != module && p.failed != module) continue;
-        if (p.module) shutDown(p);  // one whose init failed had it then
         g_pluginModules[&p - g_plugins].store(nullptr);
         p = Plugin{};
     }
