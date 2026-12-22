@@ -195,10 +195,10 @@ void checkAccepted(const char* what, bool ok, const char* detail, const char* wh
     if (ok && why) g_stAccepted++;
 }
 void check(const char* what, bool ok, const char* detail) { checkAccepted(what, ok, detail, nullptr); }
-// The part couldn't get what it needs to test WHAT (no car, say): a line starting SETUP, neither a pass nor a fail
+// The part couldn't get what it needs to test WHAT (no car, say): a "selftest SETUP" line, neither a pass nor a fail
 void setupMiss(const char* what, const char* detail) {
     char b[1400];
-    snprintf(b, sizeof(b), "SETUP: %s, so it wasn't tested (%s)", what, detail);
+    snprintf(b, sizeof(b), "selftest SETUP: %s (%s)", what, detail);
     logLine(b);
 }
 // A picture asked of the run script ("selftest: picture NAME KIND"); waits for shots\NAME.done beside the plugin, or
@@ -609,10 +609,12 @@ void selftestDrill() {
     snprintf(d, sizeof(d), "spawnPed %s, getFlowState %s, the log %s", spawned ? "RAN" : "refused", flowed ? "READ" : "refused",
              said ? "says why" : "does NOT say why");
     check("drill: spawning and the flow refuse, and ViceHook.log says why", !spawned && !flowed && said, d);
-    const bool radioSaid = log.find("radioStationAdd: off, ViceHook doesn't know this game build") != std::string::npos ||
-                           log.find("radioStationAdd: off on this game build") != std::string::npos;
+    bool radioSaid = true;  // each of the four, by its own name
+    for (const char* f : {"radioStationAdd", "radioStationTune", "radioStationIcon", "radioStationRemove"})
+        radioSaid = radioSaid && (log.find(std::string(f) + ": off, ViceHook doesn't know this game build") != std::string::npos ||
+                                  log.find(std::string(f) + ": off on this game build") != std::string::npos);
     snprintf(d, sizeof(d), "add 0x%08X, tune %d, icon %d, remove %d, now 0x%08X, the log %s", station, tuned, iconed, removed,
-             radioStationNow(), radioSaid ? "says why" : "does NOT say why");
+             radioStationNow(), radioSaid ? "says why for all four" : "does NOT say why for all four");
     check("drill: the radio station calls refuse, and ViceHook.log says why (B13)", !station && !tuned && !iconed && !removed &&
           !radioStationNow() && radioSaid, d);
     const Ped self = me();
@@ -10190,11 +10192,65 @@ void seatInCar(Vehicle& v, uint64_t model = 0x4892BE1F9E76DE37ull);  // a banshe
 void radioFirstMinute(ULONGLONG added) {
     while (GetTickCount64() - added < 61000) WAIT(100);
 }
+// Both must say on: +0x200 is 1 too in a car whose radio nobody has switched yet (B46)
+bool radioIsOn() {
+    int n = 0;
+    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
+    auto radioOf = reinterpret_cast<uint8_t* (*)(uint8_t*)>(patternFind("56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", &n));
+    uint8_t* mgr = impl ? *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3)) : nullptr;
+    uint8_t* r = mgr && radioOf ? radioOf(mgr) : nullptr;
+    uint32_t state = 0;
+    uint8_t playing = 0;
+    return r && memRead(r + 0x200, &state, 4) && state == 1 && memRead(r + 0x3d8, &playing, 1) && playing == 1;
+}
+// The part ends: the car's own station back, STATION out, the car gone
+void radioLeave(uint32_t station, Vehicle& v) {
+    radioStationTune(0);
+    radioStationRemove(station);
+    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+bool menuPress(const char* name, const char* buttons);
+void menuHeld(int ms);
+int logCount(const char* text);
 void selftestRadio() {
-    char d[400];
+    char d[600], tunedLine[64];
     const std::wstring dir = besideMe(L"radio-test");
     CreateDirectoryW(dir.c_str(), nullptr);
     writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    Vehicle v{};
+    seatInCar(v);
+    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return setupMiss("the player isn't in a car: B13's tune", "not seated"), radioLeave(0, v);
+    for (int i = 0; i < 100 && !radioIsOn(); i++) WAIT(100);  // it can come on by itself a moment after the seat
+    if (!radioIsOn()) {
+        const bool plugged = menuPress("radio-connect", "CONNECT");
+        menuHeld(1500);
+        const bool pressed = menuPress("radio-on", "A 120");
+        menuHeld(500);
+        WAIT(3000);
+        snprintf(d, sizeof(d), "the pad's presses answered %d %d", plugged, pressed);
+        if (!radioIsOn()) return setupMiss("the car's radio is off: B13's tune", d), radioLeave(0, v);
+    }
+    // A tune that waits (its station is under a minute old) is given up by tune 0, by another tune and by the station's removal
+    const int none = AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS();
+    const int refused0 = logCount("radioStationTune: no radio playing") + logCount("no request of its own to retune");
+    const uint32_t gone = radioStationAdd("radio_vicehook_gone", "Gone FM", dir.c_str());
+    const uint32_t cancel = radioStationAdd("radio_vicehook_cancel", "Cancel FM", dir.c_str());
+    const ULONGLONG cancelAdded = GetTickCount64();
+    snprintf(tunedLine, sizeof(tunedLine), "radioStationTune: 0x%08X tuned now", cancel);
+    const int off0 = logCount("no longer waits (tuned off)"), other0 = logCount("no longer waits (another tune)"),
+              removed0 = logCount("no longer waits (removed)"), landed0 = logCount(tunedLine);
+    WAIT(1000);
+    const BOOL c1 = radioStationTune(cancel), c2 = radioStationTune(0);
+    const BOOL c3 = radioStationTune(gone), c4 = radioStationRemove(gone);
+    const BOOL c5 = radioStationTune(cancel), c6 = radioStationTune(0x52D5C2C4u);
+    WAIT(3000);
+    const uint32_t symphony = radioStationNow();
+    radioStationTune(0);
+    if (logCount("radioStationTune: no radio playing") + logCount("no request of its own to retune") > refused0)
+        return setupMiss("the car's radio has nothing to retune: B13's tune", "ViceHook.log says which"), radioStationRemove(cancel), radioLeave(0, v);
+    const int offs = logCount("no longer waits (tuned off)") - off0, others = logCount("no longer waits (another tune)") - other0,
+              gones = logCount("no longer waits (removed)") - removed0;
+    while (GetTickCount64() - cancelAdded < 25000) WAIT(100);  // ours is under a minute old still when the cancelled one's is up
     const int before = AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS();
     const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
     const ULONGLONG added = GetTickCount64();
@@ -10203,36 +10259,54 @@ void selftestRadio() {
     snprintf(d, sizeof(d), "hash 0x%08X; unlocked %d -> %d; a second add of the same id %u", ours, before, after,
              radioStationAdd("radio_vicehook_test", "again", dir.c_str()));
     check("B13: radioStationAdd adds a station the game counts", ours == 0x5CF9AF69u && after == before + 1, d);
-    if (!ours) return;
-    Vehicle v{};
-    seatInCar(v);
-    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return setupMiss("the player isn't in a car: B13's tune", "not seated"), (void)radioStationRemove(ours);
+    if (!ours) return (void)radioStationRemove(cancel), radioLeave(0, v);
+    radioFirstMinute(cancelAdded);
+    WAIT(2000);
+    const uint32_t uncancelled = radioStationNow();
+    const int landed = logCount(tunedLine) - landed0;
+    snprintf(d, sizeof(d), "stations 0x%08X 0x%08X; calls %d %d %d %d %d %d; 'no longer waits' lines: tuned off %d, another tune %d, removed %d; Symphony FM then 0x%08X; past its minute 0x%08X, 'tuned now' lines %d",
+             cancel, gone, c1, c2, c3, c4, c5, c6, offs, others, gones, symphony, uncancelled, landed);
+    check("B13: a waiting tune is given up by tune 0, another tune and the station's removal, and doesn't land after its minute",
+          cancel && gone && c1 && c2 && c3 && c4 && c5 && c6 && offs == 1 && others == 1 && gones == 1 && symphony == 0x52D5C2C4u &&
+              uncancelled != cancel && uncancelled != gone && !landed, d);
+    radioStationRemove(cancel);
     // A tune in the first minute, as a mod does right after its add: the game has no stream for ours yet and would switch
-    // the radio off, so ViceHook holds it back and the car keeps its own station until then
+    // the radio off, so ViceHook holds it back and the car keeps its own station until then. Asked again each frame, as a
+    // mod may, it's one log line.
+    if (!radioIsOn()) return setupMiss("the car's radio went off before the tune: B13's tune", d), radioLeave(ours, v);
     const uint32_t own = radioStationNow();
     const ULONGLONG age = GetTickCount64() - added;
-    const BOOL tuned = radioStationTune(ours);
+    const int plays0 = logCount("plays on 0x5CF9AF69"), waits0 = logCount("0x5CF9AF69 has no stream yet"), drops0 = logCount("0x5CF9AF69 no longer waits");
+    BOOL tuned = radioStationTune(ours);
+    for (int i = 0; i < 30; i++) WAIT(0), tuned = radioStationTune(ours) && tuned;
     WAIT(4000);
     const uint32_t held = radioStationNow();
-    snprintf(d, sizeof(d), "tuned %llu ms after the add: %d; 4 s later 0x%08X (the car's own 0x%08X)", age, tuned, held, own);
+    const bool heldOn = radioIsOn();
+    const int waits = logCount("0x5CF9AF69 has no stream yet") - waits0;
+    snprintf(d, sizeof(d), "tuned %llu ms after the add, 31 times: %d; 4 s later 0x%08X (the car's own 0x%08X), on %d; 'no stream yet' lines %d", age,
+             tuned, held, own, heldOn, waits);
     if (age > 50000) setupMiss("the car took too long: a tune in ours' first minute", d);
-    else check("B13: a tune in a station's first minute says TRUE and the car keeps its own station until then", tuned && held == own && held != ours, d);
+    else check("B13: a tune in a station's first minute says TRUE, the radio stays on another station until then, and asked each frame it's one log line",
+               tuned && held != ours && heldOn && waits == 1, d);
     radioFirstMinute(added);
     uint32_t seen[3] = {};
-    for (int i = 0; i < 3; i++) WAIT(4000), seen[i] = radioStationNow();
-    snprintf(d, sizeof(d), "in a car %d; the car's own station 0x%08X; tune %d; then 0x%08X 0x%08X 0x%08X",
-             PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE), own, tuned, seen[0], seen[1], seen[2]);
-    check("B13: radioStationTune puts the car's radio on it, and it stays there (ViceHook plays its files: radio: lines)",
-          tuned && seen[0] == ours && seen[1] == ours && seen[2] == ours, d);
+    bool on[3] = {};
+    for (int i = 0; i < 3; i++) WAIT(4000), seen[i] = radioStationNow(), on[i] = radioIsOn();
+    const int plays = logCount("plays on 0x5CF9AF69");
+    snprintf(d, sizeof(d), "in a car %d; the car's own station 0x%08X; tune %d; then 0x%08X/%d 0x%08X/%d 0x%08X/%d; 'plays on' lines %d -> %d; 'no longer waits' lines %d",
+             PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE), own, tuned, seen[0], on[0], seen[1], on[1], seen[2], on[2], plays0, plays,
+             logCount("0x5CF9AF69 no longer waits") - drops0);
+    check("B13: radioStationTune puts the car's radio on it, it stays there with the radio on, and ViceHook plays its files",
+          tuned && seen[0] == ours && seen[1] == ours && seen[2] == ours && on[0] && on[1] && on[2] && plays > plays0, d);
     radioStationTune(0);
     WAIT(3000);
     const uint32_t back = radioStationNow();
     const BOOL removed = radioStationRemove(ours);
     WAIT(2000);
     snprintf(d, sizeof(d), "after tune 0: 0x%08X (the car's own 0x%08X); removed %d, unlocked %d (was %d), a second remove %d",
-             back, own, removed, AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS(), before, radioStationRemove(ours));
+             back, own, removed, AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS(), none, radioStationRemove(ours));
     check("B13: tune 0 gives the car its own station back, and radioStationRemove takes ours off",
-          back != ours && back != 0 && removed && AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS() == before, d);
+          back != ours && back != 0 && removed && AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS() == none, d);
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
 // ---- part "drill75": B39, vicehook #75. With ViceHook.ini [debug] detour_drill=1, ViceHook put pass-through detours on
@@ -10276,12 +10350,20 @@ void menuHeld(int ms) {
         WAIT(0);
     }
 }
-void menuPress(const char* name, const char* buttons) {  // the menu stays held while the run script presses
+// The menu stays held while the run script presses. True when the pipe says it pressed: the script writes NAME.done either
+// way, and the pipe's answer in NAME.txt first.
+bool menuPress(const char* name, const char* buttons) {
+    const std::wstring file = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)), done = file + L".done", text = file + L".txt";
+    DeleteFileW(done.c_str()), DeleteFileW(text.c_str());
     char line[96];
     snprintf(line, sizeof(line), "selftest: pipeask %s pad %s", name, buttons);
     logLine(line);
-    const std::wstring done = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".done";
-    for (ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end && !DeleteFileW(done.c_str());) menuHeld(50);
+    for (ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end; menuHeld(50))
+        if (DeleteFileW(done.c_str())) {
+            bool read = false;
+            return readFileText(text, &read).find("\"ok\":true") != std::string::npos;
+        }
+    return false;
 }
 int logCount(const char* text) {
     bool read = false;
@@ -10319,13 +10401,14 @@ void selftestRadioOff() {
     const ULONGLONG added = GetTickCount64();
     // the pipe's virtual pad plugged in first: on a fresh boot nothing has, and the layer polls an empty slot only now and
     // then, so a first press can go unread (vh-test, from b13b-24d6187)
-    menuPress("radiooff-connect", "CONNECT");
+    const bool plugged = menuPress("radiooff-connect", "CONNECT");
     Vehicle v{};
     seatInCar(v);
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
     snprintf(d, sizeof(d), "in a car %d at %.0f %.0f %.0f", PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE), at.x, at.y, at.z);
     if (!ours) return check("B13: radioStationAdd adds a station", false, "0: ViceHook.log says why");
-    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return setupMiss("the player isn't in a car: B13's radio off", d), (void)radioStationRemove(ours);
+    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return setupMiss("the player isn't in a car: B13's radio off", d), radioLeave(ours, v);
+    if (!plugged) return setupMiss("the pad's press wasn't answered: B13's radio off", "radiooff-connect"), radioLeave(ours, v);
     stInfo("B13 radiooff", d);
     // "radiooff stock": the same with the game's own Symphony FM tuned instead of ours, to tell whether a crash at the
     // radio-off press (homePC b13c-fa4543b: a breakpoint in the game under native 0x334FA1E99A0A0520) is our station's
@@ -10336,23 +10419,24 @@ void selftestRadioOff() {
     const bool noTune = readFileText(besideMe(kWordFile), &readWord).find("notune") != std::string::npos;
     stInfo("B13 radiooff", noTune ? "not tuned (the car's own)" : stock ? "tuned to Symphony FM (stock)" : "tuned to ours");
     radioFirstMinute(added);
+    const int earlier = logCount("plays on 0x5CF9AF69");  // the log can hold another part's
     const BOOL tuned = noTune ? TRUE : radioStationTune(tuneTo);
     WAIT(3000);
     const int plays0 = logCount("plays on 0x5CF9AF69");
     int plays = plays0;
-    if (!plays) {  // the car's radio was off: on from its menu
+    if (plays == earlier) {  // the car's radio was off: on from its menu
         menuHeld(1500);
-        menuPress("radiooff-on", "A 120");
+        if (!menuPress("radiooff-on", "A 120")) return setupMiss("the pad's press wasn't answered: B13's radio off", "radiooff-on"), radioLeave(ours, v);
         menuHeld(500);
         WAIT(4000);
         plays = logCount("plays on 0x5CF9AF69");
     }
-    snprintf(d, sizeof(d), "tune %d; the radio on ours 0x%08X; ViceHook's 'plays on' lines %d (before the menu %d)", tuned,
-             radioStationNow(), plays, plays0);
-    check("B13: with the radio on, ViceHook plays our station's files", tuned && radioStationNow() == ours && plays > 0, d);
+    snprintf(d, sizeof(d), "tune %d; the radio on ours 0x%08X; ViceHook's 'plays on' lines %d (before the menu %d, before the tune %d)", tuned,
+             radioStationNow(), plays, plays0, earlier);
+    check("B13: with the radio on, ViceHook plays our station's files", tuned && radioStationNow() == ours && plays > earlier, d);
     const int stops0 = logCount("0x5CF9AF69 stops (the radio is off)");
     menuHeld(1500);
-    menuPress("radiooff-off", "A 120");
+    if (!menuPress("radiooff-off", "A 120")) return setupMiss("the pad's press wasn't answered: B13's radio off", "radiooff-off"), radioLeave(ours, v);
     menuHeld(500);
     WAIT(3000);
     const int stops = logCount("0x5CF9AF69 stops (the radio is off)"), after = logCount("plays on 0x5CF9AF69");
@@ -10376,7 +10460,8 @@ void selftestRadioFreshOff() {
     writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
     const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
     if (!ours) return check("B13: radioStationAdd adds a station", false, "0: ViceHook.log says why");
-    menuPress("radiofreshoff-connect", "CONNECT");
+    if (!menuPress("radiofreshoff-connect", "CONNECT"))
+        return setupMiss("the pad's press wasn't answered: B46", "radiofreshoff-connect"), (void)radioStationRemove(ours);
     radioFirstMinute(GetTickCount64());  // before the fresh car: a car's radio can come on by itself
     int n = 0;
     const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
@@ -10436,7 +10521,7 @@ void selftestRadioFreshOff() {
         char name[32];
         snprintf(name, sizeof(name), "freshoff-a%d", presses + 1);
         menuHeld(1500);
-        menuPress(name, "A 120");
+        if (!menuPress(name, "A 120")) return setupMiss("the pad's press wasn't answered: B46's radio switched on", name), radioLeave(ours, v);
         menuHeld(2500);
     }
     shot("freshoff-on", "frame", [] { menuHeld(16); });  // the row: TURN OFF, the radio on
@@ -10457,7 +10542,7 @@ void selftestRadioFreshOff() {
 // the menu let go: ours must stay on, with the radio on, for 12 s, and ViceHook must play its files. The row opened again
 // must ask the game for our title label (ViceHook.log says when it does), and the label must be the playing file's name.
 // While ours is in, the wheel's list must be ViceHook's (another address, one more entry, room for 64), and the game's own
-// when it's out. A line starting "SETUP:" means the run couldn't test it (no car): neither a pass nor a FAIL of B13.
+// when it's out. A "selftest SETUP" line means the run couldn't test it (no car): neither a pass nor a FAIL of B13.
 void selftestRadioRow() {
     char d[600];
     // [radio] listen=1: ours with no files of its own, so a person can hear what the game plays under it
@@ -10485,10 +10570,11 @@ void selftestRadioRow() {
     snprintf(d, sizeof(d), "before %p, %u of %u; with ours %p, %u of %u", list[0], many[0], room[0], list[2], many[2], room[2]);
     check("B13: with our station in, the radio wheel's list is ViceHook's, one entry longer",
           saw && sawIn && list[2] != list[0] && many[2] == many[0] + 1 && room[2] == 64, d);
-    menuPress("radiorow-connect", "CONNECT");
+    const bool plugged = menuPress("radiorow-connect", "CONNECT");
     Vehicle v{};
     seatInCar(v);
-    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return setupMiss("the player isn't in a car: B13's row", "not seated"), (void)radioStationRemove(ours);
+    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return setupMiss("the player isn't in a car: B13's row", "not seated"), radioLeave(ours, v);
+    if (!plugged) return setupMiss("the pad's press wasn't answered: B13's row", "radiorow-connect"), radioLeave(ours, v);
     {  // ours goes in after the game's unlocked stations: none of theirs may change index, nor the car's own station
         auto look = [](uint32_t* names, int* unlocked, uint32_t* now, int* index) {
             *unlocked = AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS();
@@ -10521,12 +10607,6 @@ void selftestRadioRow() {
         check("B13: ours in and out of the game's unlocked stations moves none of theirs, nor the car's station",
               same && now[0] == now[1] && now[1] == now[2] && index[0] == index[1] && index[1] == index[2], d);
     }
-    auto isOn = [&] {  // both must say on: +0x200 is 1 too in a car whose radio nobody has switched yet (B46)
-        uint8_t* r = mgr && radioOf ? radioOf(mgr) : nullptr;
-        uint32_t s = 0;
-        uint8_t playing = 0;
-        return r && memRead(r + 0x200, &s, 4) && s == 1 && memRead(r + 0x3d8, &playing, 1) && playing == 1;
-    };
     auto settle = [] {  // the menu held a frame at a time while the radio retunes
         for (ULONGLONG t = GetTickCount64() + 600; GetTickCount64() < t;) menuHeld(16);
         for (int k = 0; k < 300 && AUDIO::IS_RADIO_RETUNING(); k++) menuHeld(16);
@@ -10541,15 +10621,17 @@ void selftestRadioRow() {
     // menu is open, and a press landing after it stepped past ours (12:42, 12:44); radiorepeat landed this way and
     // kept ours 10 times of 10 (13:26).
     menuHeld(1500);
+    // on ours before any press, the pad would have picked nothing
+    if (radioStationNow() == ours) return setupMiss("the radio is on ours before any press: B13's row", "0x5CF9AF69"), radioLeave(ours, v);
     int steps = 0;
     for (; steps < 34 && radioStationNow() != ours; steps++) {
         char name[32];
         snprintf(name, sizeof(name), "radiorow-r-%02d", steps);
-        menuPress(name, "RIGHT 120");
+        if (!menuPress(name, "RIGHT 120")) return setupMiss("the pad's press wasn't answered: B13's row", name), radioLeave(ours, v);
         settle();
-        if (!isOn()) {
+        if (!radioIsOn()) {
             snprintf(name, sizeof(name), "radiorow-a-%02d", steps);
-            menuPress(name, "A 120");
+            if (!menuPress(name, "A 120")) return setupMiss("the pad's press wasn't answered: B13's row", name), radioLeave(ours, v);
             settle();
         }
         if (radioStationNow() == ours) break;
@@ -10558,7 +10640,7 @@ void selftestRadioRow() {
     }
     steps++;
     const uint32_t landedOn = radioStationNow();
-    const bool landed = landedOn == ours && isOn();
+    const bool landed = landedOn == ours && radioIsOn();
     char landing[96];
     {
         uint8_t* r = mgr && radioOf ? radioOf(mgr) : nullptr;
@@ -10567,17 +10649,18 @@ void selftestRadioRow() {
         const bool read = r && memRead(r + 0x200, &s, 4) && memRead(r + 0x3d8, &playing, 1);
         snprintf(landing, sizeof(landing), "0x%08X, +0x200 %d, +0x3d8 %d", landedOn, read ? static_cast<int>(s) : -1, read ? playing : -1);
     }
+    if (listen && !landed) return setupMiss("the row never landed on ours: B13 listen", landing), radioLeave(ours, v);
     if (listen) {
         auto hold = [&](const char* say, uint32_t want, int seconds) {  // true when the radio was on WANT every second
             showNotification(say);
             bool kept = true;
-            for (int i = 0; i < seconds; i++) WAIT(1000), kept = kept && radioStationNow() == want && isOn();
+            for (int i = 0; i < seconds; i++) WAIT(1000), kept = kept && radioStationNow() == want && radioIsOn();
             snprintf(d, sizeof(d), "%s: %d s, the radio on 0x%08X the whole time %d (0x%08X now)", say, seconds, want, kept, radioStationNow());
             stInfo("B13 listen", d);
             return kept;
         };
         const uint32_t symphony = 0x52D5C2C4u;
-        const bool first = landed && hold("LISTEN 1: our station with no files, the game under it at -60 dB", ours, 25);
+        const bool first = hold("LISTEN 1: our station with no files, the game under it at -60 dB", ours, 25);
         radioStationTune(symphony);
         WAIT(2000);
         const bool second = hold("LISTEN 2: Symphony FM at its own volume", symphony, 15);
@@ -10592,7 +10675,7 @@ void selftestRadioRow() {
     WAIT(2000);  // the menu let go
     uint32_t later[3] = {};
     bool on[3] = {};
-    for (int i = 0; i < 3; i++) WAIT(4000), later[i] = radioStationNow(), on[i] = isOn();
+    for (int i = 0; i < 3; i++) WAIT(4000), later[i] = radioStationNow(), on[i] = radioIsOn();
     const int plays = logCount("plays on 0x5CF9AF69");
     // the row opened again on ours, no press: the game must ask for our title. Counted before textLabelGet, which asks for
     // the label too. No picture here: the run script's LB press before one steps the row off ours.
@@ -10621,10 +10704,11 @@ void selftestRadioTune2() {
     const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str()), stock = 0x52D5C2C4u;
     const ULONGLONG added = GetTickCount64();
     if (!ours) return check("B13: radioStationAdd adds a station", false, "0: ViceHook.log says why");
-    menuPress("radiotune2-connect", "CONNECT");
+    const bool plugged = menuPress("radiotune2-connect", "CONNECT");
     Vehicle v{};
     seatInCar(v);
-    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return setupMiss("the player isn't in a car: B13's tunes", "not seated"), (void)radioStationRemove(ours);
+    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return setupMiss("the player isn't in a car: B13's tunes", "not seated"), radioLeave(ours, v);
+    if (!plugged) return setupMiss("the pad's press wasn't answered: B13's tunes", "radiotune2-connect"), radioLeave(ours, v);
     radioFirstMinute(added);
     int n = 0;
     const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
@@ -10650,14 +10734,15 @@ void selftestRadioTune2() {
           seen[1] == stock && seen[2] == ours && back == own, d);
     // the radio off from the car's menu, a tune while off, on again, then 0
     menuHeld(1500);
-    menuPress("radiotune2-off", "A 120");
+    if (!menuPress("radiotune2-off", "A 120")) return setupMiss("the pad's press wasn't answered: B13's tune while off", "radiotune2-off"), radioLeave(ours, v);
     menuHeld(500);
     WAIT(2000);
+    if (radioIsOn()) return setupMiss("the press left the radio on: B13's tune while off", "radiotune2-off"), radioLeave(ours, v);
     const BOOL offTune = radioStationTune(ours);
     WAIT(3000);
     const uint32_t whileOff = radioStationNow();
     menuHeld(1500);
-    menuPress("radiotune2-on", "A 120");
+    if (!menuPress("radiotune2-on", "A 120")) return setupMiss("the pad's press wasn't answered: B13's tune while off", "radiotune2-on"), radioLeave(ours, v);
     menuHeld(500);
     WAIT(3000);
     const uint32_t onAgain = radioStationNow();

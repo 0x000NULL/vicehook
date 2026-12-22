@@ -715,14 +715,16 @@ VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
 // joaat(lower-case ID) (its hash, returned; 0 when it can't: ViceHook.log says why), with the icon of the game's Symphony
 // FM until radioStationIcon gives it another (a UI picture's name64). While the player's radio plays it, ViceHook plays
 // the sound files in FOLDER (WAV, MP3, FLAC, WMA, M4A, AAC; by name) one after another with audioPlay. radioStationTune
-// puts the player's car radio on a station (the game's or ours; 0 gives the car its own choice back); radioStationNow: the station the player's radio plays, 0 for none. A plugin's stations go when
-// it is unloaded. Script thread. Since 0.24.0. A station's files play only while the radio is switched on
-// (since 0.27.0; before that they also played with it off). radioStationNow is the selected station, on or off.
+// puts the player's car radio on a station (the game's or ours; 0 gives the car its own choice back); radioStationNow:
+// the selected station, 0 for none, with the radio on or off. A plugin's stations go when it is unloaded. Script thread.
+// Since 0.24.0. A station's files play only while the radio is switched on (since 0.27.0; before that also with it off).
 // Since next: a station can be picked on the car's radio row with the pad, and the row shows the playing file's name with
 // the station's name under it. The game only keeps a station on the row while it streams music, so ours plays Symphony FM
 // turned down by 60 dB under ViceHook's files. A station is ready a minute after it is added: picked on the row sooner,
-// the game finds no stream and switches the radio off, and a radioStationTune sooner waits until then, with the car's own
-// station on. Stations are off on a game build ViceHook doesn't know (getHookFeature("radioStationAdd")).
+// the game finds no stream and switches the radio off. A radioStationTune sooner says TRUE too, but it only waits until
+// then, with the car's own station on: radioStationNow tells you which one is on. Another tune, tune 0, the station's
+// removal or the player leaving that car drops it, a station picked in the same car doesn't (ViceHook.log says which).
+// Stations are off on a game build ViceHook doesn't know (getHookFeature("radioStationAdd")).
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder);
 VH_API BOOL radioStationRemove(uint32_t station);
 VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon);

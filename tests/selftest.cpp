@@ -935,7 +935,7 @@ void buildTests() {
     for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE, P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER, P_RADIO_INIT}) set(p, true);
     expect(getHookFeature("radioStationAdd") == 0 && radioStationAdd("x", "x", L"") == 0 && !radioStationTune(1) && !radioStationRemove(1) &&
                !radioStationIcon(1, 1) && radioStationNow() == 0,
-           "radioStation: off on an unknown build with every pattern found, and each call refuses");
+           "radioStation: getHookFeature says off on an unknown build with every pattern found, and each call refuses off a script thread");
     expect(getHookFeature("itemCount") == 0 && itemCount(Ped{1, 1}, 0x279FB9DF) == -1, "itemCount: 0 and -1 on an unknown build");
     expect(getHookFeature("itemAwardGrant") == 0 && itemAwardGrant(0xA7328FCC) == 0, "itemAwardGrant: off on an unknown build, and 0 off the script thread");
     expect(streamFiles(0, nullptr, 0) == -1 && streamFiles(VH_STREAM_CLIP_DICTIONARY, nullptr, 0) == -1, "streamFiles: -1 without vicerpf_mods.dll");
@@ -2353,6 +2353,21 @@ int wmain(int argc, wchar_t** argv) {
     }
     expect(!radioStationStreams(1000, 1000) && !radioStationStreams(1000, 60999) && radioStationStreams(1000, 61000),
            "radio: a tune in a station's first minute is held, and goes through from 60 s on");
+    {
+        const int a = 0, b = 0;  // two radios
+        const Vehicle one{1, 1}, two{2, 1}, none{};
+        TuneHold h;
+        bool ok = !tuneHoldTake(h, 0, nullptr, none) && tuneHoldTake(h, 7, &a, one) && !tuneHoldTake(h, 7, &a, one) && !tuneHoldTake(h, 7, &a, one);
+        expect(ok && h.station == 7, "radio: a tune asked for again each frame while it waits is one change, so one log line");
+        ok = tuneHoldStep(h, &a, one, false) == 0 && tuneHoldStep(h, &a, one, true) == 1;
+        for (const bool streams : {false, true})
+            ok = ok && tuneHoldStep(h, &b, one, streams) == 2 && tuneHoldStep(h, &a, two, streams) == 2 && tuneHoldStep(h, &a, none, streams) == 2 &&
+                 tuneHoldStep(h, nullptr, one, streams) == 2;
+        expect(ok, "radio: a waiting tune goes through in the car it was asked in, and is dropped in another car, on foot or with no radio");
+        ok = tuneHoldTake(h, 7, &b, two) && h.car == two && tuneHoldTake(h, 8, &b, two) && h.station == 8;
+        ok = ok && tuneHoldTake(h, 0, &b, two) && !h.station && !h.radio && h.car == none && !tuneHoldTake(h, 0, nullptr, none);
+        expect(ok, "radio: another tune takes the waiting one's place, and tune 0 clears it once");
+    }
     {
         size_t failed = 0;
         bool ok = radioFileEnded(false, failed, 3) && radioFileEnded(false, failed, 3) && !radioFileEnded(false, failed, 3);
