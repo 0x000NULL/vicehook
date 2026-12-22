@@ -48,6 +48,7 @@ bool scriptCanWait();               // a script fiber runs on the tick thread (n
 bool scriptCanCall();               // natives run here: the tick thread with a script current (fiber, unload handler, asScript)
 bool onScriptThread();              // the tick thread: a script fiber, a keyboard handler, ViceHook's own tick work
 bool nativeHooked(uint64_t id);    // ViceHook's own tick hook is on this native
+bool tickTarget(const void* p);    // P is PLAYER_PED_ID in the game's code, where the tick comes in
 uint8_t* gameBase();
 const std::wstring& vhDir();       // folder of ViceHook.dll
 // rpfmods.cpp: vicerpf.exe run with ARGS and waited for (its output in OUTPUT, the game's folder in GAME, empty when not
