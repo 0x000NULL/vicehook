@@ -1,8 +1,9 @@
-// A stand-in "plates" module for tests/moduletest.cpp, never for the game: vehiclePlateSet sleeps for the vehicle's first
-// half in milliseconds (a call in flight), vehiclePlateGet gives TESTMOD. The environment variable VH_TESTMOD makes it
-// misbehave: "no" (start says no), "leave" (stop leaves its hook in), "stopfaults" (stop leaves it in and faults), "late"
-// (as leave, and a thread takes 1500 ms in the hook before the counter goes up).
+// A stand-in "plates" module for tests/moduletest.cpp, never for the game: vehiclePlateSet stays in the Hold the vehicle's
+// first half points at (a call in flight), vehiclePlateGet gives TESTMOD, and a thread that brings a Hold in the setup's second
+// argument stays in the hook before the counter goes up. The environment variable VH_TESTMOD makes it misbehave: "no" (start
+// says no), "leave" (stop leaves its hook in), "stopfaults" (stop leaves it in and faults).
 #include "../src/module.h"
+#include "hold.h"
 
 #include <cstring>
 
@@ -14,10 +15,9 @@ extern const ModuleInfo kInfo;
 using SetupFn = uint8_t(__fastcall*)(void*, void*, void*);
 SetupFn g_setup;
 volatile LONG g_inside;
-bool g_late;
 
 uint8_t __fastcall detour(void* self, void* a, void* ctx) {
-    if (g_late) Sleep(1500);
+    if (a) static_cast<Hold*>(a)->stay();
     InterlockedIncrement(&g_inside);
     const uint8_t r = g_setup(self, a, ctx);
     InterlockedDecrement(&g_inside);
@@ -36,15 +36,14 @@ BOOL get(uint64_t, uint64_t, char* out, int cap) {
     return TRUE;
 }
 BOOL set(uint64_t a, uint64_t, const char*) {
-    Sleep(static_cast<DWORD>(a));
+    reinterpret_cast<Hold*>(a)->stay();
     return TRUE;
 }
 
 BOOL start(const ModuleHost* host) {
     if (mode("no")) return FALSE;
-    g_late = mode("late");
     uint8_t* f = host->pattern("plate_setup");
-    if ((g_late || mode("leave") || mode("stopfaults")) &&
+    if ((mode("leave") || mode("stopfaults")) &&
         (!f || !host->hook(&kInfo, f, reinterpret_cast<void*>(&detour), reinterpret_cast<void**>(&g_setup), &g_inside)))
         return FALSE;
     return TRUE;

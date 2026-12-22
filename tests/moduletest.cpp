@@ -3,6 +3,7 @@
 #include "../src/core.cpp"
 
 #include "../src/module.h"
+#include "hold.h"
 
 #include <cctype>
 #include <functional>
@@ -28,12 +29,12 @@ uint8_t g_ctx[2][0x850];
 uint32_t g_flags[2] = {1, 1};
 Pool g_pool;
 uint64_t g_poolAt;
-volatile LONG g_setupMs, g_setupRuns;
+volatile LONG g_setupRuns;
 bool g_noRecord;  // the record isn't made yet
 uint8_t* g_page;
 
-uint8_t setupBody(void*, void*, void* ctx) {
-    if (g_setupMs) Sleep(static_cast<DWORD>(g_setupMs));
+uint8_t setupBody(void* hold, void*, void* ctx) {  // HOLD: a Hold to stay in, or null
+    if (hold) static_cast<Hold*>(hold)->stay();
     InterlockedIncrement(&g_setupRuns);
     for (int i = 0; i < 2; i++) {
         if (ctx != g_ctx[i]) continue;
@@ -85,7 +86,10 @@ Vehicle car(int i) {
 void newCars() {
     for (auto& r : g_record) memset(r + 0x508, 0, 8);
 }
-void runSetup(int i) { reinterpret_cast<uint8_t (*)(void*, void*, void*)>(g_page)(nullptr, nullptr, g_ctx[i]); }
+// INBODY holds the thread in the game's setup, INDETOUR in the test module's detour before its counter goes up
+void runSetup(int i, Hold* inBody = nullptr, Hold* inDetour = nullptr) {
+    reinterpret_cast<uint8_t (*)(void*, void*, void*)>(g_page)(inBody, inDetour, g_ctx[i]);
+}
 
 // Plates do their whole job: a text put in before the setup stays, one for a record not made yet gets there through the
 // hook, and a car without one gets the game's own.
@@ -106,7 +110,7 @@ bool platesWork() {
 }
 
 // ---- Swaps ------------------------------------------------------------------------------------------------------------
-std::wstring g_from;
+std::wstring g_from, g_logPath;
 std::string text() {
     std::string all;
     for (const std::string& line : modulesText()) all += line + "\n";
@@ -141,41 +145,51 @@ void swap() {
 }
 bool swapTo(const wchar_t* name) { return file(name) && (swap(), true); }
 
-struct Call {  // vehiclePlateSet of the test module on another thread: it stays inside for MS
-    DWORD ms;
-    volatile LONG in, result;
-    HANDLE thread;
+struct Call {  // vehiclePlateSet of the test module on another thread: it stays inside until hold.out is set
+    Hold hold;
+    volatile LONG result = -1;
+    HANDLE thread = nullptr;
 };
 DWORD WINAPI callRuns(void* p) {
     Call* c = static_cast<Call*>(p);
     Vehicle v{};
-    v.a = c->ms, v.b = 1;
-    InterlockedExchange(&c->in, 1);
+    v.a = reinterpret_cast<uint64_t>(&c->hold), v.b = 1;
     InterlockedExchange(&c->result, vehiclePlateSet(v, "A") ? 1 : 0);
     return 0;
 }
-void begin(Call& c, DWORD ms) {
-    c.ms = ms, c.in = 0, c.result = -1;
+bool begin(Call& c) {  // back once the call is inside
     c.thread = CreateThread(nullptr, 0, callRuns, &c, 0, nullptr);
-    while (!c.in) Sleep(1);
-    Sleep(50);
+    return c.hold.entered();
 }
 void finish(HANDLE thread) {
     WaitForSingleObject(thread, 10000);
     CloseHandle(thread);
 }
 volatile LONG g_closedSeen, g_watching;
-DWORD WINAPI watchClosed(void*) {  // a call made while the swap waits is answered FALSE at once
+DWORD WINAPI watchClosed(void* p) {  // a call made while the swap waits is answered FALSE at once; then the call of P may end
     char t[16];
     while (g_watching) {
-        if (!vehiclePlateGet(car(0), t, sizeof(t)) && !getHookFeature("vehiclePlateGet")) InterlockedIncrement(&g_closedSeen);
+        if (!vehiclePlateGet(car(0), t, sizeof(t)) && !getHookFeature("vehiclePlateGet")) {
+            InterlockedIncrement(&g_closedSeen);
+            static_cast<Call*>(p)->hold.letGo();
+        }
         Sleep(1);
     }
     return 0;
 }
-DWORD WINAPI setupRuns(void*) {
-    runSetup(0);
+struct Held {  // a thread in the game's setup, held in the game's own code or in the test module's detour
+    Hold hold;
+    bool inDetour = false;
+    HANDLE thread = nullptr;
+};
+DWORD WINAPI setupRuns(void* p) {
+    Held* h = static_cast<Held*>(p);
+    runSetup(0, h->inDetour ? nullptr : &h->hold, h->inDetour ? &h->hold : nullptr);
     return 0;
+}
+bool begin(Held& h) {  // back once the thread is where it is held
+    h.thread = CreateThread(nullptr, 0, setupRuns, &h, 0, nullptr);
+    return h.hold.entered();
 }
 
 // The checks of a game that starts with a file in ViceHookModules already, each in a process of its own: NAME is the file
@@ -217,6 +231,7 @@ int ended() {
     RemoveDirectoryW((g_dir + L"\\ViceHookModules").c_str());
     RemoveDirectoryW(g_dir.c_str());
     RemoveDirectoryW(g_shadowRoot.c_str());
+    if (!g_failed) DeleteFileW(g_logPath.c_str());
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;
 }
@@ -228,7 +243,8 @@ int wmain(int argc, wchar_t** argv) {
     const std::wstring boot = argc > 3 && !wcscmp(argv[2], L"--boot") ? argv[3] : L"";
     wchar_t t[MAX_PATH];
     GetTempPathW(MAX_PATH, t);
-    const std::wstring tmp = std::wstring(t) + (boot.empty() ? L"" : L"boot-");
+    // the process ID: another worktree's run at the same time has folders of its own
+    const std::wstring tmp = std::wstring(t) + (boot.empty() ? L"" : L"boot-") + std::to_wstring(GetCurrentProcessId()) + L"-";
     g_dir = tmp + L"vh-moduletest-mods";
     g_shadowRoot = tmp + L"vh-moduletest-copies";
     CreateDirectoryW(g_dir.c_str(), nullptr);
@@ -236,7 +252,8 @@ int wmain(int argc, wchar_t** argv) {
     CreateDirectoryW(g_shadowRoot.c_str(), nullptr);
     sweepShadows();
     file(nullptr);
-    g_log = _wfsopen((tmp + L"vh-moduletest.log").c_str(), L"w", _SH_DENYNO);
+    g_logPath = tmp + L"vh-moduletest.log";
+    g_log = _wfsopen(g_logPath.c_str(), L"w", _SH_DENYNO);
     MH_Initialize();
     if (!makeGame()) { printf("FAIL no memory for the stand-in game\n"); return 1; }
     uint8_t before[16], now[16];
@@ -286,30 +303,32 @@ int wmain(int argc, wchar_t** argv) {
     expect(swapTo(L"testmodule") && says("build test module") && vehiclePlateGet(car(0), got, sizeof(got)) && !strcmp(got, "TESTMOD"), "the test module serves");
     {
         Call c;
-        begin(c, 400);
+        const bool inside = begin(c);
         g_closedSeen = 0, g_watching = 1;
-        HANDLE watch = CreateThread(nullptr, 0, watchClosed, nullptr, 0, nullptr);
+        HANDLE watch = CreateThread(nullptr, 0, watchClosed, &c, 0, nullptr);
         const bool copied = file(L"first");
         const ULONGLONG t0 = GetTickCount64();
         swap();
         const ULONGLONG took = GetTickCount64() - t0;
         const bool outFirst = c.result == 1;
         g_watching = 0;
+        c.hold.letGo();
         finish(watch), finish(c.thread);
         printf("     the swap took %llu ms, %ld calls answered FALSE meanwhile\n", took, g_closedSeen);
-        expect(copied && outFirst && says("last: swapped to") && says("build first") && g_closedSeen > 0 && platesWork(),
+        expect(inside && copied && outFirst && says("last: swapped to") && says("build first") && g_closedSeen > 0 && platesWork(),
                "a call inside is waited for and ends as it should; calls made meanwhile answer FALSE");
     }
     {
         Call c;
         expect(swapTo(L"testmodule") && says("build test module"), "the test module serves again");
-        begin(c, 2500);
+        const bool inside = begin(c);
         const bool copied = file(L"first");
         swap();
         const bool stillIn = c.result == -1;
-        expect(copied && stillIn && says("given up: a call was still inside after 1 second") && says("build test module") &&
+        expect(inside && copied && stillIn && says("given up: a call was still inside after 1 second") && says("build test module") &&
                    vehiclePlateGet(car(0), got, sizeof(got)) && !strcmp(got, "TESTMOD"),
                "a call inside for more than a second: the swap is given up, and the old one serves on");
+        c.hold.letGo();
         finish(c.thread);
         expect(c.result == 1, "that call ends as it should");
         swap();
@@ -328,31 +347,32 @@ int wmain(int argc, wchar_t** argv) {
     // A thread that stays in the game's setup, under the old detour, for longer than a stop waits
     {
         newCars();
-        g_setupMs = 2500;
         const LONG runs = g_setupRuns;
-        HANDLE in = CreateThread(nullptr, 0, setupRuns, nullptr, 0, nullptr);
-        Sleep(200);
-        g_setupMs = 0;  // for the runs after this one
-        const bool swapped = swapTo(L"first") && says("build first") && says("hooks 0") && bytesBack() && g_setupRuns == runs;
-        const bool atOnce = platesWork() && says("hooks 1") && WaitForSingleObject(in, 0) == WAIT_TIMEOUT;
+        Held in;
+        const bool inside = begin(in);
+        const bool swapped = inside && swapTo(L"first") && says("build first") && says("hooks 0") && bytesBack() && g_setupRuns == runs;
+        const bool atOnce = platesWork() && says("hooks 1") && WaitForSingleObject(in.thread, 0) == WAIT_TIMEOUT;
         const LONG before2 = g_setupRuns;
-        finish(in);
+        in.hold.letGo();
+        finish(in.thread);
         expect(swapped && atOnce && g_setupRuns == before2 + 1 && platesWork() && says("hooks 1"),
                "a thread stays in the old hook for over a second: the game's bytes are back, the next build hooks at once and works, and the thread ends well");
     }
     // A thread that is in the old detour and not counted yet when its hook comes out: it needs the way to the original later
     for (const bool hookedAgain : {false, true}) {
-        SetEnvironmentVariableA("VH_TESTMOD", "late");
+        SetEnvironmentVariableA("VH_TESTMOD", "leave");
         const bool there = swapTo(L"testmodule") && says("hooks 1");
         SetEnvironmentVariableA("VH_TESTMOD", nullptr);
         const LONG runs = g_setupRuns;
-        HANDLE in = CreateThread(nullptr, 0, setupRuns, nullptr, 0, nullptr);
-        Sleep(100);
-        const bool swapped = swapTo(L"second") && says("build second") && bytesBack() && g_setupRuns == runs;
+        Held in;
+        in.inDetour = true;
+        const bool inside = begin(in);
+        const bool swapped = inside && swapTo(L"second") && says("build second") && bytesBack() && g_setupRuns == runs;
         const bool works = !hookedAgain || platesWork();
-        const bool stillIn = WaitForSingleObject(in, 0) == WAIT_TIMEOUT;
+        const bool stillIn = WaitForSingleObject(in.thread, 0) == WAIT_TIMEOUT;
         const LONG before2 = g_setupRuns;
-        finish(in);
+        in.hold.letGo();
+        finish(in.thread);
         expect(there && swapped && works && stillIn && g_setupRuns == before2 + 1 && platesWork() && says("hooks 1"),
                hookedAgain ? "a thread that reaches the old hook late, after the next build hooked: both end well"
                            : "a thread that reaches the old hook late, after it was taken out: it ends well");
