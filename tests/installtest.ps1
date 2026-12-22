@@ -948,6 +948,13 @@ $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
 Invoke-Drop $r @("$t\a&b.zip", $one, "$t\two mods.zip")
 Assert-Run 'three zips dropped at once, one with an &: all installed' 0 '.' `
     ((Test-Path "$r\$mods\scripts\drop5\main.lua") -and (Test-Path "$r\$mods\scripts\one\main.lua") -and (Test-Path "$r\$mods\scripts\drop1\main.lua"))
+# From a shared folder, as \\server\share\mod.zip: this PC's own share of the drive, where there is one
+$share = '\\localhost\' + $one.Replace(':', '$')
+if (Test-Path -LiteralPath $share) {
+    $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+    Invoke-Drop $r @($share)
+    Assert-Run 'a zip dropped from a shared folder: installed' 0 '.' (Test-Path "$r\$mods\scripts\one\main.lua")
+} else { Write-Host 'skip  a zip dropped from a shared folder: this account cannot open \\localhost\<drive>$' }
 # Another mod's install.bat calls ours: what was dropped on that one is not ours to install
 $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
 New-Item -ItemType Directory -Force -Path "$t\outer" | Out-Null
@@ -994,6 +1001,7 @@ $slashes = New-Zip "$t\slashes.zip" @{ 'scripts\s\main.lua' = 'x' }
 $loose = New-Zip "$t\loose.zip" @{ 'Trainer.asi' = 'x'; 'readme.txt' = 'x' }
 $source = New-Zip "$t\mod-main.zip" @{ 'mod-main/scripts/m/main.lua' = 'x'; 'mod-main/README.md' = 'x' }
 $other = New-Zip "$t\pictures.zip" @{ 'a.png' = 'x' }
+$pair = New-Zip "$t\pair.zip" @{ 'scripts/a/main.lua' = 'x'; 'scripts/b/main.lua' = 'x'; 'scripts/b/b.lua' = 'x' }
 $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
 foreach ($c in @(
     @('a web page saved as a zip', "$t\page.zip", 'is not a zip, or only part of one: .* Download it again\. Nothing was changed\.$'),
@@ -1006,6 +1014,7 @@ foreach ($c in @(
     @('a zip with \ between folders', $slashes, 'Unzip it, zip the same files again in Explorer'),
     @('a zip with a loose plugin', $loose, '^It has a plugin in it, Trainer\.asi\. If you trust who made it, unzip it and copy'),
     @("a mod's source", $source, '^It looks like a mod''s source, or a mod in a folder of its own\. Get the zip from the mod''s release page\.$'),
+    @('a zip with two Lua mods', $pair, '^It has 2 Lua mods in it, a and b, and install\.bat takes one mod a zip\. Get each mod''s own zip, or unzip this one'),
     @('a zip of something else', $other, "^Look on the mod's page for another zip"))) {
     Invoke-Drop $r @($one, $c[1])  # a good one with it: that one stays out too
     Assert-Run "dropped on install.bat, $($c[0]): says what to do, installs nothing" 1 $c[2] (& $none)
@@ -1130,6 +1139,11 @@ $r = New-Tree
 Invoke-Install $r (@('-ListMods') + $lst)
 Assert-Run 'mod list: -ListMods shows every entry and changes nothing' 0 '^  wheel +The wheel mod 1\.0\.0 by someone: what wheel does$' `
     (@($script:out -match '^  (clock|wheel|badhash|faraway|hook|morph) ').Count -eq 6 -and -not (Test-Path "$r\$vh"))
+$share = '\\localhost\' + $listFile.Replace(':', '$')
+if (Test-Path -LiteralPath $share) {
+    Invoke-Install $r @('-ListMods', '-ListUrl', $share, '-NoPrompt', '-GameProcess', 'no-such-game')
+    Assert-Run 'mod list: a list in a shared folder' 0 '^  wheel +The wheel mod 1\.0\.0'
+} else { Write-Host 'skip  mod list: a list in a shared folder: this account cannot open \\localhost\<drive>$' }
 Invoke-Install $r (@('-FromList', 'clock') + $lst)
 Assert-Run 'mod list: a Lua mod zip from the list goes in as -Mod would, size and SHA-256 checked' 0 '^The clock mod 1\.0\.0 by someone, from the mod list: clock\.zip \(size and SHA-256 checked' `
     ((Test-Path "$r\$mods\scripts\clock\main.lua") -and -not (Test-Path "$r\$vh"))

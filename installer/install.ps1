@@ -689,7 +689,7 @@ if ($ListMods -or $FromList) {
     $local = $ListUrl -notmatch '^https?://'
     try {
         if ($local) {
-            $listPath = if ($ListUrl -match '^file:') { ([Uri]$ListUrl).LocalPath } else { (Resolve-Path -LiteralPath $ListUrl).Path }
+            $listPath = if ($ListUrl -match '^file:') { ([Uri]$ListUrl).LocalPath } else { (Resolve-Path -LiteralPath $ListUrl).ProviderPath }
             $listText = [IO.File]::ReadAllText($listPath)
         } else {
             $wc = New-Object Net.WebClient; $wc.Headers['User-Agent'] = 'ViceHook'; $wc.Encoding = [Text.Encoding]::UTF8
@@ -757,7 +757,7 @@ $mods = @($listEntries)
 foreach ($z in $Mod) {
     if (Test-Path -LiteralPath $z -PathType Container) { Write-Host "$z is a folder. Give install.bat the mod's zip as you downloaded it, not the unzipped folder. Nothing was changed."; exit 1 }
     if (-not (Test-Path -LiteralPath $z -PathType Leaf)) { Write-Host "No file $z. Check the path, or drop the zip on install.bat. Nothing was changed."; exit 1 }
-    $full = (Resolve-Path -LiteralPath $z).Path
+    $full = (Resolve-Path -LiteralPath $z).ProviderPath  # .Path of a \\server\share one starts with the provider's name
     # Nerr's .vmod has the same name as VISE's but no published format: only VISE's is read
     $nerr = "$z is a .vmod that isn't VISE's (no vmod.json with schema vise.vmod.v1), as Nerr's are. Those can't be installed yet."
     try {
@@ -784,7 +784,9 @@ foreach ($z in $Mod) {
     if ($bad) {
         Write-Host "$z is not a mod install.bat knows. A Lua mod zip has every file under scripts/<id>/, with scripts/<id>/main.lua. A mod package has vicemod.json, mod.json, mods.json or vise.mod.json on top."
         $plugin = @($names | Where-Object { $_ -like '*.asi' })
+        $lua = @($ids | Where-Object { $_ -and $names -contains "scripts/$_/main.lua" })
         Write-Host $(if ($plugin) { "It has a plugin in it, $($plugin[0]). If you trust who made it, unzip it and copy that file into the mods folder yourself (docs\INSTALL.md says where that is)." }
+            elseif ($lua.Count -gt 1) { "It has $($lua.Count) Lua mods in it, $($lua[0..($lua.Count - 2)] -join ', ') and $($lua[-1]), and install.bat takes one mod a zip. Get each mod's own zip, or unzip this one and copy the folders in scripts into the mods folder's scripts folder yourself (docs\INSTALL.md says where that is)." }
             elseif (@($names | Where-Object { $_ -match '/(main\.lua|vicemod\.json)$' }).Count) { "It looks like a mod's source, or a mod in a folder of its own. Get the zip from the mod's release page." }
             else { "Look on the mod's page for another zip, or for its own install steps." })
         Write-Host 'Nothing was changed.'
