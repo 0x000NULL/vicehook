@@ -2445,6 +2445,16 @@ int exportsGet(lua_State* L) {
         if (e.first == name) return lua_rawgeti(L, LUA_REGISTRYINDEX, e.second), 1;
     return lua_pushnil(L), 1;
 }
+// Adds the n values from index first on as one JSON list, each by itself: a table of them would have a hole at a nil.
+bool jsonList(lua_State* L, int first, int n, std::string& out, std::string* why) {
+    out += '[';
+    for (int i = 0; i < n; i++) {
+        if (i) out += ',';
+        if (!jsonEncode(L, first + i, out, 2, why)) return false;
+    }
+    out += ']';
+    return true;
+}
 // The part of an export call that happens in the other mod's Lua. It runs in one protected call, copies and all: making the
 // arguments can run out of memory, and reading a result can run its __len. An error outside one would close the game.
 struct ExportCall {
@@ -2462,11 +2472,7 @@ int runExport(lua_State* O) {
     lua_remove(O, 3);
     lua_call(O, c.n, LUA_MULTRET);
     c.results = lua_gettop(O) - 1;
-    // An export can return as many values as its own Lua stack holds, so this one is checked before it gets more.
-    luaL_checkstack(O, 3, "too many results");
-    lua_createtable(O, c.results, 0);
-    for (int i = 1; i <= c.results; i++) lua_pushvalue(O, 1 + i), lua_seti(O, -2, i);
-    jsonEncode(O, -1, c.rets, 1, &c.why);
+    jsonList(O, 2, c.results, c.rets, &c.why);
     return 0;
 }
 int callExport(lua_State* L) {
@@ -2481,10 +2487,8 @@ int callExport(lua_State* L) {
     if (fn == -2) return luaL_error(L, "%s.%s: the mod %s exports no %s", folder, name, folder, name);
     // The arguments as one JSON list, read back in the other mod's Lua.
     const int n = lua_gettop(L);
-    lua_createtable(L, n, 0);
-    for (int i = 1; i <= n; i++) lua_pushvalue(L, i), lua_seti(L, -2, i);
     std::string args, why;
-    if (!jsonEncode(L, -1, args, 1, &why)) return luaL_error(L, "%s.%s: an argument can't be passed: %s", folder, name, why.c_str());
+    if (!jsonList(L, 1, n, args, &why)) return luaL_error(L, "%s.%s: an argument can't be passed: %s", folder, name, why.c_str());
     lua_State* O = other->L;
     const int top = lua_gettop(O);
     if (!lua_checkstack(O, 4)) return luaL_error(L, "%s.%s: no stack room", folder, name);
@@ -2504,6 +2508,7 @@ int callExport(lua_State* L) {
     lua_settop(O, top);
     const int results = call.results;
     if (!call.why.empty()) return luaL_error(L, "%s.%s: a result can't be passed back: %s", folder, name, call.why.c_str());
+    // An export can return as many values as its own Lua stack holds, so this one is checked before it gets them.
     if (!lua_checkstack(L, results + 1)) return luaL_error(L, "%s.%s: too many results (%d)", folder, name, results);
     if (!jsonDecode(L, call.rets.data(), call.rets.size(), &why))
         return luaL_error(L, "%s.%s: a result can't be read: %s", folder, name, why.c_str());

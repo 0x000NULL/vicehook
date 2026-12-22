@@ -1010,11 +1010,39 @@ item("tight", function() return tight(table.unpack({}, 1, 999000)) end)
         got = pick(7);
         check("exports: results there is no room to read are an error, never other values", got == "tight good", got);
         got = pick(4);
-        check("exports: more results than the other mod has memory to copy are an error", isError(got, "full.many", "not enough memory"), got);
+        check("exports: 900,000 results of a mod short of memory come back", got == "many nil", got);
         got = pick(5);
         check("exports: an argument the other mod has no memory for is an error", isError(got, "full.take", "not enough memory"), got);
         got = pick(6);
         check("exports: the full mod still takes a call that fits", got == "small 3", got);
+    }
+    std::wstring nilDir = g_root + L"\\nils";
+    CreateDirectoryW(nilDir.c_str(), nullptr);
+    put(L"nils\\bank\\main.lua", R"(
+vh.exports.pay = function() return nil, "no money" end
+vh.exports.gaps = function() return 1, nil, {a = 3}, nil end
+vh.exports.back = function(...) return select("#", ...), ... end
+vh.exports.none = function() end
+)");
+    put(L"nils\\shop\\main.lua", R"(
+local bank = vh.import("bank")
+local function say(...)
+  local t = {...}
+  for i = 1, select("#", ...) do t[i] = type(t[i]) == "table" and "a=" .. t[i].a or tostring(t[i]) end
+  return select("#", ...) .. ":" .. table.concat(t, ",")
+end
+vh.page("Shop"):action("Go", function()
+  vh.notify("nils " .. say(bank.pay()) .. " " .. say(bank.gaps()) .. " " .. say(bank.back(nil, "b", nil)) .. " " .. say(bank.none()))
+end)
+)");
+    {
+        FakeGame ng;
+        lh::Host nh(ng);
+        nh.loadAll(nilDir);
+        nh.select(nh.generation(), 1, 0, 0);
+        const std::string got = ng.notes.empty() ? "no notes" : ng.notes.back();
+        check("exports: nil among the arguments and the results is passed, and the count is kept",
+              got == "nils 2:nil,no money 4:1,nil,a=3,nil 4:3,nil,b,nil 0:" && nh.find("shop")->on, got);
     }
     {   // examples/exports, the real files, in a copy (the bank writes store.json)
         std::wstring ex = g_root + L"\\examples";
