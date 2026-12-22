@@ -2682,6 +2682,7 @@ end)
         struct St { std::string id, name; std::wstring folder; uint64_t icon; };
         std::map<uint32_t, St> stations;  // what the "game" holds
         uint32_t now = 0;
+        bool slow = false;  // the radio hasn't followed a tune yet: radioNow still gives the station from before
         std::vector<std::string> did;  // "add id", "remove id", "tune n"
         int64_t radioAdd(const std::string& id, const std::string& name, const std::wstring& folder) override {
             if (mode < 0) return -1;
@@ -2703,6 +2704,7 @@ end)
         int radioTune(uint32_t s) override {
             if (mode < 0) return -1;
             did.push_back("tune " + (!s ? "0" : stations.count(s) ? stations[s].id : "other"));
+            if (slow) return !s || stations.count(s) || s == 0x1234;
             now = 0;  // as the export: the car has its own station back before anything else
             if (s && !stations.count(s) && s != 0x1234) return 0;
             return now = s, 1;
@@ -2732,6 +2734,7 @@ vh.notify("icon " .. tostring(vh.radio.icon(s, "radio_icon")) .. " " .. tostring
 vh.radio.icon("my_station", "radio_icon")
 vh.notify("now " .. tostring(vh.radio.now()) .. " " .. tostring(vh.radio.tune(s)) .. " " .. tostring(vh.radio.now() == s) .. " " .. tostring(vh.radio.tune(0)) .. " " ..
   tostring(vh.radio.now()) .. " " .. tostring(vh.radio.tune(99)))
+vh.notify("no id " .. tostring(pcall(vh.radio.tune, "")))
 vh.on("rm", function() vh.notify("rm " .. tostring(vh.radio.remove(s)) .. " " .. tostring(vh.radio.remove(s)) .. " " .. tostring(vh.radio.icon(s, 77))) end)
 vh.on("tune", function() vh.radio.tune(s) end)
 vh.on("stock", function() vh.radio.tune(0x1234) end)
@@ -2743,6 +2746,7 @@ vh.on("steal", function()
   vh.notify("b " .. tostring(vh.radio.remove("my_station")) .. " " .. tostring(vh.radio.icon("my_station", 5)) .. " " .. tostring(vh.radio.tune("my_station")))
 end)
 vh.on("bstock", function() vh.radio.tune(0x1234) end)
+vh.on("btune", function() vh.radio.tune("my_station") end)
 )");
     {
         RadioGame rg;
@@ -2764,9 +2768,10 @@ vh.on("bstock", function() vh.radio.tune(0x1234) end)
         for (auto& n : rg.notes) letIn = letIn || n.find("outside let in") != std::string::npos;
         check("radio: a folder outside the mod's folder, or inside one of its folders, is an error", !letIn, "");
         check("radio: a station the game refuses is nil and why; an empty id or name is an error",
-              rg.noted("refused nil refused: the id is taken, or the game's radio isn't ready yet (ViceHook.log says which)") && rg.noted("noid false false"), "");
+              rg.noted("refused nil refused (ViceHook.log says why): the id is taken, the game's radio isn't ready yet, there is no room for one more, or ViceHook doesn't know this game build's radio") && rg.noted("noid false false"), "");
         check("radio: icon takes a picture's name or number; 0 and a fraction are errors, a station that isn't the mod's is false",
               rg.noted("icon true true false false false") && rg.stations[mine].icon == vm::name64("radio_icon"), "");
+        check("radio: tune with an empty id is an error, not the car's own station", rg.noted("no id false"), "");
         check("radio: tune and now; 0 gives the car its own station back, no such station is false", rg.noted("now nil true true true nil false"), "");
         check("radio: none of that touched the game twice", rg.count("add My_Station") == 1 && rg.did.size() == 4, std::to_string(rg.did.size()).c_str());
         fire("steal");
@@ -2785,6 +2790,33 @@ vh.on("bstock", function() vh.radio.tune(0x1234) end)
         rh.reloadMod(0);
         check("radio: an edit that doesn't load leaves the last good version its station, its icon and its tune",
               rg.stations.size() == 1 && rg.stations[mine].icon == vm::name64("radio_icon") && rg.now == mine && rg.count("remove My_Station") == 2, "");
+        fire("stock");
+        rg.now = 0x777;
+        rg.did.clear();
+        rh.reloadMod(0);
+        check("radio: such an edit doesn't tune the car again when the player has picked another station since",
+              rg.now == 0 && rg.count("add My_Station") == 2 && rg.did.back() == "add My_Station", rg.did.back().c_str());
+        rg.slow = true;
+        fire("stock");
+        rg.did.clear();
+        rh.reloadMod(0);
+        check("radio: such an edit right after a tune, before the radio follows it, still tunes again", rg.did.back() == "tune other", rg.did.back().c_str());
+        rg.slow = false;
+        fire("btune");
+        rg.did.clear();
+        rh.reloadMod(0);
+        check("radio: such an edit leaves another mod's tune to the mod's station", rg.now == mine && rg.did.back() == "tune My_Station", rg.did.back().c_str());
+        rg.did.clear();
+        fire("die");  // b holds the tune still, so a's end is one remove and no tune 0
+        check("radio: that tune is still the other mod's", rg.did == std::vector<std::string>{"remove My_Station"}, std::to_string(rg.did.size()).c_str());
+        const std::string gone = radioA + "\nvh.on_unload(function() vh.radio.remove(s) vh.radio.tune(0) end)\n";
+        put(L"radio\\a\\main.lua", gone);
+        rh.reloadMod(0);
+        fire("tune");
+        put(L"radio\\a\\main.lua", radioA + "\nerror('bad edit')\n");
+        rh.reloadMod(0);
+        check("radio: such an edit gives back the station and the tune the last good version's vh.on_unload took away",
+              rg.stations.size() == 1 && rg.stations[mine].icon == vm::name64("radio_icon") && rg.now == mine, std::to_string(rg.stations.size()).c_str());
         fire("rm");
         check("radio: remove takes a station off once, and only this mod's", rg.noted("rm true false false") && rg.stations.empty() && rg.did == std::vector<std::string>{"remove My_Station"}, "");
         rg.did.clear();
@@ -2807,13 +2839,57 @@ local function two(a, b) return tostring(a) .. " " .. tostring(b) end
 vh.notify("old add " .. two(vh.radio.add("x", "X", "music")))
 vh.notify("old tune " .. two(vh.radio.tune(5)))
 vh.notify("old now " .. two(vh.radio.now()))
+vh.notify("old remove " .. two(vh.radio.remove("x")))
+vh.notify("old icon " .. two(vh.radio.icon("x", 5)))
 )");
         lh::Host oh(og);
         oh.loadAll(g_root + L"\\radio");
         const char* newer = "nil needs a newer ViceHook";
         check("radio: nil and \"needs a newer ViceHook\" without the exports",
-              og.noted((std::string("old add ") + newer).c_str()) && og.noted((std::string("old tune ") + newer).c_str()) && og.noted((std::string("old now ") + newer).c_str()),
+              og.noted((std::string("old add ") + newer).c_str()) && og.noted((std::string("old tune ") + newer).c_str()) && og.noted((std::string("old now ") + newer).c_str()) &&
+                  og.noted((std::string("old remove ") + newer).c_str()) && og.noted((std::string("old icon ") + newer).c_str()),
               og.notes.empty() ? "no notes" : og.notes.back());
+    }
+    // A failed edit that set names and stations: both go back to what was there, and what only the edit added goes.
+    {
+        struct BothGame : RadioGame {
+            std::map<uint32_t, std::string> labels;
+            bool labelSet(uint32_t l, const std::string& t) override { return labels[l] = t, true; }
+            void labelClear(uint32_t l) override { labels.erase(l); }
+        } bg;
+        for (const wchar_t* d : {L"\\radioname", L"\\radioname\\a", L"\\radioname\\a\\music", L"\\radioname\\b"}) CreateDirectoryW((g_root + d).c_str(), nullptr);
+        put(L"radioname\\a\\music\\one.wav", "x");
+        put(L"radioname\\a\\main.lua", R"(
+vh.text_label(31, "good")
+vh.radio.add("one", "One", "music")
+vh.radio.icon("one", 77)
+vh.radio.tune("one")
+)");
+        put(L"radioname\\b\\main.lua", "vh.text_label(32, 'b')\n");
+        lh::Host bh(bg);
+        bh.loadAll(g_root + L"\\radioname");
+        const bool set = bg.labels == std::map<uint32_t, std::string>{{31, "good"}, {32, "b"}} && bg.stations.size() == 1;
+        bg.did.clear();
+        put(L"radioname\\a\\main.lua", R"(
+vh.text_label(31, "bad")
+vh.text_label(32, "bad")
+vh.text_label(33, "bad")
+vh.radio.add("one", "Bad", "music")
+vh.radio.add("two", "Two", "music")
+vh.radio.tune("two")
+error("bad edit")
+)");
+        const bool loaded = bh.reloadMod(0);
+        check("radio: an edit that fails after it set names and stations leaves both mods' names and the last good version's station",
+              set && !loaded && bh.mods()[0]->on && bg.labels == std::map<uint32_t, std::string>{{31, "good"}, {32, "b"}} && bg.stations.size() == 1 &&
+                  bg.stations.begin()->second.name == "One" && bg.stations.begin()->second.icon == 77 && bg.now == bg.stations.begin()->first,
+              bh.mods()[0]->error);
+        std::string order;
+        for (const auto& d : bg.did) order += d + ", ";
+        check("radio: the failed version's stations are off before the old one comes back",
+              order == "tune 0, remove one, add one, add two, tune two, tune 0, remove one, remove two, add one, tune one, ", order);
+        bh.close();
+        check("radio: and all of it goes when the mods close", bg.labels.empty() && bg.stations.empty() && bg.now == 0, "");
     }
     // ---- B12: rows on a mod's Settings tabs (vh.settings_row_add). Picks reach Lua as for pause rows: queued, then run on the host's tick.
     struct SettingsRowGame : SettingsTabGame {

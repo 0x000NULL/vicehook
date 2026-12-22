@@ -1753,6 +1753,35 @@ void promptTests() {
 
 // B26: key claims. Two owners of the same keys conflict, a combo matches in any order, ViceHook's console key is
 // known, the page's text lists the claims, and release and a reload's drop take claims away.
+// A plugin that goes while the car is tuned to one of the game's stations: its unload gives the car its own station back.
+void radioTuneTests() {
+    static uint8_t mgr[0x980], radio[0x400], request[0x18], stock[0x368], own[0x368], stockRec[0x10], ownRec[0x10];
+    static uint8_t* mgrPtr = mgr;
+    struct Emitter { static uint8_t* call(uint8_t*) { return radio; } };
+    auto store = [](uint8_t* to, auto v) { memcpy(to, &v, sizeof(v)); };
+    store(stockRec + 8, 0x1234u), store(ownRec + 8, 0x5678u);
+    store(stock + 0x360, &stockRec[0]), store(own + 0x360, &ownRec[0]);
+    store(mgr + 0x40, &own[0]), store(mgr + 0x48, &stock[0]), store(mgr + 0x840, 2);
+    store(radio + 0x294, 1u), store(radio + 0x298, &request[0]), store(request, &own[0]);
+    auto asked = [] { uint8_t* s = nullptr; return memcpy(&s, request, 8), s; };
+    auto at = [](EnginePattern p, void* where) { const_cast<PatternResult&>(pattern(p)).at = static_cast<uint8_t*>(where); };
+    at(P_RADIO_MANAGER, &mgrPtr), at(P_RADIO_BUILD, mgr), at(P_RADIO_EMITTER, reinterpret_cast<void*>(&Emitter::call));
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    standIn.fiber = &standIn;  // a script that may wait
+    g_current = &standIn;
+    const HMODULE self = GetModuleHandleW(nullptr);
+    expect(radioStationTune(0x1234) && asked() == stock && radioStationTune(0) && asked() == own, "radioStationTune: a game station, and 0 gives the car its own back");
+    expect(!radioStationTune(0x9999) && asked() == own, "radioStationTune: FALSE for no such station");
+    radioStationTune(0x1234);
+    g_current = nullptr;  // an unload runs with no script
+    radioDrop(GetModuleHandleW(L"kernel32.dll"));
+    expect(asked() == stock, "radioDrop: another plugin's unload leaves the tune alone");
+    radioDrop(self);
+    expect(asked() == own, "radioDrop: the unload of the plugin that tuned gives the car its own station back");
+    for (EnginePattern p : {P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER}) at(p, nullptr);
+}
+
 void inputOwnerTests() {
     printf("\n## Input owners (B30)\n\n");
     HMODULE kerosene = GetModuleHandleW(L"kernel32.dll"), menu = GetModuleHandleW(L"user32.dll"), other = GetModuleHandleW(L"ntdll.dll");
@@ -1861,6 +1890,7 @@ int wmain(int argc, wchar_t** argv) {
     pipeTests();
     keyClaimTests();
     inputOwnerTests();
+    radioTuneTests();
     stallTests();
     consoleLineTests();
     audioTests();

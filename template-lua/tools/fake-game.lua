@@ -506,6 +506,8 @@ local function api()
   function vh.anim_scene.get_hash(id, var) return scene_get("hash", id, var, 0) end
   -- vh.radio: the mod's stations are kept in fake.radio_stations = {[station] = {id, name, folder, icon}}, and the car's station in
   -- fake.radio_now. A test sets fake.radio_refuse = "a reason" to have add refuse, as it does for a folder without music.
+  -- The fake takes any station for one of the game's or another mod's. fake.radio_no_tune = true has tune answer false, as
+  -- it does for a station that isn't there, on foot, or in a car whose radio can't be tuned.
   vh.radio = {}
   local function radio_hash(v)
     if type(v) == "string" then return vh.joaat(v) end
@@ -537,10 +539,11 @@ local function api()
     return s ~= nil
   end
   function vh.radio.tune(station)
+    if station == "" then fail("vh.radio.tune: an id") end
     local s = radio_hash(station)
     fake.radio_now = nil
     if s == 0 then return true end
-    if not radio_mine(s) then return false end
+    if fake.radio_no_tune then return false end
     fake.radio_now = s
     return true
   end
@@ -2132,7 +2135,7 @@ function fake.restart(noLoad)
   fake.phone_reminders = nil
   fake.pause_rows = nil
   fake.anim_scenes = nil
-  fake.radio_stations, fake.radio_now, fake.radio_refuse = nil, nil, nil
+  fake.radio_stations, fake.radio_now, fake.radio_refuse, fake.radio_no_tune = nil, nil, nil, nil
   fake.wardrobe = nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}

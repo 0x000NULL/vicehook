@@ -713,7 +713,7 @@ function vh.settings_row_add(tab, label, fn) end
 ---@return boolean
 function vh.settings_row_remove(id) end
 ---Adds a radio station that plays the music (wav, mp3, flac, wma, m4a, aac) in one folder of the mod, the mod's own when nil. Folders inside it are not read.
----It plays when vh.radio.tune tunes to it. nil and why for a missing or empty folder, an id in use, or a game whose radio isn't ready yet (try again later).
+---It plays when vh.radio.tune tunes to it. nil and why for a missing or empty folder, an id in use, a game whose radio isn't ready yet (try again later), no room for one more, or a game build whose radio ViceHook doesn't know.
 ---The mod's stations go away when it closes, reloads or is turned off (since next).
 ---@param id string
 ---@param name string
@@ -729,7 +729,8 @@ function vh.radio.remove(station) end
 ---@param key string|integer
 ---@return boolean?, string?
 function vh.radio.icon(station, key) end
----Tunes the player's car to a station, by its number or id. 0 gives the car its own station back (since next).
+---Tunes the player's car to a station, by its number or id. 0 gives the car its own station back. false when there is no such station, the player isn't in a car, or the car's radio can't be tuned (since next).
+---A tune that fails has already ended the one before it, so the car is back on its own station.
 ---@param station integer|string
 ---@return boolean?, string?
 function vh.radio.tune(station) end
