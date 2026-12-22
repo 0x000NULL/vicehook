@@ -17,6 +17,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "MinHook.h"
@@ -200,7 +201,8 @@ void findCheck(Slot* s, const uint64_t* args, int n, const uint64_t* ret) {
               (ret ? " -> " + formatCells(s->info ? s->info->ret : "a", ret, 1) : std::string()));
 }
 
-void traced(NativeContext* ctx, Slot* s) {
+// True when the call was held: the game's handler didn't run.
+bool traced(NativeContext* ctx, Slot* s) {
     bool autosave = s == g_autoSlot.load();
     if (autosave || s == g_saveSlot.load()) {
         // the queue's ops above 1 are refused by the game: they go through
@@ -208,22 +210,22 @@ void traced(NativeContext* ctx, Slot* s) {
         if (bit && GetTickCount64() < g_holdUntil.load()) {
             g_heldOps.fetch_or(bit);
             ctx->ret[0] = 1;  // "queued": every script call drops the result anyway
-            return;
+            return true;
         }
     }
-    if (!s->on) return s->orig(ctx);  // held or watched only, not traced
+    if (!s->on) return s->orig(ctx), false;  // held or watched only, not traced
     if (!g_find.empty()) {
         uint64_t args[32];
         int n = std::min<int>(ctx->argc, 32);
         if (n > 0) memcpy(args, ctx->args, n * sizeof(uint64_t));
         s->orig(ctx);
         findCheck(s, args, n, ctx->ret);
-        return;
+        return false;
     }
     if (g_countOnly.load(std::memory_order_relaxed)) {
         s->orig(ctx);
         s->calls.fetch_add(1, std::memory_order_relaxed);
-        return;
+        return false;
     }
     uint64_t args[32];
     int n = std::min<int>(ctx->argc, 32);
@@ -231,8 +233,10 @@ void traced(NativeContext* ctx, Slot* s) {
     s->orig(ctx);
     s->calls.fetch_add(1, std::memory_order_relaxed);
     if (s->logged.load(std::memory_order_relaxed) < kMaxLines) logCall(s, args, n, ctx->ret);
+    return false;
 }
 
+thread_local bool t_held;  // for nativeHeld
 std::atomic<int> g_inWatch{0};  // game threads inside a watcher: a reload waits for them
 
 // False when the watcher faulted.
@@ -247,11 +251,11 @@ bool callWatcher(NativeWatcher w, uint64_t id, const uint64_t* args, int n, cons
 
 void traceEntry(NativeContext* ctx, Slot* s) {
     if (ctx->argc < 0 || t_ours) return s->orig(ctx);
-    if (!s->watchers.load(std::memory_order_relaxed)) return traced(ctx, s);
+    if (!s->watchers.load(std::memory_order_relaxed)) return static_cast<void>(traced(ctx, s));
     uint64_t args[32];  // as passed: the handler may write over ctx->args
     int n = std::min<int>(ctx->argc, 32);
     if (n > 0) memcpy(args, ctx->args, n * sizeof(uint64_t));
-    traced(ctx, s);
+    const bool wasHeld = std::exchange(t_held, traced(ctx, s));
     g_inWatch++;
     for (auto& w : s->watch) {
         NativeWatcher f = w.load();
@@ -267,6 +271,7 @@ void traceEntry(NativeContext* ctx, Slot* s) {
         }
     }
     g_inWatch--;
+    t_held = wasHeld;
 }
 
 void* makeThunk(Slot* s) {
@@ -498,6 +503,7 @@ void releaseHeldSaves() {
         s->orig(&ctx);
         if (!(ret[0] & 0xFF)) continue;
         g_heldOps.fetch_and(~bit);
+        saveLogReleased(s->id, args[0] * ctx.argc, ret[0]);
         if (bit == kAutosaveBit) vhLog("saves: the autosave the game asked for is queued");
         else vhLog("saves: the save the game asked for (op %u) is queued", bit >> 1);
     }
@@ -528,6 +534,8 @@ static void hookSave(uint64_t id, const char* name, std::atomic<Slot*>& out) {
     out = nullptr;
     vhLog("saves: %s could not be hooked (%d): those saves can't be held", name, st);
 }
+
+bool nativeHeld() { return t_held; }
 
 void saveGiveUpForTest(DWORD ms) { g_giveUpMs = ms; }
 

@@ -1689,7 +1689,6 @@ void saveSessionTests() {
     using S = SaveSession;
     const auto keyOf = [](uint8_t n) { SaveKey k{}; k.tag[0] = n; k.length = 1000; return k; };
     const S::Set a{{"mod", "A"}}, b{{"mod", "B"}};
-    SaveKey drop{};
     {
         S s;
         expect(!s.set("mod", "x") && s.current().empty(), "save data: before a story nothing can be set");
@@ -1729,15 +1728,27 @@ void saveSessionTests() {
         s.set("mod", "2");
         s.picture(S::Picture::Pause);  // the save screen, closed without a save
         s.set("mod", "3");
-        expect(s.write("SARC0015", keyOf(1), &none).at("mod") == "1" && !none && !s.written(true, &drop),
-               "save data: an autosave takes its own picture, not the save screen's");
-        expect(s.write("SARC0015", keyOf(2), &none).at("mod") == "3" && none, "save data: a picture is used once, then the data as it is now");
-        expect(s.written(false, &drop) && drop == keyOf(2) && !s.written(false, &drop), "save data: a failed write names its key, once");
-        expect(s.write("SARC0003", keyOf(3), &none).at("mod") == "2" && !none, "save data: another slot takes the save screen's picture");
+        S::Set out;
+        const auto save = [&](const char* slot) {  // the whole way: the writer is called, the system says yes
+            out.clear();
+            s.write(slot, &none);
+            return s.written(true, &out);
+        };
+        s.write("SARC0015", &none);
+        s.set("mod", "4");  // between the call and the answer
+        expect(!none && s.written(true, &out) && out.at("mod") == "1" && !s.written(true, &out),
+               "save data: an autosave takes its own picture, not the save screen's, and hands it out once");
+        s.write("SARC0015", &none);
+        s.set("mod", "5");
+        expect(none && s.written(true, &out) && out.at("mod") == "4", "save data: a picture is used once, then the data as it was at the write");
+        out.clear();
+        s.write("SARC0015", &none);
+        expect(!s.written(false, &out) && out.empty() && !s.written(true, &out), "save data: a failed write keeps nothing, and a late answer neither");
+        expect(save("SARC0003") && out.at("mod") == "2" && !none, "save data: another slot takes the save screen's picture");
         s.picture(S::Picture::Pause);
         s.loaded(true, keyOf(4), a);
         s.start();
-        expect(s.write("SARC0003", keyOf(5), &none) == a && none, "save data: a picture of the story before is gone after a load");
+        expect(save("SARC0003") && out == a && none, "save data: a picture of the story before is gone after a load");
         s.set("mod", "");
         expect(s.current().empty(), "save data: empty bytes remove a name");
     }
@@ -1811,6 +1822,37 @@ void saveKeyAndFolderTests() {
     put(real, L"v7", blob);
     p = savePlaceOf(homes, "SARC0015", k);
     expect(!p.own && !p.folder.empty() && !p.other.empty(), "save folder: a second copy outside the run's folder is reported");
+    // v<N>.new is the version the layer is still making. It is never opened: an open file stops the layer's rename, and the save
+    // is lost.
+    const std::vector<uint8_t> next = fakeBlob(5000, 77);
+    SaveKey kNext{};
+    saveKeyOf(next.data(), next.size(), &kNext);
+    const std::wstring staged = put(own, L"v3.new", next);
+    put(own, L"v3", second);
+    put(own, L"v", next), put(own, L"v3x", next), put(own, L"vold", next);
+    expect(saveFolderFind(own, "SARC0015", kNext).empty(), "save folder: only a finished v<N> is looked at, never v3.new");
+    {
+        const std::wstring away = staged.substr(0, staged.rfind(L'\\')) + L"\\w3";
+        std::atomic<bool> stop{false};
+        std::atomic<int> renames{0};
+        int refused = 0;
+        std::thread layer([&] {
+            while (!stop) {
+                if (MoveFileExW(staged.c_str(), away.c_str(), 0)) {
+                    renames++;
+                    while (!MoveFileExW(away.c_str(), staged.c_str(), 0) && !stop) Sleep(0);
+                } else refused++;
+            }
+        });
+        // until there were enough renames to hit one: a busy PC gives the other thread little time
+        const ULONGLONG until = GetTickCount64() + 20000;
+        int searches = 0;
+        while (searches < 400 || (renames < 200 && GetTickCount64() < until)) saveFolderFind(own, "SARC0015", kGone), searches++;
+        stop = true;
+        layer.join();
+        printf("  save folder: %d renames of v3.new during %d searches, %d refused\n", renames.load(), searches, refused);
+        expect(renames >= 200 && refused == 0, "save folder: a search never stops the layer from renaming v3.new");
+    }
     const std::vector<uint8_t> third = fakeBlob(6000, 1);
     SaveKey kThird{};
     saveKeyOf(third.data(), third.size(), &kThird);
@@ -1840,6 +1882,148 @@ uint64_t __fastcall fakeSaveFn(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     return 0x1122334455667701ull;
 }
 
+void allSaveFns(SaveFn f) {
+    for (int h = 0; h < kSaveHooks; h++) saveLogOriginalForTest(static_cast<SaveHook>(h), f);
+}
+uint64_t callSave(SaveHook h, uint64_t a, uint64_t b = 0, uint64_t c = 0, uint64_t d = 0) { return saveLogCallForTest(h, a, b, c, d); }
+bool hasLine(const std::vector<std::string>& lines, const char* what) {
+    for (auto& l : lines)
+        if (l.find(what) != std::string::npos) return true;
+    return false;
+}
+
+// As the game's writer: it puts the kind, the time and the tag into blob 0 itself, during the call.
+std::vector<uint8_t> g_newBlob;
+bool g_writerRefuses, g_writingSeen;
+uint64_t __fastcall fakeWriter(uint64_t a, uint64_t, uint64_t, uint64_t) {
+    g_writingSeen = saveWriting();
+    if (g_writerRefuses) return 0;
+    uint8_t* blob;
+    memcpy(&blob, reinterpret_cast<uint8_t*>(a) + 0x648, 8);
+    memcpy(blob, g_newBlob.data(), g_newBlob.size());
+    memcpy(blob + 8, reinterpret_cast<uint8_t*>(a) + 0x2B8, 4);
+    return 1;
+}
+// As the system's answer: the state is set, and the game starts on the next save at once.
+uint64_t __fastcall fakeAnswer(uint64_t a, uint64_t, uint64_t, uint64_t) {
+    uint8_t* o = reinterpret_cast<uint8_t*>(a);
+    uint8_t* blob;
+    memcpy(&blob, o + 0x648, 8);
+    memset(blob, 0xEE, g_newBlob.size());
+    memcpy(o + 0x3D8, "SARC0009", 9);
+    const uint32_t ok = 5;
+    memcpy(o, &ok, 4);
+    return 0;
+}
+
+void saveWriterTests() {
+    std::vector<uint8_t> object(0x800), blob = fakeBlob(5000, 21);
+    g_newBlob = fakeBlob(5000, 22);
+    SaveKey stale{}, fresh{};
+    saveKeyOf(blob.data(), blob.size(), &stale);
+    saveKeyOf(g_newBlob.data(), g_newBlob.size(), &fresh);
+    const uint32_t player = 3, story = 1, length = 5000;
+    memcpy(blob.data() + 8, &player, 4);  // left by the save before
+    const uint8_t* p = blob.data();
+    memcpy(object.data() + 0x648, &p, 8);
+    memcpy(object.data() + 0x758, &length, 4);
+    memcpy(object.data() + 0x2B8, &story, 4);
+    memcpy(object.data() + 0x3D8, "SARC0015", 9);
+    const uint64_t o = reinterpret_cast<uint64_t>(object.data());
+    const SaveFn w = saveLogOriginalForTest(kSaveWrite, &fakeWriter), d = saveLogOriginalForTest(kSaveWritten, &fakeAnswer);
+
+    // The search stays off the disk from the writer's call to the system's answer
+    const std::wstring home = scratch(L"savebusy"), dir = home + L"\\7952987A\\saves\\1\\title\\SARC0015~0123456789abcdef\\v1";
+    std::error_code e;
+    std::filesystem::create_directories(dir, e);
+    if (FILE* f = _wfopen((dir + L"\\0").c_str(), L"wb")) fwrite(g_newBlob.data(), 1, g_newBlob.size(), f), fclose(f);
+    const std::vector<SaveHome> homes{{home, L"test", true}};
+    expect(!saveWriting() && savePlaceOf(homes, "SARC0015", fresh).own, "save folder: found while no save is being written");
+    saveLogDrainForTest();
+    callSave(kSaveWrite, o);
+    SavePlace at = savePlaceOf(homes, "SARC0015", fresh);
+    expect(g_writingSeen && saveWriting() && at.cut && !at.own && at.folder.empty() && at.other.empty(),
+           "save folder: not looked for while the game writes a save");
+    std::vector<std::string> lines = saveLogDrainForTest();
+    expect(hasLine(lines, "write start") && hasLine(lines, "slot SARC0015, kind 1") && hasLine(lines, "rule: this save had no picture") &&
+               !hasLine(lines, saveKeyText(stale).c_str()) && !hasLine(lines, saveKeyText(fresh).c_str()),
+           "save log: the writer's lines have slot and kind and no key, the old header is never taken for this save's");
+    callSave(kSaveWritten, o);
+    lines = saveLogDrainForTest();
+    expect(hasLine(lines, "written, state 5, slot SARC0015, kind 1") && hasLine(lines, saveKeyText(fresh).c_str()) &&
+               hasLine(lines, "its data goes with this key"),
+           "save log: the answer's line has the key the writer made, read before the game goes on");
+    at = savePlaceOf(homes, "SARC0015", fresh);
+    expect(!saveWriting() && !at.cut && at.own, "save folder: looked for again after the system's answer");
+
+    memcpy(object.data() + 0x3D8, "SARC0015", 9);
+    g_writerRefuses = true;
+    callSave(kSaveWrite, o);
+    g_writerRefuses = false;
+    expect(!saveWriting() && hasLine(saveLogDrainForTest(), "rule: the write was not handed over"),
+           "save log: a write the game didn't hand over drops its data and holds nothing up");
+    callSave(kSaveWrite, o);
+    saveLogOriginalForTest(kSaveWritten, &fakeSaveFn);
+    const uint32_t failed = 1;
+    memcpy(object.data(), &failed, 4);
+    callSave(kSaveWritten, o);
+    expect(!saveWriting() && hasLine(saveLogDrainForTest(), "rule: the write failed"), "save log: a failed write drops its data");
+    std::filesystem::remove_all(home, e);
+    saveLogOriginalForTest(kSaveWrite, w);
+    saveLogOriginalForTest(kSaveWritten, d);
+}
+
+// A held autosave is not made, so it takes no picture; the one made at release does.
+void saveLogHeldTests() {
+    OnScriptThread here;
+    allSaveFns(&fakeSaveFn);
+    void (*volatile autoCall)(NativeContext*) = &fakeAutosave;
+    const auto autosave = [&] {
+        uint64_t ret[4] = {};
+        NativeContext c{nullptr, ret, 0, 1};
+        autoCall(&c);
+    };
+    std::vector<uint8_t> object(0x800);
+    const uint32_t story = 1;
+    memcpy(object.data() + 0x2B8, &story, 4);
+    memcpy(object.data() + 0x3D8, "SARC0015", 9);
+    const uint64_t o = reinterpret_cast<uint64_t>(object.data());
+    const auto write = [&] {
+        callSave(kSaveWrite, o);
+        callSave(kSaveWritten, o);
+        return saveLogDrainForTest();
+    };
+    write();  // uses up what an earlier test left
+    saveLogOnForTest(true);
+    saveLogTick();
+    saveLogReleased(0x22844F89B113115Eull, 1, 1);  // a story start: only a story has pictures
+    expect(hasLine(saveLogDrainForTest(), "rule: "), "save log: the test is in a story");
+    g_autoAnswer = 1;
+    const int calls = g_autoCalls;
+    holdGameSaves(10000);
+    autosave();
+    std::vector<std::string> lines = saveLogDrainForTest();
+    expect(g_autoCalls == calls && hasLine(lines, "autosave native (0, 0) held by a plugin, not made") && !hasLine(lines, "gave"),
+           "save log: a held autosave is logged as held");
+    expect(hasLine(write(), "rule: this save had no picture"), "save log: a held autosave takes no picture");
+    holdGameSaves(0);
+    traceTick();
+    expect(g_autoCalls == calls + 1 && hasLine(saveLogDrainForTest(), "autosave native (0, 0) gave 1"), "save log: the autosave made at release is logged");
+    holdGameSaves(10000);
+    autosave();
+    holdGameSaves(0);
+    traceTick();
+    expect(hasLine(write(), "rule: this save goes with its picture"), "save log: and it takes the picture");
+    g_autoAnswer = 0;
+    autosave();
+    expect(hasLine(write(), "rule: this save had no picture"), "save log: a refused autosave takes no picture");
+    g_autoAnswer = 1;
+    autosave();
+    expect(hasLine(write(), "rule: this save goes with its picture"), "save log: one that runs at once does");
+    saveLogOnForTest(false);
+    watchersDrop();
+}
+
 void saveHookTests() {
     // Off or an unknown build: nothing goes in
     const uint32_t build = g_build;
@@ -1850,9 +2034,10 @@ void saveHookTests() {
     saveLogTick();  // off: it must not touch the natives
     g_build = build;
 
+    allSaveFns(&fakeSaveFn);  // once: the four threads below only call
     const auto passes = [&](SaveHook h, uint64_t a) {
         g_saveHookCalls = 0;
-        const uint64_t r = saveLogCallForTest(h, &fakeSaveFn, a, 0xAAAABBBBCCCCDDDDull, 3, 0xFFFFFFFFFFFFFFFFull);
+        const uint64_t r = saveLogCallForTest(h, a, 0xAAAABBBBCCCCDDDDull, 3, 0xFFFFFFFFFFFFFFFFull);
         return r == 0x1122334455667701ull && g_saveHookCalls == 1 && g_saveArgs[0] == a && g_saveArgs[1] == 0xAAAABBBBCCCCDDDDull &&
                g_saveArgs[2] == 3 && g_saveArgs[3] == 0xFFFFFFFFFFFFFFFFull;
     };
@@ -1867,17 +2052,15 @@ void saveHookTests() {
     memcpy(object.data() + 0x648, &p, 8);
     memcpy(object.data() + 0x650, &p, 8);
     memcpy(object.data() + 0x3D8, "SARC0015", 9);
-    memcpy(object.data() + 0x420, "SARC0003", 9);
+    const char* name = "SARC0003";  // a reader has a pointer to the name, a writer the name itself
+    memcpy(object.data() + 0x420, &name, 8);
+    dword(0x2B8, 1);
     dword(0x758, 5000);
     dword(0, 5);
     const uint64_t o = reinterpret_cast<uint64_t>(object.data());
-    const auto has = [](const std::vector<std::string>& lines, const char* what) {
-        for (auto& l : lines)
-            if (l.find(what) != std::string::npos) return true;
-        return false;
-    };
-    saveLogCallForTest(kSaveWrite, &fakeSaveFn, o, 0, 0, 0);
-    saveLogCallForTest(kSaveWritten, &fakeSaveFn, o, 0, 0, 0);
+    const auto has = &hasLine;
+    saveLogCallForTest(kSaveWrite, o, 0, 0, 0);
+    saveLogCallForTest(kSaveWritten, o, 0, 0, 0);
     SaveKey k{};
     saveKeyOf(blob.data(), blob.size(), &k);
     std::vector<std::string> lines = saveLogDrainForTest();
@@ -1885,23 +2068,25 @@ void saveHookTests() {
                has(lines, saveKeyText(k).c_str()) && has(lines, "rule: this save had no picture"),
            "save log: a write gives its start, its end and the system's answer, with slot, kind and key");
     dword(0, 7);
-    saveLogCallForTest(kSaveRead, &fakeSaveFn, o, 0, 0, 0);
+    saveLogCallForTest(kSaveRead, o, 0, 0, 0);
     lines = saveLogDrainForTest();
     expect(has(lines, "read, state 7, slot SARC0003") && has(lines, "rule: a story save waits"), "save log: a load gives its slot and waits for the story");
     dword(0, 1);
-    memcpy(object.data() + 0x420, "Player\0\0", 9);
-    saveLogCallForTest(kSaveRead, &fakeSaveFn, o, 0, 0, 0);
+    name = "Player";
+    memcpy(object.data() + 0x420, &name, 8);
+    saveLogCallForTest(kSaveRead, o, 0, 0, 0);
     expect(!has(saveLogDrainForTest(), "rule:"), "save log: a refused player save leaves the waiting story save alone");
-    memcpy(object.data() + 0x420, "SARC0003", 9);
-    saveLogCallForTest(kSaveRead, &fakeSaveFn, o, 0, 0, 0);
+    name = "SARC0003";
+    memcpy(object.data() + 0x420, &name, 8);
+    saveLogCallForTest(kSaveRead, o, 0, 0, 0);
     expect(has(saveLogDrainForTest(), "rule: a refused read"), "save log: a refused story save waits for nothing");
-    for (int i = 0; i < 700; i++) saveLogCallForTest(kSaveMemoryFlag, &fakeSaveFn, 0, 1, 0, 0);
+    for (int i = 0; i < 700; i++) saveLogCallForTest(kSaveMemoryFlag, 0, 1, 0, 0);
     lines = saveLogDrainForTest();
     expect(lines.size() == 513 && has(lines, "188 lines were dropped"), "save log: a full log drops lines and counts them, it never waits");
     // The rule at the hooks, from several threads at once: every line comes out whole
     std::vector<std::thread> threads;
     for (int t = 0; t < 4; t++)
-        threads.emplace_back([&] { for (int i = 0; i < 100; i++) saveLogCallForTest(kSaveMemoryFlag, &fakeSaveFn, 1, 1, 0, 0); });
+        threads.emplace_back([&] { for (int i = 0; i < 100; i++) saveLogCallForTest(kSaveMemoryFlag, 1, 1, 0, 0); });
     for (auto& t : threads) t.join();
     expect(saveLogDrainForTest().size() == 400, "save log: four threads at once, no line lost under the limit");
 }
@@ -1915,7 +2100,7 @@ int wmain(int argc, wchar_t** argv) {
     offThreadTests();
     tracerTests();
     saveHoldTests();
-    saveSessionTests();    saveKeyAndFolderTests();    saveHookTests();
+    saveSessionTests();    saveKeyAndFolderTests();    saveHookTests();    saveWriterTests();    saveLogHeldTests();
     inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    wheelRemoveTests();
     eventTests();
     memoryTests();
