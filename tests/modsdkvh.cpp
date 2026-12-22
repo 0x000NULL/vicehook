@@ -6,7 +6,10 @@
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 
+#include <share.h>
+
 #include <cstdio>
+#include <mutex>
 #include <string>
 
 static std::wstring g_log;
@@ -16,8 +19,15 @@ static KeyboardHandler g_keys;
 static void *g_test, *g_script;
 
 static void note(const std::string& line) {
-    FILE* f = nullptr;
-    if (_wfopen_s(&f, g_log.c_str(), L"a") || !f) return;
+    // shared, since the test reads the log while other threads write it; _wfopen_s fails then and the line is lost
+    static std::mutex one;
+    std::lock_guard<std::mutex> lock(one);
+    FILE* f = _wfsopen(g_log.c_str(), L"a", _SH_DENYNO);
+    if (!f) {
+        printf("LOST from ViceHook.log (error %lu): %s\n", GetLastError(), line.c_str());
+        fflush(stdout);  // nettest ends with TerminateProcess
+        return;
+    }
     fprintf(f, "%s\n", line.c_str());
     fclose(f);
 }
