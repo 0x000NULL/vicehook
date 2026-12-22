@@ -51,9 +51,11 @@ Clear wanted level	Aranma seviyesini sil
 Close all doors	Tüm kapıları kapat
 Compact	Sıkışık
 Copied the Discord invite: paste it in your browser	Discord daveti kopyalandı: tarayıcına yapıştır
+Copied the troubleshooting link: paste it in your browser	Sorun giderme bağlantısı kopyalandı: tarayıcına yapıştır
 Copied: paste it into the bug report, with ViceHook.log	Kopyalandı: ViceHook.log ile birlikte hata raporuna yapıştır
 Copy for bug report	Hata raporu için kopyala
 Copy the Discord invite	Discord davetini kopyala
+Copy the troubleshooting link	Sorun giderme bağlantısını kopyala
 Delete all these props	Tüm bu nesneleri sil
 Delete removes it, Esc cancels	Delete siler, Esc iptal eder
 Delete this prop	Bu nesneyi sil
@@ -365,6 +367,7 @@ Changes the menu's language. Automatic follows the Windows display language.	Men
 Clears the area within 50 m of you.	Çevrendeki 50 m'lik alanı temizler.
 Clears your wanted level now. The police can still come after you again.	Aranma seviyeni hemen siler. Polis yine peşine düşebilir.
 Copies the Discord invite link, to paste in your browser.	Discord davet bağlantısını kopyalar, tarayıcına yapıştırabilirsin.
+Copies the link to the page of common problems and fixes, to paste in your browser.	Sık görülen sorunlar ve çözümleri sayfasının bağlantısını kopyalar, tarayıcına yapıştırabilirsin.
 Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	ViceHook sürümünü, oyun sürümünü, katmanı ve günlük yolunu kopyalar. ViceHook.log dosyasını da ekle.
 Deletes every prop in the prop editor from the world.	Nesne düzenleyicideki tüm nesneleri dünyadan siler.
 Deletes this prop from the world.	Bu nesneyi dünyadan siler.

@@ -122,6 +122,7 @@ changed since then is kept, and so are `ViceMenu.ini`, `ViceHook.ini` and `scrip
 By hand: delete the two files. Leave `ViceHook.dll` if another mod in the folder still uses it.
 
 ViceHook writes `ViceHook.log` in the same folder. Look there first if something doesn't work.
+[Troubleshooting](TROUBLESHOOTING.md) lists common problems, the log line for each, and what to do.
 
 ## Verify your download
 
@@ -146,8 +147,10 @@ ViceHook does things that malware also does, so a scanner can flag it even when 
 - It changes code in the running game. It hooks some of the game's functions and the key and pad reads
   (`GetAsyncKeyState`, XInput) so plugins and the menu get them.
 - It loads other DLLs into the game: every `.asi` in the mods folder.
-- Its files are not code-signed yet.
-- `install.bat` starts PowerShell with `-ExecutionPolicy Bypass`, because Windows blocks unsigned scripts otherwise.
+- Downloads older than 0.29.2 are not code-signed. Since 0.29.2, `ViceHook.dll`, the `.asi` files and the loader DLLs
+  are, with Ethan Aldrich as the publisher. Right-click a file > Properties > Digital Signatures shows it.
+- `install.bat` starts PowerShell with `-ExecutionPolicy Bypass`, because Windows blocks unsigned scripts otherwise, and
+  `install.ps1` is not signed.
 
 What to do:
 

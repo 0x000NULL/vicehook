@@ -51,9 +51,11 @@ Clear wanted level	手配度をクリア
 Close all doors	すべてのドアを閉める
 Compact	コンパクト
 Copied the Discord invite: paste it in your browser	Discord の招待リンクをコピーしました：ブラウザに貼り付けてください
+Copied the troubleshooting link: paste it in your browser	トラブルシューティングのリンクをコピーしました：ブラウザに貼り付けてください
 Copied: paste it into the bug report, with ViceHook.log	コピーしました：ViceHook.log と一緒にバグ報告に貼り付けてください
 Copy for bug report	バグ報告用にコピー
 Copy the Discord invite	Discord の招待リンクをコピー
+Copy the troubleshooting link	トラブルシューティングのリンクをコピー
 Delete all these props	これらのプロップをすべて削除
 Delete removes it, Esc cancels	Delete で削除、Esc でキャンセル
 Delete this prop	このプロップを削除
@@ -365,6 +367,7 @@ Changes the menu's language. Automatic follows the Windows display language.	メ
 Clears the area within 50 m of you.	自分から 50 m 以内のエリアをクリアします。
 Clears your wanted level now. The police can still come after you again.	手配度を今すぐクリアします。警察はまた追ってくることがあります。
 Copies the Discord invite link, to paste in your browser.	Discord の招待リンクをコピーします。ブラウザに貼り付けてください。
+Copies the link to the page of common problems and fixes, to paste in your browser.	よくある問題と解決方法のページのリンクをコピーします。ブラウザに貼り付けてください。
 Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	ViceHook のビルド、ゲームのビルド、レイヤー、ログのパスをコピーします。ViceHook.log も添付してください。
 Deletes every prop in the prop editor from the world.	プロップエディターにあるプロップをすべてワールドから削除します。
 Deletes this prop from the world.	このプロップをワールドから削除します。

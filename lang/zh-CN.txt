@@ -270,7 +270,9 @@ Like ViceMenu? Star ViceHook on GitHub	喜欢 ViceMenu？请在 GitHub 上给 Vi
 Copied: paste it into the bug report, with ViceHook.log	已复制：请粘贴到错误报告中，并附上 ViceHook.log
 Help and chat: discord.gg/JMUHz5CDF3	帮助和交流：discord.gg/JMUHz5CDF3
 Copy the Discord invite	复制 Discord 邀请链接
+Copy the troubleshooting link	复制疑难解答链接
 Copied the Discord invite: paste it in your browser	已复制 Discord 邀请链接：请粘贴到浏览器中
+Copied the troubleshooting link: paste it in your browser	已复制疑难解答链接：请粘贴到浏览器中
 The clipboard could not be opened	无法打开剪贴板
 Check for new versions at start?	启动时检查新版本？
 Yes	是
@@ -365,6 +367,7 @@ Changes the menu's language. Automatic follows the Windows display language.	更
 Clears the area within 50 m of you.	清除你周围 50 米内的区域。
 Clears your wanted level now. The police can still come after you again.	立即清除你的通缉等级。警察仍可能再次追捕你。
 Copies the Discord invite link, to paste in your browser.	复制 Discord 邀请链接，可粘贴到浏览器中打开。
+Copies the link to the page of common problems and fixes, to paste in your browser.	复制常见问题与解决方法页面的链接，可粘贴到浏览器中打开。
 Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	复制 ViceHook 版本、游戏版本、图层和日志路径。请同时附上 ViceHook.log。
 Deletes every prop in the prop editor from the world.	从世界中删除道具编辑器里的所有道具。
 Deletes this prop from the world.	从世界中删除这个道具。

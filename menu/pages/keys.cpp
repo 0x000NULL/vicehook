@@ -210,6 +210,11 @@ void buildAbout() {
         if (copyText("https://discord.gg/JMUHz5CDF3")) notify("Copied the Discord invite: paste it in your browser");
         else notify("The clipboard could not be opened");
     }));
+    p.items.push_back(action("Copy the troubleshooting link", [] {
+        if (copyText("https://github.com/0x000NULL/vicehook/blob/main/docs/TROUBLESHOOTING.md"))
+            notify("Copied the troubleshooting link: paste it in your browser");
+        else notify("The clipboard could not be opened");
+    }));
     // Copy for bug report stays last: the self-test selects the last item
     p.items.push_back(action("Copy for bug report", [] {
         std::string text;

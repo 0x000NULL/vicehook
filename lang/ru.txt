@@ -51,9 +51,11 @@ Clear wanted level	Снять розыск
 Close all doors	Закрыть все двери
 Compact	Компактно
 Copied the Discord invite: paste it in your browser	Приглашение в Discord скопировано: вставь в браузер
+Copied the troubleshooting link: paste it in your browser	Ссылка на решение проблем скопирована: вставь в браузер
 Copied: paste it into the bug report, with ViceHook.log	Скопировано: вставь в отчёт об ошибке вместе с ViceHook.log
 Copy for bug report	Копировать для отчёта об ошибке
 Copy the Discord invite	Копировать приглашение в Discord
+Copy the troubleshooting link	Копировать ссылку на решение проблем
 Delete all these props	Удалить все эти объекты
 Delete removes it, Esc cancels	Delete удаляет, Esc отменяет
 Delete this prop	Удалить этот объект
@@ -365,6 +367,7 @@ Changes the menu's language. Automatic follows the Windows display language.	М�
 Clears the area within 50 m of you.	Очищает область в радиусе 50 m вокруг тебя.
 Clears your wanted level now. The police can still come after you again.	Сразу снимает розыск. Полиция может снова начать погоню.
 Copies the Discord invite link, to paste in your browser.	Копирует ссылку-приглашение в Discord, чтобы вставить в браузер.
+Copies the link to the page of common problems and fixes, to paste in your browser.	Копирует ссылку на страницу с частыми проблемами и их решениями, чтобы вставить в браузер.
 Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	Копирует сборку ViceHook, сборку игры, слой и путь к журналу. Приложи ещё ViceHook.log.
 Deletes every prop in the prop editor from the world.	Удаляет из мира все объекты из редактора объектов.
 Deletes this prop from the world.	Удаляет этот объект из мира.

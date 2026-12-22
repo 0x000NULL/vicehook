@@ -57,7 +57,7 @@ LONG WINAPI onCrash(EXCEPTION_POINTERS* e) {
         if (g_extra) text += g_extra();
         if (g_extraAt) text += g_extraAt(r.ExceptionAddress);
         text += "\nPlease attach this file and ViceHook.log to a bug report. The module named above is usually the one to "
-                "report it to.\n";
+                "report it to.\nWhat to try first: github.com/0x000NULL/vicehook/blob/main/docs/TROUBLESHOOTING.md\n";
         if (FILE* f = _wfopen(g_path.c_str(), L"wb")) {
             fwrite(text.data(), 1, text.size(), f);
             fclose(f);

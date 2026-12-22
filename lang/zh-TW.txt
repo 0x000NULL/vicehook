@@ -51,9 +51,11 @@ Clear wanted level	清除通緝等級
 Close all doors	關閉所有車門
 Compact	精簡
 Copied the Discord invite: paste it in your browser	已複製 Discord 邀請連結：請貼到瀏覽器
+Copied the troubleshooting link: paste it in your browser	已複製疑難排解連結：請貼到瀏覽器
 Copied: paste it into the bug report, with ViceHook.log	已複製：請連同 ViceHook.log 貼到錯誤回報
 Copy for bug report	複製供錯誤回報
 Copy the Discord invite	複製 Discord 邀請連結
+Copy the troubleshooting link	複製疑難排解連結
 Delete all these props	刪除所有這些道具
 Delete removes it, Esc cancels	Delete 刪除，Esc 取消
 Delete this prop	刪除此道具
@@ -365,6 +367,7 @@ Changes the menu's language. Automatic follows the Windows display language.	變
 Clears the area within 50 m of you.	清除你周圍 50 公尺內的區域。
 Clears your wanted level now. The police can still come after you again.	立即清除你的通緝等級。警察仍可能再次追捕你。
 Copies the Discord invite link, to paste in your browser.	複製 Discord 邀請連結，可貼到瀏覽器中開啟。
+Copies the link to the page of common problems and fixes, to paste in your browser.	複製常見問題與解決方法頁面的連結，可貼到瀏覽器中開啟。
 Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	複製 ViceHook 版本、遊戲版本、圖層和記錄檔路徑。請同時附上 ViceHook.log。
 Deletes every prop in the prop editor from the world.	從世界中刪除道具編輯器裡的所有道具。
 Deletes this prop from the world.	從世界中刪除這個道具。

@@ -30,8 +30,8 @@ Only download it from this repo's [Releases](https://github.com/0x000NULL/viceho
 it ([how to check a download](docs/INSTALL.md#verify-your-download)). I don't make or check copies posted anywhere
 else. I also don't check menus built on ViceHook. Problems with those go to whoever published them.
 
-Antivirus warning? ViceHook hooks the game's code and loads other DLLs into it, as malware also does, and it isn't
-code-signed yet. Check the file's hash first. [docs/INSTALL.md](docs/INSTALL.md#why-does-my-antivirus-complain) says
+Antivirus warning? ViceHook hooks the game's code and loads other DLLs into it, as malware also does. Its
+files are code-signed since 0.29.2, older downloads aren't. Check the file's hash first. [docs/INSTALL.md](docs/INSTALL.md#why-does-my-antivirus-complain) says
 what to do after that.
 
 ## Install
@@ -60,7 +60,7 @@ On Linux, run `sh install.sh` in place of step 3. It finds the Wine and Proton p
 On a Mac, ViceHook runs under [WinMac](https://github.com/sahib453/WinMac) (preview, untested on a Mac). Run `sh install.sh`
 too, then start the game with `WINMAC_MODS=1`. [docs/INSTALL.md](docs/INSTALL.md#mac-winmac-preview) has the steps.
 
-To uninstall, run `install.bat -Uninstall`. If something doesn't work, look at `ViceHook.log` in the same folder first. After a crash, `ViceHook-crash.txt` there names the mod it happened in.
+To uninstall, run `install.bat -Uninstall`. If something doesn't work, look at `ViceHook.log` in the same folder first, then find the problem in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md). After a crash, `ViceHook-crash.txt` there names the mod it happened in.
 
 [docs/INSTALL.md](docs/INSTALL.md) has the mods folder for every layer and the installer's options. It also says
 what the installer does when another mod already put a `ViceHook.dll` there. [docs/COMPAT.md](docs/COMPAT.md) lists

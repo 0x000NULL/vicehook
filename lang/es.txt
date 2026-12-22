@@ -51,9 +51,11 @@ Clear wanted level	Quitar nivel de búsqueda
 Close all doors	Cerrar todas las puertas
 Compact	Compacto
 Copied the Discord invite: paste it in your browser	Invitación de Discord copiada: pégala en tu navegador
+Copied the troubleshooting link: paste it in your browser	Enlace de solución de problemas copiado: pégalo en tu navegador
 Copied: paste it into the bug report, with ViceHook.log	Copiado: pégalo en el informe de error, con ViceHook.log
 Copy for bug report	Copiar para informe de error
 Copy the Discord invite	Copiar la invitación de Discord
+Copy the troubleshooting link	Copiar el enlace de solución de problemas
 Delete all these props	Borrar todos estos props
 Delete removes it, Esc cancels	Delete lo quita, Esc cancela
 Delete this prop	Borrar este prop
@@ -365,6 +367,7 @@ Changes the menu's language. Automatic follows the Windows display language.	Cam
 Clears the area within 50 m of you.	Despeja la zona en un radio de 50 m.
 Clears your wanted level now. The police can still come after you again.	Quita ahora tu nivel de búsqueda. La policía puede volver a perseguirte.
 Copies the Discord invite link, to paste in your browser.	Copia el enlace de invitación de Discord, para pegarlo en tu navegador.
+Copies the link to the page of common problems and fixes, to paste in your browser.	Copia el enlace a la página de problemas comunes y soluciones, para pegarlo en tu navegador.
 Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	Copia la versión de ViceHook, la del juego, la capa y la ruta del registro. Adjunta también ViceHook.log.
 Deletes every prop in the prop editor from the world.	Borra del mundo todos los props del editor de props.
 Deletes this prop from the world.	Borra este prop del mundo.

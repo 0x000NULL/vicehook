@@ -134,6 +134,9 @@ The About page shows:
 - which engine patterns resolved
 - where `ViceHook.log` is
 
+Since next, "Copy the troubleshooting link" copies the address of [Troubleshooting](TROUBLESHOOTING.md), the page of
+common problems and fixes.
+
 "Copy for bug report" copies those lines to the clipboard as plain text. Paste them into an issue, and attach
 `ViceHook.log` too.
 

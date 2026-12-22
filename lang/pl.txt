@@ -51,9 +51,11 @@ Clear wanted level	Wyczyść poziom poszukiwania
 Close all doors	Zamknij wszystkie drzwi
 Compact	Kompaktowy
 Copied the Discord invite: paste it in your browser	Skopiowano zaproszenie na Discord: wklej je w przeglądarce
+Copied the troubleshooting link: paste it in your browser	Skopiowano link do rozwiązywania problemów: wklej go w przeglądarce
 Copied: paste it into the bug report, with ViceHook.log	Skopiowano: wklej do zgłoszenia błędu razem z ViceHook.log
 Copy for bug report	Kopiuj do zgłoszenia błędu
 Copy the Discord invite	Kopiuj zaproszenie na Discord
+Copy the troubleshooting link	Kopiuj link do rozwiązywania problemów
 Delete all these props	Usuń wszystkie te obiekty
 Delete removes it, Esc cancels	Delete usuwa, Esc anuluje
 Delete this prop	Usuń ten obiekt
@@ -365,6 +367,7 @@ Changes the menu's language. Automatic follows the Windows display language.	Zmi
 Clears the area within 50 m of you.	Oczyszcza okolicę w promieniu 50 m od ciebie.
 Clears your wanted level now. The police can still come after you again.	Zdejmuje poszukiwanie od razu. Policja może znów cię ścigać.
 Copies the Discord invite link, to paste in your browser.	Kopiuje link zaproszenia na Discord, do wklejenia w przeglądarce.
+Copies the link to the page of common problems and fixes, to paste in your browser.	Kopiuje link do strony z typowymi problemami i rozwiązaniami, do wklejenia w przeglądarce.
 Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	Kopiuje wersję ViceHook, wersję gry, warstwę i ścieżkę logu. Dołącz też ViceHook.log.
 Deletes every prop in the prop editor from the world.	Usuwa ze świata wszystkie obiekty z edytora obiektów.
 Deletes this prop from the world.	Usuwa ten obiekt ze świata.

@@ -19,6 +19,7 @@ inline const std::pair<const char*, const char*> kHelp[] = {
     {"Clear armed missions", "Drops every armed mission, so none get passed by themselves."},
     {"Put the menu keys back to the defaults", "Sets every menu key back to its default. A hotkey on one of those keys is removed."},
     {"Copy the Discord invite", "Copies the Discord invite link, to paste in your browser."},
+    {"Copy the troubleshooting link", "Copies the link to the page of common problems and fixes, to paste in your browser."},
     {"Copy for bug report", "Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too."},
     {"Yes", "At each start, ViceMenu asks GitHub for the latest release. Nothing else is sent."},
     {"No", "Leaves the update check off. You can turn it on in Misc."},

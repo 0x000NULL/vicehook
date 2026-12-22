@@ -51,9 +51,11 @@ Clear wanted level	Fahndungsstufe löschen
 Close all doors	Alle Türen schließen
 Compact	Kompakt
 Copied the Discord invite: paste it in your browser	Discord-Einladung kopiert: im Browser einfügen
+Copied the troubleshooting link: paste it in your browser	Link zur Fehlerbehebung kopiert: im Browser einfügen
 Copied: paste it into the bug report, with ViceHook.log	Kopiert: mit ViceHook.log in den Bugreport einfügen
 Copy for bug report	Für Bugreport kopieren
 Copy the Discord invite	Discord-Einladung kopieren
+Copy the troubleshooting link	Link zur Fehlerbehebung kopieren
 Delete all these props	Alle diese Props löschen
 Delete removes it, Esc cancels	Delete entfernt es, Esc bricht ab
 Delete this prop	Dieses Prop löschen
@@ -365,6 +367,7 @@ Changes the menu's language. Automatic follows the Windows display language.	Än
 Clears the area within 50 m of you.	Räumt die Umgebung im Umkreis von 50 m.
 Clears your wanted level now. The police can still come after you again.	Löscht deine Fahndungsstufe jetzt. Die Polizei kann dich wieder verfolgen.
 Copies the Discord invite link, to paste in your browser.	Kopiert den Discord-Einladungslink, zum Einfügen im Browser.
+Copies the link to the page of common problems and fixes, to paste in your browser.	Kopiert den Link zur Seite mit häufigen Problemen und Lösungen, zum Einfügen im Browser.
 Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	Kopiert ViceHook-Build, Spiel-Build, Layer und Log-Pfad. Hänge auch ViceHook.log an.
 Deletes every prop in the prop editor from the world.	Löscht alle Props im Prop-Editor aus der Welt.
 Deletes this prop from the world.	Löscht dieses Prop aus der Welt.

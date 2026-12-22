@@ -51,9 +51,11 @@ Clear wanted level	Limpar nível de procurado
 Close all doors	Fechar todas as portas
 Compact	Compacto
 Copied the Discord invite: paste it in your browser	Convite do Discord copiado: cole no seu navegador
+Copied the troubleshooting link: paste it in your browser	Link de solução de problemas copiado: cole no seu navegador
 Copied: paste it into the bug report, with ViceHook.log	Copiado: cole no relatório de bug, com o ViceHook.log
 Copy for bug report	Copiar para relatório de bug
 Copy the Discord invite	Copiar o convite do Discord
+Copy the troubleshooting link	Copiar o link de solução de problemas
 Delete all these props	Apagar todos estes props
 Delete removes it, Esc cancels	Delete remove, Esc cancela
 Delete this prop	Apagar este prop
@@ -365,6 +367,7 @@ Changes the menu's language. Automatic follows the Windows display language.	Mud
 Clears the area within 50 m of you.	Limpa a área em um raio de 50 m ao seu redor.
 Clears your wanted level now. The police can still come after you again.	Limpa seu nível de procurado agora. A polícia ainda pode voltar a te perseguir.
 Copies the Discord invite link, to paste in your browser.	Copia o link de convite do Discord, para colar no navegador.
+Copies the link to the page of common problems and fixes, to paste in your browser.	Copia o link da página de problemas comuns e soluções, para colar no navegador.
 Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	Copia a versão do ViceHook, a versão do jogo, a camada e o caminho do log. Anexe o ViceHook.log também.
 Deletes every prop in the prop editor from the world.	Apaga do mundo todos os props do editor de props.
 Deletes this prop from the world.	Apaga este prop do mundo.

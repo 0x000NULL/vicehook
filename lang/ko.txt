@@ -51,9 +51,11 @@ Clear wanted level	수배 레벨 지우기
 Close all doors	모든 문 닫기
 Compact	간략히
 Copied the Discord invite: paste it in your browser	Discord 초대 링크를 복사했습니다: 브라우저에 붙여넣으세요
+Copied the troubleshooting link: paste it in your browser	문제 해결 링크를 복사했습니다: 브라우저에 붙여넣으세요
 Copied: paste it into the bug report, with ViceHook.log	복사했습니다: ViceHook.log와 함께 버그 신고에 붙여넣으세요
 Copy for bug report	버그 신고용 복사
 Copy the Discord invite	Discord 초대 링크 복사
+Copy the troubleshooting link	문제 해결 링크 복사
 Delete all these props	이 소품 모두 삭제
 Delete removes it, Esc cancels	Delete로 삭제, Esc로 취소
 Delete this prop	이 소품 삭제
@@ -365,6 +367,7 @@ Changes the menu's language. Automatic follows the Windows display language.	메
 Clears the area within 50 m of you.	내 주변 50 m 안을 정리합니다.
 Clears your wanted level now. The police can still come after you again.	수배 레벨을 지금 지웁니다. 경찰이 다시 쫓아올 수 있습니다.
 Copies the Discord invite link, to paste in your browser.	Discord 초대 링크를 복사합니다. 브라우저에 붙여넣으세요.
+Copies the link to the page of common problems and fixes, to paste in your browser.	자주 있는 문제와 해결 방법 페이지의 링크를 복사합니다. 브라우저에 붙여넣으세요.
 Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	ViceHook 빌드, 게임 빌드, 레이어, 로그 경로를 복사합니다. ViceHook.log도 함께 첨부하세요.
 Deletes every prop in the prop editor from the world.	소품 편집기에 있는 소품을 모두 월드에서 삭제합니다.
 Deletes this prop from the world.	이 소품을 월드에서 삭제합니다.

@@ -51,9 +51,11 @@ Clear wanted level	مسح مستوى المطلوب
 Close all doors	إغلاق كل الأبواب
 Compact	مضغوط
 Copied the Discord invite: paste it in your browser	تم نسخ دعوة Discord: الصقها في المتصفح
+Copied the troubleshooting link: paste it in your browser	تم نسخ رابط حل المشكلات: الصقه في المتصفح
 Copied: paste it into the bug report, with ViceHook.log	تم النسخ: الصقها في تقرير الخطأ مع ViceHook.log
 Copy for bug report	نسخ لتقرير الخطأ
 Copy the Discord invite	نسخ دعوة Discord
+Copy the troubleshooting link	نسخ رابط حل المشكلات
 Delete all these props	حذف كل هذه العناصر
 Delete removes it, Esc cancels	Delete للحذف، Esc للإلغاء
 Delete this prop	حذف هذا العنصر
@@ -365,6 +367,7 @@ Changes the menu's language. Automatic follows the Windows display language.	ي�
 Clears the area within 50 m of you.	ينظّف المنطقة ضمن 50 m حولك.
 Clears your wanted level now. The police can still come after you again.	يمسح مستوى المطلوب الآن. قد تلاحقك الشرطة مرة أخرى.
 Copies the Discord invite link, to paste in your browser.	ينسخ رابط دعوة Discord، لتلصقه في المتصفح.
+Copies the link to the page of common problems and fixes, to paste in your browser.	ينسخ رابط صفحة المشكلات الشائعة وحلولها، لتلصقه في المتصفح.
 Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	ينسخ إصدار ViceHook وإصدار اللعبة والطبقة ومسار السجل. أرفق ViceHook.log أيضًا.
 Deletes every prop in the prop editor from the world.	يحذف كل العناصر في محرر العناصر من العالم.
 Deletes this prop from the world.	يحذف هذا العنصر من العالم.
