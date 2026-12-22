@@ -299,6 +299,21 @@ vh.notify("sandbox " .. table.concat(r, " "))
           g.logged("  Refused  newer: it needs ViceHook 9.0.0") && g.logged("Get the newest ViceHook and run its install.bat"));
     check("load report: a mod with a mistake in its script, and what to do",
           g.logged("  Refused  delta: it has a mistake in its script (") && g.logged("send its author this line"));
+    {
+        CreateDirectoryW((g_root + L"\\unread").c_str(), nullptr);
+        put(L"unread\\locked\\main.lua", "vh.notify('ran')\n");
+        const HANDLE hold = CreateFileW((g_root + L"\\unread\\locked\\main.lua").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        FakeGame ug, mg;
+        lh::Host uh(ug), mh(mg);
+        uh.loadAll(g_root + L"\\unread");
+        CloseHandle(hold);
+        check("load report: a main.lua another program holds can't be read, not a mistake in it",
+              ug.logged("  Refused  locked: it can't be read (locked/main.lua") && !ug.logged("a mistake in its script"));
+        mh.setMemoryCap(64);
+        mh.loadAll(g_root + L"\\unread");
+        check("load report: a mod that gets no memory says so, not a mistake in it",
+              mg.logged("  Refused  locked: it got no memory to run in") && !mg.logged("a mistake in its script"));
+    }
     check("load: the log counts the mods", g.logged("Lua mods: ") && running == 7, std::to_string(running));
     check("load: the menu is told to build the pages", h.takeDirty());
 

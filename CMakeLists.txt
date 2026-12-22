@@ -374,6 +374,9 @@ add_executable(culprittest tests/culprittest.cpp src/culprit.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
 add_executable(reloadtest tests/reloadtest.cpp)
 target_link_libraries(reloadtest PRIVATE vhsrc)
+# DLLs for its load report cases (tests/loadfix.cpp): fixchain needs fixneed, fixneed needs fixdep. fixhook is only there
+# to link fixnew, as a newer ViceHook would be. The links below are in the order the files name their DLLs.
+foreach(kind dep need chain hook new task sys two)
 add_library(failstub SHARED tests/failstub.cpp)
 set_target_properties(failstub PROPERTIES SUFFIX ".asi")
 add_library(hookstub SHARED tests/hookstub.cpp)
@@ -400,8 +403,6 @@ module_file(testmodule tests/testmodule.cpp)
 add_executable(moduletest tests/moduletest.cpp)
 target_link_libraries(moduletest PRIVATE vhsrc)
 add_dependencies(moduletest module-first module-second module-oldversion module-othertable module-faults module-testmodule)
-# DLLs for its load report cases (tests/loadfix.cpp): fixchain needs fixneed, fixneed needs fixdep
-foreach(kind dep need chain)
   add_library(fix${kind} SHARED tests/loadfix.cpp)
   string(TOUPPER ${kind} KIND)
   target_compile_definitions(fix${kind} PRIVATE FIX_${KIND})
@@ -411,6 +412,18 @@ foreach(kind dep need chain)
 endforeach()
 target_link_libraries(fixneed PRIVATE fixdep)
 target_link_libraries(fixchain PRIVATE fixneed)
+set_target_properties(fixhook PROPERTIES OUTPUT_NAME ViceHook ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/loadfix")
+target_link_libraries(fixnew PRIVATE fixhook fixdep)
+# By its name, as the reason needs one to show: the SDK's comctl32.lib asks for the function by its number
+file(WRITE "${CMAKE_BINARY_DIR}/taskname.def" "LIBRARY COMCTL32.dll\nEXPORTS\n  TaskDialogIndirect\n")
+add_custom_command(OUTPUT taskname.lib COMMAND "${CMAKE_AR}" /nologo /machine:x64 /def:taskname.def /out:taskname.lib)
+add_custom_target(taskname DEPENDS taskname.lib)
+add_dependencies(fixtask taskname)
+target_link_libraries(fixtask PRIVATE "${CMAKE_BINARY_DIR}/taskname.lib" fixdep)
+target_link_libraries(fixsys PRIVATE cabinet fixdep)
+# By its path: by its name, CMake puts fixneed in front of it
+target_link_libraries(fixtwo PRIVATE $<TARGET_LINKER_FILE:fixdep> fixneed)
+add_dependencies(fixtwo fixdep)
 
 # The C example plugin (examples/c/spawn-car.c): main.h alone, in C11
 add_library(spawn-car-c SHARED examples/c/spawn-car.c)

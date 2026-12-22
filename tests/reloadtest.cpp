@@ -416,9 +416,23 @@ static void loadReportTest(const std::wstring& good) {
         }
         return std::string();
     };
-    auto refused = [&](const char* file, const char* reason, const char* advice) {
+    // The mods folder is one Windows searches, as in the game
+    const DLL_DIRECTORY_COOKIE cookie = AddDllDirectory(at.c_str());
+    auto error = [](const char* file) {
+        uint32_t e = 0;
+        for (int i = 0; i < getPluginCount(); i++) {
+            char name[128] = "";
+            uint32_t one = 0;
+            getPluginInfo(i, name, sizeof(name), &one);
+            if (!strcmp(name, file)) e = one;
+        }
+        return e;
+    };
+    auto refused = [&](const char* file, uint32_t code, const char* reason, const char* advice) {
         const std::string w = why(file);
-        expect(w.find(reason) != std::string::npos && w.find(advice) != std::string::npos &&
+        const uint32_t got = error(file);
+        if (got != code) printf("  %s: error %u, expected %u\n", file, got, code);
+        expect(got == code && w.find(reason) != std::string::npos && w.find(advice) != std::string::npos &&
                    report.find(std::string("  Refused  ") + file + ": it " + w) != std::string::npos,
                (std::string("load report: ") + file + ": it " + w).c_str());
     };
@@ -431,24 +445,63 @@ static void loadReportTest(const std::wstring& good) {
     text(L"newer.manifest.ini", "[plugin]\nmin_vicehook = 99.0.0\n");
     put(built + L"loadfix\\fixchain.dll", L"chain.asi");
     put(built + L"loadfix\\fixneed.dll", L"fixneed.dll");
-    loadreport::skipped(L"left.asi");
+    loadreport::skipped(L"left.asi", "was left out on purpose.");
     load();
     expect(report.find("load report, plugins: 1 loaded, 5 refused, 2 skipped") == 0, "load report: the counts");
     expect(report.find("  Loaded  good.asi\n") != std::string::npos && why("good.asi").empty(), "load report: the good plugin is Loaded");
-    expect(report.find("  Skipped  left.asi: it was left out because safe mode is on") != std::string::npos,
-           "load report: a plugin safe mode left out is Skipped");
+    expect(report.find("  Skipped  left.asi: it was left out on purpose.") != std::string::npos,
+           "load report: a plugin left out on purpose is Skipped");
     expect(report.find("  Skipped  off.asi: it is switched off") != std::string::npos, "load report: a switched off plugin is Skipped");
-    refused("nodll.asi", "needs fixdep.dll, which isn't on this PC", "Put fixdep.dll in the mods folder");
-    refused("chain.asi", "needs fixneed.dll, and fixneed.dll needs fixdep.dll, which isn't on this PC", "Put fixdep.dll");
-    refused("old32.asi", "is a 32-bit file", "Get the 64-bit version of the mod");
-    refused("broken.asi", "isn't a complete plugin file", "Download the mod again");
-    refused("newer.asi", "needs ViceHook 99.0.0 or newer", "run its install.bat");
+    refused("nodll.asi", ERROR_MOD_NOT_FOUND, "needs fixdep.dll, which isn't on this PC", "Put fixdep.dll in the mods folder");
+    refused("chain.asi", ERROR_MOD_NOT_FOUND, "needs fixneed.dll, and fixneed.dll needs fixdep.dll, which isn't on this PC", "Put fixdep.dll");
+    refused("old32.asi", ERROR_BAD_EXE_FORMAT, "is a 32-bit file", "Get the 64-bit version of the mod");
+    refused("broken.asi", ERROR_BAD_EXE_FORMAT, "isn't a complete plugin file", "Download the mod again");
+    refused("newer.asi", VH_PLUGIN_NEEDS, "needs ViceHook 99.0.0 or newer", "run its install.bat");
     for (auto& f : files) DeleteFileW(f.c_str());
     files.clear();
     put(built + L"loadfix\\fixneed.dll", L"noexport.asi");
     put(good, L"fixdep.dll");
     load();
-    refused("noexport.asi", "needs fixDep from fixdep.dll", "Get the fixdep.dll that comes with the mod");
+    refused("noexport.asi", ERROR_PROC_NOT_FOUND, "needs fixDep from fixdep.dll", "Get the fixdep.dll that comes with the mod");
+    for (auto& f : files) DeleteFileW(f.c_str());
+    files.clear();
+    // Two DLLs needed, the first one there and the second not: only the second is named. The first is a ViceHook or a
+    // comctl32.dll without the function asked for, a DLL of System32, or one loaded already from another folder.
+    put(built + L"loadfix\\fixnew.dll", L"newhook.asi");
+    put(built + L"loadfix\\fixtask.dll", L"task.asi");
+    put(built + L"loadfix\\fixsys.dll", L"system.asi");
+    expect(!GetModuleHandleW(L"cabinet.dll"), "load report: the System32 DLL of the next case isn't loaded yet");
+    load();
+    for (const char* f : {"newhook.asi", "task.asi", "system.asi"})
+        refused(f, ERROR_MOD_NOT_FOUND, "needs fixdep.dll, which isn't on this PC", "Put fixdep.dll in the mods folder");
+    put(built + L"loadfix\\fixtwo.dll", L"two.asi");
+    const HMODULE elsewhere = LoadLibraryW((built + L"loadfix\\fixdep.dll").c_str());
+    load();
+    refused("two.asi", ERROR_MOD_NOT_FOUND, "needs fixneed.dll, which isn't on this PC", "Put fixneed.dll in the mods folder");
+    if (elsewhere) FreeLibrary(elsewhere);
+    for (auto& f : files) DeleteFileW(f.c_str());
+    files.clear();
+    // A DLL over 64 MB isn't read, so nothing is said about it
+    put(built + L"loadfix\\fixneed.dll", L"big.asi");
+    text(L"fixdep.dll", "");
+    if (HANDLE h = CreateFileW(files.back().c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr); h != INVALID_HANDLE_VALUE) {
+        LARGE_INTEGER end;
+        end.QuadPart = (64ll << 20) + 1;
+        SetFilePointerEx(h, end, nullptr, FILE_BEGIN), SetEndOfFile(h), CloseHandle(h);
+    }
+    load();
+    refused("big.asi", ERROR_BAD_EXE_FORMAT, "isn't a file Windows can load", "Download the mod again");
+    // What to do about a missing file of the Visual C++ runtime
+    const struct { const char *dll, *advice; } kAdvice[] = {
+        {"VCRUNTIME140_1.dll", "Visual C++ Redistributable"}, {"vcomp140.dll", "Visual C++ Redistributable"},
+        {"mfc140u.dll", "Visual C++ Redistributable"}, {"vccorlib140.dll", "Visual C++ Redistributable"},
+        {"MSVCR100.dll", "Visual C++ 2010 Redistributable"}, {"msvcp110.dll", "Visual C++ 2012 Redistributable"},
+        {"mfc120.dll", "Visual C++ 2013 Redistributable"}, {"msvcr120d.dll", "only developers have"},
+        {"ucrtbased.dll", "only developers have"}, {"mfcplayer.dll", "Put mfcplayer.dll in the mods folder"}};
+    for (auto& a : kAdvice)
+        expect(loadreport::dllAdvice(a.dll).find(a.advice) != std::string::npos,
+               (std::string("load report: ") + a.dll + ": " + loadreport::dllAdvice(a.dll)).c_str());
+    put(good, L"good.asi");  // the next load has one that works
     // B66's crash guard sets a plugin aside: the next load lists it as Skipped with what it did.
     put(good, L"aside.asi");
     modGuardStart(at, g_shadowRoot, nullptr, g_modNameW);
@@ -462,10 +515,22 @@ static void loadReportTest(const std::wstring& good) {
     expect(report.find("  Skipped  aside.asi: it is set aside: it crashed the game at aside.asi+0x") != std::string::npos &&
                report.find("Turn it back on on the Mods page.") != std::string::npos,
            "load report: a plugin the crash guard set aside is Skipped");
+    std::string zip, said, info;
+    if (supportBundleMake(&zip, &said)) {
+        const std::string name = zip.substr(zip.find_last_of('\\'));
+        files.push_back(at + std::wstring(name.begin(), name.end()));
+        if (FILE* f = _wfopen(files.back().c_str(), L"rb")) {
+            char b[4096];
+            for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0;) info.append(b, n);
+            fclose(f);
+        }
+    }
+    expect(info.find("\n    it crashed the game at aside.asi+0x") != std::string::npos, "support bundle: a set aside plugin's reason says \"it\" once");
     modGuardStart(L"", L"", nullptr, nullptr);
     files.push_back(at + L"\\ViceHook-setaside.txt");
     g_dir = dir;
     reloadPlugins();
+    if (cookie) RemoveDllDirectory(cookie);
     for (auto& f : files) DeleteFileW(f.c_str());
     DeleteFileW(log.c_str());
     RemoveDirectoryW(at.c_str());

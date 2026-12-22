@@ -11,8 +11,10 @@ void loaded(const std::wstring& file);
 // ERROR is the Windows error of the load, or VH_PLUGIN_NEEDS. KNOWN is what is already known to be wrong, without what
 // to do about it; empty has the file of DIR read. Returns the whole reason.
 std::string refused(const std::wstring& dir, const std::wstring& file, DWORD error, const std::string& known = {});
-// Left out on purpose and not tried (error VH_PLUGIN_SKIPPED in the plugin list). An empty WHY says safe mode.
-std::string skipped(const std::wstring& file, const std::string& why = {});
+// Left out on purpose and not tried.
+std::string skipped(const std::wstring& file, const std::string& why);
+// What to do about a DLL that isn't on this PC.
+std::string dllAdvice(const std::string& dll);
 // The plugins switched off in DIR (X.asi.off) join the others, all go in ViceHook.log, and the next load starts empty.
 void write(const std::wstring& dir);
 }  // namespace loadreport

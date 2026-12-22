@@ -1662,7 +1662,7 @@ VH_API float getPluginTime(int index, float* most);
 // 32-bit file, a missing export), and each reason ends with what the player can do. ViceHook.log has them all after each
 // load, under "load report".
 #define VH_PLUGIN_NEEDS 0x20564802u
-// ERROR for a plugin ViceHook left out on purpose without trying it, as safe mode does. Since next.
+// ERROR for a plugin ViceHook left out on purpose without trying it. No plugin has this state yet. Since next.
 #define VH_PLUGIN_SKIPPED 0x20564804u
 VH_API int getPluginNeeds(int index, char* out, int cap);
 // ERROR for a plugin that is set aside: in an earlier run its own code crashed the game, stopped its script

@@ -4338,12 +4338,17 @@ Mod* Host::find(const std::string& folder) {
     return nullptr;
 }
 
+static const char kNoMemory[] = "no memory for Lua";
+
 // MOD's line of the load report, in the words of the plugins' one (src/loadreport.cpp).
 static std::string reportLine(const Mod& m, bool loaded) {
     if (loaded) return "Loaded  " + m.folder;
     if (m.switchedOff) return "Skipped  " + m.folder + ": it is switched off. Switch it on again on the Mods page.";
     const std::string why = m.error.substr(0, m.error.find('\n'));
     if (m.needsUpdate) return "Refused  " + m.folder + ": it " + why + ". Get the newest ViceHook and run its install.bat.";
+    if (!m.L)  // no script state: nothing of the script ran
+        return "Refused  " + m.folder + (m.error == kNoMemory ? ": it got no memory to run in. Take out a mod or close other programs, then start the game again."
+                                                              : ": it can't be read (" + why + "). Close programs that may hold the file, then reload the mods.");
     return "Refused  " + m.folder + ": it has a mistake in its script (" + why +
            "). Look for a newer version of the mod, or send its author this line.";
 }
@@ -4455,7 +4460,7 @@ bool Host::load(Mod& m) {
         return false;
     }
     m.L = lua_newstate(alloc, &m);
-    if (!m.L) return fail(m, "no memory for Lua"), false;
+    if (!m.L) return fail(m, kNoMemory), false;
     *static_cast<Mod**>(lua_getextraspace(m.L)) = &m;
     m.on = true;
     lua_sethook(m.L, countHook, LUA_MASKCOUNT, kHookEvery);
