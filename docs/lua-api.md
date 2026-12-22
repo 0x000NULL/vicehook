@@ -542,7 +542,8 @@ Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store
   stops `main.lua` as the mod loads, the mod is turned off, and ViceHook loads it again if the file can be read within 5
   seconds. After that the mod needs Reload Lua mods. An edit that fails this way is not tried again: the version that was
   running stays, so save the file once more.
-- Installing a newer version of the mod keeps `store.json`, as it keeps the mod's other files.
+- Installing a newer version of the mod keeps `store.json`, and since next also a `config.ini` at the top of the mod's folder. A file the
+  zip doesn't have stays too. Every other file in the zip replaces the one that is there.
 
 ## Settings file
 

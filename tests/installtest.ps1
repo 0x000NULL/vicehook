@@ -599,31 +599,37 @@ Invoke-Install $r (@('-Mod', $packed, '-MinFreeGB', '0') + $pkg)
 Assert-Run 'a package made by tools\vicemod.ps1 installs' 0 '^  scripts\\demo +added$' `
     ((Test-Path "$r\$mods\Demo.asi") -and (Test-Path "$r\$mods\scripts\demo\lib\util.lua"))
 
-# A mod's saved values (vh.store's store.json): an update keeps the player's, a first install takes the zip's
+# A mod's saved values and settings (store.json, config.ini): an update keeps the player's, a first install takes the zip's
 [IO.File]::WriteAllText("$src\lua\store.json", '{"from":"zip"}')
 [IO.File]::WriteAllText("$src\lua\store.json.bad", '{broken')
+foreach ($f in 'mod.log', 'mod.old.log') { [IO.File]::WriteAllText("$src\lua\$f", 'my own play') }
 [IO.File]::WriteAllText("$src\lua\lib\store.json", '{"from":"zip"}')
 $null = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repo\tools\vicemod.ps1" -Manifest "$src\vicemod.json" -Scripts "$src\lua" -Out $packed
 $z = [IO.Compression.ZipFile]::OpenRead($packed)
 $inside = @($z.Entries | ForEach-Object { $_.FullName } | Sort-Object) -join ' '
 $z.Dispose()
 $script:code = 0; $script:text = $inside
-Assert-Run 'tools\vicemod.ps1 leaves the store.json at the top of the Lua folder out' 0 '.' `
+Assert-Run 'tools\vicemod.ps1 leaves the store.json and the logs at the top of the Lua folder out' 0 '.' `
     ($inside -eq 'scripts/demo/lib/store.json scripts/demo/lib/util.lua scripts/demo/main.lua vicemod.json')
 foreach ($kind in 'package', 'Lua mod zip') {
-    $in = @{ 'scripts/demo/main.lua' = 'new'; 'scripts/demo/Store.json' = '{"from":"zip"}'; 'scripts/demo/lib/store.json' = 'new' }
+    $in = @{ 'scripts/demo/main.lua' = 'new'; 'scripts/demo/Store.json' = '{"from":"zip"}'; 'scripts/demo/lib/store.json' = 'new'
+        'scripts/demo/Config.ini' = 'zip'; 'scripts/demo/lib/config.ini' = 'new' }
     if ($kind -eq 'package') { $in['vicemod.json'] = $manifest }
     $stored = New-Zip "$t\stored-$($kind.Length).zip" $in
     $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
     Invoke-Install $r @('-Mod', $stored, '-NoPrompt', '-GameProcess', 'no-such-game')
-    Assert-Run "a $kind with a store.json, first install: it is installed" 0 '^  scripts\\demo +added' `
-        ([IO.File]::ReadAllText("$r\$mods\scripts\demo\store.json") -eq '{"from":"zip"}')
+    Assert-Run "a $kind with a store.json and a config.ini, first install: they are installed" 0 '^  scripts\\demo +added' `
+        ([IO.File]::ReadAllText("$r\$mods\scripts\demo\store.json") -eq '{"from":"zip"}' -and
+         [IO.File]::ReadAllText("$r\$mods\scripts\demo\config.ini") -eq 'zip')
     [IO.File]::WriteAllText("$r\$mods\scripts\demo\store.json", '{"from":"player"}')
-    foreach ($f in 'main.lua', 'lib\store.json') { [IO.File]::WriteAllText("$r\$mods\scripts\demo\$f", 'old') }
+    [IO.File]::WriteAllText("$r\$mods\scripts\demo\config.ini", 'player')
+    foreach ($f in 'main.lua', 'lib\store.json', 'lib\config.ini') { [IO.File]::WriteAllText("$r\$mods\scripts\demo\$f", 'old') }
     Invoke-Install $r @('-Mod', $stored, '-NoPrompt', '-GameProcess', 'no-such-game')
-    Assert-Run "a $kind with a store.json, update: the player's is kept, the other files are the new ones" 0 '^  scripts\\demo +updated' `
+    Assert-Run "a $kind with a store.json and a config.ini, update: the player's are kept, the other files are the new ones" 0 '^  scripts\\demo +updated' `
         ([IO.File]::ReadAllText("$r\$mods\scripts\demo\store.json") -eq '{"from":"player"}' -and
          [IO.File]::ReadAllText("$r\$mods\scripts\demo\main.lua") -eq 'new' -and
+         [IO.File]::ReadAllText("$r\$mods\scripts\demo\config.ini") -eq 'player' -and
+         [IO.File]::ReadAllText("$r\$mods\scripts\demo\lib\config.ini") -eq 'new' -and
          [IO.File]::ReadAllText("$r\$mods\scripts\demo\lib\store.json") -eq 'new')
 }
 
