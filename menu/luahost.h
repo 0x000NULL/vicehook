@@ -379,15 +379,33 @@ struct Page {
     bool settings = false;  // vh.page(title, "settings"): linked on the Lua mods page under the mod
 };
 
-struct Mod {
+// What a mod set in the game by name (a label, a stat, an item key), not by an id of its own. Two versions of a mod use the same names, so
+// a reload takes the old version's off before the new main.lua runs. Each entry keeps the value too, so a failed edit can put them back.
+struct NamedThings {
+    std::vector<std::pair<uint32_t, uint64_t>> phoneApps;     // vh.phone_app_add: app, icon
+    std::vector<uint32_t> wheelItems;                         // vh.wheel_item_add
+    std::vector<std::pair<uint32_t, std::string>> labels;     // vh.text_label: label, text
+    std::vector<std::pair<uint32_t, float>> timecycleVars;    // vh.timecycle_var_set
+    struct ShopChange { uint32_t shop, item, category; bool added; };
+    std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed
+    struct Stat { uint32_t weapon; std::string name; double value; };
+    std::vector<Stat> weaponStats;          // vh.weapon_stat_set: the numbers it changed
+    std::vector<std::pair<uint32_t, uint32_t>> itemInfos;     // vh.item_info_add: the key it made, the item it copied
+    struct Award { uint32_t key, item, like; };
+    std::vector<Award> awards;              // vh.award_add
+    std::vector<std::pair<uint32_t, uint32_t>> prices;        // vh.item_price_add: item, the one whose price it copied
+    int cameraView = -1;                    // vh.camera_view_mode_set: the view it asked for, -1 none
+    struct Bone { Entity ped; int tag; bool rot, xform; float r[3], t[3], s[3]; };
+    std::vector<Bone> bones;                // vh.bone_rotation and vh.bone_transform: one per (ped, tag)
+};
+
+struct Mod : NamedThings {  // the named things are given back when the mod closes, reloads or is turned off
     std::string folder, name, version, author, minVersion;
     std::string repo;  // manifest.ini repo: owner/name on GitHub, whose latest release the Mods page compares
     bool switchedOff = false;  // switched off on the Mods page: listed, not run
     int minApi = 0;  // manifest.ini min_api: the vh.api level the mod needs
     uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
     std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off
-    std::vector<uint32_t> phoneApps;        // vh.phone_app_add: the same
-    std::vector<uint32_t> wheelItems;       // vh.wheel_item_add: the same
     int uid = 0;                            // this load's number (not reused: a row picked before a reload finds no mod)
     struct PauseRow { int id; int fn; };  // fn: the Lua function (a registry ref), 0 for none
     std::vector<PauseRow> pauseRows;        // vh.pause.row_add: taken out when the mod closes, reloads or is turned off
@@ -398,25 +416,13 @@ struct Mod {
     std::vector<int> settingsTabs;          // vh.settings_tab_add: its tabs in the game's Settings screen, taken out the same way
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
-    std::vector<uint32_t> labels;           // vh.text_label: given back to the game the same way
-    std::vector<uint32_t> timecycleVars;    // vh.timecycle_var_set: given back the same way
     std::vector<int> keyClaims;             // vh.input_claim: released the same way
     std::vector<int> layers;                // vh.layer_begin: freed the same way
     bool recording = false;                 // between vh.layer_begin and vh.layer_end
     int clips = 0;                          // vh.draw.clip boxes still open: closed when the function returns
     bool maskClips = false;                 // they are masks (a ViceHook without clipBegin)
     std::vector<int> inputOwners;           // vh.input_owner: popped when the mod closes
-    struct ShopChange { uint32_t shop, item, category; bool added; };
-    std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed, undone the same way
-    struct Bone { Entity ped; int tag; bool rot, xform; };
-    struct Stat { uint32_t weapon; std::string name; };
-    std::vector<Stat> weaponStats;          // vh.weapon_stat_set: the numbers it changed, given back when the mod closes or reloads
-    std::vector<uint32_t> itemInfos;        // vh.item_info_add: the keys it made, taken out again when the mod closes or reloads
-    std::vector<uint32_t> awards;           // vh.award_add: the same for its awards
-    std::vector<uint32_t> prices;           // vh.item_price_add: the same for its prices
-    bool cameraView = false;                // vh.camera_view_mode_set: the view it asked for is given back the same way
-    std::vector<Bone> bones;                // vh.bone_rotation and vh.bone_transform: one per (ped, tag), given back the same way
-    struct Swap { bool ui; uint64_t key; };
+    struct Swap { bool ui; uint64_t key; std::string dictionary, texture; };
     std::vector<Swap> swaps;                // vh.map_sprite*, vh.ui_picture_swap: one per (kind, key), given back the same way
     struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too
     std::vector<Choice> choices;
@@ -531,6 +537,8 @@ private:
     void fail(Mod& m, const std::string& why);
     void resume(Mod& m, lua_State* co, int ref);
     void dropGameThings(Mod& m);  // its map markers, phone tiles and sounds
+    void dropNamed(Mod& m);       // only the NamedThings
+    int putBack(Mod& m, const NamedThings& had, const std::vector<Mod::Swap>& swaps);  // how many the game refused
     bool load(Mod& m);
 
     Game& game_;

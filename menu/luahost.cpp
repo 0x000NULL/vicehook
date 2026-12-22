@@ -1638,17 +1638,29 @@ int vhMarkerInfo(lua_State* L) {
     lua_pushinteger(L, i.category), lua_setfield(L, -2, "category");
     return setNum(L, "scale", i.scale), 1;
 }
+// NamedThings' lists of (name, value): sets NAME's value, or adds it at the end; takes NAME out (false: it wasn't there)
+template <class K, class V>
+void putNamed(std::vector<std::pair<K, V>>& list, K name, const V& value) {
+    for (auto& e : list)
+        if (e.first == name) return void(e.second = value);
+    list.push_back({name, value});
+}
+template <class K, class V>
+bool takeNamed(std::vector<std::pair<K, V>>& list, K name) {
+    const auto it = std::find_if(list.begin(), list.end(), [&](const auto& e) { return e.first == name; });
+    if (it == list.end()) return false;
+    return list.erase(it), true;
+}
 int vhPhoneAdd(lua_State* L) {
     const uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-    const bool ok = gameOf(L).phoneAdd(id, static_cast<uint64_t>(luaL_checkinteger(L, 2)));
-    auto& mine = modOf(L).phoneApps;
-    if (ok && std::find(mine.begin(), mine.end(), id) == mine.end()) mine.push_back(id);
+    const uint64_t icon = static_cast<uint64_t>(luaL_checkinteger(L, 2));
+    const bool ok = gameOf(L).phoneAdd(id, icon);
+    if (ok) putNamed(modOf(L).phoneApps, id, icon);
     return lua_pushboolean(L, ok), 1;
 }
 int vhPhoneRemove(lua_State* L) {
     const uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-    auto& mine = modOf(L).phoneApps;
-    mine.erase(std::remove(mine.begin(), mine.end(), id), mine.end());
+    takeNamed(modOf(L).phoneApps, id);
     return lua_pushboolean(L, gameOf(L).phoneRemove(id)), 1;
 }
 int vhPhoneShown(lua_State* L) {
@@ -2737,14 +2749,14 @@ int vhTextLabel(lua_State* L) {
     if (n >= 512) return luaL_error(L, "vh.text_label: up to 511 bytes");
     Mod& m = modOf(L);
     const bool ok = id && gameOf(L).labelSet(id, std::string(text, n));
-    if (ok && std::find(m.labels.begin(), m.labels.end(), id) == m.labels.end()) m.labels.push_back(id);
+    if (ok) putNamed(m.labels, id, std::string(text, n));
     return lua_pushboolean(L, ok), 1;
 }
 int vhTextLabelClear(lua_State* L) {
     const uint32_t id = labelArg(L, 1);
     Mod& m = modOf(L);
     gameOf(L).labelClear(id);
-    m.labels.erase(std::remove(m.labels.begin(), m.labels.end(), id), m.labels.end());
+    takeNamed(m.labels, id);
     return 0;
 }
 int vhTextLabelGet(lua_State* L) {
@@ -2763,22 +2775,19 @@ int vhTimecycleVar(lua_State* L) {
 int vhTimecycleVarSet(lua_State* L) {
     const uint32_t var = timecycleArg(L, 1);
     const float v = static_cast<float>(luaL_checknumber(L, 2));
-    auto& mine = modOf(L).timecycleVars;
     const bool ok = var && gameOf(L).timecycleVarSet(var, v);
-    if (ok && std::find(mine.begin(), mine.end(), var) == mine.end()) mine.push_back(var);
+    if (ok) putNamed(modOf(L).timecycleVars, var, v);
     return lua_pushboolean(L, ok), 1;
 }
 int vhTimecycleVarClear(lua_State* L) {  // one of the mod's own, or with no name all of them (never another mod's)
     auto& mine = modOf(L).timecycleVars;
     if (lua_isnoneornil(L, 1)) {
-        for (uint32_t var : mine) gameOf(L).timecycleVarClear(var);
+        for (const auto& e : mine) gameOf(L).timecycleVarClear(e.first);
         lua_pushboolean(L, !mine.empty());
         return mine.clear(), 1;
     }
     const uint32_t var = timecycleArg(L, 1);
-    const auto it = std::find(mine.begin(), mine.end(), var);
-    if (it == mine.end()) return lua_pushboolean(L, false), 1;  // not this mod's: another mod may hold it
-    mine.erase(it);
+    if (!takeNamed(mine, var)) return lua_pushboolean(L, false), 1;  // not this mod's: another mod may hold it
     gameOf(L).timecycleVarClear(var);
     return lua_pushboolean(L, true), 1;
 }
@@ -2841,8 +2850,8 @@ int vhBoneRotation(lua_State* L) {
     auto& mine = modOf(L).bones;
     if (r) {
         auto it = std::find_if(mine.begin(), mine.end(), [&](const Mod::Bone& b) { return b.ped == ped && b.tag == tag; });
-        if (it == mine.end()) mine.push_back({ped, tag, true, false});
-        else it->rot = true;
+        if (it == mine.end()) it = mine.insert(mine.end(), Mod::Bone{ped, tag});
+        it->rot = true, it->r[0] = x, it->r[1] = y, it->r[2] = z;
     }
     return lua_pushboolean(L, r), 1;
 }
@@ -2881,7 +2890,11 @@ int vhWeaponStatSet(lua_State* L) {
     const int r = gameOf(L).weaponStatSet(weapon, name.c_str(), v);
     if (r == -3) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     auto& mine = modOf(L).weaponStats;
-    if (r == 1 && std::none_of(mine.begin(), mine.end(), [&](const Mod::Stat& s) { return s.weapon == weapon && s.name == name; })) mine.push_back({weapon, name});
+    if (r == 1) {
+        const auto it = std::find_if(mine.begin(), mine.end(), [&](const Mod::Stat& s) { return s.weapon == weapon && s.name == name; });
+        if (it == mine.end()) mine.push_back({weapon, name, v});
+        else it->value = v;
+    }
     return lua_pushboolean(L, r == 1), 1;
 }
 int vhWeaponStatClear(lua_State* L) {  // one of the mod's own, or with no stat all of its own of that weapon
@@ -2910,8 +2923,7 @@ int vhCameraViewModeSet(lua_State* L) {
     luaL_argcheck(L, mode == -1 || mode == 0 || mode == 2, 1, "0 (third person), 2 (first person) or -1 (give it back)");
     const int r = gameOf(L).cameraViewModeSet(static_cast<int>(mode));
     if (r == -3) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
-    auto& mine = modOf(L).cameraView;
-    mine = r == 1 && mode != -1;
+    modOf(L).cameraView = r == 1 ? static_cast<int>(mode) : -1;
     return lua_pushboolean(L, r == 1), 1;
 }
 // vh.bone_transform (B38): a position offset in metres and a scale on top of the animation, every frame, as vh.bone_rotation turns
@@ -2925,8 +2937,8 @@ int vhBoneTransform(lua_State* L) {
     auto& mine = modOf(L).bones;
     if (r) {
         auto it = std::find_if(mine.begin(), mine.end(), [&](const Mod::Bone& b) { return b.ped == ped && b.tag == tag; });
-        if (it == mine.end()) mine.push_back({ped, tag, false, true});
-        else it->xform = true;
+        if (it == mine.end()) it = mine.insert(mine.end(), Mod::Bone{ped, tag});
+        it->xform = true, std::copy(t, t + 3, it->t), std::copy(s, s + 3, it->s);
     }
     return lua_pushboolean(L, r), 1;
 }
@@ -3047,13 +3059,13 @@ int vhItemInfoAdd(lua_State* L) {
     const uint32_t nk = itemArg(L, 1), ck = itemArg(L, 2);
     const int r = gameOf(L).itemInfoAdd(nk, ck);
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
-    if (r == 1) modOf(L).itemInfos.push_back(nk);
+    if (r == 1) modOf(L).itemInfos.push_back({nk, ck});
     return lua_pushboolean(L, r == 1), 1;
 }
 int vhItemInfoRemove(lua_State* L) {
     const uint32_t key = itemArg(L, 1);
     auto& mine = modOf(L).itemInfos;
-    const auto it = std::find(mine.begin(), mine.end(), key);
+    const auto it = std::find_if(mine.begin(), mine.end(), [&](const auto& e) { return e.first == key; });
     if (it == mine.end()) return lua_pushboolean(L, false), 1;  // only what this mod made
     const int r = gameOf(L).itemInfoRemove(key);
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
@@ -3070,13 +3082,13 @@ int vhAwardAdd(lua_State* L) {
     const uint32_t nk = itemArg(L, 1), item = itemArg(L, 2), like = itemArg(L, 3);
     const int r = gameOf(L).awardAdd(nk, item, like);
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
-    if (r == 1) modOf(L).awards.push_back(nk);
+    if (r == 1) modOf(L).awards.push_back({nk, item, like});
     return lua_pushboolean(L, r == 1), 1;
 }
 int vhAwardRemove(lua_State* L) {
     const uint32_t key = itemArg(L, 1);
     auto& mine = modOf(L).awards;
-    const auto it = std::find(mine.begin(), mine.end(), key);
+    const auto it = std::find_if(mine.begin(), mine.end(), [&](const Mod::Award& a) { return a.key == key; });
     if (it == mine.end()) return lua_pushboolean(L, false), 1;  // only what this mod made
     const int r = gameOf(L).awardRemove(key);
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
@@ -3093,13 +3105,13 @@ int vhItemPriceAdd(lua_State* L) {
     const uint32_t item = itemArg(L, 1), like = itemArg(L, 2);
     const int r = gameOf(L).itemPriceAdd(item, like);
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
-    if (r == 1) modOf(L).prices.push_back(item);
+    if (r == 1) modOf(L).prices.push_back({item, like});
     return lua_pushboolean(L, r == 1), 1;
 }
 int vhItemPriceRemove(lua_State* L) {
     const uint32_t key = itemArg(L, 1);
     auto& mine = modOf(L).prices;
-    const auto it = std::find(mine.begin(), mine.end(), key);
+    const auto it = std::find_if(mine.begin(), mine.end(), [&](const auto& e) { return e.first == key; });
     if (it == mine.end()) return lua_pushboolean(L, false), 1;  // only what this mod made
     const int r = gameOf(L).itemPriceRemove(key);
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
@@ -3134,6 +3146,18 @@ bool undoShop(Game& g, Mod& m) {
     }
     m.shopChanges.clear();
     return any;
+}
+// Makes HAD's changes again, oldest first, and only where the shop isn't that way already (then the pair isn't M's). How many were refused.
+int redoShop(Game& g, Mod& m, const std::vector<Mod::ShopChange>& had) {
+    int refused = 0;
+    std::vector<uint32_t> list;
+    for (const auto& c : had) {
+        if (g.shopItems(c.shop, &list) < 0) { refused++; continue; }
+        if (shopHas(list, c.item, c.category) == c.added) continue;
+        if (c.added ? g.shopAdd(c.shop, c.item, c.category) : g.shopRemove(c.shop, c.item, c.category)) m.shopChanges.push_back(c);
+        else refused++;
+    }
+    return refused;
 }
 int vhShopItems(lua_State* L) {
     std::vector<uint32_t> list;
@@ -3196,11 +3220,11 @@ uint32_t spriteArg(lua_State* L, int i) {
     luaL_argcheck(L, s != 0, i, "a sprite (0 is every sprite)");
     return s;
 }
-void noteSwap(Mod& m, bool ui, uint64_t key) {
+void noteSwap(Mod& m, bool ui, uint64_t key, const char* dictionary, const char* texture) {
     m.host->swapOwners()[{ui, key}] = &m;
-    for (const auto& s : m.swaps)
-        if (s.ui == ui && s.key == key) return;
-    m.swaps.push_back({ui, key});
+    for (auto& s : m.swaps)
+        if (s.ui == ui && s.key == key) return void((s.dictionary = dictionary, s.texture = texture));
+    m.swaps.push_back({ui, key, dictionary, texture});
 }
 // Gives back one picture the mod swapped. False for one it didn't swap, and for one another mod swapped since: that
 // one is theirs now, and the game is left alone.
@@ -3232,14 +3256,14 @@ int vhMapSprite(lua_State* L) {
     const int64_t s = gameOf(L).mapSpriteAdd(luaL_checkstring(L, 1), luaL_checkstring(L, 2));
     if (s < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     if (!s) return lua_pushnil(L), lua_pushliteral(L, "the dictionary isn't loaded yet, or has no such picture"), 2;
-    noteSwap(modOf(L), false, static_cast<uint64_t>(s));
+    noteSwap(modOf(L), false, static_cast<uint64_t>(s), lua_tostring(L, 1), lua_tostring(L, 2));
     return lua_pushinteger(L, s), 1;
 }
 int vhMapSpriteSwap(lua_State* L) {
     const uint32_t sprite = spriteArg(L, 1);
     const int r = gameOf(L).mapSpriteSwap(sprite, luaL_checkstring(L, 2), luaL_checkstring(L, 3));
     if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
-    if (r) noteSwap(modOf(L), false, sprite);
+    if (r) noteSwap(modOf(L), false, sprite, lua_tostring(L, 2), lua_tostring(L, 3));
     return lua_pushboolean(L, r), 1;
 }
 int vhMapSpriteRestore(lua_State* L) {  // one sprite of the mod's own, or with none all of its own
@@ -3252,7 +3276,7 @@ int vhMapSpriteRestore(lua_State* L) {  // one sprite of the mod's own, or with 
 int uiPictureSwapKey(lua_State* L, uint64_t key, int dict, int tex) {
     const int r = gameOf(L).uiPictureSwap(key, luaL_checkstring(L, dict), luaL_checkstring(L, tex));
     if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
-    if (r) noteSwap(modOf(L), true, key);
+    if (r) noteSwap(modOf(L), true, key, lua_tostring(L, dict), lua_tostring(L, tex));
     return lua_pushboolean(L, r), 1;
 }
 int vhUiPictureSwap(lua_State* L) { return uiPictureSwapKey(L, pictureKeyArg(L, 1), 2, 3); }
@@ -3865,17 +3889,72 @@ bool Host::run(Mod& m, int nargs) {
     return st == LUA_OK;
 }
 
+void Host::dropNamed(Mod& m) {
+    for (const auto& a : m.phoneApps) game_.phoneRemove(a.first);
+    for (uint32_t key : m.wheelItems) game_.wheelItemRemove(key);
+    for (const auto& l : m.labels) game_.labelClear(l.first);
+    for (const auto& v : m.timecycleVars) game_.timecycleVarClear(v.first);
+    undoShop(game_, m);
+    if (m.cameraView != -1) game_.cameraViewModeSet(-1);  // the view request is given back
+    for (auto& s : m.weaponStats) game_.weaponStatClear(s.weapon, s.name.c_str());
+    for (auto it = m.prices.rbegin(); it != m.prices.rend(); ++it) game_.itemPriceRemove(it->first);  // the prices it made, newest first
+    for (auto it = m.awards.rbegin(); it != m.awards.rend(); ++it) game_.awardRemove(it->key);  // its awards, newest first, before the items they give
+    for (auto it = m.itemInfos.rbegin(); it != m.itemInfos.rend(); ++it) game_.itemInfoRemove(it->first);  // the items it made, newest first
+    for (auto& b : m.bones)
+        if (pedExists(game_, b.ped)) {
+            if (b.rot) game_.boneClear(b.ped, b.tag);
+            if (b.xform) game_.boneTransformClear(b.ped, b.tag);
+        }
+    static_cast<NamedThings&>(m) = {};
+}
+
+// After an edit that failed: sets what the running version had set (HAD, taken off for the edit) again, and swaps SWAPS, its pictures the
+// failed version took. What the game refuses now is no longer the mod's.
+int Host::putBack(Mod& m, const NamedThings& had, const std::vector<Mod::Swap>& swaps) {
+    int refused = 0;
+    const auto put = [&](bool ok, auto& list, const auto& e) {
+        if (ok) list.push_back(e);
+        else refused++;
+    };
+    for (const auto& e : had.itemInfos) put(game_.itemInfoAdd(e.first, e.second) == 1, m.itemInfos, e);  // items first: awards and shops use them
+    for (const auto& a : had.awards) put(game_.awardAdd(a.key, a.item, a.like) == 1, m.awards, a);
+    for (const auto& e : had.prices) put(game_.itemPriceAdd(e.first, e.second) == 1, m.prices, e);
+    refused += redoShop(game_, m, had.shopChanges);
+    for (const auto& e : had.labels) put(game_.labelSet(e.first, e.second), m.labels, e);
+    for (const auto& e : had.timecycleVars) put(game_.timecycleVarSet(e.first, e.second), m.timecycleVars, e);
+    for (const auto& e : had.phoneApps) put(game_.phoneAdd(e.first, e.second), m.phoneApps, e);
+    for (const uint32_t key : had.wheelItems) put(game_.wheelItemAdd(key) == 1, m.wheelItems, key);
+    for (const auto& s : had.weaponStats) put(game_.weaponStatSet(s.weapon, s.name.c_str(), s.value) == 1, m.weaponStats, s);
+    if (had.cameraView != -1) {
+        if (game_.cameraViewModeSet(had.cameraView) == 1) m.cameraView = had.cameraView;
+        else refused++;
+    }
+    for (auto b : had.bones) {
+        if (!pedExists(game_, b.ped)) continue;  // the ped went, and its bones with it
+        const bool rot = b.rot, xform = b.xform;
+        b.rot = rot && game_.boneSet(b.ped, b.tag, b.r[0], b.r[1], b.r[2]) == 1;
+        b.xform = xform && game_.boneTransformSet(b.ped, b.tag, b.t, b.s) == 1;
+        refused += (rot && !b.rot) + (xform && !b.xform);
+        if (b.rot || b.xform) m.bones.push_back(b);
+    }
+    for (const auto& s : swaps) {
+        if (swapOwners_.count({s.ui, s.key})) continue;  // still its own, or another mod's by now
+        const int r = s.ui ? game_.uiPictureSwap(s.key, s.dictionary, s.texture)
+                           : game_.mapSpriteSwap(static_cast<uint32_t>(s.key), s.dictionary, s.texture);
+        if (r > 0) swapOwners_[{s.ui, s.key}] = &m;
+        else refused++;
+    }
+    return refused;
+}
+
 void Host::dropGameThings(Mod& m) {
     for (int id : m.markers) game_.markerRemove(id);
-    for (uint32_t id : m.phoneApps) game_.phoneRemove(id);
-    for (uint32_t key : m.wheelItems) game_.wheelItemRemove(key);
+    dropNamed(m);
     for (int id : m.sounds) game_.soundStop(id);
     for (int id : m.prompts) game_.hudClear(200, id);
     for (auto& c : m.choices)
         if (c.hint) game_.hudClear(7, c.hint);
     m.choices.clear();
-    for (uint32_t id : m.labels) game_.labelClear(id);
-    for (uint32_t var : m.timecycleVars) game_.timecycleVarClear(var);
     for (int id : m.keyClaims) game_.inputRelease(id);
     m.keyClaims.clear();
     if (phoneOwner_.first == &m) game_.phoneShow(0), phoneOwner_ = {nullptr, 0};  // off the phone before its layer is freed
@@ -3883,29 +3962,9 @@ void Host::dropGameThings(Mod& m) {
     m.layers.clear();
     for (int id : m.inputOwners) game_.inputOwnerPop(id);
     m.inputOwners.clear();
-    undoShop(game_, m);
-    if (m.cameraView) game_.cameraViewModeSet(-1), m.cameraView = false;  // the view request is given back
-    for (auto& s : m.weaponStats) game_.weaponStatClear(s.weapon, s.name.c_str());
-    m.weaponStats.clear();
-    for (auto it = m.prices.rbegin(); it != m.prices.rend(); ++it) game_.itemPriceRemove(*it);  // the prices it made, newest first
-    m.prices.clear();
-    for (auto it = m.awards.rbegin(); it != m.awards.rend(); ++it) game_.awardRemove(*it);  // the awards it made, newest first, before the items they give
-    m.awards.clear();
-    for (auto it = m.itemInfos.rbegin(); it != m.itemInfos.rend(); ++it) game_.itemInfoRemove(*it);  // the items it made, newest first
-    m.itemInfos.clear();
-    for (auto& b : m.bones)
-        if (pedExists(game_, b.ped)) {
-            if (b.rot) game_.boneClear(b.ped, b.tag);
-            if (b.xform) game_.boneTransformClear(b.ped, b.tag);
-        }
-    m.bones.clear();
     if (m.host) giveBackKind(game_, m, -1);
     m.prompts.clear();
-    m.labels.clear();
-    m.timecycleVars.clear();
     m.markers.clear();
-    m.phoneApps.clear();
-    m.wheelItems.clear();
     for (auto& r : m.pauseRows) game_.pauseRowRemove(r.id);  // the Lua refs go with the state
     m.pauseRows.clear();
     for (const int id : m.alerts) game_.alertClose(id);
@@ -4017,6 +4076,12 @@ bool Host::reloadMod(size_t index) {
         }
         unloading(old, "reload");
     }
+    // What the old version set by name goes before the new one sets the same names: dropped after, it would take the new version's off.
+    const NamedThings had = old;
+    std::vector<Mod::Swap> swaps;  // the pictures that are the old version's now: they stay until the new version swaps them
+    for (const auto& s : old.swaps)
+        if (const auto o = swapOwners_.find({s.ui, s.key}); o != swapOwners_.end() && o->second == &old) swaps.push_back(s);
+    dropNamed(old);
     const bool ok = load(*fresh);
     fresh->trial = false;
     if (!ok && old.on) {
@@ -4026,6 +4091,8 @@ bool Host::reloadMod(size_t index) {
         game_.notify("Lua mod " + old.name + ": the edit did not load, the last good version keeps running: " +
                      fresh->error.substr(0, fresh->error.find('\n')));
         if (fresh->L) lua_close(fresh->L);
+        if (const int n = putBack(old, had, swaps))
+            game_.log("Lua mod " + old.folder + ": " + std::to_string(n) + " of the things it had set could not be set again. Reload Lua mods sets them.");
         return false;
     }
     dropGameThings(old);
