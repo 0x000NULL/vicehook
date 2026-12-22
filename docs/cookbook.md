@@ -1162,3 +1162,36 @@ end)
 
 vh.hotkey("F15", function() if trip then trip:stop() end end)
 ```
+
+## 67. A bodyguard who fights whoever comes near
+
+`require("npc")` gives you characters that take orders. F15 brings a bodyguard who comes with you and an enemy 25 m ahead. The bodyguard
+goes for the enemy when you get within 12 m of it. Since next.
+
+```lua
+local npc = require("npc")
+local guard, enemy
+local starting = false
+local GUN = 0x29EB8AE0
+
+local function ahead(metres)
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  return vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = metres, z = 0})
+end
+
+vh.hotkey("F15", function()
+  if starting then return end
+  starting = true  -- a spawn takes a few frames
+  if guard then guard:remove() end
+  if enemy then enemy:remove() end
+  guard = npc.spawn("s_m_x_aa_privatesecurityhighend_00", ahead(-2), {side = "friend", weapon = GUN})
+  enemy = npc.spawn("a_m_y_aa_tourist_casual_mixed_mid_00", ahead(25), {
+    side = "enemy", weapon = GUN, near = 12,
+    on_near = function(who) if guard then guard:fight(who) end end,
+    on_death = function() if guard then guard:follow("player") end end,
+  })
+  if guard then guard:follow("player") end
+  if enemy then enemy:stay() end
+  starting = false
+end)
+```
