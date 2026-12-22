@@ -935,6 +935,7 @@ void buildTests() {
     for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE}) set(p, true);
     expect(getHookFeature("itemCount") == 0 && itemCount(Ped{1, 1}, 0x279FB9DF) == -1, "itemCount: 0 and -1 on an unknown build");
     expect(getHookFeature("itemAwardGrant") == 0 && itemAwardGrant(0xA7328FCC) == 0, "itemAwardGrant: off on an unknown build, and 0 off the script thread");
+    expect(sizeof(VhPhoneCall) == 52, "VhPhoneCall is 52 bytes, the reserved fields included");
     VhPhoneCall call;
     memset(&call, 0x5A, sizeof(call));
     const VhPhoneCall callWas = call;

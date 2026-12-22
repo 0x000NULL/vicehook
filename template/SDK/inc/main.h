@@ -1290,10 +1290,13 @@ typedef struct VhPhoneReminder {
 VH_API int phoneReminders(VhPhoneReminder* out, int cap);
 // The call on the in-game phone: 1 while there is one (STATE is ringing, dialing or talking), 0 when there isn't, -1 when it
 // can't be read (OUT is left alone). OUT may be null. An ended call stays in OUT as VH_CALL_ENDED until the next one starts.
-// The first answer starts the watching, which then follows every tick, so an end between two reads isn't missed. When one
-// call replaces another, the old one is ended for one tick and the new one shows on the next. A contact who has nothing to say
-// is VH_CALL_DIALING with HANDLE, SET and CONVERSATION 0 and PHASE -1, then ends as VH_CALL_NOT_ANSWERED. This only
-// reads: it does not start, answer or end a call. Script thread, build 1.0.2.1. Since next.
+// The first answer starts the watching, which then follows every tick, so an end between two reads is usually still told of.
+// When the game moves its call data in between, ViceHook only looks for it again on the next read, and an end can be missed.
+// When one call replaces another, the old one is ended for one tick and the new one shows on the next. A call the game has
+// queued reads as no call until it starts. A contact who has nothing to say is VH_CALL_DIALING with HANDLE, SET and
+// CONVERSATION 0 and PHASE -1, then ends as VH_CALL_NOT_ANSWERED. Ringing and talking are read from the game's scripts and
+// haven't been seen in game yet. A read can take about 0.1 s when ViceHook looks for the call data, usually no more than once a
+// minute while it is found. This only reads: it does not start, answer or end a call. Script thread, build 1.0.2.1. Since next.
 #define VH_CALL_NONE 0
 #define VH_CALL_RINGING 1
 #define VH_CALL_DIALING 2
@@ -1314,6 +1317,7 @@ typedef struct VhPhoneCall {
     int handle;             // the game's own number for the call
     int phase;              // the game's own step: 0 1 dialing, 2 3 ringing, 4 talking, 5 waiting for a reply, 7 ended, -1 none
     uint32_t flags;         // the game's own flags: 2 answered, 8 declined or hung up, 256 heard to the end
+    int reserved[4];        // 0 for now
 } VhPhoneCall;
 VH_API int phoneCall(VhPhoneCall* out);
 // A screen of the plugin's own on the in-game phone. LAYER is a recorded layer (layerBegin, the drawing calls, layerEnd): it is

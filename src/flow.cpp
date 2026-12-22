@@ -1360,10 +1360,15 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
 }
 
 namespace { std::string phoneCacheCommand(const std::string& sub); }  // B41, with the phone's messages below
+namespace { std::string phoneCallsCommand(); }  // B41, with the phone's calls below
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
     std::vector<std::pair<std::string, bool>> out;
     std::string sub = t.size() > 1 ? t[1] : "";
     for (auto& c : sub) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (sub == "phonecalls" && t.size() == 2) {
+        const std::string line = phoneCallsCommand();
+        return out.push_back({line, line.rfind("phonecalls ", 0) == 0}), out;
+    }
     if (sub == "phonecache" && t.size() <= 3) {
         const std::string line = phoneCacheCommand(t.size() == 3 ? t[2] : "");
         return out.push_back({line, line.rfind("phonecache", 0) == 0}), out;
@@ -2057,12 +2062,17 @@ VH_API int phoneSimThreads(uint32_t sim, uint32_t* out, int cap) {
 //            Dialling a contact with no call to give shows the dial screen for about 20 s and never makes a call object.
 //   call     T2014: +8 handle, +20 conversation, +24 its set, +40 contact, +48 direction (0 incoming), +64 flags,
 //            +96 state (2 ended), +97 phase (-1 queued, 0 1 dialling, 2 3 ringing, 4 to 6 talking, 7 ended)
+//            A queued call (phase -1) is told of as no call until it starts.
+//   listener T3505: +8 the manager, +32 the calls waiting to be given, by contact. The game calls it when the player dials,
+//            so the manager it points at is the live one, and a copy the collector left behind isn't read.
+//   page     T1994, the Contacts app: +72 the manager, +160 its state (3 the list), +176 a contact's page is open, +180 whose
 // The game drops the call right after phase 7, so the last one is kept and its end is told from the pointer going null
 // or the handle changing. Nothing here writes to the game.
 namespace {
 constexpr uint32_t kCallTypes[3] = {2388, 2020, 2014};
 constexpr uint32_t kCallAnswered = 2, kCallStopped = 4, kCallHungUp = 8, kCallTalk = 64, kCallMainDone = 128, kCallHeard = 256;
 constexpr size_t kCallManagers = 8;
+constexpr uint32_t kCallListener = 3505, kCallPageType = 1994;
 struct CallRaw { int handle; uint32_t conversation, set, contact, flags; int direction, state, phase; };
 struct CallWatch {
     VhPhoneCall now{0, 0, 0, 0, 0, 0, 0, -1, 0};
@@ -2071,12 +2081,17 @@ struct CallWatch {
     uint32_t dialled = 0;  // the dialled contact already told of
     uint64_t at = 0;       // the call object last read
 };
+struct CallPair { uint64_t manager, listener; };
 struct CallFinder {
     CallWatch watch;
-    uint64_t prog = 0, rec[3] = {};
-    std::vector<uint64_t> managers;  // [0] is the one read
-    ULONGLONG progAt = 0, nextScan = 0;
+    uint64_t prog = 0, rec[3] = {}, listenerRec = 0, pageRec = 0;
+    std::vector<CallPair> managers;  // [0] is the one read
+    ULONGLONG progAt = 0, nextScan = 0, scanAt = 0;
     uint64_t frame = ~0ull;  // the tick the watch was last brought up to date
+    uint64_t gc = 0;         // the heap's collection count at the last scan
+    decltype(g_store.scans) storeScan = 0;  // the message store's scan count then: it scans again after a load
+    bool young = false;  // a manager was in the young space, which the next collection empties
+    bool again = false;  // look again on the next ask
 };
 CallFinder g_call;
 std::atomic<bool> g_callDrop{false};
@@ -2174,27 +2189,93 @@ uint64_t storyProgram() {
     return 0;
 }
 
-// One read a tick. A manager that doesn't read any more (the script heap moved it) is dropped.
+// Whether LISTENER is the dial listener and points at MANAGER.
+bool callPaired(uint64_t listener, uint64_t manager, uint64_t rec) {
+    uint64_t l[2];
+    return rec && heapPtr(listener) && rd(listener, l, sizeof(l)) && (l[0] & kHeaderMask) == rec && l[1] == manager;
+}
+
+// How many collections the script heap has had, 0 when that can't be read.
+uint64_t callCollections() {
+    const uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), at = block ? q64(block + kTlsHeap) + kHeapCollections : 0;
+    return at && readable(at, 8) ? q64(at) : 0;
+}
+
+// What a manager found AGE ms ago is worth: 0 read it, 1 read it but look again, 2 drop it. A collection moves everything
+// out of the young space, so what was found there is a stale copy. In the old space it may be one, with intact bytes.
+int callAge(bool young, uint64_t gcWas, uint64_t gcNow, ULONGLONG age) {
+    if (young && gcNow != gcWas) return 2;
+    return age >= (young ? 5000u : 60000u) && (gcNow != gcWas || !gcNow) ? 1 : 0;
+}
+
+// Whether REG, the calls waiting to be given (a Dictionary of Lists), has one for CONTACT: 1 yes, 0 no, -1 can't be read.
+int callRegistered(uint64_t reg, uint32_t contact) {
+    uint64_t r[5];
+    if (!heapPtr(reg) || !rd(reg, r, sizeof(r))) return -1;
+    const uint32_t count = static_cast<uint32_t>(r[3]), freed = static_cast<uint32_t>(r[4] >> 32);
+    if (count > 4096 || freed > count) return -1;
+    if (!r[2]) return count ? -1 : 0;
+    uint32_t len = 0, used = 0;
+    if (!heapPtr(r[2]) || !rd(r[2] + 8, &len, 4) || len > 4096 || count > len) return -1;
+    int found = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        struct { int32_t hash, next; uint32_t key, pad; uint64_t value; } e;
+        static_assert(sizeof(e) == 24);
+        if (!rd(r[2] + 0x28 + 24ull * i, &e, sizeof(e))) return -1;
+        if (e.hash < 0) continue;  // a free slot
+        used++;
+        if (e.key != contact) continue;
+        uint64_t l[3];
+        if (!heapPtr(e.value) || !rd(e.value, l, sizeof(l))) return -1;
+        const uint32_t n = static_cast<uint32_t>(l[2]);
+        if (n > 4096 || (n && !heapPtr(l[1]))) return -1;
+        found = n ? 1 : 0;
+    }
+    return used == count - freed ? found : -1;
+}
+
+struct CallPage { int state = -1; bool open = false; uint32_t contact = 0; };
+// The Contacts app at AT, when it is MANAGER's and its fields are in range.
+bool callPage(uint64_t at, uint64_t manager, CallPage& p) {
+    uint8_t b[0xB8];
+    uint64_t m;
+    if (!heapPtr(at) || !rd(at, b, sizeof(b))) return false;
+    memcpy(&m, b + 0x48, 8), memcpy(&p.state, b + 0xA0, 4), memcpy(&p.contact, b + 0xB4, 4);
+    p.open = b[0xB0] == 1;
+    return manager && m == manager && b[0xB0] <= 1;
+}
+
+// One read a tick. A manager that doesn't read any more, or that the dial listener no longer points at, is dropped.
 bool callUpdate() {
     CallFinder& c = g_call;
     if (c.frame == g_flowFrame.load()) return !c.managers.empty();
+    if (!c.managers.empty()) {
+        const ULONGLONG age = GetTickCount64() - c.scanAt;
+        const int old = callAge(c.young, c.gc, callCollections(), age);
+        if (old == 2) c.managers.clear();
+        else if (old || (c.storeScan != g_store.scans && age >= 5000)) c.again = true;
+        c.managers.erase(std::remove_if(c.managers.begin(), c.managers.end(),
+                                        [&](const CallPair& p) { return !callPaired(p.listener, p.manager, c.listenerRec); }),
+                         c.managers.end());
+    }
     if (c.managers.size() > 1 && !callOn(c.watch.now))  // more than one: take one that has a call
-        for (uint64_t& m : c.managers) {
+        for (CallPair& m : c.managers) {
             CallRaw r;
             uint32_t dialled = 0;
             uint64_t at = 0;
-            if (const int got = callRead(m, c.rec, r, dialled, at); got == 1 || (!got && dialled)) {
+            if (const int got = callRead(m.manager, c.rec, r, dialled, at); got == 1 || (!got && dialled)) {
                 std::swap(m, c.managers[0]);
                 break;
             }
         }
-    while (!c.managers.empty() && !callSample(c.watch, c.managers[0], c.rec)) c.managers.erase(c.managers.begin());
+    while (!c.managers.empty() && !callSample(c.watch, c.managers[0].manager, c.rec)) c.managers.erase(c.managers.begin());
     if (c.managers.empty()) return false;
     c.frame = g_flowFrame.load();
     return true;
 }
 
-// Finds the manager when there is none, at most once a second, or once in 10 s while the heap has none.
+// Finds the manager when there is none or it is time to look again, at most once a second, or once in 10 s while the
+// heap has none. A look walks the script heap, about 85 ms.
 bool callReady() {
     CallFinder& c = g_call;
     const ULONGLONG now = GetTickCount64();
@@ -2205,28 +2286,46 @@ bool callReady() {
             c.prog = p;
             for (int i = 0; i < 3; i++)
                 if (c.rec[i] = p ? typeRecord(p, kCallTypes[i]) : 0; !typeIs(c.rec[i], kStoryProgram, kCallTypes[i])) c.rec[i] = 0;
+            if (c.listenerRec = p ? typeRecord(p, kCallListener) : 0; !typeIs(c.listenerRec, kStoryProgram, kCallListener)) c.listenerRec = 0;
+            if (c.pageRec = p ? typeRecord(p, kCallPageType) : 0; !typeIs(c.pageRec, kStoryProgram, kCallPageType)) c.pageRec = 0;
         }
         c.progAt = now;
     }
     if (!c.prog) return callLog("no running script has the story's program"), false;
-    if (!c.rec[0] || !c.rec[1] || !c.rec[2]) return callLog("the call types aren't where they should be"), false;
-    if (callUpdate()) return callLog(""), true;
+    if (!c.rec[0] || !c.rec[1] || !c.rec[2] || !c.listenerRec) return callLog("the call types aren't where they should be"), false;
+    if (callUpdate() && (!c.again || now < c.nextScan)) return callLog(""), true;
     if (now < c.nextScan) return false;
+    std::vector<uint64_t> found;
+    std::vector<CallPair> listeners;
+    c.gc = callCollections(), c.storeScan = g_store.scans;
     scanHeaps([&](uint64_t obj, uint64_t h) {
         CallRaw r;
         uint32_t dialled;
-        uint64_t at;
-        if (h == c.rec[0] && c.managers.size() < kCallManagers && callRead(obj, c.rec, r, dialled, at) >= 0) c.managers.push_back(obj);
+        uint64_t at, l[2];
+        if (h == c.rec[0] && found.size() < kCallManagers && callRead(obj, c.rec, r, dialled, at) >= 0) found.push_back(obj);
+        if (h == c.listenerRec && listeners.size() < 64 && rd(obj, l, sizeof(l))) listeners.push_back({l[1], obj});
     });
-    c.nextScan = GetTickCount64() + (c.managers.empty() ? 10000 : 1000);
-    vhLog("phoneCall: looked for the call manager in %llu ms, found %zu%s", GetTickCount64() - now, c.managers.size(),
-          c.managers.size() > 1 ? ", reading the one with a call" : "");
+    c.managers.clear();
+    const uint64_t young = q64(reinterpret_cast<uint64_t>(pattern(P_YOUNG_SPACE).at));
+    c.young = false;
+    for (uint64_t m : found)
+        for (const CallPair& l : listeners)
+            if (l.manager == m) {
+                c.managers.push_back(l);
+                c.young |= m - young < kYoungSize || l.listener - young < kYoungSize;
+                break;
+            }
+    c.scanAt = GetTickCount64(), c.again = false;
+    c.nextScan = c.scanAt + (c.managers.empty() ? 10000 : 1000);
+    vhLog("phoneCall: looked for the call manager in %llu ms, found %zu managers, %zu listeners, %zu pairs", c.scanAt - now, found.size(),
+          listeners.size(), c.managers.size());
     if (!callUpdate()) return callLog("the call manager wasn't found"), false;
     return callLog(""), true;
 }
 }  // namespace
 
-// Once a tick from flowTick, after a plugin has asked: a call that ends between two of its reads is still told of.
+// Once a tick from flowTick, after a plugin has asked, so a call that ends between two of its reads is told of. It never
+// looks for a lost manager: that waits for the next ask, and an end in between can be missed.
 static void phoneCallTick() {
     if (g_callDrop.exchange(false)) g_call = CallFinder{};
     if (!g_call.managers.empty()) callUpdate();
@@ -2237,6 +2336,30 @@ VH_API int phoneCall(VhPhoneCall* out) {
     if (out) *out = g_call.watch.now;
     return callOn(g_call.watch.now) ? 1 : 0;
 }
+
+// flow phonecalls: the Contacts page that is open and whether its contact has a call waiting. It only reads. Always looks for
+// the manager again.
+namespace {
+std::string phoneCallsCommand() {
+    if (!onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty()) return "the calls can't be read here";
+    g_call.again = true, g_call.nextScan = 0;
+    if (!callReady()) return "the call manager wasn't found";
+    const CallFinder& c = g_call;
+    if (!c.pageRec) return "the Contacts app's type isn't where it should be";
+    const CallPair p = c.managers[0];
+    CallPage page;
+    size_t pages = 0;
+    scanHeaps([&](uint64_t obj, uint64_t h) {
+        CallPage one;
+        if (h == c.pageRec && callPage(obj, p.manager, one)) page = one, pages++;
+    });
+    const int waiting = pages == 1 && page.open ? callRegistered(q64(p.listener + 32), page.contact) : -1;
+    char s[200];
+    snprintf(s, sizeof(s), "phonecalls pairs %zu pages %zu state %d open %d contact %08X registered %d conversation %d", c.managers.size(), pages,
+             page.state, page.open, page.contact, waiting, static_cast<int>(q32(q64(p.manager + 8) + 0x24)));
+    return s;
+}
+}  // namespace
 
 // selftest: the call watch on a made-up manager, holder and two calls in memory. "" when all hold, else what didn't.
 std::string callStateSelfTest() {
@@ -2329,6 +2452,42 @@ std::string callStateSelfTest() {
     p64(mgr, rec[0]), p64(mgr + 8, 0x123), refused("a bad holder pointer is refused");
     p64(mgr + 8, holder);
     expect(step() && c.state == VH_CALL_RINGING && c.handle == 15, "and it reads on when it is right again");
+    expect(!c.reserved[0] && !c.reserved[1] && !c.reserved[2] && !c.reserved[3], "the reserved fields are 0");
+
+    const uint64_t listener = base + 0x500, reg = base + 0x600, slots = base + 0x700, list = base + 0x900, page = base + 0xA00, lrec = 0x55550;
+    p64(listener, lrec | 0x4000000000000000ull), p64(listener + 8, mgr);
+    expect(callPaired(listener, mgr, lrec), "the listener that points at the manager is its pair");
+    expect(!callPaired(listener, mgr + 0x40, lrec) && !callPaired(listener, mgr, 0), "a manager no listener points at is refused");
+    p64(listener, 0x44440);
+    expect(!callPaired(listener, mgr, lrec), "a listener whose header changed is refused");
+    expect(callAge(true, 5, 5, 9000) == 0 && callAge(true, 5, 6, 10) == 2 && callAge(false, 5, 6, 59000) == 0 && callAge(false, 5, 6, 60000) == 1 &&
+               callAge(false, 5, 5, 90000) == 0 && callAge(false, 0, 0, 60000) == 1, "when a found manager is dropped or looked for again");
+
+    expect(callRegistered(reg, A) == 0, "an empty registry has no call");
+    auto slot = [&](int i, int hash, uint32_t key, uint64_t value) {
+        const uint64_t at = slots + 0x28 + 24 * i;
+        p32(at, static_cast<uint32_t>(hash)), p32(at + 8, key), p64(at + 16, value);
+    };
+    p64(reg + 16, slots), p32(reg + 24, 2), p32(reg + 36, 0), p32(slots + 8, 4);
+    slot(0, 5, B, list), slot(1, 6, A, list), p64(list + 8, base + 0x980), p32(list + 16, 1);
+    expect(callRegistered(reg, A) == 1 && callRegistered(reg, 0x1234) == 0, "a contact with a waiting call, and one that isn't there");
+    p32(list + 16, 0);
+    expect(callRegistered(reg, A) == 0, "an empty list is no call");
+    p32(list + 16, 1), slot(1, -1, A, list);
+    expect(callRegistered(reg, A) == -1, "a free slot the count doesn't know of is refused");
+    p32(reg + 36, 1);
+    expect(callRegistered(reg, A) == 0 && callRegistered(reg, B) == 1, "a free slot is skipped");
+    slot(0, 5, B, 0x123);
+    expect(callRegistered(reg, B) == -1, "a bad list pointer is refused");
+    p32(reg + 24, 9);
+    expect(callRegistered(reg, A) == -1, "more entries than the array has is refused");
+    p64(reg + 16, 0x123), p32(reg + 24, 2);
+    expect(callRegistered(reg, A) == -1 && callRegistered(0, A) == -1, "a bad registry pointer is refused");
+
+    CallPage pg;
+    p64(page + 0x48, mgr), p32(page + 0xA0, 3), mem[page - base + 0xB0] = 1, p32(page + 0xB4, A);
+    expect(callPage(page, mgr, pg) && pg.state == 3 && pg.open && pg.contact == A, "the Contacts page and whose it is");
+    expect(!callPage(page, mgr + 0x40, pg), "another manager's page is refused");
     VirtualFree(mem, 0, MEM_RELEASE);
     g_flowFrame++;
     expect(!callSample(w, mgr, rec), "freed memory is refused");

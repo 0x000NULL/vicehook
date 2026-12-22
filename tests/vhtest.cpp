@@ -5094,30 +5094,37 @@ void selftestPhoneReminders() {
     check("B41: with the phone put away, phoneReminders gives the same copy (nothing read from the closed phone)", closed && n2 == n && after == want, d);
 }
 
-// ---- part "phonecall": B41, the call on the phone. Boot with live.ps1 -NoPresses, on a copied save, and never save. Opens
-// the phone, walks to the Contacts tile and picks the row that has focus: at most two accepts, never a third (a third could
-// answer something the contact's page opened). phoneCall is read every frame and each change is logged beside the game's own
-// natives. A contact with nothing to say is dialed for about 20 s, then the phone gives up: phoneCall must say dialing, a
-// contact of phoneContacts, outgoing, then ended, not answered. If the contact has a call of its own the part backs out at
-// once, it is part of the story. No dialing, or a story call, is a SETUP line and no check: the pictures tell whether the
-// phone was dialing while phoneCall said nothing, which is a FAIL.
+// ---- part "phonecall": B41, the call on the phone. Boot with live.ps1 -NoPresses, on a copied save, stop with -Fresh. The
+// game's saves are held for the whole part and the held ones forgotten, and it is SETUP when they can't be held.
+// phoneCall must answer 0 before the phone opens. Then the part opens Contacts and a contact's page (the first accept, which
+// doesn't dial) and reads whose page it is and whether that contact has a call waiting ("flow phonecalls"). It dials only a
+// contact that has none, right after a second read says the same, and tries up to 5 rows. When none can be shown to have
+// none it doesn't dial, and that is SETUP. phoneCall is read every frame and each change is logged beside the game's own
+// natives. A contact with nothing to say is dialed for about 20 s, then the phone gives up: phoneCall must say dialing, that
+// contact, outgoing, then ended, not answered. If a call object shows up after all, the part backs out at once: SETUP.
+// The pictures go through the pipe as frameshot, since the run script's own picture line presses LB on the pad first.
 void selftestPhoneCall() {
     char d[600];
     if (lacks("phoneCall")) return check("B41: phoneCall", false, "this ViceHook.dll has no phoneCall");
     static const char* const kState[] = {"none", "ringing", "dialing", "talking", "ended"};
+    // Contacts that other scripts listen for when they are dialed, beside the calls waiting by contact
+    static const uint32_t kOthers[] = {0xD7BC1572, 0xD93815D1, 0x072B3DF4, 0xD058819F, 0x909572CC, 0xFDAE3C8A, 0x6953FE3C, 0x72835A4A};
     VhPhoneCall now = {}, last = {};
-    int answer = -2;
+    int answer = -2, conversation = -1;
+    bool held = true;
     const ULONGLONG t0 = GetTickCount64();
     const Entity ped = PLAYER::PLAYER_PED_ID();
-    auto look = [&] {  // one frame's look, a line for each change
+    auto look = [&] {  // one frame's look, a line for each change; the saves stay held
+        if (holdGameSaves(2000) == 0xFFFFFFFF) held = false;
         VhPhoneCall c = {};
         const int a = phoneCall(&c);
         if (a == answer && !memcmp(&c, &last, sizeof(c))) return;
         answer = a, last = now = c;
         char s[400];
-        snprintf(s, sizeof(s), "%llu ms: %d %s, contact %08X, direction %d, end %d, set %08X, conversation %08X, handle %d, phase %d, flags %X; phone task %d, scripted conversation %d",
+        snprintf(s, sizeof(s), "%llu ms: %d %s, contact %08X, direction %d, end %d, set %08X, conversation %08X, handle %d, phase %d, flags %X; phone task %d, loaded conversation %d playing %d",
                  GetTickCount64() - t0, a, c.state >= 0 && c.state < 5 ? kState[c.state] : "?", c.contact, c.direction, c.end, c.set, c.conversation,
-                 c.handle, c.phase, c.flags, PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(ped, FALSE), AUDIO::IS_SCRIPTED_CONVERSATION_PLAYING(c.handle));
+                 c.handle, c.phase, c.flags, PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(ped, FALSE), conversation,
+                 conversation > 0 ? AUDIO::IS_SCRIPTED_CONVERSATION_PLAYING(conversation) : 0);
         stInfo("B41 call", s);
     };
     auto wait = [&](int ms, const std::function<bool()>& until) {
@@ -5127,27 +5134,69 @@ void selftestPhoneCall() {
         }
         return false;
     };
-    phoneFocusedApp();  // starts the looking
-    phoneScreenOpen();
-    pipeAsk("phonecall-pad", "pad CONNECT");
     int pad = 0;
     auto press = [&](const char* control) {
         for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f), look();
         wait(500, nullptr);
     };
-    auto putAway = [&] {  // cancel on each pad until the phone is away
+    auto finish = [&] {  // cancel on each pad until the phone is away, then forget the held saves and let go
         for (int k = 0; k < 8 && phoneScreenOpen(); k++) {
             for (int p = 0; p < 3; p++)
                 for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f), look();
             wait(1500, nullptr);
         }
+        if (const uint32_t waiting = holdGameSaves(2000); waiting != 0xFFFFFFFF && waiting) dropHeldSaves(waiting);
+        holdGameSaves(0);
     };
-    auto setup = [&](const char* why) {
-        stInfo("B41 call", (std::string("SETUP: ") + why).c_str());
-        putAway();
+    auto setup = [&](const std::string& why) {
+        logLine(("selftest SETUP: B41 call (" + why + ")").c_str());
+        finish();
     };
+    // The game's frame as shots\NAME.png. It never blocks the game: every frame of the wait is a look, and STOP ends it early.
+    auto picture = [&](const char* name, const std::function<bool()>& stop) {
+        const std::wstring dir = besideMe(L"shots\\"), base(name, name + strlen(name)), frame = besideMe(L"ViceFrame.png");
+        const bool script = GetFileAttributesW((dir + L".on").c_str()) != INVALID_FILE_ATTRIBUTES;
+        if (script) DeleteFileW(frame.c_str()), DeleteFileW((dir + base + L".done").c_str());
+        logLine((std::string("selftest: pipeask ") + name + " frameshot").c_str());
+        if (!script) return;
+        auto stopped = [&] { return stop && stop(); };
+        wait(15000, [&] { return stopped() || DeleteFileW((dir + base + L".done").c_str()) != 0; });
+        if (!stopped()) wait(5000, [&] { return stopped() || GetFileAttributesW(frame.c_str()) != INVALID_FILE_ATTRIBUTES; });
+        if (!stopped()) wait(300, stop);  // the file is written whole
+        const bool moved = !stopped() && MoveFileExW(frame.c_str(), (dir + base + L".png").c_str(), MOVEFILE_REPLACE_EXISTING);
+        stInfo("B41 picture", (std::string(name) + (moved ? ".png is in the mods folder's shots" : " wasn't taken")).c_str());
+    };
+    struct Page { int pairs = 0, pages = 0, state = -1, open = 0, registered = -1; uint32_t contact = 0; };
+    auto readPage = [&] {  // the open contact page and whether that contact has a call waiting
+        Page p;
+        bool ok = false;
+        const std::string s = flowText("phonecalls", &ok);
+        stInfo("B41 page", s.c_str());
+        if (!ok || sscanf(s.c_str(), "phonecalls pairs %d pages %d state %d open %d contact %X registered %d conversation %d", &p.pairs, &p.pages,
+                          &p.state, &p.open, &p.contact, &p.registered, &conversation) != 7) p = Page{};
+        return p;
+    };
+    phoneFocusedApp();  // starts the looking
+    phoneScreenOpen();
+    pipeAsk("phonecall-pad", "pad CONNECT");
+    if (lacks("holdGameSaves")) return setup("this ViceHook.dll has no holdGameSaves, so nothing was dialed");
     look();
+    if (!held) return setup("the game's saves can't be held, so nothing was dialed");
+    wait(15000, [&] { return answer >= 0; });
+    if (answer == 1) return setup("there was a call before the part began");
+    snprintf(d, sizeof(d), "answer %d, state %d, after %llu ms", answer, now.state, GetTickCount64() - t0);
+    check("B41: phoneCall answers 0 before the phone opens", answer == 0, d);
+    if (answer != 0) return finish();
     if (now.state != VH_CALL_NONE) return setup("there was a call before the part began");
+    static VhPhoneContact contacts[200];
+    int n = 0;
+    wait(15000, [&] { return (n = phoneContacts(contacts, 200)) > 0; });
+    if (n <= 0) return setup("phoneContacts gave " + std::to_string(n) + ", so no contact can be checked");
+    auto known = [&](uint32_t contact) {
+        for (int i = 0; i < n && i < 200; i++)
+            if (contacts[i].contact == contact) return true;
+        return false;
+    };
     bool open = false;
     for (int tryN = 0; tryN < 6 && !open; tryN++) {
         pad = tryN % 3;
@@ -5164,42 +5213,66 @@ void selftestPhoneCall() {
     if (phoneFocusedApp() != app) return setup("the Contacts tile never had focus");
     press("INPUT_GAME_MENU_ACCEPT");
     wait(3000, nullptr);
-    shot("phonecall-list", "frame", look);
-    const auto up = [&] { return now.state != VH_CALL_NONE; };
-    press("INPUT_GAME_MENU_ACCEPT");  // the row with focus
-    bool dialed = up() || wait(4000, up);
-    if (!dialed) {
-        shot("phonecall-page", "frame", look);
-        press("INPUT_GAME_MENU_ACCEPT");  // and the first thing on the contact's page
-        dialed = up() || wait(4000, up);
+
+    const auto up = [&] { return now.state != VH_CALL_NONE || now.handle != 0; };
+    uint32_t pick = 0, before = 0;
+    std::string why = "no row was read";
+    for (int row = 0; row < 5 && !pick; row++) {
+        Page p = readPage();
+        if (p.pages != 1 || p.state != 3 || p.open) { why = "the contact list isn't what is on the screen"; break; }
+        press("INPUT_GAME_MENU_ACCEPT");  // the row with focus: its page, no dialing
+        wait(1500, nullptr);
+        if (up()) return setup("a call showed up when the contact's page was opened, so the part backed out");
+        p = readPage();
+        if (p.pages != 1 || p.state != 3 || p.open != 1 || !p.contact) { why = "the first accept didn't open a contact's page that can be read"; break; }
+        if (p.contact == before) { why = "moving down the list gave the same contact"; break; }
+        before = p.contact;
+        const bool other = std::find(std::begin(kOthers), std::end(kOthers), p.contact) != std::end(kOthers);
+        if (p.registered == 0 && !other && known(p.contact)) { pick = p.contact; break; }
+        snprintf(d, sizeof(d), "row %d, contact %08X isn't dialed: call waiting %d, other scripts listen for it %d, in phoneContacts %d", row, p.contact,
+                 p.registered, other, known(p.contact));
+        stInfo("B41 call", d);
+        why = "none of the rows tried could be shown to have no call waiting";
+        press("INPUT_GAME_MENU_CANCEL");
+        wait(1000, nullptr);
+        press("INPUT_GAME_MENU_DOWN");
     }
-    if (!dialed) {
-        shot("phonecall-dial", "frame", look);
-        snprintf(d, sizeof(d), "phoneCall answered %d and saw no call after two accepts in Contacts. If phonecall-dial shows Dialing this is a FAIL", answer);
+    picture("phonecall-page", nullptr);
+    if (!pick) return setup(why + ", so nothing was dialed");
+    const Page p = readPage();  // again, right before the dial
+    look();
+    if (!held || answer != 0 || up() || p.pages != 1 || p.state != 3 || p.open != 1 || p.contact != pick || p.registered != 0)
+        return setup("the page, its waiting calls, the phone or the held saves changed before the dial, so nothing was dialed");
+    press("INPUT_GAME_MENU_ACCEPT");  // the first thing on the contact's page: call
+    if (!up() && !wait(4000, up)) {
+        picture("phonecall-dial", nullptr);
+        snprintf(d, sizeof(d), "phoneCall answered %d and saw no call after the accept on %08X's page. If phonecall-dial shows Dialing this is a FAIL", answer, pick);
         return setup(d);
     }
     const VhPhoneCall first = now;
     const ULONGLONG dialAt = GetTickCount64();
     bool story = first.handle != 0;
-    if (!story) shot("phonecall-dial", "frame", [&] { look(), story = story || now.handle != 0; });
-    if (!story) wait(45000, [&] { return (story = story || now.handle != 0) || now.state == VH_CALL_ENDED || now.state == VH_CALL_NONE; });
+    // A story call or a lost hold ends the part at once, also while a picture is waited for
+    const auto over = [&] { return (story = story || now.handle != 0) || !held; };
+    if (!over()) picture("phonecall-dial", over);
+    if (!over()) wait(45000, [&] { return over() || now.state == VH_CALL_ENDED || now.state == VH_CALL_NONE; });
     const VhPhoneCall end = now;
     const ULONGLONG dialMs = GetTickCount64() - dialAt;
-    if (!story) wait(3000, [&] { return story = now.handle != 0; });  // a story call may only show once the dialing is over
-    if (story) return setup("this contact has a call of its own, so the part backed out. Its lines above are worth reading, but they are not the check");
-    static VhPhoneContact contacts[200];
-    const int n = phoneContacts(contacts, 200);
-    bool known = false;
-    for (int i = 0; i < n && i < 200; i++) known |= contacts[i].contact == first.contact;
-    snprintf(d, sizeof(d), "%s, contact %08X, one of the %d contacts %d, direction %d, handle %d, phase %d", first.state >= 0 && first.state < 5 ? kState[first.state] : "?",
-             first.contact, n, known, first.direction, first.handle, first.phase);
-    check("B41: phoneCall says the phone is dialing, out, to one of the player's contacts", first.state == VH_CALL_DIALING && first.direction == VH_CALL_OUTGOING && known, d);
+    if (!over()) wait(3000, over);  // a story call may only show once the dialing is over
+    if (story) return setup("a call object showed up for this contact, so the part backed out. Its lines above are worth reading, but they are not the check");
+    if (!held) return setup("the hold on the game's saves was lost, so the part backed out");
+    if (answer < 0) wait(5000, [&] { return answer >= 0; });
+    snprintf(d, sizeof(d), "%s, contact %08X, its page said %08X, one of the %d contacts %d, direction %d, handle %d, phase %d",
+             first.state >= 0 && first.state < 5 ? kState[first.state] : "?", first.contact, pick, n, known(first.contact), first.direction, first.handle, first.phase);
+    check("B41: phoneCall says the phone is dialing, out, to one of the player's contacts",
+          first.state == VH_CALL_DIALING && first.direction == VH_CALL_OUTGOING && first.contact == pick && known(first.contact), d);
     snprintf(d, sizeof(d), "%s after %llu ms (about 20000 expected), contact %08X, end %d, answer %d",
              end.state >= 0 && end.state < 5 ? kState[end.state] : "?", dialMs, end.contact, end.end, answer);
     check("B41: when nobody answers phoneCall says ended, not answered, with the same contact",
           end.state == VH_CALL_ENDED && end.end == VH_CALL_NOT_ANSWERED && end.contact == first.contact && answer == 0, d);
-    putAway();
+    finish();
 }
+
 // ---- part "stall": B50, a script that doesn't wait for 20 s. The game's hang watchdog ends the game 30 s after its
 // last frame; 20 s stays under that, so the game must run on, and ViceHook.log must have named this plugin at 2 s and
 // 15 s with the time left. A crash here (or a stall past 30 s) is the bug this part is for.
