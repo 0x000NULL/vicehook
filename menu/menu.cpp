@@ -5681,31 +5681,38 @@ void selftest() {
         g_open = true;
         g_stack = {0, ABOUT_P};
         std::string copied, heldBy;
-        auto pressCopy = [&](int row) {
+        // Presses the row until the clipboard starts with WANT, for 3 s. It is emptied before each press, so text from an
+        // earlier copy never counts. heldBy stays set only when the clipboard was never free.
+        auto pressCopy = [&](int row, const std::string& want) {
             g_cursor[ABOUT_P] = row;
             copied.clear(), heldBy.clear();
+            bool wasFree = false;
             for (ULONGLONG end = GetTickCount64() + 3000;;) {
+                if (OpenClipboard(nullptr)) EmptyClipboard(), CloseClipboard();
                 InterlockedIncrement(&g_pressed[K_SELECT]);
                 handleInput();
                 copied = clip();
-                if (!copied.empty() || !held()) break;
-                heldBy = holder();
+                if (copied.rfind(want, 0) == 0) break;
+                if (held()) heldBy = holder();
+                else wasFree = true;
                 if (GetTickCount64() >= end) break;
                 WAIT(250);
             }
+            if (wasFree) heldBy.clear();
         };
         // Copy the troubleshooting link, the row above it (B72)
         const int last = static_cast<int>(g_pages[ABOUT_P].items.size()) - 1;
         const bool onLink = last > 0 && g_pages[ABOUT_P].items[last - 1].label == tr("Copy the troubleshooting link");
-        if (onLink) pressCopy(last - 1);
+        const std::string link = "https://github.com/0x000NULL/vicehook/blob/main/docs/TROUBLESHOOTING.md";
+        if (onLink) pressCopy(last - 1, link);
         const bool linkHeld = copied.empty() && !heldBy.empty();
         const std::string linkWhy = "another program held the clipboard open the whole 3 s (" + heldBy + "), so it couldn't be written";
         snprintf(d, sizeof(d), "selected %d, copied \"%.120s\"", onLink, copied.c_str());
         checkAccepted("about: Copy the troubleshooting link puts the page's address on the clipboard",
-                      onLink && (linkHeld || copied == "https://github.com/0x000NULL/vicehook/blob/main/docs/TROUBLESHOOTING.md"),
+                      onLink && (linkHeld || copied == link),
                       d, linkHeld ? linkWhy.c_str() : nullptr);
         bool onCopy = g_pages[ABOUT_P].items[last].label == tr("Copy for bug report");
-        pressCopy(last);
+        pressCopy(last, "ViceHook " + hookBuild() + " / Game build: ");
         bool clipHeld = copied.empty() && !heldBy.empty();
         if (!before.empty()) copyText(before);
         g_open = false;

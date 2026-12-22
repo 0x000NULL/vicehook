@@ -106,7 +106,12 @@ The installer asks which menu you want, and Enter picks Kerosene. So look for th
 `install.bat -Menu ViceMenu`.
 
 Keep only one menu on. `-Menu Kerosene` turns ViceMenu off. `-Menu ViceMenu` leaves Kerosene as it is, so if
-`Kerosene.asi` is in the mods folder too, run `install.bat -Toggle Kerosene.asi` once. A second run turns it back on.
+`Kerosene.asi` is in the mods folder too, run `install.bat -Toggle Kerosene.asi` once.
+
+To get Kerosene back after that, run `install.bat -Toggle Kerosene.asi` again, then `install.bat -Menu Kerosene`. The
+second command alone leaves Kerosene off and turns ViceMenu off too, so you would have no menu.
+
+`-Toggle` works on every mods folder it finds. A folder where Kerosene was already off gets it turned on.
 
 Some steps on this page use ViceMenu's own pages, like Mods, Time per frame and About. You need ViceMenu for those.
 
@@ -133,7 +138,8 @@ menu. The [Mac steps](INSTALL.md#mac-winmac-preview) say what to use instead.
 The log says why a mod didn't start. If you have ViceMenu, its Mods page also lists each mod and plugin, and you can turn
 them on and off there.
 
-If you have the zip of a Lua mod or a mod package, `install.bat -Mod <mod.zip>` installs it. A plain `.asi` you copy yourself.
+If you have the zip of a Lua mod or a mod package, drop it on `install.bat` (since next) or run
+`install.bat -Mod <mod.zip>`. A plain `.asi` you copy yourself.
 
 A plugin is an `.asi` file. It goes beside `ViceHook.dll`, and gets one of these lines:
 
