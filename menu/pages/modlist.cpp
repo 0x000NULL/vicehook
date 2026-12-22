@@ -416,11 +416,15 @@ void buildModList() {
             const std::string file = a.file;
             p.items.push_back(toggle("On", &flag, [file](bool v) {
                 static auto turnOn = hookProc<decltype(::turnPluginOn)>("turnPluginOn");
-                if (v && turnOn && turnOn(file.c_str()) && GetFileAttributesW(besideMe(std::wstring(file.begin(), file.end()).c_str()).c_str()) != INVALID_FILE_ATTRIBUTES) {
-                    notifyf("%s on: plugins reload", file.c_str());
+                std::wstring name(file.size(), L'\0');  // UTF-8, as the plugin list gives it
+                name.resize(MultiByteToWideChar(CP_UTF8, 0, file.data(), static_cast<int>(file.size()), &name[0], static_cast<int>(name.size())));
+                const std::wstring w = besideMe(name.c_str()), off = w + L".off";
+                const int back = v && turnOn ? turnOn(file.c_str()) : 0;
+                if (back && GetFileAttributesW(w.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                    if (back == 2) notifyf("%s on for this run only: ViceHook-setaside.txt can't be written", file.c_str());
+                    else notifyf("%s on: plugins reload", file.c_str());
                     return modNote("", false, true);
                 }
-                const std::wstring w = besideMe(std::wstring(file.begin(), file.end()).c_str()), off = w + L".off";
                 if (!MoveFileExW(v ? off.c_str() : w.c_str(), v ? w.c_str() : off.c_str(), 0))
                     return notifyf("%s: not switched (a file in use?)", file.c_str());
                 notifyf(v ? "%s on: plugins reload" : "%s off: plugins reload", file.c_str());

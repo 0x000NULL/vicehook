@@ -212,7 +212,7 @@ std::string infoText() {
         char name[512];
         uint32_t error = 0;
         getPluginInfo(i, name, sizeof(name), &error);
-        snprintf(b, sizeof(b), "  %s  error %u%s\n", name, error, error == VH_PLUGIN_SWITCHED_OFF ? " (switched off)" : "");
+        snprintf(b, sizeof(b), "  %s  error %u%s\n", name, error, error == VH_PLUGIN_SWITCHED_OFF ? " (switched off)" : error == VH_PLUGIN_SET_ASIDE ? " (set aside after a crash)" : "");
         o += b;
     }
     o += "\nmodules (built-in features; a file in ViceHookModules takes the built-in one's place):\n";
