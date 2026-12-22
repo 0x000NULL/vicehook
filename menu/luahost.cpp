@@ -17,6 +17,7 @@
 #include "luanatives.h"
 #include "settings.h"
 #include "vh_lua.h"
+#include "wholefile.h"
 
 namespace lh {
 namespace {
@@ -1406,7 +1407,8 @@ int vhJsonDecode(lua_State* L) {
 constexpr size_t kMaxKey = 256;
 
 // Pushes the mod's store table, reading store.json the first time. A file that isn't a JSON object is kept as
-// store.json.bad and the store starts empty: a broken file never stops the mod.
+// store.json.bad and the store starts empty: a broken file never stops the mod. A file that is there but can't be read
+// is an error in the mod and nothing is kept, so the next call reads it again and no save goes over data not yet seen.
 void pushStore(lua_State* L) {
     Mod& m = modOf(L);
     if (m.store == -2) {
@@ -1414,17 +1416,28 @@ void pushStore(lua_State* L) {
         const std::wstring path = m.dir + L"\\store.json";
         std::string text, why;
         bool ok = false;
-        if (readAll(path, &text)) {
+        vm::FileRead got = vm::readWhole(path, &text, kMaxFile, m.storeBlocked ? 1 : 10, &why);
+        if (got == vm::FileRead::Read) {
             if (jsonDecode(L, text.data(), text.size(), &why)) {
                 if (lua_istable(L, -1)) ok = true;
                 else why = "not a JSON object";
             }
-            if (!ok) {
-                MoveFileExW(path.c_str(), (path + L".bad").c_str(), MOVEFILE_REPLACE_EXISTING);
+            if (!ok && MoveFileExW(path.c_str(), (path + L".bad").c_str(), MOVEFILE_REPLACE_EXISTING)) {
                 m.host->game().log("Lua " + m.folder + ": store.json could not be read (" + why +
                                    "): kept as store.json.bad, the store starts empty");
+            } else if (!ok) {
+                why += ", and it could not be renamed to store.json.bad";
+                got = vm::FileRead::Unreadable;
             }
         }
+        if (got == vm::FileRead::Unreadable) {
+            if (!m.storeBlocked)
+                m.host->game().log("Lua " + m.folder + ": store.json could not be read (" + why +
+                                   "): left as it is, vh.store gives an error until it can be read");
+            m.storeBlocked = true;
+            luaL_error(L, "vh.store: store.json could not be read (%s), so nothing was read or saved", why.c_str());
+        }
+        m.storeBlocked = false;
         if (!ok) lua_settop(L, top), lua_newtable(L);
         m.store = luaL_ref(L, LUA_REGISTRYINDEX);
     }

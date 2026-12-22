@@ -46,6 +46,7 @@ struct Script {
     std::vector<Choice> choices;
     std::map<int, std::pair<int, int>> canvases;  // vise.ui.canvas_create: each texture and the size it was made with
     int store = -1;                  // vise.storage: its table in the registry, read from .data\<name>.json on first use
+    bool storeBlocked = false;       // that file is there but could not be read at the last try: log it once
     bool down[256] = {}, pressed[256] = {};  // vise.input, per script: what changed since its last tick
     size_t mem = 0;
     int64_t budget = 0;

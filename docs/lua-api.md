@@ -507,6 +507,8 @@ Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store
   frame.
 - A `store.json` that isn't a JSON object is renamed to `store.json.bad`, ViceHook.log says why, and the store starts
   empty. The mod still loads.
+- Since next. A `store.json` that is there but can't be read (another program has it open, or Windows denies access) is left as
+  it is. Every `vh.store` call is then an error that says why, and the next call tries to read it again.
 - Installing a newer version of the mod keeps `store.json`, as it keeps the mod's other files.
 
 ## Game features
