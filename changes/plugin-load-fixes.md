@@ -4,3 +4,5 @@
   lock up a reload. Shutdown also runs only once now.
 - **Reloading during startup waits its turn.** A reload or a plugin fault while plugins were still loading could
   crash the game. It is now done right after loading.
+- **Textures made from pixels survive preloading.** `preloadTextures` marked one that was not drawn yet as failed,
+  so it never showed.
