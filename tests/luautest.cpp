@@ -1043,6 +1043,35 @@ end))x"));
         clickText(g, h, "Top");
         check("ui: a clipped row leaves the ones above it their clicks", g.count("hit top") == 1);
     }
+    {  // a timer that starts itself again runs once a frame, and what is done with is let go
+        put(L"tm\\tm.luau", R"(
+local n, m = 0, 0
+local function again() n += 1 if n < 50 then vise.timer.after(0, again) end end
+vise.timer.after(0, again)
+vise.events.on("t.count", function() vise.log("ran " .. n .. " freed " .. m) end)
+local gone = setmetatable({}, {__mode = "k"})
+vise.timer.after(0, (function() local t = {} gone[t] = true return function() t.x = 1 end end)())
+vise.on_tick(function()
+  local junk = {}
+  for i = 1, 20000 do junk[i % 100] = {i} end
+  m = next(gone) == nil and 1 or 0
+end)
+vise.storage.set("t", {a = 1, b = {c = 2}})
+local t = vise.storage.get("t")
+t.a, t.b.c = 9, 9
+vise.log("kept " .. vise.storage.get("t").a .. " " .. vise.storage.get("t").b.c)
+)");
+        FakeGame tg;
+        lu::Host th(tg);
+        th.loadAll(g_root + L"\\tm");
+        check("storage: changing what vise.storage.get gave does not change the store", tg.logged("kept 1 2"), last(tg));
+        for (int i = 0; i < 3; i++) tg.now += 16, th.frame();
+        th.event("t.count", "{}"), th.frame();
+        check("timers: one that starts itself again with 0 ms runs once a frame", tg.logged("ran 3 "), last(tg));
+        for (int i = 0; i < 30; i++) tg.now += 16, th.frame();
+        th.event("t.count", "{}"), th.frame();
+        check("timers: the function of a timer that has run is let go", tg.logged("freed 1"), last(tg));
+    }
     // A script at its memory cap: what the host makes in its state fails too, and that turns the script off. Outside a
     // protected call it would end the game.
     {
