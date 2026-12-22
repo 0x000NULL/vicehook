@@ -10744,11 +10744,13 @@ void selftestRadioTune2() {
 // and scripts\vh-kept (tests/luamods) in -Extra. The part writes scripts\vh-kept\stage.lua and the host reloads the mod. Stage 1: the first load that sets the eight
 // things (a label, a weapon stat, a wheel item, the camera view, a bone, an item key, its price, a shop item). Stages 2 and 3: good saves. Stage 4 sets all eight and then
 // fails, so stage 3's must be back. With no stage.lua the mod sets nothing, and all eight must read as the game's own again: the control. Every reading asks the
-// game. Anything that isn't as it must be before the first good save, and a save that never reached the mod, is SETUP, not FAIL. 33 checks.
+// game. Anything that isn't as it must be before the first good save, a save that never reached the mod, and a bone the
+// elbow can't tell about (one line, the rest goes on) are SETUP, not FAIL. 33 checks.
 namespace kept {
 constexpr uint32_t kStat = 0x298D4E30u, kItem = 0xB54F0001u, kShop = 0x15812A9Bu, kShopItem = 0xF591E1D5u, kShopCat = 0x11A918CAu;
 constexpr const char* kNames[8] = {"label", "weapon stat", "wheel item", "camera view", "bone", "item key", "price", "shop item"};
-struct Now { bool is[8]; std::string said[8]; };  // is: as the stage set it (or, for stage 0, as the game has it)
+// is: as the stage set it (or, for stage 0, as the game has it). boneRead: the elbow could tell; if not, is[4] means nothing.
+struct Now { bool is[8]; std::string said[8]; bool boneRead; };
 std::string g_label;       // the game's own text
 float g_stat = 0, g_bend = 0;  // the game's own stat; how far the turn moves the elbow
 size_t g_at = 0;
@@ -10763,27 +10765,39 @@ bool viewIs(int want) {
     for (int i = 0; i < 360 && v != want; i++) pump(17), v = cameraViewMode();
     return v == want;
 }
-// The elbow once it has held within 3 degrees for 80 frames (8 readings 10 apart), as vh-luatest reads it: in first person the
+// The elbow once HOLDS readings in a row, 10 frames apart, were each within 3 degrees of the one before: in first person the
 // bones' places follow a turn some frames late, and the player's own animation moves the elbow now and then. -1: it never held.
-float heldElbow() {
+float heldElbow(int holds = 8, int most = 60) {
     float last = elbowAngle();
-    for (int looks = 0, still = 0; looks < 60; looks++) {
+    for (int looks = 0, still = 0; looks < most; looks++) {
         for (int f = 0; f < 10; f++) WAIT(0);
         const float e = elbowAngle();
         still = fabsf(e - last) < 3.f ? still + 1 : 0;
         last = e;
-        if (still >= 8) return e;
+        if (still >= holds) return e;
     }
     return -1.f;
 }
-// How far the elbow moves when the turn on it now is given back: near 0 when there is none, -1 when the elbow never held.
-float bend() {
-    const float with = heldElbow();
+// Is the turn of Z degrees on the forearm now: 1 yes, 0 no, -1 the elbow can't tell. Four readings: as it is, given back, the part's own
+// turn, given back again. The player's own move (71 degrees in one run) can come between two of them. Then the two given back
+// differ, or the first reading is like neither, and the answer is -1, not a wrong yes or no.
+int turnOn(float z, std::string* said) {
+    constexpr float kSame = 4.f;
+    const float as = heldElbow(30, 100);  // longer: a save changes the camera view too, and the arm moves with it
     pedBoneRotationClear(me(), kForearm);
-    const float without = heldElbow();
-    return with < 0 || without < 0 ? -1.f : fabsf(with - without);
+    const float back = heldElbow();
+    pedBoneRotationSet(me(), kForearm, 0.f, 0.f, z);
+    const float turned = heldElbow();
+    pedBoneRotationClear(me(), kForearm);
+    const float again = heldElbow();
+    char b[160];
+    snprintf(b, sizeof(b), "the elbow %.1f, given back %.1f, the part's own turn %.1f, given back %.1f", as, back, turned, again);
+    *said = b;
+    if (as < 0 || back < 0 || turned < 0 || again < 0) return -1;
+    if (fabsf(back - again) > kSame || fabsf(turned - again) < 3 * kSame) return -1;
+    return fabsf(as - turned) <= kSame ? 1 : fabsf(as - back) <= kSame ? 0 : -1;
 }
-// The same for a turn of Z degrees the part sets itself: the smaller of two, so one move of the player's own doesn't count as it.
+// How far a turn of Z degrees moves the elbow: the smaller of two, so one move of the player's own doesn't count as it.
 float worth(float z, std::string* said) {
     float least = 180.f;
     for (int i = 0; i < 2; i++) {
@@ -10798,7 +10812,7 @@ float worth(float z, std::string* said) {
     }
     return least;
 }
-Now read(int stage) {
+Now read(int stage, float z) {
     Now n;
     char d[200];
     pump(1500);
@@ -10813,9 +10827,8 @@ Now read(int stage) {
     for (int i = 0; i < 50 && (bat != FALSE) != (stage != 0); i++) pump(100), bat = wheelItemHas(kWheelBat);
     n.is[2] = (bat != FALSE) == (stage != 0), n.said[2] = "the bat in the wheel " + std::to_string(bat);
     n.is[3] = viewIs(stage ? 2 : 0), n.said[3] = "the view reads " + std::to_string(cameraViewMode());
-    const float moved = bend();
-    snprintf(d, sizeof(d), "giving the turn back moved the elbow %.1f degrees, the turn is worth %.1f", moved, g_bend);
-    n.is[4] = moved >= 0 && (moved > g_bend / 2) == (stage != 0), n.said[4] = d;
+    const int turn = turnOn(z, &n.said[4]);
+    n.boneRead = turn >= 0, n.is[4] = turn == (stage ? 1 : 0);
     const BOOL item = itemInfoHas(kItem), price = itemPriceHas(kItem);
     n.is[5] = (item != FALSE) == (stage != 0), n.said[5] = "the game finds the item " + std::to_string(item);
     n.is[6] = (price != FALSE) == (stage != 0), n.said[6] = "the game finds its price " + std::to_string(price);
@@ -10861,7 +10874,12 @@ bool save(int stage, uint32_t clone, float z) {
     return false;
 }
 void checks(const char* when, const Now& n) {
-    for (int i = 0; i < 8; i++) check((std::string("lua kept: ") + when + ": the " + kNames[i]).c_str(), n.is[i], n.said[i].c_str());
+    for (int i = 0; i < 8; i++) {
+        if (i == 4 && !n.boneRead)
+            stInfo("luakept SETUP", (std::string("the bone ") + when + " was not tested, the player's own arm moved: " + n.said[i]).c_str());
+        else
+            check((std::string("lua kept: ") + when + ": the " + kNames[i]).c_str(), n.is[i], n.said[i].c_str());
+    }
 }
 // The eight at once as one line, for SETUP; true when all are as they must be.
 bool all(const Now& n, std::string* bad) {
@@ -10898,22 +10916,22 @@ void run() {
     if (!first || !third) return setup("the camera view didn't go to 2 and back to 0 for the part itself");
     if (g_bend < 30.f) return setup("turning the forearm moves the elbow under 30 degrees");
     std::string bad;
-    if (!all(read(0), &bad)) return setup("before the mod set anything, " + bad);
+    if (!all(read(0, z), &bad)) return setup("before the mod set anything, " + bad);
 
     if (!save(1, clone, z)) return;
-    if (!all(read(1), &bad)) return setup("after the first load that sets them, " + bad);
+    if (!all(read(1, z), &bad)) return setup("after the first load that sets them, " + bad);
     if (!save(2, clone, z)) return;
-    checks("after a good save", read(2));
+    checks("after a good save", read(2, z));
     if (!save(3, clone, z)) return;
-    checks("after a second good save", read(3));
+    checks("after a second good save", read(3, z));
     if (!save(4, clone, z)) return;
-    checks("after a save that fails, the second save's", read(3));
+    checks("after a save that fails, the second save's", read(3, z));
     const std::string log = logSinceLoad(true);
     const size_t line = log.find("could not be set again");
     check("lua kept: ViceHook.log has no \"could not be set again\"", line == std::string::npos,
           line == std::string::npos ? "none" : log.substr(line > 60 ? line - 60 : 0, 120).c_str());
     if (!save(0, clone, z)) return;
-    checks("the control, a save that sets nothing gives back the game's", read(0));
+    checks("the control, a save that sets nothing gives back the game's", read(0, z));
 }
 }  // namespace kept
 void selftestLuaKept() {
