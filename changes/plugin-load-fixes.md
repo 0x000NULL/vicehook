@@ -2,3 +2,5 @@
   error, its scripts, keys, events, hooks and menu pages stayed on, and could crash the game later.
 - **Shutting a plugin down no longer hangs the game.** A VISE plugin whose shutdown waited for its own thread could
   lock up a reload. Shutdown also runs only once now.
+- **Reloading during startup waits its turn.** A reload or a plugin fault while plugins were still loading could
+  crash the game. It is now done right after loading.
