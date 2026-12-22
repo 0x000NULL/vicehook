@@ -63,6 +63,14 @@ fake.restart()
 fake.frame()
 check("a new pick is kept again", #fake.called("MISC::SET_WEATHER_TYPE") == 1)
 
+fake.select(P, "Forget my picks")
+fake.restart()
+fake.select(P, "Hour")
+fake.restart()
+fake.frame()
+check("only an hour picked: the next load leaves the weather alone", #fake.called("MISC::SET_WEATHER_TYPE") == 0 and
+  fake.item(P, "Hour").value == 14)
+
 fake.files["store.json"] = '{"state":{"weather":99,"hour":5,"stopped":false}}'
 fake.restart()
 fake.frame()

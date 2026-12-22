@@ -2171,10 +2171,13 @@ LONG g_keyUps[256];  // key-ups seen here, per key: the self-test's press() wait
 // B30: while open the menu is an input owner, pushed when it opens and popped when it closes (ViceHook 0.20.0 and
 // older have no stack: the menu always has input there). Under another owner (another menu or a Lua mod's window opened
 // over it) it neither acts on keys nor keeps them from the game; it still draws.
-int g_inputOwner = 0;
+// The name page a mod asked for (vh.ask_text) is an owner of its own, pushed over whoever asked: a mod's window that
+// holds input itself would else keep the keys from the page.
+int g_inputOwner = 0, g_nameOwner = 0;
+bool askPage() { return naming() && g_nameFor == NAME_LUA; }
 bool menuHasInput() {
     static auto isTop = hookProc<decltype(::inputOwnerIsTop)>("inputOwnerIsTop");
-    return !g_inputOwner || !isTop || isTop(g_inputOwner);
+    return !g_inputOwner || !isTop || isTop(g_inputOwner) || (g_nameOwner && isTop(g_nameOwner));
 }
 void syncInputOwner() {
     static auto push = hookProc<decltype(::inputOwnerPush)>("inputOwnerPush");
@@ -2182,6 +2185,8 @@ void syncInputOwner() {
     if (!push || !pop) return;
     if (g_open && !g_inputOwner) g_inputOwner = push(g_module, "ViceMenu", VH_BLOCK_PAD_NAV);
     else if (!g_open && g_inputOwner) pop(g_inputOwner), g_inputOwner = 0;
+    if (askPage() && !g_nameOwner) g_nameOwner = push(g_module, "ViceMenu name page", VH_BLOCK_PAD_NAV);
+    else if (!askPage() && g_nameOwner) pop(g_nameOwner), g_nameOwner = 0;
 }
 
 void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
@@ -2291,6 +2296,15 @@ void popPage() {
     g_stack.pop_back();
 }
 
+bool g_askOpened;  // the menu was closed when a mod's vh.ask_text opened it
+// The menu closes again with the name page it was opened for. F4, or a name asked for by the menu itself, ends that.
+void closeAfterAsk() {
+    if (!g_askOpened) return;
+    const bool page = std::find(g_stack.begin(), g_stack.end(), NAME_P) != g_stack.end();
+    if (!g_open || (page && g_nameFor != NAME_LUA)) g_askOpened = false;
+    else if (!page && !g_lua.askWaiting()) g_askOpened = false, g_open = false, saveSettings(true);
+}
+
 // Pages are only built again here, before any item is used: never from inside an item's own callback.
 void refreshPages() {
     if (g_rebuildAll) {
@@ -2362,6 +2376,7 @@ void refreshPages() {
     std::string title, start;
     if (g_lua.takeAsk(&title, &start)) {
         g_nameTitle = title;
+        if (!g_open) g_askOpened = true;
         g_open = true;
         startNaming(NAME_LUA, start);
         for (auto& p : g_pressed) InterlockedExchange(&p, 0);  // the press that opened it is not one on Save
@@ -6116,7 +6131,9 @@ void menuFrame(bool restored) {
     syncInputOwner();
     readHookKeys();
     handleInput();
-    g_lua.askShown(naming() && g_nameFor == NAME_LUA);
+    closeAfterAsk();
+    syncInputOwner();  // a name page that opened or closed just now
+    g_lua.askShown(askPage() && menuHasInput());
     g_lua.frame();
     tickMissionEvents();
     tickHeld();
@@ -6221,6 +6238,9 @@ void scriptMain() {
     notifyf("ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu", v >> 16, (v >> 8) & 0xFF, v & 0xFF,
             keyLabel(K_OPEN).c_str());
     if (g_iniBad) notifyf("ViceMenu.ini: %d values not understood, left at their defaults", g_iniBad);
+    // Insert unloads the plugins: the Lua mods put the game back first (vh.on_unload), as on Reload Lua mods
+    if (auto atUnload = hookProc<decltype(::unloadHandlerRegister)>("unloadHandlerRegister"))
+        atUnload(g_module, [] { g_lua.close("reload"); });
     g_lua.loadAll(besideMe(L"scripts"));
     bool restored = false;
     for (;;) {

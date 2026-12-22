@@ -3946,6 +3946,21 @@ end)
         const auto on = count("on true");
         for (int vk : {VK_DOWN, VK_RETURN}) ah.key(vk, true, false), ah.askShown(false), ah.frame(), ah.key(vk, false, false), ah.askShown(false), ah.frame();
         check("ask_text: an ask that is never shown holds no keys back", asked && count("on true") == on + 1);
+        // Two mods saved together: the first asks while it loads and then fails, the second asks for nothing
+        put(L"asking\\second\\main.lua", "vh.notify('second 1')");
+        ah.loadAll(askDir);
+        frame();
+        put(L"asking\\form\\main.lua", "vh.ask_text('Late', '', function(t) vh.notify('late ' .. t) end) error('bad')");
+        put(L"asking\\second\\main.lua", "vh.notify('second 2')");
+        const int had = asks;
+        const bool failed = !ah.reloadMod(0), fine = ah.reloadMod(1);
+        const bool waits = ah.askWaiting();
+        frame();
+        ah.answer("x");
+        frame();
+        check("ask_text: an edit that asks and then fails leaves no page behind",
+              failed && fine && count("second 2") == 1 && !waits && !page && asks == had && !count("late x"),
+              std::to_string(asks - had) + " asks");
     }
 
     // ---- toward VISE's Luau (L2, work/lua-gap.md): what L2 added
