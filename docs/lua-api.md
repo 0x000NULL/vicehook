@@ -730,6 +730,8 @@ for `<name>.lua` in the mod's own folder, then in `scripts\lib\` beside the mods
 are folders: `require("ui.list")` loads `ui\list.lua`. A name is letters, digits, `_` and `-` in parts joined by
 dots, so a module can't be loaded from outside those two folders. The module gets its name as `...`.
 
+Since next, a name found in neither folder can be a library built into ViceHook. There is one: `mission`, below.
+
 A mod offers functions to other mods with `vh.exports`, and calls another mod's with `vh.import`:
 
 ```lua
@@ -749,6 +751,25 @@ local now = bank.deposit(500)
 - `vh.imports()` (since 0.16.0) lists every running mod that exports something, by folder, with the names:
   `vh.imports().bank` is `{"deposit"}`.
 - [examples/exports](../examples/exports) has two mods that call each other.
+
+## Missions
+
+Since next. `require("mission")` gives a mission as a list of steps. It is built into ViceLua and ViceMenu; a
+`mission.lua` in the mod's folder or in `scripts\lib` is used instead. One mission runs at a time in a mod. The step's
+text is drawn on the left, with the mission's `title` and the seconds left when the step has a limit.
+
+| Function | What it does |
+|---|---|
+| `mission.start(spec) -> m` | Starts the steps of `spec`, in order. `spec.title`, `spec.on_done()` and `spec.on_fail(why)` are optional. A mission already running is stopped. |
+| `mission.step(text, done, opts)` | A step. `done(step)` is called every frame, and true moves to the next one. `opts`: `start()`, `stop()` and `limit`, in ms of game time. |
+| `mission.reach(text, pos, radius, opts)` | A step that is done when the player is within `radius` metres (3 by default) of `pos`. An objective marker is on the map while it runs. |
+| `mission.wait(text, ms, opts)` | A step that is done after `ms` of game time. |
+| `m:stop()` | Ends it without `on_done` or `on_fail`. false when it isn't running. |
+| `m:fail(why)` | Ends it and calls `on_fail(why)`. false when it isn't running. |
+| `m:running()`, `mission.current()` | Whether it runs; the running mission or nil. |
+
+A mission fails with `"out of time"` when a step passes its limit, and with `"you died"` when the player dies.
+[examples/delivery](../examples/delivery) is a small one.
 
 ## Messages and time
 

@@ -16,6 +16,7 @@
 #include "hash64.h"
 #include "luanatives.h"
 #include "settings.h"
+#include "vh_lua.h"
 
 namespace lh {
 namespace {
@@ -2338,6 +2339,12 @@ bool moduleName(const char* s) {
     }
     return !partEmpty;
 }
+// A library built into ViceHook (lua/lib), or null.
+const BuiltinLib* builtinLib(const char* name) {
+    for (const BuiltinLib& l : kBuiltinLibs)
+        if (strcmp(l.name, name) == 0) return &l;
+    return nullptr;
+}
 int vhRequire(lua_State* L) {
     Mod& m = modOf(L);
     const char* name = luaL_checkstring(L, 1);
@@ -2355,6 +2362,9 @@ int vhRequire(lua_State* L) {
     if (readAll(m.dir + L"\\" + rel, &text)) {
         chunk = "@" + m.folder + "/" + narrow(rel) + "";
     } else if (!m.host->libDir().empty() && readAll(m.host->libDir() + L"\\" + rel, &text)) {
+        chunk = "@lib/" + narrow(rel);
+    } else if (const BuiltinLib* lib = builtinLib(name)) {
+        text.assign(lib->text, lib->size);
         chunk = "@lib/" + narrow(rel);
     } else {
         return luaL_error(L, "require \"%s\": no %s in the mod's folder or in scripts\\lib", name, narrow(rel).c_str());
@@ -3475,8 +3485,6 @@ int animPlaying(lua_State* L) {
 }
 
 // Only text chunks: Lua bytecode can break out of the sandbox.
-#include "vh_lua.h"
-
 const char* kSandbox = R"(
 local load, select = load, select
 _G.load = function(chunk, name, mode, ...)
