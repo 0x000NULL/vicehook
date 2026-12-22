@@ -160,6 +160,7 @@ struct Texture {
     HMODULE owner = nullptr;  // the module that made it (pixels only), and what it counts against that one's limit
     size_t charge = 0;
     bool seen = false;      // the overlay thread asked for it: it may hold a bitmap or a software copy
+    bool changed = false;   // setTexturePixels since the overlay thread's last pass
     bool freed = false;     // the id is dead; the overlay thread lets go of its copy at the top of its next pass
     bool recycled = false;  // ... and has: the slot is in g_texFree, or used up
 };
@@ -794,11 +795,12 @@ DWORD WINAPI preloadThread(void*) {
 }
 
 // Overlay thread, at the top of each pass: frees what releaseTexture let go, and what preloads put past kDecodedMax.
+// TRUE when a texture was freed or has new pixels: a list that stayed the same has to be painted again.
 // soft: the software path's own copies, or null.
 struct Soft;
 void dropSoftImage(Soft* soft, int id);
 bool tendTextures(Soft* soft) {
-    bool freed = false;
+    bool repaint = false;
     std::lock_guard<std::mutex> lock(g_texLock);
     for (size_t id = 0; id < g_textures.size(); ++id) {
         Texture& t = g_textures[id];
@@ -807,16 +809,17 @@ bool tendTextures(Soft* soft) {
             freeDecoded(t);
             dropSoftImage(soft, t.generation << kTexSlotBits | static_cast<int>(id));
             recycleSlot(id);
-            freed = true;
+            repaint = true;
             continue;
         }
+        if (t.changed) t.changed = false, repaint = true;
         if (!t.drop || t.loading) continue;  // a preload still running sees drop and throws its result away
         freeDecoded(t);
         t.failed = t.additive = t.drop = false;
         dropSoftImage(soft, t.generation << kTexSlotBits | static_cast<int>(id));
     }
     evictTextures();
-    return freed;
+    return repaint;
 }
 
 // Whether the next pass paints the whole picture, not only what changed in the list. textures: a texture on it may have
@@ -2419,7 +2422,7 @@ DWORD WINAPI overlayThread(void*) {
     int dibW = 0, dibH = 0;
     bool shown = false;
     bool again = false;  // paint once more on the next pass (just shown)
-    bool texturesFreed = false;  // freeTexture since the last paint
+    bool texturesFreed = false;  // freeTexture or setTexturePixels since the last paint
     std::vector<Item> items;
     Why lastWhy = Why::Ok;
     HWND lastFg = nullptr, placedOn = nullptr;
@@ -3423,6 +3426,10 @@ VH_API BOOL setTexturePixels(int texture, const uint32_t* bgra, int width, int h
             t->pixels.swap(px);  // the old ones go after the lock
             t->pw = width, t->ph = height;
             ++t->version;
+            if (t->seen) {  // drawn before: the list that draws it may stay the same, and nothing else would paint it
+                t->changed = true;
+                if (g_wake) SetEvent(g_wake);
+            }
             return TRUE;
         }
     }

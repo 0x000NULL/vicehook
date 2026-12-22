@@ -23,7 +23,7 @@
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "luadelete" a Lua mod deleting what it spawned (B79; with
 // ViceLua.asi and scripts\vh-delete), "texfree" freeTexture and the 512 MB a plugin can hold (B81; needs the run script, and
-// in_frame=1 for the step with the same draw list), "manifest" plugin manifests (B33; with Needs.asi and
+// in_frame=1 for the steps with the same draw list), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
 // "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
@@ -9639,7 +9639,8 @@ void selftestAtlasSize() {
 // ---- part "texfree": B81, freeTexture and the 512 MB a plugin can hold. A red picture and a green one are drawn side by
 // side, and the red one is freed while its id is still drawn (tests/shots/texfree-*.json; the green one stays in all of
 // them). Then one drawn only with drawImageAdd is freed with the draw list the same: only the frame itself shows that,
-// since an overlay picture repaints everything first, so that step reads a captured frame and needs in_frame=1. Then 320
+// since an overlay picture repaints everything first, so that step reads a captured frame and needs in_frame=1. The same
+// for setTexturePixels. Then 320
 // made, drawn and (all but the first 20) freed, with the memory before and after. Then a plugin reload, after which the
 // full 512 MB has to be there again, and no more. A step whose setup isn't there says SETUP.
 uint64_t texFreeGraphicsBytes() {  // this process's memory on the graphics cards; 0 when Windows doesn't say
@@ -9716,7 +9717,8 @@ void selftestTexFree() {
         run(500, both);
         shot("texfree-slot", "overlay", both);
 
-        if (!GetPrivateProfileIntW(L"overlay", L"in_frame", 0, besideMe(L"ViceHook.ini").c_str()) || !presentSeen()) {
+        const bool inFrame = GetPrivateProfileIntW(L"overlay", L"in_frame", 0, besideMe(L"ViceHook.ini").c_str()) != 0 && presentSeen();
+        if (!inFrame) {
             setup("the same draw list", "it needs ViceHook.ini [overlay] in_frame=1 and frames through the hook");
         } else {
             const int glow = make(64, kRed);
@@ -9734,6 +9736,24 @@ void selftestTexFree() {
             snprintf(d, sizeof(d), "the middle of the frame: %06X before the free, %06X after", before & 0xFFFFFF, after & 0xFFFFFF);
             if (!saw || !got) setup("drawImageAdd", d);
             else check("B81: a texture drawn only with drawImageAdd goes from the screen with the draw list the same", isColour(after, false, false, false), d);
+        }
+
+        if (inFrame) {  // the same for new pixels
+            const int turning = make(64, kRed);
+            const auto still = [&] {
+                drawImage(turning, 0.3f, 0.3f, 0.4f, 0.4f, 1.f);
+                pump(1);
+            };
+            uint32_t before = 0, after = 0;
+            run(1000, still);
+            const bool saw = texFreeMiddle(L"vicehook-texfree-3.png", still, &before) && isColour(before, true, false, false);
+            const bool set = setTexturePixels(turning, std::vector<uint32_t>(64 * 64, kBlue).data(), 64, 64) != FALSE;
+            run(1000, still);
+            const bool got = texFreeMiddle(L"vicehook-texfree-4.png", still, &after);
+            snprintf(d, sizeof(d), "the middle of the frame: %06X before setTexturePixels, %06X after", before & 0xFFFFFF, after & 0xFFFFFF);
+            if (!saw || !got) setup("setTexturePixels", d);
+            else check("B81: setTexturePixels shows the new pixels with the draw list the same", set && isColour(after, false, false, true), d);
+            freeTexture(turning);
         }
 
         // The control first: 20 that are not freed have to show in the memory, or the number says nothing.

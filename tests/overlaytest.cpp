@@ -784,6 +784,21 @@ int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
         const uint32_t after = paintList(list)[16 * 64 + 32];
         expect(drew && idle && told && !red(after), "freeTexture: a texture drawn only with drawImageAdd is repainted away too");
     }
+    {   // new pixels with the draw list the same: the next pass paints, once
+        const int shown = addPixels(mod, reds.data(), 64, 32), never = addPixels(mod, reds.data(), 64, 32);
+        const auto list = listOf([&] { drawImage(shown, 0, 0, 1, 1, 1.f); });
+        const bool drew = red(paintList(list)[16 * 64 + 32]);
+        tendTextures(nullptr);
+        const bool idle = !tendTextures(nullptr);
+        const bool set = setTexturePixels(shown, blue64.data(), 64, 32) == TRUE;
+        const bool told = tendTextures(nullptr), toldAgain = tendTextures(nullptr);
+        expect(drew && idle && set && told && !toldAgain && blue(paintList(list)[16 * 64 + 32]),
+               "setTexturePixels: the new pixels are painted with the draw list the same");
+        setTexturePixels(never, blue64.data(), 64, 32);
+        expect(!tendTextures(nullptr), "setTexturePixels: a texture nothing drew yet repaints nothing");
+        freeTexture(shown), freeTexture(never);
+        tendTextures(nullptr);
+    }
     {
         const void* code = reinterpret_cast<const void*>(GetProcAddress(mod, "GetTickCount64"));
         void* loose = VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
