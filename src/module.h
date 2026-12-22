@@ -22,7 +22,8 @@ struct ModuleHost {
     BOOL (*memRead)(const void* address, void* out, size_t size);
     BOOL (*stoodDown)();  // an anti-cheat module was seen: hook nothing
     // Hooks TARGET for the module SELF; ORIGINAL gets the way to the game's own code. INSIDE is a counter the detour
-    // raises on the way in and lowers on the way out: the hook is taken out only once nobody is in there.
+    // raises on the way in and lowers on the way out: unhook waits up to a second for the threads in there. ORIGINAL stays
+    // good after that, so a thread that comes out later ends well.
     BOOL (*hook)(const ModuleInfo* self, void* target, void* detour, void** original, volatile LONG* inside);
     BOOL (*unhook)(const ModuleInfo* self, void* target);
     uint64_t (*vehiclePointer)(uint64_t a, uint64_t b);  // the engine's object of a vehicle handle, or 0
