@@ -18,11 +18,14 @@ Where it looks:
 |---|---|
 | VIctory and its forks | `%LOCALAPPDATA%\victory\mods` (made if missing) |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
-| larp | `%LOCALAPPDATA%\larp\mods`, `%LARP_MODS_DIR%`, and the `mods` folders beside each `larp.exe` and beside its `bin` folder |
+| larp | `%LOCALAPPDATA%\larp\mods`, `%LARP_MODS_DIR%`, and the `mods` folders beside each `larp.exe` and beside its `bin` folder. Since next, `%LARP_MODS_DIR%` is left out for larp-more-better and for a larp with its own launcher (`larp-launcher.exe`): they set it themselves |
 | VODKA | `%LARP_MODS_DIR%`, `%LOCALAPPDATA%\VODKA\mods`, the extra mods folder set in VODKA's launcher, and the `mods` folder beside each `vodka.exe` |
 
 It looks for `larp.exe` and `vodka.exe` on every fixed drive and in your user folder. It goes up to 5 folders deep,
 which can take a minute. A copy with no `mods` folder next to it gets skipped and named. A backup is an example.
+
+Since next. It also finds the other runners in [Other layers](#other-layers), and the ones AmericasLauncher and
+VILauncher put in `AppData`. If a runner it knows loads no mods, the installer tells you what to do.
 
 larp and VODKA run the first `ViceHook.dll` they find in their folders. So out of one larp's or VODKA's folders, the
 installer only updates the ones that already have ViceHook in them. A `ViceMenu.ini` counts too. A new copy in a
@@ -177,6 +180,10 @@ installs into the mods folders there, by the same rules as install.bat.
 It looks in `$WINEPREFIX`, `~/.wine`, Steam's Proton prefixes (also the Flatpak's), Lutris's (`~/Games` and each
 game's `prefix` in `~/.config/lutris/games`), Heroic's, Bottles' and umu's. In each prefix it takes VIctory's,
 darner's and larp's mods folders under `AppData/Local`, and the mods folder beside a `larp.exe` or `vodka.exe`.
+Since next. It also looks in the prefixes AmericasLauncher, VILauncher and larp keep in `~/.local/share`, and finds
+the other runners in [Other layers](#other-layers). I only tested that on made-up folders, not on a real Linux setup.
+It doesn't read AmericasLauncher's `config.json`. If you had it build VODKA in a folder of your own choice, name that
+VODKA's `mods` folder with `--mods-folder`.
 `--prefix <dir>` adds a prefix and `--mods-folder <dir>` adds a mods folder. A different `ViceHook.dll` is backed up
 to `ViceHook-backup` first, and a file turned off (`.off` or `.disabled`) stays off. It only copies the two files:
 mod packages and the other options need install.bat.
@@ -212,20 +219,59 @@ WinMac has two GPU modes, and the overlay depends on the mode:
 
 ## Other layers
 
-ViceHook works with every Xbox compatibility layer. That's VIctory and its forks, darner, and larp and its forks.
-You copy the same files into the layer's `mods` folder. ViceHook finds the game by its debug record
+ViceHook works with the layers that load `.dll` mods. That's VIctory and its forks, darner, and most forks of larp.
+You copy the same files into the layer's `mods` folder. Some layers load no mods, or only their own kind. The second
+table has those. ViceHook finds the game by its debug record
 (`game_scarlett_master.pdb`). It doesn't matter what the layer names the module. `ViceHook.log` says which module it
 found. [COMPAT.md](COMPAT.md) has what was run under each layer, and when.
 
 | Layer | Mods folder |
 |---|---|
-| VIctory, VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` |
-| foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` |
+| VIctory and the forks of it that load mods | `%LOCALAPPDATA%\victory\mods` |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
 | larp (LarpCity) | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods` |
 | GIMZZY's larp build | `<larp folder>\mods` or `<larp.exe folder>\mods`, with the ViceHook loader beside `larp.exe`: this build has no mods loader of its own |
 | Nerr (a build of larp) | the same as larp, but only while Nerr's **Load local DLL and ASI mods** is on (`LARP_LOAD_MODS=1`, off by default; its Mods page turns it on while an ASI or DLL mod is ticked) |
 | [VODKA](https://github.com/skuza-oss/vodka) (a fork of larp) | `<vodka.exe folder>\mods`, or the folder in `LARP_MODS_DIR` |
+| VODKA built by AmericasLauncher | `%LOCALAPPDATA%\AmericasLauncher\sources\vodka\target\release\mods` |
+| larp-more-better | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods`. AmericasLauncher installs it in `%LOCALAPPDATA%\larp-more-better` |
+| larp (LarpCity) from AmericasLauncher | `%LOCALAPPDATA%\CNF-Larp-Community\mods` |
+| ReVIctory | `<game folder>\mods`, then `%LOCALAPPDATA%\revictory\mods`. Set `VICTORY_MODS=1` under **Launch Overrides** in its launcher, or it loads none |
+| A build from VILauncher | the `mods` folder of the layer it built, in VILauncher's `target` folder. A VIctory it built loads `%LOCALAPPDATA%\victory\mods` instead |
+
+Since next, the installer finds the last five by itself.
+
+If AmericasLauncher built your VODKA, the files go in `mods`. They don't go in `release` or in `release\deps`. Make
+the `mods` folder if it isn't there. AmericasLauncher 3.5.4 and later also has VODKA load
+`%LOCALAPPDATA%\vodka\mods` first. If ViceHook is in there too, that's the one that runs, so the installer updates
+both. This is from the source of VODKA and AmericasLauncher. I haven't run that build in the game.
+
+For these I haven't seen the code that loads mods. The folder is the one AmericasLauncher uses, or for Bogdy's, the
+one its files come in. The installer only uses it if it's already there:
+
+| Layer | Mods folder |
+|---|---|
+| Vodka-RDNA | `%APPDATA%\app.vglalala.vodka-rdna\mods` |
+| Kovak | `%APPDATA%\app.kovak\mods` |
+| Larp-AMD | `%LOCALAPPDATA%\CNF-Larp-AMD\mods` |
+| MiniXS | `%LOCALAPPDATA%\minixs\mods` |
+| Bogdy's VIctory | `mods` beside its `victory-amd.exe`, `victory-nvidia.exe` or `victory-intel.exe`. It comes with its own `ViceHook.dll`. When the installer replaces it, the old one is kept in `ViceHook-backup` |
+
+These don't load ViceHook from a `mods` folder by themselves. The installer tells you which one it found and what to do.
+The first two are named `larp.exe`, like any larp. If you make a `mods` folder beside one, the installer puts ViceHook in
+it. It puts nothing new in the others:
+
+| Layer | What to do |
+|---|---|
+| The original CNF-Larp | It loads no mods. Make a `mods` folder and put the ViceHook loader beside `larp.exe`. I haven't tested that |
+| GIMZZY's larp build | It loads no mods. Put the ViceHook loader beside `larp.exe` and make a `mods` folder |
+| Vesper | It has no mod loader. ViceHook isn't tested there |
+| Kelvaroq | Open its **Mods** page, choose **Add a script hook** and pick `ViceHookKelvaroq.dll` from the loader zip |
+| Keystone | It only loads mods with a `mod.json`. A `mods` folder with `.keystone` in it is Keystone's. If ViceHook is already in it, the installer updates or removes it there |
+| Leonida | It only loads mods with a `mod.json` |
+| PengVIn (Linux) | It only loads Linux mods (`.so`) |
+
+I don't know if LARPSLOP loads mods. Its source wasn't found.
 
 The optional ViceHook loader (`xinput1_4.dll`, a zip of its own on the release page) is only for a layer with no
 mods loader of its own. Today that's GIMZZY's larp build. [loader/LOADER.md](../loader/LOADER.md) says how to place
