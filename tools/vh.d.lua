@@ -319,6 +319,7 @@ function vh.marker_scale(id, scale) end
 function vh.marker_info(id) end
 ---@return boolean
 function vh.phone_app_add(id, icon) end
+---Takes out a tile this mod added. false for any other.
 ---@return boolean
 function vh.phone_app_remove(id) end
 ---@return integer?
@@ -576,6 +577,7 @@ function vh.screen() end
 ---The text the game shows for a label (a hash or its name), up to 511 bytes, until vh.text_label_clear or the mod closes.
 ---@return boolean
 function vh.text_label(label, text) end
+---Gives the game's text back, when this mod set the label last.
 function vh.text_label_clear(label) end
 ---What the game would show for a label now (yours or its own); nil when it has no such label.
 ---@return string?
@@ -649,7 +651,7 @@ function vh.bone_transform_clear(ped, bone) end
 ---@return string? why
 function vh.camera_view_mode() end
 ---Asks for the on-foot view every frame until given back: 0 third person, 2 first person, -1 gives it back (the view goes to third person first).
----The mod's request is given back when it closes or reloads. false when ViceHook refuses (see `vh.camera_view_mode`'s reasons).
+---The mod's request is given back when it closes or reloads. false when ViceHook refuses (see `vh.camera_view_mode`'s reasons), and for -1 when the mod has no request on.
 ---@param mode integer
 ---@return boolean? ok
 ---@return string? why
