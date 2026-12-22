@@ -453,7 +453,9 @@ bool gameFieldDecode(const char* name, uint32_t* offset, uint8_t** getter, uint8
 
 // spawn.cpp: the game's TLS slot, found rather than assumed (it differs between VIctory runs and darner)
 uint64_t vhScriptProgram();  // the calling script program, or 0
-uint8_t* vhGameBlock();      // the game's TLS block for this thread, or null
+uint8_t* vhGameBlock();      // the game's TLS block for this thread, or null (always null where no script context is)
+uint8_t* vhThreadBlock();    // the same block, also while it has no script context (a native that faulted can leave none)
+int gameSlotForTest(int slot);  // selftest: sets the slot found before (-1: none), forgets the last search and gives the old slot
 uint64_t vhStrongTarget(uint32_t handle);  // where a strong handle (pin) points now, or 0
 uint64_t vhTypeRecord(uint32_t token);     // the calling program's 136-byte script type record for a type token, or 0
 uint64_t vhTypeRecordByHash(uint64_t typeHash, uint32_t* token);  // the same by the type's 64-bit hash (also where the engine's own lookup looks)

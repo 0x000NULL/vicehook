@@ -211,10 +211,11 @@ void animScenesDrop(HMODULE module) {
 }
 
 VH_API int animSceneMake(uint32_t scene, const float* origin) {
+    if (!onScriptThread()) return vhLog("animSceneMake: refused off the script thread"), 0;
     if (origin && !finiteFor("animSceneMake", {origin[0], origin[1], origin[2], origin[3]})) return 0;
     if (!pattern(P_PIN).at || !pattern(P_UNPIN).at || !pattern(P_SCENE_METHODS).at)
         return vhLog("animSceneMake: anim scenes are not known on this game build"), 0;
-    if (!vhGameBlock()) return vhLog("animSceneMake: call it from the script thread"), 0;
+    if (!vhGameBlock()) return vhLog("animSceneMake: the game's script context was not found"), 0;
     HMODULE m = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(_ReturnAddress()), &m);
     std::lock_guard<std::mutex> lock(g_lock);
@@ -252,6 +253,7 @@ VH_API BOOL animSceneRelease(int id) {
 }
 
 VH_API BOOL animSceneBind(int id, uint32_t entry, Entity entity) {
+    if (!onScriptThread()) return vhLog("animSceneBind: refused off the script thread"), FALSE;
     std::lock_guard<std::mutex> lock(g_lock);
     const uint64_t obj = ready(id, "animSceneBind");
     uint64_t r[2] = {};

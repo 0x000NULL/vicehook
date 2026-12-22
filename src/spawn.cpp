@@ -54,7 +54,7 @@ bool rd(uint64_t p, void* out, size_t n) {
 // which is whatever index Windows gave the mapped image: VIctory often gets 16 (+0x80), but 33 was seen too,
 // and darner gets its own. So the slot is found: the one whose block has a script context at +0x1478 whose
 // vtable and fn[4] lie in the game image and whose fn[4] returns a program with type ranges. Cached; checked
-// again whenever the cached slot stops answering.
+// again whenever the cached slot stops answering: no program for vhScriptProgram, no script context for vhGameBlock.
 namespace {
 int g_slot = -1;
 
@@ -103,10 +103,37 @@ uint64_t vhScriptProgram() {
     return 0;
 }
 
-uint8_t* vhGameBlock() {
+namespace {
+ULONGLONG g_searched;  // when vhGameBlock's last search found no context; 0 when it found one
+
+// The block has the game's script context. Plain reads: the block is a module's own, and this runs on every call.
+bool hasContext(uint8_t* blk) {
+    __try {
+        const uint64_t ctx = *reinterpret_cast<uint64_t*>(blk + 0x1478);
+        return ctx && inGame(*reinterpret_cast<uint64_t*>(ctx));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+}  // namespace
+
+uint8_t* vhThreadBlock() {
     if (g_slot < 0) vhScriptProgram();
     return g_slot >= 0 ? blockAt(g_slot) : nullptr;
 }
+
+uint8_t* vhGameBlock() {
+    if (g_slot < 0) return vhScriptProgram() ? blockAt(g_slot) : nullptr;  // none found yet: every call looks
+    uint8_t* blk = blockAt(g_slot);
+    if (blk && hasContext(blk)) return blk;
+    if (!onScriptThread()) return nullptr;  // another thread may have no script context: that doesn't make the slot wrong
+    const ULONGLONG now = GetTickCount64();  // a search asks about 250 times for memory: at most one a second
+    if (g_searched && now - g_searched < 1000) return nullptr;
+    g_searched = vhScriptProgram() ? 0 : now;
+    return g_searched ? nullptr : blockAt(g_slot);
+}
+
+int gameSlotForTest(int slot) { return g_searched = 0, std::exchange(g_slot, slot); }
 
 namespace {
 uint64_t currentProgram() { return vhScriptProgram(); }

@@ -295,7 +295,7 @@ const NativeLock& nativeLock() {
     return l;
 }
 uint32_t myGameId(const NativeLock& l) {
-    uint8_t* block = vhGameBlock();
+    uint8_t* block = vhThreadBlock();  // it needs no script context: a lock is given back after a fault too
     return block ? *reinterpret_cast<uint32_t*>(block + l.ownerOff) : 0xFFFFFFFFu;
 }
 }  // namespace
