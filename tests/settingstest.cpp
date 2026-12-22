@@ -336,7 +336,7 @@ int main() {
             auto unpack = [&] {
                 for (auto& p : {t, from, from + L"\\lib"}) CreateDirectoryW(p.c_str(), nullptr);
                 put(from + L"\\main.lua", "new"), put(from + L"\\Store.json", "zip"), put(from + L"\\lib\\store.json", "zip"),
-                    put(from + L"\\Config.ini", "zip");
+                    put(from + L"\\Config.ini", "zip"), put(from + L"\\lib\\config.ini", "zip");
             };
             unpack();
             check(vm::moveTree(from, fresh) && get(fresh + L"\\main.lua") == "new" && get(fresh + L"\\store.json") == "zip" &&
@@ -345,13 +345,14 @@ int main() {
             unpack();
             for (auto& p : {to, to + L"\\lib"}) CreateDirectoryW(p.c_str(), nullptr);
             put(to + L"\\main.lua", "old"), put(to + L"\\store.json", "player"), put(to + L"\\lib\\store.json", "old"),
-                put(to + L"\\config.ini", "player");
+                put(to + L"\\config.ini", "player"), put(to + L"\\lib\\config.ini", "old");
             check(vm::moveTree(from, to) && get(to + L"\\main.lua") == "new" && get(to + L"\\store.json") == "player" &&
                       get(to + L"\\config.ini") == "player",
                   "mod files: an update keeps the player's store.json and config.ini and replaces the rest");
-            check(get(to + L"\\lib\\store.json") == "zip", "mod files: a store.json in a folder of the mod is the mod's own");
+            check(get(to + L"\\lib\\store.json") == "zip" && get(to + L"\\lib\\config.ini") == "zip",
+                  "mod files: a store.json or config.ini in a folder of the mod is the mod's own");
             for (auto& p : {from, to, fresh}) {
-                for (auto f : {L"\\lib\\store.json", L"\\store.json", L"\\config.ini", L"\\main.lua"}) DeleteFileW((p + f).c_str());
+                for (auto f : {L"\\lib\\store.json", L"\\lib\\config.ini", L"\\store.json", L"\\config.ini", L"\\main.lua"}) DeleteFileW((p + f).c_str());
                 RemoveDirectoryW((p + L"\\lib").c_str()), RemoveDirectoryW(p.c_str());
             }
             // Only plain files and folders are moved, and removing the folder leaves everything outside it.
