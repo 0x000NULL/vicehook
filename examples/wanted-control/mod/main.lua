@@ -5,6 +5,7 @@ local before  -- the most stars the game allowed before "Never wanted"
 
 local function me() return vh.native("PLAYER::PLAYER_PED_ID") end
 local function clear() vh.native("PLAYER::CLEAR_PLAYER_WANTED_LEVEL", me()) end
+local function giveBackStars() vh.native("PLAYER::SET_MAX_WANTED_LEVEL", before and before > 0 and before or 5) end
 
 local page = vh.page("Wanted control")
 page:toggle("Never wanted", never, function(on)
@@ -14,7 +15,7 @@ page:toggle("Never wanted", never, function(on)
     vh.native("PLAYER::SET_MAX_WANTED_LEVEL", 0)
     clear()
   else
-    vh.native("PLAYER::SET_MAX_WANTED_LEVEL", before and before > 0 and before or 5)
+    giveBackStars()
   end
 end)
 page:toggle("Police ignore me", ignore, function(on)
@@ -35,4 +36,10 @@ end)
 -- A new player ped (after dying or being busted) needs it set again.
 vh.on("player_spawned", function()
   if ignore then vh.native("PLAYER::SET_POLICE_IGNORE_PLAYER", me(), true) end
+end)
+
+-- The game keeps both after the mod is gone, and a reload starts it with both off.
+vh.on_unload(function()
+  if never then giveBackStars() end
+  if ignore then vh.native("PLAYER::SET_POLICE_IGNORE_PLAYER", me(), false) end
 end)
