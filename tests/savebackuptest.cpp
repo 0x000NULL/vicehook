@@ -71,9 +71,9 @@ struct Pc {
     Options opt;
     std::vector<std::string> log;
     int second = 0;
-    explicit Pc(const char* name) {
+    explicit Pc(const char* name, const std::wstring& folder = std::to_wstring(++g_n)) {
         g_case = name;
-        base = g_root / std::to_wstring(++g_n);
+        base = g_root / folder;
         saves = base / L"data\\7952987A\\saves";
         local = base / L"local";
         fs::create_directories(local);
@@ -614,7 +614,17 @@ struct Restore : Pc {  // one copy with the first saves in it, and newer saves i
     std::unique_ptr<InUse> use;
     int contains = 0;
     std::wstring exe = L"larp.exe", folder;
-    explicit Restore(const char* name, const wchar_t* deeper = L"") : Pc(name) {
+    // They are all at the same path, one after another, so the slow disk writes are done once and copied after that
+    struct Ready { fs::path mods; std::wstring folder; std::string first; Files older, newer; int second; };
+    static inline std::unique_ptr<Ready> ready;
+    explicit Restore(const char* name, const wchar_t* deeper = L"") : Pc(name, *deeper ? std::to_wstring(++g_n) : L"restore") {
+        if (ready && !*deeper) {
+            fs::remove_all(base);
+            fs::copy(g_root / L"ready", base, fs::copy_options::recursive);
+            mods = ready->mods, folder = ready->folder, first = ready->first;
+            older = ready->older, newer = ready->newer, second = ready->second;
+            return;
+        }
         if (*deeper) {
             const fs::path to = base / deeper / L"data\\7952987A";
             fs::create_directories(to);
@@ -632,6 +642,9 @@ struct Restore : Pc {  // one copy with the first saves in it, and newer saves i
         newer = contents(saves);
         put(saves.parent_path() / L"storage\\x", "not ours");
         log.clear();
+        if (*deeper) return;
+        fs::copy(base, g_root / L"ready", fs::copy_options::recursive);
+        ready.reset(new Ready{mods, folder, first, older, newer, second});
     }
     std::wstring m() const { return mods.wstring().substr(4); }
     Host host() {
@@ -693,7 +706,7 @@ static void restoring() {
         check(why.empty(), "not queued: " + why);
         check(picture(r.saves) == live, "queueing changed the save folder");
         check(queuedRestore(r.m()) == r.first, "the queue gives no id");
-        check(r.queue(r.first).find("queued already") != std::string::npos, "a second one was queued");
+        check(r.queue("20200101-000000").find("queued already") != std::string::npos, "a second one was queued");
         Applied a = r.start();
         check(a.outcome == Applied::Done, "not put in: " + said(a));
         check(contents(r.saves) == r.older, "the saves are not the copy's");
@@ -1145,6 +1158,197 @@ static void waiting() {
         finishRestore(r.m(), r.root(), a, r.opt);
         check(!restoreBegun(r.m()) && r.clean(), "still begun when it is finished");
     }
+    {
+        Restore r("begun, and no room to finish");
+        check(r.queue(r.first).empty(), "not queued");
+        r.opt.freeBytes = [](const std::wstring&) { return 100ull; };
+        for (int i = 0; i < 2; i++) {
+            r.start(false);
+            check(restoreBegun(r.m()) && queuedRestore(r.m()) == r.first, "not begun while the old saves are not kept yet");
+            check(cancelRestore(r.m(), r.opt).find("too late") != std::string::npos, "it can still be cancelled");
+            check(r.queue(r.first).find("queued already") != std::string::npos, "it was queued again halfway");
+            check(contents(r.saves) == r.older && r.somewhere(r.newer), "a set of saves is gone");
+        }
+        r.opt.freeBytes = nullptr;
+        r.start(false);
+        check(!restoreBegun(r.m()) && r.clean() && r.somewhere(r.newer), "not finished with room again");
+    }
+}
+
+constexpr uint64_t kHour = 3600ull * 10'000'000;  // as a FILETIME number
+static void writeAt(const fs::path& p, uint64_t t) {
+    fs::last_write_time(p, fs::file_time_type(fs::file_time_type::duration(static_cast<long long>(t))));
+}
+
+struct Aged : Restore {  // a copy is queued at `at`, when the newest save is an hour old
+    uint64_t at, clockNow;
+    explicit Aged(const char* name) : Restore(name) {
+        FILETIME t{};
+        GetSystemTimeAsFileTime(&t);
+        at = clockNow = (static_cast<uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime;
+        opt.clock = [this] { return clockNow; };
+        opt.now = [] { return SYSTEMTIME{2026, 12, 2, 22, 18, 30, 5, 0}; };
+        dated(at - kHour);
+        check(queue(first).empty(), "not queued");
+        log.clear();
+    }
+    void dated(uint64_t t) {
+        for (const auto& e : fs::recursive_directory_iterator(saves))
+            if (!e.is_directory()) writeAt(e.path(), t);
+    }
+    void plays(uint64_t after) {  // one autosave that long after the queue, and the next start a minute later
+        put(saves / kAuto / L"v7\\1", "played " + std::to_string(after));
+        writeAt(saves / kAuto / L"v7\\1", at + after);
+        newer = contents(saves);
+        clockNow = at + after + kHour / 60;
+    }
+    void requeued() {  // a minute later, so under another name
+        opt.now = [] { return SYSTEMTIME{2026, 12, 4, 24, 20, 0, 0, 0}; };
+        const std::string why = queue(first);
+        check(why.empty(), "the same copy can't be queued again: " + why);
+        check(beside(L"vicehook-restore-").size() == 1, "the old staged copy is still there");
+        check(restoreAsks(m(), opt).empty(), "it still asks: " + restoreAsks(m(), opt));
+    }
+    void goesIn() {
+        const Applied a = start();
+        check(a.outcome == Applied::Done && contents(saves) == older, "not put in: " + said(a));
+        check(clean() && somewhere(newer), "not clean, or the newer saves are lost");
+    }
+    void asks(const char* why) {  // twice, with not a byte or a date changed anywhere
+        const auto all = picture(base);
+        for (int i = 0; i < 2; i++) {
+            const Applied a = apply();
+            finishRestore(m(), root(), a, opt);
+            check(a.outcome == Applied::Kept, "it doesn't wait: " + said(a));
+            for (const std::string& s : {std::string(why), first, std::string("2026-12-22 at 18:30"), std::string("Queue the same copy again")})
+                check(a.text.find(s) != std::string::npos, "the text doesn't say \"" + s + "\": " + a.text);
+            check(a.text.find('\n') == std::string::npos, "more than one line");
+            check(a.text.find(restoreAsks(m(), opt)) != std::string::npos && !restoreAsks(m(), opt).empty(), "the state doesn't agree");
+        }
+        check(picture(base) == all, "something changed");
+        check(queuedRestore(m()) == first && !restoreBegun(m()), "it is not queued any more");
+    }
+    void inRecord(const std::string& from, const std::string& to) {  // from: the start of a line, which is replaced or cut out
+        std::string s = get(mods / L"ViceHook-restore.json");
+        const size_t i = s.find("  \"" + from + "\"");
+        if (i == std::string::npos) return check(false, "the record has no " + from);
+        s.replace(i, s.find('\n', i) + 1 - i, to);
+        put(mods / L"ViceHook-restore.json", s);
+    }
+};
+
+static void aged() {
+    {
+        Aged r("queued, then played on");
+        r.plays(5 * kHour);
+        r.goesIn();
+    }
+    {
+        Aged r("a day later to the tick");
+        r.plays(24 * kHour);
+        r.goesIn();
+    }
+    {
+        Aged r("a month later with no newer save");
+        r.clockNow += 30 * 24 * kHour;
+        r.goesIn();
+    }
+    {
+        Aged r("past the limit, then queued again");
+        r.plays(24 * kHour + 1);
+        r.asks("the saves are newer");
+        r.requeued();
+        r.goesIn();
+    }
+    {
+        Aged r("past the limit, then cancelled");
+        r.plays(72 * kHour);
+        r.asks("the saves are newer");
+        check(cancelRestore(r.m(), r.opt).empty() && r.clean(), "not cancelled");
+        check(r.start().outcome == Applied::None && contents(r.saves) == r.newer, "the next start did something");
+    }
+    {
+        Aged r("past the limit, and another copy");
+        r.plays(72 * kHour);
+        check(r.run() == Result::Made, "no second copy");
+        const std::string other = listBackups(r.root(), r.opt).at(0).id;
+        check(other != r.first && r.queue(other).find("queued already") != std::string::npos, "another copy took its place");
+        r.asks("the saves are newer");
+    }
+    {
+        Aged r("queued again without the room");
+        r.plays(72 * kHour);
+        r.opt.now = [] { return SYSTEMTIME{2026, 12, 4, 24, 20, 0, 0, 0}; };
+        r.opt.freeBytes = [](const std::wstring&) { return 100ull; };
+        check(!r.queue(r.first).empty(), "queued with no room");
+        r.opt.freeBytes = nullptr;
+        r.asks("the saves are newer");  // the old one is still queued
+    }
+    for (const char* t : {"", "  \"queued\": \"\",\n", "  \"queued\": \"soon\",\n", "  \"queued\": 5,\n", "  \"queued\": \"-1\",\n",
+                          "  \"queued\": \"99999999999999999999999\",\n", "  \"queued\": \"9999999999999999999\",\n"}) {
+        Aged r("a record without a time");
+        r.inRecord("queued", t);
+        // The last one is a time far ahead, so the first start takes it out of the record
+        if (std::string(t).find("\"9999999999999999999\"") != std::string::npos) r.apply();
+        r.asks("the time of the queue is lost");
+        r.requeued();
+        r.goesIn();
+    }
+    {
+        Aged r("a record without the newest save");
+        r.inRecord("newest", "");
+        r.plays(5 * kHour);
+        r.goesIn();
+    }
+    {
+        Aged r("a clock set back");
+        r.clockNow = r.at - kHour;
+        const Applied a = r.apply();
+        check(a.outcome == Applied::Kept && contents(r.saves) == r.newer, "it doesn't wait: " + said(a));
+        r.clockNow = r.at + kHour;  // it is past that time again
+        r.asks("clock was set back");
+        r.requeued();
+        r.goesIn();
+    }
+    {
+        Aged r("a clock set back, and the record can't change");
+        r.clockNow = r.at - kHour;
+        fs::create_directory(r.mods / L"ViceHook-restore.json.new");
+        r.asks("clock was set back");
+    }
+    {
+        Aged r("a save dated far ahead");
+        r.plays(24 * 400 * kHour);
+        r.clockNow = r.at + kHour;
+        r.asks("the saves are newer");
+        r.requeued();
+        r.goesIn();
+    }
+    {
+        Aged r("a save dated far ahead, and days later");
+        r.plays(24 * 400 * kHour);
+        r.clockNow = r.at + kHour;
+        r.requeued();
+        r.clockNow += 25 * kHour;
+        check(r.apply().outcome == Applied::Kept && contents(r.saves) == r.newer, "put in with no word on newer saves");
+    }
+    {
+        Aged r("no saves to lose");
+        r.clockNow = r.at - kHour;
+        fs::remove_all(r.saves);
+        const Applied a = r.start();
+        check(a.outcome == Applied::Done && contents(r.saves) == r.older && r.clean(), "not put in: " + said(a));
+    }
+    {
+        Aged r("stopped halfway, past the limit");
+        r.plays(72 * kHour);
+        fs::rename(r.saves, r.saves.parent_path() / L"vicehook-before-20261222-183005");
+        const Applied a = r.apply();
+        check(contents(r.saves) == r.newer, "the saves are not put back: " + said(a));
+        check(a.outcome == Applied::Kept && a.text.find("the saves are newer") != std::string::npos, "it doesn't wait: " + said(a));
+        r.requeued();
+        r.goesIn();
+    }
 }
 
 // The PC stops right after each change in turn, in queueing, applying and finishing. After every one the disk is looked at,
@@ -1152,35 +1356,30 @@ static void waiting() {
 static void stopped() {
     struct Leg { const char* name; int leg; };
     for (const Leg& l : {Leg{"stopped while queueing", 0}, Leg{"stopped while applying", 1}, Leg{"stopped while finishing", 2},
-                         Leg{"stopped while cancelling", 3}}) {
-        int steps = 0;
-        for (int cut = 0; cut == 0 || cut < steps; cut++) {
-            Restore r(l.name);
-            const fs::path snap = g_root / L"snap";
-            fs::remove_all(snap);
-            std::string at;
-            int n = 0;
-            if (l.leg) check(r.queue(r.first).empty(), "not queued");
-            Applied a;
-            if (l.leg == 2) a = r.apply();
-            r.opt.step = [&](const char* what) {
-                if (n++ == cut) at = what, fs::copy(r.base, snap, fs::copy_options::recursive);
-            };
-            if (l.leg == 0) check(r.queue(r.first).empty(), "not queued");
-            if (l.leg == 1) r.apply();
-            if (l.leg == 2) finishRestore(r.m(), r.root(), a, r.opt);
-            if (l.leg == 3) check(cancelRestore(r.m(), r.opt).empty(), "not cancelled");
-            r.opt.step = nullptr;
-            steps = n;
-            if (n <= cut) {
-                check(false, "no steps at all");
-                break;
-            }
+                         Leg{"stopped while cancelling", 3}, Leg{"stopped while queueing again", 4}}) {
+        Restore r(l.name);
+        std::vector<std::string> steps;  // the disk after each one is kept in the folder snap0, snap1 and so on
+        const auto snap = [](size_t n) { return g_root / (L"snap" + std::to_wstring(n)); };
+        if (l.leg) check(r.queue(r.first).empty(), "not queued");
+        Applied a;
+        if (l.leg == 2) a = r.apply();
+        if (l.leg == 4) r.opt.now = [] { return SYSTEMTIME{2030, 1, 2, 1, 0, 0, 0, 0}; };
+        r.opt.step = [&](const char* what) {
+            fs::copy(r.base, snap(steps.size()), fs::copy_options::recursive);
+            steps.push_back(what);
+        };
+        if (l.leg == 0 || l.leg == 4) check(r.queue(r.first).empty(), "not queued");
+        if (l.leg == 1) r.apply();
+        if (l.leg == 2) finishRestore(r.m(), r.root(), a, r.opt);
+        if (l.leg == 3) check(cancelRestore(r.m(), r.opt).empty(), "not cancelled");
+        r.opt.step = nullptr;
+        check(!steps.empty(), "no steps at all");
+        for (size_t cut = 0; cut < steps.size(); cut++) {
             r.use.reset();
             fs::remove_all(r.base);
-            fs::rename(snap, r.base);
+            fs::rename(snap(cut), r.base);
 
-            const std::string where = "step " + std::to_string(cut) + ", " + at + ": ";
+            const std::string where = "step " + std::to_string(cut) + ", " + steps[cut] + ": ";
             Files now = contents(r.saves);
             check(now == r.older || now == r.newer || (!fs::exists(r.saves) && l.leg == 1), where + "the saves in place are not whole");
             check(r.somewhere(r.older) && r.somewhere(r.newer), where + "a set of saves is gone");
@@ -1188,7 +1387,7 @@ static void stopped() {
             r.log.clear();
             a = r.apply();
             now = contents(r.saves);
-            check(now == (l.leg == 1 || l.leg == 2 || (l.leg == 0 && queued) ? r.older : r.newer) ||
+            check(now == (l.leg == 1 || l.leg == 2 || ((l.leg == 0 || l.leg == 4) && queued) ? r.older : r.newer) ||
                       (l.leg == 3 && now == r.older && queued),
                   where + "the game would read the wrong saves, " + said(a));
             backUp(r.root(), r.opt);
@@ -1199,7 +1398,7 @@ static void stopped() {
             check(contents(r.saves) == now && r.clean() && r.storage(),
                   where + "the start after it is not clean" + (r.log.empty() ? "" : ": " + r.log.back()));
         }
-        printf("%s: %d steps\n", l.name, steps);
+        printf("%s: %d steps\n", l.name, static_cast<int>(steps.size()));
     }
 }
 
@@ -1215,6 +1414,7 @@ int main() {
         restoring();
         refusing();
         waiting();
+        aged();
         stopped();
     } catch (const std::exception& x) {
         check(false, x.what());

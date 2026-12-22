@@ -953,6 +953,8 @@ Result backUpOrStop(const std::wstring& saves, const Options& opt) {
 struct Queue {
     std::wstring stamp, root;
     std::string backup;
+    uint64_t queued = 0;  // when, as a UTC FILETIME number. 0: not known
+    uint64_t newest = 0;  // the newest write in the saves at that time. 0: not known
     Record record;  // paths inside the save folder
     std::wstring beside(const wchar_t* what) const { return parentOf(root) + L"\\vicehook-" + what + L"-" + stamp; }
     std::wstring staged() const { return beside(L"restore"); }
@@ -966,7 +968,18 @@ std::wstring planAt(const std::wstring& mods) { return queuedAt(mods) + L".parti
 std::string queueText(const Queue& q) {
     return "{\n  \"made_by\": \"" + std::string(kQueueMarker) + "\",\n  \"version\": 1,\n  \"name\": " + quoted(q.stamp) +
            ",\n  \"source\": " + quoted(q.root) + ",\n  \"backup\": " +
-           quoted(wide(q.backup)) + ",\n  \"files\": [" + fileLines(q.record) + "\n  ]\n}\n";
+           quoted(wide(q.backup)) + ",\n  \"queued\": \"" + std::to_string(q.queued) + "\",\n  \"newest\": \"" +
+           std::to_string(q.newest) + "\",\n  \"files\": [" + fileLines(q.record) + "\n  ]\n}\n";
+}
+
+uint64_t fileTime(const std::string& s) {  // a time in a record. 0 when it is missing or broken
+    if (s.empty() || s.size() > 19) return 0;
+    uint64_t v = 0;
+    for (const char c : s) {
+        if (c < '0' || c > '9') return 0;
+        v = v * 10 + static_cast<uint64_t>(c - '0');
+    }
+    return v;
 }
 
 // Gives why it is not a record of ours, or nothing.
@@ -979,6 +992,8 @@ std::string readQueue(const std::wstring& path, Queue& q) {
     q.stamp = wide(j["name"].str);
     q.root = wide(j["source"].str);
     q.backup = j["backup"].str;
+    q.queued = fileTime(j["queued"].str);
+    q.newest = fileTime(j["newest"].str);
     if (!isStamp(q.stamp) || !endsWith(q.root, L"\\7952987A\\saves") || fullPath(q.root, {}) != q.root)
         return utf8(path) + " is broken";
     const std::string why = readFiles(j, q.record);
@@ -1063,6 +1078,65 @@ std::string halfWritten(const std::wstring& saves) {
 
 // False when the drive of the saves is not connected. Then nothing beside them can be judged. The title folder may be a link.
 bool reachable(const Queue& q) { return isFolder(parentOf(q.root)); }
+
+uint64_t utcNow(const Options& opt) {
+    if (opt.clock) return opt.clock();
+    FILETIME t{};
+    GetSystemTimeAsFileTime(&t);
+    return (static_cast<uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime;
+}
+
+// The newest write of a file under dir. Links are not followed: a folder with one is never swapped. Gives Windows' error, or 0.
+DWORD newestWrite(const std::wstring& dir, int depth, uint64_t& newest) {
+    std::vector<Item> items;
+    if (const DWORD e = listFolder(dir, items)) return e;
+    for (const Item& i : items) {
+        if (i.reparse) continue;
+        if (!i.folder()) newest = std::max(newest, i.written);
+        else if (depth < kMaxDepth + 2)
+            if (const DWORD e = newestWrite(dir + L"\\" + i.name, depth + 1, newest)) return e;
+    }
+    return 0;
+}
+
+// How much newer than the queued restore the saves may be before it needs a new yes. The normal case is to queue a copy,
+// play on, let the game save, quit and start again, some of it on the next evening. A day fits that. Saves from later
+// belong to a player who went on without the copy, for example with ViceHook off, and may have forgotten it.
+constexpr uint64_t kAskAfter = 24ull * 3600 * 10'000'000;
+
+// Why a queued restore needs a new yes, or nothing. The same copy queued again is that yes. Runs in DllMain too.
+std::string asksAgain(const Queue& q, const Options& opt) {
+    if (look(q.root) != There::Folder) return {};  // no saves to lose
+    const std::string s = utf8(q.stamp);
+    const std::string rest = "The copy " + q.backup + " was queued on " + s.substr(0, 4) + "-" + s.substr(4, 2) + "-" + s.substr(6, 2) +
+                             " at " + s.substr(9, 2) + ":" + s.substr(11, 2);
+    const std::string end = ". Nothing is changed. Queue the same copy again to put it in, or cancel it";
+    const uint64_t now = utcNow(opt);
+    if (!q.queued || now < q.queued)
+        return "the PC's clock was set back, or the time of the queue is lost, so the saves may be newer. " + rest + end;
+    uint64_t newest = 0;
+    if (const DWORD e = newestWrite(q.root, 1, newest)) return "can't tell if the saves are newer" + because(e) + ". " + rest;
+    if (newest <= q.queued || newest - q.queued <= kAskAfter) return {};
+    // A save from a wrong clock can be dated far ahead already when the copy is queued. Then the PC's clock decides
+    if (newest == q.newest && now - q.queued <= kAskAfter) return {};
+    return "the saves are newer. " + rest + ", and a save was written more than a day after that" + end;
+}
+
+// The clock is behind the queue time. It may pass that time again later, so the time is taken out of the record for good.
+// When this fails the next start sees the same clock, or asks by the dates of the saves.
+void forgetTime(const std::wstring& mods, Queue q) {
+    q.queued = 0;
+    const std::string text = queueText(q);
+    const std::wstring to = longPath(queuedAt(mods)), from = to + L".new";
+    bool ok = false;
+    {
+        const Handle f(CreateFileW(from.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+        if (!f) return;
+        DWORD put = 0;
+        ok = WriteFile(f.h, text.data(), static_cast<DWORD>(text.size()), &put, nullptr) && put == text.size() && FlushFileBuffers(f.h);
+    }
+    if (!ok || !MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) DeleteFileW(from.c_str());
+}
 
 bool removeFile(const std::wstring& path, const Options& opt, const char* what) {
     if (!DeleteFileW(longPath(path).c_str()) && !isMissing(path)) {
@@ -1173,7 +1247,9 @@ std::wstring backupFolder(const std::wstring& saves, const std::string& id, cons
 }
 
 void queueOrStop(const std::wstring& mods, const std::wstring& saves, const std::string& id, const Options& opt) {
-    if (!isMissing(queuedAt(mods))) throw Stop("a restore is queued already, cancel it first");
+    const bool again = !isMissing(queuedAt(mods));  // the same copy may be queued again, which renews its time
+    if (Queue old; again && (!readQueue(queuedAt(mods), old).empty() || !same(old.root, saves) || old.backup != id || restoreBegun(mods)))
+        throw Stop("a restore is queued already, cancel it first");
     if (Queue last; readQueue(planAt(mods), last).empty() && !same(last.root, saves))
         throw Stop("an old one for " + utf8(last.root) + " is not cleaned up yet, cancel it first");
     if (!clearPlan(mods, true, opt)) throw Stop("the last restore is not cleaned up yet");
@@ -1192,6 +1268,8 @@ void queueOrStop(const std::wstring& mods, const std::wstring& saves, const std:
     q.stamp = stampOf(timeNow(opt));
     q.root = saves;
     q.backup = id;
+    q.queued = utcNow(opt);
+    if (look(saves) == There::Folder && newestWrite(saves, 1, q.newest)) q.newest = 0;
     q.record = withoutPrefix(listed);
     if (q.record.files.empty() || q.record.files.size() != listed.files.size()) throw Stop("the copy " + id + " is not only saves");
     if (!endsWith(saves, L"\\7952987A\\saves")) throw Stop("the save folder is not the game's");
@@ -1200,6 +1278,10 @@ void queueOrStop(const std::wstring& mods, const std::wstring& saves, const std:
     uint64_t bytes = 0;
     for (const Saved& f : files) bytes += f.data.size();
     needRoom(parentOf(saves), bytes, opt);
+    if (again) {  // only now: until here a failure leaves the old one queued
+        if (const std::string why = unqueue(mods, true, opt); !why.empty()) throw Stop(why);
+        if (!isMissing(planAt(mods))) throw Stop("the last restore is taken back, but not cleaned up yet");
+    }
 
     const std::string text = queueText(q);
     Partial plan(mods, opt);
@@ -1275,7 +1357,7 @@ std::string queueRestore(const std::wstring& mods, const std::wstring& saves, co
         queueOrStop(mods, saves, id, opt);
         return {};
     } catch (const std::exception& e) {
-        opt.log(std::string("nothing queued, ") + e.what());
+        opt.log(std::string("nothing new queued, ") + e.what());
         return e.what();
     }
 }
@@ -1314,6 +1396,12 @@ bool restoreBegun(const std::wstring& mods) {
     Queue q;
     if (isMissing(queuedAt(mods)) || !readQueue(queuedAt(mods), q).empty() || !reachable(q)) return false;
     return look(q.before()) != There::No || look(q.old()) != There::No || look(q.staged()) == There::No;
+}
+
+std::string restoreAsks(const std::wstring& mods, const Options& opt) {
+    Queue q;
+    if (isMissing(queuedAt(mods)) || !readQueue(queuedAt(mods), q).empty() || !reachable(q) || restoreBegun(mods)) return {};
+    return asksAgain(q, opt);
 }
 
 // Runs in DllMain: kernel32 calls and the heap only. No hash, no thread, no profile call, no other DLL. It waits only while
@@ -1368,6 +1456,10 @@ Applied applyRestore(const std::wstring& mods, const Host& host, std::unique_ptr
                                         utf8(q.stamp) + ". Restore that one to get them back"};
     if (const std::string why = stagedWrong(q); !why.empty()) return off("the staged copy is not right, " + why);
     if (live == There::Folder) {
+        if (const std::string why = asksAgain(q, opt); !why.empty()) {
+            if (q.queued && utcNow(opt) < q.queued) forgetTime(mods, q);
+            return waits(why);
+        }
         if (const std::string why = leftOut(q.root, {}, 1, true); !why.empty()) return off(why);
         if (const DWORD e = renameFolder(root, before, opt)) return off("the save folder is in use" + because(e));
         step(opt, "set aside");
@@ -1712,7 +1804,11 @@ Status status() {
     s.last = !l.last.empty() || !l.saves.empty() ? l.last : l.why;
     if (l.busy) s.state = Status::Busy;
     else if (!l.ready || l.saves.empty()) s.state = Status::Off;
-    else s.queued = queuedRestore(l.mods), s.state = isMissing(queuedAt(l.mods)) ? Status::Idle : restoreBegun(l.mods) ? Status::Finishing : Status::Pending;
+    else {
+        s.queued = queuedRestore(l.mods);
+        s.asks = restoreAsks(l.mods, l.opt);
+        s.state = isMissing(queuedAt(l.mods)) ? Status::Idle : restoreBegun(l.mods) ? Status::Finishing : s.asks.empty() ? Status::Pending : Status::Asking;
+    }
     return s;
 }
 
@@ -1742,7 +1838,7 @@ std::string restoreNext(const std::string& id) {
     return started([id](Live& l) {
         std::string why = noRestoreHere(l.host, l.mods);
         if (why.empty()) why = queueRestore(l.mods, l.saves, id, l.opt);
-        if (!why.empty()) return "nothing queued, " + why;
+        if (!why.empty()) return "nothing new queued, " + why;
         const std::string half = halfWritten(l.saves);
         return "the copy " + id + " is put in at the next start" + (half.empty() ? "" : ", but not while this is so: " + half);
     });
