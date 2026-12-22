@@ -91,11 +91,13 @@ return function(vh)
     local lft, rgt, a, b = padEdge("left"), padEdge("right"), padEdge("a"), padEdge("b")
     local back = false
     if focused then
-      if vh.key_pressed("UP") or up then s.hot = nextRow(s, s.hot, -1) end
-      if vh.key_pressed("DOWN") or down then s.hot = nextRow(s, s.hot, 1) end
-      lft, rgt = vh.key_pressed("LEFT") or lft, vh.key_pressed("RIGHT") or rgt
-      a = vh.key_pressed("RETURN") or a
-      back = vh.key_pressed("ESCAPE") or vh.key_pressed("BACK") or b
+      -- The Enter that opened the window is no press in it
+      local function key(k) return not opened and vh.key_pressed(k) end
+      if key("UP") or up then s.hot = nextRow(s, s.hot, -1) end
+      if key("DOWN") or down then s.hot = nextRow(s, s.hot, 1) end
+      lft, rgt = key("LEFT") or lft, key("RIGHT") or rgt
+      a = key("RETURN") or a
+      back = key("ESCAPE") or key("BACK") or b
       for _, k in ipairs({"UP", "DOWN", "LEFT", "RIGHT", "RETURN", "ESCAPE", "BACK"}) do vh.block_input(k) end
       vh.block_input("pad")
     end

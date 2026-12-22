@@ -3822,6 +3822,11 @@ end)
         check("ui: nor is a pad's A held since before", hits() == 1, std::to_string(hits()));
         sg.padState.buttons = 0, frames(1), sg.padState.buttons = 0x1000, frames(1);
         check("ui: A let go and pressed again is one", hits() == 2, std::to_string(hits()));
+        sg.padState.buttons = 0, frames(5);
+        sh.key(VK_RETURN, true, true), frames(1), sh.key(VK_RETURN, false, true);  // the menu's Enter opens it in that frame
+        check("ui: the Enter that opens a window is no press in it", hits() == 2, std::to_string(hits()));
+        frames(1), sh.key(VK_RETURN, true, false), frames(1), sh.key(VK_RETURN, false, false);
+        check("ui: the next Enter is one", hits() == 3, std::to_string(hits()));
     }
 
     // ---- vh.settings and vh.ui come from menu/vh.lua, built into the host
