@@ -795,7 +795,7 @@ local now = bank.deposit(500)
 - Since next, a call runs on what is left of the caller's 50 million instructions, and what it used comes off them. So
   two mods that call each other share one limit.
 - Since next, at most 32 calls to exports can run inside each other, over all mods. One more is an error.
-- The name of an export is a string. Anything else is an error since next.
+- The name of an export is a string, and a number counts as its text. Anything else is an error since next.
 - `vh.imports()` (since 0.16.0) lists every running mod that exports something, by folder, with the names:
   `vh.imports().bank` is `{"deposit"}`.
 - [examples/exports](../examples/exports) has two mods that call each other.
