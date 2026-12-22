@@ -7595,7 +7595,7 @@ void hudKitRun() {
     if (passed < 200 || passed > 1700) {
         stInfo("hudkit SETUP", (std::string("the game's clock did not move about a second: the timer was not tested, ") + d).c_str());
     } else {
-        check("hudkit: a 2 s timer waits and follows the game's clock", calls == 0 && abs(passed + left - 2000) <= 250, d);
+        check("hudkit: a 2 s timer waits", calls == 0 && abs(passed + left - 2000) <= 250, d);
         for (const ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end;) {
             got = lua("return tostring(K_CALLS)");
             if (!hudKitAnswered(got)) return;

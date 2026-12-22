@@ -21,7 +21,7 @@ local clock, last = 0  -- ms of game time added up, and vh.game_time() at the la
 local tall = 16 / 9    -- the window's width in window heights
 local alpha = 1        -- what the piece being drawn is faded to
 local cache, cached = {}, 0
-local calls = {}       -- the mod's functions to call. An error in one leaves the rest for the next frame
+local calls = {}       -- the pieces whose function is to be called this frame, each with the answer
 
 local function finite(n) return n - n == 0 end
 local function number(v, what) assert(type(v) == "number" and finite(v), what .. " must be a number") end
@@ -35,6 +35,10 @@ local function color(v, what)
 end
 local function place(v, what)
   assert(type(v) == "string" and PLACES[v], what .. ' must be a place like "top right", "bottom" or "middle"')
+end
+local function time(v, what)
+  number(v, what)
+  assert(math.abs(v) <= 1e9, what .. " must be a billion or less")
 end
 local function size(v, what)
   number(v, what)
@@ -95,6 +99,7 @@ end
 
 -- The piece's words on the left with a value on the right of the first line.
 local function head(p, room, value)
+  room = math.min(room, math.max(p.width or theme.width, theme.wrap))
   local side = value and measure(value) + theme.gap * 2 or 0
   local lines, width = wrap(p.words, math.max(room - side, theme.size))
   p.lines, p.value = lines, value
@@ -113,7 +118,7 @@ local function kind(name)
   function k:show() self.on = true end
   function k:hide() self.on = false end
   function k:shown() return self.on and not self.gone end
-  function k:remove() self.gone = true end
+  function k:remove() self.gone, self.fn = true, nil end
   function k:text(text) self.words = words(text, name .. ":text: text") end
   function k:color(c)
     color(c, name .. ":color: color")
@@ -199,7 +204,7 @@ end
 local Timer = kind("timer")
 function Timer:seconds() return self.ms / 1000 end
 function Timer:add(seconds)
-  number(seconds, "timer:add: seconds")
+  time(seconds, "timer:add: seconds")
   self.ms = math.max(self.ms + seconds * 1000, 0)
 end
 function Timer:stop() self.stopped = true end
@@ -216,7 +221,7 @@ function Timer:paint(x, y, w)
 end
 function hudkit.timer(text, seconds, fn, opts)
   if seconds ~= nil then
-    number(seconds, "hudkit.timer: seconds")
+    time(seconds, "hudkit.timer: seconds")
     assert(seconds > 0, "hudkit.timer: seconds must be over 0")
   end
   assert(fn == nil or type(fn) == "function", "hudkit.timer: fn must be a function")
@@ -325,7 +330,10 @@ function hudkit.ask(text, fn, opts)
   return p
 end
 
-function hudkit.clear() for _, p in ipairs(pieces) do p.gone = true end end
+function hudkit.clear()
+  calls = {}
+  for _, p in ipairs(pieces) do p.gone = true end
+end
 
 -- The question's keys. owner is its place in the stack of who has input: a menu opened over it gets the keys, and the
 -- question waits. asked is the question that has them. ready: they have all been up since it came on.
@@ -334,7 +342,7 @@ local function answer(question)
   if question and not owner then owner = vh.input_owner("hudkit", "") end
   if not owner then return end
   if question ~= asked then asked, ready = question, false end
-  if not vh.input_is_top(owner) or (vh.asking and vh.asking()) then
+  if not vh.input_is_top(owner) then
     ready = false
     if not question then vh.input_owner_close(owner) owner = nil end
     return
@@ -370,7 +378,7 @@ local function frame()
       p.ms = p.ms + (p.down and -step or step)
       if p.down and p.ms <= 0 then
         p.ms, p.gone = 0, true
-        if p.fn then calls[#calls + 1] = {p.fn} end
+        if p.fn then calls[#calls + 1] = {p} end
       end
     elseif p.name == "toast" and p.ends <= clock then
       p.gone = true
@@ -378,7 +386,7 @@ local function frame()
     if p.name == "ask" and p:shown() and not question then question = p end
   end
   local said = answer(question)
-  if said ~= nil then calls[#calls + 1] = {question.fn, said} end
+  if said ~= nil then calls[#calls + 1] = {question, said} end
 
   local w, h = vh.screen()
   tall = w and h and w > 0 and h > 0 and w / h or 16 / 9
@@ -417,7 +425,8 @@ local function frame()
 
   while calls[1] do
     local call = table.remove(calls, 1)
-    call[1](call[2])
+    local fn = call[1].fn  -- nil: a function before it removed the piece
+    if fn then fn(call[2]) end
   end
 end
 
