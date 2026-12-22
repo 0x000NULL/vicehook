@@ -466,6 +466,7 @@ function vh.ui.list(text, options, index) end
 function vh.json.encode(value) end
 ---@return any, string?
 function vh.json.decode(text) end
+---A table is a copy: call vh.store.set after you change it.
 ---@return any
 function vh.store.get(key, default) end
 function vh.store.set(key, value) end
