@@ -805,6 +805,25 @@ int main() {
     }
     }
 
+    {   // Files are written whole: the old one stays until the new one is complete
+        wchar_t dir[MAX_PATH];
+        GetTempPathW(MAX_PATH, dir);
+        const std::wstring path = dir + (L"vm-write-" + std::to_wstring(GetCurrentProcessId()) + L".txt"), link = path + L".old", tmp = path + L".tmp";
+        const auto held = [](const std::wstring& p) {
+            std::string s, why;
+            return readWhole(p, &s, 1 << 20, 1, &why) == FileRead::Read ? s : "(" + why + ")";
+        };
+        const bool made = writeWhole(path, "first", 1) && held(path) == "first";
+        CreateHardLinkW(link.c_str(), path.c_str(), nullptr);  // a second name for the old file: a write in place would show here
+        check(made && writeWhole(path, "second", 1) && held(path) == "second" && held(link) == "first",
+              "write whole: the new text goes to a file of its own, and the old file is never cut short");
+        HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+        check(h != INVALID_HANDLE_VALUE && !writeWhole(path, "third", 2) && held(path) == "second" &&
+                  GetFileAttributesW(tmp.c_str()) == INVALID_FILE_ATTRIBUTES,
+              "write whole: when the file can't be replaced it says so, the old text stays, and no .tmp is left");
+        CloseHandle(h);
+        DeleteFileW(path.c_str()), DeleteFileW(link.c_str());
+    }
     {   // [lua] memory_mb has no page: a save writes back what the file had
         const auto saved = [](const char* text, int* mb, int* bad) {
             LuaMemory m;

@@ -62,22 +62,7 @@ bool readAll(const std::wstring& path, std::string* out) {
 }
 
 // The temp file, then renamed over the old one: a crash midway leaves the old file.
-bool writeAll(const std::wstring& path, const std::string& text) {
-    std::wstring tmp = path + L".tmp";
-    FILE* f = _wfopen(tmp.c_str(), L"wb");
-    if (!f) return false;
-    bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
-    ok = fclose(f) == 0 && ok;
-    if (!ok) return DeleteFileW(tmp.c_str()), false;
-    // A virus scanner can hold the old file for a moment after it was written: try again a few times.
-    for (int i = 0; i < 10; i++) {
-        if (MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
-        if (GetLastError() != ERROR_ACCESS_DENIED && GetLastError() != ERROR_SHARING_VIOLATION) break;
-        Sleep(20);
-    }
-    DeleteFileW(tmp.c_str());
-    return false;
-}
+bool writeAll(const std::wstring& path, const std::string& text) { return vm::writeWhole(path, text, 10); }
 
 // A plain file name in the mod's folder: letters, digits, - _ . (not first), no folders, no device names.
 bool safeName(const std::string& n) {

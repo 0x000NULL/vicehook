@@ -1912,16 +1912,9 @@ void saveSettings(bool now) {
     g_nextSave = GetTickCount64() + 2000;
     std::string t = settingsText();
     if (t == g_lastSaved) return;
-    std::wstring path = besideMe(L"ViceMenu.ini"), tmp = path + L".tmp";
-    FILE* f = _wfopen(tmp.c_str(), L"wb");
-    bool ok = f && fwrite(t.data(), 1, t.size(), f) == t.size();
-    if (f) ok = fclose(f) == 0 && ok;
-    if (ok && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        g_lastSaved = t;
-        return;
-    }
-    DeleteFileW(tmp.c_str());
-    g_lastSaved = t;  // don't try again on every pass; the next change tries again
+    const bool ok = vm::writeWhole(besideMe(L"ViceMenu.ini"), t, 1);
+    g_lastSaved = t;  // also after a failure: don't try again on every pass; the next change tries again
+    if (ok) return;
     if (!g_saveFailed) logLine("ViceMenu: ViceMenu.ini could not be written (Windows error); settings are not kept");
     g_saveFailed = true;
 }
