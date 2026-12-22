@@ -721,13 +721,17 @@ Invoke-Install $r @('-Uninstall')
 Assert-Run '-Uninstall: run again once the changed file is gone, it finishes' 0 '^  ViceMenu\.asi +already gone$' `
     (-not (Test-Path "$r\$rec") -and (Test-Path "$r\$mods\ViceMenu.ini"))
 
-# Files turned off during an update: the older version stays in the list, and -Uninstall takes it out by the list
+# Files turned off during an update: the older version stays in the list, and -Uninstall takes it out by the list. The
+# older release has a ViceHook.dll of its own, so the list has to name the right one of the two.
 $both = "$t\twobins"
+$pairs = { if (Test-Path "$r\$rec") { @(([IO.File]::ReadAllText("$r\$rec") | ConvertFrom-Json).files | ForEach-Object { "$($_.file)=$($_.sha256)" } | Sort-Object) -join ' ' } else { '' } }
+$pair = { param($v, $n) "$n=" + (Get-Hash "$both\$v\bin\$n").Replace('-', '') }
 foreach ($v in 'old', 'new') {
     New-Item -ItemType Directory -Force -Path "$both\$v\bin" | Out-Null
     Copy-Item -LiteralPath "$bin\ViceHook.dll", "$bin\ViceMenu.asi" -Destination "$both\$v\bin"
     foreach ($n in 'ViceLuau.asi', 'ViceLua.asi') { [IO.File]::WriteAllText("$both\$v\bin\$n", "$n, $v") }
 }
+[IO.File]::AppendAllText("$both\old\bin\ViceHook.dll", 'old')
 $left = { @(Get-ChildItem -LiteralPath "$r\$mods" -Recurse -File | ForEach-Object { $_.Name } | Sort-Object) -join ' ' }
 $mainBin = $bin
 $r = New-Tree @{ "$mods\Mine.asi.off" = $dummy }
@@ -739,8 +743,8 @@ try {
     $bin = "$both\new\bin"
     Invoke-Install $r
 } finally { $bin = $mainBin }
-Assert-Run 'turned off, then an update: the list still names every file' 1 '^  ViceLuau\.asi +is turned off here' `
-    ((& $listed) -eq 'ViceHook.dll ViceLua.asi ViceLuau.asi ViceMenu.asi')
+Assert-Run 'turned off, then an update: the list names every file, each with the SHA-256 of the one that is there' 1 '^  ViceLuau\.asi +is turned off here' `
+    ((& $pairs) -eq (@((& $pair 'new' 'ViceHook.dll'), (& $pair 'old' 'ViceLua.asi'), (& $pair 'old' 'ViceLuau.asi'), (& $pair 'new' 'ViceMenu.asi')) -join ' '))
 Invoke-Install $r @('-Uninstall')
 Assert-Run 'turned off, then an update: -Uninstall leaves no file of ours, and what is not listed' 0 '^  ViceLuau\.asi\.off +removed$' `
     ((& $left) -eq 'Mine.asi.off')
@@ -761,6 +765,98 @@ Assert-Run 'turned off and edited: -Uninstall keeps it and still lists it' 0 '^ 
 Remove-Item -LiteralPath "$r\$mods\ViceLuau.asi.off"
 Invoke-Install $r @('-Uninstall')
 Assert-Run 'turned off and edited: once it is gone, -Uninstall takes the list out too' 0 '^  ViceLuau\.asi +already gone$' ((& $left) -eq '')
+
+# Our older copy turned off, and the same file put back on beside it before the update: two SHA-256s for one name
+$r = New-Tree
+try {
+    $bin = "$both\old\bin"
+    Invoke-Install $r
+    Copy-Item -LiteralPath "$r\$mods\ViceLuau.asi" -Destination "$r\$mods\ViceLuau.asi.off"
+    [IO.File]::WriteAllText("$r\$mods\ViceLuau.asi", 'ViceLuau.asi, new')
+    $bin = "$both\new\bin"
+    Invoke-Install $r
+} finally { $bin = $mainBin }
+$twice = & $pairs
+Invoke-Install $r @('-Doctor')
+Assert-Run 'one file on and an older one of ours off: -Doctor does not call it changed' 0 '^  ok +ViceLuau\.asi\.off +turned off$' (-not ($out -match 'changed since'))
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'one file on and an older one of ours off: both are listed, and -Uninstall takes both' 0 '^  ViceLuau\.asi\.off +removed$' `
+    ((& $left) -eq '' -and $twice.Contains((& $pair 'old' 'ViceLuau.asi')) -and $twice.Contains((& $pair 'new' 'ViceLuau.asi')))
+
+# The list is written to a new file, then swapped in. A hard link keeps showing the old one: its text changes when it is
+# written over.
+$r = New-Tree
+try {
+    $bin = "$both\old\bin"
+    Invoke-Install $r
+    New-Item -ItemType HardLink -Path "$r\link.json" -Value "$r\$rec" | Out-Null
+    $was = & $pairs
+    $text = [IO.File]::ReadAllText("$r\link.json")
+    $bin = "$both\new\bin"
+    Invoke-Install $r
+} finally { $bin = $mainBin }
+Assert-Run 'the list: an update never writes over the old one, and leaves no second file' 0 '^  ViceLuau\.asi +' `
+    ([IO.File]::ReadAllText("$r\link.json") -eq $text -and (& $pairs) -ne $was -and (& $pairs).Contains((& $pair 'new' 'ViceHook.dll')) -and -not (Test-Path "$r\$rec.new"))
+
+# What a write that stopped halfway leaves: nothing goes, and the list stays
+$whole = [IO.File]::ReadAllText("$r\$rec")
+foreach ($c in @(@('no bytes', ''), @('{}', '{}'), @('no files', '{ "version": "0.30.0", "files": [] }'), @('half a list', $whole.Substring(0, [int]($whole.Length / 2))))) {
+    [IO.File]::WriteAllText("$r\$rec", $c[1])
+    $was = & $left
+    Invoke-Install $r @('-Uninstall')
+    Assert-Run "a list with $($c[0]): -Uninstall says so, removes nothing and keeps the list" 1 "^  ViceHook-installed\.json can't be read: nothing removed$" `
+        ((& $left) -eq $was -and [IO.File]::ReadAllText("$r\$rec") -eq $c[1])
+}
+Invoke-Install $r @('-Doctor')
+Assert-Run '-Doctor: half a list is a problem' 1 "^  PROBLEM ViceHook-installed\.json +can't be read"
+Invoke-Install $r
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'a list that could not be read: the next install writes a whole one, and -Uninstall works again' 0 '^  ViceHook\.dll +removed$' `
+    (-not (Test-Path "$r\$rec") -and -not (Test-Path "$r\$vh"))
+
+# A list that can't be written, in both of two mods folders: each says so, and both get their files
+$lmdRec = 'lmd\ViceHook-installed.json'
+$r = New-Tree
+New-Item -ItemType Directory -Path "$r\lmd" | Out-Null
+try {
+    $bin = "$both\old\bin"
+    Invoke-Install $r -larpModsDir "$r\lmd"
+    foreach ($f in $rec, $lmdRec) { (Get-Item -LiteralPath "$r\$f").IsReadOnly = $true }
+    $was = & $pairs
+    $bin = "$both\new\bin"
+    Invoke-Install $r -larpModsDir "$r\lmd"
+} finally { $bin = $mainBin }
+Assert-Run 'a read-only list: a line for each folder, the run goes on, and the exit code says it failed' 1 '^  ViceHook-installed\.json NOT written' `
+    (@($out -match '^  ViceHook-installed\.json NOT written').Count -eq 2 -and (Get-Hash "$r\lmd\ViceHook.dll") -eq $mine -and (Get-Hash "$r\$vh") -eq $mine -and
+        (& $pairs) -eq $was -and -not (Test-Path "$r\$rec.new"))
+[IO.File]::AppendAllText("$r\lmd\ViceMenu.asi", 'changed')
+Remove-Item -LiteralPath "$r\lmd\ViceHook.dll", "$r\$vh"
+Invoke-Install $r @('-Uninstall') -larpModsDir "$r\lmd"
+Assert-Run '-Uninstall: a read-only list that has to stay is said, and the run goes on' 1 '^  ViceHook-installed\.json NOT updated' (Test-Path "$r\$lmdRec")
+$r = New-Tree
+Invoke-Install $r
+(Get-Item -LiteralPath "$r\$rec").IsReadOnly = $true
+Invoke-Install $r @('-Uninstall')
+Assert-Run '-Uninstall: a read-only list goes with the files' 0 '^  ViceHook\.dll +removed$' ((& $left) -eq '')
+$r = New-Tree
+Invoke-Install $r
+$lock = [IO.File]::Open("$r\$rec", 'Open', 'Read', 'Read')
+try { Invoke-Install $r @('-Uninstall') } finally { $lock.Dispose() }
+Assert-Run '-Uninstall: a list in use is said' 1 '^  ViceHook-installed\.json NOT removed' ((& $left) -eq 'ViceHook-installed.json')
+
+# Only the list left of ViceHook.dll, ViceMenu.ini and it, in the second of larp's two folders: still a folder of ours
+$r = New-Tree @{ 'Games\L\larp.exe' = $dummy }
+Remove-Item -LiteralPath "$r\LocalAppData\victory" -Recurse
+$away = "$r\AppData\larp\mods"
+New-Item -ItemType Directory -Force -Path $away, "$r\LocalAppData\larp\mods" | Out-Null
+Invoke-Install $r
+$away = @(Get-ChildItem -LiteralPath $r -Recurse -Filter 'ViceHook-installed.json' | ForEach-Object { $_.DirectoryName })[0]
+Remove-Item -LiteralPath "$away\ViceHook.dll"
+if (Test-Path "$away\ViceMenu.ini") { Remove-Item -LiteralPath "$away\ViceMenu.ini" }
+New-Item -ItemType Directory -Path "$r\Games\L\mods" | Out-Null
+Invoke-Install $r @('-Uninstall')
+Assert-Run '-Uninstall: a mods folder with only the list of ours is found' 0 '^  ViceMenu\.asi +removed$' `
+    (-not (Test-Path "$away\ViceMenu.asi") -and -not (Test-Path "$away\ViceHook-installed.json"))
 
 # A way back: ViceMenu.asi held by the game (readable, not writable) after ViceHook.dll was replaced puts the old
 # ViceHook.dll back, so the folder keeps a pair that runs together
