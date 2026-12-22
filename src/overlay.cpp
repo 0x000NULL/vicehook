@@ -196,6 +196,9 @@ struct Toast {
     std::wstring text;
     ULONGLONG until;  // 0 until it can first be seen: plugins load, and may toast, about 45 s before the game's first
                       // frame, and the player may be in another window
+    std::vector<std::wstring> lines;  // the text as it fits the box, for a window of this size
+    float forW, forH;
+    bool forSoft = false;  // and the text style
 };
 std::mutex g_toastLock;
 std::vector<Toast> g_toasts;
@@ -2711,7 +2714,47 @@ void overlayBeginFrame() {
     g_building.clear();
 }
 
+// TEXT in lines no wider than ROOM, as WIDTH measures them: split at spaces, and inside a word only when it is wider than a
+// line by itself. A text that fits is given back as it is. At most MOST lines, and the last one then ends in "...".
+template <class Width>
+static std::vector<std::wstring> wrapLines(const std::wstring& text, float room, size_t most, Width width) {
+    if (text.find(L'\n') == std::wstring::npos && width(text) <= room) return {text};
+    std::vector<std::wstring> lines;
+    std::wstring line;
+    for (size_t at = 0; at <= text.size() && lines.size() <= most;) {
+        const size_t end = std::min(text.find_first_of(L" \n", at), text.size());
+        const std::wstring word = text.substr(at, end - at), with = line.empty() ? word : line + L' ' + word;
+        if (width(with) <= room) {
+            line = with;
+        } else {
+            if (!line.empty()) lines.push_back(line);
+            line = word;
+            while (line.size() > 1 && lines.size() <= most && width(line) > room) {
+                size_t fits = 1, over = line.size();
+                while (over - fits > 1) {
+                    const size_t mid = (fits + over) / 2;
+                    (width(line.substr(0, mid)) <= room ? fits : over) = mid;
+                }
+                if (IS_HIGH_SURROGATE(line[fits - 1])) fits = fits > 1 ? fits - 1 : 2;  // two halves of one character
+                lines.push_back(line.substr(0, fits));
+                line.erase(0, fits);
+            }
+        }
+        if (end < text.size() && text[end] == L'\n') lines.push_back(line), line.clear();
+        at = end + 1;
+    }
+    if (!line.empty() || lines.empty()) lines.push_back(line);
+    if (lines.size() > most) {
+        lines.resize(most);
+        std::wstring& last = lines.back();
+        for (last += L"..."; last.size() > 3 && width(last) > room;) last.erase(last.size() - 4, 1);
+        if (last.size() > 3 && IS_HIGH_SURROGATE(last[last.size() - 4])) last.erase(last.size() - 4, 1);
+    }
+    return lines;
+}
+
 // Bottom left, newest at the bottom; each fades out at the end. The 5 oldest are drawn, and the rest wait their turn.
+// A long one gets a line more for what doesn't fit, and its box grows upwards.
 // A toast's time starts when it can first be seen: not while the player is in another window, where the overlay hides.
 void overlayToasts() {
     const bool seen = g_toastsSeen();
@@ -2723,14 +2766,29 @@ void overlayToasts() {
     const size_t shown = std::min(g_toasts.size(), kToastsShown);
     for (size_t i = 0; seen && i < shown; i++)
         if (!g_toasts[i].until) g_toasts[i].until = now + kToastMs;
-    float y = 0.86f;
-    for (auto it = g_toasts.rend() - shown; it != g_toasts.rend(); ++it, y -= 0.046f) {
+    constexpr float kText = 0.019f, kLine = 0.024f, kRoom = 0.281f;  // the text's size, a line's height, the box's room for it
+    constexpr size_t kMostLines = 6;
+    float winW = 0, winH = 0, bottom = 0.90f;
+    const bool sized = overlayClientSize(&winW, &winH), soft = g_softText.load();
+    for (auto it = g_toasts.rend() - shown; it != g_toasts.rend(); ++it) {
+        if (it->lines.empty() || (sized && (it->forW != winW || it->forH != winH || it->forSoft != soft))) {
+            it->forW = winW, it->forH = winH, it->forSoft = soft;
+            if (sized)
+                it->lines = wrapLines(it->text, kRoom * winW, kMostLines, [&](const std::wstring& s) {
+                    return textWidthPx(s, kText, static_cast<int>(winH), soft);
+                });
+            else
+                it->lines = {it->text};
+        }
+        const float tall = 0.040f + kLine * static_cast<float>(it->lines.size() - 1), y = bottom - tall;
+        bottom = y - 0.006f;
         ULONGLONG left = it->until - now;
         float fade = left < kFadeMs ? static_cast<float>(left) / kFadeMs : 1.f;
         auto alpha = [&](uint32_t rgba) { return (rgba & 0xFFFFFF00) | static_cast<uint32_t>((rgba & 0xFF) * fade); };
-        build({RECT_, 0.015f, y, 0.30f, 0.040f, alpha(0x0E1118E8), 0, {}});
-        build({RECT_, 0.015f, y, 0.004f, 0.040f, alpha(0xFF3E9AFF), 0, {}});
-        build({TEXT_, 0.026f, y + 0.009f, 0, 0.019f, alpha(0xF2F2F7FF), 0, it->text});
+        build({RECT_, 0.015f, y, 0.30f, tall, alpha(0x0E1118E8), 0, {}});
+        build({RECT_, 0.015f, y, 0.004f, tall, alpha(0xFF3E9AFF), 0, {}});
+        for (size_t i = 0; i < it->lines.size(); i++)
+            build({TEXT_, 0.026f, y + 0.009f + kLine * static_cast<float>(i), 0, kText, alpha(0xF2F2F7FF), 0, it->lines[i]});
     }
 }
 
@@ -3438,7 +3496,7 @@ VH_API void showNotification(const char* utf8) {
     // (up to 16).
     if (g_toasts.size() >= kToastsQueued || (g_toasts.size() >= kToastsShown && g_toasts.back().until))
         g_toasts.erase(g_toasts.begin());
-    g_toasts.push_back({wide(utf8), 0});
+    g_toasts.push_back({wide(utf8), 0, {}, 0, 0});
 }
 
 // A window of the game's process is in front, or the game is in plain view with another program in front (Discord on

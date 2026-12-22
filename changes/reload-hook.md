@@ -10,3 +10,4 @@
   game.
 - Drawing on the phone's screen: a set-up that failed is tried again every 5 seconds, not on every call, and
   `ViceHook.log` gets at most 4 lines about it.
+- **A long notice goes onto more lines in its box, up to 6.** The one after a crash ran past the box on one line.
