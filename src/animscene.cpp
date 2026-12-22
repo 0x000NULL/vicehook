@@ -281,7 +281,7 @@ VH_API int animSceneMake(uint32_t scene, const float* origin) {
 VH_API BOOL animSceneRelease(int id) {
     std::lock_guard<std::mutex> lock(g_lock);
     Scene* s = sceneById(id);
-    if (!s) return FALSE;
+    if (!s || !g_block()) return FALSE;  // off the script thread it can't be let go: the place stays taken
     releaseLocked(*s);
     return TRUE;
 }

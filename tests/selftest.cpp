@@ -841,6 +841,7 @@ void buildTests() {
         expect(id > 0 && animSceneList(nullptr, 0) == 1, "anim scenes: a held scene stays while the collector's bits change");
         gone = 1, onThread = false, animSceneState(id, nullptr);
         expect(animSceneList(nullptr, 0) == 1, "anim scenes: nothing is dropped by a call off the script thread");
+        expect(!animSceneRelease(id) && animSceneList(nullptr, 0) == 1, "animSceneRelease: FALSE off the script thread, and the scene is still held");
         onThread = true;
         expect(animSceneState(id, nullptr) == -1 && animSceneList(nullptr, 0) == 0 && !animSceneRelease(id),
                "anim scenes: a scene the game dropped gives its place back at the next call on it");
@@ -873,7 +874,8 @@ void buildTests() {
     {
         std::string on;
         for (const char* f : {"vehicleHandlingGet", "vehicleHandlingSet", "vehiclePlateGet", "vehiclePlateSet", "radioStationAdd", "radioStationNow",
-                              "timecycleVarGet", "timecycleVarSet", "moneyGet", "moneyAdd", "wardrobeItems", "giveItem", "spawnPedOutfit"})
+                              "timecycleVarGet", "timecycleVarSet", "moneyGet", "moneyAdd", "wardrobeItems", "giveItem", "spawnPedOutfit",
+                              "scriptList", "scriptStatics", "scriptFunctionCall", "wheelItemAdd", "wheelItemRemove", "wheelItemHas"})
             if (getHookFeature(f) != 0) on += std::string(f) + " ";
         float v = 0;
         char plate[9] = "x";

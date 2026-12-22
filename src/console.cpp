@@ -516,7 +516,7 @@ void spawn(const std::vector<std::string>& t) {
     if (kind == "VEHICLE" && t.size() > 4 && upper(t[3]) == "PLATE") {  // spawn vehicle KEY plate TEXT (_ for a space)
         std::string text = t[4];
         for (char& c : text) if (c == '_') c = ' ';
-        print(vehiclePlateSet(e, text.c_str()) ? "plate text set" : "plate text not set (1 to 8 of A-Z 0-9)", kOk);
+        print(vehiclePlateSet(e, text.c_str()) ? "plate text set" : !layoutsKnown() ? "plate text not set: plates are off on this game build" : "plate text not set (1 to 8 of A-Z 0-9)", kOk);
     }
 }
 
@@ -1109,12 +1109,13 @@ void run(const std::string& line) {
         const Vehicle v{cells[0], cells[1]};
         if (sub == "GET") {
             char text[16];
-            if (!vehiclePlateGet(v, text, sizeof(text))) return print("no plate object for that vehicle (yet)", kErr);
+            if (!vehiclePlateGet(v, text, sizeof(text))) return print(!layoutsKnown() ? "plates are off on this game build" : "no plate object for that vehicle (yet)", kErr);
             return print(std::string("plate '") + text + "'", kOk);
         }
         if (t.size() < 4) return print("plate set $n TEXT", kErr);
         std::string text = t[3];
         for (char& c : text) if (c == '_') c = ' ';
+        if (!layoutsKnown()) return print("plates are off on this game build", kErr);
         return print(vehiclePlateSet(v, text.c_str()) ? "plate text set" : "not set: the text isn't 1 to 8 of A-Z 0-9, or the plate is drawn already", kOk);
     }
     if (cmd == "UPDATES") {  // updates | updates yes | updates no | updates check   (typing yes or check is the player's ask)

@@ -5,12 +5,22 @@
 #include "core.h"
 #include "module.h"
 
+#include <atomic>
+
+// The plate's object is read and written by offset
+static bool platesOn(const char* what) {
+    if (layoutsKnown()) return true;
+    static std::atomic<bool> said{false};
+    if (!said.exchange(true)) vhLog("%s: off: game build %u is not one whose memory layout has been checked", what, getGameVersion());
+    return false;
+}
+
 // The 8 characters of a vehicle's plate (the 4th and 5th sit under the plate's logo, and are blank on the game's own plates),
 // then a NUL: OUT needs room for 9. FALSE when the vehicle has no plate object yet (made less than a moment ago) or the
 // build isn't known. Script thread. Since 0.21.0.
 VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) {
     if (out && cap > 0) out[0] = 0;
-    if (!layoutsKnown()) return FALSE;
+    if (!platesOn("vehiclePlateGet")) return FALSE;
     const auto* plates = static_cast<const PlateTable*>(moduleEnter(MODULE_PLATES));
     if (!plates) return FALSE;
     __try {
@@ -26,7 +36,7 @@ VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) {
 // plate that has been drawn already (the plate stays as it was) or a build the plates aren't known for. Script thread.
 // Since 0.21.0.
 VH_API BOOL vehiclePlateSet(Vehicle v, const char* text) {
-    if (!layoutsKnown()) return FALSE;  // the setup hook writes the plate by offset
+    if (!platesOn("vehiclePlateSet")) return FALSE;
     const auto* plates = static_cast<const PlateTable*>(moduleEnter(MODULE_PLATES));
     if (!plates) return FALSE;
     __try {

@@ -73,15 +73,19 @@ Add a row to `kBuilds` (src/core.cpp): `{timestamp, "<platform> <version>", stor
 are `false` at first. About shows the row's name. A build with no row is treated as if both were `false`.
 
 `story` is the script programs' layout: the type indexes and offsets in src/flow.cpp and src/console.cpp that flow,
-cash and tasktypes read. Set it to `true` when those have been checked against the new build.
+cash, tasktypes and phone tiles read. Set it to `true` when those have been checked against the new build.
 
 `layouts` is the offsets ViceHook has as plain numbers into the game's own structures. A byte pattern can still match when
-those have moved. While the flag is `false` these are off, `getHookFeature` says 0 for them, and ViceHook.log says so:
+those have moved. While the flag is `false` these are off, and ViceHook.log says so in one line at start-up:
 
-- spawning, giving a weapon, money, the wardrobe and phone tiles
+- spawning, giving weapons and items, item counts, money, the wardrobe and the weapon wheel's items (`wheelItemAdd`)
+- script calls: `scriptList`, `scriptStatics` and `scriptFunctionCall`
 - anim scenes and time cycle changes
 - vehicle handling, plates and radio stations
 - writes to the `vehicle.engine.` and `vehicle.gearbox.` fields (reads still work)
+
+`getHookFeature` says 0 for all of them but the last. `gameFieldSet` refuses an engine or gearbox write itself, and
+`getHookFeature("gameFieldSet")` still says 1, because its other fields work.
 
 The self-test can't check these in game while the flag is `false`. To check them:
 
