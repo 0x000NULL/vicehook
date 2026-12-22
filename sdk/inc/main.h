@@ -1382,7 +1382,8 @@ VH_API bool gameStoryKnown();
 // has started: the answer is 0 for those exports before ViceHook has searched the game. Any thread. Since ViceHook
 // 0.12.0 (GetProcAddress for older ones).
 VH_API int getHookFeature(const char* name);
-// ViceHook's own version, 0xMMmmpp.
+// ViceHook's own version, 0xMMmmpp. Check for the oldest version you need and don't refuse newer ones. To know whether
+// a single function works, use getHookFeature.
 VH_API uint32_t getHookVersion();
 // Writes a line to ViceHook.log.
 VH_API void logLine(const char* utf8);
