@@ -19,37 +19,43 @@ bool saveKeyOf(const uint8_t* blob, size_t length, SaveKey* out);   // false: no
 std::string saveKeyText(const SaveKey& k);                          // the tag's first 16 hex digits, the length and the time
 
 // Which data belongs to the running story. Plain code: no lock, no file, one thread at a time.
-// What isn't clearly a load of a known save or a New Game gives no data, never another save's.
+// What isn't clearly a load of a known save or a New Game gives no data, never another save's. A New Game has none, the rest is unreadable().
 class SaveSession {
 public:
     using Set = std::map<std::string, std::string>;  // name -> bytes
-    enum class Start { Load, NewGame, Unseen };       // UNSEEN: a save was loaded, but none waited here
+    enum class Start { Load, NewGame, Unseen };       // UNSEEN: a save was loaded, but none waited here, so unreadable()
     enum class Picture { Autosave, Pause };
     static constexpr size_t kValueMax = 16u << 10, kNamesMax = 128, kTotalMax = 256u << 10;  // the total counts the names too
+    // A name no mod can use. In a save's set: more than this can be missing. Its story was loaded with data that couldn't be
+    // read, or it wasn't known which data the story had.
+    static constexpr const char* kLost = "";
 
     // Empty bytes remove it. 1, or saveDataSet's reason (-2, -3, -4, -6), with the old value kept.
     int set(const std::string& name, const std::string& bytes);
     const Set& current() const { return current_; }
     bool inStory() const { return inStory_ && !pending_; }  // a story runs and its data is known
-    bool unreadable() const { return inStory() && bad_; }   // it was loaded with a data file that can't be read
+    // It, or a save it goes back to, had data that can't be read, or nobody saw which save it goes back to.
+    bool unreadable() const { return inStory() && bad_; }
 
     // The game took its own picture of the story: the autosave was asked for, or the pause menu's save screen opened.
     void picture(Picture which);
     // The writer was called for a story save: the set that goes with it is put aside. It is the picture of its kind
     // (SARC0015 is the autosave), used up by this, or the set as it is now when there is none (NOPICTURE true). The save
-    // has no key yet, the writer makes it. False: no story's data is known, so this save gets none.
+    // has no key yet, the writer makes it. False: no story's data is known, so this save gets only KLOST.
     bool write(const std::string& slot, bool* noPicture = nullptr);
     // The system's answer to that write, or OK false when it was never handed over. True: it went through, and OUT is the
-    // set to keep under its key. After a failure the set is gone, and nothing was kept yet.
+    // set to keep under its key. After a failure the set is gone, and nothing was kept yet. The set has KLOST in it
+    // when the story was unreadable() or its data not known, also when no mod set anything, so the save says so too.
     bool written(bool ok, Set* out);
     // The game took a story save (OK) or refused it. The running story keeps its data, and only the last read before the
     // start counts, so a refused one leaves no save waiting. Gives the read's number, for data(). 0: refused.
     uint32_t loaded(bool ok);
     // The data kept for that read, once its file was read. Left out when the read doesn't count any more. BAD: there is a
-    // file, but it can't be read. The story then says so until another one starts.
+    // file, but it can't be read. The story then says so until another one starts, as it does with KLOST in the set.
     void data(uint32_t read, const Set& set, bool bad = false);
     // A story starts. SAVELOADED is the game's own word for it (the session's byte in state 4). True takes the save that
     // waits. False is a New Game: no data, and a save that waits was refused later on, so it goes too.
+    // UNSEEN has no data either, and is unreadable().
     Start start(bool saveLoaded);
     // The story ended, or a retry was asked for: no data until the next start or until a memory save is put back.
     void left();
@@ -60,11 +66,11 @@ public:
     void memoryStart(uint32_t slot);
     void memoryDone(uint32_t slot);
     // The slot is back (OK), or it wasn't, which ends the story here. True: its set is back too. A slot that was never
-    // seen to finish gives an empty one.
+    // seen to finish gives an empty one, and the story is unreadable().
     bool memoryRestore(uint32_t slot, bool ok);
 
 private:
-    struct Copy { bool has = false; Set set; };
+    struct Copy { bool has = false; Set set; bool bad = false; };  // BAD: only for a memory save
     void goesOn();  // the story plays on, so the save that was read isn't being loaded
     Set current_;
     bool inStory_ = false, writing_ = false, waitingHere_ = false, waitingBad_ = false, bad_ = false;

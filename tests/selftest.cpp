@@ -2574,14 +2574,16 @@ void saveSessionTests() {
         S u;
         take(u, true, a);
         take(u, false, {});
-        expect(u.start(true) == S::Start::Unseen && u.current().empty(), "save data: a load, then a refused one: the last read counts, so no data");
+        expect(u.start(true) == S::Start::Unseen && u.current().empty() && u.unreadable(),
+               "save data: a load, then a refused one: the last read counts, so no data, and it says so");
         S v;
         take(v, true, {});
         expect(v.start(true) == S::Start::Load && v.current().empty(), "save data: a save made without mod data reads empty");
         S w;
         take(w, true, a);
-        expect(w.start(false) == S::Start::NewGame && w.current().empty(), "save data: a load the game refused later on, then New Game: empty");
-        expect(w.start(true) == S::Start::Unseen && w.current().empty(), "save data: and it is gone, a loaded save nobody saw reads empty");
+        expect(w.start(false) == S::Start::NewGame && w.current().empty() && !w.unreadable(), "save data: a load the game refused later on, then New Game: empty");
+        expect(w.start(true) == S::Start::Unseen && w.current().empty() && w.unreadable(),
+               "save data: and it is gone, a loaded save nobody saw has no data and says so");
     }
     {
         S s;
@@ -2622,12 +2624,13 @@ void saveSessionTests() {
         s.set("mod", "1");
         s.memoryStart(0);
         s.set("mod", "2");
-        expect(!s.memoryRestore(0, true) && s.current().empty() && s.inStory(), "save data: a memory save that never finished puts nothing back");
+        expect(!s.memoryRestore(0, true) && s.current().empty() && s.unreadable(), "save data: a memory save that never finished puts nothing back");
         s.memoryDone(0);
-        expect(!s.memoryRestore(1, true) && s.current().empty() && !s.memoryRestore(9, true) && s.current().empty(),
+        expect(!s.memoryRestore(1, true) && s.current().empty() && s.unreadable() && !s.memoryRestore(9, true) && s.current().empty() && s.unreadable(),
                "save data: a slot that was never made and a bad slot give no data");
         expect(!s.memoryRestore(0, false) && s.current().empty() && !s.inStory(), "save data: a failed retry leaves no story to go by");
-        expect(s.memoryRestore(0, true) && s.current().at("mod") == "1", "save data: a mission retry puts the data of the memory save back");
+        expect(s.memoryRestore(0, true) && s.current().at("mod") == "1" && !s.unreadable(),
+               "save data: a mission retry puts the data of the memory save back, and nothing is missing then");
         s.set("mod", "3");
         expect(s.memoryRestore(0, true) && s.current().at("mod") == "1", "save data: and a second retry does too");
     }
@@ -3353,9 +3356,17 @@ void saveDataUnsureTests() {
     g.native(FakeGame::kRetry, 0, 1);
     expect(g.get() == "#-4" && g.said("rule: a retry: no data until"), "save data: a mission's restart gives no data, and the log says why");
     g.write("SARC0001", 3);
-    expect(!g.hasFile(3) && g.said("rule: no story's data is known: this save gets none"), "save data: a save made then gets none, and the log says so");
+    expect(g.hasFile(3) && hasLine(g.log, "rule: no story's data is known: this save gets none") &&
+               g.said("0 names and the mark that older data can't be read kept for SARC0001"),
+           "save data: a save made then gets only the mark, and the log says so");
+    g.load("SARC0001", 3);
+    expect(g.get() == "#-7" && g.said("\"data\": false, \"unreadable\": true}"), "save data: and it says so when it loads");
+    g.native(FakeGame::kRetry, 0, 1);
+    g.writeStart("SARC0001", 4), g.writeEnd(false);
+    expect(!g.hasFile(4) && g.said("rule: the write failed"), "save data: a save made then that the system refused gets no file");
     g.restore(0);
-    expect(g.get().empty() && g.said("a memory save this log never saw is back: no data"), "save data: a memory save nobody saw brings no data");
+    expect(g.get() == "#-7" && hasLine(g.log, "\"unreadable\": true}") && g.said("a memory save this log never saw is back: no data"),
+           "save data: a memory save nobody saw brings no data, and mods hear that some can be missing");
     g.load("SARC0001", 1);
     g.restore(0, false);
     expect(g.get() == "#-4" && g.said("rule: that memory save was not put back"), "save data: a memory save that wasn't put back gives no data");
@@ -3365,12 +3376,13 @@ void saveDataUnsureTests() {
     g.tick(2, 1, 0xC);
     expect(g.said("rule: the load failed: no save waits"), "save data: a failed load is said so");
     g.start(1);
-    expect(g.get().empty() && g.said("a save this log never saw: no data"), "save data: a start after a failed load gets no other save's data");
+    expect(g.get() == "#-7" && hasLine(g.log, "\"unreadable\": true}") && g.said("a save this log never saw: no data"),
+           "save data: a start after a failed load gets no other save's data, and mods hear that some can be missing");
     g.load("SARC0002", 2);
     g.read("SARC0001", 1, 1, false);
     expect(g.get() == "two" && g.said("rule: a refused read"), "save data: a refused read changes nothing in the running story");
     g.start(1);
-    expect(g.get().empty(), "save data: and no save waits after it, so a start has no data");
+    expect(g.get() == "#-7", "save data: and no save waits after it, so a start has no data");
 
     // A read with no story start after it
     g.load("SARC0002", 2);
@@ -3379,7 +3391,7 @@ void saveDataUnsureTests() {
     g.write("SARC0015", 4);
     expect(g.kept(4) == "two", "save data: a save after a read with no start has the running story's data");
     g.start(1);
-    expect(g.get().empty() && g.said("never saw"), "save data: and that old read is not used by a later start");
+    expect(g.get() == "#-7" && g.said("never saw"), "save data: and that old read is not used by a later start");
     expect(g.kept(1) == "one" && g.kept(2) == "two", "save data: none of it changed the files");
 
     // A damaged file, and one of another save under this save's name
@@ -3487,12 +3499,14 @@ void saveDataMemoryTests() {
     saves();
     g.memory(1, 0);  // writes over number 1 and never ends
     g.restore(1);
-    expect(g.get().empty(), "save data: a memory save that never ended brings no data, not the older one's");
+    expect(g.get() == "#-7", "save data: a memory save that never ended brings no data, not the older one's");
+    g.restore(0);
+    expect(g.get() == "A" && saveDataGet("other", nullptr, 0) == 0, "save data: and one that did end, put back after it, is whole again");
     saves();
     g.native(FakeGame::kRetry, 1, 0);
     expect(g.get() == "E", "save data: a refused retry changes nothing");
     g.start(0), g.restore(1);
-    expect(g.get().empty(), "save data: a memory save of the story before brings no data");
+    expect(g.get() == "#-7", "save data: a memory save of the story before brings no data");
 }
 
 // Condition 6: run 1's log (b64r1-caeaddd), line by line. A mod changes its data in between.
@@ -3653,7 +3667,7 @@ void saveDataHeldTests() {
     const auto hold = [&] {
         return CreateFileW(saveDataPath(g.dir, FakeGame::key(1)).c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
     };
-    const auto soon = [](HANDLE h) { return std::thread([h] { Sleep(150), CloseHandle(h); }); };
+    const auto soon = [](HANDLE h) { return std::thread([h] { Sleep(50), CloseHandle(h); }); };  // the tries go on for 400
     g.start(0), g.put("one"), g.write("SARC0001", 1);
     expect(g.kept(1) == "one", "save data: the file to hold is there");
 
@@ -3690,6 +3704,81 @@ void saveDataHeldTests() {
     expect(g.kept(1) == "two", "save data: and the data that was there stays");
 }
 
+// Data that couldn't be read stays known: in the story, in each save made from it and after those load.
+void saveDataMarkTests() {
+    FakeGame g(L"savedatamark");
+    const auto other = [&] { return g.files(), saveDataGet("other", nullptr, 0); };  // a second mod, which sets nothing
+    const auto loadHeld = [&] {
+        HANDLE h = CreateFileW(saveDataPath(g.dir, FakeGame::key(1)).c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        g.load("SARC0001", 1);
+        const bool unread = h != INVALID_HANDLE_VALUE && g.get() == "#-7";
+        CloseHandle(h);
+        g.log.clear();
+        return unread;
+    };
+    g.start(0), g.put("one"), g.write("SARC0001", 1);
+
+    expect(loadHeld(), "save data: a story whose data can't be read");
+    g.write("SARC0002", 2);
+    expect(g.hasFile(2) && g.said("0 names and the mark that older data can't be read kept for SARC0002"),
+           "save data: a save made from it keeps that, with nothing set");
+    g.load("SARC0002", 2);
+    expect(g.get() == "#-7" && g.said("\"data\": false, \"unreadable\": true}"), "save data: and says so when it loads");
+    expect(g.put("") == 1 && g.get() == "#-7", "save data: removing a name doesn't change that");
+    expect(g.put("two") == 1 && g.get() == "two" && other() == -7, "save data: one mod's value doesn't hide it from another mod");
+    g.write("SARC0003", 3);
+    g.load("SARC0003", 3);
+    expect(g.get() == "two" && other() == -7, "save data: the next save has the value and still says so");
+    g.write("SARC0004", 4);
+    g.load("SARC0004", 4);
+    expect(g.get() == "two" && other() == -7, "save data: and the one after that");
+
+    expect(loadHeld(), "save data: unreadable once more");
+    g.native(FakeGame::kAuto, 0, 1);
+    g.write("SARC0015", 5);
+    g.load("SARC0015", 5);
+    expect(g.get() == "#-7", "save data: an autosave with its picture says so too");
+    g.put("before"), g.memory(0, 0), g.memory(0, 1), g.put("after");
+    g.native(FakeGame::kRetry, 0, 1);
+    g.restore(0);
+    expect(g.get() == "before" && other() == -7, "save data: a retry brings the value back and still says so");
+    g.write("SARC0006", 6);
+    g.native(FakeGame::kRetry, 0, 1);
+    g.restore(1);
+    expect(g.get() == "#-7", "save data: so does a memory save nobody saw");
+    g.load("SARC0006", 6);
+    expect(g.get() == "before" && other() == -7, "save data: and a save made after a retry");
+
+    g.start(0);
+    expect(g.get().empty() && other() == 0, "save data: a New Game starts without it");
+    g.write("SARC0007", 7);
+    expect(!g.hasFile(7), "save data: and its save has no mark");
+    g.load("SARC0001", 1);
+    expect(g.get() == "one" && other() == 0 && g.said("\"unreadable\": false}"), "save data: the first file was never touched and reads again");
+
+    {
+        FakeGame late(L"savedatamarklate", true);  // the file thread runs only when the test looks
+        late.start(0), late.put("one"), late.write("SARC0001", 1), late.files();
+        late.load("SARC0001", 1);
+        late.write("SARC0002", 2);  // the story runs, its file isn't read yet
+        expect(late.get() == "one" && late.hasFile(2) && late.kept(1) == "one", "save data: a save made before the story's file was read gets the mark");
+        late.load("SARC0002", 2);
+        expect(late.get() == "#-7", "save data: and says so when it loads");
+        late.load("SARC0001", 1);
+        late.memory(0, 0), late.memory(0, 1);  // its file isn't read yet
+        expect(late.get() == "one", "save data: a story whose file is read after a memory save has its data");
+        late.native(FakeGame::kRetry, 0, 1);
+        late.restore(0);
+        expect(late.get() == "#-7", "save data: a retry to that memory save says its data isn't known");
+    }
+
+    SaveSession s;  // the file thread is late: the story starts before the marked file was read
+    const uint32_t read = s.loaded(true);
+    s.start(true);
+    s.data(read, {{SaveSession::kLost, "1"}, {"a", "b"}});
+    expect(s.unreadable() && s.current() == SaveSession::Set{{"a", "b"}}, "save data: a mark that comes after the start counts too");
+}
+
 // A write that starts while another waits for its answer: a line, and the first one gets no data.
 void saveDataLostTests() {
     FakeGame g(L"savedatalost");
@@ -3709,9 +3798,11 @@ void saveDataLostTests() {
     g.native(FakeGame::kRetry, 1, 1);
     g.log.clear();
     g.writeStart("SARC0005", 5);
-    expect(g.said("this save gets none, and the one before it, never answered, gets none too"), "save data: and when no story's data is known");
+    expect(hasLine(g.log, first) && g.said("No story's data is known: this save gets none"), "save data: and when no story's data is known");
     g.writeEnd();
-    expect(!g.hasFile(3) && !g.hasFile(4) && !g.hasFile(5), "save data: none of those has a file");
+    expect(!g.hasFile(3) && !g.hasFile(4) && g.hasFile(5), "save data: only the last of those has a file");
+    g.load("SARC0005", 5);
+    expect(g.get() == "#-7", "save data: with the mark that older data can't be read");
 }
 
 // Volatile, so the linker doesn't fold the two into one function
@@ -3883,7 +3974,7 @@ int wmain(int argc, wchar_t** argv) {
     saveSignalTests();
     saveDataFileTests();    saveDataUnsureTests();    saveDataReadTests();    saveDataWriteTests();    saveDataMemoryTests();
     saveDataRun1Tests();    saveDataCallTests();
-    saveDataToldTests();    saveDataHeldTests();    saveDataLostTests();    saveDataNativesTests();    saveDataUnknownBuildTests();
+    saveDataToldTests();    saveDataHeldTests();    saveDataMarkTests();    saveDataLostTests();    saveDataNativesTests();    saveDataUnknownBuildTests();
     saveFolderLineTests();
     inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    wheelRemoveTests();
     eventTests();

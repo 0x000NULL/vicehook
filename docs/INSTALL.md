@@ -436,7 +436,8 @@ and `ViceHook.log` says why.
 ### Mod data in your story saves
 
 With this, plugins can keep data that goes with a story save (`saveDataSet`, `saveDataGet`). It is off by default. The
-data is in `mods\ViceHook\savedata`. Your saves are not changed, and they still load without ViceHook.
+data is in `mods\ViceHook\savedata`. Your saves are not changed. When you copy your saves to another PC, copy that folder
+along, or they load there without the data.
 
 ```ini
 [saves]

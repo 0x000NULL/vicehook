@@ -104,6 +104,7 @@ std::wstring saveDataPath(const std::wstring& dir, const SaveKey& key) {
 namespace {
 
 // A virus scanner or a backup can hold a file for a moment: ONCE again, up to 5 times in 0.4 s. On the file thread only.
+// A game that exits in that time loses the write.
 template <class Once>
 std::string tries(Once once) {
     for (int i = 1;; i++) {

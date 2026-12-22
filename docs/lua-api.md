@@ -492,7 +492,7 @@ The game's events, from ViceHook:
 | `mods_reloading` | Reload Lua mods starts. The mods that get it are plugins and the mods loaded after it | `{}` |
 | `phone_select` | the player chooses an item of the phone. Since 0.26.0. It comes once a call has started the looking: the first `vh.phone.selected_app()`, or `phoneHomeApps` or `phoneFocusedApp` in a plugin | `{focused = id, item = n, home = true}` |
 | `wheel_item_chosen` | the player takes an item of `vh.wheel_item_add`'s (any mod's or plugin's) in hand, from the weapon wheel or otherwise. Not when ViceHook's own give puts it there. Since 0.29.2 | `{key = n}` |
-| `story_started` | a save loaded, a New Game started, or a retry put the story back, and a plugin's `saveDataGet` has that story's data. `unreadable`: there is data that can't be read. Only with `mod_data=1` under `[saves]` in `ViceHook.ini`. Since next | `{new_game = false, slot = "SARC0001", data = true, unreadable = false}` |
+| `story_started` | a save loaded, a New Game started, or a retry put the story back, and a plugin's `saveDataGet` has that story's data. `unreadable`: this save, or one it came from, had data that can't be read, or ViceHook couldn't tell which data it has. Only with `mod_data=1` under `[saves]` in `ViceHook.ini`. Since next | `{new_game = false, slot = "SARC0001", data = true, unreadable = false}` |
 | `ped_dressed` | the game dressed some peds itself in the last frame, as it made them, streamed them in or changed them. Since 0.23.0. It comes once a plugin has called `pedsDressed`, each frame that has some | `{count = n}` |
 
 - Events whose names start with `vicehook.` are ViceHook's own. The console's `lua` and `menu` lines use them. Don't send them.

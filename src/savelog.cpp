@@ -94,10 +94,11 @@ bool SaveSession::write(const std::string& slot, bool* noPicture) {
     goesOn();
     Copy& p = picture_[static_cast<int>(slot == "SARC0015" ? Picture::Autosave : Picture::Pause)];
     if (noPicture) *noPicture = !p.has;
-    writing_ = inStory();
-    writingSet_ = !writing_ ? Set{} : p.has ? std::move(p.set) : current_;
+    writing_ = true;
+    writingSet_ = !inStory() ? Set{} : p.has ? std::move(p.set) : current_;
+    if (!inStory() || bad_) writingSet_[kLost] = "1";  // or the next load of this save would say there was never any data
     p = {};
-    return writing_;
+    return inStory();
 }
 
 bool SaveSession::written(bool ok, Set* out) {
@@ -118,13 +119,15 @@ uint32_t SaveSession::loaded(bool ok) {
 
 void SaveSession::data(uint32_t read, const Set& set, bool bad) {
     if (!read) return;
+    Set names = set;
+    const bool lost = names.erase(kLost) || bad;
     if (read == waiting_) {
-        waitingSet_ = set;
+        waitingSet_ = std::move(names);
         waitingHere_ = true;
-        waitingBad_ = bad;
+        waitingBad_ = lost;
     } else if (read == pending_) {
-        current_ = set;
-        bad_ = bad;
+        current_ = std::move(names);
+        bad_ = lost;
         pending_ = 0;
     }
 }
@@ -133,7 +136,7 @@ SaveSession::Start SaveSession::start(bool saveLoaded) {
     const Start what = !saveLoaded ? Start::NewGame : waiting_ ? Start::Load : Start::Unseen;
     pending_ = what == Start::Load && !waitingHere_ ? waiting_ : 0;
     current_ = what == Start::Load ? std::move(waitingSet_) : Set{};
-    bad_ = what == Start::Load && !pending_ && waitingBad_;
+    bad_ = what == Start::Unseen || (what == Start::Load && !pending_ && waitingBad_);
     waitingSet_.clear();
     waiting_ = 0;
     inStory_ = true;
@@ -154,7 +157,7 @@ void SaveSession::memoryStart(uint32_t slot) {
     if (slot > 1) return;
     goesOn();
     done_[slot] = {};  // the game writes over the slot from here
-    started_[slot] = inStory() ? Copy{true, current_} : Copy{};
+    started_[slot] = inStory() ? Copy{true, current_, bad_} : Copy{};
 }
 
 void SaveSession::memoryDone(uint32_t slot) {
@@ -167,6 +170,7 @@ bool SaveSession::memoryRestore(uint32_t slot, bool ok) {
     left();
     if (!ok) return false;
     inStory_ = true;
+    bad_ = slot > 1 || !done_[slot].has || done_[slot].bad;  // a slot nobody saw: its story can have had data
     if (slot > 1 || !done_[slot].has) return false;
     current_ = done_[slot].set;  // the slot stays: a second retry puts it back again
     return true;
@@ -585,12 +589,10 @@ const char* ruleOf(const Seen& s, SaveSession::Set* written) {
         if (s.after || !story)
             return lost ? "the story save before this one was never answered: it gets no data" : "";
         bool none = false;
-        if (!g_rule.write(s.slot, &none)) {
-            g_writing = 0;
-            return lost ? "no story's data is known: this save gets none, and the one before it, never answered, gets none too"
-                        : "no story's data is known: this save gets none";
-        }
         g_writing = s.a;
+        if (!g_rule.write(s.slot, &none))
+            return lost ? "the story save before this one was never answered: it gets no data. No story's data is known: this save gets none"
+                        : "no story's data is known: this save gets none";
         if (lost)
             return none ? "the story save before this one was never answered: it gets no data. This save had no picture: the data as it is now"
                         : "the story save before this one was never answered: it gets no data. This save goes with its picture";
@@ -965,6 +967,12 @@ DWORD WINAPI logThread(void*) {
 
 // ---- the file thread ----
 
+// "N names", and whether the set is marked as one with data missing.
+std::string namesText(const SaveSession::Set& set) {
+    const size_t marks = set.count(SaveSession::kLost);
+    return std::to_string(set.size() - marks) + " names" + (marks ? " and the mark that older data can't be read" : "");
+}
+
 // One job, with the lock held only to take it and to give the session what was read. False: none waits.
 template <class Say, class Emit>
 bool runJob(Say say, Emit emit) {
@@ -977,12 +985,12 @@ bool runJob(Say say, Emit emit) {
     }
     if (job.what == Job::Write) {
         const std::string why = saveDataWrite(g_dataDir, job.key, job.slot, job.set);
-        say("save data: " + (why.empty() ? std::to_string(job.set.size()) + " names kept for " : "not kept, " + why + ", for ") + job.slot + ", key " +
+        say("save data: " + (why.empty() ? namesText(job.set) + " kept for " : "not kept, " + why + ", for ") + job.slot + ", key " +
             saveKeyText(job.key));
     } else if (job.what == Job::Read) {
         SaveSession::Set set;
         const std::string why = saveDataRead(g_dataDir, job.key, &set);
-        say("save data: " + (why.empty() ? std::to_string(set.size()) + " names" : "no data, " + why + ",") + " for key " + saveKeyText(job.key));
+        say("save data: " + (why.empty() ? namesText(set) : "no data, " + why + ",") + " for key " + saveKeyText(job.key));
         std::lock_guard lock(g_ruleLock);
         g_rule.data(job.read, set, !why.empty());
     } else {

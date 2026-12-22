@@ -1110,9 +1110,11 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap);
 // free-roam autosave; not a save from the pause menu), ped_dressed ({"count":N}, once pedsDressed has been called),
 // wheel_item_chosen ({"key":N}: the player took an item of wheelItemAdd's in hand, since 0.29.2) and, with [saves] mod_data=1,
 // story_started ({"new_game":bool,"slot":"SARC0001","data":bool,"unreadable":bool}: a save loaded, a New Game started or
-// a retry put the story back, and saveDataGet has that story's data. "unreadable": there is data that can't be read.
-// Since next). ViceMenu raises menu_opened and menu_closed, and its Lua host
-// mod_loaded ({"mod":"<folder>"}) and mods_reloading. Since ViceHook 0.12.0 (GetProcAddress for older ones).
+// a retry put the story back, and saveDataGet has that story's data. "unreadable": this
+// save, or one it came from, had data that can't be read, or ViceHook couldn't tell which data it has: saveDataGet's -7.
+// Since next). ViceMenu raises menu_opened and
+// menu_closed, and its Lua host mod_loaded ({"mod":"<folder>"}) and mods_reloading. Since ViceHook 0.12.0 (GetProcAddress
+// for older ones).
 typedef void (*VhEventHandler)(const char* name, const char* json, void* ctx);
 VH_API int eventSubscribe(HMODULE module, const char* name, VhEventHandler handler, void* ctx);
 VH_API BOOL eventUnsubscribe(int id);
@@ -1606,11 +1608,14 @@ VH_API int rpfModInfo(char* out, int cap);
 // ---- Mod data in story saves. Any thread. Since next. ----
 // Data that goes with the player's story saves: it comes back when that save loads. Off unless ViceHook.ini has
 // [saves] mod_data=1. All mods share the names and the limits, so put your mod's name in front ("mymod.gang").
-// A New Game starts with none. Read your data at story_started, not once at the start of your mod: it also comes after a
-// retry, and then the data is as it was at the checkpoint.
-// A save can end up without data: ViceHook couldn't tell which story was running, its write failed, or the game started
-// another save before that one was answered. ViceHook.log says so each time. The save itself is not changed and loads
-// without ViceHook.
+// A New Game starts with none. Read your data at every story_started: it also comes after a retry, and then the data is
+// as it was at the checkpoint. Read it once when your mod starts too: a story can be running already, and its
+// story_started doesn't come again.
+// A save can end up without data. Most often it was made with mod_data off or without ViceHook, or its file in
+// mods\ViceHook\savedata is gone (a save copied to another PC without that folder). It can also be that the write failed,
+// or that the game started another save before that one was answered. All of these answer 0 when the save loads, the same
+// as a save that never had any. When ViceHook couldn't tell which story was running, it answers -7. ViceHook.log has a
+// line for the last three, but can miss it when the game closes right after the save. The save itself is not changed.
 //
 // Keeps SIZE bytes under NAME in every story save made from now on. SIZE 0 removes it. Data set while a save is being
 // made can miss that save and goes in the next one. Returns:
@@ -1619,18 +1624,21 @@ VH_API int rpfModInfo(char* out, int cap);
 //   -1  a bad name (1 to 64 bytes of UTF-8), or DATA is null
 //   -2  over 16 KB
 //   -3  all mods together have 128 names already
-//   -4  no story yet: ViceHook is still starting, no story runs, or one just started and story_started isn't out yet.
-//       From inside a story_started handler it works
+//   -4  no story yet: ViceHook is still starting, no story runs, one just started and story_started isn't out yet, or a
+//       retry hasn't put its memory save back yet. From inside a story_started handler it works
 //   -6  the data of all mods together would go over 256 KB
 // After any of these but 1 the old data stays.
 VH_API int saveDataSet(const char* name, const void* data, uint32_t size);
 // Copies up to CAP bytes of NAME to OUT (may be null) and returns its full size, or:
 //    0  this story has none
 //   -1  a bad name
-//   -4  no story yet, or ViceHook is still starting: wait for story_started
+//   -4  no story yet, or a retry hasn't put its memory save back yet: story_started tells you when. Or ViceHook is still
+//       starting: a mod that starts while a story runs reads again on a later tick
 //   -5  not available, as 0 above
-//   -7  this save has data, but it can't be read (damaged, or another program holds the file). Not the same as none: don't
-//       start over without telling the player. Saves made from then on have only what is set again
+//   -7  nothing under NAME, but this save, or one it came from, had data that can't be read (damaged, or another program
+//       held the file), or ViceHook couldn't tell which data the story has. Not the same as none: don't start over without
+//       telling the player. A mod that is new to this story gets it too. Setting a value ends it for that name. Saves made
+//       from then on have only what is set again, and there too a name that wasn't set answers -7
 VH_API int saveDataGet(const char* name, void* out, uint32_t cap);
 
 // ---- Exported by a plugin -------------------------------------------------
