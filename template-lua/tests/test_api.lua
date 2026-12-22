@@ -346,6 +346,28 @@ test("wheel items: added by name or hash, read back, and removed once", function
   eq(vh.wheel_item_remove("weapon_egg_copy"), false, "not there to remove again")
   eq(vh.wheel_item_has("weapon_egg_copy"), false, "gone")
 end)
+test("the camera view: -1 gives back only a view the mod asked for", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  fake.camera_view.mode, fake.camera_view.asked = 2, nil  -- another mod's view
+  eq(vh.camera_view_mode_set(-1), false, "nothing of the mod's to give back")
+  eq(vh.camera_view_mode(), 2, "the other mod's view stays")
+  eq(vh.camera_view_mode_set(2), true, "asked for")
+  eq(vh.camera_view_mode_set(-1), true, "given back")
+  eq(vh.camera_view_mode(), 0, "third person again")
+  eq(vh.camera_view_mode_set(-1), false, "nothing left to give back")
+end)
+test("items: one that another item was copied from stays until the copy is out", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  fake.items_known[5] = true
+  eq(vh.item_info_add(101, 5), true, "added")
+  eq(vh.item_info_add(102, 101), true, "a copy of it")
+  eq(vh.item_info_remove(101), false, "still in use")
+  eq(vh.item_info_has(101), true, "so it stays")
+  eq(vh.item_info_remove(102), true, "the copy goes")
+  eq(vh.item_info_remove(101), true, "then the first")
+end)
 test("pictures: a dictionary, a sprite of the mod's own, swaps by name, and a restore gives back only the mod's own", function()
   fake.load("mod")
   local vh = fake.mod_vh

@@ -748,6 +748,8 @@ vh.on_frame(function() n = n + 1 if n == 1 then try() elseif n == 2 then again()
             for (int i = 0; i < 4; i++) rg.now += 600, rh.frame();
             check(good ? "store: the log says when the mod runs again" : "store: a second load that fails is not logged as loaded again",
                   rh.mods()[0]->on == good && rg.logged("loaded again: store.json can be read now") == good, rh.mods()[0]->error);
+            check(good ? "store: and it doesn't say that load failed" : "store: the log says that second load failed",
+                  rg.logged("was loaded again after its store.json wait, and did not load") == !good, rh.mods()[0]->error);
         }
         // read in main.lua: the mod is turned off, and loaded again when the file can be read within 5 seconds
         for (const bool late : {false, true}) {
@@ -1478,7 +1480,7 @@ local again = vh.item_info_add("vh_new_a", 0xCA00E972)
 local nosrc = vh.item_info_add("vh_new_b", 0x12345679)
 local has = vh.item_info_has("vh_new_a")
 local other = vh.item_info_remove(0xCA00E972)
-vh.item_info_add("vh_new_c", "vh_new_a")
+vh.item_info_add("vh_new_c", 0xCA00E972)
 local gone = vh.item_info_remove("vh_new_a")
 vh.notify(string.format("%s|%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tostring(again), tostring(nosrc), tostring(has), tostring(other), tostring(gone)))
 )");
@@ -1800,7 +1802,9 @@ vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why), tostring(s), 
     struct CamGame : FakeGame {
         std::vector<std::string> did;
         int view = 0, mode = 0;  // MODE: what cameraViewMode says when it can't give the view: 0 the view, -1 not yet, -2 refused, -3 old
-        int cameraViewMode() override { return mode ? mode : view; }
+        int reads = 0;
+        int cameraViewMode() override { return reads++, mode ? mode : view; }
+        bool cameraViewModeKnown() override { return mode != -3; }
         int cameraViewModeSet(int m) override {
             did.push_back("set " + std::to_string(m));
             if (mode == -3) return -3;
@@ -1842,6 +1846,17 @@ vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why):sub(1, 11), to
         oh.loadAll(g_root + L"\\camview2");
         check("camera view: nil and 'needs a newer ViceHook' when ViceHook has no export", cg.noted("nil|needs a new|nil|needs a newer ViceHook"),
               cg.notes.empty() ? "" : cg.notes[0]);
+    }
+    CreateDirectoryW((g_root + L"\\camview3").c_str(), nullptr);
+    put(L"camview3\\w\\main.lua", "local ok, why = vh.camera_view_mode_set(-1)\nvh.notify('back ' .. tostring(ok) .. ' ' .. tostring(why))\n");
+    for (const bool old : {false, true}) {  // reading the view starts the watch for the camera component (src/camview.cpp)
+        CamGame cg;
+        cg.mode = old ? -3 : 0;
+        lh::Host oh(cg);
+        oh.loadAll(g_root + L"\\camview3");
+        check(old ? "camera view: -1 with no view to give back still says when ViceHook is too old" : "camera view: -1 with no view to give back asks the game nothing",
+              cg.noted(old ? "back nil needs a newer ViceHook" : "back false nil") && cg.reads == 0 && cg.did.empty(),
+              std::to_string(cg.reads) + (cg.notes.empty() ? "" : " " + cg.notes[0]));
     }
 
     // ---- a piece put on by its key (B38): vh.ped_worn_equip takes the 12-byte string of vh.ped_worn_keys; the ped and the key reach the game;
@@ -4213,6 +4228,9 @@ vh.weapon_stat_set(81, "recoil", V + 10)
                 return 1;
             }
             int itemInfoHas(uint32_t k) override { return items.count(k) ? 1 : 0; }
+            std::map<uint32_t, uint32_t> awards;  // award, item
+            int awardAdd(uint32_t k, uint32_t item, uint32_t) override { return !awards.count(k) && known(item) ? (awards[k] = item, 1) : 0; }
+            int awardRemove(uint32_t k) override { return awards.erase(k) ? 1 : 0; }
         } ig;
         const std::wstring dir = g_root + L"\\keptitems";
         CreateDirectoryW(dir.c_str(), nullptr);
@@ -4255,6 +4273,18 @@ vh.weapon_stat_set(81, "recoil", V + 10)
         ig.notes.clear();
         ok = from("vh.item_info_add(101, 5)\nvh.notify('gone ' .. tostring(vh.item_info_remove(101)))\n" + after);
         check("item keys: so does one it takes out", ok && ig.noted("gone true") && ig.noted("later true") && ig.items == Items{{110, 5}}, last());
+        ig.notes.clear();
+        ok = from("vh.item_info_add(101, 5)\nvh.item_info_add(102, 101)\nvh.notify('in use ' .. tostring(vh.item_info_remove(101)))\n" + after);
+        check("item keys: one that another item of the mod was copied from stays, and items can still be added",
+              ok && ig.noted("in use false") && ig.noted("later true") && ig.items == Items{{101, 5}, {102, 101}, {110, 5}}, last());
+        ig.notes.clear();
+        ok = from("vh.item_info_add(101, 5)\nvh.item_info_add(102, 101)\nvh.notify('order ' .. tostring(vh.item_info_remove(102)) .. ' ' .. tostring(vh.item_info_remove(101)))\n" + after);
+        check("item keys: and it goes once the copy is out", ok && ig.noted("order true true") && ig.items == Items{{110, 5}}, last());
+        ig.notes.clear();
+        ok = from("vh.notify('award ' .. tostring(vh.award_add(900, 101, 1)))\nvh.item_info_add(102, 5)\nvh.notify('award ' .. tostring(vh.award_add(901, 102, 1)))\n");
+        check("item keys: an award for an item the edit doesn't add is refused, as on a fresh start",
+              ok && ig.noted("award false") && ig.awards.count(900) == 0, last());
+        check("item keys: and one for an item it added works", ig.noted("award true") && ig.awards == Items{{901, 102}} && ig.items == Items{{102, 5}}, last());
         edit("vh.item_info_add(101, 5)\nvh.item_info_add(102, 6)\n");
         ih.reloadMod(0);
         ig.changes = 39;
@@ -4280,6 +4310,9 @@ vh.weapon_stat_set(81, "recoil", V + 10)
             int wheelItemAdd(uint32_t k) override { return set["wheel" + std::to_string(k)] = "on", 1; }
             int wheelItemHas(uint32_t k) override { return static_cast<int>(set.count("wheel" + std::to_string(k))); }
             int cameraViewMode() override { return set.count("camera") ? atoi(set["camera"].c_str()) : 0; }
+            bool cameraViewModeKnown() override { return true; }
+            bool timecycleVarSet(uint32_t k, float v) override { return set["cycle" + std::to_string(k)] = std::to_string(static_cast<int>(v)), true; }
+            void timecycleVarClear(uint32_t k) override { set.erase("cycle" + std::to_string(k)); }
             int wheelItemRemove(uint32_t k) override { return set.erase("wheel" + std::to_string(k)) == 1; }
             int boneSet(Entity, int, float x, float, float) override { return set["rot"] = std::to_string(static_cast<int>(x)), 1; }
             void boneClear(Entity, int) override { set.erase("rot"); }
@@ -4331,6 +4364,16 @@ vh.bone_rotation(ped, 5, V, 0, 0)
         for (const char* name : {"label31", "phone9", "wheel7", "camera"})
             check(("two mods: a's on_unload leaves b's " + std::string(name)).c_str(), tg.set.count(name) == 1, all());
         check("two mods: and it is told they are not its own", tg.noted("down false false false"), tg.notes.empty() ? "" : tg.notes.back());
+        // a's edit sets names over b's, takes them down again itself and then fails
+        const std::string cycle = "vh.timecycle_var_set(4, V)\n";
+        put(L"twomods\\b\\main.lua", ("V = 2\n" + shared + cycle).c_str());
+        th.reloadMod(1);
+        const auto bs5 = tg.set;
+        put(L"twomods\\a\\main.lua", ("V = 3\n" + shared + cycle + down + "down()\nvh.timecycle_var_clear(4)\nerror('late')\n").c_str());
+        const bool failed = !th.reloadMod(0);
+        check("two mods: a failed edit that set the names and cleared them again leaves b's values", failed && bs5.size() == 5 && tg.set == bs5, all());
+        put(L"twomods\\b\\main.lua", ("V = 2\n" + shared).c_str());
+        th.reloadMod(1), tg.notes.clear();
         put(L"twomods\\a\\main.lua", ("V = 3\n" + shared + down + "vh.on_frame(down)\n").c_str());
         th.reloadMod(0), tg.now += 16, th.frame();
         check("two mods: it takes down what it set last itself", tg.set.empty() && tg.noted("down true true true"), all());

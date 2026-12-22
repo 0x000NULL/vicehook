@@ -256,6 +256,8 @@ struct Game {
     // another mod's change of the game's call), -3 not in this ViceHook. cameraViewModeSet(-1 gives it back): 1 done, 0 refused, -3 not in this ViceHook.
     virtual int cameraViewMode() { return -3; }
     virtual int cameraViewModeSet(int) { return -3; }
+    // Whether this ViceHook has cameraViewModeSet. It asks the game nothing: cameraViewMode() starts the watch for the camera component.
+    virtual bool cameraViewModeKnown() { return false; }
     // B38: a weapon type's aim numbers by the weapon's hash and the stat's name. weaponStatGet: 1 read, 0 refused (no such weapon or stat, or a build ViceHook
     // doesn't know), -3 not in this ViceHook. weaponStatSet: 1 set and read back, 0 refused, -3 not in this ViceHook. weaponStatClear: 1 gave something back, 0 nothing.
     virtual int weaponStatGet(uint32_t, const char*, double*) { return -3; }
@@ -427,6 +429,7 @@ struct Mod : NamedThings {  // the named things are given back when the mod clos
     struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too
     std::vector<Choice> choices;
     int nextChoice = 1;
+    NamedThings tried;                      // the names it set first while main.lua ran, also those it cleared again
     bool loading = false;                   // main.lua is running: other mods' lists stay as they are until it has loaded
     std::vector<std::pair<uint32_t, uint32_t>> keptItems;  // the old version's items, left in the game over a reload: adding one again costs no change
     bool trial = false;
