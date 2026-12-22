@@ -3,6 +3,7 @@
 // the .asi plugins beside this DLL.
 #define VICEHOOK_BUILDING
 #include <windows.h>
+#include <intrin.h>
 #include <psapi.h>
 #include <share.h>
 #include <tlhelp32.h>
@@ -24,6 +25,7 @@
 #include "logwriter.h"
 #include "crash.h"
 #include "modguard.h"
+#include "stacklook.h"
 #include "../sdk/inc/main.h"
 
 // The running fiber, read through the TEB. The Windows macro GetCurrentFiber reads gs:[0x20], which Wine on macOS
@@ -1112,14 +1114,22 @@ void tickGuarded() {
     }
 }
 
-void hkPlayerPedId(NativeContext* ctx) {
+// Every tick hook starts the tick here. START is the hook's _AddressOfReturnAddress(): the game's part of this thread's
+// stack begins there, and a reload looks for plugin hooks in it (stacklook.h).
+uintptr_t g_tickStart;
+void tickFrom(NativeContext* ctx, void* start) {
     bool idle = false;
-    if (ctx->argc >= 0 && g_ticking.compare_exchange_strong(idle, true)) {
-        t_ours = true;
-        tickGuarded();
-        t_ours = false;
-        g_ticking = false;
-    }
+    if (ctx->argc < 0 || !g_ticking.compare_exchange_strong(idle, true)) return;
+    g_tickStart = reinterpret_cast<uintptr_t>(start);
+    t_ours = true;
+    tickGuarded();
+    t_ours = false;
+    g_tickStart = 0;
+    g_ticking = false;
+}
+
+void hkPlayerPedId(NativeContext* ctx) {
+    tickFrom(ctx, _AddressOfReturnAddress());
     g_origPlayerPedId(ctx);
 }
 
@@ -1131,13 +1141,7 @@ constexpr uint64_t kGetGameTimer = 0x582C0998B0981713ull;
 constexpr DWORD kFallbackMs = 20000;
 Handler g_origGameTimer;
 void hkGameTimer(NativeContext* ctx) {
-    bool idle = false;
-    if (ctx->argc >= 0 && g_ticking.compare_exchange_strong(idle, true)) {
-        t_ours = true;
-        tickGuarded();
-        t_ours = false;
-        g_ticking = false;
-    }
+    tickFrom(ctx, _AddressOfReturnAddress());
     g_origGameTimer(ctx);
 }
 DWORD WINAPI tickWatchdog(void*) {
@@ -1184,6 +1188,7 @@ struct Plugin {
     bool slowSaid = false;
 };
 std::vector<Plugin> g_plugins;
+std::vector<HMODULE> g_kept;  // old copies a reload left in memory: a game thread was still in one of their hooks
 // What getPluginCount / getPluginInfo report, kept apart from g_plugins so a plugin's own thread can read it while
 // the tick thread reloads: every .asi of the last load, loaded (error 0) or not (the Windows error).
 struct PluginEntry {
@@ -1374,7 +1379,12 @@ size_t loadPlugins() {
         WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, MAX_PATH, nullptr, nullptr);
         // Under an ASI loader (a PC build) the loader may have loaded the .asi files already: none is loaded twice.
         // ViceHook itself is never one of them: a copy named other than ViceHook.dll stays off (DllMain).
-        if (GetModuleHandleW(path.c_str())) {
+        if (HMODULE there = GetModuleHandleW(path.c_str())) {
+            if (std::find(g_kept.begin(), g_kept.end(), there) != g_kept.end()) {  // loaded in place, and kept by a reload
+                vhLog("plugin %s needs a game restart to reload: a game thread was still in its hook, so it stays in memory", name);
+                showNotification((std::string(name) + " needs a game restart to reload").c_str());
+                continue;
+            }
             vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
             if (std::string why; modGuardCheck(fd.cFileName, why) == ModAside::aside)
                 vhLog("plugin %s is set aside (%s), but something else loaded it, so ViceHook can't leave it out", name, why.c_str());
@@ -1497,7 +1507,38 @@ void runUnloadHandlers(HMODULE module) {
     take();  // one registered by a handler: the module is about to go, it is never run
 }
 
-// On the tick thread after the scripts ran, so no plugin code is running.
+// Frees the old plugins, but keeps one that a game thread is still in (stacklook.h): it stays until the game closes, and its
+// DllMain isn't told, because the thread may still use what that would free. Their hooks are out already.
+void freePlugins(uintptr_t myStart) {
+    StackLook look;
+    if (g_base) look.game = StackLook::codeOf(g_base);
+    for (auto& p : g_plugins)
+        if (hooksHad(p.module) && g_base) look.mods.push_back({p.module, StackLook::codeOf(p.module)});
+    const size_t hooked = look.mods.size();
+    look.run(myStart);
+    for (auto& p : g_plugins) {
+        const auto kept = std::find_if(look.mods.begin(), look.mods.end(), [&](const StackLook::Mod& m) { return m.module == p.module; });
+        if (kept == look.mods.end()) {
+            FreeLibrary(p.module);
+            viseFreed(p.module);
+            continue;
+        }
+        g_kept.push_back(p.module);
+        std::string name;
+        {
+            std::lock_guard<std::mutex> lock(g_pluginListLock);
+            if (p.entry < g_pluginList.size()) name = utf8(g_pluginList[p.entry].file);
+        }
+        vhLog("plugin %s: a game thread is still in one of its hooks, so its old copy stays in memory until the game closes. "
+              "Its DllMain wasn't told. (thread %lu, +0x%llx, stack %+lld)", name.c_str(), kept->thread,
+              static_cast<unsigned long long>(kept->value - reinterpret_cast<uintptr_t>(p.module)),
+              kept->slot ? static_cast<long long>(kept->slot - myStart) : 0LL);
+    }
+    if (hooked) vhLog("reload: looked at %d threads for %zu plugins with hooks, %zu old copies stay", look.threads, hooked, look.mods.size());
+}
+
+// On the tick thread after the scripts ran, so no script of a plugin is running. A hook of one can be: on another thread,
+// or on this one, further up the stack (freePlugins).
 // A plugin's own threads, if it started any, are its business: they must end
 // in its DllMain (DLL_PROCESS_DETACH).
 void reloadPlugins() {
@@ -1539,7 +1580,7 @@ void reloadPlugins() {
     asScript(picturesDrop);
     asScript(handlingDrop);
     purgeDead();
-    for (auto& p : g_plugins) FreeLibrary(p.module), viseFreed(p.module);
+    freePlugins(g_tickStart ? g_tickStart : reinterpret_cast<uintptr_t>(_AddressOfReturnAddress()));
     g_plugins.clear();
     if (!g_shadowRoot.empty()) sweepShadows();  // the old copies are free now: reloads don't pile them up in %TEMP%
     vhLog("plugins unloaded (%zu), loading them again", before);

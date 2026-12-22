@@ -91,8 +91,21 @@ extern "C" __declspec(dllexport) void stubDetached() {
     if (g_hasThread) g_threadHold.letGo(), WaitForSingleObject(g_threadEnded, 60000);
     g_detached++;
 }
+// A game function whose original runs the tick, so the detour is further up the tick's own stack
 namespace {
-const wchar_t* const kHookCases[] = {L"init-vise", L"init-shvi", L"free", L"own-thread", L"again", L"slots", L"detach-log"};
+void nothing(NativeContext*) {}
+void aFrame(NativeContext* ctx) { static int frame; ctx->ret[0] = static_cast<uint64_t>(++frame); }
+void aThread(NativeContext* ctx) { ctx->ret[0] = 1; }
+}  // namespace
+extern "C" __declspec(dllexport) __declspec(noinline) int hookedTick(int x) {
+    volatile int n = 9;
+    uint64_t ret[4] = {};
+    NativeContext ctx{nullptr, ret, 0, 1};
+    hkPlayerPedId(&ctx);
+    return x + n;
+}
+namespace {
+const wchar_t* const kHookCases[] = {L"parked", L"parked-vise", L"tick", L"locked", L"init-vise", L"init-shvi", L"free", L"own-thread", L"again", L"slots", L"detach-log"};
 int parked() {  // what the parked thread's call returns once it may go on
     g_hold.letGo();
     DWORD n = 0;
@@ -160,6 +173,38 @@ int hookCase(const std::wstring& name, const std::wstring& stub) {
         DeleteFileW(asi.c_str());
         reloadPlugins();
         expect(g_detached == 1 && logged("copy 10 detached") == 1, "a VISE plugin can still log from its DllMain as it goes");
+    } else if (is(L"parked") || is(L"parked-vise")) {
+        set("HOOK_WAY", is(L"parked") ? "own" : "vise");
+        loadPlugins();
+        expect(g_plugins.size() == 1 && stubPark(), "a thread is in the detour");
+        set("HOOK_ADD", "20");
+        reloadPlugins();
+        expect(g_plugins.size() == 1 && g_hookedFn(100) == 127, "the new copy's hook runs while the thread is still there");
+        expect(parked() == 117, "the parked thread comes back with the right number");
+        expect(logged(kKept) == 1 && g_detached == 0, "the log says the old copy stays, and its DllMain wasn't called");
+        if (is(L"parked-vise")) expect(logged("copy 10 woke") == 1, "and it could still use the host's log after it woke");
+        set("HOOK_ADD", "30");
+        reloadPlugins();
+        expect(g_hookedFn(100) == 137 && g_detached == 1 && logged(kKept) == 1, "the next reload frees the second copy, which nobody is in");
+    } else if (is(L"tick")) {
+        set("HOOK_ON", "hookedTick");
+        g_frameCount = aFrame, g_thisThread = aThread, g_origPlayerPedId = nothing, g_chosen = 1;
+        loadPlugins();
+        set("HOOK_ADD", "20");
+        g_reload = true;
+        int (*volatile call)(int) = hookedTick;
+        expect(call(100) == 119, "a reload under the detour, on the tick's own stack: it comes back with the right number");
+        expect(!g_reload && g_plugins.size() == 1 && logged(kKept) == 1 && g_detached == 0, "the reload ran, and the log says the old copy stays");
+        expect(call(100) == 129, "the new copy's hook runs");
+    } else if (is(L"locked")) {
+        g_shadowRoot.clear();  // GetModuleFileName couldn't be hooked: plugins load in place
+        loadPlugins();
+        expect(g_plugins.size() == 1 && stubPark(), "loaded in place, a thread is in the detour");
+        reloadPlugins();
+        expect(g_plugins.empty() && logged(kKept) == 1 && logged("needs a game restart to reload") == 1, "its file is still in use: not loaded again, and the log says to restart");
+        expect(parked() == 117 && g_hookedFn(100) == 107, "the parked thread comes back, the hook is out");
+        reloadPlugins();
+        expect(g_plugins.empty() && logged("needs a game restart to reload") == 2, "the next reload says it again");
     } else {
         expect(false, "no such case");
     }

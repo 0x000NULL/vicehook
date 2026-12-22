@@ -88,6 +88,7 @@ std::string pauseRowLine(int id);  // pause.cpp: the console's PAUSEROW: a row's
 void menuPageDrop(int id);          // one page
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
+bool hooksHad(HMODULE module);  // it had a hook since it was loaded; asked once, as it goes
 // textlabel.cpp: text labels at run time. OWNER null is ViceHook's own (its labels stay through a reload).
 bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text);
 void textLabelClearFor(uint32_t hash);

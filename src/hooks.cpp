@@ -21,6 +21,7 @@ struct Hook {
 };
 std::mutex g_lock;
 std::vector<Hook> g_hooks;
+std::vector<HMODULE> g_had;  // the modules that ever had a hook, until hooksHad asks
 int g_nextId = 1;
 
 // The hook is out; the way to the original stays, for a thread that is still in the detour (gate.h)
@@ -41,6 +42,15 @@ void hooksDrop(HMODULE module) {
     }
 }
 
+// Whether MODULE ever had a hook, also one it took out itself. Asked once, as the module goes.
+bool hooksHad(HMODULE module) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    auto it = std::find(g_had.begin(), g_had.end(), module);
+    if (it == g_had.end()) return false;
+    g_had.erase(it);
+    return true;
+}
+
 VH_API int hookInstall(HMODULE module, void* target, void* detour, void** original, const void* expected, int expectedSize) {
     if (stoodDown() || !target || !detour || !original || expectedSize < 0 || expectedSize > 64 || (expectedSize && !expected))
         return 0;
@@ -56,6 +66,7 @@ VH_API int hookInstall(HMODULE module, void* target, void* detour, void** origin
         if (h.target == target) return 0;  // one hook per function
     if (gateOpen(target, detour, original) != MH_OK) return 0;
     g_hooks.push_back({g_nextId++, module, target});
+    if (std::find(g_had.begin(), g_had.end(), module) == g_had.end()) g_had.push_back(module);
     return g_hooks.back().id;
 }
 
