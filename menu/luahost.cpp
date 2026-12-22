@@ -3174,9 +3174,18 @@ bool dropCopies(Game& game, Mod& m, uint32_t key) {
         takeNamed(m.keptItems, k);
     }
 }
+// The game can load its item catalogue again, and what was added is gone then. Takes those items, awards and prices off the mod's lists.
+void forgetLost(Game& game, Mod& m) {
+    const auto keep = [](auto& list, auto has) { list.erase(std::remove_if(list.begin(), list.end(), [&](const auto& e) { return has(e) == 0; }), list.end()); };
+    const auto item = [&](const auto& e) { return game.itemInfoHas(e.first); };
+    keep(m.itemInfos, item), keep(m.keptItems, item);
+    keep(m.awards, [&](const Mod::Award& a) { return game.awardHas(a.key); });
+    keep(m.prices, [&](const auto& e) { return game.itemPriceHas(e.first); });
+}
 int vhItemInfoAdd(lua_State* L) {
     const uint32_t nk = itemArg(L, 1), ck = itemArg(L, 2);
     Mod& m = modOf(L);
+    forgetLost(gameOf(L), m);
     if (unusedItem(m, ck) != m.keptItems.end()) return lua_pushboolean(L, false), 1;  // CK goes after this load unless the mod adds it first
     if (const auto kept = unusedItem(m, nk); kept != m.keptItems.end()) {  // the version before this one made it, and it is still in the game
         if (kept->second == ck) return m.itemInfos.push_back({nk, ck}), lua_pushboolean(L, true), 1;
@@ -3189,6 +3198,7 @@ int vhItemInfoAdd(lua_State* L) {
 }
 int vhItemInfoRemove(lua_State* L) {
     const uint32_t key = itemArg(L, 1);
+    forgetLost(gameOf(L), modOf(L));
     auto& mine = modOf(L).itemInfos;
     const auto it = std::find_if(mine.begin(), mine.end(), [&](const auto& e) { return e.first == key; });
     if (it == mine.end()) return lua_pushboolean(L, false), 1;  // only what this mod made
@@ -3210,6 +3220,7 @@ int vhItemInfoHas(lua_State* L) {
 // vh.award_add / remove / has (B54): an award that puts an item in the wardrobe. This mod's awards are taken out again when it closes or reloads, before its items.
 int vhAwardAdd(lua_State* L) {
     const uint32_t nk = itemArg(L, 1), item = itemArg(L, 2), like = itemArg(L, 3);
+    forgetLost(gameOf(L), modOf(L));
     if (Mod& m = modOf(L); unusedItem(m, item) != m.keptItems.end()) return lua_pushboolean(L, false), 1;  // gone after this load unless the mod adds it first
     const int r = gameOf(L).awardAdd(nk, item, like);
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
@@ -3218,6 +3229,7 @@ int vhAwardAdd(lua_State* L) {
 }
 int vhAwardRemove(lua_State* L) {
     const uint32_t key = itemArg(L, 1);
+    forgetLost(gameOf(L), modOf(L));
     auto& mine = modOf(L).awards;
     const auto it = std::find_if(mine.begin(), mine.end(), [&](const Mod::Award& a) { return a.key == key; });
     if (it == mine.end()) return lua_pushboolean(L, false), 1;  // only what this mod made
@@ -3234,6 +3246,7 @@ int vhAwardHas(lua_State* L) {
 // vh.item_price_add / remove / has (B54): a price the store finds for an item. This mod's prices are taken out again when it closes or reloads.
 int vhItemPriceAdd(lua_State* L) {
     const uint32_t item = itemArg(L, 1), like = itemArg(L, 2);
+    forgetLost(gameOf(L), modOf(L));
     const int r = gameOf(L).itemPriceAdd(item, like);
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     if (r == 1) modOf(L).prices.push_back({item, like});
@@ -3241,6 +3254,7 @@ int vhItemPriceAdd(lua_State* L) {
 }
 int vhItemPriceRemove(lua_State* L) {
     const uint32_t key = itemArg(L, 1);
+    forgetLost(gameOf(L), modOf(L));
     auto& mine = modOf(L).prices;
     const auto it = std::find_if(mine.begin(), mine.end(), [&](const auto& e) { return e.first == key; });
     if (it == mine.end()) return lua_pushboolean(L, false), 1;  // only what this mod made
@@ -4179,7 +4193,7 @@ void Host::putBack(Mod& m, const NamedThings& had, const std::vector<Mod::Swap>&
         else refused++;
     };
     for (const auto& e : had.itemInfos) {  // items first: awards and shops use them
-        const bool kept = std::find(m.keptItems.begin(), m.keptItems.end(), e) != m.keptItems.end();
+        const bool kept = std::find(m.keptItems.begin(), m.keptItems.end(), e) != m.keptItems.end() && game_.itemInfoHas(e.first) != 0;
         put(kept || game_.itemInfoAdd(e.first, e.second) == 1, m.itemInfos, e);
     }
     for (const auto& a : had.awards) put(game_.awardAdd(a.key, a.item, a.like) == 1, m.awards, a);
