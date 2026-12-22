@@ -42,7 +42,7 @@ std::vector<std::string> g_history;
 int g_histPos = -1;
 std::vector<std::string> g_queue;  // entered lines, run by the console script
 std::vector<Result> g_results;     // $1, $2, ...
-uint64_t g_scratch[8][8];          // &0 .. &7
+alignas(16) uint64_t g_scratch[8][8];  // &0 .. &7; natives write vectors with aligned stores
 std::vector<const NativeInfo*> g_suggest;
 int g_repeatVk;
 ULONGLONG g_repeatAt;
@@ -357,8 +357,7 @@ bool lookup(const std::string& word, char type, uint64_t out[2]) {
     if (u[0] == '&' && type == 'a') {
         uint64_t i = 0;
         if (u.size() > 1 && (!parseInt(u.substr(1), i) || i > 7)) return false;
-        memset(g_scratch[i], 0, sizeof(g_scratch[i]));
-        out[0] = reinterpret_cast<uint64_t>(g_scratch[i]);
+        out[0] = consoleScratch(static_cast<unsigned>(i));
         return true;
     }
     Entity me = vh::invoke<Entity>(kPlayerPedId);
@@ -1398,6 +1397,11 @@ std::vector<std::string> consoleTokens(const std::string& line) {
     }
     if (!cur.empty()) t.push_back(cur);
     return t;
+}
+
+uint64_t consoleScratch(unsigned i) {
+    memset(g_scratch[i & 7], 0, sizeof(g_scratch[0]));
+    return reinterpret_cast<uint64_t>(g_scratch[i & 7]);
 }
 
 bool consoleArgs(const char* params, const std::vector<std::string>& args, size_t first,

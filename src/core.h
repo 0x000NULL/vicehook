@@ -234,6 +234,7 @@ void pipeRun();
 // Cells as the types say (a parameter letter string, or a return type); raw hex when the cells don't fit.
 std::string formatCells(const char* types, const uint64_t* cells, int count);
 std::vector<std::string> consoleTokens(const std::string& line);
+uint64_t consoleScratch(unsigned i);  // the console's &0 to &7, zeroed: 64 bytes on a 16-byte boundary
 // Argument cells for a native's parameter letters from args[first..]. Words that need the game
 // (me, veh, here, $1, &0) go through lookup, which fills up to two cells or returns false.
 bool consoleArgs(const char* params, const std::vector<std::string>& args, size_t first,

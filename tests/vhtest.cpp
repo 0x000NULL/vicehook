@@ -9955,6 +9955,7 @@ void selftestLuaDelete() {
               is(std::string(k) + "_deleted", true) && is(std::string(k) + "_after", false), got.c_str());
     check("B79: vh.delete_entity says false for the car that is gone", is("again", false), got.c_str());
     check("B79: vh.delete_entity refuses the player's own ped, and it is still there", is("own_deleted", false) && is("own_after", true), got.c_str());
+    check("B79: vh.buffer takes the ground's height and its normal under the player", is("ground_found", true) && is("ground_near", true) && is("normal_up", true), got.c_str());
 }
 
 // ---- part "manifest": B33, a plugin's manifest. The run puts two copies of a stand-in plugin in the mods folder:

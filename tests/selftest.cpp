@@ -87,6 +87,9 @@ void parserTests() {
         bool failed = !consoleArgs(params, consoleTokens(line), 1, look, got, err) && !err.empty();
         expect(failed, (std::string(line) + " is refused: " + err).c_str());
     };
+    int even = 0;
+    for (unsigned i = 0; i < 8; i++) even += consoleScratch(i) % 16 == 0;
+    expect(even == 8, "the console's &0 to &7 start on a 16-byte boundary");
     cells("iii", "SET_CLOCK_TIME 12 0 0", {12, 0, 0});
     cells("iii", "SET_CLOCK_TIME(12, 0, 0)", {12, 0, 0});
     cells("i", "X -1", {0xFFFFFFFFull});
