@@ -2561,7 +2561,7 @@ void selftestHandling() {
     // restart after a death (R28, not proven): a camera of about 8.4 s, a black picture of about 30 s in which the pad does
     // nothing, and the player reads alive for nearly all of it. So every run is looked at each frame. The player dead, the
     // screen faded out or a car gone cuts the pair off: its drive says nothing, and the next pair waits for the game.
-    bool made = false, cutOff = false, fadeSeen = false;
+    bool made = false, cutOff = false, fadeSeen = false, lostEarly = false, gaveUp = false;
     ULONGLONG cutAt = 0;
     auto playerOut = [&] {
         const bool faded = CAM::IS_SCREEN_FADED_OUT();
@@ -2589,7 +2589,8 @@ void selftestHandling() {
     };
     auto whole = [&] { return !out(); };
     // Waits until the player is alive with the picture there for 2 s in a row. That the black counts as a fade isn't seen
-    // yet, so with no fade seen it waits until 45 s after the cut. 90 s at most, then the player is put back at the start.
+    // yet, so with no fade seen it waits until 45 s after the cut. 90 s at most, then the player is put back at the start,
+    // unless it's still dead or the screen still black. After a wait that ran out, a later one ends at 10 s when nothing changed.
     auto settle = [&] {
         const ULONGLONG t0 = GetTickCount64();
         if (!cutOff) cutAt = t0;
@@ -2599,31 +2600,41 @@ void selftestHandling() {
             WAIT(0);
             const ULONGLONG now = GetTickCount64();
             if (playerOut()) good = now;
+            if (gaveUp && good == now && now - t0 >= 10000) break;
             ready = now - good >= 2000 && (fadeSeen || now - cutAt >= 45000);
         }
+        gaveUp = !ready;
         me0 = me();
-        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
+        if (!playerOut()) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
         pump(3000);
         char st[160];
         snprintf(st, sizeof(st), "%.1f s, ready %d, a fade seen %d, the player dead %d", (GetTickCount64() - t0) / 1000.f, ready, fadeSeen, ENTITY::IS_ENTITY_DEAD(me0));
         stInfo("handling: waited for the game to go on", st);
         cutOff = fadeSeen = false;
     };
+    // A pair cut off before its check has set anything is made once more. lostEarly: a car was gone the second time too, so
+    // the values read next say nothing. A pair that didn't spawn with the player alive and the picture there is a fail.
     auto freshPair = [&] {
-        if (cutOff || playerOut()) settle();
-        made = false;
-        for (auto& f : fc)
-            if (f.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&f));
-        pump(500);
-        for (int i = 0; i < 2; i++) spawnVehicle(kCar, vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), g_heading, &fc[i]);
-        pump(1000);
-        made = pairThere();
+        lostEarly = false;
+        for (int round = 0; round < 2; round++) {
+            if (cutOff || playerOut()) settle();
+            made = false;
+            for (auto& f : fc)
+                if (f.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&f));
+            pump(500);
+            for (int i = 0; i < 2; i++) spawnVehicle(kCar, vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), g_heading, &fc[i]);
+            made = pairThere() || playerOut();
+            pump(1000);
+            if (!made || !out()) return;
+        }
+        lostEarly = !pairThere();
     };
     // A check on such a pair. When it was cut off nothing was learned about the drive: a deleted car reads 0,0,0, so its
     // distance is the way there and could pass or fail a bar by itself. That is SETUP, unless a value was wrong already
-    // (set, read back, or not given back by the reset while A is there), which is a fail either way.
+    // (set, read back, or not given back by the reset while A is there), which is a fail either way, but not when a car was
+    // gone before anything was set.
     auto judge = [&](const char* what, bool both, bool values, bool drove, const char* detail) {
-        if (both || !values) return check(what, values && drove, detail);
+        if (both || (!values && !lostEarly)) return check(what, values && drove, detail);
         setupMiss(what, (std::string("a car is gone, the player died or the screen went black: ") + detail).c_str());
     };
     auto gaveBack = [&](float now, float was) { return fabsf(now - was) < 0.001f || !ENTITY::DOES_ENTITY_EXIST(fc[0]); };
@@ -2935,6 +2946,7 @@ void selftestHandling() {
     {
         freshPair();
         pipeAsk("w29-turn-connect", "pad CONNECT");
+        if (made && out()) freshPair();  // the answer can take 15 s, and nothing is set yet
         float sl0 = -1, slB0 = -1, sl1 = -1, slB1 = -1, sl2 = -1, turned[2] = {};
         vehicleHandlingGet(fc[0], VH_HANDLING_STEERING_LOCK, &sl0), vehicleHandlingGet(fc[1], VH_HANDLING_STEERING_LOCK, &slB0);
         const BOOL slSet = vehicleHandlingSet(fc[0], VH_HANDLING_STEERING_LOCK, sl0 * 0.25f), slPast = vehicleHandlingSet(fc[0], VH_HANDLING_STEERING_LOCK, 2.f);
@@ -3073,28 +3085,46 @@ void selftestHandling() {
     // 3 of 6 runs on 2026-12-21 (w29a-12913c7, w29b-a785f41, margin-de43249), so the check never started.
     if (cutOff || playerOut()) settle();
     float mh = -1, mc0 = -1, mc1 = -1;
+    bool died = false;
+    auto watch = [&](ULONGLONG ms) {  // a pump that looks each frame, as the runs above do
+        for (const ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < ms;) {
+            WAIT(0);
+            died |= playerOut();
+        }
+    };
     if (car[1].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car[1]));
     Entity fresh{};
     spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &fresh);
-    pump(1000);
+    const bool freshMade = ENTITY::DOES_ENTITY_EXIST(fresh);
+    watch(1000);
     const BOOL heldSet = vehicleHandlingSet(fresh, VH_HANDLING_MASS, 9999.f);
-    pump(300);
+    watch(300);
     vehicleHandlingGet(fresh, VH_HANDLING_MASS, &mh);
+    const bool freshThere = ENTITY::DOES_ENTITY_EXIST(fresh);
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&fresh));
-    pump(1000);
+    watch(1000);
     Entity next{};
     spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &next);
-    pump(300);
+    const bool nextMade = ENTITY::DOES_ENTITY_EXIST(next);
+    watch(300);
     vehicleHandlingGet(next, VH_HANDLING_MASS, &mc0);
-    pump(1500);
+    watch(1500);
     vehicleHandlingGet(next, VH_HANDLING_MASS, &mc1);
+    const bool nextThere = ENTITY::DOES_ENTITY_EXIST(next);
     snprintf(d, sizeof(d), "a fresh banshee's mass set to 9999: %d, read %.1f; it deleted; a banshee made in its place: mass %.1f, then %.1f after 1.5 s",
              heldSet, mh, mc0, mc1);
     // the safety part is strict: the new car must keep its own mass (B's own read of 9999 is the known issue, not asked).
     // "Its own" as own() above has it: within 5% of stock and nowhere near the held 9999, as an unheld car's mass drifts
     // by itself (w21-6665fc3-r2: 1538.3 here failed the old exact 1565 +-1, the hold having let go as it should)
     auto ownMass = [](float m) { return fabsf(m - 1565.f) < 1565.f * 0.05f && fabsf(m - 9999.f) > 1000.f; };
-    check("W21: a held car deleted lets its hold go: a car made in its place keeps its own mass", heldSet && ownMass(mc0) && ownMass(mc1), d);
+    // The player dead, a black picture or a car the game took away is SETUP, unless a mass that was read is wrong, or the
+    // hold wasn't taken on a car that is there.
+    const bool heldLost = died || (freshMade && !freshThere) || (nextMade && !nextThere);
+    const bool heldWrong = (freshThere && !heldSet) || (mc0 >= 0.f && !ownMass(mc0)) || (mc1 >= 0.f && !ownMass(mc1));
+    const char* heldWhat = "W21: a held car deleted lets its hold go: a car made in its place keeps its own mass";
+    if (heldLost && !heldWrong && !(heldSet && ownMass(mc0) && ownMass(mc1)))
+        setupMiss(heldWhat, (std::string("a car is gone, the player died or the screen went black: ") + d).c_str());
+    else check(heldWhat, heldSet && ownMass(mc0) && ownMass(mc1), d);
     if (next.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&next));
     if (car[0].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car[0]));
 }
