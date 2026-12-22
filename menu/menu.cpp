@@ -5653,24 +5653,26 @@ void selftestSaves() {
 
 void selftest() {
     logLine("selftest: waiting for the player ped");
-    const bool reload = me().valid();  // loaded into a running world: a reload in a live game
+    const bool there = me().valid();
     for (int i = 0; !me().valid(); i++) {
         if (i % 20 == 0) logLine("selftest: no player ped yet");
         WAIT(500);
     }
-    // The world settles 15 s after loading. A reload into a running world (tools/live.py) needs 1 s, but garage
-    // (Garage may bring the last car back meanwhile), guard and edge (the game's own autosave) keep 15 s. "settle N" in
-    // the word file asks for N seconds.
-    int settle = reload && !selftestOnly("garage") && !selftestOnly("guard") && !selftestOnly("edge") ? 1 : 15;
+    // The world settles 15 s after loading. "settle N" in the word file asks for N seconds; tools/live.py asks for 1
+    // after a reload in a live game. A ped at the first tick doesn't tell the two apart: it was there at game starts
+    // too, and with 1 s the first teleport could let the player go on ground that hadn't loaded.
+    int settle = 15;
+    bool asked = false;
     {
         bool ok = false;
         const std::string word = readFileText(besideMe(L"ViceMenu.selftest"), &ok);
         const size_t at = word.find("settle ");
-        if (at != std::string::npos) settle = std::clamp(atoi(word.c_str() + at + 7), 0, 120);
+        asked = at != std::string::npos;
+        if (asked) settle = std::clamp(atoi(word.c_str() + at + 7), 0, 120);
     }
     char said[160];
-    snprintf(said, sizeof(said), "selftest: player ped found, checking in %d s (%s)", settle,
-             reload ? "loaded into a running world" : "a fresh start");
+    snprintf(said, sizeof(said), "selftest: player ped found, checking in %d s (%s, the ped was %s)", settle,
+             asked ? "settle in the word file" : "the default", there ? "there at the first tick" : "waited for");
     logLine(said);
     if (selftestOnly("hold")) return logLine("selftest: hold: in the world, no checks (for the console and the pipe)");
     gt::start();
