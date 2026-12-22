@@ -211,6 +211,7 @@ void animScenesDrop(HMODULE module) {
 }
 
 VH_API int animSceneMake(uint32_t scene, const float* origin) {
+    if (origin && !finiteFor("animSceneMake", {origin[0], origin[1], origin[2], origin[3]})) return 0;
     if (!pattern(P_PIN).at || !pattern(P_UNPIN).at || !pattern(P_SCENE_METHODS).at)
         return vhLog("animSceneMake: anim scenes are not known on this game build"), 0;
     if (!vhGameBlock()) return vhLog("animSceneMake: call it from the script thread"), 0;
@@ -299,6 +300,7 @@ VH_API int animSceneState(int id, uint32_t* state) {
 }
 
 VH_API BOOL animSceneSet(int id, uint32_t var, int kind, double value) {
+    if (!finiteFor("animSceneSet", {value, kind == VH_SCENE_FLOAT ? static_cast<float>(value) : 0.0})) return FALSE;
     std::lock_guard<std::mutex> lock(g_lock);
     const uint64_t obj = ready(id, "animSceneSet");
     if (!obj) return FALSE;

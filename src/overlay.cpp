@@ -3007,13 +3007,18 @@ VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_
     if (tint & 0xFF) build({RECT_, x, y, w, h, tint, 0, {}});
 }
 
+// The three oldest calls (drawRect, drawText, drawImage) refuse a NaN only: a NaN never equals itself, so the list would
+// look changed every frame.
+static bool noNan(std::initializer_list<float> v) { return std::none_of(v.begin(), v.end(), [](float f) { return std::isnan(f); }); }
+static uint32_t opacityByte(float o) { return o > 0 ? static_cast<uint32_t>(std::min(o, 1.f) * 255.f + 0.5f) : 0; }  // a NaN is 0
+
 VH_API void drawRect(float x, float y, float w, float h, uint32_t rgba) {
-    if ((rgba & 0xFF) == 0) return;
+    if ((rgba & 0xFF) == 0 || !noNan({x, y, w, h})) return;
     build({RECT_, x, y, w, h, rgba, 0, {}});
 }
 
 VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rgba, int align) {
-    if (!utf8 || (rgba & 0xFF) == 0) return;
+    if (!utf8 || (rgba & 0xFF) == 0 || !noNan({x, y, size})) return;
     build({TEXT_, x, y, 0, size, rgba, align, wide(utf8)});
 }
 
@@ -3339,15 +3344,15 @@ VH_API BOOL setTexturePixels(int texture, const uint32_t* bgra, int width, int h
 }
 
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity) {
-    auto a = static_cast<uint32_t>(std::clamp(opacity, 0.f, 1.f) * 255.f + 0.5f);
-    if (texture < 0 || a == 0) return;
+    const uint32_t a = opacityByte(opacity);
+    if (texture < 0 || a == 0 || !noNan({x, y, w, h})) return;
     Item it{IMAGE_, x, y, w, h, a, texture, {}};
     it.font = playingFrame(texture);
     build(std::move(it));
 }
 
 VH_API void drawImagePart(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, float opacity) {
-    auto a = static_cast<uint32_t>(std::clamp(opacity, 0.f, 1.f) * 255.f + 0.5f);
+    const uint32_t a = opacityByte(opacity);
     if (texture < 0 || a == 0 || !allFinite({sx, sy, sw, sh, x, y, w, h}) || !(sw > 0 && sh > 0) || sx < 0 || sy < 0) return;
     Item it{IMAGE_, x, y, w, h, a, texture, {}};
     it.font = playingFrame(texture);
@@ -3448,7 +3453,7 @@ VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh
 }
 
 VH_API void drawImageFrame(int texture, int frame, float x, float y, float w, float h, float opacity) {
-    auto a = static_cast<uint32_t>(std::clamp(opacity, 0.f, 1.f) * 255.f + 0.5f);
+    const uint32_t a = opacityByte(opacity);
     if (texture < 0 || a == 0 || frame < 0 || !allFinite({x, y, w, h})) return;
     Item it{IMAGE_, x, y, w, h, a, texture, {}};
     it.font = frame;  // past the last frame: counted round from the first (painting takes it modulo the frames)
