@@ -459,7 +459,8 @@ int exportsCall(lua_State* L) {
     const int top = lua_gettop(T);
     lua_getref(T, it->second.second);
     if (!decode(T, args)) return lua_settop(T, top), LERR(L, "vise.exports.call: the arguments");
-    const int n = lua_objlen(T, -1);
+    const int n = lua_gettop(L) - 1;  // not the list's length: a nil at its end or in it counts
+    if (!lua_checkstack(T, n + 1)) return lua_settop(T, top), LERR(L, "vise.exports.call: too many arguments");
     for (int k = 1; k <= n; k++) lua_rawgeti(T, top + 2, k);
     lua_remove(T, top + 2);
     std::string results = "[";
@@ -486,9 +487,10 @@ int exportsCall(lua_State* L) {
     results += ']';
     lua_settop(T, top);
     if (!decode(L, results)) return 0;
-    const int rn = lua_objlen(L, -1), at = lua_gettop(L);
-    for (int k = 1; k <= rn; k++) lua_rawgeti(L, at, k);
-    return rn;
+    const int at = lua_gettop(L);
+    luaL_checkstack(L, got, "too many results");
+    for (int k = 1; k <= got; k++) lua_rawgeti(L, at, k);
+    return got;
 }
 
 // ---- natives ---------------------------------------------------------------------------------------------------

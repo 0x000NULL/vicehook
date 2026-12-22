@@ -582,6 +582,28 @@ end
         check("exports: calls inside each other stop at 32 over two scripts, each time", rg.logged("ring 32 32"), last(rg));
     }
 
+    // A nil among an export's arguments or results is kept, also at the end.
+    put(L"nils\\bank.luau", R"(
+vise.exports.provide("no", function() return nil, "no money" end)
+vise.exports.provide("count", function(...) return select("#", ...), nil, 3, nil end)
+)");
+    put(L"nils\\shop.luau", R"(
+vise.events.on("t.go", function()
+  local a, b = vise.exports.call("no")
+  vise.log("no " .. tostring(a) .. " " .. tostring(b))
+  local r = table.pack(vise.exports.call("count", nil, 2, nil))
+  vise.log("count " .. r.n .. " " .. tostring(r[1]) .. " " .. tostring(r[2]) .. " " .. tostring(r[3]) .. " " .. tostring(r[4]))
+end)
+)");
+    {
+        FakeGame ng;
+        lu::Host nh(ng);
+        nh.loadAll(g_root + L"\\nils");
+        goes(ng, nh);
+        check("exports: return nil, \"reason\" gives both", ng.logged("no nil no money"), last(ng));
+        check("exports: nil arguments and results are counted", ng.logged("count 4 3 nil 3 nil"), last(ng));
+    }
+
     // tests/luaumods/vh-luautest.luau, the script the self-test's "luau" part drives in the game, on the stand-in
     {
         std::string text;
