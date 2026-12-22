@@ -24,7 +24,8 @@
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "luadelete" a Lua mod deleting what it spawned (B79; with
 // ViceLua.asi and scripts\vh-delete), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
-// from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
+// from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
+// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
@@ -1435,6 +1436,7 @@ void selftestEntityOwner();
 void selftestLuaDelete();
 void selftestManifest();
 void selftestMission();
+void selftestDebugDraw();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -2153,7 +2155,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -7147,12 +7149,10 @@ bool g_missionDied;
 void missionKeys(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
     if (vk == VK_F15 && !isUpNow) g_missionKeys++;
 }
-std::string missionLua(const char* code) {  // CODE in the delivery mod: its first value, or "error: ..."
+std::string modLua(const char* mod, const char* code) {  // CODE in that Lua mod: its first value, or "error: ..."
     static int id = 71000;
-    char b[1400];
     size_t cursor = g_luaEvents.size();
-    snprintf(b, sizeof(b), "{\"id\":%d,\"mod\":\"delivery\",\"code\":\"%s\"}", ++id, code);
-    eventEmit("vicehook.lua.run", b);
+    eventEmit("vicehook.lua.run", ("{\"id\":" + std::to_string(++id) + ",\"mod\":\"" + mod + "\",\"code\":\"" + code + "\"}").c_str());
     const std::string want = "\"id\":" + std::to_string(id) + ",";
     std::string r;
     do {
@@ -7164,6 +7164,7 @@ std::string missionLua(const char* code) {  // CODE in the delivery mod: its fir
     const size_t end = all.find('"', 1);
     return all.empty() || all[0] != '"' || end == std::string::npos ? "" : all.substr(1, end - 1);
 }
+std::string missionLua(const char* code) { return modLua("delivery", code); }
 // The step the mission is on, "none" with no mission.
 std::string missionStep() { return missionLua("local m = require('mission').current() return m and tostring(m.index) or 'none'"); }
 // The mod didn't answer in time: nothing is known about the mission, so that is no failure of it.
@@ -7405,6 +7406,142 @@ void selftestMission() {
     eventUnsubscribe(died);
     // The mod as it was, whatever ended the part
     missionLua("if MISSION_ADD then vh.marker_add = MISSION_ADD end local m = require('mission').current() if m then m:stop() end return 'ok'");
+}
+// part "debugdraw" (B71): examples/xray is in scripts\xray and its debugdraw is the library built into ViceLua. With the drawing still
+// off, nine points 5 to 40 m ahead of the camera are put on the screen by debugdraw.project and by the game's own
+// GET_SCREEN_COORD_FROM_WORLD_COORD, all in one frame of the mod (vicehook.lua.run), and the two have to agree within 0.02. The control
+// is the same points with the camera turned 20 degrees in our maths only: every one has to miss. Then a ped gets a box and a label in
+// magenta for two pictures. No gameplay camera, or a native that doesn't answer, is SETUP and not FAIL.
+bool debugDrawAnswered(const std::string& s) {  // false: SETUP or FAIL is logged and the part is over
+    if (s == "error: no answer") return stInfo("debugdraw SETUP", "the xray mod did not answer: the rest was not tested"), false;
+    if (s.rfind("error: ", 0) == 0) return check("debugdraw: the xray mod and its library run", false, s.c_str()), false;
+    return true;
+}
+void debugDrawRun() {
+    char d[600];
+    auto lua = [](const char* code) { return modLua("xray", code); };
+    auto isFile = [](const wchar_t* f) { return GetFileAttributesW(besideMe(f).c_str()) != INVALID_FILE_ATTRIBUTES; };
+    if (isFile(L"scripts\\xray\\debugdraw.lua") || isFile(L"scripts\\lib\\debugdraw.lua"))
+        return stInfo("debugdraw SETUP", "a debugdraw.lua in scripts is used instead of the built-in library: nothing was tested");
+    // An error raised where the library reads pos.x names the library's file
+    const std::string from = lua("return select(2, pcall(require('debugdraw').project, setmetatable({}, {__index = function() error('here', 2) end})))");
+    if (!debugDrawAnswered(from)) return;
+    stInfo("debugdraw library", from.c_str());
+    if (from.rfind("lib/debugdraw.lua:", 0)) return stInfo("debugdraw SETUP", "the mod did not load the built-in library: nothing was tested");
+    const std::string shown = lua("return tostring(require('debugdraw').shown())");
+    if (!debugDrawAnswered(shown)) return;
+    check("debugdraw: it starts off", shown == "false", shown.c_str());
+
+    // The camera's state and the nine points, in one string: "why" when there is no camera to compare
+    const char* kMeasure =
+        "local dd, n = require('debugdraw'), vh.native dd.show(false) "
+        "if n('ENTITY::IS_ENTITY_DEAD', n('PLAYER::PLAYER_PED_ID'), false) then return 'why the player is dead' end "
+        "local w, h = vh.screen() if not w then return 'why no window size' end "
+        "if n('CAM::IS_CINEMATIC_IDLE_CAM_RENDERING') then return 'why the idle camera is on' end "
+        "if not n('CAM::IS_GAMEPLAY_CAM_RENDERING') then return 'why the gameplay camera is not rendering' end "
+        "local c, r, fov = n('CAM::GET_GAMEPLAY_CAM_COORD'), n('CAM::GET_GAMEPLAY_CAM_ROT', 2), n('CAM::GET_GAMEPLAY_CAM_FOV') "
+        "if not (fov >= 10 and fov <= 130) then return 'why the field of view is ' .. fov end "
+        "local fc, fr, ff = n('CAM::GET_FINAL_RENDERED_CAM_COORD'), n('CAM::GET_FINAL_RENDERED_CAM_ROT', 2), n('CAM::GET_FINAL_RENDERED_CAM_FOV') "
+        "local out = {string.format('window %.0fx%.0f, camera %.2f %.2f %.2f turn %.2f %.2f %.2f fov %.2f, rendered %.2f %.2f %.2f turn %.2f %.2f %.2f "
+        "fov %.2f, frame %.1f ms', w, h, c.x, c.y, c.z, r.x, r.y, r.z, fov, fc.x, fc.y, fc.z, fr.x, fr.y, fr.z, ff, n('MISC::GET_FRAME_TIME') * 1000)} "
+        "local function at(p, turn) local a = math.rad(r.z + turn) "
+        "return {x = c.x - math.sin(a) * p[1] + math.cos(a) * p[2], y = c.y + math.cos(a) * p[1] + math.sin(a) * p[2], z = c.z + p[3]} end "
+        "for _, p in ipairs({{5, 0, 0}, {5, -1.5, 0.8}, {5, 1.5, -0.8}, {15, 0, 0}, {15, -5, 2}, {15, 5, -2}, {40, 0, 0}, {40, -14, 7}, {40, 14, -7}}) do "
+        "local bx, by, q = vh.buffer(16), vh.buffer(16), at(p, 0) "
+        "local ok = n('GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD', q, bx, by) "
+        "local x, y = dd.project(q) local tx, ty = dd.project(at(p, -20)) "
+        "out[#out + 1] = string.format('%d %.4f %.4f %.4f %.4f %.4f %.4f', ok and 1 or 0, bx:f32(0), by:f32(0), x or -9, y or -9, tx or -9, ty or -9) end "
+        "return table.concat(out, ';')";
+    // Right after loading the game can put the player back in the penthouse, so each try starts outdoors
+    std::string got;
+    int moves = 0;
+    bool outdoors = false;
+    for (const ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end;) {
+        moves += spriteOutdoors();
+        got = lua(kMeasure);
+        if (!debugDrawAnswered(got)) return;
+        outdoors = drive::flat(ENTITY::GET_ENTITY_COORDS(me(), TRUE), kRoad) <= 50.f;
+        if (outdoors && got.rfind("why ", 0)) break;
+        pump(1000);
+    }
+    snprintf(d, sizeof(d), "%d moves, outdoors %d", moves, outdoors);
+    stInfo("debugdraw: outdoors", d);
+    if (!outdoors) return stInfo("debugdraw SETUP", "the player did not stay outdoors: nothing was tested");
+    if (got.rfind("why ", 0) == 0) return stInfo("debugdraw SETUP", (got.substr(4) + ": nothing was tested").c_str());
+
+    std::vector<std::string> rows;
+    for (size_t i = 0, e; i <= got.size(); i = e + 1) {
+        e = std::min(got.find(';', i), got.size());
+        rows.push_back(got.substr(i, e - i));
+    }
+    stInfo("debugdraw: camera", rows[0].c_str());
+    int answered = 0, agree = 0, missed = 0;
+    float worst = 0, least = 9, lo[2] = {9, 9}, hi[2] = {-9, -9}, top[2] = {}, under[2] = {};
+    for (size_t i = 1; i < rows.size(); i++) {
+        int ok = 0;
+        float g[2] = {}, o[2] = {}, t[2] = {};  // the game's, ours, ours with the camera turned
+        const bool read = sscanf_s(rows[i].c_str(), "%d %f %f %f %f %f %f", &ok, &g[0], &g[1], &o[0], &o[1], &t[0], &t[1]) == 7;
+        const float off = std::max(fabsf(g[0] - o[0]), fabsf(g[1] - o[1])), turned = std::max(fabsf(g[0] - t[0]), fabsf(g[1] - t[1]));
+        snprintf(d, sizeof(d), "game %d %.4f %.4f, ours %.4f %.4f (off %.4f), turned 20 degrees %.4f %.4f (off %.4f)", ok, g[0], g[1], o[0], o[1], off,
+                 t[0], t[1], turned);
+        stInfo(("debugdraw: point " + std::to_string(i)).c_str(), read ? d : rows[i].c_str());
+        // Not an answer: false, or no place on a screen
+        if (!read || !ok || !(fabsf(g[0]) <= 2.f && fabsf(g[1]) <= 2.f)) continue;
+        answered++, agree += off <= 0.02f, missed += turned > 0.02f;
+        worst = std::max(worst, off), least = std::min(least, turned);
+        for (int k = 0; k < 2; k++) {
+            lo[k] = std::min(lo[k], g[k]), hi[k] = std::max(hi[k], g[k]);
+            top[k] += (o[k] - 0.5f) * (g[k] - 0.5f), under[k] += (g[k] - 0.5f) * (g[k] - 0.5f);
+        }
+    }
+    snprintf(d, sizeof(d), "%d of %zu points answered, ours is the game's times %.3f across and %.3f down from the middle", answered, rows.size() - 1,
+             under[0] > 0 ? top[0] / under[0] : 0.f, under[1] > 0 ? top[1] / under[1] : 0.f);
+    stInfo("debugdraw: scale", d);
+    // The points are spread over the window, so one place for all of them is no answer either
+    if (answered < 6 || (hi[0] - lo[0] < 0.01f && hi[1] - lo[1] < 0.01f)) {
+        stInfo("debugdraw SETUP", "the game's native did not answer for enough points: the maths was not tested, look at the pictures");
+    } else {
+        snprintf(d, sizeof(d), "%d of %d within 0.02, the worst is %.4f off", agree, answered, worst);
+        check("debugdraw: project gives the game's own screen points", agree == answered, d);
+        snprintf(d, sizeof(d), "%d of %d miss by more than 0.02, the nearest is %.4f off", missed, answered, least);
+        check("debugdraw: with the camera turned 20 degrees they miss", missed == answered, d);
+    }
+
+    // A ped 10 m ahead of the camera and 1 m to the right, clear of the player
+    const std::string ped = lua(
+        "local dd, n = require('debugdraw'), vh.native local c, a = n('CAM::GET_GAMEPLAY_CAM_COORD'), math.rad(n('CAM::GET_GAMEPLAY_CAM_ROT', 2).z) "
+        "local me = n('ENTITY::GET_ENTITY_COORDS', n('PLAYER::PLAYER_PED_ID'), true) "
+        "local model = vh.find_model('a_m_y_aa_tourist_casual_mixed_mid_00') "
+        "DD_PED = model and vh.spawn_ped(model, {x = c.x - math.sin(a) * 10 + math.cos(a), y = c.y + math.cos(a) * 10 + math.sin(a), z = me.z}, 0) "
+        "if not DD_PED then return 'none' end n('ENTITY::FREEZE_ENTITY_POSITION', DD_PED, true) "
+        "vh.on_frame(function() DD_DREW = dd.entity(DD_PED, 'TEST PED', {box = true, color = 0xFF00FFFF}) end) dd.show(true) return 'ok'");
+    if (!debugDrawAnswered(ped)) return;
+    if (ped != "ok") return stInfo("debugdraw SETUP", "the ped did not spawn: the box and the pictures were not tested");
+    pump(2000);
+    const std::string drew = lua(
+        "local n = vh.native local at = n('ENTITY::GET_ENTITY_COORDS', DD_PED, true) local x, y, m = require('debugdraw').project(at) "
+        "return string.format('%s ped at %.2f %.2f %.2f, on the screen %.3f %.3f, %.1f m ahead, idle camera %s', tostring(DD_DREW), at.x, at.y, at.z, "
+        "x or -9, y or -9, m or -9, tostring(n('CAM::IS_CINEMATIC_IDLE_CAM_RENDERING')))");
+    if (!debugDrawAnswered(drew)) return;
+    if (drive::flat(ENTITY::GET_ENTITY_COORDS(me(), TRUE), kRoad) > 50.f || drew.find("idle camera true") != std::string::npos)
+        return stInfo("debugdraw SETUP", ("the player was moved or the idle camera came on: the box and the pictures were not tested, " + drew).c_str());
+    check("debugdraw: a ped gets its box and label", drew.rfind("true ", 0) == 0, drew.c_str());
+    if (!shot("debugdraw-ped", "overlay")) stInfo("debugdraw SETUP", "no overlay picture");
+    if (!shot("debugdraw-window")) stInfo("debugdraw SETUP", "no window picture");
+    if (!debugDrawAnswered(lua("require('debugdraw').show(false) return 'ok'"))) return;
+    pump(300);
+    const std::string off = lua("return tostring(DD_DREW)");
+    if (!debugDrawAnswered(off)) return;
+    check("debugdraw: turned off it draws nothing", off == "false", off.c_str());
+}
+void selftestDebugDraw() {
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("debugdraw SETUP", "no ViceLua.asi: nothing was tested");
+    if (GetFileAttributesW(besideMe(L"scripts\\xray\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return stInfo("debugdraw SETUP", "the xray mod is not installed: nothing was tested");
+    eventSubscribe(g_module, "vicehook.lua.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    debugDrawRun();
+    // The mod as it was, whatever ended the part
+    modLua("xray", "require('debugdraw').show(false) if DD_PED then vh.delete_entity(DD_PED) end DD_PED = nil return 'ok'");
 }
 // part "iteminfolua": the same from a Lua mod under ViceLua (scripts\\vh-fields). The mod leaves one item added; the reload that follows must give it back
 // (part "iteminfoafter", with the key the Lua mod used).

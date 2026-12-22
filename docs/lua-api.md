@@ -4,7 +4,7 @@ ViceMenu (0.9.0 and newer) runs Lua mods, and since 0.16.0 `ViceLua.asi` runs th
 ([below](#without-vicemenu)). Each mod is a folder `scripts\<mod>\` in the mods folder, next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). Its README has the steps. Or copy
-`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 62 short mods to copy from. For a complete mod,
+`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 65 short mods to copy from. For a complete mod,
 look at `examples/garage/` in [ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
 For editors, `tools/vh.d.lua` in the template has the whole `vh` API and every native name as type stubs for the
@@ -732,7 +732,7 @@ for `<name>.lua` in the mod's own folder, then in `scripts\lib\` beside the mods
 are folders: `require("ui.list")` loads `ui\list.lua`. A name is letters, digits, `_` and `-` in parts joined by
 dots, so a module can't be loaded from outside those two folders. The module gets its name as `...`.
 
-Since next, a name found in neither folder can be a library built into ViceHook. There is one: `mission`, below.
+Since next, a name found in neither folder can be a library built into ViceHook. There are two: `mission` and `debugdraw`, both below.
 
 A mod offers functions to other mods with `vh.exports`, and calls another mod's with `vh.import`:
 
@@ -782,6 +782,35 @@ when the mod closes. If the edited `main.lua` fails to load, the old version run
 one in your own `vh.on_unload`: that function usually runs before the library's, which then stops the mission for good.
 
 [examples/delivery](../examples/delivery) is a small one.
+
+## Drawing in the world
+
+Since next. `require("debugdraw")` draws lines, boxes, spheres and labels at places in the world, so you can see where your
+mod thinks things are. It is built into ViceLua and ViceMenu; a `debugdraw.lua` in the mod's folder or in `scripts\lib` is
+used instead. It starts off, and each mod has its own switch. Call the drawing functions every frame, from `vh.on_frame`.
+
+| Function | What it does |
+|---|---|
+| `debugdraw.show(on) -> on` | Turns the drawing on or off. With no argument it flips. |
+| `debugdraw.shown()` | Whether it is on. |
+| `debugdraw.line(a, b, color, width)` | A line between two places. `width` is a part of the window's height, 0.002 by default. |
+| `debugdraw.box(center, size, color, heading)` | A box, `size` metres on x, y and z. `heading` turns it, in radians. |
+| `debugdraw.sphere(center, radius, color)` | A sphere, as three rings. |
+| `debugdraw.text(pos, text, color, size)` | A label. `size` is its height, 0.018 by default. |
+| `debugdraw.entity(entity, text, opts)` | A label over a ped, a vehicle or an object. With no `text` it shows the kind and the metres from the player. `opts`: `color`, `range` in metres from the player (100 by default) and `box`. |
+| `debugdraw.project(pos) -> x, y, metres` | Where a place is in the window, 0 to 1, and how far ahead of the camera. nil when it is behind the camera. Works while the drawing is off. |
+
+Colours are `0xRRGGBBAA`, amber by default. The drawing functions return true when they drew something in the window. While
+it is off they return false and check nothing, so call `debugdraw.show(true)` in your mod's offline test to find wrong
+arguments. If a label takes work to build, put that inside `if debugdraw.shown() then`.
+
+`box = true` draws a box of a usual size for a ped or a vehicle. It is a guide, not the edge of the model. An object needs its own
+size, `box = {x = 1, y = 1, z = 2}`.
+
+The library uses the gameplay camera. In a cutscene, or with a scripted camera, the drawing is in the wrong place. Walls don't
+hide it.
+
+[examples/xray](../examples/xray) shows a ped, a car and an area round the player.
 
 ## Messages and time
 

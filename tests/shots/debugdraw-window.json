@@ -1,0 +1,2 @@
+{"kind": "window", "regions": [
+  {"name": "the world with the ped in it", "box": [0.4, 0.15, 0.35, 0.7], "expect": "drawn"}]}

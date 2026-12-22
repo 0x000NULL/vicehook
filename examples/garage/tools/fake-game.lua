@@ -93,6 +93,9 @@ local builtin = {
   ["PED::IS_PED_IN_ANY_VEHICLE"] = function(p) return p == fake.player and fake.player_vehicle ~= nil end,
   ["PED::SET_PED_INTO_VEHICLE"] = function(p, v) if p == fake.player then fake.player_vehicle = v end end,
   ["ENTITY::DOES_ENTITY_EXIST"] = function(e) return e ~= nil and not e.deleted end,
+  ["ENTITY::IS_ENTITY_A_PED"] = function(e) return e ~= nil and e.kind == "ped" end,
+  ["ENTITY::IS_ENTITY_A_VEHICLE"] = function(e) return e ~= nil and e.kind == "vehicle" end,
+  ["ENTITY::IS_ENTITY_DEAD"] = function(e) return e ~= nil and e.dead == true end,  -- set dead on an entity to test it
   ["ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY"] = function(e) return e ~= nil and fake.collision end,
   ["ENTITY::GET_ENTITY_COORDS"] = function(e) return e and copy(e.pos) or {x = 0, y = 0, z = 0} end,
   ["ENTITY::GET_ENTITY_HEADING"] = function(e) return e and e.heading or 0 end,
