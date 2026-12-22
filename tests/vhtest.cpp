@@ -10779,9 +10779,11 @@ float heldElbow(int holds = 8, int most = 60) {
     return -1.f;
 }
 // Is the turn of Z degrees on the forearm now: 1 yes, 0 no, -1 the elbow can't tell. Four readings: as it is, given back, the part's own
-// turn, given back again. The player's own move (71 degrees in one run) can come between two of them. Then the two given back
-// differ, or the first reading is like neither, and the answer is -1, not a wrong yes or no.
-int turnOn(float z, std::string* said) {
+// turn, given back again. Yes: it reads as the part's own turn does. No: giving it back moved nothing, though the part's own turn does.
+// WANTED false (the game's own): giving it back moved the elbow by half a turn or more is a yes too, even when the player's own move (71
+// degrees in one run) could have done it, so a turn that stayed on can't pass for that. WANTED true: the turn is put back on at the end,
+// as the mod left it, so the next save has one to take off.
+int turnOn(float z, bool wanted, std::string* said) {
     constexpr float kSame = 4.f;
     const float as = heldElbow(30, 100);  // longer: a save changes the camera view too, and the arm moves with it
     pedBoneRotationClear(me(), kForearm);
@@ -10790,11 +10792,16 @@ int turnOn(float z, std::string* said) {
     const float turned = heldElbow();
     pedBoneRotationClear(me(), kForearm);
     const float again = heldElbow();
-    char b[160];
-    snprintf(b, sizeof(b), "the elbow %.1f, given back %.1f, the part's own turn %.1f, given back %.1f", as, back, turned, again);
+    float left = -1.f;
+    if (wanted) pedBoneRotationSet(me(), kForearm, 0.f, 0.f, z), left = heldElbow();
+    char b[200];
+    snprintf(b, sizeof(b), "the elbow %.1f, given back %.1f, the part's own turn %.1f, given back %.1f, turned for the next save %.1f", as, back, turned,
+             again, left);
     *said = b;
-    if (as < 0 || back < 0 || turned < 0 || again < 0) return -1;
-    if (fabsf(back - again) > kSame || fabsf(turned - again) < 3 * kSame) return -1;
+    if (as < 0 || back < 0) return -1;
+    if (!wanted && fabsf(as - back) >= g_bend / 2) return 1;
+    if (turned < 0 || again < 0 || fabsf(back - again) > kSame || fabsf(turned - again) < 3 * kSame) return -1;
+    if (wanted && fabsf(left - turned) > kSame) return -1;
     return fabsf(as - turned) <= kSame ? 1 : fabsf(as - back) <= kSame ? 0 : -1;
 }
 // How far a turn of Z degrees moves the elbow: the smaller of two, so one move of the player's own doesn't count as it.
@@ -10827,7 +10834,7 @@ Now read(int stage, float z) {
     for (int i = 0; i < 50 && (bat != FALSE) != (stage != 0); i++) pump(100), bat = wheelItemHas(kWheelBat);
     n.is[2] = (bat != FALSE) == (stage != 0), n.said[2] = "the bat in the wheel " + std::to_string(bat);
     n.is[3] = viewIs(stage ? 2 : 0), n.said[3] = "the view reads " + std::to_string(cameraViewMode());
-    const int turn = turnOn(z, &n.said[4]);
+    const int turn = turnOn(z, stage != 0, &n.said[4]);
     n.boneRead = turn >= 0, n.is[4] = turn == (stage ? 1 : 0);
     const BOOL item = itemInfoHas(kItem), price = itemPriceHas(kItem);
     n.is[5] = (item != FALSE) == (stage != 0), n.said[5] = "the game finds the item " + std::to_string(item);
