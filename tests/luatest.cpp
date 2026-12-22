@@ -5028,7 +5028,7 @@ odd("fine", 0, 10000, 1)
         check("settings: a step can be a string that is a number over 0", shown(3) == "0 2 4 at 1" && sg.noted("step 0 false"), shown(3));
     }
 
-    // ---- toward VISE's Luau (L2, work/lua-gap.md): what L2 added
+    // ---- what L2 added
     {
         struct L2Game : FakeGame {
             std::map<int, Vector3> sounds;  // id -> place (x 0: a plain one)
