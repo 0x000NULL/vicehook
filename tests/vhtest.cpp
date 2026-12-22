@@ -22,8 +22,9 @@
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "luadelete" a Lua mod deleting what it spawned (B79; with
-// ViceLua.asi and scripts\vh-delete), "near" the entities near a point (B85; with ViceLua.asi and scripts\vh-near for
-// the Lua half; once more with ViceHook.ini [debug] pool_bulk_fail=1), "manifest" plugin manifests (B33; with Needs.asi and
+// ViceLua.asi and scripts\vh-delete), "near" the entities near a point (B85; with ViceLua.asi and scripts\vh-near for the
+// Lua half; once more with ViceHook.ini [debug] pool_bulk_fail=1), "raycast" raycast and worldToScreen (B86; with
+// ViceLua.asi and scripts\vh-luatest for the Lua half), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
 // "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
@@ -1463,6 +1464,7 @@ void selftestOwners();
 void selftestEntityOwner();
 void selftestLuaDelete();
 void selftestNear();
+void selftestRaycast();
 void selftestManifest();
 void selftestMission();
 void selftestDebugDraw();
@@ -2192,7 +2194,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
+                                  {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -12338,6 +12340,170 @@ void selftestNear() {
         check(("B85: a listed one goes into vh.delete_entity and leaves the list (" + s + ")").c_str(), is(s + "_deleted", true) && is(s + "_after", true), got.c_str());
     }
     check("B85: vh.nearby: a radius of 0 and an unknown kind are errors", is("errors", true), got.c_str());
+}
+
+// ---- part "raycast": B86, raycast and worldToScreen. On the road on foot, with a car 6 m ahead: a ray to the car names it, and the control,
+// the same ray with the car ignored, doesn't. A ray up misses and a ray down finds the ground. The point the camera looks at is in the middle of
+// the screen, and the control, the point behind the camera, isn't on it. Both refuse a thread of the plugin. Every ray is logged. No car, no ground,
+// something else in the way or no still camera is SETUP and not FAIL.
+int logCount(const char* text);
+int g_rayFailed;  // rays that gave -1
+void raySetup(const std::string& why) { logLine(("selftest SETUP: raycast: " + why).c_str()); }
+int rayLogged(const char* what, Vector3 from, Vector3 to, Entity ignore, VhRayHit* h) {
+    LARGE_INTEGER t0, t1, f;
+    QueryPerformanceCounter(&t0);
+    const int got = raycast(&from, &to, VH_RAY_ALL, ignore, VH_RAY_GLASS_STOPS, h);
+    QueryPerformanceCounter(&t1), QueryPerformanceFrequency(&f);
+    if (got < 0) g_rayFailed++;
+    char d[500];
+    snprintf(d, sizeof(d), "from %.2f %.2f %.2f to %.2f %.2f %.2f: %d, pos %.2f %.2f %.2f, normal %.2f %.2f %.2f, entity %llX %llX, %.0f us",
+             from.x, from.y, from.z, to.x, to.y, to.z, got, h->pos.x, h->pos.y, h->pos.z, h->normal.x, h->normal.y, h->normal.z,
+             static_cast<unsigned long long>(h->entity.a), static_cast<unsigned long long>(h->entity.b),
+             double(t1.QuadPart - t0.QuadPart) * 1e6 / double(f.QuadPart));
+    stInfo((std::string("B86: ray ") + what).c_str(), d);
+    return got;
+}
+// The game's own natives for the same ray, with the last argument of GET_SHAPE_TEST_RESULT as given: what they answer, for the log
+void rayRaw(const char* what, Vector3 from, Vector3 to, Entity ignore, BOOL last) {
+    alignas(16) uint64_t struck[2] = {}, end[2] = {}, normal[2] = {}, ent[2] = {};
+    const int handle = SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(from, to, VH_RAY_ALL, ignore, VH_RAY_GLASS_STOPS);
+    const uint32_t r = SHAPETEST::GET_SHAPE_TEST_RESULT(handle, reinterpret_cast<Any>(struck), reinterpret_cast<Any>(end), reinterpret_cast<Any>(normal),
+                                                        reinterpret_cast<Any>(ent), last);
+    const float *e = reinterpret_cast<const float*>(end), *n = reinterpret_cast<const float*>(normal);
+    char d[300];
+    snprintf(d, sizeof(d), "last argument %d: handle %d, result %u, hit %u, end %.2f %.2f %.2f, normal %.2f %.2f %.2f, entity %llX %llX", last, handle, r,
+             static_cast<uint32_t>(struck[0]), e[0], e[1], e[2], n[0], n[1], n[2], static_cast<unsigned long long>(ent[0]), static_cast<unsigned long long>(ent[1]));
+    stInfo((std::string("B86: the game's natives, ") + what).c_str(), d);
+}
+void rayCar() {
+    Vehicle car{};
+    if (!spawnVehicle(0x4892BE1F9E76DE37ull /* banshee */, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)), 0.f, &car))
+        return raySetup("the car did not spawn, so the rays to it were not tested");
+    pump(2000);
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), TRUE), c = ENTITY::GET_ENTITY_COORDS(car, TRUE), eye = vec(p.x, p.y, p.z + 1.8f);  // 1 m over the head
+    auto away = [&](Vector3 v) { return sqrtf((v.x - eye.x) * (v.x - eye.x) + (v.y - eye.y) * (v.y - eye.y) + (v.z - eye.z) * (v.z - eye.z)); };
+    char d[300];
+    if (!ENTITY::DOES_ENTITY_EXIST(car) || away(c) > 10.f) {
+        raySetup("the car is not within 10 m, so the rays to it were not tested");
+    } else {
+        VhRayHit h, control;
+        const int got = rayLogged("to the car, the player ignored", eye, c, me(), &h);
+        rayRaw("to the car", eye, c, me(), FALSE), rayRaw("to the car", eye, c, me(), TRUE);
+        const int without = rayLogged("to the car, the car ignored (control)", eye, c, car, &control);
+        snprintf(d, sizeof(d), "ray %d, entity %llX %llX, the car %llX %llX, %.1f m of %.1f m; control %d, entity %llX %llX", got,
+                 static_cast<unsigned long long>(h.entity.a), static_cast<unsigned long long>(h.entity.b), static_cast<unsigned long long>(car.a),
+                 static_cast<unsigned long long>(car.b), got == 1 ? away(h.pos) : 0.f, away(c), without,
+                 static_cast<unsigned long long>(control.entity.a), static_cast<unsigned long long>(control.entity.b));
+        if (got == 1 && h.entity != car && away(h.pos) < away(c) - 4.f) {
+            raySetup((std::string("something else stood before the car, so the rays to it were not tested: ") + d).c_str());
+        } else {
+            check("B86: a ray to a car hits it and names it", got == 1 && h.entity == car, d);
+            check("B86: control, the same ray with the car ignored does not name the car", without >= 0 && control.entity != car, d);
+        }
+    }
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    pump(500);
+}
+void rayUpDown() {
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), TRUE);
+    char d[300];
+    VhRayHit h;
+    const Vector3 low = vec(p.x, p.y, p.z - 20.f);
+    const int down = rayLogged("straight down, the player ignored", p, low, me(), &h);
+    rayRaw("straight down", p, low, me(), FALSE), rayRaw("straight down", p, low, me(), TRUE);
+    if (!down) return raySetup("no ground under the player, so its collision is not loaded: the rays up and down were not tested");
+    if (h.entity.a || h.entity.b) return raySetup("the player stands over a car or a prop, not the ground: the rays up and down were not tested");
+    snprintf(d, sizeof(d), "ray %d, %.2f m down, normal z %.2f, entity %llX %llX", down, p.z - h.pos.z, h.normal.z,
+             static_cast<unsigned long long>(h.entity.a), static_cast<unsigned long long>(h.entity.b));
+    check("B86: a ray down finds the ground, its normal up", down == 1 && h.normal.z > 0.5f, d);
+    // A palm or a lamp can be over one spot, so up to five spots are tried
+    if (INTERIOR::GET_INTERIOR_FROM_ENTITY(me())) return raySetup("the player is indoors: the ray up was not tested");
+    const float kSpots[][2] = {{0, 0}, {5, 0}, {-5, 0}, {0, 5}, {0, -5}};
+    int up = 1, tried = 0;
+    for (const auto& s : kSpots) {
+        const Vector3 from = vec(p.x + s[0], p.y + s[1], p.z + 3.f);
+        tried++;
+        if ((up = rayLogged("straight up 50 m (control)", from, vec(from.x, from.y, from.z + 50.f), Entity{}, &h)) != 1) break;
+    }
+    snprintf(d, sizeof(d), "ray %d after %d spots", up, tried);
+    check("B86: control, a ray into the sky misses", up == 0, d);
+}
+void rayScreen() {
+    // The camera has to be the same for 10 frames. The idle camera moves all the time, so this can time out.
+    Vector3 at{}, turn{};
+    int still = 0;
+    for (const ULONGLONG end = GetTickCount64() + 20000; still < 10 && GetTickCount64() < end; WAIT(0)) {
+        const Vector3 a = CAM::GET_FINAL_RENDERED_CAM_COORD(), t = CAM::GET_FINAL_RENDERED_CAM_ROT(2);
+        const float moved = fabsf(a.x - at.x) + fabsf(a.y - at.y) + fabsf(a.z - at.z), turned = fabsf(t.x - turn.x) + fabsf(t.z - turn.z);
+        still = moved < 0.02f && turned < 0.002f ? still + 1 : 0;
+        at = a, turn = t;
+    }
+    if (!at.x && !at.y && !at.z) return raySetup("the camera reads all zeros, so worldToScreen was not tested");
+    if (still < 10) return raySetup("the camera did not stand still in 20 s, so worldToScreen was not tested");
+    at = CAM::GET_FINAL_RENDERED_CAM_COORD(), turn = CAM::GET_FINAL_RENDERED_CAM_ROT(2);
+    // UNIT 1: the turn is in radians, as the debugdraw library has it. The same in degrees is only logged.
+    auto ahead = [&](float m, float unit) {
+        const float pitch = turn.x * unit, yaw = turn.z * unit;
+        return vec(at.x - sinf(yaw) * cosf(pitch) * m, at.y + cosf(yaw) * cosf(pitch) * m, at.z + sinf(pitch) * m);
+    };
+    const Vector3 front = ahead(10.f, 1.f), back = ahead(-10.f, 1.f), degrees = ahead(10.f, 0.0174533f);
+    float x = 0, y = 0, bx = 0, by = 0, gx = 0, gy = 0;
+    const BOOL on = worldToScreen(&front, &x, &y), behind = worldToScreen(&back, &bx, &by), deg = worldToScreen(&degrees, &gx, &gy);
+    char d[400];
+    snprintf(d, sizeof(d), "camera %.2f %.2f %.2f turn %.4f %.4f %.4f; ahead %d at %.4f %.4f, behind %d at %.4f %.4f; ahead if the turn was in degrees %d at %.4f %.4f",
+             at.x, at.y, at.z, turn.x, turn.y, turn.z, on, x, y, behind, bx, by, deg, gx, gy);
+    check("B86: the point the camera looks at is in the middle of the screen", on && fabsf(x - 0.5f) < 0.02f && fabsf(y - 0.5f) < 0.02f, d);
+    check("B86: control, the point behind the camera is not on the screen", !behind && bx == -1.f && by == -1.f, d);
+}
+void rayLua() {
+    if (!GetModuleHandleW(L"ViceLua.asi") || GetFileAttributesW(besideMe(L"scripts\\vh-luatest\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return raySetup("no ViceLua.asi with scripts\\vh-luatest, so the Lua half was not tested");
+    eventSubscribe(g_module, "vicehook.lua.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    const std::string got = modLua("vh-luatest",
+        "local p = vh.native('ENTITY::GET_ENTITY_COORDS', vh.native('PLAYER::PLAYER_PED_ID'), true) "
+        "local down, why = vh.raycast(p, {x = p.x, y = p.y, z = p.z - 20}) "
+        "local own = vh.raycast({x = p.x, y = p.y, z = p.z + 3}, {x = p.x, y = p.y, z = p.z - 0.5}, {ignore = false}) "
+        "local at, turn = vh.native('CAM::GET_FINAL_RENDERED_CAM_COORD'), vh.native('CAM::GET_FINAL_RENDERED_CAM_ROT', 2) "
+        "local flat = math.cos(turn.x) * 10 "
+        "local x, y = vh.world_to_screen({x = at.x - math.sin(turn.z) * flat, y = at.y + math.cos(turn.z) * flat, z = at.z + math.sin(turn.x) * 10}) "
+        "local mid = x and math.abs(x - 0.5) < 0.1 and math.abs(y - 0.5) < 0.1 and 'middle' or 'no' "
+        "return string.format('down %s own %s screen %s why %s at %s %s', down and (down.entity and 'entity' or down.normal.z > 0.5 and 'ground') or 'no', "
+        "own and own.entity == vh.native('PLAYER::PLAYER_PED_ID') and 'player' or 'no', mid, tostring(why), tostring(x), tostring(y))");
+    if (got == "error: no answer") return raySetup("the Lua mod did not answer, so the Lua half was not tested");
+    if (got.rfind("down entity", 0) == 0) return raySetup(("the player stands over a car or a prop, so the Lua half was not tested: " + got).c_str());
+    check("B86: vh.raycast finds the ground, and the player's own ped with ignore = false", got.rfind("down ground own player", 0) == 0, got.c_str());
+    const Vector3 cam = CAM::GET_FINAL_RENDERED_CAM_COORD();
+    if (!cam.x && !cam.y && !cam.z) return raySetup("the camera reads all zeros, so vh.world_to_screen was not tested");
+    check("B86: vh.world_to_screen has the point the camera looks at in the middle", got.find(" screen middle ") != std::string::npos, got.c_str());
+}
+void selftestRaycast() {
+    const int moves = spriteOutdoors();
+    char d[300];
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), TRUE);
+    snprintf(d, sizeof(d), "%d moves, at %.1f %.1f %.1f, raycast %d, worldToScreen %d", moves, p.x, p.y, p.z, getHookFeature("raycast"), getHookFeature("worldToScreen"));
+    stInfo("B86: outdoors", d);
+    if (drive::flat(p, kRoad) > 50.f || PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE))
+        return raySetup("the player is not outdoors on foot: nothing was tested");
+    check("B86: getHookFeature says both can run", getHookFeature("raycast") == 1 && getHookFeature("worldToScreen") == 1, d);
+    g_rayFailed = 0;
+    rayCar();
+    rayUpDown();
+    // More than the game's 10 result slots in one tick: each one has to be given back
+    int failed = 0;
+    const Vector3 q = ENTITY::GET_ENTITY_COORDS(me(), TRUE), low = vec(q.x, q.y, q.z - 20.f);
+    VhRayHit h;
+    for (int i = 0; i < 20; i++) failed += raycast(&q, &low, VH_RAY_ALL, me(), VH_RAY_GLASS_STOPS, &h) < 0;
+    snprintf(d, sizeof(d), "%d of 20 gave -1, and %d of the rays before", failed, g_rayFailed);
+    check("B86: 20 rays in one tick all run", !failed && !g_rayFailed, d);
+    rayScreen();
+    int ray = 1;
+    BOOL seen = TRUE;
+    float x = 0, y = 0;
+    std::thread([&] { ray = raycast(&q, &low, VH_RAY_ALL, Entity{}, VH_RAY_GLASS_STOPS, &h), seen = worldToScreen(&q, &x, &y); }).join();
+    const int said = logCount("raycast: called outside a script's tick"), said2 = logCount("worldToScreen: called outside a script's tick");
+    snprintf(d, sizeof(d), "raycast %d, worldToScreen %d, in ViceHook.log %d and %d", ray, seen, said, said2);
+    check("B86: a thread of the plugin gets -1 and FALSE, and the log says why", ray == -1 && !seen && said > 0 && said2 > 0, d);
+    rayLua();
 }
 
 // ---- part "manifest": B33, a plugin's manifest. The run puts two copies of a stand-in plugin in the mods folder:

@@ -81,6 +81,8 @@ inline const ExportLine kExports[] = {
     {"pedBoneTransformClear", "0.28.1"},
     {"cameraViewMode", "0.29.2"},
     {"cameraViewModeSet", "0.29.2"},
+    {"raycast", "next"},
+    {"worldToScreen", "next"},
     {"weaponStatGet", "0.29.2"},
     {"weaponStatSet", "0.29.2"},
     {"weaponStatClear", "0.29.2"},

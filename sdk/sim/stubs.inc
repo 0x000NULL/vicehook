@@ -68,6 +68,8 @@ VH_API BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float 
 VH_API void pedBoneTransformClear(Ped ped, int boneTag) { simCalled("pedBoneTransformClear"); }
 VH_API int cameraViewMode() { simCalled("cameraViewMode"); return {}; }
 VH_API BOOL cameraViewModeSet(int mode) { simCalled("cameraViewModeSet"); return {}; }
+VH_API int raycast(const Vector3* from, const Vector3* to, int flags, Entity ignore, int options, VhRayHit* hit) { simCalled("raycast"); return {}; }
+VH_API BOOL worldToScreen(const Vector3* at, float* x, float* y) { simCalled("worldToScreen"); return {}; }
 VH_API BOOL weaponStatGet(uint32_t weapon, const char* stat, float* value) { simCalled("weaponStatGet"); return {}; }
 VH_API BOOL weaponStatSet(uint32_t weapon, const char* stat, float value) { simCalled("weaponStatSet"); return {}; }
 VH_API BOOL weaponStatClear(uint32_t weapon, const char* stat) { simCalled("weaponStatClear"); return {}; }

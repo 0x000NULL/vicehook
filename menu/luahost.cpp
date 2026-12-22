@@ -3746,6 +3746,57 @@ int vhDeleteEntity(lua_State* L) {
     callNative(L, "ENTITY::SET_ENTITY_AS_MISSION_ENTITY", {e.a, e.b, 1, 1});
     return lua_pushboolean(L, callNative(L, "ENTITY::DELETE_ENTITY", {reinterpret_cast<uint64_t>(&gone)})), 1;
 }
+// A whole number in vh.raycast's third argument, DEF when it isn't there
+int rayOption(lua_State* L, const char* key, int def) {
+    lua_Integer v = def;
+    int whole = 1;
+    if (lua_getfield(L, 3, key) != LUA_TNIL) v = lua_tointegerx(L, -1, &whole);
+    lua_pop(L, 1);
+    if (!whole) luaL_error(L, "vh.raycast: %s is a whole number", key);
+    return static_cast<int>(v);
+}
+// vh.raycast(from, to, {flags, ignore, options}) -> {pos, normal, entity}, nil for a miss, or nil and why it could not run
+int vhRaycast(lua_State* L) {
+    const Vector3 from = checkVector(L, 1), to = checkVector(L, 2);
+    int flags = VH_RAY_ALL, options = VH_RAY_GLASS_STOPS;
+    Entity ignore{};
+    bool player = true;  // the player's own ped is ignored unless the mod says otherwise
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        flags = rayOption(L, "flags", flags), options = rayOption(L, "options", options);
+        const int t = lua_getfield(L, 3, "ignore");
+        player = t == LUA_TNIL;
+        if (!player && (t != LUA_TBOOLEAN || lua_toboolean(L, -1))) {  // false: nothing is ignored
+            const void* e = luaL_testudata(L, -1, kEntity);
+            if (!e) return luaL_error(L, "vh.raycast: ignore is an entity, or false for none");
+            ignore = *static_cast<const Entity*>(e);
+        }
+        lua_pop(L, 1);
+    }
+    if (player) {
+        uint64_t c[1] = {}, r[4] = {};
+        std::string why;
+        if (gameOf(L).native(0x6471F11FF69D8A77ull, c, 0, r, &why)) ignore.a = r[0], ignore.b = r[1];  // PLAYER_PED_ID
+    }
+    VhRayHit hit{};
+    const int got = gameOf(L).raycast(from, to, flags, ignore, options, &hit);
+    if (got == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (got < 0) return lua_pushnil(L), lua_pushliteral(L, "the ray could not run, ViceHook.log says why"), 2;
+    if (!got) return lua_pushnil(L), 1;
+    lua_createtable(L, 0, 3);
+    pushVector(L, hit.pos), lua_setfield(L, -2, "pos");
+    pushVector(L, hit.normal), lua_setfield(L, -2, "normal");
+    pushEntity(L, hit.entity), lua_setfield(L, -2, "entity");
+    return 1;
+}
+// vh.world_to_screen(pos) -> x, y from 0 to 1, or nil when the point isn't on the screen
+int vhWorldToScreen(lua_State* L) {
+    float x = -1, y = -1;
+    const int got = gameOf(L).worldToScreen(checkVector(L, 1), &x, &y);
+    if (got == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (got != 1) return lua_pushnil(L), 1;
+    return lua_pushnumber(L, x), lua_pushnumber(L, y), 2;
+}
 bool dictLoaded(lua_State* L, uint64_t d) {
     uint64_t r = 0;
     return callNative(L, "STREAMING::HAS_ANIM_DICT_LOADED", {d}, &r) && static_cast<uint32_t>(r) != 0;
@@ -3847,7 +3898,7 @@ void openApi(lua_State* L, Mod& m) {
         {"notify", vhNotify},         {"log", vhLog},             {"ticks", vhTicks},
         {"version", vhVersion},       {"read_file", vhReadFile},  {"write_file", vhWriteFile},
         {"spawn_vehicle", vhSpawnVehicle}, {"spawn_ped", vhSpawnPed}, {"spawn_object", vhSpawnObject},
-        {"delete_entity", vhDeleteEntity}, {"world", vhWorld}, {"nearby", vhNearby},
+        {"delete_entity", vhDeleteEntity}, {"world", vhWorld}, {"nearby", vhNearby}, {"raycast", vhRaycast}, {"world_to_screen", vhWorldToScreen},
         {"model_key", vhModelKey},    {"model_name", vhModelName}, {"find_model", vhFindModel},
         {"change_model", vhChangeModel}, {"back_to_own", vhBackToOwn},
         {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {"remove_part", vhRemovePart},

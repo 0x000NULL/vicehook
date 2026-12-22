@@ -497,6 +497,27 @@ VH_API void pedBoneTransformClear(Ped ped, int boneTag);
 // "cameraViewMode" is 1 where ViceHook found the code.
 VH_API int cameraViewMode();
 VH_API BOOL cameraViewModeSet(int mode);
+// A ray through the world (since next), answered at once: what is between FROM and TO, and where. Returns 1 when it hit something and fills
+// HIT (null: only the answer), 0 when nothing is in the way, -1 when the ray could not run, with the reason in ViceHook.log: a point that is null
+// or not finite, called outside a script's tick, the native failed, or all 10 of the game's ray results are in use (the game's scripts share them). HIT is all zeros unless the
+// answer is 1. pos is the point it hit, normal the direction the surface faces, entity the vehicle, ped or object it hit (all zeros for the
+// ground, a building or anything else of the map). FLAGS picks what the ray sees: VH_RAY_ALL is everything. Single bits are not measured in this
+// game yet, so test the ones you use. IGNORE is an entity the ray goes through, usually the player's ped; Entity{} (all zeros) for none.
+// OPTIONS: VH_RAY_GLASS_STOPS or VH_RAY_THROUGH_GLASS. The world is there only where its collision is loaded, so a far ray can miss a building
+// you see. Script thread. getHookFeature("raycast") is 0 when the game doesn't have the natives it needs.
+#define VH_RAY_ALL (-1)
+#define VH_RAY_GLASS_STOPS 4
+#define VH_RAY_THROUGH_GLASS 7
+typedef struct VhRayHit {
+    Vector3 pos, normal;
+    Entity entity;
+} VhRayHit;
+VH_STATIC_ASSERT(sizeof(VhRayHit) == 48, "VhRayHit keeps its size for good");
+VH_API int raycast(const Vector3* from, const Vector3* to, int flags, Entity ignore, int options, VhRayHit* hit);
+// Where a point of the world is on the screen (since next): X and Y from 0 to 1, from the top left, as the drawing calls take them. FALSE, and
+// -1 in both, when the point is off the screen or behind the camera, or when it is called outside a script's tick. A point behind a wall still
+// has a place on the screen: use raycast to know whether it can be seen. Script thread.
+VH_API BOOL worldToScreen(const Vector3* at, float* x, float* y);
 // A weapon type's aim numbers (since 0.29.2), plain floats the game reads from the weapon's stats block: "accuracy_spread" (how far the
 // bullets scatter), "recoil_accuracy_max" (how wide the aim circle can bloom), "recoil_error_time" and "recoil_recovery_rate" (how the circle
 // recovers). WEAPON is the weapon's hash, as giveWeapon takes it. Script thread. THE NUMBERS BELONG TO THE WEAPON TYPE: a change is for everyone

@@ -422,6 +422,14 @@ struct HookGame : lh::Game {
         return fn ? (fn(mode) != FALSE) : -3;
     }
     bool cameraViewModeKnown() override { return hookProc<decltype(::cameraViewModeSet)>("cameraViewModeSet") != nullptr; }
+    int raycast(const Vector3& from, const Vector3& to, int flags, Entity ignore, int options, VhRayHit* hit) override {
+        static auto fn = hookProc<decltype(::raycast)>("raycast");
+        return fn ? fn(&from, &to, flags, ignore, options, hit) : -2;
+    }
+    int worldToScreen(const Vector3& at, float* x, float* y) override {
+        static auto fn = hookProc<decltype(::worldToScreen)>("worldToScreen");
+        return fn ? (fn(&at, x, y) != FALSE) : -2;
+    }
     void boneTransformClear(Entity ped, int tag) override {
         static auto fn = hookProc<decltype(::pedBoneTransformClear)>("pedBoneTransformClear");
         if (fn) fn(ped, tag);

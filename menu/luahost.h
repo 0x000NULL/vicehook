@@ -264,6 +264,9 @@ struct Game {
     virtual int cameraViewModeSet(int) { return -3; }
     // Whether this ViceHook has cameraViewModeSet. It asks the game nothing: cameraViewMode() starts the watch for the camera component.
     virtual bool cameraViewModeKnown() { return false; }
+    // B86: raycast 1 hit, 0 miss, -1 could not run, -2 not in this ViceHook. worldToScreen 1 on the screen, 0 not, -2 not in this ViceHook.
+    virtual int raycast(const Vector3&, const Vector3&, int, Entity, int, VhRayHit*) { return -2; }
+    virtual int worldToScreen(const Vector3&, float*, float*) { return -2; }
     // B38: a weapon type's aim numbers by the weapon's hash and the stat's name. weaponStatGet: 1 read, 0 refused (no such weapon or stat, or a build ViceHook
     // doesn't know), -3 not in this ViceHook. weaponStatSet: 1 set and read back, 0 refused, -3 not in this ViceHook. weaponStatClear: 1 gave something back, 0 nothing.
     virtual int weaponStatGet(uint32_t, const char*, double*) { return -3; }

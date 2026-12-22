@@ -146,6 +146,7 @@ A word in the file runs only part of it:
 - `frame`: drawing in the game's own frame (`ViceHook.ini` `[overlay]` `in_frame` on or off)
 - `lock`: a native that faults while it holds the natives' lock
 - `playerfree`: `gameState` in the load, free play, the phone, the pause menu and the map (needs the run script)
+- `raycast`: `raycast` and `worldToScreen` with a car 6 m ahead, the ground, the sky and the camera
 - `near`: `worldGetNear`, `vh.nearby` and `vh.world` with peds, cars and objects at known places
 - `drill`: a build ViceHook doesn't know (see [NEW-BUILD.md](NEW-BUILD.md))
 - `pausemap`: the run script's way into the map's index (`selftest: pausemappic`, see [CONSOLE.md](CONSOLE.md))

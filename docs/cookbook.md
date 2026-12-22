@@ -1285,3 +1285,37 @@ page:action("Clear the cars within 15 m", function()
   vh.notify("Cleared " .. gone)
 end)
 ```
+
+## 71. See what the camera looks at
+
+A ray from the camera, 100 m ahead. The place it hits gets a label on the screen. Since next.
+
+```lua
+local on = false
+vh.hotkey("F16", function() on = not on end)
+
+vh.on_frame(function()
+  if not on then return end
+  local at, turn = vh.native("CAM::GET_GAMEPLAY_CAM_COORD"), vh.native("CAM::GET_GAMEPLAY_CAM_ROT", 2)
+  local flat = math.cos(turn.x) * 100  -- the turn is in radians
+  local far = {x = at.x - math.sin(turn.z) * flat, y = at.y + math.cos(turn.z) * flat, z = at.z + math.sin(turn.x) * 100}
+  local hit = vh.raycast(at, far)  -- goes through the player's own ped
+  if not hit then return end
+  local x, y = vh.world_to_screen(hit.pos)
+  if not x then return end
+  local name = hit.entity and (vh.model_name(vh.model_key(hit.entity)) or "an entity") or "the map"
+  vh.draw.text(name, x, y, 0.03, 0xFFFFFFFF, 1)
+end)
+```
+
+From a C++ plugin, in your script's tick:
+
+```cpp
+VhRayHit hit;
+const Vector3 from = ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), TRUE);
+const Vector3 to = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(PLAYER::PLAYER_PED_ID(), Vector3{0, 50, 0, 0});
+if (raycast(&from, &to, VH_RAY_ALL, PLAYER::PLAYER_PED_ID(), VH_RAY_GLASS_STOPS, &hit) == 1) {
+    float x, y;
+    if (worldToScreen(&hit.pos, &x, &y)) { /* draw at x, y */ }
+}
+```

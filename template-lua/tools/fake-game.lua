@@ -15,6 +15,10 @@
 --   fake.part_slot[id] = slot           parts of one slot replace each other;  fake.parts_full = false: the game
 --                                       can't read parts (vh.vehicle_parts gives only those added, and false)
 --   fake.collision = false              the ground around the player has not loaded
+--   fake.ray = function(from, to, opt)  your answer for vh.raycast: {pos =, normal =, entity =}, nil for a miss, or nil
+--                                       and why it could not run. opt has flags, options and ignore filled in
+--                                       (nil: nothing is ignored). Without it every ray misses
+--   fake.to_screen = function(pos)      your answer for vh.world_to_screen: x, y, or nil. Without it, nil
 --   fake.models[key] = {name=, kind=}   models the game knows (parts=: the ids a spawned one comes with);
 --                                       fake.player, fake.vehicle(...), fake.enter(v)
 --   fake.entities                       what vh.world and vh.nearby list, with fake.player;  fake.world_off = "why": both
@@ -306,6 +310,28 @@ local function api()
     end
     if type(radius) ~= "number" or not (radius > 0) or radius == math.huge then fail("a radius is a number of metres above 0") end
     return worldList(kind, pos, radius)
+  end
+  function vh.raycast(from, to, opt)
+    checkVector(from, "raycast from")
+    checkVector(to, "raycast to")
+    if opt ~= nil and type(opt) ~= "table" then fail("raycast: the third argument is a table") end
+    opt = opt or {}
+    for _, k in ipairs({"flags", "options"}) do
+      if opt[k] ~= nil and not math.tointeger(opt[k]) then fail("vh.raycast: " .. k .. " is a whole number") end
+    end
+    local ignore = opt.ignore
+    if ignore == nil then ignore = fake.player
+    elseif ignore == false then ignore = nil
+    elseif not isEntity(ignore) then fail("vh.raycast: ignore is an entity, or false for none") end
+    if not fake.ray then return nil end
+    local hit, why = fake.ray(copy(from), copy(to), {flags = opt.flags or -1, options = opt.options or 4, ignore = ignore})
+    if not hit then return nil, why end
+    return {pos = copy(hit.pos), normal = copy(hit.normal or {x = 0, y = 0, z = 1}), entity = hit.entity}
+  end
+  function vh.world_to_screen(pos)
+    checkVector(pos, "world_to_screen")
+    if not fake.to_screen then return nil end
+    return fake.to_screen(copy(pos))
   end
   function vh.model_key(e)
     if e ~= nil and not isEntity(e) then fail("model_key takes an entity") end
@@ -2159,6 +2185,7 @@ function fake.reset()
   fake.natives, fake.version, fake.now, fake.frame_ms, fake.dir = {}, "0.9.0", 0, 16, nil
   fake.textures = {}
   fake.part_slot, fake.parts_full, fake.collision, fake.session = {}, true, true, 0
+  fake.ray, fake.to_screen = nil, nil
   fake.restart(true)
 end
 

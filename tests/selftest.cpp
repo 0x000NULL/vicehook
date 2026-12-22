@@ -490,6 +490,96 @@ void worldNearTests() {
     VirtualFree(pages, 0, MEM_RELEASE);
 }
 
+// B86: raycast and worldToScreen over fake natives
+std::vector<uint64_t> g_probeCells;
+uint32_t g_rayHandle = 3, g_rayState = 2, g_rayStruck = 1;
+bool g_rayRead, g_rayArgsRight;
+void fakeProbe(NativeContext* c) {
+    g_probeCells.assign(c->args, c->args + c->argc);
+    c->ret[0] = g_rayHandle;
+}
+void fakeRayResult(NativeContext* c) {
+    g_rayRead = true;
+    g_rayArgsRight = c->argc == 6 && c->args[0] == 3 && c->args[2] % 16 == 0 && c->args[3] % 16 == 0 && c->args[4] % 16 == 0 && c->args[5] == 1;
+    c->ret[0] = g_rayState;
+    if (!g_rayArgsRight || g_rayState != 2) return;  // as the game: nothing is written unless it is done
+    *reinterpret_cast<uint32_t*>(c->args[1]) = g_rayStruck;
+    if (!g_rayStruck) return;
+    const float end[4] = {1, 2, 3, 9}, normal[4] = {0, 0, 1, 9};
+    const uint64_t entity[2] = {7, 8};
+    memcpy(reinterpret_cast<void*>(c->args[2]), end, 16);
+    memcpy(reinterpret_cast<void*>(c->args[3]), normal, 16);
+    memcpy(reinterpret_cast<void*>(c->args[4]), entity, 16);
+}
+bool g_onScreen = true;
+void fakeToScreen(NativeContext* c) {
+    *reinterpret_cast<float*>(c->args[2]) = g_onScreen ? 0.25f : -1.f;
+    *reinterpret_cast<float*>(c->args[3]) = g_onScreen ? 0.75f : -1.f;
+    c->ret[0] = g_onScreen;
+}
+void raycastTests() {
+    HMODULE self = g_self;
+    g_self = GetModuleHandleW(nullptr);  // this exe exports ViceHook's functions as well
+    expect(getHookFeature("raycast") == 0 && getHookFeature("worldToScreen") == 0, "raycast: feature 0 without the natives");
+    g_tickThread = GetCurrentThreadId();
+    static Script standIn{nullptr, nullptr};
+    g_current = &standIn;
+    g_natives[0x5CE1AA79C886F927ull] = reinterpret_cast<void*>(&fakeProbe);      // START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE
+    g_natives[0xAEF704E212175383ull] = reinterpret_cast<void*>(&fakeRayResult);  // GET_SHAPE_TEST_RESULT
+    g_natives[0x3374F13934AF2850ull] = reinterpret_cast<void*>(&fakeToScreen);   // GET_SCREEN_COORD_FROM_WORLD_COORD
+    expect(getHookFeature("raycast") == 1 && getHookFeature("worldToScreen") == 1, "raycast: feature 1 with the natives");
+    const Vector3 from{1, 2, 3, 0}, to{4, 5, 6, 0};
+    const Entity ped{11, 12};
+    auto zero = [](const VhRayHit& h) { const VhRayHit none{}; return !memcmp(&h, &none, sizeof h); };
+    VhRayHit h;
+    memset(&h, 0x55, sizeof h);
+    expect(raycast(&from, &to, VH_RAY_ALL, ped, VH_RAY_THROUGH_GLASS, &h) == 1 && h.pos.x == 1 && h.pos.y == 2 && h.pos.z == 3 &&
+               h.normal.x == 0 && h.normal.z == 1 && h.entity.a == 7 && h.entity.b == 8, "raycast: a hit fills the point, normal and entity");
+    expect(g_rayArgsRight, "raycast: the result is read by its handle, into 16-byte aligned memory, entities only");
+    float a[4] = {}, b[4] = {};
+    if (g_probeCells.size() == 8) memcpy(a, &g_probeCells[0], 16), memcpy(b, &g_probeCells[2], 16);
+    expect(g_probeCells.size() == 8 && a[0] == 1 && a[1] == 2 && a[2] == 3 && b[0] == 4 && b[1] == 5 && b[2] == 6 &&
+               static_cast<uint32_t>(g_probeCells[4]) == 0xFFFFFFFFu && g_probeCells[5] == 11 && g_probeCells[6] == 12 && g_probeCells[7] == 7,
+           "raycast: the ray gets from, to, flags, the ignored entity and options");
+    expect(raycast(&from, &to, VH_RAY_ALL, Entity{}, VH_RAY_GLASS_STOPS, nullptr) == 1, "raycast: a null hit gives only the answer");
+    g_rayStruck = 0;
+    memset(&h, 0x55, sizeof h);
+    expect(raycast(&from, &to, VH_RAY_ALL, ped, 4, &h) == 0 && zero(h), "raycast: 0 and all zeros for a miss");
+    g_rayStruck = 1;
+    for (uint32_t state : {0u, 1u}) {
+        g_rayState = state;
+        memset(&h, 0x55, sizeof h);
+        expect(raycast(&from, &to, VH_RAY_ALL, ped, 4, &h) == -1 && zero(h), "raycast: -1, not a miss, when the game gives no result");
+    }
+    g_rayState = 2, g_rayHandle = 0, g_rayRead = false;
+    expect(raycast(&from, &to, VH_RAY_ALL, ped, 4, &h) == -1 && !g_rayRead, "raycast: -1 when no result slot is free, and nothing is read");
+    g_rayHandle = 3;
+    expect(raycast(nullptr, &to, VH_RAY_ALL, ped, 4, &h) == -1 && raycast(&from, nullptr, VH_RAY_ALL, ped, 4, &h) == -1, "raycast: -1 for a null point");
+    const Vector3 bad{0, NAN, 0, 0}, endless{0, 0, INFINITY, 0};
+    g_probeCells.clear();
+    expect(raycast(&bad, &to, VH_RAY_ALL, ped, 4, &h) == -1 && raycast(&from, &endless, VH_RAY_ALL, ped, 4, &h) == -1 && g_probeCells.empty(),
+           "raycast: -1 for a point that isn't finite, and the game isn't asked");
+
+    float x = 0, y = 0;
+    expect(worldToScreen(&from, &x, &y) && x == 0.25f && y == 0.75f, "worldToScreen: x and y of a point on the screen");
+    g_onScreen = false;
+    expect(!worldToScreen(&from, &x, &y) && x == -1 && y == -1, "worldToScreen: FALSE and -1, -1 off the screen");
+    g_onScreen = true;
+    expect(!worldToScreen(nullptr, &x, &y) && worldToScreen(&from, nullptr, nullptr), "worldToScreen: a null point is FALSE, null outputs are fine");
+    expect(!worldToScreen(&bad, &x, &y) && x == -1 && y == -1, "worldToScreen: FALSE for a point that isn't finite");
+
+    int ray = 1;
+    BOOL seen = TRUE;
+    g_rayRead = false;
+    memset(&h, 0x55, sizeof h), x = y = 0;
+    std::thread([&] { ray = raycast(&from, &to, VH_RAY_ALL, ped, 4, &h), seen = worldToScreen(&from, &x, &y); }).join();
+    expect(ray == -1 && !seen && x == -1 && y == -1 && zero(h) && !g_rayRead, "raycast, worldToScreen: -1 and FALSE off the script thread");
+    for (uint64_t id : {0x5CE1AA79C886F927ull, 0xAEF704E212175383ull, 0x3374F13934AF2850ull}) g_natives.erase(id);
+    g_self = self;
+    g_current = nullptr;
+    g_tickThread = 0;
+}
+
 bool g_fakeBat;  // W26: the bat is in the fake wheel
 int g_fakeTakes;
 void fakeWheelPed(NativeContext* c) { c->ret[0] = 1, c->ret[1] = 1; }
@@ -2816,7 +2906,7 @@ int wmain(int argc, wchar_t** argv) {
     offThreadTests();
     tracerTests();
     saveHoldTests();
-    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    worldNearTests();    wheelRemoveTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    worldNearTests();    raycastTests();    wheelRemoveTests();
     keyIsDownTests();
     eventTests();
     memoryTests();

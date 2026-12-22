@@ -124,6 +124,18 @@ function vh.nearby(kind, pos, radius) end
 ---@param kind "ped"|"vehicle"|"object"
 ---@return vh.Entity[]? entities, string? why
 function vh.world(kind) end
+---@class vh.RayHit
+---@field pos vh.Vector
+---@field normal vh.Vector
+---@field entity vh.Entity? the vehicle, ped or object it hit
+---@param from vh.Vector
+---@param to vh.Vector
+---@param opt? {flags: integer?, ignore: (vh.Entity|false)?, options: integer?}
+---@return vh.RayHit?, string?
+function vh.raycast(from, to, opt) end
+---@param pos vh.Vector
+---@return number?, number|string?
+function vh.world_to_screen(pos) end
 ---@return integer
 function vh.model_key(entity) end
 ---@return string?, string?

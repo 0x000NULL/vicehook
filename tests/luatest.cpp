@@ -32,6 +32,19 @@ struct FakeGame : lh::Game {
     std::vector<uint64_t> spawned;
     std::vector<std::pair<uint64_t, uint64_t>> deleted;  // the handles DELETE_ENTITY's pointer led to
     bool deletedAligned = true;
+    int ray = -2, onScreen = -2;  // what raycast and worldToScreen answer (-2: a ViceHook without them)
+    VhRayHit rayHit{};
+    struct Ray { Vector3 from, to; int flags; Entity ignore; int options; };
+    std::vector<Ray> rays;
+    int raycast(const Vector3& from, const Vector3& to, int flags, Entity ignore, int options, VhRayHit* hit) override {
+        rays.push_back({from, to, flags, ignore, options});
+        if (ray == 1) *hit = rayHit;
+        return ray;
+    }
+    int worldToScreen(const Vector3& at, float* x, float* y) override {
+        if (onScreen == 1) *x = at.x / 4, *y = at.y / 4;
+        return onScreen;
+    }
     uint64_t now = 1000;
     // Every native call comes through here. One with the wrong number of cells for the native's arguments fails the
     // test and names it: the game itself reads whatever is there. An Entity or a Vector3 is two cells.
@@ -1460,6 +1473,71 @@ vh.notify("deleted player " .. tostring(vh.delete_entity(vh.native("PLAYER::PLAY
         check("api: vh.api is 2; vh.has finds functions and values, not what isn't there",
               ag.noted("api 2 has true true false false"));
         check("hash: vh.joaat lowercases (banshee 0xC1E908D2), vh.model_hash the same", ag.noted("joaat 3253274834 3253274834 225514697"));
+    }
+
+    // ---- B86: vh.raycast and vh.world_to_screen
+    const std::wstring rayDir = g_root + L"\\ray";
+    CreateDirectoryW(rayDir.c_str(), nullptr);
+    put(L"ray\\ray\\main.lua", R"(
+local a, b = {x = 1, y = 2, z = 3}, {x = 1, y = 2, z = -3}
+local function say(what, hit, why)
+  if not hit then return vh.notify(what .. " nil " .. tostring(why)) end
+  vh.notify(string.format("%s pos %.1f %.1f %.1f normal %.1f %.1f %.1f entity %s", what, hit.pos.x, hit.pos.y, hit.pos.z,
+    hit.normal.x, hit.normal.y, hit.normal.z, tostring(hit.entity ~= nil and hit.entity == vh.native("PLAYER::PLAYER_PED_ID"))))
+end
+say("plain", vh.raycast(a, b))
+say("given", vh.raycast(a, b, {flags = 2, options = 7, ignore = vh.native("PLAYER::PLAYER_PED_ID")}))
+say("none", vh.raycast(a, b, {ignore = false}))
+vh.notify("results " .. select("#", vh.raycast(a, b)))
+vh.notify("bad " .. tostring(pcall(vh.raycast, a)) .. " " .. tostring(pcall(vh.raycast, a, {x = 1})) .. " " ..
+  tostring(pcall(vh.raycast, a, b, {flags = 1.5})) .. " " .. tostring(pcall(vh.raycast, a, b, {ignore = true})) .. " " ..
+  tostring(pcall(vh.raycast, a, b, {ignore = 5})) .. " " .. tostring(pcall(vh.raycast, a, b, 5)) .. " " .. tostring(pcall(vh.world_to_screen)))
+local x, y = vh.world_to_screen({x = 1, y = 2, z = 3})
+vh.notify("screen " .. tostring(x) .. " " .. tostring(y))
+)");
+    auto rayRun = [&](FakeGame& g) {
+        g.results[0x6471F11FF69D8A77ull] = {5, 6};  // PLAYER_PED_ID
+        lh::Host h(g);
+        h.loadAll(rayDir);
+    };
+    {
+        FakeGame hit;
+        hit.ray = hit.onScreen = 1;
+        hit.rayHit.pos.x = 1, hit.rayHit.pos.y = 2, hit.rayHit.pos.z = 0.5f, hit.rayHit.normal.z = 1;
+        hit.rayHit.entity.a = 5, hit.rayHit.entity.b = 6;
+        rayRun(hit);
+        check("vh.raycast: a hit is its point, its normal and the entity", hit.noted("plain pos 1.0 2.0 0.5 normal 0.0 0.0 1.0 entity true"));
+        check("vh.raycast: a bad vector, option or ignore is an error, and no ray is sent for it",
+              hit.noted("bad false false false false false false false") && hit.rays.size() == 4);
+        const bool four = hit.rays.size() == 4;
+        check("vh.raycast: by default it sees everything, glass stops it and the player's ped is ignored",
+              four && hit.rays[0].flags == -1 && hit.rays[0].options == 4 && hit.rays[0].ignore.a == 5 && hit.rays[0].ignore.b == 6 &&
+                  hit.rays[0].from.x == 1 && hit.rays[0].from.y == 2 && hit.rays[0].from.z == 3 && hit.rays[0].to.z == -3);
+        check("vh.raycast: flags, options and ignore are passed on; ignore = false ignores nothing",
+              four && hit.rays[1].flags == 2 && hit.rays[1].options == 7 && hit.rays[1].ignore.a == 5 && hit.rays[2].flags == -1 &&
+                  hit.rays[2].ignore.a == 0 && hit.rays[2].ignore.b == 0);
+        check("vh.world_to_screen: x and y of a point on the screen", hit.noted("screen 0.25 0.5"));
+
+        FakeGame world;
+        world.ray = 1, world.onScreen = 0;
+        rayRun(world);
+        check("vh.raycast: a hit on the map has no entity", world.noted("plain pos 0.0 0.0 0.0 normal 0.0 0.0 0.0 entity false"));
+        check("vh.world_to_screen: nil for a point off the screen", world.noted("screen nil nil"));
+
+        FakeGame miss;
+        miss.ray = 0;
+        rayRun(miss);
+        check("vh.raycast: a miss is one nil", miss.noted("plain nil nil") && miss.noted("results 1"));
+
+        FakeGame failed;
+        failed.ray = -1;
+        rayRun(failed);
+        check("vh.raycast: a ray that could not run is nil and why", failed.noted("plain nil the ray could not run") && failed.noted("results 2"));
+
+        FakeGame old;
+        rayRun(old);
+        check("vh.raycast, vh.world_to_screen: an older ViceHook is nil and why",
+              old.noted("plain nil needs a newer ViceHook") && old.noted("screen nil needs a newer ViceHook"));
     }
 
     // ---- reload on edit: only that mod, the last good version kept when the edit fails, vh.keep

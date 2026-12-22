@@ -167,6 +167,10 @@ extern "C" {
     pub fn cameraViewMode() -> i32;
     /// Since ViceHook 0.29.2.
     pub fn cameraViewModeSet(mode: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn raycast(from: *const Vector3, to: *const Vector3, flags: i32, ignore: Entity, options: i32, hit: *mut c_void) -> i32;
+    /// Since ViceHook next.
+    pub fn worldToScreen(at: *const Vector3, x: *mut f32, y: *mut f32) -> BOOL;
     /// Since ViceHook 0.29.2.
     pub fn weaponStatGet(weapon: u32, stat: *const c_char, value: *mut f32) -> BOOL;
     /// Since ViceHook 0.29.2.

@@ -4,7 +4,7 @@ ViceMenu (0.9.0 and newer) runs Lua mods, and since 0.16.0 `ViceLua.asi` runs th
 ([below](#without-vicemenu)). Each mod is a folder `scripts\<mod>\` in the mods folder, next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). Its README has the steps. Or copy
-`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 70 short mods to copy from. For a complete mod,
+`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 71 short mods to copy from. For a complete mod,
 look at `examples/garage/` in [ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
 For editors, `tools/vh.d.lua` in the template has the whole `vh` API and every native name as type stubs for the
@@ -171,7 +171,8 @@ Since 0.12.0. Memory of `size` bytes (1 to 65,536), zeroed, for a native's point
 
 An offset past the end is an error. Since next, a buffer starts on a 16-byte boundary. Put vectors at offsets that divide
 by 16: some natives crash the game when one sits anywhere else. Natives that write more than the buffer holds overwrite memory and can crash the
-game: make it as big as the native needs.
+game: make it as big as the native needs. For a ray or a point on the screen you need no buffer: use `vh.raycast` and
+`vh.world_to_screen`.
 
 ### The API level and hashes
 
@@ -1118,6 +1119,8 @@ their order. A dead one stays until you remove it or the mod reloads. An uncaugh
 | `vh.delete_entity(entity) -> bool` | Since next. Deletes a vehicle, ped or object. True when it was there and the game was told to delete it, false for nil or an entity that's gone. The player's own ped and the car they're using are left alone, also false. It deletes what other mods and the game made too, so check `vh.entity_owner` first for one you didn't spawn. |
 | `vh.nearby(kind, pos, radius) -> entities` or `nil, why` | Since next. The `"ped"`, `"vehicle"` or `"object"` entities within `radius` metres of `pos`, nearest first, as a list (empty for none). The distance is in 3D, and the player's own ped is in the ped list. It lists only what the game has given a script handle: what a mod spawns has one, some traffic and nearly all of the world's own objects don't, so "cars near me" can miss some. Look for objects a few times a second, not every frame: there are up to 27,500 to go through. An unknown kind or a radius that isn't above 0 is an error. |
 | `vh.world(kind) -> entities` or `nil, why` | Since next. All the `"ped"`, `"vehicle"` or `"object"` entities that have a script handle, in no order. The same gaps as `vh.nearby`. |
+| `vh.raycast(from, to, opts) -> hit` | Since next. What is between two points. `hit` is `{pos =, normal =, entity =}`: the point it hit, the direction the surface faces, and the vehicle, ped or object (nil for the ground or a building). nil when nothing is in the way. nil and a reason when the ray could not run. `opts` can be left out. `ignore` is an entity the ray goes through: the player's ped when you leave it out, `false` for none. `options` is 4 (glass stops the ray, the default) or 7 (it goes through glass). `flags` is -1 for everything, the default; what each single bit picks is not measured in this game yet. A far ray can miss a building you see, because the world's collision is loaded only near the player. |
+| `vh.world_to_screen(pos) -> x, y` | Since next. Where a point of the world is on the screen, 0 to 1 from the top left, as `vh.draw` takes it. nil when it is off the screen or behind the camera. A point behind a wall still has a place, so use `vh.raycast` to know whether it can be seen. |
 | `vh.model_key(entity) -> key` | The entity's 64-bit model key. natives.h types `GET_ENTITY_MODEL` as a 32-bit Hash; this gives the whole key. |
 | `vh.model_name(key) -> name, kind` | The name in ViceMenu's spawn lists and `"vehicle"`, `"ped"` or `"object"`. nil when the key is in no list. |
 | `vh.find_model(name) -> key, kind` | The reverse: a spawn-list name such as `"banshee"` to its key. |
