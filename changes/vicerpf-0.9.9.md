@@ -1,0 +1,1 @@
+- **The vicerpf in the zip is 0.9.9.** It was 0.9.8. The installer downloads the same version when a mod needs vicerpf and the PC has none.
