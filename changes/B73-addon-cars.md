@@ -6,3 +6,5 @@
   The row is only there while the game has one.
 - **Lua mods can list the vehicles with `vh.vehicles()`.** It gives each one's name, key and whether a mod added it.
   `vh.find_model` and `vh.model_name` know the add-on cars too.
+- **Too many add-on cars no longer stop the game.** The game has room for 23. ViceHook leaves the rest out, says how many on
+  screen and writes their names to `ViceHook.log`.

@@ -6,7 +6,9 @@
 // and a vicerpf that fails gives -1 with its reason. thumbGet (src/thumbs.cpp) against
 // the stand-in's `catalog glb` (a red box): refusals, -2 then a texture of the box (the first one made is texture 0), the picture cached and read again with
 // vicerpf failing, and vicerpf's own error line for a key it doesn't have. The add-on cars (src/addoncars.cpp) are read from
-// a made-up car list: the game's own cars, empty places and broken items left out.
+// a made-up car list: the game's own cars, empty places and broken items left out. Its two hooks go on made-up functions: with
+// the pool full a new car is left out and a known one goes through, a car that isn't in the list isn't taken out, and both
+// hooks are on or neither.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "../src/addoncars.h"
@@ -15,6 +17,7 @@
 #include "../src/ttpf.h"
 
 #include <windows.h>
+#include <MinHook.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
@@ -51,8 +54,19 @@ static struct {
     uint32_t offsets[8] = {};
     bool missing = false;  // the pattern didn't match
 } g_cars;
+// the game's car pool and its two functions, made up: 4 places, and code that jumps to a function here
+static struct {
+    uint8_t *pool = nullptr, *in = nullptr, *out = nullptr;
+    uint8_t head[0x30] = {}, place[4 * 0x70] = {};
+    int ins = 0, outs = 0;
+} g_pool;
+static std::string g_said;
+VH_API void showNotification(const char* s) { g_said = s; }
 const PatternResult& pattern(EnginePattern p) {
     static PatternResult r;
+    if (p == P_VEH_REGISTER) return r = {"", g_pool.in, 1};
+    if (p == P_VEH_UNREGISTER) return r = {"", g_pool.out, 1};
+    if (p == P_VEH_POOL) return r = {"", reinterpret_cast<uint8_t*>(&g_pool.pool), 1};
     return r = {"", reinterpret_cast<uint8_t*>(p == P_VEH_CATALOG ? &g_cars.list : &g_cars.items), 1};
 }
 std::string patternNeed(std::initializer_list<EnginePattern>) { return g_cars.missing ? "off" : ""; }
@@ -86,6 +100,83 @@ static int g_fail = 0;
     do {                                                                    \
         if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); ++g_fail; } \
     } while (0)
+
+static void* carIn(uint8_t* record) { return g_pool.ins++, record; }
+static uint64_t carOut(uint8_t*) { return g_pool.outs++, 7; }
+// The hooks, on the car list as main left it: "deviant" at place 1 and "vrcar1" at place 3.
+static void hookTests() {
+    auto code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    CHECK(code && MH_Initialize() == MH_OK);
+    auto jump = [](uint8_t* at, void* to) { memcpy(at, "\x48\xB8", 2), memcpy(at + 2, &to, 8), memcpy(at + 10, "\xFF\xE0", 2); };  // mov rax, to; jmp rax
+    memset(code, 0xCC, 4096);
+    jump(code, reinterpret_cast<void*>(carIn)), jump(code + 0x200, reinterpret_cast<void*>(carOut));
+    memcpy(code + 0x86, "\x48\x8B\x0D", 3);
+    g_pool.in = code, g_pool.out = code + 0x200;
+    auto in = [](uint8_t* record) { return reinterpret_cast<void* (*)(uint8_t*)>(g_pool.in)(record); };
+    auto out = [](uint8_t* record) { return reinterpret_cast<uint64_t (*)(uint8_t*)>(g_pool.out)(record); };
+    uint8_t *places = g_pool.place, *pool = g_pool.head;
+    const uint32_t size = 0x70, count = 4;
+    uint32_t firstFree = 0x1FFFE;
+    memcpy(pool, &places, 8), memcpy(pool + 8, &size, 4), memcpy(pool + 0xC, &count, 4), memcpy(pool + 0x20, &firstFree, 4);
+    const char* have[] = {"deviant", "banshee", "vrcar1", "zcar"};
+    for (int i = 0; i < 4; i++) {
+        const uint64_t key = ttpf::name64(have[i]);
+        memcpy(places + i * size + 0x60, &key, 8);
+    }
+    g_pool.pool = pool;
+    uint8_t fresh[0x10] = {}, known[0x10] = {}, bad[0x10] = {};
+    const char *freshName = "newcar", *knownName = "VRCAR1";
+    memcpy(fresh + 8, &freshName, 8), memcpy(known + 8, &knownName, 8);
+
+    // neither hook: a pattern missing, another instruction where the pool is read, a second function that can't be hooked
+    auto neither = [&] { return !addonCarsStart() && code[0] == 0x48 && code[0x200] == 0x48; };
+    g_cars.missing = true;
+    CHECK(neither());
+    g_cars.missing = false, code[0x88] = 0x15;
+    CHECK(neither());
+    code[0x88] = 0x0D, g_pool.out = g_cars.item;
+    CHECK(neither());
+    g_pool.out = code + 0x200;
+    CHECK(in(fresh) == fresh && g_pool.ins == 1);
+
+    CHECK(addonCarsStart() && code[0] == 0xE9 && code[0x200] == 0xE9);
+    CHECK(in(fresh) == nullptr && g_pool.ins == 1);  // no place
+    CHECK(in(known) == known && g_pool.ins == 2);    // a known car is loaded again in its own place
+    CHECK(in(bad) == bad && g_pool.ins == 3);        // no name: the game's own way
+    addonCarsTick();
+    CHECK(g_said == "1 add-on car was left out. The game has room for 0.");
+    g_said.clear();
+    CHECK(in(fresh) == nullptr);  // the next session: the same car isn't said again
+    addonCarsTick();
+    CHECK(g_said.empty());
+    const char* other = "new\ncar2";
+    memcpy(bad + 8, &other, 8);
+    CHECK(in(bad) == nullptr);
+    addonCarsTick();
+    CHECK(g_said.rfind("2 add-on cars were left out.", 0) == 0);
+    firstFree = 3, memcpy(pool + 0x20, &firstFree, 4);
+    CHECK(in(fresh) == fresh && g_pool.ins == 4);  // a free place
+    firstFree = 0x1FFFE, memcpy(pool + 0x20, &firstFree, 4);
+    const uint32_t none = 0;
+    memcpy(pool + 8, &none, 4);
+    CHECK(in(fresh) == fresh && g_pool.ins == 5);  // a pool that makes no sense
+    g_pool.pool = nullptr;
+    CHECK(in(fresh) == fresh && g_pool.ins == 6);
+
+    uint8_t* flag = g_cars.item + 3 * 0x50 + 0x19;
+    *flag = 1;
+    CHECK(out(fresh) == 7 && g_pool.outs == 1);  // main left an item that can't be read at place 6: no telling
+    g_cars.offsets[6] = 0, g_pool.outs = 0;
+    CHECK(out(known) == 7 && g_pool.outs == 1);
+    CHECK(out(fresh) == 0 && g_pool.outs == 1);  // never got in
+    *flag = 0;
+    CHECK(out(known) == 0 && g_pool.outs == 1);  // in the list with no record: the game would read address 0x10
+    *flag = 1;
+    g_cars.list = nullptr;
+    CHECK(out(fresh) == 7 && g_pool.outs == 2);  // no telling: the game's own way
+    g_cars.list = g_cars.head;
+    MH_DisableHook(MH_ALL_HOOKS), MH_Uninitialize();
+}
 
 static std::string get(const char* kind) {
     int n = 0;
@@ -196,6 +287,7 @@ int wmain(int argc, wchar_t** argv) {
     g_cars.missing = false;
     g_cars.offsets[2] = 0;
     CHECK(carNames() == "vrcar1 ");
+    hookTests();
     CHECK(catalogGet("weapon", nullptr, 0) == 0);  // the first call starts vicerpf and doesn't wait for it
     const std::string w = get("weapon");
     printf("weapon: %s\n", w.c_str());

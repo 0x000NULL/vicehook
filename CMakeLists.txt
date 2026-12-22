@@ -460,7 +460,7 @@ add_executable(rpfmodtest tests/rpfmodtest.cpp src/rpfmods.cpp)
 target_compile_options(rpfmodtest PRIVATE /EHsc /utf-8)
 # catalogGet (src/catalog.cpp) against the same stand-in: catalogtest build\Release\fakevicerpf.exe
 add_executable(catalogtest tests/catalogtest.cpp src/catalog.cpp src/addoncars.cpp src/rpfmods.cpp src/thumbs.cpp)
-target_link_libraries(catalogtest PRIVATE gamepictures)
+target_link_libraries(catalogtest PRIVATE gamepictures minhook)
 target_compile_options(catalogtest PRIVATE /EHsc /utf-8)
 # The start-up copy of the saves (src/savebackup.cpp), on made-up folders in temp
 add_executable(savebackuptest tests/savebackuptest.cpp src/savebackup.cpp)

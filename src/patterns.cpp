@@ -56,6 +56,11 @@ constexpr char kVehUnregister[] =
     "56 57 53 48 83 EC 30 48 8B 51 08 B9 05 00 00 00 E8 ? ? ? ? 48 8B 0D ? ? ? ? 80 79 20 01 75 06 80 79 21 01 75 29 48 8B 49 18 "
     "48 8B 15 ? ? ? ?";
 
+// The function that puts a car in (B73). It reads the pool of car models (veh_pool) 0x86 bytes in, past these bytes:
+// addonCarsStart looks at that instruction before it trusts the address.
+constexpr char kVehRegister[] =
+    "41 56 56 57 53 48 81 EC 68 03 00 00 48 89 CE B9 50 00 00 00 E8 ? ? ? ? 48 89 C3 48 85 C0 74 0B 48 89 D9 48 89 F2 E8";
+
 struct Pattern {
     const char* name;
     const char* bytes;
@@ -578,6 +583,11 @@ const Pattern kPatterns[P_COUNT] = {
     // game+0xA922F30 and game+0xAB83EC0.
     {"veh_catalog", kVehUnregister, 24, "add-on cars in catalogGet"},
     {"veh_items", kVehUnregister, 47, "add-on cars in catalogGet"},
+    // veh_unregister, veh_register, veh_pool: the two functions, hooked in src/addoncars.cpp, and the global that holds the
+    // pointer to the pool. Build 1.0.2.1: game+0x32E4E20, game+0x32E4A80 and game+0xA4B9C40.
+    {"veh_unregister", kVehUnregister, -1, "leaving out the add-on cars the game has no place for"},
+    {"veh_register", kVehRegister, -1, "leaving out the add-on cars the game has no place for"},
+    {"veh_pool", kVehRegister, 0x89, "leaving out the add-on cars the game has no place for"},
 };
 
 PatternResult g_found[P_COUNT];
