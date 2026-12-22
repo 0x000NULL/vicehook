@@ -145,3 +145,4 @@ try {
 }
 if ($failed) { Write-Host "FAIL: $failed failed"; exit 1 }
 Write-Host 'PASS'
+exit 0  # GitHub's shell ends with the last vh's exit code otherwise
