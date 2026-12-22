@@ -2,7 +2,8 @@
 // catalogue files (tests/fakevicerpf.cpp), in a folder of its own under %TEMP%: an unknown kind refused, 0 while the
 // files are made, then each kind's JSON; names from the game's text where it has one (a stand-in textLabelGet that
 // answers in German), vicerpf's name where it hasn't, none for parts; quotes kept as JSON; the cached files read on the
-// next start with no vicerpf run; and a vicerpf that fails gives -1 with its reason. thumbGet (src/thumbs.cpp) against
+// next start with no vicerpf run; made again when the weapons in them are empty (vicerpf 0.9.5 to 0.9.7 wrote none);
+// and a vicerpf that fails gives -1 with its reason. thumbGet (src/thumbs.cpp) against
 // the stand-in's `catalog glb` (a red box): refusals, -2 then a texture of the box (the first one made is texture 0), the picture cached and read again with
 // vicerpf failing, and vicerpf's own error line for a key it doesn't have.
 #define VICEHOOK_BUILDING
@@ -90,7 +91,8 @@ int wmain(int argc, wchar_t** argv) {
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     const bool again = argc > 3 && !wcscmp(argv[2], L"--cached"), fails = argc > 3 && !wcscmp(argv[2], L"--fails");
-    const std::wstring root = again || fails ? std::wstring(argv[3]) : std::wstring(tmp) + L"vh-catalogtest-" + std::to_wstring(GetCurrentProcessId());
+    const bool emptied = argc > 3 && !wcscmp(argv[2], L"--emptied");
+    const std::wstring root = again || fails || emptied ? std::wstring(argv[3]) : std::wstring(tmp) + L"vh-catalogtest-" + std::to_wstring(GetCurrentProcessId());
     g_dir = root + L"\\mods";
     const std::wstring game = root + L"\\game";
     for (auto& d : {root, g_dir, game}) CreateDirectoryW(d.c_str(), nullptr);
@@ -110,6 +112,10 @@ int wmain(int argc, wchar_t** argv) {
         const std::string w = get("weapon");
         CHECK(w.find("Kozlov Hind (Gewehr)") != std::string::npos);
         CHECK(thumb("weapon", "01b42dd9", 64) == 0 && g_tw == 64 && g_th == 64);  // from the cached picture, vicerpf not run
+        return g_fail ? 1 : 0;
+    }
+    if (emptied) {
+        CHECK(get("weapon").find("Kozlov Hind (Gewehr)") != std::string::npos);
         return g_fail ? 1 : 0;
     }
     if (fails) {  // no files yet and vicerpf fails: -1, and why
@@ -172,6 +178,10 @@ int wmain(int argc, wchar_t** argv) {
     wchar_t self[MAX_PATH];
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     CHECK(child(self, argv[1], root, L"--cached") == 0);
+    const std::wstring weapons = root + L"\\ViceHook\\cache\\catalog\\1794606036\\weapon.json";
+    FILE* wf = nullptr;
+    CHECK(!_wfopen_s(&wf, weapons.c_str(), L"wb") && wf && fputs("[]", wf) >= 0 && !fclose(wf));
+    CHECK(child(self, argv[1], root, L"--emptied") == 0);
     const std::wstring root2 = root + L"-fails";
     CreateDirectoryW(root2.c_str(), nullptr);
     CHECK(child(self, argv[1], root2, L"--fails") == 0);

@@ -133,7 +133,9 @@ void make() {
         if (std::string why = exportAll(); !why.empty()) return fail(why);
         kinds.clear();
         if (!loadAll()) return fail("vicerpf's catalogue files didn't read");
-    } else if (partsOld(kinds)) {  // made by a vicerpf from before part models: once more, keeping these if that fails
+    } else if (partsOld(kinds) || kinds["weapon"].empty()) {
+        // made by a vicerpf from before part models, or by 0.9.5 to 0.9.7, which wrote no weapons, clothing or kits:
+        // once more, keeping these if that fails
         auto keep = kinds;
         if (!exportAll().empty() || (kinds.clear(), !loadAll())) kinds = std::move(keep);
     }
