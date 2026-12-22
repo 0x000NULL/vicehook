@@ -2262,7 +2262,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
     if (!strcmp(name, "giveItem")) return layoutsKnown() && found({P_PIN, P_UNPIN});
     if (!strcmp(name, "outfitApply")) return found({P_OUTFIT_REQUEST});
-    if (!strncmp(name, "textLabel", 9)) return found({P_TEXT_LOOKUP, P_TEXT_OF_LABEL});
+    if (!strncmp(name, "textLabel", 9)) return found({P_TEXT_LOOKUP, P_TEXT_LOOKUP_CALL, P_TEXT_OF_LABEL});
     if (!strcmp(name, "spawnPedOutfit")) return layoutsKnown() && found({P_PIN, P_UNPIN, P_OUTFIT_REQUEST});
     if (!strcmp(name, "moneyGet")) return layoutsKnown();
     if (!strcmp(name, "timecycleVarGet")) return layoutsKnown() && found({P_TC_VARS, P_TC_MANAGER});

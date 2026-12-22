@@ -174,6 +174,11 @@ const Pattern kPatterns[P_COUNT] = {
     // game+0x37580D0. Its callers (text_of_label below) ask the entry for its text through vtable slot 1, (entry, 0,
     // record), and read the text pointer at record+0x18; textlabel.cpp's entries answer the same way.
     {"text_lookup", "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 78 C5 F9 7F 74 24 60 4C 89", -1, "textLabelSet"},
+    // text_lookup_call: a caller of text_lookup asking the entry it got for the text: mov rax, [rdi]; mov rcx, rdi; xor
+    // edx, edx; mov r8, rbx; xor esi, esi; call [rax + 8]; test al, al; je; mov rsi, [rsp + 0x38]. It holds the two
+    // things our entries copy: vtable slot 1, and the text pointer at record+0x18. Never called or hooked: without it the
+    // text labels stay off. Build 1.0.2.1 game+0x375D2A6.
+    {"text_lookup_call", "48 8B 07 48 89 F9 31 D2 49 89 D8 31 F6 FF 50 08 84 C0 74 05 48 8B 74 24 38", -1, "textLabelSet"},
     // text_of_label: a label's text, const char*(table*, u32 label, u8), under the text lock: push r15/r14/rsi/rdi/rbx;
     // sub rsp, 0x20; lea r14, [lock]; mov rdi, rcx; mov ebx, r8d; mov esi, edx; mov rcx, r14; call (lock); then the
     // lookup and the entry's text. Build 1.0.2.1 game+0xB85CF0.
@@ -485,8 +490,9 @@ const Pattern kPatterns[P_COUNT] = {
     // mov r10, [r8]; lea r8, [rsp+0x30]; mov [rsp+0x20], r9d; mov r9d, eax; mov [r8], r10; call the writer; nop; add rsp, 0x38; ret. Build 1.0.2.1 game+0x5299A50.
     {"pedal_write", "48 83 EC 38 8B 44 24 60 4D 8B 10 4C 8D 44 24 30 44 89 4C 24 20 41 89 C1 4D 89 10 E8 ? ? ? ? 90 48 83 C4 38 C3", -1, "vehiclePedal"},
     // item_info_lookup: the item info lookup, u8*(manager, u32 item hash) -> the record + 8 or null (B54): push rsi, rdi; sub rsp, 0x28; mov esi, edx; mov rdi, rcx; call; test al, al; je;
-    // mov ecx, esi; call; ... movzx ecx, word [rdi + 0x60]; ... mov rdx, [rdi + 0x58]. A binary search over records of 0x68 bytes keyed by the u32 at their start. Build 1.0.2.1 game+0xB1ED80.
-    {"item_info_lookup", "56 57 48 83 EC 28 89 D6 48 89 CF E8 ? ? ? ? 84 C0 74 13 89 F1 E8 ? ? ? ? 48 85 FF 0F 94 C1 08 C1 74 07 EB 51 48 85 FF 74 4C 0F B7 4F 60 48 85 C9 74 43 48 8B 57 58", -1, "itemInfoAdd, itemInfoRemove, itemInfoHas"},
+    // mov ecx, esi; call; ... movzx ecx, word [rdi + 0x60]; ... mov rdx, [rdi + 0x58]. A binary search over records of 0x68 bytes keyed by the u32 at their start. The last bytes are the search itself (imul r10, r8, 0x68; cmp [rax + r10], esi; ...
+    // lea rax, [rax + r10 + 0x68]), so a build with another record size doesn't match. Build 1.0.2.1 game+0xB1ED80.
+    {"item_info_lookup", "56 57 48 83 EC 28 89 D6 48 89 CF E8 ? ? ? ? 84 C0 74 13 89 F1 E8 ? ? ? ? 48 85 FF 0F 94 C1 08 C1 74 07 EB 51 48 85 FF 74 4C 0F B7 4F 60 48 85 C9 74 43 48 8B 57 58 49 89 C9 49 89 C8 48 89 D0 49 D1 E8 4D 6B D0 68 42 39 34 10 73 0B 49 F7 D0 4A 8D 44 10 68", -1, "itemInfoAdd, itemInfoRemove, itemInfoHas"},
     // item_info_mgr: the global the item factory reads the item info manager from (B54), found at its call of the lookup: mov edx, [rsi + 0x38]; mov rcx, [rip + global]; call; test rax, rax; je.
     // Build 1.0.2.1 game+0xABB75A0.
     {"item_info_mgr", "8B 56 38 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 85 C0 0F 84 65 01 00 00 8B 50 08 44 8B 40 10", 6, "itemInfoAdd, itemInfoRemove, itemInfoHas"},
@@ -502,9 +508,9 @@ const Pattern kPatterns[P_COUNT] = {
     // Build 1.0.2.1 game+0xABB81F8.
     {"award_mgr", "41 56 56 57 53 48 83 EC 28 48 89 D6 89 CA 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 89 C7 48 85 C0 74 51 0F B7 57 60 48 89 F1 E8", 17, "awardAdd, awardRemove, awardHas"},
     // cost_lookup and cost_mgr: the acquire-cost lookup (B54): u8*(u32 item key, int variant) -> the variant's record or null: push rsi, rdi, rbx; test edx, edx; js; mov rax, [rip + global]; movzx r9d, word [rax + 0x38];
-    // test; je; mov r10, [rax + 0x30]; a binary search over records of 0x28 bytes keyed by the u32 at their start. Build 1.0.2.1 game+0x1907320; the global it loads is game+0xABB9AA8.
-    {"cost_lookup", "56 57 53 85 D2 0F 88 ? ? ? ? 48 8B 05 ? ? ? ? 44 0F B7 48 38 4D 85 C9 74 ? 4C 8B 50 30 4D 89 CB 4D 89 D0 4C 89 DE 48 D1 EE", -1, "itemPriceAdd, itemPriceRemove, itemPriceHas"},
-    {"cost_mgr", "56 57 53 85 D2 0F 88 ? ? ? ? 48 8B 05 ? ? ? ? 44 0F B7 48 38 4D 85 C9 74 ? 4C 8B 50 30 4D 89 CB 4D 89 D0 4C 89 DE 48 D1 EE", 14, "itemPriceAdd, itemPriceRemove, itemPriceHas"},
+    // test; je; mov r10, [rax + 0x30]; a binary search over records of 0x28 bytes keyed by the u32 at their start. The last bytes work out the record's address (index * 5 * 8, then + 0x28), so a build with another record size doesn't match. Build 1.0.2.1 game+0x1907320; the global it loads is game+0xABB9AA8.
+    {"cost_lookup", "56 57 53 85 D2 0F 88 ? ? ? ? 48 8B 05 ? ? ? ? 44 0F B7 48 38 4D 85 C9 74 ? 4C 8B 50 30 4D 89 CB 4D 89 D0 4C 89 DE 48 D1 EE 48 8D 3C B6 48 89 F3 48 F7 D3 49 8D 7C F8 28", -1, "itemPriceAdd, itemPriceRemove, itemPriceHas"},
+    {"cost_mgr", "56 57 53 85 D2 0F 88 ? ? ? ? 48 8B 05 ? ? ? ? 44 0F B7 48 38 4D 85 C9 74 ? 4C 8B 50 30 4D 89 CB 4D 89 D0 4C 89 DE 48 D1 EE 48 8D 3C B6 48 89 F3 48 F7 D3 49 8D 7C F8 28", 14, "itemPriceAdd, itemPriceRemove, itemPriceHas"},
     // The Settings screen's tabs (settingsSectionAdd, src/pause.cpp). The screen's object keeps its tabs as a collection (+0xED8,
     // the pointers at +0xEF8); the tabs are made each time the screen opens, by one function that calls AddCategory eight times.
     // settings_tabs: that function, void(screen): push rsi, rdi; sub rsp, 0x58; mov rsi, rcx; add rcx, 0xED8; call (clear); call;

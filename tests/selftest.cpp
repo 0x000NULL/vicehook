@@ -234,6 +234,48 @@ void tracerTests() {
     g_natives.erase(kPeek);
 }
 
+// itemInfoAdd and itemPriceAdd on stand-in tables: a lookup that never finds the new key gets the old table back and FALSE, one that searches finds it.
+bool g_blindLookup;
+uint8_t* findRecord(uint8_t* base, uint32_t count, uint32_t size, uint32_t key) {
+    for (uint32_t i = 0; i < count; i++)
+        if (*reinterpret_cast<uint32_t*>(base + i * size) == key) return base + i * size;
+    return nullptr;
+}
+uint8_t g_itemMgr[0x80], g_costMgr[0x80];
+uint8_t *g_itemMgrAt = g_itemMgr, *g_costMgrAt = g_costMgr;
+uint8_t* fakeItemLookup(uint8_t* mgr, uint32_t key) {
+    if (g_blindLookup && key == 0x77) return nullptr;
+    uint8_t* r = findRecord(*reinterpret_cast<uint8_t**>(mgr + 0x58), *reinterpret_cast<uint16_t*>(mgr + 0x60), 0x68, key);
+    return r ? r + 8 : nullptr;
+}
+uint8_t* fakeCostLookup(uint32_t key, int) {
+    if (g_blindLookup && key == 0x77) return nullptr;
+    return findRecord(*reinterpret_cast<uint8_t**>(g_costMgr + 0x30), *reinterpret_cast<uint16_t*>(g_costMgr + 0x38), 0x28, key);
+}
+void tableAddTests() {
+    OnScriptThread here;
+    alignas(8) static uint8_t items[3 * 0x68], costs[3 * 0x28];
+    for (uint32_t i = 0; i < 3; i++) *reinterpret_cast<uint32_t*>(items + i * 0x68) = *reinterpret_cast<uint32_t*>(costs + i * 0x28) = 0x10 + i * 0x40;
+    uint8_t*& itemBase = *reinterpret_cast<uint8_t**>(g_itemMgr + 0x58);
+    uint8_t*& costBase = *reinterpret_cast<uint8_t**>(g_costMgr + 0x30);
+    uint16_t& itemCount = *reinterpret_cast<uint16_t*>(g_itemMgr + 0x60);
+    uint16_t& costCount = *reinterpret_cast<uint16_t*>(g_costMgr + 0x38);
+    itemBase = items, costBase = costs, itemCount = costCount = 3;
+    const auto set = [](EnginePattern p, void* at) { const_cast<PatternResult&>(pattern(p)).at = static_cast<uint8_t*>(at); };
+    set(P_ITEM_INFO_LOOKUP, reinterpret_cast<void*>(fakeItemLookup)), set(P_ITEM_INFO_MGR, &g_itemMgrAt);
+    set(P_COST_LOOKUP, reinterpret_cast<void*>(fakeCostLookup)), set(P_COST_MGR, &g_costMgrAt);
+    g_blindLookup = true;
+    expect(!itemInfoAdd(0x77, 0x50) && itemBase == items && itemCount == 3, "itemInfoAdd: the game not finding the new item gives FALSE and the old table back");
+    expect(!itemPriceAdd(0x77, 0x50) && costBase == costs && costCount == 3, "itemPriceAdd: the game not finding the new price gives FALSE and the old table back");
+    expect(!itemInfoRemove(0x77) && !itemPriceRemove(0x77), "an item or a price that was refused is not there to take out");
+    g_blindLookup = false;
+    expect(itemInfoAdd(0x77, 0x50) && itemBase != items && itemCount == 4 && itemInfoHas(0x77), "itemInfoAdd: a found item stays in the bigger table");
+    expect(itemPriceAdd(0x77, 0x50) && costBase != costs && costCount == 4 && itemPriceHas(0x77), "itemPriceAdd: a found price stays in the bigger table");
+    itemInfoRemove(0x77), itemPriceRemove(0x77);
+    expect(itemBase == items && itemCount == 3 && costBase == costs && costCount == 3, "itemInfoRemove and itemPriceRemove put the game's own tables back");
+    for (EnginePattern p : {P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_COST_LOOKUP, P_COST_MGR}) set(p, nullptr);
+}
+
 int g_saveCalls, g_autoCalls, g_autoArgc = -1;
 uint64_t g_saveAnswer = 1, g_autoAnswer = 1;
 __declspec(noinline) void fakeQueueSave(NativeContext* c) { g_saveCalls++, c->ret[0] = g_saveAnswer; }
@@ -1449,7 +1491,7 @@ void memoryTests() {
 
 // What build 1.0.2.1 has, for the exe checks and the report.
 // The engine patterns' addresses before patterns.cpp replaced them.
-const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680, 0x27993D0, 0x11FC930, 0xAB3CD80, 0x2EDE700, 0x11FC840, 0xABB6918, 0xABBE8C8, 0xABBE2E8, 0x2A6520, 0x5897A00, 0x3338D40, 0x44CD584, 0x44BC7A0, 0x44F2520, 0x27F76F0, 0x27F7D40, 0xAB83DC8, 0x237EA50, 0x5A7A130, 0x29E8D30, 0x508D30, 0x7BC6828, 0x37580D0, 0xB85CF0, 0x2EB7360, 0x2EB6CA0, 0x129270, 0xAB7ED20, 0xAB468C0, 0x52A9890, 0xAEB590, 0xABB8E50, 0x526E340, 0x4E258A0, 0x4DA5740, 0x4DA5A80, 0x1A2FED0, 0x4037A10, 0x1CC3750, 0x1293F30,
+const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680, 0x27993D0, 0x11FC930, 0xAB3CD80, 0x2EDE700, 0x11FC840, 0xABB6918, 0xABBE8C8, 0xABBE2E8, 0x2A6520, 0x5897A00, 0x3338D40, 0x44CD584, 0x44BC7A0, 0x44F2520, 0x27F76F0, 0x27F7D40, 0xAB83DC8, 0x237EA50, 0x5A7A130, 0x29E8D30, 0x508D30, 0x7BC6828, 0x37580D0, 0x375D2A6, 0xB85CF0, 0x2EB7360, 0x2EB6CA0, 0x129270, 0xAB7ED20, 0xAB468C0, 0x52A9890, 0xAEB590, 0xABB8E50, 0x526E340, 0x4E258A0, 0x4DA5740, 0x4DA5A80, 0x1A2FED0, 0x4037A10, 0x1CC3750, 0x1293F30,
                                           0xAB5CDF8, 0x19843AC, 0x4FD4560,
                                           0xAB46408, 0xAB461CC, 0xAB461B0, 0xAB461D0, 0xAB46418,
                                           0xAB461C5, 0xAB461C6, 0xAB461C8, 0xAB461E8, 0xAB46140,
@@ -1789,6 +1831,7 @@ int wmain(int argc, wchar_t** argv) {
         for (unsigned swaps = 0; swaps < 60; swaps++) allowed += itemInfoSwapAllowed(swaps);
         expect(allowed == 40 && itemInfoSwapAllowed(39) && !itemInfoSwapAllowed(40) && !itemInfoSwapAllowed(41), "B54: 40 item table swaps are allowed and the 41st is refused");
     }
+    tableAddTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",
@@ -1796,7 +1839,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 132 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 133 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -2284,7 +2327,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "132 of 132 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "133 of 133 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {

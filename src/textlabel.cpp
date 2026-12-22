@@ -81,7 +81,7 @@ bool ensureHook() {
     if (g_hooked) return true;
     std::lock_guard<std::mutex> lock(g_hookLock);
     if (g_hooked) return true;
-    if (!patternNeed({P_TEXT_LOOKUP}).empty() || stoodDown()) return false;
+    if (!patternNeed({P_TEXT_LOOKUP, P_TEXT_LOOKUP_CALL}).empty() || stoodDown()) return false;
     const ULONGLONG now = GetTickCount64();
     if (g_hookTried && now - g_hookTried < 5000) return false;  // MinHook may not run yet: tried again later
     g_hookTried = now;

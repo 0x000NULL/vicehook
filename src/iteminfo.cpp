@@ -127,10 +127,17 @@ VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey) {
     uint16_t n = 0;
     uint8_t* arr = build(mgr, g_origBase, g_origCount, add, &n);
     if (!arr) return vhLog("%s: could not make the new table (a copied item is gone, or memory)", what), FALSE;
+    uint8_t* const oldOurs = g_ours;
     if (!publish(mgr, arr, n, true)) return free(arr), vhLog("%s: the table could not be swapped in", what), FALSE;
+    if (!callLookup(look, mgr, newKey)) {  // the table isn't laid out as we think: what was there goes back, and the array stays allocated because the game may have read it
+        publish(mgr, base, count, false);
+        g_ours = oldOurs;
+        if (g_added.empty()) g_origBase = nullptr, g_origCount = 0;
+        return vhLog("%s: refused: the game didn't find 0x%08X in the new table, so the table it had before is back", what, newKey), FALSE;
+    }
     g_added = add;
     vhLog("%s: item 0x%08X now in the game's table as a copy of 0x%08X (%u records, were %u)", what, newKey, cloneKey, n, g_origCount);
-    return callLookup(look, mgr, newKey) != nullptr;
+    return TRUE;
 }
 
 // Takes out an item itemInfoAdd made, putting the game's own table back when none is left.

@@ -801,7 +801,7 @@ bool ensureAlertHooks() {
 
 bool installHooks() {
     const std::string need = patternNeed({P_UI_PARSE_ARRAY, P_UI_COPY_ELEMENT, P_UI_INSERT_AFTER, P_UI_ATTACH, P_UI_SEND,
-                                          P_UI_ROUTE, P_UI_IS_PANEL, P_TEXT_LOOKUP, P_ALERT_MANAGER, P_ALERT_PUSH,
+                                          P_UI_ROUTE, P_UI_IS_PANEL, P_TEXT_LOOKUP, P_TEXT_LOOKUP_CALL, P_ALERT_MANAGER, P_ALERT_PUSH,
                                           P_ALERT_REMOVE, P_ALERT_BUTTON, P_VT_UI_ROW, P_VT_FOCUS_IN, P_VT_FOCUS_OUT,
                                           P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE});
     if (!need.empty()) return turnOff(need.c_str()), false;

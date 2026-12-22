@@ -122,9 +122,14 @@ VH_API BOOL itemPriceAdd(uint32_t item, uint32_t like) {
     if (!arr) return vhLog("%s: could not make the new table (the game has no price for 0x%08X, or memory)", what, like), FALSE;
     if (!publish(mgr, arr, n, true)) return free(arr), vhLog("%s: the table could not be swapped in", what), FALSE;
     g_swaps++;
+    if (!callLookup(look, item)) {  // the table isn't laid out as we think: what was there goes back, and the array stays allocated because the game may have read it
+        publish(mgr, base, count, false);
+        if (g_added.empty()) g_origBase = nullptr, g_origCount = 0;
+        return vhLog("%s: refused: the game didn't find 0x%08X in the new table, so the table it had before is back", what, item), FALSE;
+    }
     g_added = add;
     vhLog("%s: item 0x%08X now has the price of 0x%08X (%u records, were %u)", what, item, like, n, g_origCount);
-    return callLookup(look, item) != nullptr;
+    return TRUE;
 }
 
 // Takes out a price itemPriceAdd made, putting the game's own table back when none is left. FALSE for an item itemPriceAdd didn't make. Script thread.
