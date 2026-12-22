@@ -211,6 +211,8 @@ Goes back one page, as Backspace does.
 Shows ViceMenu's name page with `title`, and with `start` already typed. When the player picks Save, `fn(text)` gets
 what they typed.
 
+- The page opens over a closed menu too. Since next, the menu closes again with it, unless it was open before.
+- Since next it also works while a mod's window has the keys to itself with `vh.input_owner`.
 - The name page takes letters, digits, space, `-` and `_` (Shift gives capitals), up to 40 characters.
 - Backing out calls nothing.
 
@@ -243,7 +245,7 @@ Calls `fn()` every frame, after the menu's input. Keep it short. For work that n
 ### `vh.on_unload(fn)`
 
 Since 0.16.0. Calls `fn(reason)` just before the mod closes: `"reload"` when its files changed or Reload Lua mods
-runs, `"shutdown"` when ViceLua stands aside for ViceMenu. On an edit it runs before the new `main.lua` does, unless
+runs, `"shutdown"` when ViceLua stands aside for ViceMenu. Since next, `"reload"` also when Insert reloads the plugins. On an edit it runs before the new `main.lua` does, unless
 the edit has a syntax mistake: then nothing changes. Natives work in it. Several run newest first. Use it to
 put back what the mod changed in the game, like a weather it set. Nothing runs when the game itself closes.
 

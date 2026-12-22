@@ -22,6 +22,9 @@ void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) { g_host.key(st
 void scriptMain() {
     if (auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe"))
         sub(g_module, "*", [](const char* name, const char* json, void*) { g_host.event(name, json); }, nullptr);
+    // Insert unloads the plugins: the scripts put the game back first (vise.on_unload)
+    if (auto atUnload = hookProc<decltype(::unloadHandlerRegister)>("unloadHandlerRegister"))
+        atUnload(g_module, [] { g_host.close("reload"); });
     g_host.loadAll(myFolder() + L"scripts");
     for (;; WAIT(0)) g_host.frame();
 }

@@ -43,6 +43,11 @@ void scriptMain() {
         sub(g_module, "*", [](const char* name, const char* json, void*) {
             if (g_run.host) g_run.host->event(name, json);
         }, nullptr);
+    // Insert unloads the plugins: the mods put the game back first (vh.on_unload)
+    if (auto atUnload = hookProc<decltype(::unloadHandlerRegister)>("unloadHandlerRegister"))
+        atUnload(g_module, [] {
+            if (g_run.host) g_run.host->close("reload");
+        });
     for (ULONGLONG next = 0;; WAIT(0)) {
         if (GetTickCount64() >= next) {
             next = GetTickCount64() + 1000;
