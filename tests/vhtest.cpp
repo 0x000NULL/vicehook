@@ -7548,7 +7548,7 @@ void selftestDebugDraw() {
 // bottom left, one of them hidden, and then the other: each picture is the control of the other. A 2 s timer has to call its function
 // once and not before. A question is answered by Enter and then by Backspace through the run script, and by nothing before that. Its
 // text is green in a third picture, and the first two have to show no green in that place. A key that never came or came by itself, a
-// game clock that stands still and a frame over 100 ms are SETUP.
+// game clock that stands still and a frame over 500 ms are SETUP. A shorter slow frame only widens the timer's limits by its length.
 int g_hudKitKeys[2];  // Enter and Backspace presses that reached this plugin
 void hudKitKeys(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
     if (!isUpNow && (vk == VK_RETURN || vk == VK_BACK)) g_hudKitKeys[vk == VK_BACK]++;
@@ -7599,10 +7599,10 @@ void hudKitRun() {
     snprintf(d, sizeof(d), "%d calls, %d ms of game time passed, %d ms left, longest frame %d ms", calls, passed, left, longest);
     if (passed < 200 || passed > 1700) {
         stInfo("hudkit SETUP", (std::string("the game's clock did not move about a second: the timer was not tested, ") + d).c_str());
-    } else if (longest > 100) {
-        stInfo("hudkit SETUP", (std::string("a frame took over 100 ms: the timer was not tested, ") + d).c_str());
+    } else if (longest > 500) {
+        stInfo("hudkit SETUP", (std::string("a frame took over 500 ms: the timer was not tested, ") + d).c_str());
     } else {
-        check("hudkit: a 2 s timer waits", calls == 0 && abs(passed + left - 2000) <= 250, d);
+        check("hudkit: a 2 s timer waits", calls == 0 && abs(passed + left - 2000) <= std::max(250, longest + 20), d);
         for (const ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end;) {
             got = lua("return tostring(K_CALLS)");
             if (!hudKitAnswered(got)) return;
@@ -7619,10 +7619,11 @@ void hudKitRun() {
                  gone ? "not shown" : "still shown");
         if (calls == 0 && passed < 2000)
             stInfo("hudkit SETUP", (std::string("the game's clock did not get to 2 s: the timer's end was not tested, ") + d).c_str());
-        else if (longest > 100 && calls == 1 && gone)  // only the time can be wrong because of it
-            stInfo("hudkit SETUP", (std::string("a frame took over 100 ms: the time of the timer's end was not tested, ") + d).c_str());
+        else if (longest > 500 && calls == 1 && gone)  // only the time can be wrong because of it
+            stInfo("hudkit SETUP", (std::string("a frame took over 500 ms: the time of the timer's end was not tested, ") + d).c_str());
         else
-            check("hudkit: the timer calls its function once, at 2 s, and goes away", calls == 1 && at >= 1900 && at <= 3000 && gone, d);
+            check("hudkit: the timer calls its function once, at 2 s, and goes away",
+                  calls == 1 && at >= 2000 - std::max(100, longest + 20) && at <= 3000 && gone, d);
     }
 
     // The question. The run script answers a press even when its pipe failed, so the key is counted here too. An
