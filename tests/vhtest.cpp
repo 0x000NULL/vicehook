@@ -5160,7 +5160,7 @@ int logCount(const char* text) {
 // Outdoors in a car, again until it holds: a run (homePC b13b-24d6187) left the player on foot in the loft. A seated
 // player isn't moved, and the save can start in the penthouse, where a car can't stand.
 void seatInCar(Vehicle& v) {
-    for (int i = 0; i < 4 && !PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE); i++) {
+    for (int i = 0; i < 8 && !PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE); i++) {
         TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
         if (ENTITY::IS_ENTITY_ATTACHED(me())) ENTITY::DETACH_ENTITY(me(), TRUE, TRUE);
         INTERIOR::CLEAR_ROOM_FOR_ENTITY(me());
@@ -5168,6 +5168,9 @@ void seatInCar(Vehicle& v) {
         ENTITY::SET_ENTITY_COORDS(me(), vec(655.6f, 369.7f, 6.f), FALSE, FALSE, FALSE, FALSE, -1.0f);
         STREAMING::REQUEST_COLLISION_AT_COORD(vec(655.6f, 369.7f, 6.f));
         WAIT(5000);
+        // still in the loft the save starts in: no car there, it lands upside down (2026-12-20 14:35, 2026-12-21 17:21)
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+        if (std::abs(at.x - 655.6f) > 50 || std::abs(at.y - 369.7f) > 50 || at.z > 50) continue;
         if (!v.valid() || !ENTITY::DOES_ENTITY_EXIST(v))
             spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)),
                          ENTITY::GET_ENTITY_HEADING(me()), &v);
