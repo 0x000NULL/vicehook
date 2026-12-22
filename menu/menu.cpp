@@ -820,7 +820,7 @@ void endParking() {
     if (g_parking.valid() && ENTITY::DOES_ENTITY_EXIST(g_parking)) {
         if (g_becoming.valid() && sameEntity(now, g_becoming)) {
             becameModel(g_parking, now);
-        } else if (!sameEntity(now, g_ownPed)) {  // back in their own: the new ViceMenu clears up (forgetIfReplaced)
+        } else if (!g_ownPed.valid() || !sameEntity(now, g_ownPed)) {  // back in their own: the new ViceMenu clears up (forgetIfReplaced)
             park(g_parking, false);
             if (sameEntity(now, g_parking) && g_ownPed.valid() && ENTITY::DOES_ENTITY_EXIST(g_ownPed)) park(g_ownPed, true);  // Back had let it out already
         }
@@ -2910,6 +2910,7 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // "loadreport" the load report on the Mods page (B68; with nodll.asi, old32.asi, broken.asi, newer.asi, off.asi.off and
 // the Lua mod badscript in the mods folder).
 // "savespage" the Save backups page (B69): its list and its question, answered No. It never queues or cancels a restore.
+// "letgo" reloads the plugins six times, each while ViceMenu holds the player another way (live.ps1 follows it).
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -3626,6 +3627,65 @@ void selftestModelDeath() {
               !ENTITY::IS_ENTITY_DEAD(me()), d);
     S.god = god;
     gt::picture("model-back", me(), gt::behind(me()), 300);
+}
+
+// "letgo": a plugin reload while ViceMenu holds the player leaves nobody frozen (changes/frozen-after-reload.md). Each
+// step holds the player one way and asks for a reload; the ViceMenu that loads then checks the step before it. The step,
+// and the ped a model change made, are in the environment, which outlives the reload.
+void selftestLetGo() {
+    static const char* const kSteps[] = {"No-clip", "Freeze in place", "a held teleport", "a model change before the switch",
+                                         "a model change after the switch", "No-clip in a car"};
+    const int count = static_cast<int>(std::size(kSteps));
+    char d[240];
+    wchar_t v[80] = L"";
+    int step = 0;
+    unsigned long long a = 0, b = 0;
+    if (GetEnvironmentVariableW(L"VICEMENU_LETGO", v, 80)) swscanf(v, L"%d %llx %llx", &step, &a, &b);
+    const Ped made{a, b};
+    S.noclip = S.freeze = false;
+    auto held = [](Entity e) { return ENTITY::_IS_ENTITY_FROZEN(e) != FALSE; };
+    if (step > 0) {
+        const Entity e = mover();
+        bool ok = e.valid() && !held(e) && !held(me()) && !ENTITY::GET_ENTITY_COLLISION_DISABLED(e) && ENTITY::IS_ENTITY_VISIBLE(e);
+        const bool madeThere = made.valid() && ENTITY::DOES_ENTITY_EXIST(made);
+        if (step == 4) ok = ok && made.valid() && !madeThere;
+        if (step == 5) ok = ok && sameEntity(me(), made) && g_ownPed.valid() && held(g_ownPed);
+        if (step == 6) ok = ok && myVehicle().valid();
+        snprintf(d, sizeof(d), "frozen %d, player frozen %d, no collision %d, visible %d; the model's ped there %d; own parked %d; in a car %d",
+                 held(e), held(me()), ENTITY::GET_ENTITY_COLLISION_DISABLED(e), ENTITY::IS_ENTITY_VISIBLE(e), madeThere,
+                 g_ownPed.valid() && held(g_ownPed), myVehicle().valid());
+        check((std::string("letgo: free after a reload during ") + kSteps[step - 1]).c_str(), ok, d);
+        if (g_ownPed.valid()) backToOwn();
+        if (step == 6) leaveVehicleForTest();
+    } else {
+        leaveVehicleForTest();
+    }
+    if (step >= count) return SetEnvironmentVariableW(L"VICEMENU_LETGO", nullptr), selftestDone("(part)");
+    Ped e{};
+    if (step == 0) S.noclip = true, tickNoclip();
+    if (step == 1) S.freeze = true, ENTITY::FREEZE_ENTITY_POSITION(me(), TRUE);
+    if (step == 2) holdForGround(me(), 30000);
+    if (step == 3 || step == 4) {
+        const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+        g_parking = me();
+        park(g_parking, true);
+        if (m && spawnPed(m->key, ENTITY::GET_ENTITY_COORDS(me(), FALSE), ENTITY::GET_ENTITY_HEADING(me()), &e)) g_becoming = e;
+        if (step == 4 && e.valid()) switchTo(e);
+    }
+    if (step == 5) {
+        Vehicle car{};
+        spawnVehicle(kVehicles.groups[0].models[0].key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 7, 0)),
+                     ENTITY::GET_ENTITY_HEADING(me()), &car);
+        if (car.valid()) PED::SET_PED_INTO_VEHICLE(me(), car, -1), WAIT(1500);
+        S.noclip = true, tickNoclip();
+    }
+    const bool ready = held(step == 4 ? g_parking : mover()) && (step < 3 || step == 5 || e.valid()) &&
+                       (step != 4 || sameEntity(me(), e)) && (step != 5 || myVehicle().valid());
+    snprintf(d, sizeof(d), "frozen %d, a ped made %d, in a car %d", held(step == 4 ? g_parking : mover()), e.valid(), myVehicle().valid());
+    check((std::string("letgo: held by ") + kSteps[step]).c_str(), ready, d);
+    swprintf(v, 80, L"%d %llx %llx", step + 1, (unsigned long long)e.a, (unsigned long long)e.b);
+    SetEnvironmentVariableW(L"VICEMENU_LETGO", v);
+    if (static auto reload = hookProc<decltype(::pluginsReload)>("pluginsReload")) reload();  // at the end of this frame
 }
 
 // What the game makes of a changed player: a story autosave while changed (queued as the game's own scripts queue it,
@@ -5667,6 +5727,7 @@ void selftest() {
         selftestDone("(part)");
         return;
     }
+    if (selftestOnly("letgo")) return selftestLetGo();
     if (selftestOnly("model")) {
         selftestModelDeath();
         selftestDone("(part)");
