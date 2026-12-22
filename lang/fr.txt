@@ -580,7 +580,6 @@ The culprit search has it off for this start	La recherche du mod fautif le désa
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu lui-même : retire ViceMenu.asi pour l'arrêter
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zips dans Téléchargements et à côté de ViceMenu.asi. Un mod Lua ou un paquet sans données de jeu s'installe ici.
 refused	refusé
-skipped	ignoré
 Run install.bat to update ViceHook and ViceMenu	Lancez install.bat pour mettre à jour ViceHook et ViceMenu
 Look for a newer version of this mod, or tell its author	Cherchez une version plus récente de ce mod, ou prévenez son auteur
 off	off

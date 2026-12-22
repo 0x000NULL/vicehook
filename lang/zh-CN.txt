@@ -580,7 +580,6 @@ The culprit search has it off for this start	正在查找有问题的模组，�
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本身：移除 ViceMenu.asi 即可停止
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	“下载”文件夹和 ViceMenu.asi 旁的 zip。Lua 模组或不含游戏数据的包在这里安装。
 refused	已拒绝
-skipped	已跳过
 Run install.bat to update ViceHook and ViceMenu	运行 install.bat 更新 ViceHook 和 ViceMenu
 Look for a newer version of this mod, or tell its author	查找此模组的新版本，或告诉作者
 off	关
