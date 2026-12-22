@@ -5385,6 +5385,8 @@ void selftestUpdates() {
 // Nothing here says yes, backs up or cancels, so the saves and the queue stay as they are.
 void selftestSaves() {
     char d[900];
+    // the job runs with [updates] check=0 in ViceHook.ini and no ViceMenu.ini: 0 here, -1 would ask the player again
+    stInfo("the update answer at the start", std::to_string(g_updateAnswer).c_str());
     const std::vector<Item>& mods = g_pages[MODLIST_P].items;
     const bool link = std::any_of(mods.begin(), mods.end(), [](const Item& it) { return it.page == SAVES_P; });
     snprintf(d, sizeof(d), "calls %d, link %d", savesThere(), link);
