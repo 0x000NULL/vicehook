@@ -4060,6 +4060,109 @@ vh.ask_text("Name", "", function(t) vh.notify("asked " .. tostring(t)) end)
         check("vicelua: starts again when ViceMenu is gone", r.host && vg.logs.back() == "Lua mods: 1 of 2 running");
     }
 
+    // An edit of a running mod: what a mod sets by name (a label, a stat, an item key) has the same name in both versions
+    {
+        struct NamedGame : FakeGame {
+            std::map<std::string, std::string> set;  // what the game holds now
+            static std::string num(double v) { char b[32]; return snprintf(b, sizeof b, "%g", v), b; }
+            bool put(const std::string& k, const std::string& v) { return set[k] = v, true; }
+            int make(const std::string& k, const std::string& v) { return set.emplace(k, v).second ? 1 : 0; }  // as the game: refuses a key it has
+            int take(const std::string& k) { return set.erase(k) ? 1 : 0; }
+            bool native(uint64_t id, const uint64_t* c, int n, uint64_t* ret, std::string* why) override {
+                if (id != 0xD1F0E9882BD42914ull) return FakeGame::native(id, c, n, ret, why);
+                return ret[0] = 1, true;  // DOES_ENTITY_EXIST
+            }
+            bool phoneAdd(uint32_t id, uint64_t icon) override { return put("phone" + num(id), num(static_cast<double>(icon))); }
+            bool phoneRemove(uint32_t id) override { return take("phone" + num(id)); }
+            int wheelItemAdd(uint32_t k) override { return put("wheel" + num(k), "on"); }
+            int wheelItemRemove(uint32_t k) override { return take("wheel" + num(k)); }
+            bool labelSet(uint32_t k, const std::string& t) override { return put("label" + num(k), t); }
+            void labelClear(uint32_t k) override { take("label" + num(k)); }
+            bool timecycleVarSet(uint32_t k, float v) override { return put("time" + num(k), num(v)); }
+            void timecycleVarClear(uint32_t k) override { take("time" + num(k)); }
+            int itemInfoAdd(uint32_t k, uint32_t c) override { return make("item" + num(k), num(c)); }
+            int itemInfoRemove(uint32_t k) override { return take("item" + num(k)); }
+            int awardAdd(uint32_t k, uint32_t i, uint32_t l) override { return make("award" + num(k), num(i) + "/" + num(l)); }
+            int awardRemove(uint32_t k) override { return take("award" + num(k)); }
+            int itemPriceAdd(uint32_t k, uint32_t l) override { return make("price" + num(k), num(l)); }
+            int itemPriceRemove(uint32_t k) override { return take("price" + num(k)); }
+            std::vector<uint32_t> shop{50, 1};  // (item, category)
+            int shopItems(uint32_t, std::vector<uint32_t>* out) override { return *out = shop, static_cast<int>(shop.size() / 2); }
+            bool shopAdd(uint32_t, uint32_t i, uint32_t c) override { return shop.push_back(i), shop.push_back(c), true; }
+            bool shopRemove(uint32_t, uint32_t i, uint32_t c) override {
+                for (size_t n = 0; n < shop.size(); n += 2)
+                    if (shop[n] == i && (!c || shop[n + 1] == c)) return shop.erase(shop.begin() + n, shop.begin() + n + 2), true;
+                return false;
+            }
+            int weaponStatSet(uint32_t w, const char* n, double v) override { return put("stat" + num(w) + n, num(v)); }
+            int weaponStatClear(uint32_t w, const char* n) override { return take("stat" + num(w) + n); }
+            int cameraViewModeSet(int m) override { return m == -1 ? (take("camera"), 1) : put("camera", num(m)); }
+            int boneSet(Entity, int t, float x, float y, float z) override { return put("rot" + num(t), num(x) + num(y) + num(z)); }
+            void boneClear(Entity, int t) override { take("rot" + num(t)); }
+            int boneTransformSet(Entity, int t, const float o[3], const float s[3]) override {
+                return put("move" + num(t), num(o[0]) + num(o[1]) + num(o[2]) + num(s[0]) + num(s[1]) + num(s[2]));
+            }
+            void boneTransformClear(Entity, int t) override { take("move" + num(t)); }
+            int64_t mapSpriteAdd(const std::string& d, const std::string& t) override { return put("sprite900", d + "/" + t), 900; }
+            int mapSpriteSwap(uint32_t s, const std::string& d, const std::string& t) override { return put("sprite" + num(s), d + "/" + t); }
+            void mapSpriteRestore(uint32_t s) override { take("sprite" + num(s)); }
+            int uiPictureSwap(uint64_t k, const std::string& d, const std::string& t) override {
+                return put("picture" + num(static_cast<double>(k)), d + "/" + t);
+            }
+            void uiPictureRestore(uint64_t k) override { take("picture" + num(static_cast<double>(k))); }
+            std::string all() const {
+                std::string s;
+                for (const auto& e : set) s += e.first + "=" + e.second + " ";
+                s += "shop";
+                for (uint32_t v : shop) s += " " + num(v);
+                return s;
+            }
+        } ng;
+        ng.results[0x6471F11FF69D8A77ull] = {5, 6};
+        const std::string sets = R"(
+local ped = vh.native("PLAYER::PLAYER_PED_ID")
+vh.phone_app_add(3, 100 + V)
+vh.wheel_item_add(21)
+vh.text_label(31, "text " .. V)
+vh.timecycle_var_set(41, V)
+vh.item_info_add(51, 500 + V)
+vh.award_add(61, 51, 600 + V)
+vh.item_price_add(51, 700 + V)
+vh.shop_item_add(71, 51, 8)
+vh.shop_item_remove(71, 50, 1)
+vh.weapon_stat_set(81, "recoil", V)
+vh.camera_view_mode_set(V == 1 and 2 or 0)
+vh.bone_rotation(ped, 5, V, 0, 0)
+vh.bone_transform(ped, 5, V, 0, 0, 1, 1, 1)
+vh.map_sprite("dict", "new" .. V)
+vh.map_sprite_swap(91, "dict", "tex" .. V)
+vh.ui_picture_swap(92, "dict", "pic" .. V)
+)";
+        CreateDirectoryW((g_root + L"\\named").c_str(), nullptr);
+        put(L"named\\w\\main.lua", ("V = 1\n" + sets).c_str());
+        lh::Host nh(ng);
+        nh.loadAll(g_root + L"\\named");
+        const std::string first = ng.all();
+        check("named things: the first version sets them all", nh.mods()[0]->on && ng.set.size() == 14 && ng.shop == std::vector<uint32_t>{51, 8},
+              nh.mods()[0]->error + " " + first);
+        put(L"named\\w\\main.lua", ("V = 2\n" + sets + "error('late mistake')\n").c_str());
+        const bool bad = nh.reloadMod(0);
+        check("named things: an edit that fails after it set them leaves the running version's in place", !bad && nh.mods()[0]->on && ng.all() == first,
+              ng.all());
+        check("named things: nothing was refused when they went back", !ng.logged("could not be set again"));
+        put(L"named\\w\\main.lua", ("V = 2\n" + sets).c_str());
+        const bool good = nh.reloadMod(0);
+        std::string want = first;
+        const std::pair<const char*, const char*> now[] = {{"text 1", "text 2"}, {"time41=1", "time41=2"}, {"=501", "=502"}, {"/601", "/602"},
+            {"=701", "=702"}, {"=101", "=102"}, {"recoil=1", "recoil=2"}, {"camera=2", "camera=0"}, {"rot5=100", "rot5=200"},
+            {"move5=100111", "move5=200111"}, {"new1", "new2"}, {"tex1", "tex2"}, {"pic1", "pic2"}};
+        for (const auto& [a, b] : now)
+            if (const size_t at = want.find(a); at != std::string::npos) want.replace(at, strlen(a), b);
+        check("named things: after a good edit the game has what the new version set", good && want != first && ng.all() == want, ng.all());
+        nh.close();
+        check("named things: and all of it goes when the mod closes", ng.set.empty() && ng.shop == std::vector<uint32_t>{50, 1}, ng.all());
+    }
+
     // Tidy up the temp folder.
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
     STARTUPINFOW si{sizeof(si)};

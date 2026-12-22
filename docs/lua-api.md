@@ -717,6 +717,10 @@ from its files. The others keep running.
 
 - When the edited files don't load (a syntax error, or an error while `main.lua` runs), the version that was running
   keeps running. ViceHook.log and a notification say why. Nothing is tried again until the files change again.
+- Since next: what the mod set in the game by name goes before the new `main.lua` runs, so what the new version sets
+  stays. That is text labels, item keys, award keys, prices, shop items, weapon stats, wheel items, phone apps, time cycle
+  values, the camera view and bones. When the edited files don't load, it is all set again for the version that keeps
+  running. What that version's own `vh.on_unload` took down stays down.
 - `vh.keep(name, value)` keeps a value through a reload of the mod, also through Reload Lua mods, but not after the
   game restarts. `vh.kept(name)` gives it back, or nil. The value is copied as `vh.json` would copy it.
 
