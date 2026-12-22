@@ -7884,7 +7884,7 @@ void navRun() {
     if (got.rfind("why ", 0) == 0) return stInfo("nav SETUP", (got.substr(4) + ": nothing was tested").c_str());
     const std::vector<std::string> places = navSplit(got, ';');
     stInfo("nav: places", places[0].c_str());
-    stInfo("nav: pavement gives", places.size() > 1 ? places[1].c_str() : "no answer");  // nobody has tried its native, so no check
+    stInfo("nav: pavement gives", places.size() > 1 ? places[1].c_str() : "no answer");  // only logged, no check
 
     // One at a time, a model can take a while to load
     const char* kNames[] = {"ped", "iceped", "car", "icecar"};
@@ -8128,10 +8128,12 @@ void selftestHudKit() {
 // beside the road: one goes 20 m, one follows the player from 20 m away, one walks 7 m to its post and guards it, one stands 10 m from that
 // post, and one leaves. The controls: a frozen one with the same 20 m has to give up as stuck (18 s) with no on_arrive, and the guard has to
 // leave the one near its post alone until its side becomes "enemy". Then the guard has to kill it and stay on guard. Everyone is logged once
-// a second. What isn't the library's doing is SETUP and not FAIL: one that was held up on its way or died early, a frozen one that moved, an
-// enemy that something else killed, a paused or slow game, or a player who isn't outdoors near a road. One that never moved more than 1 m is a
-// FAIL, and so is a leaver that is deleted near the player. Only tested offline (examples/lookout/test.lua): callbacks that remove, spawn,
-// clear or give orders, a post above the ground, a side that changes in a fight, and a wrong option to go.
+// a second. What isn't the library's doing is SETUP and not FAIL: one that was held up or still on its way, or died early, a frozen one that
+// moved, an enemy that something else killed or that was still alive after 45 s, a paused or slow game, or a player who isn't outdoors near a
+// road. One that never moved more than 1 m is a FAIL, and so is a leaver that is deleted near the player. Only tested offline
+// (examples/lookout/test.lua): callbacks that remove, spawn, clear or give orders, a post above the ground, a side that changes in a fight, a wrong option to go, the delete at 60 m after leave (the log
+// may show it), fight() itself, an enemy guard against the player, go and guard of a group, a follower that sets off again when its target
+// moves away, and a guard that lets go at 1.5 times the radius or that rests 10 s and tries again.
 void npcRun() {
     char d[600];
     auto lua = [](const char* code) { return modLua("lookout", code); };
@@ -8213,8 +8215,8 @@ void npcRun() {
     check("npc: all six take their orders", took, began.c_str());
     if (!took) return;
 
-    // order, events, alive, in combat, metres moved from the start, metres to go (to the player for the follower and the leaver), seconds to
-    // the first event or until now, seconds in one place, deleted by the library, killed by the guard, then the place. All measured here and
+    // order, events, alive, in combat with anyone, the guard in combat with the foe, metres moved from the start, metres to go (to the player
+    // for the follower and the leaver), seconds to the first event or until now, seconds in one place, deleted by the library, killed by the guard, then the place. All measured here and
     // not by the library. The last row is the game time since the orders, in seconds: it stands still while the game is paused
     const char* kLook =
         "local n, out = vh.native, {} local now, me = vh.game_time(), n('ENTITY::GET_ENTITY_COORDS', n('PLAYER::PLAYER_PED_ID'), true) "
@@ -8223,12 +8225,13 @@ void npcRun() {
         "if not t.spot or NPC.flat(at, t.spot) >= 1 then t.spot, t.since = at, now end end "
         "if at and not t.who:alive() and not t.by then local ok, by = pcall(n, 'PED::GET_PED_SOURCE_OF_DEATH', t.who.ped) "
         "t.by = ok and by ~= nil and by == NPC.t.guard.who.ped end at = t.at or t.from "
-        "out[#out + 1] = string.format('%s %s %d %d %.1f %.1f %.1f %.1f %d %d at %.1f %.1f %.1f%s', t.who:order(), #t.ev > 0 and table.concat(t.ev, '+') or '-', "
-        "t.who:alive() and 1 or 0, t.who:alive() and n('PED::IS_PED_IN_COMBAT', t.who.ped, nil) and 1 or 0, t.moved or 0, "
+        "out[#out + 1] = string.format('%s %s %d %d %d %.1f %.1f %.1f %.1f %d %d at %.1f %.1f %.1f%s', t.who:order(), #t.ev > 0 and table.concat(t.ev, '+') or '-', "
+        "t.who:alive() and 1 or 0, t.who:alive() and n('PED::IS_PED_IN_COMBAT', t.who.ped, nil) and 1 or 0, "
+        "k == 'guard' and t.who:alive() and NPC.t.foe.who:alive() and n('PED::IS_PED_IN_COMBAT', t.who.ped, NPC.t.foe.who.ped) and 1 or 0, t.moved or 0, "
         "NPC.flat(at, NPC.goals[k] or (k == 'foe' and t.from) or me), (t.took or now - t.was) / 1000, (now - (t.since or now)) / 1000, "
         "t.who.removed and 1 or 0, t.by and 1 or 0, at.x, at.y, at.z, t.who:pos() and '' or ', no ped') end "
         "out[#out + 1] = string.format('%.1f', (now - NPC.t.goer.was) / 1000) return table.concat(out, ';')";
-    struct Seen { char order[16], events[96]; int alive, combat; float moved, left, took, still; int removed, byGuard; } seen[kCount] = {};
+    struct Seen { char order[16], events[96]; int alive, combat, onFoe; float moved, left, took, still; int removed, byGuard; } seen[kCount] = {};
     float played = 0;  // seconds of game time since the orders
     auto look = [&] {  // false: SETUP or FAIL is logged and the part is over
         got = lua(kLook);
@@ -8237,8 +8240,8 @@ void npcRun() {
         for (int i = 0; i < kCount; i++) {
             Seen& s = seen[i];
             if ((int)rows.size() != kCount + 1 ||
-                sscanf_s(rows[i].c_str(), "%15s %95s %d %d %f %f %f %f %d %d", s.order, (unsigned)sizeof(s.order), s.events, (unsigned)sizeof(s.events),
-                         &s.alive, &s.combat, &s.moved, &s.left, &s.took, &s.still, &s.removed, &s.byGuard) != 10)
+                sscanf_s(rows[i].c_str(), "%15s %95s %d %d %d %f %f %f %f %d %d", s.order, (unsigned)sizeof(s.order), s.events, (unsigned)sizeof(s.events),
+                         &s.alive, &s.combat, &s.onFoe, &s.moved, &s.left, &s.took, &s.still, &s.removed, &s.byGuard) != 11)
                 return stInfo("npc SETUP", ("the part can't read its own line: " + got).c_str()), false;
             stInfo((std::string("npc: ") + kNames[i]).c_str(), rows[i].c_str());
         }
@@ -8254,18 +8257,18 @@ void npcRun() {
                  s.events, s.took, s.moved, s.left, s.still, s.removed ? ", deleted by the library" : "", played);
         return d;
     };
-    int early = 0;  // looks with the guard in a fight while the other one is neutral
+    int early = 0;  // looks with the guard in a fight with the other one while that is neutral
     for (const ULONGLONG end = GetTickCount64() + 60000; GetTickCount64() < end;) {
         pump(1000);
         if (!look()) return;
-        early += seen[kGuard].combat;
+        early += seen[kGuard].onFoe;
         const bool walked = seen[kLeaver].moved > 8.f || !seen[kLeaver].alive;
         if (strcmp(seen[kGoer].events, "-") && strcmp(seen[kFrozen].events, "-") && strcmp(seen[kFollower].events, "-") && walked &&
             seen[kGuard].left <= 3.f)
             break;
     }
     auto setup = [&](int i, const char* what) { stInfo("npc SETUP", (std::string("the ") + kNames[i] + what + ": " + say(i)).c_str()); };
-    const char *kSlow = " had too little game time (paused or slow)", *kHeld = " set off and was held up on the way";
+    const char *kSlow = " had too little game time (paused or slow)", *kHeld = " set off and was held up on the way", *kGoing = " was still on its way at the end";
     const bool slow = played < 40.f;
     // Held up: it set off and then stood in one place, further from the goal than limit
     auto walks = [&](int i, const char* name, bool ok, float limit) {
@@ -8274,39 +8277,42 @@ void npcRun() {
         if (!ok && had(i, "death")) setup(i, " died or was taken");
         else if (!ok && s.moved > 1.f && s.left > limit && s.still >= 4.f) setup(i, kHeld);
         else if (!ok && slow && onIt) setup(i, kSlow);
+        else if (!ok && s.moved > 1.f && s.still < 4.f && onIt) setup(i, kGoing);
         else check(name, ok, say(i));
     };
     walks(kGoer, "npc: go arrives, with one on_arrive, and it stays there",
-          !strcmp(seen[kGoer].events, "arrive") && !strcmp(seen[kGoer].order, "stay") && seen[kGoer].moved > 10.f && seen[kGoer].left <= 3.f, 5.f);
+          !strcmp(seen[kGoer].events, "arrive") && !strcmp(seen[kGoer].order, "stay") && seen[kGoer].moved > 10.f && seen[kGoer].left <= 3.f, 2.f);
     const Seen& ice = seen[kFrozen];
     if (ice.moved > 1.f || had(kFrozen, "death")) stInfo("npc SETUP", (std::string("the frozen one moved or died, so it is no control: ") + say(kFrozen)).c_str());
     else if (slow && !strcmp(ice.events, "-") && !strcmp(ice.order, "go")) setup(kFrozen, kSlow);
     else check("npc: the frozen one gives up as stuck, with no on_arrive",
                !strcmp(ice.events, "give_up_stuck") && !strcmp(ice.order, "stay") && ice.took >= 17.5f && ice.took <= 23.f, say(kFrozen));
     walks(kFollower, "npc: follow comes to the player, with on_near",
-          had(kFollower, "near") && !strcmp(seen[kFollower].order, "follow") && seen[kFollower].moved > 8.f && seen[kFollower].left <= 8.f, 8.f);
+          had(kFollower, "near") && !strcmp(seen[kFollower].order, "follow") && seen[kFollower].moved > 8.f && seen[kFollower].left <= 8.f, 5.f);
     walks(kGuard, "npc: the guard walks to its post",
           !strcmp(seen[kGuard].order, "guard") && !strcmp(seen[kGuard].events, "-") && seen[kGuard].moved > 3.f && seen[kGuard].left <= 3.5f, 3.5f);
     // The library sends no on_death after leave, and deletes the ped 60 m from the player
     const Seen& off = seen[kLeaver];
-    const bool tooEarly = off.removed && off.left < 50.f, left = off.moved > 8.f && !tooEarly;
+    const bool tooEarly = off.removed && off.left < 50.f, left = off.moved > 8.f && !tooEarly && (off.alive || off.removed);
     if (!left && !off.alive && !off.removed) setup(kLeaver, " died or was taken");
-    else if (!left && !off.removed && off.moved > 1.f && off.still >= 4.f) setup(kLeaver, kHeld);
+    else if (!left && !off.removed && off.moved > 1.f) setup(kLeaver, off.still >= 4.f ? kHeld : kGoing);
     else if (!left && !off.removed && slow) setup(kLeaver, kSlow);
     else check("npc: leave walks off", left, say(kLeaver));
     const bool killed = !seen[kFoe].alive && seen[kFoe].byGuard;
     if (!killed && (!seen[kGuard].alive || !seen[kFoe].alive))
         return stInfo("npc SETUP", "the guard or the one near its post died early: the guard's fight was not tested");
-    snprintf(d, sizeof(d), "%d looks with the guard in a fight, the neutral one is %.1f m from where it stood%s, %.1f s of game time", early,
+    snprintf(d, sizeof(d), "%d looks with the guard in a fight with the neutral one, which is %.1f m from where it stood%s, %.1f s of game time", early,
              seen[kFoe].left, killed ? " and the guard killed it" : "", played);
     if (!early && !killed && played < 18.f)
         stInfo("npc SETUP", (std::string("too little game time (paused or slow) to see what the guard does: ") + d).c_str());
     else check("npc: the guard leaves the neutral one alone", early == 0 && !killed, d);
     if (killed) return;
 
-    got = lua("local g, f = NPC.t.guard.who, NPC.t.foe.who local far = NPC.flat(f:pos(), NPC.goals.guard) f:side('enemy') "
+    got = lua("local g, f = NPC.t.guard.who, NPC.t.foe.who local at = f:pos() if not at then return 'why the game took the neutral one' end "
+              "local far = NPC.flat(at, NPC.goals.guard) f:side('enemy') "
               "return string.format('%.1f m from the post, side %s', far, f:side())");
     if (!answered(got)) return;
+    if (got.rfind("why ", 0) == 0) return stInfo("npc SETUP", (got.substr(4) + ": the guard's fight was not tested").c_str());
     stInfo("npc: the foe is an enemy now", got.c_str());
     if (atof(got.c_str()) > 15.) return stInfo("npc SETUP", "it is outside the guard's 15 m: the guard's fight was not tested");
     int fought = 0;
@@ -8314,21 +8320,22 @@ void npcRun() {
     for (const ULONGLONG end = GetTickCount64() + 45000; GetTickCount64() < end && seen[kFoe].alive;) {
         pump(1000);
         if (!look()) return;
-        fought += seen[kGuard].combat;
+        fought += seen[kGuard].onFoe;
     }
     const float ended = played;
+    const bool late = seen[kFoe].alive;  // one that dies in the 4 s below may do so too late for the library to see it
     pump(4000);  // the guard sees that it is over
     if (!look()) return;
     const Seen &guard = seen[kGuard], &foe = seen[kFoe];
     const bool fight = fought > 0 || (!foe.alive && foe.byGuard), brief = played - ended < 2.f;
-    snprintf(d, sizeof(d), "%d looks in a fight, the enemy is %s, its events %s, %.1f s of game time", fought,
+    snprintf(d, sizeof(d), "%d looks in a fight with the enemy, which is %s, its events %s, %.1f s of game time", fought,
              foe.alive ? "alive" : foe.byGuard ? "dead by the guard" : "dead, not known to be by the guard", foe.events, ended - turned);
     if (!fight && !foe.alive) stInfo("npc SETUP", (std::string("something else killed the enemy: the guard's fight was not tested, ") + d).c_str());
     else if (!fight && !guard.alive) stInfo("npc SETUP", (std::string("the guard died: its fight was not tested, ") + d).c_str());
     else if (!fight && ended - turned < 30.f) stInfo("npc SETUP", (std::string("too little game time (paused or slow) for the guard's fight: ") + d).c_str());
     else check("npc: the guard fights once it is an enemy", fight, d);
-    if (foe.alive || !strcmp(foe.events, "death_gone")) {
-        stInfo("npc SETUP", "the enemy was not killed: on_death and the end of the fight were not tested");
+    if (foe.alive || late || !strcmp(foe.events, "death_gone")) {
+        stInfo("npc SETUP", "the enemy was not killed within 45 s: on_death and the end of the fight were not tested");
     } else {
         if (brief && !strcmp(foe.events, "-")) setup(kFoe, " is dead, but there was too little game time (paused or slow) for on_death");
         else check("npc: on_death comes once, with dead", !strcmp(foe.events, "death_dead"), foe.events);

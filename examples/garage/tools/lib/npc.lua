@@ -20,7 +20,7 @@ local BEHIND, BESIDE = 8, 4     -- metres: a follower runs from the first and st
 local FOLLOW_AGAIN_MS = 5000    -- a follower still behind gets its task again
 local FIGHT_AGAIN_MS = 15000    -- how long a fight may take to start before the task is given again
 local POST = 3                  -- metres from its post that a guard may be, on the ground
-local POST_HEIGHT = 10          -- and up or down, as nav.walk counts it
+local POST_HEIGHT = 10          -- and up or down, as nav.walk counts it. It goes for whom a guard fights too
 local POST_AGAIN_MS = 10000     -- after a guard couldn't get back
 local GONE = 60                 -- metres from the player where one that leaves is deleted
 local AGAIN = 1.5               -- times the radius: where a guard lets go, and where on_near can come again
@@ -108,6 +108,12 @@ local function against(who, target)
   return who.is ~= "neutral" and target.is ~= "neutral" and target.is ~= who.is and target.doing ~= "leave"
 end
 
+-- Metres on the ground from a guard's post. Too far up or down is never near it.
+local function fromPost(job, at)
+  if math.abs(at.z - job.pos.z) > POST_HEIGHT then return math.huge end
+  return distance({x = at.x, y = at.y, z = job.pos.z}, job.pos)
+end
+
 -- The nearest one of the other side within the guard's radius of its post, or nil
 local function intruder(who, job)
   local best, nearest = nil, job.radius
@@ -115,17 +121,12 @@ local function intruder(who, job)
     if not against(who, target) then return end
     local ped = pedOf(target)
     if not living(ped) then return end
-    local d = distance(where(ped), job.pos)
+    local d = fromPost(job, where(ped))
     if d <= nearest then best, nearest = target, d end
   end
   look("player")
   for _, other in ipairs(cast) do look(other) end
   return best
-end
-
-local function atPost(who, job)
-  local at = where(who.ped)
-  return distance({x = at.x, y = at.y, z = job.pos.z}, job.pos) <= POST and math.abs(at.z - job.pos.z) <= POST_HEIGHT
 end
 
 local function toPost(who, job)
@@ -162,7 +163,7 @@ end
 function WORK.guard(who, job, now)
   if job.foe then
     local foe = pedOf(job.foe)
-    if living(foe) and against(who, job.foe) and distance(where(foe), job.pos) <= job.radius * AGAIN then
+    if living(foe) and against(who, job.foe) and fromPost(job, where(foe)) <= job.radius * AGAIN then
       return keepFighting(who, job, now)
     end
     job.foe, job.wait = nil, nil
@@ -176,7 +177,7 @@ function WORK.guard(who, job, now)
     if trip then trip:stop() end
     return attack(who, job, foe)
   end
-  if not who.trip and now >= (job.wait or 0) and not atPost(who, job) then toPost(who, job) end
+  if not who.trip and now >= (job.wait or 0) and fromPost(job, where(who.ped)) > POST then toPost(who, job) end
 end
 function WORK.leave(who)
   if distance(where(who.ped), where(player())) > GONE then who:remove() end
@@ -333,7 +334,10 @@ function Character:go(pos, opts)
       if self.on_arrive then self:on_arrive() end
     elseif self.on_give_up then self:on_give_up(reason) end
   end)
-  if ok and trip then return true end
+  if ok and trip then
+    self.doing, self.job = "go", nil  -- the ped's trip before this one may have given an order in its on_end
+    return true
+  end
   self.doing = "none"
   if not ok then error(trip, 0) end  -- an option nav.walk doesn't take
   return nil, no

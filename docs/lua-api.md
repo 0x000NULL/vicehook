@@ -834,7 +834,7 @@ didn't get there. It is built into ViceLua and ViceMenu; a `nav.lua` in the mod'
 | `nav.walk(ped, pos, opts) -> trip, or nil and why` | Sends a ped on foot to `pos`. |
 | `nav.drive(ped, vehicle, pos, opts) -> trip, or nil and why` | Sends a ped in the driver's seat to the road nearest `pos`. With `offroad = true` it goes to `pos` itself. |
 | `nav.road(pos, max) -> {pos, heading}, or nil` | The road nearest `pos`, at most `max` metres away on the ground (100 by default). `heading` is in radians, as `vh.spawn_vehicle` takes it. |
-| `nav.pavement(pos, max) -> pos, or nil` | A place near `pos` where a ped can stand, at most `max` metres away on the ground (50 by default). Not tried in the game yet, so check what you get. |
+| `nav.pavement(pos, max) -> pos, or nil` | A place near `pos` where a ped can stand, at most `max` metres away on the ground (50 by default). |
 | `nav.waypoint() -> pos, or nil` | The player's waypoint on the map. Its `z` is not the height of the ground. `nav.drive` finds the road from it. |
 | `trip:state() -> state, reason` | How it is going, in the table below. |
 | `trip:arrived()` | Whether it got there. |
@@ -1003,14 +1003,14 @@ A character has one order at a time, and a new one ends the old one:
 | `who:stay()` | Stands where it is. |
 | `who:go(pos, opts)` | Walks to `pos`, then stays. `opts` are those of [`nav.walk`](#getting-a-ped-or-a-car-somewhere) without `on_end` and `on_stuck`. |
 | `who:follow(target)` | Keeps near the target, and stays when the target is gone. It finishes a fight first. |
-| `who:guard(pos, radius)` | Runs to `pos` and fights the other side within `radius` metres of it (15 by default). It lets go at 1.5 times that, or when a side changes, and goes back. |
+| `who:guard(pos, radius)` | Runs to `pos` and fights the other side within `radius` metres of it on the ground (15 by default). It lets go at 1.5 times that, or when a side changes, and goes back. |
 | `who:fight(target)` | Fights until the target is dead, then stays. |
 | `who:leave()` | Wanders off, and is deleted when it is 60 m from the player. `on_death` doesn't come any more. Not tried in the game yet. |
 
 A target is another character, an entity or `"player"`. An order gives true, or nil and why: `"no such ped"`, `"the ped is dead"`,
 `"no such target"`, `"the mod is closing"`, or a reason of `nav.walk`. `npc.spawn` gives nil with `"no such model"`,
-`"the model is no ped"`, `"the game refused the model"` or `"the mod is closing"`. A wrong argument or option is an error. If you catch one
-from `go`, the character's order is `none`.
+`"the model is no ped"`, `"the game refused the model"` or `"the mod is closing"`. A wrong argument or option is an error. If you catch
+an error about an option of `nav.walk` from `go`, the order is `none`. After any other one the old order goes on.
 
 `npc.group{a, b, c}` makes a group. It has all the orders, and each gives the number of characters that took it. `go` and `guard` spread
 them round the place. It also has `alive()` (how many live), `members()`, `side(side)` and `clear()`, which removes them all. A spawn that
@@ -1021,7 +1021,8 @@ the player, not the game's own peds or another mod's. A friend also gets the pla
 
 A guard is at its post within 3 m on the ground and 10 m up or down. Its walk there has no time limit. When it can't get there it rests
 10 seconds and tries again, for as long as the order lasts, and no event tells you. It still fights whoever comes within `radius` of the
-post. Look at `who:pos()` if your mod needs the guard to be there.
+post. Someone more than 10 m above or below the post is never within `radius`, however large it is. Look at `who:pos()` if your mod
+needs the guard to be there.
 
 The library looks twice a second of game time, so nothing happens while the game is paused. The peds ignore noise and fights that aren't
 their order. A dead one stays until you remove it or the mod reloads. An uncaught error turns the mod off without that, and the peds stay.
