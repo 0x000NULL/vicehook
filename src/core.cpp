@@ -2260,7 +2260,7 @@ VH_API int getHookFeature(const char* name) {
                       P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY});
     if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
-    if (!strcmp(name, "scriptList") || !strcmp(name, "scriptStatics")) return layoutsKnown();
+    if (!strcmp(name, "scriptList") || !strcmp(name, "scriptStatics") || !strcmp(name, "scriptNativeAs")) return layoutsKnown();
     if (!strcmp(name, "scriptFunctionCall")) return layoutsKnown() && found({P_SCRIPT_CALL});
     if (!strcmp(name, "giveItem") || !strncmp(name, "wheelItem", 9)) return layoutsKnown() && found({P_PIN, P_UNPIN});
     if (!strcmp(name, "outfitApply")) return found({P_OUTFIT_REQUEST});

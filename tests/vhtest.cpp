@@ -587,7 +587,9 @@ void selftestDrill() {
     std::string off;
     for (const char* f : {"spawnObject", "spawnVehicle", "spawnPed", "giveWeapon", "phoneAppAdd", "getFlowState",
                           "setFlowRunning", "getFlowActiveNodes", "addStoryCash", "flowRun", "giveItem", "moneyAdd",
-                          "animSceneMake", "vehicleHandlingSet", "vehiclePlateSet", "radioStationAdd", "timecycleVarSet"})
+                          "animSceneMake", "vehicleHandlingSet", "vehiclePlateSet", "radioStationAdd", "timecycleVarSet",
+                          "scriptList", "scriptStatics", "scriptNativeAs", "scriptFunctionCall", "wheelItemAdd",
+                          "wheelItemRemove", "wheelItemHas"})
         if (getHookFeature(f) != 0) off += std::string(f) + " ";
     check("drill: getHookFeature says 0 for every feature tied to the build", off.empty(), off.empty() ? "all 0" : off.c_str());
     Ped p{};

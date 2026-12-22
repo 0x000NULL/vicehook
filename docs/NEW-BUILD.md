@@ -79,7 +79,7 @@ cash, tasktypes and phone tiles read. Set it to `true` when those have been chec
 those have moved. While the flag is `false` these are off, and ViceHook.log says so in one line at start-up:
 
 - spawning, giving weapons and items, item counts, money, the wardrobe and the weapon wheel's items (`wheelItemAdd`)
-- script calls: `scriptList`, `scriptStatics` and `scriptFunctionCall`
+- script calls: `scriptList`, `scriptStatics`, `scriptNativeAs` and `scriptFunctionCall`
 - anim scenes and time cycle changes
 - vehicle handling, plates and radio stations
 - writes to the `vehicle.engine.` and `vehicle.gearbox.` fields (reads still work)

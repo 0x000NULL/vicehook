@@ -875,7 +875,8 @@ void buildTests() {
         std::string on;
         for (const char* f : {"vehicleHandlingGet", "vehicleHandlingSet", "vehiclePlateGet", "vehiclePlateSet", "radioStationAdd", "radioStationNow",
                               "timecycleVarGet", "timecycleVarSet", "moneyGet", "moneyAdd", "wardrobeItems", "giveItem", "spawnPedOutfit",
-                              "scriptList", "scriptStatics", "scriptFunctionCall", "wheelItemAdd", "wheelItemRemove", "wheelItemHas"})
+                              "scriptList", "scriptStatics", "scriptNativeAs", "scriptFunctionCall", "wheelItemAdd", "wheelItemRemove",
+                              "wheelItemHas"})
             if (getHookFeature(f) != 0) on += std::string(f) + " ";
         float v = 0;
         char plate[9] = "x";
