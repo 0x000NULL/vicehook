@@ -98,7 +98,7 @@ uint8_t* build(uint8_t* mgr, const uint8_t* src, uint32_t count, const std::vect
 }
 }  // namespace
 
-// Gives the store a price for ITEM: ITEM gets the record of LIKE, an item the game's acquire-cost table has, so it costs what LIKE costs (Since 0.29.1). Script thread. TRUE when the game's own
+// Gives the store a price for ITEM: ITEM gets the record of LIKE, an item the game's acquire-cost table has, so it costs what LIKE costs (Since 0.29.2). Script thread. TRUE when the game's own
 // lookup finds ITEM afterwards; FALSE for a key of 0, an ITEM the game already has a price for, a LIKE it has none for, a build ViceHook can't find the game's code in (getHookFeature "itemPriceAdd"), when
 // this session has swapped the table too often already or when it can't swap the table in; ViceHook.log says why. Nothing is touched until the first call.
 VH_API BOOL itemPriceAdd(uint32_t item, uint32_t like) {

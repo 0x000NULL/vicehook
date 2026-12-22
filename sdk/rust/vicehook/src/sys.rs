@@ -149,7 +149,7 @@ extern "C" {
     pub fn vehicleHandlingGet(vehicle: Entity, field: u32, out: *mut f32) -> BOOL;
     /// Since ViceHook 0.22.0.
     pub fn vehicleHandlingReset(vehicle: Entity);
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn vehicleSirenTraffic(vehicle: Entity, on: BOOL) -> BOOL;
     /// Since ViceHook 0.20.0.
     pub fn pedBoneRotationSet(ped: Entity, boneTag: i32, x: f32, y: f32, z: f32) -> BOOL;
@@ -159,41 +159,41 @@ extern "C" {
     pub fn pedBoneTransformSet(ped: Entity, boneTag: i32, tx: f32, ty: f32, tz: f32, sx: f32, sy: f32, sz: f32) -> BOOL;
     /// Since ViceHook 0.28.1.
     pub fn pedBoneTransformClear(ped: Entity, boneTag: i32);
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn cameraViewMode() -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn cameraViewModeSet(mode: i32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn weaponStatGet(weapon: u32, stat: *const c_char, value: *mut f32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn weaponStatSet(weapon: u32, stat: *const c_char, value: f32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn weaponStatClear(weapon: u32, stat: *const c_char) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn pedAmmo(ped: Entity, out: *mut c_void, cap: i32) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn pedAmmoSet(ped: Entity, weapon: u32, rounds: i32, total: i32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn vehiclePedal(vehicle: Entity, pedal: i32, value: f32, ms: i32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn itemInfoAdd(newKey: u32, cloneKey: u32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn itemInfoRemove(key: u32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn itemInfoHas(key: u32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn awardAdd(newKey: u32, item: u32, like: u32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn awardRemove(key: u32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn awardHas(key: u32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn itemPriceAdd(item: u32, like: u32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn itemPriceRemove(item: u32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn itemPriceHas(item: u32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn vehicleWheels(vehicle: Entity, out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.3.0.
     pub fn spawnObject(modelKey: u64, pos: Vector3, out: *mut Entity) -> BOOL;
@@ -237,7 +237,7 @@ extern "C" {
     pub fn giveItem(ped: Entity, itemKey: u32, count: i32) -> BOOL;
     /// Since ViceHook 0.19.0.
     pub fn itemCount(ped: Entity, itemKey: u32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.29.2.
     pub fn wardrobeItems(ped: Entity, out: *mut u32, cap: i32) -> i32;
     /// Since ViceHook 0.19.0.
     pub fn itemAwardGrant(award: u32) -> u32;
@@ -247,11 +247,11 @@ extern "C" {
     pub fn shopItemRemove(shop: u32, item: u32, category: u32) -> BOOL;
     /// Since ViceHook 0.19.0.
     pub fn shopItems(shop: u32, out: *mut u32, cap: i32) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn wheelItemAdd(key: u32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn wheelItemRemove(key: u32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn wheelItemHas(key: u32) -> BOOL;
     /// Since ViceHook 0.19.0.
     pub fn streamFiles(type_: u32, out: *mut c_void, cap: i32) -> i32;
@@ -333,25 +333,25 @@ extern "C" {
     pub fn pauseRowRemove(id: i32) -> BOOL;
     /// Since ViceHook 0.28.1.
     pub fn pauseRowInfo(id: i32, out: *mut c_void) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn pauseRowPass(id: i32, pass: BOOL) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn alertOpen(heading: *const c_char, body: *const c_char, buttons: *const c_char) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn alertUpdate(id: i32, heading: *const c_char, body: *const c_char, buttons: *const c_char) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn alertPoll(id: i32) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn alertState(id: i32) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn alertClose(id: i32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn settingsSectionAdd(label: *const c_char) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn settingsSectionRemove(id: i32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn settingsRowAdd(section: i32, label: *const c_char, fn_: *mut c_void, ctx: *mut c_void) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn settingsRowRemove(id: i32) -> BOOL;
     /// Since ViceHook 0.25.0.
     pub fn textureSwapAdd(store: *const c_char, offset: u64, storedSize: u32, size: u32, bytes: *const c_void) -> i32;
@@ -377,9 +377,9 @@ extern "C" {
     pub fn pedWornRemove(ped: Entity, item: u32) -> BOOL;
     /// Since ViceHook 0.28.1.
     pub fn pedWornRemoveCategories(ped: Entity, categories: *const u32, count: i32) -> BOOL;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn pedWornKeys(ped: Entity, out: *mut c_void, cap: i32) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn pedWornEquip(ped: Entity, key: *const u8) -> BOOL;
     /// Since ViceHook 0.28.1.
     pub fn pedBody(ped: Entity, out: *mut c_void, cap: i32) -> i32;
@@ -475,17 +475,17 @@ extern "C" {
     pub fn phoneHomeGeneration() -> i32;
     /// Since ViceHook 0.26.0.
     pub fn phoneFocusedApp() -> u32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn phoneThreads(out: *mut c_void, cap: i32) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn phoneMessages(thread: u32, out: *mut u32, cap: i32) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn phoneMessageState(message: u32) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn phoneContacts(out: *mut c_void, cap: i32) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn phoneSims(out: *mut c_void, cap: i32) -> i32;
-    /// Since ViceHook 0.29.1.
+    /// Since ViceHook 0.29.2.
     pub fn phoneSimThreads(sim: u32, out: *mut u32, cap: i32) -> i32;
     /// Since ViceHook 0.24.0.
     pub fn phoneScreenShow(layer: i32) -> BOOL;

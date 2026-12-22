@@ -108,7 +108,7 @@ uint8_t* makeImage() {
 }
 
 // DLLs that mods such as MFG Unlocker and OptiScaler stand in for beside the program. Loaded by ViceHook, Windows' copy
-// takes the name and the mod's never loads (0.21.0 to 0.29.1, version.dll). dxgi.dll and d3d12.dll aren't here: ViceHook
+// takes the name and the mod's never loads (0.21.0 to 0.28.1, version.dll). dxgi.dll and d3d12.dll aren't here: ViceHook
 // draws with them, and the layers import them themselves.
 const wchar_t* const kProxyNames[] = {L"version.dll", L"winhttp.dll", L"winmm.dll", L"wininet.dll", L"dbghelp.dll", L"dinput8.dll"};
 

@@ -409,7 +409,7 @@ VH_API int thumbGetError(char* out, int cap);
 // the car's count, a gear ratio of 0 or one of 100 or more either way, the gear count, or a grip of 0 or less or of
 // 10 or more, a brake force, low-speed traction loss or handbrake force of 0 or less or of 10 or more, a steering lock of 0 or less or of a quarter turn (1.571) or more, a wheel mass of 0 or less or of 1000 or more, or a traction bias outside 0 to 1. Script
 // thread. Since 0.22.0 (VH_HANDLING_SPEED_CAP: since 0.24.0; VH_HANDLING_TURN_CAP: since 0.27.0;
-// VH_HANDLING_UPSHIFT: since 0.29.1, and its hash, 0x138D6563, works on older ones; the gear fields and VH_HANDLING_GRIP: since 0.29.1; the chassis fields: since 0.29.1).
+// VH_HANDLING_UPSHIFT: since 0.29.2, and its hash, 0x138D6563, works on older ones; the gear fields and VH_HANDLING_GRIP: since 0.29.2; the chassis fields: since 0.29.2).
 #define VH_HANDLING_MASS 0x4BC594CBu
 #define VH_HANDLING_TOP_SPEED 0xB52D7A76u
 #define VH_HANDLING_SPEED_CAP 0x03F0E258u
@@ -432,7 +432,7 @@ VH_API void vehicleHandlingReset(Vehicle vehicle);
 // runs that check said yes only for a car with this on, and the cars it said yes for stopped, but a clean pull-over to
 // the side isn't shown yet. The siren doesn't sound or light, and IS_VEHICLE_SIREN_ON stays 0. It's
 // SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON, and a plugin reload turns it off for every car still on. FALSE for no such vehicle.
-// Script thread. Since 0.29.1.
+// Script thread. Since 0.29.2.
 VH_API BOOL vehicleSirenTraffic(Vehicle vehicle, BOOL on);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
 // A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
@@ -452,7 +452,7 @@ VH_API void pedBoneRotationClear(Ped ped, int boneTag);
 // code is hooked only when the first bone is set, so a plugin that never sets one leaves the game's own code as it is.
 VH_API BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float tz, float sx, float sy, float sz);
 VH_API void pedBoneTransformClear(Ped ped, int boneTag);
-// The on-foot camera's view mode (since 0.29.1). Script thread. cameraViewMode gives the view the game is in now: 0 third person, 2
+// The on-foot camera's view mode (since 0.29.2). Script thread. cameraViewMode gives the view the game is in now: 0 third person, 2
 // first person; -1 when it can't tell yet (the camera component isn't caught: the first call starts catching it and it is there a few frames
 // later, once the on-foot camera updates); -2 when this build is not one ViceHook knows or another mod has already changed the game's camera
 // call (ViceHook.log says which). cameraViewModeSet asks for 0 or 2 every frame until it is given back with -1 (the view then goes to third
@@ -462,7 +462,7 @@ VH_API void pedBoneTransformClear(Ped ped, int boneTag);
 // "cameraViewMode" is 1 where ViceHook found the code.
 VH_API int cameraViewMode();
 VH_API BOOL cameraViewModeSet(int mode);
-// A weapon type's aim numbers (since 0.29.1), plain floats the game reads from the weapon's stats block: "accuracy_spread" (how far the
+// A weapon type's aim numbers (since 0.29.2), plain floats the game reads from the weapon's stats block: "accuracy_spread" (how far the
 // bullets scatter), "recoil_accuracy_max" (how wide the aim circle can bloom), "recoil_error_time" and "recoil_recovery_rate" (how the circle
 // recovers). WEAPON is the weapon's hash, as giveWeapon takes it. Script thread. THE NUMBERS BELONG TO THE WEAPON TYPE: a change is for everyone
 // who holds that weapon, the player and every ped, until it is given back with weaponStatClear (WEAPON 0: every weapon, STAT null: every stat of
@@ -473,7 +473,7 @@ VH_API BOOL cameraViewModeSet(int mode);
 VH_API BOOL weaponStatGet(uint32_t weapon, const char* stat, float* value);
 VH_API BOOL weaponStatSet(uint32_t weapon, const char* stat, float value);
 VH_API BOOL weaponStatClear(uint32_t weapon, const char* stat);
-// A ped's ammo (since 0.29.1), read and written in the game's own ammo records, which the ammo natives don't reach on 1.0.2.1. Script thread. pedAmmo lists the
+// A ped's ammo (since 0.29.2), read and written in the game's own ammo records, which the ammo natives don't reach on 1.0.2.1. Script thread. pedAmmo lists the
 // weapons PED has out on it as the weapon's hash (as giveWeapon takes it), the magazine's size, the rounds in the magazine and the total (the magazine and the spare
 // rounds: the HUD shows ROUNDS / TOTAL - ROUNDS) into OUT (at most CAP) and returns how many there are (more than CAP when OUT is short; with CAP 0 it only counts), or -1
 // when it can't tell (no such ped, a build ViceHook can't find the game's code in: getHookFeature "pedAmmo"). Only a weapon the game has an object for is listed: one
@@ -488,13 +488,13 @@ typedef struct VhAmmo {
 } VhAmmo;
 VH_API int pedAmmo(Ped ped, VhAmmo* out, int cap);
 VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total);
-// A short gas or brake input for a car (since 0.29.1), through the game's own driver input path. Script thread. PEDAL is VH_PEDAL_GAS or VH_PEDAL_BRAKE, VALUE 0 to 1 and MS how long
+// A short gas or brake input for a car (since 0.29.2), through the game's own driver input path. Script thread. PEDAL is VH_PEDAL_GAS or VH_PEDAL_BRAKE, VALUE 0 to 1 and MS how long
 // it lasts, 1 to 200 ms: it replaces what the driver is doing with that pedal for that long, so to hold a pedal send it again each frame. TRUE when the game took it, FALSE for a bad argument, a
 // vehicle with no control component, or a build ViceHook can't find the game's code in (getHookFeature "vehiclePedal"). It works on the car's driver input, whoever is driving it.
 #define VH_PEDAL_GAS 0
 #define VH_PEDAL_BRAKE 1
 VH_API BOOL vehiclePedal(Ped vehicle, int pedal, float value, int ms);
-// Gives the game an item it didn't have, as a copy of another item's info (since 0.29.1). NEWKEY is the joaat of the new item's id, CLONEKEY the id of an item the game has (a
+// Gives the game an item it didn't have, as a copy of another item's info (since 0.29.2). NEWKEY is the joaat of the new item's id, CLONEKEY the id of an item the game has (a
 // clothing piece, say): the new item is that item's record under the new key, so the game's own lookup finds it. giveItem does not give the player such an item: the game's give is a weapon give and turns it down (seen on 1.0.2.1 for copies of a weapon, a clothing piece and cash); give it through an award (awardAdd, itemAwardGrant). Script thread. TRUE when the
 // game's own lookup finds NEWKEY afterwards; FALSE for a key of 0, a NEWKEY the game already has, a CLONEKEY it doesn't, a build ViceHook can't find the game's code in
 // (getHookFeature "itemInfoAdd") or when it can't swap the table in; ViceHook.log says why. The game's table isn't written: ViceHook publishes a bigger copy and nothing is touched
@@ -506,7 +506,7 @@ VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey);
 VH_API BOOL itemInfoRemove(uint32_t key);
 // Whether the game's own lookup finds an item by its key now: its own items and the ones itemInfoAdd made. Script thread, FALSE off it and on a build ViceHook can't read.
 VH_API BOOL itemInfoHas(uint32_t key);
-// Gives the game an award that puts an item in the player's wardrobe (Since 0.29.1). The game hands out items through awards, never by key: NEWKEY is the joaat of the new award's id, ITEM the
+// Gives the game an award that puts an item in the player's wardrobe (Since 0.29.2). The game hands out items through awards, never by key: NEWKEY is the joaat of the new award's id, ITEM the
 // key of an item the game's item table has (one of its own, or one itemInfoAdd made), LIKE the key of an item some award of the game gives, a clothing piece of the kind ITEM is (the piece ITEM was copied
 // from, say): the new award is that piece's award with its list reduced to ITEM, placed in the wardrobe where LIKE goes and given the flags LIKE's award sets (unlocked, visible, purchasable). Grant it
 // with itemAwardGrant(NEWKEY); the game's own grant then puts ITEM in the wardrobe. Script thread. TRUE when the game's own lookup finds NEWKEY afterwards; FALSE for a key of 0, a NEWKEY the game
@@ -518,8 +518,8 @@ VH_API BOOL awardAdd(uint32_t newKey, uint32_t item, uint32_t like);
 VH_API BOOL awardRemove(uint32_t key);
 // Whether the game's own lookup finds an award by its key now: its own awards and the ones awardAdd made. Script thread, FALSE off it and on a build ViceHook can't read.
 VH_API BOOL awardHas(uint32_t key);
-// What a car's wheels are doing (since 0.29.1), read only. Script thread. vehicleWheels lists VEHICLE's wheels into OUT (at most CAP) as VhWheel and returns how many
-// Gives the store a price for an item (Since 0.29.1). ITEM gets the price record of LIKE, an item the game's acquire-cost table has (a clothing piece, say), so it costs what LIKE costs: ITEM is the key of an
+// What a car's wheels are doing (since 0.29.2), read only. Script thread. vehicleWheels lists VEHICLE's wheels into OUT (at most CAP) as VhWheel and returns how many
+// Gives the store a price for an item (Since 0.29.2). ITEM gets the price record of LIKE, an item the game's acquire-cost table has (a clothing piece, say), so it costs what LIKE costs: ITEM is the key of an
 // item the game knows (one of its own, or one itemInfoAdd made). Script thread. TRUE when the game's own lookup finds a price for ITEM afterwards; FALSE for a key of 0, an ITEM the game already has a price for,
 // a LIKE it has none for, a build ViceHook can't find the game's code in (getHookFeature "itemPriceAdd"), when this session has swapped the table too often already (the item table's budget) or when it can't
 // swap the table in; ViceHook.log says why. The game's table isn't written: ViceHook publishes a bigger copy of the first table, never freed, and nothing is touched until the first call. It only makes the
@@ -529,7 +529,7 @@ VH_API BOOL itemPriceAdd(uint32_t item, uint32_t like);
 VH_API BOOL itemPriceRemove(uint32_t item);
 // Whether the game's own lookup finds a price for an item now: its own prices and the ones itemPriceAdd made. Script thread, FALSE off it and on a build ViceHook can't read.
 VH_API BOOL itemPriceHas(uint32_t item);
-// What a car's wheels are doing (since 0.29.1), read only. Script thread. vehicleWheels lists VEHICLE's wheels into OUT (at most CAP) as VhWheel and returns how many
+// What a car's wheels are doing (since 0.29.2), read only. Script thread. vehicleWheels lists VEHICLE's wheels into OUT (at most CAP) as VhWheel and returns how many
 // the car has (more than CAP when OUT is short; with CAP 0 it only counts; 0 when it has none or the game's wheels can't be read, as on a build ViceHook doesn't know), or -1
 // for a bad argument or off the script thread. RADIUS is the tyre's radius in metres, ROTATIONSPEED how fast the wheel turns in radians a second (times the radius it is the
 // car's speed over the ground), LOAD the force the car presses on the wheel with, in newtons (about 3600 to 4100 on each wheel of a standing banshee), DRIVESHARE how much of the
@@ -629,7 +629,7 @@ VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count);
 // it; -1 when it can't be read (a build ViceHook doesn't know). A clothing piece the player owns, one the wardrobe
 // shows, counts 1 or more. Script thread (-1 off it). Since 0.19.0.
 VH_API int itemCount(Ped ped, uint32_t itemKey);
-// The items in the player's wardrobe (Since next): the 32-bit key of each one, as itemCount takes it, written to OUT (at most CAP of them) in the order the game keeps them, and how many there are in all (more than
+// The items in the player's wardrobe (Since 0.29.2): the 32-bit key of each one, as itemCount takes it, written to OUT (at most CAP of them) in the order the game keeps them, and how many there are in all (more than
 // CAP when OUT is short; with CAP 0 and OUT null it only counts). It covers what the game holds there, including an item a mod granted through an award (awardAdd, itemAwardGrant). PED must be the player's
 // ped: -1 for any other ped, a bad argument (CAP below 0, or CAP above 0 with OUT null), off the script thread, a build ViceHook doesn't know or a wardrobe that can't be read yet
 // (getHookFeature "wardrobeItems"). Read only. Script thread.
@@ -656,7 +656,7 @@ VH_API int shopItems(uint32_t shop, uint32_t* out, int cap);
 // fiber, as giveWeapon. wheelItemRemove takes it out of the wheel and stops that; TRUE once the item is gone. Off a
 // fiber it can't wait for that, so it's FALSE and ViceHook's own script takes the item out a moment later. The plugins'
 // reload takes out every one. An item the player had before wheelItemAdd stays theirs: neither takes it, and
-// wheelItemRemove is TRUE for it. wheelItemHas says whether the wheel has it now. Script thread. Since 0.29.1.
+// wheelItemRemove is TRUE for it. wheelItemHas says whether the wheel has it now. Script thread. Since 0.29.2.
 VH_API BOOL wheelItemAdd(uint32_t key);
 VH_API BOOL wheelItemRemove(uint32_t key);
 VH_API BOOL wheelItemHas(uint32_t key);
@@ -820,7 +820,7 @@ VH_API int textLabelGet(uint32_t label, char* out, int cap);
 // picked, and whether its page is open. Since 0.28.1 (GetProcAddress).
 // pauseRowPass(id, TRUE): a pick of the row goes on to the game instead of opening the page. FN still runs, first, so it
 // can call pauseRowPass for that very pick; the row is a copy of Settings, so what the game does is open Settings. FALSE
-// (the start) opens the page again; TRUE stays until it is set to FALSE. Since 0.29.1 (GetProcAddress).
+// (the start) opens the page again; TRUE stays until it is set to FALSE. Since 0.29.2 (GetProcAddress).
 typedef void (*VhPauseRowFn)(int id, void* ctx);
 typedef struct VhPauseRowInfo {
     int ready, inList, focused, opened, pageOpen;
@@ -838,7 +838,7 @@ VH_API BOOL pauseRowPass(int id, BOOL pass);
 // buttons, or 0 for none, and clears it; -1 means there is no such page. A press closes the page, and its id stays until
 // alertClose (when all 8 are in use, alertOpen takes over the oldest page that a press closed and alertPoll has read).
 // alertState: -1 no such page, else bit 0 set while the game holds the page and bit 1 while a press waits for alertPoll.
-// Nothing calls into the plugin: ask from the script tick. A page goes when its plugin is unloaded. Since 0.29.1
+// Nothing calls into the plugin: ask from the script tick. A page goes when its plugin is unloaded. Since 0.29.2
 // (GetProcAddress).
 VH_API int alertOpen(const char* heading, const char* body, const char* buttons);
 VH_API BOOL alertUpdate(int id, const char* heading, const char* body, const char* buttons);
@@ -849,7 +849,7 @@ VH_API BOOL alertClose(int id);
 // A tab of the plugin's own in the game's Settings screen (up to 4 from all plugins), after the stock tabs. LABEL (UTF-8, 1 to
 // 63 bytes, no control characters) is what the tab says. It shows the next time the Settings screen opens, so add it from
 // ViceHookOnLoad to have it from the start. Its rows come from settingsRowAdd. Returns an id, or 0 (ViceHook.log says why).
-// settingsSectionRemove takes it out with its rows; a plugin's tabs go when it is unloaded. Since 0.29.1 (GetProcAddress;
+// settingsSectionRemove takes it out with its rows; a plugin's tabs go when it is unloaded. Since 0.29.2 (GetProcAddress;
 // getHookFeature says if this game build is supported).
 VH_API int settingsSectionAdd(const char* label);
 VH_API BOOL settingsSectionRemove(int id);
@@ -858,7 +858,7 @@ VH_API BOOL settingsSectionRemove(int id);
 // were added. LABEL (UTF-8, 1 to 63 bytes, no control characters) is what the row says. When the player picks it (A), FN(id,
 // ctx) runs on the game's UI thread: keep it short. Nothing else happens in the game. A row shows the next time its tab is
 // shown. Returns an id, or 0 (ViceHook.log says why). settingsRowRemove takes it out; a plugin's rows go when it is unloaded.
-// Since 0.29.1 (GetProcAddress; getHookFeature says if this game build is supported).
+// Since 0.29.2 (GetProcAddress; getHookFeature says if this game build is supported).
 typedef void (*VhSettingsRowFn)(int id, void* ctx);
 VH_API int settingsRowAdd(int section, const char* label, VhSettingsRowFn fn, void* ctx);
 VH_API BOOL settingsRowRemove(int id);
@@ -918,7 +918,7 @@ typedef struct VhWornPiece {
 VH_API int pedWorn(Ped ped, VhWornPiece* out, int cap);
 VH_API BOOL pedWornRemove(Ped ped, uint32_t item);
 VH_API BOOL pedWornRemoveCategories(Ped ped, const uint32_t* categories, int count);
-// The pieces a ped wears with each one's asset key (since 0.29.1; the plain list is pedWorn). Script thread. pedWornKeys lists
+// The pieces a ped wears with each one's asset key (since 0.29.2; the plain list is pedWorn). Script thread. pedWornKeys lists
 // PED's pieces into OUT (at most CAP) as the item, the category and the key the game keeps for the piece, and returns how many it
 // wears (more than CAP when OUT is short; with CAP 0 it only counts), or -1 when it can't tell, as pedWorn does. The key is the 12
 // bytes the game's own key builder makes for the piece on this ped's body from its item and pack (the high nibble of byte 8, counting
@@ -933,7 +933,7 @@ typedef struct VhWornKey {
     uint32_t hasKey;
 } VhWornKey;
 VH_API int pedWornKeys(Ped ped, VhWornKey* out, int cap);
-// Puts a piece on a ped by its key (since 0.29.1): what the game's own equip does. Script fiber only (it waits). KEY is the 12 bytes
+// Puts a piece on a ped by its key (since 0.29.2): what the game's own equip does. Script fiber only (it waits). KEY is the 12 bytes
 // pedWornKeys gave (or any key the game's key builder made for that ped's body). It asks the game to load the piece's asset, waits up to 6 s
 // for it, then runs the game's equip command and waits up to a second for the piece to show in pedWorn's list. TRUE when the ped wears the
 // piece's item afterwards (also when it did already, with nothing done), FALSE for no such ped, a key that isn't one (it starts with the item
@@ -1056,7 +1056,7 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap);
 // player_died, entered_vehicle, left_vehicle, wanted_changed ({"level":N,"was":M}), mission_started and
 // mission_ended (the story flow's runner held and let go: build 1.0.2.1 only), save_started and save_done (the
 // free-roam autosave; not a save from the pause menu), ped_dressed ({"count":N}, once pedsDressed has been called),
-// wheel_item_chosen ({"key":N}: the player took an item of wheelItemAdd's in hand, since 0.29.1). ViceMenu raises menu_opened and menu_closed, and its Lua host
+// wheel_item_chosen ({"key":N}: the player took an item of wheelItemAdd's in hand, since 0.29.2). ViceMenu raises menu_opened and menu_closed, and its Lua host
 // mod_loaded ({"mod":"<folder>"}) and mods_reloading. Since ViceHook 0.12.0 (GetProcAddress for older ones).
 typedef void (*VhEventHandler)(const char* name, const char* json, void* ctx);
 VH_API int eventSubscribe(HMODULE module, const char* name, VhEventHandler handler, void* ctx);
@@ -1206,11 +1206,11 @@ VH_API uint32_t phoneFocusedApp();
 // one's key. A message's key is its text label: textLabelGet gives its text. phoneMessages: the keys of THREAD's messages,
 // oldest first, up to CAP into OUT, and how many there are; -1 when there's no such thread. Both read the game's script
 // memory: -1 when this game build's store isn't known, off the script thread, or before the story has loaded it
-// (ViceHook.log says why once). The threads come newest first, the order the phone's Messages app lists them in. Build 1.0.2.1. Since 0.29.1.
+// (ViceHook.log says why once). The threads come newest first, the order the phone's Messages app lists them in. Build 1.0.2.1. Since 0.29.2.
 // phoneMessageState: MESSAGE's flags word as the game keeps it, -1 when it isn't one of the player's messages or the
 // state can't be read. (flags & 0xFF000) is 0x1000 for unread, 0x2000 for read; (flags & 0xFF0) the reply state, 0x10
 // none due, 0x20 waiting for a reply, 0x40 replied; (flags & 0xF) the reply picked, 1 to 3; (flags & 0xF00000) is
-// 0x400000 for a message that asks for a reply. Since 0.29.1.
+// 0x400000 for a message that asks for a reply. Since 0.29.2.
 typedef struct VhPhoneThread {
     uint32_t thread;   // the thread's hash
     int messages;      // how many messages it holds
@@ -1228,7 +1228,7 @@ VH_API int phoneMessageState(uint32_t message);
 // third SIM, with no threads, whose name isn't known), 0 when that can't be read; NEWEST
 // the newest thread on that phone. phoneSimThreads: the threads on SIM's phone, newest first, the order its Messages
 // app lists them in, up to CAP into OUT, and how many there are; -1 when SIM has no thread list. All three: -1
-// as phoneThreads (ViceHook.log says why once). Since 0.29.1.
+// as phoneThreads (ViceHook.log says why once). Since 0.29.2.
 typedef struct VhPhoneContact {
     uint32_t contact;  // joaat of the contact's name
     int simCount;      // how many SIMs it is on

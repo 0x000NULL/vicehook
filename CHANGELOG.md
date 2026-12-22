@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.29.2 (2026-12-21)
+
+0.29.0 and 0.29.1 were tagged but not released. 0.29.1's own self-test of ViceMenu failed before it went out: the test changed the player's
+model during an autosave. Their changes, under 0.29.1 and 0.29.0 below, come out with 0.29.2.
+
+- **Known issue: a waypoint teleport can leave the player too high.** After ViceMenu's waypoint teleport the player can stand about 4 m above the ground at some spots. In our tests it was
+  one street, in 3 of the 5 times a run on one PC went there, and never on the other PC. We don't know the cause yet.
+
+- **Known issue: a slow first load.** In one of 10 test runs the screen stayed black for about 34 seconds after the game started, where 3 to 7 is usual. We don't know the cause yet.
 
 - **The phone calls no longer slow down on a busy PC.** ViceHook asks Windows whether memory can be read before it reads
   the game's script data, and it asked again for every 4 KB page of every read, about a thousand times for one phone
@@ -14,14 +22,16 @@
 
 - **The player's wardrobe as a list: `wardrobeItems`.** `wardrobeItems(ped, out, cap)` writes the key of each item in the player's wardrobe to `out` (the key `itemCount` takes) and returns how many there are,
   so a plugin can walk the wardrobe instead of asking about one item at a time. It reads the container the game keeps them in, so it also lists an item a mod granted through an award (`awardAdd`,
-  `itemAwardGrant`). In the test save it listed 63 items, and 64 after a mod-granted item. It only reads, and only for the player's ped (B54). Since next.
+  `itemAwardGrant`). In the test save it listed 63 items, and 64 after a mod-granted item. It only reads, and only for the player's ped (B54). Since 0.29.2.
 
 - **Animal previews in ViceMenu.** Spawn and Change model now show the game's own pictures for 243 animal models.
   ViceHook keeps the game folder search order and prefers the larger UI store within the same installation.
 
 ## 0.29.1 (2026-12-21)
 
-0.29.0 was tagged but not released: its ViceLua.asi went into the zip unsigned. Its changes, under 0.29.0 below, come out with 0.29.1.
+Tagged, not released. These changes came out with 0.29.2.
+
+0.29.0 was tagged but not released: its ViceLua.asi went into the zip unsigned. Its changes, under 0.29.0 below, come out with 0.29.2.
 
 - **Seven more natives have names.** 35 natives have names now, and 21 are names we gave after running the native in the game
   (they start with `VI_`). The new ones are `VI_CLEAR_HUD_MESSAGE` and `VI_GET_HUD_MESSAGE_STATUS`,
@@ -40,11 +50,11 @@
   more record, the price record of `like` (an item that has one, such as a clothing piece) under the key `item`, so `item` costs what `like` costs and the game's own lookup finds it. `itemPriceRemove` takes one
   out, and a plugin reload gives the game's own table back. Nothing is touched until the first call, the tables published are never freed (the game may point into them), and a session allows 40 table swaps,
   counted with the item table's. It only makes the price known: the store's list (`shopItemAdd`) and the fit check are separate. Lua has `vh.item_price_add`, `vh.item_price_remove` and `vh.item_price_has`, and a
-  mod's prices are taken out when it closes, before its awards and items (B54). Since next.
+  mod's prices are taken out when it closes, before its awards and items (B54). Since 0.29.2.
 
 ## 0.29.0 (2026-12-21)
 
-Tagged, not released. These changes came out with 0.29.1.
+Tagged, not released. These changes came out with 0.29.2.
 
 - **How to lift a whole ped with `pedBoneTransformSet`.** The offset on the pelvis (`SKEL_PELVIS`, 0xDB88) lifts the legs and the offset on the spine root (`SKEL_SPINE_ROOT`, 0x2D31) lifts the upper
   body, each only its own half, and the root bone is refused. Setting the same offset on both lifted a foot and the head by about 0.4 m for 0.4 m, and the ped's own coordinates did not move. This is
@@ -57,7 +67,7 @@ Tagged, not released. These changes came out with 0.29.1.
   the game's awards table with one more award: the award of the clothing piece `like`, with its list cut down to `item` and the unlock flags it sets copied for `item`. `itemAwardGrant(newKey)` then
   gives `item` through the game's own grant, and `giveItem` is not needed. An item made with `itemInfoAdd` can be given this way. `awardRemove` takes one out, and a plugin reload gives the game's own
   table back. Nothing is touched until the first call. A made item does not survive a save and a load: the game drops an item it doesn't know, so a plugin grants it again each session. Lua has `vh.award_add`, `vh.award_remove` and `vh.award_has`, and a mod's awards are taken out
-  when it closes, before its items (B54). Since next.
+  when it closes, before its items (B54). Since 0.29.2.
 
 - **A car's own steering lock, handbrake force and wheel mass: `VH_HANDLING_STEERING_LOCK`, `VH_HANDLING_HANDBRAKE_FORCE` and
   `VH_HANDLING_WHEEL_MASS` for `vehicleHandlingSet` and `vehicleHandlingGet`.** They're in the same chassis record as the brake
@@ -68,7 +78,7 @@ Tagged, not released. These changes came out with 0.29.1.
 - **The police heat as game fields: `police.heat_tier`, `police.known_look.appearance`, `police.known_look.clothing`, `police.known_look.vehicle`.** After the stars are gone the police keep searching: the
   heat shown under the minimap and the icons for what they know of the player (looks and vehicle). The game keeps them in records under an ECS component of the player, and ViceHook walks that
   table (no memory scan). `gameFieldGet` reads the highest tier (0 to 6) and whether each look is held. `gameFieldSet` with 0 on the tier clears the heat through the game's own clear. The game then
-  drops those records, so the heat can't be given back: only 0 is taken for the tier. A 0 on a look hides it, keeping what was there, and 1 gives it back; a plugin reload gives hidden looks back. Lua has them through `vh.game_field` and `vh.game_field_set` (B38). Since next. Kerosene's research notes
+  drops those records, so the heat can't be given back: only 0 is taken for the tier. A 0 on a look hides it, keeping what was there, and 1 gives it back; a plugin reload gives hidden looks back. Lua has them through `vh.game_field` and `vh.game_field_set` (B38). Since 0.29.2. Kerosene's research notes
   described the record's parts; every offset and the walk were found again in the game's code and in game.
 
 - **The loaders are about 11 KB instead of 185 KB (winmm is 24 KB instead of 203 KB).** `xinput1_4.dll` and the `dinput8`, `dxgi`, `version` and `winmm` loaders no longer

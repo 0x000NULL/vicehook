@@ -303,7 +303,7 @@ set there carry over.
 ### A pad combo as a key
 
 Some VISE plugins read the keyboard themselves, like Modmee's F5 editor. A pad player can't press that key. The
-`[padkeys]` section makes a pad combo read as a key to those plugins. Since 0.29.1.
+`[padkeys]` section makes a pad combo read as a key to those plugins. Since 0.29.2.
 
 ```ini
 [padkeys]

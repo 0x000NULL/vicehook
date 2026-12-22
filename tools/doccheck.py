@@ -160,7 +160,8 @@ def git(root, *args):
 # Tags on main that were never released: their changes came out with the next version, so a note names that one
 NOT_RELEASED = {
     "v0.28.0": "tagged, never released: a test was out of date; its changes came out with 0.28.1",
-    "v0.29.0": "tagged, never released: the shipped ViceLua.asi wasn't signed; its changes come out with 0.29.1",
+    "v0.29.0": "tagged, never released: the shipped ViceLua.asi wasn't signed; its changes come out with 0.29.2",
+    "v0.29.1": "tagged, never released: ViceMenu's self-test failed in its release pass; its changes come out with 0.29.2",
 }
 
 
@@ -287,7 +288,7 @@ def dry_run(root):
 
 def selftest():
     assert pending_release("# Changelog\n\n## 0.29.0 (2026-12-21)\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None, "a never-released version read as pending"
-    assert "v0.29.0" not in release_tags(ROOT) and "v0.28.0" not in release_tags(ROOT), "a tag in NOT_RELEASED counted as a release"
+    assert not set(NOT_RELEASED) & set(release_tags(ROOT)), "a tag in NOT_RELEASED counted as a release"
     assert pending_release("# Changelog\n\n## 1.2.0 (2027-01-02)\n\n## 1.1.0 (2027-01-01)\n", ["v1.1.0"]) == "1.2.0"
     assert pending_release("# Changelog\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None
     assert pending_release("# Changelog\n\n## Unreleased\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None
