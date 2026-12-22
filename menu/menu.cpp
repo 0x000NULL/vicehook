@@ -3660,9 +3660,10 @@ void selftestLetGo() {
             const Vehicle car = myVehicle();
             S.noclip = true, tickNoclip();
             leaveVehicleForTest();
+            const bool was = held(car);  // 0: the game let go itself, and the check says nothing about No-clip
             tickNoclip();
-            snprintf(d, sizeof(d), "in a car %d, the car frozen %d, no collision %d, the player frozen %d", myVehicle().valid(),
-                     held(car), ENTITY::GET_ENTITY_COLLISION_DISABLED(car), held(me()));
+            snprintf(d, sizeof(d), "in a car %d, the car frozen %d (before %d), no collision %d, the player frozen %d",
+                     myVehicle().valid(), held(car), was, ENTITY::GET_ENTITY_COLLISION_DISABLED(car), held(me()));
             check("letgo: No-clip lets go of the car when you get out", car.valid() && !myVehicle().valid() && !held(car) &&
                       !ENTITY::GET_ENTITY_COLLISION_DISABLED(car) && held(me()), d);
             S.noclip = false, stopNoclip();
@@ -3688,8 +3689,9 @@ void selftestLetGo() {
                      ENTITY::GET_ENTITY_HEADING(me()), &car);
         S.noclip = true, tickNoclip();  // on foot, so getting in hands the hold over
         if (car.valid()) PED::SET_PED_INTO_VEHICLE(me(), car, -1), WAIT(1500);
+        const bool was = held(me());  // 0: as in step 6
         tickNoclip();
-        snprintf(d, sizeof(d), "in a car %d, the player frozen %d, the car frozen %d", myVehicle().valid(), held(me()), held(car));
+        snprintf(d, sizeof(d), "in a car %d, the player frozen %d (before %d), the car frozen %d", myVehicle().valid(), held(me()), was, held(car));
         check("letgo: No-clip lets go of you when you get in", myVehicle().valid() && !held(me()) && held(car), d);
     }
     const bool ready = held(step == 4 ? g_parking : mover()) && (step < 3 || step == 5 || e.valid()) &&
