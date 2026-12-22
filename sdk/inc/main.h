@@ -980,7 +980,8 @@ VH_API BOOL settingsRowRemove(int id);
 // for no such scene. animSceneSet and animSceneGet take a variable by hash and its KIND (VH_SCENE_BOOL, _INT, _FLOAT or
 // _HASH; a hash goes as a whole number). A NaN or an infinity in an origin or a value is refused (0 or FALSE).
 // animSceneList gives every held scene's id (the count, as the other lists).
-// Script thread only. Since 0.30.0 (GetProcAddress; getHookFeature says if this game build is supported).
+// Script thread only: on another thread all but animSceneList are refused (0, FALSE, and -1 from animSceneState).
+// Since 0.30.0 (GetProcAddress; getHookFeature says if this game build is supported).
 #define VH_SCENE_BOOL 1
 #define VH_SCENE_INT 2
 #define VH_SCENE_FLOAT 3
