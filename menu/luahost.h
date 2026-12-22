@@ -543,6 +543,8 @@ public:
         int64_t was = 0;
         ULONGLONG at = 0;
     };
+    // Every vh.radio.tune the game answered comes through here, a failed one as no mod
+    void radioTuned(const RadioTune& t) { radioTuner_ = t, radioTunes_++; }
     RadioTune& radioTuner() { return radioTuner_; }
     uint32_t generation() const { return gen_; }
     bool takeDirty() { bool d = dirty_; dirty_ = false; return d; }
@@ -576,6 +578,8 @@ private:
     void dropNamed(Mod& m);       // only the NamedThings
     void putBack(Mod& m, const NamedThings& had, const std::vector<Mod::Swap>& swaps);  // logs how many the game refused
     void dropRadio(Mod& m);  // its radio stations, after the car has its own station back if this mod tuned it last
+    RadioTune heldTune();                   // radioTuner_, or no mod when the player has picked another station since
+    void tuneBack(const RadioTune& t);      // tunes the car to t again when no mod holds the radio
     bool load(Mod& m);
 
     Game& game_;
@@ -584,6 +588,7 @@ private:
     // Which mod's layer is on the phone's screen. The Mod* is only compared, never dereferenced: the mod may be gone by then.
     std::pair<const Mod*, int> phoneOwner_{nullptr, 0};
     RadioTune radioTuner_;
+    uint32_t radioTunes_ = 0;  // vh.radio.tune calls so far
     int nextUid_ = 1;
     bool pauseDropSaid_ = false;  // the one log line about picks dropped from a full queue
     bool settingsDropSaid_ = false;  // the same for Settings rows

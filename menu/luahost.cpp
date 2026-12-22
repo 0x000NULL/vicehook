@@ -3397,7 +3397,7 @@ int vhRadioTune(lua_State* L) {
     const int64_t was = gameOf(L).radioNow();
     const int r = gameOf(L).radioTune(station);
     // A tune that fails has given the car its own station back first, so nobody holds it then either
-    if (r >= 0) modOf(L).host->radioTuner() = r && station ? Host::RadioTune{&modOf(L), station, was, GetTickCount64()} : Host::RadioTune{};
+    if (r >= 0) modOf(L).host->radioTuned(r && station ? Host::RadioTune{&modOf(L), station, was, GetTickCount64()} : Host::RadioTune{});
     return radioAnswer(L, r);
 }
 int vhRadioNow(lua_State* L) {
@@ -3978,10 +3978,12 @@ bool Host::load(Mod& m) {
         return false;
     }
     m.tried = {};
+    const RadioTune tune = heldTune();
     m.loading = true;
     const bool ok = run(m, 0);
     m.loading = false;
     if (ok) nowMine(m, m);
+    else tuneBack(tune);  // another mod's, when this one tuned the car and then failed
     return ok;
 }
 
@@ -4161,6 +4163,18 @@ void Host::dropRadio(Mod& m) {
     m.radioStations.clear();
 }
 
+// The radio needs a moment to follow a tune, so for 5 seconds the station from before still counts as the tune's.
+Host::RadioTune Host::heldTune() {
+    const RadioTune& t = radioTuner_;
+    if (!t.mod) return {};
+    const int64_t now = game_.radioNow();
+    return now == static_cast<int64_t>(t.station) || (now == t.was && GetTickCount64() - t.at < 5000) ? t : RadioTune{};
+}
+
+void Host::tuneBack(const RadioTune& t) {
+    if (t.mod && !radioTuner_.mod && game_.radioTune(t.station) > 0) radioTuner_ = {t.mod, t.station, t.was, GetTickCount64()};
+}
+
 constexpr int kStoreLooks = 10;  // one every 500 ms (Host::frame)
 
 void Host::fail(Mod& m, const std::string& why) {
@@ -4249,13 +4263,9 @@ bool Host::reloadMod(size_t index, bool storeBack) {
     fresh->stamp = luaStamp(old.dir);
     fresh->trial = old.on;
     fresh->storeRetried = storeBack;
-    // What the radio is like before the old version's vh.on_unload, to put back if the new version doesn't load. A tune
-    // counts only while the radio is on that station or hasn't had the time to follow: not when the player picked another.
+    // What the radio is like before the old version's vh.on_unload, to put back if the new version doesn't load
     const auto stations = old.radioStations;
-    const RadioTune tune = radioTuner_;
-    const int64_t playing = tune.mod ? game_.radioNow() : 0;
-    const bool tuned = tune.mod && (playing == static_cast<int64_t>(tune.station) ||
-                                    (playing == tune.was && GetTickCount64() - tune.at < 5000));
+    const RadioTune tune = heldTune();
     // The old version's vh.on_unload runs before the new main.lua, so what it puts back can't undo what the new one
     // sets. An edit that doesn't even compile is found first and leaves the old version running untouched.
     if (old.on && !old.builtin()) {
@@ -4285,6 +4295,7 @@ bool Host::reloadMod(size_t index, bool storeBack) {
     // A station's id is the mod's own word, so the new version adds the same one: the old version's stations go first,
     // and come back with their icon if the new version doesn't load.
     dropRadio(old);
+    const uint32_t tunes = radioTunes_;
     const bool ok = load(*fresh);
     fresh->trial = false;
     if (!ok && old.on) {
@@ -4293,9 +4304,7 @@ bool Host::reloadMod(size_t index, bool storeBack) {
                 old.radioStations.push_back(s);
                 if (s.icon) game_.radioIcon(s.station, s.icon);
             }
-        // This mod's tune, or another mod's that ended with this mod's station
-        if (tuned && (radioTuner_.mod != tune.mod || radioTuner_.station != tune.station) && game_.radioTune(tune.station) > 0)
-            radioTuner_ = {tune.mod, tune.station, tune.was, GetTickCount64()};
+        tuneBack(tune);  // this mod's, or another mod's that ended with this mod's station
         old.stamp = fresh->stamp;  // not tried again until the files change again
         game_.log("Lua mod " + old.folder + ": the edited files did not load, so the last good version keeps running: " +
                   fresh->error);
@@ -4311,6 +4320,8 @@ bool Host::reloadMod(size_t index, bool storeBack) {
     for (auto it = fresh->keptItems.rbegin(); it != fresh->keptItems.rend(); ++it)  // items the new version no longer adds
         if (unusedItem(*fresh, it->first) != fresh->keptItems.end()) game_.itemInfoRemove(it->first);
     fresh->keptItems.clear();
+    // Another mod's tune that ended with the old version's station, unless the new version chose something itself
+    if (ok && tune.mod != &old && radioTunes_ == tunes) tuneBack(tune);
     dropGameThings(old);
     // The old version's vh.ask_text goes with it: its function is in the state closed here. One the new version made
     // while it loaded stays, and is its own from here on (it had no place in the list yet).
