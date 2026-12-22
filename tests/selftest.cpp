@@ -245,6 +245,19 @@ void saveHoldTests() {
     OnScriptThread here;
     g_natives[0x25B9A814D864F969ull] = reinterpret_cast<void*>(&fakeQueueSave);
     g_natives[0xC558FB942845F764ull] = reinterpret_cast<void*>(&fakeAutosave);
+    // One of the two natives missing: no hold at all, and the one that did get its hook lets the game's calls through.
+    for (const uint64_t missing : {0xC558FB942845F764ull, 0x25B9A814D864F969ull}) {
+        void* was = g_natives[missing];
+        g_natives.erase(missing);
+        const uint32_t held = holdGameSaves(10000), again = holdGameSaves(10000);
+        void (*volatile left)(NativeContext*) = missing == 0x25B9A814D864F969ull ? &fakeAutosave : &fakeQueueSave;
+        uint64_t args[1] = {1}, ret[4] = {};
+        NativeContext c{args, ret, 1, 1};
+        left(&c);
+        expect(held == 0xFFFFFFFFu && again == 0xFFFFFFFFu && g_saveCalls + g_autoCalls == 1 && saveHoldForgetForTest(),
+               missing == 0x25B9A814D864F969ull ? "no queue native: the hold fails and the autosave runs" : "no autosave native: the hold fails and the save runs");
+        g_natives[missing] = was, g_saveCalls = 0, g_autoCalls = 0;
+    }
     expect(holdGameSaves(0) == 0 && g_saveCalls == 0, "no hold: nothing hooked, nothing waiting");
     expect(holdGameSaves(10000) == 0, "hold: the native is hooked");
     void (*volatile call)(NativeContext*) = &fakeQueueSave;

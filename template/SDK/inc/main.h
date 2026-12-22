@@ -1142,8 +1142,8 @@ VH_API int menuTakeOpen();
 // save SARC0015 "(Autosave) ...". Not held: a save made from the pause menu. Call it every frame while saves must
 // wait: the hold lapses by itself. A save asked for while held is not lost: ViceHook makes it at the end of the first
 // tick the hold is off (one the game refuses is tried again each tick and dropped after 10 s). Returns the saves
-// waiting (bit 0: op 0, bit 1: op 1, bit 2: the autosave), or 0xFFFFFFFF when neither native could be hooked.
-// Plugin calls to the natives are never held. Script thread only (off it: 0xFFFFFFFF, the hold unchanged). One holder: the last call wins. ViceMenu holds
+// waiting (bit 0: op 0, bit 1: op 1, bit 2: the autosave), or 0xFFFFFFFF when either
+// native can't be hooked: then nothing is held. Plugin calls to the natives are never held. Script thread only (off it: 0xFFFFFFFF, the hold unchanged). One holder: the last call wins. ViceMenu holds
 // while its Change model is in use (until the player is their own character again): don't call it then.
 VH_API uint32_t holdGameSaves(DWORD ms);
 // Forgets the held saves in BITS (as holdGameSaves returns them): they are not made when the hold ends. For a holder

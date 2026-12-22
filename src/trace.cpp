@@ -530,6 +530,13 @@ static void hookSave(uint64_t id, const char* name, std::atomic<Slot*>& out) {
 }
 
 void saveGiveUpForTest(DWORD ms) { g_giveUpMs = ms; }
+bool saveHoldForgetForTest() {
+    const bool open = !g_holdUntil.load();
+    for (uint64_t id : {kQueueSave, kAutosave})
+        if (auto it = g_slots.find(id); it != g_slots.end()) MH_RemoveHook(it->second->target), g_slots.erase(it);
+    g_saveHooksTried = false, g_saveSlot = nullptr, g_autoSlot = nullptr, g_holdUntil = 0;
+    return open;
+}
 
 VH_API uint32_t holdGameSaves(DWORD ms) {
     if (!onScriptThread()) return 0xFFFFFFFFu;  // the first hold makes hooks, and the hook table is the tick's
@@ -539,9 +546,9 @@ VH_API uint32_t holdGameSaves(DWORD ms) {
         g_holdUntil = GetTickCount64() + ms;  // before the hooks: a call the moment one goes on is held
         hookSave(kQueueSave, "_QUEUE_SAVEGAME_OPERATION", g_saveSlot);
         hookSave(kAutosave, "the free-roam autosave _0xC558FB942845F764", g_autoSlot);
-        if (g_saveSlot.load() || g_autoSlot.load()) vhLog("saves: the game's save requests can be held now");
+        if (g_saveSlot.load() && g_autoSlot.load()) vhLog("saves: the game's save requests can be held now");
     }
-    if (!g_saveSlot.load() && !g_autoSlot.load()) return 0xFFFFFFFFu;
+    if (!g_saveSlot.load() || !g_autoSlot.load()) return g_holdUntil = 0, 0xFFFFFFFFu;  // half a hold lets a save through
     if (ms) g_refusedSince = 0;
     g_holdUntil = ms ? GetTickCount64() + ms : 0;
     return g_heldOps.load();

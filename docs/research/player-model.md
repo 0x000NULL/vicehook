@@ -154,7 +154,7 @@ How the guard works (`src/trace.cpp`; `menu/menu.cpp`, `guardSaves` and `changeM
 
 1. `holdGameSaves(ms)` hooks both natives' handlers the first time, with the detour the native tracer uses. While a hold
    is on, a game script's call is answered "done" and remembered (bit 2 for the autosave, bits 0 and 1 for the ops).
-   Plugin calls are not held.
+   Plugin calls are not held. When either one can't be hooked it answers 0xFFFFFFFF and holds nothing.
 2. ViceMenu renews the hold each frame while the own character is parked. When a save waits and the player is on foot
    and no save is being written, it goes Back and says "The game is saving: you are your own character again".
 3. When the hold ends, ViceHook makes each waiting save at the end of the tick, the autosave with no arguments as the

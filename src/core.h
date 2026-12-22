@@ -206,6 +206,7 @@ using PadSourceForTest = DWORD(WINAPI*)(DWORD, _XINPUT_STATE*);
 PadSourceForTest inputPadSourceForTest(PadSourceForTest fn);  // tests only: stands in for XInputGetState, returns the old one
 void inputPadPollForTest(ULONGLONG now);                       // tests only: one frame of pad polling at time now
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
+bool saveHoldForgetForTest();  // tests: the save hooks are as before the first hold; true when no hold was on
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned
 uint64_t* nativeCallUncounted(); // nativeCall for the console: no fault cutoff, its faults don't count
