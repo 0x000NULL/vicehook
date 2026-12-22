@@ -26,7 +26,7 @@ local ZERO_IS_FINE = {retries = true, style = true}
 local trips = {}  -- the ones that are going, the oldest first
 local timer       -- vh.every's id while there are trips
 local closing     -- true from the mod's unload to its next frame, which only comes when a reload failed
-local replacing   -- the ped whose old trip is being ended for a new one
+local replacing = {}  -- the peds whose old trip is being ended for a new one
 
 local function finite(n) return n - n == 0 end
 local function vector(v, what)
@@ -73,6 +73,17 @@ local function options(kind, opts)
   return o
 end
 
+-- Why the ped can't go on, or nil. Asked again after every callback of the mod, which can delete the ped or take it out of the car.
+local function loss(ped, vehicle)
+  if not vh.native("ENTITY::DOES_ENTITY_EXIST", ped) then return "gone" end
+  if vh.native("ENTITY::IS_ENTITY_DEAD", ped) then return "dead" end
+  if vehicle and not (vh.native("ENTITY::DOES_ENTITY_EXIST", vehicle)
+                      and vh.native("VEHICLE::GET_PED_IN_VEHICLE_SEAT", vehicle, -1) == ped) then
+    return "left the vehicle"
+  end
+end
+local REFUSED = {gone = "no such ped", dead = "the ped is dead", ["left the vehicle"] = "not driving that vehicle"}
+
 -- Gives the ped its task, at the start and again when it is stuck.
 local function send(t)
   local o = t.opts
@@ -107,12 +118,8 @@ end
 
 local function check(t)
   local o, now = t.opts, vh.game_time()
-  if not vh.native("ENTITY::DOES_ENTITY_EXIST", t.ped) then return finish(t, "lost", "gone") end
-  if vh.native("ENTITY::IS_ENTITY_DEAD", t.ped) then return finish(t, "lost", "dead") end
-  if t.vehicle and not (vh.native("ENTITY::DOES_ENTITY_EXIST", t.vehicle)
-                        and vh.native("VEHICLE::GET_PED_IN_VEHICLE_SEAT", t.vehicle, -1) == t.ped) then
-    return finish(t, "lost", "left the vehicle")
-  end
+  local why = loss(t.ped, t.vehicle)
+  if why then return finish(t, "lost", why) end
   local at = where(t.vehicle or t.ped)
   if flat(at, t.pos) <= o.radius and math.abs(at.z - t.pos.z) <= o.height then return finish(t, "arrived") end
   if o.timeout_ms and now - t.began >= o.timeout_ms then return finish(t, "gave_up", "timeout") end
@@ -121,8 +128,14 @@ local function check(t)
   elseif now - t.since >= o.stuck_ms then
     if t.tries > o.retries then return finish(t, "gave_up", "stuck") end
     t.tries = t.tries + 1
-    if o.on_stuck then o.on_stuck(t, t.tries) end
-    if t.now == "going" then send(t) end  -- on_stuck can stop the trip
+    if o.on_stuck then
+      t.spot, t.since = at, math.huge  -- the timer comes round while on_stuck waits: that is not stuck again. send sets the time
+      o.on_stuck(t, t.tries)
+      if t.now ~= "going" then return end  -- on_stuck can stop the trip
+      why = loss(t.ped, t.vehicle)
+      if why then return finish(t, "lost", why) end
+    end
+    send(t)
   end
 end
 
@@ -133,18 +146,27 @@ local function tick()
 end
 
 local function begin(kind, ped, vehicle, pos, o)
-  if replacing and replacing == ped then return nil, "another trip is starting" end
+  for _, other in ipairs(replacing) do
+    if other == ped then return nil, "another trip is starting" end
+  end
   local marker = o.marker and vh.marker_add(pos, o.marker ~= true and o.marker or nil) or nil
   for _, old in ipairs({table.unpack(trips)}) do
     if old.ped == ped then
-      replacing = ped
+      replacing[#replacing + 1] = ped
       local ok, err = pcall(finish, old, "stopped", "replaced")
-      replacing = nil
+      for i, other in ipairs(replacing) do
+        if other == ped then table.remove(replacing, i) break end
+      end
       if not ok then
         if marker then vh.marker_remove(marker) end
         error(err, 0)
       end
     end
+  end
+  local why = loss(ped, vehicle)
+  if why then
+    if marker then vh.marker_remove(marker) end
+    return nil, REFUSED[why]
   end
   local t = setmetatable({kind = kind, ped = ped, vehicle = vehicle, pos = {x = pos.x, y = pos.y, z = pos.z}, opts = o, now = "going", tries = 1,
                           began = vh.game_time(), marker = marker}, Trip)

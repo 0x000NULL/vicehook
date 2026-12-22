@@ -1152,6 +1152,7 @@ vh.page("Walker"):action("Send a ped 30 m ahead", function()
   local why
   trip, why = nav.walk(ped, ahead(30), {
     marker = true,
+    timeout_ms = 60000,  -- give up after a minute
     on_end = function(_, state, reason)
       vh.notify(state == "arrived" and "There!" or "It didn't get there: " .. (reason or state))
     end,

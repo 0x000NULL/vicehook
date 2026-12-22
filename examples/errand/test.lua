@@ -98,6 +98,27 @@ check("stuck: no retries", is(trip, "gave_up", "stuck") and calls(WALK) == 1)
 trip = nav.walk(ped, at(50, 0), {stuck_ms = 1000, on_stuck = function(t) t:stop() end})
 play(3000)
 check("on_stuck: can stop the trip", is(trip, "stopped") and calls(WALK) == 2)
+for _, case in ipairs({{"gone", function() vh.delete_entity(driver) end}, {"dead", function() driver.dead = true end},
+                       {"left the vehicle", function() car.driver = nil end}, {"left the vehicle", function() vh.delete_entity(car) end}}) do
+  fresh()
+  trip = nav.drive(driver, car, at(100, 0), {stuck_ms = 1000, marker = true, on_stuck = case[2], on_end = ended})
+  play(1500)
+  check("on_stuck: no new task when it is " .. case[1], calls(DRIVE) == 1 and is(trip, "lost", case[1]) and #ends == 1 and markers() == 0)
+end
+fresh()
+local started, when = fake.game_time, {}
+trip = nav.walk(ped, at(50, 0), {on_stuck = function(_, n)
+  when[#when + 1] = fake.game_time - started
+  vh.wait(n == 2 and 2000 or 9000)  -- the second one is longer than stuck_ms
+end, on_end = ended})
+play(8500)
+check("on_stuck: a wait in it uses up no try", #when == 1 and calls(WALK) == 2 and is(trip, "going"))
+play(14000)
+check("on_stuck: and not when it is longer than stuck_ms", #when == 2 and when[2] >= 14000 and calls(WALK) == 2 and is(trip, "going"))
+play(1000)
+check("on_stuck: the task comes after the wait", calls(WALK) == 3 and is(trip, "going"))
+play(6500)
+check("on_stuck: then it gives up as before", is(trip, "gave_up", "stuck") and #ends == 1 and calls(WALK) == 3)
 -- 5. paused
 fresh()
 trip = nav.walk(ped, at(50, 0), {timeout_ms = 5000})
@@ -172,6 +193,21 @@ trip = nav.walk(ped, at(50, 0), {on_end = function() error("a mod's mistake") en
 check("on_end: its error reaches the mod", fails("a mod's mistake", nav.walk, ped, at(0, 50), {marker = true}) and markers() == 0)
 trip = nav.walk(ped, at(0, 50))
 check("on_end: and the ped can go again", is(trip, "going"))
+for _, case in ipairs({{"no such ped", function() vh.delete_entity(driver) vh.delete_entity(car) end}, {"the ped is dead", function() driver.dead = true end},
+                       {"not driving that vehicle", function() car.driver = nil end}, {"not driving that vehicle", function() vh.delete_entity(car) end}}) do
+  fresh()
+  trip = nav.drive(driver, car, at(100, 0), {on_end = function() ends[#ends + 1] = "end" case[2]() end})
+  other, refused = nav.drive(driver, car, at(200, 0), {marker = true, on_end = ended})
+  play(500)
+  check("on_end: the next trip doesn't start, " .. case[1], other == nil and refused == case[1] and calls(DRIVE) == 1 and #ends == 1
+        and markers() == 0 and #fake.timers == 0)
+end
+-- The first on_end starts a trip that ends another ped's, and only then one for its own ped
+fresh()
+nav.walk(ped, at(50, 0), {on_end = function() nav.drive(driver, car, at(300, 0), {offroad = true}) chained, refused = nav.walk(ped, at(60, 0)) end})
+nav.drive(driver, car, at(100, 0))
+other = nav.walk(ped, at(70, 0))
+check("on_end: two trips for one ped never go at once", chained == nil and refused == "another trip is starting" and is(other, "going"))
 -- 10. reload
 fresh()
 trip = nav.walk(ped, at(50, 0), {on_end = ended, marker = true})
@@ -262,6 +298,10 @@ press()
 car, driver = last(DRIVE)[2], last(DRIVE)[1]
 play(50000)
 check("errand: stuck", fake.noted("The car didn't get there: it got stuck") and car.deleted)
+press()
+car, driver = last(DRIVE)[2], last(DRIVE)[1]
+for i = 1, 310 do car.pos = at(20 * math.cos(i), 20 * math.sin(i)) play(1000) end
+check("errand: a car that drives in circles", fake.noted("The car didn't get there: it took too long") and car.deleted and driver.deleted)
 press()
 car, driver = last(DRIVE)[2], last(DRIVE)[1]
 fake.reload()
