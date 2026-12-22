@@ -12,7 +12,7 @@ local function near(a, b) return type(a) == "number" and math.abs(a - b) < 1e-6 
 local function at(x, y, z) return {x = x, y = y, z = z} end
 local function camera(pitch, yaw, fov)
   fake.natives["CAM::GET_GAMEPLAY_CAM_COORD"] = function() return at(0, 0, 0) end
-  fake.natives["CAM::GET_GAMEPLAY_CAM_ROT"] = function() return at(pitch or 0, 0, yaw or 0) end
+  fake.natives["CAM::GET_GAMEPLAY_CAM_ROT"] = function() return at(math.rad(pitch or 0), 0, math.rad(yaw or 0)) end
   fake.natives["CAM::GET_GAMEPLAY_CAM_FOV"] = function() return fov or 90 end
 end
 local dd

@@ -29,7 +29,7 @@ local function camera()
   local fov = vh.native("CAM::GET_GAMEPLAY_CAM_FOV")
   if not (fov > 0 and fov < 180) then return cam end
   local at, turn = vh.native("CAM::GET_GAMEPLAY_CAM_COORD"), vh.native("CAM::GET_GAMEPLAY_CAM_ROT", 2)
-  local p, y = math.rad(turn.x), math.rad(turn.z)
+  local p, y = turn.x, turn.z  -- radians, only the field of view is in degrees
   local sp, cp, sy, cy = math.sin(p), math.cos(p), math.sin(y), math.cos(y)
   local t = 2 * math.tan(math.rad(fov) / 2)
   cam = {x = at.x, y = at.y, z = at.z, rx = cy, ry = sy, ux = sy * sp, uy = -cy * sp, uz = cp,
