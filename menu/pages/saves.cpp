@@ -20,6 +20,9 @@ const SavesCalls& savesCalls() {
 // A ViceHook without the calls: no link to the page, and nothing here runs.
 bool savesThere() { return savesCalls().all(); }
 
+void saveSettings(bool now);
+void clampCursors();
+std::string g_savesTold;  // ViceMenu.ini [saves] told: the waiting restore the player was told about (vm::savesNotice)
 vm::SavesDesk g_saves;
 std::mutex g_savesLock;  // guards the two below: the worker writes, tickSaves reads
 vm::SavesGot g_savesGot;
@@ -159,7 +162,8 @@ void buildSaves() {
         default: break;                                                           // Queued: the Pending line says it
     }
 
-    if (!g_saves.copies.empty()) p.items.push_back(info(v.choose ? "Choose one to put it back:" : "Backups"));
+    const bool pick = v.choose;
+    if (!g_saves.copies.empty()) p.items.push_back(info(pick ? "Choose one to put it back:" : "Backups"));
     for (auto& c : g_saves.copies) {
         std::string label = savesWhen(c.time);
         if (c.before) label = trf("%s (before a restore)", label.c_str());
@@ -168,6 +172,21 @@ void buildSaves() {
         else p.items.push_back(info(label));
     }
     if (p.items.empty()) p.items.push_back(info("Reading the backups..."));
+}
+
+// Something new came in while the page or its question is shown. The highlight stays on its row when lines come or go.
+void refreshSaves() {
+    if (!g_saves.dirty || !g_open || g_stack.empty() || (g_stack.back() != SAVES_P && g_stack.back() != SAVES_ASK_P)) return;
+    clampCursors();
+    auto& items = g_pages[SAVES_P].items;
+    const std::string on = items[g_cursor[SAVES_P]].label;
+    buildSaves();
+    for (size_t i = 0; i < items.size(); i++)
+        if (items[i].label == on) {
+            g_cursor[SAVES_P] = static_cast<int>(i);
+            break;
+        }
+    clampCursors();
 }
 
 // The start's result is told by one ViceMenu per game: a plugin reload starts this code again in the same game.

@@ -385,6 +385,7 @@ void buildModList() {
             if (plainRepo(m->repo)) checkVersion(*m), asked++;
         if (!asked) notify("No mod here names a GitHub repo (manifest.ini repo = owner/name)");
     }));
+    if (savesThere()) top.items.push_back(link("Save backups", SAVES_P));
     size_t slot = 0;
     top.items.push_back(info("Lua mods"));
     auto& mods = g_lua.mods();
@@ -519,7 +520,7 @@ void buildModList() {
     }
     if (h != INVALID_HANDLE_VALUE) FindClose(h);
     for (auto& it : top.items)
-        if (it.page >= 0 && it.page != MODZIP_P) it.id.clear();
+        if (it.page >= 0 && it.page != MODZIP_P && it.page != SAVES_P) it.id.clear();
 
     Page& zips = g_pages[MODZIP_P];
     zips = {tr("Install from a zip"), {}};

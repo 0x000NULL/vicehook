@@ -759,3 +759,37 @@ Updates	Güncellemeler
 Warn when a save starts with mods on	Mod açıkken kayıt başladığında uyar
 Saving with mods on: %s. The save may not load without them.	Modlar açıkken kaydediliyor: %s. Kayıt onlar olmadan yüklenmeyebilir.
 and %d more	ve %d tane daha
+Save backups	Kayıt yedekleri
+Put these saves back?	Bu kayıtlar geri yüklensin mi?
+Put these saves back at the next start? Saves made since then are kept as a backup.	Bu kayıtlar bir sonraki başlangıçta geri yüklensin mi? O zamandan beri yapılan kayıtlar yedek olarak saklanır.
+No, keep my saves	Hayır, kayıtlarım kalsın
+Yes, put them back	Evet, geri yükle
+Reading the backups...	Yedekler okunuyor...
+No backups yet	Henüz yedek yok
+Last backup: %s, 1 save	Son yedek: %s, 1 kayıt
+Last backup: %s, %d saves	Son yedek: %s, %d kayıt
+today %s	bugün %s
+yesterday %s	dün %s
+Back up now	Şimdi yedekle
+Off: ViceHook doesn't know the save folder	Kapalı: ViceHook kayıt klasörünü bilmiyor
+Working on the backups...	Yedekler üzerinde çalışılıyor...
+Restart the game to finish	Bitirmek için oyunu yeniden başlat
+The record of the restore can't be read. Cancel the restore to delete it.	Geri yükleme bilgisi okunamıyor. Silmek için geri yüklemeyi iptal et.
+The next start finishes the restore. It is too late to cancel it.	Geri yüklemeyi bir sonraki başlangıç bitirecek. İptal etmek için çok geç.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Henüz geri yüklenmedi: kayıtların seçiminden daha yeni ya da bilgisayarın saati geri alınmış. Yine de geri yüklensin mi?
+Chosen backup: %s	Seçilen yedek: %s
+Put the chosen backup back	Seçilen yedeği geri yükle
+Cancel the restore	Geri yüklemeyi iptal et
+A new backup is made	Yeni bir yedek alındı
+Nothing is new since the last backup	Son yedekten beri yeni bir şey yok
+No backup made: ViceHook.log says why	Yedek alınmadı: nedeni ViceHook.log içinde
+The restore is cancelled	Geri yükleme iptal edildi
+Your saves are back in place	Kayıtların geri yüklendi
+Restoring your saves: %s	Kayıtların geri yüklenmesi: %s
+%s (before a restore)	%s (geri yükleme öncesi)
+Choose one to put it back:	Geri yüklemek için birini seç:
+Backups	Yedekler
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHook'un kayıtlarından aldığı yedekler. Yeni bir tane al ya da birini bir sonraki başlangıçta geri yükle.
+Copies your saves now, if anything in them is new since the last backup.	Son yedekten beri yeni bir şey varsa kayıtlarını şimdi kopyalar.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	Bir kez daha sorar. Evet, kayıtların daha yeni olsa da bir sonraki başlangıçta onu geri yükler.
+Your saves stay as they are. The backup stays in the list.	Kayıtların olduğu gibi kalır. Yedek listede kalır.

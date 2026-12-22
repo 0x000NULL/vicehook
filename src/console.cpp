@@ -643,7 +643,7 @@ void savesCommand(const std::vector<std::string>& t) {
         if (queued.empty() && (n < 1 || n > static_cast<int>(all.size()))) return print("restore which copy? saves lists them with a number", kErr);
         why = savebackup::restoreNext(queued.empty() ? all[n - 1].id : queued);
     } else {
-        return print("saves | saves backup | saves restore N | saves cancel", kErr);
+        return print("saves | saves backup | saves restore N | saves restore (the queued copy again) | saves cancel", kErr);
     }
     print(why.empty() ? "started: saves shows how it went" : why, why.empty() ? kOk : kErr);
 }
@@ -668,6 +668,7 @@ void help() {
              "spawn object|vehicle|ped KEY [plate TEXT]  create one 3 m in front of you (KEY: a 64-bit model key or $n; a vehicle can take a plate text, _ for a space)",
              "find TEXT             natives whose name contains TEXT",
              "saves | saves backup | saves restore N | saves cancel   the copies of your saves, and one back at the next start",
+             "saves restore   with no number: the queued copy again, when ViceHook asks",
              "rpfmod info | list | install PATH | uninstall NAME | job N   vicerpf mods: each starts a job (job N:",
              "   its state and vicerpf's last lines); what a job builds is used from the next start",
              "mods [on FILE]        the plugins set aside after a crash, and what they did; on turns one back on",

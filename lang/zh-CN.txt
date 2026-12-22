@@ -759,3 +759,37 @@ Updates	更新
 Warn when a save starts with mods on	存档开始时若有模组启用则提醒
 Saving with mods on: %s. The save may not load without them.	正在带模组存档：%s。没有这些模组时，存档可能无法读取。
 and %d more	另有 %d 个
+Save backups	存档备份
+Put these saves back?	恢复这些存档？
+Put these saves back at the next start? Saves made since then are kept as a backup.	下次启动时恢复这些存档？此后产生的存档会作为备份保留。
+No, keep my saves	否，保留我的存档
+Yes, put them back	是，恢复
+Reading the backups...	正在读取备份...
+No backups yet	还没有备份
+Last backup: %s, 1 save	上次备份：%s，1 个存档
+Last backup: %s, %d saves	上次备份：%s，%d 个存档
+today %s	今天 %s
+yesterday %s	昨天 %s
+Back up now	立即备份
+Off: ViceHook doesn't know the save folder	已关闭：ViceHook 不知道存档文件夹在哪里
+Working on the backups...	正在处理备份...
+Restart the game to finish	重新启动游戏即可完成
+The record of the restore can't be read. Cancel the restore to delete it.	无法读取恢复记录。取消恢复即可删除它。
+The next start finishes the restore. It is too late to cancel it.	下次启动会完成恢复。现在取消已经太晚了。
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	尚未恢复：你的存档比你选择时更新，或者电脑时钟被调回过。仍要恢复吗？
+Chosen backup: %s	已选备份：%s
+Put the chosen backup back	恢复所选备份
+Cancel the restore	取消恢复
+A new backup is made	已创建新备份
+Nothing is new since the last backup	自上次备份以来没有新内容
+No backup made: ViceHook.log says why	未创建备份：原因见 ViceHook.log
+The restore is cancelled	恢复已取消
+Your saves are back in place	你的存档已恢复
+Restoring your saves: %s	恢复存档：%s
+%s (before a restore)	%s（恢复之前）
+Choose one to put it back:	选择一个来恢复：
+Backups	备份
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHook 为你的存档做的备份。可以新建一个，或在下次启动时恢复一个。
+Copies your saves now, if anything in them is new since the last backup.	如果自上次备份以来有新内容，立即复制你的存档。
+Asks once more. Yes puts it in at the next start, although your saves are newer.	会再问一次。选“是”后，即使你的存档更新，也会在下次启动时恢复。
+Your saves stay as they are. The backup stays in the list.	你的存档保持不变。备份仍留在列表中。

@@ -567,6 +567,17 @@ page:
   asked until you pick it. Then it's one request to GitHub, as ViceHook's own update check.
 - **Remove** puts the mod's folder or the .asi in the Recycle Bin, so you can get it back.
 
+**Save backups** shows the copies ViceHook makes of your saves, the newest first, and says when the last one was made.
+
+- **Back up now** makes one now, if anything is new since the last copy.
+- Choose a copy to put it back. The menu asks first, and it opens on No. After a yes the copy goes in at the next start. Your
+  saves from before that are kept as a copy too, marked `before a restore`.
+- **Cancel the restore** drops it, until the start that puts it in.
+- After that start a notice says once if it worked, or why not. If your saves are newer than your choice, the page asks again.
+  A restore that still waits is told once (ViceMenu.ini `[saves]` `told`).
+
+The link isn't there when ViceHook.asi is too old for it. docs/INSTALL.md says when a restore waits.
+
 **Install from a zip** lists the zips in your Downloads folder and beside ViceMenu.asi, newest first. Select one to
 install it. ViceMenu checks every file in it first, with the same rules as install.bat. It unpacks the zip itself, and
 only uses Windows' tar.exe for a zip it can't read. A Lua mod goes to `scripts\<id>\` (files the mod saved there are kept). A package's plugins go beside

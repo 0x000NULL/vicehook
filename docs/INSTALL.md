@@ -541,7 +541,8 @@ the runner's save folder. ViceHook changes that folder only when you ask it to p
 backup=0
 ```
 
-That only stops the copy at startup. `saves backup` in the console still makes one. A copy you asked to put back still
+That only stops the copy at startup. **Back up now** in ViceMenu and `saves backup` in the
+console still make one. A copy you asked to put back still
 goes in at the next start, and ViceHook still keeps the saves it replaces.
 
 `ViceHook.log` has a line that starts with `save backup: complete`, with the number of saves, the size, the time it took
@@ -559,7 +560,15 @@ copy, a folder that ends in `.partial` stays behind. It is not a whole copy, and
 
 ### Put a copy back
 
-In the game:
+In ViceMenu:
+
+1. Open Main → Mods → Save backups. It lists the copies, the newest first.
+2. Choose one, and answer **Yes, put them back**. ViceHook checks every file in it and puts a copy of it next to your saves.
+   **Cancel the restore** takes it back.
+3. Close the game and start it again with the same runner. The copy goes in before the runner reads your saves. A notice then
+   says if it worked, or why not.
+
+In the console:
 
 1. Open the console (the key left of 1) and type `saves`. It lists the copies with a number, the newest first.
 2. Type `saves restore 2` for the second one. ViceHook checks every file in it and puts a copy of it next to your saves.
@@ -577,7 +586,8 @@ The restore stays queued and waits for the next start when:
 
 - Your saves have a file written more than a day after you queued the copy, or the PC's clock was set back since then. You may
   have played on without the copy, so ViceHook asks again. `saves` and `ViceHook.log` say which copy it is and when you queued
-  it. Type `saves restore` with no number to put that copy in at the next start, or `saves cancel` to drop it. If it isn't in
+  it. On the Save backups page choose **Put the chosen backup back** or **Cancel the restore**. In the console, type
+  `saves restore` with no number to put that copy in at the next start, or `saves cancel` to drop it. If it isn't in
   the list any more, the queued one is the last of it, and `saves cancel` deletes that too.
 - Another runner is open, also one with its own save folder. Close every other game before you start.
 - You start a runner with a different save folder.
@@ -597,7 +607,7 @@ Three limits:
 
 - ViceHook knows the other runners by the name of their program. It doesn't see a runner under another name that has no
   ViceHook or an older one. Two games on the same saves can damage them, so close the other one first.
-- The restore is not tested in the game yet, on any runner.
+- The restore is tested in the game on larp only.
 - Nerr's build has the same program name as larp, `larp.exe`. ViceHook can't tell them apart, so it runs there too.
 
 If `ViceHook.log` says your saves are in a `vicehook-before-` folder and can't be put back, close the game without saving.

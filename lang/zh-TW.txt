@@ -759,3 +759,37 @@ Updates	更新
 Warn when a save starts with mods on	存檔開始時若有模組啟用則提醒
 Saving with mods on: %s. The save may not load without them.	正在帶模組存檔：%s。沒有這些模組時，存檔可能無法讀取。
 and %d more	另有 %d 個
+Save backups	存檔備份
+Put these saves back?	還原這些存檔？
+Put these saves back at the next start? Saves made since then are kept as a backup.	下次啟動時還原這些存檔？此後產生的存檔會保留為備份。
+No, keep my saves	否，保留我的存檔
+Yes, put them back	是，還原
+Reading the backups...	正在讀取備份...
+No backups yet	還沒有備份
+Last backup: %s, 1 save	上次備份：%s，1 個存檔
+Last backup: %s, %d saves	上次備份：%s，%d 個存檔
+today %s	今天 %s
+yesterday %s	昨天 %s
+Back up now	立即備份
+Off: ViceHook doesn't know the save folder	已關閉：ViceHook 不知道存檔資料夾在哪裡
+Working on the backups...	正在處理備份...
+Restart the game to finish	重新啟動遊戲即可完成
+The record of the restore can't be read. Cancel the restore to delete it.	無法讀取還原記錄。取消還原即可刪除它。
+The next start finishes the restore. It is too late to cancel it.	下次啟動會完成還原。現在取消已經太遲了。
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	尚未還原：你的存檔比你選擇時更新，或者電腦時鐘被調回過。仍要還原嗎？
+Chosen backup: %s	已選備份：%s
+Put the chosen backup back	還原所選備份
+Cancel the restore	取消還原
+A new backup is made	已建立新備份
+Nothing is new since the last backup	自上次備份以來沒有新內容
+No backup made: ViceHook.log says why	未建立備份：原因請見 ViceHook.log
+The restore is cancelled	還原已取消
+Your saves are back in place	你的存檔已還原
+Restoring your saves: %s	還原存檔：%s
+%s (before a restore)	%s（還原之前）
+Choose one to put it back:	選擇一個來還原：
+Backups	備份
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHook 為你的存檔做的備份。可以新建一個，或在下次啟動時還原一個。
+Copies your saves now, if anything in them is new since the last backup.	如果自上次備份以來有新內容，立即複製你的存檔。
+Asks once more. Yes puts it in at the next start, although your saves are newer.	會再問一次。選「是」後，即使你的存檔較新，也會在下次啟動時還原。
+Your saves stay as they are. The backup stays in the list.	你的存檔保持不變。備份仍留在清單中。

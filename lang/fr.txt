@@ -759,3 +759,37 @@ Updates	Mises à jour
 Warn when a save starts with mods on	Prévenir quand une sauvegarde commence avec des mods actifs
 Saving with mods on: %s. The save may not load without them.	Sauvegarde avec des mods actifs : %s. La sauvegarde risque de ne pas se charger sans eux.
 and %d more	et %d autres
+Save backups	Copies des sauvegardes
+Put these saves back?	Restaurer ces sauvegardes ?
+Put these saves back at the next start? Saves made since then are kept as a backup.	Restaurer ces sauvegardes au prochain démarrage ? Les sauvegardes faites depuis sont gardées en copie.
+No, keep my saves	Non, garder mes sauvegardes
+Yes, put them back	Oui, les restaurer
+Reading the backups...	Lecture des copies...
+No backups yet	Aucune copie pour l'instant
+Last backup: %s, 1 save	Dernière copie : %s, 1 sauvegarde
+Last backup: %s, %d saves	Dernière copie : %s, %d sauvegardes
+today %s	aujourd'hui %s
+yesterday %s	hier %s
+Back up now	Faire une copie maintenant
+Off: ViceHook doesn't know the save folder	Désactivé : ViceHook ne connaît pas le dossier des sauvegardes
+Working on the backups...	Copies en cours de traitement...
+Restart the game to finish	Redémarre le jeu pour terminer
+The record of the restore can't be read. Cancel the restore to delete it.	La fiche de la restauration est illisible. Annule la restauration pour la supprimer.
+The next start finishes the restore. It is too late to cancel it.	Le prochain démarrage termine la restauration. Il est trop tard pour l'annuler.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Pas encore restaurées : tes sauvegardes sont plus récentes que ton choix, ou l'horloge du PC a été reculée. Les restaurer quand même ?
+Chosen backup: %s	Copie choisie : %s
+Put the chosen backup back	Restaurer la copie choisie
+Cancel the restore	Annuler la restauration
+A new backup is made	Une nouvelle copie est faite
+Nothing is new since the last backup	Rien de nouveau depuis la dernière copie
+No backup made: ViceHook.log says why	Aucune copie faite : ViceHook.log dit pourquoi
+The restore is cancelled	La restauration est annulée
+Your saves are back in place	Tes sauvegardes sont restaurées
+Restoring your saves: %s	Restauration de tes sauvegardes : %s
+%s (before a restore)	%s (avant une restauration)
+Choose one to put it back:	Choisis-en une pour la restaurer :
+Backups	Copies
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	Les copies que ViceHook fait de tes sauvegardes. Fais-en une nouvelle, ou restaures-en une au prochain démarrage.
+Copies your saves now, if anything in them is new since the last backup.	Copie tes sauvegardes maintenant, s'il y a du nouveau depuis la dernière copie.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	Demande encore une fois. Oui la restaure au prochain démarrage, même si tes sauvegardes sont plus récentes.
+Your saves stay as they are. The backup stays in the list.	Tes sauvegardes restent comme elles sont. La copie reste dans la liste.

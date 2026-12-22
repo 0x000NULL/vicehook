@@ -759,3 +759,37 @@ Updates	Обновления
 Warn when a save starts with mods on	Предупреждать, когда сохранение начинается с активными модами
 Saving with mods on: %s. The save may not load without them.	Сохранение с активными модами: %s. Сохранение может не загрузиться без них.
 and %d more	и ещё %d
+Save backups	Копии сохранений
+Put these saves back?	Вернуть эти сохранения?
+Put these saves back at the next start? Saves made since then are kept as a backup.	Вернуть эти сохранения при следующем запуске? Сохранения, сделанные с тех пор, останутся как копия.
+No, keep my saves	Нет, оставить мои сохранения
+Yes, put them back	Да, вернуть их
+Reading the backups...	Чтение копий...
+No backups yet	Копий пока нет
+Last backup: %s, 1 save	Последняя копия: %s, сохранений: 1
+Last backup: %s, %d saves	Последняя копия: %s, сохранений: %d
+today %s	сегодня %s
+yesterday %s	вчера %s
+Back up now	Сделать копию сейчас
+Off: ViceHook doesn't know the save folder	Выключено: ViceHook не знает папку сохранений
+Working on the backups...	Работа с копиями...
+Restart the game to finish	Перезапусти игру, чтобы закончить
+The record of the restore can't be read. Cancel the restore to delete it.	Запись о восстановлении не читается. Отмени восстановление, чтобы удалить её.
+The next start finishes the restore. It is too late to cancel it.	Следующий запуск закончит восстановление. Отменять уже поздно.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Ещё не возвращено: твои сохранения новее твоего выбора, или часы ПК перевели назад. Всё равно вернуть?
+Chosen backup: %s	Выбранная копия: %s
+Put the chosen backup back	Вернуть выбранную копию
+Cancel the restore	Отменить восстановление
+A new backup is made	Новая копия сделана
+Nothing is new since the last backup	С последней копии ничего нового нет
+No backup made: ViceHook.log says why	Копия не сделана: причина в ViceHook.log
+The restore is cancelled	Восстановление отменено
+Your saves are back in place	Твои сохранения возвращены
+Restoring your saves: %s	Восстановление сохранений: %s
+%s (before a restore)	%s (перед восстановлением)
+Choose one to put it back:	Выбери копию, чтобы вернуть её:
+Backups	Копии
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	Копии твоих сохранений от ViceHook. Сделай новую или верни одну при следующем запуске.
+Copies your saves now, if anything in them is new since the last backup.	Копирует сохранения сейчас, если в них есть новое с последней копии.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	Спрашивает ещё раз. «Да» вернёт её при следующем запуске, хотя твои сохранения новее.
+Your saves stay as they are. The backup stays in the list.	Твои сохранения останутся как есть. Копия останется в списке.

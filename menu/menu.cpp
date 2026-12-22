@@ -43,6 +43,7 @@
 #include "placelist.h"
 #include "interiornames.h"
 #include "interiorlabels.h"
+#include "savespage.h"
 #include "weatherlist.h"
 #include "scenariolist.h"
 #include "cliplist.h"
@@ -1567,7 +1568,8 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
        LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P,
-       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, LOADOUTS_P, LOADOUTS_FORGET_P, KEYSINUSE_P, UPDATES_P, kFixedPages };
+       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, LOADOUTS_P, LOADOUTS_FORGET_P, KEYSINUSE_P, UPDATES_P,
+       SAVES_P, SAVES_ASK_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1634,6 +1636,7 @@ void buildDynamic() {
 }
 
 #include "pages/mods.cpp"
+#include "pages/saves.cpp"
 #include "pages/modlist.cpp"
 
 void reloadLua() {
@@ -1685,6 +1688,8 @@ void build() {
     for (auto& m : g_lua.mods())
         for (auto& p : m->pages) p.menu = -1;
     buildMods();
+    buildSavesAsk();
+    buildSaves();
     buildModList();
     g_pluginSlot.clear(), g_pluginSlotsFree.clear();
     buildPlugins();
@@ -1795,6 +1800,7 @@ std::string settingsText() {
     if (!g_savedLooks.empty()) ini.set("looks", "saved", joinKeys(g_savedLooks));
     vm::writeProfiles(ini, g_profiles);
     if (!g_luaOff.empty()) ini.set("mods", "off", vm::joinNames(g_luaOff));
+    if (!g_savesTold.empty()) ini.set("saves", "told", g_savesTold);
     g_luaMemory.write(ini);
     for (size_t i = 0; i < g_garage.size(); i++) {
         std::string v = vm::hex64(g_garage[i].key);
@@ -1859,6 +1865,8 @@ void applySettings(const std::string& text) {
     g_recent = vm::keyList(ini.get("spawn", "recent"), kMaxRecent);
     g_profiles = vm::readProfiles(ini, &bad);
     g_luaOff = vm::splitNames(ini.get("mods", "off"), 64);
+    const std::string* told = ini.get("saves", "told");
+    g_savesTold = told ? *told : "";
     g_lua.setOff(g_luaOff);
     g_lua.setAside(modAsideWhy);
     // Up to 0.11 the Time page's three settings were [menu] lines; the time mod keeps them in its store.json now.
@@ -2343,6 +2351,7 @@ void refreshPages() {
         buildUpdates();
         clampCursors();
     }
+    refreshSaves();
     if (g_dirtyPages) {
         g_dirtyPages = false;
         buildDynamic();
@@ -2804,6 +2813,7 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // mode Push and Fly against the way the camera really looks (needs the run script when the camera starts out north).
 // "loadreport" the load report on the Mods page (B68; with nodll.asi, old32.asi, broken.asi, newer.asi, off.asi.off and
 // the Lua mod badscript in the mods folder).
+// "savespage" the Save backups page (B69): its list and its question, answered No. It never queues or cancels a restore.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -5371,6 +5381,64 @@ void selftestUpdates() {
     setUpdateAnswer(false);  // the run's ViceHook.ini keeps a no, not the yes
 }
 
+// part "savespage": B69. Mods links to Save backups, the page lists ViceHook's copies, and choosing one asks first, on No.
+// Nothing here says yes, backs up or cancels, so the saves and the queue stay as they are.
+void selftestSaves() {
+    char d[900];
+    const std::vector<Item>& mods = g_pages[MODLIST_P].items;
+    const bool link = std::any_of(mods.begin(), mods.end(), [](const Item& it) { return it.page == SAVES_P; });
+    snprintf(d, sizeof(d), "calls %d, link %d", savesThere(), link);
+    check("B69: this ViceHook has the saves calls, and Mods links to Save backups", savesThere() && link, d);
+    if (!savesThere()) return;
+    const bool wasOpen = g_open;
+    const std::vector<int> stack = g_stack;
+    g_open = true;
+    g_stack = {MAIN, MODLIST_P, SAVES_P};
+    auto settled = [] {
+        const vm::SavesLine l = g_saves.view().line;
+        return !g_saves.dirty && (l == vm::SavesLine::Off || (g_saves.haveList && l != vm::SavesLine::Busy && l != vm::SavesLine::Reading));
+    };
+    for (const ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !settled(); WAIT(0)) menuFrame(false);
+    const vm::SaveState state = g_saves.state;
+    const std::string queued = g_saves.info.queued;
+    std::string rows;
+    int row = -1;
+    const std::vector<Item>& items = g_pages[SAVES_P].items;
+    for (size_t i = 0; i < items.size(); i++) {
+        rows += items[i].label + " | ";
+        if (row < 0 && !g_saves.copies.empty() && items[i].action &&
+            items[i].label.rfind(savesWhen(g_saves.copies.front().time), 0) == 0) row = static_cast<int>(i);
+    }
+    snprintf(d, sizeof(d), "state %d, %d copies; page: %.700s", static_cast<int>(state), static_cast<int>(g_saves.copies.size()), rows.c_str());
+    if (state == vm::SaveState::Off || g_saves.copies.empty() || !g_saves.view().choose) {
+        stInfo("savespage SETUP", (std::string("no copy to choose in this run: the list and the question were not tested. ") + d).c_str());
+    } else {
+        check("B69: the Save backups page lists the copies, the newest first", row >= 0, d);
+        stShowPage("saves-page", SAVES_P);
+        g_open = true;
+        g_stack = {MAIN, MODLIST_P, SAVES_P};
+        if (row >= 0) {
+            const auto pick = items[row].action;  // copies: the pages are built again meanwhile
+            pick();
+            const bool asked = g_stack.back() == SAVES_ASK_P;
+            const Page& ask = g_pages[SAVES_ASK_P];
+            const Item on = asked ? ask.items[g_cursor[SAVES_ASK_P]] : Item{};
+            for (int i = 0; i < 30; i++) menuFrame(false), WAIT(0);
+            const bool waits = g_saves.info.queued == queued && g_saves.state == state;
+            if (on.action) on.action();
+            const bool back = g_stack.back() == SAVES_P;
+            g_saves.opened();  // look again now
+            for (const ULONGLONG end = GetTickCount64() + 2000; GetTickCount64() < end; WAIT(0)) menuFrame(false);
+            snprintf(d, sizeof(d), "asked %d, on \"%s\", back %d; state %d, was %d; queued \"%s\", was \"%s\"", asked, on.en.c_str(), back,
+                     static_cast<int>(g_saves.state), static_cast<int>(state), g_saves.info.queued.c_str(), queued.c_str());
+            check("B69: choosing a copy asks first, on No, and No queues nothing",
+                  asked && waits && on.en == "No, keep my saves" && back && g_saves.state == state && g_saves.info.queued == queued, d);
+        }
+    }
+    g_open = wasOpen;
+    g_stack = stack;
+}
+
 void selftest() {
     logLine("selftest: waiting for the player ped");
     const bool reload = me().valid();  // loaded into a running world: a reload in a live game
@@ -5401,6 +5469,11 @@ void selftest() {
     logLine("selftest: the start: 12:00, weather sunny");
     gt::pump(settle * 1000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
+    if (selftestOnly("savespage")) {
+        selftestSaves();
+        selftestDone("(part)");
+        return;
+    }
     if (selftestOnly("updates")) {
         selftestUpdates();
         selftestDone("(part)");
@@ -6218,6 +6291,7 @@ void menuFrame(bool restored) {
     tickMissionEvents();
     tickHeld();
     tickModJobs();
+    tickSaves();
     if (g_open) {
         draw();
     }
@@ -6290,6 +6364,7 @@ std::string menuTreeJson(double id) {
 }
 
 void scriptMain() {
+    startSaves();
     g_numLock = (GetKeyState(VK_NUMLOCK) & 1) != 0;
     recallPeds();
     loadSettings();
