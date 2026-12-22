@@ -20,12 +20,15 @@ template.
 
 ## Start a new mod
 
+With the ViceHook release zip, `vh new lua "My Mod"` copies this folder and sets the id and name. `vh test` and
+`vh deploy` do steps 3 to 5 ([docs/vh.md](https://github.com/0x000NULL/vicehook/blob/main/docs/vh.md)).
+
 1. Press "Use this template" on GitHub, or copy this folder. In `mod/manifest.ini`, set `id` (the folder it installs
    to), `name`, `version` and `author`.
 2. Write the mod in `mod/main.lua`. Pages, hotkeys, saved files and natives are all `vh.` functions
    ([docs/lua-api.md](https://github.com/0x000NULL/vicehook/blob/main/docs/lua-api.md)).
 3. Write tests in `tests/` and run them with `lua tools/test.lua`. You don't need the game for this. Any Lua 5.4
-   works, and ViceHook's build makes one at `build/Release/lua.exe`. `fake-game.lua` checks native names against
+   works. Since next the ViceHook release zip has one, `lua.exe`. `fake-game.lua` checks native names against
    `tools/natives.lua` and rejects bad file names, the same way ViceHook does.
 4. Make the zip with `powershell -ExecutionPolicy Bypass -File tools\package.ps1`. It runs the tests first and then
    writes `dist/<id>-<version>.zip`. If `lua` isn't on PATH, add `-Lua <path>`.

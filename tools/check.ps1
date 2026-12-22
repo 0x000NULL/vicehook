@@ -32,6 +32,7 @@ $checks['template'] += ' && for %s in (build\check\template-build\vhsim\vhsim.ex
     ' --expect "native ENTITY::SET_ENTITY_HEALTH(7, 0, 200," --expect "toast: My plugin: healed" || exit 1)'
 $checks['ports'] += ' && cd examples\ports && ..\..\build\Release\lua.exe test.lua'
 $checks['vhcli'] = 'pwsh -NoProfile -File tests\vhcli.ps1 -Lua build\Release\lua.exe -Kinds lua,js,cs,cpp'  # rust gets the crate from GitHub
+$checks['vhzip'] = 'pwsh -NoProfile -File tests\vhzip.ps1'
 $checks['rust'] = 'cargo test --offline --manifest-path sdk\rust\vicehook\Cargo.toml --target-dir build\check\cargo'
 $checks['releasetest'] = 'pwsh -NoProfile -File tests\releasetest.ps1'
 foreach ($t in 'doccheck', 'apidocs', 'nativenames', 'abi', 'sync', 'changes') { $checks[$t] = "python tools\$t.py selftest && python tools\$t.py" }
@@ -85,7 +86,8 @@ $breaks = [ordered]@{
     '^examples/(js|csharp)/.*$'      = 'vhcli'
     '^examples/([\w-]+)/.*$'         = '$1'
     '^vscode/.*$'                    = 'vscode'
-    '^installer/.*$'                 = 'installtest'
+    '^installer/.*$'                 = 'installtest', 'vhzip'
+    '^tools/vh\.(ps1|bat)$'          = 'vhcli', 'vhzip'
     '^changes/.*$'                   = 'changes'
     '^\.github/.*$'                  = @()
 }
@@ -157,7 +159,7 @@ try {
             $start.Environment['TEMP'] = $start.Environment['TMP'] = $own
             [void]$start.Environment.Remove('PSModulePath')  # PowerShell 7's, which Windows PowerShell 5.1 (installtest) can't use
             $running[$name] = @{ process = [Diagnostics.Process]::Start($start); clock = [Diagnostics.Stopwatch]::StartNew()
-                limit = $checks[$name] -match 'cmake|cargo|vhcli|installtest' ? 900 : 300 }
+                limit = $checks[$name] -match 'cmake|cargo|vhcli|vhzip|installtest' ? 900 : 300 }
             [void]$waiting.Remove($name)
         }
         Start-Sleep -Milliseconds 50

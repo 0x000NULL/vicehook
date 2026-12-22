@@ -67,6 +67,8 @@
 #                            from another release, a second ViceHook, the loader in a mods folder, files turned off,
 #                            and a plugin whose manifest (<name>.manifest.ini) asks for an export, a newer ViceHook or
 #                            a tool that isn't here
+#   -ListFolders             only find the mods folders an install would go into and return them, one path each: nothing
+#                            is written (vh deploy asks for them this way)
 #   -Toggle <files>          turn these files off in each folder (<file>.off, as VODKA's launcher does), or back on
 #   -Menu <name>             Kerosene, ViceMenu or None, for every folder (see above)
 #   -Mod <zips>              install these Lua mods or mod packages instead of ViceHook (VISE's .vmod too)
@@ -108,6 +110,7 @@ param(
     [string]$KeroseneUrl = 'https://api.github.com/repos/ACDevkit/Kerosene/releases/latest',  # a release, as GitHub's API gives it
     [switch]$Uninstall,
     [switch]$Doctor,
+    [switch]$ListFolders,
     [string[]]$Toggle = @(),
     [switch]$Replace,
     [string[]]$ModsFolder = @(),
@@ -665,7 +668,7 @@ foreach ($z in $Mod) {
 
 if (($Mod -or $FromList) -and $RemoveMod) { Write-Host 'Give -Mod or -RemoveMod, not both.'; exit 1 }
 $modes = @(@{ Mod = [bool]($Mod -or $FromList); RemoveMod = [bool]$RemoveMod; Update = [bool]($Update -or $UpdateUrl); Uninstall = [bool]$Uninstall
-              Doctor = [bool]$Doctor; Toggle = [bool]$Toggle }.GetEnumerator() | Where-Object { $_.Value } | ForEach-Object { "-$($_.Key)" })
+              Doctor = [bool]$Doctor; Toggle = [bool]$Toggle; ListFolders = [bool]$ListFolders }.GetEnumerator() | Where-Object { $_.Value } | ForEach-Object { "-$($_.Key)" })
 if ($modes.Count -gt 1) { Write-Host "Give one of $($modes -join ', '), not more."; exit 1 }
 foreach ($n in $Toggle) {
     if ($n -notmatch '^[^\\/:*?"<>|]+\.(asi|dll)$') { Write-Host "$n is not a .asi or .dll file name"; exit 1 }
@@ -777,7 +780,7 @@ if ($Update -or $UpdateUrl) {
 $files = @()
 $new = @{}         # file name -> SHA-256 of the file in bin\
 $mine = 'unknown'  # the version of bin\ViceHook.dll
-if (-not $mods -and -not $RemoveMod -and -not $Uninstall -and -not $Toggle -and -not ($Doctor -and -not (Test-Dir $From))) {
+if (-not $mods -and -not $RemoveMod -and -not $Uninstall -and -not $Toggle -and -not $ListFolders -and -not ($Doctor -and -not (Test-Dir $From))) {
     # ViceHook.dll first: the files built for it wait when it can't be replaced
     # Never the loader (xinput1_4.dll): it goes beside a layer's program, and only with -Loader
     $files = @(Get-ChildItem -LiteralPath $From -File -ErrorAction SilentlyContinue |
@@ -817,11 +820,11 @@ function Add-Order([string]$layer, [string[]]$order) {
 }
 # A layer with VISE beside its program (vise_core.dll): VISE loads its own ViceHook.dll, so ours in mods\ makes two hooks
 # and the game crashes. TRUE to install there anyway: the user typed Y. A run that can't ask skips it. Uninstall and
-# -Doctor always go on (they only remove or read ViceHook's own files). VICEHOOK_INSTALL_TEST_ANSWER stands in for the
-# typed answer in tests/installtest.ps1.
+# -Doctor always go on (they only remove or read ViceHook's own files), and -ListFolders does too (it only looks).
+# VICEHOOK_INSTALL_TEST_ANSWER stands in for the typed answer in tests/installtest.ps1.
 $viseAnswers = @{}  # folder -> the answer already given, so a folder is asked once
 function Test-Vise([string]$dir) {
-    if ($Uninstall -or $Doctor -or -not [IO.File]::Exists((Join-Path $dir 'vise_core.dll'))) { return $true }
+    if ($Uninstall -or $Doctor -or $ListFolders -or -not [IO.File]::Exists((Join-Path $dir 'vise_core.dll'))) { return $true }
     if ($viseAnswers.Contains($dir)) { return $viseAnswers[$dir] }
     $q = "VISE is in $dir. Enter skips this layer, or type Y to install ViceHook anyway"
     $a = if ($null -ne $env:VICEHOOK_INSTALL_TEST_ANSWER) { Write-Host "$q`: $env:VICEHOOK_INSTALL_TEST_ANSWER"; $env:VICEHOOK_INSTALL_TEST_ANSWER }
@@ -925,6 +928,7 @@ if ($files -and -not $larps -and (Test-Dir $LocalAppData) -and (Test-Dir (Join-P
     Write-Host "No larp.exe found. larp loads the mods folders beside its program first: if a mod put a ViceHook.dll there, run install.bat -ModsFolder <that folder>."
 }
 
+if ($ListFolders) { $targets.Keys; exit 0 }
 if (-not $targets.Count -and @($viseAnswers.Values | Where-Object { -not $_ }).Count) {
     Write-Host ""
     Write-Host "Nothing installed: the layers found have VISE, and they were skipped (see above)."

@@ -145,7 +145,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## Lua 5.4.7 (MIT)
 
 ViceMenu.asi and ViceLua.asi contain [Lua](https://www.lua.org) 5.4.7, fetched as source at build time and compiled unchanged (as
-C++); the build's `lua.exe` is the stock interpreter from the same source. Its licence:
+C++). `lua.exe`, beside `vh.bat` in the release zip, is the stock interpreter from the same source. Its licence:
 
 ```
 Copyright (C) 1994-2024 Lua.org, PUC-Rio.

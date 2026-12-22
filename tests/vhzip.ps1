@@ -1,0 +1,122 @@
+# The first Lua mod from the unzipped release, on a PC with nothing else: the release folder is staged as release.ps1
+# does, in a folder with a space in its name, and vh.bat runs there with no Lua on PATH. vh new, test and deploy have to
+# work, and each error has to say what to do, with no PowerShell stack. About a minute: independent cases run at once.
+# It never touches a real mods folder: every run gets a made-up tree for the folders the installer looks in
+# (-SearchRoot and the variables in Start-Vh), and no run goes without them.
+# $Build is a finished Release build of this tree; it is only read.
+#   pwsh tests/vhzip.ps1 [-Build build]
+param([string]$Build = 'build')
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+if (-not [IO.Path]::IsPathRooted($Build)) { $Build = Join-Path $root $Build }
+$failed = 0
+$clock = [Diagnostics.Stopwatch]::StartNew()
+function Check([string]$what, [bool]$ok, [string]$detail = '') {
+    if ($ok) { Write-Host "pass $what ($([int]$clock.Elapsed.TotalSeconds) s)" } else { Write-Host "FAIL $what`n$detail"; $script:failed++ }
+}
+$t = Join-Path ([IO.Path]::GetTempPath()) "vh zip $PID"
+$stage = Join-Path $t 'ViceHook release'
+$path = "$env:SystemRoot\System32;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+
+# A PC of its own: the folders a layer would have, with ViceHook.dll in those of $hooked
+function New-Pc([string]$name, [string[]]$hooked = @(), [string[]]$plain = @()) {
+    $pc = Join-Path $t "pc $name"
+    foreach ($d in 'Local', 'Roaming', 'User', 'Games') { New-Item -ItemType Directory -Force (Join-Path $pc $d) | Out-Null }
+    foreach ($m in $hooked + $plain) { New-Item -ItemType Directory -Force (Join-Path $pc $m) | Out-Null }
+    foreach ($m in $hooked) { Set-Content -LiteralPath (Join-Path $pc "$m\ViceHook.dll") 'stand-in' }
+    $pc
+}
+
+# Starts vh in $from with $line, as typed at a prompt. $pwsh runs vh.ps1 with PowerShell 7 and not vh.bat.
+function Start-Vh([string]$pc, [string]$from, [string]$line, [switch]$pwsh) {
+    $p = New-Object Diagnostics.ProcessStartInfo
+    $p.FileName = "$env:SystemRoot\System32\cmd.exe"
+    $run = if ($pwsh) { "`"$((Get-Process -Id $PID).Path)`" -NoProfile -File `"$from\vh.ps1`"" } else { "`"$from\vh.bat`"" }
+    $p.Arguments = "/d /s /c `"$run $line`""
+    $p.WorkingDirectory = $pc
+    $p.UseShellExecute = $false; $p.RedirectStandardOutput = $true; $p.RedirectStandardError = $true
+    [void]$p.Environment.Remove('PSModulePath')  # this PowerShell's own
+    $p.Environment['PATH'] = $path
+    $p.Environment['LOCALAPPDATA'] = "$pc\Local"; $p.Environment['APPDATA'] = "$pc\Roaming"; $p.Environment['USERPROFILE'] = "$pc\User"
+    foreach ($v in 'DARNER_HOME', 'LARP_MODS_DIR', 'VICTORY_HOME') { $p.Environment[$v] = "$pc\none" }
+    $run = [Diagnostics.Process]::Start($p)
+    [pscustomobject]@{ run = $run; o = $run.StandardOutput.ReadToEndAsync(); e = $run.StandardError.ReadToEndAsync() }
+}
+function Wait-Vh($vh) {
+    if (-not $vh.run.WaitForExit(120000)) { $vh.run.Kill($true); return [pscustomobject]@{ code = -1; out = 'still running after 2 minutes' } }
+    [pscustomobject]@{ code = $vh.run.ExitCode; out = $vh.o.Result + $vh.e.Result }
+}
+$errors = [Collections.Generic.List[object]]::new()  # name, the text that says what to do, the started run
+function Expect([string]$name, [string]$text, $vh) { $errors.Add(@($name, $text, $vh)) }
+
+New-Item -ItemType Directory -Force $t | Out-Null
+try {
+    # As release.ps1 stages it, then what a release needs of it
+    $out = & cmake --install $Build --config Release --prefix $stage 2>&1 | Out-String
+    if ($LASTEXITCODE) { throw "cmake --install $Build failed ($LASTEXITCODE). Build it first: cmake --build $Build --config Release`n$out" }
+    $lacks = 'vh.bat', 'vh.ps1', 'install.ps1', 'install.bat', 'templates\lua\mod\main.lua', 'lua.exe' | Where-Object { -not (Test-Path -LiteralPath "$stage\$_") }
+    Check 'the release has vh.bat, install.ps1, the Lua template and lua.exe' (-not $lacks) "it lacks $($lacks -join ', ')"
+    Check 'lua.exe is not in bin\, which the installer copies into mods folders' (-not (Test-Path -LiteralPath "$stage\bin\lua.exe"))
+    $notice = Get-Content -LiteralPath "$stage\NOTICE.md" -Raw
+    Check "NOTICE.md in the release has Lua's licence and names lua.exe" ($notice -match 'Lua\.org, PUC-Rio' -and $notice -match 'lua\.exe')
+    $yml = Get-Content -LiteralPath "$root\.github\workflows\release.yml" -Raw
+    Check 'release.yml signs lua.exe, checks its signature twice and attests it' ([regex]::Matches($yml, 'lua\.exe').Count -ge 5 -and $yml -match 'stage/lua\.exe') "$([regex]::Matches($yml, 'lua\.exe').Count) mentions"
+
+    $one = New-Pc 'one' 'Local\larp\mods'
+    $seven = New-Pc 'seven' 'Local\darner\mods'
+    $none = New-Pc 'none'
+    $plain = New-Pc 'plain' @() 'Local\larp\mods'
+    $two = New-Pc 'two' 'Local\larp\mods', 'Local\darner\mods'
+    # The release with a part missing
+    foreach ($gone in 'lua.exe', 'templates') {
+        $part = Join-Path $t "no $gone"
+        New-Item -ItemType Directory $part | Out-Null
+        foreach ($f in 'vh.bat', 'vh.ps1', 'install.ps1', 'lua.exe', 'templates') { if ($f -ne $gone) { Copy-Item -LiteralPath "$stage\$f" $part -Recurse } }
+    }
+
+    $new = @(Start-Vh $one $stage 'new lua "My First Mod" -Dir "my mods\"'), @(Start-Vh $seven $stage 'new lua "My First Mod"' -pwsh)
+    Expect 'no template' 'Unzip the whole ViceHook release again' (Start-Vh $none "$t\no templates" 'new lua Thing')
+    Expect 'a bad name' 'needs a letter from a to z or a digit' (Start-Vh $none $stage 'new lua "!!!"')
+    Expect 'no name' 'Try: vh new lua "My Mod"' (Start-Vh $none $stage 'new lua')
+    Expect 'an unknown kind' 'lua, cpp, rust, js or cs' (Start-Vh $none $stage 'new python Thing')
+    Expect 'a name without quotes' 'Put quotes around a name' (Start-Vh $none $stage 'new lua My First Mod')
+    Expect 'an unknown command' 'run vh help' (Start-Vh $none $stage 'depoly')
+    Expect 'an unknown option' 'run vh help' (Start-Vh $none $stage 'deploy -Folder x')
+    Expect 'an option with no value' '-Mods needs a value' (Start-Vh $none $stage 'deploy -Mods')
+    Expect 'a mod folder that is not there' 'make a mod first' (Start-Vh $none $stage "deploy nothing -SearchRoot `"$none\Games`"")
+    $new = $new | ForEach-Object { Wait-Vh $_ }
+    $mod = "$one\my mods\my-first-mod"; $mod7 = "$seven\my-first-mod"
+    Check 'vh new makes the mod (Windows PowerShell, PowerShell 7)' (-not ($new | Where-Object code) -and (Test-Path -LiteralPath "$mod\mod\main.lua") -and (Test-Path -LiteralPath "$mod7\mod\main.lua")) $new.out
+
+    # The same mod with a test that fails
+    Copy-Item -LiteralPath $mod "$none\failing" -Recurse
+    Add-Content -LiteralPath "$none\failing\tests\test_main.lua" "`ntest('one that fails', function() eq(1, 2) end)"
+    $test = @(Start-Vh $one $stage "test `"$mod`""), @(Start-Vh $seven $stage 'test my-first-mod' -pwsh)
+    Expect 'a failing mod test' 'Read the FAIL lines above' (Start-Vh $none $stage 'test failing')
+    Expect 'a missing lua.exe' 'Unzip the whole ViceHook release again' (Start-Vh $none "$t\no lua.exe" "test `"$mod`"")
+    Expect 'a -Lua that is not there' 'leave -Lua out' (Start-Vh $none $stage "test `"$mod`" -Lua C:\nothing\lua.exe")
+    Expect 'a mod that is there already' 'Give the mod another name' (Start-Vh $one $stage 'new lua "My First Mod" -Dir "my mods"')
+    $test = $test | ForEach-Object { Wait-Vh $_ }
+    Check 'vh test runs its tests with no Lua on PATH (both)' (-not ($test | Where-Object code) -and @($test | Where-Object { $_.out -match 'tests passed \(lua\)' }).Count -eq 2) $test.out
+
+    # A copy each: vh deploy writes dist\ in the mod's folder
+    foreach ($pc in $none, $plain, $two) { Copy-Item -LiteralPath $mod "$pc\mine" -Recurse }
+    $deploy = @(Start-Vh $one $stage "deploy `"$mod`" -SearchRoot `"$one\Games`""), @(Start-Vh $seven $stage "deploy my-first-mod -SearchRoot `"$seven\Games`"" -pwsh)
+    Expect 'no mods folder found' 'Run the game once under your layer' (Start-Vh $none $stage "deploy mine -SearchRoot `"$none\Games`"")
+    Expect 'a mods folder without ViceHook' 'Run install.bat first' (Start-Vh $plain $stage "deploy mine -SearchRoot `"$plain\Games`"")
+    Expect 'more than one mods folder' '-Mods "' (Start-Vh $two $stage "deploy mine -SearchRoot `"$two\Games`"")
+    Expect 'a -Mods without ViceHook' 'no ViceHook.dll. If it' (Start-Vh $plain $stage "deploy mine -Mods `"$plain\Games`"")
+    $deploy = $deploy | ForEach-Object { Wait-Vh $_ }
+    Check 'vh deploy finds the mods folder by itself and names it (both)' (-not ($deploy | Where-Object code) -and (Test-Path -LiteralPath "$one\Local\larp\mods\scripts\my-first-mod\main.lua") -and
+        (Test-Path -LiteralPath "$seven\Local\darner\mods\scripts\my-first-mod\main.lua") -and $deploy[0].out.Contains("$one\Local\larp\mods")) $deploy.out
+
+    foreach ($x in $errors) {
+        $r = Wait-Vh $x[2]
+        Check "error: $($x[0])" ($r.code -eq 1 -and $r.out.Contains($x[1]) -and $r.out -notmatch 'At line|\.ps1:\d|CategoryInfo|FullyQualifiedErrorId|Exception') "exit $($r.code), want 1 and: $($x[1])`n$($r.out)"
+    }
+    Check 'the failed deploys wrote nothing in a mods folder' (-not (Get-ChildItem -LiteralPath $none, $plain, $two -Recurse -Directory -Filter scripts | Where-Object { $_.FullName -match '\\mods\\' }))
+} finally {
+    Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue
+}
+if ($failed) { Write-Host "FAIL: $failed failed"; exit 1 }
+Write-Host 'PASS'

@@ -291,6 +291,10 @@ jobs:
       - name: vh new, test, package, deploy
         shell: pwsh
         run: ./tests/vhcli.ps1 -Lua build\Release\lua.exe
+      # The staged release on a stand-in PC with no Lua on PATH (B75): vh new, test and deploy work, and each error says what to do
+      - name: vh from the unzipped release
+        shell: pwsh
+        run: ./tests/vhzip.ps1
       - name: jstest
         run: build\Release\jstest.exe
       - name: TypeScript types and example

@@ -148,6 +148,11 @@ $copies = @(Get-ChildItem "$r\$bak" | ForEach-Object { Get-Hash $_.FullName } | 
 Assert-Run 'two mods folders, one backup folder: every backup kept' 0 "fork \(ViceHook 0\.3\.2\), left by a mod you removed\?; backup: " `
     ($copies -eq ((@($dummy, $fork, $lean | ForEach-Object { Get-Hash $_ }) | Sort-Object) -join ','))
 
+# -ListFolders (vh deploy asks it): the mods folders an install would go into, and nothing written
+$r = New-Tree
+Invoke-Install $r @('-ListFolders')
+Assert-Run '-ListFolders: names the mods folder, nothing written' 0 ('^' + [regex]::Escape("$r\$mods") + '$') (-not (Test-Path "$r\$vh"))
+
 $r = New-Tree @{ $vh = $fork; $bak = $dummy }  # a file where the backup folder goes
 $why = "^  ViceHook\.dll +NOT replaced: it could not be backed up to $([regex]::Escape("$r\$bak"))$"
 Invoke-Install $r '-DryRun'
