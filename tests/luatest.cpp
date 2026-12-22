@@ -6109,6 +6109,12 @@ vh.weapon_stat_set(81, "recoil", V + 10)
             std::map<uint32_t, uint32_t> awards;  // award, item
             int awardAdd(uint32_t k, uint32_t item, uint32_t) override { return !awards.count(k) && known(item) ? (awards[k] = item, 1) : 0; }
             int awardRemove(uint32_t k) override { return awards.erase(k) ? 1 : 0; }
+            int awardHas(uint32_t k) override { return awards.count(k) ? 1 : 0; }
+            std::map<uint32_t, uint32_t> prices;
+            int itemPriceAdd(uint32_t k, uint32_t like) override { return !prices.count(k) && known(k) ? (prices[k] = like, 1) : 0; }
+            int itemPriceRemove(uint32_t k) override { return prices.erase(k) ? 1 : 0; }
+            int itemPriceHas(uint32_t k) override { return prices.count(k) ? 1 : 0; }
+            void catalogAgain() { items.clear(), awards.clear(), prices.clear(); }  // the game loads its own tables again
         } ig;
         const std::wstring dir = g_root + L"\\keptitems";
         CreateDirectoryW(dir.c_str(), nullptr);
@@ -6163,6 +6169,36 @@ vh.weapon_stat_set(81, "recoil", V + 10)
         check("item keys: an award for an item the edit doesn't add is refused, as on a fresh start",
               ok && ig.noted("award false") && ig.awards.count(900) == 0, last());
         check("item keys: and one for an item it added works", ig.noted("award true") && ig.awards == Items{{901, 102}} && ig.items == Items{{102, 5}}, last());
+        // the game loads its item catalogue again: what the mod added is gone, and the mod's lists must not say it's there
+        const std::string three = "vh.item_info_add(101, 5)\nvh.item_info_add(102, 101)\nvh.award_add(900, 102, 1)\nvh.item_price_add(102, 1)\n";
+        const auto whole = [&] {
+            const auto& m = *ih.mods()[0];
+            return ig.items == Items{{101, 5}, {102, 101}} && ig.awards == Items{{900, 102}} && ig.prices == Items{{102, 1}} &&
+                   m.itemInfos.size() == 2 && m.awards.size() == 1 && m.prices.size() == 1;
+        };
+        ig.changes = 0, ig.logs.clear();
+        edit(three);
+        ok = ih.reloadMod(0) && whole();
+        ig.catalogAgain();
+        edit(three);
+        check("item keys: after the game loaded its catalogue again, an edit adds them anew", ok && ih.reloadMod(0) && whole(), last());
+        ig.catalogAgain();
+        edit("error('x')\n");
+        ih.reloadMod(0);
+        check("item keys: and so does an edit that fails", whole() && !ig.logged("could not be set again"), last());
+        const std::string later = "vh.on_frame(function()\n  if vh.item_info_has(101) then return end\n" + three + "end)\n";
+        edit(three + later);
+        ok = ih.reloadMod(0) && whole();
+        ig.catalogAgain();
+        ih.frame();
+        check("item keys: a mod that adds them again itself has each one once", ok && whole(), last());
+        edit(three + "vh.on_frame(function()\n  if vh.item_info_has(101) then return end\n  vh.notify('lost ' .. tostring(vh.item_info_remove(101)) .. ' ' .. "
+             "tostring(vh.award_remove(900)) .. ' ' .. tostring(vh.item_price_remove(102)))\n  vh.item_info_add(101, 5)\nend)\n");
+        ok = ih.reloadMod(0) && whole();
+        ig.catalogAgain();
+        ih.frame();
+        check("item keys: taking out a lost one gives false, and it can be made again", ok && ig.noted("lost false false false") && ig.items == Items{{101, 5}} &&
+              ih.mods()[0]->itemInfos.size() == 1 && ih.mods()[0]->awards.empty() && ih.mods()[0]->prices.empty(), last());
         edit("vh.item_info_add(101, 5)\nvh.item_info_add(102, 6)\n");
         ih.reloadMod(0);
         ig.changes = 39;
