@@ -23,6 +23,7 @@
 #include "core.h"
 #include "logwriter.h"
 #include "crash.h"
+#include "modguard.h"
 #include "../sdk/inc/main.h"
 
 // The running fiber, read through the TEB. The Windows macro GetCurrentFiber reads gs:[0x20], which Wine on macOS
@@ -530,6 +531,8 @@ bool runScriptMain(Script* s) {
         snprintf(data, sizeof(data), ", %s 0x%llX", f.write == 1 ? "writing" : f.write == 8 ? "running" : "reading",
                  static_cast<unsigned long long>(f.data));
     vhLog("script of module %p (%s) faulted (0x%08lX) at %s%s and was stopped", s->module, mod, f.code, at, data);
+    if (modGuardFault(reinterpret_cast<const void*>(f.at)))
+        vhLog("%s: its plugin is set aside: the next start leaves it out (\"mods\" in the console lists these)", mod);
     return false;
 }
 
@@ -1325,6 +1328,20 @@ DWORD callOnLoad(FARPROC onLoad) {
     }
 }
 
+// The crash guard's word (src/modguard.h) on a plugin about to be loaded: which one, what it did, how to get it back.
+void tellSetAside(const char* name, const std::string& why, ModAside aside) {
+    if (aside == ModAside::host) {
+        vhLog("plugin %s: %s. It runs the menu or other mods' scripts, so it stays on: look at the mods it runs", name, why.c_str());
+        showNotification((std::string(name) + ": " + why + ". It stays on, so look at the mods it runs.").c_str());
+        return;
+    }
+    vhLog("plugin %s is set aside: %s. Not loaded. To turn it back on: ViceMenu's Mods page, or \"mods on %s\" in the console",
+          name, why.c_str(), name);
+    showNotification((std::string(name) + " is set aside: " + why +
+                      ". Turn it back on on the Mods page, or type \"mods on " + name + "\" in the console.").c_str());
+}
+
+// Only the .asi files right in the mods folder are plugins: no folder in it is looked into.
 size_t loadPlugins() {
     std::vector<PluginEntry> list;
     struct Publish {  // whichever way this returns, the list is what was tried
@@ -1354,7 +1371,17 @@ size_t loadPlugins() {
         // ViceHook itself is never one of them: a copy named other than ViceHook.dll stays off (DllMain).
         if (GetModuleHandleW(path.c_str())) {
             vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
+            if (std::string why; modGuardCheck(fd.cFileName, why) == ModAside::aside)
+                vhLog("plugin %s is set aside (%s), but something else loaded it, so ViceHook can't leave it out", name, why.c_str());
             continue;
+        }
+        std::string why;
+        if (const ModAside aside = modGuardCheck(fd.cFileName, why); aside != ModAside::no) {  // B66
+            tellSetAside(name, why, aside);
+            if (aside == ModAside::aside) {
+                list.push_back({fd.cFileName, VH_PLUGIN_SET_ASIDE, -1, -1, why});
+                continue;
+            }
         }
         if (const std::string needs = pluginNeeds(g_dir, fd.cFileName, kHookVersion, g_self); !needs.empty()) {
             vhLog("plugin %s not loaded: it %s", name, needs.c_str());
@@ -1581,7 +1608,7 @@ DWORD WINAPI start(void*) {
         return 0;
     }
     crashReportStart(g_dir + L"\\ViceHook-crash.txt", crashExtra);
-    crashReportExtraAt(camViewCrashNote);
+    crashReportExtraAt([](const void* at) { return camViewCrashNote(at) + modGuardCrash(at); });
     loadHookKeys();
     loadPadKeys();
     loadDebug();
@@ -1690,6 +1717,7 @@ DWORD WINAPI start(void*) {
         if (!g_shadowRoot.empty()) sweepShadows();
     }
     AddDllDirectory(g_dir.c_str());
+    modGuardStart(g_dir, g_shadowRoot, g_self, g_modNameW);
     modulesStart(g_shadowRoot);
     loadPlugins();
     warnOtherHooks();
@@ -2125,6 +2153,8 @@ VH_API int getLayerName(char* out, int cap) {
 }
 
 VH_API void pluginsReload() { requestReload(); }
+
+VH_API int turnPluginOn(const char* file) { return file && modGuardTurnOn(file) ? 1 : 0; }
 
 VH_API int getPluginCount() {
     std::lock_guard<std::mutex> lock(g_pluginListLock);

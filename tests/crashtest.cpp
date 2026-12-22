@@ -8,6 +8,9 @@
 #include <string>
 
 #include "../src/crash.h"
+#include "../src/modguard.h"
+
+void vhLog(const char*, ...) {}  // core.cpp has the real one
 
 int g_failed;
 void expect(bool ok, const char* what) {
@@ -51,9 +54,18 @@ int wmain(int argc, wchar_t** argv) {
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     const std::wstring report = std::wstring(tmp) + L"vh-crashtest-" + std::to_wstring(GetCurrentProcessId()) + L".txt";
-    if (argc >= 4 && (!wcscmp(argv[2], L"child") || !wcscmp(argv[2], L"child-late"))) {
+    wchar_t full[MAX_PATH];  // modguard compares whole paths, as ViceHook has them
+    if (!GetFullPathNameW(argv[1], MAX_PATH, full, nullptr)) return 2;
+    const std::wstring plugin = full, dir = plugin.substr(0, plugin.find_last_of(L"\\/")), aside = dir + L"\\ViceHook-setaside.txt";
+    if (argc >= 4 && !wcsncmp(argv[2], L"child", 5)) {
         SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);  // no Windows error dialog for the child
         crashReportStart(argv[3], [] { return std::string("Plugins loaded: testplugin.asi\nLast natives: none\n"); });
+        modGuardStart(dir, L"", nullptr, nullptr);
+        crashReportExtraAt(modGuardCrash);
+        if (!wcscmp(argv[2], L"child-exe")) {
+            volatile int* nowhere = nullptr;
+            *nowhere = 1;
+        }
         if (!wcscmp(argv[2], L"child-late")) {
             g_report = argv[3];
             SetUnhandledExceptionFilter(gameFilter);
@@ -72,8 +84,19 @@ int wmain(int argc, wchar_t** argv) {
            "the report has the exception and what it did");
     expect(text.find("In module: testplugin.asi+0x") != std::string::npos, "the report names the plugin it happened in, with the offset");
     expect(text.find("Plugins loaded: testplugin.asi") != std::string::npos, "the report has ViceHook's own lines (plugins, natives)");
+    std::string line = readGone(aside);
+    printf("%s", line.c_str());
+    expect(line.find("testplugin.asi|") == 0 && line.find("|crash|") != std::string::npos &&
+               text.find("ViceHook sets testplugin.asi aside") != std::string::npos,
+           "the crash sets the plugin aside for the next start, and the report says so");
+    code = runChild(argv[0], argv[1], L"child-exe", report);
+    text = readGone(report);
+    line = readGone(aside);
+    expect(code == EXCEPTION_ACCESS_VIOLATION && text.find("In module: crashtest.exe+0x") != std::string::npos && line.empty(),
+           "a crash in the game's own exe sets nothing aside");
     code = runChild(argv[0], argv[1], L"child-late", report);
     text = readGone(report);
+    readGone(aside);
     const bool game = readGone(report + L".game") == "game";
     printf("child with the game's filter exit 0x%08lX\n", code);
     expect(code == EXCEPTION_ACCESS_VIOLATION && text.find("In module: testplugin.asi+0x") != std::string::npos && game,
