@@ -11,5 +11,6 @@ struct NativeContext;
 const char* tickCallStart(uint8_t* handler, const uint8_t* file, const uint8_t* base, size_t size,
                           void (*tick)(NativeContext*), bool on, void (**own)(NativeContext*));
 // Takes it out again. 0: it wasn't in. 1: the call is as we found it. 2: another mod changed the call after us, so its
-// change stays and ours only passes through. Takes no lock and logs nothing.
+// change stays and ours only passes through. 3: the start isn't done yet; no more ticks come, and the start takes the call
+// back out itself. Never waits, takes no lock and logs nothing.
 int tickCallUndo();

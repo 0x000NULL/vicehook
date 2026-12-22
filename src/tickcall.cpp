@@ -48,11 +48,19 @@ constexpr size_t kBody = 0x10, kRet = 0x38, kCopy = 0x40, kEntryTo = 0x100, kTic
 uint8_t* g_page;     // the stub's page
 uint8_t* g_call;     // the call it is for
 void* g_next;        // the lock
-std::atomic<bool> g_in{false};  // the call goes to the page, or is about to, and it wasn't undone yet
+// Who may change the call. No thread waits for another: the state says whose turn it is. An undo that comes while the
+// start is still in setCall only asks for it, and the start takes the call back out when its own setCall is done.
+enum { kOut, kStarting, kIn, kUndoAsked, kUndoing };
+std::atomic<int> g_state{kOut};
 bool g_spent;        // another mod may still come through this page: the next start takes a new one
 
 void qword(size_t at, const void* v) {  // aligned: a thread in the stub reads the old one or the new one
     InterlockedExchangePointer(reinterpret_cast<void* volatile*>(g_page + at), const_cast<void*>(v));
+}
+
+void ticksOff() {  // on our own page only
+    qword(kTickTo, g_page + kRet);  // a thread already in the stub: our DLL may be about to go
+    qword(kEntryTo, g_next);        // a thread, or another mod that kept our address, goes straight on
 }
 
 bool rel32(uint8_t* at, const uint8_t* to) {
@@ -109,7 +117,7 @@ const char* makePage(uint8_t* handler, const uint8_t* file, void (*tick)(NativeC
 
 const char* tickCallStart(uint8_t* handler, const uint8_t* file, const uint8_t* base, size_t size,
                           void (*tick)(NativeContext*), bool on, Handler* own) {
-    if (g_in) return "it is in already";
+    if (g_state != kOut) return "it is in already";
     if (!file) return "the game's file couldn't be read";
     const size_t rva = handler - base;
     if (handler < base || rva + kLen > size) return "the function isn't in the game's image";
@@ -137,20 +145,32 @@ const char* tickCallStart(uint8_t* handler, const uint8_t* file, const uint8_t* 
     qword(kTickTo, reinterpret_cast<const void*>(tick));
     qword(kEntryTo, g_page + kBody);
     if (!on) return nullptr;
-    g_in = true;  // first: a tick may come through the call before setCall is back, and may have to undo it
+    g_state = kStarting;  // first: a tick may come through the call before setCall is back, and may have to undo it
     if (!setCall(call, next, g_page)) {
-        g_in = false;
         qword(kEntryTo, next);
-        return "the call couldn't be changed";
+        // undone meanwhile: no reason to give, or the caller would put the old hook in
+        return g_state.exchange(kOut) == kUndoAsked ? nullptr : "the call couldn't be changed";
     }
+    int was = kStarting;
+    if (g_state.compare_exchange_strong(was, kIn)) return nullptr;
+    if (!setCall(call, g_page, next)) g_spent = true;  // undone meanwhile, and this thread is the one that takes it out
+    g_state = kOut;
     return nullptr;
 }
 
 int tickCallUndo() {
-    if (!g_in.exchange(false)) return 0;
+    int was = g_state;
+    if (was == kStarting) {
+        ticksOff();  // before the ask: once it is asked, the start may be done with the page at any moment
+        if (g_state.compare_exchange_strong(was, kUndoAsked)) return 3;
+    }
+    // the start got done in between, or was done before: this thread takes it out
+    if (was != kIn || !g_state.compare_exchange_strong(was, kUndoing)) return 0;
+    // The start's closing VirtualProtect can't fall between this setCall's opening one and its write: kIn is only set
+    // once the start's whole setCall is done, and before that this function writes to our own page only.
     const bool back = setCall(g_call, g_page, g_next);
-    qword(kTickTo, g_page + kRet);  // a thread already in the stub: our DLL may be about to go
-    qword(kEntryTo, g_next);        // a thread, or another mod that kept our address, goes straight on
+    ticksOff();
     if (!back) g_spent = true;
+    g_state = kOut;  // last: a new start may write to the page from here on
     return back ? 1 : 2;
 }
