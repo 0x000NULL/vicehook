@@ -857,7 +857,7 @@ didn't get there. It is built into ViceLua and ViceMenu; a `nav.lua` in the mod'
 | `height` | 10 | How far above or below still counts. |
 | `stuck_ms` | 6000 on foot, 15000 by car | How long it may stay in one spot. |
 | `retries` | 2 | How often it gets the task again when it is stuck. |
-| `timeout_ms` | none | The longest the whole trip may take. |
+| `timeout_ms` | none | The longest the whole trip may take. Without it a trip may never end, for example when a car drives in circles. |
 | `run` | false | `nav.walk` only: run. |
 | `speed`, `style` | 15, `0x104087` | `nav.drive` only: metres a second, and a [driving style](DRIVING.md). The default drives like the game's traffic. |
 | `offroad` | false | `nav.drive` only: go to `pos` itself and not to a road. |
@@ -867,7 +867,7 @@ didn't get there. It is built into ViceLua and ViceMenu; a `nav.lua` in the mod'
 
 A trip starts with nil and a reason when it can't: `"no such ped"`, `"the ped is dead"`, `"no such vehicle"`,
 `"not driving that vehicle"`, `"no road near there"`, `"another trip is starting"` (an `on_end` started one for a ped that is getting
-a new trip) or `"the mod is closing"`. A wrong argument or option is an error.
+a new trip) or `"the mod is closing"`. The old trip has ended by then, also when its `on_end` is what deleted the ped. A wrong argument or option is an error.
 
 All times are game time, so they stop while the game is paused. Roads are loaded near the player only, so a far place can give
 `"no road near there"`.

@@ -2,6 +2,7 @@
 local nav = require("nav")
 
 local CAR, DRIVER = "banshee", "a_m_y_aa_tourist_casual_mixed_mid_00"
+local LONGEST = 5 * 60000  -- ms: a car that drives in circles would never end the trip
 local car, driver, trip
 local starting = false
 
@@ -37,7 +38,7 @@ local function start()
   end
   vh.native("PED::SET_PED_INTO_VEHICLE", driver, car, -1)
   local waypoint, why = nav.waypoint()
-  trip, why = nav.drive(driver, car, waypoint or ahead(150), {marker = true, on_end = ended})
+  trip, why = nav.drive(driver, car, waypoint or ahead(150), {marker = true, timeout_ms = LONGEST, on_end = ended})
   if trip then return vh.notify(waypoint and "The car drives to your waypoint" or "The car drives up the road") end
   clear()
   -- Roads are loaded near the player only

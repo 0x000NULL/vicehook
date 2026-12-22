@@ -6,6 +6,7 @@ Since next.
 
 Copy the contents of `mod` to `scripts\errand` beside `ViceMenu.asi`. Then pick ViceMenu > Lua mods > Reload Lua mods.
 Stand near a road and press F15. A marker shows the target and a line of text shows the metres left. F15 again stops it.
+It also stops after 5 minutes of game time.
 The mod removes its car and driver at the end.
 
 The game loads roads near you only. If the waypoint is too far away, the mod asks for a nearer one.

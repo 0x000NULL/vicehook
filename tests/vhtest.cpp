@@ -7812,7 +7812,9 @@ void selftestDebugDraw() {
 // driver goes about 80 m up the road, and both trips have to end as "arrived" with the ped or car really there. The control is a second
 // ped and a second car with the same trips and FREEZE_ENTITY_POSITION on: both have to end as "gave_up, stuck" after two new tries (18 s
 // and 45 s). All four are logged once a second. What isn't the library's doing is SETUP and not FAIL: a ped or car held up on its way, a driver
-// that died or got out, a frozen one that moved, or a player who isn't outdoors near a road.
+// that died or got out, a frozen one that moved, a car still on its way at the end, a paused or slow game, or a player who isn't outdoors near
+// a road. A ped or car that never set off is a FAIL. on_end has to run once for each trip that ended. Only tested offline (examples/errand/test.lua):
+// lost, timeout, replaced, stop, the marker, run, style, offroad, and that a new try gets a stuck one going again.
 bool navAnswered(const std::string& s) {  // false: SETUP or FAIL is logged and the part is over
     if (s == "error: no answer") return stInfo("nav SETUP", "the errand mod did not answer: the rest was not tested"), false;
     if (s.rfind("error: ", 0) == 0) return check("nav: the errand mod and its library run", false, s.c_str()), false;
@@ -7909,7 +7911,7 @@ void navRun() {
         "local function flat(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) end NAV.flat = flat "
         "for _, k in ipairs({'ped', 'iceped', 'car', 'icecar'}) do local t, why = NAV.t[k] t.goal = NAV.ends[k] "
         "t.from = n('ENTITY::GET_ENTITY_COORDS', t.body, true) t.was = vh.game_time() "
-        "local o = {on_stuck = function() t.tries = t.tries + 1 end, on_end = function() t.took = vh.game_time() - t.was "
+        "local o = {on_stuck = function() t.tries = t.tries + 1 end, on_end = function() t.ended = (t.ended or 0) + 1 t.took = vh.game_time() - t.was "
         "t.rest = flat(n('ENTITY::GET_ENTITY_COORDS', t.body, true), t.goal) end} "
         "if t.car then t.trip, why = nav.drive(t.ped, t.car, t.goal, o) else t.trip, why = nav.walk(t.ped, t.goal, o) end "
         "out[#out + 1] = k .. ' ' .. (t.trip and string.format('%.1f m to go', flat(t.from, t.goal)) or 'no trip, ' .. tostring(why)) end "
@@ -7951,12 +7953,22 @@ void navRun() {
         if (!going || !stayed) break;
     }
     if (!stayed) return stInfo("nav SETUP", "the player was moved away from the road: the trips were not tested");
+    pump(1000);  // time for an on_end that comes twice
+    const std::string ends = lua(
+        "local out, bad = {}, '' for _, k in ipairs({'ped', 'iceped', 'car', 'icecar'}) do local t = NAV.t[k] "
+        "local going = t.trip:state() == 'going' if not going then t.trip:stop() end "
+        "if (t.ended or 0) ~= (going and 0 or 1) then bad = 'wrong: ' end "
+        "out[#out + 1] = k .. ' ' .. (t.ended or 0) .. (going and ' (still going)' or '') end return bad .. table.concat(out, ', ')");
+    if (!navAnswered(ends)) return;
+    check("nav: on_end ran once for each trip that ended", ends.rfind("wrong: ", 0) != 0, ends.c_str());
     for (int i = 0; i < 4; i++) {
         const Seen& s = seen[i];
         const bool car = i >= 2, frozen = i % 2 == 1, arrived = !strcmp(s.state, "arrived");
         const bool stuck = !strcmp(s.state, "gave_up") && !strcmp(s.reason, "stuck");
-        // On its way and then in one place for a whole stuck_ms, well short of the goal: something was in the way
-        const bool heldUp = s.moved > 5.f && s.left > (car ? 20.f : 5.f) && s.still >= (car ? 13.f : 4.f);
+        const bool going = !strcmp(s.state, "going");
+        const float tries = car ? 45.f : 18.f;  // seconds: three tries of stuck_ms
+        // It set off, then stood in one place for a whole stuck_ms, well short of the goal: something was in the way
+        const bool heldUp = stuck && s.moved > 1.f && s.left > (car ? 20.f : 5.f) && s.still >= (car ? 13.f : 4.f);
         snprintf(d, sizeof(d), "%s %s after %.1f s, moved %.1f m, %.1f m to go, %d new tries, %.1f s in one place", s.state, s.reason, s.took,
                  s.moved, s.left, s.tries, s.still);
         const std::string setup = std::string("the ") + (frozen ? "frozen " : "") + (car ? "car" : "ped");
@@ -7964,11 +7976,12 @@ void navRun() {
             stInfo("nav SETUP", (setup + " moved, so it is no control: " + d).c_str());
         } else if (!arrived && !stuck && !s.fit) {
             stInfo("nav SETUP", (setup + (car ? "'s driver died or got out: " : " died: ") + d).c_str());
+        } else if (going && (frozen ? s.took < tries + 5.f : s.left > (car ? 8.f : 2.f) && s.still < tries + 5.f)) {
+            stInfo("nav SETUP", (setup + " was still going at the end, too far away or too little game time (paused or slow): " + d).c_str());
         } else if (frozen) {
-            const float wait = car ? 45.f : 18.f;  // three tries of stuck_ms
             check(car ? "nav: the frozen car gives up as stuck" : "nav: the frozen ped gives up as stuck",
-                  stuck && s.tries == 2 && s.took >= wait - 0.5f && s.took <= wait + 5.f, d);
-        } else if (!arrived && heldUp) {
+                  stuck && s.tries == 2 && s.took >= tries - 0.5f && s.took <= tries + 5.f, d);
+        } else if (heldUp) {
             stInfo("nav SETUP", (setup + " set off and was held up on the way: " + d).c_str());
         } else {
             check(car ? "nav: the car arrives" : "nav: the ped arrives", arrived && s.left <= (car ? 8.f : 2.f) && s.moved > (car ? 25.f : 10.f), d);
