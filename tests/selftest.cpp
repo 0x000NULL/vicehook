@@ -1091,6 +1091,309 @@ void buildTests() {
     expect(getHookBuild(name, sizeof(name)) == static_cast<int>(strlen(want)) && strcmp(name, want) == 0, name);
 }
 
+namespace {
+// B82: the tick from the lock call inside PLAYER_PED_ID, on a stand-in for the game's image: only the pages the handler
+// reaches are there, at their own distances, so its bytes run as they are in the game.
+constexpr size_t kStandSize = 0xAAE0000, kStandFn = 0x4504480;
+constexpr uint8_t kPedBytes[0x59] = {
+    0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE, 0x78, 0x37, 0x48, 0x8D, 0x3D, 0x49, 0x00, 0x5D, 0x06,
+    0x48, 0x89, 0xF9, 0xE8, 0xA1, 0x06, 0xB0, 0xFB, 0x48, 0x8D, 0x5C, 0x24, 0x20, 0x48, 0x89, 0xD9, 0xE8, 0x94, 0xE4, 0xC6, 0x00, 0xC5, 0xF8,
+    0x10, 0x03, 0x48, 0x8B, 0x46, 0x08, 0x48, 0x89, 0xF9, 0xC5, 0xF8, 0x11, 0x00, 0x48, 0x83, 0xC4, 0x30, 0x5B, 0x5F, 0x5E, 0xE9, 0xE9, 0x95,
+    0x89, 0x00, 0x48, 0x8B, 0x06, 0x48, 0xB9, 0x77, 0x8A, 0x9D, 0xF6, 0x1F, 0xF1, 0x71, 0x64, 0x48, 0x89, 0x08, 0xEB, 0xB7};
+uint8_t* g_stand;
+std::atomic<int> g_locks, g_unlocks, g_standTicks, g_others, g_badLock, g_callers;
+Handler g_standOwn;  // tests: called from inside a tick
+bool g_standAc;      // tests: an anti-cheat is found during the next tick
+void standLock(void* lock) { g_locks++; if (lock != g_stand + 0xAAD44E0) g_badLock++; }
+void standFetch(uint64_t* out) { out[0] = 0x1111, out[1] = 0x2222; }
+void standUnlock(void* lock) { g_unlocks++; if (lock != g_stand + 0xAAD44E0) g_badLock++; }
+void standOther(void* lock) { g_others++; standLock(lock); }  // another mod's code, put on the call before us
+void standFrame(NativeContext* c) {  // GET_FRAME_COUNT: each onTick asks it once; no new frame, so nothing else runs
+    g_standTicks++;
+    c->ret[0] = static_cast<uint64_t>(g_lastFrame);
+    if (std::exchange(g_standAc, false)) standDown(L"(the selftest's)");
+    if (g_standOwn) {  // a plugin's own call, and the game's, from inside a tick
+        uint64_t args[4]{}, ret[4]{};
+        NativeContext in{args, ret, 0, 1};
+        g_standOwn(&in);
+        reinterpret_cast<Handler>(g_stand + kStandFn)(&in);
+    }
+}
+bool standCall(void* fn, int argc = 0) {  // one call, and whether its answer is the handler's
+    uint64_t args[4]{}, ret[4]{};
+    NativeContext c{args, ret, argc, 1};
+    reinterpret_cast<Handler>(fn)(&c);
+    return ret[0] == 0x1111 && ret[1] == 0x2222 && args[0] == (argc < 0 ? kPlayerPedId : 0);
+}
+bool standTicks(int n = 3) {  // N game calls: N ticks, N locks and N unlocks
+    const int t = g_standTicks, l = g_locks, u = g_unlocks;
+    bool ok = true;
+    for (int i = 0; i < n; i++) ok = standCall(g_stand + kStandFn) && ok;
+    return ok && g_standTicks == t + n && g_locks == l + n && g_unlocks == u + n;
+}
+void standIni(const char* text) {
+    if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fputs(text, f), fclose(f);
+    WritePrivateProfileStringW(nullptr, nullptr, nullptr, hookIniPath().c_str());  // Windows' own copy of it dropped
+}
+void tickCallTests() {
+    g_stand = static_cast<uint8_t*>(VirtualAlloc(nullptr, kStandSize, MEM_RESERVE, PAGE_NOACCESS));
+    uint8_t* fn = g_stand + kStandFn;
+    for (size_t at : {size_t(0x4B40), kStandFn, size_t(0x5172940), size_t(0x4D9DAB0), size_t(0xAAD44E0)})
+        VirtualAlloc(g_stand + (at & ~size_t(0xFFF)), 0x1000, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+    farJump(g_stand + 0x4B40, reinterpret_cast<const void*>(&standLock));
+    farJump(g_stand + 0x5172940, reinterpret_cast<const void*>(&standFetch));
+    farJump(g_stand + 0x4D9DAB0, reinterpret_cast<const void*>(&standUnlock));
+    memcpy(fn, kPedBytes, sizeof(kPedBytes));
+    DWORD old;
+    VirtualProtect(fn, 0x59, PAGE_EXECUTE_READ, &old);  // as the game's code is
+
+    const std::wstring dir = g_dir;
+    wchar_t temp[MAX_PATH];
+    GetTempPathW(MAX_PATH, temp);
+    g_dir = std::wstring(temp) + L"vh-b82-" + std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    const Handler frame = g_frameCount;
+    const bool stood = g_stoodDown;
+    const ULONGLONG ac = g_acCheckedAt;
+    g_frameCount = &standFrame, g_stoodDown = false, g_acCheckedAt = GetTickCount64();
+    MH_Initialize();
+    MH_STATUS st = MH_OK;
+    auto start = [&](bool on = true) { g_acCheckedAt = GetTickCount64(); return tickHook(fn, kPedBytes, g_stand, kStandSize, on, &st); };
+    auto same = [&] { return memcmp(fn, kPedBytes, sizeof(kPedBytes)) == 0; };
+    auto poke = [&](size_t at, uint8_t v) { DWORD o; VirtualProtect(fn, 0x59, PAGE_EXECUTE_READWRITE, &o); fn[at] = v; VirtualProtect(fn, 0x59, o, &o); };
+
+    standIni("");
+    expect(standTicks(0) && standCall(fn) && standCall(fn, -1) && !g_standTicks, "B82: the stand-in handler answers, and its own id for a negative argc, with no hook on");
+    const char* why = start();
+    int diff = 0, outside = 0;
+    for (size_t i = 0; i < sizeof(kPedBytes); i++) if (fn[i] != kPedBytes[i]) diff++, outside += i < 0x1B || i > 0x1E;
+    expect(!why && diff && !outside, "B82: the tick goes in on the lock call; only that call's 4 bytes differ, bytes 0 to 26 are the file's");
+    expect(standTicks(), "B82: every game call ticks once, locks once, unlocks once and gets its answer");
+    {
+        MEMORY_BASIC_INFORMATION mb{};
+        VirtualQuery(fn, &mb, sizeof(mb));
+        expect(mb.Protect == PAGE_EXECUTE_READ, "B82: the code page has its protection back");
+        const int t = g_standTicks;
+        const bool id = standCall(fn, -1);
+        bool ownOk = standCall(g_origPlayerPedId) && standCall(g_origPlayerPedId, -1);
+        std::thread([&] { ownOk = standCall(g_origPlayerPedId) && ownOk; }).join();
+        expect(id && ownOk && g_standTicks == t, "B82: no tick from a call with a negative argc, nor from a plugin's own call, on this thread or another");
+        g_standOwn = g_origPlayerPedId;
+        const bool in = standCall(fn);
+        g_standOwn = nullptr;
+        expect(in && g_standTicks == t + 1, "B82: a plugin's call and a game call from inside a tick don't start a second one");
+        DWORD64 base = 0, at = reinterpret_cast<DWORD64>(callTarget(fn + 0x1A));
+        const auto* a = RtlLookupFunctionEntry(at + 0x16, &base, nullptr);
+        const auto* b = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(g_origPlayerPedId) + 0x20, &base, nullptr);
+        expect(a && b && a != b && base == at, "B82: Windows knows how to unwind the stub and the handler's copy");
+    }
+    expect(tickCallUndo() == 1 && same() && !standTicks(1) && tickCallUndo() == 0, "B82: undo puts every byte back, no more ticks, and a second undo does nothing");
+    expect(!start(false) && same() && !standTicks(1) && standCall(g_origPlayerPedId) && tickCallUndo() == 0, "B82: tick_drill makes it and leaves the call alone");
+
+    bool fine = !start() && standTicks() && g_way == kLockCall;
+    {  // which way the ticks came: g_lastFrame is the frame now, so nothing of a tick's own work runs
+        const Handler timer = g_origGameTimer, thread = g_thisThread;
+        const int64_t chosen = g_chosen, last = g_lastFrame;
+        static int64_t s_thread;
+        g_origGameTimer = [](NativeContext*) {};
+        g_thisThread = [](NativeContext* c) { c->ret[0] = static_cast<uint64_t>(s_thread); };
+        g_lastFrame = 5, g_pedSeen = 4, g_pedFrames = 0, g_chosen = s_thread = 7;
+        uint64_t args[4]{}, ret[4]{};
+        NativeContext c{args, ret, 0, 1};
+        const int t = g_standTicks;
+        hkGameTimer(&c);
+        fine = fine && g_way == kGameTimer && g_standTicks == t + 1 && !g_pedFrames;
+        fine = fine && standTicks() && g_way == kLockCall && g_pedFrames == 1;
+        g_pedSeen = 4, s_thread = 8;  // another script's thread, not the one that ticks
+        fine = fine && standTicks() && g_pedFrames == 1;
+        g_origGameTimer = timer, g_thisThread = thread, g_chosen = chosen, g_lastFrame = last;
+        expect(fine, "B82: a tick knows if it came from the lock call or from GET_GAME_TIMER, and PLAYER_PED_ID coming by later in that frame is noted once");
+        const ULONGLONG now = GetTickCount64();
+        g_reportStart = now, g_reports = g_ticks = 0, g_reportFrame = 0, g_pedFrames = 6;
+        for (Way w : {kLockCall, kLockCall, kLockCall, kFirstBytes, kFirstBytes, kGameTimer}) g_way = w, report(now, 1);
+        fine = !g_reports && g_tickFrom[kLockCall] == 3 && g_tickFrom[kFirstBytes] == 2 && g_tickFrom[kGameTimer] == 1;
+        g_way = kLockCall, report(now + 10000, 7);
+        std::vector<std::pair<uint64_t, std::string>> said;
+        logHistory(0, &said);
+        bool line = false;
+        for (auto& l : said) line |= l.second.find("in 7 frames 4 from the lock call, 2 from the first bytes, 1 from GET_GAME_TIMER; PLAYER_PED_ID came by in 6") != std::string::npos;
+        fine = fine && line && g_reports == 1 && !g_tickFrom[0] && !g_tickFrom[1] && !g_tickFrom[2] && !g_pedFrames && g_reportFrame == 7;
+        g_reportStart = 0, g_reports = g_ticks = 0, g_reportFrame = 0, g_pedSeen = -1, g_way = kLockCall;
+        expect(fine && tickCallUndo() == 1 && same(), "B82: the script ticks line counts the ticks by the way they came, and starts again after it");
+    }
+
+    // everything of ours comes off
+    fine = !start() && standTicks();
+    g_standAc = true;
+    fine = fine && standCall(fn) && g_stoodDown && same() && !standTicks(1) && tickCallUndo() == 0;
+    g_stoodDown = false;
+    expect(fine, "B82: an anti-cheat found during a tick: that call still gets its answer, every byte is back, no more ticks");
+    standIni("[debug]\r\ntick_entry=1\r\n");
+    fine = start() && fn[0] == 0xE9 && standTicks();
+    g_standAc = true;
+    fine = fine && standCall(fn) && g_stoodDown && same() && !standTicks(1);
+    g_stoodDown = false;
+    MH_RemoveHook(fn);
+    standIni("");
+    expect(fine, "B82: the same with the tick on the first bytes");
+    fine = !start() && standTicks();
+    DllMain(nullptr, DLL_PROCESS_DETACH, nullptr);
+    fine = fine && same() && !standTicks(1) && tickCallUndo() == 0 && !start();
+    DllMain(nullptr, DLL_PROCESS_DETACH, &fine);  // the process ends: nothing is written
+    expect(fine && standTicks() && tickCallUndo() == 1 && same(), "B82: ViceHook unloaded: every byte is back; at the end of the process nothing is touched");
+
+    // another mod's jump on the first bytes
+    volatile int64_t* n = countJumpIn(fn, kPedBytes);
+    bool ok = n && fn[0] == 0xE9 && !start() && standTicks() && *n == 3 && countJumpOn(fn) == n;
+    ok = ok && setFirst8(fn, kPedBytes) && standTicks() && *n == 3 && !countJumpOn(fn);
+    expect(ok && tickCallUndo() == 1 && same(), "B82: another mod's jump there before us: both run, and we go on ticking when it is taken out");
+    ok = !start() && (n = countJumpIn(fn, kPedBytes)) != nullptr && standTicks() && *n == 3 && setFirst8(fn, kPedBytes) && standTicks() && *n == 3;
+    ok = ok && (n = countJumpIn(fn, kPedBytes)) != nullptr && tickCallUndo() == 1 && !standTicks(1) && *n == 1 && setFirst8(fn, kPedBytes);
+    expect(ok && same(), "B82: the same with its jump put in after us, and our undo leaves its jump alone");
+    {
+        void* tr = nullptr;
+        static Handler s_next;
+        static int s_calls;
+        const Handler hk = [](NativeContext* c) { s_calls++; s_next(c); };
+        ok = MH_CreateHook(fn, reinterpret_cast<void*>(hk), &tr) == MH_OK && MH_EnableHook(fn) == MH_OK;
+        s_next = reinterpret_cast<Handler>(tr);
+        ok = ok && !start() && standTicks() && s_calls == 3 && MH_DisableHook(fn) == MH_OK && standTicks() && s_calls == 3;
+        MH_RemoveHook(fn);
+        expect(ok && tickCallUndo() == 1 && same(), "B82: the same with a MinHook hook of another mod's on it");
+        uint8_t far14[14];
+        uint8_t* t = stubNear(fn);
+        memcpy(t, kPedBytes, 14), farJump(t + 14, fn + 14);
+        farJump(far14, t);
+        VirtualProtect(fn, 0x59, PAGE_EXECUTE_READWRITE, &old), memcpy(fn, far14, 14), VirtualProtect(fn, 0x59, old, &old);
+        ok = !start() && standTicks() && tickCallUndo() == 1 && memcmp(fn, far14, 14) == 0;
+        VirtualProtect(fn, 0x59, PAGE_EXECUTE_READWRITE, &old), memcpy(fn, kPedBytes, 14), VirtualProtect(fn, 0x59, old, &old);
+        expect(ok && same(), "B82: the same with a 14-byte jump on it");
+    }
+
+    // the call itself changed by another mod
+    uint8_t* other = stubNear(fn);
+    farJump(other, reinterpret_cast<const void*>(&standOther));
+    // what WHY has to say; the old hook ticks, the call stays as that mod left it
+    auto theirsStays = [&](const char* says, const uint8_t* to) {
+        why = start();
+        const bool good = why && strstr(why, says) && st == MH_OK && fn[0] == 0xE9 && callTarget(fn + 0x1A) == to && standTicks() && g_way == kFirstBytes;
+        MH_DisableHook(fn), MH_RemoveHook(fn);
+        return good && tickCallUndo() == 0 && callTarget(fn + 0x1A) == to;
+    };
+    ok = setCall(fn + 0x1A, g_stand + 0x4B40, other) && theirsStays("changed the call itself", other) && g_others == 3;
+    expect(ok, "B82: a call that went elsewhere already is never touched: the tick is on the first bytes, and that mod's code still runs once a call");
+    ok = setCall(fn + 0x1A, other, g_stand + 0x4B40) && same() && !start();
+    uint8_t* ours = callTarget(fn + 0x1A);
+    uint8_t* theirs = stubNear(fn);  // counts nothing: goes on to what the call went to before it, our stub
+    farJump(theirs, ours);
+    ok = ok && setCall(fn + 0x1A, ours, theirs) && standTicks() && tickCallUndo() == 2 && callTarget(fn + 0x1A) == theirs && !standTicks(1) && standCall(fn);
+    expect(ok, "B82: a call changed after us is left alone by undo, and our stub passes straight through");
+    expect(theirsStays("changed the call itself", theirs), "B82: started again over that mod's change: refused, and the tick is on the first bytes");
+    ok = setCall(fn + 0x1A, theirs, g_stand + 0x4B40) && same() && !start() && callTarget(fn + 0x1A) != ours && standTicks() && tickCallUndo() == 1;
+    expect(ok && same(), "B82: once that mod's change is out, a new start takes a new stub: the old one may still be in use");
+
+    // another mod's jump on the first bytes of the lock itself: those are never compared, and the live lock is called
+    farJump(g_stand + 0x4B40, reinterpret_cast<const void*>(&standOther));
+    int others = g_others;
+    ok = !start() && callTarget(fn + 0x1A) != g_stand + 0x4B40 && standTicks() && g_others == others + 3;
+    farJump(g_stand + 0x4B40, reinterpret_cast<const void*>(&standLock));  // taken out, then put back, while we are in
+    ok = ok && standTicks() && g_others == others + 3;
+    farJump(g_stand + 0x4B40, reinterpret_cast<const void*>(&standOther));
+    ok = ok && standTicks() && g_others == others + 6 && tickCallUndo() == 1 && same();
+    farJump(g_stand + 0x4B40, reinterpret_cast<const void*>(&standLock));
+    expect(ok, "B82: another mod's jump on the lock's first bytes, before us or after us: it runs once a call beside the tick");
+
+    // what is refused, each with the old hook in its place
+    auto old_ = [&](const char* what) {
+        why = start();
+        const bool good = why && st == MH_OK && fn[0] == 0xE9 && callTarget(fn + 0x1A) == g_stand + 0x4B40 && standTicks() && g_way == kFirstBytes && standCall(g_origPlayerPedId);
+        const int t = g_standTicks;
+        const bool quiet = standCall(g_origPlayerPedId) && g_standTicks == t && standCall(fn, -1) && g_standTicks == t;
+        MH_DisableHook(fn), MH_RemoveHook(fn);
+        printf("     (%s)\n", why ? why : "none");
+        expect(good && quiet && tickCallUndo() == 0, what);
+    };
+    standIni("[debug]\r\ntick_entry=1\r\n");
+    old_("B82: [debug] tick_entry=1 has the tick on the first bytes, as before");
+    expect(same(), "B82: and that hook taken out leaves the function as it was");
+    standIni("");
+    uint8_t file[0x59];
+    int refused = 0;
+    for (size_t i = 0; i < 0x59; i++) {  // one changed byte, the distances' included
+        memcpy(file, kPedBytes, 0x59), file[i] ^= 1;
+        Handler own = nullptr;
+        const char* w = tickCallStart(fn, file, g_stand, kStandSize, &tickEntry, true, &own);
+        if (!w) tickCallUndo();
+        refused += w && !own && same() ? 1 : 0;
+    }
+    expect(refused == 0x59, "B82: a file that differs in any one byte is refused, and nothing is written");
+    refused = 0;
+    for (size_t i = 0x0E; i < 0x59; i++) {
+        poke(i, static_cast<uint8_t>(kPedBytes[i] ^ 1));
+        Handler own = nullptr;
+        refused += tickCallStart(fn, kPedBytes, g_stand, kStandSize, &tickEntry, true, &own) && !own ? 1 : 0;
+        tickCallUndo();
+        poke(i, kPedBytes[i]);
+    }
+    expect(refused == 0x59 - 0x0E && same(), "B82: memory that differs from the file in any byte from +0E on is refused, the call's own included");
+    {
+        Handler own = nullptr;
+        expect(tickCallStart(fn, nullptr, g_stand, kStandSize, &tickEntry, true, &own) && !own && same(), "B82: a file that can't be read is refused");
+    }
+    poke(0x1F, 0x49);  // the call moved by another mod, and a byte beside it changed too; then that byte alone
+    ok = setCall(fn + 0x1A, g_stand + 0x4B40, other);
+    why = start();
+    ok = ok && why && strstr(why, "changed the call itself") && fn[0] == 0xE9 && callTarget(fn + 0x1A) == other;
+    MH_DisableHook(fn), MH_RemoveHook(fn);
+    ok = ok && setCall(fn + 0x1A, other, g_stand + 0x4B40);
+    why = start();
+    ok = ok && why && strstr(why, "around the call") && fn[0] == 0xE9 && fn[0x1F] == 0x49 && callTarget(fn + 0x1A) == g_stand + 0x4B40;
+    MH_DisableHook(fn), MH_RemoveHook(fn);
+    poke(0x1F, 0x48);
+    expect(ok && tickCallUndo() == 0 && same(), "B82: the reason names the call when it was moved, and the function around it when only that changed");
+    memcpy(file, kPedBytes, 0x59), file[0x58] = 0xB6;
+    why = tickHook(fn, file, g_stand, kStandSize, true, &st);
+    expect(why && st == MH_OK && fn[0] == 0xE9 && standTicks() && MH_DisableHook(fn) == MH_OK && MH_RemoveHook(fn) == MH_OK && same(),
+           "B82: a changed shape has the tick on the first bytes instead");
+
+    // in and out, many times, with threads in it all the while
+    std::atomic<bool> stop{false}, bad{false};
+    std::vector<std::thread> threads;
+    g_callers = 0;
+    for (int i = 0; i < 3; i++)
+        threads.emplace_back([&] { while (!stop) { if (!standCall(fn)) bad = true; g_callers++; } });
+    const int l0 = g_locks - g_unlocks;
+    int turns = 0, ticked = 0;
+    for (; turns < 3000; turns++) {
+        if (start()) break;
+        // the thread that is ticking may be off its core for a while, and no other one ticks until it is done
+        const int t = g_standTicks;
+        const ULONGLONG end = GetTickCount64() + 5000;
+        while (g_standTicks == t && !bad && GetTickCount64() < end) YieldProcessor();
+        ticked += g_standTicks > t;
+        if (tickCallUndo() != 1) break;
+    }
+    int jumps = 0;  // the tests' own jump, put on and taken off while the same threads run through it
+    fine = !start();
+    for (; jumps < 100 && countJumpIn(fn, kPedBytes) && setFirst8(fn, kPedBytes); jumps++) {}
+    fine = fine && tickCallUndo() == 1;
+    stop = true;
+    for (auto& t : threads) t.join();
+    expect(fine && jumps == 100 && !bad && same(), "B82: the tests' counting jump goes on and off 100 times under three running threads");
+    printf("     (%d turns, %d with a tick seen, %d calls)\n", turns, ticked, g_callers.load());
+    expect(turns == 3000 && ticked == turns && !bad && same() && g_locks - g_unlocks == l0 && !g_badLock,
+           "B82: 3000 times in and out with three threads calling: every call answered, the lock given back each time");
+
+    standIni("[debug]\r\ntick_call_drill=1\r\n");
+    why = start();
+    n = countJumpOn(fn);
+    expect(!why && n && standTicks() && *n == 3 && tickCallUndo() == 1 && setFirst8(fn, kPedBytes) && same(), "B82: [debug] tick_call_drill=1 puts a counting jump on before our tick");
+    DeleteFileW(hookIniPath().c_str());
+    RemoveDirectoryW(g_dir.c_str());
+    g_dir = dir, g_frameCount = frame, g_stoodDown = stood, g_acCheckedAt = ac;
+}
+}  // namespace
+
 // What loadPlugins says a plugin that fails with Windows error 127 needs: hookImports on SpawnLab.asi, built beside
 // this exe, against the ViceHook.dll built with it, mapped as an image resource (nothing in either runs). It imports
 // some functions from it, and none is missing; against kernel32.dll every one is, each named. ViceMenu.asi delay-loads
@@ -2587,6 +2890,7 @@ int wmain(int argc, wchar_t** argv) {
         expect(bad.empty(), ("flow's guarded reader keeps a region for the frame and still refuses what was freed, made PAGE_NOACCESS or "
                              "is a guard page" + (bad.empty() ? std::string() : ": " + bad)).c_str());
     }
+    tickCallTests();
     importTests();
     twoCopiesTests();  // last: it leaves ViceHook copies loaded
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);

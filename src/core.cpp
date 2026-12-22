@@ -21,6 +21,8 @@
 
 #include "MinHook.h"
 #include "core.h"
+#include "callpatch.h"
+#include "tickcall.h"
 #include "logwriter.h"
 #include "crash.h"
 #include "savebackup.h"
@@ -943,17 +945,33 @@ struct Seen { int64_t id, frames, last; };
 std::vector<Seen> g_seen;
 int g_ticks, g_reports;
 ULONGLONG g_reportStart;
+enum Way { kLockCall, kFirstBytes, kGameTimer };  // the way a call came in (B82)
+Way g_way;               // the call that is running onTick now
+int g_tickFrom[3];           // ticks by the way they came, since g_reportStart
+int64_t g_pedSeen = -1;  // the last frame PLAYER_PED_ID came in on the tick's thread, as the tick or after it
+int g_pedFrames;         // how many such frames since g_reportStart
+int64_t g_reportFrame;
 
-void report(ULONGLONG now) {
-    if (g_reports >= 6) return;
-    if (!g_reportStart) g_reportStart = now;
-    g_ticks++;
-    if (now - g_reportStart < 10000) return;
-    vhLog("script ticks: %.1f per second over 10 s, in game script thread %lld", g_ticks / 10.0,
-          static_cast<long long>(g_chosen));
-    g_ticks = 0;
+// The first minute, and as long as perf logging is on.
+void report(ULONGLONG now, int64_t frame) {
+    if (g_reports >= 6 && !g_perfLog) {
+        g_reportStart = 0;
+        return;
+    }
+    const bool first = !g_reportStart;
+    g_ticks++, g_tickFrom[g_way]++;
+    if (!first && now - g_reportStart < 10000) return;
+    if (!first) {
+        vhLog("script ticks: %.1f per second over 10 s, in game script thread %lld; in %lld frames %d from the lock call, %d from "
+              "the first bytes, %d from GET_GAME_TIMER; PLAYER_PED_ID came by in %d", g_ticks * 1000.0 / (now - g_reportStart),
+              static_cast<long long>(g_chosen), static_cast<long long>(frame - g_reportFrame), g_tickFrom[kLockCall],
+              g_tickFrom[kFirstBytes], g_tickFrom[kGameTimer], g_pedFrames);
+        g_reports++;
+    }
+    g_ticks = g_pedFrames = 0;
+    g_tickFrom[0] = g_tickFrom[1] = g_tickFrom[2] = 0;
     g_reportStart = now;
-    g_reports++;
+    g_reportFrame = frame;
 }
 
 int64_t callInt(Handler h) {
@@ -1075,30 +1093,36 @@ int warnOtherHooks() {
     return found;
 }
 
+void standDown(const wchar_t* ac) {
+    // shortcut: hooks off and no more ticks; a plugin's own threads, if any, keep running.
+    g_stoodDown = true;
+    MH_DisableHook(MH_ALL_HOOKS);
+    handlingStandDown();  // its patch isn't a MinHook hook
+    cursorStandDown();    // nor is the game window's procedure
+    if (tickCallUndo() == 2) vhLog("the call in PLAYER_PED_ID was changed after us: that change stays, ours does nothing now");
+    vhLog("anti-cheat %ls loaded: ViceHook stands down (offline story mode only)", ac);
+}
+
 void onTick() {
     if (g_stoodDown) return;
     if (ULONGLONG now = GetTickCount64(); now - g_acCheckedAt > 5000) {
         g_acCheckedAt = now;
-        if (const wchar_t* ac = antiCheatLoaded()) {
-            // shortcut: hooks off and no more ticks; a plugin's own threads, if any, keep running.
-            g_stoodDown = true;
-            MH_DisableHook(MH_ALL_HOOKS);
-            handlingStandDown();  // its patch isn't a MinHook hook
-            cursorStandDown();    // nor is the game window's procedure
-            vhLog("anti-cheat %ls loaded: ViceHook stands down (offline story mode only)", ac);
-            return;
-        }
+        if (const wchar_t* ac = antiCheatLoaded()) return standDown(ac);
         warnOtherHooks();
         if (static bool told; crashReportReclaim() && !std::exchange(told, true)) vhLog("crash report: another exception filter (the game's) took its place; back in front, that one runs after it");
     }
     int64_t frame = callInt(g_frameCount);
-    if (frame == g_lastFrame) return;
+    if (frame == g_lastFrame) {  // ticked already; when the fallback came first, note that PLAYER_PED_ID comes too
+        if (g_way != kGameTimer && frame != g_pedSeen && callInt(g_thisThread) == g_chosen) g_pedSeen = frame, g_pedFrames++;
+        return;
+    }
     int64_t thread = callInt(g_thisThread);
     if (thread <= 0 || !elected(frame, thread)) return;
     g_lastFrame = frame;
     g_tickThread = GetCurrentThreadId();
     g_everTicked = true;
-    report(GetTickCount64());
+    if (g_way != kGameTimer) g_pedSeen = frame, g_pedFrames++;
+    report(GetTickCount64(), frame);
     const bool perf = g_perfLog.load(std::memory_order_relaxed);
     const double t0 = perf ? perfMs() : 0;
     overlayBeginFrame();
@@ -1145,15 +1169,40 @@ void tickGuarded() {
     }
 }
 
-void hkPlayerPedId(NativeContext* ctx) {
+// Every PLAYER_PED_ID call of the game's, on any thread. A negative argc is no script's call: the game asks the
+// handler for its own id that way (it writes the id to args[0]), so it never starts a tick.
+void tickFrom(NativeContext* ctx, Way way) {
     bool idle = false;
     if (ctx->argc >= 0 && g_ticking.compare_exchange_strong(idle, true)) {
+        g_way = way;
         t_ours = true;
         tickGuarded();
         t_ours = false;
         g_ticking = false;
     }
+}
+void tickEntry(NativeContext* ctx) { tickFrom(ctx, kLockCall); }
+void hkPlayerPedId(NativeContext* ctx) {  // the old way in: a MinHook hook on the first bytes
+    tickFrom(ctx, kFirstBytes);
     g_origPlayerPedId(ctx);
+}
+
+// Puts the tick in. It comes from the lock call inside PLAYER_PED_ID (tickcall.cpp), so the function's first bytes stay
+// the game's. When that can't be used, or with ViceHook.ini [debug] tick_entry=1, it is a MinHook hook on those first
+// bytes: then the reason is returned, and ST says how that hook went. ON false (tick_drill): made, but left off.
+// [debug] tick_call_drill=1 (B82's test) first puts a counting jump on the first bytes, as another mod's hook.
+const char* tickHook(uint8_t* handler, const uint8_t* file, const uint8_t* base, size_t size, bool on, MH_STATUS* st) {
+    if (GetPrivateProfileIntW(L"debug", L"tick_call_drill", 0, hookIniPath().c_str()))
+        vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] tick_call_drill=1): a counting jump %s PLAYER_PED_ID's first bytes. For ViceHook's own tests only: take that line out of ViceHook.ini",
+              file && countJumpIn(handler, file) ? "is on" : "could NOT be put on");
+    const char* why = "[debug] tick_entry=1";
+    if (!GetPrivateProfileIntW(L"debug", L"tick_entry", 0, hookIniPath().c_str()))
+        why = tickCallStart(handler, file, base, size, &tickEntry, on, &g_origPlayerPedId);
+    *st = MH_OK;
+    if (!why) return nullptr;
+    *st = MH_CreateHook(handler, reinterpret_cast<void*>(&hkPlayerPedId), reinterpret_cast<void**>(&g_origPlayerPedId));
+    if (*st == MH_OK && on) *st = MH_EnableHook(handler);
+    return why;
 }
 
 // B53: the fallback tick. A runner can run the game without any script calling PLAYER_PED_ID (VISE #268: its script hook
@@ -1164,13 +1213,7 @@ constexpr uint64_t kGetGameTimer = 0x582C0998B0981713ull;
 constexpr DWORD kFallbackMs = 20000;
 Handler g_origGameTimer;
 void hkGameTimer(NativeContext* ctx) {
-    bool idle = false;
-    if (ctx->argc >= 0 && g_ticking.compare_exchange_strong(idle, true)) {
-        t_ours = true;
-        tickGuarded();
-        t_ours = false;
-        g_ticking = false;
-    }
+    tickFrom(ctx, kGameTimer);
     g_origGameTimer(ctx);
 }
 DWORD WINAPI tickWatchdog(void*) {
@@ -1706,13 +1749,17 @@ DWORD WINAPI start(void*) {
     // [debug] tick_drill=1 (B53's test): the PLAYER_PED_ID hook is made but left off, as on a runner whose scripts never
     // enter it, so only the fallback tick can start the plugins.
     const bool tickDrill = GetPrivateProfileIntW(L"debug", L"tick_drill", 0, hookIniPath().c_str()) != 0;
-    st = MH_CreateHook(target, reinterpret_cast<void*>(&hkPlayerPedId), reinterpret_cast<void**>(&g_origPlayerPedId));
-    if (st == MH_OK && !tickDrill) st = MH_EnableHook(target);
+    auto* handler = static_cast<uint8_t*>(target);
+    const uint8_t* file = cleanImage();
+    const char* why = tickHook(handler, file ? file + (handler - g_base) : nullptr, g_base, ntOf(g_base)->OptionalHeader.SizeOfImage,
+                               !tickDrill, &st);
+    cleanImageRelease();
     if (tickDrill) vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] tick_drill=1): the PLAYER_PED_ID tick is off, so only the fallback tick runs. For ViceHook's own tests only: take that line out of ViceHook.ini");
     if (st != MH_OK) { vhLog("hooking the tick failed (%s): ViceHook stays off", MH_StatusToString(st)); return 0; }
     ped->second = reinterpret_cast<void*>(g_origPlayerPedId);  // plugins' own calls skip the detour
-    vhLog("%s PLAYER_PED_ID at game+0x%llX", tickDrill ? "tick hook made but left off (drill) on" : "tick on",
-          static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
+    vhLog("%s PLAYER_PED_ID at game+0x%llX (%s%s)", tickDrill ? "tick hook made but left off (drill) on" : "tick on",
+          static_cast<unsigned long long>(handler - g_base),
+          why ? "a hook on its first bytes: " : "the lock call inside it, its first bytes left alone", why ? why : "");
     if (HANDLE w = CreateThread(nullptr, 0, tickWatchdog, nullptr, 0, nullptr)) CloseHandle(w);
 
     texturesStart();
@@ -2367,7 +2414,8 @@ VH_API int getHookBuild(char* out, int cap) {
     return copyOutUtf8(std::wstring(b, b + strlen(b)), out, cap);
 }
 
-BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
+BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void* exiting) {
+    if (reason == DLL_PROCESS_DETACH && !exiting) tickCallUndo();  // unloaded: the game must not call into a DLL that is gone
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     g_self = inst;
     DisableThreadLibraryCalls(inst);
