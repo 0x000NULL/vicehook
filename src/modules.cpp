@@ -13,6 +13,7 @@
 //   5. The old copy is never unloaded: a thread may still be on its last instructions.
 #include "../sdk/inc/main.h"
 #include "core.h"
+#include "modguard.h"
 #include "module.h"
 
 #include <MinHook.h>
@@ -169,8 +170,8 @@ BOOL hostRead(const void* address, void* out, size_t size) { return memRead(addr
 const ModuleHost kHost = {sizeof(ModuleHost), vhLog, hostPattern, hostRead, hostStoodDown, hostHook, hostUnhook, vehiclePointer, hostAsScript};
 
 // ---- Files ----------------------------------------------------------------------------------------------------------
-// Safe mode (B67) has to wire this: true while it is on, so no module file is loaded, at the start or at a swap.
-bool modulesHeldBack() { return false; }
+// Safe mode: no module file is loaded, at the start or at a swap, so the built-in ones serve.
+bool modulesHeldBack() { return modGuardSafeMode(); }
 
 std::wstring moduleFile(const Slot& s) { return vhDir() + L"\\ViceHookModules\\" + std::wstring(s.name, s.name + strlen(s.name)) + L".asi"; }
 

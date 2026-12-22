@@ -551,6 +551,7 @@ BYTE g_keyWas[256];
 // says otherwise, or a plugin changes them with setHookKey (Kerosene's Settings > Hotkeys > Reload Plugins):
 // OptiScaler's overlay is on Insert too, so one press opened it and reloaded every plugin. 0: no key.
 std::atomic<int> g_hookKeys[VH_KEY_COUNT] = {{VK_OEM_3}, {VK_INSERT}};
+int g_safeKey = VK_F8;  // [keys] safe_key: held while the game starts, no plugin and no Lua mod is loaded (B67)
 const char* const kHookKeyIni[VH_KEY_COUNT] = {"console_key", "reload_key"};
 const int kHookKeyDefault[VH_KEY_COUNT] = {VK_OEM_3, VK_INSERT};
 
@@ -671,6 +672,17 @@ void loadHookKeys() {
             continue;
         }
         g_hookKeys[i] = vk;
+    }
+    wchar_t safe[64] = {};
+    GetPrivateProfileStringW(L"keys", L"safe_key", L"\x01", safe, 64, hookIniPath().c_str());
+    if (safe[0] != 1) {
+        char a[64] = {};
+        WideCharToMultiByte(CP_UTF8, 0, safe, -1, a, sizeof(a), nullptr, nullptr);
+        const int vk = keyFromText(a);
+        if (vk < 0 || !hookKeyUsable(vk))
+            vhLog("ViceHook.ini: safe_key = %s is not a key ViceHook knows; keeping %s", a, keyText(g_safeKey).c_str());
+        else
+            g_safeKey = vk;
     }
     if (g_hookKeys[0] && g_hookKeys[0] == g_hookKeys[1]) {
         vhLog("ViceHook.ini: console_key and reload_key are both %s: the console keeps it, reload_key is none",
@@ -1332,6 +1344,11 @@ DWORD callOnLoad(FARPROC onLoad) {
     }
 }
 
+// Asked a few times while the game starts, so the key counts whenever it is held before the plugins load (B67).
+bool safeLook() {
+    return modGuardSafeLook(hookIniPath(), g_safeKey, [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; });
+}
+
 // The crash guard's word (src/modguard.h) on a plugin about to be loaded: which one, what it did, how to get it back.
 void tellSetAside(const char* name, const std::string& why, ModAside aside) {
     if (aside == ModAside::host) {
@@ -1376,12 +1393,18 @@ size_t loadPlugins() {
         // ViceHook itself is never one of them: a copy named other than ViceHook.dll stays off (DllMain).
         if (GetModuleHandleW(path.c_str())) {
             vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
-            if (std::string why; modGuardCheck(fd.cFileName, why) == ModAside::aside)
-                vhLog("plugin %s is set aside (%s), but something else loaded it, so ViceHook can't leave it out", name, why.c_str());
+            std::string why;
+            if (const ModAside aside = modGuardCheck(fd.cFileName, why); aside == ModAside::aside || aside == ModAside::held)
+                vhLog("plugin %s should stay out (%s), but something else loaded it, so ViceHook can't leave it out", name, why.c_str());
             continue;
         }
         std::string why;
         if (const ModAside aside = modGuardCheck(fd.cFileName, why); aside != ModAside::no) {  // B66
+            if (aside == ModAside::held) {  // B67
+                vhLog("plugin %s is left out of this start: %s", name, why.c_str());
+                list.push_back({fd.cFileName, VH_PLUGIN_HELD, -1, -1, why});
+                continue;
+            }
             tellSetAside(name, why, aside);
             if (aside == ModAside::aside) {
                 list.push_back({fd.cFileName, VH_PLUGIN_SET_ASIDE, -1, -1, why});
@@ -1617,6 +1640,7 @@ DWORD WINAPI start(void*) {
     loadHookKeys();
     loadPadKeys();
     loadDebug();
+    safeLook();
     if (!GetPrivateProfileIntW(L"natives", L"file_bytes", 1, hookIniPath().c_str())) {
         g_fileBytes = false;
         vhLog("natives: file_bytes=0: a handler another program patched is not matched on the game file's bytes (ViceHook.ini [natives])");
@@ -1644,6 +1668,7 @@ DWORD WINAPI start(void*) {
                   "module, or a main module of 64 MB or more) after 10 minutes: ViceHook stays off");
             return 0;
         }
+        safeLook();
         Sleep(100);
     }
     if (const wchar_t* ac = antiCheatLoaded()) {
@@ -1722,7 +1747,19 @@ DWORD WINAPI start(void*) {
         if (!g_shadowRoot.empty()) sweepShadows();
     }
     AddDllDirectory(g_dir.c_str());
-    modGuardStart(g_dir, g_shadowRoot, g_self, g_modNameW);
+    safeLook();
+    if (const std::string search = modGuardStart(g_dir, g_shadowRoot, g_self, g_modNameW); !search.empty()) {
+        vhLog("%s", search.c_str());
+        showNotification(search.c_str());
+    }
+    if (modGuardSafeMode()) {
+        const bool ini = GetPrivateProfileIntW(L"safe", L"mode", 0, hookIniPath().c_str()) != 0;
+        const std::string say = std::string("Safe mode: no plugin and no Lua mod is loaded. ") +
+                                (ini ? "To leave it, type \"mods safe off\" in the console and start the game again."
+                                     : "Start the game again without the key to leave it.");
+        vhLog("%s", say.c_str());
+        showNotification(say.c_str());
+    }
     modulesStart(g_shadowRoot);
     loadPlugins();
     warnOtherHooks();
@@ -2171,6 +2208,16 @@ VH_API int getLayerName(char* out, int cap) {
 VH_API void pluginsReload() { requestReload(); }
 
 VH_API int turnPluginOn(const char* file) { return file ? modGuardTurnOn(file) : 0; }
+VH_API int getModAside(const char* id, char* why, int cap) {
+    if (why && cap > 0) why[0] = 0;
+    wchar_t w[MAX_PATH];
+    if (!id || !MultiByteToWideChar(CP_UTF8, 0, id, -1, w, MAX_PATH)) return 0;
+    std::string text;
+    const ModAside aside = modGuardCheck(w, text, true);
+    if (aside != ModAside::aside && aside != ModAside::held) return 0;
+    if (why && cap > 0) snprintf(why, cap, "%s", text.c_str());
+    return aside == ModAside::aside ? 1 : 2;
+}
 
 VH_API int getPluginCount() {
     std::lock_guard<std::mutex> lock(g_pluginListLock);

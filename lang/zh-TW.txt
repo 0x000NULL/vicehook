@@ -572,6 +572,8 @@ Version %s	版本 %s
 ViceHook switched it off after its code faulted three times	其程式碼出錯三次後，ViceHook 已將其關閉
 set aside	已擱置
 Set aside by ViceHook: %s	已被 ViceHook 擱置：%s
+off for this start	本次啟動已關閉
+Off for this start: %s	本次啟動已關閉：%s
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本身：移除 ViceMenu.asi 即可停止
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	「下載」資料夾和 ViceMenu.asi 旁的 zip。Lua 模組或不含遊戲資料的套件在這裡安裝。
 not loaded	未載入

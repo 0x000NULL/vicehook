@@ -572,6 +572,8 @@ Version %s	Version %s
 ViceHook switched it off after its code faulted three times	ViceHook hat es abgeschaltet, nachdem sein Code dreimal abgestürzt ist
 set aside	beiseitegelegt
 Set aside by ViceHook: %s	Von ViceHook beiseitegelegt: %s
+off for this start	für diesen Start aus
+Off for this start: %s	Für diesen Start aus: %s
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu selbst: ViceMenu.asi entfernen, um es zu stoppen
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zips in Downloads und neben ViceMenu.asi. Ein Lua-Mod oder ein Paket ohne Spieldaten wird hier installiert.
 not loaded	nicht geladen

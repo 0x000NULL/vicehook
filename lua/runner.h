@@ -3,6 +3,7 @@
 // stand-in game.
 #pragma once
 #include <cstdio>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -35,6 +36,7 @@ struct Runner {
     std::unique_ptr<lh::Host> host;   // null while ViceMenu runs the mods
     bool aside = false;
     std::vector<int> hot;             // keys down that a mod has bound, for the next frame
+    std::function<std::string(const std::string&)> whyOff;  // ViceHook's word on a mod it leaves out
 
     // MENU: ViceMenu.asi is loaded. Asked once a second, so a plugin reload that adds or drops ViceMenu is seen.
     void check(bool menu) {
@@ -48,6 +50,7 @@ struct Runner {
         } else if (!menu && !host) {
             host = std::make_unique<lh::Host>(game);
             readMenuIni(*host, dir + L"ViceMenu.ini");
+            host->setAside(whyOff);
             const int running = host->loadAll(dir + L"scripts");
             char line[64];
             snprintf(line, sizeof(line), "Lua mods: %d of %d running", running, static_cast<int>(host->mods().size()));

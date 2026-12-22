@@ -304,6 +304,7 @@ inline const ExportLine kExports[] = {
     {"getPluginTime", "0.12.0"},
     {"getPluginNeeds", "0.21.0"},
     {"turnPluginOn", "next"},
+    {"getModAside", "next"},
     {"getPluginInfo", "0.9.0"},
     {"getHookBuild", "0.9.1"},
     {"supportBundle", "0.21.0"},

@@ -1201,8 +1201,11 @@ void consoleLineTests() {
     for (const char* n : {"Foo.asi", "Foo (1).asi", "Foo, Bar.asi", "Two  spaces [x].asi", "on.asi"})
         for (const std::string& l : {std::string("mods on ") + n, std::string("mods on \"") + n + "\"", std::string(" MODS  On   ") + n + " "})
             named = named && text(l) == std::string("!") + n + " isn't set aside|";
-    expect(named && text("mods on").find("!mods, or mods on FILE") == 0 && text("mods off Foo.asi").find("!mods, or mods on FILE") == 0,
+    expect(named && text("mods on").find("!mods, mods on FILE") == 0 && text("mods off Foo.asi").find("!mods, mods on FILE") == 0,
            "console: mods on takes a file name with brackets, commas and double spaces, with or without quotes");
+    expect(text("mods safe") == "!mods safe on, or mods safe off|" && text("mods safe maybe") == "!mods safe on, or mods safe off|" &&
+               text("culprit maybe").find("!culprit, culprit start") == 0,
+           "console: mods safe and culprit print how to use them when a word is wrong");
     const std::string where = text("where");
     expect(where.find("mods folder: ") == 0 && where.find("vh-logtest|log: ") != std::string::npos &&
                where.find("vh-logtest\\ViceHook.log|") != std::string::npos,

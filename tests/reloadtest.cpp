@@ -540,6 +540,92 @@ int wmain(int argc, wchar_t** argv) {
         reloadPlugins();
         modGuardStart(L"", L"", nullptr, nullptr);
     }
+
+    // B67: safe mode loads nothing, by the ini line or the key, and the culprit search names the mod at fault and sets it
+    // aside. Each modGuardStart is a new start of the game.
+    {
+        const std::wstring ini = g_dir + L"\\ViceHook.ini", one = g_dir + L"\\One.asi", two = g_dir + L"\\Two.asi",
+                           scripts = g_dir + L"\\scripts", foo = scripts + L"\\foo", lua = foo + L"\\main.lua",
+                           aside = g_dir + L"\\ViceHook-setaside.txt", search = g_dir + L"\\ViceHook-culprit.txt";
+        auto start = [] {
+            modGuardStart(L"", L"", nullptr, nullptr);
+            return modGuardStart(g_dir, g_shadowRoot, nullptr, g_modNameW);
+        };
+        auto errorOf = [](const char* file) {
+            char name[64];
+            uint32_t err = 0;
+            for (int i = 0; i < getPluginCount(); i++)
+                if (getPluginInfo(i, name, sizeof(name), &err) > 0 && !strcmp(name, file)) return err;
+            return ~0u;
+        };
+        auto noKey = [](int) { return false; };
+        const bool hadIni = GetFileAttributesW(ini.c_str()) != INVALID_FILE_ATTRIBUTES;
+        CopyFileW(argv[1], one.c_str(), FALSE);
+        CopyFileW(argv[1], two.c_str(), FALSE);
+        CreateDirectoryW(scripts.c_str(), nullptr);
+        CreateDirectoryW(foo.c_str(), nullptr);
+        if (FILE* f = _wfopen(lua.c_str(), L"wb")) fputs("-- a mod\n", f), fclose(f);
+
+        start();
+        expect(!modGuardSafeLook(ini, 'Q', noKey) && !modGuardSafeMode(), "safe mode: off without the line and the key");
+        reloadPlugins();
+        const size_t all = g_plugins.size();
+        expect(all >= 2 && !errorOf("One.asi") && !errorOf("Two.asi") && !getModAside("scripts\\foo", nullptr, 0),
+               "safe mode: off, every plugin loads and the Lua mod may run");
+        modGuardSafeSet(true);
+        expect(!modGuardSafeMode(), "safe mode: \"mods safe on\" counts from the next start");
+        start();
+        expect(modGuardSafeLook(ini, 0, noKey) && modGuardSafeMode(), "safe mode: on by the ini line");
+        reloadPlugins();
+        char why[256] = "";
+        expect(g_plugins.empty() && errorOf("One.asi") == VH_PLUGIN_HELD && errorOf("Two.asi") == VH_PLUGIN_HELD &&
+                   getModAside("scripts\\foo", why, sizeof(why)) == 2 && !strcmp(why, "safe mode is on"),
+               "safe mode: no plugin is loaded, each is listed as held, and the Lua mod may not run");
+        modGuardSafeSet(false);
+        start();
+        expect(modGuardSafeLook(ini, 'Q', [](int vk) { return vk == 'Q'; }) && modGuardSafeLook(ini, 'Q', noKey),
+               "safe mode: on by the held key, and it stays on when the key is let go");
+        reloadPlugins();
+        expect(g_plugins.empty(), "safe mode: by the key no plugin is loaded either");
+        start();
+        modGuardSafeLook(ini, 'Q', noKey);
+        reloadPlugins();
+        expect(g_plugins.size() == all, "safe mode: the next start has every plugin back");
+
+        for (const char* guilty : {"Two.asi", "scripts\\foo"}) {
+            printf("  %s\n", modGuardCulprit("start").c_str());
+            int starts = 0;
+            bool held = false;
+            for (; starts < 12 && modGuardList().empty() && GetFileAttributesW(search.c_str()) != INVALID_FILE_ATTRIBUTES; starts++) {
+                start();
+                reloadPlugins();
+                const int state = getModAside(guilty, why, sizeof(why));
+                if (state == 2) held = true;
+                if (strstr(guilty, ".asi")) expect((errorOf(guilty) == VH_PLUGIN_HELD) == (state == 2), "culprit search: held is not loaded");
+                printf("  %s\n", modGuardCulprit(state ? "good" : "bad").c_str());
+            }
+            const auto found = modGuardList();
+            expect(found.size() == 1 && found[0].find(guilty) == 0 && held && GetFileAttributesW(search.c_str()) == INVALID_FILE_ATTRIBUTES,
+                   (std::string("culprit search: it names ") + guilty + " after " + std::to_string(starts) + " starts").c_str());
+            start();
+            reloadPlugins();
+            expect(getModAside(guilty, why, sizeof(why)) == 1 && !getModAside("One.asi", nullptr, 0) && !errorOf("One.asi"),
+                   (std::string("culprit search: the next start leaves out only that one: ") + why).c_str());
+            expect(turnPluginOn(guilty) == 1 && !getModAside(guilty, nullptr, 0), "culprit search: it is turned back on by its name");
+        }
+        modGuardCulprit("start");
+        start();
+        modGuardCulprit("stop");
+        start();
+        reloadPlugins();
+        expect(g_plugins.size() == all && GetFileAttributesW(search.c_str()) == INVALID_FILE_ATTRIBUTES, "culprit search: stopped, every mod is back");
+        for (const std::wstring& p : {one, two, lua, aside, search}) DeleteFileW(p.c_str());
+        if (!hadIni) DeleteFileW(ini.c_str());
+        RemoveDirectoryW(foo.c_str());
+        RemoveDirectoryW(scripts.c_str());
+        reloadPlugins();
+        modGuardStart(L"", L"", nullptr, nullptr);
+    }
     // Plugin hosts: a plugin (failstub.asi) whose init registers everything and then fails keeps none of it, and what it
     // registered itself before that goes on. The second host starts clean after the first one failed.
     {

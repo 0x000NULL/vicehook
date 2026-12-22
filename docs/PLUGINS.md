@@ -73,6 +73,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `supportBundle(outPath, cap)` | zips what a bug report needs into `ViceHook-support-<date>-<time>.zip` next to `ViceHook.dll` and gives its path: `info.txt` (versions, layer, runner, plugins, resolved patterns), `mods.txt` (each file under the mods folder with size, date and file version), the logs, the crash report if there is one, and the settings files. The Windows user's profile folder is written as `%USERPROFILE%` in them. Nothing is sent. The console's `bundle` does the same; since 0.21.0 |
 | `pluginsReload()`, `getPluginCount()`, `getPluginInfo(i, buf, n, &error)` | reload every plugin as Insert does (any thread; the caller is reloaded too); the `.asi` files of the last load, each with 0 or the Windows error that stopped it; since 0.9.0 |
 | `turnPluginOn(file)` | turns a plugin that was set aside after a crash back on, by its file name; the next plugin load tries it ([When a plugin crashes](#when-a-plugin-crashes)). 1; 2 when it's on for this run only, because `ViceHook-setaside.txt` can't be written; 0 when it wasn't set aside. Any thread. Since next |
+| `getModAside(id, why, cap)` | whether ViceHook leaves a mod out, by its file (`Foo.asi`) or a Lua mod's folder (`scripts\foo`): 1 set aside, 2 off for this start only (safe mode or the culprit search), 0 it may run. The reason goes into `why`; any thread. Since next |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame. Since 0.1.0. |
 | `getTextWidth(text, size)` | how wide `drawText` draws that text at that size, as a fraction of the window's width (0 until the game window is found); it changes with the window's size; any thread; since 0.10.0 |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | File images or game pictures (see below). Only ids >= 0 are valid. `h <= 0` keeps the aspect ratio. Since 0.2.0. |
@@ -363,6 +364,9 @@ in the mods folder, and no mod file is touched. `getPluginInfo` reports `VH_PLUG
 the reason. ViceMenu, ViceLua, ViceLuau, ViceJS and ViceHook.NET are never left out, because the cause is usually a mod
 they run. A crash of the game in one of them is named once at the next start. A stopped script or three faults in one of
 them is only in ViceHook.log.
+
+Since next [safe mode](INSTALL.md#safe-mode) loads no plugin, and a [culprit search](INSTALL.md#find-the-mod-behind-a-problem)
+leaves out half of them each start. `getPluginInfo` reports `VH_PLUGIN_HELD` for a plugin left out that way.
 
 When the game itself dies of a crash nothing caught, ViceHook writes `ViceHook-crash.txt` beside `ViceHook.dll`: the
 exception, the module it happened in with the offset (`MyPlugin.asi+0x1030`), the plugins that were loaded and the

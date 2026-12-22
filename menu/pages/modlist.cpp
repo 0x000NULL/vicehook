@@ -327,6 +327,8 @@ std::vector<std::wstring> zipsToInstall() {
 void switchLuaMod(const std::string& folder, bool on) {
     g_luaOff.erase(std::remove(g_luaOff.begin(), g_luaOff.end(), folder), g_luaOff.end());
     if (!on) g_luaOff.push_back(folder);
+    static auto back = hookProc<decltype(::turnPluginOn)>("turnPluginOn");  // set aside by the culprit search (B67)
+    if (on && back) back(("scripts\\" + folder).c_str());
     g_lua.setOff(g_luaOff);
     g_luaReload = g_keepModsPage = true;
     saveSettings(true);
@@ -367,7 +369,7 @@ void buildModList() {
             if (pg.settings && pg.menu >= 0) p.items.push_back(link("Its settings", pg.menu));
         if (!m.version.empty()) p.items.push_back(info(trf("Version %s", m.version.c_str())));
         if (m.on) p.items.push_back(info(trf("Time per frame: %.2f ms, at most %.2f ms", m.avgMs, m.maxMs)));
-        if (!m.on && !m.switchedOff) {
+        if (!m.on && (!m.switchedOff || m.aside)) {
             std::string why = m.error.substr(0, m.error.find('\n'));
             p.items.push_back(info(why.size() > 80 ? why.substr(0, 77) + "..." : why));
         }
@@ -405,12 +407,13 @@ void buildModList() {
         if (a.off) snprintf(state, sizeof(state), "%s", tr("off"));
         else if (a.error == VH_PLUGIN_SWITCHED_OFF) snprintf(state, sizeof(state), "%s", tr("switched off by ViceHook"));
         else if (a.error == VH_PLUGIN_SET_ASIDE) snprintf(state, sizeof(state), "%s", tr("set aside"));
+        else if (a.error == VH_PLUGIN_HELD) snprintf(state, sizeof(state), "%s", tr("off for this start"));
         else if (a.error) snprintf(state, sizeof(state), "%s", tr("not loaded"));
         else if (avg >= 0) snprintf(state, sizeof(state), "%.2f ms", avg);
         else snprintf(state, sizeof(state), "%s", tr("on"));
         if (self) {
             p.items.push_back(info("ViceMenu itself: remove ViceMenu.asi to stop it"));
-        } else if (reload) {
+        } else if (reload && a.error != VH_PLUGIN_HELD) {
             bool& flag = g_modListFlags["asi:" + a.file];
             flag = !a.off && a.error != VH_PLUGIN_SET_ASIDE;
             const std::string file = a.file;
@@ -432,11 +435,11 @@ void buildModList() {
             }));
         }
         if (a.error == VH_PLUGIN_SWITCHED_OFF) p.items.push_back(info("ViceHook switched it off after its code faulted three times"));
-        else if (a.error == VH_PLUGIN_SET_ASIDE) {
+        else if (a.error == VH_PLUGIN_SET_ASIDE || a.error == VH_PLUGIN_HELD) {
             static auto needs = hookProc<decltype(::getPluginNeeds)>("getPluginNeeds");
             char why[400] = "";
             if (needs) needs(a.index, why, sizeof(why));
-            p.items.push_back(info(trf("Set aside by ViceHook: %s", why)));
+            p.items.push_back(info(a.error == VH_PLUGIN_HELD ? trf("Off for this start: %s", why) : trf("Set aside by ViceHook: %s", why)));
         } else if (a.error) p.items.push_back(info(trf("Not loaded: Windows error %u (ViceHook.log)", a.error)));
         else if (avg >= 0) p.items.push_back(info(trf("Time per frame: %.2f ms, at most %.2f ms", avg, most)));
         if (!self && reload) {

@@ -39,6 +39,7 @@ void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) { g_run.key(sta
 
 void scriptMain() {
     g_run.dir = myFolder();
+    g_run.whyOff = modAsideWhy;
     if (auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe"))
         sub(g_module, "*", [](const char* name, const char* json, void*) {
             if (g_run.host) g_run.host->event(name, json);

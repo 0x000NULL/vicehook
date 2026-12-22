@@ -138,6 +138,7 @@ if (-not ($Publish -or $Finish)) {
         Run build\Release\dirtytest.exe
         Run build\Release\rpfmodtest.exe build\Release\fakevicerpf.exe
         Run build\Release\crashtest.exe build\Release\testplugin.asi
+        Run build\Release\culprittest.exe
         Run build\Release\oldhost.exe
         Run build\Release\oldpluginhost.exe
         Run build\Release\nettest.exe
