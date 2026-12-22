@@ -2420,7 +2420,8 @@ void padHoldTests() {
 
 // B26: key claims. Two owners of the same keys conflict, a combo matches in any order, ViceHook's console key is
 // known, the page's text lists the claims, and release and a reload's drop take claims away.
-// A plugin that goes while the car is tuned to one of the game's stations: its unload gives the car its own station back.
+// radioStationTune(0) ends only the caller's own tune, and an unload ends its plugin's. On a made-up radio manager and
+// car radio. The second plugin is ucrtbase.dll: its bsearch calls the function for us, so the call comes from there.
 void radioTuneTests() {
     static uint8_t mgr[0x980], radio[0x400], request[0x18], stock[0x368], own[0x368], stockRec[0x10], ownRec[0x10];
     static uint8_t* mgrPtr = mgr;
@@ -2437,15 +2438,26 @@ void radioTuneTests() {
     static Script standIn{nullptr, nullptr};
     standIn.fiber = &standIn;  // a script that may wait
     g_current = &standIn;
-    const HMODULE self = GetModuleHandleW(nullptr);
-    expect(radioStationTune(0x1234) && asked() == stock && radioStationTune(0) && asked() == own, "radioStationTune: a game station, and 0 gives the car its own back");
+    const HMODULE self = GetModuleHandleW(nullptr), crt = LoadLibraryW(L"ucrtbase.dll");
+    using Search = void* (*)(const void*, const void*, size_t, size_t, int (*)(const void*, const void*));
+    const auto search = reinterpret_cast<Search>(GetProcAddress(crt, "bsearch"));
+    auto otherTunes = [&](uint32_t station) {
+        search(reinterpret_cast<const void*>(static_cast<uintptr_t>(station)), request, 1, 1,
+               reinterpret_cast<int (*)(const void*, const void*)>(&radioStationTune));
+    };
+    expect(radioStationTune(0x1234) && asked() == stock && radioStationTune(0) && asked() == own,
+           "radioStationTune: 0 ends the caller's own tune");
     expect(!radioStationTune(0x9999) && asked() == own, "radioStationTune: FALSE for no such station");
-    radioStationTune(0x1234);
-    g_current = nullptr;  // an unload runs with no script
-    radioDrop(GetModuleHandleW(L"kernel32.dll"));
-    expect(asked() == stock, "radioDrop: another plugin's unload leaves the tune alone");
+    radioStationTune(0x1234), otherTunes(0x1234);
+    expect(radioStationTune(0) && asked() == stock, "radioStationTune: 0 leaves a newer tune of another plugin alone");
+    otherTunes(0);
+    expect(asked() == own, "radioStationTune: the plugin that tuned last ends it");
+    otherTunes(0x1234);
     radioDrop(self);
+    expect(asked() == stock, "radioDrop: another plugin's unload leaves the tune alone");
+    radioDrop(crt);
     expect(asked() == own, "radioDrop: the unload of the plugin that tuned gives the car its own station back");
+    g_current = nullptr;
     for (EnginePattern p : {P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER}) at(p, nullptr);
 }
 

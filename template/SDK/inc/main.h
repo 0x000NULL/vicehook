@@ -738,10 +738,10 @@ VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
 // FM until radioStationIcon gives it another (a UI picture's name64). While the player's radio plays it, ViceHook plays
 // the sound files in FOLDER (WAV, MP3, FLAC, WMA, M4A, AAC; by name) one after another with audioPlay; the game itself
 // plays nothing on it. radioStationTune puts the player's car radio on a station (the game's or ours; 0 gives the car
-// its own choice back); radioStationNow: the station the player's radio plays, 0 for none. A plugin's stations go when
-// it is unloaded, and the car gets its own station back if that plugin tuned it (since 0.31.0). Script thread. Since
-// 0.24.0. A station's files play only while the radio is switched on (since 0.27.0; before that they also played with it
-// off). radioStationNow is the selected station, on or off.
+// its own choice back, and only when the caller tuned it last, since next); radioStationNow: the station the player's
+// radio plays, 0 for none. A plugin's stations go when it is unloaded, and the car gets its own station back if that
+// plugin tuned it (since 0.31.0). Script thread. Since 0.24.0. A station's files play only while the radio is switched
+// on (since 0.27.0; before that they also played with it off). radioStationNow is the selected station, on or off.
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder);
 VH_API BOOL radioStationRemove(uint32_t station);
 VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon);

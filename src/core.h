@@ -337,7 +337,7 @@ void handlingStandDown();  // handling.cpp: the game's mass setter back as it wa
 const char* handlingPatchForTest(uint8_t* f, uint8_t* stub);  // selftest: the setter patch on test bytes (null: done)
 void handlingUnpatchForTest();
 void radioTick();          // radio.cpp, script thread: the files of the station of ours the player hears
-void radioDrop(HMODULE module);  // radio.cpp: a plugin's stations, when it is unloaded
+void radioDrop(HMODULE module);  // radio.cpp: a plugin's stations and tune, when it is unloaded
 bool handlingDecode(uint8_t* h, uint32_t* objId, uint32_t* data, uint8_t** lookup, uint8_t** has, uint8_t** comp, const char** why);
 bool wheelsDecode(uint8_t* h, uint8_t** wheelComp, uint8_t** wheelOf, const char** why);  // handling.cpp: the tyre-burst native's wheel functions
 void handlingWheelsFakeForTest(uint8_t* wheelComp, uint8_t* wheelOf);
