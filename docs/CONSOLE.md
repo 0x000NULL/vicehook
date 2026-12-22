@@ -38,12 +38,16 @@ Other commands:
   Since 0.6.0 it also works while the game isn't in front. It's there because a capture of the game window doesn't
   show the overlay.
 - `pad A [ms]` holds pad buttons down for a moment (150 ms unless given) on pad slot 0, a pad plugged in or not:
-  `A`, `B`, `X`, `Y`, `START`, `BACK`, `LB`, `RB`, `UP`, `DOWN`, `LEFT`, `RIGHT`, several at once. The game and
+  `A`, `B`, `X`, `Y`, `START`, `BACK`, `LB`, `RB`, `UP`, `DOWN`, `LEFT`, `RIGHT`, several at once. Since next also the
+  stick clicks, `LS` and `RS`. The game and
   plugins see them. It's for test scripts sending lines through the control pipe, where no keys file reaches.
   After the first press, or after `pad CONNECT`, slot 0 stays a connected pad with nothing pressed. larp polls an
   empty slot only now and then, so send `pad CONNECT` first and a press lands every time.
   It holds the sticks too: `LX=`, `LY=`, `RX=` and `RY=` take a value from -1 to 1, up and right positive. So
   `pad LX=-1 RT 3000` steers fully left with the throttle down for 3 seconds. Since 0.26.0.
+- `pad HOLDS` lists the pad buttons and sticks that plugins keep from the game, and which plugin keeps them. If your pad
+  does nothing in the game, look here first. `pad FREE` gives the game the whole pad, whatever plugins ask, until you
+  restart the game or send `pad KEEP`. For good, put `pad_holds=0` under `[input]` in `ViceHook.ini`. Since next.
 - `key F4 [ms]` holds keys down for a moment (150 ms unless given) for plugins such as ViceMenu, the game in front or
   not: `F1` to `F24`, `ENTER`, `ESC`, `BACK`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `TAB`, `SPACE`, `DELETE`, a letter or a
   digit, several at once. The game itself doesn't get them. It's for test scripts, like `pad`.

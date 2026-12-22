@@ -37,6 +37,7 @@
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <psapi.h>
+#include <xinput.h>  // the XINPUT_GAMEPAD_* bits only
 #include <d3d12.h>
 #include <wincodec.h>
 #pragma comment(lib, "windowscodecs.lib")
@@ -1375,6 +1376,7 @@ void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
 void selftestHandling();
+void selftestPadHold();
 void selftestCursor();
 void selftestIntroSkip();
 void selftestMassReload();
@@ -2178,7 +2180,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
+                                  {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -2375,7 +2377,7 @@ Sail sail(Entity boat, Vector3 start, Vector3 target, int ms, Entity who) {
 // estimate follows on A only; car A's mass set to 4 times reads back on A only, and driven by AI from standing for 10 s
 // A covers clearly less road than B, its mass still held after the drive (the game resets it while driving, ViceHook
 // writes it again). Then vehicleHandlingReset gives A its model's values back.
-std::string pipeAsk(const char* name, const char* line);
+std::string pipeAsk(const char* name, const char* line, const std::function<void()>& frame = nullptr);
 void selftestHandling() {
     using namespace drive;
     if (lacks("vehicleHandlingSet")) return check("W21: vehicleHandlingSet", false, "this ViceHook.dll has no vehicleHandlingSet");
@@ -4087,13 +4089,14 @@ void selftestWardrobeAfter() {
 
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod
 // (the live game's garage mod), the menu tree with ViceMenu's own pages, the log's tail and a picture of the game's
-// frame. Each line goes out through the run script's pipe (selftest: pipeask) and its JSON answer comes back in a file.
-std::string pipeAsk(const char* name, const char* line) {
+// frame. Each line goes out through the run script's pipe (selftest: pipeask) and its JSON answer comes back in a file. FRAME runs
+// each frame meanwhile (it waits itself).
+std::string pipeAsk(const char* name, const char* line, const std::function<void()>& frame) {
     logLine((std::string("selftest: pipeask ") + name + " " + line).c_str());
     const std::wstring dir = besideMe(L"shots\\"), base(name, name + strlen(name));
     bool answered = false;
     for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !answered;)
-        WAIT(100), answered = DeleteFileW((dir + base + L".done").c_str()) != 0;
+        (frame ? frame() : (void)WAIT(100)), answered = DeleteFileW((dir + base + L".done").c_str()) != 0;
     bool ok = false;
     return answered ? readFileText(dir + base + L".txt", &ok) : std::string("no answer within 30 s");
 }
@@ -12245,6 +12248,182 @@ void selftestLuaRadio() {
     snprintf(d, sizeof(d), "%d stations (was %d); the car is on 0x%08X, its own 0x%08X", count(), before, radioStationNow(), own);
     check("L2 lua radio: removed, the station is gone and the car has its own back", count() == before && radioStationNow() == own, d);
     clean();
+}
+
+// ---- part "padhold": B77, blockGamePad: the right stick, LB with RS, and the right trigger, each pushed through the
+// control pipe three times: A with nothing held, B while this plugin holds it from the game every frame, C with nothing
+// held again. A and C have to move the game and B must not, while getPadState shows the press in B. What could not be
+// tested says SETUP: A did not move the game, the layer never read the press, or the pad was in use before it.
+namespace padhold {
+uint32_t g_hold;        // what is held each frame now
+bool g_clash;           // getPadState showed a press before the test sent one
+struct Step { float got; bool seen; int reads; };  // what the game did, the press as getPadState sees it, the layer's reads of it
+void tick() {
+    if (g_hold) blockGamePad(g_module, "vhtest", g_hold);
+    WAIT(0);
+}
+void idle(int ms) {
+    for (const ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) tick();
+}
+bool down(uint32_t mask) {
+    VhPad p{};
+    if (!getPadState(&p)) return false;
+    if (mask & VH_PADMASK_RIGHT_STICK && abs(p.thumbRX) < 20000) return false;
+    if (mask & VH_PADMASK_RT && p.rightTrigger < 200) return false;
+    return (p.buttons & mask & 0xFFFF) == (mask & 0xFFFF);
+}
+// The reads the last "pad press over" line of the log counts, XInput and SDL together (-1: no such line after FROM).
+int readsAfter(size_t from) {
+    bool ok = false;
+    const std::string log = readFileText(besideMe(L"ViceHook.log"), &ok);
+    const size_t at = log.rfind("pad press over: ");
+    int x = 0, s = 0;
+    if (!ok || at == std::string::npos || at < from ||
+        sscanf_s(log.c_str() + at, "pad press over: the layer read XInput slot 0 %d times and SDL buttons %d times", &x, &s) != 2) return -1;
+    return x + s;
+}
+size_t logSize() {
+    bool ok = false;
+    return readFileText(besideMe(L"ViceHook.log"), &ok).size();
+}
+// One press of LINE for MS with HELD kept from the game (0: nothing): MEASURE runs each frame with the milliseconds
+// since the press was down, and gives what the game did.
+Step run(const char* name, const char* line, uint32_t mask, uint32_t held, int ms, const std::function<float(int)>& measure) {
+    Step s{};
+    g_hold = held;
+    idle(500);
+    g_clash |= down(mask);
+    const size_t from = logSize();
+    const std::string r = pipeAsk(name, line, tick);
+    const ULONGLONG t0 = GetTickCount64();
+    // the answer comes some 100 ms after the press starts, so the last 400 ms are left out
+    while (GetTickCount64() - t0 < static_cast<ULONGLONG>(ms - 400)) {
+        s.seen |= down(mask);
+        s.got = measure(static_cast<int>(GetTickCount64() - t0));
+        tick();
+    }
+    idle(1500);  // held until the press is over, as a menu would
+    g_hold = 0;
+    s.reads = readsAfter(from);
+    char d[400];
+    snprintf(d, sizeof(d), "\"%s\" with mask %05X held: the game %.2f, getPadState saw it %d, the layer read it %d times, answer %s",
+             line, held, s.got, s.seen, s.reads, r.substr(0, 120).c_str());
+    stInfo(name, d);
+    idle(700);
+    return s;
+}
+void setup(const char* what, const char* detail) {
+    char b[1200];
+    snprintf(b, sizeof(b), "selftest SETUP: %s (%s)", what, detail);
+    logLine(b);
+}
+void judge(const char* what, const Step (&s)[3], float moves, float still, const char* unit) {
+    char d[500], why[80] = "";
+    snprintf(d, sizeof(d), "A %.2f, B held %.2f, C %.2f %s (moved is over %.1f, still under %.1f); getPadState saw it %d %d %d; read %d %d %d times",
+             s[0].got, s[1].got, s[2].got, unit, moves, still, s[0].seen, s[1].seen, s[2].seen, s[0].reads, s[1].reads, s[2].reads);
+    if (g_clash) snprintf(why, sizeof(why), "the pad was in use before the test's press");
+    else if (s[0].got <= moves) snprintf(why, sizeof(why), "the press did not move the game with nothing held");
+    else if (s[1].reads == 0) snprintf(why, sizeof(why), "the layer never read the press in B");
+    if (why[0]) return setup(what, (std::string(why) + ": " + d).c_str());
+    check(what, s[1].got < still && s[1].seen && s[2].got > moves, d);
+}
+}  // namespace padhold
+void selftestPadHold() {
+    using namespace drive;
+    namespace ph = padhold;
+    if (lacks("blockGamePad")) return check("B77: blockGamePad", false, "this ViceHook.dll has no blockGamePad");
+    char d[600], owner[64] = "";
+    ph::g_hold = 0, ph::g_clash = false;
+    pump(5000);
+    std::string why;
+    const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    Ped p = me();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), spot = vec(-2328.3533f, -5819.5137f, 1.24108f);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    const BOOL found = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, at, reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    const int menuOpen = inputOwnerTop(owner, sizeof(owner));
+    const bool foot = PED::IS_PED_ON_FOOT(p);
+    snprintf(d, sizeof(d), "fixture onfoot %s; at %.1f %.1f %.1f, on foot %d, road node %d, a menu open %d %s", ready ? "took" : why.c_str(),
+             at.x, at.y, at.z, foot, found, menuOpen, owner);
+    if (!found || !foot || menuOpen || flat(at, spot) >= 50.f) return ph::setup("B77: the place", d);
+    stInfo("B77: the place", d);
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    const Vector3 back = vec(node.x + 6.f, node.y + 6.f, node.z + 1.f);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, back, FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    pipeAsk("b77-connect", "pad CONNECT");
+    pump(2000);
+
+    // the right stick: how far the camera turns
+    float turned = 0, last = 0;
+    ULONGLONG was = 0;
+    const auto camera = [&](int) {
+        const float now = CAM::GET_GAMEPLAY_CAM_ROT(2).z;
+        if (was) turned += fabsf(fmodf(now - last + 540.f, 360.f) - 180.f);
+        last = now, was = 1;
+        return turned;
+    };
+    ph::Step s[3];
+    const char* const stick[] = {"b77-stick-a", "b77-stick-b", "b77-stick-c"};
+    for (int i = 0; i < 3; i++) {
+        turned = 0, was = 0;
+        s[i] = ph::run(stick[i], "pad RX=1 3000", VH_PADMASK_RIGHT_STICK, i == 1 ? VH_PADMASK_RIGHT_STICK : 0, 3000, camera);
+    }
+    ph::judge("B77: the right stick held from the game: the camera stands still, and getPadState sees the stick", s, 20.f, 2.f, "degrees");
+
+    // LB and RS: the controls the game has down with them that it hasn't without
+    static const char* const kControls[] = {"INPUT_PHONE", "INPUT_LOOK_BEHIND", "INPUT_OPEN_WHEEL_MENU", "INPUT_SELECT_WEAPON", "INPUT_SPECIAL_ABILITY"};
+    std::string names;
+    const auto controls = [&]() {
+        int bits = 0;
+        for (int c = 0; c < 5; c++)
+            for (int pad = 0; pad < 3; pad++) bits |= PAD::IS_CONTROL_PRESSED(pad, joaat(kControls[c])) ? 1 << c : 0;
+        return bits;
+    };
+    const uint32_t both = XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_THUMB;
+    const char* const combo[] = {"b77-combo-a", "b77-combo-b", "b77-combo-c"};
+    int before[3] = {}, during[3] = {};
+    for (int i = 0; i < 3; i++) {
+        ph::idle(500);
+        before[i] = controls();
+        s[i] = ph::run(combo[i], "pad LB RS 1500", both, i == 1 ? both : 0, 1500, [&](int) {
+            during[i] |= controls() & ~before[i];
+            return static_cast<float>(__popcnt(during[i]));
+        });
+        if (i != 1) pipeAsk(i ? "b77-close-c" : "b77-close-a", "pad B 200"), pump(2000);  // closes the phone if it came up
+    }
+    for (int c = 0; c < 5; c++)
+        for (int i = 0; i < 3; i++)
+            if (during[i] >> c & 1) names += std::string(names.empty() ? "" : ", ") + kControls[c] + " in " + "ABC"[i];
+    stInfo("B77: controls down with LB and RS", names.empty() ? "none" : names.c_str());
+    ph::judge("B77: LB and RS held from the game: none of their controls is down, and getPadState sees both", s, 0.5f, 0.5f, "controls");
+
+    // the right trigger: a car's speed 3 s after the press
+    Entity car{};
+    spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
+    pump(1000);
+    if (!car.valid()) return ph::setup("B77: the right trigger", "the banshee did not spawn");
+    const char* const gas[] = {"b77-gas-a", "b77-gas-b", "b77-gas-c"};
+    bool seated = true;
+    for (int i = 0; i < 3; i++) {
+        VEHICLE::SET_VEHICLE_FIXED(car);
+        PED::SET_PED_INTO_VEHICLE(p, car, -1);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+        pump(800);
+        place(car);
+        seated &= PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) != 0;
+        float v = 0;
+        s[i] = ph::run(gas[i], "pad RT 4000", VH_PADMASK_RT, i == 1 ? VH_PADMASK_RT : 0, 4000, [&](int ms) {
+            if (ms <= 3000) v = ENTITY::GET_ENTITY_SPEED(car);
+            return v;
+        });
+    }
+    if (seated) ph::judge("B77: the right trigger held from the game: the car stands still, and getPadState sees the trigger", s, 12.f, 1.f, "m/s at 3 s");
+    else ph::setup("B77: the right trigger", "the player was not in the car");
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, back, FALSE, FALSE, FALSE, 0.f);
+    pump(500);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
 }
 }  // namespace
 

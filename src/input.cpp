@@ -20,7 +20,10 @@
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "MinHook.h"
 #include "core.h"
@@ -51,6 +54,73 @@ bool blocked(uint32_t what) {
 }  // namespace
 bool inputBlocked(uint32_t what) { return blocked(what); }
 namespace {
+
+// blockGamePad (B77): chosen buttons, triggers and sticks kept from the game. Each owner asks again every frame, so
+// one that is unloaded, faults or stops asking has let go by the next. The pad hooks run on the layer's threads and
+// read only the atomics here, never the lock.
+constexpr uint32_t kHoldButtons = 0xF3FF & ~XINPUT_GAMEPAD_START;
+constexpr uint32_t kHoldAll = kHoldButtons | VH_PADMASK_LT | VH_PADMASK_RT | VH_PADMASK_LEFT_STICK | VH_PADMASK_RIGHT_STICK;
+struct PadHolder {
+    HMODULE module;
+    bool unnamed;    // OWNER was null: the name is the module's file name
+    std::string owner;
+    uint32_t next;   // asked during the current tick
+    uint32_t now;    // held since the last tick ended
+    uint32_t said;   // what the log last said
+    ULONGLONG saidAt;
+    ULONGLONG askedAt;
+    bool startSaid;
+};
+std::mutex g_padHoldLock;
+std::vector<PadHolder> g_padHolders;      // under g_padHoldLock
+std::atomic<bool> g_padHoldersAny;        // so a tick with no holder takes no lock
+std::atomic<bool> g_padHoldsOff;          // pad FREE, [input] pad_holds=0
+std::atomic<uint32_t> g_padHold;          // VH_PADMASK_* and XINPUT_GAMEPAD_* bits of every owner, for this tick
+std::atomic<uint32_t> g_padHoldSeq;       // up by one each time g_padHold changes
+std::atomic<uint32_t> g_padKept[XUSER_MAX_COUNT];  // per XInput slot: held back while down, so still held back until let go
+uint32_t padHoldNow() {
+    const uint32_t h = g_padHold.load(std::memory_order_relaxed);
+    return h && GetTickCount64() - g_blockAt.load() < 500 ? h : 0;  // lapses when ticks stop, as blocked() does
+}
+
+std::string padMaskText(uint32_t mask) {
+    static const struct { uint32_t bit; const char* name; } kNames[] = {
+        {XINPUT_GAMEPAD_A, "A"}, {XINPUT_GAMEPAD_B, "B"}, {XINPUT_GAMEPAD_X, "X"}, {XINPUT_GAMEPAD_Y, "Y"},
+        {XINPUT_GAMEPAD_BACK, "BACK"}, {XINPUT_GAMEPAD_LEFT_SHOULDER, "LB"}, {XINPUT_GAMEPAD_RIGHT_SHOULDER, "RB"},
+        {VH_PADMASK_LT, "LT"}, {VH_PADMASK_RT, "RT"}, {XINPUT_GAMEPAD_LEFT_THUMB, "LS"}, {XINPUT_GAMEPAD_RIGHT_THUMB, "RS"},
+        {XINPUT_GAMEPAD_DPAD_UP, "UP"}, {XINPUT_GAMEPAD_DPAD_DOWN, "DOWN"}, {XINPUT_GAMEPAD_DPAD_LEFT, "LEFT"},
+        {XINPUT_GAMEPAD_DPAD_RIGHT, "RIGHT"}, {VH_PADMASK_LEFT_STICK, "the left stick"}, {VH_PADMASK_RIGHT_STICK, "the right stick"}};
+    std::string s;
+    for (const auto& n : kNames)
+        if (mask & n.bit) s += (s.empty() ? "" : ", ") + std::string(n.name);
+    return s;
+}
+
+// The end of a tick: what was asked during it is held until the next one ends.
+void padHoldsEndFrame() {
+    uint32_t mask = 0;
+    if (g_padHoldersAny.load(std::memory_order_relaxed)) {
+        std::lock_guard<std::mutex> lock(g_padHoldLock);
+        const ULONGLONG now = GetTickCount64();
+        for (auto& h : g_padHolders) {
+            mask |= h.now = std::exchange(h.next, 0);
+            if (h.now == h.said || (h.saidAt && now - h.saidAt < 5000)) continue;  // at most a line every 5 s for each owner
+            if (h.now) vhLog("input: %s keeps %s from the game%s", h.owner.c_str(), padMaskText(h.now).c_str(),
+                             g_padHoldsOff.load(std::memory_order_relaxed) ? " (ignored: pad holds are off)" : "");
+            else vhLog("input: %s keeps nothing on the pad from the game any more", h.owner.c_str());
+            h.said = h.now;
+            h.saidAt = now;
+        }
+        g_padHolders.erase(std::remove_if(g_padHolders.begin(), g_padHolders.end(), [&](const PadHolder& h) {
+            return !h.now && !h.said && now - h.askedAt >= 5000; }), g_padHolders.end());
+        g_padHoldersAny = !g_padHolders.empty();
+    }
+    if (g_padHoldsOff.load(std::memory_order_relaxed)) mask = 0;
+    if (mask != g_padHold.load(std::memory_order_relaxed)) {
+        g_padHoldSeq.fetch_add(1, std::memory_order_relaxed);
+        g_padHold.store(mask, std::memory_order_relaxed);
+    }
+}
 
 bool keyBlocked(int vk) {
     return vk > 0 && vk < 256 && (g_keyBlock[vk >> 6].load(std::memory_order_relaxed) >> (vk & 63) & 1) &&
@@ -144,6 +214,30 @@ void padProbeSay(const char* where) {
     vhLog("pad probe: %s reads A down with no ViceHook press held", where);
 }
 
+// Takes what is held out of the state the game is about to read. A button or trigger that was down while held stays
+// held back until it is let go, so the game never gets half a press. A stick comes back at once: it may never rest at 0.
+void padHoldCut(DWORD slot, XINPUT_STATE* state) {
+    const uint32_t hold = padHoldNow();
+    std::atomic<uint32_t>& keptAt = g_padKept[slot % XUSER_MAX_COUNT];
+    const uint32_t was = keptAt.load(std::memory_order_relaxed);
+    if (!(hold | was)) return;  // nothing held: the pad's data as it came
+    XINPUT_GAMEPAD& g = state->Gamepad;
+    const uint32_t down = g.wButtons | (g.bLeftTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD ? VH_PADMASK_LT : 0) |
+                          (g.bRightTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD ? VH_PADMASK_RT : 0);
+    const uint32_t kept = (hold | was) & down;
+    if (kept != was) keptAt.store(kept, std::memory_order_relaxed);
+    const uint32_t cut = hold | kept;
+    if (!cut) return;
+    g.wButtons &= static_cast<WORD>(~cut);
+    if (cut & VH_PADMASK_LT) g.bLeftTrigger = 0;
+    if (cut & VH_PADMASK_RT) g.bRightTrigger = 0;
+    if (cut & VH_PADMASK_LEFT_STICK) g.sThumbLX = g.sThumbLY = 0;
+    if (cut & VH_PADMASK_RIGHT_STICK) g.sThumbRX = g.sThumbRY = 0;
+    // The state changed with the hold and not with the pad: another packet number, so a reader that skips a number it
+    // knows reads this one.
+    state->dwPacketNumber += (g_padHoldSeq.load(std::memory_order_relaxed) << 16) + (hold ? 0 : 0x8000);
+}
+
 DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
     DWORD r = g_pad(slot, state);
     if (slot == 0 && state) {
@@ -167,6 +261,7 @@ DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
             state->dwPacketNumber = static_cast<DWORD>(GetTickCount64());  // changed state: a new packet number
         }
     }
+    if (r == ERROR_SUCCESS && state) padHoldCut(slot, state);
     if (r == ERROR_SUCCESS && state && blocked(VH_BLOCK_PAD_NAV)) state->Gamepad.wButtons &= ~kPadNav;
     return r;
 }
@@ -229,6 +324,7 @@ constexpr ULONGLONG kSdlReuseMs = 5000;    // not read for this long: the slot c
 struct SdlSeen {
     std::atomic<void*> pad;
     std::atomic<uint32_t> buttons;  // bit b: SDL button b down
+    std::atomic<uint32_t> kept;     // blockGamePad's bits held back until let go, as g_padKept
     std::atomic<int16_t> axes[kSdlAxes];
     std::atomic<ULONGLONG> at;  // GetTickCount64 of the layer's last read
 };
@@ -250,6 +346,7 @@ SdlSeen* sdlSlot(void* pad, ULONGLONG now) {
         if (old && (at >= now || now - at < kSdlReuseMs)) continue;
         if (!s.pad.compare_exchange_strong(old, pad)) continue;
         s.buttons.store(0, std::memory_order_relaxed);
+        s.kept.store(0, std::memory_order_relaxed);
         for (auto& a : s.axes) a.store(0, std::memory_order_relaxed);
         return &s;
     }
@@ -257,6 +354,20 @@ SdlSeen* sdlSlot(void* pad, ULONGLONG now) {
 }
 
 bool sdlNav(int b) { return b == kSdlSouth || b == kSdlEast || (b >= kSdlUp && b <= kSdlRight); }
+
+// padHoldCut for one button or trigger of an SDL pad (S null: more pads than slots): whether the game reads it as up.
+bool sdlHeldBack(SdlSeen* s, uint32_t bit, bool down) {
+    const uint32_t hold = padHoldNow(), was = s ? s->kept.load(std::memory_order_relaxed) : 0;
+    if (!((hold | was) & bit)) return false;
+    if (s && down) s->kept.fetch_or(bit, std::memory_order_relaxed);
+    if (s && !down) s->kept.fetch_and(~bit, std::memory_order_relaxed);
+    return down || (hold & bit);
+}
+uint32_t sdlHoldBit(int b) {
+    for (const auto& k : kSdlButtons)
+        if (k.sdl == b) return k.bit;
+    return 0;
+}
 
 bool __cdecl hkSdlButton(void* pad, int b) {
     bool down = g_sdlButton(pad, b);
@@ -266,14 +377,18 @@ bool __cdecl hkSdlButton(void* pad, int b) {
         for (const auto& k : kSdlButtons)
             if (k.sdl == b && (p & k.bit)) down = true;
     } else padPressSay();
+    SdlSeen* s = nullptr;
     if (b >= 0 && b < 32) {
         ULONGLONG now = GetTickCount64();
-        if (SdlSeen* s = sdlSlot(pad, now)) {
+        if ((s = sdlSlot(pad, now)) != nullptr) {
             if (down) s->buttons.fetch_or(1u << b, std::memory_order_relaxed);
             else s->buttons.fetch_and(~(1u << b), std::memory_order_relaxed);
             s->at.store(now, std::memory_order_relaxed);
         }
     }
+    if ((g_padHold.load(std::memory_order_relaxed) || (s && s->kept.load(std::memory_order_relaxed))) &&
+        sdlHeldBack(s, sdlHoldBit(b), down))
+        return false;
     return down && sdlNav(b) && blocked(VH_BLOCK_PAD_NAV) ? false : down;
 }
 
@@ -285,11 +400,20 @@ int16_t __cdecl hkSdlAxis(void* pad, int a) {
         const int16_t x = g_pressAxes[a].load(std::memory_order_relaxed);
         v = (a == kSdlLeftY || a == kSdlRightY) ? static_cast<int16_t>(x == -32768 ? 32767 : -x) : x;
     }
+    SdlSeen* s = nullptr;
     if (a >= 0 && a < kSdlAxes) {
         ULONGLONG now = GetTickCount64();
-        if (SdlSeen* s = sdlSlot(pad, now)) {
+        if ((s = sdlSlot(pad, now)) != nullptr) {
             s->axes[a].store(v, std::memory_order_relaxed);
             s->at.store(now, std::memory_order_relaxed);
+        }
+    }
+    if (g_padHold.load(std::memory_order_relaxed) || (s && s->kept.load(std::memory_order_relaxed))) {
+        if (a == kSdlLeftTrigger || a == kSdlRightTrigger) {
+            const bool down = v > XINPUT_GAMEPAD_TRIGGER_THRESHOLD << 7;  // SDL: 0 to 32767
+            if (sdlHeldBack(s, a == kSdlLeftTrigger ? VH_PADMASK_LT : VH_PADMASK_RT, down)) return 0;
+        } else if (a >= kSdlLeftX && a <= kSdlRightY) {
+            if (padHoldNow() & (a <= kSdlLeftY ? VH_PADMASK_LEFT_STICK : VH_PADMASK_RIGHT_STICK)) return 0;
         }
     }
     return v;
@@ -371,11 +495,18 @@ void pollPads() {
 void pollPadsNow(ULONGLONG now) {
     g_merged = {};
     g_anyPad = false;
-    if (const WORD p = pressedNow()) {  // a padPress reaches plugins (ViceMenu) as well as the game
+    const bool pressAxes = axesNow();
+    if (const WORD p = pressedNow(); p || pressAxes) {  // a padPress reaches plugins (ViceMenu) as well as the game
         XINPUT_GAMEPAD g{};
         g.wButtons = p & ~(kPadLT | kPadRT);
         g.bLeftTrigger = p & kPadLT ? 255 : 0;
         g.bRightTrigger = p & kPadRT ? 255 : 0;
+        if (pressAxes) {
+            g.sThumbLX = g_pressAxes[0].load(std::memory_order_relaxed);
+            g.sThumbLY = g_pressAxes[1].load(std::memory_order_relaxed);
+            g.sThumbRX = g_pressAxes[2].load(std::memory_order_relaxed);
+            g.sThumbRY = g_pressAxes[3].load(std::memory_order_relaxed);
+        }
         merge(g);
     }
     // An empty slot is asked again 2 s later. Slots that came up empty in the same frame are spread half a second
@@ -784,6 +915,16 @@ DWORD inputPadHookForTest(DWORD slot, void* state, void* original) {
     return hkPad(slot, static_cast<XINPUT_STATE*>(state));
 }
 
+bool inputSdlButtonForTest(void* pad, int button, bool(__cdecl* original)(void*, int)) {
+    g_sdlButton = original;
+    return hkSdlButton(pad, button);
+}
+int16_t inputSdlAxisForTest(void* pad, int axis, int16_t(__cdecl* original)(void*, int)) {
+    g_sdlAxis = original;
+    return hkSdlAxis(pad, axis);
+}
+uint32_t padHoldForTest() { return padHoldNow(); }
+
 // selftest.exe: the key reader the hook calls through, so blocking is checked with a key held and no key pressed.
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int)) { g_key = fn; }
 SHORT inputKeyForTest(int vk, const void* caller, bool (*pluginCode)(const void*)) {  // tests: what a caller at CALLER reads for VK
@@ -837,6 +978,7 @@ PerfStat inputPerfTake() {
 void inputEndFrame() {
     g_block = g_blockNext.exchange(0) | inputOwnersBlock();  // B30: as the top input owner asks
     for (int i = 0; i < 4; i++) g_keyBlock[i] = g_keyBlockNext[i].exchange(0);
+    padHoldsEndFrame();
     g_blockAt = GetTickCount64();
 }
 
@@ -844,6 +986,40 @@ VH_API void blockGameInput(uint32_t what) { g_blockNext.fetch_or(what); }
 
 VH_API void blockGameKey(int vk) {
     if (vk > 0 && vk < 256) g_keyBlockNext[vk >> 6].fetch_or(1ull << (vk & 63));
+}
+
+VH_API BOOL blockGamePad(HMODULE module, const char* owner, uint32_t mask) {
+    if (mask & ~(kHoldAll | XINPUT_GAMEPAD_START)) return FALSE;  // a bit this ViceHook doesn't know
+    const bool unnamed = !owner || !*owner;
+    std::lock_guard<std::mutex> lock(g_padHoldLock);
+    auto it = std::find_if(g_padHolders.begin(), g_padHolders.end(), [&](const PadHolder& h) {
+        return h.module == module && h.unnamed == unnamed && (unnamed || h.owner == owner); });
+    if (it == g_padHolders.end()) {
+        if (!mask) return FALSE;
+        it = g_padHolders.insert(it, PadHolder{module, unnamed, inputOwnerName(module, owner)});
+        g_padHoldersAny = true;
+    } else if (unnamed && !it->now && !it->next) {  // asks again after a pause: another module may be at this address now
+        it->owner = inputOwnerName(module, owner);
+    }
+    if (mask) it->askedAt = GetTickCount64();
+    if ((mask & XINPUT_GAMEPAD_START) && !it->startSaid) {
+        it->startSaid = true;
+        vhLog("input: %s asked to keep START from the game: it always gets through, so the pause menu opens", it->owner.c_str());
+    }
+    it->next |= mask & kHoldAll;
+    return mask & kHoldAll ? TRUE : FALSE;
+}
+
+void padHoldsFree(bool on) { g_padHoldsOff = on; }
+
+std::string padHoldsText() {
+    std::string s;
+    std::lock_guard<std::mutex> lock(g_padHoldLock);
+    for (const auto& h : g_padHolders)
+        if (h.now) s += (s.empty() ? "" : "; ") + h.owner + " keeps " + padMaskText(h.now);
+    for (char& c : s)
+        if (static_cast<unsigned char>(c) < 32) c = ' ';  // one line on the pipe, whatever a plugin calls itself
+    return (s.empty() ? "nothing is kept from the game" : s) + (g_padHoldsOff ? " (ignored: pad holds are off)" : "");
 }
 
 VH_API BOOL getPadState(VhPad* out) {

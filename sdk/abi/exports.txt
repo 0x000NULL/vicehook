@@ -12,6 +12,7 @@ keyboardHandlerRegister  0.1.0  void keyboardHandlerRegister(KeyboardHandler han
 keyboardHandlerUnregister  0.1.0  void keyboardHandlerUnregister(KeyboardHandler handler)
 blockGameInput  0.2.0  void blockGameInput(uint32_t what)
 blockGameKey  0.9.0  void blockGameKey(int vk)
+blockGamePad  next  BOOL blockGamePad(HMODULE module, const char* owner, uint32_t mask)
 keyToText  0.10.0  int keyToText(DWORD vk, char* out, int cap)
 getPadState  0.6.0  BOOL getPadState(VhPad* out)
 getPadKind  0.12.0  int getPadKind()

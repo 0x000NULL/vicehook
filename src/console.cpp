@@ -606,9 +606,11 @@ void help() {
              "overlayshot           save the overlay's next frame (menus, notifications) as ViceOverlay.png",
              "frameshot             save the next frame the game presents (the overlay in it with in_frame) as ViceFrame.png",
              "pad BUTTON... [ms]    press pad buttons for ms (150) on pad slot 0, for test scripts (A B X Y START BACK",
-             "   LB RB LT RT UP DOWN LEFT RIGHT): the game and plugins see them, a pad plugged in or not; after the first, or",
+             "   LB RB LT RT LS RS UP DOWN LEFT RIGHT; LS and RS are the stick clicks): the game and plugins see them, a pad plugged in or not; after the first, or",
              "   pad CONNECT, slot 0 stays a connected pad, so the layer keeps polling it",
              "   sticks too: LX= LY= RX= RY= from -1 to 1, up and right positive (pad LX=-1 RT 3000: steer left, throttle)",
+             "pad HOLDS             the pad buttons and sticks plugins keep from the game; pad FREE ignores all of it until",
+             "   a restart, pad KEEP undoes FREE",
              "key NAME... [ms]      press keys for ms (150) as plugins get them, focus or not, for test scripts (F1-F24",
              "   ENTER ESC BACK UP DOWN LEFT RIGHT TAB SPACE DELETE, a letter or digit); the game doesn't get them",
              "view                  whether pads reach the game now: in front, in plain view, or held (and by what)",
@@ -668,7 +670,8 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
             {"A", XINPUT_GAMEPAD_A}, {"B", XINPUT_GAMEPAD_B}, {"X", XINPUT_GAMEPAD_X}, {"Y", XINPUT_GAMEPAD_Y},
             {"START", XINPUT_GAMEPAD_START}, {"BACK", XINPUT_GAMEPAD_BACK}, {"LB", XINPUT_GAMEPAD_LEFT_SHOULDER},
             {"RB", XINPUT_GAMEPAD_RIGHT_SHOULDER}, {"UP", XINPUT_GAMEPAD_DPAD_UP}, {"DOWN", XINPUT_GAMEPAD_DPAD_DOWN},
-            {"LEFT", XINPUT_GAMEPAD_DPAD_LEFT}, {"RIGHT", XINPUT_GAMEPAD_DPAD_RIGHT}, {"LT", kPadLT}, {"RT", kPadRT}};
+            {"LEFT", XINPUT_GAMEPAD_DPAD_LEFT}, {"RIGHT", XINPUT_GAMEPAD_DPAD_RIGHT}, {"LT", kPadLT}, {"RT", kPadRT},
+            {"LS", XINPUT_GAMEPAD_LEFT_THUMB}, {"RS", XINPUT_GAMEPAD_RIGHT_THUMB}};
         WORD bits = 0;
         int16_t axes[4] = {};
         bool anyAxis = false;
@@ -677,6 +680,15 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
             padConnect();
             *ok = true;
             return "pad: slot 0 reads as a connected pad from now on";
+        }
+        if (t.size() == 2) {  // what plugins keep from the game (blockGamePad), and the player's way out of it
+            const std::string w = upper(t[1]);
+            if (w == "FREE" || w == "KEEP") padHoldsFree(w == "FREE");
+            if (w == "HOLDS" || w == "FREE" || w == "KEEP") {
+                *ok = true;
+                if (w == "FREE") return "pad: the whole pad reaches the game, whatever plugins ask, until pad KEEP or a restart";
+                return "pad: " + padHoldsText();
+            }
         }
         for (size_t i = 1; i < t.size(); i++) {
             const std::string w = upper(t[i]);
@@ -691,9 +703,9 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
                 axes[a] = static_cast<int16_t>(v < 0 ? v * 32768.0 : v * 32767.0), anyAxis = known = true;
             }
             if (!known && !(parseInt(t[i], ms) && ms > 0 && ms <= 5000))
-                return "pad A|B|X|Y|START|BACK|LB|RB|LT|RT|UP|DOWN|LEFT|RIGHT|LX=|LY=|RX=|RY= ... [ms, 1 to 5000]: what is " + t[i] + "?";
+                return "pad A|B|X|Y|START|BACK|LB|RB|LT|RT|LS|RS|UP|DOWN|LEFT|RIGHT|LX=|LY=|RX=|RY= ... [ms, 1 to 5000]: what is " + t[i] + "?";
         }
-        if (!bits && !anyAxis) return "pad: which button or stick? (A, B, X, Y, START, BACK, LB, RB, LT, RT, UP, DOWN, LEFT, RIGHT, LX=, LY=, RX=, RY=)";
+        if (!bits && !anyAxis) return "pad: which button or stick? (A, B, X, Y, START, BACK, LB, RB, LT, RT, LS, RS, UP, DOWN, LEFT, RIGHT, LX=, LY=, RX=, RY=)";
         padPress(bits, static_cast<DWORD>(ms), anyAxis ? axes : nullptr);
         *ok = true;
         return "pad: pressed for " + std::to_string(ms) + " ms";

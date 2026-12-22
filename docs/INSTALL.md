@@ -398,6 +398,10 @@ reading the home screen". With this line those give nothing back. Plugins' own p
 `[saves] backup=0` turns off the copy ViceHook makes of your saves at startup. `folder=` in the same part names the
 runner's data folder, for a runner ViceHook doesn't know. See [Copies of your saves](#copies-of-your-saves). (Since next.)
 
+`[input] pad_holds=0` gives the game your whole pad, whatever plugins ask. Since next, a plugin can keep some buttons or
+sticks from the game while it uses them itself (`blockGamePad`). `ViceHook.log` says which plugin keeps what, and so
+does `pad HOLDS` in the console. START always reaches the game.
+
 ViceHook reads the file at startup. A plugin can move a key while the game is running with `setHookKey`. The new key
 gets written into the file. The 0 key is written as `0x30`. Kerosene's Settings > Hotkeys > Reload Plugins does
 this, because OptiScaler's overlay is on Insert too. Kerosene's own ViceHook build reads the same file, so keys you

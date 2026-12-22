@@ -2147,6 +2147,226 @@ void promptTests() {
            "hudPromptFor: no button, or no text, is refused");
 }
 
+// B77: blockGamePad. Chosen pad buttons, triggers and sticks kept from the game, in XInput and in SDL's reads, for as
+// long as their owner asks every frame; getPadState still sees them.
+namespace padhold {
+XINPUT_GAMEPAD pad;  // what the stand-in pad has down
+DWORD packet;
+DWORD WINAPI xinput(DWORD, XINPUT_STATE* s) {
+    s->dwPacketNumber = packet;
+    s->Gamepad = pad;
+    return ERROR_SUCCESS;
+}
+XINPUT_STATE read(DWORD slot = 1) {
+    XINPUT_STATE s{};
+    inputPadHookForTest(slot, &s, reinterpret_cast<void*>(&xinput));
+    return s;
+}
+bool same(const XINPUT_GAMEPAD& a, const XINPUT_GAMEPAD& b) {
+    return a.wButtons == b.wButtons && a.bLeftTrigger == b.bLeftTrigger && a.bRightTrigger == b.bRightTrigger &&
+           a.sThumbLX == b.sThumbLX && a.sThumbLY == b.sThumbLY && a.sThumbRX == b.sThumbRX && a.sThumbRY == b.sThumbRY;
+}
+uint32_t sdlDown;       // bit b: SDL button b
+int16_t sdlAxes[6];     // left x, y, right x, y, triggers
+bool __cdecl sdlButton(void*, int b) { return sdlDown >> b & 1; }
+int16_t __cdecl sdlAxis(void*, int a) { return sdlAxes[a]; }
+char sdlPad;            // its address stands for an SDL pad
+bool button(int b) { return inputSdlButtonForTest(&sdlPad, b, &sdlButton); }
+int16_t axis(int a) { return inputSdlAxisForTest(&sdlPad, a, &sdlAxis); }
+}  // namespace padhold
+void padHoldTests() {
+    using namespace padhold;
+    printf("\n## Pad holds (B77)\n\n");
+    HMODULE a = GetModuleHandleW(L"kernel32.dll"), b = GetModuleHandleW(L"user32.dll");
+    const XINPUT_GAMEPAD all{0xF3FF, 200, 201, 1000, -2000, 3000, -4000};
+    const auto frame = [&](uint32_t maskA, uint32_t maskB = 0) {
+        if (maskA) blockGamePad(a, nullptr, maskA);
+        if (maskB) blockGamePad(b, "other mod", maskB);
+        inputEndFrame();
+    };
+    const auto letGo = [&] {  // no hold, and nothing down on either pad: nothing is kept back
+        frame(0);
+        pad = {}, sdlDown = 0;
+        for (auto& v : sdlAxes) v = 0;
+        read();
+        for (int i = 0; i < 15; i++) button(i);
+        for (int i = 0; i < 6; i++) axis(i);
+    };
+    // pipeTests' "pad B 100" can still be down here: every SDL pad reads it, so B would rightly stay kept back
+    const WORD left = padPressedNow();
+    for (int i = 0; i < 600 && padPressedNow(); i++) Sleep(10);
+    printf("  buttons an earlier test still pressed at the start: %04X\n", left);
+    expect(!padPressedNow(), "pad hold: no earlier test's press is still down");
+    letGo();
+
+    pad = all, packet = 77;
+    XINPUT_STATE s = read();
+    expect(same(s.Gamepad, all) && s.dwPacketNumber == 77, "pad hold: with nothing held the pad's data and packet number go through untouched");
+
+    // SDL's order: A B X Y BACK guide START LS RS LB RB UP DOWN LEFT RIGHT
+    const struct { uint32_t bit; int sdl; } kBits[] = {
+        {XINPUT_GAMEPAD_A, 0}, {XINPUT_GAMEPAD_B, 1}, {XINPUT_GAMEPAD_X, 2}, {XINPUT_GAMEPAD_Y, 3}, {XINPUT_GAMEPAD_BACK, 4},
+        {XINPUT_GAMEPAD_LEFT_THUMB, 7}, {XINPUT_GAMEPAD_RIGHT_THUMB, 8}, {XINPUT_GAMEPAD_LEFT_SHOULDER, 9},
+        {XINPUT_GAMEPAD_RIGHT_SHOULDER, 10}, {XINPUT_GAMEPAD_DPAD_UP, 11}, {XINPUT_GAMEPAD_DPAD_DOWN, 12},
+        {XINPUT_GAMEPAD_DPAD_LEFT, 13}, {XINPUT_GAMEPAD_DPAD_RIGHT, 14}};
+    int xOk = 0, sdlOk = 0;
+    for (const auto& k : kBits) {
+        letGo();
+        pad = all;
+        sdlDown = 0x7FFF;
+        frame(k.bit);
+        XINPUT_GAMEPAD want = all;
+        want.wButtons &= static_cast<WORD>(~k.bit);
+        xOk += same(read().Gamepad, want);
+        uint32_t got = 0;
+        for (int i = 0; i < 15; i++) got |= button(i) << i;
+        sdlOk += got == (0x7FFFu & ~(1u << k.sdl));
+    }
+    printf("  alone: %d of 13 buttons through XInput, %d through SDL\n", xOk, sdlOk);
+    expect(xOk == 13 && sdlOk == 13, "pad hold: each of the 13 buttons alone, and only that one, in XInput and in SDL's reads");
+
+    const auto sticks = [&](uint32_t mask, XINPUT_GAMEPAD want, uint32_t axesHeld) {
+        letGo();
+        pad = all;
+        for (int i = 0; i < 6; i++) sdlAxes[i] = static_cast<int16_t>(20000 + i);
+        frame(mask);
+        bool ok = same(read().Gamepad, want);
+        for (int i = 0; i < 6; i++) ok &= axis(i) == (axesHeld >> i & 1 ? 0 : 20000 + i);
+        return ok;
+    };
+    XINPUT_GAMEPAD lt = all, rt = all, ls = all, rs = all;
+    lt.bLeftTrigger = 0, rt.bRightTrigger = 0, ls.sThumbLX = ls.sThumbLY = 0, rs.sThumbRX = rs.sThumbRY = 0;
+    expect(sticks(VH_PADMASK_LT, lt, 1 << 4) && sticks(VH_PADMASK_RT, rt, 1 << 5) && sticks(VH_PADMASK_LEFT_STICK, ls, 3) &&
+               sticks(VH_PADMASK_RIGHT_STICK, rs, 12), "pad hold: each trigger and each stick alone, in XInput and in SDL's reads");
+
+    letGo();
+    frame(XINPUT_GAMEPAD_A | VH_PADMASK_RT, XINPUT_GAMEPAD_B | VH_PADMASK_RT);
+    pad = all;
+    const XINPUT_GAMEPAD both = read().Gamepad;
+    pad = {};
+    read();
+    frame(0, XINPUT_GAMEPAD_B | VH_PADMASK_RT);
+    pad = all;
+    const XINPUT_GAMEPAD one = read().Gamepad;
+    expect(both.wButtons == (0xF3FF & ~(XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B)) && !both.bRightTrigger &&
+               one.wButtons == (0xF3FF & ~XINPUT_GAMEPAD_B) && !one.bRightTrigger && one.bLeftTrigger == 200,
+           "pad hold: two owners add up, and the one that stops asking gives back only its own bits");
+
+    letGo();
+    frame(XINPUT_GAMEPAD_A | VH_PADMASK_RIGHT_STICK);
+    const uint32_t held = padHoldForTest();
+    inputEndFrame();  // its owner is gone: unloaded, faulted, or just not asking
+    pad = all;
+    expect(held == (XINPUT_GAMEPAD_A | VH_PADMASK_RIGHT_STICK) && padHoldForTest() == 0 && same(read().Gamepad, all),
+           "pad hold: one frame with no call and it is over, so a plugin that is gone leaves nothing held");
+    letGo();
+    frame(XINPUT_GAMEPAD_A);
+    Sleep(600);  // the ticks stop too
+    pad = all;
+    expect(padHoldForTest() == 0 && same(read().Gamepad, all), "pad hold: it lapses when ViceHook's ticks stop for half a second");
+
+    letGo();
+    frame(XINPUT_GAMEPAD_A | VH_PADMASK_RT | VH_PADMASK_RIGHT_STICK);
+    pad = all, sdlDown = 1, sdlAxes[2] = 9000, sdlAxes[5] = 30000;
+    read(), button(0), axis(5);
+    frame(0);
+    const XINPUT_GAMEPAD still = read().Gamepad;
+    const bool sdlStill = !button(0) && axis(5) == 0 && axis(2) == 9000;
+    pad.wButtons = 0, pad.bRightTrigger = 0, sdlDown = 0, sdlAxes[5] = 0;
+    read(), button(0), axis(5);
+    pad = all, sdlDown = 1, sdlAxes[5] = 30000;
+    const bool sdlAgain = button(0) && axis(5) == 30000;
+    expect(!(still.wButtons & XINPUT_GAMEPAD_A) && !still.bRightTrigger && still.sThumbRX == 3000 && sdlStill,
+           "pad hold: a button and a trigger still down when the hold ends stay held back until let go; a stick comes back at once");
+    expect(same(read().Gamepad, all) && sdlAgain, "pad hold: the next press after that reaches the game");
+
+    letGo();
+    pad = all, packet = 100;
+    frame(XINPUT_GAMEPAD_A);
+    const DWORD p1 = read().dwPacketNumber, p1b = read().dwPacketNumber;
+    frame(XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B);
+    const DWORD p2 = read().dwPacketNumber;
+    frame(0);
+    const DWORD p3 = read().dwPacketNumber;
+    pad = {}, packet = 101;
+    const DWORD p4 = read().dwPacketNumber;
+    expect(p1 != 100 && p1 == p1b && p2 != p1 && p3 != p2 && p3 != 100 && p4 == 101,
+           "pad hold: the packet number changes with the hold and stays while the hold stays, then is the pad's own again");
+
+    letGo();
+    const BOOL start = blockGamePad(a, nullptr, XINPUT_GAMEPAD_START), mixed = blockGamePad(a, nullptr, XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_Y),
+               again = blockGamePad(a, nullptr, XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_Y), zero = blockGamePad(a, nullptr, 0),
+               bad1 = blockGamePad(a, nullptr, 0x0400 | XINPUT_GAMEPAD_A), bad2 = blockGamePad(a, nullptr, 0x0800),
+               bad3 = blockGamePad(a, nullptr, 1 << 20);
+    inputEndFrame();
+    pad = all;
+    std::vector<std::pair<uint64_t, std::string>> said;
+    logHistory(0, &said);
+    int startLines = 0, holdLines = 0;
+    for (auto& l : said) {
+        startLines += l.second.find("asked to keep START from the game") != std::string::npos;
+        holdLines += l.second.find("input: other mod keeps ") != std::string::npos;
+    }
+    expect(!start && mixed && again && !zero && read().Gamepad.wButtons == (0xF3FF & ~XINPUT_GAMEPAD_Y) && startLines == 1,
+           "pad hold: START always gets through, the rest of its mask is held, and the log says so once");
+    expect(!bad1 && !bad2 && !bad3 && padHoldForTest() == XINPUT_GAMEPAD_Y, "pad hold: a mask with an unknown bit is refused and holds nothing");
+    expect(holdLines == 1, "pad hold: the log names an owner and what it holds, one line for a hold that goes on");
+
+    letGo();
+    pad = {}, pad.wButtons = XINPUT_GAMEPAD_A;
+    std::string line;
+    bool ok = false;
+    frame(XINPUT_GAMEPAD_A | VH_PADMASK_RIGHT_STICK, XINPUT_GAMEPAD_LEFT_SHOULDER);
+    consolePress("pad HOLDS", &line, &ok);
+    printf("  %s\n", line.c_str());
+    const bool listed = ok && line.find("other mod keeps LB") != std::string::npos && line.find("keeps A, the right stick") != std::string::npos;
+    consolePress("pad FREE", &line, &ok);
+    frame(XINPUT_GAMEPAD_A);
+    pad = {};
+    read();
+    pad.wButtons = XINPUT_GAMEPAD_A;
+    const bool freed = ok && padHoldForTest() == 0 && read().Gamepad.wButtons == XINPUT_GAMEPAD_A;
+    consolePress("pad KEEP", &line, &ok);
+    frame(XINPUT_GAMEPAD_A);
+    expect(listed && freed && ok && read().Gamepad.wButtons == 0,
+           "pad HOLDS lists who keeps what, pad FREE gives the game the whole pad and pad KEEP the holds back");
+
+    letGo();
+    pad = all;
+    blockGameInput(VH_BLOCK_PAD_NAV);
+    frame(0);
+    const WORD nav = XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_LEFT | XINPUT_GAMEPAD_DPAD_RIGHT;
+    s = read();
+    printf("  VH_BLOCK_PAD_NAV alone leaves buttons %04X\n", s.Gamepad.wButtons);
+    expect(!(s.Gamepad.wButtons & nav) && s.Gamepad.wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER && s.Gamepad.bRightTrigger == 201 && s.Gamepad.sThumbRX == 3000,
+           "pad hold: blockGameInput's pad block works as before beside it");
+    letGo();
+    pad = all;
+    expect(same(read().Gamepad, all), "pad hold: nothing is left held at the end");
+    pad = {};
+
+    // what plugins read: a stick pushed through the pipe, alone and while both sticks and RS are held
+    OnScriptThread script;  // getPadState refuses any other thread
+    void* const noPad = reinterpret_cast<void*>(+[](DWORD, XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; });
+    consolePress("pad RX=1 RS 1500", &line, &ok);
+    XINPUT_STATE before{}, game{};
+    inputPadHookForTest(0, &before, noPad);
+    expect(ok && before.Gamepad.wButtons & XINPUT_GAMEPAD_RIGHT_THUMB && before.Gamepad.sThumbRX > 30000, "pad hold: with nothing held the game reads pad RX=1 RS");
+    blockGamePad(a, nullptr, VH_PADMASK_RIGHT_STICK | XINPUT_GAMEPAD_RIGHT_THUMB);
+    inputEndFrame();
+    inputPadPollForTest(GetTickCount64());
+    VhPad mine{};
+    const BOOL got = getPadState(&mine);
+    inputPadHookForTest(0, &game, noPad);
+    printf("  pad RX=1 RS held from the game: a plugin reads %04X and %d, the game %04X and %d\n", mine.buttons, mine.thumbRX, game.Gamepad.wButtons, game.Gamepad.sThumbRX);
+    expect(ok && got && mine.buttons & XINPUT_GAMEPAD_RIGHT_THUMB && mine.thumbRX > 30000 && !(game.Gamepad.wButtons & XINPUT_GAMEPAD_RIGHT_THUMB) &&
+               !game.Gamepad.sThumbRX, "pad hold: getPadState still sees the held stick and button, the game doesn't");
+    inputEndFrame();
+    Sleep(1600);
+    padPressSay();
+    inputPadPollForTest(GetTickCount64());
+}
+
 // B26: key claims. Two owners of the same keys conflict, a combo matches in any order, ViceHook's console key is
 // known, the page's text lists the claims, and release and a reload's drop take claims away.
 // A plugin that goes while the car is tuned to one of the game's stations: its unload gives the car its own station back.
@@ -2287,6 +2507,7 @@ int wmain(int argc, wchar_t** argv) {
     keyClaimTests();
     inputOwnerTests();
     radioTuneTests();
+    padHoldTests();
     stallTests();
     consoleLineTests();
     audioTests();
