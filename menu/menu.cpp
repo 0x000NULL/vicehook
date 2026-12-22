@@ -1761,6 +1761,8 @@ std::string joinKeys(const std::vector<uint64_t>& keys) {
     return s;
 }
 
+vm::LuaMemory g_luaMemory;
+
 std::string settingsText() {
     vm::Ini ini;
     ini.set("menu", "language", languageIni());
@@ -1774,6 +1776,7 @@ std::string settingsText() {
     if (!g_savedLooks.empty()) ini.set("looks", "saved", joinKeys(g_savedLooks));
     vm::writeProfiles(ini, g_profiles);
     if (!g_luaOff.empty()) ini.set("mods", "off", vm::joinNames(g_luaOff));
+    g_luaMemory.write(ini);
     for (size_t i = 0; i < g_garage.size(); i++) {
         std::string v = vm::hex64(g_garage[i].key);
         for (int l : g_garage[i].look) v += " " + std::to_string(l);
@@ -1814,11 +1817,8 @@ void applySettings(const std::string& text) {
         badIf(v, found >= 0);
         if (found >= 0) g_langChoice = found;
     }
-    if (const std::string* v = ini.get("lua", "memory_mb")) {
-        long long mb = 0;
-        badIf(v, vm::parseInt(*v, &mb) && mb >= 8 && mb <= 1024);
-        if (vm::parseInt(*v, &mb) && mb >= 8 && mb <= 1024) g_lua.setMemoryCap(static_cast<size_t>(mb) << 20);
-    }
+    g_luaMemory.read(ini, &bad);
+    g_lua.setMemoryCap(static_cast<size_t>(g_luaMemory.mb) << 20);
     syncUpdateAnswer();  // before any save drops ViceMenu.ini's old checkUpdates: ViceHook takes it over on the first ask
     for (auto& f : savedFields()) {
         const std::string* v = ini.get("menu", f.key);

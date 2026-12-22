@@ -666,4 +666,23 @@ struct FileWatch {
     }
 };
 
+// [lua] memory_mb, each Lua mod's memory cap. No page shows it, so the line is kept as the player wrote it and every
+// save writes it back.
+struct LuaMemory {
+    static constexpr int kDefault = 64;
+    std::string line;  // empty: not in the file
+    int mb = kDefault;
+    void read(const Ini& ini, int* bad) {
+        const std::string* v = ini.get("lua", "memory_mb");
+        long long n = 0;
+        const bool ok = v && parseInt(*v, &n) && n >= 8 && n <= 1024;
+        if (v && !ok) ++*bad;
+        line = v ? *v : "";
+        mb = ok ? static_cast<int>(n) : kDefault;
+    }
+    void write(Ini& ini) const {
+        if (!line.empty()) ini.set("lua", "memory_mb", line);
+    }
+};
+
 }  // namespace vm
