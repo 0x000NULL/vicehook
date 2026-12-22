@@ -478,6 +478,48 @@ vise.log(string.format("timecycle %.1f %s %.1f %s %s %s %s", before, tostring(se
         check("timecycle: a variable still held goes back when the host closes", cg.cleared.size() == 2 && cg.held.empty());
     }
 
+    // Exports between two scripts, one go of the event "t.go" for each line of the log.
+    auto goes = [](FakeGame& eg, lu::Host& eh) { eg.logs.clear(), eh.event("t.go", "{}"), eg.now += 16, eh.frame(); };
+    auto last = [](FakeGame& eg) { return eg.logs.empty() ? std::string("no log") : eg.logs.back(); };
+
+    // A table is written out each time it is met: 22 tables that hold the next one twice are 4 million of them, 25 MB as JSON.
+    put(L"big\\bank.luau", R"(
+local tree = {1}
+for _ = 1, 22 do tree = {tree, tree} end
+vise.exports.provide("tree", function() return tree end)
+vise.exports.provide("take", function(t) return type(t) end)
+)");
+    put(L"big\\shop.luau", R"(
+local tree = {1}
+for _ = 1, 22 do tree = {tree, tree} end
+local long = string.rep("\1", 3 * 1024 * 1024)
+local function try(name, fn, ...)
+  local ok, why = pcall(fn, ...)
+  vise.log(name .. " " .. tostring(ok) .. " " .. tostring(why))
+end
+vise.events.on("t.go", function()
+  try("result", vise.exports.call, "tree")
+  try("argument", vise.exports.call, "take", tree)
+  try("string", vise.exports.call, "take", long)
+  try("key", vise.exports.call, "take", {[long] = 1})
+  try("event", vise.events.emit, "t.tree", tree)
+  try("storage", vise.storage.set, "tree", tree)
+end)
+)");
+    {
+        FakeGame eg;
+        lu::Host eh(eg);
+        eh.loadAll(g_root + L"\\big");
+        goes(eg, eh);
+        const char* names[] = {"result", "argument", "string", "key", "event", "storage"};
+        for (size_t i = 0; i < std::size(names); i++) {
+            const std::string got = i < eg.logs.size() ? eg.logs[i] : "no log";
+            check((std::string("a copy over a script's memory limit is an error: ") + names[i]).c_str(),
+                  got.find(std::string(names[i]) + " false") != std::string::npos && got.find("over 16 MB as JSON") != std::string::npos, got);
+        }
+        check("a copy over a script's memory limit: both scripts stay on", eh.find("bank")->on && eh.find("shop")->on, last(eg));
+    }
+
     // tests/luaumods/vh-luautest.luau, the script the self-test's "luau" part drives in the game, on the stand-in
     {
         std::string text;

@@ -1148,6 +1148,52 @@ end)
         check("exports: nil among the arguments and the results is passed, and the count is kept",
               got == "nils 2:nil,no money 4:1,nil,a=3,nil 4:3,nil,b,nil 0:" && nh.find("shop")->on, got);
     }
+    // A table is written out each time it is met, so 22 tables that hold the next one twice are 4 million of them as JSON. With
+    // 8 MB for a mod every copy of that has to be an error. (Without the limit it is about 25 MB of text.)
+    std::wstring treeDir = g_root + L"\\exportbig";
+    CreateDirectoryW(treeDir.c_str(), nullptr);
+    put(L"exportbig\\bank\\main.lua", R"(
+vh.exports.tree = function() local t = {1} for _ = 1, 22 do t = {t, t} end return t end
+vh.exports.take = function(t) return type(t) end
+vh.exports.long = function() return ("\1"):rep(2 << 20) end
+vh.exports.fits = function() return ("x"):rep(1 << 20) end
+)");
+    put(L"exportbig\\shop\\main.lua", R"(
+local bank, page = vh.import("bank"), vh.page("Shop")
+local tree = {1}
+for _ = 1, 22 do tree = {tree, tree} end
+local function item(name, fn)
+  page:action(name, function()
+    local _, r = pcall(fn)
+    vh.notify(name .. " " .. tostring(r))
+  end)
+end
+item("result", function() return type(bank.tree()) end)
+item("argument", function() return bank.take(tree) end)
+item("json", function() return #vh.json.encode(tree) end)
+item("emit", function() return vh.emit("shop:tree", tree) end)
+item("store", function() return vh.store.set("tree", tree) end)
+item("keep", function() return vh.keep("tree", tree) end)
+item("string", function() return #bank.long() end)
+item("key", function() return vh.json.encode({[("\1"):rep(2 << 20)] = 1}) end)
+item("fits", function() return #bank.fits() end)
+)");
+    {
+        FakeGame bg;
+        lh::Host bh(bg);
+        bh.setMemoryCap(8u << 20);
+        bh.loadAll(treeDir);
+        const char* names[] = {"result", "argument", "json", "emit", "store", "keep", "string", "key"};
+        for (size_t i = 0; i < std::size(names); i++) {
+            bg.notes.clear();
+            bh.select(bh.generation(), 1, 0, i);
+            const std::string got = bg.notes.empty() ? "no notes" : bg.notes.back();
+            check((std::string("a copy over the memory limit is an error: ") + names[i]).c_str(),
+                  got.find("over 8 MB as JSON") != std::string::npos && bh.find("shop")->on && bh.find("bank")->on, got.substr(0, 200));
+        }
+        bh.select(bh.generation(), 1, 0, std::size(names));
+        check("a copy of 1 MB still comes back", bg.notes.back() == "fits 1048576", bg.notes.back().substr(0, 200));
+    }
     // An event's payload is made in each mod's Lua before its handler runs: a mod with no memory left for it must not close the game.
     std::wstring fullDir = g_root + L"\\fullevents";
     CreateDirectoryW(fullDir.c_str(), nullptr);

@@ -133,8 +133,15 @@ constexpr const char* kNotYet = "not in ViceHook yet";
 
 // ---- JSON (events, storage, vise.hot, vise.exports) -------------------------------------------------------------
 
+// A value's JSON is at most as long as the memory a script can use. A table is written out each time it is met, so a few small
+// ones that hold each other many times could be a text without end.
+bool fits(const std::string& out, std::string* why) {
+    if (out.size() <= Host::kMemCap) return true;
+    return *why = "it is over " + std::to_string(Host::kMemCap >> 20) + " MB as JSON, a script's memory limit", false;
+}
 bool encode(lua_State* L, int i, std::string& out, int depth, std::string* why) {
     i = lua_absindex(L, i);
+    if (!fits(out, why)) return false;
     switch (lua_type(L, i)) {
     case LUA_TNIL: case LUA_TNONE: out += "null"; return true;  // an emit with no payload at all is a null one
     case LUA_TBOOLEAN: out += lua_toboolean(L, i) ? "true" : "false"; return true;
@@ -151,7 +158,7 @@ bool encode(lua_State* L, int i, std::string& out, int depth, std::string* why) 
         size_t n;
         const char* s = lua_tolstring(L, i, &n);
         out += '"';
-        for (size_t k = 0; k < n; k++) {
+        for (size_t k = 0; k < n && out.size() <= Host::kMemCap; k++) {
             const unsigned char c = static_cast<unsigned char>(s[k]);
             if (c == '"' || c == '\\') out += '\\', out += static_cast<char>(c);
             else if (c == '\n') out += "\\n";
@@ -161,7 +168,7 @@ bool encode(lua_State* L, int i, std::string& out, int depth, std::string* why) 
             else out += static_cast<char>(c);
         }
         out += '"';
-        return true;
+        return fits(out, why);
     }
     case LUA_TTABLE: {
         if (depth > 32) return *why = "tables nested deeper than 32", false;
@@ -191,8 +198,9 @@ bool encode(lua_State* L, int i, std::string& out, int depth, std::string* why) 
             if (!first) out += ',';
             first = false;
             lua_pushvalue(L, -2);
-            encode(L, -1, out, depth + 1, why);
+            const bool ok = encode(L, -1, out, depth + 1, why);
             lua_pop(L, 1);
+            if (!ok) return lua_pop(L, 2), false;
             out += ':';
             if (!encode(L, -1, out, depth + 1, why)) return lua_pop(L, 2), false;
         }
@@ -452,6 +460,7 @@ int exportsCall(lua_State* L) {
     for (int k = 1; k <= got; k++) {
         if (k > 1) results += ',';
         encode(T, top + k, results, 0, &why);
+        if (!fits(results, &why)) return lua_settop(T, top), LERR(L, "vise.exports.call: result %d: %s", k, why.c_str());
     }
     results += ']';
     lua_settop(T, top);

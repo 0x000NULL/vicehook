@@ -1148,9 +1148,10 @@ int vhGameTime(lua_State* L) {
 
 constexpr int kJsonDepth = 64;
 
-void jsonString(std::string& out, const char* s, size_t n) {
+// Stops early once OUT is longer than MOST.
+void jsonString(std::string& out, const char* s, size_t n, size_t most = SIZE_MAX) {
     out += '"';
-    for (size_t i = 0; i < n; i++) {
+    for (size_t i = 0; i < n && out.size() <= most; i++) {
         const unsigned char c = static_cast<unsigned char>(s[i]);
         switch (c) {
             case '"': out += "\\\""; break;
@@ -1171,9 +1172,18 @@ void jsonString(std::string& out, const char* s, size_t n) {
     out += '"';
 }
 
+// A value's JSON is at most as long as the memory a mod can use. A table is written out each time it is met, so a few small
+// ones that hold each other many times could be a text without end.
+bool jsonFits(const std::string& out, size_t most, std::string* why) {
+    if (out.size() <= most) return true;
+    return *why = "it is over " + std::to_string(most >> 20) + " MB as JSON, a mod's memory limit", false;
+}
+
 // The value at stack index I as JSON into OUT; false with WHY for what JSON can't hold.
 bool jsonEncode(lua_State* L, int i, std::string& out, int depth, std::string* why) {
     i = lua_absindex(L, i);
+    const size_t most = modOf(L).host->memoryCap();
+    if (!jsonFits(out, most, why)) return false;
     switch (lua_type(L, i)) {
         case LUA_TNIL: out += "null"; return true;
         case LUA_TBOOLEAN: out += lua_toboolean(L, i) ? "true" : "false"; return true;
@@ -1193,8 +1203,8 @@ bool jsonEncode(lua_State* L, int i, std::string& out, int depth, std::string* w
         case LUA_TSTRING: {
             size_t n;
             const char* s = lua_tolstring(L, i, &n);
-            jsonString(out, s, n);
-            return true;
+            jsonString(out, s, n, most);
+            return jsonFits(out, most, why);
         }
         case LUA_TTABLE: {
             if (depth >= kJsonDepth) return *why = "tables nested deeper than 64", false;
@@ -1231,7 +1241,7 @@ bool jsonEncode(lua_State* L, int i, std::string& out, int depth, std::string* w
                 first = false;
                 size_t kn;
                 const char* k = lua_tolstring(L, -2, &kn);
-                jsonString(out, k, kn);
+                jsonString(out, k, kn, most);
                 out += ':';
                 const bool ok = jsonEncode(L, -1, out, depth + 1, why);
                 lua_pop(L, 1);
