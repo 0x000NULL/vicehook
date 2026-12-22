@@ -377,10 +377,10 @@ vh.on("vhlua.start", function()
       vh.wait(500)
       local after = ticks
       vh.every(100, function() other = other + 1 end)
-      vh.after(700, function() late = true end)
+      vh.after(2000, function() late = true end)
       vh.wait(400)
       local ran2, n = other, vh.cancel_all()
-      vh.wait(600)
+      vh.wait(2000)
       report("lua: vh.every repeats until vh.cancel, and vh.cancel_all stops every timer of the mod",
         ran >= 3 and off == true and offAgain == false and after == ran and ran2 >= 1 and n == 2 and other == ran2 and not late,
         string.format("%d runs in 1 s, cancel %s then %s, %d after it; %d runs, cancel_all %s, %d after it, the later one ran %s", ran, tostring(off),
@@ -420,7 +420,8 @@ vh.on("vhlua.start", function()
             tostring(kind), tostring(e ~= nil), got and string.format("%X", got) or "nil", dist and string.format("%.2f", dist) or "-", tostring(gone)))
       end
     end
-    -- vh.hud.objective, objective_text and objective_clear. The game's own objective is never replaced: then this can't be tested
+    -- vh.hud.objective, objective_text and objective_clear. With another line up already (the game's own is never
+    -- replaced, another plugin's may be) this can't be tested
     do
       local TEXT = "vh-luatest objective"
       local before = vh.hud.objective_text()
@@ -432,7 +433,7 @@ vh.on("vhlua.start", function()
       local after = vh.hud.objective_text()
       report("lua: vh.hud.objective shows a line vh.hud.objective_text reads, and objective_clear takes it away",
         shown == true and now == TEXT and after ~= TEXT,
-        string.format("before \"%s\", shown %s, now \"%s\", after the clear \"%s\"", before, tostring(shown), now, after), not shown and before ~= "" and before ~= TEXT)
+        string.format("before \"%s\", shown %s, now \"%s\", after the clear \"%s\"", before, tostring(shown), now, after), before ~= "" and before ~= TEXT)
     end
     -- vh.anim.exists, request, loaded: a real dictionary loads, a made-up one isn't there
     do

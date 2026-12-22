@@ -2633,8 +2633,7 @@ void selftestHandling() {
             for (int i = 0; i < 2; i++) spawnVehicle(kCar, vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), g_heading, &fc[i]);
             made = pairThere() || playerOut();
             pump(1000);
-            if (!made) return;
-            if (!out()) {
+            if (!made || !out()) {
                 gaveUp = false;  // the game goes on, so a later wait gets its full time again
                 return;
             }
