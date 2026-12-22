@@ -4027,13 +4027,17 @@ void selftestScripts() {
     int other = -1;
     for (int i = 0; i < n && i < 64 && other < 0; i++)
         if (ids[i] != me && hashes[i] != myHash) other = i;
-    uint64_t r = 0;
-    const BOOL ran = other >= 0 && scriptNativeAs(ids[other], 0xA3D9B69F43D36D80ull, nullptr, 0, &r, 1);
-    const uint32_t after = vh::invoke<uint32_t>(0xA3D9B69F43D36D80ull);
-    snprintf(d, sizeof(d), "as thread %u (%08x): ran %d, GET_HASH_OF_THIS_SCRIPT_NAME %08x; then for this one %08x", other >= 0 ? ids[other] : 0,
-             other >= 0 ? hashes[other] : 0, ran, static_cast<uint32_t>(r), after);
-    check("B19: scriptNativeAs runs a native as another script, and this one is itself again after",
-          ran && static_cast<uint32_t>(r) == hashes[other] && after == myHash, d);
+    if (other < 0) {
+        logLine(("selftest SETUP: B19: scriptNativeAs was not tried: no other game script is running (" + std::to_string(n) + " running:" + list + ")").c_str());
+    } else {
+        uint64_t r = 0;
+        const BOOL ran = scriptNativeAs(ids[other], 0xA3D9B69F43D36D80ull, nullptr, 0, &r, 1);
+        const uint32_t after = vh::invoke<uint32_t>(0xA3D9B69F43D36D80ull);
+        snprintf(d, sizeof(d), "as thread %u (%08x): ran %d, GET_HASH_OF_THIS_SCRIPT_NAME %08x; then for this one %08x", ids[other], hashes[other],
+                 ran, static_cast<uint32_t>(r), after);
+        check("B19: scriptNativeAs runs a native as another script, and this one is itself again after",
+              ran && static_cast<uint32_t>(r) == hashes[other] && after == myHash, d);
+    }
     const BOOL refused = !scriptFunctionCall(0x12345678u, 0, nullptr, 0, nullptr, 0);
     check("B19: scriptFunctionCall refuses a program the script ViceHook runs in doesn't import", refused != FALSE, "");
 }

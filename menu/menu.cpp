@@ -3969,12 +3969,26 @@ void selftestPeds() {
     gt::picture("ped-spawned", me(), behind, 300);
     WAIT(500);
     Ped near_ = nearestPed();
+    const ULONGLONG asked = GetTickCount64();
+    while (!near_.valid() && GetTickCount64() - asked < 2000) WAIT(100), near_ = nearestPed();
+    const unsigned took = static_cast<unsigned>(GetTickCount64() - asked);
+    if (!near_.valid()) {  // nearestPed gives none for four reasons: the game's own answer says which
+        alignas(16) uint64_t out[2] = {};
+        const BOOL said = PED::GET_CLOSEST_PED(ENTITY::GET_ENTITY_COORDS(me(), FALSE), 30.f, TRUE, TRUE, reinterpret_cast<Any>(out), FALSE, FALSE,
+                                               FALSE, FALSE);
+        char raw[300];
+        snprintf(raw, sizeof(raw), "ViceMenu: GET_CLOSEST_PED answered %d with %016llx:%016llx; the player %016llx:%016llx, the parked own character %016llx:%016llx",
+                 said, (unsigned long long)out[0], (unsigned long long)out[1], (unsigned long long)me().a, (unsigned long long)me().b,
+                 (unsigned long long)g_ownPed.a, (unsigned long long)g_ownPed.b);
+        logLine(raw);
+    }
     // The one made 3 m ahead, or one measured closer than it (someone walking by)
     const Vector3 meAt = ENTITY::GET_ENTITY_COORDS(own, FALSE);
     const float dMade = npc.valid() ? gt::dist(meAt, ENTITY::GET_ENTITY_COORDS(npc, FALSE)) : 1e9f;
     const float dNear = near_.valid() ? gt::dist(meAt, ENTITY::GET_ENTITY_COORDS(near_, FALSE)) : 1e9f;
     const bool same = near_.valid() && near_ == npc, closer = near_.valid() && near_ != own && dNear <= dMade;
-    snprintf(d, sizeof(d), "made one at %.1f m, found %s at %.1f m", dMade, same ? "it" : "another", dNear);
+    if (near_.valid()) snprintf(d, sizeof(d), "made one at %.1f m, found %s at %.1f m after %u ms", dMade, same ? "it" : "another", dNear, took);
+    else snprintf(d, sizeof(d), "made one at %.1f m, found none in %u ms", dMade, took);
     checkAccepted("peds: the nearest NPC is found", same || closer, d, same || !closer ? nullptr : "a ped walking by was closer");
     const bool played = playAs(npc) && me() == npc && me() == g_modelPed;
     snprintf(d, sizeof(d), "player ped %016llx:%016llx, own %016llx:%016llx", (unsigned long long)me().a, (unsigned long long)me().b,
