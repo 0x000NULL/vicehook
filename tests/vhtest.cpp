@@ -7172,6 +7172,12 @@ bool missionLost(const std::string& s) {
     stInfo("mission SETUP", "the delivery mod did not answer: the steps from here on were not tested");
     return true;
 }
+// The mod answered with an error: the library didn't load, or an error turned the mod off. That is a failure of it.
+bool missionBroke(const std::string& s) {
+    if (s.rfind("error: ", 0) || s == "error: no answer") return false;
+    check("mission: the delivery mod and its library run", false, s.c_str());
+    return true;
+}
 bool missionWait(const char* step, int ms, std::string* last) {
     for (const ULONGLONG end = GetTickCount64() + ms;; WAIT(100)) {
         if ((*last = missionStep()) == step) return true;
@@ -7188,11 +7194,12 @@ bool missionDead(const char* when) {
 int missionF15(const char* which, const char* want, std::string* s) {
     const int before = g_missionKeys;
     if (!press("F15")) return stInfo("mission SETUP", (std::string("the run script did not send the ") + which + " F15").c_str()), -1;
-    if (missionWait(want, 5000, s)) return 1;
+    const bool came = missionWait(want, 5000, s);
+    if (came && strcmp(want, "none")) return 1;  // only the key starts a mission, but a death ends one too
     if (missionLost(*s) || missionDead(("at the " + std::string(which) + " F15").c_str())) return -1;
     if (g_missionKeys == before)  // the run script answers even when its pipe failed
         return stInfo("mission SETUP", (std::string("the ") + which + " F15 did not reach the plugins, the run script's pipe may have failed").c_str()), -1;
-    return 0;
+    return came;
 }
 // Puts the player at TO and waits for step WANT: 1 it came, 0 it didn't though the player stood there, -1 SETUP (logged).
 int missionPlace(const char* what, Vector3 to, const char* want, int ms, std::string* s) {
@@ -7247,14 +7254,14 @@ void missionRun() {
     // Which library: the mod's folder wins over scripts\lib, and that over the built-in one, as in vhRequire
     auto isFile = [](const wchar_t* f) { return GetFileAttributesW(besideMe(f).c_str()) != INVALID_FILE_ATTRIBUTES; };
     const std::string from = missionLua("return tostring(select(2, pcall(require('mission').step, 'x', print, 5)))");  // its error names the file
-    if (missionLost(from)) return;
+    if (missionLost(from) || missionBroke(from)) return;
     const char* lib = isFile(L"scripts\\delivery\\mission.lua") ? "scripts\\delivery\\mission.lua"
                       : isFile(L"scripts\\lib\\mission.lua")    ? "scripts\\lib\\mission.lua"
                       : from.rfind("lib/mission.lua:", 0) == 0  ? "built-in" : "unknown";
     stInfo("mission library", (std::string(lib) + ", " + from).c_str());
     if (strcmp(lib, "built-in")) return stInfo("mission SETUP", "the mod did not load the built-in mission library: nothing was tested");
     const std::string watch = missionLua("MISSION_ADD = vh.marker_add vh.marker_add = function(...) MISSION_MARKER = MISSION_ADD(...) return MISSION_MARKER end return 'ok'");
-    if (watch != "ok") return stInfo("mission SETUP", ("could not watch the mod's markers: " + watch).c_str());
+    if (missionLost(watch) || missionBroke(watch)) return;
     const Ped p = me();
     const int moves = spriteOutdoors();  // the save starts on the penthouse stool, with no floor 15 m ahead
     Vector3 at = ENTITY::GET_ENTITY_COORDS(p, TRUE);
@@ -7298,13 +7305,25 @@ void missionRun() {
     if (on < 0) return;
     check("mission: F15 starts the delivery on step 1", on > 0, ("step " + s).c_str());
     if (!on) return;
-    if (drive::flat(ahead(15), parcel) > 1.f || drive::flat(ahead(40), drop) > 1.f)  // the mod took its places at the press
-        return stInfo("mission SETUP", "the player moved or turned at the first F15: the steps were not tested");
+    // The mod took its places at the press, between these two readings. The middle is at most 1.5 m from them when the
+    // readings are within 3 m (a turn of 4 degrees at the drop). Each step takes 3 m, each marker check 2 m
+    const Vector3 parcel2 = ahead(15), drop2 = ahead(40);
+    const float off1 = drive::flat(parcel, parcel2), off2 = drive::flat(drop, drop2);
+    snprintf(d, sizeof(d), "at the first F15 the parcel's place moved %.1f m and the drop's %.1f m", off1, off2);
+    stInfo("mission: turn", d);
+    if (off1 > 3.f || off2 > 3.f)
+        return stInfo("mission SETUP", "the player moved or turned too far at the first F15: the steps were not tested");
+    parcel = vec((parcel.x + parcel2.x) / 2, (parcel.y + parcel2.y) / 2, parcel.z);
+    drop = vec((drop.x + drop2.x) / 2, (drop.y + drop2.y) / 2, drop.z);
+    if (!missionGround(parcel, &z1) || !missionGround(drop, &z2))
+        return stInfo("mission SETUP", "no ground at the parcel or the drop after the turn: the steps were not tested");
     parcel.z = z1 + 1.f, drop.z = z2 + 1.f;  // on the ground there
     const std::string wrapped = missionLua(
         "local m = require('mission').current() local d, f = m.on_done, m.on_fail MISSION_END = 'open' "
         "m.on_done = function() MISSION_END = 'done' d() end m.on_fail = function(w) MISSION_END = 'failed: ' .. w f(w) end return 'ok'");
-    if (wrapped != "ok") return stInfo("mission SETUP", ("could not watch the mission's end: " + wrapped).c_str());
+    if (missionLost(wrapped)) return;
+    if (wrapped != "ok" && missionDead("after the first F15")) return;  // it ended the mission
+    if (missionBroke(wrapped)) return;
     const int m1 = missionMarker();
     if (m1 < 0) return;
     const bool marked1 = missionMarked(m1, parcel, d, sizeof(d));
@@ -7364,7 +7383,10 @@ void selftestMission() {
     if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES)
         return stInfo("mission SETUP", "no run script to press F15: nothing was tested");
     eventSubscribe(g_module, "vicehook.lua.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    if (GetFileAttributesW(besideMe(L"scripts\\delivery\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return stInfo("mission SETUP", "the delivery mod is not installed: nothing was tested");
     const std::string s = missionStep();
+    if (missionLost(s) || missionBroke(s)) return;
     if (s != "none") return stInfo("mission SETUP", ("the delivery mod should be loaded with no mission: " + s).c_str());
     g_missionDied = false;
     const int died = eventSubscribe(g_module, "player_died", [](const char*, const char*, void*) { g_missionDied = true; }, nullptr);

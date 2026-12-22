@@ -3859,6 +3859,35 @@ n("label cleared " .. tostring(vh.text_label_get(0x1234)))
         for (size_t i = notes; i < og.notes.size(); i++) unloadedAgain |= og.notes[i] == "b unload reload";
         check("reload: an edit that doesn't compile leaves the running version as it was", !unloadedAgain && oh.find("b")->on && at("b load 3") < 0);
     }
+    {   // An edit that fails when it runs: the old version runs on after its vh.on_unload, and its missions still start
+        FakeGame mg;
+        CreateDirectoryW((g_root + L"\\failedreload").c_str(), nullptr);
+        put(L"failedreload\\m\\main.lua", R"(
+local mission = require("mission")
+local n = 0
+vh.on_key(function(key, down)
+  if not down then return end
+  n = n + 1
+  local k = n
+  mission.start{mission.step("s", function() return false end, {
+    start = function() vh.notify("start " .. k) end, stop = function() vh.notify("stop " .. k) end})}
+end)
+)");
+        lh::Host mh(mg);
+        mh.loadAll(g_root + L"\\failedreload");
+        mh.key('K', true, false), mg.now += 16, mh.frame();
+        mh.key('K', false, false), mg.now += 16, mh.frame();
+        const bool first = mg.noted("start 1") && !mg.noted("stop 1");
+        Sleep(20);
+        put(L"failedreload\\m\\main.lua", "vh.notify('new version')\nerror('no good')\n");
+        mh.key('K', true, false), mg.now += 600, mh.frame();  // the press comes in the frame of the reload
+        mh.key('K', false, false), mg.now += 16, mh.frame();
+        const bool again = mg.noted("new version") && mg.noted("stop 1") && mg.noted("start 2");
+        mh.key('K', true, false), mg.now += 16, mh.frame();
+        check("reload: after an edit that fails when it runs, the old version's missions start and stop again",
+              first && again && mg.noted("stop 2") && mg.noted("start 3") && mh.find("m")->on,
+              [&] { std::string t = mh.find("m")->error; for (auto& x : mg.notes) t += "; " + x; return t; }());
+    }
 
     // F3: the console's "lua" line, through the event bus: vicehook.lua.run in, vicehook.lua.result out
     {

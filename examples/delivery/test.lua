@@ -183,8 +183,36 @@ mission.start{mission.step("a", never, {stop = function()
   ok, why = pcall(mission.start, {mission.reach("b", {x = 5, y = 0, z = 0}), mission.step("c", never, hooks("c"))})
 end})}
 fake.reload()
-check("a reload: the step's stop() can't start another mission", ok == false and why:find("the mod is closing", 1, true)
-  and markers() == 0)
+check("a reload: a mission that the step's stop() starts never begins", ok == true and said() == "" and markers() == 0)
+
+-- What the host does before it loads an edited main.lua. When that fails to load, the old version runs on
+local function unload() for i = #fake.unloadFns, 1, -1 do fake.unloadFns[i]("reload") end end
+
+fresh()
+unload()
+check("a failed reload stops the mission", markers() == 0)
+ok = pcall(fake.press, "F15")  -- in the same frame as the reload
+fake.frame()
+fake.frame()
+check("a failed reload: F15 starts the mission again", ok and texts() == "Delivery|Pick up the parcel" and markers() == 1)
+fake.press("F15")
+fake.frame()
+check("a failed reload: F15 stops it again", texts() == "" and markers() == 0)
+
+-- The mod's own vh.on_unload, set before the require, so it runs after the library's
+mission = lib()
+table.insert(fake.unloadFns, 1, function() mission.start{mission.reach("late", far, 3, hooks("late"))} end)
+unload()
+check("a mission started after the library's unload waits", said() == "" and markers() == 0)
+fake.frame()
+check("a failed reload: it starts on the next frame", said() == "late start" and markers() == 1)
+mission.current():stop()
+check("a failed reload: its stop() is called", said() == "late start, late stop" and markers() == 0)
+mission = lib()
+table.insert(fake.unloadFns, 1, function() mission.start{mission.reach("late", far, 3, hooks("late"))} end)
+fake.reload()
+fake.frame()
+check("a reload that works: it never starts, so no stop() is missed", said() == "" and markers() == 0)
 
 print(string.format("%s: %d passed, %d failed", failed == 0 and "PASS" or "FAIL", passed, failed))
 os.exit(failed == 0 and 0 or 1)

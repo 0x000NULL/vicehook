@@ -9,7 +9,7 @@
 --   }
 local mission = {}
 local current  -- the running mission, or nil
-local closing  -- true once the mod unloads
+local closing  -- true from the mod's unload to its next frame, which only comes when a reload failed
 
 -- A step: done() is asked every frame, and true moves on. opts: start(), stop() and limit (ms of game time).
 function mission.step(text, done, opts)
@@ -93,7 +93,6 @@ function Mission:fail(why) return finish(self, self.on_fail, why or "failed") en
 
 -- Starts the mission: spec is the steps in order, with title, on_done() and on_fail(why). One already running stops.
 function mission.start(spec)
-  assert(not closing, "mission.start: the mod is closing, so no mission can start")
   assert(type(spec) == "table" and #spec > 0, "mission.start: give at least one step")
   for i = 1, #spec do
     assert(type(spec[i]) == "table" and type(spec[i].done) == "function", "mission.start: step " .. i ..
@@ -103,15 +102,18 @@ function mission.start(spec)
   if current then current:stop() end
   assert(not current, "mission.start: the stop() of the step that ran started another mission, so this one can't start")
   current = m
-  enter(m, 1)
+  if closing then m.index, m.left = 1, true  -- not started, so it has no stop() to call. The next frame starts it
+  else enter(m, 1) end
   return m
 end
 
 function mission.current() return current end
 
 vh.on_frame(function()
-  local m = current
+  local m, held = current, closing
+  closing = nil
   if not m then return end
+  if held then return enter(m, 1) end
   local step = m.steps[m.index]
   if m.till and vh.game_time() >= m.till then return m:fail("out of time") end
   if step.done(step) then
@@ -132,8 +134,9 @@ vh.on("player_died", function()
   if current then current:fail("you died") end
 end)
 
--- The mod closes: the running step's stop() puts back what the step changed. It can't start another mission, whose own
--- stop() would never be called.
+-- The mod closes: the running step's stop() puts back what the step changed. A mission started from here on waits for the
+-- next frame, as its own stop() would never be called. That frame comes when the new version of the mod fails to load,
+-- since this one then runs on.
 vh.on_unload(function()
   closing = true
   if current then current:stop() end
