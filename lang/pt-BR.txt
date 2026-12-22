@@ -105,6 +105,7 @@ Gravity	Gravidade
 Green	Verde
 Ground did not load: left above the waypoint	O chão não carregou: deixado acima do waypoint
 Ground did not load: placed at the waypoint height	O chão não carregou: colocado na altura do waypoint
+The ground did not load: back where you were	O chão não carregou: de volta aonde você estava
 Heal and restore vitals	Curar e restaurar vitais
 Healed	Curado
 Heavy fog	Neblina densa

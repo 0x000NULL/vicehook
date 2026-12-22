@@ -105,6 +105,7 @@ Gravity	الجاذبية
 Green	أخضر
 Ground did not load: left above the waypoint	لم تُحمَّل الأرض: تُرك فوق نقطة الطريق
 Ground did not load: placed at the waypoint height	لم تُحمَّل الأرض: وُضع على ارتفاع نقطة الطريق
+The ground did not load: back where you were	لم تُحمَّل الأرض: عدت إلى حيث كنت
 Heal and restore vitals	علاج واستعادة الحيوية
 Healed	تم العلاج
 Heavy fog	ضباب كثيف
