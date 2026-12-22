@@ -1063,7 +1063,7 @@ void tickCallTests() {
         logHistory(before, &lines);
         int said = 0;
         for (auto& l : lines) said += l.second.find("asked for a hook on PLAYER_PED_ID: refused") != std::string::npos;
-        expect(!id && !inside && last && !orig && untouched && standTicks(), "B82: a plugin can't hook PLAYER_PED_ID, at its start or further in: the tick runs inside it, so a reload would crash");
+        expect(!id && !inside && last && !orig && untouched && standTicks(), "B82: a plugin can't hook PLAYER_PED_ID, at its start or further in: the tick runs inside it, so every reload would keep an old copy");
         expect(said == 2, "B82: ViceHook.log says each time that the hook on PLAYER_PED_ID was refused");
     }
     {
