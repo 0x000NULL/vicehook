@@ -540,6 +540,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	時間モッドが動�
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s には確認する GitHub リポジトリの指定がありません（manifest.ini repo = owner/name）
 %s off: plugins reload	%s オフ：プラグインを再読み込みします
+%s on for this run only: ViceHook-setaside.txt can't be written	%s は今回の起動中のみオン：ViceHook-setaside.txt に書き込めません
 %s on: plugins reload	%s オン：プラグインを再読み込みします
 %s removed (it is in the Recycle Bin)	%s を削除しました（ごみ箱に入っています）
 %s: not removed (a file in use?)	%s：削除できませんでした（ファイルが使用中？）

@@ -72,7 +72,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)`, `getPatterns(buf, n)` | for a bug report: natives bound, the layer found, `ViceHook.log`'s path, which engine patterns resolved; since 0.9.0 |
 | `supportBundle(outPath, cap)` | zips what a bug report needs into `ViceHook-support-<date>-<time>.zip` next to `ViceHook.dll` and gives its path: `info.txt` (versions, layer, runner, plugins, resolved patterns), `mods.txt` (each file under the mods folder with size, date and file version), the logs, the crash report if there is one, and the settings files. The Windows user's profile folder is written as `%USERPROFILE%` in them. Nothing is sent. The console's `bundle` does the same; since 0.21.0 |
 | `pluginsReload()`, `getPluginCount()`, `getPluginInfo(i, buf, n, &error)` | reload every plugin as Insert does (any thread; the caller is reloaded too); the `.asi` files of the last load, each with 0 or the Windows error that stopped it; since 0.9.0 |
-| `turnPluginOn(file)` | turns a plugin that was set aside after a crash back on, by its file name; the next plugin load tries it ([When a plugin crashes](#when-a-plugin-crashes)). 1, or 0 when it wasn't set aside; any thread. Since next |
+| `turnPluginOn(file)` | turns a plugin that was set aside after a crash back on, by its file name; the next plugin load tries it ([When a plugin crashes](#when-a-plugin-crashes)). 1; 2 when it's on for this run only, because `ViceHook-setaside.txt` can't be written; 0 when it wasn't set aside. Any thread. Since next |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame. Since 0.1.0. |
 | `getTextWidth(text, size)` | how wide `drawText` draws that text at that size, as a fraction of the window's width (0 until the game window is found); it changes with the window's size; any thread; since 0.10.0 |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | File images or game pictures (see below). Only ids >= 0 are valid. `h <= 0` keeps the aspect ratio. Since 0.2.0. |
@@ -351,14 +351,18 @@ ViceHook.log. The third fault since the plugin loaded switches it off: its scrip
 subscriptions, menu pages and hooks go. ViceHook.log and a notification name it, and `getPluginInfo` reports
 `VH_PLUGIN_SWITCHED_OFF` for it. The other plugins keep running. Reloading plugins (Insert) tries it again.
 
-Since next a plugin whose own code crashed the game, or stopped its script, is set aside: the next start leaves it
-out. ViceHook.log, a notification and ViceMenu's Mods page say which one, where in it and when. Only an address in
-the plugin's own .asi counts, never one in the game, in ViceHook or in another DLL. Turn it back on with the switch on
-the Mods page, `mods on MyPlugin.asi` in the console, or `turnPluginOn` from code. After that the old crash doesn't
-count again. A new version of the file loads again by itself, so a rebuild needs nothing. The list is
-`ViceHook-setaside.txt` in the mods folder, and no mod file is touched. `getPluginInfo` reports `VH_PLUGIN_SET_ASIDE`,
-and `getPluginNeeds` has the reason. ViceMenu, ViceLua, ViceLuau, ViceJS and ViceHook.NET are named the same way but
-stay on, because the cause is usually a mod they run.
+Since next a plugin whose own code crashed the game, stopped its script or got it switched off after three faults is set
+aside: the next start leaves it out. ViceHook.log, a notification and ViceMenu's Mods page say which one, where in it
+and when. For a crash or a stopped script, only an address in the plugin's own .asi counts, never one in the game, in
+ViceHook or in another DLL. The three faults count wherever they happen, because ViceHook knows whose handler it called.
+Turn it back on with the switch on the Mods page, `mods on MyPlugin.asi` in the console, or `turnPluginOn` from code.
+After that the old crash doesn't count again. A new version of the file loads again by itself, so a rebuild needs
+nothing. After a stopped script or three faults the game is still running, and reloading plugins then tries the plugin
+again and clears its line. So the next start loads it too, unless it faults again. The list is `ViceHook-setaside.txt`
+in the mods folder, and no mod file is touched. `getPluginInfo` reports `VH_PLUGIN_SET_ASIDE`, and `getPluginNeeds` has
+the reason. ViceMenu, ViceLua, ViceLuau, ViceJS and ViceHook.NET are never left out, because the cause is usually a mod
+they run. A crash of the game in one of them is named once at the next start. A stopped script or three faults in one of
+them is only in ViceHook.log.
 
 When the game itself dies of a crash nothing caught, ViceHook writes `ViceHook-crash.txt` beside `ViceHook.dll`: the
 exception, the module it happened in with the offset (`MyPlugin.asi+0x1030`), the plugins that were loaded and the

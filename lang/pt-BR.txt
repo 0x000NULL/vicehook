@@ -540,6 +540,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	O mod Hora não está r
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s não informa nenhum repo do GitHub para verificar (manifest.ini repo = owner/name)
 %s off: plugins reload	%s off: os plugins recarregam
+%s on for this run only: ViceHook-setaside.txt can't be written	%s on só nesta sessão: não é possível gravar em ViceHook-setaside.txt
 %s on: plugins reload	%s on: os plugins recarregam
 %s removed (it is in the Recycle Bin)	%s removido (está na Lixeira)
 %s: not removed (a file in use?)	%s: não removido (arquivo em uso?)

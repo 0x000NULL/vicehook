@@ -540,6 +540,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	حزمة الوقت ل�
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s لا يحدد مستودع GitHub للتحقق منه (manifest.ini repo = owner/name)
 %s off: plugins reload	%s إيقاف: إعادة تحميل الإضافات
+%s on for this run only: ViceHook-setaside.txt can't be written	%s تشغيل لهذه الجلسة فقط: تتعذر الكتابة في ViceHook-setaside.txt
 %s on: plugins reload	%s تشغيل: إعادة تحميل الإضافات
 %s removed (it is in the Recycle Bin)	أُزيل %s (هو في سلة المحذوفات)
 %s: not removed (a file in use?)	%s: لم يُزل (ملف قيد الاستخدام؟)
