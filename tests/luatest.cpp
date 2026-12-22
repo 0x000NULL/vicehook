@@ -4265,6 +4265,62 @@ end)
         check("ui: and it takes clicks where it is now", click(0.7f) == "over", got);
     }
 
+    // ---- The same with the top window drawn by a function added later, after the one under it was drawn
+    CreateDirectoryW((g_root + L"\\uilater").c_str(), nullptr);
+    put(L"uilater\\win\\main.lua", R"(
+vh.on_frame(function()
+  vh.ui.window("Under", 0, 0, 0.4, function() if vh.ui.button("U") then vh.notify("under") end end)
+end)
+vh.hotkey("F6", function()
+  vh.on_frame(function()
+    vh.ui.window("Over", 0.2, 0, 0.4, function() if vh.ui.button("O") then vh.notify("over") end end)
+  end)
+end)
+)");
+    {
+        FakeGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\uilater");
+        auto frames = [&](int n) { for (int i = 0; i < n; i++) sg.now += 16, sh.frame(); };
+        sg.mouseX = 0.3f, sg.mouseY = 0.048f, sg.mouseButtons = 0;
+        frames(3);
+        check("ui: the hotkey adds the later window", sh.hotkey(VK_F6));
+        frames(3);
+        sg.mouseButtons = 1, frames(1), sg.mouseButtons = 0, frames(1);
+        check("ui: a window from a function added later takes the click over the one under it", sg.noted("over") && !sg.noted("under"),
+              std::string(sg.noted("under") ? "under " : "") + (sg.noted("over") ? "over" : ""));
+    }
+
+    // ---- A slider held when a key switched its tab away doesn't follow the click that brings the tab back
+    CreateDirectoryW((g_root + L"\\uitab").c_str(), nullptr);
+    put(L"uitab\\win\\main.lua", R"(
+local tab, v = 1, 0
+vh.hotkey("F6", function() tab = 2 end)
+vh.on_frame(function()
+  vh.ui.window("T", 0, 0, 0.4, function()
+    if vh.ui.button("First tab") then tab = 1 end
+    if tab == 1 then v = vh.ui.slider("S", v, 0, 100, 1) end
+  end)
+  vh.notify("tab" .. tab .. " v" .. math.floor(v))
+end)
+)");
+    {
+        FakeGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\uitab");
+        auto frames = [&](int n) { for (int i = 0; i < n; i++) sg.now += 16, sh.frame(); };
+        auto last = [&] { return sg.notes.empty() ? std::string() : sg.notes.back(); };
+        sg.mouseX = 0.25f, sg.mouseY = 0.08f, sg.mouseButtons = 0;
+        frames(3), sg.mouseButtons = 1, frames(2);
+        const std::string held = last();
+        sh.hotkey(VK_F6), frames(2);
+        const std::string away = last();
+        sg.mouseButtons = 0, frames(2);
+        sg.mouseX = 0.35f, sg.mouseY = 0.048f, sg.mouseButtons = 1, frames(2);
+        check("ui: a slider doesn't jump to the click that brings its tab back", held != "tab1 v0" && away.rfind("tab2", 0) == 0 && last() == held,
+              held + ", " + away + ", " + last());
+    }
+
     // ---- vh.settings and vh.ui come from menu/vh.lua, built into the host
     std::wstring setDir = g_root + L"\\settings";
     CreateDirectoryW(setDir.c_str(), nullptr);
