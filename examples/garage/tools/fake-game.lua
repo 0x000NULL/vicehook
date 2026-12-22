@@ -2003,8 +2003,8 @@ local function sandbox(vh)
     local dir = fake.dir or "."
     local text, chunk = readFile(dir .. "/" .. rel), "@" .. fake.mod.folder .. "/" .. rel
     if not text then text, chunk = readFile(dir .. "/../lib/" .. rel), "@lib/" .. rel end
-    -- the libraries built into ViceHook (lua/lib), when this file runs from a ViceHook checkout
-    if not text then text, chunk = readFile(here .. "../../lua/lib/" .. rel), "@lib/" .. rel end
+    -- the libraries built into ViceHook: tools/lib has a copy of each
+    if not text then text, chunk = readFile(here .. "lib/" .. rel), "@lib/" .. rel end
     if not text then error('require "' .. name .. '": no ' .. rel .. " in the mod's folder or in scripts\\lib", 2) end
     loaded[name] = true
     local r = assert(load(text, chunk, "t", env))(name)

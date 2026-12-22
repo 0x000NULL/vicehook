@@ -10,8 +10,10 @@ What's in it:
 - `mod/` is the mod as it installs. It has `manifest.ini`, and a `main.lua` with one menu page, one hotkey (F12)
   and one saved value.
 - `tests/` has its tests, which run offline with stock Lua 5.4.
-- `tools/` has five files. `fake-game.lua` is a stand-in for the whole Lua API. `natives.lua` has the natives a mod
+- `tools/` has five files and a folder. `fake-game.lua` is a stand-in for the whole Lua API. `natives.lua` has the natives a mod
   can call. `vh.d.lua` is the API for editors. `test.lua` is the test runner. `package.ps1` makes the zip.
+  `lib/` has the libraries built into ViceHook, such as `mission`, so the tests can `require` them. They don't go in
+  the zip.
 
 The API is in ViceHook's [docs/lua-api.md](https://github.com/0x000NULL/vicehook/blob/main/docs/lua-api.md), which is
 also in the ViceHook zip (at its root). ViceHook's
@@ -38,8 +40,8 @@ template.
 - An error only turns off this mod. `ViceHook.log` has the file, the line and a traceback.
 - `vh.read_file` and `vh.write_file` only reach the mod's own folder. Installing a new version keeps the saved
   files.
-- The mod has no `io`, no `os.execute`, no `require` and no `debug`. So mods are safe to share. If you want several
-  files, keep them in one `main.lua`, or `load` text you read with `vh.read_file`.
+- The mod has no `io`, no `os.execute` and no `debug`. So mods are safe to share. If you want several files, put
+  them beside `main.lua` and load them with `require("name")`.
 - `tools/natives.lua` comes from ViceHook's `tools/luanatives.py`. Copy in a newer one when ViceHook adds natives.
 - `tools/vh.d.lua` gives editors with the Lua language server (LuaLS, as in VS Code's Lua extension) the whole `vh`
   API and every native name, for completion and checks. Add `tools` to the server's library setting. It comes from

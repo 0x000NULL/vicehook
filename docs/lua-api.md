@@ -4,7 +4,7 @@ ViceMenu (0.9.0 and newer) runs Lua mods, and since 0.16.0 `ViceLua.asi` runs th
 ([below](#without-vicemenu)). Each mod is a folder `scripts\<mod>\` in the mods folder, next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). Its README has the steps. Or copy
-`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 61 short mods to copy from. For a complete mod,
+`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 62 short mods to copy from. For a complete mod,
 look at `examples/garage/` in [ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
 For editors, `tools/vh.d.lua` in the template has the whole `vh` API and every native name as type stubs for the
@@ -760,15 +760,21 @@ text is drawn on the left, with the mission's `title` and the seconds left when 
 
 | Function | What it does |
 |---|---|
-| `mission.start(spec) -> m` | Starts the steps of `spec`, in order. `spec.title`, `spec.on_done()` and `spec.on_fail(why)` are optional. A mission already running is stopped. |
+| `mission.start(spec) -> m` | Starts the steps of `spec`, in order. `spec.title`, `spec.on_done()` and `spec.on_fail(why)` are optional. A mission already running is stopped. An entry that isn't a step is an error that names its number. |
 | `mission.step(text, done, opts)` | A step. `done(step)` is called every frame, and true moves to the next one. `opts`: `start()`, `stop()` and `limit`, in ms of game time. |
-| `mission.reach(text, pos, radius, opts)` | A step that is done when the player is within `radius` metres (3 by default) of `pos`. An objective marker is on the map while it runs. |
+| `mission.reach(text, pos, radius, opts)` | A step that is done when the player is within `radius` metres (3 by default) of `pos` on the map, and at most `opts.height` metres (10 by default) above or below it. The other `opts` are those of `mission.step`. An objective marker is on the map while it runs. |
 | `mission.wait(text, ms, opts)` | A step that is done after `ms` of game time. |
 | `m:stop()` | Ends it without `on_done` or `on_fail`. false when it isn't running. |
 | `m:fail(why)` | Ends it and calls `on_fail(why)`. false when it isn't running. |
 | `m:running()`, `mission.current()` | Whether it runs; the running mission or nil. |
 
 A mission fails with `"out of time"` when a step passes its limit, and with `"you died"` when the player dies.
+
+A step's `stop()` is called once, however the step ends: done, failed, stopped, or the mod reloaded or closed (the
+library uses `vh.on_unload` for that). Put back there what the step changed. `done()` and `stop()` may stop the mission or
+start another one. When `mission.start` stops a mission and that step's `stop()` starts another, `mission.start` is
+an error and the other one keeps running.
+
 [examples/delivery](../examples/delivery) is a small one.
 
 ## Messages and time
