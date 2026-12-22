@@ -12,12 +12,20 @@
 //   0x28BBCF0 (load)            the pause menu's save screen (0) or load screen (1)
 //   0x289F220 (slot, flag)      a save in memory started (0) or finished (1)
 //   0x289EA30 (slot, ...)       a save in memory put back: 1 when it was
+//
+// What tells a load from a New Game, read by a second set of hooks. Each one is checked and left out alone:
+//   0x2AFE490 (session)         the session's tick: +0x7C is its state, and in state 4 +0x1AC is 1 when a save was loaded and
+//                               0 for a New Game. The tick clears the byte then, so it is read before the game's function.
+//   0x98F828C                   the front-end's state: 7 New Game, 0xB loading, 0xC the load failed
+//   0x21B9B90 (mode)            New Game picked while a story runs. The front-end drops the 7 on its next tick, so the
+//                               session's tick can miss it.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
 #include "savelog.h"
 
 #include <MinHook.h>
+#include <intrin.h>
 
 #include <algorithm>
 #include <atomic>
@@ -76,16 +84,16 @@ bool SaveSession::written(bool ok, Set* out) {
 }
 
 void SaveSession::loaded(bool ok, const SaveKey&, const Set& data) {
-    // Known hole: the game checks the tag after this (0x4C11A2B). A save refused there leaves its data waiting, and a New
-    // Game after it would get that data. Run 1's log has to show what tells the two apart, before a mod gets any data.
-    waiting_ = ok;
-    waitingSet_ = ok ? data : Set{};
+    // The game can still refuse it after this (0x289DED0 decrypts it, 0x289DDE0 unpacks it) and read another one, or none.
+    // So this decides nothing: start() does, with what the game says it loaded.
+    if (!ok) return;
+    waiting_ = true;
+    waitingSet_ = data;
 }
 
-SaveSession::Start SaveSession::start() {
-    if (inStory_ && !waiting_) return Start::Same;
-    const Start what = waiting_ ? Start::Load : Start::NewGame;
-    current_ = std::move(waitingSet_);  // empty when none waited
+SaveSession::Start SaveSession::start(bool saveLoaded) {
+    const Start what = !saveLoaded ? Start::NewGame : waiting_ ? Start::Load : Start::Unseen;
+    current_ = what == Start::Load ? std::move(waitingSet_) : Set{};
     waitingSet_.clear();
     waiting_ = false;
     inStory_ = true;
@@ -286,7 +294,8 @@ SavePlace savePlaceOf(const std::vector<SaveHome>& homes, const std::string& nam
 
 namespace {
 
-constexpr uint64_t kFlow = 0x22844F89B113115Eull, kAuto = 0xC558FB942845F764ull, kQueue = 0x25B9A814D864F969ull;
+constexpr uint64_t kFlow = 0x22844F89B113115Eull, kAuto = 0xC558FB942845F764ull, kQueue = 0x25B9A814D864F969ull,
+                   kRetry = 0x067CE418333A1B8Aull;
 
 struct Target {
     const char* name;
@@ -309,6 +318,45 @@ const Target kTargets[kSaveHooks] = {
 
 SaveFn g_orig[kSaveHooks];
 std::atomic<int> g_hooked;
+
+const Target kSignalTargets[kSaveSignals] = {
+    {"session tick", 0x2AFE490, "56 57 53 48 83 EC 20 8B 41 7C 48 83 F8 09 0F 87 27 02 00 00 48 8D 15 ? ? ? ? 48 63 04 82 48 01 D0 FF E0"},
+    {"New Game", 0x21B9B90,
+     "56 48 83 EC 20 89 CE E8 ? ? ? ? 84 C0 75 06 48 83 C4 20 5E C3 B9 07 00 00 00 E8 ? ? ? ? 89 35 ? ? ? ? E8 ? ? ? ? 89 F1 "
+     "E8 ? ? ? ? 90 48 83 C4 20 5E E9"},
+};
+// Both places name +0x1AC: the tick clears it in state 4 and goes to 7, and the end of a load sets it.
+const Target kLoadByte[] = {
+    {"tick's state 4", 0x2AFE682, "C7 41 78 04 00 00 00 48 89 CE B1 01 E8 ? ? ? ? C6 86 AC 01 00 00 00 C7 46 7C 07 00 00 00"},
+    {"end of a load", 0x21B9DC0,
+     "48 83 EC 28 49 89 D0 89 CA 48 8B 0D ? ? ? ? E8 ? ? ? ? E8 ? ? ? ? 48 8B 05 ? ? ? ? 31 C9 C6 80 AC 01 00 00 01 E8"},
+};
+constexpr uint32_t kFrontSet = 0x1AC7760, kFrontRead = 0x2AFE4DE, kFront = 0x98F828C;
+constexpr uint32_t kFrontNewGame = 7, kFrontLoading = 0xB, kFrontLoadFailed = 0xC;
+
+SaveFn g_signalOrig[kSaveSignals];
+const uint32_t* g_front;  // null: its place wasn't proved, not read. Set before a hook goes in, like g_loadByte
+bool g_loadByte;
+std::atomic<uint64_t> g_tickLast{~0ull};
+
+// How many writes each story slot has had, so the folder search knows when the save it looks for was written over.
+std::atomic<uint32_t> g_slotWrites[32];
+
+std::atomic<uint32_t>* slotWrites(const char* slot) {
+    if (strncmp(slot, "SARC", 4) != 0) return nullptr;
+    uint32_t n = 0;
+    int digits = 0;
+    for (const char* c = slot + 4; *c; c++, digits++) {
+        if (*c < '0' || *c > '9' || digits == 4) return nullptr;
+        n = n * 10 + static_cast<uint32_t>(*c - '0');
+    }
+    return digits && n < std::size(g_slotWrites) ? &g_slotWrites[n] : nullptr;
+}
+
+uint32_t slotWriteCount(const char* slot) {
+    const std::atomic<uint32_t>* n = slotWrites(slot);
+    return n ? n->load() : 0;
+}
 
 // The storage objects with a write on its way, from the writer's call to the system's answer: the folder search stays off
 // the disk until then. One without a place, or an answer that never comes, keeps it off for good.
@@ -344,6 +392,10 @@ struct Seen {
     uint32_t state, kind;
     char slot[24];
     SaveKey key;
+    uint32_t writes;       // of SLOT so far, this one too
+    bool hasFront, frontNew, hasLoaded;  // the signals: FRONT was read, and it changed; LOADED was read
+    uint8_t loaded;
+    uint32_t front;
 };
 
 struct Cell {
@@ -396,13 +448,14 @@ Seen seen(int hook, uint64_t a, uint64_t b) {
     return s;
 }
 
-// Where a storage object keeps the slot's name, the kind (0: in blob 0, at 8) and blob 0's address (0: not read).
+// Where a storage object keeps the slot's name (0: not read), the kind (0: in blob 0, at 8) and blob 0's address (0: not read).
 struct Layout {
     uint32_t name;
     bool nameIsPointer;
     uint32_t kind, blob;
 };
-constexpr Layout kWriteStart{0x3D8, false, 0x2B8, 0}, kWriteDone{0x3D8, false, 0x2B8, 0x648}, kReadDone{0x420, true, 0, 0x650};
+constexpr Layout kWriteStart{0x3D8, false, 0x2B8, 0}, kWriteDone{0x3D8, false, 0x2B8, 0x648}, kReadStart{0x420, true, 0, 0},
+    kReadDone{0, false, 0, 0x650};
 
 // Any of it can be gone or half made: a fault leaves the rest out.
 void readObject(Seen* s, uint64_t object, const Layout& at) {
@@ -411,7 +464,7 @@ void readObject(Seen* s, uint64_t object, const Layout& at) {
         if (!o) return;
         memcpy(&s->state, o, 4);
         s->object = true;
-        const char* name = reinterpret_cast<const char*>(o + at.name);
+        const char* name = at.name ? reinterpret_cast<const char*>(o + at.name) : nullptr;
         if (at.nameIsPointer) memcpy(&name, o + at.name, 8);
         for (size_t i = 0; name && i + 1 < sizeof(s->slot); i++) {
             const char c = name[i];
@@ -440,9 +493,14 @@ uint64_t __fastcall hkWrite(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     Seen before = seen(kSaveWrite, a, b);
     readObject(&before, a, kWriteStart);
     g_ring.push(before);
+    std::atomic<uint32_t>* const writes = slotWrites(before.slot);
+    if (writes) (*writes)++;
     busyOn(a);
     const uint64_t r = g_orig[kSaveWrite](a, b, c, d);
-    if (!static_cast<uint32_t>(r)) busyOff(a);  // not handed over: no answer comes
+    if (!static_cast<uint32_t>(r)) {  // not handed over: no answer comes, and the slot keeps what it had
+        if (writes) (*writes)--;
+        busyOff(a);
+    }
     Seen s = seen(kSaveWrite, a, b);
     s.after = true;
     s.result = r;
@@ -458,6 +516,7 @@ uint64_t __fastcall hkWritten(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     Seen before;
     memset(&before, 0, sizeof(before));
     readObject(&before, a, kWriteDone);
+    before.writes = slotWriteCount(before.slot);
     busyOff(a);
     const uint64_t r = g_orig[kSaveWritten](a, b, c, d);
     Seen s = seen(kSaveWritten, a, b);
@@ -469,17 +528,25 @@ uint64_t __fastcall hkWritten(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     s.hasKind = before.hasKind;
     s.key = before.key;
     s.hasKey = before.hasKey;
+    s.writes = before.writes;
     g_ring.push(s);
     return r;
 }
 
-// The game's function fills in blob 0, so all of it is read after. The state: as in hkWritten.
+// The slot's name is the caller's, and it can be gone once the state is set, so it is read before. The game's function
+// fills in blob 0, so the kind and the key are read after. The state: as in hkWritten.
 uint64_t __fastcall hkRead(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
+    Seen before;
+    memset(&before, 0, sizeof(before));
+    readObject(&before, a, kReadStart);
+    before.writes = slotWriteCount(before.slot);
     const uint64_t r = g_orig[kSaveRead](a, b, c, d);
     Seen s = seen(kSaveRead, a, b);
     s.after = true;
     s.result = r;
     readObject(&s, a, kReadDone);
+    memcpy(s.slot, before.slot, sizeof(s.slot));
+    s.writes = before.writes;
     g_ring.push(s);
     return r;
 }
@@ -500,6 +567,65 @@ uint64_t __fastcall hkPlain(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
 const SaveFn kDetours[kSaveHooks] = {&hkWrite, &hkWritten, &hkRead, &hkPlain<kSavePause>, &hkPlain<kSaveMemoryFlag>,
                                      &hkPlain<kSaveMemoryRestore>};
 
+void readFront(Seen* s) {
+    __try {
+        if (!g_front) return;
+        memcpy(&s->front, g_front, 4);
+        s->hasFront = true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+void readSession(Seen* s, uint64_t session) {
+    __try {
+        const uint8_t* o = reinterpret_cast<const uint8_t*>(session);
+        if (!o) return;
+        memcpy(&s->state, o + 0x7C, 4);
+        s->object = true;
+        if (!g_loadByte) return;
+        s->loaded = o[0x1AC];
+        s->hasLoaded = true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+// Every frame, so it gives a line only when something in it changed. Before the game's function, which clears the byte.
+uint64_t __fastcall hkTick(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
+    Seen s;
+    memset(&s, 0, sizeof(s));
+    readSession(&s, a);
+    readFront(&s);
+    const uint64_t now = uint64_t{s.front} << 32 | uint64_t{s.hasFront} << 31 | uint64_t{s.object} << 30 |
+                         uint64_t{s.hasLoaded} << 29 | uint64_t{s.loaded} << 16 | (s.state & 0xFFFF);
+    const uint64_t was = g_tickLast.exchange(now, std::memory_order_relaxed);
+    if (now != was) {
+        Seen line = seen(kSaveHooks + kSignalTick, a, 0);
+        line.state = s.state;
+        line.object = s.object;
+        line.loaded = s.loaded;
+        line.hasLoaded = s.hasLoaded;
+        line.front = s.front;
+        line.hasFront = s.hasFront;
+        line.frontNew = s.hasFront && (was == ~0ull || static_cast<uint32_t>(was >> 32) != s.front);
+        g_ring.push(line);
+    }
+    return g_signalOrig[kSignalTick](a, b, c, d);
+}
+
+// The game asks first whether it may start one: only a front-end at 7 after the call says it did.
+uint64_t __fastcall hkNewGame(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
+    const uint64_t from = reinterpret_cast<uint64_t>(_ReturnAddress());
+    const uint64_t r = g_signalOrig[kSignalNewGame](a, b, c, d);
+    Seen s = seen(kSaveHooks + kSignalNewGame, a, from - reinterpret_cast<uint64_t>(gameBase()));
+    s.after = true;
+    s.result = r;
+    readFront(&s);
+    g_ring.push(s);
+    return r;
+}
+
+const SaveFn kSignalDetours[kSaveSignals] = {&hkTick, &hkNewGame};
+
 void onNative(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret) {
     Seen s = seen(-1, argc > 0 ? args[0] : 0, argc > 1 ? args[1] : 0);
     s.native = id;
@@ -514,13 +640,31 @@ void onNative(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret) 
 SaveSession g_rule;  // run on what the log shows, to see whether it would have been right. It gives a mod nothing.
 uint64_t g_writing;  // the storage object of the story save being written, 0 none
 
+const char* nativeName(uint64_t id) {
+    return id == kFlow ? "story flow native" : id == kAuto ? "autosave native" : id == kRetry ? "retry native" : "memory save native";
+}
+
 std::string lineOf(const Seen& s) {
     const auto num = [](uint64_t v) { return std::to_string(static_cast<unsigned long long>(v)); };
     std::string l = "savelog #" + num(s.order) + " ms " + num(s.ms) + " thread " + num(s.thread) + " ";
     if (s.hook < 0)
-        return l + (s.native == kFlow ? "story flow native" : s.native == kAuto ? "autosave native" : "memory save native") + " (" +
+        return l + nativeName(s.native) + " (" +
                num(static_cast<uint32_t>(s.a)) + ", " + num(static_cast<uint32_t>(s.b)) + ") " +
-               (s.held ? "held by a plugin, not made" : "gave " + num(static_cast<uint32_t>(s.result)));
+               (s.held ? "held by a plugin, not made" : "gave " + num(static_cast<uint32_t>(s.result))) +
+               (s.native != kRetry ? "" : static_cast<uint32_t>(s.a) == 1 ? ", a checkpoint retry" : static_cast<uint32_t>(s.a) == 0 ? ", the mission's start" : "");
+    if (s.hook >= kSaveHooks) {
+        const bool tick = s.hook == kSaveHooks + kSignalTick;
+        l += tick ? "session tick" : "New Game function (" + num(static_cast<uint32_t>(s.a)) + ")";
+        if (!tick) {
+            char from[24];
+            snprintf(from, sizeof(from), "%llX", static_cast<unsigned long long>(s.b));
+            l += std::string(" called from ") + from;
+        } else if (!s.object) l += ", the session can't be read";
+        else l += ", state " + num(s.state) + (s.hasLoaded ? ", save loaded " + num(s.loaded) : ", save loaded not read");
+        if (!s.hasFront) return l + ", front-end not read";
+        return l + ", front-end " + num(s.front) + (s.front == kFrontNewGame ? " (New Game)" : s.front == kFrontLoading ? " (loading)" :
+               s.front == kFrontLoadFailed ? " (the load failed)" : "");
+    }
     l += kTargets[s.hook].name;
     if (s.hook == kSavePause || s.hook == kSaveMemoryFlag || s.hook == kSaveMemoryRestore) {
         l += " (" + num(static_cast<uint32_t>(s.a));
@@ -534,17 +678,25 @@ std::string lineOf(const Seen& s) {
     return s.hook == kSaveWrite ? l : l + (s.hasKey ? ", key " + saveKeyText(s.key) : ", no key");
 }
 
+std::string startRule(bool saveLoaded) {
+    switch (g_rule.start(saveLoaded)) {
+    case SaveSession::Start::Load: return "a story start, with the last save that was read";
+    case SaveSession::Start::NewGame: return "a story start with no save: New Game";
+    default: return "a story start with a save this log never saw: no data";
+    }
+}
+
 // The rule's own answer to one line, or "".
 std::string ruleOf(const Seen& s) {
     if (s.hook < 0) {
         // held or refused, the game took no picture
         if (s.native == kAuto && !s.held && (s.result & 0xFF)) g_rule.picture(SaveSession::Picture::Autosave);
-        if (s.native != kFlow || !static_cast<uint32_t>(s.a)) return "";
-        switch (g_rule.start()) {
-        case SaveSession::Start::Load: return "a story start, with the save that was read";
-        case SaveSession::Start::NewGame: return "a story start with no save: New Game";
-        default: return "the same story goes on";
-        }
+        return "";  // the flow native says nothing: missions call it too
+    }
+    if (s.hook >= kSaveHooks) {
+        if (s.object && s.state == 4 && s.hasLoaded) return startRule(s.loaded != 0);
+        const bool picked = s.hasFront && s.front == kFrontNewGame && (s.frontNew || s.hook == kSaveHooks + kSignalNewGame);
+        return picked ? startRule(false) : "";
     }
     const bool story = s.hasKind && s.kind == 1;
     switch (s.hook) {
@@ -574,7 +726,7 @@ std::string ruleOf(const Seen& s) {
         // a refused settings or player save says nothing about the story
         if (s.state != 7 && s.slot[0] && strncmp(s.slot, "SARC", 4) != 0) return "";
         g_rule.loaded(s.state == 7, s.key, {});
-        return s.state == 7 ? "a story save waits for the story start" : "a refused read: no save waits";
+        return s.state == 7 ? "a story save waits for the story start" : "a refused read: it changes nothing";
     case kSavePause:
         if (!s.after && !static_cast<uint32_t>(s.a)) g_rule.picture(SaveSession::Picture::Pause);
         return "";
@@ -611,21 +763,34 @@ void drain(Say say, Look look) {
     if (const uint32_t n = g_ring.dropped.exchange(0)) say("savelog: " + std::to_string(n) + " lines were dropped, the ring was full");
 }
 
-// "savelog SETUP:" is what a run looks for: this run can't be trusted, and it stops there.
-void logFolder(const std::vector<SaveHome>& homes, const Seen& s) {
+// The line on where a save is. "savelog SETUP:" is what a run looks for: this run can't be trusted, and it stops there.
+std::wstring folderLine(const std::vector<SaveHome>& homes, const Seen& s, int most, DWORD pause) {
     SavePlace p;
-    Sleep(300);  // the layer may still be putting the folder in place or tidying up behind it
-    for (int tries = 0, waits = 0; tries < 20 && waits < 300;) {
+    for (int tries = 0, waits = 0; tries < most && waits < most * 15;) {
         p = savePlaceOf(homes, s.slot, s.key);
         if (!p.folder.empty()) break;
         (p.cut ? waits : tries)++;
-        Sleep(100);
+        Sleep(pause);
     }
-    if (p.cut) vhLog("savelog SETUP: #%u %s: not looked for, the game was still writing a save", s.order, s.slot);
-    else if (p.own) vhLog("savelog #%u folder, inside the run's: %ls", s.order, p.folder.c_str());
-    else if (p.folder.empty()) vhLog("savelog SETUP: #%u %s: no folder with this save was found", s.order, s.slot);
-    else if (p.other.empty()) vhLog("savelog SETUP: #%u %s is outside the run's save folder: %ls", s.order, s.slot, p.folder.c_str());
-    else vhLog("savelog SETUP: #%u %s is in the run's save folder (%ls) and also outside it: %ls", s.order, s.slot, p.folder.c_str(), p.other.c_str());
+    const std::wstring number = L"#" + std::to_wstring(s.order) + L" ";
+    const std::wstring name = number + std::wstring(s.slot, s.slot + strlen(s.slot));
+    if (p.cut) return L"savelog SETUP: " + name + L": not looked for, the game was still writing a save";
+    if (p.own) return L"savelog " + number + L"folder, inside the run's: " + p.folder;
+    const bool over = slotWriteCount(s.slot) != s.writes;  // a later write to the slot took this save's place
+    if (p.folder.empty())
+        return over ? L"savelog " + name + L": no folder has this save any more, the slot was written again since"
+                    : L"savelog SETUP: " + name + L": no folder with this save was found";
+    const bool read = s.hook == kSaveRead;
+    if (p.other.empty())
+        return read && over ? L"savelog " + name + L": the slot was written again since, and the only copy left of what was read is outside the run's save folder: " + p.folder
+                            : L"savelog SETUP: " + name + L" is outside the run's save folder: " + p.folder;
+    // The run's saves are copies, so what was read can well be outside too. A write has no business there.
+    return (read ? L"savelog " : L"savelog SETUP: ") + name + L" is in the run's save folder (" + p.folder + L") and also outside it: " + p.other;
+}
+
+void logFolder(const std::vector<SaveHome>& homes, const Seen& s) {
+    Sleep(300);  // the layer may still be putting the folder in place or tidying up behind it
+    vhLog("%ls", folderLine(homes, s, 20, 100).c_str());
 }
 
 void logLoop() {
@@ -659,16 +824,61 @@ bool saveWriting() {
     return false;
 }
 
+namespace {
+
+// "" when T is in the exe once and at its place.
+std::string findTarget(const Target& t, void** out) {
+    int n = 0;
+    *out = patternFind(t.bytes, &n);
+    if (n != 1) return std::string("the ") + t.name + " function was found " + std::to_string(n) + " times";
+    if (static_cast<uint8_t*>(*out) != gameBase() + t.rva)
+        return std::string("the ") + t.name + " function isn't where build 1.0.2.1 has it";
+    return "";
+}
+
+// The address an instruction with a 4-byte distance names: BYTES, the distance, LAST, and END bytes long. 0: not that one.
+uint32_t namedBy(uint32_t rva, uint16_t bytes, uint8_t last) {
+    __try {
+        const uint8_t* at = gameBase() + rva;
+        int32_t off;
+        memcpy(&off, at + 2, 4);
+        return memcmp(at, &bytes, 2) == 0 && at[6] == last ? rva + static_cast<uint32_t>(off) : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+}  // namespace
+
 std::string saveLogFind(void** out) {
     if (!knownBuild()) return "this game build isn't known";
-    for (int i = 0; i < kSaveHooks; i++) {
-        int n = 0;
-        out[i] = patternFind(kTargets[i].bytes, &n);
-        if (n != 1) return std::string("the ") + kTargets[i].name + " function was found " + std::to_string(n) + " times";
-        if (static_cast<uint8_t*>(out[i]) != gameBase() + kTargets[i].rva)
-            return std::string("the ") + kTargets[i].name + " function isn't where build 1.0.2.1 has it";
-    }
+    for (int i = 0; i < kSaveHooks; i++)
+        if (std::string why = findTarget(kTargets[i], &out[i]); !why.empty()) return why;
     return "";
+}
+
+std::vector<std::string> saveSignalFind(SaveSignals* out) {
+    *out = {};
+    if (!knownBuild()) return {"this game build isn't known"};
+    std::vector<std::string> why;
+    for (int i = 0; i < kSaveSignals; i++)
+        if (std::string w = findTarget(kSignalTargets[i], &out->at[i]); !w.empty()) {
+            out->at[i] = nullptr;
+            why.push_back(w);
+        }
+    out->loadByte = true;
+    for (auto& t : kLoadByte) {
+        void* at;
+        if (std::string w = findTarget(t, &at); !w.empty()) {
+            out->loadByte = false;
+            why.push_back("the save-loaded byte: " + w);
+        }
+    }
+    // The setter (mov [front], ecx; ret) ends its mov at 6, the tick's compare with 0xC ends at 7
+    const uint32_t set = namedBy(kFrontSet, 0x0D89, 0xC3), read = namedBy(kFrontRead, 0x3D83, 0x0C);
+    if (set && read && set + 6 == kFront && read + 7 == kFront) out->front = reinterpret_cast<const uint32_t*>(gameBase() + kFront);
+    else why.push_back("the front-end's state isn't where build 1.0.2.1 has it");
+    return why;
 }
 
 std::string saveLogInstall() {
@@ -697,12 +907,30 @@ std::string saveLogInstall() {
 
 int saveLogHooked() { return g_hooked; }
 
+std::vector<std::string> saveSignalInstall() {
+    SaveSignals found;
+    std::vector<std::string> why = saveSignalFind(&found);
+    g_front = found.front;
+    g_loadByte = found.loadByte;
+    for (int i = 0; i < kSaveSignals; i++) {
+        if (!found.at[i]) continue;
+        MH_STATUS st = MH_CreateHook(found.at[i], reinterpret_cast<void*>(kSignalDetours[i]), reinterpret_cast<void**>(&g_signalOrig[i]));
+        if (st == MH_OK && (st = MH_EnableHook(found.at[i])) != MH_OK) MH_RemoveHook(found.at[i]);  // it was never on
+        if (st != MH_OK) why.push_back(std::string("the ") + kSignalTargets[i].name + " hook didn't go in (" + MH_StatusToString(st) + ")");
+    }
+    return why;
+}
+
 void saveLogStart() {
     if (std::string why = saveLogInstall(); !why.empty()) {
         vhLog("savelog SETUP: off, %s. No save hook is in", why.c_str());
         return;
     }
     vhLog("savelog: %d hooks are in (ViceHook.ini [debug] save_log=1). They only log", kSaveHooks);
+    // The saves can be logged without these, so a missing one doesn't spoil the rest
+    const std::vector<std::string> unread = saveSignalInstall();
+    for (const std::string& why : unread) vhLog("savelog: not read, %s", why.c_str());
+    if (unread.empty()) vhLog("savelog: the session's state, the front-end's state and New Game are read too");
     if (HANDLE h = CreateThread(nullptr, 0, logThread, nullptr, 0, nullptr)) CloseHandle(h);
     else vhLog("savelog SETUP: the log thread didn't start (%lu), nothing is logged", GetLastError());
 }
@@ -726,8 +954,8 @@ void saveLogTick() {
     if (now < next) return;
     next = now + 1000;
     int on = 0;
-    for (uint64_t id : {kFlow, kAuto, kQueue}) on += nativeWatch(id, &onNative) ? 1 : 0;
-    if (!said) vhLog("savelog: %d of 3 natives watched (story flow, autosave, memory save)", on);
+    for (uint64_t id : {kFlow, kAuto, kQueue, kRetry}) on += nativeWatch(id, &onNative) ? 1 : 0;
+    if (!said) vhLog("savelog: %d of 4 natives watched (story flow, autosave, memory save, retry)", on);
     said = true;
 }
 
@@ -735,8 +963,23 @@ SaveFn saveLogOriginalForTest(SaveHook which, SaveFn original) { return std::exc
 uint64_t saveLogCallForTest(SaveHook which, uint64_t a, uint64_t b, uint64_t c, uint64_t d) { return kDetours[which](a, b, c, d); }
 void saveLogOnForTest(bool on) { g_hooked = on ? kSaveHooks : 0; }
 
-std::vector<std::string> saveLogDrainForTest() {
+uint64_t saveSignalCallForTest(SaveSignal which, uint64_t a, uint64_t b, uint64_t c, uint64_t d) { return kSignalDetours[which](a, b, c, d); }
+void saveSignalSetForTest(SaveFn tick, SaveFn newGame, const uint32_t* front, bool loadByte) {
+    g_signalOrig[kSignalTick] = tick;
+    g_signalOrig[kSignalNewGame] = newGame;
+    g_front = front;
+    g_loadByte = loadByte;
+    g_tickLast = ~0ull;
+}
+
+std::vector<std::string> saveLogDrainForTest(const std::vector<SaveHome>* homes, const std::function<void()>& beforeLook) {
     std::vector<std::string> out;
-    drain([&](const std::string& l) { out.push_back(l); }, [](const Seen&) {});
+    drain([&](const std::string& l) { out.push_back(l); }, [&](const Seen& s) {
+        if (!homes) return;
+        if (beforeLook) beforeLook();
+        std::string line;
+        for (wchar_t w : folderLine(*homes, s, 1, 0)) line += w < 0x80 ? static_cast<char>(w) : '?';
+        out.push_back(line);
+    });
     return out;
 }
