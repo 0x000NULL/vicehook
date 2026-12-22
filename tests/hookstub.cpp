@@ -1,7 +1,7 @@
 // Plugin with one hook on a function of the test program, for tests/reloadtest.cpp: a reload while a thread is in the
 // detour. The environment says how it is set up:
 //   HOOK_WAY     own, vise or shvi: ViceHook's hookInstall, or one of the two hosts
-//   HOOK_ON      the exported function of the test program it hooks
+//   HOOK_ON      the exported function of the test program it hooks, or g_pedHandler: the one that variable points at
 //   HOOK_ADD     what the detour adds to the function's number, so two copies can be told apart
 //   HOOK_INIT    fail: once hooked, a thread goes into the detour and the plugin's start fails
 //   HOOK_THREAD  1: a thread of its own, which its DllMain ends
@@ -40,17 +40,29 @@ int detour(int x) {
     volatile int n = g_original(x);  // no tail call: the way back leads through this DLL
     return n + g_add;
 }
+void (*g_pedOriginal)(void*);
+void pedDetour(void* ctx) {  // HOOK_ON g_pedHandler: a native handler's shape
+    g_pedOriginal(ctx);
+    InterlockedIncrement(&inExe<volatile LONG>("g_pedCalls")[g_add]);  // after it, so the way back leads through this DLL
+}
 void* target() { return reinterpret_cast<void*>(inExe<void()>(Env("HOOK_ON").v)); }
 bool startFails() { return Env("HOOK_INIT") == "fail" && inExe<bool()>("stubPark")(); }
 
 DWORD WINAPI ownThread(void*) {
+    // The game's address a pattern search would give, in a local: no thread of the game's is here because of it
+    void* volatile found[8];
+    for (auto& f : found) f = target();
     inExe<void()>("stubThread")();
+    if (!found[7]) say("no target");
     return 0;
 }
 }  // namespace
 
 extern "C" __declspec(dllexport) void ViceHookOnLoad() {
-    if (Env("HOOK_WAY") == "own")
+    if (Env("HOOK_ON") == "g_pedHandler")
+        inExe<int(HMODULE, void*, void*, void**, const void*, int)>("hookInstall")(
+            g_self, *inExe<void*>("g_pedHandler"), reinterpret_cast<void*>(&pedDetour), reinterpret_cast<void**>(&g_pedOriginal), nullptr, 0);
+    else if (Env("HOOK_WAY") == "own")
         inExe<int(HMODULE, void*, void*, void**, const void*, int)>("hookInstall")(
             g_self, target(), reinterpret_cast<void*>(&detour), reinterpret_cast<void**>(&g_original), nullptr, 0);
 }

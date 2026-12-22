@@ -11,6 +11,7 @@
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <utility>
 
 #include <MinHook.h>
 
@@ -29,7 +30,10 @@ inline std::map<void*, Gate> g_gates;  // by target; they stay until the game cl
 
 inline void gateTurn(const Gate& g, void* to) { InterlockedExchangePointer(reinterpret_cast<void* volatile*>(g.code + 8), to); }
 
+inline uint8_t* g_gateSpare;  // from a hook that was refused; under g_gateLock, as gateMake
+
 inline uint8_t* gateMake() {
+    if (g_gateSpare) return std::exchange(g_gateSpare, nullptr);
     constexpr size_t kPage = 4096;
     static uint8_t* page;
     static size_t used = kPage;
@@ -63,7 +67,7 @@ inline MH_STATUS gateOpen(void* target, void* detour, void** original) {
     if (it != g_gates.end()) {
         if (it->second.on) return MH_ERROR_ALREADY_CREATED;
         if (gateStale(target, it->second)) {
-            MH_RemoveHook(target);
+            MH_RemoveHook(target);  // frees the way to the original. That code went with the DLL, so no thread can still need it
             g_gates.erase(it);
             it = g_gates.end();
         }
@@ -74,13 +78,20 @@ inline MH_STATUS gateOpen(void* target, void* detour, void** original) {
             if (memRead(target, g.was, n)) g.wasSize = n;
         g.code = gateMake();
         if (!g.code) return MH_ERROR_MEMORY_ALLOC;
-        if (MH_STATUS s = MH_CreateHook(target, g.code, &g.original); s != MH_OK) return s;
+        if (MH_STATUS s = MH_CreateHook(target, g.code, &g.original); s != MH_OK) {
+            g_gateSpare = g.code;
+            return s;
+        }
         it = g_gates.emplace(target, g).first;
     }
     Gate& g = it->second;
     *original = g.original;
     gateTurn(g, detour);
+    uint8_t now[sizeof(g.was)];
+    const bool changed = g.wasSize && memRead(target, now, g.wasSize) && memcmp(now, g.was, g.wasSize) != 0;
     MH_STATUS s = MH_EnableHook(target);
+    if (s == MH_OK && changed)  // not when it was still on: then they are MinHook's own jump
+        vhLog("hooks: the first bytes of %p changed since the last hook on it, by another mod or a patch. This hook goes over them", target);
     if (s == MH_ERROR_ENABLED) s = MH_OK;  // it couldn't be taken out before
     g.on = s == MH_OK;
     if (!g.on) gateTurn(g, g.original);

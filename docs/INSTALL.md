@@ -97,6 +97,9 @@ each official release by its SHA-256.
   you in game. Then you run `install.bat` again.
 - A replaced file that isn't an official build gets copied to a `ViceHook-backup` folder first. That folder is next
   to the mods folder.
+- Since next. If a mods folder it installs to has an older `vicerpf_mods.dll` of ours, the installer replaces it with
+  the one in the zip. It copies the old one to `ViceHook-backup` first. It keeps a build it doesn't know and tells you.
+  It doesn't add one to a folder that has none. If the game is open, close it and run `install.bat` again.
 - A folder is left alone when its `ViceHook.dll` isn't ViceHook at all. That's another mod with the same file name.
 - A folder is also left alone when Leonida Undead's `ZombieMode.asi` is next to another project's `ViceHook.dll`.
   ZombieMode needs that one, and ViceMenu can't run on it.
@@ -313,7 +316,14 @@ which opens the account picker. It is off by default. `ViceHook.log` says how ma
 `[natives] file_bytes=0` turns off one step of how ViceHook finds the game's natives. When another program has
 written a jump over a native's first bytes, ViceHook matches that native on the game file's own bytes instead
 (added in 0.25.0). It is on by default. Turn it off only if ViceHook crashes at startup and `ViceHook.log` stops
-before "natives bound". Natives that another program patched are then not found.
+before "natives bound". Natives that another program patched are then not found. Since next, the tick then
+also goes on the first bytes of `PLAYER_PED_ID`, where another mod can clash with it.
+
+`[debug] tick_entry=1` puts the tick, which every plugin runs on, on the first bytes of `PLAYER_PED_ID`, as older
+versions did. Since next, it comes from a call inside that function. Add this line only if plugins stop running after
+an update. Another mod that checks or hooks those bytes can then clash with ViceHook. The `tick on PLAYER_PED_ID` line
+in `ViceHook.log` says which way is in use and why. With `perf_log=1`, the `script ticks` line counts the ticks from
+each place.
 
 `[textures] storage_hook=0` leaves the game's storage alone. ViceHook hooks the storage's file opens at startup
 (added in 0.25.0), and its reads once a plugin swaps a texture. With this line neither happens, and texture swaps
@@ -346,13 +356,14 @@ and `ViceHook.log` says why.
 
 ### Keys for testing only
 
-These lines in `ViceHook.ini` are for ViceHook's own tests. Do not use them for normal play. The three drills write a
+These lines in `ViceHook.ini` are for ViceHook's own tests. Do not use them for normal play. The four drills write a
 `TEST DRILL ON` warning to `ViceHook.log`. The two probes write what they see.
 
 | Line | What it does | Since |
 |---|---|---|
 | `[debug]` `detour_drill=1` | Puts a jump over the first bytes of four of the game's natives (`GET_GAME_TIMER`, `GET_FRAME_COUNT`, `GET_FRAME_TIME`, `GET_ID_OF_THIS_THREAD`), as another mod can. It checks that ViceHook still finds and runs them. It stays on for the whole run. | 0.25.0 |
 | `[debug]` `tick_drill=1` | Leaves the `PLAYER_PED_ID` tick off, so only the fallback tick starts the plugins. It checks that fallback. | after 0.28.1 |
+| `[debug]` `tick_call_drill=1` | Puts a counting jump on the first bytes of `PLAYER_PED_ID` before ViceHook starts, as another mod's hook. It checks that the tick runs beside it. It stays on until the test takes it off. | next |
 | `[debug]` `pool_bulk_fail=1` | Makes `worldGetAll`'s one read of an entity pool fail on purpose, so the slower slot by slot read runs. | 0.26.0 |
 | `[debug]` `pause_probe=1` | Hooks the pause menu's list from the start and logs what the parser and the list hold. It helps when a plugin's pause row does not show. | 0.28.1 |
 | `[debug]` `pad_probe=1` | Logs, at most every 250 ms and 60 times, when the pad the game reads shows A down and no ViceHook press holds it. It looks for stray accepts in the pause menu. | 0.28.1 |

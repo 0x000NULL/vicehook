@@ -1036,3 +1036,23 @@ vh.page("Timing"):action("Show my time", function()
   vh.notify(string.format("%.2f ms a frame, %.2f ms at most", avg, most))
 end)
 ```
+
+## 62. Keep a value on a ped
+
+A ped's blackboard holds values by name. Pass -1 as the last argument. It isn't a time in milliseconds: a value set
+with 1000 was still there 45 seconds later, so remove yours when you're done. The `_GET_PED_BLACKBOARD_` getters don't see it.
+
+```lua
+local KEY = vh.joaat("my_mod_mood")
+local page = vh.page("Blackboard")
+
+page:action("Set it to 2.5", function()
+  vh.native("PED::_SET_PED_BLACKBOARD_FLOAT", vh.native("PLAYER::PLAYER_PED_ID"), KEY, 2.5, -1)
+end)
+page:action("Read it", function()
+  vh.notify("Mood: " .. tostring(vh.native("PED::GET_PED_BLACKBOARD_SCRIPT_FLOAT", vh.native("PLAYER::PLAYER_PED_ID"), KEY)))
+end)
+page:action("Remove it", function()
+  vh.native("PED::_REMOVE_PED_BLACKBOARD_FLOAT", vh.native("PLAYER::PLAYER_PED_ID"), KEY)
+end)
+```

@@ -1376,7 +1376,8 @@ VH_API bool gameStoryKnown();
 // has started: the answer is 0 for those exports before ViceHook has searched the game. Any thread. Since ViceHook
 // 0.12.0 (GetProcAddress for older ones).
 VH_API int getHookFeature(const char* name);
-// ViceHook's own version, 0xMMmmpp.
+// ViceHook's own version, 0xMMmmpp. Check for the oldest version you need and don't refuse newer ones. To know whether
+// a single function works, use getHookFeature.
 VH_API uint32_t getHookVersion();
 // Writes a line to ViceHook.log.
 VH_API void logLine(const char* utf8);
@@ -1395,9 +1396,10 @@ VH_API BOOL memWrite(void* address, const void* in, size_t size);
 // while ViceHook stands down, a bad argument, the bytes differ, or TARGET is already hooked through this function.
 // hookRemove takes one away. A plugin's hooks are removed when it is unloaded (a reload), before its DLL goes.
 // ORIGINAL still works for a thread that is in the detour at that moment, and the DLL then stays in memory with no
-// DLL_PROCESS_DETACH. Any thread. patternFind looks for PATTERN ("48 8B 05 ? ? ? ? C3": two hex digits a byte, ? or ?? for any byte, at least
-// 4 fixed bytes, at most 256) in the game image's code and returns the first match, or null; COUNT (may be null) gets
-// how many (up to 16). getGameImage gives the game image's start and, in SIZE, its size. Since ViceHook 0.12.0.
+// DLL_PROCESS_DETACH. On PLAYER_PED_ID that is every reload ("Hot reload" in docs/PLUGINS.md). Any thread.
+// patternFind looks for PATTERN ("48 8B 05 ? ? ? ? C3": two hex digits a byte, ? or ?? for any byte, at least 4 fixed
+// bytes, at most 256) in the game image's code and returns the first match, or null; COUNT (may be null) gets how many
+// (up to 16). getGameImage gives the game image's start and, in SIZE, its size. Since ViceHook 0.12.0.
 VH_API int hookInstall(HMODULE module, void* target, void* detour, void** original, const void* expected, int expectedSize);
 VH_API BOOL hookRemove(int id);
 VH_API void* patternFind(const char* pattern, int* count);

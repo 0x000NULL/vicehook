@@ -992,6 +992,113 @@ foreach ($c in @(
 }
 }
 
+if ($Part -eq 'modloader') {
+# Our older vicerpf_mods.dll in a mods folder. The real ones stay out of git, so a stand-in is called 0.0.1 in a copy of
+# install.ps1's table. The shipped script takes no hash from outside.
+$ps1 = "$t\install.ps1"
+$old = "$t\old-loader.dll"
+[IO.File]::WriteAllText($old, 'an older loader stand-in')
+$src = [IO.File]::ReadAllText("$repo\installer\install.ps1")
+$row = "`$oldLoaders = @{`n    '$((Get-Hash $old).Replace('-', ''))' = '0.0.1'"
+[IO.File]::WriteAllText($ps1, $src.Replace('$oldLoaders = @{', $row))
+$zipped = "$t\vicerpf\vicerpf_mods.dll"
+Put $dummy "$t\vicerpf\vicerpf.exe"  # with it, vicerpf\ is the zip's
+$ml = "$mods\vicerpf_mods.dll"
+$oldHash, $zipHash, $dummyHash = (Get-Hash $old), (Get-Hash $zipped), (Get-Hash $dummy)
+$is = { param($path, $hash) (Test-Path -LiteralPath "$r\$path" -PathType Leaf) -and (Get-Hash "$r\$path") -eq $hash }
+$quiet = { -not @($out -match 'vicerpf_mods').Count }
+$no2nd = { -not @(Get-ChildItem "$r\$mods" -Filter 'vicerpf_mods*' | Where-Object { $_.Name -ne 'vicerpf_mods.dll' }).Count }
+
+$r = New-Tree @{ $ml = $old; 'second\mods\vicerpf_mods.dll' = $old }
+$both = '-ModsFolder', "$r\second\mods"
+Invoke-Install $r (@('-DryRun') + $both) $ps1
+Assert-Run 'mod loader: a dry run says what it would do and changes nothing' 0 'victory\\mods: would be replaced \(was 0\.0\.1\); backup: ' `
+    ((& $is $ml $oldHash) -and (& $is 'second\mods\vicerpf_mods.dll' $oldHash) -and -not (Test-Path "$r\$bak") -and -not (Test-Path "$r\second\ViceHook-backup") -and (& $no2nd))
+Invoke-Install $r $both $ps1
+Assert-Run 'mod loader: an older one of ours is backed up and replaced' 0 'victory\\mods: replaced \(was 0\.0\.1\); backup: ' `
+    ((& $is $ml $zipHash) -and (& $is "$bak\vicerpf_mods.dll" $oldHash) -and (& $no2nd))
+Assert-Run 'mod loader: in every mods folder' 0 'second\\mods: replaced \(was 0\.0\.1\); backup: ' `
+    ((& $is 'second\mods\vicerpf_mods.dll' $zipHash) -and (& $is 'second\ViceHook-backup\vicerpf_mods.dll' $oldHash))
+Invoke-Install $r $both $ps1
+Assert-Run "mod loader: the zip's own one there: no line, no change" 0 '^Nothing changed: ' ((& $quiet) -and (& $is $ml $zipHash) -and @(Get-ChildItem "$r\$bak" -ErrorAction SilentlyContinue).Count -eq 1)
+Invoke-Install $r (@('-Uninstall') + $both) $ps1
+Assert-Run 'mod loader: -Uninstall leaves it and its backup' 0 '^  ViceHook\.dll +removed' ((& $is $ml $zipHash) -and (& $is "$bak\vicerpf_mods.dll" $oldHash))
+
+$r = New-Tree @{ $ml = $zipped }
+Invoke-Install $r @() $ps1
+Assert-Run "mod loader: the zip's own one there on a first install: no line, no backup" 0 '^  ViceHook\.dll +added' ((& $quiet) -and (& $is $ml $zipHash) -and -not (Test-Path "$r\$bak"))
+$r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi"; $ml = $old }
+Invoke-Install $r @() $ps1
+Assert-Run 'mod loader: replaced alone, the folder is listed as changed' 0 '^Changed:$' (& $is $ml $zipHash)
+$r = New-Tree
+Invoke-Install $r @() $ps1
+Assert-Run 'mod loader: none there, none added' 0 '^  ViceHook\.dll +added' ((& $quiet) -and -not (Test-Path "$r\$ml"))
+
+$r = New-Tree @{ $ml = $old }
+[IO.File]::SetAttributes("$r\$ml", 'ReadOnly')
+Invoke-Install $r @() $ps1
+Assert-Run 'mod loader: a read-only one is replaced' 0 'victory\\mods: replaced \(was 0\.0\.1\); backup: ' ((& $is $ml $zipHash) -and (& $is "$bak\vicerpf_mods.dll" $oldHash) -and (& $no2nd))
+
+# A folder that fails doesn't cost the others their new loader
+$r = New-Tree @{ $ml = $old; "$vh.disabled" = $dummy; 'second\mods\vicerpf_mods.dll' = $old }
+Invoke-Install $r @('-ModsFolder', "$r\second\mods") $ps1
+Assert-Run 'mod loader: ViceHook.dll turned off in one folder: replaced in both' 1 'second\\mods: replaced ' ((& $is $ml $zipHash) -and (& $is 'second\mods\vicerpf_mods.dll' $zipHash))
+$r = New-Tree @{ $ml = $old; $vh = $other; 'second\mods\vicerpf_mods.dll' = $old }
+Invoke-Install $r @('-ModsFolder', "$r\second\mods") $ps1
+Assert-Run "mod loader: a folder with another mod's ViceHook.dll is left alone, the other gets it" 1 'victory\\mods: an older one \(0\.0\.1\), kept with the rest of the folder$' `
+    ((& $is $ml $oldHash) -and (& $is $vh (Get-Hash $other)) -and (& $is 'second\mods\vicerpf_mods.dll' $zipHash))
+
+# The shipped script doesn't know the stand-in, so to it this is any unknown build
+$r = New-Tree @{ $ml = $old }
+Invoke-Install $r
+Assert-Run 'mod loader: an unknown build is kept, with one line' 0 "victory\\mods: kept, it is a build this installer doesn't know$" `
+    ((& $is $ml $oldHash) -and @($out -match 'vicerpf_mods').Count -eq 1 -and -not (Test-Path "$r\$bak"))
+
+$r = New-Tree @{ $ml = $old; 'second\mods\vicerpf_mods.dll' = $old }
+foreach ($dry in $true, $false) {
+    $lock = [IO.File]::Open("$r\$ml", 'Open', 'Read', 'Read')  # as the game holds it: others can read it, not write or delete
+    try { Invoke-Install $r (@('-ModsFolder', "$r\second\mods") + @(if ($dry) { '-DryRun' })) $ps1 } finally { $lock.Dispose() }
+    Assert-Run "mod loader: in use$(if ($dry) { ', a dry run' }): one line, the old one whole" 1 'victory\\mods: NOT replaced \(in use\? close the game and run this again\)$' `
+        ((& $is $ml $oldHash) -and @($out -match 'victory\\mods: ').Count -eq 1 -and (& $no2nd) -and -not (Test-Path "$r\$bak"))
+}
+Assert-Run 'mod loader: in use in one folder, the rest is installed' 1 'second\\mods: replaced' ((& $is 'second\mods\vicerpf_mods.dll' $zipHash) -and (& $is $vh $mine))
+# The new file can't be written: a folder has its temporary name. Then one that can be written, but not swapped in.
+$r = New-Tree @{ $ml = $old; "$ml.new\keep.txt" = $dummy }
+Invoke-Install $r @() $ps1
+Assert-Run 'mod loader: the new file could not be written: the old one is whole' 1 'victory\\mods: NOT replaced ' ((& $is $ml $oldHash) -and (& $is "$ml.new\keep.txt" $dummyHash))
+$r = New-Tree @{ $ml = $old }
+$swap = "$t\swap.ps1"
+[IO.File]::WriteAllText($swap, [IO.File]::ReadAllText($ps1).Replace('[IO.File]::Replace($temp,', 'if ((Read-Bytes $temp).Length) { throw "cut off here" }; [IO.File]::Replace($temp,'))
+Invoke-Install $r @() $swap
+Assert-Run 'mod loader: stopped between the write and the swap: the old one is whole, nothing left beside it' 1 'victory\\mods: NOT replaced ' ((& $is $ml $oldHash) -and (& $no2nd))
+$r = New-Tree @{ $ml = $old }
+[IO.File]::WriteAllText($swap, [IO.File]::ReadAllText($ps1).Replace('[IO.File]::Replace($temp,', 'if ((Read-Bytes $temp).Length) { [IO.File]::Delete($to); throw "half done" }; [IO.File]::Replace($temp,'))
+Invoke-Install $r @() $swap
+Assert-Run 'mod loader: the swap took the old one and then failed: the new one is there' 0 'victory\\mods: replaced ' ((& $is $ml $zipHash) -and (& $no2nd))
+$r = New-Tree @{ $ml = $old; "$ml.new" = $dummy }  # .new: left from a run that was killed
+$lock = [IO.File]::Open("$r\$ml", 'Open', 'Read', 'Read')
+try { Invoke-Install $r @('-DryRun') $ps1 } finally { $lock.Dispose() }
+Assert-Run 'mod loader: a dry run deletes nothing' 1 'victory\\mods: NOT replaced ' ((& $is $ml $oldHash) -and (& $is "$ml.new" $dummyHash))
+# -Update from this script on a later zip: the loader it is pinned to is the older one then
+$r = New-Tree @{ $ml = $dummy }
+[IO.File]::WriteAllText($swap, ([IO.File]::ReadAllText($ps1) -replace "(?m)^(\`$loaderPin = .* Sha256 = ')[0-9a-f]{64}'", "`${1}$($dummyHash.Replace('-', ''))'"))
+Invoke-Install $r @() $swap
+Assert-Run "mod loader: the script's own loader is older than another one in the zip" 0 'victory\\mods: replaced \(was \d' (& $is $ml $zipHash)
+$r = New-Tree @{ $ml = $old; $bak = $dummy }  # a file where the backup folder goes
+Invoke-Install $r @() $ps1
+Assert-Run 'mod loader: no backup, no replacing' 1 'victory\\mods: NOT replaced: it could not be backed up to ' (& $is $ml $oldHash)
+
+$r = New-Tree @{ $ml = $dummy }  # and an old zip: its loader is one of the older ones
+Put $old $zipped
+[IO.File]::WriteAllText($swap, [IO.File]::ReadAllText($ps1).Replace($row, "$row`n    '$($dummyHash.Replace('-', ''))' = '0.0.2'"))
+Invoke-Install $r @() $swap
+Assert-Run "mod loader: an old zip's loader replaces nothing" 0 '^  ViceHook\.dll +added' ((& $quiet) -and (& $is $ml $dummyHash))
+$r = New-Tree @{ $ml = $old }
+Remove-Item -LiteralPath $zipped
+Invoke-Install $r @() $ps1
+Assert-Run 'mod loader: a zip without the loader changes nothing' 0 '^vicerpf copied to ' ((& $quiet) -and (& $is $ml $oldHash) -and -not (Test-Path "$r\$bak"))
+}
+
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
 Remove-Item -LiteralPath $t -Recurse -Force
 Write-Host 'PASS'

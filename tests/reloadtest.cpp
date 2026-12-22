@@ -104,8 +104,42 @@ extern "C" __declspec(dllexport) __declspec(noinline) int hookedTick(int x) {
     hkPlayerPedId(&ctx);
     return x + n;
 }
+// B82's tick, from the lock call inside PLAYER_PED_ID, with a plugin's hook on that function's first bytes: a stand-in
+// for the handler with its own bytes and distances, as in tests/selftest.cpp. This program's code calls it.
+extern "C" __declspec(dllexport) uint8_t* g_pedHandler;
+uint8_t* g_pedHandler;
+extern "C" __declspec(dllexport) std::atomic<int> g_pedCalls[64];  // by the copy's HOOK_ADD
+std::atomic<int> g_pedCalls[64];
 namespace {
-const wchar_t* const kHookCases[] = {L"parked", L"parked-vise", L"tick", L"locked", L"init-vise", L"init-shvi", L"free", L"own-thread", L"again", L"slots", L"detach-log"};
+constexpr size_t kStandSize = 0xAAE0000, kStandFn = 0x4504480;
+constexpr uint8_t kPedBytes[0x59] = {
+    0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE, 0x78, 0x37, 0x48, 0x8D, 0x3D, 0x49, 0x00, 0x5D, 0x06,
+    0x48, 0x89, 0xF9, 0xE8, 0xA1, 0x06, 0xB0, 0xFB, 0x48, 0x8D, 0x5C, 0x24, 0x20, 0x48, 0x89, 0xD9, 0xE8, 0x94, 0xE4, 0xC6, 0x00, 0xC5, 0xF8,
+    0x10, 0x03, 0x48, 0x8B, 0x46, 0x08, 0x48, 0x89, 0xF9, 0xC5, 0xF8, 0x11, 0x00, 0x48, 0x83, 0xC4, 0x30, 0x5B, 0x5F, 0x5E, 0xE9, 0xE9, 0x95,
+    0x89, 0x00, 0x48, 0x8B, 0x06, 0x48, 0xB9, 0x77, 0x8A, 0x9D, 0xF6, 0x1F, 0xF1, 0x71, 0x64, 0x48, 0x89, 0x08, 0xEB, 0xB7};
+void standLock(void*) {}
+void standFetch(uint64_t* out) { out[0] = 0x1111, out[1] = 0x2222; }
+bool standIn() {  // the handler in place, and the tick on its lock call
+    auto* at = static_cast<uint8_t*>(VirtualAlloc(nullptr, kStandSize, MEM_RESERVE, PAGE_NOACCESS));
+    if (!at) return false;
+    for (size_t page : {size_t(0x4B40), kStandFn, size_t(0x5172940), size_t(0x4D9DAB0), size_t(0xAAD44E0)})
+        VirtualAlloc(at + (page & ~size_t(0xFFF)), 0x1000, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+    farJump(at + 0x4B40, reinterpret_cast<const void*>(&standLock));
+    farJump(at + 0x5172940, reinterpret_cast<const void*>(&standFetch));
+    farJump(at + 0x4D9DAB0, reinterpret_cast<const void*>(&standLock));
+    g_pedHandler = at + kStandFn;
+    memcpy(g_pedHandler, kPedBytes, sizeof(kPedBytes));
+    MH_STATUS st = MH_OK;
+    return !tickHook(g_pedHandler, kPedBytes, at, kStandSize, true, &st);  // null: on the lock call, not the first bytes
+}
+__declspec(noinline) bool pedCall() {  // one call, as a script makes it, and whether its answer is the handler's
+    uint64_t args[4]{}, ret[4]{};
+    NativeContext c{args, ret, 0, 1};
+    reinterpret_cast<Handler>(g_pedHandler)(&c);
+    return ret[0] == 0x1111 && ret[1] == 0x2222;
+}
+
+const wchar_t* const kHookCases[] = {L"parked", L"parked-vise", L"tick", L"ped", L"ped-first", L"tick-slots", L"locked", L"init-vise", L"init-shvi", L"free", L"own-thread", L"again", L"slots", L"detach-log"};
 int parked() {  // what the parked thread's call returns once it may go on
     g_hold.letGo();
     DWORD n = 0;
@@ -124,6 +158,13 @@ size_t logged(const char* what) {  // how many log lines have it
     return n;
 }
 constexpr const char* kKept = "a game thread is still in one of its hooks";
+bool sawAll() {  // the last reload's line: it saw every thread there was
+    std::ifstream f(caseDir(L"log.txt"));
+    int n = 0, of = 0;
+    for (std::string line; std::getline(f, line);)
+        if (const size_t at = line.find("reload: looked at "); at != std::string::npos) sscanf(line.c_str() + at, "reload: looked at %d of %d threads", &n, &of);
+    return n > 1 && n == of;
+}
 
 int hookCase(const std::wstring& name, const std::wstring& stub) {
     g_dir = caseDir(L"mods"), g_shadowRoot = caseDir(L"copies");
@@ -182,6 +223,7 @@ int hookCase(const std::wstring& name, const std::wstring& stub) {
         expect(g_plugins.size() == 1 && g_hookedFn(100) == 127, "the new copy's hook runs while the thread is still there");
         expect(parked() == 117, "the parked thread comes back with the right number");
         expect(logged(kKept) == 1 && g_detached == 0, "the log says the old copy stays, and its DllMain wasn't called");
+        expect(sawAll(), "and that it looked at every thread");
         if (is(L"parked-vise")) expect(logged("copy 10 woke") == 1, "and it could still use the host's log after it woke");
         set("HOOK_ADD", "30");
         reloadPlugins();
@@ -196,12 +238,57 @@ int hookCase(const std::wstring& name, const std::wstring& stub) {
         expect(call(100) == 119, "a reload under the detour, on the tick's own stack: it comes back with the right number");
         expect(!g_reload && g_plugins.size() == 1 && logged(kKept) == 1 && g_detached == 0, "the reload ran, and the log says the old copy stays");
         expect(call(100) == 129, "the new copy's hook runs");
+    } else if (is(L"ped") || is(L"ped-first")) {
+        // A hook on PLAYER_PED_ID: the tick, and so every reload, runs inside the plugin's detour
+        const bool lockCall = is(L"ped");
+        set("HOOK_ON", "g_pedHandler");
+        g_frameCount = aFrame, g_thisThread = aThread, g_chosen = 1;
+        if (!lockCall) WritePrivateProfileStringW(L"debug", L"tick_entry", L"1", hookIniPath().c_str());
+        expect(standIn() == lockCall, lockCall ? "the tick is on the lock call" : "the tick is on the first bytes");
+        if (!lockCall) DeleteFileW(hookIniPath().c_str());
+        loadPlugins();
+        if (!lockCall) {  // ViceHook's own hook is there: refused, as it always was
+            expect(pedCall() && !g_pedCalls[10], "a plugin's hook on it is refused while ViceHook's own is on the first bytes");
+        } else {
+            expect(pedCall() && g_pedCalls[10] == 1, "the plugin's detour runs, and the tick inside it");
+            bool right = true;
+            constexpr int kReloads = 20;
+            for (int i = 1; i <= kReloads; i++) {
+                char add[8];
+                snprintf(add, sizeof(add), "%d", 10 + i);
+                set("HOOK_ADD", add);
+                g_reload = true;
+                right = pedCall() && !g_reload && g_plugins.size() == 1 && right;     // comes back through the old copy
+                right = pedCall() && g_pedCalls[10 + i] == 1 && right;                // and the next call goes through the new one only
+                right = g_pedCalls[10 + i - 1] == 2 && right;
+            }
+            expect(right, "20 reloads from inside the detour: each call comes back with its answer, and the new copy's detour runs");
+            expect(logged(kKept) == kReloads && g_detached == 0, "each reload keeps the copy it ran in, and the log says so");
+            DeleteFileW(asi.c_str());
+            g_reload = true;
+            expect(pedCall() && g_plugins.empty() && pedCall() && memcmp(g_pedHandler, kPedBytes, 0x1B) == 0,
+                   "the plugin's file gone: the first bytes are the game's again, and the tick goes on");
+            expect(tickCallUndo() == 1 && memcmp(g_pedHandler, kPedBytes, sizeof(kPedBytes)) == 0 && pedCall(), "and the tick's own change comes out");
+        }
+    } else if (is(L"tick-slots")) {
+        // A VISE plugin with a hook the tick runs inside of: each kept copy keeps its place in the host (16)
+        set("HOOK_ON", "hookedTick"), set("HOOK_WAY", "vise");
+        g_frameCount = aFrame, g_thisThread = aThread, g_origPlayerPedId = nothing, g_chosen = 1;
+        loadPlugins();
+        int (*volatile call)(int) = hookedTick;
+        int kept = 0;
+        for (; kept < 40 && call(100) == 119; kept++) g_reload = true, call(100);
+        expect(kept == 16 && logged("no room (16 VISE plugins at most)") == 1 && call(100) == 109, "the 16th reload finds no room for it, says so, and the game goes on");
     } else if (is(L"locked")) {
         g_shadowRoot.clear();  // GetModuleFileName couldn't be hooked: plugins load in place
         loadPlugins();
         expect(g_plugins.size() == 1 && stubPark(), "loaded in place, a thread is in the detour");
         reloadPlugins();
         expect(g_plugins.empty() && logged(kKept) == 1 && logged("needs a game restart to reload") == 1, "its file is still in use: not loaded again, and the log says to restart");
+        char listed[64] = "";
+        uint32_t error = 0;
+        expect(getPluginCount() == 1 && getPluginInfo(0, listed, sizeof(listed), &error) >= 0 && !_stricmp(listed, "hookstub.asi") && error == VH_PLUGIN_NEEDS,
+               "and the plugin list has it, with why");
         expect(parked() == 117 && g_hookedFn(100) == 107, "the parked thread comes back, the hook is out");
         reloadPlugins();
         expect(g_plugins.empty() && logged("needs a game restart to reload") == 2, "the next reload says it again");
@@ -254,6 +341,22 @@ int wmain(int argc, wchar_t** argv) {
         const size_t cut = plugin.find_last_of(L"/\\");
         SetErrorMode(SEM_NOGPFAULTERRORBOX | SEM_FAILCRITICALERRORS);
         return hookCase(argv[2], (cut == std::wstring::npos ? L"" : plugin.substr(0, cut + 1)) + L"hookstub.asi");
+    }
+
+    // What counts as a return address: only what is right behind a call instruction (stacklook.h).
+    {
+        using B = uint8_t[7];
+        const B calls[] = {{0x90, 0x90, 0xE8, 1, 2, 3, 4}, {0x90, 0xFF, 0x15, 1, 2, 3, 4}, {0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xFF, 0xD0},
+                           {0xCC, 0xCC, 0xCC, 0xCC, 0x41, 0xFF, 0xD2}, {0xCC, 0xCC, 0xCC, 0xCC, 0xFF, 0x50, 0x08}, {0x90, 0xFF, 0x90, 1, 2, 3, 4},
+                           {0x90, 0x90, 0x90, 0xFF, 0x54, 0x24, 0x20}, {0xFF, 0x94, 0x24, 1, 2, 3, 4}, {0x90, 0x90, 0x90, 0x90, 0xFF, 0x14, 0xC8},
+                           {0xFF, 0x14, 0xC5, 1, 2, 3, 4}, {0x90, 0x90, 0x90, 0x90, 0x90, 0xFF, 0x10}};
+        const B others[] = {{0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC}, {0x90, 0xFF, 0x25, 1, 2, 3, 4}, {0x90, 0x90, 0x90, 0x90, 0x90, 0xFF, 0xE0},
+                            {0x90, 0x90, 0x90, 0xE8, 1, 2, 3}, {0x90, 0xE8, 1, 2, 3, 4, 5}, {0x90, 0x90, 0x90, 0x90, 0xFF, 0xD0, 0x90},
+                            {0x90, 0x90, 0x90, 0x90, 0x90, 0xFF, 0x50}, {0x90, 0x90, 0x90, 0x90, 0xE9, 1, 2}};
+        bool right = true;
+        for (const B& b : calls) right = StackLook::callEnds(b) && right;
+        for (const B& b : others) right = !StackLook::callEnds(b) && right;
+        expect(right, "11 forms of a call are seen as one, and 8 other endings aren't");
     }
 
     // Two scripts of one module, the second through scriptRegisterAdditionalThread (Script Hook V's name): both run,
