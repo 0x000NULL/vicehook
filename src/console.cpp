@@ -505,11 +505,10 @@ void spawn(const std::vector<std::string>& t) {
     if (!lookup("me", 'e', me)) return print("no player", kErr);
     Entity ped{me[0], me[1]};
     Vector3 p = vh::invoke<Vector3>(idOf("GET_ENTITY_COORDS"), ped, FALSE);
-    float h = vh::invoke<float>(idOf("GET_ENTITY_HEADING"), ped) * 3.14159265f / 180.0f;
+    float h = vh::invoke<float>(idOf("GET_ENTITY_HEADING"), ped);  // radians
     p.x -= 3.0f * sinf(h), p.y += 3.0f * cosf(h);  // GTA headings: 0 faces +y, counter-clockwise
     Entity e;
-    float deg = h * 180.0f / 3.14159265f;
-    BOOL ok = kind == "VEHICLE" ? spawnVehicle(key, p, deg, &e) : kind == "PED" ? spawnPed(key, p, deg, &e) : spawnObject(key, p, &e);
+    BOOL ok = kind == "VEHICLE" ? spawnVehicle(key, p, h, &e) : kind == "PED" ? spawnPed(key, p, h, &e) : spawnObject(key, p, &e);
     if (!ok) return print("the game refused it (ViceHook.log says why)", kErr);
     uint64_t cells[2] = {e.a, e.b};
     addResult("e", cells, 2);
