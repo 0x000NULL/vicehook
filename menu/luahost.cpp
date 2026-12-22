@@ -4343,6 +4343,7 @@ static const char kNoMemory[] = "no memory for Lua";
 // MOD's line of the load report, in the words of the plugins' one (src/loadreport.cpp).
 static std::string reportLine(const Mod& m, bool loaded) {
     if (loaded) return "Loaded  " + m.folder;
+    if (m.aside) return "Skipped  " + m.folder + ": ViceHook leaves it out (" + m.error + ").";
     if (m.switchedOff) return "Skipped  " + m.folder + ": it is switched off. Switch it on again on the Mods page.";
     const std::string why = m.error.substr(0, m.error.find('\n'));
     if (m.needsUpdate) return "Refused  " + m.folder + ": it " + why + ". Get the newest ViceHook and run its install.bat.";

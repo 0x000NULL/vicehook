@@ -1535,7 +1535,9 @@ size_t loadPlugins() {
             if (std::find(g_kept.begin(), g_kept.end(), there) != g_kept.end()) {  // loaded in place, and kept by a reload
                 vhLog("plugin %s needs a game restart to reload: a game thread was still in its hook, so it stays in memory", name);
                 showNotification((std::string(name) + " needs a game restart to reload").c_str());
-                list.push_back({fd.cFileName, VH_PLUGIN_NEEDS, -1, -1, "needs a game restart to reload: a game thread was still in its hook"});
+                const std::string why = "needs a game restart to reload: a game thread was still in its hook";
+                list.push_back({fd.cFileName, VH_PLUGIN_NEEDS, -1, -1, why});
+                loadreport::skipped(fd.cFileName, why + ".");
                 continue;
             }
             vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
@@ -1553,6 +1555,7 @@ size_t loadPlugins() {
             if (aside == ModAside::held) {  // B67
                 vhLog("plugin %s is left out of this start: %s", name, why.c_str());
                 list.push_back({fd.cFileName, VH_PLUGIN_HELD, -1, -1, why});
+                loadreport::skipped(fd.cFileName, "is left out: " + why + ".");
                 continue;
             }
             tellSetAside(name, why, aside);

@@ -389,7 +389,7 @@ void buildModList() {
         const bool held = m.aside && asideOf && asideOf(("scripts\\" + folder).c_str(), heldWhy, sizeof(heldWhy)) == 2;
         if (m.on) snprintf(state, sizeof(state), "%.2f ms", m.avgMs);
         else if (held) snprintf(state, sizeof(state), "%s", tr("off for this start"));
-        else snprintf(state, sizeof(state), "%s", tr(m.switchedOff ? "off" : "error"));
+        else snprintf(state, sizeof(state), "%s", tr(m.aside ? "set aside" : m.switchedOff ? "off" : "error"));
         Page p{label, {}};
         bool& flag = g_modListFlags["lua:" + folder];
         flag = m.on || !m.switchedOff;
@@ -400,7 +400,8 @@ void buildModList() {
         if (!m.version.empty()) p.items.push_back(info(trf("Version %s", m.version.c_str())));
         if (m.on) p.items.push_back(info(trf("Time per frame: %.2f ms, at most %.2f ms", m.avgMs, m.maxMs)));
         if (held) p.items.push_back(info(heldText(heldWhy)));
-        else if (!m.on && (!m.switchedOff || m.aside)) {
+        else if (m.aside) addWrapped(p, trf("Set aside by ViceHook: %s", m.error.c_str()));
+        else if (!m.on && !m.switchedOff) {
             std::string why = m.error.substr(0, m.error.find('\n'));
             addWrapped(p, why);
             addWrapped(p, m.needsUpdate ? tr("Run install.bat to update ViceHook and ViceMenu")

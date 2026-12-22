@@ -1662,8 +1662,6 @@ VH_API float getPluginTime(int index, float* most);
 // 32-bit file, a missing export), and each reason ends with what the player can do. ViceHook.log has them all after each
 // load, under "load report".
 #define VH_PLUGIN_NEEDS 0x20564802u
-// ERROR for a plugin ViceHook left out on purpose without trying it. No plugin has this state yet. Since next.
-#define VH_PLUGIN_SKIPPED 0x20564804u
 VH_API int getPluginNeeds(int index, char* out, int cap);
 // ERROR for a plugin that is set aside: in an earlier run its own code crashed the game, stopped its script
 // or got it switched off after three faults, so ViceHook leaves it out. getPluginNeeds gives what it did ("it crashed the game at Foo.asi+0x12A0 (2026-12-21 23:10)").
