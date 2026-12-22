@@ -1191,7 +1191,8 @@ void hkPlayerPedId(NativeContext* ctx) {  // the old way in: a MinHook hook on t
 // the game's. When that can't be used, or with ViceHook.ini [debug] tick_entry=1, it is a MinHook hook on those first
 // bytes: then the reason is returned, and ST says how that hook went. ON false (tick_drill): made, but left off.
 // [debug] tick_call_drill=1 (B82's test) first puts a counting jump on the first bytes, as another mod's hook.
-const void* g_tickTarget;  // PLAYER_PED_ID in the game's code: hookInstall refuses it (hooks.cpp)
+const uint8_t* g_tickTarget;  // PLAYER_PED_ID in the game's code: hookInstall refuses it (hooks.cpp)
+size_t g_tickTargetLen = 1;   // all of it when the tick is a call inside it: a hook past the first byte is around the tick too
 const char* tickHook(uint8_t* handler, const uint8_t* file, const uint8_t* base, size_t size, bool on, MH_STATUS* st) {
     g_tickTarget = handler;
     if (GetPrivateProfileIntW(L"debug", L"tick_call_drill", 0, hookIniPath().c_str()))
@@ -1201,6 +1202,7 @@ const char* tickHook(uint8_t* handler, const uint8_t* file, const uint8_t* base,
     if (!GetPrivateProfileIntW(L"debug", L"tick_entry", 0, hookIniPath().c_str()))
         why = tickCallStart(handler, file, base, size, &tickEntry, on, &g_origPlayerPedId);
     *st = MH_OK;
+    g_tickTargetLen = why ? 1 : kTickCallLen;
     if (!why) return nullptr;
     *st = MH_CreateHook(handler, reinterpret_cast<void*>(&hkPlayerPedId), reinterpret_cast<void**>(&g_origPlayerPedId));
     if (*st == MH_OK && on) *st = MH_EnableHook(handler);
@@ -1800,7 +1802,10 @@ bool scriptsStarted() { return g_scriptsStarted.load(); }
 // ---------------------------------------------------------------------------
 void requestReload() { g_reload = true; }
 bool nativeHooked(uint64_t id) { return id == kPlayerPedId; }
-bool tickTarget(const void* p) { return p && p == g_tickTarget; }
+bool tickTarget(const void* p) {
+    const auto* at = static_cast<const uint8_t*>(p);
+    return at && g_tickTarget && at >= g_tickTarget && at < g_tickTarget + g_tickTargetLen;
+}
 
 VH_API void scriptRegister(HMODULE module, void (*main)()) {
     if (!main) return;  // its fiber would run address 0

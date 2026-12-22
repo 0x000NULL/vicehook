@@ -1208,15 +1208,16 @@ void tickCallTests() {
         std::vector<std::pair<uint64_t, std::string>> lines;
         const uint64_t before = logHistory(0, &lines);
         const int id = hookInstall(GetModuleHandleW(nullptr), fn, reinterpret_cast<void*>(&standOther), &orig, nullptr, 0);
-        const int checked = hookInstall(GetModuleHandleW(nullptr), fn, reinterpret_cast<void*>(&standOther), &orig, kPedBytes, 16);
+        const int inside = hookInstall(GetModuleHandleW(nullptr), fn + 7, reinterpret_cast<void*>(&standOther), &orig, nullptr, 0);  // after its first instructions, before the call
+        const int last = tickTarget(fn + 0x58) && !tickTarget(fn + 0x59) && !tickTarget(fn - 1);
         const bool untouched = memcmp(was, fn, 32) == 0;
         if (id) hookRemove(id);
-        if (checked) hookRemove(checked);
+        if (inside) hookRemove(inside);
         lines.clear();
         logHistory(before, &lines);
         int said = 0;
         for (auto& l : lines) said += l.second.find("asked for a hook on PLAYER_PED_ID: refused") != std::string::npos;
-        expect(!id && !checked && !orig && untouched && standTicks(), "B82: a plugin can't hook PLAYER_PED_ID: the tick runs inside it, so a reload would crash");
+        expect(!id && !inside && last && !orig && untouched && standTicks(), "B82: a plugin can't hook PLAYER_PED_ID, at its start or further in: the tick runs inside it, so a reload would crash");
         expect(said == 2, "B82: ViceHook.log says each time that the hook on PLAYER_PED_ID was refused");
     }
     {

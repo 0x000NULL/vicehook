@@ -4,6 +4,7 @@
 #include <cstdint>
 
 struct NativeContext;
+constexpr size_t kTickCallLen = 0x59;  // PLAYER_PED_ID, in the shape tickCallStart takes
 // HANDLER: PLAYER_PED_ID in memory. FILE: the same function in the game's file (null: not readable). BASE, SIZE: the
 // image. TICK runs on every call of the handler, before the lock. OWN gets a copy of the handler that no hook is on, for
 // plugins' own calls. ON false: everything is made but the call stays as it is (tick_drill). Null: done, else the reason
