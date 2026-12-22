@@ -91,7 +91,14 @@ local builtin = {
   ["PED::GET_VEHICLE_PED_IS_USING"] = function(p) if p == fake.player then return fake.player_vehicle end end,
   ["PED::GET_VEHICLE_PED_IS_IN"] = function(p) if p == fake.player then return fake.player_vehicle end end,
   ["PED::IS_PED_IN_ANY_VEHICLE"] = function(p) return p == fake.player and fake.player_vehicle ~= nil end,
-  ["PED::SET_PED_INTO_VEHICLE"] = function(p, v) if p == fake.player then fake.player_vehicle = v end end,
+  ["PED::SET_PED_INTO_VEHICLE"] = function(p, v, seat)
+    if p == fake.player then fake.player_vehicle = v end
+    if v and seat == -1 then v.driver = p end  -- set driver to nil on a vehicle to test the driver getting out
+  end,
+  ["VEHICLE::GET_PED_IN_VEHICLE_SEAT"] = function(v, seat)
+    local p = v and not v.deleted and seat == -1 and v.driver
+    return p and not p.deleted and p or nil
+  end,
   ["ENTITY::DOES_ENTITY_EXIST"] = function(e) return e ~= nil and not e.deleted end,
   ["ENTITY::IS_ENTITY_A_PED"] = function(e) return e ~= nil and e.kind == "ped" end,
   ["ENTITY::IS_ENTITY_A_VEHICLE"] = function(e) return e ~= nil and e.kind == "vehicle" end,
@@ -125,6 +132,7 @@ local function checkArg(c, v, name, i)
   elseif c == "f" then if type(v) ~= "number" then fail(what .. ": a number") end
   elseif c == "b" then
     if type(v) ~= "boolean" and math.type(v) ~= "integer" then fail(what .. ": a boolean") end
+  elseif c == "a" and type(v) == "table" and type(v.bytes) == "string" then return  -- a vh.buffer for a pointer
   elseif math.type(v) ~= "integer" and not (c == "a" and type(v) == "boolean") then
     fail(what .. ": an integer, not " .. (math.type(v) or type(v)))
   end

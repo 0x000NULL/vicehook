@@ -4,7 +4,7 @@ ViceMenu (0.9.0 and newer) runs Lua mods, and since 0.16.0 `ViceLua.asi` runs th
 ([below](#without-vicemenu)). Each mod is a folder `scripts\<mod>\` in the mods folder, next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). Its README has the steps. Or copy
-`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 65 short mods to copy from. For a complete mod,
+`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 66 short mods to copy from. For a complete mod,
 look at `examples/garage/` in [ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
 For editors, `tools/vh.d.lua` in the template has the whole `vh` API and every native name as type stubs for the
@@ -743,7 +743,8 @@ for `<name>.lua` in the mod's own folder, then in `scripts\lib\` beside the mods
 are folders: `require("ui.list")` loads `ui\list.lua`. A name is letters, digits, `_` and `-` in parts joined by
 dots, so a module can't be loaded from outside those two folders. The module gets its name as `...`.
 
-Since next, a name found in neither folder can be a library built into ViceHook. There are two: `mission` and `debugdraw`, both below.
+Since next, a name found in neither folder can be a library built into ViceHook. There are three: `mission`,
+`debugdraw` and `nav`, all below.
 
 A mod offers functions to other mods with `vh.exports`, and calls another mod's with `vh.import`:
 
@@ -822,6 +823,61 @@ The library uses the gameplay camera. In a cutscene, or with a scripted camera, 
 hide it.
 
 [examples/xray](../examples/xray) shows a ped, a car and an area round the player.
+
+## Getting a ped or a car somewhere
+
+Since next. `require("nav")` sends a ped on foot, or a ped with its car, to a place, and tells you when it is there or why it
+didn't get there. It is built into ViceLua and ViceMenu; a `nav.lua` in the mod's folder or in `scripts\lib` is used instead.
+
+| Function | What it does |
+|---|---|
+| `nav.walk(ped, pos, opts) -> trip, or nil and why` | Sends a ped on foot to `pos`. |
+| `nav.drive(ped, vehicle, pos, opts) -> trip, or nil and why` | Sends a ped in the driver's seat to the road nearest `pos`. With `offroad = true` it goes to `pos` itself. |
+| `nav.road(pos, max) -> {pos, heading}, or nil` | The road nearest `pos`, at most `max` metres away on the ground (100 by default). `heading` is in radians, as `vh.spawn_vehicle` takes it. |
+| `nav.pavement(pos, max) -> pos, or nil` | A place near `pos` where a ped can stand, at most `max` metres away on the ground (50 by default). Not tried in the game yet, so check what you get. |
+| `nav.waypoint() -> pos, or nil` | The player's waypoint on the map. Its `z` is not the height of the ground. `nav.drive` finds the road from it. |
+| `trip:state() -> state, reason` | How it is going, in the table below. |
+| `trip:arrived()` | Whether it got there. |
+| `trip:left()` | Metres to go in a straight line. nil when the ped is gone. |
+| `trip:stop()` | Ends the trip and clears the ped's task. false when it isn't going. |
+
+| State | Reason | When |
+|---|---|---|
+| `going` | | On its way. |
+| `arrived` | | Within `radius` of the place. |
+| `gave_up` | `stuck`, `timeout` | It didn't move for `stuck_ms` and the tries are used up, or `timeout_ms` passed. |
+| `lost` | `gone`, `dead`, `left the vehicle` | The ped was deleted or died, or it isn't driving the vehicle now. |
+| `stopped` | none, `replaced` | `trip:stop()`, a reload, or a new trip for the same ped. |
+
+`opts` can have these:
+
+| Option | Default | What it does |
+|---|---|---|
+| `radius` | 2 on foot, 8 by car | How near counts as there, in metres on the ground. |
+| `height` | 10 | How far above or below still counts. |
+| `stuck_ms` | 6000 on foot, 15000 by car | How long it may stay in one spot. |
+| `retries` | 2 | How often it gets the task again when it is stuck. |
+| `timeout_ms` | none | The longest the whole trip may take. |
+| `run` | false | `nav.walk` only: run. |
+| `speed`, `style` | 15, `0x104087` | `nav.drive` only: metres a second, and a [driving style](DRIVING.md). The default drives like the game's traffic. |
+| `offroad` | false | `nav.drive` only: go to `pos` itself and not to a road. |
+| `marker` | none | true for a marker on the map while it goes, or a style of `vh.marker_add`. |
+| `on_stuck(trip, try)` | none | Called when it is stuck, before each new try. The first new try is 2. |
+| `on_end(trip, state, reason)` | none | Called once when the trip ends, but not when the mod reloads or closes. |
+
+A trip starts with nil and a reason when it can't: `"no such ped"`, `"the ped is dead"`, `"no such vehicle"`,
+`"not driving that vehicle"`, `"no road near there"`, `"another trip is starting"` (an `on_end` started one for a ped that is getting
+a new trip) or `"the mod is closing"`. A wrong argument or option is an error.
+
+All times are game time, so they stop while the game is paused. Roads are loaded near the player only, so a far place can give
+`"no road near there"`.
+
+The ped ignores noise and fights from its first trip on, and that stays on when the trip ends. Turn it off with
+`PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS`. A ped that gave up or was stopped has its task cleared. One that arrived keeps it.
+The library never deletes a ped or a car, so your mod removes what it made. When the mod reloads or closes, the trips stop. An
+uncaught error turns the mod off without that, and the ped keeps its last task.
+
+[examples/errand](../examples/errand) sends a car to your waypoint.
 
 ## Messages and time
 

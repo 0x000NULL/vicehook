@@ -209,6 +209,9 @@ jobs:
       - name: xray example tests (and the debugdraw library)
         working-directory: examples/xray
         run: ..\..\build\Release\lua.exe test.lua
+      - name: errand example tests (and the nav library)
+        working-directory: examples/errand
+        run: ..\..\build\Release\lua.exe test.lua
       - name: hud example tests
         working-directory: examples/hud
         run: ..\..\build\Release\lua.exe test.lua
