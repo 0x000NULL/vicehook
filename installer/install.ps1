@@ -1397,18 +1397,23 @@ function Get-Kerosene {
 }
 # Kerosene's files into the mods folder DIR. Returns the ones placed (file, sha256) for ViceHook-installed.json, or
 # $null when one was not. A Kerosene that is turned off stays as it is, but not with $on (a dry run that would turn it on).
-function Install-Kerosene([string]$dir, $k, [bool]$on) {
+# A file here that isn't in $k and isn't what this installer put there ($was, from Read-Installed) goes to $bak first: the
+# player changed it.
+function Install-Kerosene([string]$dir, $k, [bool]$on, [string]$bak, $was) {
     $would = if ($DryRun) { 'would be ' } else { '' }
     $to = Join-Path $dir 'Kerosene.asi'
     if (-not $on -and -not [IO.File]::Exists($to) -and ([IO.File]::Exists("$to.disabled") -or [IO.File]::Exists("$to.off"))) { Write-Host ($row -f 'Kerosene.asi', "kept off (turned off here), Kerosene not updated"); return , @() }
-    $placed = @(); $count = 0
+    $placed = @(); $count = 0; $kept = 0
+    $listed = @{}  # file and SHA-256 of what this installer put here
+    foreach ($f in @($was.files | Where-Object { $_ })) { $listed["$($f.file)|$($f.sha256)"] = $true }
     try {
         foreach ($n in $k.Files.Keys) {
             $b = $k.Files[$n]
             $h = Get-Sha256 $b
             $out = Join-Path $dir $n
             $old = Read-Bytes $out
-            if ($null -eq $old -or (Get-Sha256 $old) -ne $h) {
+            if ($null -eq $old -or ($o = Get-Sha256 $old) -ne $h) {
+                if ($null -ne $old -and -not $listed["$n|$o"]) { $null = Backup-File $bak $n.Replace('/', '_').Replace('\', '_') $old; $kept++ }
                 if (-not $DryRun) {
                     New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null
                     [IO.File]::WriteAllBytes($out, $b)
@@ -1419,6 +1424,7 @@ function Install-Kerosene([string]$dir, $k, [bool]$on) {
         }
     } catch { Write-Host ($row -f 'Kerosene', "NOT installed (in use? close the game and run this again): $_"); return $null }
     Write-Host ($row -f 'Kerosene', $(if ($count) { "v$($k.Version): $count of its $($k.Files.Count) files ${would}copied" } else { "v$($k.Version), already this version" }))
+    if ($kept) { Write-Host ($row -f 'Kerosene', "$kept of the files here ${would}copied to $bak first (changed, or from another version)") }
     , $placed
 }
 
@@ -2055,6 +2061,19 @@ foreach ($dir in @($targets.Keys)) {
     $noHook = $false
     $placed = @()        # files copied here this run, with what was there before ($null: nothing): put back if a later one fails
     $broke = $false      # a file of this folder could not be copied
+    # The new files go on the list before the first one is copied, beside what the list had: an install that is stopped
+    # halfway can still be uninstalled. The list of what is really here replaces it at the end.
+    $was = try { Read-Installed $dir } catch { $null }
+    $early = $false
+    if ($here -and -not $DryRun -and (Test-Dir $dir)) {
+        $hadList = [IO.File]::Exists((Join-Path $dir 'ViceHook-installed.json'))
+        $listed = @{}
+        $list = @(foreach ($f in @($was.files | Where-Object { $_ })) { $listed["$($f.file)|$($f.sha256)"] = $true; $f })
+        $more = @(foreach ($f in $here) { [ordered]@{ file = $f.Name; sha256 = $new[$f.Name] } })
+        if ($k) { $more += @($k.Files.Keys | ForEach-Object { [ordered]@{ file = $_; sha256 = Get-Sha256 $k.Files[$_] } }) }
+        $more = @($more | Where-Object { -not $listed["$($_.file)|$($_.sha256)"] })
+        if ($more) { try { Write-Installed $dir $was.version $was.menu $was.kerosene ($list + $more); $early = $true } catch { } }  # said at the end
+    }
     foreach ($f in $here) {
         $to = Join-Path $dir $f.Name
         $bytes = $have[$f.Name]
@@ -2116,7 +2135,7 @@ foreach ($dir in @($targets.Keys)) {
         if ($kUp -and -not $DryRun) { $did = $true }
         if ($kOff -and -not $kUp) { $failed++ }
         elseif ($k) {
-            $kfiles = Install-Kerosene $dir $k $kUp
+            $kfiles = Install-Kerosene $dir $k $kUp $bak $was
             if ($null -eq $kfiles) { $failed++; $broke = $true }
             elseif ($kfiles -and -not $DryRun) { $did = $true }
         }
@@ -2129,25 +2148,28 @@ foreach ($dir in @($targets.Keys)) {
     # before for one that isn't (turned off, in use, the other menu's), while that file is here. A name can be listed twice:
     # this release's copy that is on, and our older one that is off beside it.
     if ($here -and -not $DryRun -and (Test-Dir $dir)) {
-        $was = try { Read-Installed $dir } catch { $null }
         $want = @($here | ForEach-Object { [ordered]@{ file = $_.Name; sha256 = $new[$_.Name] } })
         if ($null -ne $kfiles) { $want += $kfiles }
         else { $want += @($k.Files.Keys | ForEach-Object { [ordered]@{ file = $_; sha256 = Get-Sha256 $k.Files[$_] } }) }  # it failed part way
         $list = @($want | Where-Object { $null -ne ($b = Read-Bytes (Join-Path $dir $_.file)) -and (Get-Sha256 $b) -eq $_.sha256 })
-        $names = @($list | ForEach-Object { $_.file })
+        $names = @{}  # file -> SHA-256: a Kerosene can have a thousand files
+        foreach ($f in $list) { if (-not $names.ContainsKey($f.file)) { $names[$f.file] = $f.sha256 } }
         $list += @(foreach ($f in @($was.files | Where-Object { $_ })) {
             $there = @(Get-OnOrOff (Join-Path $dir $f.file))
-            if ($names -notcontains $f.file) { if ($there) { $f } }
-            elseif ($f.sha256 -ne @($list | Where-Object { $_.file -eq $f.file })[0].sha256 -and
+            if (-not $names.ContainsKey($f.file)) { if ($there) { $f } }
+            elseif ($f.sha256 -ne $names[$f.file] -and
                 @($there | Where-Object { $null -ne ($b = Read-Bytes $_) -and (Get-Sha256 $b) -eq $f.sha256 })) { $f }
         })
-        $kv = if ($k -and $names -contains 'Kerosene.asi') { $k.Version } else { $was.kerosene }
+        $kv = if ($k -and $names.ContainsKey('Kerosene.asi')) { $k.Version } else { $was.kerosene }
         if ($list) {
-            try { Write-Installed $dir $(if ($names -contains 'ViceHook.dll') { $mine } else { $was.version }) $menuHere $kv $list }
+            try { Write-Installed $dir $(if ($names.ContainsKey('ViceHook.dll')) { $mine } else { $was.version }) $menuHere $kv $list }
             catch {
                 Write-Host '  ViceHook-installed.json NOT written, so -Uninstall won''t know these files (read-only or in use? fix that and run this again)'
                 $failed++
             }
+        }
+        elseif ($early) {  # nothing went in: the list as it was
+            try { if ($hadList -and $was) { Write-Installed $dir $was.version $was.menu $was.kerosene $was.files } else { [IO.File]::Delete((Join-Path $dir 'ViceHook-installed.json')) } } catch { }
         }
     }
     # The layers load every .dll in a mods folder, a second ViceHook too

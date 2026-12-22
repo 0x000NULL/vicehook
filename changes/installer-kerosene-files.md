@@ -1,0 +1,1 @@
+- **An update of Kerosene keeps a copy of the files you changed.** `install.bat` puts them in `ViceHook-backup` before the new ones go in.

@@ -1463,6 +1463,16 @@ foreach ($c in $fallbacks.Keys) {
     Assert-Run "Kerosene, $c`: ViceMenu installed instead" 0 '^Kerosene was not installed: .*\. ViceMenu is installed instead\.$' `
         ((& $noK $r) -and -not @(Get-ChildItem -Recurse -LiteralPath $r -Filter evil.asi).Count)
 }
+# A file of Kerosene's that the player changed is backed up before the new one goes over it; one this installer put
+# there isn't
+$next = New-KeroRelease 'next' @{ 'mods/Kerosene/items.txt' = 'new items'; 'mods/Kerosene/themes/a.ini' = 'new theme' }
+$r = New-Tree
+Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
+[IO.File]::WriteAllText("$r\$mods\Kerosene\themes\a.ini", 'my theme')
+Invoke-Install $r @('-KeroseneUrl', $next, '-NoPrompt')
+$kept = @(Get-ChildItem -LiteralPath $r -Recurse -File | Where-Object { $_.Directory.Name -eq 'ViceHook-backup' })
+Assert-Run 'Kerosene, an update over a file the player changed: a copy of it is kept' 0 '^  Kerosene +1 of the files here copied to .+ViceHook-backup first' `
+    ($kept.Count -eq 1 -and [IO.File]::ReadAllText($kept[0].FullName) -eq 'my theme' -and [IO.File]::ReadAllText("$r\$mods\Kerosene\themes\a.ini") -eq 'new theme')
 # A plain update keeps ViceMenu (and Lua mods); -Menu Kerosene turns it off, -Menu ViceMenu back on
 $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi"; "$mods\ViceMenu.ini" = $dummy }
 Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
@@ -1495,6 +1505,22 @@ Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
 Invoke-Install $r @('-Uninstall')
 Assert-Run 'Kerosene turned off, then an update: -Uninstall takes it out' 0 '^  Kerosene\.asi\.off +removed$' `
     ((& $oursLeft $r) -eq 0 -and -not (Test-Path "$r\$mods\Kerosene"))
+
+# An install stopped after its copies, before the list of what is here is written (a copy of install.ps1 that ends there):
+# -Uninstall still takes it all out, and the files an older list had
+$stopLine = '    # What is here now, for -Uninstall: '
+$text = [IO.File]::ReadAllText("$repo\installer\install.ps1")
+if ([regex]::Matches($text, [regex]::Escape($stopLine)).Count -ne 1) { throw 'installer\install.ps1 has no single place to stop at' }
+$stops = "$t\install-stops.ps1"
+[IO.File]::WriteAllText($stops, $text.Replace($stopLine, "    if (`$here) { [Environment]::Exit(7) }`n$stopLine"))
+foreach ($c in 'a new install', 'an update') {
+    $r = New-Tree
+    if ($c -eq 'an update') { Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt') }
+    Invoke-Install $r @('-KeroseneUrl', $next, '-NoPrompt') $stops
+    Assert-Run "$c that is stopped halfway" 7 '.' (Test-Path "$r\$mods\Kerosene.asi")
+    Invoke-Install $r @('-Uninstall')
+    Assert-Run "$c that is stopped halfway: -Uninstall takes it all out" 0 '^  ViceHook\.dll +removed$' ((& $oursLeft $r) -eq 0)
+}
 
 # B88: one menu is on after an install, whatever was on before: each menu missing, on or turned off. The answers typed at
 # the question go to a copy of install.ps1 that asks although its input is a pipe.
