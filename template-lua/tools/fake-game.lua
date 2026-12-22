@@ -254,12 +254,11 @@ local function api()
   vh.spawn_vehicle, vh.spawn_ped, vh.spawn_object = spawn("vehicle"), spawn("ped"), spawn("object")
   function vh.delete_entity(e)
     if e ~= nil and not isEntity(e) then fail("delete_entity takes an entity") end
-    if e == nil or e.deleted then return false end
+    if e == nil or e.deleted or e == fake.player or e == fake.player_vehicle then return false end
     e.deleted = true
     for i, other in ipairs(fake.entities) do
       if other == e then table.remove(fake.entities, i) break end
     end
-    if fake.player_vehicle == e then fake.player_vehicle = nil end
     return true
   end
   function vh.model_key(e)

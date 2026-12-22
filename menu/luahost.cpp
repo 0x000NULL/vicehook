@@ -3421,10 +3421,19 @@ bool callNative(lua_State* L, const char* name, std::vector<uint64_t> cells, uin
     if (ret) *ret = r[0];
     return ok;
 }
+// The player's ped or the car they sit in: the game can't lose either, so ViceMenu's delete gun leaves them alone too
+bool playersOwn(Game& g, Entity e) {
+    uint64_t c[3] = {}, r[4] = {};
+    std::string why;
+    if (!g.native(0x6471F11FF69D8A77ull, c, 0, r, &why)) return false;  // PLAYER_PED_ID
+    if (r[0] == e.a && r[1] == e.b) return true;
+    c[0] = r[0], c[1] = r[1], r[0] = r[1] = 0;
+    return (c[0] || c[1]) && g.native(0xE5D157829F6B52FEull, c, 3, r, &why) && r[0] == e.a && r[1] == e.b;  // GET_VEHICLE_PED_IS_USING
+}
 // vh.delete_entity(entity) -> bool: DELETE_ENTITY takes a pointer to the handle. A mission entity is a script's to delete.
 int vhDeleteEntity(lua_State* L) {
     const Entity e = checkEntity(L, 1);
-    if (!pedExists(gameOf(L), e)) return lua_pushboolean(L, false), 1;
+    if (!pedExists(gameOf(L), e) || playersOwn(gameOf(L), e)) return lua_pushboolean(L, false), 1;
     alignas(16) Entity gone = e;
     callNative(L, "ENTITY::SET_ENTITY_AS_MISSION_ENTITY", {e.a, e.b, 1, 1});
     return lua_pushboolean(L, callNative(L, "ENTITY::DELETE_ENTITY", {reinterpret_cast<uint64_t>(&gone)})), 1;

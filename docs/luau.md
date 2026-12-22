@@ -28,8 +28,15 @@ in each other's way.
 - `vise.native.call` with the signature strings (`"h,b->v3"` and the rest), by name, by `0x...` hash, `resolve`,
   `handle_valid`. Handles are 16-byte strings and a `v3` is three numbers, in and out. Since next, a `buf` reaches the
   native on a 16-byte boundary, as a copy that comes back after the call. Put vectors at offsets that divide by 16.
-  To delete an entity, pass its handle as a `buf`:
-  `vise.native.call("ENTITY::DELETE_ENTITY", "buf->", buffer.fromstring(car))`.
+  To delete an entity, make sure it's there, make it a mission entity, then pass its handle as a `buf`. Don't do it to
+  the player's own ped or the car they sit in.
+
+  ```lua
+  if vise.native.call("ENTITY::DOES_ENTITY_EXIST", "h->b", car) then
+    vise.native.call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
+    vise.native.call("ENTITY::DELETE_ENTITY", "buf->", buffer.fromstring(car))
+  end
+  ```
 - `vise.memory.read` and `read_string`, checked, so a bad address gives nil.
 - `vise.input`: keys by code or name, the pad's buttons by Xbox or PlayStation names, sticks, triggers, pad type.
 - `vise.events` (on ViceHook's event bus, so plugins and Lua mods hear them too; an emit with no payload sends `null`),

@@ -822,6 +822,7 @@ vh.notify(string.format("handle nil %d %s errors %s %s", held:i64(16), tostring(
   tostring(pcall(held.set_entity, held, 0, 5))))
 vh.notify("deleted " .. tostring(vh.delete_entity(car)) .. " nil " .. tostring(vh.delete_entity(nil)) .. " number " ..
   tostring(pcall(vh.delete_entity, 5)))
+vh.notify("deleted player " .. tostring(vh.delete_entity(vh.native("PLAYER::PLAYER_PED_ID"))))
 )");
     {
         FakeGame ag;
@@ -863,6 +864,17 @@ vh.notify("deleted " .. tostring(vh.delete_entity(car)) .. " nil " .. tostring(v
         gh.loadAll(apiDir);
         check("vh.delete_entity: false for an entity that is gone, and the native isn't called",
               gone.noted("deleted false nil false number false") && gone.deleted.size() == 1);
+        const std::pair<uint64_t, uint64_t> me{5, 6};
+        check("vh.delete_entity: false for the player's own ped, and the native isn't called",
+              ag.noted("deleted player false") && std::count(ag.deleted.begin(), ag.deleted.end(), me) == 0);
+        FakeGame sits;  // the player sits in the car the mod spawned
+        sits.results[0xD1F0E9882BD42914ull] = {1};
+        sits.results[0x6471F11FF69D8A77ull] = {5, 6};
+        sits.results[0xE5D157829F6B52FEull] = {7, 9};  // GET_VEHICLE_PED_IS_USING
+        lh::Host sh(sits);
+        sh.loadAll(apiDir);
+        check("vh.delete_entity: false for the car the player sits in, and the native isn't called",
+              sits.noted("deleted false nil false number false") && std::count(sits.deleted.begin(), sits.deleted.end(), car) == 0);
         check("api: vh.api is 2; vh.has finds functions and values, not what isn't there",
               ag.noted("api 2 has true true false false"));
         check("hash: vh.joaat lowercases (banshee 0xC1E908D2), vh.model_hash the same", ag.noted("joaat 3253274834 3253274834 225514697"));

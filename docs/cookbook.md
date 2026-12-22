@@ -1057,7 +1057,7 @@ page:action("Remove it", function()
 end)
 ```
 
-## 62. Delete what you spawned
+## 63. Delete what you spawned
 
 `vh.delete_entity` deletes a car, a ped or an object. Keep what you spawn in a list, so you only delete your own.
 
