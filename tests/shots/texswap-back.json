@@ -38,7 +38,7 @@
    "expect": "colour",
    "colour": "#763B30",
    "tol": 30,
-   "min": 0.12
+   "min": 0.18
   },
   {
    "name": "the right tail light is there, in its own red",
@@ -51,7 +51,7 @@
    "expect": "colour",
    "colour": "#763B30",
    "tol": 30,
-   "min": 0.12
+   "min": 0.18
   }
  ]
 }

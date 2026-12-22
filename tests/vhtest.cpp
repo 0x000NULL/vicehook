@@ -4366,7 +4366,7 @@ Vehicle texswapCar() {
 void texswapDrop(Vehicle v) {
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
-// The swap's id with the banshee in *CAROUT, or 0. ONLYSETUP: the swap is what the part needs, not what it tests, so a
+// The swap's id with the banshee in *CAROUT, or 0 when the game never read it (it's taken away again). ONLYSETUP: the swap is what the part needs, not what it tests, so a
 // swap that doesn't come is a SETUP line.
 int texswapOn(const char* picture, Vehicle* carOut, bool onlySetup) {
     char d[1100], info[900] = "";
@@ -4389,12 +4389,13 @@ int texswapOn(const char* picture, Vehicle* carOut, bool onlySetup) {
     WAIT(8000);
     Vehicle v{};
     const bool made = texswapBanshee(&v);
-    if (!made) return setupMiss("W27: the game reads the swap when the banshee comes in", "no banshee was made"), id;
+    if (!made) return setupMiss("W27: the game reads the swap when the banshee comes in", "no banshee was made"), textureSwapRemove(id), 0;
     waitUntil([&] { return textureSwapReads(id) > 0; }, 10000);
     snprintf(d, sizeof(d), "the swap read %d times", textureSwapReads(id));
-    result("W27: the game reads the swap when the banshee comes in", textureSwapReads(id) > 0);
-    if (onlySetup && textureSwapReads(id) <= 0) return textureSwapRemove(id), texswapDrop(v), 0;  // no swap to picture
-    texswapLights(v, picture);
+    const bool read = textureSwapReads(id) > 0;
+    result("W27: the game reads the swap when the banshee comes in", read);
+    if (read || !onlySetup) texswapLights(v, picture);
+    if (!read) return textureSwapRemove(id), texswapDrop(v), 0;  // a swap the game never used can't be seen to go
     *carOut = v;
     return id;
 }
@@ -4404,7 +4405,7 @@ void selftestTexSwap() {
     const int id = texswapOn("texswap-on", &v, false);
     texswapDrop(v);
     if (id <= 0) return;
-    if (FILE* f = _wfopen(besideMe(L"texswap.id").c_str(), L"wb")) fprintf(f, "%d", id), fclose(f);
+    if (FILE* f = _wfopen(besideMe(L"texswap.id").c_str(), L"wb")) fprintf(f, "%d %lu", id, GetCurrentProcessId()), fclose(f);
 }
 void selftestTexSwapRemove() {
     char d[200];
@@ -4430,8 +4431,11 @@ void selftestTexSwapRemove() {
 void selftestTexSwapBack() {
     char d[200];
     bool ok = false;
-    const int id = atoi(readFileText(besideMe(L"texswap.id"), &ok).c_str());
-    if (!ok || id <= 0) return setupMiss("W27: the reload took the plugin's swap away", "no texswap.id: run part texswap first, then reload the plugins");
+    int id = 0;
+    unsigned long game = 0;  // the game texswap ran in: an id from another one says nothing about this reload
+    const std::string kept = readFileText(besideMe(L"texswap.id"), &ok);
+    if (!ok || sscanf(kept.c_str(), "%d %lu", &id, &game) != 2 || id <= 0 || game != GetCurrentProcessId())
+        return setupMiss("W27: the reload took the plugin's swap away", "no texswap.id from this game: run part texswap first, then reload the plugins");
     DeleteFileW(besideMe(L"texswap.id").c_str());
     snprintf(d, sizeof(d), "id %d from texswap.id, textureSwapReads %d", id, textureSwapReads(id));
     check("W27: the reload took the plugin's swap away", textureSwapReads(id) == -1, d);
