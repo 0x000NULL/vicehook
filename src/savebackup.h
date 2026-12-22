@@ -38,6 +38,7 @@ struct Options {
     std::string runner;                                                   // for backup.json only
     std::function<void(const std::string&)> log;                          // one UTF-8 line
     std::function<SYSTEMTIME()> now;                                      // empty: the PC's local time
+    std::function<uint64_t()> clock;                                      // the UTC time as a FILETIME number. Empty: the PC's
     std::function<uint64_t(const std::wstring&)> freeBytes;               // empty: asks Windows
     std::function<bool(HANDLE, const void*, DWORD)> write;                // empty: WriteFile
     std::function<void(const std::wstring&)> whileOpen;                   // tests: a save file is open and not yet read
@@ -89,6 +90,10 @@ std::string cancelRestore(const std::wstring& mods, const Options& opt, const st
 std::string queuedRestore(const std::wstring& mods);  // the queued copy's id, or nothing
 bool restoreBegun(const std::wstring& mods);          // the copy is not only queued: a start has moved a folder already
 
+// Why the next start won't put the queued copy in until the player queues it again, or nothing: the saves are more than a
+// day newer than the queue, or the clock can't tell.
+std::string restoreAsks(const std::wstring& mods, const Options& opt);
+
 struct Applied {
     // Kept: waits for another start. CalledOff: the saves are as they were. Stuck: they are still set aside
     enum Outcome { None, Kept, CalledOff, Done, Stuck } outcome = None;
@@ -108,10 +113,11 @@ void applySavedRestore(const std::wstring& mods, void (*log)(const char* fmt, ..
 void startSaveBackup(const std::wstring& ini, void (*log)(const char* fmt, ...));
 
 struct Status {
-    enum { Off = -1, Idle, Busy, Pending, Finishing } state = Off;
+    enum { Off = -1, Idle, Busy, Pending, Finishing, Asking } state = Off;
     std::string saves, queued, last;  // the folder, the queued copy's id, what the last command or start did
+    std::string asks;                 // with Asking: why the next start won't put the copy in
 };
-Status status();  // reads the queue file on every call, so not in every frame
+Status status();  // reads the queue file, and with a copy queued the dates of the saves, so not in every frame
 std::vector<Backup> listNow();
 // Each runs on a thread of its own. They give why it did not start, or nothing; status().last then has the result.
 std::string backUpNow();
