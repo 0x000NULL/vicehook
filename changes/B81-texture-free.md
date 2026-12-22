@@ -5,3 +5,5 @@
   `setTexturePixels` returns `FALSE` and keeps the old picture. The log names the plugin once.
 - **A reload gives back the pictures made from pixels.** They stayed in memory after each one. Pictures from files keep
   their id, as before.
+- **Lua mods share one limit for pictures made from pixels.** All mods in ViceMenu count against its one 512 MB. A Lua
+  file that reloads when you save it does not give its pictures back yet. A plugin reload clears them.

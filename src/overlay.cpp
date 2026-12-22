@@ -687,6 +687,7 @@ std::shared_ptr<const std::vector<uint32_t>> texturePixels(IWICImagingFactory* w
         Texture& t = *live;
         t.used = g_texFrame;
         t.additive = true;
+        t.seen = true;
         if (t.pixels) {  // createTextureFromPixels / setTexturePixels: the pixels themselves, no file to decode
             *w = t.pw;
             *h = t.ph;
@@ -816,6 +817,12 @@ bool tendTextures(Soft* soft) {
     }
     evictTextures();
     return freed;
+}
+
+// Whether the next pass paints the whole picture, not only what changed in the list. textures: a texture on it may have
+// changed with the list the same (tendTextures).
+bool repaintWhole(bool shown, bool moved, bool again, bool snap, bool failed, bool textures) {
+    return !shown || moved || again || snap || failed || textures;
 }
 
 // drawTextFont's fonts; 0 is drawText's. Any other number draws as 0. The GDI
@@ -2560,7 +2567,8 @@ DWORD WINAPI overlayThread(void*) {
         lastOrg = org;
         lastW = w;
         lastH = h;
-        if (!newList && shown && !moved && !again && !snap && !repaintAll && !texturesFreed) {
+        const bool fresh = repaintWhole(shown, moved, again, snap, repaintAll, texturesFreed);
+        if (!newList && !fresh) {
             // Kept above the game: a window made topmost after this one (a scaler's picture) would cover it. Raised
             // only then: raising it every half second moved it in the z-order for nothing.
             if (overlay && !inFrameShown && now - raisedAt >= 500) {
@@ -2570,7 +2578,6 @@ DWORD WINAPI overlayThread(void*) {
             }
             continue;
         }
-        const bool fresh = !shown || moved || again || snap || repaintAll || texturesFreed;  // the whole picture, not the part changed
         again = texturesFreed = false;
         const bool perf = g_perfLog.load(std::memory_order_relaxed);
         if (perf && ovPerf.since == 0) ovPerf.since = perfMs();
@@ -3377,11 +3384,18 @@ int addPixels(HMODULE owner, const uint32_t* bgra, int width, int height) {
     if (say) sayTexLimit(owner);
     return -1;
 }
+// The module CODE is in, as moduleOf gives it, or null. This asks for the memory at that address and not the loader,
+// so a plugin that makes a texture every frame never waits for the loader's lock.
+HMODULE codeModule(const void* code) {
+    MEMORY_BASIC_INFORMATION mi{};
+    if (!VirtualQuery(code, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || mi.Type != MEM_IMAGE) return nullptr;
+    return static_cast<HMODULE>(mi.AllocationBase);
+}
 }  // namespace
 
 // noinline: the return address is what says whose texture it is.
 VH_API __declspec(noinline) int createTextureFromPixels(const uint32_t* bgra, int width, int height) {
-    return addPixels(moduleOf(_ReturnAddress()), bgra, width, height);
+    return addPixels(codeModule(_ReturnAddress()), bgra, width, height);
 }
 // New pixels for a texture createTextureFromPixels made (any size): drawn from the next frame on. FALSE for an id
 // that isn't one of those, and past the limit of the plugin that made it (the old pixels stay).

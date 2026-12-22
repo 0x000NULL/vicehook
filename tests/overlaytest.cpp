@@ -770,6 +770,31 @@ int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
         tendTextures(&soft);
         expect(drew && gone && soft.images.empty(), "freeTexture: the software overlay lets go of its copy too");
     }
+    {   // drawn only as a glow: the picture still shows it, so the pass after the free has to repaint
+        const int glowing = addPixels(mod, reds.data(), 64, 32);
+        const auto list = listOf([&] {
+            drawRect(0, 0, 1, 1, 0x000000FF);
+            drawImageAdd(glowing, 0, 0, 1, 1, 0xFFFFFFFF);
+        });
+        const bool drew = red(paintList(list)[16 * 64 + 32]) && !tex(slotOf(glowing)).bitmap;
+        tendTextures(nullptr);
+        const bool idle = !tendTextures(nullptr);
+        freeTexture(glowing);
+        const bool told = tendTextures(nullptr);
+        const uint32_t after = paintList(list)[16 * 64 + 32];
+        expect(drew && idle && told && !red(after), "freeTexture: a texture drawn only with drawImageAdd is repainted away too");
+    }
+    {
+        const void* code = reinterpret_cast<const void*>(GetProcAddress(mod, "GetTickCount64"));
+        void* loose = VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        expect(code && codeModule(code) && codeModule(code) == moduleOf(code) && codeModule(&g_texOwnedMax) == GetModuleHandleW(nullptr) &&
+                   loose && !codeModule(loose) && !moduleOf(loose),
+               "the DLL a call came from is the one the loader names, and code in no DLL has none");
+        if (loose) VirtualFree(loose, 0, MEM_RELEASE);
+    }
+    expect(!repaintWhole(true, false, false, false, false, false) && repaintWhole(true, false, false, false, false, true) &&
+               repaintWhole(false, false, false, false, false, false),
+           "a freed texture makes the next pass paint the whole picture, with the list the same");
     {   // a slot has a last generation: after it, the slot is left alone
         const int last = addPixels(mod, reds.data(), 8, 8);
         std::vector<int> seen;

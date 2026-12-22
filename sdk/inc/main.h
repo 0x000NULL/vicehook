@@ -180,13 +180,16 @@ VH_API void drawImage(int texture, float x, float y, float w, float h, float opa
 // setTexturePixels. Any thread. Newer than ViceHook 0.14.2 (GetProcAddress for older ones).
 // Since next a plugin can hold 512 MB of these (width * height * 4 bytes each, at least 16 KB). Past that
 // createTextureFromPixels returns -1, and setTexturePixels returns FALSE and keeps the old pixels. All of a plugin's go
-// when it is unloaded or reloaded.
+// when it is unloaded or reloaded. Lua mods share the 512 MB of the plugin that runs them.
+// Code in no DLL (made while it runs) shares one 512 MB, and any plugin reload takes its textures.
 VH_API int createTextureFromPixels(const uint32_t* bgra, int width, int height);
 VH_API BOOL setTexturePixels(int texture, const uint32_t* bgra, int width, int height);
 // Any thread. Frees a texture createTextureFromPixels made: its pixels and its copy on the GPU go, and they no longer
 // count against the plugin's 512 MB. The id is dead at once: drawing it draws nothing, also in a list already
 // published or in a layer, and it is never given out again. Any plugin that has the id can free it, as with
-// setTexturePixels: free only your own. An id can be a large number after a free, so don't use it as an index.
+// setTexturePixels: free only your own. An id can be a large number after a free or a reload, so don't use it as an
+// index. To change a picture use setTexturePixels: a new texture and a free of the old one can blink for a frame. A
+// phone screen (phoneScreenShow) keeps showing the old picture until its layer is recorded again.
 // FALSE for any other id: a path's (releaseTexture), ViceHook's own (gameAtlasSdf) or one freed before. Since next
 // (GetProcAddress; older builds don't have it).
 VH_API BOOL freeTexture(int texture);
