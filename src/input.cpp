@@ -991,15 +991,29 @@ VH_API void blockGameKey(int vk) {
 VH_API BOOL blockGamePad(HMODULE module, const char* owner, uint32_t mask) {
     if (mask & ~(kHoldAll | XINPUT_GAMEPAD_START)) return FALSE;  // a bit this ViceHook doesn't know
     const bool unnamed = !owner || !*owner;
+    const auto find = [&] {
+        return std::find_if(g_padHolders.begin(), g_padHolders.end(), [&](const PadHolder& h) {
+            return h.module == module && h.unnamed == unnamed && (unnamed || h.owner == owner); });
+    };
+    // An unnamed holder goes by its file's name, asked for when it is new or asks again after a pause (another module may
+    // be at this address now). Windows' loader lock is taken for that, so never while g_padHoldLock is held: a plugin
+    // that calls this from its DllMain holds the two the other way round.
+    std::string name = unnamed ? "a plugin" : owner;
+    bool askName = false;
+    if (unnamed) {
+        std::lock_guard<std::mutex> lock(g_padHoldLock);
+        const auto it = find();
+        askName = it == g_padHolders.end() ? mask != 0 : !it->now && !it->next;
+    }
+    if (askName) name = inputOwnerName(module, owner);
     std::lock_guard<std::mutex> lock(g_padHoldLock);
-    auto it = std::find_if(g_padHolders.begin(), g_padHolders.end(), [&](const PadHolder& h) {
-        return h.module == module && h.unnamed == unnamed && (unnamed || h.owner == owner); });
+    auto it = find();
     if (it == g_padHolders.end()) {
         if (!mask) return FALSE;
-        it = g_padHolders.insert(it, PadHolder{module, unnamed, inputOwnerName(module, owner)});
+        it = g_padHolders.insert(it, PadHolder{module, unnamed, name});
         g_padHoldersAny = true;
-    } else if (unnamed && !it->now && !it->next) {  // asks again after a pause: another module may be at this address now
-        it->owner = inputOwnerName(module, owner);
+    } else if (askName) {
+        it->owner = name;
     }
     if (mask) it->askedAt = GetTickCount64();
     if ((mask & XINPUT_GAMEPAD_START) && !it->startSaid) {
