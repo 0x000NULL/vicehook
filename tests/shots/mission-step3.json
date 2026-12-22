@@ -1,0 +1,4 @@
+{"kind": "overlay", "regions": [
+  {"name": "the mission's title, yellow", "box": [0.02, 0.303, 0.046, 0.027], "expect": "colour", "colour": "#FFD24A", "min": 0.15},
+  {"name": "the drop's objective with the time left, white", "box": [0.02, 0.334, 0.172, 0.034], "expect": "colour", "colour": "#FFFFFF", "min": 0.15},
+  {"name": "nothing else at the top", "box": [0, 0, 1, 0.29], "expect": "empty"}]}

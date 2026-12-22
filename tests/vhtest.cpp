@@ -7389,9 +7389,9 @@ void selftestMission() {
     if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("mission SETUP", "no ViceLua.asi: nothing was tested");
     if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES)
         return stInfo("mission SETUP", "no run script to press F15: nothing was tested");
-    eventSubscribe(g_module, "vicehook.lua.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
     if (GetFileAttributesW(besideMe(L"scripts\\delivery\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
         return stInfo("mission SETUP", "the delivery mod is not installed: nothing was tested");
+    eventSubscribe(g_module, "vicehook.lua.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
     const std::string s = missionStep();
     if (missionLost(s) || missionBroke(s)) return;
     if (s != "none") return stInfo("mission SETUP", ("the delivery mod should be loaded with no mission: " + s).c_str());
