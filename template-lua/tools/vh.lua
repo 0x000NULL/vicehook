@@ -11,6 +11,10 @@ return function(vh)
   local typed = {}    -- answers from vh.ask_text, by window and row, until the widget picks them up
   local w             -- the window being built
   local frame         -- counts frames once the mod has a window, so one that was not drawn for a while is known
+  local boxes, boxFrame = {}, nil  -- where this frame's windows are, in the order they are drawn, and which frame it is
+  local top           -- the window the mouse is on: the last one drawn there in the frame before
+
+  local function inside(m, x, y, width, h) return m.x >= x and m.x <= x + width and m.y >= y and m.y < y + h end
 
   local function nextRow(s, from, step)
     for k = 1, s.n do
@@ -36,7 +40,7 @@ return function(vh)
     end
     local y = w.y + (w.rows - 1) * ROW
     local m = w.m
-    local over = m and m.inside and m.x >= w.x and m.x < w.x + w.width and m.y >= y and m.y < y + ROW or false
+    local over = m and w.reach and m.inside and m.x >= w.x and m.x < w.x + w.width and m.y >= y and m.y < y + ROW or false
     if over and focusable and w.moved then s.hot = i end
     local hot = focusable and s.hot == i and (w.focused or over)
     if hot then vh.draw.rect(w.x, y, w.width, ROW, C.hot) end
@@ -70,29 +74,40 @@ return function(vh)
     -- followed, so the press that closes the page is not read as a new one here.
     local asking = vh.asking()
     local m, p = vh.mouse(), vh.pad() or {}
-    if opened then s.left, s.pad, s.drag = true, p, nil end  -- a button already down is no click
+    if opened then s.left, s.pad, s.drag, s.slide, s.had = true, p, nil, nil, false end  -- a button already down is no click
+    if boxFrame ~= frame then  -- the first window of this frame
+      top = nil
+      if m and boxFrame == frame - 1 then
+        for _, b in ipairs(boxes) do if inside(m, b.x, b.y, b.width, b.h) then top = b.s end end
+      end
+      boxes, boxFrame = {}, frame
+    end
+    local reach = not top or top == s  -- false: another window is over this one at the mouse
     local left = m and m.left or false
     local click = left and not s.left
     local moved = m and (m.x ~= s.mx or m.y ~= s.my) or false
     s.left, s.mx, s.my = left, m and m.x, m and m.y
     if asking then m, left, click, moved = nil, false, false, false end
+    click = click and reach
     local function padEdge(b) local e = p[b] and not s.pad[b] s.pad[b] = p[b] return e end
     local barH = ROW
     -- The title bar: a click takes the keys, a drag moves the window
-    if click and m.x >= s.x and m.x <= s.x + width and m.y >= s.y and m.y < s.y + barH then
-      s.drag = {m.x - s.x, m.y - s.y}
-    end
+    if click and inside(m, s.x, s.y, width, barH) then s.drag = {m.x - s.x, m.y - s.y} end
     if s.drag and left then s.x, s.y = m.x - s.drag[1], m.y - s.drag[2] elseif not left then s.drag = nil end
     local h = barH + (s.rows or s.n) * ROW + PAD
-    if m and m.x >= s.x and m.x <= s.x + width and m.y >= s.y and m.y < s.y + h then vh.block_input("mouse") end
-    if click and m.x >= s.x and m.x <= s.x + width and m.y >= s.y and m.y < s.y + h then focus = title end
+    if m and inside(m, s.x, s.y, width, h) then vh.block_input("mouse") end
+    if click and inside(m, s.x, s.y, width, h) then focus = title end
     local focused = focus == title and not asking
+    -- The press that gave this window the focus (Enter in another one, a click) is no press in it: it hears the keys and
+    -- the pad only when it had the focus the last time it was drawn too
+    local hears = s.had
+    s.had = focus == title
     local up, down = padEdge("up"), padEdge("down")
     local lft, rgt, a, b = padEdge("left"), padEdge("right"), padEdge("a"), padEdge("b")
+    if not hears then up, down, lft, rgt, a, b = false, false, false, false, false, false end
     local back = false
     if focused then
-      -- The Enter that opened the window is no press in it
-      local function key(k) return not opened and vh.key_pressed(k) end
+      local function key(k) return hears and vh.key_pressed(k) end
       if key("UP") or up then s.hot = nextRow(s, s.hot, -1) end
       if key("DOWN") or down then s.hot = nextRow(s, s.hot, 1) end
       lft, rgt = key("LEFT") or lft, key("RIGHT") or rgt
@@ -105,10 +120,11 @@ return function(vh)
     vh.draw.rect(s.x, s.y, width, barH, focused and C.accent or C.bar)
     vh.draw.text(title, s.x + PAD, s.y + (barH - SIZE) / 2, SIZE, C.text)
     w = {s = s, title = title, x = s.x, y = s.y + barH, width = width, x0 = s.x, width0 = width, rows = 0, i = 0,
-         items = {}, split = {}, m = m, moved = moved,
+         items = {}, split = {}, m = m, moved = moved, reach = reach,
          click = click, focused = focused, enter = a, left = lft, right = rgt}
     local ok, err = pcall(fn)
     s.n, s.rows, s.items, s.split = w.i, w.rows, w.items, w.split
+    boxes[#boxes + 1] = {s = s, x = s.x, y = s.y, width = width, h = barH + s.rows * ROW + PAD}
     if s.n > 0 and not s.items[s.hot] then s.hot = nextRow(s, s.hot, 1) end
     w = nil
     if not ok then error(err, 0) end
