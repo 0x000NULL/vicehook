@@ -40,4 +40,18 @@ inline FileRead readWhole(const std::wstring& path, std::string* out, size_t max
     return FileRead::Unreadable;
 }
 
+// ViceMenu.ini at start: until it was read once, or is known not to be there, what ViceMenu holds is only its
+// defaults, and saving them would wipe the player's settings.
+struct FirstRead {
+    bool known = false;      // read, or no such file: a save may write it
+    bool told = false;       // said once that it can't be read
+    // One look. True when TEXT is the file's and is to be applied.
+    bool look(const std::wstring& path, std::string* text, size_t max, std::string* why) {
+        const FileRead got = readWhole(path, text, max, 1, why);
+        if (got != FileRead::Unreadable) known = true;
+        return got == FileRead::Read;
+    }
+    bool tell() { return !known && !told ? told = true : false; }  // true once, while it can't be read
+};
+
 }  // namespace vm

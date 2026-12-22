@@ -56,6 +56,7 @@
 #include "hash64.h"
 #include "profiles.h"
 #include "settings.h"
+#include "wholefile.h"
 #include "preview.h"
 #include "spawnlist.h"
 #include "storylist.h"
@@ -1789,13 +1790,13 @@ std::string settingsText() {
 std::string g_lastSaved;  // what the file holds now
 int g_iniBad;             // values in it ViceMenu could not read
 
+constexpr size_t kMaxIni = 8u << 20;
+vm::FirstRead g_firstRead;  // nothing is saved before it knows what the file holds
+ULONGLONG g_nextFirstRead;
+
 bool readSettingsFile(std::string* text) {
-    FILE* f = _wfopen(besideMe(L"ViceMenu.ini").c_str(), L"rb");
-    if (!f) return false;
-    char b[4096];
-    for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0 && text->size() < (1u << 20);) text->append(b, n);
-    fclose(f);
-    return true;
+    std::string why;
+    return vm::readWhole(besideMe(L"ViceMenu.ini"), text, kMaxIni, 1, &why) == vm::FileRead::Read;
 }
 
 // The settings from TEXT, the whole of ViceMenu.ini as read (at start, and again when it changed on disk).
@@ -1888,15 +1889,24 @@ void applySettings(const std::string& text) {
     g_iniBad = bad;
 }
 
+// At start. No file is a first start: every default. One that is there but can't be read is tried for 3 s, with the
+// game running on; after that ViceMenu starts with the defaults and lateSettings() keeps trying.
 void loadSettings() {
-    std::string text;
-    if (readSettingsFile(&text)) applySettings(text);  // else first start: every default
+    std::string text, why;
+    for (int i = 0; i < 30 && !g_firstRead.known; i++) {
+        if (i) WAIT(100);
+        if (g_firstRead.look(besideMe(L"ViceMenu.ini"), &text, kMaxIni, &why)) applySettings(text);
+    }
+    if (g_firstRead.tell())
+        logLine(("ViceMenu: ViceMenu.ini could not be read (" + why +
+                 "): the settings are at their defaults, and none are saved until it can be read").c_str());
 }
 
 ULONGLONG g_nextSave;
 bool g_saveFailed;
 
 void saveSettings(bool now) {
+    if (!g_firstRead.known) return;  // it would write the defaults over settings not read yet
     if (!now && GetTickCount64() < g_nextSave) return;
     g_nextSave = GetTickCount64() + 2000;
     std::string t = settingsText();
@@ -1974,7 +1984,23 @@ void settingsReset() {  // every saved setting as a first start has it
 ULONGLONG g_nextWatch;
 vm::FileWatch g_watch;
 
+// ViceMenu.ini could not be read at start: looked at twice a second until it can be, then used as at start. RESTORED:
+// the player is in the world and applyRestored() has run, so what the file changes is acted on here.
+void lateSettings(bool restored) {
+    if (g_firstRead.known || GetTickCount64() < g_nextFirstRead) return;
+    g_nextFirstRead = GetTickCount64() + 500;
+    std::string text, why;
+    if (g_firstRead.look(besideMe(L"ViceMenu.ini"), &text, kMaxIni, &why)) {
+        if (restored) actOnChanges([&] { applySettings(text); });
+        else applySettings(text);
+        g_rebuildAll = g_dirtyPages = true;
+        if (!g_luaOff.empty()) g_luaReload = true;  // the mods it switches off were loaded without it
+    }
+    if (g_firstRead.known) logLine("ViceMenu: ViceMenu.ini can be read now: its settings are in use, and changes are saved again");
+}
+
 void watchSettings() {
+    if (!g_firstRead.known) return;  // lateSettings() has it
     if (GetTickCount64() < g_nextWatch) return;
     g_nextWatch = GetTickCount64() + 500;
     WIN32_FILE_ATTRIBUTE_DATA a{};
@@ -5918,6 +5944,7 @@ void menuFrame(bool restored) {
     }
     for (int vk : g_menuDown) blockGameKey(vk);  // until let go, also after the menu closed
     drawHud();
+    lateSettings(restored);
     saveSettings(false);
     if (restored) watchSettings();
     guardSaves();
