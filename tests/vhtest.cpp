@@ -22,7 +22,8 @@
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "luadelete" a Lua mod deleting what it spawned (B79; with
-// ViceLua.asi and scripts\vh-delete), "manifest" plugin manifests (B33; with Needs.asi and
+// ViceLua.asi and scripts\vh-delete), "texfree" freeTexture and the 512 MB a plugin can hold (B81; needs the run script, and
+// in_frame=1 for the step with the same draw list), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
 // "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
@@ -39,6 +40,7 @@
 #include <psapi.h>
 #include <xinput.h>  // the XINPUT_GAMEPAD_* bits only
 #include <d3d12.h>
+#include <dxgi1_4.h>
 #include <wincodec.h>
 #pragma comment(lib, "windowscodecs.lib")
 
@@ -1383,6 +1385,7 @@ void selftestIntroSkip();
 void selftestMassReload();
 void selftestAtlas();
 void selftestAtlasSize();
+void selftestTexFree();
 void selftestSdf();
 void selftestBone();
 void selftestLuaKept();
@@ -2179,7 +2182,7 @@ void selftest() {
                                   {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
-                                  {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
+                                  {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"texfree", selftestTexFree}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
@@ -9632,6 +9635,179 @@ void selftestAtlasSize() {
     shot("atlassize-drawn", "overlay", draw);
 }
 
+
+// ---- part "texfree": B81, freeTexture and the 512 MB a plugin can hold. A red picture and a green one are drawn side by
+// side, and the red one is freed while its id is still drawn (tests/shots/texfree-*.json; the green one stays in all of
+// them). Then one drawn only with drawImageAdd is freed with the draw list the same: only the frame itself shows that,
+// since an overlay picture repaints everything first, so that step reads a captured frame and needs in_frame=1. Then 320
+// made, drawn and (all but the first 20) freed, with the memory before and after. Then a plugin reload, after which the
+// full 512 MB has to be there again, and no more. A step whose setup isn't there says SETUP.
+uint64_t texFreeGraphicsBytes() {  // this process's memory on the graphics cards; 0 when Windows doesn't say
+    using Make = HRESULT(WINAPI*)(REFIID, void**);
+    const HMODULE dxgi = LoadLibraryW(L"dxgi.dll");
+    const auto make = dxgi ? reinterpret_cast<Make>(GetProcAddress(dxgi, "CreateDXGIFactory1")) : nullptr;
+    IDXGIFactory1* factory = nullptr;
+    uint64_t bytes = 0;
+    if (make && SUCCEEDED(make(IID_PPV_ARGS(&factory)))) {
+        IDXGIAdapter1* one = nullptr;
+        for (UINT i = 0; SUCCEEDED(factory->EnumAdapters1(i, &one)); i++) {
+            IDXGIAdapter3* three = nullptr;
+            DXGI_QUERY_VIDEO_MEMORY_INFO info{};
+            if (SUCCEEDED(one->QueryInterface(IID_PPV_ARGS(&three)))) {
+                if (SUCCEEDED(three->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info))) bytes += info.CurrentUsage;
+                three->Release();
+            }
+            one->Release();
+        }
+        factory->Release();
+    }
+    if (dxgi) FreeLibrary(dxgi);
+    return bytes;
+}
+uint64_t texFreePrivateBytes() {
+    PROCESS_MEMORY_COUNTERS_EX m{};
+    m.cb = sizeof(m);
+    return K32GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m), sizeof(m)) ? m.PrivateUsage : 0;
+}
+// The middle of the next frame, the overlay in it, while DRAW runs every frame: 0xAARRGGBB. False when none was saved.
+bool texFreeMiddle(const wchar_t* name, const std::function<void()>& draw, uint32_t* argb) {
+    const std::wstring path = besideMe(name);
+    DeleteFileW(path.c_str());
+    const int id = captureScreen(narrow(path).c_str(), TRUE);
+    int state = 0, w = 0, h = 0;
+    for (ULONGLONG end = GetTickCount64() + 12000; id > 0 && !state && GetTickCount64() < end; state = captureScreenState(id)) draw();
+    const bool ok = state == 1 && pngPixel(path, 0, 0, argb, &w, &h) && pngPixel(path, w / 2, h / 2, argb, &w, &h);
+    DeleteFileW(path.c_str());
+    return ok;
+}
+void selftestTexFree() {
+    char d[400];
+    const auto setup = [](const char* step, const char* why) { stInfo((std::string("SETUP texfree: ") + step).c_str(), (std::string(why) + ": nothing was tested").c_str()); };
+    const auto make = [](int side, uint32_t argb) { return createTextureFromPixels(std::vector<uint32_t>(size_t(side) * side, argb).data(), side, side); };
+    const auto isColour = [](uint32_t v, bool r, bool g, bool b) {
+        const auto one = [](uint32_t c, bool on) { return on ? c > 200 : c < 60; };
+        return one(v >> 16 & 255, r) && one(v >> 8 & 255, g) && one(v & 255, b);
+    };
+    const uint32_t kRed = 0xFFFF0000, kGreen = 0xFF00FF00, kBlue = 0xFF0000FF;
+    const std::wstring marker = besideMe(L"vicehook-texfree-reload.txt");
+    const char* const reloading = "selftest: texfree: two textures kept, reloading the plugins";
+    if (GetFileAttributesW(marker.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        const int red = make(64, kRed), green = make(64, kGreen);
+        if (red < 0 || green < 0) return setup("the part", "no texture could be made from pixels");
+        int blue = -1;
+        const auto both = [&] {
+            if (blue >= 0) drawImage(blue, 0.1f, 0.3f, 0.2f, 0.3f, 1.f);
+            drawImage(red, 0.1f, 0.3f, 0.2f, 0.3f, 1.f);  // on top, also once it is freed
+            drawImage(green, 0.6f, 0.3f, 0.2f, 0.3f, 1.f);
+            pump(1);
+        };
+        const auto run = [](int ms, const std::function<void()>& draw) {
+            for (const ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) draw();
+        };
+        run(2000, both);
+        if (!shot("texfree-drawn", "overlay", both)) setup("the pictures", "the first picture was not taken");
+        const bool freed = freeTexture(red) != FALSE, again = freeTexture(red) != FALSE;
+        const int unseen = make(64, kBlue);  // may take the freed one's slot: the old id must not show it
+        run(500, both);
+        snprintf(d, sizeof(d), "red %d, green %d, then blue %d; freeTexture gave %d, and %d the second time", red, green, unseen, freed, again);
+        check("B81: freeTexture frees a texture once, and the next one has another id", freed && !again && unseen >= 0 && unseen != red, d);
+        shot("texfree-freed", "overlay", both);
+        blue = unseen;
+        run(500, both);
+        shot("texfree-slot", "overlay", both);
+
+        if (!GetPrivateProfileIntW(L"overlay", L"in_frame", 0, besideMe(L"ViceHook.ini").c_str()) || !presentSeen()) {
+            setup("the same draw list", "it needs ViceHook.ini [overlay] in_frame=1 and frames through the hook");
+        } else {
+            const int glow = make(64, kRed);
+            const auto glowing = [&] {
+                drawRect(0.3f, 0.3f, 0.4f, 0.4f, 0x000000FF);
+                drawImageAdd(glow, 0.3f, 0.3f, 0.4f, 0.4f, 0xFFFFFFFF);
+                pump(1);
+            };
+            uint32_t before = 0, after = 0;
+            run(1000, glowing);
+            const bool saw = texFreeMiddle(L"vicehook-texfree-1.png", glowing, &before) && isColour(before, true, false, false);
+            freeTexture(glow);
+            run(1000, glowing);
+            const bool got = texFreeMiddle(L"vicehook-texfree-2.png", glowing, &after);
+            snprintf(d, sizeof(d), "the middle of the frame: %06X before the free, %06X after", before & 0xFFFFFF, after & 0xFFFFFF);
+            if (!saw || !got) setup("drawImageAdd", d);
+            else check("B81: a texture drawn only with drawImageAdd goes from the screen with the draw list the same", isColour(after, false, false, false), d);
+        }
+
+        // The control first: 20 that are not freed have to show in the memory, or the number says nothing.
+        std::vector<int> ids;
+        bool allMade = true;
+        const auto rounds = [&](int n, bool release) {
+            for (int i = 0; i < n; i++) {
+                const int id = make(1024, 0xFF000000u | uint32_t(i) * 7919u);
+                allMade = allMade && id >= 0;
+                ids.push_back(id);
+                for (int k = 0; k < 2; k++) {
+                    drawImage(id, 0.4f, 0.4f, 0.1f, 0.1f, 1.f);
+                    WAIT(0);
+                }
+                if (release) freeTexture(id);
+            }
+            pump(1000);
+        };
+        const auto mb = [](uint64_t now, uint64_t was) { return (static_cast<double>(now) - static_cast<double>(was)) / 1048576.0; };
+        pump(1000);
+        const uint64_t p0 = texFreePrivateBytes(), g0 = texFreeGraphicsBytes();
+        rounds(20, false);
+        const uint64_t p1 = texFreePrivateBytes(), g1 = texFreeGraphicsBytes();
+        rounds(300, true);
+        const uint64_t p2 = texFreePrivateBytes(), g2 = texFreeGraphicsBytes();
+        std::vector<int> sorted = ids;
+        std::sort(sorted.begin(), sorted.end());
+        const bool different = std::adjacent_find(sorted.begin(), sorted.end()) == sorted.end();
+        snprintf(d, sizeof(d), "20 kept: %+.0f MB private, %+.0f MB graphics; 300 freed (1200 MB in all): %+.0f MB private, %+.0f MB graphics", mb(p1, p0),
+                 mb(g1, g0), mb(p2, p1), mb(g2, g1));
+        check("B81: 320 textures of 4 MB made, 300 of them freed: each has an id of its own", allMade && different, d);
+        if (!p0 || mb(p1, p0) < 40) setup("the memory", d);
+        else check("B81: the memory of the 300 freed textures comes back (under 200 MB more)", mb(p2, p1) < 200, d);
+        for (int i = 0; i < 20; i++) freeTexture(ids[i]);
+        freeTexture(blue);
+        // green and one more stay for the reload
+        const int kept = make(1024, kGreen);
+        snprintf(d, sizeof(d), "%d and %d", green, kept);
+        stInfo("texfree: kept for the reload", d);
+        CloseHandle(CreateFileW(marker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr));
+        logLine(reloading);
+        carryOverReload();
+        pluginsReload();
+        for (;;) WAIT(1000);  // this copy goes; the next one goes on below
+    }
+    DeleteFileW(marker.c_str());
+    bool ok = false;
+    const auto logSince = [&] {
+        const std::string log = readFileText(besideMe(L"ViceHook.log"), &ok);
+        const size_t at = log.rfind(reloading);
+        return at == std::string::npos ? std::string() : log.substr(at);
+    };
+    const std::string log = logSince();
+    if (log.empty()) {
+        setup("the reload", "ViceHook.log has no line of it");
+    } else {
+        const size_t at = log.find("overlay: freed ");
+        check("B81: a plugin reload frees the textures of the plugins it unloads", at != std::string::npos && atoi(log.c_str() + at + 15) >= 2,
+              at == std::string::npos ? "no such line in ViceHook.log" : log.substr(at, log.find('\n', at) - at).c_str());
+    }
+    // Two of 256 MB are the whole limit: one byte left over from before the reload would refuse the second.
+    MEMORYSTATUSEX ms{};
+    ms.dwLength = sizeof(ms);
+    if (!GlobalMemoryStatusEx(&ms) || ms.ullAvailPageFile < (3ull << 30)) return setup("the limit", "it needs 3 GB of free commit");
+    const std::vector<uint32_t> big(size_t(8192) * 8192, kRed);
+    const int one = createTextureFromPixels(big.data(), 8192, 8192), two = createTextureFromPixels(big.data(), 8192, 8192);
+    const int three = createTextureFromPixels(big.data(), 8192, 8192);
+    const bool given = freeTexture(one) != FALSE;
+    const int four = createTextureFromPixels(big.data(), 8192, 8192);
+    freeTexture(two), freeTexture(four);
+    const bool said = logSince().find("has 512 MB of textures made from pixels") != std::string::npos;
+    snprintf(d, sizeof(d), "ids %d and %d, the third %d, after a free %d; the log %s", one, two, three, four, said ? "names the plugin" : "says nothing");
+    check("B81: a plugin holds 512 MB of textures made from pixels, no more, and a free makes room", one >= 0 && two >= 0 && three == -1 && given && four >= 0 && said, d);
+}
 
 // ---- part "sdf": W17, the game's fonts as a signed distance field. gameAtlasSdf("pricedown") is waited for, and the
 // overlay draws VICEHOOK from it with drawImagePartSdf at 32, 96 and 200 px to the em on a dark box, three rows, from

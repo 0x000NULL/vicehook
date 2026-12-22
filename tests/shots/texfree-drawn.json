@@ -1,0 +1,29 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "the red picture",
+   "box": [
+    0.12,
+    0.34,
+    0.16,
+    0.22
+   ],
+   "expect": "colour",
+   "colour": "#FF0000",
+   "min": 0.8
+  },
+  {
+   "name": "the green picture, never freed",
+   "box": [
+    0.62,
+    0.34,
+    0.16,
+    0.22
+   ],
+   "expect": "colour",
+   "colour": "#00FF00",
+   "min": 0.8
+  }
+ ]
+}
