@@ -309,7 +309,7 @@ int main() {
                   "zip writer: a zip it makes reads back");
         }
 
-        // An update keeps the player's saved values (vh.store's store.json), and a first install takes the zip's.
+        // An update keeps the player's saved values (vh.store's store.json) and config.ini, and a first install takes the zip's.
         {
             wchar_t base[MAX_PATH];
             GetTempPathW(MAX_PATH, base);
@@ -330,20 +330,23 @@ int main() {
             };
             auto unpack = [&] {
                 for (auto& p : {t, from, from + L"\\lib"}) CreateDirectoryW(p.c_str(), nullptr);
-                put(from + L"\\main.lua", "new"), put(from + L"\\Store.json", "zip"), put(from + L"\\lib\\store.json", "zip");
+                put(from + L"\\main.lua", "new"), put(from + L"\\Store.json", "zip"), put(from + L"\\lib\\store.json", "zip"),
+                    put(from + L"\\Config.ini", "zip");
             };
             unpack();
             check(vm::moveTree(from, fresh) && get(fresh + L"\\main.lua") == "new" && get(fresh + L"\\store.json") == "zip" &&
-                      get(fresh + L"\\lib\\store.json") == "zip",
-                  "mod files: a first install takes the zip's store.json");
+                      get(fresh + L"\\config.ini") == "zip" && get(fresh + L"\\lib\\store.json") == "zip",
+                  "mod files: a first install takes the zip's store.json and config.ini");
             unpack();
             for (auto& p : {to, to + L"\\lib"}) CreateDirectoryW(p.c_str(), nullptr);
-            put(to + L"\\main.lua", "old"), put(to + L"\\store.json", "player"), put(to + L"\\lib\\store.json", "old");
-            check(vm::moveTree(from, to) && get(to + L"\\main.lua") == "new" && get(to + L"\\store.json") == "player",
-                  "mod files: an update keeps the player's store.json and replaces the rest");
+            put(to + L"\\main.lua", "old"), put(to + L"\\store.json", "player"), put(to + L"\\lib\\store.json", "old"),
+                put(to + L"\\config.ini", "player");
+            check(vm::moveTree(from, to) && get(to + L"\\main.lua") == "new" && get(to + L"\\store.json") == "player" &&
+                      get(to + L"\\config.ini") == "player",
+                  "mod files: an update keeps the player's store.json and config.ini and replaces the rest");
             check(get(to + L"\\lib\\store.json") == "zip", "mod files: a store.json in a folder of the mod is the mod's own");
             for (auto& p : {from, to, fresh}) {
-                for (auto f : {L"\\lib\\store.json", L"\\store.json", L"\\main.lua"}) DeleteFileW((p + f).c_str());
+                for (auto f : {L"\\lib\\store.json", L"\\store.json", L"\\config.ini", L"\\main.lua"}) DeleteFileW((p + f).c_str());
                 RemoveDirectoryW((p + L"\\lib").c_str()), RemoveDirectoryW(p.c_str());
             }
             // Only plain files and folders are moved, and removing the folder leaves everything outside it.

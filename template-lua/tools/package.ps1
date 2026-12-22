@@ -33,8 +33,9 @@ $zip = [IO.Compression.ZipFile]::Open($zipPath, 'Create')
 try {
     $base = (Resolve-Path -LiteralPath $mod).Path.TrimEnd('\') + '\'
     foreach ($f in Get-ChildItem -LiteralPath $mod -Recurse -File | Sort-Object FullName) {
-        if ($f.Extension -eq '.tmp') { continue }
-        $name = "scripts/$id/" + $f.FullName.Substring($base.Length).Replace('\', '/')  # '/' in zips, always
+        $rel = $f.FullName.Substring($base.Length).Replace('\', '/')  # '/' in zips, always
+        if ($f.Extension -eq '.tmp' -or $rel -in 'store.json', 'store.json.bad', 'mod.log', 'mod.old.log') { continue }  # your own saved values and logs
+        $name = "scripts/$id/$rel"
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $f.FullName, $name, 'Optimal') | Out-Null
     }
     foreach ($doc in 'README.md', 'CHANGELOG.md', 'LICENSE') {  # beside the mod, for whoever opens its folder

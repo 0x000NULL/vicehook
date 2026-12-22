@@ -55,7 +55,7 @@ inline bool removeTree(const std::wstring& path) {
 }
 
 // Every file under FROM into TO (folders made), replacing files of the same name; others in TO are kept. TOP: FROM is
-// the mod's own folder, where vh.store keeps the player's values in store.json. One that is already in TO stays. A link
+// the mod's own folder, where vh.store keeps the player's values in store.json and config.ini has their settings. One that is already in TO stays. A link
 // is not moved, and the answer is false.
 inline bool moveTree(const std::wstring& from, const std::wstring& to, bool top = true) {
     const DWORD at = GetFileAttributesW(from.c_str());
@@ -70,7 +70,7 @@ inline bool moveTree(const std::wstring& from, const std::wstring& to, bool top 
         if (name == L"." || name == L"..") continue;
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ok = false;
         else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ok = moveTree(a, b, false) && ok;
-        else if (top && _wcsicmp(name.c_str(), L"store.json") == 0 && GetFileAttributesW(b.c_str()) != INVALID_FILE_ATTRIBUTES) continue;
+        else if (top && (_wcsicmp(name.c_str(), L"store.json") == 0 || _wcsicmp(name.c_str(), L"config.ini") == 0) && GetFileAttributesW(b.c_str()) != INVALID_FILE_ATTRIBUTES) continue;
         else ok = MoveFileExW(a.c_str(), b.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) && ok;
     } while (FindNextFileW(h, &fd));
     FindClose(h);

@@ -136,7 +136,7 @@ function Package-Mod([string]$dir) {
         'lua' {
             foreach ($f in Get-ChildItem (Join-Path $dir 'mod') -Recurse -File) {
                 $rel = $f.FullName.Substring((Resolve-Path (Join-Path $dir 'mod')).Path.Length + 1).Replace('\', '/')
-                if ($rel -in 'store.json', 'store.json.bad') { continue }  # vh.store's file: your own values, not the mod's
+                if ($rel -in 'store.json', 'store.json.bad', 'mod.log', 'mod.old.log') { continue }  # vh.store's file and the logs: yours, not the mod's
                 $files["scripts/$($m.id)/$rel"] = $f.FullName
             }
         }
@@ -221,7 +221,7 @@ function Deploy-Mod([string]$what) {
         if ($e) { $r = New-Object IO.StreamReader($e.Open()); $m = $r.ReadToEnd() | ConvertFrom-Json; $r.Dispose() }
         if (-not $m -or $m.id -notmatch '^[A-Za-z0-9_-]{1,64}$') { throw "$what has no vicemod.json with an id: not a mod package" }
         foreach ($f in @(Get-PackageFiles $z $m.id $what)) {  # all of them checked before the first is written
-            if ($f.entry.FullName -eq "scripts/$($m.id)/store.json" -and (Test-Path -LiteralPath $f.out)) { continue }  # the mod's saved values
+            if ($f.entry.FullName -in "scripts/$($m.id)/store.json", "scripts/$($m.id)/config.ini" -and (Test-Path -LiteralPath $f.out)) { continue }  # the mod's saved values and settings
             New-Item -ItemType Directory -Force (Split-Path $f.out) | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($f.entry, $f.out, $true)
         }

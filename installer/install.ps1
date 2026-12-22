@@ -1380,7 +1380,7 @@ function Install-Package([string]$dir, $m) {
                 try {
                     foreach ($e in @($zip.Entries | Where-Object { $_.Name -and $_.FullName -like "scripts/$($m.Id)/*" })) {
                         $out = Join-Path $dir ($e.FullName.Replace('/', '\'))
-                        if ($e.FullName -eq "scripts/$($m.Id)/store.json" -and (Test-Path -LiteralPath $out)) { continue }  # the player's saved values
+                        if ($e.FullName -in "scripts/$($m.Id)/store.json", "scripts/$($m.Id)/config.ini" -and (Test-Path -LiteralPath $out)) { continue }  # the player's saved values and settings
                         New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null
                         [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $out, $true)
                     }
@@ -1736,7 +1736,7 @@ foreach ($dir in @($targets.Keys)) {
                 foreach ($e in $zip.Entries) {
                     if (-not $e.Name) { continue }
                     $out = Join-Path $dir ($e.FullName.Replace('/', '\'))
-                    if ($e.FullName -eq "scripts/$($m.Id)/store.json" -and (Test-Path -LiteralPath $out)) { continue }  # the player's saved values
+                    if ($e.FullName -in "scripts/$($m.Id)/store.json", "scripts/$($m.Id)/config.ini" -and (Test-Path -LiteralPath $out)) { continue }  # the player's saved values and settings
                     New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null
                     [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $out, $true)
                 }

@@ -2,7 +2,7 @@
 #   powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.json [-Asi a.asi, b.asi]
 #       [-Scripts <Lua mod folder>] [-Data <vicerpf mod folder, or loose files>] -Out <id>-<version>.zip
 # -Scripts is a Lua mod's folder (main.lua and the rest): it goes to scripts/<id>/, without the store.json that vh.store
-# writes there. -Data is a folder vicerpf mod init made (vicerpf-mod.json and the files it lists), or loose files in
+# writes there and the mod's logs. -Data is a folder vicerpf mod init made (vicerpf-mod.json and the files it lists), or loose files in
 # <mount>\<path> folders (common, platform, update, g): it goes to data/. The zip is checked as install.bat checks it.
 param(
     [Parameter(Mandatory)][string]$Manifest,
@@ -48,7 +48,7 @@ $zip = [IO.Compression.ZipFile]::Open($Out, 'Create')
 try {
     [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Resolve-Path -LiteralPath $Manifest).Path, 'vicemod.json')
     foreach ($a in $Asi) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Resolve-Path -LiteralPath $a).Path, "asi/$(Split-Path $a -Leaf)") }
-    if ($Scripts) { Add-Folder $zip $Scripts "scripts/$($m.id)/" 'store.json', 'store.json.bad' }
+    if ($Scripts) { Add-Folder $zip $Scripts "scripts/$($m.id)/" 'store.json', 'store.json.bad', 'mod.log', 'mod.old.log' }
     if ($Data) { Add-Folder $zip $Data 'data/' }
 } finally { $zip.Dispose() }
 Write-Host "$Out`: $($m.name) $($m.version) ($($m.id))"
