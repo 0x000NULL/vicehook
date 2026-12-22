@@ -1,6 +1,6 @@
 # tools/release.ps1 offline. Run passes every flag on to the program. -Publish stops on each of its checks before it
 # makes or pushes a tag. -Finish checks the draft's files by a download when the API gives no digest, and takes a
-# release before with an empty page. git, gh and Start-Sleep are stand-in functions here, and a copy of release.ps1
+# release before with an empty page. git, gh, python and Start-Sleep are stand-in functions here, and a copy of release.ps1
 # runs in a temp folder with the made-up version 9.9.9: nothing reaches this repository or GitHub.
 #   pwsh -NoProfile -File tests\releasetest.ps1
 $ErrorActionPreference = 'Stop'
@@ -72,6 +72,7 @@ function global:Fake {
 }
 function global:git { Fake git @args }
 function global:gh { Fake gh @args }
+function global:python { Fake python @args }
 function global:Start-Sleep { }
 if ((Get-Command git).CommandType -ne 'Function' -or (Get-Command gh).CommandType -ne 'Function') { throw 'the stand-ins are not in place' }
 
@@ -88,7 +89,7 @@ $other = 'b' * 40
 $publish = @(
     '^git rev-parse --abbrev-ref HEAD$', 'main'
     '^git rev-parse (HEAD|origin/main)$', $head
-    '^gh run list --workflow build\.yml --commit a{40} --limit 1 --json status,conclusion$', '[{"conclusion":"success","status":"completed"}]'
+    '^gh run list --workflow build\.yml --commit a{40} --limit 10 --json status,conclusion$', '[{"conclusion":"success","status":"completed"}]'
     '^gh run list --workflow release\.yml -e push -c a{40} --json databaseId,headBranch,createdAt$', { "[{`"databaseId`":7,`"headBranch`":`"v9.9.9`",`"createdAt`":`"$([datetime]::UtcNow.ToString('o'))`"}]" }
     '^gh run watch 7 ', { $global:LASTEXITCODE = 1 }
 )
@@ -105,9 +106,15 @@ Check '-Publish: tags HEAD and pushes the tag alone' (
 Stops 'on a branch' @('^git rev-parse --abbrev-ref HEAD$', 'fix/x') 'check out main'
 Stops 'behind origin/main' @('^git rev-parse origin/main$', $other) 'HEAD is not origin/main'
 Stops 'a changelog entry left in changes/' @('^git ls-tree --name-only HEAD changes/$', 'changes/B1-one.md') 'run python tools/changes\.py build 9\.9\.9'
+Stops 'newer work on main that says Since next' @('^python tools/doccheck\.py release 9\.9\.9$', { $global:LASTEXITCODE = 1 }) 'python failed'
 Stops 'no CI run' @('^gh run list --workflow build\.yml', '[]') 'build\.yml has no run'
 Stops 'CI running' @('^gh run list --workflow build\.yml', '[{"conclusion":"","status":"in_progress"}]') 'still running'
 Stops 'CI failed' @('^gh run list --workflow build\.yml', '[{"conclusion":"failure","status":"completed"}]') 'ended in failure'
+$ended = '{"conclusion":"cancelled","status":"completed"}'
+Stops 'CI failed, with a cancelled run after it' @('^gh run list --workflow build\.yml', "[$ended,{`"conclusion`":`"failure`",`"status`":`"completed`"}]") 'ended in failure'
+Stops 'only a cancelled CI run' @('^gh run list --workflow build\.yml', "[$ended]") 'build\.yml has no run'
+Test-Release '-Publish, a cancelled CI run after the one that passed' @{ Publish = $true } (@(
+    '^gh run list --workflow build\.yml', "[$ended,{`"conclusion`":`"success`",`"status`":`"completed`"}]") + $publish) 'the release workflow failed'
 Stops 'tag on origin elsewhere' @('^git ls-remote', "$other`trefs/tags/v9.9.9") 'origin has v9\.9\.9 on b{40}'
 Stops 'local tag elsewhere' @('^git tag -l', 'v9.9.9', '^git rev-parse refs/tags/v9\.9\.9\^\{commit\}$', $other) 'the tag v9\.9\.9 here is on b{40}'
 # -Commit: a fix release of an older line, tagged on a commit of main that isn't HEAD
@@ -116,6 +123,7 @@ $older = @("^git show c{40}:src/core\.cpp$", 'constexpr uint32_t kHookVersion = 
     '^gh run list --workflow build\.yml --commit c{40} ', '[{"conclusion":"success","status":"completed"}]'
     '^gh run list --workflow release\.yml -e push -c c{40} ', { "[{`"databaseId`":7,`"headBranch`":`"v9.9.9`",`"createdAt`":`"$([datetime]::UtcNow.ToString('o'))`"}]" })
 Test-Release '-Publish -Commit' @{ Publish = $true; Commit = $fix } ($older + $publish) 'the release workflow failed'
+Check '-Publish -Commit: newer work on main may say Since next' (-not ($global:said -match '^python tools/doccheck'))
 Check '-Publish -Commit: tags that commit' ([bool]($global:said -match "^git tag -a v9\.9\.9 .* $fix$"))
 function StopsFix([string]$name, [object[]]$answers, [string]$want, [string]$commit = $fix) {
     Test-Release "-Publish -Commit, $name" @{ Publish = $true; Commit = $commit } ($answers + $older + $publish) $want
