@@ -1,0 +1,3 @@
+{"kind": "overlay", "regions": [
+  {"name": "the green question at the bottom", "box": [0.3, 0.86, 0.4, 0.06], "expect": "colour", "colour": "#00FF00", "tol": 100, "min": 0.01},
+  {"name": "its grey keys line", "box": [0.3, 0.91, 0.4, 0.06], "expect": "colour", "colour": "#9AA0AA", "tol": 40, "min": 0.008}]}

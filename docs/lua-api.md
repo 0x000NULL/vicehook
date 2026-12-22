@@ -944,12 +944,14 @@ colours and sizes all pieces use, and you can change it at any time:
 | `margin`, `gap`, `pad` | The room to the window's edge, between pieces, and inside a piece. |
 | `fade` | How long a toast fades, in seconds, 0.4. |
 
+The value of a counter or a timer stays on one line. A long one leaves less room for the text beside it, and can make the
+piece wider than `wrap`, so keep values short.
+
 Timers and toasts use the game's clock, so they stop while the game is paused.
 
 A question takes Enter or A as yes, and Backspace, Esc or B as no. The game doesn't get those keys, or the pad's d-pad, A and B,
 while it is up. A key you already hold doesn't count until you let go. With ViceMenu open over it, the question waits. A `vh.ui`
-window doesn't make it wait. Call `vh.ui.focus(nil)` or hide the window before you ask. Two questions are asked one
-after the other.
+window doesn't make it wait. Hide the window before you ask. Two questions are asked one after the other.
 
 A wrong argument, option or theme name is an error where you wrote it. Everything a mod made goes when the mod is reloaded or
 closed. Each mod has its own pieces and theme, so two mods that use the same place draw over each other.

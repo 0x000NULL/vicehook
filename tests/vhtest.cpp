@@ -8002,8 +8002,9 @@ void selftestNav() {
 }
 // part "hudkit": B71, the built-in hudkit library, in the mod examples/getaway. A yellow bar is put at the top right and a magenta one at the
 // bottom left, one of them hidden, and then the other: each picture is the control of the other. A 2 s timer has to call its function
-// once and not before. A question is answered by Enter and then by Backspace through the run script, and by nothing before that. A key
-// that never came, or a game clock that stands still, is SETUP.
+// once and not before. A question is answered by Enter and then by Backspace through the run script, and by nothing before that. Its
+// text is green in a third picture, and the first two have to show no green in that place. A key that never came or came by itself, a
+// game clock that stands still and a frame over 100 ms are SETUP.
 int g_hudKitKeys[2];  // Enter and Backspace presses that reached this plugin
 void hudKitKeys(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
     if (!isUpNow && (vk == VK_RETURN || vk == VK_BACK)) g_hudKitKeys[vk == VK_BACK]++;
@@ -8027,7 +8028,9 @@ void hudKitRun() {
 
     // The pictures
     std::string got = lua(
-        "local kit = require('hudkit') kit.clear() K_BAR = kit.theme.bar kit.theme.bar = 0.05 "
+        "local kit = require('hudkit') kit.clear() K_BAR, K_SIZE = kit.theme.bar, kit.theme.size kit.theme.bar = 0.05 "
+        "if not K_WATCH then K_WATCH = true vh.on_frame(function() local now = vh.game_time() "
+        "K_LONG = math.max(K_LONG or 0, now - (K_LAST or now)) K_LAST = now end) end "
         "K_RIGHT = kit.bar('RIGHT', 1, {at = 'top right', color = 0xFFFF00FF}) "
         "K_LEFT = kit.bar('LEFT', 1, {at = 'bottom left', color = 0xFF00FFFF}) K_LEFT:hide() return 'ok'");
     if (!hudKitAnswered(got)) return;
@@ -8037,19 +8040,23 @@ void hudKitRun() {
     pump(500);
     if (!shot("hudkit-left", "overlay")) stInfo("hudkit SETUP", "no overlay picture");
 
-    // The timer, against the game's clock
+    // The timer, against the game's clock. A new timer's first step is the whole frame it was made in, so the frame the picture made slow
+    // has to be over first, and K_LONG says how long the longest frame since then was
+    pump(300);
     got = lua(
-        "local kit = require('hudkit') kit.clear() kit.theme.bar = K_BAR K_CALLS, K_FROM = 0, vh.game_time() "
+        "local kit = require('hudkit') kit.clear() kit.theme.bar = K_BAR K_CALLS, K_FROM, K_LONG, K_AT = 0, vh.game_time(), 0, nil "
         "K_TIMER = kit.timer('Timer', 2, function() K_CALLS = K_CALLS + 1 K_AT = K_AT or vh.game_time() - K_FROM end) return 'ok'");
     if (!hudKitAnswered(got)) return;
     pump(1000);
-    got = lua("return string.format('%d %.0f %.0f', K_CALLS, vh.game_time() - K_FROM, K_TIMER:seconds() * 1000)");
+    got = lua("return string.format('%d %.0f %.0f %.0f', K_CALLS, vh.game_time() - K_FROM, K_TIMER:seconds() * 1000, K_LONG)");
     if (!hudKitAnswered(got)) return;
-    int calls = -1, passed = 0, left = 0;
-    sscanf_s(got.c_str(), "%d %d %d", &calls, &passed, &left);
-    snprintf(d, sizeof(d), "%d calls, %d ms of game time passed, %d ms left", calls, passed, left);
+    int calls = -1, passed = 0, left = 0, longest = 0;
+    sscanf_s(got.c_str(), "%d %d %d %d", &calls, &passed, &left, &longest);
+    snprintf(d, sizeof(d), "%d calls, %d ms of game time passed, %d ms left, longest frame %d ms", calls, passed, left, longest);
     if (passed < 200 || passed > 1700) {
         stInfo("hudkit SETUP", (std::string("the game's clock did not move about a second: the timer was not tested, ") + d).c_str());
+    } else if (longest > 100) {
+        stInfo("hudkit SETUP", (std::string("a frame took over 100 ms: the timer was not tested, ") + d).c_str());
     } else {
         check("hudkit: a 2 s timer waits", calls == 0 && abs(passed + left - 2000) <= 250, d);
         for (const ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end;) {
@@ -8059,23 +8066,42 @@ void hudKitRun() {
             pump(100);
         }
         pump(1000);
-        got = lua("return string.format('%d %.0f %s', K_CALLS, K_AT or -1, tostring(K_TIMER:shown()))");
+        got = lua("return string.format('%d %.0f %.0f %.0f %s', K_CALLS, K_AT or -1, vh.game_time() - K_FROM, K_LONG, tostring(K_TIMER:shown()))");
         if (!hudKitAnswered(got)) return;
         int at = -1;
-        sscanf_s(got.c_str(), "%d %d", &calls, &at);
-        check("hudkit: the timer calls its function once, at 2 s, and goes away", calls == 1 && at >= 1900 && at <= 3000 && got.find(" false") != std::string::npos,
-              (got + " (calls, ms, still shown)").c_str());
+        sscanf_s(got.c_str(), "%d %d %d %d", &calls, &at, &passed, &longest);
+        const bool gone = got.find(" false") != std::string::npos;
+        snprintf(d, sizeof(d), "%d calls, the first at %d ms, %d ms of game time passed, longest frame %d ms, %s", calls, at, passed, longest,
+                 gone ? "not shown" : "still shown");
+        if (calls == 0 && passed < 2000)
+            stInfo("hudkit SETUP", (std::string("the game's clock did not get to 2 s: the timer's end was not tested, ") + d).c_str());
+        else if (longest > 100 && calls == 1 && gone)  // only the time can be wrong because of it
+            stInfo("hudkit SETUP", (std::string("a frame took over 100 ms: the time of the timer's end was not tested, ") + d).c_str());
+        else
+            check("hudkit: the timer calls its function once, at 2 s, and goes away", calls == 1 && at >= 1900 && at <= 3000 && gone, d);
     }
 
-    // The question. The run script answers a press even when its pipe failed, so the key is counted here too
+    // The question. The run script answers a press even when its pipe failed, so the key is counted here too. An
+    // answer has its question's number, so one left from the first question can't answer the second
     for (int k = 0; k < 2; k++) {
-        const char *key = k ? "BACK" : "ENTER", *want = k ? "false" : "true";
-        got = lua("K_SAID = 'nothing' require('hudkit').ask('TEST QUESTION', function(yes) K_SAID = tostring(yes) end) return 'ok'");
+        const char *key = k ? "BACK" : "ENTER", *want = k ? "2 false" : "1 true";
+        const int first = g_hudKitKeys[0] + g_hudKitKeys[1];
+        const std::string ask = std::string("local kit = require('hudkit') kit.clear() kit.theme.size = 0.03 K_SAID = 'nothing' "
+                                            "kit.ask('TEST QUESTION', function(yes) K_SAID = '") + (k ? "2" : "1") +
+                                " ' .. tostring(yes) end, {color = 0x00FF00FF}) return 'ok'";
+        got = lua(ask.c_str());
         if (!hudKitAnswered(got)) return;
         pump(1000);
+        if (!k) {
+            const std::string early = lua("return K_SAID");  // answered already: there is nothing to picture, and the check below says so
+            if (!hudKitAnswered(early)) return;
+            if (early == "nothing" && !shot("hudkit-ask", "overlay")) stInfo("hudkit SETUP", "no overlay picture");
+        }
         const std::string before = lua("return K_SAID");
         if (!hudKitAnswered(before)) return;
         const int had = g_hudKitKeys[k];
+        if (g_hudKitKeys[0] + g_hudKitKeys[1] != first)
+            return stInfo("hudkit SETUP", ("Enter or Backspace came before the run script's key: the question was not tested, answer " + before).c_str());
         const bool sent = press(key);
         pump(300);
         const std::string said = lua("return K_SAID");
@@ -8094,7 +8120,7 @@ void selftestHudKit() {
     hudKitRun();
     keyboardHandlerUnregister(hudKitKeys);
     // The mod as it was, whatever ended the part
-    modLua("getaway", "local kit = require('hudkit') kit.clear() kit.theme.bar = K_BAR or kit.theme.bar return 'ok'");
+    modLua("getaway", "local kit = require('hudkit') kit.clear() kit.theme.bar, kit.theme.size = K_BAR or kit.theme.bar, K_SIZE or kit.theme.size return 'ok'");
 }
 // part "iteminfolua": the same from a Lua mod under ViceLua (scripts\\vh-fields). The mod leaves one item added; the reload that follows must give it back
 // (part "iteminfoafter", with the key the Lua mod used).

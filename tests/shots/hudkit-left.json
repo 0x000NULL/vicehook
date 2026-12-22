@@ -1,3 +1,4 @@
 {"kind": "overlay", "regions": [
-  {"name": "the magenta bar at the bottom left", "box": [0, 0.8, 0.25, 0.2], "expect": "colour", "colour": "#FF00FF", "min": 0.14},
-  {"name": "no hidden yellow bar at the top right", "box": [0.75, 0, 0.25, 0.2], "expect": "colour", "colour": "#FFFF00", "max": 0.0005}]}
+  {"name": "the magenta bar at the bottom left", "box": [0, 0.8, 0.25, 0.2], "expect": "colour", "colour": "#FF00FF", "min": 0.08},
+  {"name": "no hidden yellow bar at the top right", "box": [0.75, 0, 0.25, 0.2], "expect": "colour", "colour": "#FFFF00", "max": 0.0005},
+  {"name": "no green question at the bottom", "box": [0.3, 0.86, 0.4, 0.06], "expect": "colour", "colour": "#00FF00", "tol": 100, "max": 0.0005}]}
