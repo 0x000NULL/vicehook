@@ -1397,7 +1397,7 @@ VH_API BOOL memWrite(void* address, const void* in, size_t size);
 // is PLAYER_PED_ID (ViceHook's tick runs inside it: loop with WAIT(0) in a script to run code each frame). hookRemove
 // takes one away. A plugin's hooks are removed when it is unloaded (a reload), before its DLL goes. ORIGINAL still
 // works for a thread that is in the detour at that moment, and the DLL then stays in memory with no DLL_PROCESS_DETACH
-// ("Hot reload" in docs/PLUGINS.md). Any thread.
+// ("Hot reload" in docs/PLUGINS.md, which also lists the threads ViceHook can't see there). Any thread.
 // patternFind looks for PATTERN ("48 8B 05 ? ? ? ? C3": two hex digits a byte, ? or ?? for any byte, at least 4 fixed
 // bytes, at most 256) in the game image's code and returns the first match, or null; COUNT (may be null) gets how many
 // (up to 16). getGameImage gives the game image's start and, in SIZE, its size. Since ViceHook 0.12.0.

@@ -533,6 +533,7 @@ lists it with `VH_PLUGIN_NEEDS`.
   Then every reload keeps one more old copy of that plugin. A hook on `PLAYER_PED_ID` itself is refused.
 - **A VISE plugin** has one of 16 places in its host, and a kept copy keeps its place. With a hook like that one, the plugin
   stops loading at the 16th reload and needs a game restart. `ViceHook.log` says there is no room.
+- **The look at the threads stops the game for a moment.** On larp it was up to 2.8 ms with 180 threads.
 - **What ViceHook can't see**, so a reload can still crash the game: a hook the plugin set with a library of its own, a
   thread the game has parked in a detour on a stack that no thread is running on, a detour called from a thread that has no
   code of the game further up its stack, a caller that got there without a plain call instruction, a detour more than 2
