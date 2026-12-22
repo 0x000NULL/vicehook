@@ -509,7 +509,7 @@ const Pattern kPatterns[P_COUNT] = {
     // for all four tables and for a state of 3. The +0xC80 is the item table's pointer, so the root is item_info_mgr less 0xC80. Build 1.0.2.1 game+0x52D3CD0.
     {"catalog_ready", "56 48 83 EC 20 48 83 B9 80 0C 00 00 00 74 77 48 89 CE 48 83 C1 60 E8 ? ? ? ? 89 C1 31 C0 84 C9 74 5D 48 83 BE D8 18 00 00 00 74 53", -1, "itemInfoAdd, awardAdd, itemPriceAdd"},
     // item_capacity, award_capacity, cost_capacity: where each table's clear frees its arrays (B54), looked for so the capacity's offset is known to be right, never called: movzx edx, word [rsi + capacity]; test edx, edx;
-    // jne to the free of that array. Build 1.0.2.1 game+0x57B4581 (items, +0x62), game+0x57A93D2 (awards, +0x22), game+0x57B1B5C (prices, +0x3A).
+    // jne to the free of that array. Build 1.0.2.1 game+0x57B458D (items, +0x62), game+0x57A93DA (awards, +0x22), game+0x57B1B6C (prices, +0x3A).
     {"item_capacity", "0F B7 56 7A 85 D2 0F 85 ? ? ? ? 0F B7 56 62 85 D2 0F 85 ? ? ? ? 66 83 7E 3A 00", -1, "itemInfoAdd"},
     {"award_capacity", "0F B7 56 3A 85 D2 75 16 0F B7 56 22 85 D2 75 19 85 FF 75 ? 48 89 F0 48 83 C4 28 5F 5E C3 48 8B 4E 30 E8 ? ? ? ? EB DF 48 8B 4E 18 E8", -1, "awardAdd"},
     {"cost_capacity", "0F B7 56 6A 85 D2 75 ? 0F B7 56 52 85 D2 75 ? 0F B7 56 3A 85 D2 75 ? 0F B7 56 22", -1, "itemPriceAdd"},

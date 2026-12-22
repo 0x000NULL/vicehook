@@ -1413,6 +1413,7 @@ void selftestLoco2();
 void selftestWheels();
 void selftestWorn();
 void selftestItemInfo();
+void selftestItemReload();
 void selftestItemInfoAfter();
 void selftestItemInfoLua();
 void selftestItemInfoGive();
@@ -2172,7 +2173,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -8788,6 +8789,188 @@ void selftestAwardGrantAfter() {
     stInfo("B54 S2c after reload", d);
     check("B54 S2c: the held item was read for 240 frames after the reload with no fault", true, d);
     check("B54 S2c: the made award and item are gone from the game's tables", !awardHas(kAwardKey) && !itemInfoHas(kAwardItem), "");
+}
+// ---- part "itemreload": the game loads its item catalogue again while a made item, award and price are in its tables (itemInfoAdd, awardAdd, itemPriceAdd). What we added has to be gone, removing it refused with
+// nothing written, a new add has to work, and its removal has to give the new table's own array, count and capacity back.
+// THE TEST MAKES THE RELOAD HAPPEN: a story load asks the catalogue for its ready answer (game+0x333A1B0) and keeps a ready one, so a second story load alone doesn't load it again. The part loads the 4th save by the
+// pause menu (kLoadDrive) and hooks that function. On its next call, on the game's own thread, the hook sets the catalogue's state word (root+4) from 3 (loaded) to 0, and the game's own code then clears the
+// catalogue and loads it. That the state was 0 is our own doing and proves nothing: the proof is that all three tables have a new array after it. Our array and the game's first one both stay allocated (the clear
+// frees an array only when its capacity isn't 0, and it is 0 while ours is in), so a new array can't have the address of either. No save is written: the game's saves are held, then dropped.
+// Boot with live.ps1 start -NoPresses -HookIni '[ui]|skip_intro=1'.
+namespace reload {
+struct Tables {
+    struct One {
+        uint8_t *mgr = nullptr, *base = nullptr;
+        uint16_t count = 0, cap = 0;
+        bool operator==(const One& o) const { return mgr == o.mgr && base == o.base && count == o.count && cap == o.cap; }
+    } t[3];  // items, awards, prices
+    bool read = false;
+    bool operator==(const Tables& o) const { return read == o.read && t[0] == o.t[0] && t[1] == o.t[1] && t[2] == o.t[2]; }
+    std::string text() const {
+        std::string s;
+        for (int i = 0; i < 3; i++) {
+            char d[160];
+            snprintf(d, sizeof(d), "%s%s %p array %p count %u capacity %u", i ? ", " : "", i == 0 ? "items" : i == 1 ? "awards" : "prices", t[i].mgr, t[i].base, t[i].count, t[i].cap);
+            s += d;
+        }
+        return read ? s : "not readable: " + s;
+    }
+};
+Tables tablesNow(uint8_t* root) {
+    static const struct { int mgr, ptr, count, cap; } kAt[3] = {{0xC80, 0x58, 0x60, 0x62}, {0x18D8, 0x18, 0x20, 0x22}, {0x3188, 0x30, 0x38, 0x3A}};
+    Tables r;
+    r.read = root != nullptr;
+    for (int i = 0; i < 3 && r.read; i++) {
+        auto& o = r.t[i];
+        r.read = memRead(root + kAt[i].mgr, &o.mgr, 8) && o.mgr && memRead(o.mgr + kAt[i].ptr, &o.base, 8) && memRead(o.mgr + kAt[i].count, &o.count, 2) && memRead(o.mgr + kAt[i].cap, &o.cap, 2);
+    }
+    return r;
+}
+using Fn = uint64_t (*)(uint64_t, uint64_t, uint64_t, uint64_t);
+Fn g_loadOrig, g_taskOrig;
+uint8_t* g_root;
+std::atomic<bool> g_arm{false}, g_ran{false};
+std::atomic<int> g_loadCalls{0}, g_taskCalls{0}, g_taskOther{0};
+std::atomic<DWORD> g_loadThread{0}, g_taskThread{0}, g_taskOtherThread{0};
+bool g_readyBefore, g_readyAfter;
+long g_stateBefore, g_stateAfter;
+Tables g_right;  // the tables as the function returned
+// the story load's "is the catalogue there, else clear and load it"
+uint64_t onLoad(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
+    g_loadCalls++;
+    if (!g_arm.exchange(false)) return g_loadOrig(a, b, c, d);
+    g_loadThread = GetCurrentThreadId();
+    g_readyBefore = itemCatalogNow().ready;
+    g_stateBefore = InterlockedCompareExchange(reinterpret_cast<volatile long*>(g_root + 4), 0, 3);
+    const uint64_t r = g_loadOrig(a, b, c, d);
+    g_stateAfter = InterlockedCompareExchange(reinterpret_cast<volatile long*>(g_root + 4), 0, 0);
+    g_readyAfter = itemCatalogNow().ready;
+    g_right = tablesNow(g_root);
+    g_ran = true;
+    return r;
+}
+// the loader itself: only which threads run it
+uint64_t onTask(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
+    const DWORD me = GetCurrentThreadId();
+    DWORD first = 0;
+    g_taskCalls++;
+    if (!g_taskThread.compare_exchange_strong(first, me) && first != me) g_taskOther++, g_taskOtherThread = me;
+    return g_taskOrig(a, b, c, d);
+}
+struct Guard {  // every way out: the hooks go, and the saves the game asked for meanwhile are dropped, not written
+    int load = 0, task = 0;
+    ~Guard() {
+        g_arm = false;
+        if (load) hookRemove(load);
+        if (task) hookRemove(task);
+        dropHeldSaves(7);
+        holdGameSaves(0);
+    }
+};
+}  // namespace reload
+void selftestItemReload() {
+    using namespace reload;
+    static const uint32_t kItem = 0xB5E00001u, kAward = 0xB5E00002u, kGameAward = 0xA7328FCCu;
+    static const DWORD kHold = 120000;
+    char d[900];
+    const auto setup = [](const std::string& why) { logLine(("selftest SETUP: item table reload: " + why).c_str()); };
+    const bool known = getHookFeature("itemInfoAdd") && getHookFeature("awardAdd") && getHookFeature("itemPriceAdd");
+    check("item table reload: the item, award and price calls are known on this build", known, "");
+    if (!known) return;
+    const ItemCatalog cat0 = itemCatalogNow();
+    const Tables t0 = tablesNow(cat0.found ? cat0.root : nullptr);
+    if (!cat0.ready || !t0.read || !t0.t[0].cap || !t0.t[1].cap || !t0.t[2].cap)
+        return setup("the catalogue isn't loaded, or something was added to a table already; nothing was tested: " + cat0.text() + "; " + t0.text());
+    const uint32_t clone = awardClone(), like = priceLike();
+    const auto gamesOwn = [&] { return itemInfoHas(clone) && awardHas(kGameAward) && itemPriceHas(like); };
+    const auto oursFound = [&] { return (itemInfoHas(kItem) ? 1 : 0) | (awardHas(kAward) ? 2 : 0) | (itemPriceHas(kItem) ? 4 : 0); };
+    if (!clone || !like || !gamesOwn() || oursFound()) return setup("no item, award or price of the game's to copy, or the test's keys are known already");
+    Guard guard;
+    if (holdGameSaves(kHold) == 0xFFFFFFFFu) return setup("the game's saves can't be held, so no save is loaded");
+    size_t size = 0;
+    auto* image = static_cast<uint8_t*>(getGameImage(&size));
+    static const BYTE kLoad[12] = {0x48, 0x83, 0xEC, 0x28, 0x48, 0x8B, 0x0D, 0xD5, 0x8D, 0x5E, 0x07, 0xE8};
+    static const BYTE kTask[19] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0x50, 0x02, 0x00, 0x00, 0x8B, 0x05};
+    if (!image || size < 0x333A200) return setup("the game image could not be read");
+    g_root = cat0.root, g_ran = false, g_arm = false;
+    guard.load = hookInstall(g_module, image + 0x333A1B0, reinterpret_cast<void*>(&onLoad), reinterpret_cast<void**>(&g_loadOrig), kLoad, sizeof(kLoad));
+    if (!guard.load) return setup("the story load's catalogue function isn't at game+0x333A1B0 on this build, so the reload can't be made");
+    guard.task = hookInstall(g_module, image + 0x1D5CDF0, reinterpret_cast<void*>(&onTask), reinterpret_cast<void**>(&g_taskOrig), kTask, sizeof(kTask));
+
+    const auto addAll = [&] { return itemInfoAdd(kItem, clone) && awardAdd(kAward, kItem, clone) && itemPriceAdd(kItem, like); };
+    const auto removeAll = [&] { return (itemPriceRemove(kItem) ? 4 : 0) | (awardRemove(kAward) ? 2 : 0) | (itemInfoRemove(kItem) ? 1 : 0); };
+    const auto oursIn = [](const Tables& now, const Tables& game) {
+        for (int i = 0; i < 3; i++)
+            if (now.t[i].base == game.t[i].base || now.t[i].cap || now.t[i].count != game.t[i].count + 1) return false;
+        return now.read;
+    };
+    const bool added = addAll();
+    const Tables t1 = tablesNow(g_root);
+    const bool in = added && oursFound() == 7 && gamesOwn() && oursIn(t1, t0);
+    check("item table reload: before it, a made item, award and price are in, each table one longer with capacity 0", in, ("before: " + t0.text() + "; with ours: " + t1.text()).c_str());
+    if (!in) {
+        removeAll();
+        return setup("the first add didn't work, so no save was loaded");
+    }
+
+    g_arm = true;
+    bool ok = false;
+    std::string steps = readFileText(besideMe(L"vh-loaddrive.txt"), &ok);
+    if (!ok) steps = kLoadDrive;
+    std::atomic<bool> driven{false};
+    std::thread drive([&] {
+        int n = 0;
+        std::istringstream words(steps);
+        for (std::string w; words >> w;) {
+            if (w.rfind("pic:", 0) == 0) askOffThread(w.substr(4), "window", "picture");
+            else if (w.rfind("wait:", 0) == 0) Sleep(static_cast<DWORD>(atoi(w.c_str() + 5)));
+            else askOffThread("itemreload-pad-" + std::to_string(++n), "pad " + w, "pipeask"), Sleep(700);
+        }
+        driven = true;
+    });
+    for (ULONGLONG end = GetTickCount64() + 300000; !driven && GetTickCount64() < end; WAIT(200)) holdGameSaves(kHold);
+    drive.join();
+    bool back = false;
+    for (ULONGLONG end = GetTickCount64() + 240000; GetTickCount64() < end; WAIT(1000)) {
+        holdGameSaves(kHold);
+        if (g_ran && !CAM::IS_SCREEN_FADED_OUT() && !DLC::GET_IS_LOADING_SCREEN_ACTIVE() && me().valid() && itemCatalogNow().ready) {
+            back = true;
+            break;
+        }
+    }
+    for (int i = 0; i < 25; i++) holdGameSaves(kHold), WAIT(200);
+    const ItemCatalog cat2 = itemCatalogNow();
+    const Tables t2 = tablesNow(g_root);
+    bool fresh = back && cat2.ready && t2.read;
+    for (int i = 0; i < 3; i++) fresh = fresh && t2.t[i].base && t2.t[i].cap && t2.t[i].base != t1.t[i].base && t2.t[i].base != t0.t[i].base;
+    snprintf(d, sizeof(d), "the load's function ran %d times; when armed: ready %d and state %ld, set to 0 by this test, then the game's own clear and load: state %ld and ready %d as it returned; ready %d now. ",
+             g_loadCalls.load(), g_ran ? g_readyBefore : -1, g_ran ? g_stateBefore : -1, g_ran ? g_stateAfter : -1, g_ran ? g_readyAfter : -1, cat2.ready);
+    const std::string states = std::string(d) + "Before, with ours in: " + t1.text() + ". As it returned: " + g_right.text() + ". Now: " + t2.text();
+    stInfo("item table reload: the catalogue before and after", states.c_str());
+    snprintf(d, sizeof(d), "the load's function on %lu, the loader (%s) %d calls on %lu and %d on another (%lu), this part on %lu", g_loadThread.load(), guard.task ? "hooked" : "not hooked", g_taskCalls.load(),
+             g_taskThread.load(), g_taskOther.load(), g_taskOtherThread.load(), GetCurrentThreadId());
+    stInfo("item table reload: threads", d);
+    if (!fresh) {
+        const int left = removeAll();
+        return setup("the game did not load its catalogue again (" + std::string(!g_ran ? "the story load never asked for it" : !back ? "the game was not back in play, or the catalogue not ready" : "a table still has an old array or no capacity") +
+                     "), so nothing was tested; removed again: " + std::to_string(left));
+    }
+    check("item table reload: the game cleared and loaded its catalogue again: all three tables have a new array", true, t2.text().c_str());
+
+    const int found = oursFound();
+    snprintf(d, sizeof(d), "ours found (1 item, 2 award, 4 price): %d; the game's own item, award and price found: %d", found, gamesOwn());
+    check("item table reload: after it the made ones are gone and the game's own are found", found == 0 && gamesOwn(), d);
+    const int removed = removeAll();
+    const Tables t3 = tablesNow(g_root);
+    snprintf(d, sizeof(d), "removed (1 item, 2 award, 4 price): %d; ", removed);
+    check("item table reload: removing them is refused and the new tables are left as they are", removed == 0 && t3 == t2 && gamesOwn(), (d + t3.text()).c_str());
+    const bool again = addAll();
+    const Tables t4 = tablesNow(g_root);
+    check("item table reload: a new item, award and price can be added", again && oursFound() == 7 && gamesOwn() && oursIn(t4, t2), t4.text().c_str());
+    const int out = removeAll();
+    const Tables t5 = tablesNow(g_root);
+    snprintf(d, sizeof(d), "removed %d, ready %d; ", out, itemCatalogNow().ready);
+    check("item table reload: the last remove gives each new table its own array, count and capacity back", out == 7 && t5 == t2 && !oursFound() && gamesOwn() && itemCatalogNow().ready, (d + t5.text()).c_str());
 }
 
 // ---- parts "awardsave", "awardsaveafter" and "awardsavemod": B54, the copied-save check (three boots on the second PC's own copy of the game's data, never a real save). Boot 1 (awardsave) makes the item and the
