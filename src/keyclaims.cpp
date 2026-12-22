@@ -129,6 +129,8 @@ void inputClaimsDrop(HMODULE module) {
     g_claims.erase(std::remove_if(g_claims.begin(), g_claims.end(), [&](const Claim& c) { return c.module == module; }), g_claims.end());
 }
 
+std::string inputOwnerName(HMODULE module, const char* owner) { return owner && *owner ? owner : moduleName(module); }
+
 VH_API int inputClaim(HMODULE module, const char* owner, const int* keys, int count, const char* label) {
     if (!keys || count < 1 || count > 3) return 0;
     std::vector<int> k = sorted(keys, count);
@@ -136,7 +138,7 @@ VH_API int inputClaim(HMODULE module, const char* owner, const int* keys, int co
         if (vk < 1 || vk > 254) return 0;
     if (k.empty()) return 0;
     std::lock_guard<std::mutex> lock(g_lock);
-    Claim c{g_nextId++, module, owner && *owner ? owner : moduleName(module), label && *label ? label : "(no label)", k};
+    Claim c{g_nextId++, module, inputOwnerName(module, owner), label && *label ? label : "(no label)", k};
     for (const std::string& with : conflictsOf(k, 0))
         vhLog("keys: %s for %s (%s) is also %s", comboText(k).c_str(), c.label.c_str(), c.owner.c_str(), with.c_str());
     g_claims.push_back(c);

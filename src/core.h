@@ -171,6 +171,13 @@ bool keyDownRaw(int vk);   // never blocked
 WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every pad (XInput and the layer's SDL 3), never blocked
 uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
+// blockGamePad's holds (B77): who keeps what in one line, every hold ignored or not (pad FREE, pad KEEP, [input] pad_holds=0),
+// and the mask the hooks take out now
+std::string padHoldsText();
+void padHoldsFree(bool on);
+uint32_t padHoldForTest();
+bool inputSdlButtonForTest(void* pad, int button, bool(__cdecl* original)(void*, int));        // tests: the SDL button detour over ORIGINAL
+int16_t inputSdlAxisForTest(void* pad, int axis, int16_t(__cdecl* original)(void*, int));      // tests: the SDL axis detour over ORIGINAL
 void cursorStart();       // input.cpp: ViceHook.ini [ui] hide_cursor=1 (B56)
 void introSkipStart();    // input.cpp: ViceHook.ini [ui] skip_intro=1 (B56)
 int introSkipRunForTest(bool (*started)(), DWORD every, ULONGLONG limit);
@@ -330,6 +337,7 @@ uint8_t* patternNamed(const char* name);  // the same by name, for modules: null
 std::string patternNeed(std::initializer_list<EnginePattern> need);
 std::string keyName(int vk);              // core.cpp: "F7", "Insert", "`"
 void inputClaimsDrop(HMODULE module);
+std::string inputOwnerName(HMODULE module, const char* owner);  // OWNER, or the module's file name without one
 // keyclaims.cpp, the input owners (B30): the top owner's VH_BLOCK_* (0 with none), whether MODULE has an owner in the
 // stack but not the top one (its key presses and input reads are held back), and a plugin's owners on reload
 std::wstring vicerpfExe();  // rpfmods.cpp: where vicerpf.exe is, as the vicerpf mods find it ("" for nowhere)

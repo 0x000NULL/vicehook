@@ -31,6 +31,8 @@ extern "C" {
     pub fn blockGameInput(what: u32);
     /// Since ViceHook 0.9.0.
     pub fn blockGameKey(vk: i32);
+    /// Since ViceHook next.
+    pub fn blockGamePad(module: HMODULE, owner: *const c_char, mask: u32) -> BOOL;
     /// Since ViceHook 0.10.0.
     pub fn keyToText(vk: u32, out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.6.0.

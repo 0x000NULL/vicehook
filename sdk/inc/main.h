@@ -77,6 +77,24 @@ VH_API void blockGameInput(uint32_t what);
 // Keeps one key (a virtual-key code) from the game for this frame; call it every frame, per key, as above. Other keys
 // still reach the game. Since ViceHook 0.9.0 (ViceMenu keeps its own keys from the game with it).
 VH_API void blockGameKey(int vk);
+// Keeps the pad buttons, triggers and sticks in MASK from the game for this frame: call it every frame you need it, from
+// any thread, as blockGameInput. The rest of the pad still reaches the game, and getPadState still sees all of it. MASK:
+// XINPUT_GAMEPAD_* bits and the VH_PADMASK_* below. OWNER is the name the log and the console's "pad HOLDS" show, null
+// for the module's file name. The masks of every owner add up; one that stops calling gives back only its own. A plugin
+// that is unloaded or faults has let go by the next frame, and so does a script in a longer WAIT.
+// A button or trigger still down when its hold ends reaches the game with its next press, a stick at once.
+// START can't be held, so the pause menu always opens: a MASK with it holds the rest and the log says so. FALSE when
+// nothing is held: a bit this ViceHook doesn't know (the whole call is refused), START alone, or 0.
+// The pads it works on are those the layer reads through XInput or SDL 3 (larp). One the layer reads straight from its
+// HID reports or through GameInput still reaches the game. The player can turn every hold off with "pad FREE" in the
+// console or [input] pad_holds=0 in ViceHook.ini; the call answers the same then.
+// For a combo (LB and RS) without losing LB: hold RS while getPadState has LB down, and LB while it has RS down.
+// Since next (GetProcAddress for older ones).
+#define VH_PADMASK_LT 0x10000
+#define VH_PADMASK_RT 0x20000
+#define VH_PADMASK_LEFT_STICK 0x40000
+#define VH_PADMASK_RIGHT_STICK 0x80000
+VH_API BOOL blockGamePad(HMODULE module, const char* owner, uint32_t mask);
 // The text a press of key VK (a virtual-key code, as a KeyboardHandler gets it) types with the Shift, Ctrl and Alt keys
 // held now, AltGr included: what ViceHook's console inserts. Since next it uses the keyboard layout of the game's
 // window, before that the calling thread's. UTF-8 into OUT, cut to CAP bytes at a whole character; returns the whole

@@ -129,7 +129,7 @@ TOOLS = [
          "wait": {"type": "number", "minimum": 0, "maximum": 60, "default": 0}}}},
     {"name": "pad",
      "description": "Pad presses in order, through ViceHook's pad on slot 0 (no Windows input): steps separated by "
-                    "commas, each a button (A B X Y START BACK LB RB UP DOWN LEFT RIGHT) with an optional hold in ms, "
+                    "commas, each a button (A B X Y START BACK LB RB LT RT LS RS UP DOWN LEFT RIGHT) with an optional hold in ms, "
                     "or 'wait SECONDS'. Example: 'BACK, wait 2, LEFT, RIGHT 300'.",
      "inputSchema": {"type": "object", "properties": {"steps": {"type": "string"}}, "required": ["steps"]}},
     {"name": "wait_until",
@@ -143,7 +143,8 @@ TOOLS = [
          "timeout": {"type": "number", "minimum": 0, "maximum": 600, "default": 30}}}},
 ]
 
-PAD_BUTTONS = {"A", "B", "X", "Y", "START", "BACK", "LB", "RB", "UP", "DOWN", "LEFT", "RIGHT"}
+PAD_BUTTONS = {"A", "B", "X", "Y", "START", "BACK", "LB", "RB", "LT", "RT", "LS", "RS", "UP", "DOWN", "LEFT",
+               "RIGHT"}
 
 
 def weather_types():
