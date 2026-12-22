@@ -1092,6 +1092,7 @@ void onTick() {
         g_tickPerf = TickPerf();
         inputPerfTake();
     }
+    modulesTick();
     g_tickThread = 0;
 }
 
@@ -1689,6 +1690,7 @@ DWORD WINAPI start(void*) {
         if (!g_shadowRoot.empty()) sweepShadows();
     }
     AddDllDirectory(g_dir.c_str());
+    modulesStart(g_shadowRoot);
     loadPlugins();
     warnOtherHooks();
     vhLog("ready: console key %s, plugin reload key %s (ViceHook.ini [keys] console_key, reload_key)",
@@ -2278,7 +2280,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "pedBodySet")) return found({P_ENTITY_REF, P_ECS_ENTITY, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B, P_PARAM_SET});
     if (!strncmp(name, "mapSprite", 9) || !strcmp(name, "pictureDictionaryLoad")) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
     if (!strncmp(name, "uiPicture", 9)) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
-    if (!strncmp(name, "vehiclePlate", 12)) return found({P_PLATE_SETUP, P_VEHICLE_POOL, P_ENTITY_HANDLE});
+    if (!strncmp(name, "vehiclePlate", 12)) return moduleOpen(MODULE_PLATES) && found({P_PLATE_SETUP, P_VEHICLE_POOL, P_ENTITY_HANDLE});
     if (!strncmp(name, "radioStation", 12)) return found({P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER});
     if (!strcmp(name, "itemAwardGrant")) return knownBuild() && found({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE, P_NO_TRANSACTION});
     if (!strncmp(name, "hudObjective", 12)) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});

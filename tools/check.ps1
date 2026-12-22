@@ -56,6 +56,7 @@ foreach ($t in 'selftest', 'luatest', 'luautest', 'modsdktest', 'nettest', 'jste
     'settingstest', 'picturetest', 'thumbtest', 'oldhost', 'oldpluginhost') { $checks[$t] = "build\Release\$t.exe" }
 $checks['animtest'] = 'build\Release\animtest.exe C:\Windows\Fonts\georgia.ttf'
 $checks['reloadtest'] = 'build\Release\reloadtest.exe build\Release\testplugin.asi'
+$checks['moduletest'] = 'build\Release\moduletest.exe build\extra-modules\ViceHookModuleTest'
 $checks['crashtest'] = 'build\Release\crashtest.exe build\Release\testplugin.asi'
 $checks['visetest'] = 'build\Release\visetest.exe build\Release\visestub.asi'
 $checks['shvitest'] = 'build\Release\shvitest.exe build\Release\shvistub.asi'

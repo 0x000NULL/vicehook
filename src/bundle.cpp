@@ -215,6 +215,8 @@ std::string infoText() {
         snprintf(b, sizeof(b), "  %s  error %u%s\n", name, error, error == VH_PLUGIN_SWITCHED_OFF ? " (switched off)" : "");
         o += b;
     }
+    o += "\nmodules (built-in features; a file in ViceHookModules takes the built-in one's place):\n";
+    for (const std::string& line : modulesText()) o += "  " + line + "\n";
     char patterns[8192] = "";
     getPatterns(patterns, sizeof(patterns));
     o += std::string("\nengine patterns:\n") + patterns + "\n";

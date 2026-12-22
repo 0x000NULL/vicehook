@@ -576,6 +576,7 @@ void help() {
              "pin ADDR|$n           hold a task object strongly so it isn't reclaimed; unpin [N] lists/releases",
              "bundle                zip the logs, crash report, settings, plugin list and versions for a bug report (nothing is sent)",
              "money                 wallet, stash, checking and savings; checking says not open before the save has the account",
+             "module [swap NAME]    the built-in features that can be swapped; swap loads ViceHookModules\\NAME.asi, or the built-in one when there is no file",
              "plate get|set $n [TEXT]  a vehicle's plate text; set takes until the plate is drawn (_ stands for a space)",
              "updates [yes|no|check]  the update check: its answer, and what it found (yes or no answers it; check starts a pass)",
              "part list|fits|add|remove $n [HEXID]  a vehicle's parts (part value HEXID FIELDHEX: a wheel step's number)",
@@ -990,6 +991,15 @@ void run(const std::string& line) {
                  (poolCapacity(k, &used, &room) ? std::to_string(used) + "/" + std::to_string(room) : "unreadable");
         }
         return print(s, kOk);
+    }
+    if (cmd == "MODULE") {  // module | module swap NAME
+        if (t.size() == 1) {
+            for (const std::string& line : modulesText()) print(line, kText);
+            return;
+        }
+        if (t.size() != 3 || upper(t[1]) != "SWAP") return print("module [swap NAME]", kErr);
+        if (!moduleSwapAsk(t[2])) return print("no module named " + t[2] + " (module lists them)", kErr);
+        return print("swapping " + t[2] + " at the end of this tick; module shows how it went", kOk);
     }
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
     if (cmd == "VIEW") return print(overlayViewText(), kOk);  // pads reach the game, or held and by what (test scripts)
