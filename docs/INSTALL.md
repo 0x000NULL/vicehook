@@ -379,7 +379,7 @@ the end of the frame. Since next, the line ends with how often ViceHook called W
 ```
 
 That call looks up a piece of memory and can hold up the game. A few calls now and then are normal. Some things make a
-few each time a mod uses them: `worldGetAll`, animated scenes, and a spawn or a give that waits. The mission events can
+few each time a mod uses them: animated scenes, and a spawn or a give that waits. The mission events can
 make many at once, one for each part of the game's script memory they search. If
 nearly every frame has calls and no mod does any of those, open an issue with that log. The count is for all of
 ViceHook's threads.
@@ -514,7 +514,7 @@ These lines in `ViceHook.ini` are for ViceHook's own tests. Do not use them for 
 | `[debug]` `detour_drill=1` | Puts a jump over the first bytes of four of the game's natives (`GET_GAME_TIMER`, `GET_FRAME_COUNT`, `GET_FRAME_TIME`, `GET_ID_OF_THIS_THREAD`), as another mod can. It checks that ViceHook still finds and runs them. It stays on for the whole run. | 0.25.0 |
 | `[debug]` `tick_drill=1` | Leaves the `PLAYER_PED_ID` tick off, so only the fallback tick starts the plugins. It checks that fallback. | after 0.28.1 |
 | `[debug]` `tick_call_drill=1` | Puts a counting jump on the first bytes of `PLAYER_PED_ID` before ViceHook starts, as another mod's hook. It checks that the tick runs beside it. It stays on until the test takes it off. | next |
-| `[debug]` `pool_bulk_fail=1` | Makes the one read of an entity pool in `worldGetAll` and `worldGetNear` fail on purpose, so the slower read, region by region, runs. | 0.26.0 |
+| `[debug]` `pool_bulk_fail=1` | Makes the quick check of an entity pool's memory in `worldGetAll` and `worldGetNear` fail on purpose, so the slower check, with `VirtualQuery`, runs. | 0.26.0 |
 | `[debug]` `pause_probe=1` | Hooks the pause menu's list from the start and logs what the parser and the list hold. It helps when a plugin's pause row does not show. | 0.28.1 |
 | `[debug]` `pad_probe=1` | Logs, at most every 250 ms and 60 times, when the pad the game reads shows A down and no ViceHook press holds it. It looks for stray accepts in the pause menu. | 0.28.1 |
 | `[updates]` `fixtures=0` | With a `ViceHookTest` plugin loaded, the update check answers from files. `0` makes that one run ask GitHub for real. The default is `1`. It does nothing without that plugin. | 0.21.0 |

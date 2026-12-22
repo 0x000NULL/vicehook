@@ -309,9 +309,11 @@ const char* const kPoolName[] = {"peds", "vehicles", "objects"};
 bool poolHeader(int kind, PoolHeader* h) {
     static const EnginePattern kPool[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
     if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || !pattern(kPool[kind]).at) return false;
+    constexpr uint64_t kUserEnd = 1ull << 47;  // a program's memory ends there, so an address and a pool's size never wrap
     uint64_t at = 0;
     return memRead(pattern(kPool[kind]).at, &at, 8) && at && memRead(reinterpret_cast<void*>(at), h, sizeof(*h)) &&
-           h->storage >= 0x10000 && h->slots >= 0x10000 && h->stride >= 0x40 && h->stride <= 0x4000 && h->capacity &&
+           h->storage >= 0x10000 && h->storage < kUserEnd && h->slots >= 0x10000 && h->slots < kUserEnd &&
+           h->stride >= 0x40 && h->stride <= 0x4000 && h->capacity &&
            h->capacity <= 65536 && h->mask && h->used <= h->capacity;
 }
 }  // namespace
@@ -1014,80 +1016,82 @@ static int pickupsGuarded(uint8_t* resolve, Entity* out, int cap) {
 namespace {
 const EnginePattern kPoolPattern[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
 
-// One pool as it was at one moment: its header, its slots' flags and a copy of its entities
-struct PoolCopy {
+constexpr size_t kPage = 4096;
+
+// One pool: its header and flags as they were at one moment, and which pages of its entities can be read. The entities
+// are read where they are, a few bytes of each used slot. A copy of the whole storage (7.5 MB for the objects) took
+// longer, and one VirtualQuery for it longer still: it goes through the whole region the pool is in, 10 ms for 1 GB in use.
+struct PoolView {
     PoolHeader h{};
     std::vector<uint32_t> flags;
-    std::vector<uint8_t> items;
-    bool bulk = false;                                // the storage was read in one piece
-    std::vector<std::pair<size_t, size_t>> readable;  // else what was: [from, to) offsets into items, in order
+    std::vector<uint32_t> slots;            // the used ones, in order
+    std::vector<uint8_t> pages, flagPages;  // one for each page the storage (the flags) touches: 1 can be read
 
-    // Were these bytes of items read? They can start in one region and end in the next
-    bool has(size_t off, size_t n) const {
-        if (bulk) return true;
-        const size_t end = off + n;
-        for (const auto& r : readable)
-            if (off >= r.first && off < r.second && (off = r.second) >= end) return true;
-        return false;
+    size_t page(uint64_t at) const { return static_cast<size_t>(at / kPage - h.storage / kPage); }
+    bool read(uint64_t at, void* to, size_t n) const {
+        for (size_t p = page(at); p <= page(at + n - 1); p++)
+            if (!pages[p]) return false;
+        return memCopyGuarded(to, reinterpret_cast<void*>(at), n);
     }
     // a full mask is a used slot in all three pools: the counts agree with the pool's own count of used slots (seen in game
     // 2026-12-17)
     bool used(uint32_t i) const { return (flags[i] & h.mask) == h.mask; }
-    size_t offset(uint32_t i) const { return static_cast<size_t>(i) * h.stride; }
-    uint64_t entity(uint32_t i) const { return h.storage + offset(i); }
+    uint64_t entity(uint32_t i) const { return h.storage + static_cast<uint64_t>(i) * h.stride; }
     // peds and objects carry their type at +0x30; vehicles carry several (cars, bikes, boats...): not checked
     bool ofKind(int kind, uint32_t i) const {
         static const uint8_t kType[] = {3, 2, 4};
-        return kind == VH_WORLD_VEHICLES || (has(offset(i) + 0x30, 1) && items[offset(i) + 0x30] == kType[kind]);
+        uint8_t type = 0;
+        return kind == VH_WORLD_VEHICLES || (read(entity(i) + 0x30, &type, 1) && type == kType[kind]);
     }
-    // Where slot I's entity is; false when that part of it wasn't read. x and y are a float and a number of 32 m cells
+    // Where slot I's entity is; false when that part of it can't be read. x and y are a float and a number of 32 m cells
     bool position(uint32_t i, double out[3]) const {
-        const size_t at = offset(i) + 0x70;
-        if (!has(at, 0x10)) return false;
-        float f[3];
-        int16_t cell[2];
-        memcpy(f, &items[at], 12), memcpy(cell, &items[at + 0xC], 4);
-        out[0] = f[0] + 32.0 * cell[0], out[1] = f[1] + 32.0 * cell[1], out[2] = f[2];
+        struct { float f[3]; int16_t cell[2]; } at;
+        static_assert(sizeof(at) == 0x10);
+        if (!read(entity(i) + 0x70, &at, sizeof(at))) return false;
+        out[0] = at.f[0] + 32.0 * at.cell[0], out[1] = at.f[1] + 32.0 * at.cell[1], out[2] = at.f[2];
         return true;
     }
 };
 
-// KIND's pool into C. Empty when it worked, else why not. C can be one that was filled before: what this read didn't
-// reach keeps its old bytes, so ask has() first.
-std::string poolCopy(const char* what, int kind, PoolCopy* c) {
+// KIND's pool into V, with the pages checked that ofKind needs, and position when PLACES. Empty when it worked, else why
+// not. V can be one that was used before.
+std::string poolView(const char* what, int kind, bool places, PoolView* v) {
     std::string off = patternNeed({kPoolPattern[kind], P_ENTITY_HANDLE});
     if (!off.empty()) return off;
-    PoolHeader& h = c->h;
-    if (!poolHeader(kind, &h)) return std::string("the ") + kPoolName[kind] + " pool can't be read";
-    c->flags.resize(h.capacity);
-    if (!memRead(reinterpret_cast<void*>(h.slots), c->flags.data(), c->flags.size() * 4)) return std::string("the ") + kPoolName[kind] + " pool's slots can't be read";
-    c->items.resize(static_cast<size_t>(h.capacity) * h.stride);  // one read, not one per slot
-    // Under VODKA 0.8.1 part of the storage block isn't readable in one piece (vicehook #83): then it's read region by
-    // region, each readable region in one go, and slots in a region that can't be read are left out. Not slot by slot:
-    // each read asks Windows about its pages, which took about 0.7 ms a read under larp (3.4 s for the objects pool).
-    // ViceHook.ini [debug] pool_bulk_fail=1 makes that read fail on purpose, so the region-by-region path runs in a test
+    const std::string pool = std::string("the ") + kPoolName[kind] + " pool";
+    PoolHeader& h = v->h;
+    if (!poolHeader(kind, &h)) return pool + " can't be read";
+    // Which pages can be read is asked for all of them at once, and VirtualQuery only about a page the quick check doesn't
+    // know. Under VODKA 0.8.1 part of the objects' storage can't be read (vicehook #83): the slots there are left out.
+    // ViceHook.ini [debug] pool_bulk_fail=1 makes the quick check fail on purpose, so VirtualQuery's answers are used in a test
     static const bool drill = GetPrivateProfileIntW(L"debug", L"pool_bulk_fail", 0, (vhDir() + L"\\ViceHook.ini").c_str()) != 0;
     static bool saidDrill;
     if (drill && !saidDrill)
-        saidDrill = true, vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] pool_bulk_fail=1): %s's one read of a pool fails on purpose. For ViceHook's own tests only: take that line out of ViceHook.ini", what);
-    c->readable.clear();
-    c->bulk = !drill && memRead(reinterpret_cast<void*>(h.storage), c->items.data(), c->items.size()) != FALSE;
-    if (!c->bulk) {
-        const uintptr_t start = static_cast<uintptr_t>(h.storage), end = start + c->items.size();
-        for (uintptr_t a = start; a < end;) {
-            MEMORY_BASIC_INFORMATION mi{};
-            if (!regionQuery(reinterpret_cast<void*>(a), &mi)) break;
-            const uintptr_t to = std::min<uintptr_t>(end, reinterpret_cast<uintptr_t>(mi.BaseAddress) + mi.RegionSize);
-            if (to <= a) break;
-            if (mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
-                memRead(reinterpret_cast<void*>(a), c->items.data() + (a - start), to - a))
-                c->readable.push_back({a - start, to - start});
-            a = to;
-        }
+        saidDrill = true, vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] pool_bulk_fail=1): %s's quick check of a pool's pages fails on purpose. For ViceHook's own tests only: take that line out of ViceHook.ini", what);
+    const size_t bytes = static_cast<size_t>(h.capacity) * 4;
+    v->flags.resize(h.capacity);
+    v->flagPages.assign(static_cast<size_t>((h.slots + bytes - 1) / kPage - h.slots / kPage + 1), 1);
+    memPagesCheck(static_cast<uintptr_t>(h.slots / kPage * kPage), v->flagPages.data(), v->flagPages.size(), !drill);
+    if (std::count(v->flagPages.begin(), v->flagPages.end(), 0) || !memCopyGuarded(v->flags.data(), reinterpret_cast<void*>(h.slots), bytes))
+        return pool + "'s slots can't be read";
+    if (places && h.stride < 0x80) return pool + "'s entities are too small to hold a place";
+    v->pages.assign(v->page(v->entity(h.capacity) - 1) + 1, 0);
+    v->slots.clear();
+    for (uint32_t i = 0; i < h.capacity; i++) {
+        if (!v->used(i)) continue;
+        v->slots.push_back(i);
+        // The prefetches bring what is read next into the cache: they can't fault, and leave a guard page as it is
+        const uint64_t e = v->entity(i);
+        if (kind != VH_WORLD_VEHICLES) v->pages[v->page(e + 0x30)] = 1, _mm_prefetch(reinterpret_cast<const char*>(e + 0x30), _MM_HINT_T0);
+        if (places) v->pages[v->page(e + 0x70)] = v->pages[v->page(e + 0x7F)] = 1, _mm_prefetch(reinterpret_cast<const char*>(e + 0x70), _MM_HINT_T0);
     }
-    static bool saidRegions[3];
-    if (!c->bulk && !saidRegions[kind])
-        saidRegions[kind] = true, vhLog("%s: the %s pool's storage isn't readable in one piece: read region by region, %zu readable", what, kPoolName[kind], c->readable.size());
+    const auto wanted = std::count(v->pages.begin(), v->pages.end(), 1);
+    memPagesCheck(static_cast<uintptr_t>(h.storage / kPage * kPage), v->pages.data(), v->pages.size(), !drill);
+    const auto can = std::count(v->pages.begin(), v->pages.end(), 1);
+    static bool said[3];
+    if (can != wanted && !said[kind])
+        said[kind] = true, vhLog("%s: %s's storage isn't readable in one piece: %d of the %d pages in use can be read, what is in the others is left out",
+                                 what, pool.c_str(), static_cast<int>(can), static_cast<int>(wanted));
     return {};
 }
 }  // namespace
@@ -1103,13 +1107,11 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
         return n;
     }
     if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || cap < 0 || (cap && !out)) return -1;
-    PoolCopy c;
-    const std::string why = poolCopy(what, kind, &c);
+    PoolView c;
+    const std::string why = poolView(what, kind, false, &c);
     if (!why.empty()) return vhLog("%s: %s", what, why.c_str()), -1;
-    int n = 0, typed = 0, full = 0;
-    for (uint32_t i = 0; i < c.h.capacity; i++) {
-        if (!c.used(i)) continue;
-        full++;
+    int n = 0, typed = 0;
+    for (uint32_t i : c.slots) {
         if (!c.ofKind(kind, i)) continue;
         typed++;
         Entity ent;
@@ -1119,15 +1121,15 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
     }
     static bool said[3];
     if (!said[kind]) said[kind] = true, vhLog("%s: %s pool: capacity %u, %u used, mask 0x%X: %d slots used, %d of the kind, %d with a handle",
-                                       what, kPoolName[kind], c.h.capacity, c.h.used, c.h.mask, full, typed, n);
+                                       what, kPoolName[kind], c.h.capacity, c.h.used, c.h.mask, static_cast<int>(c.slots.size()), typed, n);
     return n;
 }
 
 namespace {
-// Does the place read from the copy (+0x70) agree with the game's own GET_ENTITY_COORDS? The offsets are fixed numbers,
-// so a new game build could move them. 1: an entity is where the copy says. 0: none could be asked. -1: all that were
+// Does the place read from the pool (+0x70) agree with the game's own GET_ENTITY_COORDS? The offsets are fixed numbers,
+// so a new game build could move them. 1: an entity is where the pool says. 0: none could be asked. -1: all that were
 // asked are over 1 m off. One call looks up at most 256 handles and the next goes on from there: few objects have one.
-int poolPlacesAgree(int kind, const PoolCopy& c) {
+int poolPlacesAgree(int kind, const PoolView& c) {
     static uint32_t next[3];
     int wrong = 0, asked = 0, lookups = 0;
     for (uint32_t k = 0; k < c.h.capacity && wrong < 8 && asked < 64 && lookups < 256; k++) {
@@ -1158,20 +1160,18 @@ VH_API int worldGetNear(int kind, const Vector3* pos, float radius, Entity* out,
     if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || cap < 0 || (cap && !out) || !pos || !std::isfinite(pos->x) ||
         !std::isfinite(pos->y) || !std::isfinite(pos->z) || !std::isfinite(radius) || !(radius > 0) || !scriptCanCall())
         return -1;
-    // Kept from call to call: a new one is zeroed first, which is 7.5 MB for the objects
-    static PoolCopy copies[3];
+    static PoolView views[3];  // kept from call to call for their memory only
     static bool agreed[3], checking;
     static std::string said[3];  // mods call this every frame: a reason is logged once
     if (checking) return -1;     // a plugin's hook on GET_ENTITY_COORDS called this from inside the check below
-    PoolCopy& c = copies[kind];
-    std::string why = poolCopy(what, kind, &c);
-    if (why.empty() && c.h.stride < 0x80) why = std::string("the ") + kPoolName[kind] + " pool's entities are too small to hold a place";
+    PoolView& c = views[kind];
+    std::string why = poolView(what, kind, true, &c);
     if (why.empty() && !agreed[kind]) {
         checking = true;
         const int r = poolPlacesAgree(kind, c);
         checking = false;
         if (r > 0) agreed[kind] = true;
-        // Not turned off for good: a fast entity can move between the copy and the question
+        // Not turned off for good: a fast entity can move between the read and the question
         if (r < 0) why = std::string("the places read from the ") + kPoolName[kind] + " pool don't agree with GET_ENTITY_COORDS";
     }
     if (!why.empty()) {
@@ -1185,9 +1185,9 @@ VH_API int worldGetNear(int kind, const Vector3* pos, float radius, Entity* out,
     };
     std::vector<Hit> hits;
     const double r2 = static_cast<double>(radius) * radius;
-    for (uint32_t i = 0; i < c.h.capacity; i++) {
+    for (uint32_t i : c.slots) {
         double p[3];
-        if (!c.used(i) || !c.ofKind(kind, i) || !c.position(i, p)) continue;
+        if (!c.ofKind(kind, i) || !c.position(i, p)) continue;
         const double x = p[0] - pos->x, y = p[1] - pos->y, z = p[2] - pos->z, d2 = x * x + y * y + z * z;
         Hit hit{d2, i, {}};
         if (!(d2 <= r2) || !handleGuarded(pattern(P_ENTITY_HANDLE).at, c.entity(i), &hit.e)) continue;

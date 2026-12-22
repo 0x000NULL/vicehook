@@ -1065,8 +1065,8 @@ void reloadAsked() {
 
 // The game thread's share, timed with perf_log: keys and pads, the plugins' scripts, and ViceHook's end of the frame
 // (notifications, publishing the draw list). Logged every 10 s, with the VirtualQuery calls of those frames: a few now
-// and then are normal. A steady number each frame is not, unless a mod uses something that asks each time (worldGetAll,
-// animated scenes, a waiting spawn; N22).
+// and then are normal. A steady number each frame is not, unless a mod uses something that asks each time (animated
+// scenes, a waiting spawn; N22).
 struct TickPerf {
     PerfStat keys, scripts, end;  // the pads' share comes from input.cpp (inputPerfTake)
     PerfStat queries;             // VirtualQuery calls a frame, not ms
@@ -2422,7 +2422,11 @@ bool pagesAre(const void* p, size_t n, DWORD want) {
     }
     return true;
 }
-bool copyGuarded(void* to, const void* from, size_t n) {  // no C++ objects here (__try)
+}  // namespace
+
+bool memReadable(const void* p, size_t n) { return pagesAre(p, n, kReadable); }
+
+bool memCopyGuarded(void* to, const void* from, size_t n) {  // no C++ objects here (__try)
     __try {
         memcpy(to, from, n);
         return true;
@@ -2430,18 +2434,45 @@ bool copyGuarded(void* to, const void* from, size_t n) {  // no C++ objects here
         return false;
     }
 }
-}  // namespace
 
-bool memReadable(const void* p, size_t n) { return pagesAre(p, n, kReadable); }
+void memPagesCheck(uintptr_t first, uint8_t* wanted, size_t n, bool quick) {
+    constexpr uintptr_t kPage = 4096;
+    PSAPI_WORKING_SET_EX_INFORMATION ws[256];
+    uintptr_t from = 0, to = 0;  // the region VirtualQuery was asked about last, and its answer
+    bool good = false;
+    for (size_t i = 0; i < n;) {
+        DWORD count = 0;
+        for (; i < n && count < ARRAYSIZE(ws); ++i) {
+            if (!wanted[i]) continue;
+            ws[count].VirtualAddress = reinterpret_cast<void*>(first + i * kPage);
+            ws[count++].VirtualAttributes.Flags = 0;
+        }
+        if (!count) return;
+        const bool asked = quick && QueryWorkingSetEx(GetCurrentProcess(), ws, static_cast<DWORD>(count * sizeof(ws[0])));
+        for (DWORD k = 0; k < count; ++k) {
+            const auto& v = ws[k].VirtualAttributes;
+            if (asked && v.Valid && !v.LargePage && (v.Win32Protection & kReadable)) continue;
+            const uintptr_t a = reinterpret_cast<uintptr_t>(ws[k].VirtualAddress);
+            if (a < from || a >= to) {
+                MEMORY_BASIC_INFORMATION mi{};
+                const bool known = regionQuery(ws[k].VirtualAddress, &mi) != 0;
+                from = known ? reinterpret_cast<uintptr_t>(mi.BaseAddress) : a;
+                to = known ? from + mi.RegionSize : a + kPage;
+                good = known && mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) && (mi.Protect & kReadable);
+            }
+            if (!good) wanted[(a - first) / kPage] = 0;
+        }
+    }
+}
 
 VH_API BOOL memRead(const void* address, void* out, size_t size) {
     if (!out || !memReadable(address, size)) return FALSE;
-    return copyGuarded(out, address, size) ? TRUE : FALSE;
+    return memCopyGuarded(out, address, size) ? TRUE : FALSE;
 }
 
 VH_API BOOL memWrite(void* address, const void* in, size_t size) {
     if (g_stoodDown || !in || !pagesAre(address, size, kWritable)) return FALSE;
-    return copyGuarded(address, in, size) ? TRUE : FALSE;
+    return memCopyGuarded(address, in, size) ? TRUE : FALSE;
 }
 
 VH_API int getNativeCount() { return static_cast<int>(g_natives.size()); }
