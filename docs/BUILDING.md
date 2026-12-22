@@ -82,8 +82,9 @@ that pass's record. It refuses unless the record is for the draft zip's ViceHook
 crash file, and every DLL and `.asi` in the zips is signed. A pass with failed checks can go out with `-KnownIssues`
 ([TESTING.md](TESTING.md#known-issues-in-a-release)). Then it publishes the draft and adds the two SHA-256 to
 `installer/install.ps1` on main. It pushes each template to its template repo as one commit, "From ViceHook X.Y.Z".
-The repos are made on first use. The originals live here, so change the templates in ViceHook and never in their
-repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
+When a higher version is already published, the template repos stay as they are. The repos are made on first use.
+The originals live here, so change the templates in ViceHook and never in their repos.
+[CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
 
 ## Generators
 

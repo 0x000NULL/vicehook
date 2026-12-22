@@ -19,7 +19,7 @@ Check "Run passes -w -e -c on ($out)" ($out -eq '-w x -e y -c z')
 Check 'Run throws on an exit code' $(try { Run cmd /c exit 3 6>$null; $false } catch { $true })
 
 # A copy of release.ps1 in a made-up repository
-$global:root = Join-Path ([IO.Path]::GetTempPath()) 'vicehook-releasetest'
+$global:root = Join-Path ([IO.Path]::GetTempPath()) "vicehook-releasetest-$PID"
 if (Test-Path $root) { Remove-Item $root -Recurse -Force }
 $draft = "$root\build\release-v9.9.9"
 New-Item -ItemType Directory "$root\tools", "$root\src", "$root\docs\release-notes", $draft | Out-Null
@@ -39,7 +39,7 @@ function Pass([string]$name, [string[]]$drop, [hashtable]$swap) {
     $lines = @('release pass: ViceHook 9.9.9', "ViceHook.dll sha256: $dllHash", 'bin: x')
     foreach ($s in 'nomenu', 'kerosene', 'menu', 'parts', 'vodka') {
         $lines += "setup ${s}: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0"
-        $lines += '  reached the end: 2 of 2'
+        $lines += '  load at the start: CPU 34%, commit free 51.2 GB', '  reached the end: 2 of 2'
         if ($s -eq 'parts') { $lines += '  parts run: shop, ammo', '  parts left out: none' }
     }
     $lines += 'crash files: 0', 'result: CLEAN', 'finished: now'
@@ -178,16 +178,16 @@ function Known([string]$name, [string[]]$drop, [hashtable]$swap = @{}) {
     foreach ($k in $swap.Keys) { $all[$k] = $swap[$k] }
     Pass $name -drop $drop -swap $all
 }
-$body = @('^gh release view v9\.9\.9 --json body -q \.body$', "Known issues: a teleport ($one).")
+$body = @('^gh release view v9\.9\.9 --json body -q \.body$', @('## Fixed', '- the menu', '', '## Known issues', "- a teleport ($one)"))
 function Tries([string]$name, [string]$pass, [string]$want, [string[]]$known = @($one), [object[]]$with = $body) {
-    Test-Release "-Finish -KnownIssues, $name" @{ Finish = $true; Pass = $pass; KnownIssues = $known } ($with + $digests + $finish) $want
+    Test-Release "-Finish -KnownIssues, $name" @{ Finish = $true; Pass = $pass; KnownIssues = $known -join '|' } ($with + $digests + $finish) $want
     if ($want -notmatch 'stopped at the release before') { Check "-Finish -KnownIssues, ${name}: nothing published" (-not ($global:said -match '--draft=false')) }
 }
 $digests = '^gh api repos/0x000NULL/vicehook/releases/42/assets$', (@(Get-ChildItem $draft | ForEach-Object { @{ name = $_.Name; digest = "sha256:$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())" } }) | ConvertTo-Json -Compress)
 Tries 'named in both places' (Known 'k-ok') 'stopped at the release before'
 Tries 'a check not on the list' (Known 'k-two' -swap @{ $menuWas = @(($menuBad -replace 'flaky 1', 'flaky 2'), "  failed check (1 of 2 runs): $one", '  failed check (2 of 2 runs): heal') }) 'not in -KnownIssues: heal'
 Tries 'a listed check that did not fail' (Known 'k-extra') "no failed check named 'heal'" @($one, 'heal')
-Tries 'not in the draft text' (Known 'k-notes') 'text does not name' @($one) @('^gh release view v9\.9\.9 --json body', 'No issues.')
+Tries 'not in the draft text' (Known 'k-notes') 'no .Known issues. section' @($one) @('^gh release view v9\.9\.9 --json body', "No issues. $one")
 Tries 'a crash file' (Known 'k-crash' -swap @{ 'crash files: 0' = 'crash files: 1' }) "lacks 'crash files: 0'"
 Tries 'a crash file only listed' (Known 'k-crash2' -swap @{ $menuWas = @($menuBad, "  failed check (1 of 2 runs): $one", '  crash file: X') }) 'has a crash file'
 $short = Get-Content (Known 'k-end')
@@ -200,17 +200,25 @@ Tries 'one run only' (Known 'k-runs' -swap @{ $menuWas = @(($menuBad -replace 'r
 Tries 'a missing setup' (Known 'k-setup' -drop 'setup kerosene') "has no 'kerosene' setup"
 Tries 'a check that failed in both runs, named' (Known 'k-both' -swap @{ $menuWas = @(($menuBad -replace 'failed 0, flaky 1', 'failed 1, flaky 0'), "  failed check (2 of 2 runs): $one") }) 'stopped at the release before'
 Tries 'a flaky check not on the list' (Known 'k-flaky' -swap @{ $menuWas = @(($menuBad -replace 'flaky 1', 'flaky 2'), "  failed check (1 of 2 runs): $one", '  failed check (1 of 2 runs): heal') }) 'not in -KnownIssues: heal'
-Tries 'only a longer name in the draft text' (Known 'k-word') 'text does not name' @($one) @('^gh release view v9\.9\.9 --json body', "${one}s")
+Tries 'only a longer name in the draft text' (Known 'k-word') 'section does not name' @($one) @('^gh release view v9\.9\.9 --json body', @('## Known issues', "- ${one}s"))
+$bar = '^gh release view v9\.9\.9 --json body', @('## Fixed', '- Fixed the health bar in the menu.', '', '## Known issues', '- a teleport', '## Thanks', '- health')
+$health = Known 'k-health' -swap @{ $menuWas = @($menuBad, '  failed check (1 of 2 runs): health') }
+Tries 'a name only in other sections' $health "section does not name 'health'" @('health') $bar
+Tries 'a name in the section' $health 'stopped at the release before' @('health') @($bar[0], @('Intro', '### Known Issues:', '- The health part sometimes fails.'))
+Tries 'names with spaces and empty ones' $health 'stopped at the release before' @(' health ', '', ' ') @($bar[0], @('## Known issues', '- health'))
+Tries 'no name' $health 'needs the name of a failed check' @(' ', '') $bar
 Tries 'a crash, with no crash file' (Known 'k-crash3' -swap @{ $menuWas = @($menuBad, '  failed check (1 of 2 runs): crash: no ViceHook-crash.txt was written') }) 'has a crash' @('crash: no ViceHook-crash.txt was written')
 # The parts setup: only the older parts can be known issues
 $partsWas = 'setup parts: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0'
 $partsBad = 'setup parts: NOT CLEAN; runs 2, finished with 0 FAIL 1, failed 0, flaky 1, crash files 0'
 function KnownPart([string]$name, [string]$check) { Known $name -swap @{ $menuWas = $menuWas; $partsWas = @($partsBad, "  failed check (1 of 2 runs): $check") } }
-$partBody = @('^gh release view v9\.9\.9 --json body', 'Known issues: part shop, part ammo, part brandnew, part live.')
+$partBody = @('^gh release view v9\.9\.9 --json body', @('## Known issues', '- part shop, part ammo, part brandnew, part live'))
 Tries 'an older part' (KnownPart 'k-shop' 'part shop') 'stopped at the release before' @('part shop') $partBody
 Tries 'a headline part' (KnownPart 'k-ammo' 'part ammo') 'never a known issue: part ammo' @('part ammo') $partBody
 Tries 'an unknown part' (KnownPart 'k-new' 'part brandnew') 'never a known issue: part brandnew' @('part brandnew') $partBody
 Tries 'live.ps1 failed or a real home changed' (KnownPart 'k-live' 'part live') 'never a known issue: part live' @('part live') $partBody
+$vodkaWas = $menuWas -replace 'menu', 'vodka'
+Tries 'a real home changed in the VODKA warm-up' (Known 'k-warm' -swap @{ $menuWas = $menuWas; $vodkaWas = @(($menuBad -replace 'menu', 'vodka'), '  failed check (1 of 2 runs): part live') }) 'never a known issue: part live' @('part live') $partBody
 
 # The rule run alone, on a record with the lines the pass scripts write
 foreach ($def in $ast.FindAll({ param($n) ($n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-KnownFault') -or
@@ -231,28 +239,43 @@ $headline = 'iteminfo', 'iteminfolua', 'iteminfoafter', 'awardadd', 'awardafter'
 $bothBad = $partsBad -replace 'failed 0, flaky 1', 'failed 1, flaky 0'
 foreach ($part in $older) {
     $rec = Record $bothBad @("  part ${part}: failed in 2 of 2 runs", "  failed check (2 of 2 runs): part $part")
-    Check "part ${part}: taken when named" (-not (Get-KnownFault $rec @("part $part") "Known issues: part $part." @()))
-    Check "part ${part}: refused when not named" ((Get-KnownFault $rec @('heal') 'heal' @()) -match "not in -KnownIssues: part $part$")
+    Check "part ${part}: taken when named" (-not (Get-KnownFault $rec @("part $part") "## Known issues`n- part $part" @()))
+    Check "part ${part}: refused when not named" ((Get-KnownFault $rec @('heal') "## Known issues`n- heal" @()) -match "not in -KnownIssues: part $part$")
 }
 foreach ($part in $headline) {
     $rec = Record $partsBad @("  part ${part}: failed in 1 of 2 runs", "  failed check (1 of 2 runs): part $part")
-    Check "part ${part}: refused when named" ((Get-KnownFault $rec @("part $part") "part $part" @()) -match "never a known issue: part $part$")
+    Check "part ${part}: refused when named" ((Get-KnownFault $rec @("part $part") "## Known issues`n- part $part" @()) -match "never a known issue: part $part$")
 }
 $rec = Record ($partsBad -replace 'flaky 1', 'flaky 2') @('  failed check (1 of 2 runs): part shop', '  failed check (1 of 2 runs): part ammo')
-Check 'a headline part beside an older one: refused' ((Get-KnownFault $rec @('part shop', 'part ammo') 'part shop, part ammo' @()) -match 'part ammo$')
-Check 'a failure in the parts setup that is no part: refused' ((Get-KnownFault (Record $partsBad @('  failed check (1 of 2 runs): shop')) @('shop') 'shop' @()) -match 'never a known issue: shop$')
-Check 'a longer part name in the text: refused' ((Get-KnownFault (Record $partsBad @('  failed check (1 of 2 runs): part shop')) @('part shop') 'part shopkeep' @()) -match 'text does not name')
-Check 'a named part in a run that did not end: refused' ((Get-KnownFault (Record $partsBad @('  failed check (1 of 2 runs): part shop') '1 of 2') @('part shop') 'part shop' @()) -match 'did not reach its end')
-Check 'NOT CLEAN with nothing named: refused' ((Get-KnownFault (Record ($partsBad -replace 'flaky 1', 'flaky 0') @()) @('part shop') 'part shop' @()) -match 'does not match its 0 failed checks')
-Check 'clean with a failed check: refused' ((Get-KnownFault (Record ($partsBad -replace 'NOT CLEAN', 'clean') @('  failed check (1 of 2 runs): part shop')) @('part shop') 'part shop' @()) -match 'does not match its 1 failed checks')
-Check 'counts that could not be read: refused' ((Get-KnownFault (Record ($partsBad -replace 'flaky 1', 'flaky -1') @()) @('part shop') 'part shop' @()) -match 'without 2 whole runs')
-Check 'nothing failed: refused' ((Get-KnownFault (Record $partsWas @()) @('part shop') 'part shop' @()) -match 'has no failed check')
+Check 'a headline part beside an older one: refused' ((Get-KnownFault $rec @('part shop', 'part ammo') "## Known issues`n- part shop, part ammo" @()) -match 'part ammo$')
+Check 'a failure in the parts setup that is no part: refused' ((Get-KnownFault (Record $partsBad @('  failed check (1 of 2 runs): shop')) @('shop') "## Known issues`n- shop" @()) -match 'never a known issue: shop$')
+Check 'a longer part name in the text: refused' ((Get-KnownFault (Record $partsBad @('  failed check (1 of 2 runs): part shop')) @('part shop') "## Known issues`n- part shopkeep" @()) -match 'section does not name')
+Check 'a named part in a run that did not end: refused' ((Get-KnownFault (Record $partsBad @('  failed check (1 of 2 runs): part shop') '1 of 2') @('part shop') "## Known issues`n- part shop" @()) -match 'did not reach its end')
+Check 'NOT CLEAN with nothing named: refused' ((Get-KnownFault (Record ($partsBad -replace 'flaky 1', 'flaky 0') @()) @('part shop') "## Known issues`n- part shop" @()) -match 'does not match its 0 failed checks')
+Check 'clean with a failed check: refused' ((Get-KnownFault (Record ($partsBad -replace 'NOT CLEAN', 'clean') @('  failed check (1 of 2 runs): part shop')) @('part shop') "## Known issues`n- part shop" @()) -match 'does not match its 1 failed checks')
+Check 'counts that could not be read: refused' ((Get-KnownFault (Record ($partsBad -replace 'flaky 1', 'flaky -1') @()) @('part shop') "## Known issues`n- part shop" @()) -match 'without 2 whole runs')
+Check 'nothing failed: refused' ((Get-KnownFault (Record $partsWas @()) @('part shop') "## Known issues`n- part shop" @()) -match 'has no failed check')
 Tries 'a changed save folder' (Known 'k-home' -swap @{ $menuWas = @($menuBad, '  failed check (1 of 2 runs): homeguard: no file in a real home changed') }) 'changed real save folder' @('homeguard: no file in a real home changed')
 Tries 'a count that does not match' (Known 'k-count' -swap @{ $menuWas = $menuBad }) 'counts 1 failed checks'
 Tries 'a clean pass' $good "lacks 'result: NOT CLEAN'"
 $global:signed = 'bad'
 Tries 'an unsigned DLL' (Known 'k-sign') 'not signed in the draft'
 $global:signed = 'good'
+# The names as a caller of the script gives them, through a real pwsh -File. The file it starts has release.ps1's own
+# parameters and its own line that splits the names, and only prints them.
+$split = $ast.Find({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$known' }, $true)
+Set-Content "$root\names.ps1" $ast.ParamBlock.Extent.Text, $split.Extent.Text, '"names: $($known -join "; ")"', '"waived: [$PassWaived] pass: [$Pass]"'
+$got = @(& (Get-Process -Id $PID).Path -NoProfile -File "$root\names.ps1" 9.9.9 -Finish -Pass p.txt -KnownIssues "$one | part shop|")
+Check "two names through pwsh -File ($($got -join ' / '))" (($got -join "`n") -ceq "names: $one; part shop`nwaived: [] pass: [p.txt]")
+# Whose templates go to the template repos
+$def = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Test-NewestRelease' }, $false)
+. ([scriptblock]::Create($def.Extent.Text))
+Check 'templates: the newest version pushes them' (Test-NewestRelease '0.10.0' @('v0.10.0', 'v0.9.0', 'v0.2.11'))
+Check 'templates: 0.9.1 after 0.10.0 does not' (-not (Test-NewestRelease '0.9.1' @('v0.9.1', 'v0.10.0', 'v0.9.0')))
+Check 'templates: 0.28.2 after 0.29.2 does not' (-not (Test-NewestRelease '0.28.2' @('v0.28.1', 'v0.29.2')))
+Check 'templates: the first release, and other tags, do not stop it' ((Test-NewestRelease '0.1.0' @()) -and (Test-NewestRelease '0.1.0' @('dryrun-v0.6.0', 'nightly', '')))
+$pushes = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Publish-Template' }, $true))
+Check 'templates: all three pushes are behind that rule' ($pushes.Count -eq 3 -and -not ($pushes | Where-Object { "$($_.Parent.Parent.Parent.Clauses[0].Item1)" -cne 'Test-NewestRelease $Version $out' }))
 Check 'the templates come from the tag' ((Get-Content $release -Raw) -match 'git archive -o "\$tmp\.tar" "refs/tags/v\$\{Version\}:\$dir"')
 Test-Release '-Finish, a pass not clean' @{ Finish = $true; Pass = (Pass 'notclean' -swap @{ 'result: CLEAN' = 'result: NOT CLEAN' }) } $finish "lacks 'result: CLEAN'"
 Test-Release '-Finish, a crash file in the pass' @{ Finish = $true; Pass = (Pass 'crash' -swap @{ 'crash files: 0' = 'crash files: 1' }) } $finish "lacks 'crash files: 0'"
