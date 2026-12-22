@@ -365,6 +365,16 @@ set_target_properties(PhoneAppExample PROPERTIES OUTPUT_NAME PhoneApp SUFFIX ".a
                       RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/extra-phoneapp" RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/extra-phoneapp")
 target_compile_definitions(PhoneAppExample PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(PhoneAppExample PRIVATE /W4 /WX /utf-8)
+# Times the game's vehicle loader for one run and changes nothing (tests/loadertime.cpp): build/extra-loadertime/loadertime.asi
+# (live.ps1 -Extra). Not in build/Release, so nothing that packs that folder takes it. loadertimetest is its offline check.
+add_library(loadertime SHARED tests/loadertime.cpp)
+target_link_libraries(loadertime PRIVATE ViceHook)
+set_target_properties(loadertime PROPERTIES SUFFIX ".asi" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/extra-loadertime"
+                      RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/extra-loadertime" RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/extra-loadertime")
+target_compile_definitions(loadertime PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_options(loadertime PRIVATE /W4 /WX /utf-8)
+add_executable(loadertimetest tests/loadertimetest.cpp)
+target_link_libraries(loadertimetest PRIVATE vhsrc)
 # The crash report in a child process that dies: build/Release/crashtest.exe build/Release/testplugin.asi
 add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
