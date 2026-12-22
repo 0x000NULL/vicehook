@@ -4365,7 +4365,7 @@ Vehicle texswapCar() {
 }
 // The car goes after its picture, so the next one on the same node has the place to itself
 void texswapDrop(Vehicle v) {
-    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+    if (v.valid() && ENTITY::DOES_ENTITY_EXIST(v)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
 // The swap's id with the banshee in *CAROUT, or 0 when the game never read it (it's taken away again). ONLYSETUP: the swap is what the part needs, not what it tests, so a
 // swap that doesn't come is a SETUP line.
@@ -4391,12 +4391,15 @@ int texswapOn(const char* picture, Vehicle* carOut, bool onlySetup) {
     Vehicle v{};
     const bool made = texswapBanshee(&v);
     if (!made) return setupMiss("W27: the game reads the swap when the banshee comes in", "no banshee was made"), textureSwapRemove(id), 0;
-    waitUntil([&] { return textureSwapReads(id) > 0; }, 10000);
-    snprintf(d, sizeof(d), "the swap read %d times", textureSwapReads(id));
-    const bool read = textureSwapReads(id) > 0;
-    if (!read && !ENTITY::DOES_ENTITY_EXIST(v)) return setupMiss("W27: the game reads the swap when the banshee comes in", "the car was gone before the swap was read"), textureSwapRemove(id), 0;
+    const ULONGLONG made0 = GetTickCount64();
+    ULONGLONG seen = made0;
+    waitUntil([&] { if (ENTITY::DOES_ENTITY_EXIST(v)) seen = GetTickCount64(); return textureSwapReads(id) > 0; }, 10000);
+    const int reads = textureSwapReads(id);  // -1: ViceHook lost the swap, a fault with or without the car
+    const bool read = reads > 0, there = ENTITY::DOES_ENTITY_EXIST(v);
+    snprintf(d, sizeof(d), "the swap read %d times, the car %s, last seen after %llu ms", reads, there ? "there" : "gone", seen - made0);
+    if (reads == 0 && !there) return setupMiss("W27: the game reads the swap when the banshee comes in", d), textureSwapRemove(id), 0;
     result("W27: the game reads the swap when the banshee comes in", read);
-    if (read || !onlySetup) texswapLights(v, picture);
+    if (read || (there && !onlySetup)) texswapLights(v, picture);
     if (!read) return textureSwapRemove(id), texswapDrop(v), 0;  // a swap the game never used can't be seen to go
     *carOut = v;
     return id;
