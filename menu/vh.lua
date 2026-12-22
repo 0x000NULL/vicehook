@@ -10,6 +10,7 @@ return function(vh)
   local focus         -- the title of the window the keys and the pad steer
   local typed = {}    -- answers from vh.ask_text, by window and row, until the widget picks them up
   local w             -- the window being built
+  local frame         -- counts frames once the mod has a window, so one that was not drawn for a while is known
 
   local function nextRow(s, from, step)
     for k = 1, s.n do
@@ -55,14 +56,21 @@ return function(vh)
     if type(title) ~= "string" or type(fn) ~= "function" then error("vh.ui.window(title, x, y, width, fn)", 2) end
     local s = windows[title]
     if not s then
-      s = {x = x, y = y, hot = 1, n = 0, items = {}, split = {}, pad = {}, left = true}  -- a button already down is no click
+      s = {x = x, y = y, hot = 1, n = 0, items = {}, split = {}}
       windows[title] = s
     end
+    if not frame then
+      frame = 0
+      vh.on_frame(function() frame = frame + 1 end)
+    end
+    local opened = not s.frame or frame - s.frame > 1  -- the first time, or not drawn in the frame before
+    s.frame = frame
     focus = focus or title
     -- While the name page of vh.ask_text is open the mouse, the keys and the pad are its own. What is held is still
     -- followed, so the press that closes the page is not read as a new one here.
     local asking = vh.asking()
     local m, p = vh.mouse(), vh.pad() or {}
+    if opened then s.left, s.pad, s.drag = true, p, nil end  -- a button already down is no click
     local left = m and m.left or false
     local click = left and not s.left
     local moved = m and (m.x ~= s.mx or m.y ~= s.my) or false

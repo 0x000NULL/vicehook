@@ -166,7 +166,7 @@ Entity spawnModel(int kind, const SpawnModel& m) {
     float h = ENTITY::GET_ENTITY_HEADING(p);
     Entity e{};
     BOOL ok = kind == SPAWN_VEHICLE ? spawnVehicle(m.key, at, h, &e)
-              : kind == SPAWN_PED   ? spawnPed(m.key, at, h + 180.f, &e)
+              : kind == SPAWN_PED   ? spawnPed(m.key, at, h + 3.14159265f, &e)
                                     : spawnObject(m.key, at, &e);
     return ok ? e : Entity{};
 }
@@ -431,7 +431,7 @@ void selftestMarker() {
     // than behind, so a pin 8 m north could fall off its edge) before and after VH_MARKER_COLOUR_ORANGE (shots
     // marker-colour-*: the frames the game presents, the minimap's corner compared by tools/shotcheck.py)
     {
-        const float yaw = CAM::GET_GAMEPLAY_CAM_ROT(2).z * 3.14159265f / 180.f;
+        const float yaw = CAM::GET_GAMEPLAY_CAM_ROT(2).z;  // radians
         const int pin = mapMarkerAdd(at(-sinf(yaw) * 5.f, cosf(yaw) * 5.f), VH_MARKER_WAYPOINT);
         // The game's idle camera hides the HUD, minimap and all, once the player has stood still a while: a pad press
         // through the run script (selftest: pipeask) ends it
@@ -770,7 +770,7 @@ void selftestHelpers() {
     const uint32_t mine = outfitSave(me());
     const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
     Ped other{};
-    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 180.f, &other);
+    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 3.14159265f, &other);
     WAIT(1000);
     const uint32_t theirs = other.valid() ? outfitSave(other) : 0;
     const BOOL onOther = other.valid() && mine ? outfitApply(other, mine) : FALSE;
@@ -783,7 +783,7 @@ void selftestHelpers() {
     // A ped in an outfit
     Ped dressed{};
     const BOOL made = amb ? spawnPedOutfit(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(2, 3, 0)),
-                                           ENTITY::GET_ENTITY_HEADING(me()) + 180.f, mine, &dressed) : FALSE;
+                                           ENTITY::GET_ENTITY_HEADING(me()) + 3.14159265f, mine, &dressed) : FALSE;
     snprintf(d, sizeof(d), "spawnPedOutfit %d, ped made %d", made, dressed.valid());
     check("B18: spawnPedOutfit makes a ped in a saved outfit", made && dressed.valid(), d);
     WAIT(1000);
@@ -3519,7 +3519,7 @@ void selftestStream() {
         if (spawned) {
             ENTITY::FREEZE_ENTITY_POSITION(o, TRUE);
             ENTITY::SET_ENTITY_COORDS(o, spot, FALSE, FALSE, FALSE, FALSE, 0.f);
-            ENTITY::SET_ENTITY_HEADING(o, h + 180.f);
+            ENTITY::SET_ENTITY_HEADING(o, h + 3.14159265f);
             pump(2000);
             shot(s.name);
         }
@@ -3536,7 +3536,7 @@ void selftestStream() {
     if (spawned) {
         ENTITY::FREEZE_ENTITY_POSITION(o, TRUE);
         ENTITY::SET_ENTITY_COORDS(o, spot, FALSE, FALSE, FALSE, FALSE, 0.f);
-        ENTITY::SET_ENTITY_HEADING(o, h + 180.f);
+        ENTITY::SET_ENTITY_HEADING(o, h + 3.14159265f);
         pump(2000);
         shot("stream-added");
     }
@@ -7067,7 +7067,7 @@ void selftestNames3() {
         auto valid = [](uint32_t c) { return c && (c & 0xFFFF) != 0xFFFF; };
         const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
         Ped other{};
-        if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 180.f, &other);
+        if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 3.14159265f, &other);
         WAIT(1000);
         if (!other.valid()) return check("B59: the outfit natives step by step", false, "no ped to copy the outfit of");
         const uint32_t mine = request(), theirs = request(), fresh = request();
