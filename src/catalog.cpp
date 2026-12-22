@@ -5,14 +5,18 @@
 // (English) stays when the game has no text for it, and parts have none.
 // For parts and paints vicerpf also gives the models whose vehicle metadata names each one, and a wheel step's values;
 // vehicleModFits and vehiclePartValue (src/vehparts.cpp) read those through catalogPartFits and catalogPartValue.
+// A mod's add-on cars come from the game's own list in memory (src/addoncars.cpp): after the others in "vehicle", and alone
+// as "addon-vehicle", which needs no vicerpf.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
+#include "addoncars.h"
 #include "core.h"
 #include "gamepictures.h"
 #include "minijson.h"
 #include "ttpf.h"
 
 #include <windows.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -30,6 +34,7 @@ struct Entry {
     bool hasModels = false;                         // vicerpf before part models (0.7.0) leaves them out
     std::vector<uint64_t> models;                   // name64 of each model whose metadata names it; none: a common part
     std::vector<std::pair<uint32_t, float>> values; // a wheel step's values, by field hash
+    bool addon = false;                             // a mod's car, from the game's memory
 };
 std::mutex g_lock;
 int g_state;  // 0 not asked, 1 making, 2 ready, -1 failed
@@ -176,11 +181,13 @@ void esc(std::string& o, const std::string& s) {
 
 // The JSON array of KIND's entries: its length in bytes (without the 0), written into OUT when CAP holds it and the 0;
 // 0 while vicerpf makes the files (the first call starts it); -1 for an unknown kind or when making them failed
-// (catalogGetError says why).
+// (catalogGetError says why). "addon-vehicle" answers at once.
 VH_API int catalogGet(const char* kind, char* out, int cap) {
-    if (!knownKind(kind)) return -1;
+    const bool addonOnly = kind && !strcmp(kind, "addon-vehicle");
+    if (!addonOnly && !knownKind(kind)) return -1;
+    if (addonOnly) kind = "vehicle";
     std::vector<Entry> v;
-    {
+    if (!addonOnly) {
         std::lock_guard<std::mutex> g(g_lock);
         if (g_state == 0) {
             g_state = 1;
@@ -189,6 +196,15 @@ VH_API int catalogGet(const char* kind, char* out, int cap) {
         if (g_state != 2) return g_state == -1 ? -1 : 0;
         v = g_kinds[kind];
     }
+    if (!strcmp(kind, "vehicle"))
+        for (AddonCar& car : addonCars()) {
+            char key[17];
+            snprintf(key, sizeof(key), "%016llx", static_cast<unsigned long long>(car.key));
+            if (std::any_of(v.begin(), v.end(), [&](const Entry& e) { return e.key == key; })) continue;
+            Entry e;
+            e.key = key, e.id = e.name = car.name, e.addon = true;
+            v.push_back(std::move(e));
+        }
     std::string o = "[";
     char name[512];
     for (size_t i = 0; i < v.size(); i++) {
@@ -204,6 +220,7 @@ VH_API int catalogGet(const char* kind, char* out, int cap) {
         o += "\",\"key\":\"", esc(o, e.key), o += "\",\"id\":\"", esc(o, e.id), o += "\",\"label\":\"", esc(o, e.label);
         o += "\",\"name\":\"", esc(o, nm), o += "\"";
         if (!e.slot.empty()) o += ",\"slot\":\"", esc(o, e.slot), o += "\"";
+        if (e.addon) o += ",\"addon\":true";
         o += "}";
     }
     o += "]";

@@ -1,0 +1,4 @@
+- **`catalogGet` lists the add-on cars of the mods you have on.** They come after the game's own cars in `"vehicle"`, and the
+  new kind `"addon-vehicle"` gives only those. It reads the game's own list of cars, so it needs no vicerpf and no list from the
+  mod. Each one has the model's name, not a shown name yet. After a game update, the game's new cars show as add-ons until
+  ViceHook knows that build.

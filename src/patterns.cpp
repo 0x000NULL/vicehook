@@ -50,6 +50,12 @@ constexpr char kWeatherSeason[] =
 constexpr char kCompWalk[] =
     "0F B6 05 ? ? ? ? 01 C0 48 8D 04 40 8A 4C 07 18 80 F9 1E 0F 84 ? ? ? ? 0F B6 C1 48 8B 94 C7 A0 00 00 00 48 85 D2 74 09 48 8B 06 48 89 F1 FF 50 60 48 89 F9 E8 ? ? ? ? 0F B6 0D ? ? ? ? 0F B6 8C 08 C0 00 00 00 48 81 F9 FF 00 00 00";
 
+// The function that takes a car out of the game's car list (B73): the list itself (veh_catalog, at +24) and the base its items'
+// offsets count from (veh_items, at +47) both come from this one match.
+constexpr char kVehUnregister[] =
+    "56 57 53 48 83 EC 30 48 8B 51 08 B9 05 00 00 00 E8 ? ? ? ? 48 8B 0D ? ? ? ? 80 79 20 01 75 06 80 79 21 01 75 29 48 8B 49 18 "
+    "48 8B 15 ? ? ? ?";
+
 struct Pattern {
     const char* name;
     const char* bytes;
@@ -567,6 +573,11 @@ const Pattern kPatterns[P_COUNT] = {
     // a builtin's code pointer at start-up: mov edi, [rip]; test rdi, rdi; je; mov rcx, [rip + global]; xor eax, eax; mov edx, edi;
     // mov r8, [rcx + rax*8]. Build 1.0.2.1: the code at game+0x165D4DA, the global game+0x98C4848.
     {"scene_methods", "8B 3D ? ? ? ? 48 85 FF 74 ? 48 8B 0D ? ? ? ? 31 C0 89 FA 4C 8B 04 C1", 14, "animSceneMake and the other animScene calls"},
+    // veh_catalog, veh_items: the globals that hold the pointer to the list of every car the game knows and the base of its
+    // items (B73, src/addoncars.cpp says how they are laid out). Build 1.0.2.1: the function at game+0x32E4E20, the globals
+    // game+0xA922F30 and game+0xAB83EC0.
+    {"veh_catalog", kVehUnregister, 24, "add-on cars in catalogGet"},
+    {"veh_items", kVehUnregister, 47, "add-on cars in catalogGet"},
 };
 
 PatternResult g_found[P_COUNT];

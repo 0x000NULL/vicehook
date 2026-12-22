@@ -2006,7 +2006,8 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0xABBE940, 0x65FB960, 0x4D9F7C0, 0x4EC2D10, 0x5299A50, 0xB1ED80, 0xABB75A0, 0xC7FF90, 0x2AED210, 0x312600, 0xABB81F8, 0x1907320, 0xABB9AA8,
                                           0x52D3CD0, 0x57B4581, 0x57A93D2, 0x57B1B5C,
                                           0x23A5590, 0x23A5790, 0x1943A10, 0x6DC9BC0,
-                                          0x239D470, 0x239E120, 0x239E1F0, 0x239C710, 0x230F020, 0x5A0ECA0, 0x23ACCD0, 0x23ACD20, 0x98C4848};
+                                          0x239D470, 0x239E120, 0x239E1F0, 0x239C710, 0x230F020, 0x5A0ECA0, 0x23ACCD0, 0x23ACD20, 0x98C4848,
+                                          0xA922F30, 0xAB83EC0};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -2637,7 +2638,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 136 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 138 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -3125,7 +3126,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "136 of 136 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "138 of 138 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {

@@ -5,12 +5,17 @@
 // next start with no vicerpf run; made again when the weapons in them are empty (vicerpf 0.9.5 to 0.9.7 wrote none);
 // and a vicerpf that fails gives -1 with its reason. thumbGet (src/thumbs.cpp) against
 // the stand-in's `catalog glb` (a red box): refusals, -2 then a texture of the box (the first one made is texture 0), the picture cached and read again with
-// vicerpf failing, and vicerpf's own error line for a key it doesn't have.
+// vicerpf failing, and vicerpf's own error line for a key it doesn't have. The add-on cars (src/addoncars.cpp) are read from
+// a made-up car list: the game's own cars, empty places and broken items left out.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
+#include "../src/addoncars.h"
+#include "../src/core.h"
+#include "../src/stockcars.h"
 #include "../src/ttpf.h"
 
 #include <windows.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -37,6 +42,32 @@ VH_API int textLabelGet(uint32_t label, char* out, int cap) {
     const char* t = label == 0x01B42DD9u ? "Kozlov Hind (Gewehr)" : label == 0x4135760Fu ? "'72 Deviant" : label == 0x17B2EB72u ? "a part's text" : "";
     snprintf(out, cap, "%s", t);
     return static_cast<int>(strlen(t));
+}
+
+// the game's car list, made up: the two globals, the list, its offsets and its items (as src/addoncars.cpp says)
+static struct {
+    uint8_t *list = nullptr, *items = nullptr;  // what the game's two globals hold
+    uint8_t head[0x20] = {}, item[8 * 0x50] = {}, record[8][0x10] = {};
+    uint32_t offsets[8] = {};
+    bool missing = false;  // the pattern didn't match
+} g_cars;
+const PatternResult& pattern(EnginePattern p) {
+    static PatternResult r;
+    return r = {"", reinterpret_cast<uint8_t*>(p == P_VEH_CATALOG ? &g_cars.list : &g_cars.items), 1};
+}
+std::string patternNeed(std::initializer_list<EnginePattern>) { return g_cars.missing ? "off" : ""; }
+static void carCount(uint32_t n) { memcpy(g_cars.head + 0x14, &n, 4); }
+// place AT (1 to 7; place 0's offset would be 0, an empty one) of the list is a car with this name, and KEY or the name's own
+static void carPut(uint32_t at, const char* name, uint64_t key = 0) {
+    uint8_t *item = g_cars.item + at * 0x50, *record = g_cars.record[at];
+    if (!key) key = ttpf::name64(name);
+    memcpy(item + 0x10, &record, 8), memcpy(item + 0x20, &key, 8), memcpy(record + 8, &name, 8);
+    g_cars.offsets[at] = at * 0x50;
+}
+static std::string carNames() {
+    std::string s;
+    for (auto& c : addonCars()) s += c.name + (c.key == ttpf::name64(c.name) ? " " : "? ");
+    return s;
 }
 
 int catalogPartFits(uint64_t model, uint32_t part);
@@ -127,6 +158,44 @@ int wmain(int argc, wchar_t** argv) {
         return g_fail ? 1 : 0;
     }
     CHECK(catalogGet("weapons", nullptr, 0) == -1 && catalogGet(nullptr, nullptr, 0) == -1);
+    // B73: the add-on cars, before vicerpf has made anything
+    CHECK(std::size(kStockCars) == 327 && std::is_sorted(std::begin(kStockCars), std::end(kStockCars)));
+    CHECK(std::adjacent_find(std::begin(kStockCars), std::end(kStockCars)) == std::end(kStockCars));
+    CHECK(get("addon-vehicle") == "[]");  // the game's globals are still 0
+    g_cars.list = g_cars.head, g_cars.items = g_cars.item;
+    uint32_t* offsets = g_cars.offsets;
+    memcpy(g_cars.head + 0x18, &offsets, 8);
+    CHECK(get("addon-vehicle") == "[]");  // an empty list
+    carPut(1, "deviant"), carCount(8);    // one of the game's own, the other places empty
+    CHECK(carNames().empty());
+    carPut(3, "vrcar1");
+    CHECK(get("addon-vehicle") == "[{\"kind\":\"vehicle\",\"key\":\"" + [] { char k[17]; snprintf(k, 17, "%016llx", ttpf::name64("vrcar1")); return std::string(k); }() +
+                                      "\",\"id\":\"vrcar1\",\"label\":\"\",\"name\":\"vrcar1\",\"addon\":true}]");
+    carPut(2, "zcar"), carPut(5, "acar");
+    CHECK(carNames() == "acar vrcar1 zcar ");  // by name
+    carCount(4);
+    CHECK(carNames() == "vrcar1 zcar ");  // no further than the list's own length
+    carCount(8);
+    carPut(5, "acar", 0x1234);  // a name that isn't the key's
+    carPut(4, "a\"car"), carPut(6, "b\ncar");
+    CHECK(carNames() == "a\"car vrcar1 zcar " && get("addon-vehicle").find("a\\\"car") != std::string::npos);
+    const std::string longName(64, 'x');
+    auto page = static_cast<char*>(VirtualAlloc(nullptr, 8192, MEM_RESERVE, PAGE_NOACCESS));
+    CHECK(page && VirtualAlloc(page, 4096, MEM_COMMIT, PAGE_READWRITE));
+    memcpy(page + 4090, "noend!", 6), memcpy(page + 4000, "edge", 5);
+    carPut(4, longName.c_str()), carPut(5, page + 4090, 0x1234), carPut(6, page + 4000);
+    CHECK(carNames() == "edge vrcar1 zcar ");  // a name too long, one that runs into a page that isn't there
+    g_cars.offsets[6] = 0x7FFF0000;            // an item that isn't there
+    memset(g_cars.item + 5 * 0x50 + 0x10, 0, 8);  // a car with no record
+    CHECK(carNames() == "vrcar1 zcar ");
+    carCount(0xFFFFFFFF);
+    CHECK(carNames().empty());
+    carCount(8);
+    g_cars.missing = true;
+    CHECK(get("addon-vehicle") == "[]");
+    g_cars.missing = false;
+    g_cars.offsets[2] = 0;
+    CHECK(carNames() == "vrcar1 ");
     CHECK(catalogGet("weapon", nullptr, 0) == 0);  // the first call starts vicerpf and doesn't wait for it
     const std::string w = get("weapon");
     printf("weapon: %s\n", w.c_str());
@@ -134,7 +203,7 @@ int wmain(int argc, wchar_t** argv) {
                "{\"kind\":\"weapon\",\"key\":\"117c38e9\",\"id\":\"\",\"label\":\"117c38e9\",\"name\":\"\"}]");
     const std::string v = get("vehicle");
     printf("vehicle: %s\n", v.c_str());
-    CHECK(v == "[{\"kind\":\"vehicle\",\"key\":\"a6476a758597b199\",\"id\":\"deviant\",\"label\":\"4135760f\",\"name\":\"'72 Deviant\"}]");
+    CHECK(v == "[{\"kind\":\"vehicle\",\"key\":\"a6476a758597b199\",\"id\":\"deviant\",\"label\":\"4135760f\",\"name\":\"'72 Deviant\"}," + get("addon-vehicle").substr(1));  // and the add-on car after it
     const std::string p = get("part");
     printf("part: %s\n", p.c_str());
     CHECK(p == "[{\"kind\":\"part\",\"key\":\"00022ae1\",\"id\":\"\",\"label\":\"17b2eb72\",\"name\":\"\",\"slot\":\"45080836\"},"
