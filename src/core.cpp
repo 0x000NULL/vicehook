@@ -1539,7 +1539,7 @@ void reloadPlugins() {
     asScript(picturesDrop);
     asScript(handlingDrop);
     purgeDead();
-    for (auto& p : g_plugins) FreeLibrary(p.module);
+    for (auto& p : g_plugins) FreeLibrary(p.module), viseFreed(p.module);
     g_plugins.clear();
     if (!g_shadowRoot.empty()) sweepShadows();  // the old copies are free now: reloads don't pile them up in %TEMP%
     vhLog("plugins unloaded (%zu), loading them again", before);

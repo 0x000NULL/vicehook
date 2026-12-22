@@ -14,6 +14,7 @@ uint64_t logHistory(uint64_t after, std::vector<std::pair<uint64_t, std::string>
 // visehost.cpp: VISE plugins (an .asi exporting vise_plugin_init). viseLoad is false for any other module.
 bool viseLoad(HMODULE module, const char* name);
 void viseUnload(HMODULE module);    // before the module goes: its vise_plugin_shutdown, then its callbacks
+void viseFreed(HMODULE module);   // after FreeLibrary: its slot can be used again
 const void* viseHostOf(HMODULE module);  // tests: the vise_host_api_v1 that module got
 bool viseIsPlugin(HMODULE module);        // module is a loaded VISE plugin (any thread, takes no lock)
 // shvihost.cpp: ScriptHook VI plugins (an .asi exporting shvi_plugin_load). shviLoad is false for any other module.

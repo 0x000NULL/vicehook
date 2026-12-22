@@ -758,15 +758,24 @@ bool viseLoad(HMODULE module, const char* name) {
     return true;
 }
 
+// The module is out of memory: its slot is free for another one.
+void viseFreed(HMODULE module) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    for (Plugin& p : g_plugins)
+        if (p.module == module || p.failed == module) p = Plugin{};
+}
+
 // Before the module goes (a reload): its shutdown, then everything it registered. Its ViceHook scripts, event
-// subscriptions and hooks go with the module's (core.cpp's reload).
+// subscriptions and hooks go with the module's (core.cpp's reload). The slot keeps the host table until viseFreed: the
+// plugin may still call it, from its DllMain as it goes or from a thread that is still in one of its hooks.
 void viseUnload(HMODULE module) {
     if (!shutDown(module)) return;
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     for (Plugin& p : g_plugins) {
         if (p.module != module && p.failed != module) continue;
         g_pluginModules[&p - g_plugins].store(nullptr);
-        p = Plugin{};
+        p.module = nullptr, p.failed = module;
+        p.ticks.clear(), p.huds.clear();
     }
     for (auto it = g_menuPages.begin(); it != g_menuPages.end();)  // menuDrop takes the pages themselves
         it = it->first.first == module ? g_menuPages.erase(it) : std::next(it);

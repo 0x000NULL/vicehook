@@ -1,8 +1,12 @@
 // Offline check of plugin loading and hot reload, no game: loads testplugin.asi
 // from a copy, checks the path it sees for itself, overwrites the original
 // while it is loaded, reloads.
-//   reloadtest.exe <testplugin.asi>
+//   reloadtest.exe <testplugin.asi>         everything
+//   reloadtest.exe <testplugin.asi> <case>  one case of a reload while a hook is in use (kHookCases)
 #include "../src/core.cpp"
+#include "hold.h"
+
+#include <fstream>
 
 namespace {
 // A stand-in for a game function, for the hook checks.
@@ -52,8 +56,160 @@ extern "C" __declspec(dllexport) __declspec(noinline) int failShvi(int x) { vola
 extern "C" __declspec(dllexport) __declspec(noinline) int failOwn(int x) { volatile int n = 303; return x + n; }
 extern "C" __declspec(dllexport) void failAgain(HMODULE m, int shvi) { shvi ? shviUnload(m) : viseUnload(m); }
 
+// ---- A reload while a game thread is in a plugin's hook ------------------------------------------------------------
+// Each case runs in a process of its own (a crash is that case's FAIL line), with hookstub.asi. Its detour calls
+// stubInside, where the next caller stays until the test lets it go.
+namespace {
+Hold g_hold, g_threadHold;
+std::atomic<bool> g_park, g_hasThread;
+std::atomic<int> g_detached;
+HANDLE g_caller;
+HANDLE g_threadEnded = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+}  // namespace
+extern "C" __declspec(dllexport) __declspec(noinline) int hookedFn(int x) { volatile int n = 7; return x + n; }
+extern "C" __declspec(dllexport) void stubInside() { if (g_park.exchange(false)) g_hold.stay(); }
+namespace {
+int (*volatile g_hookedFn)(int) = hookedFn;
+DWORD WINAPI callHooked(void*) {
+    volatile int n = g_hookedFn(100);
+    return static_cast<DWORD>(n);
+}
+}  // namespace
+// A thread goes into the detour and stays there
+extern "C" __declspec(dllexport) bool stubPark() {
+    g_park = true;
+    g_caller = CreateThread(nullptr, 0, callHooked, nullptr, 0, nullptr);
+    return g_hold.entered();
+}
+extern "C" __declspec(dllexport) void stubThread() {  // the plugin's own thread; it never goes back into the plugin
+    g_hasThread = true;
+    g_threadHold.stay();
+    SetEvent(g_threadEnded);
+    ExitThread(0);
+}
+extern "C" __declspec(dllexport) void stubDetached() {
+    if (g_hasThread) g_threadHold.letGo(), WaitForSingleObject(g_threadEnded, 60000);
+    g_detached++;
+}
+namespace {
+const wchar_t* const kHookCases[] = {L"init-vise", L"init-shvi", L"free", L"own-thread", L"again", L"slots", L"detach-log"};
+int parked() {  // what the parked thread's call returns once it may go on
+    g_hold.letGo();
+    DWORD n = 0;
+    if (WaitForSingleObject(g_caller, 60000) == WAIT_OBJECT_0) GetExitCodeThread(g_caller, &n);
+    return static_cast<int>(n);
+}
+std::wstring caseDir(const wchar_t* what) {
+    wchar_t t[MAX_PATH];
+    GetTempPathW(MAX_PATH, t);
+    return std::wstring(t) + L"vh-reloadtest-case-" + what;
+}
+size_t logged(const char* what) {  // how many log lines have it
+    std::ifstream f(caseDir(L"log.txt"));
+    size_t n = 0;
+    for (std::string line; std::getline(f, line);) n += line.find(what) != std::string::npos;
+    return n;
+}
+constexpr const char* kKept = "a game thread is still in one of its hooks";
+
+int hookCase(const std::wstring& name, const std::wstring& stub) {
+    g_dir = caseDir(L"mods"), g_shadowRoot = caseDir(L"copies");
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    g_log = _wfsopen(caseDir(L"log.txt").c_str(), L"w", _SH_DENYNO);
+    g_base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));  // the test program stands in for the game
+    const std::wstring asi = g_dir + L"\\hookstub.asi";
+    expect(MH_Initialize() == MH_OK && CopyFileW(stub.c_str(), asi.c_str(), FALSE), "MinHook, and the stub in the mods folder");
+    hookModuleNames();
+    auto set = [](const char* what, const char* to) { SetEnvironmentVariableA(what, to); };
+    auto is = [&](const wchar_t* n) { return name == n; };
+    set("HOOK_ON", "hookedFn"), set("HOOK_ADD", "10"), set("HOOK_WAY", "own");
+    if (is(L"init-vise") || is(L"init-shvi")) {
+        set("HOOK_WAY", is(L"init-vise") ? "vise" : "shvi"), set("HOOK_INIT", "fail");
+        loadPlugins();
+        expect(g_hold.entered() && g_hookedFn(100) == 107, "the start failed with a thread in the hook: the hook is out");
+        expect(parked() == 117, "and the thread in it comes back with the right number");
+    } else if (is(L"free") || is(L"own-thread")) {
+        if (is(L"own-thread")) set("HOOK_THREAD", "1");
+        loadPlugins();
+        const void* old = g_plugins.empty() ? nullptr : g_plugins[0].module;
+        if (is(L"own-thread")) expect(g_threadHold.entered(), "the plugin's own thread runs");
+        expect(old && g_hookedFn(100) == 117, "the hook runs");
+        DeleteFileW(asi.c_str());
+        reloadPlugins();
+        MEMORY_BASIC_INFORMATION mbi{};
+        VirtualQuery(old, &mbi, sizeof(mbi));
+        expect(g_detached == 1 && mbi.Type != MEM_IMAGE && !logged(kKept), "nobody in the hook: the DLL is gone, and its DllMain was told");
+        expect(g_hookedFn(100) == 107, "the function is the game's again");
+        if (is(L"own-thread")) expect(WaitForSingleObject(g_threadEnded, 0) == WAIT_OBJECT_0, "its thread ended in its DllMain");
+    } else if (is(L"again") || is(L"slots")) {
+        // More reloads than the VISE host has slots
+        set("HOOK_WAY", is(L"slots") ? "vise" : "own");
+        loadPlugins();
+        bool right = g_hookedFn(100) == 117;
+        for (int i = 1; i <= 20; i++) {
+            char add[8];
+            snprintf(add, sizeof(add), "%d", 10 + i);
+            set("HOOK_ADD", add);
+            reloadPlugins();
+            right = right && g_plugins.size() == 1 && g_hookedFn(100) == 117 + i;
+        }
+        expect(right && g_detached == 20 && !logged(kKept), "20 reloads: the new copy's detour runs each time, and each old copy went");
+    } else if (is(L"detach-log")) {
+        set("HOOK_WAY", "vise");
+        loadPlugins();
+        DeleteFileW(asi.c_str());
+        reloadPlugins();
+        expect(g_detached == 1 && logged("copy 10 detached") == 1, "a VISE plugin can still log from its DllMain as it goes");
+    } else {
+        expect(false, "no such case");
+    }
+    fflush(stdout);
+    return g_failed ? 1 : 0;
+}
+
+void clearCase() {  // from the parent: a copy that stays in memory can only go once its process has
+    std::wstring old = std::exchange(g_shadowRoot, caseDir(L"copies"));
+    sweepShadows();
+    RemoveDirectoryW(g_shadowRoot.c_str());
+    g_shadowRoot = old;
+    DeleteFileW((caseDir(L"mods") + L"\\hookstub.asi").c_str());
+    RemoveDirectoryW(caseDir(L"mods").c_str());
+    DeleteFileW(caseDir(L"log.txt").c_str());
+}
+
+void hookCases(const wchar_t* testplugin) {
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    for (const wchar_t* name : kHookCases) {
+        clearCase();
+        printf("-- %ls\n", name);
+        fflush(stdout);
+        std::wstring line = L"\"" + std::wstring(exe) + L"\" \"" + testplugin + L"\" " + name;
+        STARTUPINFOW si{};
+        si.cb = sizeof(si);
+        PROCESS_INFORMATION pi{};
+        DWORD code = 1;
+        if (CreateProcessW(exe, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) {
+            if (WaitForSingleObject(pi.hProcess, 180000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, WAIT_TIMEOUT), WaitForSingleObject(pi.hProcess, 10000);
+            GetExitCodeProcess(pi.hProcess, &code);
+            CloseHandle(pi.hThread), CloseHandle(pi.hProcess);
+        }
+        char what[128];
+        snprintf(what, sizeof(what), "reload with a hook, case %ls (exit 0x%lX)", name, code);
+        expect(code == 0, what);
+        clearCase();
+    }
+}
+}  // namespace
+
 int wmain(int argc, wchar_t** argv) {
-    if (argc < 2) { fprintf(stderr, "usage: reloadtest <testplugin.asi>\n"); return 2; }
+    if (argc < 2) { fprintf(stderr, "usage: reloadtest <testplugin.asi> [case]\n"); return 2; }
+    if (argc > 2) {
+        const std::wstring plugin(argv[1]);
+        const size_t cut = plugin.find_last_of(L"/\\");
+        SetErrorMode(SEM_NOGPFAULTERRORBOX | SEM_FAILCRITICALERRORS);
+        return hookCase(argv[2], (cut == std::wstring::npos ? L"" : plugin.substr(0, cut + 1)) + L"hookstub.asi");
+    }
 
     // Two scripts of one module, the second through scriptRegisterAdditionalThread (Script Hook V's name): both run,
     // each in its own fiber, and scriptUnregister ends both. A null script is ignored.
@@ -637,6 +793,7 @@ int wmain(int argc, wchar_t** argv) {
     sweepShadows();
     RemoveDirectoryW(g_dir.c_str());
     RemoveDirectoryW(g_shadowRoot.c_str());
+    hookCases(argv[1]);
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;
 }
