@@ -664,6 +664,90 @@
    "sources": [
     "docs/compat/larp-20261221-b59-batch3.txt"
    ]
+  },
+  {
+   "id": "0x098A5D55219FEBD4",
+   "name": "GET_VEHICLE_DOOR_ANGLE_RATIO",
+   "confidence": "inferred-medium",
+   "takes": "e, i",
+   "gives": "f",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "finds the vehicle's door by its index and gives how far it is open as a number from 0 to 1."
+    },
+    {
+     "kind": "layout",
+     "text": "it sits between GET_VEHICLE_BODY_HEALTH and GET_VEHICLE_DOOR_LOCK_STATUS, where its name falls in the alphabet."
+    },
+    {
+     "kind": "scripts",
+     "text": "the game's scripts call it 150 times in 36 programs and compare the answer with small values before they lock the doors."
+    }
+   ]
+  },
+  {
+   "id": "0x08DEC77710F86AAA",
+   "name": "GET_VEHICLE_DIRT_LEVEL",
+   "confidence": "inferred-medium",
+   "takes": "e",
+   "gives": "f",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "reads the value that SET_VEHICLE_DIRT_LEVEL writes, from 0 to 1."
+    },
+    {
+     "kind": "layout",
+     "text": "it sits just before GET_VEHICLE_DOOR_ANGLE_RATIO, where its name falls in the alphabet."
+    },
+    {
+     "kind": "scripts",
+     "text": "the game's scripts call it 7 times and set the dirt level when the answer is under the level they want."
+    }
+   ]
+  },
+  {
+   "id": "0xD49F6A56CC71810A",
+   "name": "TASK_GOTO_ENTITY_OFFSET_XY",
+   "confidence": "inferred-medium",
+   "takes": "e, e, i, f, f, f, f, i",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "puts its two offsets in one position with a height of 0 and starts the task that goes to an entity. It takes the ped, the entity, a time, a radius, the X and Y offsets, a move speed and flags."
+    },
+    {
+     "kind": "layout",
+     "text": "it sits just before TASK_GOTO_ENTITY_OFFSET."
+    },
+    {
+     "kind": "scripts",
+     "text": "the game's scripts call it 25 times in 13 programs."
+    }
+   ]
+  },
+  {
+   "id": "0x353680C7EFF988BE",
+   "name": "SET_CINEMATIC_CAM_SHAKE_AMPLITUDE",
+   "confidence": "inferred-medium",
+   "takes": "f",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "writes one number to the same object SHAKE_CINEMATIC_CAM and IS_CINEMATIC_CAM_SHAKING use."
+    },
+    {
+     "kind": "layout",
+     "text": "it sits between SET_CAM_ROT and SET_CLOCK_DATE, where its name falls in the alphabet."
+    },
+    {
+     "kind": "scripts",
+     "text": "the game's scripts call it 3 times in 2 programs."
+    }
+   ]
   }
  ]
 }

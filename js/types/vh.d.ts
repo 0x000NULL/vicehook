@@ -3143,6 +3143,7 @@ interface VhNatives {
   "TASK::TASK_FOLLOW_WAYPOINT_RECORDING_ADVANCED": (p0: Entity, p1: number | bigint, p2: number | bigint, p3: number | bigint, p4: number | bigint, p5: number | bigint, p6: number | bigint, p7: number | bigint, p8: number | bigint, p9: number | bigint, p10: number | bigint, p11: number | bigint, p12: number | bigint) => void;
   "TASK::TASK_FORCE_MOTION_STATE": (p0: Entity, p1: number | string, p2: boolean) => void;
   "TASK::TASK_GOTO_ENTITY_OFFSET": (p0: Entity, p1: Entity, p2: number, p3: number, p4: number, p5: number, p6: number) => void;
+  "TASK::TASK_GOTO_ENTITY_OFFSET_XY": (p0: Entity, p1: Entity, p2: number, p3: number, p4: number, p5: number, p6: number, p7: number) => void;
   "TASK::TASK_GO_STRAIGHT_TO_COORD": (p0: Entity, p1: number, p2: number, p3: number, p4: number, p5: number | bigint, p6: number, p7: number | bigint, p8: number, p9: number, p10: number) => void;
   "TASK::TASK_GO_STRAIGHT_TO_COORD_RELATIVE_TO_ENTITY": (p0: Entity, p1: Entity, p2: Vector3, p3: number, p4: number, p5: number) => void;
   "TASK::TASK_GO_TO_COORD_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD": (p0: Entity, p1: Vector3, p2: Vector3, p3: number, p4: number, p5: number, p6: number, p7: number | string) => void;
@@ -3489,7 +3490,9 @@ interface VhNatives {
   "VEHICLE::GET_VEHICLE_ATTACHED_TO_CARGOBOB": (p0: Entity) => Entity;
   "VEHICLE::GET_VEHICLE_BODY_HEALTH": (p0: Entity) => number;
   "VEHICLE::GET_VEHICLE_COLOURS": (p0: Entity, p1: number | bigint, p2: number | bigint) => void;
+  "VEHICLE::GET_VEHICLE_DIRT_LEVEL": (p0: Entity) => number;
   "VEHICLE::GET_VEHICLE_DOORS_LOCKED_FOR_PLAYER": (p0: Entity, p1: Entity) => boolean;
+  "VEHICLE::GET_VEHICLE_DOOR_ANGLE_RATIO": (p0: Entity, p1: number) => number;
   "VEHICLE::GET_VEHICLE_DOOR_LOCK_STATUS": (p0: Entity) => number;
   "VEHICLE::GET_VEHICLE_ENGINE_HEALTH": (p0: Entity) => number;
   "VEHICLE::GET_VEHICLE_ENVEFF_SCALE": (p0: Entity) => number;
@@ -4042,6 +4045,7 @@ interface VhNatives {
   "WEAPON::_REMOVE_WEAPON_FROM_PED_BY_GUID": (p0: Entity, p1: number | bigint, p2: number | string) => number;
   "WEAPON::_SET_AMMO_TYPE_FOR_PED_WEAPON": (p0: Entity, p1: number | string, p2: number | string) => void;
   "WEAPON::_SET_PED_WEAPON_ATTACH_POINT_VISIBILITY": (p0: Entity, p1: number, p2: boolean) => void;
+  "_UNNAMED::SET_CINEMATIC_CAM_SHAKE_AMPLITUDE": (p0: number) => void;
   "_UNNAMED::SET_NIGHTVISION": (p0: boolean) => void;
   "_UNNAMED::VI_ADD_VEHICLE_PART": (p0: Entity, p1: number) => void;
   "_UNNAMED::VI_APPLY_ITEM_TO_PED": (p0: Entity, p1: number | bigint, p2: number, p3: boolean) => boolean;
