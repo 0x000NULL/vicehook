@@ -1,7 +1,8 @@
 // Small DLLs for reloadtest's load report cases, none with a start of its own: fixchain.dll calls fixneed.dll,
 // which calls fixdep.dll. The test leaves one out, or puts another DLL in its place. The rest each need two DLLs, and
 // name the one that is there first: fixnew.dll a ViceHook with a function ours doesn't have, fixtask.dll a function that
-// the comctl32.dll of System32 doesn't have, fixsys.dll a System32 DLL, fixtwo.dll fixdep.dll.
+// the comctl32.dll of System32 doesn't have, fixsys.dll a System32 DLL, fixtwo.dll fixdep.dll. fixuse.dll
+// calls fixnew.dll.
 #define OUT_ extern "C" __declspec(dllexport)
 #define IN_ extern "C" __declspec(dllimport)
 #if defined FIX_DEP
@@ -15,6 +16,9 @@ OUT_ int fixHook() { return 1; }
 IN_ int fixHook();
 IN_ int fixDep();
 OUT_ int fixNew() { return fixHook() + fixDep(); }
+#elif defined FIX_USE
+IN_ int fixNew();
+OUT_ int fixUse() { return fixNew(); }
 #elif defined FIX_TASK
 extern "C" __declspec(dllimport) long __stdcall TaskDialogIndirect(const void*, int*, int*, int*);
 IN_ int fixDep();

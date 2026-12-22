@@ -135,6 +135,18 @@ static void loadReportTest(const std::wstring& good) {
     refused("noexport.asi", ERROR_PROC_NOT_FOUND, "needs fixDep from fixdep.dll", "Get the fixdep.dll that comes with the mod");
     for (auto& f : files) DeleteFileW(f.c_str());
     files.clear();
+    // The same for a DLL of Windows, and for ViceHook.dll when a DLL of the mod needs a newer one: neither is one to go
+    // and look for
+    put(built + L"loadfix\\fixdep.dll", L"fixdep.dll");
+    put(built + L"loadfix\\fixtask.dll", L"task.asi");
+    put(built + L"loadfix\\fixnew.dll", L"fixnew.dll");
+    put(built + L"loadfix\\fixuse.dll", L"helper.asi");
+    load();
+    refused("task.asi", ERROR_PROC_NOT_FOUND, "needs TaskDialogIndirect from COMCTL32.dll, which this Windows doesn't have", "Update Windows");
+    refused("helper.asi", ERROR_PROC_NOT_FOUND, "needs fixnew.dll, and fixnew.dll needs fixHook from ViceHook.dll, which this ViceHook doesn't have",
+            "Get the newest ViceHook and run its install.bat");
+    for (auto& f : files) DeleteFileW(f.c_str());
+    files.clear();
     // Two DLLs needed, the first one there and the second not: only the second is named. The first is a ViceHook or a
     // comctl32.dll without the function asked for, a DLL of System32, or one loaded already from another folder.
     put(built + L"loadfix\\fixnew.dll", L"newhook.asi");
@@ -165,7 +177,7 @@ static void loadReportTest(const std::wstring& good) {
     const struct { const char *dll, *advice; } kAdvice[] = {
         {"VCRUNTIME140_1.dll", "Visual C++ Redistributable"}, {"vcomp140.dll", "Visual C++ Redistributable"},
         {"mfc140u.dll", "Visual C++ Redistributable"}, {"vccorlib140.dll", "Visual C++ Redistributable"},
-        {"MSVCR100.dll", "Visual C++ 2010 Redistributable"}, {"msvcp110.dll", "Visual C++ 2012 Redistributable"},
+        {"MSVCR90.dll", "Visual C++ 2008 Redistributable"}, {"MSVCR100.dll", "Visual C++ 2010 Redistributable"}, {"msvcp110.dll", "Visual C++ 2012 Redistributable"},
         {"mfc120.dll", "Visual C++ 2013 Redistributable"}, {"msvcr120d.dll", "only developers have"},
         {"ucrtbased.dll", "only developers have"}, {"mfcplayer.dll", "Put mfcplayer.dll in the mods folder"}};
     for (auto& a : kAdvice)
