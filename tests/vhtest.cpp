@@ -7444,7 +7444,7 @@ void debugDrawRun() {
         "local fc, fr, ff = n('CAM::GET_FINAL_RENDERED_CAM_COORD'), n('CAM::GET_FINAL_RENDERED_CAM_ROT', 2), n('CAM::GET_FINAL_RENDERED_CAM_FOV') "
         "local out = {string.format('window %.0fx%.0f, camera %.2f %.2f %.2f turn %.2f %.2f %.2f fov %.2f, rendered %.2f %.2f %.2f turn %.2f %.2f %.2f "
         "fov %.2f, frame %.1f ms', w, h, c.x, c.y, c.z, r.x, r.y, r.z, fov, fc.x, fc.y, fc.z, fr.x, fr.y, fr.z, ff, n('MISC::GET_FRAME_TIME') * 1000)} "
-        "local function at(p, turn) local a = math.rad(r.z + turn) "
+        "local function at(p, turn) local a = r.z + math.rad(turn) "
         "return {x = c.x - math.sin(a) * p[1] + math.cos(a) * p[2], y = c.y + math.cos(a) * p[1] + math.sin(a) * p[2], z = c.z + p[3]} end "
         "for _, p in ipairs({{5, 0, 0}, {5, -1.5, 0.8}, {5, 1.5, -0.8}, {15, 0, 0}, {15, -5, 2}, {15, 5, -2}, {40, 0, 0}, {40, -14, 7}, {40, 14, -7}}) do "
         "local bx, by, q = vh.buffer(16), vh.buffer(16), at(p, 0) "
@@ -7509,7 +7509,7 @@ void debugDrawRun() {
 
     // A ped 10 m ahead of the camera and 1 m to the right, clear of the player
     const std::string ped = lua(
-        "local dd, n = require('debugdraw'), vh.native local c, a = n('CAM::GET_GAMEPLAY_CAM_COORD'), math.rad(n('CAM::GET_GAMEPLAY_CAM_ROT', 2).z) "
+        "local dd, n = require('debugdraw'), vh.native local c, a = n('CAM::GET_GAMEPLAY_CAM_COORD'), n('CAM::GET_GAMEPLAY_CAM_ROT', 2).z "
         "local me = n('ENTITY::GET_ENTITY_COORDS', n('PLAYER::PLAYER_PED_ID'), true) "
         "local model = vh.find_model('a_m_y_aa_tourist_casual_mixed_mid_00') "
         "DD_PED = model and vh.spawn_ped(model, {x = c.x - math.sin(a) * 10 + math.cos(a), y = c.y + math.cos(a) * 10 + math.sin(a), z = me.z}, 0) "
