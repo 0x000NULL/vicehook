@@ -1008,6 +1008,25 @@ Invoke-Install $r @('-Uninstall')
 Assert-Run 'a list that could not be read: the next install writes a whole one, and -Uninstall works again' 0 '^  ViceHook\.dll +removed$' `
     (-not (Test-Path "$r\$rec") -and -not (Test-Path "$r\$vh"))
 
+# A swap that stopped halfway can leave only the new list. ViceHook.dll is gone too, so only that file says the folder is ours.
+foreach ($half in $false, $true) {
+    $r = New-Tree
+    Invoke-Install $r
+    Move-Item -LiteralPath "$r\$rec" -Destination "$r\$rec.new"
+    Remove-Item -LiteralPath "$r\$vh"
+    if ($half) {
+        $text = [IO.File]::ReadAllText("$r\$rec.new")
+        [IO.File]::WriteAllText("$r\$rec.new", $text.Substring(0, [int]($text.Length / 2)))
+        Invoke-Install $r @('-Uninstall')
+        Assert-Run 'half of a new list and no old one: passed over, like no list' 0 '^  Nothing of ViceHook here' ((Test-Path "$r\$vm") -and -not (Test-Path "$r\$rec"))
+        continue
+    }
+    Invoke-Install $r @('-Uninstall', '-DryRun')
+    Assert-Run 'only the new list is left, dry run: it is read and stays where it is' 0 '^  ViceMenu\.asi +would be removed$' ((Test-Path "$r\$rec.new") -and -not (Test-Path "$r\$rec"))
+    Invoke-Install $r @('-Uninstall')
+    Assert-Run 'only the new list is left: -Uninstall goes by it and takes everything out' 0 '^  ViceMenu\.asi +removed$' ((& $left) -eq '')
+}
+
 # A list that also names a file outside the mods folder, with its right SHA-256: that file stays, and the rest goes
 foreach ($c in @(@{ what = '..\'; line = { '..\beside.txt' }; at = "$mods\..\beside.txt" },
                  @{ what = 'C:\'; line = { "$r\whole.txt" }; at = 'whole.txt' },
@@ -1394,6 +1413,7 @@ $listDoc = [ordered]@{ schema = 1; updated = '2026-12-18'; mods = @(
     (New-ListEntry 'record' $modsZip @(@{ from = 'mods/clock.json'; to = 'ViceHook-mods/clock.json' })),
     (New-ListEntry 'record2' $modsZip @(@{ from = 'mods/Rec.asi'; to = 'Rec.asi' }, @{ from = 'mods/'; to = './/vicehook-MODS//' })),
     (New-ListEntry 'dot' $recZip @(@{ from = 'mods/ViceHook-installed.json'; to = 'ViceHook-installed.json.' })),
+    (New-ListEntry 'newlist' $recZip @(@{ from = 'mods/ViceHook-installed.json'; to = 'ViceHook-installed.json.new' })),
     (New-ListEntry 'short' $modsZip @(@{ from = 'mods/Rec.asi'; to = 'VICEHO~1.DLL' })),
     (New-ListEntry 'morph' $slashZip @(@{ from = 'mods/Morph.asi'; to = 'Morph.asi' }, @{ from = 'mods/Morph.png'; to = 'Morph.png' }))) }
 $listFile = "$ld\list.json"
@@ -1433,6 +1453,7 @@ foreach ($c in @(
     @{ id = 'record2'; what = 'a copy rule into ViceHook-mods, written another way'; pat = '^record2: it would put vicehook-MODS\\' },
     @{ id = 'dot'; what = 'a copy rule to ViceHook-installed.json with a dot at the end'; pat = '^dot: it would put ViceHook-installed\.json in the mods folder' },
     @{ id = 'short'; what = 'a copy rule to a short name of Windows'; pat = '^short: VICEHO~1\.DLL is a short name Windows makes for another file' },
+    @{ id = 'newlist'; what = 'a copy rule to ViceHook-installed.json.new'; pat = '^newlist: it would put ViceHook-installed\.json\.new in the mods folder' },
     @{ id = 'nothere'; what = 'an id the list does not have'; pat = '^nothere is not in the mod list' })) {
     $r = New-Tree
     Invoke-Install $r (@('-FromList', $c.id) + $lst)

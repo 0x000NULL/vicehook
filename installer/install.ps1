@@ -758,7 +758,7 @@ if ($ListMods -or $FromList) {
         foreach ($e in @($list.mods)) { Write-Host ("  {0,-24} {1} {2} by {3}: {4}" -f $e.id, $e.name, $e.version, $e.author, $e.summary) }
         if (-not $FromList) { exit 0 }
     }
-    $never = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'xinput1_4.dll', 'vicerpf_mods.dll', 'Kerosene.asi', 'ViceHook-installed.json'
+    $never = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'xinput1_4.dll', 'vicerpf_mods.dll', 'Kerosene.asi', 'ViceHook-installed.json', 'ViceHook-installed.json.new'
     foreach ($id in $FromList) {
         $e = @($list.mods | Where-Object { $_.id -eq $id })[0]
         if (-not $e) { Write-Host "$id is not in the mod list. Nothing was changed. (-ListMods shows it.)"; exit 1 }
@@ -1049,7 +1049,7 @@ function Add-Note([string]$text) { if (-not $notes.Contains($text)) { $notes.Add
 $keystones = @()
 function Test-Keystone([string]$mods) {
     if (-not (Test-Dir (Join-Path $mods '.keystone'))) { return $false }
-    if (@('ViceHook.dll', 'ViceMenu.ini', 'ViceHook-installed.json' | Where-Object { [IO.File]::Exists("$mods\$_") })) {
+    if (@('ViceHook.dll', 'ViceMenu.ini', 'ViceHook-installed.json', 'ViceHook-installed.json.new' | Where-Object { [IO.File]::Exists("$mods\$_") })) {
         $script:keystones += $mods
         return $false
     }
@@ -1059,7 +1059,7 @@ function Test-Keystone([string]$mods) {
 # -Uninstall takes a folder with only the list too: ViceHook.dll can be gone or turned off while other files are left
 function Test-HasHook([string]$mods) {
     [IO.File]::Exists("$mods\ViceHook.dll") -or [IO.File]::Exists("$mods\ViceMenu.ini") -or
-        ($Uninstall -and [IO.File]::Exists("$mods\ViceHook-installed.json"))
+        ($Uninstall -and ([IO.File]::Exists("$mods\ViceHook-installed.json") -or [IO.File]::Exists("$mods\ViceHook-installed.json.new")))
 }
 # A folder named in another program's JSON config, or nothing: a missing file, a broken one, or a value that isn't a
 # folder on a drive of this PC (never a network path or drive) is the same as no value.
@@ -1565,13 +1565,24 @@ function Remove-Package([string]$dir, [string]$id) {
 # The file TO as it is there: on, or turned off (.off here, .disabled in VODKA's launcher)
 function Get-OnOrOff([string]$to) { @($to, "$to.off", "$to.disabled") | Where-Object { [IO.File]::Exists($_) } }
 
+# Where the list of the mods folder DIR is. When Write-Installed is stopped in its swap, only ViceHook-installed.json.new
+# can be left: a whole one is moved into place (read where it is with -DryRun or -Doctor), and half of one is passed over.
+function Find-Installed([string]$dir) {
+    $at = Join-Path $dir 'ViceHook-installed.json'
+    if (-not [IO.File]::Exists($at) -and [IO.File]::Exists("$at.new")) {
+        $whole = try { @(([IO.File]::ReadAllText("$at.new") | ConvertFrom-Json).files | Where-Object { $_ }).Count } catch { 0 }
+        if ($whole -and ($DryRun -or $Doctor)) { return "$at.new" }
+        if ($whole) { [IO.File]::Move("$at.new", $at) }
+    }
+    $at
+}
 # The ViceHook-installed.json of the mods folder DIR. For a folder installed before 0.12.0 (no list), one of the official
 # builds there. Throws when the file can't be read, or names no file: an install never writes one like that, so it is
 # what a write that stopped halfway left. A line that names a place outside DIR is left out (outside:
 # how many), and it throws "$onlyOutside" when that leaves none.
 $onlyOutside = 'names only files outside this mods folder'
 function Read-Installed([string]$dir) {
-    $recFile = Join-Path $dir 'ViceHook-installed.json'
+    $recFile = Find-Installed $dir
     if ([IO.File]::Exists($recFile)) {
         $rec = [IO.File]::ReadAllText($recFile) | ConvertFrom-Json
         $list = @($rec.files | Where-Object { $_.file -and $_.sha256 -and (Test-Inside $dir "$($_.file)") })
@@ -1703,7 +1714,7 @@ function Doctor-Here([string]$dir) {
         if ($names -contains 'scriptRegister' -and $names -contains 'getHookVersion') { Say $d.Name 'a second ViceHook: the layer loads every .dll here. Move it out of this folder.' $true }
         if ($d.Name -eq 'xinput1_4.dll') { Say $d.Name 'the loader goes beside the layer''s program, not in a mods folder' $true }
     }
-    $recFile = Join-Path $dir 'ViceHook-installed.json'
+    $recFile = Find-Installed $dir
     if ([IO.File]::Exists((Join-Path $dir 'Kerosene.asi'))) {
         $kv = $(try { ([IO.File]::ReadAllText($recFile) | ConvertFrom-Json).kerosene } catch { $null })
         Say 'Kerosene.asi' $(if ($kv) { "Kerosene v$kv (install.bat put it here)" } else { 'Kerosene (not from install.bat)' })

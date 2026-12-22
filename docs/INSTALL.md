@@ -126,12 +126,14 @@ Run `install.bat -Uninstall`. It removes the files listed in each folder's `Vice
 changed since then is kept, and so are `ViceMenu.ini`, `ViceHook.ini` and `scripts\`. A folder installed before
 0.12.0 has no list, so it removes the official builds it finds there.
 
-Since next: it also removes the listed files you turned off (`.off` or `.disabled`), even if you updated while they were off,
-and the menu you had before you switched. The list stays while a changed file is kept. Delete that file and run
-`install.bat -Uninstall` again to finish.
+Since next: it also removes the listed files you turned off (`.off` or `.disabled`), even if you updated while they were off.
+It removes the menu you had before too, if you switched with this version or a later one. After a switch with an older
+version, delete the other menu's files by hand: `ViceMenu.asi.off`, or `Kerosene.asi` and the `Kerosene` folder.
+The list stays while a changed file is kept. Delete that file and run `install.bat -Uninstall` again to finish.
 
 If the list can't be read, nothing is removed and the list stays. Run `install.bat` to write a new one, then
-`install.bat -Uninstall`. It does the same when every file the list names is outside the mods folder, and says so.
+`install.bat -Uninstall`. The new list only has the files of the menu you have now, so delete the other menu's files by hand.
+It also removes nothing when every file the list names is outside the mods folder, and says so.
 
 By hand: delete the two files. Leave `ViceHook.dll` if another mod in the folder still uses it.
 
