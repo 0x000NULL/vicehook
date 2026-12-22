@@ -28,7 +28,8 @@
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "luakept" what a Lua mod set over good and bad saves of its files (with ViceLua.asi and
-// scripts\vh-kept), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
+// scripts\vh-kept), "radiooff" it stops when the radio is switched off (B13; the run script presses A),
+// "luaradio" a Lua mod's own station (L2; with ViceLua.asi and scripts\vh-radio), "stall" a script that
 // doesn't wait for 20 s and the game runs on (B50), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1374,6 +1375,7 @@ void selftestDetourDrill();
 void selftestRadio();
 void selftestRadioOff();
 void selftestRadioTune2();
+void selftestLuaRadio();
 void selftestRadioFreshOff();
 void selftestBoneGone();
 void selftestBoneXform();
@@ -2154,7 +2156,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -10551,6 +10553,123 @@ void selftestLuaKept() {
     kept::run();
     DeleteFileW(kept::file(L"stage.lua").c_str());
     DeleteFileW(kept::file(L"stage.tmp").c_str());
+}
+
+// ---- part "luaradio": L2, a Lua mod's own radio station (vh.radio). Run with ViceLua.asi beside (-Asi, no ViceMenu) and
+// scripts\vh-radio (tests/luamods) in the mods folder. The part writes one tone into the mod's music folder, seats the
+// player and tunes the car to a stock station and back itself (the control). Then the mod adds, tunes and removes its
+// station, with a good save and a failing save of the mod between. What the game answers is read here, not by the mod.
+void selftestLuaRadio() {
+    char d[500];
+    const auto setup = [](const std::string& why) { stInfo("luaradio SETUP", (why + ": nothing after this was tested").c_str()); };
+    const std::wstring dir = besideMe(L"scripts\\vh-radio\\");
+    const std::wstring stageFile = dir + L"stage.lua", stageTmp = dir + L"stage.tmp", music = dir + L"music", tone = music + L"\\tone.wav";
+    if (!GetModuleHandleW(L"ViceLua.asi") || GetModuleHandleW(L"ViceMenu.asi")) return setup("it needs ViceLua.asi and no ViceMenu.asi");
+    if (GetFileAttributesW((dir + L"main.lua").c_str()) == INVALID_FILE_ATTRIBUTES) return setup("scripts\\vh-radio isn't in the mods folder");
+    if (GetFileAttributesW(stageFile.c_str()) != INVALID_FILE_ATTRIBUTES) return setup("an old stage.lua is in scripts\\vh-radio");
+    if (getHookFeature("radioStationAdd") != 1) return setup("this ViceHook has no radio stations on this game build");
+    CreateDirectoryW(music.c_str(), nullptr);
+    writeTone(tone, 440.f, 4.f);
+    if (GetFileAttributesW(tone.c_str()) == INVALID_FILE_ATTRIBUTES) return setup("the tone could not be written");
+    for (const char* ev : {"vhradio.check", "vhradio.ready", "vhradio.ran"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    size_t at = g_luaEvents.size();
+    Vehicle v{};
+    const auto clean = [&] {
+        DeleteFileW(stageTmp.c_str()), DeleteFileW(stageFile.c_str()), DeleteFileW(tone.c_str()), RemoveDirectoryW(music.c_str());
+        if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+    };
+    // The mod does EVENT and its checks are taken over; false when it never answered.
+    const auto ask = [&](const char* event, uint32_t* station = nullptr) {
+        size_t i = at = g_luaEvents.size();
+        eventEmit(event, "{}");
+        std::string said;
+        const bool ready = luaEvent("vhradio.ready", &at, 15000, &said);
+        for (; i < g_luaEvents.size(); i++) {
+            const auto [name, text] = g_luaEvents[i];
+            const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+            if (name != "vhradio.check" || x == std::string::npos || y == std::string::npos) continue;
+            check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+        }
+        if (station) *station = static_cast<uint32_t>(strtoul(said.c_str(), nullptr, 10));
+        if (!ready) check((std::string("L2 lua radio: the mod answers ") + event).c_str(), false, "no vhradio.ready in 15 s");
+        return ready;
+    };
+    // Saves stage.lua in one step and waits until the mod ran with it, and loaded or failed as meant.
+    const char* failed = "Lua mod vh-radio: the edited files did not load";
+    const auto save = [&](int stage) {
+        const int before = logCount(failed);
+        at = g_luaEvents.size();
+        bool wrote = false, ran = false;
+        if (FILE* f = _wfopen(stageTmp.c_str(), L"wb")) {
+            const int put = fprintf(f, "return {stage = %d}\n", stage);
+            wrote = fclose(f) == 0 && put > 0 && MoveFileExW(stageTmp.c_str(), stageFile.c_str(), MOVEFILE_REPLACE_EXISTING);
+        }
+        std::string said = "nothing";
+        const std::string want = "stage " + std::to_string(stage) + ":";
+        for (const ULONGLONG end = GetTickCount64() + 15000; wrote && !ran && GetTickCount64() < end;)
+            if (luaEvent("vhradio.ran", &at, 1000, &said)) ran = said.rfind(want, 0) == 0;
+        WAIT(3000);  // the car's radio follows a tune within that
+        const bool didFail = logCount(failed) > before;
+        snprintf(d, sizeof(d), "stage %d: written %d, the mod ran with it %d, the load failed %d; the mod said: %s", stage, wrote, ran, didFail, said.c_str());
+        stInfo("luaradio save", d);
+        return ran && didFail == (stage == 2);
+    };
+    const auto count = [] { return static_cast<int>(AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS()); };
+
+    seatInCar(v);
+    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return clean(), setup("the player isn't in a car");
+    // the control: the same car tuned by this plugin to Symphony FM and back, with no Lua
+    const uint32_t own = radioStationNow(), stock = 0x52D5C2C4u;
+    const BOOL there = radioStationTune(stock);
+    WAIT(3000);
+    const uint32_t onStock = radioStationNow();
+    radioStationTune(0);
+    WAIT(3000);
+    const uint32_t backOwn = radioStationNow();
+    const int before = count();
+    snprintf(d, sizeof(d), "the car's own station 0x%08X; tuned to Symphony FM %d -> 0x%08X; back 0x%08X; %d stations", own, there, onStock, backOwn, before);
+    stInfo("luaradio control", d);
+    if (!own || !there || onStock != stock || backOwn != own) return clean(), setup("this car can't be tuned and given back without Lua");
+
+    uint32_t ours = 0;
+    if (!ask("vhradio.start", &ours) || !ours) return clean();
+    char tracks[120], plays[60];
+    snprintf(tracks, sizeof(tracks), "(0x%08X) \"ViceHook Lua FM\", 1 tracks", ours);
+    snprintf(plays, sizeof(plays), "plays on 0x%08X", ours);
+    WAIT(3000);
+    const uint32_t now1 = radioStationNow();
+    WAIT(4000);
+    const uint32_t now2 = radioStationNow();
+    snprintf(d, sizeof(d), "the mod's 0x%08X; %d stations (was %d); log lines with one track %d", ours, count(), before, logCount(tracks));
+    check("L2 lua radio: the game has one station more, with the tone of the mod's folder", count() == before + 1 && logCount(tracks) == 1, d);
+    snprintf(d, sizeof(d), "0x%08X, then 0x%08X 4 s later; the car's own 0x%08X", now1, now2, own);
+    check("L2 lua radio: the car is on the mod's station and stays there", now1 == ours && now2 == ours, d);
+    ask("vhradio.now");
+    snprintf(d, sizeof(d), "'%s' lines: %d (0 is right while the car's radio is off)", plays, logCount(plays));
+    stInfo("luaradio music", d);
+
+    if (!save(1)) return clean(), setup("the good save never reached the mod as meant");
+    snprintf(d, sizeof(d), "%d stations (was %d without the mod's); added %d times; the car is on 0x%08X, its own 0x%08X", count(), before, logCount(tracks), radioStationNow(), own);
+    check("L2 lua radio: after a good save the station is there once and the car has its own back",
+          count() == before + 1 && logCount(tracks) == 2 && radioStationNow() == own, d);
+    if (!ask("vhradio.tune")) return clean();
+    WAIT(3000);
+    const uint32_t tuned = radioStationNow();
+    snprintf(d, sizeof(d), "the car is on 0x%08X, the mod's 0x%08X", tuned, ours);
+    check("L2 lua radio: the car is on the mod's station again", tuned == ours, d);
+
+    if (!save(2)) return clean(), setup("the failing save never reached the mod as meant");
+    snprintf(d, sizeof(d), "%d stations (was %d without the mod's); added %d times; the car is on 0x%08X, the mod's 0x%08X", count(), before, logCount(tracks), radioStationNow(), ours);
+    check("L2 lua radio: after a save that fails the station is back and the car still on it",
+          count() == before + 1 && logCount(tracks) == 4 && radioStationNow() == ours, d);
+    ask("vhradio.now");
+
+    ask("vhradio.remove");
+    WAIT(3000);
+    snprintf(d, sizeof(d), "%d stations (was %d); the car is on 0x%08X, its own 0x%08X", count(), before, radioStationNow(), own);
+    check("L2 lua radio: removed, the station is gone and the car has its own back", count() == before && radioStationNow() == own, d);
+    clean();
 }
 }  // namespace
 

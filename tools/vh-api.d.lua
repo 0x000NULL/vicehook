@@ -49,6 +49,7 @@ vh.phone = {}
 vh.pause = {}
 vh.alert = {}
 vh.anim_scene = {}
+vh.radio = {}
 
 ---@param name vh.NativeName|integer
 ---@return any
@@ -711,6 +712,30 @@ function vh.settings_row_add(tab, label, fn) end
 ---@param id integer
 ---@return boolean
 function vh.settings_row_remove(id) end
+---Adds a radio station that plays the music (wav, mp3, flac, wma, m4a, aac) in one folder of the mod, the mod's own when nil. Folders inside it are not read.
+---It plays when vh.radio.tune tunes to it. nil and why for a missing or empty folder, an id in use, or a game whose radio isn't ready yet (try again later).
+---The mod's stations go away when it closes, reloads or is turned off (since next).
+---@param id string
+---@param name string
+---@param folder? string
+---@return integer?, string?
+function vh.radio.add(id, name, folder) end
+---Takes one of the mod's stations away, by its number or id: true once, false for one that isn't the mod's (since next).
+---@param station integer|string
+---@return boolean?, string?
+function vh.radio.remove(station) end
+---Gives one of the mod's stations a picture of the game's UI store as its icon, by the picture's name or number (since next).
+---@param station integer|string
+---@param key string|integer
+---@return boolean?, string?
+function vh.radio.icon(station, key) end
+---Tunes the player's car to a station, by its number or id. 0 gives the car its own station back (since next).
+---@param station integer|string
+---@return boolean?, string?
+function vh.radio.tune(station) end
+---The number of the station the radio is on, playing or not. nil when there is none (since next).
+---@return integer?, string?
+function vh.radio.now() end
 ---Anim scenes (the game's .zas state machines: states, transitions on the scene's own variables, and the peds and props it plays). Makes one by its name or hash ("scripted@activities@gym@squat"),
 ---at ORIGIN {x, y, z, heading} or at the file's own origin when nil. The mod holds it until vh.anim_scene.release or until it unloads or reloads; 4 per mod, 16 from every plugin.
 ---Its id, or nil and a reason. Script thread (a mod's tick) only (since next).

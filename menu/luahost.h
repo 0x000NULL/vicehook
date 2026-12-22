@@ -360,6 +360,13 @@ struct Game {
     virtual void mapSpriteRestore(uint32_t) {}
     virtual int uiPictureSwap(uint64_t, const std::string&, const std::string&) { return -1; }
     virtual void uiPictureRestore(uint64_t) {}
+    // vh.radio, as the radioStation* exports. radioAdd: the station, 0 refused (ViceHook.log says why), -1 not in this ViceHook. FOLDER is a
+    // full path. radioIcon and radioTune: 1 done, 0 refused, -1 not in this ViceHook. radioNow: the station, 0 none, -1 not in this ViceHook.
+    virtual int64_t radioAdd(const std::string& /*id*/, const std::string& /*name*/, const std::wstring& /*folder*/) { return -1; }
+    virtual int radioRemove(uint32_t) { return -1; }
+    virtual int radioIcon(uint32_t, uint64_t /*key*/) { return -1; }
+    virtual int radioTune(uint32_t /*0: the car's own*/) { return -1; }
+    virtual int64_t radioNow() { return -1; }
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
 };
@@ -424,6 +431,8 @@ struct Mod : NamedThings {  // the named things are given back when the mod clos
     int clips = 0;                          // vh.draw.clip boxes still open: closed when the function returns
     bool maskClips = false;                 // they are masks (a ViceHook without clipBegin)
     std::vector<int> inputOwners;           // vh.input_owner: popped when the mod closes
+    struct RadioStation { uint32_t station; std::string id, name; std::wstring folder; uint64_t icon; };
+    std::vector<RadioStation> radioStations;  // vh.radio.add: taken off when the mod closes, reloads or is turned off
     struct Swap { bool ui; uint64_t key; std::string dictionary, texture; };
     std::vector<Swap> swaps;                // vh.map_sprite*, vh.ui_picture_swap: one per (kind, key), given back the same way
     struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too
@@ -518,6 +527,8 @@ public:
     std::map<std::pair<bool, uint64_t>, const Mod*>& swapOwners() { return swapOwners_; }
     // The mod and its layer that are the phone's screen now (vh.phone.show; the last one wins), or no mod
     std::pair<const Mod*, int>& phoneOwner() { return phoneOwner_; }
+    // The mod that tuned the car last (vh.radio.tune) and the station it chose, or no mod
+    std::pair<const Mod*, uint32_t>& radioTuner() { return radioTuner_; }
     uint32_t generation() const { return gen_; }
     bool takeDirty() { bool d = dirty_; dirty_ = false; return d; }
     // page:open() and vh.back(): taken once by the menu. Open: mod and page index, -1 none.
@@ -549,6 +560,7 @@ private:
     void dropGameThings(Mod& m);  // its map markers, phone tiles and sounds
     void dropNamed(Mod& m);       // only the NamedThings
     void putBack(Mod& m, const NamedThings& had, const std::vector<Mod::Swap>& swaps);  // logs how many the game refused
+    void dropRadio(Mod& m);  // its radio stations, after the car has its own station back if this mod tuned it last
     bool load(Mod& m);
 
     Game& game_;
@@ -556,6 +568,7 @@ private:
     std::map<std::pair<bool, uint64_t>, const Mod*> swapOwners_;
     // Which mod's layer is on the phone's screen. The Mod* is only compared, never dereferenced: the mod may be gone by then.
     std::pair<const Mod*, int> phoneOwner_{nullptr, 0};
+    std::pair<const Mod*, uint32_t> radioTuner_{nullptr, 0};  // the Mod* is only compared, as phoneOwner_'s
     int nextUid_ = 1;
     bool pauseDropSaid_ = false;  // the one log line about picks dropped from a full queue
     bool settingsDropSaid_ = false;  // the same for Settings rows
