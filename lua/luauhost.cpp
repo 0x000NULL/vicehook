@@ -55,14 +55,7 @@ bool readAll(const std::wstring& path, std::string* out, bool* cut = nullptr) { 
     fclose(f);
     return true;
 }
-bool writeAll(const std::wstring& path, const std::string& text) {  // through a temp file: a crash leaves the old one
-    const std::wstring tmp = path + L".tmp";
-    FILE* f = _wfopen(tmp.c_str(), L"wb");
-    if (!f) return false;
-    const bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
-    fclose(f);
-    return ok && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
-}
+bool writeAll(const std::wstring& path, const std::string& text) { return vm::writeWhole(path, text, 10); }  // a write that fails leaves the old file
 uint64_t fileStamp(const std::wstring& path) {
     WIN32_FILE_ATTRIBUTE_DATA a;
     if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a)) return 0;

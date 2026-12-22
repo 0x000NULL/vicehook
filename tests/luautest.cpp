@@ -274,6 +274,15 @@ end)
         check("storage: a file another program has open is an error in the script, and stays as it was",
               held != INVALID_HANDLE_VALUE && read(file) == "{\"old\":41}" && lg.logged("another program has it open") &&
                   lg.logged("clear false get false"), read(file));
+        // it can be read but not replaced: the save fails, the old file stays whole and no half-written one is left beside it
+        FakeGame wg;
+        lu::Host wh(wg);
+        wh.loadAll(dir);
+        held = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        wg.now += 16, wh.frame();
+        CloseHandle(held);
+        check("storage: a save that can't replace the file leaves the old one and no .tmp", held != INVALID_HANDLE_VALUE && read(file) == "{\"old\":41}" &&
+              wg.logged("set true false") && GetFileAttributesW((file + L".tmp").c_str()) == INVALID_FILE_ATTRIBUTES, read(file));
         put(L"st\\scripts\\keep.luau", "vise.on_tick(function() pcall(vise.storage.set, 'n', 1) end)\n");
         FakeGame ag;
         lu::Host ah(ag);
