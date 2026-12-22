@@ -110,7 +110,7 @@ function Invoke-Drop([string]$r, [string[]]$paths, [string]$bat = "$dropDir\inst
     $q = { "'" + $args[0].Replace("'", "''") + "'" }
     [IO.File]::WriteAllText("$dropDir\install.ps1", "& $(& $q "$repo\installer\install.ps1") -From $(& $q $bin) -SearchRoot $(& $q "$r\Games") -LocalAppData $(& $q "$r\LocalAppData") " +
         "-AppData $(& $q "$r\AppData") -DarnerHome $(& $q "$r\none") -LarpModsDir $(& $q "$r\none") -VictoryHome $(& $q "$r\none") $run @args`r`nexit `$LASTEXITCODE`r`n", (New-Object Text.UTF8Encoding $true))
-    $line = @($paths | ForEach-Object { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -join ' '
+    $line = @($paths | ForEach-Object { if ($_ -match '^[^"].* ') { "`"$_`"" } else { $_ } }) -join ' '
     $i = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', "/c `"`"$bat`" $line`""
     $i.UseShellExecute = $false; $i.CreateNoWindow = $true
     $i.RedirectStandardInput = $true; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
@@ -792,7 +792,7 @@ $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
 Invoke-Drop $r @($one)
 Assert-Run 'a zip dropped on install.bat: installed' 0 '.' (Test-Path "$r\$mods\scripts\one\main.lua")
 $n = 0
-foreach ($name in 'two mods.zip', 'a,b.zip', 'mod (1).zip', 'mod(1).zip', 'a&b.zip', 'a & b.zip', 'a^b.zip', '100%.zip', 'wow!.zip', "it's.zip", '[x].zip', 'a^&b.zip', 'c^&ver&.zip', 'd&ver&.zip') {
+foreach ($name in 'two mods.zip', 'a,b.zip', 'mod (1).zip', 'mod(1).zip', 'a&b.zip', 'a & b.zip', 'a^b.zip', '100%.zip', 'wow!.zip', "it's.zip", '[x].zip', 'a^&b.zip', 'c^&ver&.zip', 'd&ver&.zip', '!OS!.zip') {
     $n++
     $z = New-Zip "$t\$name" @{ "scripts/drop$n/main.lua" = 'vh.log("x")' }
     $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
@@ -812,6 +812,28 @@ Assert-Run "another mod's install.bat calls it: the file dropped on that one is 
 [IO.File]::WriteAllText("$t\outer\install.bat", "@call `"$dropDir\install.bat`" `"$one`"`r`n")
 Invoke-Drop $r @("$t\a&b.zip") "$t\outer\install.bat"
 Assert-Run "another mod's install.bat calls it, an & on its own line: says to rename, installs nothing" 1 '^A file name with an & in it' (& $none)
+}
+
+if ($Part -eq 'modnames') {
+# The same names with -Mod, in quotes as you type them: all in one run, since a comma goes between two zips
+$names = 'two mods.zip', 'mod (1).zip', 'mod(1).zip', 'a&b.zip', 'a & b.zip', 'a^b.zip', '100%.zip', '%OS%.zip', 'wow!.zip', '!OS!.zip', "it's.zip", '[x].zip', 'a^&b.zip', 'c^&ver&.zip', 'd&ver&.zip'
+$n = 0
+$zips = foreach ($name in $names) { $n++; New-Zip "$t\$name" @{ "scripts/named$n/main.lua" = 'vh.log("x")' } }
+$r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+Invoke-Install $r @('-Mod', ($zips -join ','), '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'install.ps1 -Mod with odd names: exit 0' 0 '.'
+$n = 0
+foreach ($name in $names) { $n++; Assert-Run "install.ps1 -Mod: $name" 0 '.' (Test-Path -LiteralPath "$r\$mods\scripts\named$n\main.lua") }
+# Through install.bat. cmd itself puts the value in for %OS%, so that name is left out
+$r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+Invoke-Drop $r @('-Mod', "`"$(@($zips | Where-Object { $_ -notlike '*%OS%*' }) -join ',')`"")
+$clean = -not @($script:out -match 'not recognized|Microsoft Windows \[').Count
+$n = 0
+foreach ($name in $names) {
+    $n++
+    if ($name -eq '%OS%.zip') { continue }
+    Assert-Run "install.bat -Mod: $name" 0 '.' ($clean -and (Test-Path -LiteralPath "$r\$mods\scripts\named$n\main.lua"))
+}
 }
 
 if ($Part -eq 'dropbad') {
