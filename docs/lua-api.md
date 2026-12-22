@@ -543,7 +543,8 @@ Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store
   seconds. After that the mod needs Reload Lua mods. An edit that fails this way is not tried again: the version that was
   running stays, so save the file once more.
 - Installing a newer version of the mod keeps `store.json`, and since next also a `config.ini` at the top of the mod's folder. A file the
-  zip doesn't have stays too. Every other file in the zip replaces the one that is there.
+  zip doesn't have stays too. Every other file in the zip replaces the one that is there. So a key you add in a newer version is
+  not in the `config.ini` a player already has: give it a default in your code for when it is missing.
 
 ## Settings file
 
