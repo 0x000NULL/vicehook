@@ -18,8 +18,13 @@ What it looks for:
   - no "Newer than X.Y.Z" in a file that carries version notes: the phrase is "Since X", and "Since next" while the release
     has no number yet. A dry run on a temp copy turns "Since next" into a made-up release and checks the result, so the
     step release.ps1 runs does not first show up during a real release.
+  - while the version in src/core.cpp has no tag yet, the commit that set it is a release being cut: no "Since next" may be in
+    it, and its functions say "Since V". A "Since next" on a line added after that commit is new work, and passes. So main
+    can take new work between the release commit and its tag. The tag goes on the release commit (release.ps1 -Commit), or
+    since-next V is run again first: `release V` still fails on any "Since next".
 A thing that is meant to stay out of the docs goes in tools/doccheck-allow.txt: `kind name  why`, kind lua, event, ini or command.
 """
+import functools
 import pathlib
 import re
 import subprocess
@@ -31,7 +36,15 @@ LUA_TABLES = {"vh": "vh.", "draw": "vh.draw.", "json": "vh.json.", "store": "vh.
               "anim": "vh.anim.", "phone": "vh.phone.", "pause": "vh.pause.", "alert": "vh.alert."}
 
 
-def read(root, rel):
+@functools.lru_cache(maxsize=None)
+def read_at(root, rel, ref):
+    """A file's text as the tag or commit REF has it (not HEAD: the selftest moves it)."""
+    return git(root, "show", "%s:%s" % (ref, rel))
+
+
+def read(root, rel, ref=None):
+    if ref:
+        return read_at(root, rel, ref)
     p = root / rel
     return p.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") if p.exists() else ""
 
@@ -42,13 +55,13 @@ def sources(root, *patterns):
             yield p.read_text(encoding="utf-8", errors="replace")
 
 
-def lua_names(root):
+def lua_names(root, ref=None):
     out = set()
-    src = read(root, "menu/luahost.cpp")
+    src = read(root, "menu/luahost.cpp", ref)
     for m in re.finditer(r"static const luaL_Reg (\w+)\[\]\s*=\s*\{(.*?)\{nullptr, nullptr\}\}", src, re.S):
         if m.group(1) in LUA_TABLES:
             out |= {LUA_TABLES[m.group(1)] + n for n in re.findall(r'\{"([A-Za-z_0-9]+)",', m.group(2))}
-    lua = read(root, "menu/vh.lua")
+    lua = read(root, "menu/vh.lua", ref)
     out |= {"vh." + n for n in re.findall(r"\bfunction vh\.([a-z_.]+)\(", lua)}
     out |= {"vh." + n for n in re.findall(r"\bvh\.([a-z_.]+)\s*=\s*function", lua)}
     return out
@@ -208,14 +221,29 @@ def since_next(root, version, files=None):
     return changed
 
 
-def pending_release(changelog, tags):
-    """A release heading can still be waiting for its tag when a PR starts the next Unreleased section."""
-    headings = re.finditer(r"^## (.+)$", changelog, re.M)
-    m = next(headings, None)
-    if m and m.group(1).strip() == "Unreleased":
-        m = next(headings, None)
-    v = re.match(r"^(\d+\.\d+\.\d+) \(", m.group(1)) if m else None
-    return v.group(1) if v and "v" + v.group(1) not in tags and "v" + v.group(1) not in NOT_RELEASED else None
+VERSION = re.compile(r"^constexpr uint32_t kHookVersion = 0x([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2});", re.M)
+
+
+def pending_release(root):
+    """(version, commit) while the version in src/core.cpp has no release tag: that release is being cut, and the commit is the
+    one that set the version (None while that isn't committed yet). (None, None) otherwise."""
+    m = VERSION.search(read(root, "src/core.cpp"))
+    v = ".".join(str(int(x, 16)) for x in m.groups()) if m else None
+    if not v or "v" + v in NOT_RELEASED or "v" + v in release_tags(root):
+        return None, None
+    if m.group(0) not in git(root, "show", "HEAD:src/core.cpp"):
+        return v, None
+    return v, git(root, "log", "-1", "--format=%H", "-S" + m.group(0), "HEAD", "--", "src/core.cpp").strip() or None
+
+
+def release_next(root, commit=None):
+    """The files with a "Since next" the release would ship. With COMMIT, only the lines that commit has too: a later one is new work."""
+    out = []
+    for f in note_files(root):
+        lines = {l for l in read(root, f).split("\n") if NEXT.search(l)}
+        if lines and (not commit or lines & set(read(root, f, commit).split("\n"))):
+            out.append(f)
+    return out
 
 
 def first_releases(root):
@@ -225,21 +253,15 @@ def first_releases(root):
         return None
     first = {}
     for t in tags:
-        src = git(root, "show", t + ":menu/luahost.cpp")
-        names = set()
-        for m in re.finditer(r"static const luaL_Reg (\w+)\[\]\s*=\s*\{(.*?)\{nullptr, nullptr\}\}", src, re.S):
-            if m.group(1) in LUA_TABLES:
-                names |= {LUA_TABLES[m.group(1)] + n for n in re.findall(r'\{"([A-Za-z_0-9]+)",', m.group(2))}
-        lua = git(root, "show", t + ":menu/vh.lua")
-        names |= {"vh." + n for n in re.findall(r"\bfunction vh\.([a-z_.]+)\(", lua)}
-        for n in names:
+        for n in lua_names(root, t):
             first.setdefault(n, t[1:])
     return first, [t[1:] for t in tags]
 
 
-def row_problems(api, first, bound, pending=None):
+def row_problems(api, first, bound, pending=None, later=False):
     """(problems, rows checked) for the "Since X" at the start of a lua-api.md row. A function no release has yet is "Since next"
-    (or "Since PENDING" when that release is being cut)."""
+    (or "Since PENDING" when that release is being cut). LATER: FIRST has the release being cut too, so a function in none came
+    after its commit and says either."""
     problems, rows = [], 0
     for line in api.split("\n"):
         cells = line.split("|")
@@ -249,23 +271,27 @@ def row_problems(api, first, bound, pending=None):
         if not m:
             continue
         for q in re.findall(r"`(vh(?:\.[a-z_0-9]+)+)", cells[1]):
-            want = first.get(q) or ((pending or "next") if q in bound else None)
-            if want is None:
+            want = [first[q]] if q in first else [] if q not in bound else ["next", pending] if later else [pending or "next"]
+            if not want:
                 continue
             rows += 1
-            if m.group(1) != want:
+            if m.group(1) not in want:
                 problems.append("%s says Since %s in docs/lua-api.md, but %s (so Since %s)" % (
-                    q, m.group(1), "%s is the first release that has it" % want if q in first else "no release has it yet", want))
+                    q, m.group(1), "%s is the first release that has it" % want[0] if q in first else "no release has it yet", " or ".join(want)))
     return problems, rows
 
 
-def versions(root, pending=None, api=None):
-    """(problems, rows checked, release tags) for the "Since X" at the start of a lua-api.md row; None when this checkout has no release tags."""
+def versions(root, pending=None, api=None, commit=None):
+    """(problems, rows checked, release tags) for the "Since X" at the start of a lua-api.md row; None when this checkout has no
+    release tags. COMMIT is the one that set the version PENDING: what it has comes out with PENDING."""
     got = first_releases(root)
     if got is None:
         return None
     first, rel = got
-    problems, rows = row_problems(api if api is not None else read(root, "docs/lua-api.md"), first, lua_names(root), pending)
+    if commit:
+        for n in lua_names(root, commit):
+            first.setdefault(n, pending)
+    problems, rows = row_problems(api if api is not None else read(root, "docs/lua-api.md"), first, lua_names(root), pending, bool(commit))
     return problems, rows, len(rel)
 
 
@@ -286,14 +312,82 @@ def dry_run(root):
     return problems
 
 
+def full(root, release=None):
+    """(problems, versions() or None) of the whole check: for the release RELEASE, or for this checkout as it is."""
+    problems, commit = check(root), None
+    if not release:
+        release, commit = pending_release(root)
+    v = versions(root, pending=release, commit=commit)
+    if v:
+        problems += v[0]
+        if release:
+            problems += ["%s still says Since next: run python tools/doccheck.py since-next %s and commit it" % (f, release) for f in release_next(root, commit)]
+        else:
+            problems += dry_run(root)
+    return problems, v
+
+
+def selftest_window():
+    """A made-up repository from a release commit to its tag: what fails and what passes on the way."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        root = pathlib.Path(d)
+
+        def commit(version, functions, rows, header):
+            for rel, text in {
+                "src/core.cpp": "constexpr uint32_t kHookVersion = 0x%02X%02X%02X;  // a comment\n" % version,
+                "menu/luahost.cpp": "static const luaL_Reg vh[] = {" + "".join('{"%s", f}, ' % f for f in functions) + "{nullptr, nullptr}};\n",
+                "docs/lua-api.md": "| f | d |\n|---|---|\n" + "".join("| `vh.%s()` | Since %s. x |\n" % r for r in rows) + "\n`vh.buffer(`\n",
+                "sdk/inc/main.h": header,
+            }.items():
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text(text, encoding="utf-8")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "x")
+
+        def fails():
+            return "\n".join(full(root)[0])
+
+        git(root, "init", "-q")
+        for setting in ("user.name=x", "user.email=x@example.com", "commit.gpgsign=false", "tag.gpgsign=false"):
+            git(root, "config", *setting.split("="))
+        commit((1, 0, 0), ["old"], [("old", "0.1.0")], "")
+        for t in ("v0.1.0", "v0.2.0", "v0.3.0", "v0.4.0", "v1.0.0"):
+            git(root, "tag", t)
+        assert len(release_tags(root)) == 5 and pending_release(root) == (None, None) and fails() == "", fails()
+        # the release commit itself: "Since next" fails, in a row and anywhere else, before it is committed and after
+        two = [("old", "0.1.0"), ("two", "1.1.0")]
+        (root / "src/core.cpp").write_text("constexpr uint32_t kHookVersion = 0x010100;\n", encoding="utf-8")
+        (root / "sdk/inc/main.h").write_text("// Since next.\n", encoding="utf-8")
+        assert pending_release(root) == ("1.1.0", None) and "main.h still says Since next" in fails(), fails()
+        commit((1, 1, 0), ["old", "two"], [two[0], ("two", "next")], "// Since next.\n")
+        got = fails()
+        assert "vh.two says Since next" in got and "main.h still says Since next" in got and "lua-api.md still says Since next" in got, got
+        # what it left behind still fails after new work on top
+        commit((1, 1, 0), ["old", "two", "new"], two + [("new", "next")], "// Since next.\n// More. Since next.\n")
+        got = fails()
+        assert "main.h still says Since next" in got and "lua-api.md" not in got, got
+        # a clean release commit, then new work before the tag: passes, but a function of the release can't say next
+        git(root, "reset", "-q", "--hard", "v1.0.0")
+        commit((1, 1, 0), ["old", "two"], two, "// Since 1.1.0.\n")
+        cut = git(root, "rev-parse", "HEAD").strip()
+        assert pending_release(root) == ("1.1.0", cut) and fails() == "", fails()
+        commit((1, 1, 0), ["old", "two", "new"], two + [("new", "next")], "// Since 1.1.0.\n// Since next.\n")
+        assert pending_release(root) == ("1.1.0", cut) and fails() == "", fails()
+        got = "\n".join(full(root, "1.1.0")[0])
+        assert "vh.new says Since next" in got and "main.h still says Since next" in got, "the new work passed as the release: " + got
+        commit((1, 1, 0), ["old", "two", "new"], [two[0], ("two", "next"), ("new", "next")], "")
+        assert "vh.two says Since next" in fails() and "vh.new" not in fails(), fails()
+        # the release cut again with the new work in it
+        commit((1, 1, 0), ["old", "two", "new"], two + [("new", "1.1.0")], "")
+        assert fails() == "" and full(root, "1.1.0")[0] == [], fails()
+        # a version tagged but never released is not waiting for a tag
+        commit((0, 29, 0), ["old"], two[:1], "")
+        assert pending_release(root) == (None, None), pending_release(root)
+
+
 def selftest():
-    assert pending_release("# Changelog\n\n## 0.29.0 (2026-12-21)\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None, "a never-released version read as pending"
     assert not set(NOT_RELEASED) & set(release_tags(ROOT)), "a tag in NOT_RELEASED counted as a release"
-    assert pending_release("# Changelog\n\n## 1.2.0 (2027-01-02)\n\n## 1.1.0 (2027-01-01)\n", ["v1.1.0"]) == "1.2.0"
-    assert pending_release("# Changelog\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None
-    assert pending_release("# Changelog\n\n## Unreleased\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None
-    assert pending_release("# Changelog\n\n## Unreleased\n\n- New entry\n\n## 1.2.0 (2027-01-02)\n", ["v1.1.0"]) == "1.2.0"
-    assert pending_release("# Changelog\n\n## Unreleased\n", []) is None
+    selftest_window()
     with tempfile.TemporaryDirectory() as d:
         root = pathlib.Path(d)
         for rel, text in {
@@ -352,19 +446,11 @@ if __name__ == "__main__":
     release = args[1] if args[:1] == ["release"] and len(args) == 2 and re.match(r"^\d+\.\d+\.\d+$", args[1]) else None
     if args and not release:
         sys.exit("usage: doccheck.py [selftest | since-next X.Y.Z | release X.Y.Z]")
-    problems = check(ROOT)
-    if not args:  # the release commit, before its tag, is checked as that release
-        release = pending_release(read(ROOT, "CHANGELOG.md"), release_tags(ROOT))
-    v = versions(ROOT, pending=release)
+    problems, v = full(ROOT, release)
     if v is None:
         print("doccheck: versions skipped (this checkout has no release tags)")
     else:
-        problems += v[0]
         print("doccheck: versions checked: %d Since lines of docs/lua-api.md against %d release tags" % (v[1], v[2]))
-        if release:
-            problems += ["%s still says Since next: run python tools/doccheck.py since-next %s and commit it" % (f, release) for f in note_files(ROOT) if NEXT.search(read(ROOT, f))]
-        else:
-            problems += dry_run(ROOT)
     for p in problems:
         print("doccheck:", p)
     print("doccheck:", "FAIL, %d problem(s)" % len(problems) if problems else "PASS")
