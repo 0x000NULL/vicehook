@@ -1452,9 +1452,9 @@ void tickCallTests() {
     std::atomic<bool> stop{false}, bad{false};
     std::vector<std::thread> threads;
     g_callers = 0;
+    const int l0 = g_locks - g_unlocks;  // before the threads: one of them may hold the lock
     for (int i = 0; i < 3; i++)
         threads.emplace_back([&] { while (!stop) { if (!standCall(fn)) bad = true; g_callers++; } });
-    const int l0 = g_locks - g_unlocks;
     int turns = 0, ticked = 0;
     for (; turns < 3000; turns++) {
         if (start()) break;
