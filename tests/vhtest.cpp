@@ -7604,7 +7604,9 @@ uint64_t onLoad(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     g_loadThread = GetCurrentThreadId();
     g_readyBefore = itemCatalogNow().ready;
     g_stateBefore = InterlockedCompareExchange(reinterpret_cast<volatile long*>(g_root + 4), 0, 3);
+    logLine("selftest: item table reload: state set to 0, the game's clear and load start now");
     const uint64_t r = g_loadOrig(a, b, c, d);
+    logLine("selftest: item table reload: the game's load function returned");
     g_stateAfter = InterlockedCompareExchange(reinterpret_cast<volatile long*>(g_root + 4), 0, 0);
     g_readyAfter = itemCatalogNow().ready;
     g_right = tablesNow(g_root);
@@ -7633,7 +7635,7 @@ struct Guard {  // every way out: the hooks go, and the saves the game asked for
 void selftestItemReload() {
     using namespace reload;
     static const uint32_t kItem = 0xB5E00001u, kAward = 0xB5E00002u, kGameAward = 0xA7328FCCu;
-    static const DWORD kHold = 120000;
+    static const DWORD kHold = 900000;  // longer than the part: nothing renews it while the pause menu or the load holds the scripts
     char d[900];
     const auto setup = [](const std::string& why) { logLine(("selftest SETUP: item table reload: " + why).c_str()); };
     const bool known = getHookFeature("itemInfoAdd") && getHookFeature("awardAdd") && getHookFeature("itemPriceAdd");
@@ -7648,7 +7650,13 @@ void selftestItemReload() {
     const auto oursFound = [&] { return (itemInfoHas(kItem) ? 1 : 0) | (awardHas(kAward) ? 2 : 0) | (itemPriceHas(kItem) ? 4 : 0); };
     if (!clone || !like || !gamesOwn() || oursFound()) return setup("no item, award or price of the game's to copy, or the test's keys are known already");
     Guard guard;
-    if (holdGameSaves(kHold) == 0xFFFFFFFFu) return setup("the game's saves can't be held, so no save is loaded");
+    // holdGameSaves says OK with only one of its two hooks made, so ask for both by name first
+    static const NativeWatcher kNothing = [](uint64_t, const uint64_t*, int, const uint64_t*) {};
+    const bool both = nativeWatch(0x25B9A814D864F969ull, kNothing) && nativeWatch(0xC558FB942845F764ull, kNothing);
+    const bool held = both && holdGameSaves(kHold) != 0xFFFFFFFFu;
+    bool logRead = false;
+    const bool missed = readFileText(besideMe(L"ViceHook.log"), &logRead).find("those saves can't be held") != std::string::npos;
+    if (!held || !logRead || missed) return setup("the game's two save calls can't both be held, so no save is loaded");
     size_t size = 0;
     auto* image = static_cast<uint8_t*>(getGameImage(&size));
     static const BYTE kLoad[12] = {0x48, 0x83, 0xEC, 0x28, 0x48, 0x8B, 0x0D, 0xD5, 0x8D, 0x5E, 0x07, 0xE8};
@@ -7672,7 +7680,7 @@ void selftestItemReload() {
     check("item table reload: before it, a made item, award and price are in, each table one longer with capacity 0", in, ("before: " + t0.text() + "; with ours: " + t1.text()).c_str());
     if (!in) {
         removeAll();
-        return setup("the first add didn't work, so no save was loaded");
+        return;  // the FAIL above is the verdict; no save is loaded
     }
 
     g_arm = true;
@@ -7722,10 +7730,10 @@ void selftestItemReload() {
     const int found = oursFound();
     snprintf(d, sizeof(d), "ours found (1 item, 2 award, 4 price): %d; the game's own item, award and price found: %d", found, gamesOwn());
     check("item table reload: after it the made ones are gone and the game's own are found", found == 0 && gamesOwn(), d);
-    const int removed = removeAll();
+    const int removed = (awardRemove(kAward) ? 2 : 0) | (itemInfoRemove(kItem) ? 1 : 0);  // not the price: its add below then meets the new table by itself
     const Tables t3 = tablesNow(g_root);
-    snprintf(d, sizeof(d), "removed (1 item, 2 award, 4 price): %d; ", removed);
-    check("item table reload: removing them is refused and the new tables are left as they are", removed == 0 && t3 == t2 && gamesOwn(), (d + t3.text()).c_str());
+    snprintf(d, sizeof(d), "removed (1 item, 2 award): %d; ", removed);
+    check("item table reload: removing the item and the award is refused and the new tables are left as they are", removed == 0 && t3 == t2 && gamesOwn(), (d + t3.text()).c_str());
     const bool again = addAll();
     const Tables t4 = tablesNow(g_root);
     check("item table reload: a new item, award and price can be added", again && oursFound() == 7 && gamesOwn() && oursIn(t4, t2), t4.text().c_str());
