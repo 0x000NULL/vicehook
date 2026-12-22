@@ -1234,6 +1234,32 @@ end)
               !sg.noted("again is done") && !sh.find("shop")->on && sh.find("shop")->error.find("ran too long") != std::string::npos &&
                   sh.find("bank")->on, sg.notes.empty() ? "no notes" : sg.notes.back());
     }
+    // What vh.import gives has nothing in it a mod can break. (Without the check, the nil key closes this program.)
+    std::wstring nameDir = g_root + L"\\exportnames";
+    CreateDirectoryW(nameDir.c_str(), nullptr);
+    put(L"exportnames\\bank\\main.lua", "vh.exports.who = function() return 'bank' end\n");
+    put(L"exportnames\\other\\main.lua", "vh.exports.who = function() return 'other' end\n");
+    put(L"exportnames\\shop\\main.lua", R"(
+local bank, page = vh.import("bank"), vh.page("Shop")
+local function item(name, fn) page:action(name, function() vh.notify(name .. " " .. tostring(select(2, pcall(fn)))) end) end
+item("changed", function() bank.__mod = "other" return bank.who() end)
+item("gone", function() local b = vh.import("bank") b.__mod = nil return b.who() end)
+item("nil", function() return vh.import("bank")[nil]() end)
+item("table", function() return vh.import("bank")[{}]() end)
+)");
+    {
+        FakeGame ng;
+        lh::Host nh(ng);
+        nh.loadAll(nameDir);
+        const char* want[] = {"changed bank", "gone bank", "the name of an export is a string, not nil", "the name of an export is a string, not table"};
+        for (size_t i = 0; i < std::size(want); i++) {
+            ng.notes.clear();
+            nh.select(nh.generation(), 2, 0, i);
+            const std::string got = ng.notes.empty() ? "no notes" : ng.notes.back();
+            check((std::string("exports: a wrong name or a changed import is safe: ") + want[i]).c_str(),
+                  got.find(want[i]) != std::string::npos && nh.find("shop")->on, got);
+        }
+    }
     // An event's payload is made in each mod's Lua before its handler runs: a mod with no memory left for it must not close the game.
     std::wstring fullDir = g_root + L"\\fullevents";
     CreateDirectoryW(fullDir.c_str(), nullptr);

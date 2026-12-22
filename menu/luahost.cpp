@@ -2544,8 +2544,12 @@ int callExport(lua_State* L) {
     for (int i = 1; i <= results; i++) lua_geti(L, at, i);
     return results;
 }
+// bank.<name>. The folder is the closure's own, where the mod can't change it.
 int importIndex(lua_State* L) {
-    lua_getfield(L, 1, "__mod");
+    if (!lua_isstring(L, 2)) {
+        return luaL_error(L, "%s: the name of an export is a string, not %s", lua_tostring(L, lua_upvalueindex(1)), luaL_typename(L, 2));
+    }
+    lua_pushvalue(L, lua_upvalueindex(1));
     lua_pushvalue(L, 2);
     lua_pushcclosure(L, callExport, 2);
     return 1;
@@ -2553,11 +2557,10 @@ int importIndex(lua_State* L) {
 int vhImport(lua_State* L) {
     const char* folder = luaL_checkstring(L, 1);
     if (!modOf(L).host->find(folder)) return lua_pushnil(L), 1;
+    lua_newtable(L);
     lua_createtable(L, 0, 1);
     lua_pushstring(L, folder);
-    lua_setfield(L, -2, "__mod");
-    lua_createtable(L, 0, 1);
-    lua_pushcfunction(L, importIndex);
+    lua_pushcclosure(L, importIndex, 1);
     lua_setfield(L, -2, "__index");
     lua_setmetatable(L, -2);
     return 1;
