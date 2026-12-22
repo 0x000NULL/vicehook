@@ -227,19 +227,14 @@ std::vector<SaveHome> saveHomes() {
     add(envDir(L"LARP_DATA_DIR"), L"LARP_DATA_DIR", true);
     add(envDir(L"DARNER_DATA_DIR"), L"DARNER_DATA_DIR", true);
     if (const std::wstring v = envDir(L"VICTORY_HOME"); !v.empty()) add(v + L"\\data", L"VICTORY_HOME\\data", true);
-    // where a layer goes for what its variables don't name: this process's LOCALAPPDATA, then the player's real one
-    const std::wstring user = envDir(L"USERPROFILE");
-    const std::pair<std::wstring, std::wstring> locals[] = {
-        {envDir(L"LOCALAPPDATA"), L"LOCALAPPDATA"},
-        {envDir(L"HOMEGUARD_REAL_LOCAL"), L"the real LOCALAPPDATA"},
-        {user.empty() ? user : user + L"\\AppData\\Local", L"the real LOCALAPPDATA"}};
-    for (auto& [local, from] : locals) {
-        if (local.empty()) continue;
+    // A test run may only read its own copies, so with one of those set no other folder is ever listed or opened.
+    if (!out.empty()) return out;
+    // without one, where a layer keeps its data for this process
+    if (const std::wstring local = envDir(L"LOCALAPPDATA"); !local.empty())
         for (const wchar_t* layer : {L"larp", L"vodka", L"victory", L"foxhound", L"darner", L"nerr", L"gimzzy"}) {
-            add(local + L"\\" + layer + L"\\data", from + L"\\" + layer + L"\\data", false);
-            add(local + L"\\" + layer, from + L"\\" + layer, false);
+            add(local + L"\\" + layer + L"\\data", std::wstring(L"LOCALAPPDATA\\") + layer + L"\\data", false);
+            add(local + L"\\" + layer, std::wstring(L"LOCALAPPDATA\\") + layer, false);
         }
-    }
     return out;
 }
 
@@ -273,20 +268,11 @@ SavePlace savePlaceOf(const std::vector<SaveHome>& homes, const std::string& nam
         if (h.own)
             if (std::wstring r = realPath(h.dir); !r.empty()) own.push_back(r);
     for (auto& h : homes) {
-        const std::wstring at = saveFolderFind(h.dir, name, key, &p.cut);
-        if (p.cut) {  // half a search can't say where a save is
-            p.folder.clear();
-            p.other.clear();
-            return p;
-        }
-        if (at.empty()) continue;
-        // by the resolved path, so a link in the run's folder that leads out of it counts as outside
-        const bool in = std::any_of(own.begin(), own.end(), [&](const std::wstring& o) { return pathInside(at, o); });
-        if (in && p.folder.empty()) p.folder = at;
-        if (!in && p.other.empty()) p.other = at;
+        p.folder = saveFolderFind(h.dir, name, key, &p.cut);
+        if (p.cut || !p.folder.empty()) break;  // half a search can't say where a save is, and one that has it is enough
     }
-    p.own = !p.folder.empty() && p.other.empty();
-    if (p.folder.empty()) p.folder.swap(p.other);
+    // by the resolved path, so a link in the run's folder that leads out of it counts as outside
+    p.own = std::any_of(own.begin(), own.end(), [&](const std::wstring& o) { return pathInside(p.folder, o); });
     return p;
 }
 
@@ -780,16 +766,10 @@ std::wstring folderLine(const std::vector<SaveHome>& homes, const Seen& s, int m
     const std::wstring name = number + std::wstring(s.slot, s.slot + strlen(s.slot));
     if (p.cut) return L"savelog SETUP: " + name + L": not looked for, the game was still writing a save";
     if (p.own) return L"savelog " + number + L"folder, inside the run's: " + p.folder;
-    const bool over = slotWriteCount(s.slot) != s.writes;  // a later write to the slot took this save's place
-    if (p.folder.empty())
-        return over ? L"savelog " + name + L": no folder has this save any more, the slot was written again since"
-                    : L"savelog SETUP: " + name + L": no folder with this save was found";
-    const bool read = s.hook == kSaveRead;
-    if (p.other.empty())
-        return read && over ? L"savelog " + name + L": the slot was written again since, and the only copy left of what was read is outside the run's save folder: " + p.folder
-                            : L"savelog SETUP: " + name + L" is outside the run's save folder: " + p.folder;
-    // The run's saves are copies, so what was read can well be outside too. A write has no business there.
-    return (read ? L"savelog " : L"savelog SETUP: ") + name + L" is in the run's save folder (" + p.folder + L") and also outside it: " + p.other;
+    if (!p.folder.empty()) return L"savelog SETUP: " + name + L" is outside the run's save folder: " + p.folder;
+    // a later write to the slot took this save's place
+    return slotWriteCount(s.slot) != s.writes ? L"savelog " + name + L": no folder has this save any more, the slot was written again since"
+                                              : L"savelog SETUP: " + name + L": no folder with this save was found";
 }
 
 void logFolder(const std::vector<SaveHome>& homes, const Seen& s) {

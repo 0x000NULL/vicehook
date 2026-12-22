@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <thread>
 
 namespace {
@@ -1779,6 +1780,80 @@ std::vector<uint8_t> fakeBlob(uint32_t length, uint8_t seed) {
     return v;
 }
 
+// Every file and folder that is opened or listed while g_opened is set.
+thread_local std::vector<std::wstring>* g_opened;
+decltype(&CreateFileW) g_createFile;
+decltype(&FindFirstFileW) g_findFirst;
+HANDLE WINAPI createFileSeen(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES security, DWORD how, DWORD flags, HANDLE like) {
+    if (g_opened && name) g_opened->push_back(name);
+    return g_createFile(name, access, share, security, how, flags, like);
+}
+HANDLE WINAPI findFirstSeen(LPCWSTR name, LPWIN32_FIND_DATAW data) {
+    if (g_opened && name) g_opened->push_back(name);
+    return g_findFirst(name, data);
+}
+
+// A run reads its own home and nothing else: the player's folders here hold the same save, and nobody may touch them.
+void saveDecoyTests() {
+    namespace fs = std::filesystem;
+    const std::wstring own = scratch(L"savedecoyown"), decoy = scratch(L"savedecoy");
+    const std::vector<uint8_t> blob = fakeBlob(5000, 61), gone = fakeBlob(5000, 62);
+    SaveKey key{}, onlyThere{};
+    saveKeyOf(blob.data(), blob.size(), &key), saveKeyOf(gone.data(), gone.size(), &onlyThere);
+    const auto put = [](const std::wstring& home, const wchar_t* version, const std::vector<uint8_t>& bytes) {
+        const std::wstring dir = home + L"\\7952987A\\saves\\1\\title\\SARC0015~0123456789abcdef\\" + version;
+        fs::create_directories(dir);
+        if (FILE* f = _wfopen((dir + L"\\0").c_str(), L"wb")) fwrite(bytes.data(), 1, bytes.size(), f), fclose(f);
+    };
+    put(own, L"v1", blob);
+    for (const wchar_t* at : {L"\\vodka", L"\\victory\\data", L"\\AppData\\Local\\vodka", L"\\AppData\\Local\\victory\\data"})
+        put(decoy + at, L"v1", blob), put(decoy + at, L"v2", gone);
+
+    const wchar_t* const names[] = {L"LARP_DATA_DIR", L"DARNER_DATA_DIR", L"VICTORY_HOME", L"LOCALAPPDATA", L"HOMEGUARD_REAL_LOCAL", L"USERPROFILE"};
+    std::optional<std::wstring> was[6];
+    for (int i = 0; i < 6; i++) {
+        wchar_t v[1024];
+        if (const DWORD n = GetEnvironmentVariableW(names[i], v, 1024); n && n < 1024) was[i] = v;
+        SetEnvironmentVariableW(names[i], i < 3 ? nullptr : decoy.c_str());
+    }
+    void* const create = reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"kernel32"), "CreateFileW"));
+    void* const find = reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"kernel32"), "FindFirstFileW"));
+    const bool hooked = MH_CreateHook(create, reinterpret_cast<void*>(&createFileSeen), reinterpret_cast<void**>(&g_createFile)) == MH_OK &&
+                        MH_CreateHook(find, reinterpret_cast<void*>(&findFirstSeen), reinterpret_cast<void**>(&g_findFirst)) == MH_OK &&
+                        MH_EnableHook(create) == MH_OK && MH_EnableHook(find) == MH_OK;
+    // where KEY is, and how many opens and listings were under the decoy and under the run's own home
+    struct Seen { SavePlace at; int decoy = 0, own = 0; };
+    const auto look = [&](const SaveKey& k) {
+        Seen r;
+        std::vector<std::wstring> opened;
+        g_opened = &opened;
+        r.at = savePlaceOf(saveHomes(), "SARC0015", k);
+        g_opened = nullptr;
+        for (auto& o : opened) r.decoy += o.find(decoy + L"\\") != std::wstring::npos, r.own += o.find(own + L"\\") != std::wstring::npos;
+        return r;
+    };
+    // with no home given this process's LOCALAPPDATA is all there is. It also shows that the two hooks see an open.
+    Seen r = look(key);
+    expect(hooked && r.decoy > 0 && !r.at.own && !r.at.folder.empty(), "save folder: with no home given, LOCALAPPDATA is looked at and is outside");
+    SetEnvironmentVariableW(L"LOCALAPPDATA", nullptr);
+    r = look(key);
+    expect(!r.decoy && r.at.folder.empty(), "save folder: the player's real folder isn't looked at by another name");
+    SetEnvironmentVariableW(L"LOCALAPPDATA", decoy.c_str());
+    for (int i = 0; i < 3; i++) {  // VICTORY_HOME's saves are in its data folder
+        SetEnvironmentVariableW(names[i], own.c_str());
+        if (i == 2) put(own + L"\\data", L"v1", blob);
+        r = look(key);
+        expect(r.at.own && r.own > 0 && !r.decoy, "save folder: a save in the run's own home, and no other folder is opened");
+        r = look(onlyThere);
+        expect(!r.at.own && r.at.folder.empty() && r.own > 0 && !r.decoy, "save folder: a save that the run's own home doesn't have, and no other folder is opened");
+        SetEnvironmentVariableW(names[i], nullptr);
+    }
+    MH_RemoveHook(create), MH_RemoveHook(find);
+    for (int i = 0; i < 6; i++) SetEnvironmentVariableW(names[i], was[i] ? was[i]->c_str() : nullptr);
+    std::error_code e;
+    fs::remove_all(own, e), fs::remove_all(decoy, e);
+}
+
 void saveKeyAndFolderTests() {
     namespace fs = std::filesystem;
     std::vector<uint8_t> blob = fakeBlob(5000, 3), other = blob;
@@ -1810,7 +1885,7 @@ void saveKeyAndFolderTests() {
     saveKeyOf(second.data(), second.size(), &kSecond);
     kGone = k;
     kGone.time++;
-    const std::vector<SaveHome> homes{{own, L"test", true}, {real, L"test", false}};
+    const std::vector<SaveHome> homes{{own, L"test", true}};
     put(own, L"v1", second);
     const std::wstring at = put(own, L"v2", blob);
     fs::create_directories(real);
@@ -1821,9 +1896,6 @@ void saveKeyAndFolderTests() {
     expect(!p.own && p.folder.empty(), "save folder: a save that is nowhere is not found, and not called inside");
     expect(saveFolderFind(own, "SARC0014", k).empty() && saveFolderFind(own, "..\\*", k).empty() && saveFolderFind(top + L"\\none", "SARC0015", k).empty(),
            "save folder: another slot, a name that is a path and a missing folder find nothing");
-    put(real, L"v7", blob);
-    p = savePlaceOf(homes, "SARC0015", k);
-    expect(!p.own && !p.folder.empty() && !p.other.empty(), "save folder: a second copy outside the run's folder is reported");
     // v<N>.new is the version the layer is still making. It is never opened: an open file stops the layer's rename, and the save
     // is lost.
     const std::vector<uint8_t> next = fakeBlob(5000, 77);
@@ -1859,20 +1931,11 @@ void saveKeyAndFolderTests() {
     SaveKey kThird{};
     saveKeyOf(third.data(), third.size(), &kThird);
     put(real, L"v8", third);
-    p = savePlaceOf(homes, "SARC0015", kThird);
-    expect(!p.own && !p.folder.empty() && p.other.empty(), "save folder: a save only outside the run's folder is outside");
+    p = savePlaceOf({{real, L"test", false}}, "SARC0015", kThird);
+    expect(!p.own && !p.folder.empty(), "save folder: a save in a folder that isn't the run's own is outside");
     fs::remove_all(top, e);
 
-    wchar_t was[1024];
-    const DWORD had = GetEnvironmentVariableW(L"LARP_DATA_DIR", was, 1024);
-    SetEnvironmentVariableW(L"LARP_DATA_DIR", (own + L"\\").c_str());
-    bool ownFirst = false, player = false;
-    for (auto& h : saveHomes()) {
-        if (h.own && h.dir == own) ownFirst = true;
-        if (!h.own && h.from.find(L"victory") != std::wstring::npos) player = true;
-    }
-    SetEnvironmentVariableW(L"LARP_DATA_DIR", had && had < 1024 ? was : nullptr);
-    expect(ownFirst && player, "save folder: the run's folder is LARP_DATA_DIR, and the player's own folders are looked at too");
+    saveDecoyTests();
 }
 
 // The detours over stand-ins for the game's functions.
@@ -1944,7 +2007,7 @@ void saveWriterTests() {
     saveLogDrainForTest();
     callSave(kSaveWrite, o);
     SavePlace at = savePlaceOf(homes, "SARC0015", fresh);
-    expect(g_writingSeen && saveWriting() && at.cut && !at.own && at.folder.empty() && at.other.empty(),
+    expect(g_writingSeen && saveWriting() && at.cut && !at.own && at.folder.empty(),
            "save folder: not looked for while the game writes a save");
     std::vector<std::string> lines = saveLogDrainForTest();
     expect(hasLine(lines, "write start") && hasLine(lines, "slot SARC0015, kind 1") && hasLine(lines, "rule: this save had no picture") &&
@@ -2233,7 +2296,7 @@ void saveFolderLineTests() {
     allSaveFns(&fakeSaveFn);
     saveLogDrainForTest();
     const std::wstring own = scratch(L"savelineown"), other = scratch(L"savelineother");
-    const std::vector<SaveHome> homes{{own, L"test", true}, {other, L"another layer", false}};
+    std::vector<SaveHome> homes{{own, L"test", true}};
     std::vector<uint8_t> first = fakeBlob(5000, 41), second = fakeBlob(5000, 42), object(0x800);
     std::error_code e;
     std::wstring slot = L"SARC0015";
@@ -2268,24 +2331,17 @@ void saveFolderLineTests() {
     read(first);
     std::vector<std::string> lines = look();
     expect(hasLine(lines, "folder, inside the run's") && !hasLine(lines, "SETUP"), "save folder line: a read from the run's folder is fine");
+    homes = {{other, L"no home was given", false}};
     put(other, &first);
-    read(first);
-    lines = look();
-    expect(hasLine(lines, "SARC0015 is in the run's save folder") && hasLine(lines, "also outside it") && !hasLine(lines, "SETUP"),
-           "save folder line: a read with a second copy outside is named, the run goes on");
-    write(first);
-    lines = look();
-    expect(hasLine(lines, "savelog SETUP:") && hasLine(lines, "also outside it"), "save folder line: a write in both places is SETUP");
-    put(own, nullptr);
-    read(first);
-    lines = look();
-    expect(hasLine(lines, "savelog SETUP:") && hasLine(lines, "is outside the run's save folder"), "save folder line: a read from outside only is SETUP");
+    for (const bool reads : {true, false}) {
+        reads ? read(first) : write(first);
+        lines = look();
+        expect(hasLine(lines, "savelog SETUP:") && hasLine(lines, "SARC0015 is outside the run's save folder"),
+               "save folder line: a save outside the run's folder is SETUP, read or written");
+    }
+    homes = {{own, L"test", true}};
     const auto again = [&] { put(own, &second), write(second); };
-    read(first);
-    lines = look(again);
-    expect(hasLine(lines, "the only copy left of what was read is outside") && !hasLine(lines, "SETUP"),
-           "save folder line: not when the run's slot was written again since the read");
-    put(own, &first), put(other, nullptr);
+    put(own, &first);
     write(first);
     lines = look(again);
     expect(hasLine(lines, "no folder has this save any more, the slot was written again since") && !hasLine(lines, "SETUP"),
@@ -2313,8 +2369,17 @@ void saveFolderLineTests() {
                "save folder line: a player or settings save that a newer one replaced is not SETUP");
         put(own, nullptr);
         write(first);
-        lines = look([&] { named(n[0] == 'P' ? "SettingsProfileSettings" : "Player"), write(second), named(n); });
-        expect(hasLine(lines, "savelog SETUP:"), "save folder line: a write to the other one of them doesn't hide a missing save");
+        const std::string both[] = {n, n[0] == 'P' ? "SettingsProfileSettings" : "Player"};
+        lines = look([&] { named(both[1].c_str()), write(second), named(n); });
+        expect(hasLine(lines, (both[0] + ": no folder with this save was found").c_str()) && hasLine(lines, "savelog SETUP:") && !hasLine(lines, "written again"),
+               "save folder line: a write to the other one of them doesn't hide a missing save");
+        // the same write does count for the slot it went to
+        named(both[1].c_str());
+        write(first);
+        named(n);
+        lines = look([&] { named(both[1].c_str()), write(second), named(n); });
+        expect(hasLine(lines, (both[1] + ": no folder has this save any more, the slot was written again since").c_str()),
+               "save folder line: that write is counted for its own slot");
     }
     fs::remove_all(own, e), fs::remove_all(other, e);
 }
