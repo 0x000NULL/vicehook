@@ -227,6 +227,7 @@ local function api()
   function vh.ask_text(title, start, f)
     if type(title) ~= "string" then fail("ask_text needs a title") end
     fake.asked = {title = title, start = start or "", fn = fn(f)}
+    return true
   end
   -- From the frame after the mod asks until the frame the name page closes in, that one too
   function vh.asking() return fake.ask_open or fake.ask_was end

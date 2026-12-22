@@ -13,6 +13,7 @@
 
 #include "../menu/hash64.h"
 #include "../menu/luahost.h"
+#include "../menu/luanatives.h"
 #include "../lua/runner.h"
 
 namespace {
@@ -31,7 +32,25 @@ struct FakeGame : lh::Game {
     std::vector<std::pair<uint64_t, uint64_t>> deleted;  // the handles DELETE_ENTITY's pointer led to
     bool deletedAligned = true;
     uint64_t now = 1000;
-    bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
+    // Every native call comes through here. One with the wrong number of cells for the native's arguments fails the
+    // test and names it: the game itself reads whatever is there. An Entity or a Vector3 is two cells.
+    bool countFails = true;  // false: the check of this check itself, which reads badCount
+    std::string badCount;
+    bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) final {
+        for (const LuaNative& k : kLuaNatives) {
+            if (k.id != id) continue;
+            int want = 0;
+            for (const char* s = k.sig + 1; *s; s++) want += *s == 'E' || *s == 'V' ? 2 : 1;
+            if (n == want) break;
+            badCount = std::string(k.name) + " takes " + std::to_string(want) + " cells, not " + std::to_string(n);
+            if (countFails) check("a native gets the arguments it takes", false, badCount);
+            break;
+        }
+        return call(id, cells, n, ret, why);
+    }
+    // A ped, for the functions that refuse anything else as the game does: not the spawned car, and not nothing.
+    static bool isPed(Entity e) { return e.a && e.a != 7; }
+    virtual bool call(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) {
         if (id == 0x1111111111111111ull) return *why = "not in this game", false;
         if (id == 0xF111EDull && n >= 1 && cells[n - 1]) memcpy(reinterpret_cast<void*>(cells[n - 1]), "\x2A\0\0\0", 4);  // fills its pointer argument with 42
         if (id == 0x42E65B68B32C7387ull && n == 1 && cells[0]) {  // DELETE_ENTITY: a pointer to the 16-byte handle
@@ -47,8 +66,8 @@ struct FakeGame : lh::Game {
     }
     void notify(const std::string& t) override { notes.push_back(t); }
     void log(const std::string& t) override { logs.push_back(t); }
-    bool spawn(lh::ModelKind, uint64_t model, Vector3, float, Entity* out) override {
-        if (model != 0xABCDEF0123ull) return false;
+    bool spawn(lh::ModelKind kind, uint64_t model, Vector3, float, Entity* out) override {
+        if (model != 0xABCDEF0123ull || kind != lh::VEHICLE) return false;  // the one model is a car: no ped comes of it
         spawned.push_back(model);
         out->a = 7, out->b = 9;
         return true;
@@ -1058,7 +1077,7 @@ vh.notify("deleted player " .. tostring(vh.delete_entity(vh.native("PLAYER::PLAY
         int flowRun(const std::string& line, std::string* out) override { return *out = "ran " + line, 1; }
         uint32_t holdSaves(uint32_t ms) override { return did.push_back("hold " + std::to_string(ms)), 4; }
         int autosaveRunning() override { return 1; }
-        bool giveWeapon(Entity e, uint32_t key) override { return did.push_back("weapon " + std::to_string(e.a) + " " + std::to_string(key)), true; }
+        bool giveWeapon(Entity e, uint32_t key) override { return did.push_back("weapon " + std::to_string(e.a) + " " + std::to_string(key)), isPed(e); }
         bool memRead(uint64_t at, void* out, size_t n) override { return at == 0x1000 && (memcpy(out, "ABCD", n < 4 ? n : 4), true); }
         uint64_t gameBase() override { return 0x140000000ull; }
     };
@@ -1187,7 +1206,7 @@ vh.notify("cycle not mine " .. tostring(vh.timecycle_var_clear("color_temperatur
     struct ItemGame : FakeGame {
         std::vector<std::string> did;
         int itemCount(Entity e, uint32_t item) override {
-            return did.push_back("count " + std::to_string(e.a) + " " + std::to_string(item)), item == 0x28B9713Fu ? 1 : item == 7 ? -1 : 0;
+            return did.push_back("count " + std::to_string(e.a) + " " + std::to_string(item)), !isPed(e) || item == 7 ? -1 : item == 0x28B9713Fu ? 1 : 0;
         }
         uint32_t itemAward(uint32_t award) override { return did.push_back("award " + std::to_string(award)), award == 0xA7328FCCu ? 0x55u : 0; }
     };
@@ -1315,6 +1334,7 @@ vh.notify(string.format("fields %s %s %s %s|%s %s|%s %s %s|%s", tostring(a), tos
         int pedWornRemove(Entity e, uint32_t item) override {
             did.push_back("item " + std::to_string(item) + " on " + std::to_string(e.a));
             if (mode) return mode;
+            if (!isPed(e)) return 0;
             for (size_t i = 0; i < worn.size(); i++)
                 if (worn[i].first == item) return worn.erase(worn.begin() + i), 1;
             return 0;
@@ -1324,6 +1344,7 @@ vh.notify(string.format("fields %s %s %s %s|%s %s|%s %s %s|%s", tostring(a), tos
             for (uint32_t c : cats) s += " " + std::to_string(c);
             did.push_back(s + " on " + std::to_string(e.a));
             if (mode) return mode;
+            if (!isPed(e)) return 0;
             bool gone = false;
             for (size_t i = worn.size(); i-- > 0;)
                 for (uint32_t c : cats)
@@ -1386,6 +1407,7 @@ vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why), tostring(r), 
         int pedBodySet(Entity e, uint32_t id, float v) override {
             did.push_back("set " + std::to_string(id) + " " + std::to_string(static_cast<int>(v * 100)) + " on " + std::to_string(e.a));
             if (mode) return mode;
+            if (!isPed(e)) return 0;
             for (auto& c : controls)
                 if (c.first == id) return c.second = v, 1;
             return 0;
@@ -1878,7 +1900,7 @@ vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why):sub(1, 11), to
         int pedWornEquip(Entity e, const std::string& key) override {
             did.push_back("equip " + std::to_string(e.a) + " " + std::to_string(static_cast<uint8_t>(key[0])) + " " + std::to_string(key.size()));
             if (mode) return mode;
-            return static_cast<uint8_t>(key[11]) == 0xFF;
+            return isPed(e) && static_cast<uint8_t>(key[11]) == 0xFF;
         }
     };
     CreateDirectoryW((g_root + L"\\equip").c_str(), nullptr);
@@ -1919,15 +1941,15 @@ vh.notify(string.format("%s|%s", tostring(a), tostring(why)))
     // give back only the mod's own transform and the turn stays, and the mod's transform is given back when it closes
     struct XformGame : FakeGame {
         std::vector<std::string> did;
-        bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
-            if (id != 0xD1F0E9882BD42914ull) return FakeGame::native(id, cells, n, ret, why);
+        bool call(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
+            if (id != 0xD1F0E9882BD42914ull) return FakeGame::call(id, cells, n, ret, why);
             return ret[0] = 1, true;  // DOES_ENTITY_EXIST: the ped is there when the mod closes
         }
-        int boneSet(Entity e, int tag, float, float, float) override { did.push_back("turn " + std::to_string(e.a) + " " + std::to_string(tag)); return 1; }
+        int boneSet(Entity e, int tag, float, float, float) override { did.push_back("turn " + std::to_string(e.a) + " " + std::to_string(tag)); return isPed(e); }
         void boneClear(Entity e, int tag) override { did.push_back("unturn " + std::to_string(e.a) + " " + std::to_string(tag)); }
         int boneTransformSet(Entity e, int tag, const float t[3], const float s[3]) override {
             did.push_back("xform " + std::to_string(e.a) + " " + std::to_string(tag) + " " + std::to_string(int(t[0] * 100)) + " " + std::to_string(int(s[2] * 100)));
-            return tag == 0xD1AB || tag == 0x93F1 ? ((t[0] < 0 ? -t[0] : t[0]) <= 1.f && s[2] <= 4.f) : 0;
+            return isPed(e) && (tag == 0xD1AB || tag == 0x93F1) ? ((t[0] < 0 ? -t[0] : t[0]) <= 1.f && s[2] <= 4.f) : 0;
         }
         void boneTransformClear(Entity e, int tag) override { did.push_back("unxform " + std::to_string(e.a) + " " + std::to_string(tag)); }
     };
@@ -2013,13 +2035,13 @@ vh.notify(string.format("%s|%s", tostring(a), tostring(why)))
     struct BoneGame : FakeGame {
         std::vector<std::string> did;
         uint64_t gone = 0;  // a ped handle that no longer exists
-        bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
-            if (id != 0xD1F0E9882BD42914ull) return FakeGame::native(id, cells, n, ret, why);
+        bool call(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
+            if (id != 0xD1F0E9882BD42914ull) return FakeGame::call(id, cells, n, ret, why);
             return ret[0] = cells[0] != gone, true;  // DOES_ENTITY_EXIST
         }
         int boneSet(Entity e, int tag, float x, float, float z) override {
             did.push_back("set " + std::to_string(e.a) + " " + std::to_string(tag) + " " + std::to_string(int(x)) + " " + std::to_string(int(z)));
-            return tag == 0xD1AB || tag == 0x93F1 || tag == 0x872E;
+            return isPed(e) && (tag == 0xD1AB || tag == 0x93F1 || tag == 0x872E);
         }
         void boneClear(Entity e, int tag) override { did.push_back("clear " + std::to_string(e.a) + " " + std::to_string(tag)); }
     };
@@ -2586,7 +2608,8 @@ vh.on("rm2", function() vh.notify("rm2 " .. tostring(vh.settings_tab_remove(id2)
     // ---- B54: the player's wardrobe as a list (vh.wardrobe)
     struct WardrobeGame : FakeGame {
         int mode = 1;  // 1 a list, 0 refused (not the player), -1 not in this ViceHook
-        int wardrobeItems(Entity, std::vector<uint32_t>* out) override {
+        int wardrobeItems(Entity e, std::vector<uint32_t>* out) override {
+            if (mode == 1 && e.a != 5) return 0;  // the player's ped only
             if (mode == 1) *out = {0xE3C07CEBu, 0x12345678u, 0xFFFFFFFFu};
             return mode;
         }
@@ -2600,6 +2623,7 @@ vh.notify(string.format("wardrobe %s %s %s %s", w and #w or "nil", w and string.
     for (int mode : {1, 0, -1}) {
         WardrobeGame wg;
         wg.mode = mode;
+        wg.results[0x6471F11FF69D8A77ull] = {5, 6};  // PLAYER_PED_ID
         lh::Host wh(wg);
         wh.loadAll(g_root + L"\\wardrobe");
         const char* want = mode == 1 ? "wardrobe 3 E3C07CEB 4294967295 nil" : mode == 0 ? "wardrobe nil - - not the player's ped, or the wardrobe can't be read yet"
@@ -2609,6 +2633,42 @@ vh.notify(string.format("wardrobe %s %s %s %s", w and #w or "nil", w and string.
                           : "wardrobe: nil and \"needs a newer ViceHook\" without the export",
               wg.noted(want), wg.notes.empty() ? "" : wg.notes[0]);
     }
+    // ---- the fake game refuses what the real one refuses: a native with the wrong number of arguments, a ped made from
+    // a car's key, and a car's handle in a call that wants a ped
+    {
+        FakeGame cg;
+        cg.countFails = false;
+        uint64_t cells[4] = {5, 6, 0, 0}, ret[4] = {};
+        std::string why;
+        cg.native(0x6471F11FF69D8A77ull, cells, 0, ret, &why);  // PLAYER_PED_ID: none
+        cg.native(0x6DEF2C9A2589560Cull, cells, 2, ret, &why);  // GET_ENTITY_MODEL: one entity
+        const std::string right = cg.badCount;
+        cg.native(0x6DEF2C9A2589560Cull, cells, 1, ret, &why);
+        check("fake game: a native with the wrong number of arguments is seen and named",
+              right.empty() && cg.badCount.find("GET_ENTITY_MODEL takes 2 cells, not 1") != std::string::npos, right + "|" + cg.badCount);
+    }
+    CreateDirectoryW((g_root + L"\\notaped").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\notaped\\w").c_str(), nullptr);
+    auto notAPed = [&](FakeGame&& game, const char* what, const std::string& calls, const char* want) {
+        put(L"notaped\\w\\main.lua", ("local car = vh.spawn_vehicle(0xABCDEF0123, {x = 1, y = 2, z = 3}, 0)\nlocal r = {}\n"
+                                       "local function say(v) r[#r + 1] = tostring(v) end\n" + calls + "\nvh.notify(table.concat(r, ' '))\n").c_str());
+        lh::Host nh(game);
+        nh.loadAll(g_root + L"\\notaped");
+        check(what, game.noted(want), game.notes.empty() ? "" : game.notes[0]);
+    };
+    notAPed(FakeGame{}, "fake game: a car's key makes no ped", "say(vh.spawn_ped(0xABCDEF0123, {x = 1, y = 2, z = 3}, 0)) say(car ~= nil)", "nil true");
+    notAPed(FeatureGame{}, "fake game: a car takes no weapon", "say(vh.give_weapon(car, 'weapon_pistol'))", "false");
+    notAPed(ItemGame{}, "fake game: a car holds no items", "say(vh.item_count(car, 0x28B9713F))", "nil");
+    notAPed(WornGame{}, "fake game: a car wears nothing",
+            "say(vh.ped_worn(car)) say(vh.ped_worn_remove(car, 0x11111111)) say(vh.ped_worn_remove_categories(car, {0xAAAA0002}))", "nil false false");
+    notAPed(BodyGame{}, "fake game: a car has no body controls", "say(vh.ped_body(car)) say(vh.ped_body_set(car, 0x11111111, 1))", "nil false");
+    notAPed(AmmoGame{}, "fake game: a car has no ammo", "say(vh.ped_ammo(car)) say(vh.ped_ammo_set(car, 0x298D4E30, 1, 2))", "nil false");
+    notAPed(EquipGame{}, "fake game: a car puts nothing on", "say(vh.ped_worn_equip(car, string.pack('<I4I4I4', 1, 2, 0xFF000000)))", "false");
+    notAPed(WornKeyGame{}, "fake game: a car's pieces have no keys", "say(vh.ped_worn_keys(car))", "nil");
+    notAPed(XformGame{}, "fake game: a car has no ped's bones",
+            "say(vh.bone_rotation(car, 'SKEL_L_FOREARM', 0, 0, 80)) say(vh.bone_transform(car, 'SKEL_L_FOREARM', 0, 0, 0, 1, 1, 1))", "false false");
+    notAPed(BoneGame{}, "fake game: a car's bone doesn't turn", "say(vh.bone_rotation(car, 'SKEL_L_FOREARM', 0, 0, 80))", "false");
+    notAPed(WardrobeGame{}, "fake game: a car has no wardrobe", "say(vh.wardrobe(car))", "nil");
     // ---- W8: anim scenes (vh.anim_scene). A mod reaches only its own scenes; they go when it reloads or closes.
     struct SceneGame : FakeGame {
         int mode = 1, nextId = 70, lastStart = 0;  // mode -1: not in this ViceHook
@@ -4257,6 +4317,48 @@ end)
         check("ask_text: an edit that asks and then fails leaves no page behind",
               failed && fine && count("second 2") == 1 && !waits && !page && asks == had && !count("late x"),
               std::to_string(asks - had) + " asks");
+        // Two mods ask: the first keeps its page and gets its answer, the second is refused with the reason and can ask after
+        auto asker = [](const char* who, const char* more) {
+            const std::string w = who;
+            return "local function ask() local ok, why = vh.ask_text('" + w + "', '', function(t) vh.notify('" + w + " got ' .. t) end) vh.notify('" + w +
+                   " ' .. tostring(ok) .. ' ' .. tostring(why)) end\nvh.on('" + w + "', ask)\n" + more;
+        };
+        const char* no = "b false another mod's name page is open";
+        put(L"asking\\form\\main.lua", asker("a", "").c_str());
+        put(L"asking\\second\\main.lua", asker("b", "").c_str());
+        page = false, ah.askClosed(), ah.loadAll(askDir), frame();
+        ah.event("a", ""), ah.event("b", ""), frame();  // both in one frame, before the page is there
+        check("ask_text: a second mod that asks in the same frame is refused with the reason", count("a true nil") == 1 && count(no) == 1);
+        frame();
+        const int one = asks;
+        ah.event("b", ""), frame(), frame();
+        check("ask_text: a second mod's ask leaves the open page alone", page && asks == one && count(no) == 2, std::to_string(asks - one));
+        page = false, ah.answer("first"), frame();
+        check("ask_text: the first mod gets its answer", count("a got first") == 1 && !count("b got first"));
+        ah.event("b", ""), frame(), frame();
+        const bool turn = page && count("b true nil") == 1;
+        page = false, ah.answer("next"), frame();
+        check("ask_text: the second mod can ask after that", turn && count("b got next") == 1);
+        // A mod replaces its own ask, as before
+        ah.event("a", ""), ah.event("a", ""), frame(), frame();
+        page = false, ah.answer("own"), frame();
+        check("ask_text: a mod can ask again over its own page", count("a true nil") == 3 && count("a got own") == 1);
+        // The second mod asks while it reloads and the first one's page is open
+        ah.event("a", ""), frame(), frame();
+        put(L"asking\\second\\main.lua", asker("b", "ask()").c_str());
+        const bool open = page && ah.reloadMod(1);
+        frame();
+        page = false, ah.answer("kept"), frame();
+        check("ask_text: a mod that asks while it reloads is refused too", open && count(no) == 3 && count("a got kept") == 1);
+        // Another window over the page has the keys: the page is still there and still the first mod's
+        ah.event("a", ""), frame(), frame();
+        ah.askShown(false, true), ah.event("b", ""), ah.frame();
+        check("ask_text: a page under another window is still the first mod's", count(no) == 4 && ah.askWaiting());
+        // The player closed the menu over the page: nobody sees it, so it doesn't keep the others out
+        ah.askShown(false, false), ah.event("b", ""), ah.frame();
+        std::string t2, s2;
+        check("ask_text: a page that is gone gives way to another mod's", count("b true nil") == 2 && ah.takeAsk(&t2, &s2) && t2 == "b", t2);
+        page = false, ah.askClosed();
     }
 
     // ---- toward VISE's Luau (L2, work/lua-gap.md): what L2 added
@@ -4537,8 +4639,8 @@ vh.ask_text("Name", "", function(t) vh.notify("asked " .. tostring(t)) end)
             bool put(const std::string& k, const std::string& v) { return set[k] = v, true; }
             int make(const std::string& k, const std::string& v) { return set.emplace(k, v).second ? 1 : 0; }  // as the game: refuses a key it has
             int take(const std::string& k) { return set.erase(k) ? 1 : 0; }
-            bool native(uint64_t id, const uint64_t* c, int n, uint64_t* ret, std::string* why) override {
-                if (id != 0xD1F0E9882BD42914ull) return FakeGame::native(id, c, n, ret, why);
+            bool call(uint64_t id, const uint64_t* c, int n, uint64_t* ret, std::string* why) override {
+                if (id != 0xD1F0E9882BD42914ull) return FakeGame::call(id, c, n, ret, why);
                 return ret[0] = 1, true;  // DOES_ENTITY_EXIST
             }
             bool phoneAdd(uint32_t id, uint64_t icon) override { return put("phone" + num(id), num(static_cast<double>(icon))); }

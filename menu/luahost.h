@@ -523,7 +523,9 @@ public:
     bool askWaiting() const { return askMod_ >= 0 && askMod_ < static_cast<long>(mods_.size()) && mods_[askMod_]->on; }
     // The menu, before each frame(): whether the name page of vh.ask_text is on the screen. asking() is true while it
     // is and in the one frame after, when the key that closed it still reads as pressed.
-    void askShown(bool shown) { asking_ = shown || askWas_, askWas_ = shown; }
+    // OPEN: the page is there, also when another window over it has the keys. Until it is gone no other mod can ask.
+    void askShown(bool shown, bool open) { asking_ = shown || askWas_, askWas_ = shown, askOpen_ = open; }
+    void askShown(bool shown) { askShown(shown, shown); }
     bool asking() const { return asking_; }
 
     std::vector<std::unique_ptr<Mod>>& mods() { return mods_; }
@@ -564,7 +566,7 @@ public:
     void markDirty() { dirty_ = true; }
     void requestOpen(Mod& m, size_t page);
     void requestBack() { back_ = true; }
-    void requestAsk(Mod& m, const std::string& title, const std::string& start, int fn);
+    bool requestAsk(Mod& m, const std::string& title, const std::string& start, int fn);
     // Closes every mod. REASON: their vh.on_unload functions get it first ("reload", "shutdown"); null runs none.
     void close(const char* reason = nullptr);
     // The console's "lua" line (F3): runs vicehook.lua.run's code, answers on vicehook.lua.result. Called by frame().
@@ -600,8 +602,8 @@ private:
     long openMod_ = -1, openPage_ = -1;
     long askMod_ = -1;
     int askFn_ = -2;
-    bool askNew_ = false, asking_ = false, askWas_ = false;
-    std::string askTitle_, askStart_;
+    bool askNew_ = false, askOpen_ = false, asking_ = false, askWas_ = false;
+    std::string askTitle_, askStart_, askBy_;  // askBy_: the folder of the mod that asked
     bool down_[256] = {}, pressed_[256] = {};
     std::vector<std::pair<int, bool>> keyQueue_;  // for vh.on_key, until the next frame
     std::vector<std::pair<std::string, std::string>> eventQueue_;
