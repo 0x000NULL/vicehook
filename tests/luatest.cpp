@@ -560,6 +560,7 @@ vh.notify("bad times " .. tostring(pcall(vh.every, 0, print)) .. " " .. tostring
         check("time: vh.wait outside a timer is an error", tg.noted("wait outside false"));
         check("time: vh.game_time is the game's timer", tg.noted("game time 123456"));
         check("time: every 0 ms and a negative time are errors", tg.noted("bad times false false"));
+        th.frame();  // the frame the mods load in
         th.frame();  // now 1000: after(0) runs to its wait
         check("time: after(0) runs in the next frame and stops at vh.wait", tg.noted("step 1") && !tg.noted("step 2", true));
         tg.now = 1060, th.frame();
@@ -582,6 +583,54 @@ vh.notify("bad times " .. tostring(pcall(vh.every, 0, print)) .. " " .. tostring
         const size_t everies = tg.notes.size();
         tg.now = 2000, th.frame();
         check("time: a cancelled timer stays quiet", tg.notes.size() == everies);
+    }
+
+    std::wstring zeroDir = g_root + L"\\zero";
+    CreateDirectoryW(zeroDir.c_str(), nullptr);
+    put(L"zero\\parts\\main.lua", R"(
+vh.after(0, function()
+  vh.notify("part 1") vh.wait(0)
+  vh.notify("part 2") vh.wait(0)
+  vh.notify("part 3")
+end)
+vh.on("go", function() vh.after(0, function() vh.notify("after event") end) end)
+vh.on_key(function(_, down) if down then vh.after(0, function() vh.notify("after key") end) end end)
+vh.hotkey("F7", function() vh.after(0, function() vh.notify("after hotkey") end) end)
+vh.page("Zero"):action("Go", function() vh.after(0, function() vh.notify("after item") end) end)
+)");
+    {
+        FakeGame zg;  // its clock stands still: only the frames count
+        lh::Host zh(zg);
+        zh.loadAll(zeroDir);
+        zh.frame();
+        check("time: a vh.after(0) made while the mod loads runs in the next frame", !zg.noted("part 1", true));
+        zh.frame();
+        const bool one = zg.noted("part 1") && !zg.noted("part 2", true);
+        zh.frame();
+        const bool two = zg.noted("part 2") && !zg.noted("part 3", true);
+        zh.frame();
+        check("time: every vh.wait(0) in a timer goes on in the next frame, the first one too", one && two && zg.noted("part 3"),
+              std::to_string(one) + " " + std::to_string(two));
+        zh.event("go", "{}");
+        zh.key('K', true, false);
+        zh.frame();
+        const bool early = zg.noted("after event", true) || zg.noted("after key", true);
+        zh.frame();
+        check("time: vh.after(0) in an event or key handler runs in the next frame",
+              !early && zg.noted("after event") && zg.noted("after key"), early ? "in the same frame" : "");
+        zh.select(zh.generation(), 0, 0, 0);  // the menu runs its items and hotkeys just before frame(), in the same frame
+        zh.hotkey(VK_F7);
+        zh.frame();
+        const bool soon = zg.noted("after item", true) || zg.noted("after hotkey", true);
+        zh.frame();
+        check("time: vh.after(0) in a menu item or a hotkey runs in the next frame",
+              !soon && zg.noted("after item") && zg.noted("after hotkey"), soon ? "in the same frame" : "");
+        put(L"zero\\parts\\main.lua", "vh.after(0, function() vh.notify('after reload') end)\n");
+        zg.now += 600, zh.frame();  // reloads the mod first
+        const bool reloaded = zg.logged("parts reloaded"), same = zg.noted("after reload", true);
+        zh.frame();
+        check("time: a mod reloaded at the start of a frame gets its vh.after(0) in the next one",
+              reloaded && !same && zg.noted("after reload"), same ? "in the same frame" : "");
     }
 
     // ---- vh.json and events: vh.on, vh.off, vh.emit

@@ -4446,9 +4446,13 @@ void Host::frame() {
     const uint64_t now = game_.ticks();
     for (auto& mp : mods_) {  // timers that are due, then coroutines whose vh.wait is over
         Mod& m = *mp;
+        std::vector<Mod::Wait> ready;  // before the timers start: a vh.wait(0) in one of them is for the next frame
+        for (auto it = m.waits.begin(); it != m.waits.end();)
+            if (it->due <= now) ready.push_back(*it), it = m.waits.erase(it);
+            else ++it;
         std::vector<Mod::Timer> due;
         for (auto& t : m.timers)
-            if (t.due <= now) due.push_back(t);
+            if (t.due <= now && t.id < m.frameTimer) due.push_back(t);
         for (auto& t : due) {
             if (!m.on) break;
             auto it = std::find_if(m.timers.begin(), m.timers.end(), [&](const Mod::Timer& x) { return x.id == t.id; });
@@ -4459,10 +4463,6 @@ void Host::frame() {
             start(m, fn);
             if (!t.every) luaL_unref(m.L, LUA_REGISTRYINDEX, fn);
         }
-        std::vector<Mod::Wait> ready;
-        for (auto it = m.waits.begin(); it != m.waits.end();)
-            if (it->due <= now) ready.push_back(*it), it = m.waits.erase(it);
-            else ++it;
         for (auto& w : ready) {
             if (!m.on) break;
             resume(m, w.co, w.ref);
@@ -4492,6 +4492,7 @@ void Host::frame() {
             game_.log(line);
             game_.notify(line);
         }
+        m.frameTimer = m.nextTimer;  // last: menu items, hotkeys and a reload come before the next frame()'s timers, in the same frame
     }
 }
 

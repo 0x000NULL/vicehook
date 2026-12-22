@@ -2257,6 +2257,7 @@ function fake.event(name, json) fake.eventQueue[#fake.eventQueue + 1] = {name, j
 function fake.frame(n)
   for _ = 1, n or 1 do
     fake.ask_was, fake.ask_open = fake.ask_open, fake.asked ~= nil
+    local last = fake.nextTimer  -- a timer made in this frame waits for the next one
     local evs = fake.eventQueue
     fake.eventQueue = {}
     for _, e in ipairs(evs) do
@@ -2271,7 +2272,10 @@ function fake.frame(n)
     fake.now = fake.now + fake.frame_ms
     fake.draws, fake.blocked = {}, {}
     local due = {}
-    for _, t in ipairs(fake.timers) do if t.due <= fake.now then due[#due + 1] = t end end
+    for _, t in ipairs(fake.timers) do if t.due <= fake.now and t.id <= last then due[#due + 1] = t end end
+    local ready, waits = {}, {}  -- before the timers start: a vh.wait(0) in one of them is for the next frame
+    for _, w in ipairs(fake.waits) do if w.due <= fake.now then ready[#ready + 1] = w else waits[#waits + 1] = w end end
+    fake.waits = waits
     for _, t in ipairs(due) do
       if t.every then t.due = math.max(t.due + t.every, fake.now + 1)
       else for i, x in ipairs(fake.timers) do if x == t then table.remove(fake.timers, i) break end end end
@@ -2279,9 +2283,6 @@ function fake.frame(n)
       fake.threads[co] = true
       resume(co)
     end
-    local ready, waits = {}, {}
-    for _, w in ipairs(fake.waits) do if w.due <= fake.now then ready[#ready + 1] = w else waits[#waits + 1] = w end end
-    fake.waits = waits
     for _, w in ipairs(ready) do resume(w.co) end
     local q = fake.keyQueue
     fake.keyQueue = {}

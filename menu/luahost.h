@@ -464,6 +464,7 @@ struct Mod : NamedThings {  // the named things are given back when the mod clos
     struct Timer { int id; uint64_t due, every; int fn; };  // vh.after (every 0), vh.every
     std::vector<Timer> timers;
     int nextTimer = 1;
+    int frameTimer = 1;                     // nextTimer when the last frame ended: later ones wait for the next frame
     struct Wait { lua_State* co; int ref; uint64_t due; };   // a coroutine of the host in vh.wait
     std::vector<Wait> waits;
     std::vector<lua_State*> threads;        // the host's coroutines, running or waiting: vh.wait works in them

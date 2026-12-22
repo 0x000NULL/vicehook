@@ -42,7 +42,7 @@ page:action("Forget my picks", function()
 end)
 
 if saved then
-  vh.after(0, function()  -- in the first frame, once the game runs
+  vh.after(0, function()  -- in the next frame, once the game runs
     if not s.normal then setWeather() end
     if s.stopped then setHour() setStopped() end
   end)

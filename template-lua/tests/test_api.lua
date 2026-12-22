@@ -412,3 +412,20 @@ test("pictures: a dictionary, a sprite of the mod's own, swaps by name, and a re
   fails(function() vh.map_sprite_swap(1.5, "vh", "white") end, "a name or a whole number")
   fails(function() vh.map_sprite_swap(0, "vh", "white") end, "every sprite")
 end)
+
+test("vh.wait(0) in a timer and vh.after(0) in an event handler go on in the next frame", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local said = {}
+  vh.after(0, function() said[#said + 1] = "one" vh.wait(0) said[#said + 1] = "two" end)
+  fake.frame()
+  eq(table.concat(said, " "), "one", "the first frame")
+  fake.frame()
+  eq(table.concat(said, " "), "one two", "the second frame")
+  vh.on("go", function() vh.after(0, function() said[#said + 1] = "three" end) end)
+  fake.event("go", "{}")
+  fake.frame()
+  eq(#said, 2, "the event's frame")
+  fake.frame()
+  eq(said[3], "three", "the frame after it")
+end)
