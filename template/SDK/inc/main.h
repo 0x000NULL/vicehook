@@ -675,10 +675,13 @@ VH_API BOOL mapMarkerRemove(int id);
 VH_API BOOL mapMarkerName(int id, uint32_t label);
 // Since ViceHook 0.14.0: a marker's sprite (the icon: a sprite hash; the map then names it after the sprite), its
 // colour (a VH_MARKER_COLOUR_*, or any of the game's blip modifiers; 0 back to the style's own: since 0.17.0,
-// before that it took a COLOR_* hash and changed nothing), and its size (above 0, up to 10).
+// before that it took a COLOR_* hash and changed nothing), and its size (above 0, up to 10), as a multiple of the
+// sprite's own: 1 is the sprite's own size. It stays when the sprite changes. The size works
+// since next: before that mapMarkerScale said TRUE and changed nothing. It is FALSE when it can't write the size
+// (getHookFeature("mapMarkerScale") is 0 on a game version ViceHook doesn't know).
 // The pause map's filter row a marker shows under comes with its style (VH_MARKER_SAFEHOUSE shows under
 // Safehouses). mapMarkerInfo reads what the game holds for a marker now: FALSE when it can't (an id it no longer has,
-// or getHookFeature("mapMarkerInfo") is 0).
+// or getHookFeature("mapMarkerInfo") is 0). Its scale is the size the game draws with: the sprite's own times yours.
 typedef struct VhMarkerInfo {
     uint32_t style, sprite, category;  // category: the filter row's
     float scale;
