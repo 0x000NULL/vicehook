@@ -684,24 +684,24 @@ function vh.item_info_remove(key) end
 ---@return string? why
 function vh.item_info_has(key) end
 ---A tab of the mod's own in the game's Settings screen, after the stock tabs, with LABEL (1 to 63 bytes) on it. It shows the next time the Settings screen opens. Its rows come from
----vh.settings_row_add. At most 2 per mod, 4 from every plugin. Its id, or nil and a reason. The mod's tabs go when it unloads or reloads (since 0.29.1).
+---vh.settings_row_add. At most 2 per mod, 4 from every plugin. Its id, or nil and a reason. The mod's tabs go when it unloads or reloads (since 0.29.2).
 ---This is not vh.settings, which makes the mod's own page in ViceMenu.
 ---@param label string
 ---@return integer?, string?
 function vh.settings_tab_add(label) end
----Takes one of the mod's Settings tabs out, with its rows: true when it did, false for an id that is not one of this mod's (since 0.29.1).
+---Takes one of the mod's Settings tabs out, with its rows: true when it did, false for an id that is not one of this mod's (since 0.29.2).
 ---@param id integer
 ---@return boolean
 function vh.settings_tab_remove(id) end
 ---A row on one of the mod's Settings tabs, under a heading with the tab's label, with LABEL (1 to 63 bytes) on it. When the player picks it, FN(id) runs on the mod's next tick;
 ---nothing else happens in the game. It shows the next time the tab is shown. At most 8 per mod, 16 from every plugin. Its id, or nil and a reason. The mod's rows go when it
----unloads or reloads, and a tab's rows go with the tab (since 0.29.1).
+---unloads or reloads, and a tab's rows go with the tab (since 0.29.2).
 ---@param tab integer
 ---@param label string
 ---@param fn? fun(id: integer)
 ---@return integer?, string?
 function vh.settings_row_add(tab, label, fn) end
----Takes one of the mod's Settings rows out: true when it did, false for an id that is not one of this mod's or already gone (since 0.29.1).
+---Takes one of the mod's Settings rows out: true when it did, false for an id that is not one of this mod's or already gone (since 0.29.2).
 ---@param id integer
 ---@return boolean
 function vh.settings_row_remove(id) end
