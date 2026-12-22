@@ -403,7 +403,7 @@ add_dependencies(moduletest module-first module-second module-oldversion module-
 
 # DLLs for its load report cases (tests/loadfix.cpp): fixchain needs fixneed, fixneed needs fixdep. fixhook is only there
 # to link fixnew, as a newer ViceHook would be. The links below are in the order the files name their DLLs.
-foreach(kind dep need chain hook new task sys two)
+foreach(kind dep need chain hook new use task sys two)
   add_library(fix${kind} SHARED tests/loadfix.cpp)
   string(TOUPPER ${kind} KIND)
   target_compile_definitions(fix${kind} PRIVATE FIX_${KIND})
@@ -415,6 +415,7 @@ target_link_libraries(fixneed PRIVATE fixdep)
 target_link_libraries(fixchain PRIVATE fixneed)
 set_target_properties(fixhook PROPERTIES OUTPUT_NAME ViceHook ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/loadfix")
 target_link_libraries(fixnew PRIVATE fixhook fixdep)
+target_link_libraries(fixuse PRIVATE fixnew)
 # By its name, as the reason needs one to show: the SDK's comctl32.lib asks for the function by its number
 file(WRITE "${CMAKE_BINARY_DIR}/taskname.def" "LIBRARY COMCTL32.dll\nEXPORTS\n  TaskDialogIndirect\n")
 add_custom_command(OUTPUT taskname.lib COMMAND "${CMAKE_AR}" /nologo /machine:x64 /def:taskname.def /out:taskname.lib)

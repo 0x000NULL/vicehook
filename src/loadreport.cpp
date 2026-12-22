@@ -172,11 +172,17 @@ std::string dependencyFault(const PeFile& pe, Search& s, int depth) {
             return "needs " + im.dll + ", but the one here " +
                    (dll.machine ? std::string("is ") + machineName(dll.machine) : "is damaged") +
                    ". Get the 64-bit " + im.dll + " and put it in the mods folder";
-        for (const auto& f : s.exports ? im.names : std::vector<std::string>())
-            if (!f.empty() && !dll.exports(f))
-                return "needs " + f + " from " + im.dll + ", and the " + im.dll + " here doesn't have it. Get the " + im.dll +
-                       " that comes with the mod, or update both";
         const bool windows = !_wcsnicmp(path.c_str(), s.system.c_str(), s.system.size());
+        for (const auto& f : s.exports ? im.names : std::vector<std::string>()) {
+            if (f.empty() || dll.exports(f)) continue;
+            const std::string needs = "needs " + f + " from " + im.dll;
+            // Never send a player to look for a DLL of Windows or another ViceHook.dll
+            if (windows) return needs + ", which this Windows doesn't have. Update Windows, or look for another version of the mod";
+            if (!_stricmp(im.dll.c_str(), "ViceHook.dll"))
+                return needs + ", which this ViceHook doesn't have. Get the newest ViceHook and run its install.bat, and look for a "
+                               "newer version of the mod";
+            return needs + ", and the " + im.dll + " here doesn't have it. Get the " + im.dll + " that comes with the mod, or update both";
+        }
         if (!here && !windows && depth < 8)
             if (std::string why = dependencyFault(dll, s, depth + 1); !why.empty())
                 return "needs " + im.dll + ", and " + im.dll + " " + why;
@@ -226,7 +232,7 @@ std::string dllAdvice(const std::string& dll) {
     int version = !low.rfind("ucrtbase", 0) ? 140 : 0;
     for (const char* name : {"vcruntime", "msvcp", "msvcr", "concrt", "vcomp", "vccorlib", "mfcm", "mfc"})
         if (!version && !low.rfind(name, 0)) version = atoi(low.c_str() + strlen(name));
-    const char* year = version == 100 ? "2010 " : version == 110 ? "2012 " : version == 120 ? "2013 " : "";
+    const char* year = version == 90 ? "2008 " : version == 100 ? "2010 " : version == 110 ? "2012 " : version == 120 ? "2013 " : "";
     if (*year || version == 140) {
         const size_t dot = low.rfind('.');
         if (dot && dot != std::string::npos && low[dot - 1] == 'd')
