@@ -104,13 +104,10 @@ extern "C" __declspec(dllexport) __declspec(noinline) int hookedTick(int x) {
     hkPlayerPedId(&ctx);
     return x + n;
 }
-// B82's tick, from the lock call inside PLAYER_PED_ID, with a plugin's hook on that function's first bytes: a stand-in
+// B82's tick, from the lock call inside PLAYER_PED_ID, with a plugin's hook on a function that calls it: a stand-in
 // for the handler with its own bytes and distances, as in tests/selftest.cpp. This program's code calls it.
-extern "C" __declspec(dllexport) uint8_t* g_pedHandler;
-uint8_t* g_pedHandler;
-extern "C" __declspec(dllexport) std::atomic<int> g_pedCalls[64];  // by the copy's HOOK_ADD
-std::atomic<int> g_pedCalls[64];
 namespace {
+uint8_t* g_pedHandler;
 constexpr size_t kStandSize = 0xAAE0000, kStandFn = 0x4504480;
 constexpr uint8_t kPedBytes[0x59] = {
     0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE, 0x78, 0x37, 0x48, 0x8D, 0x3D, 0x49, 0x00, 0x5D, 0x06,
@@ -138,6 +135,12 @@ __declspec(noinline) bool pedCall() {  // one call, as a script makes it, and wh
     reinterpret_cast<Handler>(g_pedHandler)(&c);
     return ret[0] == 0x1111 && ret[1] == 0x2222;
 }
+}  // namespace
+extern "C" __declspec(dllexport) __declspec(noinline) int pedCaller(int x) {  // what the plugin hooks
+    volatile int n = pedCall() ? 9 : -1000;
+    return x + n;
+}
+namespace {
 
 const wchar_t* const kHookCases[] = {L"parked", L"parked-vise", L"tick", L"ped", L"ped-first", L"tick-slots", L"locked", L"init-vise", L"init-shvi", L"free", L"own-thread", L"again", L"slots", L"detach-log"};
 int parked() {  // what the parked thread's call returns once it may go on
@@ -239,37 +242,36 @@ int hookCase(const std::wstring& name, const std::wstring& stub) {
         expect(!g_reload && g_plugins.size() == 1 && logged(kKept) == 1 && g_detached == 0, "the reload ran, and the log says the old copy stays");
         expect(call(100) == 129, "the new copy's hook runs");
     } else if (is(L"ped") || is(L"ped-first")) {
-        // A hook on PLAYER_PED_ID: the tick, and so every reload, runs inside the plugin's detour
+        // A hook on a function that calls PLAYER_PED_ID: the tick, and so every reload, runs inside the plugin's detour
         const bool lockCall = is(L"ped");
-        set("HOOK_ON", "g_pedHandler");
+        set("HOOK_ON", "pedCaller");
         g_frameCount = aFrame, g_thisThread = aThread, g_chosen = 1;
         if (!lockCall) WritePrivateProfileStringW(L"debug", L"tick_entry", L"1", hookIniPath().c_str());
         expect(standIn() == lockCall, lockCall ? "the tick is on the lock call" : "the tick is on the first bytes");
         if (!lockCall) DeleteFileW(hookIniPath().c_str());
         loadPlugins();
-        if (!lockCall) {  // ViceHook's own hook is there: refused, as it always was
-            expect(pedCall() && !g_pedCalls[10], "a plugin's hook on it is refused while ViceHook's own is on the first bytes");
-        } else {
-            expect(pedCall() && g_pedCalls[10] == 1, "the plugin's detour runs, and the tick inside it");
-            bool right = true;
-            constexpr int kReloads = 20;
-            for (int i = 1; i <= kReloads; i++) {
-                char add[8];
-                snprintf(add, sizeof(add), "%d", 10 + i);
-                set("HOOK_ADD", add);
-                g_reload = true;
-                right = pedCall() && !g_reload && g_plugins.size() == 1 && right;     // comes back through the old copy
-                right = pedCall() && g_pedCalls[10 + i] == 1 && right;                // and the next call goes through the new one only
-                right = g_pedCalls[10 + i - 1] == 2 && right;
-            }
-            expect(right, "20 reloads from inside the detour: each call comes back with its answer, and the new copy's detour runs");
-            expect(logged(kKept) == kReloads && g_detached == 0, "each reload keeps the copy it ran in, and the log says so");
-            DeleteFileW(asi.c_str());
+        void* original = nullptr;
+        expect(!hookInstall(g_plugins.empty() ? nullptr : g_plugins[0].module, g_pedHandler, reinterpret_cast<void*>(&nothing), &original, nullptr, 0) &&
+                   !original && logged("asked for a hook on PLAYER_PED_ID: refused") == 1,
+               "a hook on PLAYER_PED_ID itself is refused, and the log says so");
+        int (*volatile call)(int) = pedCaller;
+        bool right = call(100) == 119;
+        expect(right, "the plugin's detour runs on its caller, and the tick inside it");
+        constexpr int kReloads = 20;
+        for (int i = 1; i <= kReloads; i++) {
+            char add[8];
+            snprintf(add, sizeof(add), "%d", 10 + i);
+            set("HOOK_ADD", add);
             g_reload = true;
-            expect(pedCall() && g_plugins.empty() && pedCall() && memcmp(g_pedHandler, kPedBytes, 0x1B) == 0,
-                   "the plugin's file gone: the first bytes are the game's again, and the tick goes on");
-            expect(tickCallUndo() == 1 && memcmp(g_pedHandler, kPedBytes, sizeof(kPedBytes)) == 0 && pedCall(), "and the tick's own change comes out");
+            right = call(100) == 119 + i - 1 && !g_reload && g_plugins.size() == 1 && right;  // comes back through the old copy
+            right = call(100) == 119 + i && right;                                            // the next call goes through the new one only
         }
+        expect(right, "20 reloads from inside the detour: each call comes back with its answer, and the new copy's detour runs");
+        expect(logged(kKept) == kReloads && g_detached == 0, "each reload keeps the copy it ran in, and the log says so");
+        DeleteFileW(asi.c_str());
+        g_reload = true;
+        expect(call(100) == 119 + kReloads && g_plugins.empty() && call(100) == 109, "the plugin's file gone: the hook is out, and the tick goes on");
+        if (lockCall) expect(tickCallUndo() == 1 && memcmp(g_pedHandler, kPedBytes, sizeof(kPedBytes)) == 0 && call(100) == 109, "and the tick's own change comes out");
     } else if (is(L"tick-slots")) {
         // A VISE plugin with a hook the tick runs inside of: each kept copy keeps its place in the host (16)
         set("HOOK_ON", "hookedTick"), set("HOOK_WAY", "vise");

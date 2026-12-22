@@ -54,6 +54,12 @@ bool hooksHad(HMODULE module) {
 VH_API int hookInstall(HMODULE module, void* target, void* detour, void** original, const void* expected, int expectedSize) {
     if (stoodDown() || !target || !detour || !original || expectedSize < 0 || expectedSize > 64 || (expectedSize && !expected))
         return 0;
+    // The tick runs inside PLAYER_PED_ID, so inside a plugin's detour on it: a reload, which runs in the tick, would unload
+    // the detour it has to return to. Its first bytes are the game's now, so MinHook alone wouldn't refuse it.
+    if (tickTarget(target)) {
+        vhLog("hooks: module %p asked for a hook on PLAYER_PED_ID: refused, ViceHook's own tick runs inside it and a plugin reload would crash", module);
+        return 0;
+    }
     if (expectedSize) {
         uint8_t have[64];
         if (!memRead(target, have, static_cast<size_t>(expectedSize)) || memcmp(have, expected, static_cast<size_t>(expectedSize))) {

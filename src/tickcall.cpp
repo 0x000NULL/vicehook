@@ -161,6 +161,8 @@ const char* tickCallStart(uint8_t* handler, const uint8_t* file, const uint8_t* 
 int tickCallUndo() {
     int was = g_state;
     if (was == kStarting) {
+        // Known limit: if our DLL is really unloaded while the start still runs, the start thread's own code is gone.
+        // Nothing unloads us that early.
         ticksOff();  // before the ask: once it is asked, the start may be done with the page at any moment
         if (g_state.compare_exchange_strong(was, kUndoAsked)) return 3;
     }
