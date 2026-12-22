@@ -130,7 +130,7 @@ VH_API BOOL awardAdd(uint32_t newKey, uint32_t item, uint32_t like) {
     uint16_t n = 0;
     uint8_t* arr = build(g_swap.origBase, g_swap.origCount, add, &n);
     if (!arr) return free(add.back().tree), free(add.back().unlock), vhLog("%s: could not make the new table (no award of the game gives item 0x%08X, or memory)", what, like), FALSE;
-    if (const std::string why = swapPut(g_swap, holder(), mgr, arr, n, true); !why.empty()) return free(arr), free(add.back().tree), free(add.back().unlock), vhLog("%s: refused: %s", what, why.c_str()), FALSE;
+    if (const std::string why = swapPut(g_swap, holder(), mgr, arr, n, true, kRow); !why.empty()) return free(arr), free(add.back().tree), free(add.back().unlock), vhLog("%s: refused: %s", what, why.c_str()), FALSE;
     if (const std::string line = swapSizes(g_swap); !line.empty()) vhLog("%s: %s", what, line.c_str());
     g_swaps++;
     g_added = add;
@@ -154,7 +154,7 @@ VH_API BOOL awardRemove(uint32_t key) {
     uint16_t n = g_swap.origCount;  // the awards kept already have their trees: build() makes none
     uint8_t* arr = keep.empty() ? nullptr : build(g_swap.origBase, g_swap.origCount, keep, &n);
     if (!arr && !keep.empty()) return vhLog("%s: could not make the smaller table", what), FALSE;
-    if (const std::string why = keep.empty() ? swapBack(g_swap, holder(), mgr, kRow) : swapPut(g_swap, holder(), mgr, arr, n, false); !why.empty())
+    if (const std::string why = keep.empty() ? swapBack(g_swap, holder(), mgr, kRow) : swapPut(g_swap, holder(), mgr, arr, n, false, kRow); !why.empty())
         return free(arr), vhLog("%s: refused: %s", what, why.c_str()), FALSE;
     if (!keep.empty()) g_swaps++;
     g_added = keep;

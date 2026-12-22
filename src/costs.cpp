@@ -92,7 +92,7 @@ VH_API BOOL itemPriceAdd(uint32_t item, uint32_t like) {
     uint16_t n = 0;
     uint8_t* arr = build(mgr, g_swap.origBase, g_swap.origCount, add, &n);
     if (!arr) return vhLog("%s: could not make the new table (the game has no price for 0x%08X, or memory)", what, like), FALSE;
-    if (const std::string why = swapPut(g_swap, holder(), mgr, arr, n, true); !why.empty()) return free(arr), vhLog("%s: refused: %s", what, why.c_str()), FALSE;
+    if (const std::string why = swapPut(g_swap, holder(), mgr, arr, n, true, kRec); !why.empty()) return free(arr), vhLog("%s: refused: %s", what, why.c_str()), FALSE;
     if (const std::string line = swapSizes(g_swap); !line.empty()) vhLog("%s: %s", what, line.c_str());
     g_swaps++;
     g_added = add;
@@ -116,7 +116,7 @@ VH_API BOOL itemPriceRemove(uint32_t item) {
     uint16_t n = g_swap.origCount;
     uint8_t* arr = keep.empty() ? nullptr : build(mgr, g_swap.origBase, g_swap.origCount, keep, &n);
     if (!arr && !keep.empty()) return vhLog("%s: could not make the smaller table", what), FALSE;
-    if (const std::string why = keep.empty() ? swapBack(g_swap, holder(), mgr, kRec) : swapPut(g_swap, holder(), mgr, arr, n, false); !why.empty())
+    if (const std::string why = keep.empty() ? swapBack(g_swap, holder(), mgr, kRec) : swapPut(g_swap, holder(), mgr, arr, n, false, kRec); !why.empty())
         return free(arr), vhLog("%s: refused: %s", what, why.c_str()), FALSE;
     if (!keep.empty()) g_swaps++;
     g_added = keep;
