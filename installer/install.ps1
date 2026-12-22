@@ -755,11 +755,14 @@ $Mod = @($Mod | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 # Files dropped on install.bat: one full path each, commas and all. cmd cuts a path Explorer didn't quote at an & and
 # takes a ^ out, so install.bat hands its whole command line over too: when all of it after install.bat is full paths,
 # those are the files. Only for that install.bat: another mod's may call it. With an & (VICEHOOK_CUT) the paths come from
-# here alone.
+# here alone, so a name typed without its folder counts too: the & can be in install.bat's own folder, like C:\R&D.
 $paths = @()
 if ("$env:VICEHOOK_CMDLINE" -match '(?i)\s/c\s+""([^"]*\\install\.bat)"\s+(.*)"\s*$' -and $Matches[1] -eq $env:VICEHOOK_BAT) {
     $paths = @([regex]::Matches($Matches[2], '"([^"]*)"|([^"\s]+)') | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value })
-    if (@($paths | Where-Object { $_ -notmatch '^([A-Za-z]:\\|\\\\)' })) { $paths = @() }
+    if ($env:VICEHOOK_CUT) {
+        if (@($paths | Where-Object { $_ -like '-*' })) { Write-Host 'With an & in the command, the options go first: install.bat -Menu None -Mod mod.zip. Nothing was changed.'; exit 1 }
+    }
+    elseif (@($paths | Where-Object { $_ -notmatch '^([A-Za-z]:\\|\\\\)' })) { $paths = @() }
 }
 if ($paths) { $Zips = $paths }
 elseif ($env:VICEHOOK_CUT) { Write-Host 'A file name with an & in it can''t be read here. Rename the zip without the &, then drop it on install.bat again. Nothing was changed.'; exit 1 }

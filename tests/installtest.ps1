@@ -113,13 +113,14 @@ $run = '-NoPrompt', '-GameProcess', 'no-such-game'
 $dropDir = "$t\drop here"
 New-Item -ItemType Directory -Force -Path $dropDir | Out-Null
 Copy-Item -LiteralPath "$repo\installer\install.bat" -Destination $dropDir
-function Invoke-Drop([string]$r, [string[]]$paths, [string]$bat = "$dropDir\install.bat") {
+function Invoke-Drop([string]$r, [string[]]$paths, [string]$bat = "$dropDir\install.bat", [string]$cwd = $repo) {
     $q = { "'" + $args[0].Replace("'", "''") + "'" }
     [IO.File]::WriteAllText("$dropDir\install.ps1", "& $(& $q "$repo\installer\install.ps1") -From $(& $q $bin) -SearchRoot $(& $q "$r\Games") -LocalAppData $(& $q "$r\LocalAppData") " +
         "-AppData $(& $q "$r\AppData") -DarnerHome $(& $q "$r\none") -LarpModsDir $(& $q "$r\none") -VictoryHome $(& $q "$r\none") $run @args`r`nexit `$LASTEXITCODE`r`n", (New-Object Text.UTF8Encoding $true))
+    if ((Split-Path $bat) -ne $dropDir) { Copy-Item -LiteralPath "$dropDir\install.ps1" -Destination (Split-Path $bat) }
     $line = @($paths | ForEach-Object { if ($_ -match '^[^"].* ') { "`"$_`"" } else { $_ } }) -join ' '
     $i = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', "/c `"`"$bat`" $line`""
-    $i.UseShellExecute = $false; $i.CreateNoWindow = $true
+    $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.WorkingDirectory = $cwd
     $i.RedirectStandardInput = $true; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
     $p = [Diagnostics.Process]::Start($i)
     $p.StandardInput.Close()  # pause returns at once
@@ -1338,6 +1339,15 @@ Assert-Run "another mod's install.bat calls it: the file dropped on that one is 
 [IO.File]::WriteAllText("$t\outer\install.bat", "@call `"$dropDir\install.bat`" `"$one`"`r`n")
 Invoke-Drop $r @("$t\a&b.zip") "$t\outer\install.bat"
 Assert-Run "another mod's install.bat calls it, an & on its own line: says to rename, installs nothing" 1 '^A file name with an & in it' (& $none)
+# The & in install.bat's own folder, and the zip typed without its folder, as PowerShell hands both over
+New-Item -ItemType Directory -Force -Path "$t\R&D" | Out-Null
+Copy-Item -LiteralPath "$repo\installer\install.bat" -Destination "$t\R&D"
+Copy-Item -LiteralPath $one -Destination "$t\R&D\typed.zip"
+$r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+Invoke-Drop $r @('typed.zip', '-Menu', 'None') "$t\R&D\install.bat" "$t\R&D"
+Assert-Run "a zip and an option typed for an install.bat in R&D: says the options go first" 1 '^With an & in the command, the options go first: ' (& $none)
+Invoke-Drop $r @('typed.zip') "$t\R&D\install.bat" "$t\R&D"
+Assert-Run "a zip typed without its folder for an install.bat in R&D: installed" 0 '^  scripts\\' (-not (& $none))
 }
 
 if ($Part -eq 'modnames') {

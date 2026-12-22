@@ -1,0 +1,1 @@
+- **`install.bat mod.zip` works from a folder with an `&` in its name, like `R&D`.** It said to rename the zip.
