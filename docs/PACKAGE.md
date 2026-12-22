@@ -32,7 +32,9 @@ The three folders are optional, but a package has at least one. Nothing else may
 `author`, `game_build` and `needs` are for people reading the zip. The installer does not check them yet.
 
 A package never carries `ViceHook.dll`, `ViceMenu.asi`, the ViceHook loader (`xinput1_4.dll`) or vicerpf's loader
-(`vicerpf_mods.dll`). They come from their own releases, and the installer refuses a package that has one.
+(`vicerpf_mods.dll`). They come from their own releases, and the installer refuses a package that has one. It also
+refuses the name of any other loader DLL (`version.dll`, `dinput8.dll` and so on). `asi/` takes only `.asi` and `.dll`
+files. Use plain file names in the whole zip, ones Windows keeps as you wrote them.
 
 Today's Lua zips (only `scripts/<id>/`) and vicerpf mod folders keep working as they are.
 

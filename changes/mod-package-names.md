@@ -1,0 +1,1 @@
+- **Mod packages with file names that don't belong are now refused.**

@@ -314,7 +314,22 @@ int main() {
                 for (auto f : {L"\\lib\\store.json", L"\\store.json", L"\\main.lua"}) DeleteFileW((p + f).c_str());
                 RemoveDirectoryW((p + L"\\lib").c_str()), RemoveDirectoryW(p.c_str());
             }
-            RemoveDirectoryW(t.c_str());
+            // Only plain files and folders are moved, and removing the folder leaves everything outside it.
+            unpack();
+            check(vm::plainTree(from), "mod files: plain files and folders are fine");
+            CreateDirectoryW(fresh.c_str(), nullptr);
+            put(fresh + L"\\kept.txt", "kept");
+            const std::wstring link = from + L"\\lib\\data";
+            _wsystem((L"mklink /J \"" + link + L"\" \"" + fresh + L"\" >nul").c_str());
+            check(GetFileAttributesW((link + L"\\kept.txt").c_str()) != INVALID_FILE_ATTRIBUTES, "mod files: the test's folder is set up");
+            check(!vm::plainTree(from) && !vm::plainTree(link), "mod files: anything else is refused");
+            check(!vm::moveTree(from, to) && !vm::moveTree(link, to) && get(fresh + L"\\kept.txt") == "kept" &&
+                      GetFileAttributesW((to + L"\\lib\\data").c_str()) == INVALID_FILE_ATTRIBUTES,
+                  "mod files: anything else is not moved");
+            SetFileAttributesW((from + L"\\lib").c_str(), FILE_ATTRIBUTE_READONLY);
+            check(vm::removeTree(from) && GetFileAttributesW(from.c_str()) == INVALID_FILE_ATTRIBUTES && get(fresh + L"\\kept.txt") == "kept",
+                  "mod files: the folder is removed, files outside it stay");
+            check(vm::removeTree(t) && GetFileAttributesW(t.c_str()) == INVALID_FILE_ATTRIBUTES, "mod files: the test's folder is removed");
         }
 
         // M10: what the Mods page installs from a zip, and the versions it reads.
@@ -340,6 +355,21 @@ int main() {
                 refused += !planZip(z, vm).ok;
             refused += !planZip({"vicemod.json", "asi/x.asi"}, R"({"id": "a b", "name": "x", "version": "1"})").ok;
             check(refused == 13, "zip: two ids, unsafe paths, no main.lua, stray files, our own DLLs, a bad id refused (13)");
+            // The same names as in tests/installtest.ps1, and three only this rule sees.
+            std::string taken;
+            for (const char* n : {
+                     "asi/ViceHook.dll", "asi/vicehook.DLL", "asi/ViceMenu.asi", "asi/version.dll", "asi/readme.txt", "asi/sub/x.asi",
+                     "asi/x.asi.", "asi/x.asi ", "asi/x\n.asi", "asi/x.asi:y", "asi/VICEHO~1.DLL", "scripts/phone-app/con.txt",
+                     "scripts/phone-app/x.lua.", "scripts/phone-app/x ", "scripts/phone-app/x\ty.lua", "scripts/phone-app/x?.lua",
+                     "scripts/phone-app//x.lua", "scripts/phone-app/../x.lua", "../x.txt", "../mods2/x.txt", "/x.txt", "C:/x.txt",
+                     "scripts\\phone-app\\x.lua", "asi\\x.asi", "scripts/phone-app/x\ty/", "other/x.txt",
+                     "scripts/phone-app/COM1", "scripts/phone-app/lpt\xC2\xB9.txt", "scripts/phone-app/nul .txt"})
+                if (planZip({"vicemod.json", "asi/PhoneApp.asi", "scripts/phone-app/main.lua", n}, vm).ok) taken += std::string(" ") + n;
+            check(taken.empty(), ("zip: file names that don't belong are refused" + taken).c_str());
+            check(planZip({"vicemod.json", "asi/PhoneApp.ASI", "asi/Phone Helper.v2.dll", "scripts/phone-app/", "scripts/phone-app/main.lua",
+                           "scripts/phone-app/lib/console.lua", "scripts/phone-app/.luarc.json", "scripts/phone-app/com10.lua"}, vm).ok,
+                  "zip: a package with an .asi, a .dll and a Lua part");
+            check(zipStart("PK\x03\x04rest") && !zipStart("PK") && !zipStart("PKG/main.lua") && !zipStart(""), "zip: how a zip file starts");
             check(versionIn("v1.2.0") == 0x010200 && versionIn("garage-1.10.3") == 0x010A03 && versionIn("1.2") == 0 &&
                       versionIn("x") == 0 && versionIn("v300.0.0") == 0,
                   "versions: the first a.b.c of a tag");

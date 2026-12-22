@@ -18,10 +18,14 @@ $m = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $Manifest).Path) | Conver
 if (-not ($m.id -match '^[A-Za-z0-9_-]{1,64}$') -or -not $m.name -or -not $m.version) {
     throw "$Manifest needs an id (letters, digits, - and _), a name and a version"
 }
+$notInPackage = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi',
+    'vicerpf_mods.dll', 'xinput1_1.dll', 'xinput1_2.dll', 'xinput1_3.dll', 'xinput1_4.dll', 'xinput9_1_0.dll',
+    'version.dll', 'winmm.dll', 'dinput8.dll', 'dxgi.dll', 'dsound.dll', 'winhttp.dll', 'wininet.dll', 'd3d9.dll',
+    'd3d10.dll', 'd3d11.dll', 'd3d12.dll', 'bink2w64.dll'
 foreach ($a in $Asi) {
     $n = Split-Path $a -Leaf
     if ([IO.Path]::GetExtension($n) -notin '.asi', '.dll') { throw "$a is not an .asi or .dll" }
-    if ($n -in 'ViceHook.dll', 'ViceMenu.asi', 'xinput1_4.dll', 'vicerpf_mods.dll') { throw "a package never carries $n" }
+    if ($n -in $notInPackage) { throw "a package never carries $n" }
 }
 if ($Scripts -and -not (Test-Path -LiteralPath (Join-Path $Scripts 'main.lua'))) { throw "$Scripts has no main.lua" }
 if ($Data -and -not (Test-Path -LiteralPath (Join-Path $Data 'vicerpf-mod.json')) -and @(Get-ChildItem -LiteralPath $Data -File).Count) {

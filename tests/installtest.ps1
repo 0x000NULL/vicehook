@@ -496,6 +496,32 @@ $bad = New-Zip "$t\carries-vicehook.zip" @{ 'vicemod.json' = $manifest; 'asi/Vic
 Invoke-Install $r (@('-Mod', $bad) + $pkg)
 Assert-Run 'a package carrying ViceHook.dll: refused' 1 'a package never carries ViceHook\.dll' (-not (Test-Path "$r\$mods\ViceHook.dll"))
 
+# File names that don't belong in a package. tests/vhcli.ps1 has the same names for vh deploy
+$odd = @(
+    'asi/ViceHook.dll', 'asi/vicehook.DLL', 'asi/ViceMenu.asi', 'asi/version.dll', 'asi/readme.txt', 'asi/sub/x.asi',
+    'asi/x.asi.', 'asi/x.asi ', "asi/x`n.asi", 'asi/x.asi:y', 'asi/VICEHO~1.DLL', 'scripts/demo/con.txt', 'scripts/demo/x.lua.',
+    'scripts/demo/x ', "scripts/demo/x`ty.lua", 'scripts/demo/x?.lua', 'scripts/demo//x.lua', 'scripts/demo/../x.lua', '../x.txt',
+    '../mods2/x.txt', '/x.txt', 'C:/x.txt', 'scripts\demo\x.lua', 'asi\x.asi', "scripts/demo/x`ty/", 'other/x.txt')
+$r = New-Tree
+[IO.File]::WriteAllText("$r\$mods\Other.asi", 'here before')
+$all = { @(Get-ChildItem -LiteralPath $r -Recurse -Force | ForEach-Object { "$($_.FullName) $(if (-not $_.PSIsContainer) { $_.Length; $_.LastWriteTimeUtc.Ticks })" }) -join "`n" }
+$was = & $all
+$taken = @(foreach ($n in $odd) {
+    $bad = New-Zip "$t\odd-name.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin'; 'scripts/demo/main.lua' = 'x'; ($n -replace '[\x00-\x1f]', '^') = 'x' }
+    $raw = [Text.Encoding]::GetEncoding(28591)  # Windows PowerShell can't make a zip with every name: written in after
+    [IO.File]::WriteAllText($bad, $raw.GetString([IO.File]::ReadAllBytes($bad)).Replace(($n -replace '[\x00-\x1f]', '^'), $n), $raw)
+    Invoke-Install $r (@('-Mod', $bad) + $pkg)
+    Remove-Item -LiteralPath $bad
+    if ($code -ne 1 -or (& $all) -ne $was) { $n -replace '[\x00-\x1f]', '?' }
+})
+Write-Host "$(if ($taken) { 'FAIL' } else { 'pass' }) packages with file names that don't belong: refused, nothing written ($($odd.Count)) $taken"
+if ($taken) { $fails++ }
+$good = New-Zip "$t\plain-names.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin'; 'asi/Demo Helper.v2.dll' = 'its dll'
+                                       'scripts/demo/main.lua' = 'x'; 'scripts/demo/lib/' = ''; 'scripts/demo/lib/console.lua' = 'x' }
+Invoke-Install $r (@('-Mod', $good) + $pkg)
+Assert-Run 'a package with an .asi, a .dll and a Lua part: installed' 0 '.' `
+    ((Test-Path "$r\$mods\Demo.asi") -and (Test-Path "$r\$mods\Demo Helper.v2.dll") -and (Test-Path "$r\$mods\scripts\demo\lib\console.lua"))
+
 # The same mod with loose data (data/<mount>/<path>, no vicerpf-mod.json): copied to loose\<id>, where vicerpf_mods.dll
 # reads it in place of the game's files. No vicerpf, no game folder, nothing rebuilt.
 $looseZip = New-Zip "$t\demo-loose.zip" @{

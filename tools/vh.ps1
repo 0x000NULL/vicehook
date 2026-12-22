@@ -168,6 +168,38 @@ function Package-Mod([string]$dir) {
     $zip
 }
 
+# ViceHook's own files and the names loaders go by: a package never carries one (the list in installer/install.ps1).
+$NotInPackage = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi',
+    'vicerpf_mods.dll', 'xinput1_1.dll', 'xinput1_2.dll', 'xinput1_3.dll', 'xinput1_4.dll', 'xinput9_1_0.dll',
+    'version.dll', 'winmm.dll', 'dinput8.dll', 'dxgi.dll', 'dsound.dll', 'winhttp.dll', 'wininet.dll', 'd3d9.dll',
+    'd3d10.dll', 'd3d11.dll', 'd3d12.dll', 'bink2w64.dll'
+# One part of a path in a zip: true when Windows keeps the name as it is written (Get-BadName in installer/install.ps1).
+function Test-PartName([string]$part) {
+    $part -notmatch '^\z|[. ]\z|[\x00-\x1f\\:*?"<>|]|^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9\u00b9\u00b2\u00b3]) *(\.|\z)|^[^.~]{1,6}~[0-9]{1,6}(\.[^.]{0,3})?\z'
+}
+# Where each file of the open package $zip (its id $id) goes in the mods folder: a list of entry and out. Throws when one
+# doesn't belong there. It writes nothing, so call it before the first file is written.
+function Get-PackageFiles($zip, [string]$id, [string]$what) {
+    $sep = [IO.Path]::DirectorySeparatorChar
+    $root = [IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Mods)).TrimEnd('\', '/') + $sep
+    foreach ($e in $zip.Entries) {
+        $n = $e.FullName
+        $shown = $n -replace '[\x00-\x1f]', '?'
+        if (@(($n -replace '/\z').Split('/') | Where-Object { -not (Test-PartName $_) }).Count) { throw "$what has a file name that doesn't belong in a mod: $shown" }
+        if ($n -match '/\z' -or $n -eq 'vicemod.json') { continue }
+        if ($n -like 'data/*') { throw "$what has data\ files: install it with install.bat -Mod, which has vicerpf rebuild them" }
+        $rel = if ($n -match '^asi/([^/]+)\z') { $Matches[1] }
+               elseif ($n -like "scripts/$id/*") { $n.Replace('/', $sep) }
+               else { throw "$what has $n, outside asi\ and scripts\$id\" }
+        if ($n -like 'asi/*' -and ($rel -in $NotInPackage -or [IO.Path]::GetExtension($rel) -notin '.asi', '.dll')) {
+            throw "$what has ${n}: only a mod's own .asi and .dll files go in asi\"
+        }
+        $out = [IO.Path]::GetFullPath([IO.Path]::Combine($root, $rel))
+        if (-not $out.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw "$what has a file name that doesn't belong in a mod: $shown" }
+        [pscustomobject]@{ entry = $e; out = $out }
+    }
+}
+
 # Into one mods folder: a package's asi\ beside ViceHook.dll and its scripts\ID\; a JS or C# script where its host reads it
 function Deploy-Mod([string]$what) {
     if (-not $Mods) { throw "vh deploy needs -Mods FOLDER: the mods folder with ViceHook.dll" }
@@ -188,16 +220,10 @@ function Deploy-Mod([string]$what) {
         $e = $z.GetEntry('vicemod.json')
         if ($e) { $r = New-Object IO.StreamReader($e.Open()); $m = $r.ReadToEnd() | ConvertFrom-Json; $r.Dispose() }
         if (-not $m -or $m.id -notmatch '^[A-Za-z0-9_-]{1,64}$') { throw "$what has no vicemod.json with an id: not a mod package" }
-        foreach ($e in $z.Entries) {
-            if (-not $e.Name -or $e.FullName -eq 'vicemod.json') { continue }
-            if ($e.FullName -like 'data/*') { throw "$what has data\ files: install it with install.bat -Mod, which has vicerpf rebuild them" }
-            $rel = if ($e.FullName -match '^asi/([^/]+)$') { $Matches[1] }
-                   elseif ($e.FullName -like "scripts/$($m.id)/*") { $e.FullName.Replace('/', [IO.Path]::DirectorySeparatorChar) }
-                   else { throw "$what has $($e.FullName), outside asi\ and scripts\$($m.id)\" }
-            $out = Join-Path $Mods $rel
-            if ($e.FullName -eq "scripts/$($m.id)/store.json" -and (Test-Path -LiteralPath $out)) { continue }  # the mod's saved values
-            New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
-            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $out, $true)
+        foreach ($f in @(Get-PackageFiles $z $m.id $what)) {  # all of them checked before the first is written
+            if ($f.entry.FullName -eq "scripts/$($m.id)/store.json" -and (Test-Path -LiteralPath $f.out)) { continue }  # the mod's saved values
+            New-Item -ItemType Directory -Force (Split-Path $f.out) | Out-Null
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($f.entry, $f.out, $true)
         }
     } finally { $z.Dispose() }
     Write-Host "deployed $($m.id) $($m.version) to $Mods"

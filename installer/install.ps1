@@ -416,6 +416,21 @@ function Get-EntryBytes($zip, [string]$name) {
     try { $st.CopyTo($ms) } finally { $st.Dispose() }
     , $ms.ToArray()
 }
+# ViceHook's own files and the names loaders go by: a package never carries one. menu/modlist.h (pluginFile),
+# tools/vh.ps1 and tools/vicemod.ps1 have the same list.
+$NotInPackage = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi',
+    'vicerpf_mods.dll', 'xinput1_1.dll', 'xinput1_2.dll', 'xinput1_3.dll', 'xinput1_4.dll', 'xinput9_1_0.dll',
+    'version.dll', 'winmm.dll', 'dinput8.dll', 'dxgi.dll', 'dsound.dll', 'winhttp.dll', 'wininet.dll', 'd3d9.dll',
+    'd3d10.dll', 'd3d11.dll', 'd3d12.dll', 'bink2w64.dll'
+# The first of a zip's entry names with a part Windows doesn't keep as it is written, or $null. The same rule as
+# plainPart in menu/modlist.h and Test-PartName in tools/vh.ps1.
+function Get-BadName([string[]]$names) {
+    foreach ($n in $names) {
+        foreach ($part in ($n -replace '/\z').Split('/')) {
+            if ($part -match '^\z|[. ]\z|[\x00-\x1f\\:*?"<>|]|^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9\u00b9\u00b2\u00b3]) *(\.|\z)|^[^.~]{1,6}~[0-9]{1,6}(\.[^.]{0,3})?\z') { return $n }
+        }
+    }
+}
 # A mod package (docs/PACKAGE.md): vicemod.json, then asi/, scripts/<id>/ and data/, each optional. Exits on a bad one.
 function Read-Package([string]$path, [string[]]$names) {
     try { $m = Read-ZipText $path 'vicemod.json' | ConvertFrom-Json } catch { Write-Host "$path`: vicemod.json is not valid JSON"; exit 1 }
@@ -428,7 +443,7 @@ function Read-Package([string]$path, [string[]]$names) {
     $asi = @($names | Where-Object { $_ -like 'asi/*' } | ForEach-Object { $_.Substring(4) })
     $notAsi = @($asi | Where-Object { [IO.Path]::GetExtension($_) -notin '.asi', '.dll' })
     if ($notAsi) { Write-Host "$path`: asi/$($notAsi[0]) is not an .asi or .dll"; exit 1 }
-    $ours = @($asi | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'xinput1_4.dll', 'vicerpf_mods.dll' })
+    $ours = @($asi | Where-Object { $_ -in $NotInPackage })
     if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
     $scripts = [bool]@($names | Where-Object { $_ -like "scripts/$id/*" })
     if ($scripts -and $names -notcontains "scripts/$id/main.lua") { Write-Host "$path`: scripts/$id/ has no main.lua"; exit 1 }
@@ -499,7 +514,7 @@ function Read-OtherPackage([string]$path, [string[]]$names) {
     if ($rest) { Write-Host "$path`: $($rest[0]) is beside the plugin, and this installer places only the plugin. Not installed."; exit 1 }
     $from = @{}
     foreach ($e in $entries) { $from[$e.Split('/')[-1]] = $e }
-    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'xinput1_4.dll', 'vicerpf_mods.dll' })
+    $ours = @($from.Keys | Where-Object { $_ -in $NotInPackage })
     if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
     [pscustomobject]@{ Path = $path; Id = $id; Name = $m.name; Version = $m.version; Count = $names.Count; Package = $true
                        Scripts = $false; Asi = @($from.Keys); AsiFrom = $from; Data = $null; Files = $files }
@@ -534,7 +549,7 @@ function Read-ViseFolder([string]$path, [string[]]$names, [string]$file, [string
         if ($rel -match '\.\.|:') { Write-Host "$path`: $n is not a plain path in the package. Not installed."; exit 1 }
         $files["packages\$id\$($rel.Replace('/', '\'))"] = $n
     }
-    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'xinput1_4.dll', 'vicerpf_mods.dll' })
+    $ours = @($from.Keys | Where-Object { $_ -in $NotInPackage })
     if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
     [pscustomobject]@{ Path = $path; Id = $id; Name = $(if ($m.name) { $m.name } else { $id }); Version = "$($m.version)"; Count = $names.Count
                        Package = $true; Scripts = $false; Asi = @($from.Keys); AsiFrom = $from; Data = $null; Files = $files }
@@ -565,7 +580,7 @@ function Read-Vmod([string]$path, [string[]]$names) {
     }
     $from = @{}
     foreach ($p in $payload) { $from[$p.Split('/')[-1]] = $p }
-    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'xinput1_4.dll', 'vicerpf_mods.dll', 'vise_core.dll' })
+    $ours = @($from.Keys | Where-Object { $_ -in ($NotInPackage + 'vise_core.dll') })
     if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
     [pscustomobject]@{ Path = $path; Id = $m.id; Name = $m.name; Version = $m.version; Count = $names.Count; Package = $true
                        Scripts = $false; Asi = @($from.Keys); AsiFrom = $from; Data = $null }
@@ -669,7 +684,7 @@ foreach ($z in $Mod) {
     $nerr = "$z is a .vmod that isn't VISE's (no vmod.json with schema vise.vmod.v1), as Nerr's are. Those can't be installed yet."
     try {
         $zip = [IO.Compression.ZipFile]::OpenRead($full)
-        try { $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
+        try { $all = @($zip.Entries | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
     } catch {
         $e = $_.Exception.GetBaseException()
         Write-Host $(if ($z -like '*.vmod') { $nerr }
@@ -679,8 +694,10 @@ foreach ($z in $Mod) {
             else { "$z could not be opened: $($e.Message) Nothing was changed." })
         exit 1
     }
+    $names = @($all | Where-Object { $_ -notmatch '/\z' })
     if (@($names | Where-Object { $_ -match '(^|[/\\])\.\.([/\\]|$)|:|^[/\\]' }).Count) { Write-Host "$z has a path that leaves its folder: refused. Don't use this zip. Nothing was changed."; exit 1 }
     if (@($names | Where-Object { $_ -match '\\' }).Count) { Write-Host "$z has \ between its folder names, where a zip has /. Unzip it, zip the same files again in Explorer (Compress to, ZIP File), and give install.bat that one. Nothing was changed."; exit 1 }
+    if ($null -ne ($odd = Get-BadName $all)) { Write-Host "$z has a file name that doesn't belong in a mod: $($odd -replace '[\x00-\x1f]', '?'). Nothing was changed."; exit 1 }
     if (@($names | Where-Object { $_ -match '(^|/)bin/ViceHook\.dll$' }).Count) { Write-Host "$z is ViceHook itself, not a mod. Unzip it to a folder and double-click the install.bat in there. Nothing was changed."; exit 1 }
     if ($names -contains 'vicemod.json') { $mods += Read-Package $full $names; continue }
     if ($names -contains 'vmod.json' -and ($o = Read-Vmod $full $names)) { $mods += $o; continue }

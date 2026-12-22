@@ -118,13 +118,14 @@ bool installZip(const std::wstring& zip) {
     const bool ours = vm::zipEntries(bytes, &zipped, &why);
     std::vector<std::string> entries;
     for (const vm::ZipEntry& e : zipped) entries.push_back(e.name);
+    if (!ours && !vm::zipStart(bytes)) return modNote(name + ": not installed (" + why + ")"), false;
     if (!ours && !runTar(L"-tf \"" + zip + L"\"", &list))
         return modNote(name + ": not installed (" + why + "; tar.exe could not read it either)"), false;
     for (size_t at = 0; at < list.size();) {
         size_t nl = list.find('\n', at);
         std::string e = list.substr(at, nl == std::string::npos ? std::string::npos : nl - at);
         at = nl == std::string::npos ? list.size() : nl + 1;
-        while (!e.empty() && (e.back() == '\r' || e.back() == ' ')) e.pop_back();
+        if (!e.empty() && e.back() == '\r') e.pop_back();
         if (!e.empty()) entries.push_back(e);
     }
     if (std::find(entries.begin(), entries.end(), "vicemod.json") != entries.end()) {
@@ -136,15 +137,16 @@ bool installZip(const std::wstring& zip) {
     if (!plan.ok) return modNote(name + ": not installed (" + plan.why + ")"), false;
     if (plan.data) return modNote(name + ": it changes game data: install it with install.bat -Mod, with the game closed"), false;
     const std::wstring dir = modsDir(), tmp = dir + L"\\ViceHook-install-tmp";
-    toRecycleBin(tmp, false);
-    CreateDirectoryW(tmp.c_str(), nullptr);
+    vm::removeTree(tmp);
+    if (!CreateDirectoryW(tmp.c_str(), nullptr))
+        return modNote(name + ": not installed (ViceHook-install-tmp in the mods folder is in use)"), false;
     bool ok = true;
     if (!ours) ok = runTar(L"-xf \"" + zip + L"\" -C \"" + tmp + L"\"", nullptr);
-    for (const vm::ZipEntry& e : zipped) {  // planZip has checked every name: no "..", no drive, no leading '/'
+    for (const vm::ZipEntry& e : zipped) {  // planZip has checked every name
         if (!ok || e.name.empty() || e.name.back() == '/') continue;
         std::string data;
         if (!vm::zipRead(bytes, e, &data, &why)) {
-            toRecycleBin(tmp, false);
+            vm::removeTree(tmp);
             return modNote(name + ": not installed (" + why + ")"), false;
         }
         std::wstring out = tmp;
@@ -161,6 +163,10 @@ bool installZip(const std::wstring& zip) {
         FILE* f = _wfopen(out.c_str(), L"wb");
         ok = f && fwrite(data.data(), 1, data.size(), f) == data.size();
         if (f) ok = fclose(f) == 0 && ok;
+    }
+    if (ok && !vm::plainTree(tmp)) {  // before the first move
+        vm::removeTree(tmp);
+        return modNote(name + ": not installed (it has something that isn't a plain file or folder)"), false;
     }
     std::string record;
     if (ok && plan.scripts) {
@@ -179,7 +185,7 @@ bool installZip(const std::wstring& zip) {
         ok = MoveFileExW((tmp + L"\\asi\\" + w).c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED);
         record += std::string(record.empty() ? "" : ",") + "{\"file\":" + jsonText(a) + ",\"sha256\":\"" + sha256Of(to) + "\"}";
     }
-    toRecycleBin(tmp, false);
+    vm::removeTree(tmp);
     if (!ok) return modNote(name + ": not all of it was installed (a file in use?)", plan.scripts, !plan.asi.empty()), false;
     if (plan.package) {
         CreateDirectoryW((dir + L"\\ViceHook-mods").c_str(), nullptr);
