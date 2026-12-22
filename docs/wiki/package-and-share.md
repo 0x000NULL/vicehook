@@ -71,7 +71,7 @@ install.bat -RemoveMod my-mod
 
 The installer doesn't check `needs` and `game_build`. They are for people who read the file. For a check in the game, use the plugin's [manifest](asi-mods.md#the-manifest), in a plain zip.
 
-A package can't have ViceHook's own files, its loader or `vicerpf_mods.dll` in it. The installer refuses one that does.
+A package can't have ViceHook's own files, its loader or `vicerpf_mods.dll` in it. The installer refuses one that does. It also refuses the name of any other loader DLL, like `version.dll` or `dinput8.dll`. `asi/` takes only `.asi` and `.dll` files. Use plain file names in the whole zip, ones Windows keeps as you wrote them.
 
 Changed game files go in `data`, as a vicerpf mod folder or as loose files. Loose files are quicker to install, because nothing is built again. [Mod packages](../PACKAGE.md#loose-files) has the folder layout, and also the [other launchers' formats](../PACKAGE.md#other-formats) that the installer takes. Don't ship game files you didn't change.
 

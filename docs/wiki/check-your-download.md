@@ -22,7 +22,7 @@ This is the quickest way. Since 0.29.2 `ViceHook.dll`, the `.asi` files and the 
 
 If there's no such tab, the file is older than 0.29.2 or it's not from us. If Windows says the signature isn't valid, somebody changed the file. Delete it.
 
-`vicerpf.exe` and `vicerpf_mods.dll` aren't signed in 0.29.2. Since next they are.
+`vicerpf.exe` and `vicerpf_mods.dll` aren't signed in 0.29.2. Since 0.30.0 they are.
 
 ## Check the hash
 

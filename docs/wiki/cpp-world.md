@@ -281,14 +281,14 @@ To use another model for the player, see [Change the player's model](script-vm.m
 
 ## Anim scenes
 
-Since next. An anim scene is one of the game's `.zas` files. It's a set of states with animations, and peds play their part in it. A gym machine is one.
+Since 0.30.0. An anim scene is one of the game's `.zas` files. It's a set of states with animations, and peds play their part in it. A gym machine is one.
 
 | Export | |
 |---|---|
 | `animSceneMake(scene, origin)` | Makes a scene by the joaat of its name, like `scripted@activities@gym@squat`. `origin` is x, y, z and heading, or null for the file's own place. Returns an id, or 0 with the reason in the log. |
-| `animSceneBind(id, entry, entity)` | Puts an entity in the scene before it starts. `entry` is the joaat of the part it plays, mostly `ped` for a ped. |
+| `animSceneBind(id, entry, entity)` | Puts an entity in the scene before it starts. `entry` is the joaat of the part it plays. We haven't seen a ped play a scene this way, so use `animSceneEnter` for a ped. |
 | `animSceneStart(id)` | Starts the scene. |
-| `animSceneEnter(id, ped, entry)` | Has a ped walk into a scene that is playing. |
+| `animSceneEnter(id, ped, entry)` | Has a ped walk into a scene that is playing. `entry` is the joaat of the part it plays, mostly `ped`. Wait until `animSceneState` has bit 2 first. |
 | `animSceneState(id, &state)` | Bit 0 is loaded, bit 1 started, bit 2 playing. -1 for no such scene. `state` gets the hash of the current state and can be null. |
 | `animSceneSet(id, var, kind, value)` | Sets one of the scene's variables, by hash. |
 | `animSceneGet(id, var, kind, &value)` | Reads one. |

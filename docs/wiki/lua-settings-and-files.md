@@ -85,7 +85,7 @@ build()
 - `get` doesn't give a copy. It is the store's own table, so what you change in it is written by the next `set`, whatever key that is for.
 - Every `set`, `delete` and `clear` writes the file, so don't call them every frame.
 - A key is 1 to 256 bytes long. The whole store can be 4 MB.
-- A new version of your mod that is installed over the old one leaves `store.json` alone. Since next that's true even when the mod's zip has a `store.json` in it. In older versions that one replaced the player's.
+- A new version of your mod that is installed over the old one leaves `store.json` alone. Since 0.30.0 that's true even when the mod's zip has a `store.json` in it. In older versions that one replaced the player's.
 - A `store.json` that isn't JSON any more is renamed to `store.json.bad`, and the mod starts with an empty store. `ViceHook.log` says why.
 
 To keep values only until the game closes, use [`vh.keep`](lua-modules.md#keep-values-over-a-reload). It writes no file.

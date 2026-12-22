@@ -301,7 +301,7 @@ ViceHook doesn't handle Back for your app. Take the drawing away yourself, as th
 | `phoneContacts(out, cap)` | The contacts, as `VhPhoneContact`. `contact` is the joaat of the name. Script only. Since 0.29.2. |
 | `phoneSims(out, cap)` | The SIMs, as `VhPhoneSim`. Each lead's phone has its own. Script only. Since 0.29.2. |
 | `phoneSimThreads(sim, out, cap)` | The threads on one SIM's phone, newest first. Script only. Since 0.29.2. |
-| `phoneReminders(out, cap)` | The reminders on the home screen, as `VhPhoneReminder`, as the phone last showed them. 0 until the phone was opened. Script only for the first call. Since next. |
+| `phoneReminders(out, cap)` | The reminders on the home screen, as `VhPhoneReminder`, as the phone last showed them. 0 until the phone was opened. Script only for the first call. Since 0.30.0. |
 
 - Call these with `cap` 0 to count first.
 - `phoneThreads` has the threads of both leads. The Messages app shows only those of the lead you play.

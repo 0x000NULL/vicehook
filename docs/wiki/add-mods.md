@@ -42,7 +42,7 @@ Use this if you don't have ViceMenu, or if the mod changes game files.
 3. Drag the mod's zip onto `install.bat` and let go. Don't extract the zip first.
 4. Read what the window says, then press a key to close it.
 
-Since next you can drop several zips at once. It checks them all first, and if one is bad, none goes in. In older versions, drop one at a time.
+Since 0.30.0 you can drop several zips at once. It checks them all first, and if one is bad, none goes in. In older versions, drop one at a time.
 
 You can do the same from a command prompt in that folder:
 
@@ -184,7 +184,7 @@ What the installer can say:
 | `is not a mod install.bat knows` | Do what the next line in the window says. Often that's to copy a plugin yourself, or to get another zip from the mod's page |
 | `No ViceMenu.asi or ViceLua.asi here` | [Install ViceHook](install.md) too, or the mod won't run |
 
-Since next it also tells you what to do about these:
+Since 0.30.0 it also tells you what to do about these:
 
 - **A folder:** drop the zip as you downloaded it, not the extracted folder.
 - **ViceHook itself:** extract it and double-click the `install.bat` in there.

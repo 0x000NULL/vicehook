@@ -216,7 +216,7 @@ The home screen:
 | `vh.phone.home_status() -> {{id, badge}, ...}` | Since 0.27.0. The same tiles. `badge` is true for one with the red dot. |
 | `vh.phone.selected_app() -> id or nil` | Since 0.26.0. The tile that last had focus. It stays that tile while the phone is in one of its apps. |
 | `vh.phone.state() -> state` | Since 0.28.1. All of it in one table, see below. |
-| `vh.phone.reminders() -> {reminder, ...}` | Since next. What the Reminders card showed the last time the phone was open. |
+| `vh.phone.reminders() -> {reminder, ...}` | Since 0.30.0. What the Reminders card showed the last time the phone was open. |
 
 - The first call of any of these starts the looking. Make it when your mod loads. Until the phone has been opened they give `{}` or nil.
 - `vh.phone.state()` has `open`, `focused_app`, `focused_slot` (its place in `home_apps`), `focused_kind` (`"stock_app"`, `"mod_app"` or `"none"`) and `generation`, a number that changes when the home screen is built again or a red dot comes or goes.

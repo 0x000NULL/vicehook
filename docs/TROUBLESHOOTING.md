@@ -138,7 +138,7 @@ menu. The [Mac steps](INSTALL.md#mac-winmac-preview) say what to use instead.
 The log says why a mod didn't start. If you have ViceMenu, its Mods page also lists each mod and plugin, and you can turn
 them on and off there.
 
-If you have the zip of a Lua mod or a mod package, drop it on `install.bat` (since next) or run
+If you have the zip of a Lua mod or a mod package, drop it on `install.bat` (since 0.30.0) or run
 `install.bat -Mod <mod.zip>`. A plain `.asi` you copy yourself.
 
 A plugin is an `.asi` file. It goes beside `ViceHook.dll`, and gets one of these lines:

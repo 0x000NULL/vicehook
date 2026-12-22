@@ -106,7 +106,7 @@ A plugin reload resets every car too. The numbers for a stock Banshee are in the
 | `VH_HANDLING_GEAR_RATIO(n)` | The ratio of gear n. Gear 0 is reverse. Higher pulls harder and runs out of revs sooner. | -3.06 to 0.58 | Not 0, under 100 either way | 0.29.2 |
 | `VH_HANDLING_GRIP` | Tyre grip. Lower slides more and stops later. | 1 | Over 0, under 10 | 0.29.2 |
 | `VH_HANDLING_BRAKE_FORCE` | How hard the brakes are. | 0.45 | Over 0, under 10 | 0.29.2 |
-| `VH_HANDLING_BRAKE_BIAS` | How the brakes are split front to back. | 0.58 | 0 to 1 | Since next |
+| `VH_HANDLING_BRAKE_BIAS` | How the brakes are split front to back. | 0.58 | 0 to 1 | Since 0.30.0 |
 | `VH_HANDLING_HANDBRAKE_FORCE` | How hard the handbrake is. | 0.5 | Over 0, under 10 | 0.29.2 |
 | `VH_HANDLING_TRACTION_BIAS` | How the grip is split front to back. | 0.5 | 0 to 1 | 0.29.2 |
 | `VH_HANDLING_LOW_SPEED_TRACTION_LOSS` | How much the wheels spin when you pull away. | 0.7 | Over 0, under 10 | 0.29.2 |

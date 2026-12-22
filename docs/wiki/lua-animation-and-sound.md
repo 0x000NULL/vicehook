@@ -147,7 +147,7 @@ end)
 
 ## Run one of the game's anim scenes
 
-Since next. An anim scene is a set of animations with rules for going from one to the next. A gym machine is one. You make the scene, put a ped in it and start it. Its variables, which you set by name or hash, decide what happens next.
+Since 0.30.0. An anim scene is a set of animations with rules for going from one to the next. A gym machine is one. You make the scene, start it, and have a ped walk in once it plays. Its variables, which you set by name or hash, decide what happens next.
 
 ```lua
 local scene
@@ -164,8 +164,13 @@ local function squat()
     if not now or now.loaded then break end
     vh.wait(0)
   end
-  vh.anim_scene.bind(scene, "ped", me)
   vh.log("started: ", vh.anim_scene.start(scene))
+  for _ = 1, 300 do
+    local now = vh.anim_scene.state(scene)
+    if not now or now.playing then break end
+    vh.wait(0)
+  end
+  vh.log("walks in: ", vh.anim_scene.enter(scene, me, "ped"))
 end
 
 vh.page("Gym"):action("Squat here", function() vh.after(0, squat) end)
@@ -173,22 +178,22 @@ vh.page("Gym"):action("Squat here", function() vh.after(0, squat) end)
 
 | Function | What it does |
 |---|---|
-| `vh.anim_scene.make(scene, origin) -> id or nil, why` | Since next. Makes a scene from its name or hash. `origin` is `{x, y, z, heading}` by name. Without it the scene sits at the place in its own file. |
-| `vh.anim_scene.bind(id, entry, entity) -> bool` | Since next. Puts an entity in the scene before it starts. `entry` is the part it plays, mostly `"ped"` for a ped. |
-| `vh.anim_scene.start(id) -> bool` | Since next. Starts it. |
-| `vh.anim_scene.enter(id, ped, entry) -> bool` | Since next. Has a ped walk into a scene that is playing. |
-| `vh.anim_scene.state(id) -> table or nil, why` | Since next. `loaded`, `started` and `playing` (true or false) and `state`, the hash of the state it is in. nil and `"no such scene"` for an id you don't have. |
-| `vh.anim_scene.set_bool(id, var, value) -> bool` | Since next. Sets a true or false variable. |
-| `vh.anim_scene.set_int(id, var, value) -> bool` | Since next. Sets a whole number. 1.5 is an error. |
-| `vh.anim_scene.set_float(id, var, value) -> bool` | Since next. Sets a number. |
-| `vh.anim_scene.set_hash(id, var, value) -> bool` | Since next. Sets a hash. A string is hashed for you. |
-| `vh.anim_scene.get_bool(id, var) -> bool` | Since next. Reads one. false when it was never set. |
-| `vh.anim_scene.get_int(id, var) -> n` | Since next. The same for a whole number. 0 when it was never set. |
-| `vh.anim_scene.get_float(id, var) -> n` | Since next. The same for a number. |
-| `vh.anim_scene.get_hash(id, var) -> hash` | Since next. The same for a hash. |
-| `vh.anim_scene.list() -> ids` | Since next. The scenes your mod holds. |
-| `vh.anim_scene.has(id) -> bool` | Since next. Your mod holds this one. |
-| `vh.anim_scene.release(id) -> bool` | Since next. Lets it go. True once. |
+| `vh.anim_scene.make(scene, origin) -> id or nil, why` | Since 0.30.0. Makes a scene from its name or hash. `origin` is `{x, y, z, heading}` by name. Without it the scene sits at the place in its own file. |
+| `vh.anim_scene.bind(id, entry, entity) -> bool` | Since 0.30.0. Puts an entity in the scene before it starts. `entry` is the part it plays. We haven't seen a ped play a scene this way, so use `enter` for a ped. |
+| `vh.anim_scene.start(id) -> bool` | Since 0.30.0. Starts it. |
+| `vh.anim_scene.enter(id, ped, entry) -> bool` | Since 0.30.0. Has a ped walk into a scene that is playing. `entry` is the part it plays, mostly `"ped"`. Wait until `state` says `playing` first. |
+| `vh.anim_scene.state(id) -> table or nil, why` | Since 0.30.0. `loaded`, `started` and `playing` (true or false) and `state`, the hash of the state it is in. nil and `"no such scene"` for an id you don't have. |
+| `vh.anim_scene.set_bool(id, var, value) -> bool` | Since 0.30.0. Sets a true or false variable. |
+| `vh.anim_scene.set_int(id, var, value) -> bool` | Since 0.30.0. Sets a whole number. 1.5 is an error. |
+| `vh.anim_scene.set_float(id, var, value) -> bool` | Since 0.30.0. Sets a number. |
+| `vh.anim_scene.set_hash(id, var, value) -> bool` | Since 0.30.0. Sets a hash. A string is hashed for you. |
+| `vh.anim_scene.get_bool(id, var) -> bool` | Since 0.30.0. Reads one. false when it was never set. |
+| `vh.anim_scene.get_int(id, var) -> n` | Since 0.30.0. The same for a whole number. 0 when it was never set. |
+| `vh.anim_scene.get_float(id, var) -> n` | Since 0.30.0. The same for a number. |
+| `vh.anim_scene.get_hash(id, var) -> hash` | Since 0.30.0. The same for a hash. |
+| `vh.anim_scene.list() -> ids` | Since 0.30.0. The scenes your mod holds. |
+| `vh.anim_scene.has(id) -> bool` | Since 0.30.0. Your mod holds this one. |
+| `vh.anim_scene.release(id) -> bool` | Since 0.30.0. Lets it go. True once. |
 
 A mod holds up to 4 scenes, and all mods and plugins together up to 16. A mod reaches only its own. They are released when the mod closes.
 
