@@ -315,18 +315,11 @@ std::string pluginWhy(int index) {
     return b;
 }
 
-// TEXT as lines of at most 60 letters, broken between words.
+std::vector<std::string> rowLines(const std::string& text);  // menu.cpp, beside fitLines
+
+// TEXT as rows that fit the menu's width, for a reason or an error too long for one.
 void addWrapped(Page& p, const std::string& text) {
-    for (size_t at = 0; at < text.size();) {
-        size_t n = text.size() - at;
-        if (n > 60) {
-            const size_t space = text.rfind(' ', at + 60);
-            n = space == std::string::npos || space <= at ? 60 : space - at;
-        }
-        p.items.push_back(info(text.substr(at, n)));
-        at += n;
-        while (at < text.size() && text[at] == ' ') at++;
-    }
+    for (auto& line : rowLines(text)) p.items.push_back(info(line));
 }
 
 // The zips the player can install: in Downloads and beside ViceMenu.asi, newest first, at most 15.
@@ -409,9 +402,9 @@ void buildModList() {
         if (held) p.items.push_back(info(heldText(heldWhy)));
         else if (!m.on && (!m.switchedOff || m.aside)) {
             std::string why = m.error.substr(0, m.error.find('\n'));
-            p.items.push_back(info(why.size() > 80 ? why.substr(0, 77) + "..." : why));
-            p.items.push_back(m.needsUpdate ? info("Run install.bat to update ViceHook and ViceMenu")
-                                            : info("Look for a newer version of this mod, or tell its author"));
+            addWrapped(p, why);
+            addWrapped(p, m.needsUpdate ? tr("Run install.bat to update ViceHook and ViceMenu")
+                                        : tr("Look for a newer version of this mod, or tell its author"));
         }
         if (!m.repo.empty()) {
             const size_t at = mi;

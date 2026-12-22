@@ -2677,8 +2677,8 @@ int markOf(const Item& it) {
     return f == table.end() ? 0 : f->second;
 }
 // TEXT in lines no wider than WIDTH (a fraction of the window) at SIZE, broken after a space, or between two
-// characters for a language without spaces; at most three lines. Whole when the window's width isn't known yet.
-std::vector<std::string> fitLines(const std::string& text, float width, float size) {
+// characters for a language without spaces; at most MOST lines. Whole when the window's width isn't known yet.
+std::vector<std::string> fitLines(const std::string& text, float width, float size, size_t most = 3) {
     std::vector<std::string> lines;
     std::string line;
     size_t space = std::string::npos;  // in LINE: where it can break
@@ -2686,7 +2686,7 @@ std::vector<std::string> fitLines(const std::string& text, float width, float si
         size_t n = 1;
         while (i + n < text.size() && (static_cast<unsigned char>(text[i + n]) & 0xC0) == 0x80) n++;  // one character
         std::string next = line + text.substr(i, n);
-        if (!line.empty() && getTextWidth(next.c_str(), size) > width && lines.size() < 2) {
+        if (!line.empty() && getTextWidth(next.c_str(), size) > width && lines.size() + 1 < most) {
             if (space != std::string::npos && text[i] != ' ') {
                 lines.push_back(line.substr(0, space));
                 line = line.substr(space + 1) + text.substr(i, n);
@@ -2703,6 +2703,11 @@ std::vector<std::string> fitLines(const std::string& text, float width, float si
     }
     if (!line.empty()) lines.push_back(line);
     return lines;
+}
+// TEXT in rows that fit the layout in use, at most eight.
+std::vector<std::string> rowLines(const std::string& text) {
+    if (W <= 0) applyTheme();  // a page made before the menu was first drawn
+    return fitLines(text, W - 0.016f, TS, 8);
 }
 
 void draw() {
