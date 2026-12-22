@@ -271,6 +271,13 @@ const Pattern kPatterns[P_COUNT] = {
     // radio_emitter: the player's radio from the manager, radio*(manager): push rsi; sub rsp, 0x20; mov rsi, rcx; mov
     // ecx, [rcx+0xFA0]; mov rdx, [rsi+0xFA8]; call. Build 1.0.2.1 game+0x4FD4560.
     {"radio_emitter", "56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", -1, "radioStationTune, radioStationNow"},
+    // radio_init: the per-station setup the game runs at boot after building them, init(station): it gives the station
+    // its id (+0x618, a random word from the game's generator: imul 0x5CDCFAA7), adds the record's track lists and
+    // reads its type-0x15 object into +0x380. A station without it never gets a stream, and the radio row skips it.
+    // Build 1.0.2.1 game+0x242ECB0, called from game+0x1DFF296.
+    {"radio_init", "41 57 41 56 41 54 56 57 55 53 48 81 EC 80 00 00 00 C5 F9 7F 7C 24 70 C5 F8 29 74 24 60 48 8B 05 ? ? ? ? "
+                   "48 89 CE 48 89 F2 89 C1 48 C1 E8 20 48 69 C9 A7 FA DC 5C 48 01 C1 B8 10 0F 00 00 48 89 0D ? ? ? ? 66 89 8E 18 06 00 00",
+     -1, "radioStationAdd"},
     // The weather state (B38, game fields "weather.*"). Each global comes from code that uses it, in build 1.0.2.1.
     // weather_snow: the snow level override, a float the game starts at -0.01 (none) and reads every frame in
     // game+0x1F6D020: sub rsp, 0x28; vmovss xmm0, [snow]; vxorps; vucomiss; jae; mov ecx, [..]; mov rax, [..]. The

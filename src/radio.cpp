@@ -3,8 +3,9 @@
 // function after `mov ecx, 0x660` (the record kept at +0x360), put in the radio manager's array at +0x40 (count +0x840),
 // counted and sorted again when +0x978 is set. The radio wheel's list of names and icons is at manager+0x08 (u16 count
 // +0x10, room +0x12; 0x18 bytes each: {station hash, label hash, icon name64, 0}). A station of ours is a copy of
-// Symphony FM's record under its own hash, with every reference emptied (0xFFFFFFFF, as the game's empty ones), so the
-// game plays nothing on it; ViceHook plays the station's files with audioPlay while the player's radio is on it.
+// Symphony FM's record under its own hash and row place, with its volume offset turned down, given the per-station
+// setup the game runs at boot (radio_init): the game streams it (the radio row skips a station without a stream), and
+// ViceHook plays the station's files with audioPlay while the player's radio is on it.
 // A car's radio takes the first request of its list (+0x294 count, +0x298 data) when it has one: radioStationTune puts
 // one there for our station.
 #define VICEHOOK_BUILDING
@@ -12,14 +13,22 @@
 #include "core.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <mutex>
 #include <string>
 #include <vector>
 
+void stationInsert(uint8_t** arr, int32_t& count, int32_t& unlocked, uint8_t* station);
+bool stationErase(uint8_t** arr, int32_t& count, int32_t& unlocked, const uint8_t* station);
+bool wheelListTake(uint8_t* mgr);
+void wheelListErase(uint8_t* mgr, uint32_t hash);
+bool wheelListGiveBack(uint8_t* mgr);
+
 namespace {
 constexpr uint32_t kSymphony = 0x52D5C2C4;  // joaat("radio_symphony_fm"): the record ours are copies of
 constexpr size_t kRecord = 0x200, kEntry = 0x18, kListRoom = 64;
+constexpr float kQuiet = -60.f;  // our copy's volume offset, dB
 
 struct Station {
     uint32_t hash;
@@ -27,10 +36,14 @@ struct Station {
     std::vector<std::wstring> tracks;
     uint8_t* object;  // shortcut: never freed (the game's radio may still point at it), a few KB per station added
     uint8_t* record;
+    uint32_t title;   // the row's title label: the playing file's name ("" until one plays)
+    uint64_t icon;    // the wheel's, kept so the entry can be made again
 };
 std::mutex g_lock;  // the list; the game's structures are touched on the script thread only
 std::vector<Station> g_stations;
-uint8_t* g_list;  // our copy of the wheel's list, room kListRoom (the game's own has no room)
+uint8_t* g_list;  // our copy of the wheel's list, room kListRoom (the game's own has no room); kept once made
+uint8_t* g_gameList;  // the game's own list and its room while ours is in its place: given back with the last station
+uint16_t g_gameRoom;
 // The car radio's own first request, retuned in place: its station pointer swapped for ours and given back by untune.
 // (A request of our own put in its list made the game hit a breakpoint when the car's menu switched the radio, with any
 // station in it: B13, homePC b13c and three runs on this PC, 2026-12-19.)
@@ -38,6 +51,32 @@ struct Tuned { uint8_t* radio; uint8_t* request; uint8_t* was; uint8_t* object; 
 int g_sound;
 size_t g_track;
 uint32_t g_hearing;
+size_t g_failed;        // files in a row that didn't start
+ULONGLONG g_nextStart;  // no file starts before this: one that ends or fails at once can't start another every frame
+// The car radio row's track text: the game's scripts read the title and the artist through two natives on the car
+// (game+0x4C0BC70 / +0x4C0BDA0 on the station's current track). Ours streams Symphony FM's tracks, turned down, so
+// while the player's radio is on one of ours the row would show those: ViceHook gives its own labels instead (B13).
+constexpr uint64_t kRowTitle = 0x2698153DBC2B0B9Aull, kRowArtist = 0x4561E0BA4D1CE9CAull;
+std::atomic<uint32_t> g_rowTitle{0}, g_rowArtist{0};
+void rowTitle(uint64_t, const uint64_t*, int, const uint64_t* ret) {
+    // ViceHook's own watcher, not a plugin's: the result is rewritten, which nativeWatch tells plugins not to do
+    if (const uint32_t l = g_rowTitle.load(std::memory_order_relaxed); l && ret) const_cast<uint64_t*>(ret)[0] = l;
+}
+void rowArtist(uint64_t, const uint64_t*, int, const uint64_t* ret) {
+    if (const uint32_t l = g_rowArtist.load(std::memory_order_relaxed); l && ret) const_cast<uint64_t*>(ret)[0] = l;
+}
+std::string utf8(const std::wstring& w) {
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    std::string s(n > 0 ? n - 1 : 0, '\0');
+    if (n > 1) WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, s.data(), n, nullptr, nullptr);
+    return s;
+}
+// A track's title for the row: its file name, without the folder and the extension
+std::string titleOf(const std::wstring& path) {
+    std::wstring f = path.substr(path.find_last_of(L"\\/") + 1);
+    if (const size_t dot = f.find_last_of(L'.'); dot != std::wstring::npos && dot) f.resize(dot);
+    return utf8(f);
+}
 
 uint32_t joaatLower(const std::string& s) {
     uint32_t h = 0;
@@ -67,8 +106,10 @@ uint8_t* objectOf(uint8_t* mgr, uint32_t hash) {
 }
 bool ready(const char* what) {
     if (!scriptCanWait()) return vhLog("%s: from a script only", what), false;
-    const std::string off = patternNeed({P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER});
+    const std::string off = patternNeed({P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER, P_RADIO_INIT});
     if (!off.empty()) return vhLog("%s: off on this game build (%s not found)", what, off.c_str()), false;
+    // the patterns find the functions, not the manager's fields: those are only known on the builds in the table
+    if (!knownBuild()) return vhLog("%s: off, ViceHook doesn't know this game build", what), false;
     if (!manager()) return vhLog("%s: the radio isn't made yet", what), false;
     return true;
 }
@@ -100,32 +141,106 @@ void untune() {
         memcpy(data, &g_tuned.was, 8);
     g_tuned = {};
 }
+uint8_t* wheelEntry(uint8_t* mgr, uint32_t hash) {  // in the list the game uses now, ours or its own
+    uint8_t* list = *reinterpret_cast<uint8_t**>(mgr + 0x08);
+    for (int i = 0; list && i < *reinterpret_cast<uint16_t*>(mgr + 0x10); i++)
+        if (*reinterpret_cast<uint32_t*>(list + i * kEntry) == hash) return list + i * kEntry;
+    return nullptr;
+}
+bool wheelAdd(uint8_t* mgr, uint32_t hash, uint64_t icon) {  // after wheelListTake
+    uint16_t& n = *reinterpret_cast<uint16_t*>(mgr + 0x10);
+    if (n >= kListRoom) return false;
+    uint8_t* e = g_list + n * kEntry;
+    memset(e, 0, kEntry);
+    memcpy(e, &hash, 4), memcpy(e + 4, &hash, 4), memcpy(e + 8, &icon, 8);
+    n++;
+    return true;
+}
+// Our list in the game's place, with every station of ours in it (the game may have put a list of its own back since)
+bool wheelReady(uint8_t* mgr) {
+    if (!wheelListTake(mgr)) return false;
+    for (const Station& s : g_stations)
+        if (!wheelEntry(mgr, s.hash) && !wheelAdd(mgr, s.hash, s.icon)) return false;
+    return true;
+}
+void stopSound() {
+    if (g_sound) audioStop(g_sound);
+    g_sound = 0, g_hearing = 0, g_track = 0, g_failed = 0, g_nextStart = 0;
+}
+// MGR null: the radio is gone, so only our own side is cleared
 bool removeLocked(uint8_t* mgr, uint32_t hash) {
     auto it = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == hash; });
     if (it == g_stations.end()) return false;
     if (g_tuned.radio && g_tuned.object == it->object) untune();
-    if (g_hearing == hash && g_sound) audioStop(g_sound), g_sound = 0, g_hearing = 0;
-    uint8_t** arr = reinterpret_cast<uint8_t**>(mgr + 0x40);
-    int32_t& n = *reinterpret_cast<int32_t*>(mgr + 0x840);
-    for (int i = 0; i < n; i++)
-        if (arr[i] == it->object) {
-            memmove(arr + i, arr + i + 1, sizeof(*arr) * (n - i - 1));
-            arr[--n] = nullptr;
-            break;
-        }
-    uint16_t& ln = *reinterpret_cast<uint16_t*>(mgr + 0x10);
-    for (int i = 0; i < ln; i++)
-        if (*reinterpret_cast<uint32_t*>(g_list + i * kEntry) == hash) {
-            memmove(g_list + i * kEntry, g_list + (i + 1) * kEntry, kEntry * (ln - i - 1));
-            ln--;
-            break;
-        }
-    *reinterpret_cast<uint8_t*>(mgr + 0x978) = 1;
-    textLabelClearFor(hash);
+    if (g_hearing == hash) stopSound();
+    if (g_rowArtist == hash) g_rowTitle = 0, g_rowArtist = 0;
+    if (mgr) {
+        stationErase(reinterpret_cast<uint8_t**>(mgr + 0x40), *reinterpret_cast<int32_t*>(mgr + 0x840),
+                     *reinterpret_cast<int32_t*>(mgr + 0x964), it->object);
+        wheelListErase(mgr, hash);
+        *reinterpret_cast<uint8_t*>(mgr + 0x978) = 1;
+    }
+    textLabelClearFor(hash), textLabelClearFor(it->title);
     g_stations.erase(it);
+    if (mgr && g_stations.empty() && g_gameList && !wheelListGiveBack(mgr))
+        vhLog("radio: the wheel's list stays ViceHook's copy (the game changed it since)");
     return true;
 }
 }  // namespace
+
+// The game's station array (+0x40) holds its unlocked stations first, UNLOCKED of them (+0x964): STATION goes in at the
+// end of those, so every unlocked one keeps its place, and stationErase takes it out and puts the order back exactly
+void stationInsert(uint8_t** arr, int32_t& count, int32_t& unlocked, uint8_t* station) {
+    const int32_t at = std::clamp(unlocked, 0, count);
+    memmove(arr + at + 1, arr + at, sizeof(*arr) * (count - at));
+    arr[at] = station;
+    unlocked = at + 1, count++;
+}
+bool stationErase(uint8_t** arr, int32_t& count, int32_t& unlocked, const uint8_t* station) {
+    for (int32_t i = 0; i < count; i++)
+        if (arr[i] == station) {
+            if (i < unlocked) unlocked--;
+            memmove(arr + i, arr + i + 1, sizeof(*arr) * (count - i - 1));
+            arr[--count] = nullptr;
+            return true;
+        }
+    return false;
+}
+
+// The wheel's list (MGR+0x08, u16 count +0x10, room +0x12): the game's own is full, so ours with more room takes its
+// place while a station of ours is in, and the game's goes back when the last one is out. The pointer goes in before the
+// bigger room and comes out after it, so the room is never more than the list has.
+bool wheelListTake(uint8_t* mgr) {
+    uint8_t*& list = *reinterpret_cast<uint8_t**>(mgr + 0x08);
+    const uint16_t n = *reinterpret_cast<uint16_t*>(mgr + 0x10);
+    uint16_t& room = *reinterpret_cast<uint16_t*>(mgr + 0x12);
+    if (g_list && list == g_list) return true;
+    if (!list || n > kListRoom) return false;
+    if (!g_list) g_list = static_cast<uint8_t*>(VirtualAlloc(nullptr, kEntry * kListRoom, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!g_list || !memRead(list, g_list, kEntry * n)) return false;
+    g_gameList = list, g_gameRoom = room;
+    list = g_list;
+    room = static_cast<uint16_t>(kListRoom);
+    return true;
+}
+void wheelListErase(uint8_t* mgr, uint32_t hash) {
+    uint16_t& n = *reinterpret_cast<uint16_t*>(mgr + 0x10);
+    if (uint8_t* e = wheelEntry(mgr, hash)) {
+        uint8_t* end = *reinterpret_cast<uint8_t**>(mgr + 0x08) + n * kEntry;
+        memmove(e, e + kEntry, end - e - kEntry);
+        n--;
+    }
+}
+bool wheelListGiveBack(uint8_t* mgr) {
+    uint8_t*& list = *reinterpret_cast<uint8_t**>(mgr + 0x08);
+    const uint16_t n = *reinterpret_cast<uint16_t*>(mgr + 0x10);
+    if (!g_gameList || list != g_list || n > g_gameRoom) return false;
+    memcpy(g_gameList, g_list, kEntry * n);
+    *reinterpret_cast<uint16_t*>(mgr + 0x12) = g_gameRoom;
+    list = g_gameList;
+    g_gameList = nullptr, g_gameRoom = 0;
+    return true;
+}
 
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder) {
     if (!id || !*id || !name || !*name) return vhLog("radioStationAdd: an id and a name"), 0;
@@ -140,44 +255,53 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     uint8_t* symphony = objectOf(mgr, kSymphony);
     uint8_t* srcRecord = nullptr;
     if (!symphony || !memRead(symphony + 0x360, &srcRecord, 8) || !srcRecord) return vhLog("radioStationAdd: Symphony FM's station isn't there"), 0;
-    const int32_t count = *reinterpret_cast<int32_t*>(mgr + 0x840);
-    uint16_t& ln = *reinterpret_cast<uint16_t*>(mgr + 0x10);
-    if (count >= 256 || ln >= kListRoom) return vhLog("radioStationAdd: no room for another station"), 0;
+    if (*reinterpret_cast<int32_t*>(mgr + 0x840) >= 256) return vhLog("radioStationAdd: no room for another station"), 0;
     uint8_t* record = static_cast<uint8_t*>(VirtualAlloc(nullptr, kRecord, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
-    if (!record || !memRead(srcRecord, record, kRecord)) return vhLog("radioStationAdd: Symphony FM's record unreadable"), 0;
+    auto fail = [&](const char* why) {  // nothing of it stays in the game
+        if (record) VirtualFree(record, 0, MEM_RELEASE);
+        if (g_stations.empty()) wheelListGiveBack(mgr);
+        return vhLog("radioStationAdd: %s", why), 0u;
+    };
+    if (!record || !memRead(srcRecord, record, kRecord)) return fail("Symphony FM's record unreadable");
     memcpy(record + 8, &hash, 4);
-    for (int o = 0x14; o < 0x34; o += 4)  // its references to the station's music, emptied (B13 try 5)
-        if (*reinterpret_cast<uint32_t*>(record + o)) *reinterpret_cast<uint32_t*>(record + o) = 0xFFFFFFFF;
-    for (int k = 0; k < 6; k++)
-        *reinterpret_cast<uint32_t*>(record + 0x34 + k * 12) = 0xFFFFFFFF, *reinterpret_cast<uint32_t*>(record + 0x34 + k * 12 + 8) = 0;
-    // the wheel's list: ours from now on, with room; the new entry borrows Symphony FM's icon
-    uint8_t* list = *reinterpret_cast<uint8_t**>(mgr + 0x08);
-    if (list != g_list) {
-        if (!g_list) g_list = static_cast<uint8_t*>(VirtualAlloc(nullptr, kEntry * kListRoom, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
-        if (!g_list) return 0;
-        memcpy(g_list, list, kEntry * ln);
-        *reinterpret_cast<uint8_t**>(mgr + 0x08) = g_list;
-        *reinterpret_cast<uint16_t*>(mgr + 0x12) = static_cast<uint16_t>(kListRoom);
+    // Its place on the radio row (+0x0C, unique per station, 1000 apart in the game's data): after every other one
+    uint32_t order = 0;
+    for (int i = 0; i < *reinterpret_cast<int32_t*>(mgr + 0x840) && i < 256; i++) {
+        uint8_t* rec = nullptr;
+        uint32_t o = 0;
+        if (uint8_t* st = reinterpret_cast<uint8_t**>(mgr + 0x40)[i]; st && memRead(st + 0x360, &rec, 8) && rec && memRead(rec + 0x0C, &o, 4))
+            order = std::max(order, o);
     }
+    order += 1000;
+    memcpy(record + 0x0C, &order, 4);
+    // The game streams a station's track lists or the row skips it (B13), so ours keeps Symphony FM's, turned down by
+    // the record's volume offset (+0x10, dB): ViceHook's own files are what the player hears.
+    // shortcut: -60 dB is the quietest that still streamed (B13, 2026-12-20; -100 is skipped); a silent track list of
+    // our own would need audio in the game's files
+    memcpy(record + 0x10, &kQuiet, 4);
+    // the wheel's list: ours from now on, with room; the new entry borrows Symphony FM's icon
+    if (!wheelReady(mgr) || *reinterpret_cast<uint16_t*>(mgr + 0x10) >= kListRoom) return fail("no room on the radio wheel for another station");
     uint64_t icon = 0;
-    for (int i = 0; i < ln; i++)
-        if (*reinterpret_cast<uint32_t*>(g_list + i * kEntry) == kSymphony) icon = *reinterpret_cast<uint64_t*>(g_list + i * kEntry + 8);
+    if (const uint8_t* e = wheelEntry(mgr, kSymphony)) memcpy(&icon, e + 8, 8);
     const PatternResult& b = pattern(P_RADIO_BUILD);
     auto alloc = reinterpret_cast<void* (*)(size_t)>(b.at + 10 + *reinterpret_cast<const int32_t*>(b.at + 6));
     auto build = reinterpret_cast<void (*)(void*, const void*)>(b.at + 29 + *reinterpret_cast<const int32_t*>(b.at + 25));
     uint8_t* object = static_cast<uint8_t*>(alloc(0x660));
-    if (!object) return vhLog("radioStationAdd: the game gave no memory for it"), 0;
+    if (!object) return fail("the game gave no memory for it");
     build(object, record);
-    uint8_t* e = g_list + ln * kEntry;
-    memset(e, 0, kEntry);
-    memcpy(e, &hash, 4), memcpy(e + 4, &hash, 4), memcpy(e + 8, &icon, 8);
-    ln++;
-    reinterpret_cast<uint8_t**>(mgr + 0x40)[count] = object;
-    *reinterpret_cast<int32_t*>(mgr + 0x840) = count + 1;
+    reinterpret_cast<void (*)(void*)>(pattern(P_RADIO_INIT).at)(object);  // the setup the game gives each station at boot
+    wheelAdd(mgr, hash, icon);
+    // Among the unlocked stations: the game tunes only the first +0x964 of its array (the unlocked ones, counted when it
+    // sorts them), and moves the car's radio on from any station past them, ours too when picked on the car's radio row
+    // (B13). The game doesn't sort again after it starts, so ours goes in at the end of the unlocked ones.
+    stationInsert(reinterpret_cast<uint8_t**>(mgr + 0x40), *reinterpret_cast<int32_t*>(mgr + 0x840),
+                  *reinterpret_cast<int32_t*>(mgr + 0x964), object);
     *reinterpret_cast<uint8_t*>(mgr + 0x978) = 1;  // the game counts and sorts the stations again
     textLabelSetFor(module, hash, name);
-    g_stations.push_back({hash, module, tracksIn(folder), object, record});
-    vhLog("radioStationAdd: %s (0x%08X) \"%s\", %zu tracks", id, hash, name, g_stations.back().tracks.size());
+    const uint32_t title = joaatLower("vh_radio_title_" + std::to_string(hash));
+    textLabelSetFor(module, title, "");
+    g_stations.push_back({hash, module, tracksIn(folder), object, record, title, icon});
+    vhLog("radioStationAdd: %s (0x%08X) \"%s\", %zu tracks, row place %u", id, hash, name, g_stations.back().tracks.size(), order);
     return hash;
 }
 
@@ -192,11 +316,10 @@ VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon) {
     if (!ready("radioStationIcon")) return FALSE;
     uint8_t* mgr = manager();
     std::lock_guard<std::mutex> lock(g_lock);
-    if (std::none_of(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == station; })) return FALSE;
-    const uint16_t ln = *reinterpret_cast<uint16_t*>(mgr + 0x10);
-    for (int i = 0; i < ln; i++)
-        if (*reinterpret_cast<uint32_t*>(g_list + i * kEntry) == station) return memcpy(g_list + i * kEntry + 8, &icon, 8), TRUE;
-    return FALSE;
+    auto it = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == station; });
+    if (it == g_stations.end() || !wheelReady(mgr)) return FALSE;
+    it->icon = icon;
+    return memcpy(wheelEntry(mgr, station) + 8, &icon, 8), TRUE;
 }
 
 // The player's car radio to STATION (any of the game's, or ours), as the car's own request list asks for it; 0 gives
@@ -224,7 +347,7 @@ VH_API BOOL radioStationTune(uint32_t station) {
 
 // The station the player's radio plays now, 0 for none
 VH_API uint32_t radioStationNow() {
-    uint8_t* mgr = manager();
+    uint8_t* mgr = knownBuild() ? manager() : nullptr;
     uint8_t* radio = mgr && pattern(P_RADIO_EMITTER).at ? radioOf(mgr) : nullptr;
     uint8_t* cur = nullptr;
     return radio && memRead(radio + 0x1C0, &cur, 8) ? hashOf(cur) : 0;
@@ -244,24 +367,31 @@ bool radioOn() {
 
 // Each frame, on the script thread: while the player's radio is on and on one of ours, its files play one after another
 void radioTick() {
-    if (g_stations.empty() && !g_sound) return;
+    {
+        std::lock_guard<std::mutex> lock(g_lock);
+        if (g_stations.empty() && !g_sound) return g_rowTitle = 0, g_rowArtist = 0, void();
+    }
+    const ULONGLONG t = GetTickCount64();
+    static ULONGLONG watched;  // a plugin reload drops every watcher, ours too: put them back now and then
+    if (t - watched > 1000) watched = t, nativeWatch(kRowTitle, &rowTitle), nativeWatch(kRowArtist, &rowArtist);
     const bool on = radioOn();
     const uint32_t now = on ? radioStationNow() : 0;
     std::lock_guard<std::mutex> lock(g_lock);
     auto it = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == now; });
+    if (it == g_stations.end()) g_rowTitle = 0, g_rowArtist = 0;
+    else g_rowArtist = it->hash, g_rowTitle = it->title;  // the station's name label; the playing file's, set below
     if (it == g_stations.end() || it->tracks.empty()) {
-        if (g_sound) {
-            audioStop(g_sound), g_sound = 0;
-            vhLog("radio: 0x%08X stops (%s)", g_hearing, on ? "another station" : "the radio is off");
-            g_hearing = 0;
-        }
-        return;
+        if (g_sound) vhLog("radio: 0x%08X stops (%s)", g_hearing, on ? "another station" : "the radio is off");
+        return stopSound();
     }
-    if (g_hearing != now) g_track = 0, g_hearing = now, g_sound ? (audioStop(g_sound), g_sound = 0) : 0;
-    if (g_sound && audioPlaying(g_sound) == 1) return;
-    g_sound = audioPlay(it->tracks[g_track % it->tracks.size()].c_str(), 1.0f, FALSE);
-    vhLog("radio: %ls plays on 0x%08X", it->tracks[g_track % it->tracks.size()].c_str(), now);
-    g_track++;
+    if (g_hearing != now) stopSound(), g_hearing = now;
+    if ((g_sound && audioPlaying(g_sound) == 1) || t < g_nextStart) return;
+    const std::wstring& file = it->tracks[g_track++ % it->tracks.size()];
+    g_sound = audioPlay(file.c_str(), 1.0f, FALSE);
+    g_nextStart = t + (g_sound ? 1000 : 5000);
+    textLabelSetFor(it->module, it->title, g_sound ? titleOf(file).c_str() : "");
+    if (g_sound) g_failed = 0, vhLog("radio: %ls plays on 0x%08X", file.c_str(), now);
+    else if (g_failed++ < it->tracks.size()) vhLog("radio: %ls didn't start on 0x%08X, the next file in 5 s", file.c_str(), now);
 }
 
 // A plugin's stations go when it is unloaded (on the script thread, through the tick: see core.cpp)
@@ -269,5 +399,15 @@ void radioDrop(HMODULE module) {
     uint8_t* mgr = manager();
     std::lock_guard<std::mutex> lock(g_lock);
     for (size_t i = g_stations.size(); i-- > 0;)
-        if (g_stations[i].module == module && mgr) removeLocked(mgr, g_stations[i].hash);
+        if (g_stations[i].module == module) removeLocked(mgr, g_stations[i].hash);
+}
+
+// Every station out, the car's own request and the wheel's own list back (on the script thread, from the tick)
+void radioStandDown() {
+    uint8_t* mgr = manager();
+    std::lock_guard<std::mutex> lock(g_lock);
+    untune();  // it may be on one of the game's stations, which no removal gives back
+    while (!g_stations.empty()) removeLocked(mgr, g_stations.back().hash);
+    stopSound();
+    g_rowTitle = 0, g_rowArtist = 0;
 }
