@@ -4,6 +4,7 @@
 //                                                  the exe as an image, binds natives by id as in game)
 #include "../src/core.cpp"
 #include "../src/shoplist.h"
+#include "../src/modfiles.h"
 
 #include <algorithm>
 #include <cmath>
@@ -402,6 +403,35 @@ __declspec(noinline) void fakeFill(NativeContext* c) {
     out[0] = c->args[0], out[1] = c->args[0] + 1;
     c->ret[0] = 1;
 }
+
+// Windows' flush and rename, seen for the files of the test of a mod's own .ini (B87)
+struct OwnFlush {
+    static inline std::string order;  // f a flush, m a rename
+    static inline DWORD error = 0;    // the flush fails with it
+    static inline decltype(&FlushFileBuffers) flush = nullptr;
+    static inline decltype(&MoveFileExW) move = nullptr;
+    static BOOL WINAPI onFlush(HANDLE h) {
+        wchar_t path[1024] = L"";
+        const DWORD n = GetFinalPathNameByHandleW(h, path, 1024, 0);
+        if (!n || n >= 1024 || !wcsstr(path, L"ownflush.ini.")) return flush(h);
+        order += 'f';
+        if (error) return SetLastError(error), FALSE;
+        return flush(h);
+    }
+    static BOOL WINAPI onMove(const wchar_t* from, const wchar_t* to, DWORD flags) {
+        if (from && wcsstr(from, L"ownflush.ini.")) order += 'm';
+        return move(from, to, flags);
+    }
+    static bool on(bool yes) {
+        void* const f = reinterpret_cast<void*>(&FlushFileBuffers);
+        void* const m = reinterpret_cast<void*>(&MoveFileExW);
+        if (!yes) return MH_RemoveHook(f) == MH_OK && MH_RemoveHook(m) == MH_OK;
+        MH_Initialize();
+        return MH_CreateHook(f, reinterpret_cast<void*>(&onFlush), reinterpret_cast<void**>(&flush)) == MH_OK &&
+               MH_CreateHook(m, reinterpret_cast<void*>(&onMove), reinterpret_cast<void**>(&move)) == MH_OK &&
+               MH_EnableHook(f) == MH_OK && MH_EnableHook(m) == MH_OK;
+    }
+};
 
 void tracerTests() {
     OnScriptThread here;
@@ -1014,6 +1044,19 @@ void cutoffTests() {
     int before = g_flakyCalls;
     expect(call(true) == 0 && g_flakyCalls == before, "after 3 faults in a row it is not called again");
     expect(call(false) == 7, "the console still reaches it");
+    // Whose file a call is for: inside a native it can be another plugin's hook or watcher, so nobody's; after it, faulted or not, the script's
+    static HMODULE inside;
+    Script plugin{reinterpret_cast<HMODULE>(0x10000), nullptr};
+    g_current = &plugin;
+    g_natives[0x3333] = reinterpret_cast<void*>(+[](NativeContext*) { inside = callbackModule(); });
+    inside = plugin.module;
+    nativeInit(0x3333), nativeCall();
+    const bool nobody = !inside && callbackModule() == plugin.module;
+    g_faultNow = true;
+    call(false);
+    g_faultNow = false;
+    expect(nobody && callbackModule() == plugin.module, "own ini: a call from inside a native is no plugin's, and the script's own are again after it");
+    g_natives.erase(0x3333);
     g_natives.erase(0x2222);
     g_current = nullptr;
     g_tickThread = 0;
@@ -3914,6 +3957,269 @@ int wmain(int argc, wchar_t** argv) {
         char d[160];
         snprintf(d, sizeof(d), "log writer: 20000 lines handed over in %llu ms, all in the file in order within 2 s", handed);
         expect(inOrder && w.waiting() == 0, d);
+    }
+    {   // B87: a mod's own .ini and log. No thread here: step gives the time, a look at the files is 500 ms apart
+        static std::string told;
+        ModFiles f([](const std::string& s) { told += s + "\n"; }, false);
+        auto write = [](const std::wstring& path, const std::string& s) {
+            FILE* o = _wfsopen(path.c_str(), L"wb", _SH_DENYNO);
+            return o && fwrite(s.data(), 1, s.size(), o) == s.size() && fclose(o) == 0;
+        };
+        auto text = [](const std::wstring& path) {
+            std::string s;
+            if (FILE* r = _wfsopen(path.c_str(), L"rb", _SH_DENYNO)) {
+                char b[4096];
+                for (size_t n; (n = fread(b, 1, sizeof(b), r)) > 0;) s.append(b, n);
+                fclose(r);
+            }
+            return s;
+        };
+        auto there = [](const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; };
+        auto value = [&f](const std::wstring& path, const char* key) { std::string s; return f.get(path, "car", key, &s) ? s : std::string("none"); };
+        auto set = [&f](const std::wstring& path, const char* key, const std::string& v) { return f.set(path, "car", key, &v); };
+        ULONGLONG now = GetTickCount64() + 1000;
+        auto look = [&] { f.step(now += 600); };
+        const std::wstring none = scratch(L"ownnone.ini"), ini = scratch(L"own.ini"), wide = scratch(L"ownwide.ini"), held = scratch(L"ownheld.ini");
+        if (!write(ini, "x")) {
+            printf("SETUP own files: %%TEMP%% can't be written, not checked\n");
+        } else {
+            DeleteFileW(none.c_str());
+            const bool missing = value(none, "speed") == "none" && f.version(none) == 0;
+            look(), look(), look();
+            expect(missing && f.version(none) == 0 && !there(none), "own ini: no file gives no value, and reading makes none");
+
+            const std::string first = "\xEF\xBB\xBF; mine\r\n\r\n[Car]\r\nspeed = 60 ; km/h\r\nbad line\r\ngrip=1\r\n";
+            write(ini, first);
+            const bool read = value(ini, "SPEED") == "60" && set(ini, "speed", "80") && value(ini, "speed") == "80" && text(ini) == first;
+            look();
+            std::string want = first;
+            want.replace(want.find("60"), 2, "80");
+            const bool saved = text(ini) == want && f.keysWaiting() == 0;
+            look(), look(), look();
+            expect(read && saved && f.version(ini) == 0,
+                   "own ini: a set counts at once, is saved after, changes that value only, and is no outside change");
+
+            // The new text is on the disk before it takes the old file's place, and a flush that fails leaves the old file
+            {
+                const std::wstring flushed = scratch(L"ownflush.ini");
+                write(flushed, "[car]\r\na=1\r\n");
+                OwnFlush::order.clear(), OwnFlush::error = 0;
+                const bool on = OwnFlush::on(true) && value(flushed, "a") == "1" && set(flushed, "a", "2");
+                look();
+                const bool before = OwnFlush::order == "fm" && text(flushed) == "[car]\r\na=2\r\n";
+                OwnFlush::error = ERROR_IO_DEVICE, set(flushed, "a", "3");
+                look();
+                const bool stays = text(flushed) == "[car]\r\na=2\r\n" && value(flushed, "a") == "3" && f.keysWaiting() == 1;
+                OwnFlush::error = ERROR_INVALID_FUNCTION;
+                for (int i = 0; i < 20 && f.keysWaiting(); i++) look();
+                const bool later = text(flushed) == "[car]\r\na=3\r\n" && !f.keysWaiting();
+                expect(on && before && stays && later && OwnFlush::on(false),
+                       "own ini: a save is flushed before the rename, waits when the flush fails, and goes on where a drive has none");
+                DeleteFileW(flushed.c_str());
+                told.clear();
+            }
+
+            want.replace(want.find("80"), 2, "95.5");
+            write(ini, want);
+            look();
+            const bool early = value(ini, "speed") == "80" && f.version(ini) == 0;
+            look();
+            expect(early && value(ini, "speed") == "95.5" && f.version(ini) == 1, "own ini: a change made outside is read once it has held for two looks");
+
+            set(ini, "speed", "100");
+            write(ini, want + "doors=4\r\n");
+            for (int i = 0; i < 4; i++) look();
+            want.replace(want.find("95.5"), 4, "100");
+            expect(text(ini) == want + "doors=4\r\n" && value(ini, "doors") == "4" && value(ini, "speed") == "100" && f.version(ini) == 2 && !f.keysWaiting(),
+                   "own ini: a key set while the file is changed outside: both are there after");
+
+            write(ini, "");
+            look(), look();
+            const bool kept = value(ini, "speed") == "100";
+            write(ini, "[car]\nspeed=5\n");
+            look(), look();
+            expect(kept && value(ini, "speed") == "5", "own ini: a file emptied to be written again keeps its values until the text is there");
+
+            write(wide, std::string("\xFF\xFE[\0c\0a\0r\0]\0", 12));
+            told.clear();
+            const bool refused = value(wide, "speed") == "none" && !set(wide, "speed", "1") && told.find("not UTF-8") != std::string::npos;
+            look(), look();
+            expect(refused && text(wide).size() == 12, "own ini: a UTF-16 file is refused, said in the log, and left as it is");
+
+            write(held, "[car]\r\nspeed=1\r\n");
+            value(held, "speed");
+            HANDLE h = CreateFileW(held.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            told.clear();
+            const bool taken = h != INVALID_HANDLE_VALUE && set(held, "speed", "2");
+            look();
+            const bool waits = f.keysWaiting() == 1 && value(held, "speed") == "2" && told.find("can't be written") != std::string::npos;
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+            const bool old = text(held) == "[car]\r\nspeed=1\r\n";
+            f.step(now += 6000);
+            expect(taken && waits && old && text(held) == "[car]\r\nspeed=2\r\n" && !f.keysWaiting() &&
+                       !there(held + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp"),
+                   "own ini: a file another program holds is saved once it lets go");
+
+            // Half written: not read until it holds, and a reload that reads it at once doesn't save over it
+            const std::wstring half = scratch(L"ownhalf.ini");
+            const std::string whole = "[car]\r\nspeed=7\r\ndoors=4\r\n";
+            write(half, "[car]\r\nspeed=1\r\n");
+            value(half, "speed");
+            write(half, "[car]\r\nsp"), look();
+            write(half, "[car]\r\nspeed=7\r\ndo"), look();
+            const bool growing = value(half, "speed") == "1" && f.version(half) == 0;
+            write(half, whole), look(), look();
+            expect(growing && value(half, "speed") == "7" && value(half, "doors") == "4" && f.version(half) == 1,
+                   "own ini: a file that is still growing is not read until it holds");
+            set(half, "speed", "9");
+            write(half, "[car]\r\nsp");
+            f.reread();
+            const bool left = text(half) == "[car]\r\nsp" && f.keysWaiting() == 1;
+            write(half, whole);
+            for (int i = 0; i < 4; i++) look();
+            expect(left && text(half) == "[car]\r\nspeed=9\r\ndoors=4\r\n" && !f.keysWaiting(),
+                   "own ini: a reload doesn't save over a file it has only just seen change");
+            DeleteFileW(half.c_str());
+
+            // A mod manager's link: the file it leads to is read and saved, and the link stays
+            const std::wstring real = scratch(L"ownreal.ini"), link = scratch(L"ownlink.ini");
+            DeleteFileW(link.c_str());
+            write(real, "[car]\r\nspeed=1\r\n");
+            if (!CreateSymbolicLinkW(link.c_str(), real.c_str(), SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE)) {
+                printf("SETUP own ini: Windows makes no link here (error %lu), not checked\n", GetLastError());
+            } else {
+                const bool through = value(link, "speed") == "1" && set(link, "speed", "2");
+                look();
+                const bool savedThere = text(real) == "[car]\r\nspeed=2\r\n" && !f.keysWaiting() && (GetFileAttributesW(link.c_str()) & FILE_ATTRIBUTE_REPARSE_POINT);
+                write(real, "[car]\r\nspeed=33\r\n");
+                look(), look();
+                expect(through && savedThere && value(link, "speed") == "33", "own ini: a link's file is read and saved, and the link stays a link");
+            }
+            DeleteFileW(link.c_str()), DeleteFileW(real.c_str());
+
+            // As the game crashes nothing goes to ViceHook.log: the crash may have come inside its lock
+            write(held, "[car]\r\nspeed=1\r\n");
+            look(), look();
+            h = CreateFileW(held.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            set(held, "speed", "3");
+            told.clear();
+            f.flushNow();
+            const bool silent = told.empty() && f.keysWaiting() == 1;
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+            f.flushNow();
+            expect(silent && text(held) == "[car]\r\nspeed=3\r\n" && !f.keysWaiting(), "own ini: a crash writes what waits and says nothing in the log");
+
+            const std::wstring log = scratch(L"own.log"), full = scratch(L"ownfull.log"), old1 = scratch(L"ownfull.old.log"), busy = scratch(L"ownbusy.log");
+            for (auto& p : {log, full, old1, busy}) DeleteFileW(p.c_str());
+            f.log(log, "one"), f.log(log, "two\r\n");
+            const bool notYet = !there(log);
+            look();
+            const std::string lines = text(log);
+            expect(notYet && lines.size() == 2 * (26 + 3 + 2) && lines[0] == '[' && lines.substr(24, 7) == "] one\r\n" && lines.substr(31 + 24) == "] two\r\n",
+                   "own log: each line has the date and time and one line end");
+
+            const std::string pad(1000, 'x');
+            int in = 0, out = 0;
+            for (int round = 0; round < 3; round++) {
+                for (int i = 0; i < 900; i++) (f.log(full, pad + std::to_string(round)) ? in : out)++;
+                look();
+            }
+            f.log(full, "newest");
+            look();
+            const std::string a = text(full), b = text(old1);
+            expect(in == 2700 && !out && a.size() <= ModFiles::kMaxLog && b.size() <= ModFiles::kMaxLog && b.size() > 900000 &&
+                       a.size() > 14 && a.substr(a.size() - 10) == "] newest\r\n",
+                   "own log: at 1 MB the file becomes .old.log, the newest line is in the new one");
+            in = out = 0;
+            for (int i = 0; i < 1100; i++) (f.log(full, pad) ? in : out)++;
+            look();
+            expect(in > 900 && out > 0 && text(full).find("] (" + std::to_string(out) + " line(s) left out)\r\n") != std::string::npos,
+                   "own log: lines over 1 MB in memory are refused, and the file says how many");
+
+            f.log(busy, "1");
+            look();
+            h = CreateFileW(busy.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            f.log(busy, "2");
+            look();
+            f.log(busy, "3");
+            look();
+            const size_t waiting = f.linesWaiting();
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+            look();
+            const std::string all = text(busy);
+            expect(h != INVALID_HANDLE_VALUE && waiting == 2 && all.size() == 3 * 29 && all[26] == '1' && all[29 + 26] == '2' && all[58 + 26] == '3',
+                   "own log: lines for a file another program holds wait and come in order");
+
+            // A line over the limit by itself, as the first one: refused, and the next ones still land
+            const std::wstring big = scratch(L"ownbig.log"), stuck = scratch(L"ownstuck.log"), stuckOld = scratch(L"ownstuck.old.log");
+            for (auto& p : {big, stuck, stuckOld}) DeleteFileW(p.c_str());
+            const bool tooLong = !f.log(big, std::string(ModFiles::kMaxLog, 'x')) && f.log(big, "ok");
+            look();
+            expect(tooLong && text(big).size() == 26 + 2 + 2 && f.log(big, "more"), "own log: a line over 1 MB is refused, and the next one is written");
+            look();
+
+            // A folder has the old log's name, so the full log can't move: it keeps its size, and says what it left out later
+            CreateDirectoryW(stuckOld.c_str(), nullptr);
+            write(stuck, std::string(ModFiles::kMaxLog - 10, 'x'));
+            told.clear();
+            f.log(stuck, "a"), look();
+            f.log(stuck, "b"), look();
+            const bool limit = text(stuck).size() == ModFiles::kMaxLog - 10 && told.find("can't become its .old.log") != std::string::npos;
+            RemoveDirectoryW(stuckOld.c_str());
+            f.log(stuck, "c"), look();
+            const std::string after = text(stuck);
+            expect(limit && after.find("] (2 line(s) left out)\r\n") != std::string::npos && after.size() > 5 && after.substr(after.size() - 5) == "] c\r\n",
+                   "own log: a full file that can't move stays at its size, and the lost lines are counted");
+            for (auto& p : {big, stuck, stuckOld}) DeleteFileW(p.c_str());
+
+            // With its thread: 20,000 lines while it is held, so none of them can have waited for the disk
+            static ModFiles* w = new ModFiles([](const std::string&) {});  // its thread outlives this block
+            const std::wstring many = scratch(L"ownmany.log");
+            DeleteFileW(many.c_str());
+            w->hold(true);
+            int handed = 0;
+            for (int i = 0; i < 20000; i++) handed += w->log(many, "line " + std::to_string(i));
+            const bool all20k = handed == 20000 && w->linesWaiting() == 20000 && !there(many);
+            w->hold(false);
+            std::string got;
+            for (int k = 0; k < 250 && (std::count(got.begin(), got.end(), '\n') < 20000 || !w->writer()); k++) Sleep(20), got = text(many);
+            size_t at = 0;
+            int inOrder = 0;
+            for (; inOrder < 20000; inOrder++) {
+                const std::string line = "] line " + std::to_string(inOrder) + "\r\n";
+                if (at + 24 > got.size() || got.compare(at + 24, line.size(), line) != 0) break;
+                at += 24 + line.size();
+            }
+            expect(all20k && inOrder == 20000 && at == got.size() && w->writer() && w->writer() != GetCurrentThreadId(),
+                   "own log: 20000 lines are taken while the writer is held, then written in order by its own thread");
+            for (auto& p : {log, full, old1, busy, many, ini, wide, held}) DeleteFileW(p.c_str());
+
+            // The exports that take a path
+            char path[1024] = "", buf[8] = "";
+            const std::wstring viaPath = scratch(L"ownvia.ini"), viaLog = scratch(L"ownvia.log");
+            DeleteFileW(viaPath.c_str()), DeleteFileW(viaLog.c_str());
+            WideCharToMultiByte(CP_UTF8, 0, viaPath.c_str(), -1, path, sizeof(path), nullptr, nullptr);
+            std::string slashes = path;
+            std::replace(slashes.begin(), slashes.end(), '\\', '/');
+            const bool wrote = configSetIn(path, "car", "name", "caf\xC3\xA9s") && configGetStringIn(slashes.c_str(), "CAR", "NAME", nullptr, buf, 5) == 6 &&
+                               !strcmp(buf, "caf") && configGetStringIn(path, "car", "none", "def", buf, sizeof(buf)) == 3 && !strcmp(buf, "def") &&
+                               configGetStringIn(path, "car", "none", nullptr, buf, sizeof(buf)) == -1 && configVersionIn(path) == 0;
+            WideCharToMultiByte(CP_UTF8, 0, viaLog.c_str(), -1, path, sizeof(path), nullptr, nullptr);
+            const bool logged = modLogIn(path, "hello") && !configSetIn(path, "car", "a", "1");
+            modFilesReread();
+            expect(wrote && logged && text(viaPath) == "[car]\r\nname=caf\xC3\xA9s\r\n" && text(viaLog).substr(24) == "] hello\r\n",
+                   "own files by path: one file for both slashes, text cut at a whole character, -1 for no key and no default");
+            DeleteFileW(viaPath.c_str()), DeleteFileW(viaLog.c_str());
+        }
+        expect(ModFiles::pathOk(L"C:\\mods\\my.mod.ini", L".ini") && ModFiles::pathOk(L"C:\\a..b\\c..d.ini", L".ini") && !ModFiles::pathOk(L"C:\\mods\\ViceHook.ini", L".ini") &&
+                   !ModFiles::pathOk(L"C:\\mods\\vicemenu.INI", L".ini") && !ModFiles::pathOk(L"C:\\mods\\a.manifest.ini", L".ini") &&
+                   !ModFiles::pathOk(L"C:\\mods\\ViceHook.log", L".log") && !ModFiles::pathOk(L"mods\\a.ini", L".ini") &&
+                   !ModFiles::pathOk(L"C:\\mods\\..\\a.ini", L".ini") && !ModFiles::pathOk(L"C:\\mods\\a.txt", L".ini") &&
+                   !ModFiles::pathOk(L"C:\\mods\\a.ini:b.ini", L".ini") && !ModFiles::pathOk(L"C:\\mods\\.ini", L".ini"),
+               "own files: ViceHook's files, manifests, other endings and paths that aren't full are refused");
+        expect(!configSet("car", "a", "1") && configGetInt("car", "a", 7) == 7 && configGetFloat("car", "a", .5f) == .5f && configGetBool("car", "a", TRUE) == TRUE &&
+                   configVersion() == 0 && !modLog("x") && !configSet("car", nullptr, "1") && !modLog(nullptr),
+               "own files: a call that comes from no plugin gets its defaults");
     }
     {
         // B25 with no game's natives bound (a stand-in): every field says unavailable with a reason, and get and set

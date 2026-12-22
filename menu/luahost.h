@@ -385,6 +385,11 @@ struct Game {
     virtual int radioIcon(uint32_t, uint64_t /*key*/) { return -1; }
     virtual int radioTune(uint32_t /*0: the car's own*/) { return -1; }
     virtual int64_t radioNow() { return -1; }
+    // B87: a mod's own config.ini and mod.log, by their full UTF-8 paths. configGet: 1 found, 0 no such key. configSet (VALUE
+    // null takes the key out) and modLog: 1 done, 0 refused. -1 from each: not in this ViceHook.
+    virtual int configGet(const std::string& /*path*/, const char* /*section*/, const char* /*key*/, std::string*) { return -1; }
+    virtual int configSet(const std::string& /*path*/, const char* /*section*/, const char* /*key*/, const char* /*value*/) { return -1; }
+    virtual int modLog(const std::string& /*path*/, const std::string& /*text*/) { return -1; }
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
 };

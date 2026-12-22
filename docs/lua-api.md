@@ -544,6 +544,46 @@ Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store
   running stays, so save the file once more.
 - Installing a newer version of the mod keeps `store.json`, as it keeps the mod's other files.
 
+## Settings file
+
+Since next. `vh.config` reads and changes `config.ini` in the mod's folder, a text file the player can edit. Use it for
+what a player sets, and `vh.store` for what the mod itself keeps.
+
+| Function | What it does |
+|---|---|
+| `vh.config.get(section, key, default) -> value` | The key's value. The default's type says how it is read: a number, a boolean (`1`/`0`, `true`/`false`, `on`/`off`) or text. A missing file or key, or text that doesn't fit, gives `default`. Without a default it gives the text, or nil. |
+| `vh.config.set(section, key, value) -> true or nil, why` | Changes that key only: comments, order and the other lines stay. `value` is a string, a number or a boolean (written as `1` or `0`); `nil` takes the key out. |
+
+```ini
+; config.ini
+[car]
+speed = 60   ; km/h
+siren = on
+```
+
+```lua
+local speed = vh.config.get("car", "speed", 50)
+local siren = vh.config.get("car", "siren", false)
+
+vh.on_key("F7", function()
+  speed = speed + 10
+  local ok, why = vh.config.set("car", "speed", speed)
+  if not ok then vh.log("not saved: " .. why) end
+  vh.log_file("speed is now", speed)
+end)
+```
+
+- The file is UTF-8 text, up to 4 MB. A section `""` is the part before the first `[section]`. Section and key names
+  ignore case, and the last of a doubled key counts. A `;` after a space starts a comment. A `#` does so only at the
+  start of a line.
+- `set` counts at once and is saved within about half a second, without holding up the game. A key set just before the
+  game closes can be lost.
+- An edit the player makes while the game runs is read about a second later. A key the mod sets at that moment is put on
+  the edited text. A very small gap is left: an edit saved in the instant ViceHook replaces the file is lost.
+- `vh.write_file("config.ini", ...)` counts as such an edit too.
+- `set` gives nil and the reason for a name or a value an .ini can't hold, such as a line break.
+- With an older ViceHook.dll `get` gives the default, and `set` and `vh.log_file` give nil and "needs a newer ViceHook".
+
 ## Game features
 
 Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUGINS.md says more about each).
@@ -1090,6 +1130,7 @@ their order. A dead one stays until you remove it or the mod reloads. An uncaugh
 |---|---|
 | `vh.notify(text)` | Shows `text` in the corner of the screen, and writes it to ViceHook.log. |
 | `vh.log(...)` | Writes a line to ViceHook.log: `ViceMenu: Lua <folder>: ...`. |
+| `vh.log_file(...) -> true or nil, why` | Since next. Writes a line with the date and time to `mod.log` in the mod's folder, without waiting for the disk. A file over 1 MB becomes `mod.old.log`. The values are joined as `vh.log` joins them. The support zip leaves this file out, so ask a player to send it separately. |
 | `vh.ticks() -> ms` | Milliseconds since Windows started (an integer). |
 | `vh.version() -> "0.9.0"` | ViceHook's version. |
 | `vh.platform() -> "windows" or "linux"` | Since 0.16.0. `"linux"` under Wine or Proton. |

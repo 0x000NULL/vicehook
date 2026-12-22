@@ -615,6 +615,28 @@ extern "C" {
     pub fn getLayerName(out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.9.0.
     pub fn getLogPath(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn configGetInt(section: *const c_char, key: *const c_char, def: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn configGetFloat(section: *const c_char, key: *const c_char, def: f32) -> f32;
+    /// Since ViceHook next.
+    pub fn configGetBool(section: *const c_char, key: *const c_char, def: BOOL) -> BOOL;
+    /// Since ViceHook next.
+    pub fn configGetString(section: *const c_char, key: *const c_char, def: *const c_char, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn configSet(section: *const c_char, key: *const c_char, value: *const c_char) -> BOOL;
+    /// Since ViceHook next.
+    pub fn configVersion() -> i32;
+    /// Since ViceHook next.
+    pub fn modLog(utf8: *const c_char) -> BOOL;
+    /// Since ViceHook next.
+    pub fn configGetStringIn(iniPath: *const c_char, section: *const c_char, key: *const c_char, def: *const c_char, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn configSetIn(iniPath: *const c_char, section: *const c_char, key: *const c_char, value: *const c_char) -> BOOL;
+    /// Since ViceHook next.
+    pub fn configVersionIn(iniPath: *const c_char) -> i32;
+    /// Since ViceHook next.
+    pub fn modLogIn(logPath: *const c_char, utf8: *const c_char) -> BOOL;
     /// Since ViceHook 0.9.0.
     pub fn getPatterns(out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.9.0.

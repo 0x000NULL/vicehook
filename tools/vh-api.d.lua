@@ -59,6 +59,7 @@ vh.draw = {}
 vh.ui = {}
 vh.json = {}
 vh.store = {}
+vh.config = {}
 vh.audio = {}
 vh.hud = {}
 vh.anim = {}
@@ -95,6 +96,9 @@ function vh.on_frame(fn) end
 ---@param text string
 function vh.notify(text) end
 function vh.log(...) end
+---Adds a line with the date and time to mod.log in the mod's folder. nil and why when it can't.
+---@return true?, string?
+function vh.log_file(...) end
 ---@return integer
 function vh.ticks() end
 ---@return string
@@ -542,6 +546,19 @@ function vh.json.decode(text) end
 function vh.store.get(key, default) end
 function vh.store.set(key, value) end
 function vh.store.delete(key) end
+---A key of config.ini in the mod's folder. The default's type picks the reading: a number, a boolean, else text.
+---@generic T
+---@param section string?
+---@param key string
+---@param default? T
+---@return T
+function vh.config.get(section, key, default) end
+---Changes that key only, the file keeps its comments and order. nil takes the key out.
+---@param section string?
+---@param key string
+---@param value string|number|boolean|nil
+---@return true?, string?
+function vh.config.set(section, key, value) end
 ---Plays a sound file from the mod's folder (WAV, MP3, AAC, FLAC, WMA). opts: {volume = 0..1, loop = bool}.
 ---@param name string
 ---@param opts? {volume?: number, loop?: boolean}

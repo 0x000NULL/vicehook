@@ -1556,6 +1556,36 @@ VH_API int entitiesOwnedBy(const char* owner, Entity* out, int cap);
 VH_API int getNativeCount();
 VH_API int getLayerName(char* out, int cap);
 VH_API int getLogPath(char* out, int cap);
+// The plugin's own settings: <plugin>.ini beside the .asi, UTF-8 text with [section] and key=value lines. SECTION null or
+// "" is the part before the first [section]. Names of sections and keys ignore case. A ; after a space starts a comment.
+// The file is read once, and again when it changes on disk. A missing file or key, or text that isn't what is asked for,
+// gives DEF. Whole numbers may be 0x hex; a decimal number has a point on every PC; a BOOL is 1/0, true/false or on/off.
+// configGetString puts UTF-8 into OUT, cut to CAP bytes, and returns the whole length, -1 when the key is missing and DEF
+// is null. configSet changes that key only: comments, order and the other lines stay. A null VALUE takes the key out. The
+// new value counts at once and is saved within about half a second, off the game's thread, so one set just as the game
+// closes can be lost. FALSE: a name or value an .ini can't hold (a line break, a = in a key, a ; after a space in a
+// value), or a file that isn't UTF-8 text. configVersion goes up each time a change made outside the game is read:
+// compare it with the last one you saw instead of reading every key each frame.
+// modLog adds a line with the date and time to <plugin>.log beside the .asi and never waits for the disk. A file over 1 MB
+// becomes <plugin>.old.log. FALSE: too many lines wait, and this one is left out (the file says how many were), or it is
+// over 1 MB by itself.
+// The plugin is the DLL the call comes from. Any thread, but not DllMain, and not as the last statement of a thread's main
+// function, a present callback, a native watcher or a function put in with hookInstall: the compiler can make that a jump,
+// which hides whose call it is.
+// Since next (GetProcAddress for older ones).
+VH_API int configGetInt(const char* section, const char* key, int def);
+VH_API float configGetFloat(const char* section, const char* key, float def);
+VH_API BOOL configGetBool(const char* section, const char* key, BOOL def);
+VH_API int configGetString(const char* section, const char* key, const char* def, char* out, int cap);
+VH_API BOOL configSet(const char* section, const char* key, const char* value);
+VH_API int configVersion();
+VH_API BOOL modLog(const char* utf8);
+// The same for a file given by its full path (UTF-8), which must end in .ini or .log: for a plugin that runs other mods'
+// scripts, and for code that is in no DLL. ViceHook's, ViceMenu's and manifest files are refused. Since next.
+VH_API int configGetStringIn(const char* iniPath, const char* section, const char* key, const char* def, char* out, int cap);
+VH_API BOOL configSetIn(const char* iniPath, const char* section, const char* key, const char* value);
+VH_API int configVersionIn(const char* iniPath);
+VH_API BOOL modLogIn(const char* logPath, const char* utf8);
 // Since ViceHook 0.9.0: which engine functions and globals found by byte pattern (pin, unpin, script_call, newobj,
 // the GC heap globals, since 0.9.1 the autosave job) resolved in this game: "7 of 7 engine patterns resolved", or
 // "...; not found: NAME, ...". UTF-8 into OUT, cut to CAP bytes; returns the whole length.

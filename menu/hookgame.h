@@ -566,6 +566,26 @@ struct HookGame : lh::Game {
         out->resize(std::min(out->size(), static_cast<size_t>(n)));
         return 1;
     }
+    int configGet(const std::string& path, const char* section, const char* key, std::string* out) override {
+        static auto fn = hookProc<decltype(::configGetStringIn)>("configGetStringIn");
+        if (!fn) return -1;
+        std::string s(256, '\0');
+        for (;;) {
+            const int n = fn(path.c_str(), section, key, nullptr, &s[0], static_cast<int>(s.size()));
+            if (n < 0) return 0;
+            const bool all = static_cast<size_t>(n) < s.size();
+            s.resize(static_cast<size_t>(n) + (all ? 0 : 1));
+            if (all) return *out = std::move(s), 1;
+        }
+    }
+    int configSet(const std::string& path, const char* section, const char* key, const char* value) override {
+        static auto fn = hookProc<decltype(::configSetIn)>("configSetIn");
+        return fn ? fn(path.c_str(), section, key, value) != FALSE : -1;
+    }
+    int modLog(const std::string& path, const std::string& text) override {
+        static auto fn = hookProc<decltype(::modLogIn)>("modLogIn");
+        return fn ? fn(path.c_str(), text.c_str()) != FALSE : -1;
+    }
     int phoneReminders(std::vector<std::array<uint32_t, 4>>* out) override {
         static auto fn = hookProc<decltype(::phoneReminders)>("phoneReminders");
         if (!fn) return -1;

@@ -47,6 +47,7 @@ void* nativeHandler(uint64_t id);  // the bound handler (hooks may sit in front 
 bool scriptCanWait();               // a script fiber runs on the tick thread (not an unload handler)
 bool scriptCanCall();               // natives run here: the tick thread with a script current (fiber, unload handler, asScript)
 bool onScriptThread();              // the tick thread: a script fiber, a keyboard handler, ViceHook's own tick work
+HMODULE callbackModule();           // the plugin whose row function, or on the tick thread whose script or handler, runs now; null for none, or inside a native
 bool nativeHooked(uint64_t id);    // PLAYER_PED_ID, where ViceHook's own tick comes in
 bool tickTarget(const void* p);    // P is in PLAYER_PED_ID in the game's code, where the tick comes in
 uint8_t* gameBase();
@@ -93,6 +94,9 @@ void gameStateTick();  // as a script
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
 void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
+// Runs the function of a pause or settings row of MODULE, on the thread that the pick came on; a fault in it is caught
+void pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE module);
+extern thread_local HMODULE t_rowModule;  // the plugin whose row function runs on this thread now; null inside a native
 void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
 void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1
 std::string settingsTabLine();  // pause.cpp: the console's SETTINGSTAB: the Settings screen's tabs of plugins on one line
@@ -417,6 +421,8 @@ void entityOwnersTick();  // entityowners.cpp: once a second, the tags of entiti
 uint32_t inputOwnersBlock();
 bool inputOwnerWithheld(HMODULE module);
 void inputOwnersDrop(HMODULE module);
+void modFilesReread();  // modfiles.cpp: on a reload, plugins' .ini files are read again and what waits is written
+void modFilesFlush();   // for a crash: what waits, when no lock is held
 // The module CODE (an address in it) belongs to, or null
 inline HMODULE moduleOf(const void* code) {
     HMODULE m = nullptr;

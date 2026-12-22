@@ -176,6 +176,9 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `audioPlay(path, volume, loop)`, `audioPlayAt(path, pos, range, volume, loop)`, `audioStop(id)`, `audioVolume(id, volume)`, `audioPlaying(id)`, `audioState(id, &samples, &volume)`, `audioError(buf, n)`, `audioMove(id, pos)` | play a sound file (WAV, MP3, and what else Windows reads: AAC, FLAC, WMA) through Windows, not the game's mixer. `audioPlayAt` plays it at a place in the world, heard from the game camera: full volume there, falling in a straight line to silence `range` metres away. An id, or 0 and `audioError` says why (no such file, no sound in this Windows). A reload stops every sound. `audioMove` moves a sound from `audioPlayAt` to a new place (since 0.16.0). Any thread; since 0.14.0 |
 | `addStoryCash()` | run the story cheat `playercash` (since 0.5.0; build 1.0.2.1); from a script fiber |
 | `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | the game executable's PE timestamp (`1794606036` is Xbox Series 1.0.2.1), ViceHook's own version as `0xMMmmpp`, the address of the mapped game image (for advanced plugins), and a line written to `ViceHook.log`. Check `getHookVersion()` for the oldest version you need (`getHookVersion() >= 0x000C00` is 0.12.0 or newer) and don't refuse newer ones; to know whether a single function works, ask `getHookFeature`. Any thread. Since 0.1.0. |
+| `configGetInt(section, key, def)`, `configGetFloat`, `configGetBool`, `configGetString(section, key, def, out, cap)`, `configSet(section, key, value)`, `configVersion()` | the plugin's own `<plugin>.ini` beside its .asi ([more](#a-plugins-own-settings-and-log)). `configGetString` returns the whole length, -1 for no key and no default. `configSet` with a null value takes the key out; FALSE for a name or value an .ini can't hold. `configVersion` goes up when the file was changed outside the game. Any thread; since next |
+| `modLog(text)` | a line with the date and time in `<plugin>.log` beside the .asi, FALSE when too many lines wait. Any thread; since next |
+| `configGetStringIn(ini, ...)`, `configSetIn(ini, ...)`, `configVersionIn(ini)`, `modLogIn(log, text)` | the same for a file given by its full path. Any thread; since next |
 | `getGameBuildName(buf, n)`, `gameStoryKnown()` | the game build's name, such as `Xbox Series 1.0.2.1` (empty for a build ViceHook doesn't know), and whether ViceHook knows this build's story programs (the flow commands, story cash); since 0.9.1 |
 | `getHookFeature(name)` | whether an export works in this game: 1 yes, 0 when this ViceHook has it but it can't work here (an engine function for spawning or the story programs' layout not found, or ViceHook stood down), -1 when `name` is not an export; ask from a script once the game started; any thread; since 0.12.0 |
 | `getHookBuild(buf, n)` | this build: `0.9.1 release 1a2b3c4` when `tools/release.ps1` built it (any other build says `dev`), with the commit it was built from; only the SHA-256 on the release page, or the file's attestation ([Verify your download](INSTALL.md#verify-your-download)), proves a file official; since 0.9.1 |
@@ -380,6 +383,71 @@ The relationship fields are in an object the game makes when the story starts: b
 The carry limits are the three numbers the game's room check counts the weapons the player carries against. They are in the player's own inventory (no entity), so before there is a player they read as unavailable. A write takes 0 to 50 and is the raw number: it takes no weapon away, where the game's own setter does when a limit drops below what is carried. In a test on 2026-12-05 raising them added no place to carry another weapon, because each weapon sits at a fixed place on the body, so a raised limit changes what the room check counts and little else.
 
 More fields get added as plugins need them. Ask on the issue tracker with the native or the game feature it belongs to.
+
+## A plugin's own settings and log
+
+Since next. ViceHook reads and saves `MyPlugin.ini` and writes `MyPlugin.log`, both beside `MyPlugin.asi`. You don't build
+a path, parse text or open a file.
+
+```cpp
+#include "main.h"
+
+static float g_speed;
+static int g_version;
+
+static void readSettings() {
+    g_speed = configGetFloat("car", "speed", 60.0f);
+    modLog("settings read");
+}
+
+static void scriptMain() {
+    g_version = configVersion();
+    readSettings();
+    for (;;) {
+        if (configVersion() != g_version) {  // the player edited the file
+            g_version = configVersion();
+            readSettings();
+        }
+        if (GetAsyncKeyState(VK_F7) & 1) {
+            configSet("car", "speed", "80");
+            g_speed = 80.0f;
+        }
+        WAIT(0);
+    }
+}
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) scriptRegister(module, scriptMain);
+    if (reason == DLL_PROCESS_DETACH) scriptUnregister(module);
+    return TRUE;
+}
+```
+
+- The .ini is UTF-8 text with `[section]` and `key=value` lines, up to 4 MB. Section and key names ignore case, and the
+  last of a doubled key counts. A `;` after a space starts a comment. A `#` does so only at the start of a line. A decimal
+  number has a point on every PC.
+- A missing file or key, or text that isn't what you asked for, gives your default. Reading never makes a file.
+- `configSet` changes that key only: comments, order and the other lines stay. The new value counts at once. It is saved
+  within about half a second on ViceHook's own thread, so a key set just before the game closes can be lost.
+  The new file is on the disk before it takes the old one's place, so a power cut should not leave an empty one.
+- An edit made outside the game is read about a second later, and `configVersion` goes up by one. Keep the values you read
+  and read them again when it changes, not each frame. A key you set at that moment is put on the edited text. A very small
+  gap is left: an edit saved in the instant ViceHook replaces the file is lost.
+- `modLog` adds the date and time and never waits for the disk. At 1 MB the file becomes `MyPlugin.old.log`. Lines wait in
+  memory, up to 1 MB. More than that is left out, and the file says how many lines. A single line over 1 MB is refused.
+- The support zip takes every `.log` (its last 1 MB) and `.ini` that lies directly in the mods folder, so `MyPlugin.log`
+  is in it too. Players post that zip in public: write nothing private in the log.
+- A reload (Insert) saves what waits first, so it can take a moment longer when another program holds a file. A file that
+  was changed just before the reload is saved about a second later.
+- The files are named after the DLL the call comes from. Two plugins with one name in different folders have their own
+  files, but `MyPlugin.asi` and `MyPlugin.dll` in one folder share them. A plugin that already writes its own
+  `MyPlugin.log` writes to the same file as `modLog`.
+- Don't make one of these calls the last statement of a thread's main function, a present callback, a native watcher or a
+  function you put in with `hookInstall`. The compiler can turn it into a jump, and then ViceHook can't tell whose call it
+  is. Put another statement after it. Scripts, events, menu callbacks, key handlers, and pause and settings rows are fine.
+- Not from `DllMain`.
+- `configGetStringIn`, `configSetIn`, `configVersionIn` and `modLogIn` take the file's full path instead, for a plugin that
+  runs other mods' scripts. ViceHook's, ViceMenu's and manifest files are refused.
 
 ## A plugin's manifest
 

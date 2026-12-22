@@ -15,6 +15,7 @@
 #include "../menu/hash64.h"
 #include "../menu/luahost.h"
 #include "../menu/luanatives.h"
+#include "../menu/settings.h"
 #include "../lua/runner.h"
 #include "lua.h"
 
@@ -907,6 +908,99 @@ vh.settings({{key = "b", label = "B", default = false}}, told)
         check("settings: two settings pages of a mod both keep their values", bg.noted("two pages true true"), bg.notes.back());
         del = pick(0), clear = pick(1);
         check("store: a delete and a clear that are written still work", del == "delete true nil" && clear == "clear true 0", del + " / " + clear);
+    }
+
+    // ---- vh.config and vh.log_file (B87): each mod its own config.ini and mod.log; the default's type picks the reading
+    struct ConfigGame : FakeGame {
+        std::map<std::string, std::string> inis;
+        std::vector<std::pair<std::string, std::string>> lines;
+        bool has = true, takes = true;
+        int configGet(const std::string& path, const char* section, const char* key, std::string* out) override {
+            return has ? vm::iniFind(vm::Ini::parse(inis[path]), section, key, out) : -1;
+        }
+        int configSet(const std::string& path, const char* section, const char* key, const char* value) override {
+            if (!has || !takes) return has ? 0 : -1;
+            const std::string v = value ? value : "";
+            return inis[path] = vm::iniSet(inis[path], section, key, value ? &v : nullptr), 1;
+        }
+        int modLog(const std::string& path, const std::string& text) override {
+            if (has && takes) lines.push_back({path, text});
+            return has ? takes : -1;
+        }
+        std::string ini(const char* folder) const {
+            for (auto& i : inis)
+                if (i.first.find(std::string("\\") + folder + "\\config.ini") != std::string::npos) return i.second;
+            return "none";
+        }
+    };
+    CreateDirectoryW((g_root + L"\\config").c_str(), nullptr);
+    put(L"config\\one\\manifest.ini", "name = One\nversion = 1.0.0\n");
+    put(L"config\\one\\main.lua", R"(
+local c = vh.config
+local function show(...)
+  local t = table.pack(...)
+  for i = 1, t.n do t[i] = math.type(t[i]) == "float" and string.format("%.17g f", t[i]) or tostring(t[i]) end
+  return table.concat(t, "|")
+end
+vh.notify("read " .. show(c.get("car", "speed", 5), c.get("CAR", "Speed"), c.get("car", "speed", 0.5), c.get("car", "grip", 1),
+  c.get("car", "colour", 1), c.get("car", "flags", 0.5), c.get("car", "on", false), c.get("car", "colour", true)))
+vh.notify("none " .. show(c.get("car", "none"), c.get("car", "none", 7), c.get(nil, "none", "x"), c.get("no", "speed", false),
+  c.get("a]b", "speed", 3), c.get(nil, "top", 0)))
+vh.notify("set " .. show(c.set("car", "speed", 80), c.set("car", "grip", 0.1), c.set("car", "on", false), c.set("car", "colour", nil),
+  c.set("new", "name", "Vinny's")))
+vh.notify("back " .. show(c.get("car", "speed", 5), c.get("car", "grip", 1), c.get("car", "on", true), c.get("car", "colour", "gone")))
+vh.notify("bad " .. show(c.set("car", "a=b", 1)) .. " " .. show(c.set("car", "a", "x\ny")) .. " " .. show(c.set("car", "a", "x ; y")) ..
+  " " .. show(c.set("car", "a", 0 / 0)) .. " " .. show(c.set("car", "a", "x\0y")))
+vh.notify("errors " .. show(pcall(c.set, "car", "a") == false, pcall(c.set, "car", "a", {}) == false, pcall(c.get, "car") == false,
+  pcall(c.get, "car", "a", {}) == false))
+vh.notify("log " .. show(vh.log_file("hello", 1, true)))
+)");
+    put(L"config\\three\\main.lua", "for i, v in ipairs({100000.0, 0.00001, -2.5, 1e20, 0.0}) do vh.config.set('', 'n' .. i, v) end\n");
+    put(L"config\\two\\main.lua", "vh.config.set('car', 'speed', 1)\nvh.log_file('from two')\n");
+    {
+        auto last = [](const FakeGame& g, const char* head) {
+            for (auto it = g.notes.rbegin(); it != g.notes.rend(); ++it)
+                if (it->rfind(head, 0) == 0) return *it;
+            return std::string("none");
+        };
+        const std::string kIni = "top = 4\r\n; mine\r\n[car]\r\nspeed = 60 ; km/h\r\ngrip = 1.25\r\ncolour = red\r\nflags = 0x10\r\non = yes\r\nON = true\r\n";
+        const std::string kNoValue = "nil|not a value an .ini can hold: no line breaks, no space at either end, no ; at the start or after a space";
+        ConfigGame g;
+        lh::Host h(g);
+        const std::wstring cfgDir = g_root + L"\\config";
+        char dir[MAX_PATH * 3];
+        WideCharToMultiByte(CP_UTF8, 0, cfgDir.c_str(), -1, dir, sizeof(dir), nullptr, nullptr);
+        const std::string one = std::string(dir) + "\\one\\", two = std::string(dir) + "\\two\\";
+        g.inis[one + "config.ini"] = kIni;
+        h.loadAll(cfgDir);
+        check("config: a number for a number default, text for none, a wrong kind of text gives the default",
+              last(g, "read ") == "read 60|60|60 f|1.25 f|1|16 f|true|true", last(g, "read "));
+        check("config: a key or section that isn't there gives the default, a key before the first section reads",
+              last(g, "none ") == "none nil|7|x|false|3|4", last(g, "none "));
+        check("config: set gives true for a number, a boolean, text and nil", last(g, "set ") == "set true|true|true|true|true", last(g, "set "));
+        check("config: what was set reads back", last(g, "back ") == "back 80|0.10000000000000001 f|false|gone", last(g, "back "));
+        check("config: set changes its keys only, comments and order stay",
+              g.ini("one") == "top = 4\r\n; mine\r\n[car]\r\nspeed = 80 ; km/h\r\ngrip = 0.1\r\nflags = 0x10\r\non = yes\r\nON = 0\r\n\r\n[new]\r\nname=Vinny's\r\n",
+              g.ini("one"));
+        check("config: names and values an .ini can't hold give nil and why",
+              last(g, "bad ") == "bad nil|not a section and key an .ini can hold " + kNoValue + " " + kNoValue + " nil|the number is not finite " + kNoValue,
+              last(g, "bad "));
+        check("config: no value, a table, no key, a table default are errors", last(g, "errors ") == "errors true|true|true|true", last(g, "errors "));
+        check("config: two mods have a config.ini and a mod.log each, manifest.ini isn't one",
+              g.ini("two") == "[car]\r\nspeed=1\r\n" && g.inis.size() == 3 && g.lines.size() == 2 && g.lines[0].first == one + "mod.log" &&
+                  g.lines[0].second == "hello\t1\ttrue" && g.lines[1].first == two + "mod.log" && g.lines[1].second == "from two" &&
+                  last(g, "log ") == "log true", last(g, "log "));
+        check("config: a decimal number is written without an exponent, unless it is very large or small",
+              g.ini("three") == "n1=100000\r\nn2=0.00001\r\nn3=-2.5\r\nn4=1e+20\r\nn5=0\r\n", g.ini("three"));
+        g.takes = false;
+        h.loadAll(cfgDir);
+        check("config: a refused save and a refused line give nil and why",
+              last(g, "set ") == "set nil|nil|nil|nil|nil|config.ini is not UTF-8 text, or over 4 MB" &&
+                  last(g, "log ") == "log nil|too many lines wait to be written, or this one is over 1 MB", last(g, "set ") + " / " + last(g, "log "));
+        g.takes = true, g.has = false;
+        h.loadAll(cfgDir);
+        check("config: a ViceHook without the exports gives the defaults, and nil and \"needs a newer ViceHook\"",
+              last(g, "back ") == "back 5|1|true|gone" && last(g, "log ") == "log nil|needs a newer ViceHook", last(g, "back ") + " / " + last(g, "log "));
     }
 
     // ---- require (the mod's folder, then scripts\lib) and vh.exports / vh.import between mods
@@ -4706,7 +4800,7 @@ vh.notify("after clear " .. tostring(vh.hud.chosen(id)))
 local names = {}
 for k, v in pairs(vh) do
   if type(v) == "function" then names[#names + 1] = k
-  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim" or k == "phone" or k == "pause" or k == "alert" or k == "anim_scene" or k == "radio") then
+  elseif type(v) == "table" and (k == "config" or k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim" or k == "phone" or k == "pause" or k == "alert" or k == "anim_scene" or k == "radio") then
     for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
   end
 end

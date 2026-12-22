@@ -365,6 +365,62 @@ int wmain(int argc, wchar_t** argv) {
     RemoveDirectoryW(hostDir.c_str());
     DeleteFileW(lab.c_str());
 
+    // B87: two plugins with one code each have their own .ini and log, named after their file in the mods folder and not
+    // after the copy they run from. A handler whose last statement is modLog still writes to its plugin's log.
+    {
+        const wchar_t* stems[] = {L"\\ownone", L"\\owntwo"};
+        const char* said[] = {"one", "two"};
+        for (auto s : stems) {
+            CopyFileW(argv[1], (g_dir + s + L".asi").c_str(), FALSE);
+            DeleteFileW((g_dir + s + L".ini").c_str()), DeleteFileW((g_dir + s + L".log").c_str());
+        }
+        reloadPlugins();
+        int took = 0;
+        for (auto& p : g_plugins) {
+            wchar_t path[MAX_PATH] = {};
+            GetModuleFileNameW(p.module, path, MAX_PATH);
+            auto own = reinterpret_cast<BOOL (*)(const char*)>(GetProcAddress(p.module, "ownFiles"));
+            for (int i = 0; i < 2; i++)
+                if (own && _wcsicmp(path, (g_dir + stems[i] + L".asi").c_str()) == 0) took += own(said[i]) ? 1 : 0;
+        }
+        const DWORD was = g_tickThread;
+        g_tickThread = GetCurrentThreadId();
+        eventEmit("lastline", "{\"last\":1}");
+        eventsTick(false);
+        g_tickThread = was;
+        // A row's function that ends in configSet, on the menu's own thread
+        bool cleared = true;
+        for (auto& p : g_plugins)
+            if (auto row = reinterpret_cast<void (*)(int, void*)>(GetProcAddress(p.module, "ownRow")))
+                std::thread([&] { pauseRowCall(row, 1, const_cast<char*>("picked"), p.module), cleared = cleared && !callbackModule(); }).join();
+        modFilesReread();  // written now
+        auto text = [](const std::wstring& path) {
+            std::string t;
+            if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+                char b[4096];
+                t.assign(b, fread(b, 1, sizeof(b), f));
+                fclose(f);
+            }
+            return t;
+        };
+        int inis = 0, logs = 0, last = 0;
+        for (int i = 0; i < 2; i++) {
+            inis += text(g_dir + stems[i] + L".ini") == std::string("[own]\r\nwho=") + said[i] + "\r\nrow=picked\r\n";
+            const std::string log = text(g_dir + stems[i] + L".log");
+            logs += log.find(std::string("] ") + said[i] + "\r\n") == 24;  // after "[date time"
+            last += log.find("] {\"last\":1}\r\n") != std::string::npos;
+        }
+        expect(took == 2 && inis == 2 && logs == 2, "own files: two plugins, two .ini files and two logs, beside their .asi");
+        expect(inis == 2 && cleared, "own files: a row's function that ends in configSet saves to its own plugin's .ini");
+        expect(last == 2, "own files: a handler that ends in modLog writes to its own plugin's log");
+        expect(!configSet("own", "who", "nobody") && configGetInt("own", "who", 7) == 7 && !modLog("nobody"),
+               "own files: a call that comes from no plugin is refused and gets its default");
+        for (auto s : stems) DeleteFileW((g_dir + s + L".asi").c_str());
+        reloadPlugins();
+        for (auto s : stems) DeleteFileW((g_dir + s + L".ini").c_str()), DeleteFileW((g_dir + s + L".log").c_str());
+        DeleteFileW((g_dir + L"\\testplugin.log").c_str());
+    }
+
     // B33: a plugin whose manifest asks for a newer ViceHook, an export ViceHook hasn't and a tool that isn't there is
     // not loaded; the plugin list says why. The same plugin without its manifest loads.
     {

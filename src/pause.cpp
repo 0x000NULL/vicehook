@@ -588,14 +588,6 @@ void hkSend(void* widget, void* message) {
     }
     g_send(widget, message);
 }
-void callGuarded(VhPauseRowFn fn, int id, void* ctx, HMODULE module) {
-    __try {
-        fn(id, ctx);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        vhLog("pause rows: the callback of row %d faulted", id);
-        pluginFaultLater(module);
-    }
-}
 uint64_t pushGuarded(void* mgr, uint32_t heading, const char* body) {
     struct Buttons {
         uint32_t labels[5];
@@ -648,7 +640,7 @@ int hkRoute(void* router, void* event) {
             }
             if (id) {
                 // The function runs first, so that it can call pauseRowPass for this press; then the page opens, or the press goes on
-                if (fn) callGuarded(fn, id, ctx, module);
+                if (fn) pauseRowCall(fn, id, ctx, module);
                 bool pass = false;
                 {
                     std::lock_guard<std::recursive_mutex> lock(g_lock);
@@ -1085,7 +1077,7 @@ void hkSelect(void* screen) {
         std::lock_guard<std::recursive_mutex> lock(g_lock);
         if (v < kSetRows) r = g_setRows[v];
     }
-    if (r.id && r.fn) callGuarded(r.fn, r.id, r.ctx, r.module);
+    if (r.id && r.fn) pauseRowCall(r.fn, r.id, r.ctx, r.module);
 }
 void selectHook() {
     const std::string need = patternNeed({P_SETTINGS_SELECT, P_SETTINGS_ROW_AT});
@@ -1142,6 +1134,18 @@ void sectionsDrop(HMODULE module) {  // g_lock held
     rowsDrop(-1, module);
 }
 }  // namespace
+
+void pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE module) {  // no C++ objects here (__try)
+    const HMODULE was = t_rowModule;
+    t_rowModule = module;
+    __try {
+        fn(id, ctx);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        vhLog("pause rows: the callback of row %d faulted", id);
+        pluginFaultLater(module);
+    }
+    t_rowModule = was;
+}
 
 std::string pauseRowLine(int id) {
     VhPauseRowInfo in{};

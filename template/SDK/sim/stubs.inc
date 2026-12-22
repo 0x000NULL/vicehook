@@ -287,6 +287,17 @@ VH_API int entitiesOwnedBy(const char* owner, Entity* out, int cap) { simCalled(
 VH_API int getNativeCount() { simCalled("getNativeCount"); return {}; }
 VH_API int getLayerName(char* out, int cap) { simCalled("getLayerName"); return {}; }
 VH_API int getLogPath(char* out, int cap) { simCalled("getLogPath"); return {}; }
+VH_API int configGetInt(const char* section, const char* key, int def) { simCalled("configGetInt"); return {}; }
+VH_API float configGetFloat(const char* section, const char* key, float def) { simCalled("configGetFloat"); return {}; }
+VH_API BOOL configGetBool(const char* section, const char* key, BOOL def) { simCalled("configGetBool"); return {}; }
+VH_API int configGetString(const char* section, const char* key, const char* def, char* out, int cap) { simCalled("configGetString"); return {}; }
+VH_API BOOL configSet(const char* section, const char* key, const char* value) { simCalled("configSet"); return {}; }
+VH_API int configVersion() { simCalled("configVersion"); return {}; }
+VH_API BOOL modLog(const char* utf8) { simCalled("modLog"); return {}; }
+VH_API int configGetStringIn(const char* iniPath, const char* section, const char* key, const char* def, char* out, int cap) { simCalled("configGetStringIn"); return {}; }
+VH_API BOOL configSetIn(const char* iniPath, const char* section, const char* key, const char* value) { simCalled("configSetIn"); return {}; }
+VH_API int configVersionIn(const char* iniPath) { simCalled("configVersionIn"); return {}; }
+VH_API BOOL modLogIn(const char* logPath, const char* utf8) { simCalled("modLogIn"); return {}; }
 VH_API int getPatterns(char* out, int cap) { simCalled("getPatterns"); return {}; }
 VH_API void pluginsReload() { simCalled("pluginsReload"); }
 VH_API int getPluginCount() { simCalled("getPluginCount"); return {}; }

@@ -96,6 +96,7 @@ void indexTable() {
 }  // namespace
 
 thread_local bool t_ours;
+thread_local HMODULE t_rowModule;
 
 std::atomic<bool> g_perfLog{false};
 
@@ -477,6 +478,7 @@ struct Script {
     void* fiber = nullptr;
     ULONGLONG wakeAt = 0;
     bool dead = false;
+    int inNative = 0;  // natives it is inside of: a hook or a watcher that runs there can be another plugin's
 };
 
 std::mutex g_scriptsLock;
@@ -740,13 +742,17 @@ const struct { WORD bit; BYTE vk; } kPadKeys[] = {
     {XINPUT_GAMEPAD_RIGHT_THUMB, VK_GAMEPAD_RIGHT_THUMBSTICK_BUTTON},
 };
 
+HMODULE g_keyModule;  // of the keyboard handler that runs now
 bool callKeyHandler(KeyboardHandler h, int vk, BYTE scan, bool alt, bool down) {  // no C++ objects here (__try)
+    bool ok = false;
+    g_keyModule = moduleOf(reinterpret_cast<const void*>(h));
     __try {
         h(vk, 1, scan, FALSE, alt, down ? FALSE : TRUE, down ? FALSE : TRUE);
-        return true;
+        ok = true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
     }
+    g_keyModule = nullptr;
+    return ok;
 }
 
 void pollKeyboard() {
@@ -1611,6 +1617,7 @@ void reloadPlugins() {
     asScript(picturesDrop);
     asScript(handlingDrop);
     purgeDead();
+    modFilesReread();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
     if (!g_shadowRoot.empty()) sweepShadows();  // the old copies are free now: reloads don't pile them up in %TEMP%
@@ -1816,6 +1823,11 @@ DWORD WINAPI start(void*) {
 bool scriptCanWait() { return GetCurrentThreadId() == g_tickThread && g_current && g_current->fiber; }
 bool scriptCanCall() { return GetCurrentThreadId() == g_tickThread && g_current; }
 bool onScriptThread() { return GetCurrentThreadId() == g_tickThread; }
+HMODULE callbackModule() {
+    if (t_rowModule) return t_rowModule;
+    if (!onScriptThread()) return nullptr;
+    return !g_current ? g_keyModule : g_current->inNative ? nullptr : g_current->module;
+}
 bool scriptsStarted() { return g_scriptsStarted.load(); }
 
 // ---------------------------------------------------------------------------
@@ -1942,7 +1954,11 @@ uint64_t* callNative(bool counted) {
     if (counted && run >= kFaultCutoff) return g_ret;
     NativeContext ctx{g_args, g_ret, g_argc, 4};
     const uint32_t held = nativeLockHeld();
-    int code = callHandler(it->second, &ctx);
+    Script* const caller = g_current;
+    const HMODULE row = t_rowModule;
+    caller->inNative++, t_rowModule = nullptr;
+    int code = callHandler(it->second, &ctx);  // a fault comes back here too
+    caller->inNative--, t_rowModule = row;
     g_answered = !code;
     if (code) {
         // A handler that faulted after taking the natives' lock left it held: the game's next native would hang
@@ -2101,6 +2117,7 @@ void pluginTimesTick() {
 // The crash report's own lines. It runs as the game dies: no waiting on a lock another thread may hold.
 std::string crashExtra() {
     g_logWriter.flushNow();  // the log's last lines, before the game is gone
+    modFilesFlush();         // and the plugins' own
     std::string s = "ViceHook: " + std::to_string(kHookVersion >> 16) + "." + std::to_string((kHookVersion >> 8) & 0xFF) +
                     "." + std::to_string(kHookVersion & 0xFF) + "; game build " + std::to_string(g_build) + "\nPlugins loaded:";
     if (g_pluginListLock.try_lock()) {

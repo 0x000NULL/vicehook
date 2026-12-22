@@ -33,6 +33,21 @@ static void onPing(const char*, const char* json, void*) {
     if (auto emit = hook<BOOL(const char*, const char*)>("eventEmit")) emit("pong", json);
 }
 
+// Its own .ini and log (B87): the calls come from this DLL, so the files are named after it.
+extern "C" __declspec(dllexport) BOOL ownFiles(const char* value) {
+    auto set = hook<BOOL(const char*, const char*, const char*)>("configSet");
+    auto log = hook<BOOL(const char*)>("modLog");
+    const BOOL kept = set && set("own", "who", value);
+    const BOOL logged = log && log(value);
+    return kept && logged;
+}
+// The call is the last statement: an optimised build jumps to it, and the call then seems to come from ViceHook.
+static BOOL (*g_modLog)(const char*);
+static void onLastLine(const char*, const char* json, void*) { g_modLog(json); }
+// The same in the function of a pause or settings row.
+static BOOL (*g_configSet)(const char*, const char*, const char*);
+extern "C" __declspec(dllexport) void ownRow(int, void* value) { g_configSet("own", "row", static_cast<const char*>(value)); }
+
 // A menu page of its own (menuPageAdd), with an action, a toggle and a slider; menuCalls counts what they did.
 struct MenuItem {
     uint32_t size; int kind; const char* label; const char* options; int value, min, max, step; int link;
@@ -54,6 +69,9 @@ extern "C" __declspec(dllexport) void ViceHookOnLoad() {
     }
     if (auto sub = hook<int(HMODULE, const char*, EventHandler, void*)>("eventSubscribe")) {
         sub(g_self, "ping", onPing, nullptr);
+        g_modLog = hook<BOOL(const char*)>("modLog");
+        g_configSet = hook<BOOL(const char*, const char*, const char*)>("configSet");
+        if (g_modLog) sub(g_self, "lastline", onLastLine, nullptr);
         sub(g_self, "boom", [](const char*, const char*, void*) { *static_cast<volatile int*>(nullptr) = 1; }, nullptr);
         sub(g_self, "slow", [](const char*, const char*, void*) {  // 7 ms of work
             const ULONGLONG end = GetTickCount64() + 7;

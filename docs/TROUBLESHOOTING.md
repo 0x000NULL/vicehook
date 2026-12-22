@@ -313,6 +313,9 @@ If the game runs, open ViceHook's console with the key left of 1 (<kbd>`</kbd> o
 from your mods folder, any crash file, and a list of your mods. It isn't sent anywhere. Look through it before you post
 it, because other mods' logs and settings are in there too.
 
+A Lua mod's own log, `mod.log` in the mod's folder, is not in the zip. If the mod's author asks for it, send it separately
+and read it first.
+
 If the game doesn't get that far, attach these by hand:
 
 - the whole `ViceHook.log` from the run that went wrong

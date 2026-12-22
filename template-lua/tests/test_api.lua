@@ -528,3 +528,38 @@ test("the world's lists: nearest first, gone after a delete, nil and why when th
   fake.world_off = "not in this game build"
   eq(select(2, vh.nearby("ped", at, 5)), "not in this game build", "why")
 end)
+
+test("config: the default's type picks the reading, a set changes its key only, what an .ini can't hold is refused", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local c = vh.config
+  eq(c.get("car", "speed", 5), 5, "no file")
+  eq(fake.files["config.ini"], nil, "a read makes no file")
+  fake.files["config.ini"] = "; mine\r\n[Car]\r\nspeed = 60 ; km/h\r\ngrip=1.25\r\ncolour=red\r\nON=true\r\n"
+  eq(c.get("car", "SPEED", 5), 60, "a number, names ignore case")
+  eq(c.get("car", "speed"), "60", "text, without the comment")
+  eq(c.get("car", "grip", 1), 1.25, "a decimal number")
+  eq(c.get("car", "colour", 1), 1, "not a number: the default")
+  eq(c.get("car", "on", false), true, "a boolean")
+  eq(c.set("car", "speed", 80), true, "set")
+  eq(c.set("car", "colour", nil), true, "nil takes the key out")
+  eq(c.set("car", "doors", 0.1), true, "a new key")
+  eq(c.set("menu", "open", true), true, "a new section")
+  eq(fake.files["config.ini"], "; mine\r\n[Car]\r\nspeed = 80 ; km/h\r\ngrip=1.25\r\nON=true\r\ndoors=0.1\r\n\r\n[menu]\r\nopen=1\r\n", "the file")
+  eq(c.set("car", "a=b", 1), nil, "a bad key")
+  eq(c.set("car", "a", "x ; y"), nil, "a value with a comment in it")
+  eq(select(2, c.set("car", "a", 0 / 0)), "the number is not finite", "nan")
+  fails(function() c.set("car", "a", {}) end, "a string, a number")
+  fails(function() c.set("car", "a") end, "takes a value")
+  eq(vh.log_file("one", 2), true, "a line for mod.log")
+  eq(fake.file_logs[1], "one\t2", "the line")
+  fake.files["config.ini"] = "\xEF\xBB\xBF[car]\r\nbig=1e999\r\n"
+  eq(c.get("car", "big", 5), 5, "a number that is too large: the default")
+  for i, v in ipairs({100000.0, 0.00001, -2.5, 1e20, 0.0}) do c.set("num", "n" .. i, v) end
+  eq(c.set("", "top", 1), true, "a key before the first section")
+  eq(fake.files["config.ini"], "\xEF\xBB\xBFtop=1\r\n[car]\r\nbig=1e999\r\n\r\n[num]\r\nn1=100000\r\nn2=0.00001\r\nn3=-2.5\r\nn4=1e+20\r\nn5=0\r\n",
+    "numbers without an exponent, and the byte order mark stays first")
+  fake.files["config.ini"] = "\xEF\xBB\xBF"
+  c.set("car", "speed", 2)
+  eq(fake.files["config.ini"], "\xEF\xBB\xBF[car]\r\nspeed=2\r\n", "a file with only a byte order mark")
+end)

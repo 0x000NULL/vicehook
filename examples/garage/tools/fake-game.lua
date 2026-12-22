@@ -41,6 +41,7 @@
 --   fake.event("player_died", "{}")     an event from the bus (a JSON text) for vh.on handlers in the next frame;
 --                                       fake.emitted: what the mod sent with vh.emit ({name =, json =} each)
 --   fake.files["store.json"]            vh.store's file, JSON text, as ViceHook keeps it
+--   fake.files["config.ini"]            vh.config's file;  fake.file_logs: the lines of vh.log_file (no date or time)
 --   require("util")                     the mod's util.lua, else ../lib/util.lua (ViceHook's scripts\lib)
 --   fake.imports["bank"] = {deposit = f}  what vh.import("bank") gives (the fake runs one mod); vh.exports: a table
 --   vh.keep / vh.kept                   values that last through fake.reload() (as through an edit in the game)
@@ -250,6 +251,12 @@ local function api()
     local t = table.pack(...)
     for i = 1, t.n do t[i] = tostring(t[i]) end
     fake.logs[#fake.logs + 1] = table.concat(t, "\t")
+  end
+  function vh.log_file(...)
+    local t = table.pack(...)
+    for i = 1, t.n do t[i] = tostring(t[i]) end
+    fake.file_logs[#fake.file_logs + 1] = table.concat(t, "\t")
+    return true
   end
   function vh.ticks() return fake.now end
   function vh.version() return fake.version end
@@ -1137,6 +1144,124 @@ local function api()
     if not saved then t[k] = old error(why, 0) end
   end
   function vh.store.delete(k) store()[key(k)] = nil save() end
+  -- vh.config: fake.files["config.ini"], read and changed as ViceHook does: names ignore case, the last of a doubled key
+  -- counts, a ; after a space starts a comment, and a set changes that key's line only.
+  do
+  local function trim(s) return (s:gsub("^[ \t\r\n]+", ""):gsub("[ \t\r\n]+$", "")) end
+  local function valueEnd(s)  -- how long the value is without its comment
+    if s:sub(1, 1) == ";" then return 0 end
+    local at = s:find("[ \t];")
+    return at and #trim(s:sub(1, at)) or #s
+  end
+  local function iniLines()  -- each line: raw text, section, and for a key=value line key, value and where that starts
+    local out, section = {}, ""
+    for raw in (fake.files["config.ini"] or ""):gmatch("[^\n]*\n?") do
+      if raw == "" then break end
+      local bom = #out == 0 and raw:sub(1, 3) == "\xEF\xBB\xBF" and 3 or 0
+      local s, line = trim(raw:sub(bom + 1)), {raw = raw, bom = bom}
+      local name = s:match("^%[(.*)%]$") or s:match("^%[(.-)%][ \t]*[;#]")
+      if s:sub(1, 1) == "[" then section, line.header = name and name ~= "" and trim(name) or "?", true
+      elseif not s:find("^[;#]") then
+        local k, v = s:match("^([^=]+)=(.*)$")
+        if k then line.key, line.value = trim(k), trim(v) end
+      end
+      line.section = section
+      out[#out + 1] = line
+    end
+    return out
+  end
+  local function same(a, b) return a:lower() == b:lower() end
+  local function iniText(v, i)
+    if v == nil then return "" end
+    if type(v) ~= "string" and type(v) ~= "number" then fail("vh.config argument " .. i .. ": a string") end
+    return tostring(v)
+  end
+  local function namesOk(section, k)
+    for _, s in ipairs({section, k}) do if #s > 256 or s:find("[\r\n\0]") or trim(s) ~= s then return false end end
+    return k ~= "" and section ~= "?" and not section:find("]", 1, true) and not k:find("=", 1, true) and not k:find("^[;#%[]")
+  end
+  vh.config = {}
+  function vh.config.get(section, k, default)
+    if k == nil then fail("vh.config argument 2: a string") end
+    section, k = iniText(section, 1), iniText(k, 2)
+    local kind = type(default)
+    if kind ~= "nil" and kind ~= "string" and kind ~= "number" and kind ~= "boolean" then
+      fail("vh.config.get: the default is a string, a number, a boolean or nil")
+    end
+    local found
+    for _, l in ipairs(namesOk(section, k) and iniLines() or {}) do
+      if l.key and same(l.key, k) and same(l.section, section) then found = l.value:sub(1, valueEnd(l.value)) end
+    end
+    if not found then return default end
+    if kind == "boolean" then
+      local v = found:lower()
+      if v == "1" or v == "true" or v == "on" then return true end
+      if v == "0" or v == "false" or v == "off" then return false end
+      return default
+    elseif kind == "number" then
+      if not found:find("^[+-]?[%d.]+[eE]?[+-]?%d*$") and not found:find("^0[xX]%x+$") then return default end
+      local n = tonumber(found)
+      if not n or n == math.huge or n == -math.huge then return default end
+      return math.type(default) == "float" and n + 0.0 or n
+    end
+    return found
+  end
+  function vh.config.set(section, k, ...)
+    if k == nil then fail("vh.config argument 2: a string") end
+    if select("#", ...) == 0 then fail("vh.config.set takes a value (nil takes the key out)") end
+    local v = ...
+    section, k = iniText(section, 1), iniText(k, 2)
+    if v ~= nil and type(v) ~= "string" and type(v) ~= "number" and type(v) ~= "boolean" then
+      fail("vh.config.set: a string, a number, a boolean or nil")
+    end
+    if type(v) == "boolean" then v = v and "1" or "0" end
+    if math.type(v) == "float" then
+      if v ~= v or v == math.huge or v == -math.huge then return nil, "the number is not finite" end
+      local a, s = math.abs(v), nil  -- an exponent only for a very small or very large number
+      local form = (a == 0 or a >= 1e-6 and a < 1e15) and "f" or "e"
+      for digits = 0, 24 do
+        s = string.format("%." .. digits .. form, v)
+        if tonumber(s) == v then break end
+      end
+      v = s
+    end
+    v = v ~= nil and tostring(v) or nil
+    if not namesOk(section, k) then return nil, "not a section and key an .ini can hold" end
+    if v and (v:find("[\r\n\0]") or trim(v) ~= v or valueEnd(v) ~= #v) then
+      return nil, "not a value an .ini can hold: no line breaks, no space at either end, no ; at the start or after a space"
+    end
+    local lines, under, at = iniLines(), section == "" and 0 or nil, nil
+    local eol = lines[1] and lines[1].raw:find("\n$") and not lines[1].raw:find("\r\n$") and "\n" or "\r\n"
+    for i, l in ipairs(lines) do
+      if (l.key or l.header) and same(l.section, section) then
+        under = i
+        if l.key and same(l.key, k) then
+          at = i
+          if not v then l.raw = "" end
+        end
+      end
+    end
+    if v and at then
+      local head, rest = lines[at].raw:match("^([^=]*=[ \t]*)(.*)$")
+      local cut = valueEnd(trim(rest))
+      local tail = rest:sub(cut + 1)
+      lines[at].raw = head .. v .. (tail:sub(1, 1) == ";" and " " or "") .. tail
+    elseif v then
+      local last = lines[under or #lines]
+      local empty = last and last.raw == "\xEF\xBB\xBF"  -- only a byte order mark
+      if last and not empty and not last.raw:find("\n$") then last.raw = last.raw .. eol end
+      if under == 0 and lines[1] and lines[1].bom == 3 then  -- the byte order mark stays first
+        lines[1].raw = "\xEF\xBB\xBF" .. k .. "=" .. v .. eol .. lines[1].raw:sub(4)
+      elseif under then table.insert(lines, under + 1, {raw = k .. "=" .. v .. eol})
+      else lines[#lines + 1] = {raw = (last and not empty and eol or "") .. "[" .. section .. "]" .. eol .. k .. "=" .. v .. eol} end
+    end
+    if v or at then
+      for i, l in ipairs(lines) do lines[i] = l.raw end
+      fake.files["config.ini"] = table.concat(lines)
+    end
+    return true
+  end
+  end
   vh.exports = {}
   function vh.keep(name, v)
     if type(name) ~= "string" then fail("vh.keep takes a name") end
@@ -2259,6 +2384,7 @@ end
 -- A new game session: the world and the mod start again; files, models and settings stay.
 function fake.restart(noLoad)
   fake.notes, fake.logs, fake.calls, fake.spawned, fake.entities, fake.draws = {}, {}, {}, {}, {}, {}
+  fake.file_logs = {}
   fake.held, fake.pressed, fake.keyQueue, fake.keyFns, fake.blocked = {}, {}, {}, {}, {}
   fake.owners, fake.entity_tags, fake.world_off = {}, {}, nil
   fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}

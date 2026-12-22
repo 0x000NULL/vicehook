@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1588,6 +1589,73 @@ int storeDelete(lua_State* L) {
     lua_pushnil(L);
     lua_setfield(L, -2, k);
     return saveStore(L, k);
+}
+
+// ---- vh.config and vh.log_file: the mod's own config.ini and mod.log, kept by ViceHook (src/modfiles.cpp) ------------
+
+std::string ownFile(lua_State* L, const wchar_t* name) { return narrow(modOf(L).dir + L"\\" + name); }
+// Argument I as text for the .ini; a zero byte would cut it short on the way to ViceHook, so iniNameOk and iniValueOk refuse it first.
+std::string iniArg(lua_State* L, int i) {
+    if (lua_isnoneornil(L, i)) return "";
+    size_t n;
+    const char* s = luaL_checklstring(L, i, &n);
+    return std::string(s, n);
+}
+int configGetL(lua_State* L) {
+    const std::string section = iniArg(L, 1);
+    luaL_checkstring(L, 2);
+    const std::string key = iniArg(L, 2);
+    lua_settop(L, 3);  // the default, or nil, at 3
+    const int kind = lua_type(L, 3);
+    luaL_argcheck(L, kind == LUA_TNIL || kind == LUA_TSTRING || kind == LUA_TNUMBER || kind == LUA_TBOOLEAN, 3,
+                  "the default is a string, a number, a boolean or nil");
+    std::string s;
+    if (!vm::iniNameOk(section, key) || gameOf(L).configGet(ownFile(L, L"config.ini"), section.c_str(), key.c_str(), &s) != 1) return 1;
+    if (kind == LUA_TBOOLEAN) return lua_pushboolean(L, vm::boolOr(&s, lua_toboolean(L, 3) != 0)), 1;
+    if (kind == LUA_TNUMBER) {
+        long long n;
+        double d;
+        if (lua_isinteger(L, 3) && vm::parseInt(s, &n)) return lua_pushinteger(L, n), 1;
+        if (vm::parseFloat(s, &d)) return lua_pushnumber(L, d), 1;
+        if (vm::parseInt(s, &n)) return lua_pushnumber(L, static_cast<double>(n)), 1;  // 0x hex
+        return 1;  // not a number: the default
+    }
+    return lua_pushlstring(L, s.data(), s.size()), 1;
+}
+int configSetL(lua_State* L) {
+    const std::string section = iniArg(L, 1);
+    luaL_checkstring(L, 2);
+    const std::string key = iniArg(L, 2);
+    luaL_checkany(L, 3);  // nil takes the key out; leaving it off is a mistake
+    std::string value;
+    const int kind = lua_type(L, 3);
+    if (kind == LUA_TBOOLEAN) {
+        value = lua_toboolean(L, 3) ? "1" : "0";
+    } else if (kind == LUA_TNUMBER && !lua_isinteger(L, 3)) {
+        const double d = lua_tonumber(L, 3);
+        if (!std::isfinite(d)) return lua_pushnil(L), lua_pushliteral(L, "the number is not finite"), 2;
+        char b[40];
+        // the shortest text that reads back the same; no exponent for a number of a usual size, as players edit the file
+        const bool usual = d == 0 || (std::fabs(d) >= 1e-6 && std::fabs(d) < 1e15);
+        const auto end = std::to_chars(b, b + sizeof(b), d, usual ? std::chars_format::fixed : std::chars_format::scientific);
+        value.assign(b, end.ptr);
+    } else if (kind != LUA_TNIL) {
+        luaL_argcheck(L, kind == LUA_TSTRING || kind == LUA_TNUMBER, 3, "a string, a number, a boolean or nil");
+        value = iniArg(L, 3);
+    }
+    if (!vm::iniNameOk(section, key)) return lua_pushnil(L), lua_pushliteral(L, "not a section and key an .ini can hold"), 2;
+    if (!vm::iniValueOk(value))
+        return lua_pushnil(L), lua_pushliteral(L, "not a value an .ini can hold: no line breaks, no space at either end, no ; at the start or after a space"), 2;
+    const int r = gameOf(L).configSet(ownFile(L, L"config.ini"), section.c_str(), key.c_str(), kind == LUA_TNIL ? nullptr : value.c_str());
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r == 0) return lua_pushnil(L), lua_pushliteral(L, "config.ini is not UTF-8 text, or over 4 MB"), 2;
+    return lua_pushboolean(L, 1), 1;
+}
+int vhLogFile(lua_State* L) {
+    const int r = gameOf(L).modLog(ownFile(L, L"mod.log"), joined(L));
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r == 0) return lua_pushnil(L), lua_pushliteral(L, "too many lines wait to be written, or this one is over 1 MB"), 2;
+    return lua_pushboolean(L, 1), 1;
 }
 
 // ---- API level, hashes --------------------------------------------------------------------------------------
@@ -3976,7 +4044,7 @@ void openApi(lua_State* L, Mod& m) {
     static const luaL_Reg vh[] = {
         {"native", vhNative},         {"page", vhPage},           {"back", vhBack},
         {"ask_text", vhAskText},      {"asking", vhAsking},       {"hotkey", vhHotkey},       {"on_frame", vhOnFrame},
-        {"notify", vhNotify},         {"log", vhLog},             {"ticks", vhTicks},
+        {"notify", vhNotify},         {"log", vhLog},             {"log_file", vhLogFile},   {"ticks", vhTicks},
         {"version", vhVersion},       {"read_file", vhReadFile},  {"write_file", vhWriteFile},
         {"spawn_vehicle", vhSpawnVehicle}, {"spawn_ped", vhSpawnPed}, {"spawn_object", vhSpawnObject},
         {"delete_entity", vhDeleteEntity}, {"world", vhWorld}, {"nearby", vhNearby}, {"raycast", vhRaycast}, {"world_to_screen", vhWorldToScreen},
@@ -4037,6 +4105,9 @@ void openApi(lua_State* L, Mod& m) {
                                      {"clear", storeClear}, {nullptr, nullptr}};
     luaL_newlib(L, store);
     lua_setfield(L, -2, "store");
+    static const luaL_Reg config[] = {{"get", configGetL}, {"set", configSetL}, {nullptr, nullptr}};
+    luaL_newlib(L, config);
+    lua_setfield(L, -2, "config");
     static const luaL_Reg audio[] = {{"play", audioPlay}, {"play_at", audioPlayAt}, {"stop", audioStop},
                                      {"volume", audioVolume}, {"playing", audioPlayingL}, {"move", audioMoveL},
                                      {nullptr, nullptr}};

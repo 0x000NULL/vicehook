@@ -5,12 +5,15 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cfloat>
+#include <charconv>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace vm {
@@ -49,24 +52,32 @@ struct Ini {
         return 0;
     }
 
+    // One line of an ini. A Header sets SECTION, which is "?" for a broken one (BadHeader); a Pair sets KEY and VALUE.
+    enum Kind { Blank, Header, BadHeader, Pair, Bad };
+    static Kind readLine(const std::string& raw, std::string* section, std::string* key, std::string* value) {
+        const std::string line = trim(raw);
+        if (line.empty() || line[0] == ';' || line[0] == '#') return Blank;
+        if (line[0] == '[') {
+            const size_t end = headerEnd(line);
+            if (end < 2) return *section = "?", BadHeader;
+            return *section = trim(line.substr(1, end - 1)), Header;
+        }
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos || eq == 0) return Bad;
+        *key = trim(line.substr(0, eq)), *value = trim(line.substr(eq + 1));
+        return Pair;
+    }
+
     static Ini parse(const std::string& text) {
         Ini ini;
-        std::string section;
+        std::string section, key, value;
         size_t at = 0;
         while (at <= text.size()) {
             size_t nl = text.find('\n', at);
-            std::string line = trim(text.substr(at, nl == std::string::npos ? std::string::npos : nl - at));
+            const Kind kind = readLine(text.substr(at, nl == std::string::npos ? std::string::npos : nl - at), &section, &key, &value);
             at = nl == std::string::npos ? text.size() + 1 : nl + 1;
-            if (line.empty() || line[0] == ';' || line[0] == '#') continue;
-            if (line[0] == '[') {
-                const size_t end = headerEnd(line);
-                if (end < 2) { ini.bad++; section = "?"; continue; }
-                section = trim(line.substr(1, end - 1));
-                continue;
-            }
-            size_t eq = line.find('=');
-            if (eq == std::string::npos || eq == 0) { ini.bad++; continue; }
-            ini.rows.push_back({section, trim(line.substr(0, eq)), trim(line.substr(eq + 1))});
+            if (kind == Pair) ini.rows.push_back({section, key, value});
+            else if (kind == Bad || kind == BadHeader) ini.bad++;
         }
         return ini;
     }
@@ -126,6 +137,90 @@ inline bool boolOr(const std::string* v, bool def) {
     if (*v == "1" || _stricmp(v->c_str(), "true") == 0 || _stricmp(v->c_str(), "on") == 0) return true;
     if (*v == "0" || _stricmp(v->c_str(), "false") == 0 || _stricmp(v->c_str(), "off") == 0) return false;
     return def;
+}
+
+// ---- A mod's own .ini (B87): read by the parser above, changed one line at a time so comments and order stay. Names of
+// sections and keys ignore case, and the last of a doubled key counts, in reading and in writing.
+
+// Where VALUE's own text ends: a ; after a space or a tab, or at its start, begins a comment.
+inline size_t iniValueEnd(const std::string& value) {
+    for (size_t at = value.find(';'); at != std::string::npos; at = value.find(';', at + 1))
+        if (at == 0 || value[at - 1] == ' ' || value[at - 1] == '\t') return at;
+    return value.size();
+}
+inline bool iniFind(const Ini& ini, const std::string& section, const std::string& key, std::string* out) {
+    const Ini::Row* found = nullptr;
+    for (auto& r : ini.rows)
+        if (_stricmp(r.key.c_str(), key.c_str()) == 0 && _stricmp(r.section.c_str(), section.c_str()) == 0) found = &r;
+    if (found) *out = Ini::trim(found->value.substr(0, iniValueEnd(found->value)));
+    return found != nullptr;
+}
+// Can these names and this value stand in an .ini and be read back as they are? VALUE null: the key is taken out.
+inline bool iniNameOk(const std::string& section, const std::string& key) {
+    auto plain = [](const std::string& s) { return s.size() <= 256 && s.find_first_of("\r\n\0", 0, 3) == std::string::npos && Ini::trim(s) == s; };
+    return plain(section) && plain(key) && section.find(']') == std::string::npos && section != "?" && !key.empty() &&
+           key.find('=') == std::string::npos && key[0] != ';' && key[0] != '#' && key[0] != '[';
+}
+inline bool iniValueOk(const std::string& value) {
+    return value.find_first_of("\r\n\0", 0, 3) == std::string::npos && Ini::trim(value) == value && iniValueEnd(value) == value.size();
+}
+// TEXT with that key set (VALUE null: taken out, each time it is there). Every other byte stays. A new key goes under the
+// last key of its section, a new section at the end; new lines end as the file's first one does (CRLF in an empty file).
+inline std::string iniSet(const std::string& text, const std::string& section, const std::string& key, const std::string* value) {
+    const size_t mark = text.rfind("\xEF\xBB\xBF", 0) == 0 ? 3 : 0;
+    const size_t firstEnd = text.find('\n');
+    const std::string eol = firstEnd == std::string::npos || (firstEnd && text[firstEnd - 1] == '\r') ? "\r\n" : "\n";
+    std::string now, k, v, out;
+    size_t from = std::string::npos, to = 0;                // the value to replace: the last one
+    size_t under = section.empty() ? mark : std::string::npos;  // where a new line goes: under the header or the last key
+    size_t copied = 0;
+    for (size_t at = mark; at < text.size();) {
+        size_t next = text.find('\n', at);
+        next = next == std::string::npos ? text.size() : next + 1;
+        const std::string line = text.substr(at, next - at);
+        const Ini::Kind kind = Ini::readLine(line, &now, &k, &v);
+        const bool here = (kind == Ini::Header || kind == Ini::Pair) && _stricmp(now.c_str(), section.c_str()) == 0;
+        if (here) under = next;
+        if (here && kind == Ini::Pair && _stricmp(k.c_str(), key.c_str()) == 0) {
+            if (!value) {
+                out.append(text, copied, at - copied), copied = next;
+            } else {
+                size_t a = line.find('=') + 1;
+                const size_t end = line.find_last_not_of(" \t\r\n") + 1;
+                while (a < end && (line[a] == ' ' || line[a] == '\t')) a++;
+                size_t b = a + iniValueEnd(line.substr(a, end - a));
+                while (b > a && (line[b - 1] == ' ' || line[b - 1] == '\t')) b--;
+                from = at + a, to = at + b;
+            }
+        }
+        at = next;
+    }
+    if (!value) return out.append(text, copied, std::string::npos);
+    if (from != std::string::npos) {
+        // "key = ; note": a space goes before the ; so it stays a comment
+        const bool touches = to < text.size() && text[to] == ';';
+        return text.substr(0, from) + *value + (touches ? " " : "") + text.substr(to);
+    }
+    const std::string row = key + "=" + *value + eol;
+    if (under != std::string::npos) {
+        const bool open = under > mark && text[under - 1] != '\n';  // the file's last line has no end
+        return text.substr(0, under) + (open ? eol : "") + row + text.substr(under);
+    }
+    out = text;
+    if (out.size() > mark && out.back() != '\n') out += eol;
+    if (out.size() > mark) out += eol;
+    return out + "[" + section + "]" + eol + row;
+}
+
+// A whole decimal number ("0.5", "-3", "1e3") whatever the PC's language; nothing after it, no inf or nan.
+inline bool parseFloat(const std::string& s, double* out) {
+    const char *a = s.data(), *end = a + s.size();
+    if (a != end && *a == '+') a++;
+    double v = 0;
+    const auto r = std::from_chars(a, end, v);
+    if (r.ec != std::errc() || r.ptr != end || !(v >= -DBL_MAX && v <= DBL_MAX)) return false;
+    *out = v;
+    return true;
 }
 
 // Comma-separated 0x keys; anything else in the list is skipped.
