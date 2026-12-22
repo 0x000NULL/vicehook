@@ -2891,6 +2891,10 @@ vh.on("btune", function() vh.radio.tune("my_station") end)
         rg.did.clear();
         rh.reloadMod(0);
         check("radio: such an edit right after a tune, before the radio follows it, still tunes again", rg.did.back() == "tune other", rg.did.back().c_str());
+        fire("btune");
+        rg.did.clear();
+        rh.reloadMod(0);
+        check("radio: so does another mod's tune to the mod's station that the radio doesn't follow yet", rg.did.back() == "tune My_Station", rg.did.back().c_str());
         rg.slow = false;
         fire("btune");
         rg.did.clear();
@@ -4528,6 +4532,12 @@ end)
         std::string t2, s2;
         check("ask_text: a page that is gone gives way to another mod's", count("b true nil") == 2 && ah.takeAsk(&t2, &s2) && t2 == "b", t2);
         page = false, ah.askClosed();
+        // A text row used in the frame where another mod asks: the player reads why no page came for it
+        put(L"asking\\second\\main.lua", window);
+        ah.loadAll(askDir), frame(), frame();
+        ah.event("a", ""), tap(VK_RETURN);
+        check("text_input: a refused ask tells the player why", page && count("another mod's name page is open") == 1);
+        page = false, ah.askClosed();
     }
 
     // ---- toward VISE's Luau (L2, work/lua-gap.md): what L2 added
@@ -4772,7 +4782,8 @@ local cfg = vh.settings({{key = "shown", label = "Shown", default = true}})
 vh.on_frame(function() if not said then said = true vh.notify("one frame " .. tostring(cfg.shown)) end end)
 vh.hotkey("F7", function() vh.notify("one hotkey") end)
 vh.on_key(function(k, down) if k == "A" and down then vh.notify("one key A") end end)
-vh.ask_text("Name", "", function(t) vh.notify("asked " .. tostring(t)) end)
+local ok, why = vh.ask_text("Name", "", function(t) vh.notify("asked " .. tostring(t)) end)
+vh.notify("ask " .. tostring(ok) .. " " .. tostring(why))
 )");
         put(L"vl\\scripts\\two\\main.lua", "vh.notify('two ran')\n");
         put(L"vl\\ViceMenu.ini", "[mods]\noff = two\n[lua]\nmemory_mb = 32\n");
@@ -4787,7 +4798,7 @@ vh.ask_text("Name", "", function(t) vh.notify("asked " .. tostring(t)) end)
         r.frame();
         check("vicelua: frames, hotkeys and vh.on_key run with no menu, and a settings page doesn't stop the mod",
               vg.noted("one frame true") && vg.noted("one hotkey") && vg.noted("one key A"));
-        check("vicelua: vh.ask_text is dropped with no menu to ask", !vg.noted("asked") && [&] { std::string t1, t2; return !r.host->takeAsk(&t1, &t2); }());
+        check("vicelua: vh.ask_text says there is no menu to ask with", !vg.noted("asked") && vg.noted("ask false there is no menu to ask with"));
         const size_t logs = vg.logs.size();
         r.check(true);
         r.check(true);

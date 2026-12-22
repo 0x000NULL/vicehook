@@ -515,6 +515,7 @@ public:
     bool hotkey(int vk);                  // runs them; false when none
     // A menu item was used: ACTION ran, TOGGLE flipped, CHOICE moved. GEN is generation() when the menu was built.
     void select(uint32_t gen, size_t mod, size_t page, size_t item);
+    bool noMenu = false;                  // nothing shows pages (ViceLua): vh.ask_text says so
     void answer(const std::string& text); // the reply to vh.ask_text
     void cancelAsk();
     // The name page of vh.ask_text closed with no answer. An ask made since then stays.

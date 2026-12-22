@@ -61,6 +61,7 @@ function vh.page(title, kind) end
 function vh.back() end
 ---Shows ViceMenu's name page with a title and a text already typed; fn gets what the player saves. true, or false and the reason
 ---while another mod's name page is open: that mod keeps its page, so ask again later (since next; before, the second mod took the page).
+---Without ViceMenu (ViceLua) it is always false, since next: there is no menu to ask with.
 ---@param title string
 ---@param start string
 ---@param fn fun(text: string)
@@ -521,6 +522,7 @@ function vh.hud.clear(id, kind) end
 function vh.on_unload(fn) end
 ---@return "windows"|"linux"
 function vh.platform() end
+---frame_fns counts one of ViceMenu's own too, for vh.ui.
 ---@return {mods: integer, running: integer, frame_fns: integer, timers: integer, handlers: integer, memory: integer, memory_cap: integer}
 function vh.stats() end
 ---Every running mod that exports something, by folder: the names it exports.

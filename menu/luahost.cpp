@@ -390,15 +390,16 @@ int vhBack(lua_State* L) {
     modOf(L).host->requestBack();
     return 0;
 }
-// vh.ask_text(title, start, fn) -> true, or false and the reason while another mod's name page is open.
+// vh.ask_text(title, start, fn) -> true, or false and the reason: no menu, or another mod's name page is open.
 int vhAskText(lua_State* L) {
     const char* title = luaL_checkstring(L, 1);
     const char* start = luaL_optstring(L, 2, "");
     const int fn = ref(L, 3);
-    if (modOf(L).host->requestAsk(modOf(L), title, start, fn)) return lua_pushboolean(L, 1), 1;
+    Host& host = *modOf(L).host;
+    if (!host.noMenu && host.requestAsk(modOf(L), title, start, fn)) return lua_pushboolean(L, 1), 1;
     luaL_unref(L, LUA_REGISTRYINDEX, fn);
     lua_pushboolean(L, 0);
-    lua_pushstring(L, "another mod's name page is open");
+    lua_pushstring(L, host.noMenu ? "there is no menu to ask with" : "another mod's name page is open");
     return 2;
 }
 

@@ -6231,6 +6231,7 @@ void scriptMain() {
     g_numLock = (GetKeyState(VK_NUMLOCK) & 1) != 0;
     recallPeds();
     loadSettings();
+    syncUpdateAnswer();  // with no ViceMenu.ini yet, nothing above asked ViceHook
     pickLanguage();
     build();
     char hello[160];

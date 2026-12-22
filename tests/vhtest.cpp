@@ -8278,7 +8278,7 @@ void npcRun() {
         const Seen& s = seen[i];
         const bool onIt = !strcmp(s.events, "-") && strcmp(s.order, "stay") && strcmp(s.order, "none");
         if (!ok && had(i, "death")) setup(i, " died or was taken");
-        else if (!ok && s.moved > 1.f && s.left > limit && s.still >= 4.f) setup(i, kHeld);
+        else if (!ok && !had(i, "arrive") && !had(i, "near") && s.moved > 1.f && s.left > limit && s.still >= 4.f) setup(i, kHeld);
         else if (!ok && slow && onIt) setup(i, kSlow);
         else if (!ok && s.moved > 1.f && s.still < 4.f && onIt) setup(i, kGoing);
         else check(name, ok, say(i));
@@ -8338,7 +8338,8 @@ void npcRun() {
     else if (!fight && ended - turned < 30.f) stInfo("npc SETUP", (std::string("too little game time (paused or slow) for the guard's fight: ") + d).c_str());
     else check("npc: the guard fights once it is an enemy", fight, d);
     if (foe.alive || late || !strcmp(foe.events, "death_gone")) {
-        stInfo("npc SETUP", "the enemy was not killed within 45 s: on_death and the end of the fight were not tested");
+        stInfo("npc SETUP", foe.alive || late ? "the enemy was not killed within 45 s: on_death and the end of the fight were not tested"
+                                              : "the game took the enemy: on_death and the end of the fight were not tested");
     } else {
         if (brief && !strcmp(foe.events, "-")) setup(kFoe, " is dead, but there was too little game time (paused or slow) for on_death");
         else check("npc: on_death comes once, with dead", !strcmp(foe.events, "death_dead"), foe.events);

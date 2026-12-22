@@ -108,9 +108,9 @@ local function against(who, target)
   return who.is ~= "neutral" and target.is ~= "neutral" and target.is ~= who.is and target.doing ~= "leave"
 end
 
--- Metres on the ground from a guard's post. Too far up or down is never near it.
-local function fromPost(job, at)
-  if math.abs(at.z - job.pos.z) > POST_HEIGHT then return math.huge end
+-- Metres on the ground from a guard's post. More than height up or down is never near it.
+local function fromPost(job, at, height)
+  if math.abs(at.z - job.pos.z) > (height or POST_HEIGHT) then return math.huge end
   return distance({x = at.x, y = at.y, z = job.pos.z}, job.pos)
 end
 
@@ -135,7 +135,8 @@ local function toPost(who, job)
     elseif state == "gave_up" then job.wait = vh.game_time() + POST_AGAIN_MS
     elseif state == "stopped" then drop(who) end
   end)
-  if not trip then job.wait = vh.game_time() + POST_AGAIN_MS end
+  if not trip then job.wait = vh.game_time() + POST_AGAIN_MS
+  else who.doing, who.job = "guard", job end  -- as in go: the end of an older trip may have given an order
 end
 
 local WORK = {}
@@ -163,7 +164,7 @@ end
 function WORK.guard(who, job, now)
   if job.foe then
     local foe = pedOf(job.foe)
-    if living(foe) and against(who, job.foe) and fromPost(job, where(foe)) <= job.radius * AGAIN then
+    if living(foe) and against(who, job.foe) and fromPost(job, where(foe), POST_HEIGHT * AGAIN) <= job.radius * AGAIN then
       return keepFighting(who, job, now)
     end
     job.foe, job.wait = nil, nil

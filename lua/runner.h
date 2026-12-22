@@ -47,6 +47,7 @@ struct Runner {
             game.log(kAside);
         } else if (!menu && !host) {
             host = std::make_unique<lh::Host>(game);
+            host->noMenu = true;
             readMenuIni(*host, dir + L"ViceMenu.ini");
             const int running = host->loadAll(dir + L"scripts");
             char line[64];
@@ -67,11 +68,9 @@ struct Runner {
         keys.swap(hot);
         for (int vk : keys) host->hotkey(vk);
         host->frame();
-        // No menu shows pages, opens them or asks for a name: what a mod asks of one is dropped.
+        // No menu shows pages or opens them: what a mod asks of one is dropped.
         size_t m, p;
-        std::string title, text;
         host->takeDirty(), host->takeOpen(&m, &p), host->takeBack();
-        if (host->takeAsk(&title, &text)) host->cancelAsk();
     }
 };
 

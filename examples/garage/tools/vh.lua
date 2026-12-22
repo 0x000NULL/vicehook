@@ -217,7 +217,10 @@ return function(vh)
     local i, y, _, used = row(true)
     local key = w.title .. "\0" .. i
     if typed[key] then value, typed[key] = typed[key], nil end
-    if used then vh.ask_text(text, value or "", function(t) typed[key] = t end) end
+    if used then
+      local _, why = vh.ask_text(text, value or "", function(t) typed[key] = t end)
+      if why then vh.notify(why) end
+    end
     label(text, y)
     right((value == nil or value == "") and "..." or value, y, C.dim)
     return value
@@ -311,7 +314,8 @@ return function(vh)
           page:choice(it.label, shown, at, function(k) set(key, steps[k]) end)
         else
           page:action(it.label .. ": " .. v, function()
-            vh.ask_text(it.label, values[key], function(text) set(key, text) build() end)
+            local _, why = vh.ask_text(it.label, values[key], function(text) set(key, text) build() end)
+            if why then vh.notify(why) end
           end)
         end
       end
