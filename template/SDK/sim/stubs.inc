@@ -10,6 +10,7 @@ VH_API BOOL getPadState(VhPad* out) { simCalled("getPadState"); return {}; }
 VH_API int getPadKind() { simCalled("getPadKind"); return {}; }
 VH_API BOOL getMouseState(VhMouse* out) { simCalled("getMouseState"); return {}; }
 VH_API float getTextWidth(const char* utf8, float size) { simCalled("getTextWidth"); return {}; }
+VH_API float getTextHeight(const char* utf8, float size, int font) { simCalled("getTextHeight"); return {}; }
 VH_API int createTexture(const char* utf8Path) { simCalled("createTexture"); return {}; }
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity) { simCalled("drawImage"); }
 VH_API int createTextureFromPixels(const uint32_t* bgra, int width, int height) { simCalled("createTextureFromPixels"); return {}; }

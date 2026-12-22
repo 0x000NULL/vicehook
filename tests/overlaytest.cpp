@@ -1552,7 +1552,36 @@ int wmain(int argc, wchar_t** argv) {
                 textWidthPx(L"", size, h, false) == 0 && getTextWidth("W", size) == 0;
     printf("%s text width (GDI): W %.0f px, WW %.0f px; nothing for an empty text or without a game window\n",
            soft ? "pass" : "FAIL", gdi1, gdi2);
-    const bool widthOk = drawn && soft && std::abs(wide2 - 2 * wide1) <= slack;
+    // getTextHeight's measure the same way: the ink's first and last rows lie in the box it gives, near both ends, for one line and two.
+    auto inkRows = [&](const std::wstring& str, int* top, int* bottom) {
+        *top = *bottom = -1;
+        rt->BeginDraw();
+        paint(rt, dw, wic, {{TEXT_, at, 0.05f, 0, size, 0xFFFFFFFF, 0, str}}, w, h);
+        IWICBitmapLock* rows = nullptr;
+        if (SUCCEEDED(rt->EndDraw()) && SUCCEEDED(target->Lock(&all, WICBitmapLockRead, &rows)) && SUCCEEDED(rows->GetDataPointer(&len, &px)))
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    if (px[(y * w + x) * 4 + 3]) {
+                        if (*top < 0) *top = y;
+                        *bottom = y;
+                        break;
+                    }
+        if (rows) rows->Release();
+    };
+    const float line1 = textSizePx(L"\u00C5g", size, h, false).h, line2 = textSizePx(L"\u00C5g\n\u00C5g", size, h, false).h, from = 0.05f * h;
+    int top1, bottom1, top2, bottom2;
+    inkRows(L"\u00C5g", &top1, &bottom1), inkRows(L"\u00C5g\n\u00C5g", &top2, &bottom2);
+    const float room = 0.35f * textPx(size, h);  // what a line keeps free above its tallest letter and below its lowest, at most
+    const bool high = top1 >= from - 1 && top1 <= from + room && bottom1 <= from + line1 + 1 && bottom1 >= from + line1 - room && top2 == top1 &&
+                      bottom2 <= from + line2 + 1 && bottom2 >= from + line2 - room && std::abs(line2 - 2 * line1) <= 1;
+    printf("%s text height (DirectWrite): one line %.1f px, drawn in rows %d to %d (from %.1f); two lines %.1f px, rows %d to %d\n", high ? "pass" : "FAIL",
+           line1, top1, bottom1, from, line2, top2, bottom2);
+    const float gdiH = textSizePx(L"W", size, h, true).h, gdiTwo = textSizePx(L"W\ng", size, h, true).h;
+    const bool softHigh = gdiH >= 0.9f * textPx(size, h) && gdiH <= 1.6f * textPx(size, h) && gdiTwo == gdiH && textSizePx(L"", size, h, true).h == 0 &&
+                          textSizePx(L"", size, h, false).h == 0 && getTextHeight("W", size, 0) == 0;
+    printf("%s text height (GDI): %.0f px for one line, a text with \\n %.0f px; nothing for an empty text or without a game window\n",
+           softHigh ? "pass" : "FAIL", gdiH, gdiTwo);
+    const bool widthOk = drawn && soft && high && softHigh && std::abs(wide2 - 2 * wide1) <= slack;
 
     rt->BeginDraw();
     paint(rt, dw, wic, g_building, w, h);

@@ -2787,6 +2787,65 @@ vh.notify(string.format("state %s %s|%s %s %s %s", tostring(s.free), tostring(s.
     stateSays(VH_STATE_NOT_READY, VH_STATE_NOT_READY, false, "state false not_ready|nil nil nil true");
     stateSays(0, 0, true, "state nil needs a newer ViceHook");
 
+    // ---- the weapons and a text's height (B93)
+    struct WeaponGame : FakeGame {
+        int state = 1;
+        std::string asked, sized;
+        int catalog(const std::string& kind, std::string* json, std::string* why) override {
+            asked += kind + " ";
+            if (state == -1) *why = "vicerpf was not found";
+            if (state == 1)
+                *json = R"([{"kind":"weapon","key":"00000001","id":"Weapon_B","label":"00000001","name":""},)"
+                        R"({"kind":"weapon","key":"f2345678","id":"","label":"f2345678","name":"weapon_b"},)"
+                        R"({"kind":"weapon","key":"298d4e30","id":"","label":"298d4e30","name":"\u00c9pe \"X\""}])";
+            return state;
+        }
+        float textWidthFont(const std::string& s, float size, int font) override { return sized += "w" + std::to_string(font) + " ", static_cast<float>(s.size()) * size * 2; }
+        float textHeight(const std::string& s, float size, int font) override {
+            sized += "h" + std::to_string(font) + " ";
+            return state == -3 ? -1 : s.empty() ? 0 : size * 1.5f;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\weapons").c_str(), nullptr);
+    put(L"weapons\\w\\main.lua", R"(
+local list, why = vh.weapons()
+local function show(w, y) return w and string.format("%08x", w.hash) or tostring(y) end
+if list then
+  local e = list[2]
+  vh.notify(string.format("list %d: %s %d [%s] %s %s", #list, e.key, e.hash, e.id, e.label, e.name))
+  vh.notify(table.concat({show(vh.find_weapon("WEAPON_B")), show(vh.find_weapon("\xC3\xA9PE \"x\"")), show(vh.find_weapon(0x298D4E30)),
+    show(vh.find_weapon(1)), show(vh.find_weapon("")), show(vh.find_weapon("none"))}, " "))
+else
+  vh.notify("list " .. tostring(why) .. "|" .. show(vh.find_weapon("weapon_b")))
+end
+local h, hw = vh.text_height("Ag", 0.5)
+vh.notify(string.format("height %s %s, empty %s, widths %.1f %.1f", tostring(h), tostring(hw), tostring(vh.text_height("", 0.5, 3)),
+  vh.text_width("ab", 0.5), vh.text_width("ab", 0.5, 64)))
+vh.notify("refused " .. tostring(pcall(vh.text_height, "a", 0.5, 6)) .. " " .. tostring(pcall(vh.text_width, "a", 0.5, -1)) .. " " ..
+  tostring(pcall(vh.find_weapon)) .. " " .. tostring(pcall(vh.find_weapon, 1.5)))
+)");
+    {
+        WeaponGame wg;
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\weapons");
+        const std::string all = [&] { std::string s; for (auto& n : wg.notes) s += n + " / "; return s; }();
+        check("weapons: vh.weapons gives the catalogue's weapons, each with its key as a number", wg.noted("list 3: f2345678 4063516280 [] f2345678 weapon_b") && wg.asked.rfind("weapon ", 0) == 0,
+              all);
+        check("weapons: vh.find_weapon takes a name first, then an id, then a hash, whatever the case; none is nil and a reason",
+              wg.noted("f2345678 298d4e30 298d4e30 00000001 no such weapon no such weapon"), all);
+        check("text height: vh.text_height and vh.text_width with a font ask for that font, without one for font 0",
+              wg.noted("height 0.75 nil, empty 0.0, widths 1.0 2.0") && wg.sized == "h0 h3 w64 ", all + wg.sized);
+        check("text height: a font that isn't one is an error, as are no name and half a hash", wg.noted("refused false false false false"), all);
+    }
+    for (const auto& [state, want] : {std::pair<int, const char*>{-2, "list pending|pending"}, {-1, "list vicerpf was not found|vicerpf was not found"},
+                                      {-3, "list needs a newer ViceHook|needs a newer ViceHook"}}) {
+        WeaponGame wg;
+        wg.state = state;
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\weapons");
+        check("weapons: no list is nil and why", wg.noted(want) && (state != -3 || wg.noted("height nil needs a newer ViceHook")), wg.notes.empty() ? "" : wg.notes[0]);
+    }
+
     // ---- the phone's screen (B14): show takes only a layer of the mod's own (a foreign one is nil and a reason, not an error),
     // hide only the mod's own, a layer freed while it is the phone's screen is taken off first, a mod's close takes its layer off
     // the phone before it frees the layer, and a ViceHook without the exports gives nil and "needs a newer ViceHook" (is_open false)

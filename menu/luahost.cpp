@@ -998,9 +998,24 @@ int drawGameTextL(lua_State* L) {
                            static_cast<int>(luaL_checkinteger(L, 7)));
     return 0;
 }
+int fontArg(lua_State* L, int i) {
+    const lua_Integer font = luaL_optinteger(L, i, 0);
+    if (font < 0 || (font > 5 && font < 64) || font > INT_MAX) luaL_error(L, "font is 0 to 5, or a number vh.font gave");
+    return static_cast<int>(font);
+}
 int vhTextWidth(lua_State* L) {
-    lua_pushnumber(L, gameOf(L).textWidth(luaL_checkstring(L, 1), num(L, 2)));
+    const char* text = luaL_checkstring(L, 1);
+    const float size = num(L, 2);
+    const int font = fontArg(L, 3);
+    lua_pushnumber(L, font ? gameOf(L).textWidthFont(text, size, font) : gameOf(L).textWidth(text, size));
     return 1;
+}
+int vhTextHeight(lua_State* L) {
+    const char* text = luaL_checkstring(L, 1);
+    const float size = num(L, 2);
+    const float h = gameOf(L).textHeight(text, size, fontArg(L, 3));
+    if (h < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    return lua_pushnumber(L, h), 1;
 }
 int vhTexture(lua_State* L) {
     // a picture of the game's own UI store, by its name or key: nil and "pending" while the store opens
@@ -3158,6 +3173,56 @@ int vhThumb(lua_State* L) {
     return 2;
 }
 
+// vh.weapons and vh.find_weapon (B93): catalogGet's weapons, each with its key as a number too (HASH, what vh.give_weapon takes).
+// Pushes the list and says 1, or nil and why and says 2.
+int pushWeapons(lua_State* L) {
+    std::string json, why;
+    const int r = gameOf(L).catalog("weapon", &json, &why);
+    if (r != 1) {
+        lua_pushnil(L);
+        lua_pushstring(L, r == -2 ? "pending" : r == -3 ? "needs a newer ViceHook" : why.c_str());
+        return 2;
+    }
+    if (!jsonDecode(L, json.data(), json.size(), &why)) return lua_pushnil(L), lua_pushstring(L, why.c_str()), 2;
+    if (!lua_istable(L, -1)) return lua_pop(L, 1), lua_pushnil(L), lua_pushliteral(L, "the catalogue isn't a list"), 2;
+    for (lua_Integer i = 1; lua_rawgeti(L, -1, i) == LUA_TTABLE; i++) {
+        lua_getfield(L, -1, "key");
+        const char* key = lua_tostring(L, -1);
+        lua_pushinteger(L, key ? static_cast<lua_Integer>(strtoul(key, nullptr, 16)) : 0);
+        lua_setfield(L, -3, "hash");
+        lua_pop(L, 2);
+    }
+    lua_pop(L, 1);  // the nil after the last
+    return 1;
+}
+int vhWeapons(lua_State* L) { return pushWeapons(L); }
+// By the name the game shows, else the id, else the hash (or the name hashed, as vh.give_weapon does); upper and lower case are the same
+int vhFindWeapon(lua_State* L) {
+    const lua_Integer hash = hashArg(L, 1);
+    const char* asked = lua_type(L, 1) == LUA_TSTRING ? lua_tostring(L, 1) : "";
+    if (pushWeapons(L) == 2) return 2;
+    int best = 4;
+    lua_Integer at = 0;
+    for (lua_Integer i = 1; lua_rawgeti(L, -1, i) == LUA_TTABLE; i++) {
+        const auto is = [&](const char* field) {
+            lua_getfield(L, -1, field);
+            const char* have = lua_tostring(L, -1);
+            const bool same = have && *have && *asked && CompareStringOrdinal(wide(have).c_str(), -1, wide(asked).c_str(), -1, TRUE) == CSTR_EQUAL;
+            lua_pop(L, 1);
+            return same;
+        };
+        lua_getfield(L, -1, "hash");
+        const bool sameHash = lua_tointeger(L, -1) == static_cast<lua_Integer>(static_cast<uint32_t>(hash));
+        lua_pop(L, 1);
+        const int rank = is("name") ? 1 : is("id") ? 2 : sameHash ? 3 : 4;
+        if (rank < best) best = rank, at = i;
+        lua_pop(L, 1);
+    }
+    lua_pop(L, 1);
+    if (!at) return lua_pushnil(L), lua_pushliteral(L, "no such weapon"), 2;
+    return lua_rawgeti(L, -1, at), 1;
+}
+
 // vh.input_claim, vh.input_release and vh.input_claims (B26): keys a mod uses, as virtual-key codes held together
 // ({0x12, 0x50} is Alt+P), so ViceHook can say when another mod or the runner has the same ones
 int vhInputClaim(lua_State* L) {
@@ -3902,7 +3967,7 @@ void openApi(lua_State* L, Mod& m) {
         {"model_key", vhModelKey},    {"model_name", vhModelName}, {"find_model", vhFindModel},
         {"change_model", vhChangeModel}, {"back_to_own", vhBackToOwn},
         {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {"remove_part", vhRemovePart},
-        {"session", vhSession},       {"text_width", vhTextWidth}, {"texture", vhTexture},
+        {"session", vhSession},       {"text_width", vhTextWidth}, {"text_height", vhTextHeight}, {"texture", vhTexture},
         {"key_down", vhKeyDown},      {"key_pressed", vhKeyPressed}, {"on_key", vhOnKey},
         {"pad", vhPad},               {"mouse", vhMouse},         {"block_input", vhBlockInput},
         {"after", vhAfter},           {"every", vhEvery},         {"cancel", vhCancel},
@@ -3917,6 +3982,7 @@ void openApi(lua_State* L, Mod& m) {
         {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
+        {"weapons", vhWeapons},       {"find_weapon", vhFindWeapon},
         {"give_weapon", vhGiveWeapon}, {"wheel_item_add", vhWheelItemAdd}, {"wheel_item_remove", vhWheelItemRemove}, {"wheel_item_has", vhWheelItemHas}, {"item_info_add", vhItemInfoAdd}, {"item_info_remove", vhItemInfoRemove}, {"item_info_has", vhItemInfoHas}, {"award_add", vhAwardAdd}, {"award_remove", vhAwardRemove}, {"award_has", vhAwardHas}, {"item_price_add", vhItemPriceAdd}, {"item_price_remove", vhItemPriceRemove}, {"item_price_has", vhItemPriceHas}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"vehicle_pedal", vhVehiclePedal}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
         {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"ped_body", vhPedBody}, {"ped_body_set", vhPedBodySet}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"settings_tab_add", vhSettingsTabAdd}, {"settings_tab_remove", vhSettingsTabRemove},

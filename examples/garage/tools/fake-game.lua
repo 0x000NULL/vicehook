@@ -1255,6 +1255,30 @@ local function api()
     return 0
   end
   function vh.autosave_running() return fake.autosave end
+  -- fake.weapon_list = the weapons of vh.weapons and vh.find_weapon, each {key = 8 hex digits, name = ...}; or a text, the reason
+  -- both give with nil ("pending" while the game's files are read)
+  function vh.weapons()
+    if type(fake.weapon_list) == "string" then return nil, fake.weapon_list end
+    local out = {}
+    for i, w in ipairs(fake.weapon_list) do
+      out[i] = {kind = "weapon", key = w.key, hash = tonumber(w.key, 16), id = w.id or "", label = w.label or w.key, name = w.name or ""}
+    end
+    return out
+  end
+  function vh.find_weapon(name)
+    if type(name) ~= "string" and math.type(name) ~= "integer" then fail("vh.find_weapon: a name or a hash") end
+    local list, why = vh.weapons()
+    if not list then return nil, why end
+    local text = type(name) == "string" and name:lower() or ""
+    local hash = type(name) == "string" and vh.joaat(name) or name & 0xFFFFFFFF
+    local function first(same)
+      for _, w in ipairs(list) do if same(w) then return w end end
+    end
+    local found = first(function(w) return text ~= "" and w.name:lower() == text end)
+      or first(function(w) return text ~= "" and w.id:lower() == text end) or first(function(w) return w.hash == hash end)
+    if not found then return nil, "no such weapon" end
+    return found
+  end
   function vh.give_weapon(ped, key)
     fake.weapons[#fake.weapons + 1] = {ped = ped, key = type(key) == "string" and vh.joaat(key) or key}
     return ped ~= nil
@@ -2115,9 +2139,20 @@ local function api()
     return p ~= nil and p.dict == animKey(d) and p.clip == animKey(c)
   end
 
-  function vh.text_width(text, size)
-    nums("text_width", size)
-    return #tostring(text) * size * 0.5  -- about half the height a letter: a stand-in, not the game's font
+  local function measured(what, text, size, font)
+    if type(text) ~= "string" and type(text) ~= "number" then fail(what .. ": a string") end
+    nums(what, size)
+    font = font or 0
+    if math.type(font) ~= "integer" or font < 0 or (font > 5 and font < 64) then fail("font is 0 to 5, or a number vh.font gave") end
+    return tostring(text)
+  end
+  function vh.text_width(text, size, font)
+    return #measured("text_width", text, size, font) * size * 0.5  -- about half the height a letter: a stand-in, not the game's font
+  end
+  function vh.text_height(text, size, font)
+    text = measured("text_height", text, size, font)
+    if text == "" then return 0.0 end
+    return (select(2, text:gsub("\n", "")) + 1) * size * 1.33  -- a line is about a third higher than its letters' size
   end
 
   dofile(here .. "vh.lua")(vh)  -- ViceMenu's own vh.ui and vh.settings (menu/vh.lua); widgets draw into fake.draws
@@ -2220,6 +2255,7 @@ function fake.restart(noLoad)
   fake.bones, fake.bone_set = nil, {}
   fake.plate_ms, fake.plate = 1000, "FAKE  01"
   fake.thumbs, fake.next_thumb = {}, nil
+  fake.weapon_list = {{key = "63701876", name = "Duke 1922 Pistol"}, {key = "796a1f2a", name = "Hawk & Little Morgan"}}
   fake.phone_open, fake.phone_layer, fake.phone_home, fake.phone_focus = nil, nil, nil, nil
   fake.game_states = {}
   fake.phone_badges, fake.phone_wallpaper, fake.phone_mod_apps, fake.phone_generation = nil, nil, nil, nil

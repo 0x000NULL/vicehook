@@ -49,6 +49,8 @@ extern "C" {
     pub fn drawText(utf8: *const c_char, x: f32, y: f32, size: f32, rgba: u32, align: i32);
     /// Since ViceHook 0.10.0.
     pub fn getTextWidth(utf8: *const c_char, size: f32) -> f32;
+    /// Since ViceHook next.
+    pub fn getTextHeight(utf8: *const c_char, size: f32, font: i32) -> f32;
     /// Since ViceHook 0.2.0.
     pub fn createTexture(utf8Path: *const c_char) -> i32;
     /// Since ViceHook 0.2.0.

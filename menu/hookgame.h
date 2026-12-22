@@ -124,6 +124,14 @@ struct HookGame : lh::Game {
         ::drawImage(id, x, y, w, h, opacity);
     }
     float textWidth(const std::string& s, float size) override { return getTextWidth(s.c_str(), size); }
+    float textWidthFont(const std::string& s, float size, int font) override {
+        static auto fn = hookProc<decltype(::getTextWidthFont)>("getTextWidthFont");
+        return font && fn ? fn(s.c_str(), size, font) : getTextWidth(s.c_str(), size);
+    }
+    float textHeight(const std::string& s, float size, int font) override {
+        static auto fn = hookProc<decltype(::getTextHeight)>("getTextHeight");
+        return fn ? fn(s.c_str(), size, font) : -1;
+    }
     int texture(const std::wstring& path) override {
         if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return -1;  // createTexture logs a missing file
         std::string u(WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, nullptr, 0, nullptr, nullptr), '\0');
@@ -676,6 +684,23 @@ struct HookGame : lh::Game {
             *why = b[0] ? b : "no picture";
         }
         return id;
+    }
+    int catalog(const std::string& kind, std::string* json, std::string* why) override {
+        static auto get = hookProc<decltype(::catalogGet)>("catalogGet");
+        static auto error = hookProc<decltype(::catalogGetError)>("catalogGetError");
+        if (!get) return -3;
+        int n = get(kind.c_str(), nullptr, 0);
+        for (int size = 0; n > size;) {  // the names are read again on each call: a longer answer than the last one is asked for again
+            json->resize(static_cast<size_t>(size = n) + 1);
+            n = get(kind.c_str(), json->data(), size + 1);
+        }
+        json->resize(n > 0 ? n : 0);
+        if (n > 0) return 1;
+        if (!n) return -2;
+        char b[400] = "";
+        if (error) error(b, sizeof(b));
+        *why = b[0] ? b : "no catalogue";
+        return -1;
     }
     int inputClaim(const std::string& owner, const std::vector<int>& keys, const std::string& label) override {
         static auto fn = hookProc<decltype(::inputClaim)>("inputClaim");

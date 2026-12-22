@@ -154,8 +154,19 @@ function vh.add_part(vehicle, id) end
 function vh.remove_part(vehicle, id) end
 ---@return integer
 function vh.session() end
+---How wide vh.draw.text draws that text in that font (0 if left out), as a fraction of the window's width.
+---@param text string
+---@param size number
+---@param font? integer
 ---@return number
-function vh.text_width(text, size) end
+function vh.text_width(text, size, font) end
+---How high vh.draw.text draws that text, as a fraction of the window's height: from the text's y to the end of its last line. A line
+---keeps room above and below its letters, so it is more than size. nil and "needs a newer ViceHook" on an older one.
+---@param text string
+---@param size number
+---@param font? integer
+---@return number?, string?
+function vh.text_height(text, size, font) end
 ---@return integer?
 function vh.texture(name) end
 ---A small square picture of a vehicle, a weapon or an animal, from the game's own files (kind "vehicle", "weapon" or "ped", key as
@@ -385,6 +396,23 @@ function vh.flow(line) end
 function vh.hold_saves(ms) end
 ---@return boolean?
 function vh.autosave_running() end
+---@class vh.Weapon
+---@field kind string "weapon"
+---@field key string 8 hex digits, for vh.thumb
+---@field hash integer the same as a number, for vh.give_weapon
+---@field id string the name in the game's files, "" when it isn't known
+---@field label string
+---@field name string what the game calls it, in the language it shows now, "" for none
+
+---The game's weapons. nil and "pending" while they are read from the game's files the first time (ask again later), or nil and the
+---reason. The list is read again on each call: call it once and keep it. Needs vicerpf 0.7.0 or newer.
+---@return vh.Weapon[]?, string?
+function vh.weapons() end
+---One weapon by its name, else its id, else its hash or the name vh.give_weapon takes; upper and lower case are the same. nil and
+---"no such weapon", or vh.weapons' own reason.
+---@param name string|integer
+---@return vh.Weapon?, string?
+function vh.find_weapon(name) end
 ---@return boolean
 function vh.give_weapon(ped, weapon) end
 ---Puts an item of the mod's own in the player's weapon wheel, by name or hash (a weapon copy the mod's catalogue adds). From then on ViceHook gives it again whenever

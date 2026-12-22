@@ -148,6 +148,7 @@ A word in the file runs only part of it:
 - `playerfree`: `gameState` in the load, free play, the phone, the pause menu and the map (needs the run script)
 - `raycast`: `raycast` and `worldToScreen` with a car 6 m ahead, the ground, the sky and the camera
 - `near`: `worldGetNear`, `vh.nearby` and `vh.world` with peds, cars and objects at known places
+- `weaponlist`: the weapon list and a text's height, from C++ and Lua. It gives a weapon, so it needs a copied save
 - `drill`: a build ViceHook doesn't know (see [NEW-BUILD.md](NEW-BUILD.md))
 - `pausemap`: the run script's way into the map's index (`selftest: pausemappic`, see [CONSOLE.md](CONSOLE.md))
 

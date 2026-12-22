@@ -586,16 +586,17 @@ end)
 
 ## 35. A banner that fits its text
 
-`vh.text_width` measures text, so the box around it fits. Measure each frame, since the window can change size.
+`vh.text_width` and `vh.text_height` (since next) measure text, so the box around it fits. Measure each frame, since the
+window can change size.
 
 ```lua
 local text = "Welcome to Leonida"
 
 vh.on_frame(function()
   local size = 0.035
-  local w = vh.text_width(text, size)
-  if w == 0 then return end
-  vh.draw.rect(0.5 - w / 2 - 0.01, 0.1, w + 0.02, size + 0.02, 0x101418C0)
+  local w, h = vh.text_width(text, size), vh.text_height(text, size)
+  if w == 0 or not h then return end
+  vh.draw.rect(0.5 - w / 2 - 0.01, 0.1, w + 0.02, h + 0.02, 0x101418C0)
   vh.draw.text(text, 0.5, 0.11, size, 0xFFFFFFFF, 1)
 end)
 ```
@@ -1319,3 +1320,36 @@ if (raycast(&from, &to, VH_RAY_ALL, PLAYER::PLAYER_PED_ID(), VH_RAY_GLASS_STOPS,
     if (worldToScreen(&hit.pos, &x, &y)) { /* draw at x, y */ }
 }
 ```
+
+## 72. A menu of every weapon in the game
+
+`vh.weapons` lists the game's weapons with their names. The first time it gives nil and `"pending"` for a few seconds, so ask again.
+Since next.
+
+```lua
+local page = vh.page("Every weapon")
+
+local function fill()  -- false while the list isn't ready
+  local list, why = vh.weapons()
+  if not list and why == "pending" then return false end
+  if not list then
+    page:info("No list: " .. why)
+    return true
+  end
+  for _, w in ipairs(list) do
+    if w.name ~= "" then
+      page:action(w.name, function() vh.give_weapon(vh.native("PLAYER::PLAYER_PED_ID"), w.hash) end)
+    end
+  end
+  return true
+end
+
+if not fill() then
+  local timer
+  timer = vh.every(1000, function()
+    if fill() then vh.cancel(timer) end
+  end)
+end
+```
+
+To find one by name, use `vh.find_weapon("Pistol")`. The names follow the game's language, so a mod for everyone is safer with the hash.

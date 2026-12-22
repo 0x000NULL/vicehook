@@ -60,6 +60,8 @@ void run() {
     check(tex && tex("no-such-file-for-conformance.png") == -1, "createTexture: -1 for a missing file");
     auto width = fn<float(const char*, float)>("getTextWidth");
     check(width && width("", 0.03f) == 0 && width("ViceHook", 0.03f) > 0, "getTextWidth: 0 for no text, more for some");
+    auto height = fn<float(const char*, float, int)>("getTextHeight");
+    check(height && height("", 0.03f, 0) == 0 && height("ViceHook", 0.03f, 0) > 0, "getTextHeight: 0 for no text, more for some");
     auto plugins = fn<int()>("getPluginCount");
     check(plugins && plugins() >= 1, "getPluginCount: at least this plugin");
     auto keyText = fn<int(DWORD, char*, int)>("keyToText");

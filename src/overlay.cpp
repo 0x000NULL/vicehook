@@ -1485,23 +1485,26 @@ bool softTextBox(Soft& s, const Item& it, int* x, int* y, SIZE* ext) {
     return ext->cx > 0 && ext->cy > 0;
 }
 
-// A text's width in pixels at SIZE in a window H pixels high, as the software path (GDI) or Direct2D's
-// (DirectWrite) lays it out. Any thread: its own DC, fonts and factory, under a lock.
-float textWidthPx(const std::wstring& str, float size, int h, bool soft, int font = 0) {
+// A text's size in pixels at SIZE in a window H pixels high, as the software path (GDI, one line) or Direct2D's
+// (DirectWrite, "\n" starts a line) lays it out. The height is the lines' own, with the room above and below the
+// letters: drawText puts its top at the text's y. Any thread: its own DC, fonts and factory, under a lock.
+struct TextSize { float w = 0, h = 0; };
+TextSize textSizePx(const std::wstring& str, float size, int h, bool soft, int font = 0) {
     static std::mutex lock;
     static Soft gdi;
     static IDWriteFactory* dw;
-    if (str.empty()) return 0;
+    if (str.empty()) return {};
     std::lock_guard<std::mutex> hold(lock);
     if (soft) {
         if (!gdi.dc) gdi.dc = CreateCompatibleDC(nullptr);
         SIZE ext{};
         SelectObject(gdi.dc, softFont(gdi, static_cast<int>(textPx(size, h) + 0.5f), font));
-        return GetTextExtentPoint32W(gdi.dc, str.c_str(), static_cast<int>(str.size()), &ext) ? static_cast<float>(ext.cx) : 0;
+        if (!GetTextExtentPoint32W(gdi.dc, str.c_str(), static_cast<int>(str.size()), &ext)) return {};
+        return {static_cast<float>(ext.cx), static_cast<float>(ext.cy)};
     }
     if (!dw && FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
                                           reinterpret_cast<IUnknown**>(&dw))))
-        return 0;
+        return {};
     IDWriteTextFormat* fmt = textFormat(dw, textPx(size, h), font);
     IDWriteTextLayout* layout = nullptr;
     DWRITE_TEXT_METRICS tm{};
@@ -1510,8 +1513,9 @@ float textWidthPx(const std::wstring& str, float size, int h, bool soft, int fon
         layout->Release();
     }
     if (fmt) fmt->Release();
-    return tm.widthIncludingTrailingWhitespace;
+    return {tm.widthIncludingTrailingWhitespace, tm.height};
 }
+float textWidthPx(const std::wstring& str, float size, int h, bool soft, int font = 0) { return textSizePx(str, size, h, soft, font).w; }
 
 void softText(Soft& s, const Item& it) {
     int tx, ty;
@@ -3088,6 +3092,13 @@ VH_API float getTextWidthFont(const char* utf8, float size, int font) {
     RECT cr;
     if (!utf8 || !owner || !GetClientRect(owner, &cr) || cr.right <= 0 || cr.bottom <= 0) return 0;
     return textWidthPx(wide(utf8), size, cr.bottom, g_softText.load(), fontKnown(font) ? font : 0) / cr.right;
+}
+
+VH_API float getTextHeight(const char* utf8, float size, int font) {
+    HWND owner = g_owner.load();
+    RECT cr;
+    if (!utf8 || !owner || !GetClientRect(owner, &cr) || cr.right <= 0 || cr.bottom <= 0) return 0;
+    return textSizePx(wide(utf8), size, cr.bottom, g_softText.load(), fontKnown(font) ? font : 0).h / cr.bottom;
 }
 
 VH_API void drawPoly(const float* xy, int n, uint32_t rgba) {

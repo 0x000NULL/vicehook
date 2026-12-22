@@ -76,6 +76,9 @@ struct Game {
     virtual void drawText(const std::string& text, float x, float y, float size, uint32_t rgba, int align, int font) = 0;
     virtual void drawImage(int texture, float x, float y, float w, float h, float opacity) = 0;
     virtual float textWidth(const std::string& text, float size) = 0;
+    // B93: the same in a font of drawText's; and how high the text is drawn, in 0..1 of the window's height, -1 not in this ViceHook.
+    virtual float textWidthFont(const std::string& text, float size, int) { return textWidth(text, size); }
+    virtual float textHeight(const std::string&, float, int) { return -1; }
     // A picture file (PNG, JPEG, BMP, GIF) by its full path: a texture id for drawImage, or -1.
     virtual int texture(const std::wstring& path) = 0;
     // A picture of the game's UI store, "game-picture:<name>" or "game-picture:#<key>", as createTexture takes it: an id,
@@ -294,6 +297,9 @@ struct Game {
     // W19: thumbGet (KIND "vehicle" or "weapon", KEY as catalogGet gives it, SIZE 16 to 1024): a texture id for drawImage (0
     // is one), -2 while it is made, -1 failed (*WHY is thumbGetError's text), -3 not in this ViceHook. The range is the export's to check.
     virtual int thumb(const std::string&, const std::string&, int, std::string*) { return -3; }
+    // B93: catalogGet's JSON for KIND: 1 done, -2 while the files are made (ask again on a later frame), -1 failed (*WHY is
+    // catalogGetError's text), -3 not in this ViceHook.
+    virtual int catalog(const std::string&, std::string*, std::string*) { return -3; }
     // B14: phoneScreenShow (a recorded layer is the in-game phone's screen, 0 gives the game's own back): 1 done, 0 refused (no
     // such layer, or the phone can't be drawn on here), -1 not in this ViceHook. phoneScreenOpen: 1 open, 0 not, -1 not in this ViceHook.
     virtual int phoneShow(int) { return -1; }

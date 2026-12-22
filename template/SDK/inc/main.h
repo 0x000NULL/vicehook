@@ -167,6 +167,12 @@ VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rg
 // answer changes with the window's size (pixels are rounded, and text is never under 6 pixels high): measure again
 // after a resize rather than keeping it. Any thread. Since ViceHook 0.10.0 (GetProcAddress for older ones).
 VH_API float getTextWidth(const char* utf8, float size);
+// How high drawText (or drawTextFont in FONT) draws that text at that size, as a fraction of the window's height: from
+// the text's y down to the end of its last line, with the room a line keeps above and below its letters, so it is more
+// than SIZE. "\n" starts a line, but where the overlay draws in software (Wine) a text is one line and is measured as
+// one. 0 for an empty text, and until ViceHook has found the game window. Measure again after a resize. Any thread.
+// Since next (GetProcAddress for older ones).
+VH_API float getTextHeight(const char* utf8, float size, int font);
 // Any thread. PNG, JPEG, BMP, GIF and TIFF paths are relative to ViceHook's
 // folder unless absolute. Load once and draw every frame.
 // Returns a nonnegative texture id for drawImage (0 is valid), or -1 on failure.

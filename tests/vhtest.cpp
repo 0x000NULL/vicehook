@@ -30,15 +30,15 @@
 // "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
-// own (B13), "luakept" what a Lua mod set over good and bad saves of its files (with ViceLua.asi and
-// scripts\vh-kept), "radiooff" it stops when the radio is switched off (B13; the run script presses A),
-// "luaradio" a Lua mod's own station (L2; with ViceLua.asi and scripts\vh-radio), "stall" a script that
-// doesn't wait for 20 s and the game runs on (B50), "tickcall" the tick beside another mod's hook on
-// PLAYER_PED_ID's first bytes, and the ticks and frames a second (B82; also with ViceHook.ini [debug] tick_call_drill=1, and with
-// tick_entry=1 for the rates of the old hook), "playerfree" gameState in the load, free play, the phone, the pause menu and
-// the map (B83; needs the run script, and the Lua mod "garage" for the Lua half),
-// "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
-// test plugins (B3, B6, B9) and the story flow.
+// own (B13), "luakept" what a Lua mod set over good and bad saves of its files (with ViceLua.asi and scripts\vh-kept),
+// "radiooff" it stops when the radio is switched off (B13; the run script presses A), "luaradio" a Lua mod's own station
+// (L2; with ViceLua.asi and scripts\vh-radio), "stall" a script that doesn't wait for 20 s and the game runs on (B50),
+// "tickcall" the tick beside another mod's hook on PLAYER_PED_ID's first bytes, and the ticks and frames a second (B82; also
+// with ViceHook.ini [debug] tick_call_drill=1, and with tick_entry=1 for the rates of the old hook), "playerfree" gameState
+// in the load, free play, the phone, the pause menu and the map (B83; needs the run script, and the Lua mod "garage" for the
+// Lua half), "weaponlist" the weapon list and a text's height, from C++ and Lua (B93; with ViceLua.asi and
+// scripts\vh-fields, needs vicerpf and a copied save: it gives a weapon), "hold" no checks (for the console and the pipe).
+// With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <psapi.h>
 #include <xinput.h>  // the XINPUT_GAMEPAD_* bits only
@@ -1381,6 +1381,7 @@ void selftestWardrobeAfter();
 void selftestSprite();
 void selftestSpriteDbg();
 void selftestCatalog();
+void selftestWeaponList();
 void selftestDressed();
 void selftestThumbs();
 void selftestHandling();
@@ -2192,7 +2193,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
     for (const Part& part : kParts)
@@ -10388,6 +10389,85 @@ void selftestCatalog() {
     check("W18: a weapon's name is the game's own text for its label", named, d);
 }
 
+// ---- part "weaponlist": B93, vh.weapons, vh.find_weapon and getTextHeight. The control is this part's own reading: catalogGet's JSON gives
+// the count and a weapon's name, and HAS_PED_GOT_WEAPON says the player hasn't that weapon before Lua finds it by name and gives it, and
+// has it after. The height is drawn: a box of the measured size under one line and under two, in fonts 0 and 4.
+void selftestWeaponList() {
+    char d[900];
+    const auto setup = [](const std::string& why) { logLine(("selftest SETUP: weaponlist: " + why + "; what comes after it was not tested").c_str()); };
+    if (lacks("getTextHeight")) return check("B93: getTextHeight", false, "this ViceHook.dll has no getTextHeight");
+
+    const char *one = "One line: \xC3\x85gjy", *two = "Two lines: \xC3\x85gjy\nand the second: \xC3\x85gjy";
+    const float size = 0.05f, h1 = getTextHeight(one, size, 0), h2 = getTextHeight(two, size, 0), f1 = getTextHeight(one, size, 4), f2 = getTextHeight(two, size, 4);
+    snprintf(d, sizeof(d), "size %.3f: font 0 one line %.4f, two %.4f; font 4 one line %.4f, two %.4f; empty %.4f", size, h1, h2, f1, f2, getTextHeight("", size, 0));
+    check("B93: getTextHeight gives a line more than its size, two lines twice that, and 0 for no text",
+          h1 > size && h1 < 2 * size && std::abs(h2 - 2 * h1) < 0.003f && f1 > 0 && std::abs(f2 - 2 * f1) < 0.003f && getTextHeight("", size, 0) == 0, d);
+    const auto boxes = [&] {
+        const struct { const char* text; float x, y, h; int font; } at[] = {{one, 0.05f, 0.15f, h1, 0}, {two, 0.05f, 0.35f, h2, 0}, {one, 0.55f, 0.15f, f1, 4}, {two, 0.55f, 0.35f, f2, 4}};
+        for (const auto& b : at) {
+            const char* wider = strchr(b.text, '\n') ? strchr(b.text, '\n') + 1 : b.text;
+            drawRect(b.x, b.y, getTextWidthFont(wider, size, b.font), b.h, 0x0E1118E8);
+            drawTextFont(b.text, b.x, b.y, size, 0xFFFFFFFF, 0, b.font);
+        }
+        WAIT(0);
+    };
+    for (ULONGLONG until = GetTickCount64() + 1000; GetTickCount64() < until;) boxes();
+    check("B93: a picture of four texts, each over a box of its measured size", shot("text-height", "overlay", boxes), "text-height");
+
+    int n = 0;
+    for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end && (n = catalogGet("weapon", nullptr, 0)) == 0; WAIT(100)) {}
+    if (n <= 0) {
+        char why[400] = "";
+        catalogGetError(why, sizeof(why));
+        return setup("catalogGet gave no weapons: " + std::to_string(n) + " " + why);
+    }
+    std::string json(static_cast<size_t>(n) + 1, 0);
+    catalogGet("weapon", json.data(), n + 1);
+    json.resize(n);
+    // one the player hasn't, whose name is plain and only its own
+    std::string name;
+    uint32_t key = 0;
+    for (const uint32_t k : {0x796A1F2Au, 0x9FCAD864u, 0x58A6DAA2u, 0x40C2BFB8u, 0x63900E61u, 0x362C337Eu}) {
+        char mark[32];
+        snprintf(mark, sizeof(mark), "\"key\":\"%08x\"", k);
+        const size_t entry = json.find(mark), text = entry == std::string::npos ? entry : json.find("\"name\":\"", entry);
+        if (text == std::string::npos || json.find('}', entry) < text || WEAPON::HAS_PED_GOT_WEAPON(me(), k, 0, FALSE)) continue;
+        const std::string is = json.substr(text + 8, json.find('"', text + 8) - text - 8);
+        const std::string whole = "\"name\":\"" + is + "\"";
+        if (is.empty() || is.find('\\') != std::string::npos || json.find(whole) != json.rfind(whole)) continue;
+        name = is, key = k;
+        break;
+    }
+    if (!key) return setup("the player has every weapon this part would give, or their names are not plain");
+    if (!GetModuleHandleW(L"ViceLua.asi")) return setup("no ViceLua.asi");
+    for (const char* ev : {"vhfields.check", "vhfields.weaponsready"})
+        eventSubscribe(g_module, ev, [](const char* event, const char* value, void*) { g_luaEvents.push_back({event, jsonText(value)}); }, nullptr);
+    const size_t from = g_luaEvents.size();
+    size_t cursor = from;
+    snprintf(d, sizeof(d), "{\"name\":\"%s\",\"hash\":%u,\"count\":%d}", name.c_str(), key, catalogcheck::count(json));
+    stInfo("B93: asked of the Lua mod", d);
+    eventEmit("vhfields.weapons", d);
+    std::string text;
+    if (!luaEvent("vhfields.weaponsready", &cursor, 30000, &text)) return check("B93: the Lua mod answered (scripts\\vh-fields)", false, "nothing within 30 s");
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [event, line] = g_luaEvents[i];
+        const size_t x = line.find('\t'), y = line.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (event != "vhfields.check" || x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(line.substr(x + 1, y - x - 1).c_str(), line.substr(0, x) == "1", line.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B93: the Lua mod reported its three checks", checks == 3, d);
+    const BOOL has = WEAPON::HAS_PED_GOT_WEAPON(me(), key, 0, FALSE);
+    snprintf(d, sizeof(d), "%s %08X: had 0, has %d", name.c_str(), key, has);
+    check("B93: the player has the weapon Lua found by name, and hadn't before", has, d);
+    float h = 0, w = 0;
+    const float wantH = getTextHeight("Agj\nAgj", size, 4), wantW = getTextWidthFont("Agj", size, 4);
+    const bool read = sscanf_s(text.c_str(), "%f %f", &h, &w) == 2;
+    snprintf(d, sizeof(d), "Lua '%s', C++ %.6f %.6f", text.c_str(), wantH, wantW);
+    check("B93: vh.text_height and vh.text_width in font 4 give what getTextHeight and getTextWidthFont give", read && std::abs(h - wantH) < 1e-5f && std::abs(w - wantW) < 1e-5f, d);
+}
 
 // ---- part "massreload": W21, a held mass across a plugin reload. The game's mass setter stays patched for the game's
 // life (ViceHook.dll pinned); a reload lets every hold go (handlingDrop). Before: a driven banshee's mass held at 4
