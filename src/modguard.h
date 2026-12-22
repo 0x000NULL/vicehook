@@ -15,14 +15,17 @@
 // for each start of the game: a culprit search goes on by one round here. Returns what to tell the player about it.
 std::string modGuardStart(const std::wstring& dir, const std::wstring& copies, HMODULE self,
                           DWORD(WINAPI* name)(HMODULE, LPWSTR, DWORD));
+// That text as at most two notices that each fit on the screen. The log has all of it.
+std::vector<std::string> modGuardNotices(const std::string& say);
 // The game is dying of an exception at AT: when that is in a plugin's own module, its line is added. Returns the crash
 // report's text about it ("" when the address is in no plugin: the game, ViceHook, another DLL).
 std::string modGuardCrash(const void* at);
 // A plugin's script faulted at AT and was stopped: the same, but a plugin reload in this run tries it again. True when
 // it is set aside for the next start (its line was written).
 bool modGuardFault(const void* at);
-// ViceHook switched FILE ("Foo.asi") off after three faults, the last in WHAT ("an event handler"): the same as a script.
-bool modGuardStrikes(const std::wstring& file, const char* what);
+// ViceHook switched FILE ("Foo.asi", running as MODULE) off after three faults, the last in WHAT ("an event handler"): the
+// same as a script.
+bool modGuardStrikes(const std::wstring& file, HMODULE module, const char* what);
 
 // Safe mode, decided while the game starts and kept for the whole run: INI (ViceHook.ini) has [safe] mode=1, or KEY is
 // DOWN. Call it as often as you like before the plugins load.

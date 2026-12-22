@@ -364,10 +364,15 @@ A crash that ViceHook writes a crash report for counts as bad by itself. If the 
 report, ViceHook can't count it and the next start runs the same mods again. Hold F8 while the game starts, type
 `culprit bad`, then start the game again without F8. If safe mode is on in `ViceHook.ini`, type `mods safe off` first.
 
+One crash can be chance. If a crash report is all that points at the last mod, ViceHook runs that mod once more before it
+names it. If that start goes well, the search ends and names no mod.
+
 At the end ViceHook names the mod and sets it aside. Every other mod is back on. Turn the mod on again on ViceMenu's
 Mods page, or with `mods on Name.asi`. `culprit` alone says how far it is, and `culprit stop` ends it.
 
 - A half that was off in a bad start stays off until the end, and so does a mod you add during the search.
+- Leave the mods it looks through in place. If you remove one or switch it off, the search stops and names that mod. Type
+  `culprit start` again if the problem is still there.
 - When two mods cause the problem on their own, it names one of them. Type `culprit start` again for the other one.
 - When two mods only fail together, it names one of the two.
 - It can't leave out ViceMenu, a plugin that another ASI loader has loaded, or vicerpf's file mods.
