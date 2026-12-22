@@ -23,7 +23,8 @@
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "luadelete" a Lua mod deleting what it spawned (B79; with
 // ViceLua.asi and scripts\vh-delete), "manifest" plugin manifests (B33; with Needs.asi and
-// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
+// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
+// from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
@@ -1433,6 +1434,7 @@ void selftestOwners();
 void selftestEntityOwner();
 void selftestLuaDelete();
 void selftestManifest();
+void selftestMission();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -2151,7 +2153,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -7133,6 +7135,97 @@ void selftestItemInfo() {
     check("B54: the game's own items are still all found (as many as before the first add)", had == had0 && had0 >= 1 && itemInfoHas(clone), d);
     check("B54: the last item is taken out, the table is the game's again", itemInfoRemove(kInfoKeyB) && !itemInfoHas(kInfoKeyB) && itemInfoHas(clone), "");
     check("B54: one is added again and left for the reload", itemInfoAdd(kInfoKeyA, clone) && itemInfoHas(kInfoKeyA), "");
+}
+// part "mission": B71, examples/delivery as it ships, under ViceLua. F15 (through the run script) starts it. Standing still must leave it on
+// step 1. Then the player is put at the parcel, waits the 3 s and is put at the drop. The mission is read in the mod's own state
+// (vicehook.lua.run), where its on_done and on_fail are wrapped so the end is known. Then F15 starts it again and stops it.
+std::string missionLua(const char* code) {  // CODE in the delivery mod: its first value, or "error: ..."
+    static int id = 71000;
+    char b[1400];
+    size_t cursor = g_luaEvents.size();
+    snprintf(b, sizeof(b), "{\"id\":%d,\"mod\":\"delivery\",\"code\":\"%s\"}", ++id, code);
+    eventEmit("vicehook.lua.run", b);
+    const std::string want = "\"id\":" + std::to_string(id) + ",";
+    std::string r;
+    do {
+        if (!luaEvent("vicehook.lua.result", &cursor, 5000, &r)) return "error: no answer";
+    } while (r.find(want) == std::string::npos);
+    const size_t out = r.find("\"out\":[");
+    const std::string all = out == std::string::npos ? r : r.substr(out + 7);
+    if (r.find("\"ok\":true") == std::string::npos) return "error: " + all;
+    const size_t end = all.find('"', 1);
+    return all.empty() || all[0] != '"' || end == std::string::npos ? "" : all.substr(1, end - 1);
+}
+// The step the mission is on, "none" with no mission.
+std::string missionStep() { return missionLua("local m = require('mission').current() return m and tostring(m.index) or 'none'"); }
+bool missionWait(const char* step, int ms, std::string* last) {
+    for (const ULONGLONG end = GetTickCount64() + ms;; WAIT(100)) {
+        if ((*last = missionStep()) == step) return true;
+        if (GetTickCount64() >= end) return false;
+    }
+}
+void selftestMission() {
+    char d[500];
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("mission SETUP", "no ViceLua.asi: nothing was tested");
+    if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return stInfo("mission SETUP", "no run script to press F15: nothing was tested");
+    eventSubscribe(g_module, "vicehook.lua.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    std::string s = missionStep();
+    if (s != "none") return stInfo("mission SETUP", ("the delivery mod should be loaded with no mission: " + s).c_str());
+    const Ped p = me();
+    // The game can still move the player early in a run: wait until he has stood still for 10 s
+    Vector3 at = ENTITY::GET_ENTITY_COORDS(p, TRUE);
+    auto metres = [&](Vector3 a) {
+        const Vector3 c = ENTITY::GET_ENTITY_COORDS(p, TRUE);
+        return sqrtf((c.x - a.x) * (c.x - a.x) + (c.y - a.y) * (c.y - a.y) + (c.z - a.z) * (c.z - a.z));
+    };
+    int still = 0;
+    for (int i = 0; i < 240 && still < 20; i++) {
+        WAIT(500);
+        if (metres(at) < 0.3f) still++;
+        else still = 0, at = ENTITY::GET_ENTITY_COORDS(p, TRUE);
+    }
+    if (still < 20) return stInfo("mission SETUP", "the player did not stand still for 10 s in 2 minutes: nothing was tested");
+    const Vector3 parcel = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, 15, 0)),
+                  drop = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, 40, 0));
+    if (!press("F15")) return stInfo("mission SETUP", "the run script did not send F15: nothing was tested");
+    const bool on = missionWait("1", 5000, &s);
+    check("mission: F15 starts the delivery on step 1", on, ("step " + s).c_str());
+    if (!on) return;
+    const std::string wrapped = missionLua(
+        "local m = require('mission').current() local d, f = m.on_done, m.on_fail MISSION_END = 'open' "
+        "m.on_done = function() MISSION_END = 'done' d() end m.on_fail = function(w) MISSION_END = 'failed: ' .. w f(w) end return 'ok'");
+    if (wrapped != "ok") return stInfo("mission SETUP", ("could not watch the mission's end: " + wrapped).c_str());
+    shot("mission-step1", "overlay");
+    pump(3000);
+    s = missionStep();
+    const float moved = metres(at);
+    if (moved > 5.f) {
+        missionLua("require('mission').current():stop() return 'ok'");
+        return stInfo("mission SETUP", "the game moved the player during the control: the steps were not tested");
+    }
+    snprintf(d, sizeof(d), "step %s, %.1f m from the start", s.c_str(), moved);
+    check("mission: standing still leaves it on step 1 (the control)", s == "1", d);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, parcel, FALSE, FALSE, FALSE, 0.f);
+    const bool two = missionWait("2", 2500, &s);
+    snprintf(d, sizeof(d), "step %s, %.1f m from the parcel", s.c_str(), metres(parcel));
+    check("mission: at the parcel it goes on to the wait", two, d);
+    const ULONGLONG t = GetTickCount64();
+    const bool three = missionWait("3", 15000, &s);
+    snprintf(d, sizeof(d), "step %s after %llu ms", s.c_str(), GetTickCount64() - t);
+    check("mission: after the wait it goes on to the drop", three && GetTickCount64() - t >= 2000, d);
+    shot("mission-step3", "overlay");
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, drop, FALSE, FALSE, FALSE, 0.f);
+    const bool over = missionWait("none", 5000, &s);
+    const std::string how = missionLua("return MISSION_END");
+    snprintf(d, sizeof(d), "step %s, %.1f m from the drop, end: %s", s.c_str(), metres(drop), how.c_str());
+    check("mission: at the drop it ends as done", over && how == "done", d);
+    if (!press("F15")) return stInfo("mission SETUP", "the run script did not send the second F15: the stop was not tested");
+    const bool again = missionWait("1", 5000, &s);
+    const std::string first = s;
+    const bool sent = press("F15");
+    const bool stopped = missionWait("none", 5000, &s);
+    check("mission: F15 starts it again and F15 stops it", again && sent && stopped, ("step " + first + ", then " + s).c_str());
 }
 // part "iteminfolua": the same from a Lua mod under ViceLua (scripts\\vh-fields). The mod leaves one item added; the reload that follows must give it back
 // (part "iteminfoafter", with the key the Lua mod used).

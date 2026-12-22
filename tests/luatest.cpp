@@ -765,6 +765,35 @@ end)
               last("bank"));
         check("exports: the other mod stays on after its function failed", rh.find("bank")->on);
     }
+    {   // the libraries built into the host (lua/lib): used when neither folder has the name
+        const std::wstring bl = g_root + L"\\builtinlib", sl = g_root + L"\\sharedlib";
+        CreateDirectoryW(bl.c_str(), nullptr);
+        CreateDirectoryW(sl.c_str(), nullptr);
+        put(L"builtinlib\\plain\\main.lua", R"(
+local mission = require("mission")
+vh.notify("built in " .. type(mission.start) .. " same " .. tostring(require("mission") == mission))
+local n = 0
+mission.start{
+  mission.step("one", function() n = n + 1 return n == 2 end),
+  mission.step("two", function() return true end),
+  on_done = function() vh.notify("mission done after " .. n) end,
+}
+)");
+        put(L"builtinlib\\own\\main.lua", "vh.notify('own mission ' .. require('mission'))\n");
+        put(L"builtinlib\\own\\mission.lua", "return 'mine'\n");
+        put(L"sharedlib\\lib\\mission.lua", "return 'shared'\n");
+        put(L"sharedlib\\user\\main.lua", "vh.notify('lib mission ' .. require('mission'))\n");
+        FakeGame bg, sg;
+        lh::Host bh(bg), sh(sg);
+        bh.loadAll(bl);
+        sh.loadAll(sl);
+        for (int i = 0; i < 4; i++) bh.frame();
+        const std::string err = bh.find("plain") ? bh.find("plain")->error : "not loaded";
+        check("require: mission is built in, loaded once", bg.noted("built in function same true"), err);
+        check("require: the built-in mission runs its steps and on_done", bg.noted("mission done after 2") && bh.find("plain")->on, err);
+        check("require: a mod's own mission.lua is used instead of the built-in one", bg.noted("own mission mine"));
+        check("require: scripts\\lib's mission.lua is used instead of the built-in one", sg.noted("lib mission shared"));
+    }
     {   // examples/exports, the real files, in a copy (the bank writes store.json)
         std::wstring ex = g_root + L"\\examples";
         CreateDirectoryW(ex.c_str(), nullptr);

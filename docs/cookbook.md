@@ -1082,3 +1082,23 @@ page:action("Delete my cones", function()
   vh.notify("Deleted " .. gone .. " cones")
 end)
 ```
+
+## 64. A mission in a few lines
+
+`require("mission")` runs a list of steps and shows the one you're on. Since next.
+
+```lua
+local mission = require("mission")
+
+vh.page("Mission"):action("Start", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local ahead = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 20, z = 0})
+  mission.start{
+    title = "Errand",
+    mission.reach("Walk to the spot", ahead, 3, {limit = 60000}),
+    mission.wait("Hold on", 3000),
+    on_done = function() vh.notify("Done!") end,
+    on_fail = function(why) vh.notify("Failed: " .. why) end,
+  }
+end)
+```
