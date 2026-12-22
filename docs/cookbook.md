@@ -1131,3 +1131,33 @@ vh.on_frame(function()
   dd.entity(car, nil, {box = true})
 end)
 ```
+
+## 66. Send a ped somewhere and know when it gets there
+
+`require("nav")` watches the ped for you. This one walks 30 m, with a marker on the map until it ends. `nav.drive` does the same for a car.
+Since next.
+
+```lua
+local nav = require("nav")
+local ped, trip
+
+vh.page("Walker"):action("Send a ped 30 m ahead", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local function ahead(metres)
+    return vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = metres, z = 0})
+  end
+  if ped then vh.delete_entity(ped) end
+  local model = vh.find_model("a_m_y_aa_tourist_casual_mixed_mid_00")
+  ped = model and vh.spawn_ped(model, ahead(3), 0)
+  local why
+  trip, why = nav.walk(ped, ahead(30), {
+    marker = true,
+    on_end = function(_, state, reason)
+      vh.notify(state == "arrived" and "There!" or "It didn't get there: " .. (reason or state))
+    end,
+  })
+  if not trip then vh.notify("It can't go: " .. why) end
+end)
+
+vh.hotkey("F15", function() if trip then trip:stop() end end)
+```

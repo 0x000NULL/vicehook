@@ -776,6 +776,7 @@ local mission = require("mission")
 vh.notify("built in " .. type(mission.start) .. " same " .. tostring(require("mission") == mission))
 local dd = require("debugdraw")
 vh.notify("debugdraw " .. type(dd.line) .. " " .. tostring(dd.shown()))
+vh.notify("nav " .. type(require("nav").walk) .. " " .. select(2, pcall(require("nav").road)):match("^[^:]+"))
 local bad = setmetatable({}, {__index = function() error("here", 2) end})
 vh.notify("names " .. select(2, pcall(dd.project, bad)):match("^[^:]+"))
 local n = 0
@@ -797,6 +798,7 @@ mission.start{
         const std::string err = bh.find("plain") ? bh.find("plain")->error : "not loaded";
         check("require: mission is built in, loaded once", bg.noted("built in function same true"), err);
         check("require: debugdraw is built in and starts off", bg.noted("debugdraw function false"), err);
+        check("require: nav is built in", bg.noted("nav function lib/nav.lua"), err);
         check("require: an error in debugdraw names the library's file", bg.noted("names lib/debugdraw.lua"), err);
         check("require: the built-in mission runs its steps and on_done", bg.noted("mission done after 2") && bh.find("plain")->on, err);
         check("require: a mod's own mission.lua is used instead of the built-in one", bg.noted("own mission mine"));

@@ -25,7 +25,7 @@
 // ViceLua.asi and scripts\vh-delete), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
-// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
+// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
@@ -1437,6 +1437,7 @@ void selftestLuaDelete();
 void selftestManifest();
 void selftestMission();
 void selftestDebugDraw();
+void selftestNav();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -2155,7 +2156,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -7542,6 +7543,184 @@ void selftestDebugDraw() {
     debugDrawRun();
     // The mod as it was, whatever ended the part
     modLua("xray", "require('debugdraw').show(false) if DD_PED then vh.delete_entity(DD_PED) end DD_PED = nil return 'ok'");
+}
+// part "nav" (B71): examples/errand is in scripts\errand and its nav is the library built into ViceLua. A ped walks 20 m and a car with a
+// driver goes about 80 m up the road, and both trips have to end as "arrived" with the ped or car really there. The control is a second
+// ped and a second car with the same trips and FREEZE_ENTITY_POSITION on: both have to end as "gave_up, stuck" after two new tries (18 s
+// and 45 s). All four are logged once a second. What isn't the library's doing is SETUP and not FAIL: a ped or car held up on its way, a driver
+// that died or got out, a frozen one that moved, or a player who isn't outdoors near a road.
+bool navAnswered(const std::string& s) {  // false: SETUP or FAIL is logged and the part is over
+    if (s == "error: no answer") return stInfo("nav SETUP", "the errand mod did not answer: the rest was not tested"), false;
+    if (s.rfind("error: ", 0) == 0) return check("nav: the errand mod and its library run", false, s.c_str()), false;
+    return true;
+}
+std::vector<std::string> navSplit(const std::string& s, char by) {
+    std::vector<std::string> r;
+    for (size_t i = 0, e; i <= s.size(); i = e + 1) {
+        e = std::min(s.find(by, i), s.size());
+        r.push_back(s.substr(i, e - i));
+    }
+    return r;
+}
+void navRun() {
+    char d[600];
+    auto lua = [](const char* code) { return modLua("errand", code); };
+    auto isFile = [](const wchar_t* f) { return GetFileAttributesW(besideMe(f).c_str()) != INVALID_FILE_ATTRIBUTES; };
+    auto nearRoad = [] { return drive::flat(ENTITY::GET_ENTITY_COORDS(me(), TRUE), kRoad) <= 50.f; };
+    if (isFile(L"scripts\\errand\\nav.lua") || isFile(L"scripts\\lib\\nav.lua"))
+        return stInfo("nav SETUP", "a nav.lua in scripts is used instead of the built-in library: nothing was tested");
+    // An error in the library names its file
+    const std::string from = lua("return select(2, pcall(require('nav').road, setmetatable({}, {__index = function() error('here', 2) end})))");
+    if (!navAnswered(from)) return;
+    stInfo("nav library", from.c_str());
+    if (from.rfind("lib/nav.lua:", 0)) return stInfo("nav SETUP", "the mod did not load the built-in library: nothing was tested");
+
+    // Right after loading the game can put the player back in the penthouse, so each try starts outdoors. NAV has the places: the road
+    // near the player, the road about 80 m on, and lines for the peds beside the road, on the player's side and at least 6 m from its middle.
+    const char* kPlaces =
+        "local nav, n = require('nav'), vh.native local me = n('PLAYER::PLAYER_PED_ID') "
+        "if n('ENTITY::IS_ENTITY_DEAD', me) then return 'why the player is dead' end "
+        "if n('PED::IS_PED_IN_ANY_VEHICLE', me, false, false, false) then return 'why the player is in a vehicle' end "
+        "local at = n('ENTITY::GET_ENTITY_COORDS', me, true) local road = nav.road(at, 200) "
+        "if not road then return 'why there is no road within 200 m' end "
+        "local dx, dy = -math.sin(road.heading), math.cos(road.heading) "
+        "local function on(p, along, side, up) return {x = p.x + dx * along + dy * side, y = p.y + dy * along - dx * side, z = p.z + (up or 0)} end "
+        "local far = nav.road(on(road.pos, 80, 0), 40) if not far then return 'why there is no road 80 m on' end "
+        "local gap = math.sqrt((far.pos.x - road.pos.x) ^ 2 + (far.pos.y - road.pos.y) ^ 2) "
+        "if gap < 40 then return 'why the road 80 m on is the same place' end "
+        "local rx, ry = at.x - road.pos.x, at.y - road.pos.y local along, side = rx * dx + ry * dy, rx * dy - ry * dx "
+        "local way, by = side < 0 and -1 or 1, math.max(math.abs(side) + 3, 6) local walk = {x = road.pos.x, y = road.pos.y, z = at.z} "
+        "NAV = {heading = road.heading, all = {}, goal = far.pos, t = {}, "
+        "spots = {car = on(road.pos, 0, 0, 0.5), icecar = on(road.pos, -15, 0, 0.5), ped = on(walk, along, way * by), "
+        "iceped = on(walk, along, way * (by + 3))}, "
+        "ends = {ped = on(walk, along + 20, way * by), iceped = on(walk, along + 20, way * (by + 3)), car = far.pos, icecar = far.pos}} "
+        "local p = nav.pavement(on(road.pos, 20, 0)) "
+        "local s = p and string.format('%.1f %.1f %.1f, %.1f m from the place asked for', p.x, p.y, p.z, "
+        "math.sqrt((p.x - on(road.pos, 20, 0).x) ^ 2 + (p.y - on(road.pos, 20, 0).y) ^ 2)) or 'nothing' "
+        "return string.format('player %.1f %.1f %.1f, road %.1f %.1f %.1f heading %.2f, goal %.1f %.1f %.1f, %.1f m apart;%s', at.x, at.y, at.z, "
+        "road.pos.x, road.pos.y, road.pos.z, road.heading, far.pos.x, far.pos.y, far.pos.z, gap, s)";
+    std::string got;
+    int moves = 0;
+    bool outdoors = false;
+    for (const ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end;) {
+        moves += spriteOutdoors();
+        got = lua(kPlaces);
+        if (!navAnswered(got)) return;
+        outdoors = nearRoad();
+        if (outdoors && got.rfind("why ", 0)) break;
+        pump(1000);
+    }
+    snprintf(d, sizeof(d), "%d moves, outdoors %d", moves, outdoors);
+    stInfo("nav: outdoors", d);
+    if (!outdoors) return stInfo("nav SETUP", "the player did not stay outdoors: nothing was tested");
+    if (got.rfind("why ", 0) == 0) return stInfo("nav SETUP", (got.substr(4) + ": nothing was tested").c_str());
+    const std::vector<std::string> places = navSplit(got, ';');
+    stInfo("nav: places", places[0].c_str());
+    stInfo("nav: pavement gives", places.size() > 1 ? places[1].c_str() : "no answer");  // nobody has tried its native, so no check
+
+    // One at a time, a model can take a while to load
+    const char* kNames[] = {"ped", "iceped", "car", "icecar"};
+    for (const char* name : kNames) {
+        const std::string code = std::string("local k, n = '") + name + "', vh.native local s = NAV.spots[k] local v "
+            "local function keep(e) if e then NAV.all[#NAV.all + 1] = e end return e end "
+            "if k:find('car') then local m = vh.find_model('banshee') v = m and keep(vh.spawn_vehicle(m, s, NAV.heading)) "
+            "if not v then return 'no car' end end "
+            "local m = vh.find_model('a_m_y_aa_tourist_casual_mixed_mid_00') local p = m and keep(vh.spawn_ped(m, s, NAV.heading)) "
+            "if not p then return 'no ped' end if v then n('PED::SET_PED_INTO_VEHICLE', p, v, -1) end "
+            "NAV.t[k] = {ped = p, car = v, body = v or p, tries = 0} return 'ok'";
+        const std::string s = lua(code.c_str());
+        if (!navAnswered(s)) return;
+        if (s != "ok") return stInfo("nav SETUP", (std::string(name) + ": " + s + " spawned, nothing was tested").c_str());
+    }
+    pump(2000);  // they land
+    const std::string ready = lua(
+        "local n = vh.native for k, t in pairs(NAV.t) do if n('ENTITY::IS_ENTITY_DEAD', t.ped) then return k .. ' is dead' end "
+        "if t.car and not n('PED::IS_PED_IN_VEHICLE', t.ped, t.car, false, false, false) then return k .. ' has no driver in it' end end "
+        "n('ENTITY::FREEZE_ENTITY_POSITION', NAV.t.iceped.body, true) n('ENTITY::FREEZE_ENTITY_POSITION', NAV.t.icecar.body, true) return 'ok'");
+    if (!navAnswered(ready)) return;
+    if (ready != "ok") return stInfo("nav SETUP", (ready + ": nothing was tested").c_str());
+    // Each trip keeps where it began and, when it ends, how long it took and how far it still was, measured here and not by the library
+    const std::string began = lua(
+        "local nav, n = require('nav'), vh.native local out = {} "
+        "local function flat(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) end NAV.flat = flat "
+        "for _, k in ipairs({'ped', 'iceped', 'car', 'icecar'}) do local t, why = NAV.t[k] t.goal = NAV.ends[k] "
+        "t.from = n('ENTITY::GET_ENTITY_COORDS', t.body, true) t.was = vh.game_time() "
+        "local o = {on_stuck = function() t.tries = t.tries + 1 end, on_end = function() t.took = vh.game_time() - t.was "
+        "t.rest = flat(n('ENTITY::GET_ENTITY_COORDS', t.body, true), t.goal) end} "
+        "if t.car then t.trip, why = nav.drive(t.ped, t.car, t.goal, o) else t.trip, why = nav.walk(t.ped, t.goal, o) end "
+        "out[#out + 1] = k .. ' ' .. (t.trip and string.format('%.1f m to go', flat(t.from, t.goal)) or 'no trip, ' .. tostring(why)) end "
+        "return table.concat(out, ', ')");
+    if (!navAnswered(began)) return;
+    check("nav: all four trips start", began.find("no trip") == std::string::npos, began.c_str());
+    if (began.find("no trip") != std::string::npos) return;
+
+    // state reason, metres moved from the start, metres to go, seconds, new tries, fit (alive and in the car), seconds in one place, then the place and speed
+    const char* kLook =
+        "local n, out = vh.native, {} for _, k in ipairs({'ped', 'iceped', 'car', 'icecar'}) do local t = NAV.t[k] local s, r = t.trip:state() "
+        "if not n('ENTITY::DOES_ENTITY_EXIST', t.body) or not n('ENTITY::DOES_ENTITY_EXIST', t.ped) then return 'why ' .. k .. ' is gone' end "
+        "local at = n('ENTITY::GET_ENTITY_COORDS', t.body, true) "
+        "local fit = not n('ENTITY::IS_ENTITY_DEAD', t.ped) and (not t.car or n('PED::IS_PED_IN_VEHICLE', t.ped, t.car, false, false, false)) "
+        "t.moved = math.max(t.moved or 0, NAV.flat(at, t.from)) local now = vh.game_time() "
+        "if not t.spot or NAV.flat(at, t.spot) >= (t.car and 3 or 1) then t.spot, t.since = at, now end "
+        "out[#out + 1] = string.format('%s %s %.1f %.1f %.1f %d %d %.1f at %.1f %.1f %.1f, %.1f m/s', s, r and r:gsub(' ', '_') or '-', t.moved, "
+        "t.rest or NAV.flat(at, t.goal), (t.took or now - t.was) / 1000, t.tries, fit and 1 or 0, (now - t.since) / 1000, at.x, at.y, at.z, "
+        "n('ENTITY::GET_ENTITY_SPEED', t.body)) end return table.concat(out, ';')";
+    struct Seen { char state[16], reason[24]; float moved, left, took; int tries, fit; float still; } seen[4] = {};
+    bool stayed = true;
+    for (const ULONGLONG end = GetTickCount64() + 100000; GetTickCount64() < end;) {
+        pump(1000);
+        got = lua(kLook);
+        if (!navAnswered(got)) return;
+        if (got.rfind("why ", 0) == 0) return stInfo("nav SETUP", (got.substr(4) + ", the game took it: the rest was not tested").c_str());
+        const std::vector<std::string> rows = navSplit(got, ';');
+        int going = 0;
+        for (int i = 0; i < 4; i++) {
+            Seen& s = seen[i];
+            if ((int)rows.size() != 4 || sscanf_s(rows[i].c_str(), "%15s %23s %f %f %f %d %d %f", s.state, (unsigned)sizeof(s.state), s.reason,
+                                                  (unsigned)sizeof(s.reason), &s.moved, &s.left, &s.took, &s.tries, &s.fit,
+                                                  &s.still) != 8)
+                return stInfo("nav SETUP", ("the part can't read its own line: " + got).c_str());
+            stInfo((std::string("nav: ") + kNames[i]).c_str(), rows[i].c_str());
+            going += !strcmp(s.state, "going");
+        }
+        stayed = stayed && nearRoad();
+        if (!going || !stayed) break;
+    }
+    if (!stayed) return stInfo("nav SETUP", "the player was moved away from the road: the trips were not tested");
+    for (int i = 0; i < 4; i++) {
+        const Seen& s = seen[i];
+        const bool car = i >= 2, frozen = i % 2 == 1, arrived = !strcmp(s.state, "arrived");
+        const bool stuck = !strcmp(s.state, "gave_up") && !strcmp(s.reason, "stuck");
+        // On its way and then in one place for a whole stuck_ms, well short of the goal: something was in the way
+        const bool heldUp = s.moved > 5.f && s.left > (car ? 20.f : 5.f) && s.still >= (car ? 13.f : 4.f);
+        snprintf(d, sizeof(d), "%s %s after %.1f s, moved %.1f m, %.1f m to go, %d new tries, %.1f s in one place", s.state, s.reason, s.took,
+                 s.moved, s.left, s.tries, s.still);
+        const std::string setup = std::string("the ") + (frozen ? "frozen " : "") + (car ? "car" : "ped");
+        if (frozen && s.moved > 1.f) {
+            stInfo("nav SETUP", (setup + " moved, so it is no control: " + d).c_str());
+        } else if (!arrived && !stuck && !s.fit) {
+            stInfo("nav SETUP", (setup + (car ? "'s driver died or got out: " : " died: ") + d).c_str());
+        } else if (frozen) {
+            const float wait = car ? 45.f : 18.f;  // three tries of stuck_ms
+            check(car ? "nav: the frozen car gives up as stuck" : "nav: the frozen ped gives up as stuck",
+                  stuck && s.tries == 2 && s.took >= wait - 0.5f && s.took <= wait + 5.f, d);
+        } else if (!arrived && heldUp) {
+            stInfo("nav SETUP", (setup + " set off and was held up on the way: " + d).c_str());
+        } else {
+            check(car ? "nav: the car arrives" : "nav: the ped arrives", arrived && s.left <= (car ? 8.f : 2.f) && s.moved > (car ? 25.f : 10.f), d);
+        }
+    }
+}
+void selftestNav() {
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("nav SETUP", "no ViceLua.asi: nothing was tested");
+    if (GetFileAttributesW(besideMe(L"scripts\\errand\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return stInfo("nav SETUP", "the errand mod is not installed: nothing was tested");
+    eventSubscribe(g_module, "vicehook.lua.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    navRun();
+    // The mod as it was, whatever ended the part. A spawn that answered late is in the list by now
+    modLua("errand",
+           "if NAV then for _, t in pairs(NAV.t) do if t.trip then t.trip:stop() end end "
+           "for _, e in ipairs(NAV.all) do vh.delete_entity(e) end end NAV = nil return 'ok'");
 }
 // part "iteminfolua": the same from a Lua mod under ViceLua (scripts\\vh-fields). The mod leaves one item added; the reload that follows must give it back
 // (part "iteminfoafter", with the key the Lua mod used).
