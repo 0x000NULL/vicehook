@@ -34,6 +34,8 @@
 --                                       vh.on_key in the next fake.frame;  fake.pad_state = {a = true, lx = 0.5, ...}
 --                                       (nil: no pad);  fake.mouse_state = {x =, y =, left = true, ...};
 --                                       fake.blocked: what vh.block_input asked for in the last frame
+--                                       fake.pad_blocked: the names vh.block_pad held in it, {rs = true, lb = true}
+--                                       (fake.no_block_pad = true: a ViceHook without vh.block_pad)
 --   fake.frame(n)                       also runs vh.after and vh.every functions that are due (fake.now moves
 --                                       fake.frame_ms each frame) and wakes vh.wait;  fake.game_time: vh.game_time()
 --   fake.game_states = {cutscene = true}   what vh.game_state() says is on (nothing: the player is free);  the phone is
@@ -919,6 +921,20 @@ local function api()
   function vh.block_input(what)
     if what ~= "keyboard" and what ~= "pad" and what ~= "mouse" then what = keyArg(what) end
     fake.blocked[#fake.blocked + 1] = what
+  end
+  local HOLDS = {lt = true, rt = true, lstick = true, rstick = true}
+  for _, b in ipairs(BUTTONS) do HOLDS[b] = true end
+  function vh.block_pad(...)
+    local names = {...}
+    for i = 1, math.max(select("#", ...), 1) do
+      local name = names[i]
+      if type(name) ~= "string" then fail("vh.block_pad: a name is a string, such as \"rs\"") end
+      if name == "start" then fail("\"start\" can't be held back, so the pause menu always opens") end
+      if not HOLDS[name] then fail("unknown pad name \"" .. name .. "\" (names as in vh.pad, and lstick or rstick)") end
+    end
+    if fake.no_block_pad then return nil, "needs a newer ViceHook" end
+    for _, name in ipairs(names) do fake.pad_blocked[name] = true end
+    return true
   end
   -- vh.input_owner: the stack in fake.owners (the last on top); a test pushes another menu's with
   -- table.insert(fake.owners, {name = "Kerosene"}) to see the mod's window lose input
@@ -2442,6 +2458,7 @@ function fake.restart(noLoad)
   fake.notes, fake.logs, fake.calls, fake.spawned, fake.entities, fake.draws = {}, {}, {}, {}, {}, {}
   fake.file_logs = {}
   fake.held, fake.pressed, fake.keyQueue, fake.keyFns, fake.blocked = {}, {}, {}, {}, {}
+  fake.pad_blocked, fake.no_block_pad = {}, nil
   fake.owners, fake.entity_tags, fake.world_off = {}, {}, nil
   fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}
   fake.timers, fake.waits, fake.threads, fake.nextTimer, fake.game_time = {}, {}, setmetatable({}, {__mode = "k"}), 0, 0
@@ -2587,7 +2604,7 @@ function fake.frame(n)
       end
     end
     fake.now = fake.now + fake.frame_ms
-    fake.draws, fake.blocked = {}, {}
+    fake.draws, fake.blocked, fake.pad_blocked = {}, {}, {}
     local due = {}
     for _, t in ipairs(fake.timers) do if t.due <= fake.now and t.id <= fake.frameTimer then due[#due + 1] = t end end
     local ready, waits = {}, {}  -- before the timers start: a vh.wait(0) in one of them is for the next frame

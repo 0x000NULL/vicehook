@@ -1143,14 +1143,14 @@ int vhOnKey(lua_State* L) {
 void setBool(lua_State* L, const char* k, bool v) { lua_pushboolean(L, v), lua_setfield(L, -2, k); }
 void setNum(lua_State* L, const char* k, double v) { lua_pushnumber(L, v), lua_setfield(L, -2, k); }
 double stick(SHORT v) { return v < 0 ? v / 32768.0 : v / 32767.0; }
+constexpr struct { const char* name; WORD bit; } kButtons[] = {
+    {"up", 0x0001}, {"down", 0x0002}, {"left", 0x0004}, {"right", 0x0008}, {"start", 0x0010}, {"back", 0x0020},
+    {"ls", 0x0040}, {"rs", 0x0080}, {"lb", 0x0100}, {"rb", 0x0200}, {"a", 0x1000}, {"b", 0x2000}, {"x", 0x4000},
+    {"y", 0x8000}};
 int vhPad(lua_State* L) {
     VhPad p{};
     if (!gameOf(L).pad(&p)) return lua_pushnil(L), 1;
     if (withheld(L)) p = VhPad{};  // a pad with nothing pressed
-    static const struct { const char* name; WORD bit; } kButtons[] = {
-        {"up", 0x0001}, {"down", 0x0002}, {"left", 0x0004}, {"right", 0x0008}, {"start", 0x0010}, {"back", 0x0020},
-        {"ls", 0x0040}, {"rs", 0x0080}, {"lb", 0x0100}, {"rb", 0x0200}, {"a", 0x1000}, {"b", 0x2000}, {"x", 0x4000},
-        {"y", 0x8000}};
     lua_createtable(L, 0, 21);
     for (auto& b : kButtons) setBool(L, b.name, (p.buttons & b.bit) != 0);
     setNum(L, "lx", stick(p.thumbLX)), setNum(L, "ly", stick(p.thumbLY));
@@ -1180,6 +1180,25 @@ int vhBlockInput(lua_State* L) {
     else if (strcmp(what, "mouse") == 0) gameOf(L).block(4, 0);     // VH_BLOCK_MOUSE: clicks and the wheel
     else gameOf(L).block(0, keyArg(L, 1));
     return 0;
+}
+int vhBlockPad(lua_State* L) {
+    static constexpr struct { const char* name; uint32_t bit; } kRest[] = {
+        {"lt", 0x10000}, {"rt", 0x20000}, {"lstick", 0x40000}, {"rstick", 0x80000}};  // VH_PADMASK_*
+    uint32_t mask = 0;
+    const int n = std::max(lua_gettop(L), 1);  // with no name, luaL_checkstring says one is missing
+    for (int i = 1; i <= n; i++) {
+        const char* what = luaL_checkstring(L, i);
+        if (strcmp(what, "start") == 0) return luaL_error(L, "\"start\" can't be held back, so the pause menu always opens");
+        uint32_t bit = 0;
+        for (auto& b : kButtons) if (strcmp(what, b.name) == 0) bit = b.bit;
+        for (auto& b : kRest) if (strcmp(what, b.name) == 0) bit = b.bit;
+        if (!bit) return luaL_error(L, "unknown pad name \"%s\" (names as in vh.pad, and lstick or rstick)", what);
+        mask |= bit;
+    }
+    const int r = gameOf(L).blockPad(modOf(L).name, mask);
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (!r) return lua_pushnil(L), lua_pushliteral(L, "ViceHook refused it"), 2;
+    return lua_pushboolean(L, true), 1;
 }
 
 // ---- time ---------------------------------------------------------------------------------------------------
@@ -4180,7 +4199,7 @@ void openApi(lua_State* L, Mod& m) {
         {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {"remove_part", vhRemovePart},
         {"session", vhSession},       {"text_width", vhTextWidth}, {"text_height", vhTextHeight}, {"texture", vhTexture},
         {"key_down", vhKeyDown},      {"key_pressed", vhKeyPressed}, {"on_key", vhOnKey},
-        {"pad", vhPad},               {"mouse", vhMouse},         {"block_input", vhBlockInput},
+        {"pad", vhPad},               {"mouse", vhMouse},         {"block_input", vhBlockInput}, {"block_pad", vhBlockPad},
         {"after", vhAfter},           {"every", vhEvery},         {"cancel", vhCancel},
         {"wait", vhWait},             {"game_time", vhGameTime}, {"game_state", vhGameState},
         {"on", vhOn},                 {"off", vhOff},             {"emit", vhEmit},

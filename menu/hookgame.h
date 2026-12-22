@@ -156,6 +156,16 @@ struct HookGame : lh::Game {
         return true;
     }
     void block(uint32_t what, int vk) override { what ? blockGameInput(what) : blockGameKey(vk); }
+    int blockPad(const std::string& owner, uint32_t mask) override {
+        static auto fn = hookProc<decltype(::holdGamePad)>("holdGamePad");
+        static const HMODULE self = [] {  // the host's own plugin: ViceHook lets go when it unloads
+            HMODULE m = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCWSTR>(&hookProc<decltype(::holdGamePad)>), &m);
+            return m;
+        }();
+        return fn ? (fn(self, owner.c_str(), mask) != FALSE) : -2;
+    }
     int markerAdd(Vector3 p, uint32_t s) override { return mapMarkerAdd(p, s); }
     int markerAddFor(Entity e, uint32_t s) override { return mapMarkerAddForEntity(e, s); }
     bool markerMove(int id, Vector3 p) override { return mapMarkerMove(id, p) != FALSE; }
