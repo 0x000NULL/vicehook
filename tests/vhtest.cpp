@@ -1953,7 +1953,7 @@ void selftestAnimScene() {
     for (int i = 0; i < 300 && !((st = animSceneState(id, nullptr)) & 4); i++) WAIT(0);
     const BOOL entered = animSceneEnter(id, p, 0x34D90761 /* ped */);
     snprintf(d, sizeof(d), "start %d, state bits %d, enter %d", started, st, entered);
-    check("animscene: animSceneStart plays it and animSceneEnter walks the player in", started && (st & 4) && entered, d);
+    check("animscene: animSceneStart plays it, its state says started and playing, and animSceneEnter walks the player in", started && (st & 6) == 6 && entered, d);
     uint32_t now = 0, seen[8] = {};
     int nSeen = 0;
     for (int i = 0; i < 1500 && now != 0xCEF7197E; i++) {  // about 50 s
