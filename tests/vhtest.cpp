@@ -25,7 +25,7 @@
 // ViceLua.asi and scripts\vh-delete), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
-// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
+// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "luakept" what a Lua mod set over good and bad saves of its files (with ViceLua.asi and
@@ -1450,6 +1450,7 @@ void selftestDebugDraw();
 void selftestNav();
 void selftestHudKit();
 void selftestNpc();
+void selftestTextInput();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -2170,7 +2171,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -10851,6 +10852,175 @@ void selftestOwners() {
     const int last = inputOwnerTop(top, sizeof(top));
     snprintf(d, sizeof(d), "top %d \"%s\"; ViceMenu open \"%s\"", last, top, treeOpen(t).c_str());
     check("B30: F4 closes ViceMenu and the game has input again", last == 0 && treeOpen(t).empty(), d);
+}
+
+// ---- part "textinput": a Lua mod's window with a vh.ui.text_input, with ViceMenu.asi and scripts\vh-textinput. The keys come
+// from the run script's pipe. Enter on the text row opens ViceMenu's name page, a text is typed and saved: the page must
+// stay closed for 2.5 s, the mod gets the text once, and its window still hears keys. Then the page is opened again and
+// left with Backspace. Control: the mod asks again by itself once, and the same measurement has to see that page come
+// back. A key the pipe lost, a mod or a menu that doesn't answer is SETUP, not FAIL.
+int g_tiKeys;  // presses that reached this plugin, so a key the pipe lost is known
+void tiKeys(DWORD, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
+    if (!isUpNow) g_tiKeys++;
+}
+struct TiState {
+    int open = 0, asks = 0, answers = 0, toggles = 0;
+    std::string value, text;
+};
+bool tiSetup(const std::string& why) {
+    stInfo("textinput SETUP", (why + ": the steps from here on were not tested").c_str());
+    return false;
+}
+bool tiState(TiState* s, int ms = 3000) {
+    size_t at = g_luaEvents.size();
+    eventEmit("vhtext.state", "{}");
+    if (!luaEvent("vhtext.state.result", &at, ms, &s->text)) return false;
+    size_t from = 0;
+    int* const n[] = {&s->open, &s->asks, &s->answers, &s->toggles};
+    for (int* v : n) {
+        *v = atoi(s->text.c_str() + from);
+        const size_t tab = s->text.find('\t', from);
+        if (tab == std::string::npos) return false;
+        from = tab + 1;
+    }
+    s->value = s->text.substr(from);
+    for (char& c : s->text)
+        if (c == '\t') c = '|';
+    return true;
+}
+bool tiRead(TiState* s) { return tiState(s) || tiSetup("the mod vh-textinput did not answer"); }
+// Presses KEYS one after the other. False (logged as SETUP) when one was not sent or did not arrive.
+bool tiPress(std::initializer_list<const char*> keys) {
+    for (const char* k : keys) {
+        const int before = g_tiKeys;
+        if (!press(k)) return tiSetup(std::string("the run script did not send ") + k);
+        if (g_tiKeys != before + 1)
+            return tiSetup(std::string(k) + " arrived " + std::to_string(g_tiKeys - before) + " times instead of once");
+    }
+    return true;
+}
+constexpr char kTiPage[] = "Test text";  // the name page's title: the text row's label in the mod
+// Waits for ViceMenu's open page to be the name page (or, with OPEN false, not to be it): 1 yes, 0 no, -1 SETUP (logged).
+int tiPage(bool open, std::string* title) {
+    for (const ULONGLONG end = GetTickCount64() + 3000;; WAIT(0)) {
+        const std::string t = menuTree();
+        if (t.empty()) return tiSetup("ViceMenu did not send its pages"), -1;
+        *title = treeOpen(t);
+        if ((*title == kTiPage) == open) return 1;
+        if (GetTickCount64() >= end) return 0;
+    }
+}
+// The name page is closed, and for 2.5 s it stays closed and the mod asks for nothing: 1 yes, 0 no, -1 SETUP (logged).
+int tiStaysClosed(int asks, std::string* d) {
+    std::string title;
+    const int closed = tiPage(false, &title);
+    if (closed < 0) return -1;
+    TiState s;
+    const ULONGLONG t0 = GetTickCount64();
+    bool back = closed == 0;
+    do {
+        if (!tiRead(&s)) return -1;
+        const std::string t = menuTree();
+        if (t.empty()) return tiSetup("ViceMenu did not send its pages"), -1;
+        title = treeOpen(t);
+        back |= title == kTiPage || s.asks != asks;
+        WAIT(50);
+    } while (!back && GetTickCount64() - t0 < 2500);
+    char b[300];
+    snprintf(b, sizeof(b), "after %llu ms: ViceMenu open on \"%s\", the mod asked %d times (%d before)", GetTickCount64() - t0, title.c_str(), s.asks, asks);
+    *d = b;
+    return back ? 0 : 1;
+}
+// The menu that ViceMenu opened under the name page is closed, so the next keys are the mod's window's alone.
+bool tiCloseMenu() {
+    std::string t = menuTree();
+    if (t.empty()) return tiSetup("ViceMenu did not send its pages");
+    if (treeOpen(t).empty()) return true;
+    if (!tiPress({"F4"})) return false;
+    t = menuTree();
+    return (!t.empty() && treeOpen(t).empty()) || tiSetup("F4 did not close ViceMenu");
+}
+void tiSteps() {
+    TiState s, was;
+    std::string title, d;
+    eventEmit("vhtext.start", "{}");
+    for (int i = 0; i < 10; i++) WAIT(0);
+    if (!tiRead(&s)) return;
+    if (!s.open || s.asks || s.toggles) return void(tiSetup("the mod's window did not start clean: " + s.text));
+
+    // Type a text and save it
+    if (!tiPress({"ENTER"})) return;
+    int r = tiPage(true, &title);
+    if (r < 0 || !tiRead(&s)) return;
+    check("textinput: Enter on the text row opens the name page once", r == 1 && s.asks == 1, ("open on \"" + title + "\"; the mod: " + s.text).c_str());
+    if (r != 1) return;
+    shot("textinput-page", "overlay");
+    if (!tiPress({"A", "B", "7", "ENTER"})) return;
+    if ((r = tiStaysClosed(1, &d)) < 0) return;
+    check("textinput: Enter on Save closes the name page and it stays closed", r == 1, d.c_str());
+    if (!tiRead(&s)) return;
+    check("textinput: the mod gets the typed text exactly once", s.answers == 1 && s.value == "ab7", s.text.c_str());
+    if (r != 1) return;
+    if (!tiCloseMenu() || !tiPress({"DOWN", "ENTER"}) || !tiRead(&s)) return;
+    check("textinput: after it the window is open, its cursor did not move and it hears keys", s.open && s.toggles == 1 && s.asks == 1, s.text.c_str());
+    if (!s.open || s.toggles != 1) return;
+
+    // Open it again and leave without saving. Down and Escape are pressed on the page: the window must not see them
+    if (!tiPress({"UP", "ENTER"})) return;
+    if ((r = tiPage(true, &title)) < 0) return;
+    if (r != 1) return check("textinput: the name page opens a second time", false, ("open on \"" + title + "\"").c_str());
+    if (!tiPress({"DOWN", "ESC"}) || !tiRead(&s)) return;
+    check("textinput: Escape on the name page does not close the mod's window", s.open && s.toggles == 1, s.text.c_str());
+    if ((r = tiPage(true, &title)) < 0) return;
+    if (r == 1 && !tiPress({"BACK", "BACK", "BACK", "BACK"})) return;  // the three letters, then out
+    if ((r = tiStaysClosed(2, &d)) < 0 || !tiRead(&s)) return;
+    check("textinput: Backspace on an empty name leaves the page; the window stays, with the text it had",
+          r == 1 && s.open && s.answers == 1 && s.value == "ab7", (d + "; the mod: " + s.text).c_str());
+    if (r != 1 || !s.open) return;
+    if (!tiCloseMenu() || !tiPress({"DOWN", "ENTER"}) || !tiRead(&s)) return;
+    check("textinput: after leaving, the window's cursor did not move and it hears keys", s.open && s.toggles == 2 && s.asks == 2, s.text.c_str());
+    if (!s.open || s.toggles != 2) return;
+
+    // Control: the mod itself asks again when the text comes back
+    if (!tiPress({"UP", "ENTER"})) return;
+    if ((r = tiPage(true, &title)) < 0) return;
+    if (r != 1) return check("textinput: the name page opens a third time", false, ("open on \"" + title + "\"").c_str());
+    if (!tiRead(&was)) return;
+    eventEmit("vhtext.control", "{}");
+    for (int i = 0; i < 5; i++) WAIT(0);
+    if (!tiPress({"ENTER"})) return;
+    if ((r = tiStaysClosed(was.asks, &d)) < 0) return;
+    const int shown = tiPage(true, &title);
+    if (shown < 0) return;
+    check("textinput: control: a page that comes back is seen by the same measurement", r == 0 && shown == 1, d.c_str());
+    if (shown == 1 && !tiPress({"BACK"})) return;
+    if (tiPage(false, &title) < 0 || !tiCloseMenu()) return;
+
+    // With no page open Escape is the window's
+    if (!tiRead(&was)) return;
+    if (!was.open) return check("textinput: the window is open before the last Escape", false, was.text.c_str());
+    if (!tiPress({"ESC"}) || !tiRead(&s)) return;
+    check("textinput: with no name page open Escape closes the mod's window", !s.open, s.text.c_str());
+}
+void selftestTextInput() {
+    if (!GetModuleHandleW(L"ViceMenu.asi")) return void(tiSetup("no ViceMenu.asi beside this plugin"));
+    if (GetFileAttributesW(besideMe(L"scripts\\vh-textinput\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return void(tiSetup("no scripts\\vh-textinput"));
+    if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return void(tiSetup("no run script to press keys"));
+    static bool sub = false;
+    if (!sub)
+        sub = eventSubscribe(g_module, "vhtext.state.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr) != 0;
+    TiState s;
+    bool there = false;
+    for (int i = 0; i < 10 && !there; i++) there = tiState(&s);
+    if (!there) return void(tiSetup("the mod vh-textinput did not answer within 30 s"));
+    const std::string t = menuTree();
+    if (t.empty() || !treeOpen(t).empty()) return void(tiSetup(t.empty() ? "ViceMenu did not send its pages" : "ViceMenu is already open on \"" + treeOpen(t) + "\""));
+    keyboardHandlerRegister(tiKeys);
+    tiSteps();
+    keyboardHandlerUnregister(tiKeys);
+    if (!treeOpen(menuTree()).empty()) press("F4");  // a step that stopped early leaves the menu open
+    eventEmit("vhtext.stop", "{}");
 }
 
 // ---- part "entowner": B32, who an entity belongs to. This plugin spawns a car beside the player and tags it as
