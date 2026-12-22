@@ -15,6 +15,34 @@ how to run them yourself. The ones about loading:
 - `loadertest`: the optional loader (`xinput1_4.dll` and the other proxy names) under a host that imports it.
 - `installtest`: the installer on made-up folder trees, on Windows, Linux and macOS.
 
+## Before you push: one command
+
+```
+pwsh tools/check.ps1
+```
+
+It builds Release, then runs every check that needs no game and no network, many at a time. You get one line per
+check, then the failing lines. Each check's log is in `build\check`. It needs PowerShell 7, and Node and Rust for the
+checks that use them.
+
+- `-Only luatest,abi` runs these only. `-NoBuild` uses the build you have.
+- `-Quick` runs only what the files you changed since `origin/main` could break. The list that says which is
+  `$breaks` in the script. A file it doesn't know runs everything.
+- When every check passed and nothing is uncommitted, it writes a stamp for that tree, in `vh-checked` in the
+  repository's `.git` folder. All worktrees share it. The next run on the same tree says so and stops. `-Force` runs
+  it again. With `-Only`, `-Quick` or `-NoBuild` there is no stamp, and none when a check skipped a part (the
+  clipboard check does on a locked desktop).
+
+These stay in CI only, because they download something or need Linux: `earlyhost` on 0.26.0 and beside VISE, the
+Rust template, the Zig and TypeScript examples, the installer on Linux and macOS, and the test-mod action.
+
+A new check in `build.yml` goes in the list in `tools/check.ps1` too.
+
+`doccheck` has one rule about timing. The commit that sets a new version in `src/core.cpp` can't have a `Since next`
+in it, and neither can the tag. Work merged after that commit and before the tag can say `Since next`. So tag the
+release commit itself (`tools/release.ps1 X.Y.Z -Publish -Commit <SHA>`). To release a later commit, run
+`python tools/doccheck.py since-next X.Y.Z` and commit it first.
+
 ## Every release (in game)
 
 Before a release is published, its own files run in the game, two fresh boots per setup:
