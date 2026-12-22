@@ -4359,8 +4359,17 @@ Vehicle texswapCar() {
     if (texswapBanshee(&v)) WAIT(3000);
     return v;
 }
-int texswapOn(const char* picture, Vehicle* carOut) {  // the swap's id, 0 when there is none; the banshee in *carOut
-    char d[300];
+// The car goes after its picture, so the next one on the same node has the place to itself
+void texswapDrop(Vehicle v) {
+    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+// The swap's id with the banshee in *CAROUT, or 0. ONLYSETUP: the swap is what the part needs, not what it tests, so a
+// swap that doesn't come is a SETUP line.
+int texswapOn(const char* picture, Vehicle* carOut, bool onlySetup) {
+    char d[1100], info[900] = "";
+    const auto result = [&](const char* what, bool ok) { ok || !onlySetup ? check(what, ok, d) : setupMiss(what, d); };
+    rpfModInfo(info, sizeof(info));
+    if (strstr(info, "vicerpf: not found")) return setupMiss("W27: textureReplace needs vicerpf.exe", "none found: name it in ViceHook.ini [vicerpf] exe="), 0;
     check("W27: textureReplace and textureSwapReads are known", getHookFeature("textureReplace") != 0 && getHookFeature("textureSwapReads") != 0, "");
     const std::wstring png = besideMe(L"texswap-magenta.png");
     check("W27: a magenta PNG of the texture's size (512 x 256)", writePngSolid(png, 512, 256, 255, 0, 255), "");
@@ -4371,28 +4380,31 @@ int texswapOn(const char* picture, Vehicle* carOut) {  // the swap's id, 0 when 
     const ULONGLONG t0 = GetTickCount64();
     const int id = textureReplace("data/ttdb/vehicles/ttdb_vehicles.ttpf", kTailLights, narrow(png).c_str());
     snprintf(d, sizeof(d), "id %d, %llu ms (vicerpf texture encode)", id, GetTickCount64() - t0);
-    check("W27: textureReplace swaps the banshee's tail-light texture", id > 0 && textureSwapReads(id) == 0, d);
+    result("W27: textureReplace swaps the banshee's tail-light texture", id > 0 && textureSwapReads(id) == 0);
     if (id <= 0) return 0;
     ENTITY::SET_ENTITY_COORDS(me(), kRoad, FALSE, FALSE, FALSE, FALSE, 0.f);
     WAIT(8000);
     Vehicle v{};
     const bool made = texswapBanshee(&v);
+    if (!made) return setupMiss("W27: the game reads the swap when the banshee comes in", "no banshee was made"), id;
     waitUntil([&] { return textureSwapReads(id) > 0; }, 10000);
-    snprintf(d, sizeof(d), "banshee made %d, the swap read %d times", made, textureSwapReads(id));
-    check("W27: the game reads the swap when the banshee comes in", made && textureSwapReads(id) > 0, d);
-    if (made) texswapLights(v, picture), *carOut = v;
+    snprintf(d, sizeof(d), "the swap read %d times", textureSwapReads(id));
+    result("W27: the game reads the swap when the banshee comes in", textureSwapReads(id) > 0);
+    texswapLights(v, picture);
+    *carOut = v;
     return id;
 }
 void selftestTexSwap() {
     Vehicle v{};
-    const int id = texswapOn("texswap-on", &v);
+    const int id = texswapOn("texswap-on", &v, false);
+    texswapDrop(v);
     if (id <= 0) return;
     if (FILE* f = _wfopen(besideMe(L"texswap.id").c_str(), L"wb")) fprintf(f, "%d", id), fclose(f);
 }
 void selftestTexSwapRemove() {
     char d[200];
     Vehicle v{};
-    const int id = texswapOn("texswap-remove-on", &v);
+    const int id = texswapOn("texswap-remove-on", &v, true);
     if (id <= 0) return;
     const int before = textureSwapReads(id);
     const BOOL first = textureSwapRemove(id);
@@ -4400,10 +4412,15 @@ void selftestTexSwapRemove() {
     const BOOL second = textureSwapRemove(id);
     snprintf(d, sizeof(d), "id %d: read %d times, remove %d, reads after it %d, a second remove %d", id, before, first, after, second);
     check("W27: textureSwapRemove takes the swap away, once", first && after == -1 && !second, d);
-    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));  // left here it could keep the magenta texture in memory
+    texswapDrop(v);  // left here it could keep the magenta texture in memory
+    int cars = -1;
+    scriptSpawnCount(VH_WORLD_VEHICLES, &cars, nullptr);
+    snprintf(d, sizeof(d), "selftest: %d script cars left before the second banshee", cars);
+    logLine(d);
     const Vehicle own = texswapCar();
-    check("W27: a banshee after the remove and 60 s away", own.valid(), "");
-    if (own.valid()) texswapLights(own, "texswap-removed");
+    if (!own.valid()) return setupMiss("W27: the game's own tail lights are back after the remove", "no banshee was made");
+    texswapLights(own, "texswap-removed");
+    texswapDrop(own);
 }
 void selftestTexSwapBack() {
     char d[200];
@@ -4412,8 +4429,9 @@ void selftestTexSwapBack() {
     snprintf(d, sizeof(d), "id %d from texswap.id, textureSwapReads %d", id, ok ? textureSwapReads(id) : -2);
     check("W27: the reload took the plugin's swap away", ok && id > 0 && textureSwapReads(id) == -1, d);
     const Vehicle v = texswapCar();
-    check("W27: a banshee after 60 s away", v.valid(), "");
-    if (v.valid()) texswapLights(v, "texswap-back");
+    if (!v.valid()) return setupMiss("W27: the game's own tail lights are back after the reload", "no banshee was made");
+    texswapLights(v, "texswap-back");
+    texswapDrop(v);
 }
 
 // ---- part "plates": W23, license plates. vehiclePlateSet gives a car made now its own text before the game draws the
