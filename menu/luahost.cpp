@@ -2480,12 +2480,18 @@ int callExport(lua_State* L) {
         return luaL_error(L, "%s.%s failed: %s", folder, name, msg.substr(0, msg.find('\n')).c_str());
     }
     const int results = lua_gettop(O) - (top + 1);
+    // An export can return as many values as its Lua stack holds, so both stacks are checked before they get more.
+    if (!lua_checkstack(O, 3)) {
+        lua_settop(O, top);
+        return luaL_error(L, "%s.%s: too many results (%d)", folder, name, results);
+    }
     lua_createtable(O, results, 0);
     for (int i = 1; i <= results; i++) lua_pushvalue(O, top + 1 + i), lua_seti(O, -2, i);
     std::string rets;
     const bool ok = jsonEncode(O, -1, rets, 1, &why);
     lua_settop(O, top);
     if (!ok) return luaL_error(L, "%s.%s: a result can't be passed back: %s", folder, name, why.c_str());
+    if (!lua_checkstack(L, results + 1)) return luaL_error(L, "%s.%s: too many results (%d)", folder, name, results);
     jsonDecode(L, rets.data(), rets.size(), &why);
     const int at = lua_gettop(L);
     for (int i = 1; i <= results; i++) lua_geti(L, at, i);

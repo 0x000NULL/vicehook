@@ -900,6 +900,43 @@ mission.start{
         check("require: a mod's own mission.lua is used instead of the built-in one", bg.noted("own mission mine"));
         check("require: scripts\\lib's mission.lua is used instead of the built-in one", sg.noted("lib mission shared"));
     }
+    std::wstring manyDir = g_root + L"\\many";
+    CreateDirectoryW(manyDir.c_str(), nullptr);
+    put(L"many\\give\\main.lua", R"(
+local t = {}
+for i = 1, 600000 do t[i] = i end
+vh.exports.many = function(n) return table.unpack(t, 1, n) end
+)");
+    put(L"many\\take\\main.lua", R"(
+local give = vh.import("give")
+local function sum(...)
+  local s = 0
+  for _, v in ipairs({...}) do s = s + v end
+  return select("#", ...) .. " " .. s
+end
+local page = vh.page("Take")
+page:action("Few", function() vh.notify("many " .. sum(give.many(5000))) end)
+page:action("Too many", function()
+  local function full(...) return pcall(give.many, 600000) end  -- with 500000 values of its own on the stack
+  local t = {}
+  for i = 1, 500000 do t[i] = i end
+  local ok, e = full(table.unpack(t))
+  vh.notify("too many " .. tostring(ok) .. " " .. tostring(e))
+end)
+)");
+    {
+        FakeGame mg;
+        lh::Host mh(mg);
+        mh.loadAll(manyDir);
+        auto pick = [&](int item) { mh.select(mh.generation(), 1, 0, item); return mg.notes.empty() ? "no notes" : mg.notes.back(); };
+        std::string got = pick(0);
+        check("exports: 5000 results come back whole", got == "many 5000 12502500", got);
+        got = pick(1);
+        check("exports: more results than the caller's stack holds are an error naming the mod and the export",
+              got.rfind("too many false ", 0) == 0 && got.find("give.many: too many results (600000)") != std::string::npos, got);
+        got = pick(0);
+        check("exports: both mods still work after it", got == "many 5000 12502500" && mh.find("give")->on && mh.find("take")->on, got);
+    }
     {   // examples/exports, the real files, in a copy (the bank writes store.json)
         std::wstring ex = g_root + L"\\examples";
         CreateDirectoryW(ex.c_str(), nullptr);
