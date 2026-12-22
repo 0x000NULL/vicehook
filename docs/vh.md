@@ -9,7 +9,8 @@ You need the unzipped ViceHook release and nothing else. Since next the zip has 
 mods folder.
 
 1. Open a terminal in the unzipped folder. If ViceMenu isn't in your game yet, install it. Pick ViceMenu, because your
-   mod's page only shows there and the installer picks Kerosene by default.
+   mod's page only shows there and the installer picks Kerosene by default. If your mods folder has `Kerosene.asi`,
+   rename it to `Kerosene.asi.off` first. `.\install.bat -Toggle Kerosene.asi` does that in each mods folder.
 
        .\install.bat -Menu ViceMenu
 
@@ -90,3 +91,5 @@ Linux it installs Lua 5.4 for a Lua mod.
 `vh` needs Windows PowerShell 5.1 or PowerShell 7. A Lua mod needs nothing else. A C++ mod needs Visual
 Studio 2022 and CMake, and a Rust one needs Rust and Git. `deploy` refuses a package with `data\` files: those
 need `install.bat -Mod`, which has vicerpf rebuild the game's archives.
+
+Keep your mod in a folder on a drive letter, like `C:\my mods`. `vh test` doesn't work from a `\\server` path.

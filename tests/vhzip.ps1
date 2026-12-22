@@ -89,12 +89,14 @@ try {
     New-Item -ItemType Directory "$t\alone" | Out-Null
     foreach ($f in 'vh.bat', 'vh.ps1') { Copy-Item -LiteralPath "$stage\$f" "$t\alone" }
 
-    # The commands of docs/vh.md's first mod, word for word (the search is fenced)
+    # The commands of docs/vh.md's first mod, word for word. Every deploy searches only $typed\Games, and nothing runs
+    # when the steps aren't the three known ones, so a change in the docs can't reach a real mods folder.
     $steps = @((Get-Content -LiteralPath "$root\docs\vh.md" -Raw) -split '(?m)^## ' | Where-Object { $_ -match '^Your first Lua mod' } |
         ForEach-Object { [regex]::Matches($_, '(?m)^ {7}(\.\\vh.*?)\r?$') } | ForEach-Object { $_.Groups[1].Value })
-    Check 'docs/vh.md has the three commands of a first mod' ($steps.Count -eq 3 -and $steps[2] -match ' deploy ') ($steps -join "`n")
-    $steps[-1] += " -SearchRoot `"$typed\Games`""
-    $first = Start-Vh $typed $stage -typed $steps
+    $known = $steps.Count -eq 3 -and $steps[0] -match ' new ' -and $steps[1] -match ' test ' -and $steps[2] -match ' deploy '
+    Check 'docs/vh.md has the three commands of a first mod' $known ($steps -join "`n")
+    $steps = @($steps | ForEach-Object { if ($_ -match ' deploy( |$)') { "$_ -SearchRoot `"$typed\Games`"" } else { $_ } })
+    $first = if ($known) { Start-Vh $typed $stage -typed $steps }
 
     $new = @(Start-Vh $one $stage 'new lua "My First Mod" -Dir "my mods\"'), @(Start-Vh $seven $stage 'new lua "My First Mod"' -pwsh), @(Start-Vh $brackets $stage 'new lua "My First Mod"')
     Expect 'no template' 'Unzip the whole ViceHook release again' (Start-Vh $none "$t\no templates" 'new lua Thing')
@@ -136,7 +138,7 @@ try {
     Check 'vh deploy finds the mods folder by itself and names it (both)' (-not ($deploy | Where-Object code) -and (Test-Path -LiteralPath "$one\Local\larp\mods\scripts\my-first-mod\main.lua") -and
         (Test-Path -LiteralPath "$seven\Local\darner\mods\scripts\my-first-mod\main.lua") -and $deploy[0].out.Contains("$one\Local\larp\mods")) $deploy.out
     Check 'vh deploy takes folders relative to a current folder with [ ] in its name' (Test-Path -LiteralPath "$brackets\Local\larp\mods\scripts\my-first-mod\main.lua") $deploy[2].out
-    $first = Wait-Vh $first
+    $first = if ($known) { Wait-Vh $first } else { [pscustomobject]@{ code = 1; out = 'not run: the steps are not the three known ones' } }
     Check "docs/vh.md's commands work in a Windows PowerShell that blocks scripts" ($first.code -eq 0 -and (Test-Path -LiteralPath "$typed\Local\larp\mods\scripts\my-first-mod\main.lua")) "exit $($first.code)`n$($first.out)"
 
     foreach ($x in $errors) {

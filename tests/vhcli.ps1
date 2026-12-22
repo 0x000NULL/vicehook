@@ -92,6 +92,11 @@ try {
             $left = @(Get-ChildItem (Join-Path $t 'far') -Recurse -File | Where-Object Name -ne 'ViceHook.dll')
             Check "deploy refuses a zip with $bad and writes nothing" (-not $r.ok -and $r.out.Contains($bad.Split('/')[0]) -and -not $left -and -not (Test-Path "$t\out.txt")) "$($r.out) left: $($left.FullName -join ', ')"
         }
+        # vh.bat passes its current folder in VH_FROM: a folder that is gone gets a plain message
+        $env:VH_FROM = Join-Path $t 'gone'
+        $r = Vh help
+        $env:VH_FROM = $null
+        Check 'vh says when the current folder is gone' (-not $r.ok -and $r.out -match "^vh: This terminal's folder is gone") $r.out
         foreach ($bad in 'C:\Mods\New', 'My "Best" Mod', 'My Mod"') {
             $r = Vh new lua $bad -Dir (Join-Path $t 'names')
             Check "new refuses the name $bad" (-not $r.ok -and $r.out -match 'quote mark in it' -and -not (Test-Path (Join-Path $t 'names'))) $r.out

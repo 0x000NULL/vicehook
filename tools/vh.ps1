@@ -19,8 +19,6 @@ $Dir = '.'; $Mods = ''; $Lua = ''; $SearchRoot = ''
 $told = $false
 # What to type for vh. Not .\vh: PowerShell takes that as vh.ps1, which it doesn't run by default.
 $vh = if ($windows) { '.\vh.bat' } else { './vh.ps1' }
-# vh.bat's current folder: Windows PowerShell starts in System32 when the folder has [ ] in its name
-if ($env:VH_FROM) { Set-Location -LiteralPath $env:VH_FROM; $env:VH_FROM = $null }
 function Fail([string]$message) { $script:told = $true; throw $message }
 
 # A path from here as a full one, whether or not it exists
@@ -309,6 +307,13 @@ function No-Quote([string]$value) {
 }
 
 try {
+    # vh.bat's current folder: Windows PowerShell starts in System32 when the folder has [ ] in its name
+    $from = $env:VH_FROM
+    $env:VH_FROM = $null
+    if ($from) {
+        if (-not (Test-Path -LiteralPath $from -PathType Container)) { Fail "This terminal's folder is gone: $from. Go to a folder that is there and run it again." }
+        Set-Location -LiteralPath $from
+    }
     $given = @()
     for ($i = 0; $i -lt $words.Count; $i++) {
         $w = "$($words[$i])"
