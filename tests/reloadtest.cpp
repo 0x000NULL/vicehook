@@ -45,6 +45,13 @@ std::string env(const char* name) {
 }
 }  // namespace
 
+// For failstub.asi: what its hooks go on (each its own number, or the linker makes them one function), and the hosts'
+// unload asked for once more from inside its shutdown.
+extern "C" __declspec(dllexport) __declspec(noinline) int failVise(int x) { volatile int n = 101; return x + n; }
+extern "C" __declspec(dllexport) __declspec(noinline) int failShvi(int x) { volatile int n = 202; return x + n; }
+extern "C" __declspec(dllexport) __declspec(noinline) int failOwn(int x) { volatile int n = 303; return x + n; }
+extern "C" __declspec(dllexport) void failAgain(HMODULE m, int shvi) { shvi ? shviUnload(m) : viseUnload(m); }
+
 int wmain(int argc, wchar_t** argv) {
     if (argc < 2) { fprintf(stderr, "usage: reloadtest <testplugin.asi>\n"); return 2; }
 
@@ -517,6 +524,88 @@ int wmain(int argc, wchar_t** argv) {
         RemoveDirectoryW(sub.c_str());
         reloadPlugins();
         modGuardStart(L"", L"", nullptr, nullptr);
+    }
+    // Plugin hosts: a plugin (failstub.asi) whose init registers everything and then fails keeps none of it, and what it
+    // registered itself before that goes on. The second host starts clean after the first one failed.
+    {
+        const std::wstring mine = g_dir, mods = std::wstring(tmp) + L"vh-reloadtest-fail", stub = mods + L"\\failstub.asi";
+        uint8_t* const wasBase = g_base;
+        CreateDirectoryW(mods.c_str(), nullptr);
+        expect(CopyFileW((built + L"failstub.asi").c_str(), stub.c_str(), FALSE) == TRUE, "failed init: failstub.asi is there");
+        g_dir = mods, g_base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+        enum { viseScript, viseKey, viseEvent, viseHook, viseTick, viseHud, shviScript, shviTick, shviKey, shviHook, ownScript, ownEvent, ownHook };
+        auto of = [](const char* name) { return g_plugins.empty() ? nullptr : GetProcAddress(g_plugins[0].module, name); };
+        auto ran = [&](int from, int to) {  // one letter a handler: x it ran, - it didn't
+            auto count = reinterpret_cast<int (*)(int)>(of("failCount"));
+            std::string s;
+            for (int i = from; count && i <= to; i++) s += count(i) ? "x" : "-";
+            return s;
+        };
+        auto pages = [] {
+            int ids[64], n = std::min(menuPageList(ids, 64), 64), found = 0;
+            char t[160];
+            for (int i = 0; i < n; i++) found += menuPageInfo(ids[i], t, sizeof(t)) >= 0 && !strcmp(t, "Stub page");
+            return found;
+        };
+        int (*volatile vise)(int) = failVise;
+        int (*volatile shvi)(int) = failShvi;
+        int (*volatile own)(int) = failOwn;
+        auto poke = [&] {
+            for (int i = 0; i < 4; i++) runScripts();
+            const std::vector<KeyboardHandler> keys = g_keyboard;
+            for (KeyboardHandler k : keys) k('A', 0, 0, FALSE, FALSE, FALSE, FALSE);
+            vise(1), shvi(1), own(1);
+        };
+        auto ping = [] {
+            fflush(stdout);
+            eventEmit("stub.ping", "null");
+            eventsTick(false);
+        };
+        for (const char* v : {"FAILSTUB_VISE", "FAILSTUB_SHVI", "FAILSTUB_SHUT", "FAILSTUB_UNLOADS"}) SetEnvironmentVariableA(v, nullptr);
+        reloadPlugins();
+        poke();
+        printf("  both fail: registered %s, VISE %s, ScriptHook VI %s, own %s, %d pages\n", env("FAILSTUB_REGISTERED").c_str(),
+               ran(viseScript, viseHud).c_str(), ran(shviScript, shviHook).c_str(), ran(ownScript, ownHook).c_str(), pages());
+        expect(g_plugins.size() == 1 && env("FAILSTUB_REGISTERED") == "6", "failed init: the plugin is loaded and its init could register everything");
+        expect(ran(viseScript, viseHud) == "------", "failed init: its VISE script, key, hook, tick and hud handlers don't run");
+        expect(ran(shviScript, shviHook) == "----", "failed init: its ScriptHook VI script, tick, key and hook don't run");
+        expect(vise(1) == 102 && shvi(1) == 203, "failed init: the functions its hosts hooked are the plain ones again");
+        expect(ran(ownScript, ownScript) == "x" && ran(ownHook, ownHook) == "x" && own(1) == 608, "failed init: its own script and hook go on");
+        expect(pages() == 0, "failed init: its menu page is gone");
+        auto late = reinterpret_cast<int (*)()>(of("failLate"));
+        const int refused = late ? late() : -2;
+        printf("  registered late: %d of 6 refused\n", refused);
+        expect(refused == 6, "failed init: registering through the table it kept is refused");
+        poke();
+        expect(ran(viseScript, viseHud) == "------" && vise(1) == 102, "failed init: and nothing of that runs");
+        ping();
+        expect(ran(viseEvent, viseEvent) == "-" && ran(ownEvent, ownEvent) == "x", "failed init: its VISE event handler isn't called, its own is");
+
+        SetEnvironmentVariableA("FAILSTUB_SHVI", "ok");
+        reloadPlugins();
+        poke();
+        ping();
+        printf("  VISE fails, ScriptHook VI works: VISE %s, ScriptHook VI %s, own %s\n", ran(viseScript, viseHud).c_str(),
+               ran(shviScript, shviHook).c_str(), ran(ownScript, ownHook).c_str());
+        expect(ran(viseScript, viseHud) == "------" && ran(shviScript, shviHook) == "xxxx" && ran(ownScript, ownHook) == "xxx",
+               "failed init: the second host starts clean and everything registered there runs");
+
+        SetEnvironmentVariableA("FAILSTUB_SHVI", nullptr);
+        SetEnvironmentVariableA("FAILSTUB_VISE", "ok");
+        reloadPlugins();
+        poke();
+        ping();
+        printf("  VISE works: VISE %s, ScriptHook VI %s, own %s, %d pages\n", ran(viseScript, viseHud).c_str(), ran(shviScript, shviHook).c_str(),
+               ran(ownScript, ownHook).c_str(), pages());
+        // the last one is a HUD, which needs the overlay
+        expect(ran(viseScript, viseHud) == "xxxxx-" && ran(shviScript, shviHook) == "----" && ran(ownScript, ownHook) == "xxx" && pages() == 1,
+               "a plugin whose init works keeps all of it");
+        DeleteFileW(stub.c_str());
+        reloadPlugins();
+        expect(g_plugins.empty() && vise(1) == 102 && shvi(1) == 203 && own(1) == 304 && pages() == 0, "and loses all of it with the module");
+        SetEnvironmentVariableA("FAILSTUB_VISE", nullptr);
+        RemoveDirectoryW(mods.c_str());
+        g_dir = mine, g_base = wasBase;
     }
     sweepShadows();
     RemoveDirectoryW(g_dir.c_str());
