@@ -148,10 +148,10 @@ vicerpf refs "D:\Games\GTA VI" <model>
 ```
 
 2. Make a PNG with the same width and height as the texture.
-3. Call `textureReplace` with the store's path in the game folder, the texture's 64-bit key and the full path of your PNG. This makes the Banshee's tail lights your picture:
+3. Call `textureReplace` with the store's path in the game folder, the texture's 64-bit key and the full path of your PNG. This swaps a 1024 x 1024 texture that the Banshee's tail lights use. A magenta PNG tints them purple:
 
 ```cpp part
-const int swap = textureReplace("data/ttdb/vehicles/ttdb_vehicles.ttpf", 0x758e5f199a59e7bfull, "C:\\mods\\lights.png");
+const int swap = textureReplace("data/ttdb/vehicles/ttdb_vehicles.ttpf", 0x70fdc96dc6b44b63ull, "C:\\mods\\lights.png");
 if (!swap) showNotification("The texture was not swapped. ViceHook.log says why.");
 ```
 

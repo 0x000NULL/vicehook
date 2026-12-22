@@ -28,7 +28,7 @@ page:action("Spawn an ambulance", function() spawn("ambulance") end)
 |---|---|
 | `vh.spawn_vehicle(model, at, heading) -> entity or nil` | Since 0.9.0. Makes a vehicle at `at`, a vector, facing `heading` in radians. It waits a few frames until the game has it. |
 | `vh.spawn_ped(model, at, heading) -> entity or nil` | Since 0.9.0. The same for a person or an animal. |
-| `vh.spawn_object(model, at, heading) -> entity or nil` | Since 0.9.0. The same for an object. |
+| `vh.spawn_object(model, at, heading) -> entity or nil` | Since 0.9.0. The same for an object, but it ignores `heading`. Turn it after it's made. |
 
 `model` is the 64-bit key [`vh.find_model`](#find-a-models-name) gives, not a name. You get nil when the game refused the model, and `ViceHook.log` says why.
 
@@ -140,7 +140,7 @@ page:action("Back", function()
 end)
 ```
 
-When a change isn't possible, both give false and ViceMenu shows a notification that says why.
+Both need ViceMenu. Without it you get false and no message. With it, a notification says why a change isn't possible, but not when the key isn't a ped from the spawn lists.
 
 - **Save your game first.** Missions expect the player's own character.
 - **Don't save from the pause menu until the player is back.** Nothing holds that save, and it can load with the other lead as the player. Tell your players too.

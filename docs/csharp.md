@@ -7,8 +7,9 @@ game starts, and again whenever you save it. It came with ViceHook 0.19.0.
 ## Set it up
 
 1. Install the .NET 8 runtime (x64) from microsoft.com/net, if you don't have it. `dotnet --list-runtimes` shows
-   what you have: you need a `Microsoft.NETCore.App 8.x` line. Without it the log says
-   `ViceHook.NET: no .NET found: install the .NET 8 runtime (x64) from microsoft.com/net`.
+   what you have: look for a `Microsoft.NETCore.App 8.x` line. A newer one should work too, but we haven't tried it. With no
+   .NET at all the log says `ViceHook.NET: no .NET found: install the .NET 8 runtime (x64) from microsoft.com/net`.
+   With only an older one it says `ViceHook.NET: .NET did not start`.
 2. Get `ViceHook-dotnet-<version>-x64.zip` from the [releases page](https://github.com/0x000NULL/vicehook/releases). It's
    a separate download, and `install.bat` doesn't install it. Unzip it into the mods folder, beside `ViceHook.dll`.
    That gives you `ViceHook.NET.asi` and a `dotnet\` folder.
@@ -91,8 +92,9 @@ together, so two files with the same class name are an error there and not in th
 
 ## Limits
 
-- Natives and `World` calls work only inside `Tick` (and a script's constructor). In `Stopped()` or from another
-  thread they throw.
+- Natives and `World` calls work only inside `Tick` (and a script's constructor). From another thread, or in
+  `Stopped()` when the plugins reload, a native throws and `World.CreateVehicle` gives null. So don't count on them in
+  `Stopped()`.
 - .NET can't be unloaded from a running game. A reload of the plugins stops and restarts the scripts, but .NET
   stays loaded.
 - There's no `Wait` inside `Tick`. Keep your own timer or a frame count.

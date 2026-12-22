@@ -179,13 +179,13 @@ What the installer can say:
 | Message | What to do |
 |---|---|
 | `is not in the mod list` | You dropped more than one zip on an older version. Drop one at a time, or [update ViceHook](install.md#update) |
-| `is not a zip` | It's a plain file. Copy an `.asi` into the mods folder |
-| `is not a Lua mod zip ... nor a mod package` | Extract it and follow the mod's own instructions |
+| `is a plugin, not a zip` | If you trust who made it, copy it into the mods folder yourself |
+| `is not a zip` | It's another kind of file, or the download stopped early. Download it again, or look on the mod's page for a zip |
+| `is not a mod install.bat knows` | Do what the next line in the window says. Often that's to copy a plugin yourself, or to get another zip from the mod's page |
 | `No ViceMenu.asi or ViceLua.asi here` | [Install ViceHook](install.md) too, or the mod won't run |
 
 Since next it also tells you what to do about these:
 
-- **Not a zip, or only part of one:** download it again.
 - **A folder:** drop the zip as you downloaded it, not the extracted folder.
 - **ViceHook itself:** extract it and double-click the `install.bat` in there.
 - **A `.rar` or `.7z`:** look on the mod's page for a zip, or for its own install steps.

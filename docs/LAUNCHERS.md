@@ -16,7 +16,8 @@ know where your launcher's mods folder is, see [ViceHook with your launcher](wik
 4. For each entry in `files`, take `path` from the zip, check its `sha256`, and copy it to `to` in the layer's mods
    folder (below). Take whatever the bundle lists.
 
-The zip's `bin` folder has six files, and `install.bat` copies all six:
+The zip's `bin` folder has six files. `install.bat` copies all six when the player picks ViceMenu. With Kerosene or no menu
+it leaves out `ViceMenu.asi`:
 
 | File | What it's for | In the bundle |
 |---|---|---|

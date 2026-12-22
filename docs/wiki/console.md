@@ -7,7 +7,7 @@ ViceHook has a console you can open in the game. This page lists every command i
 ## Open it
 
 1. Load into story mode.
-2. Press `` ` ``, the key left of 1.
+2. Press `` ` ``, the key left of 1 on a US keyboard.
 3. Type `help` and press Enter.
 
 Press the same key or Esc to close it. On some keyboards [it's another key](vicehook-ini.md#the-console-key-on-other-keyboards) in 0.30.0 and older, like `ù` on a French one. You can pick your own with `console_key` in [ViceHook.ini](vicehook-ini.md#keys).
@@ -48,6 +48,8 @@ Each result gets a number. `$1` is the first one, and you can use it as an argum
 $3 = (-2353.66, -5527.43, 6.40)
 > SET_ENTITY_COORDS me $3 false false false false -1.0
 ```
+
+It doesn't work for a parameter with decimals (`float`). Type the number there.
 
 `done` means the native ran and returns nothing. It doesn't say that the game did what you wanted.
 
@@ -104,7 +106,7 @@ ViceHook can't catch every bad call. A wrong argument can still crash the game o
 | [`peek`](#peek) | Shows memory | 0.2.0 |
 | [`pin`, `unpin`](#pin-and-unpin) | Keep an object of the game's scripts alive | 0.3.0 |
 | [`tasktypes`](#tasktypes) | Lists a script program's task types | 0.3.0 |
-| [`spawn`](#spawn) | Makes a car, a person or a prop in front of you | 0.3.0 |
+| [`spawn`](#spawn) | Makes a car, a person or a prop near you | 0.3.0 |
 | [`plate`](#plate) | Reads or sets a plate's text | 0.21.0 |
 | [`part`](#part) | Lists, adds and removes a vehicle's parts | 0.21.0 |
 | [`money`](#money) | Prints your four balances | 0.20.0 |
@@ -147,7 +149,8 @@ noted in ViceConsole.log
 
 ```text
 > find AUTOSAVE
-0 found
+VI_START_FREE_ROAM_AUTOSAVE() -> bool  [verified-descriptive]
+1 found
 ```
 
 `info NAME` or `info 0xID` prints one native's parameters, number and address:
@@ -203,7 +206,7 @@ With 8 held it prints `all 8 pins are in use: unpin one`.
 
 ### spawn
 
-`spawn object|vehicle|ped KEY [plate TEXT]` makes one 3 m in front of you. `KEY` is a 64 bit model number, or a `$n` that holds one. `GET_ENTITY_MODEL veh` gives you the number of the car you're in.
+`spawn object|vehicle|ped KEY [plate TEXT]` makes one about 3 m north of you, whichever way you face. `KEY` is a 64 bit model number, or a `$n` that holds one. `GET_ENTITY_MODEL veh` gives you the number of the car you're in.
 
 ```text
 > spawn vehicle 0x4892BE1F9E76DE37 plate LARP__77

@@ -69,7 +69,7 @@ install.bat -Toggle Kerosene.asi
 
 **To no menu:** turn off the one you have, with `install.bat -Toggle ViceMenu.asi` or `install.bat -Toggle Kerosene.asi`. The same line turns it back on. `-Menu None` doesn't take off a menu that's already there.
 
-The next install or update asks for a menu again, because a menu that's turned off counts as none. Type `n`, because Enter installs Kerosene. With `-NoPrompt`, add `-Menu None`.
+The next install or update asks for a menu again, because a menu that's turned off counts as none. Type `n`, because Enter installs Kerosene. With `-NoPrompt`, add `-Menu None`. That goes for every launcher, so one that still uses ViceMenu keeps its old version of it.
 
 ## Where the files go
 
@@ -88,7 +88,7 @@ Since next, the installer also finds [more launchers](launchers.md#more-launcher
 
 Since next, the installer can also say `Nothing installed: the runners found load no mods, or need the step above first`. Then do what the lines above it say.
 
-If the installer says `No layer found` or `Skipped`, tell it the folder yourself:
+If the installer says `No layer found`, or `Skipped` and `make that folder`, tell it the folder yourself. If it says `Skipped` because VISE is there, don't: two script hooks in one game crash it.
 
 ```bat
 install.bat -ModsFolder "D:\Games\larp\mods"

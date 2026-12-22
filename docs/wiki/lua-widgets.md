@@ -72,7 +72,7 @@ A widget outside `vh.ui.window`'s function is an error.
 
 - The first window that opens gets the keys when no other window of your mod has them. A click on a window gives them to it.
 - While a window has the keys, the game doesn't get the arrow keys, Enter, Escape, Backspace, the d-pad, A or B. It never gets a click on a window.
-- Since next, a mouse button that's already down when a window opens doesn't click on it.
+- Since next, a mouse button that's already down when a window opens for the first time doesn't click on it. When a window with the same title opens again later, it still can.
 - When your mod closes a window itself, call `vh.ui.focus(nil)`. Otherwise the title keeps the focus and the next window doesn't get the keys. When the player backs out, that's done for you.
 - Another mod can have a window open at the same time. [`vh.input_owner`](lua-keys-and-frames.md#two-windows-open-at-once) makes sure only the one on top gets the keys.
 

@@ -16,8 +16,11 @@ of it that ViceHook can see (six runs in the game, 2026-12-19). So a plugin has 
 ```cpp
 uint32_t part, colour;
 float distance;
-if (vehiclePaintNearest(car, 1, 0x00B020, &part, &colour, &distance))
-    vhLog("painted %08X, colour %06X, %.1f off", part, colour, distance);
+if (vehiclePaintNearest(car, 1, 0x00B020, &part, &colour, &distance)) {
+    char line[96];
+    snprintf(line, sizeof(line), "painted %08X, colour %06X, %.1f off", part, colour, distance);
+    logLine(line);
+}
 ```
 
 In Lua, the same:

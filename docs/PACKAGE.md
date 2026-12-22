@@ -48,8 +48,7 @@ For a package with `data/`, or with a plugin and a Lua mod together, use `tools\
 zip, so get the [ViceHook source](https://github.com/0x000NULL/vicehook) and run this in its folder:
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.json -Asi build\Release\MyMod.asi ^
-    -Scripts lua -Data mod -Out my-mod-1.0.0.zip
+powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.json -Asi build\Release\MyMod.asi -Scripts lua -Data mod -Out my-mod-1.0.0.zip
 ```
 
 `-Scripts` is your Lua mod's folder. `-Data` is a folder `vicerpf mod init` made. Give only the parts you have.

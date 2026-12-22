@@ -10,7 +10,7 @@ Short explanations of the words these pages, the log and other modders use.
 | Asset | On a GitHub release page, a file you can download |
 | Backup | The copy the installer makes of a file before it replaces it. It's in `ViceHook-backup` |
 | Build | One exact version of the game or of a tool. ViceHook is made for the game's build 1.0.2.1 |
-| Console | A line in the game where you type commands. ViceHook's opens with the key left of 1, see [the console](console.md) |
+| Console | A line in the game where you type commands. ViceHook's opens with the key left of 1 on a US keyboard, see [the console](console.md) |
 | Crash report | A small text file about why the game closed, `ViceHook-crash.txt` |
 | Garage | A Lua mod that keeps your cars. ViceMenu also has a page with that name |
 | Kerosene | Another menu that runs on ViceHook, made by ACDevkit. It's what the installer picks if you only press Enter |

@@ -49,7 +49,7 @@ It doesn't run when an error turns the mod off, or when the game closes.
 
 ViceHook takes back what your mod made itself: its pages, hotkeys, timers, map markers, sounds, bone changes, HUD prompts. Use `vh.on_unload` for what it can't know about, like a value you changed with a native. Things you [spawned](lua-spawning.md) stay in the world.
 
-It doesn't run when the game exits, or when an edit has a syntax mistake, because then the old version keeps running.
+It doesn't run when the game exits, or when an edit leaves a syntax mistake in `main.lua`, because then the old version keeps running.
 
 An error while the new `main.lua` runs is different. By then the old version's `vh.on_unload` has run already, and the old version goes on after it. So what you undo there stays undone until the next reload that works.
 

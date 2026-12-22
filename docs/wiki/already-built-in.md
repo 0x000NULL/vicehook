@@ -17,7 +17,7 @@ Many plugins carry their own code for things ViceHook already does. On the left 
 | Keep an offset for snow, gears or the relationship | [`gameFieldGet`, `gameFieldSet`](cpp-engine.md#read-and-change-a-game-field-by-name) | see [game fields](lua-game.md#game-fields) |
 | Build a phone app out of the game's own code | [`phoneAppAdd`](cpp-phone-and-hud.md) | `vh.phone_app_add` |
 | Keep track of a mission's steps, its marker and its time | not there | [`require("mission")`](lua-modules.md#missions), since next |
-| Work out where a place in the world is on the screen, to draw a box or a label there | not there | [`require("debugdraw")`](lua-drawing.md#draw-in-the-world), since next |
+| Work out where a place in the world is on the screen, to draw a box or a label there | the native `GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD` | [`require("debugdraw")`](lua-drawing.md#draw-in-the-world), since next |
 
 The short C++ samples below go inside your `scriptMain`. One that draws goes in its loop, because a text stays for one frame. One that spawns, pays or shows a notification goes behind a key press, or it runs again at every load. [The world in C++](cpp-world.md) starts with a whole plugin that has a key. Each section links to the page with every detail.
 

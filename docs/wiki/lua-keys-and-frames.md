@@ -77,7 +77,7 @@ The names are the ones in `ViceMenu.ini`. Capitals don't matter. An unknown name
 | F11 | the Garage mod |
 | F12 | the mod templates |
 | Insert | ViceHook, to reload plugins |
-| the key left of 1 | ViceHook's console |
+| the key left of 1 | ViceHook's console, on a US keyboard. It's [another key on some others](vicehook-ini.md#the-console-key-on-other-keyboards) |
 
 Main > Keys > Keys in use in ViceMenu lists what is in use in your game.
 

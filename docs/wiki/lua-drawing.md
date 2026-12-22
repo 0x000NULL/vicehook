@@ -204,13 +204,14 @@ local dd = require("debugdraw")
 local GREEN = 0x5CE07AFF
 local spot
 
-vh.page("Debug view"):action("Mark a spot ahead", function()
+local page = vh.page("Debug view")
+page:action("Mark a spot ahead", function()
   local me = vh.native("PLAYER::PLAYER_PED_ID")
   spot = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 10, z = 0})
   dd.show(true)
 end)
 
-vh.hotkey("F15", function() dd.show() end)
+page:action("Show or hide it", function() dd.show() end)
 
 vh.on_frame(function()
   if not (dd.shown() and spot) then return end
@@ -230,10 +231,11 @@ It starts off, and each mod has its own switch. So you can leave the calls in yo
 | `debugdraw.sphere(center, radius [, color])` | A sphere, drawn as three rings. |
 | `debugdraw.text(pos, text [, color [, size]])` | A label. `size` is its height, 0.018 when left out. |
 | `debugdraw.entity(entity [, text [, opts]])` | A label over a ped, a vehicle or an object. With no `text` it shows what it is and how many metres it is from the player. `opts` can have `color`, `range` in metres from the player (100 when left out) and `box`. |
-| `debugdraw.project(pos) -> x, y, metres` | Where a place is in the window, 0 to 1, and how far ahead of the camera. nil when it's behind the camera. This one works while the drawing is off too. |
+| `debugdraw.project(pos) -> x, y, metres` | Where a place is in the window, and how far ahead of the camera. 0 to 1 is inside the window, and a place outside it gives a number below 0 or above 1. nil when it's behind the camera or there's no camera to read. This one works while the drawing is off too. |
 
 - A place is `{x = , y = , z = }`. A colour is `0xRRGGBBAA`, amber when left out.
-- The drawing functions give true when they drew something in the window.
+- The drawing functions give true when they drew something in the window. A label just outside it can give true too.
+- Marks can sit a little to the side of the real place. In the one window size we tested, they were up to 1% of its width off.
 - While it's off they give false and don't check what you pass. So call `debugdraw.show(true)` in your [test](test-a-mod.md) to find wrong arguments.
 - `box = true` draws a box of a usual size for a ped or a vehicle. It's a guide, not the edge of the model. An object needs its own size, like `box = {x = 1, y = 1, z = 2}`.
 - If a label takes work to build, put that inside `if debugdraw.shown() then`.

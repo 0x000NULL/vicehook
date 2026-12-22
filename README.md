@@ -204,7 +204,7 @@ in `%TEMP%\ViceHook`. So you can rebuild an `.asi` straight into the mods folder
 
 ## Native console
 
-Press `` ` `` in game. It's the key left of 1. Type a native's name and its arguments. The result shows up below it.
+Press `` ` `` in game. On a US keyboard it's the key left of 1. Type a native's name and its arguments. The result shows up below it.
 Every call and result also goes to `ViceConsole.log`. That helps with working out the natives that don't have a
 name yet.
 
@@ -239,7 +239,7 @@ reload_key=Insert
 perf_log=1
 ```
 
-Without those lines, the console is on the key left of 1 on most keyboards, and the reload is on `Insert`. The key names and the rest are in [ViceHook.ini](docs/wiki/vicehook-ini.md).
+Without those lines, the console is on `` ` `` and the reload is on `Insert`. On some keyboards the console has [another key](docs/wiki/vicehook-ini.md#the-console-key-on-other-keyboards). The key names and the rest are in [ViceHook.ini](docs/wiki/vicehook-ini.md).
 
 ## Shipping ViceHook with your mod
 

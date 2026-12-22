@@ -54,11 +54,13 @@ If the game gets an update, wait for a ViceHook release that names it.
 - **Garage** keeps a car with its parts and paint. It can't keep damage, dirt or fuel.
 - **VISE scripts:** each one gets 16 MB of memory, and not every VISE function is there. [This page](../luau.md) has the list.
 
-## Known problems in 0.29.2
+## Known problems in 0.30.0
 
 - After a teleport to your waypoint you can stand about 4 m above the ground at some spots. In our tests it was one street, on one PC.
 - In one of 10 test starts the screen stayed black for about 34 seconds. It's usually 3 to 7. Give it a minute before you close the game.
+- `install.bat mod.zip` typed in PowerShell is refused when there's an `&` in the command, like in a folder called `R&D`. Type the zip's full path, or drop the zip on `install.bat`.
+- A mod zipped in Windows Explorer with an accent in a file name installs under the wrong name. Zip it with 7-Zip, or rename the file first.
 
-We don't know the cause of either yet. If you see one, [tell us](report-a-bug.md) where you were and what you did.
+We don't know the cause of the first two yet. If you see one of those, [tell us](report-a-bug.md) where you were and what you did.
 
 The [release notes](https://github.com/0x000NULL/vicehook/releases) have the known problems of each version.
