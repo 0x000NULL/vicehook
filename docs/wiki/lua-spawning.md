@@ -56,7 +56,7 @@ page:action("A cone", function() put("prop_am_light_cone_01a", vh.spawn_object) 
 page:action("How many are there", function() vh.notify(#vh.entities_owned("Street props") .. " in the world") end)
 ```
 
-To have a person drive or fly, see [Driving styles and pilot tasks](../DRIVING.md). For a car's paint and parts, see [Vehicles in Lua](lua-vehicles.md).
+To give a person orders or send a driver to a place, see [Characters and trips](lua-characters.md). For the natives behind driving and flying, see [Driving styles and pilot tasks](../DRIVING.md). For a car's paint and parts, see [Vehicles in Lua](lua-vehicles.md).
 
 ## Delete what you spawned
 
@@ -150,6 +150,7 @@ Both need ViceMenu. Without it you get false and no message. With it, a notifica
 
 ## Next
 
+- [Characters and trips](lua-characters.md): bodyguards, guards and drivers.
 - [Vehicles in Lua](lua-vehicles.md): paint, parts, plates and wheels.
 - [Animations, bones and sound](lua-animation-and-sound.md)
 - [ViceMenu's Spawn page](menu-spawn.md), for the same without a mod.

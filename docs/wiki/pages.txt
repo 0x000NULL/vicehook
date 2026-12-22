@@ -60,6 +60,8 @@ lua-animation-and-sound.md | Animation and sound
 lua-spawning.md | Spawning
 lua-vehicles.md | Vehicles
 lua-modules.md | Modules and other mods
+lua-characters.md | Characters and trips
+lua-hudkit.md | HUD pieces
 ../cookbook.md | Cookbook
 made all-lua-functions | All Lua functions
 

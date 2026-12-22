@@ -44,6 +44,8 @@ Use this if you don't have ViceMenu, or if the mod changes game files.
 
 Since 0.30.0 you can drop several zips at once. It checks them all first, and if one is bad, none goes in. In older versions, drop one at a time.
 
+Since next, the zip can also be in a shared folder on another PC (`\\server\share`). A zip with two Lua mods in it isn't installed, and the window names them. Get each mod's own zip, or copy the folders in yourself.
+
 You can do the same from a command prompt in that folder:
 
 ```bat

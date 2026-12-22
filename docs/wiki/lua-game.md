@@ -106,7 +106,7 @@ The map tints a sprite with its marker's colour, so use a white picture. The dic
 | `vh.weapon_stat_set(weapon, stat, value) -> bool` | Since 0.29.2. Changes one, 0 to 100. It works from the next shot. |
 | `vh.weapon_stat_clear(weapon, stat) -> bool` | Since 0.29.2. Gives back one of your changes, or with no `stat` all of them for that weapon. |
 | `vh.wheel_item_add(item) -> bool, or nil and why` | Since 0.29.2. Puts a weapon your mod's catalogue adds in the player's weapon wheel. ViceHook gives it again whenever the game takes it away, as it does when a session starts. |
-| `vh.wheel_item_remove(item) -> bool, or nil and why` | Since 0.29.2. Takes it out. An item the player had before you added it stays. |
+| `vh.wheel_item_remove(item) -> bool, or nil and why` | Since 0.29.2. Takes it out. An item the player had before you added it stays. False for one another mod added after you. |
 | `vh.wheel_item_has(item) -> bool, or nil and why` | Since 0.29.2. Whether the wheel has it now. |
 
 A weapon's name starts with `WEAPONSPEC_`, and its hash works too. [menu/weaponlist.h](../../menu/weaponlist.h) has the hash of every weapon in ViceMenu's list. This fills the magazine of everything you have out:
@@ -193,13 +193,13 @@ An item of your own is a copy of one the game has. Three things can be made, eac
 
 | Function | What it does |
 |---|---|
-| `vh.item_info_add(new_key, clone_key) -> bool, or nil and why` | Since 0.29.2. Makes an item: `new_key` is its name or hash, `clone_key` the game's item it copies. |
-| `vh.item_info_remove(key) -> bool, or nil and why` | Since 0.29.2. Takes out one this mod made. |
+| `vh.item_info_add(new_key, clone_key) -> bool, or nil and why` | Since 0.29.2. Makes an item: `new_key` is its name or hash, `clone_key` the game's item it copies. All mods together can make 40 changes to items in one run of the game. Since next, an edit of your mod uses none for an item that `main.lua` adds again from the same `clone_key` while it loads. |
+| `vh.item_info_remove(key) -> bool, or nil and why` | Since 0.29.2. Takes out one this mod made. Since next it's false while another item of your mod is a copy of it. |
 | `vh.item_info_has(key) -> bool, or nil and why` | Since 0.29.2. Whether the game finds the item, its own ones included. |
-| `vh.award_add(new_key, item, like) -> bool, or nil and why` | Since 0.29.2. Makes an award that puts `item` in the wardrobe. `like` is a piece of clothing that one of the game's awards gives, of the same kind. |
+| `vh.award_add(new_key, item, like) -> bool, or nil and why` | Since 0.29.2. Makes an award that puts `item` in the wardrobe. `like` is a piece of clothing that one of the game's awards gives, of the same kind. When the game's data refuses it, you get false without a reason, and `ViceHook.log` says why. All mods together can make 40 changes to awards in one run. |
 | `vh.award_remove(key) -> bool, or nil and why` | Since 0.29.2. Takes out one this mod made. |
 | `vh.award_has(key) -> bool, or nil and why` | Since 0.29.2. Whether the game finds the award. |
-| `vh.item_price_add(item, like) -> bool, or nil and why` | Since 0.29.2. Gives `item` the price of `like`, an item the store has a price for. |
+| `vh.item_price_add(item, like) -> bool, or nil and why` | Since 0.29.2. Gives `item` the price of `like`, an item the store has a price for. All mods together can make 40 changes to prices in one run. |
 | `vh.item_price_remove(item) -> bool, or nil and why` | Since 0.29.2. Takes out one this mod made. |
 | `vh.item_price_has(item) -> bool, or nil and why` | Since 0.29.2. Whether the game finds a price for the item. |
 
@@ -248,7 +248,7 @@ To know when the game saves, or to hold a save back, see [Know when the game sav
 | Function | What it does |
 |---|---|
 | `vh.camera_view_mode() -> 0 or 2, or nil and why` | Since 0.29.2. The view on foot: 0 third person, 2 first person. At first you get nil and a reason that starts with `not yet`. Ask again a few frames later. |
-| `vh.camera_view_mode_set(mode) -> bool` | Since 0.29.2. Asks for a view every frame until you give it back with -1. Anything but 0, 2 and -1 is an error. |
+| `vh.camera_view_mode_set(mode) -> bool` | Since 0.29.2. Asks for a view every frame until you give it back with -1. Anything but 0, 2 and -1 is an error. -1 only ends your own mod's request, and is false when it has none. |
 | `vh.timecycle_var(var) -> number or nil` | Since 0.19.0. One of the game's time-cycle values this frame, by name (`"postfx_exposure"`) or hash. nil for a name the game doesn't have. |
 | `vh.timecycle_var_set(var, value) -> bool` | Since 0.19.0. Holds it every frame, over the weather and the game's own changes. |
 | `vh.timecycle_var_clear(var) -> bool` | Since 0.19.0. Gives it back. With no name, all of the mod's. |

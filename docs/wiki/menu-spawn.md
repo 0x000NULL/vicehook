@@ -19,7 +19,7 @@ The Spawn page of ViceMenu puts any vehicle, person, animal or object from GTA V
 | Spawn by name or key (type it) | Type a model's name, or its key, and it spawns. Handy for a model that isn't in the lists. |
 | Props | [26,566 objects](#props). |
 
-Vehicles, peds and props appear 5 m in front of you. Leave some room for a big one. A bodyguard appears beside you.
+Vehicles, peds and props appear 5 m in front of you. Leave some room for a big one. A bodyguard appears beside you. Since next, a ped looks at you. Up to 0.30.0 it could look any way.
 
 Press select on a model to spawn it. You can spawn it as often as you like, but a lot of vehicles or people at once will slow the game down.
 
@@ -152,7 +152,7 @@ The rows on an Edit page:
 | Level it (no tilt or roll) | Stands it up straight again. |
 | Delete this prop | Takes this one away. |
 
-A set is a text file in the `ViceMenu props` folder beside `ViceMenu.asi`. Each line is one prop: its model key, then `x y z pitch roll yaw`. To share one, send the file. To use somebody else's, put it in that folder. ViceMenu only spawns props that are in its own list. If a line can't be read or a prop isn't in the list, it tells you how many.
+A set is a text file in the `ViceMenu props` folder beside `ViceMenu.asi`. Each line is one prop: its model key, then `x y z pitch roll yaw`. To share one, send the file. To use somebody else's, put it in that folder. ViceMenu only spawns props that are in its own list. If a line can't be read or a prop isn't in the list, it tells you how many. Since next, a save that fails leaves the old set whole.
 
 ## Pictures beside the menu
 

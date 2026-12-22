@@ -88,7 +88,7 @@ Since 0.21.0.
 | File | What it is |
 |---|---|
 | `ViceHook.ini` | ViceHook's settings. You make it yourself, see [ViceHook.ini](vicehook-ini.md) |
-| `ViceMenu.ini` | Everything ViceMenu remembers. Delete it to start over. See [ViceMenu's settings](menu-settings.md) |
+| `ViceMenu.ini` | Everything ViceMenu remembers. Delete it to start over. Since next, when ViceMenu can't read it at the start of the game, it uses the defaults and saves nothing until it can. See [ViceMenu's settings](menu-settings.md) |
 | `ViceMenu.theme` | Your own [colours, banner and font](vicemenu.md#your-own-colours-vicemenutheme) for ViceMenu |
 | `ViceMenu-lang\` | Extra languages for ViceMenu |
 | `ViceMenu props\` | Prop sets you saved in ViceMenu, one `.txt` each |
@@ -99,9 +99,9 @@ Since 0.21.0.
 |---|---|
 | `scripts\<mod>\main.lua` | A Lua mod |
 | `scripts\<mod>\manifest.ini` | The mod's name and version |
-| `scripts\<mod>\store.json` | What the mod saved. If it can't be read, it's kept as `store.json.bad` and the mod starts empty |
+| `scripts\<mod>\store.json` | What the mod saved. If it can't be read, it's kept as `store.json.bad` and the mod starts empty. Since next, one that another program has open is left as it is |
 | `scripts\garage\garage.txt` | The cars in the Garage mod |
-| `scripts\<name>.luau` | A VISE script. What it saved is in `scripts\.data\` |
+| `scripts\<name>.luau` | A VISE script. What it saved is in `scripts\.data\`. Since next, a file there that isn't valid any more is kept as `<script>.json.bad` |
 | `packages\<mod>\` | A VISE package. Ones you turned off are in `packages\.disabled\` |
 | `js\` | JavaScript mods |
 | `gta6-mod-sdk\` | gta6-mod-sdk mods |

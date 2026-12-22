@@ -85,11 +85,14 @@ A choice, a link and a line to read can't have one. For a key that your mod sets
 
 | Function | What it does |
 |---|---|
-| `vh.ask_text(title, start, fn)` | Since 0.9.0. Shows a page to type a name on, with `start` already typed. When the player picks Save, `fn(text)` gets what they typed. |
+| `vh.ask_text(title, start, fn)` | Since 0.9.0. Shows a page to type a name on, with `start` already typed. When the player picks Save, `fn(text)` gets what they typed. Since next it gives true when the page is on its way, or false and a reason. |
+| `vh.asking() -> true or false` | Since next. True while the name page of any mod is open, and in the frame it closes. The keys and the pad are for that page then. So a mod that reads them itself skips the frame: `if vh.asking() then return end`. |
 
 - The page takes letters, digits, space, `-` and `_`, up to 40 characters. Shift gives capitals.
 - When the player backs out, `fn` isn't called.
-- Only one question shows at a time. A new one takes the place of the one before.
+- Only one question shows at a time. Up to 0.30.0 a new one takes the place of the one before, also when that one is another mod's.
+- Since next, a new question only takes the place of your own. While another mod's page is open you get false and `"another mod's name page is open"`. A page that the player closed the menu over gives way to the new one.
+- Since next, the menu closes again with the page when it was closed before you asked.
 
 ```lua part
 vh.ask_text("Name of the car", "My car", function(text)
@@ -115,4 +118,4 @@ vh.hotkey("PAGEDOWN", function() page:open() end)
 - [Windows](lua-widgets.md): your own window with sliders, buttons and check boxes that the mouse can use.
 - [The phone and the pause menu](lua-hud-and-phone.md): apps on the game's phone, rows in the pause menu and tabs in the game's Settings.
 
-Without ViceMenu, pages aren't shown and `vh.ask_text` gets no answer. [Lua mods without ViceMenu](lua-basics.md#without-vicemenu) has the details.
+Without ViceMenu, pages aren't shown and `vh.ask_text` gets no answer. Since next it gives false and `"there is no menu to ask with"`. [Lua mods without ViceMenu](lua-basics.md#without-vicemenu) has the details.

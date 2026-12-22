@@ -115,7 +115,7 @@ ViceMenu can tell you when there's a new version. The first time you open it, it
 
 If the installer says `NOT copied (in use? close the game and run this again)`, the game is still running. Close it and run `install.bat` again. If only some files could be copied, the installer puts the old ones back. If it says `NOT put back`, run it again before you play.
 
-**The loader for game file mods.** Since next, the installer also replaces an older `vicerpf_mods.dll` of ours with the one in the zip. It copies the old one to `ViceHook-backup` first. It keeps a build it doesn't know and tells you, and it doesn't add the file to a folder that has none. `install.bat -Update` from 0.30.0 or older can't do this yet. For that one time, download the new zip and run its `install.bat`.
+**The loader for game file mods.** Since next, the installer also replaces an older `vicerpf_mods.dll` of ours with the one in the zip. It copies the old one to `ViceHook-backup` first. It keeps a build it doesn't know and tells you, and it doesn't add the file to a folder that has none. An update of it that stopped halfway is finished the next time. `install.bat -Update` from 0.30.0 or older can't do this yet. For that one time, download the new zip and run its `install.bat`.
 
 ## Uninstall
 
@@ -131,8 +131,9 @@ It removes the files it put there, `ViceHook.dll` too. Other `.asi` mods that ne
 - **Every folder:** it does this in every mods folder it finds. To take ViceHook out of one launcher only, delete its files there by hand.
 - **Mods stay:** mods that change game files stay on, so [remove those first](add-mods.md#remove-a-mod).
 - **The loader for GIMZZY's build stays:** `install.bat -RemoveLoader <folder>` takes it off.
-- **A file you turned off:** turn it back on and run `install.bat` once before you uninstall. Otherwise it can say `kept: it changed` and leave `ViceHook.dll` there. If that happened, delete the files by hand, see below.
-- **A menu you turned off:** it stays. Delete its `.asi.off` file by hand.
+- **A file you turned off, up to 0.30.0:** turn it back on and run `install.bat` once before you uninstall. Otherwise it can say `kept: it changed` and leave `ViceHook.dll` there. If that happened, delete the files by hand, see below.
+- **A menu you turned off, up to 0.30.0:** it stays. Delete its `.asi.off` file by hand.
+- **Since next,** uninstall takes out every file it installed, on or off, and the menu you had before you switched. It still keeps a file you changed. If it can't read its list of files, it says so and removes nothing. Run `install.bat` once, then `install.bat -Uninstall`.
 
 To do it by hand, delete `ViceHook.dll`, `ViceMenu.asi`, `ViceLua.asi`, `ViceLuau.asi`, `ViceModSdk.asi` and `ViceJS.asi` from the mods folder. If you have other `.asi` mods that need ViceHook, leave `ViceHook.dll` there.
 

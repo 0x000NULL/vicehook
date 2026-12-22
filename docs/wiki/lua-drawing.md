@@ -174,7 +174,7 @@ end)
 
 ### Pictures of vehicles and weapons
 
-`vh.thumb("vehicle", key, size)` makes a picture from the player's own game files. `kind` is `"vehicle"` or `"weapon"`. Since 0.28.1 it's also `"ped"`, but only for animals. `size` is 16 to 1024 pixels, 256 when left out.
+`vh.thumb("vehicle", key, size)` makes a picture from the player's own game files. `kind` is `"vehicle"` or `"weapon"`. Since 0.28.1 it's also `"ped"`, but only for animals. A person gives nil and a reason. `size` is 16 to 1024 pixels, 256 when left out.
 
 `key` is text, 8 or 16 lower-case hex digits. A name like `"banshee"` is refused, so make the key from it:
 

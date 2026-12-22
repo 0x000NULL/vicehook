@@ -87,6 +87,7 @@ build()
 - A key is 1 to 256 bytes long. The whole store can be 4 MB.
 - A new version of your mod that is installed over the old one leaves `store.json` alone. Since 0.30.0 that's true even when the mod's zip has a `store.json` in it. In older versions that one replaced the player's.
 - A `store.json` that isn't JSON any more is renamed to `store.json.bad`, and the mod starts with an empty store. `ViceHook.log` says why.
+- Since next, a `store.json` that another program has open is left as it is. Each `vh.store` call is an error until the file can be read, and the next call tries again. A mod that fails to load for this reason loads by itself when the file can be read within 5 seconds. After that, use **Reload Lua mods**.
 
 To keep values only until the game closes, use [`vh.keep`](lua-modules.md#keep-values-over-a-reload). It writes no file.
 

@@ -145,7 +145,7 @@ ViceMenu writes these too. You only need to touch them if you want to share or f
 | `[profile: name]` | One profile. It uses the same keys as `[menu]`. Since 0.12.0. | 8 |
 | `[mods]` | `off`, the Lua mods you switched off, by folder name. | |
 
-There's one line you can add yourself. `memory_mb` under `[lua]` sets how much memory each Lua mod can use, from 8 to 1024 MB. The default is 64. ViceMenu reads it at the start of the game, but it drops the line the next time it saves. So you have to add it again.
+There's one line you can add yourself. `memory_mb` under `[lua]` sets how much memory each Lua mod can use, from 8 to 1024 MB. The default is 64. ViceMenu reads it at the start of the game, but up to 0.30.0 it drops the line the next time it saves, so you have to add it again. Since next it keeps the line. If you take it out while the game runs, the next start uses 64 MB again.
 
 Hour, Freeze clock, Follow PC clock and Game speed aren't in this file. The clock switches and Game speed are in `scripts\time\store.json`. The update check's answer is in [ViceHook.ini](vicehook-ini.md).
 

@@ -43,7 +43,7 @@ A reload starts your mod from nothing, so every local is new. These two keep a v
 
 | Function | What it does |
 |---|---|
-| `vh.on_unload(fn)` | Since 0.16.0. Calls `fn("reload")` before your mod starts again, and also when you switch it off on the Mods page. `fn("shutdown")` comes when ViceLua hands the mods over to ViceMenu. With more than one, the newest runs first. |
+| `vh.on_unload(fn)` | Since 0.16.0. Calls `fn("reload")` before your mod starts again, and also when you switch it off on the Mods page. `fn("shutdown")` comes when ViceLua hands the mods over to ViceMenu. With more than one, the newest runs first. Since next, Insert on ViceHook's plugins calls `fn("reload")` too. A call that has to wait for the game, like a spawn, is refused then, and the log says so. |
 
 It doesn't run when an error turns the mod off, or when the game closes.
 
@@ -52,6 +52,10 @@ ViceHook takes back what your mod made itself: its pages, hotkeys, timers, map m
 It doesn't run when the game exits, or when an edit leaves a syntax mistake in `main.lua`, because then the old version keeps running.
 
 An error while the new `main.lua` runs is different. By then the old version's `vh.on_unload` has run already, and the old version goes on after it. So what you undo there stays undone until the next reload that works.
+
+Since next, an edit takes down what the old version set by name before the new `main.lua` runs. So what the new version sets stays. These are texts of the game, item and award keys, prices, items in a shop, weapon values, items on the weapon wheel, phone apps, time cycle values, the camera view and bones. When the new version doesn't load, the old one gets all of it back, and its radio stations too. Only what its `vh.on_unload` took down stays down.
+
+When two mods set the same name, the last one has it. An edit of the other mod, or turning it off, leaves it alone.
 
 ## Split a mod into files
 
@@ -80,7 +84,7 @@ end)
 ```
 
 - It looks in the mod's own folder first, then in `scripts\lib`, which all mods can use.
-- Since next, a name that's in neither folder can be a library that comes with ViceHook. There are two: [`mission`](#missions) and [`debugdraw`](lua-drawing.md#draw-in-the-world).
+- Since next, a name that's in neither folder can be a library that comes with ViceHook. There are five: [`mission`](#missions), [`debugdraw`](lua-drawing.md#draw-in-the-world), [`hudkit`](lua-hudkit.md), [`npc`](lua-characters.md#spawn-a-character) and [`nav`](lua-characters.md#send-a-ped-or-a-car-somewhere).
 - Dots are folders: `require("ui.list")` loads `ui\list.lua`.
 - A name has only letters, digits, `_` and `-` between the dots, so a file outside those two folders can't be loaded.
 - A file that returns nothing gives true. The file gets its own name as `...`.
@@ -172,5 +176,6 @@ The [exports example](../../examples/exports) has both mods. To tell all mods th
 
 ## Next
 
+- [Characters and trips](lua-characters.md) and [HUD pieces](lua-hudkit.md): the other libraries that come with ViceHook.
 - [Test a mod](test-a-mod.md) without the game.
 - [Timers and events](lua-timers-and-events.md)

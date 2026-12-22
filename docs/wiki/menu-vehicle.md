@@ -41,6 +41,8 @@ On/off options are off at first. They're saved in [ViceMenu.ini](menu-settings.m
 
 ## Fly
 
+Up to 0.30.0, W flies almost straight north, wherever the camera points. Since next it goes where the camera points.
+
 Turn on **Fly** and gravity stops for your vehicle. It works on whatever you're driving. You need a keyboard, a controller doesn't steer it.
 
 - Hold **W** and it goes where the camera points, at 40 m/s (144 km/h).

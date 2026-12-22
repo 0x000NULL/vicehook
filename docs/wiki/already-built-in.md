@@ -18,6 +18,9 @@ Many plugins carry their own code for things ViceHook already does. On the left 
 | Build a phone app out of the game's own code | [`phoneAppAdd`](cpp-phone-and-hud.md) | `vh.phone_app_add` |
 | Keep track of a mission's steps, its marker and its time | not there | [`require("mission")`](lua-modules.md#missions), since next |
 | Work out where a place in the world is on the screen, to draw a box or a label there | the native `GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD` | [`require("debugdraw")`](lua-drawing.md#draw-in-the-world), since next |
+| Send a ped or a car somewhere and find out if it got there or is stuck | not there | [`require("nav")`](lua-characters.md#send-a-ped-or-a-car-somewhere), since next |
+| Keep a bodyguard or an enemy on its order | not there | [`require("npc")`](lua-characters.md#give-it-orders), since next |
+| Draw a bar, a timer, a checklist or a yes/no question | not there | [`require("hudkit")`](lua-hudkit.md), since next |
 
 The short C++ samples below go inside your `scriptMain`. One that draws goes in its loop, because a text stays for one frame. One that spawns, pays or shows a notification goes behind a key press, or it runs again at every load. [The world in C++](cpp-world.md) starts with a whole plugin that has a key. Each section links to the page with every detail.
 

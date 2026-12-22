@@ -32,3 +32,8 @@ pick-a-language.md | python lua javascript typescript csharp c# rust zig luau
 first-lua-mod.md | tutorial script beginner how to make a mod
 first-plugin.md | tutorial asi dll beginner c++ visual studio
 vicemenu.md | f4 key keys menu trainer
+lua-characters.md | npc bodyguard guard follow enemy friend companion
+lua-characters.md#send-a-ped-or-a-car-somewhere | nav waypoint path taxi drive walk route
+lua-hudkit.md | timer countdown health bar progress checklist toast hud
+lua-hudkit.md#ask-yes-or-no | confirm prompt dialog question
+lua-animation-and-sound.md#your-own-radio-station | radio station music fm custom

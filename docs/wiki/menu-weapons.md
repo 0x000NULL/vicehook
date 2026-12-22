@@ -26,7 +26,7 @@ The first three work on what you **aim at**. A shot from the hip doesn't count.
 |---|---|
 | Normal | Nothing special. |
 | Delete | The target disappears. |
-| Push | Throws it away from you. Vehicles get pushed 4 times as hard. |
+| Push | Throws it away from you. Vehicles get pushed 4 times as hard. Up to 0.30.0 it goes almost straight north. Since next it goes where the camera points. |
 | Freeze | It can't move. |
 | Set on fire | It burns. |
 | Teleport to | Puts you 2 m above it. |

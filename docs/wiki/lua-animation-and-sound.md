@@ -1,6 +1,6 @@
 # Animations, bones and sound in a Lua mod
 
-This page is about making a character move and making something heard: play one of the game's animation clips, turn or grow a bone, and play a sound file of your own, also at a place in the world.
+This page is about making a character move and making something heard: play one of the game's animation clips, turn or grow a bone, and play a sound file of your own, also at a place in the world or on the car radio.
 
 This whole mod makes your character dance at a bar and plays a sound file beside them. Put a short `music.mp3` in the mod's folder first:
 
@@ -144,6 +144,45 @@ end)
 - **No sound?** `play` and `play_at` give nil and the reason for a file that isn't there. A file that isn't a sound plays nothing, and `ViceHook.log` says why. An N edition of Windows needs Microsoft's Media Feature Pack.
 - **Volume:** the sound goes through Windows, not the game's own mixer, so the volume sliders in the game's settings don't change it.
 - Your sounds stop when the mod closes, reloads or fails.
+
+## Your own radio station
+
+Since next. Your mod can add a station to the game's radio, with your own music. Put the files in a folder of the mod, here `music`. This whole mod plays it with F6 while you sit in a car, and F6 again gives the car its own station back:
+
+```lua
+local station
+local on = false
+
+vh.hotkey("F6", function()
+  if on then
+    on = false
+    vh.radio.tune(0)
+    return
+  end
+  if not station then
+    local why
+    station, why = vh.radio.add("my_station", "My station", "music")
+    if not station then return vh.notify("No station: " .. (why or "try again in a few seconds")) end
+  end
+  on = vh.radio.tune(station)
+  if not on then vh.notify("Get in a car first") end
+end)
+```
+
+| Function | What it does |
+|---|---|
+| `vh.radio.add(id, name [, folder]) -> station, or nil and why` | Since next. Adds a station with the music in one folder of your mod, or in the mod's own folder without one. `id` is one word that no other mod uses. `name` is what the game calls the station. |
+| `vh.radio.remove(station) -> bool` | Since next. Takes your station away, by its number or id. A car that plays it goes back to its own. |
+| `vh.radio.icon(station, key) -> bool` | Since next. Changes the station's picture. `key` is a picture's name or number, as for `vh.ui_picture_swap`. Without this it has the one of Symphony FM. False when the station isn't yours. |
+| `vh.radio.tune(station) -> bool` | Since next. Tunes the car you sit in, by number or id: to your station, another mod's or the game's. 0 gives the car its own station back. |
+| `vh.radio.now() -> station` | Since next. The number of the station the car is on, playing or not. nil when there is none. |
+
+- **Files:** `.wav`, `.mp3`, `.flac`, `.wma`, `.m4a` and `.aac`. Folders inside the folder aren't read. A folder outside your mod is an error.
+- **You can't pick the station on the car's radio row yet.** It plays when a mod tunes to it.
+- `add` gives nil when the folder isn't there or has no music, when your mod has that id already, or when ViceHook refuses it. `ViceHook.log` says why. The radio may not be ready while the game starts, so try again a few seconds later.
+- `tune` gives false when there's no such station, when you aren't in a car, or when the game can't tune it. The station that a mod had tuned before has ended by then.
+- The music plays only while the car's radio is on.
+- Your stations go, and the car gets its own station back, when the mod closes, reloads or is turned off. After an edit the music stops until the new version tunes again.
 
 ## Run one of the game's anim scenes
 

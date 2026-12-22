@@ -139,7 +139,7 @@ end)
 
 A pedal press lasts `ms` milliseconds, 1 to 200, or 55 when you leave it out. Call it every frame to hold the pedal down.
 
-Handling, sirens and radio stations have no Lua functions. See [Change vehicles in C++](cpp-vehicles.md).
+Since next, a mod can add [its own radio station](lua-animation-and-sound.md#your-own-radio-station). Handling and sirens have no Lua functions. See [Change vehicles in C++](cpp-vehicles.md).
 
 ## Next
 

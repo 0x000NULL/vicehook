@@ -182,7 +182,7 @@ const uint32_t station = radioStationAdd("my_station", "My Station", L"C:\\Music
 if (station) radioStationTune(station);
 ```
 
-The files play while the radio is on. Before 0.28.1 they could also play with it off. A plugin's stations go when it unloads.
+The files play while the radio is on. Before 0.28.1 they could also play with it off. A plugin's stations go when it unloads. Since next, a car it tuned gets its own station back then, also when the plugin reloads.
 
 ## Next
 

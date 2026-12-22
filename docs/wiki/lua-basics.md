@@ -87,7 +87,7 @@ repo = you/my-mod
 | `vh.version() -> text` | Since 0.9.0. ViceHook's version, like `"0.29.2"`. |
 | `vh.platform() -> text` | Since 0.16.0. `"windows"`, or `"linux"` under Wine or Proton. |
 | `vh.session() -> n` | Since 0.9.0. A number for this run of the game. It stays the same through a reload and changes when the game starts again. Use it to do something once per run. |
-| `vh.stats() -> table` | Since 0.16.0. `mods` and `running` (how many mods there are, and how many run), and this mod's own `frame_fns`, `timers`, `handlers` (`vh.on`), `memory` and `memory_cap` in bytes. |
+| `vh.stats() -> table` | Since 0.16.0. `mods` and `running` (how many mods there are, and how many run), and this mod's own `frame_fns`, `timers`, `handlers` (`vh.on`), `memory` and `memory_cap` in bytes. Since next `frame_fns` is one higher, because ViceMenu has one of its own in each mod for `vh.ui`. |
 | `vh.perf(what) -> avg, most` | Since 0.12.0. The mod's time per frame in milliseconds: the average over about a second, and the most in one frame in the last 2 seconds. Since 0.16.0 `vh.perf("reset")` starts both again. |
 
 A mod that wants a newer function but can live without it checks first:
@@ -137,7 +137,7 @@ A player can also switch a mod off, on Main > Mods. It stays off until they swit
 | What | Limit |
 |---|---|
 | One call into the mod (loading, a frame, a button, a stretch between two waits) | 50 million Lua instructions. Past that it's stopped as an endless loop, and the mod is turned off. |
-| Memory | 64 MB for each mod. `memory_mb = 128` under `[lua]` in `ViceMenu.ini` changes it for every mod, from 8 to 1024, at the next start of the game. ViceMenu drops that line the next time it saves its settings, so you have to add it again. |
+| Memory | 64 MB for each mod. `memory_mb = 128` under `[lua]` in `ViceMenu.ini` changes it for every mod, from 8 to 1024, at the next start of the game. Up to 0.30.0 ViceMenu drops that line the next time it saves its settings, so you have to add it again. Since next it keeps the line. |
 | Pages and items | 100 pages in a mod, 2,000 items on a page. |
 | Timers | 1,000 in a mod. |
 | Files | 4 MB each. |
@@ -156,7 +156,7 @@ ViceLua: ViceMenu is loaded and runs the Lua mods; ViceLua stands aside
 Without ViceMenu some things have nowhere to go:
 
 - Pages aren't shown. A settings page keeps the values saved last, or the defaults.
-- `vh.ask_text` never gets an answer.
+- `vh.ask_text` never gets an answer. Since next it gives false and the reason, and `vh.asking` is always false.
 - `vh.change_model` and `vh.back_to_own` return false.
 - There is no **Reload Lua mods**. A mod still loads again when you save one of its `.lua` files.
 

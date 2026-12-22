@@ -51,7 +51,7 @@ end)
 | `vh.ui.button(text) -> used` | Since 0.12.0. True in the frame the player uses it. |
 | `vh.ui.checkbox(text, on) -> on` | Since 0.12.0. On or off. |
 | `vh.ui.slider(text, value, min, max [, step]) -> value` | Since 0.12.0. A number from `min` to `max`. A step is a twentieth of the range when left out. |
-| `vh.ui.text_input(text, value) -> value` | Since 0.12.0. A text the player types on ViceMenu's name page. The new value comes a frame after they save it. |
+| `vh.ui.text_input(text, value) -> value` | Since 0.12.0. A text the player types on ViceMenu's name page. The new value comes a frame after they save it. Since next, no mod's window reads the keys, the pad or the mouse while that page is open. When the page can't open, the row shows why. |
 | `vh.ui.list(text, options, index) -> index` | Since 0.12.0. Shows `options` as rows under `text`. Gives the number of the one picked. |
 | `vh.ui.separator()` | Since 0.16.0. A line across the window. |
 | `vh.ui.same_line()` | Since 0.16.0. Puts the next widget in the right half of the row before it. Works best after a short label or a button. Since next, a row holds two widgets and a third one starts a new row. Before, the third was drawn over the second, and a click on the right one also pressed the left one. |
@@ -72,7 +72,8 @@ A widget outside `vh.ui.window`'s function is an error.
 
 - The first window that opens gets the keys when no other window of your mod has them. A click on a window gives them to it.
 - While a window has the keys, the game doesn't get the arrow keys, Enter, Escape, Backspace, the d-pad, A or B. It never gets a click on a window.
-- Since next, a mouse button that's already down when a window opens for the first time doesn't click on it. When a window with the same title opens again later, it still can.
+- Since next, a mouse button, Enter or A that's already down when a window opens doesn't click on it. Let go and press again.
+- Since next, one press works in one window only. Where two windows of your mod overlap, the one on top gets the click. Windows of two mods don't know of each other.
 - When your mod closes a window itself, call `vh.ui.focus(nil)`. Otherwise the title keeps the focus and the next window doesn't get the keys. When the player backs out, that's done for you.
 - Another mod can have a window open at the same time. [`vh.input_owner`](lua-keys-and-frames.md#two-windows-open-at-once) makes sure only the one on top gets the keys.
 
