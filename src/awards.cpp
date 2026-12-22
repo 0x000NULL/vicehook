@@ -51,11 +51,8 @@ bool ready(const char* what, bool adding) {
     if (!why.empty()) return vhLog("%s: unavailable on this build: %s", what, why.c_str()), false;
     return true;
 }
-uint8_t* manager() {
-    uint8_t* m = nullptr;
-    rd(pattern(P_AWARD_MGR).at, &m, sizeof(m));
-    return m;
-}
+const void* holder() { return pattern(P_AWARD_MGR).at; }
+uint8_t* manager() { return swapManager(holder()); }
 template <class T> T get(const void* at) { T v{}; rd(at, &v, sizeof(v)); return v; }
 
 // The first node in the table SRC (COUNT rows) whose item is LIKE: its second word, the row it is in (0x70 bytes) and, when that row's second list has an entry for LIKE (or any entry), the entry's 24 bytes
@@ -85,7 +82,7 @@ bool findLike(const uint8_t* src, uint32_t count, uint32_t like, uint32_t* secon
 // A new array of the rows in SRC (COUNT) with every award in ADD made: the row of an award that gives LIKE, its items replaced by one node, its second list emptied. Null when no award gives an item
 // LIKE or memory is short.
 uint8_t* build(const uint8_t* src, uint32_t count, std::vector<Added>& add, uint16_t* outCount) {
-    std::vector<std::pair<uint32_t, std::vector<uint8_t>>> extra;
+    std::vector<TableRow> extra;
     for (Added& a : add) {
         uint32_t second = 0;
         uint8_t rowBytes[kRow], entry[24], flags[36];
@@ -110,21 +107,7 @@ uint8_t* build(const uint8_t* src, uint32_t count, std::vector<Added>& add, uint
         }
         extra.push_back({a.key, std::move(row)});
     }
-    std::sort(extra.begin(), extra.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
-    const uint32_t total = count + static_cast<uint32_t>(extra.size());
-    if (total > 0xFFFF) return nullptr;
-    uint8_t* mem = static_cast<uint8_t*>(calloc(total + kSlack, kRow));
-    if (!mem) return nullptr;
-    uint32_t o = 0, e = 0;
-    for (uint32_t i = 0; i < count || e < extra.size();) {
-        uint32_t h = 0xFFFFFFFFu;
-        if (i < count && !rd(src + static_cast<uint64_t>(i) * kRow, &h, 4)) return free(mem), nullptr;
-        if (e < extra.size() && (i >= count || extra[e].first < h)) memcpy(mem + static_cast<uint64_t>(o++) * kRow, extra[e++].second.data(), kRow);
-        else if (i < count && rd(src + static_cast<uint64_t>(i) * kRow, mem + static_cast<uint64_t>(o) * kRow, kRow)) o++, i++;
-        else return free(mem), nullptr;
-    }
-    *outCount = static_cast<uint16_t>(o);
-    return mem;
+    return tableMerge(src, count, kRow, std::move(extra), kSlack, outCount);
 }
 }  // namespace
 
@@ -147,7 +130,8 @@ VH_API BOOL awardAdd(uint32_t newKey, uint32_t item, uint32_t like) {
     uint16_t n = 0;
     uint8_t* arr = build(g_swap.origBase, g_swap.origCount, add, &n);
     if (!arr) return free(add.back().tree), free(add.back().unlock), vhLog("%s: could not make the new table (no award of the game gives item 0x%08X, or memory)", what, like), FALSE;
-    if (!swapPublish(g_swap, mgr, arr, n, true)) return free(arr), free(add.back().tree), free(add.back().unlock), vhLog("%s: the table could not be swapped in", what), FALSE;
+    if (const std::string why = swapPut(g_swap, holder(), mgr, arr, n, true, kRow); !why.empty()) return free(arr), free(add.back().tree), free(add.back().unlock), vhLog("%s: refused: %s", what, why.c_str()), FALSE;
+    if (const std::string line = swapSizes(g_swap); !line.empty()) vhLog("%s: %s", what, line.c_str());
     g_swaps++;
     g_added = add;
     vhLog("%s: award 0x%08X now in the game's table, putting item 0x%08X in the wardrobe where 0x%08X goes (%u records, were %u)", what, newKey, item, like, n, g_swap.origCount);
@@ -168,15 +152,13 @@ VH_API BOOL awardRemove(uint32_t key) {
     std::vector<Added> keep = g_added;
     keep.erase(keep.begin() + (it - g_added.begin()));
     uint16_t n = g_swap.origCount;  // the awards kept already have their trees: build() makes none
-    uint8_t* arr = keep.empty() ? g_swap.origBase : build(g_swap.origBase, g_swap.origCount, keep, &n);
-    if (!arr) return vhLog("%s: could not make the smaller table", what), FALSE;
-    if (!swapPublish(g_swap, mgr, arr, n, false)) {
-        if (!keep.empty()) free(arr);
-        return vhLog("%s: the table could not be swapped in", what), FALSE;
-    }
+    uint8_t* arr = keep.empty() ? nullptr : build(g_swap.origBase, g_swap.origCount, keep, &n);
+    if (!arr && !keep.empty()) return vhLog("%s: could not make the smaller table", what), FALSE;
+    if (const std::string why = keep.empty() ? swapBack(g_swap, holder(), mgr, kRow) : swapPut(g_swap, holder(), mgr, arr, n, false, kRow); !why.empty())
+        return free(arr), vhLog("%s: refused: %s", what, why.c_str()), FALSE;
     if (!keep.empty()) g_swaps++;
     g_added = keep;
-    vhLog("%s: 0x%08X is out; the table has %u records%s", what, key, n, keep.empty() ? " (the game's own again)" : "");
+    vhLog("%s: 0x%08X is out; the table has %u records%s", what, key, n, keep.empty() ? " (none added is left)" : "");
     return TRUE;
 }
 
@@ -189,6 +171,7 @@ VH_API BOOL awardHas(uint32_t key) {
 
 // On reload: the game's own table back. Our arrays and item trees stay allocated.
 void awardDrop() {
-    if (g_swap.ours) swapPublish(g_swap, manager(), g_swap.origBase, g_swap.origCount, false);
+    if (g_swap.ours)
+        if (const std::string why = swapBack(g_swap, holder(), manager(), kRow, true); !why.empty()) vhLog("award table: not given back: %s", why.c_str());
     swapForget(g_swap), g_added.clear();
 }

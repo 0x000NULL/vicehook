@@ -15,8 +15,14 @@
 --   fake.part_slot[id] = slot           parts of one slot replace each other;  fake.parts_full = false: the game
 --                                       can't read parts (vh.vehicle_parts gives only those added, and false)
 --   fake.collision = false              the ground around the player has not loaded
+--   fake.ray = function(from, to, opt)  your answer for vh.raycast: {pos =, normal =, entity =}, nil for a miss, or nil
+--                                       and why it could not run. opt has flags, options and ignore filled in
+--                                       (nil: nothing is ignored). Without it every ray misses
+--   fake.to_screen = function(pos)      your answer for vh.world_to_screen: x, y, or nil. Without it, nil
 --   fake.models[key] = {name=, kind=}   models the game knows (parts=: the ids a spawned one comes with);
 --                                       fake.player, fake.vehicle(...), fake.enter(v)
+--   fake.entities                       what vh.world and vh.nearby list, with fake.player;  fake.world_off = "why": both
+--                                       give nil and that text, as in a game build ViceHook can't read
 --   fake.own                            the player's own ped while vh.change_model made them another (else nil)
 --   fake.plate_ms, fake.plate           a car vh.spawn_vehicle made gets its plate drawn fake.plate_ms (1000) after;
 --                                       until then vh.vehicle_plate_set works. A plate nobody set reads fake.plate
@@ -30,9 +36,12 @@
 --                                       fake.blocked: what vh.block_input asked for in the last frame
 --   fake.frame(n)                       also runs vh.after and vh.every functions that are due (fake.now moves
 --                                       fake.frame_ms each frame) and wakes vh.wait;  fake.game_time: vh.game_time()
+--   fake.game_states = {cutscene = true}   what vh.game_state() says is on (nothing: the player is free);  the phone is
+--                                       fake.phone_open
 --   fake.event("player_died", "{}")     an event from the bus (a JSON text) for vh.on handlers in the next frame;
 --                                       fake.emitted: what the mod sent with vh.emit ({name =, json =} each)
 --   fake.files["store.json"]            vh.store's file, JSON text, as ViceHook keeps it
+--   fake.files["config.ini"]            vh.config's file;  fake.file_logs: the lines of vh.log_file (no date or time)
 --   require("util")                     the mod's util.lua, else ../lib/util.lua (ViceHook's scripts\lib)
 --   fake.imports["bank"] = {deposit = f}  what vh.import("bank") gives (the fake runs one mod); vh.exports: a table
 --   vh.keep / vh.kept                   values that last through fake.reload() (as through an edit in the game)
@@ -59,7 +68,8 @@ local signatures = dofile(here .. "natives.lua")
 
 local KEYS = {RETURN = 1, ENTER = 1, ESCAPE = 1, SPACE = 1, TAB = 1, BACK = 1, INSERT = 1, DELETE = 1, HOME = 1,
   END = 1, PRIOR = 1, PAGEUP = 1, NEXT = 1, PAGEDOWN = 1, UP = 1, DOWN = 1, LEFT = 1, RIGHT = 1, MULTIPLY = 1,
-  ADD = 1, SUBTRACT = 1, DIVIDE = 1, DECIMAL = 1}
+  ADD = 1, SUBTRACT = 1, DIVIDE = 1, DECIMAL = 1, SHIFT = 1, CTRL = 1, ALT = 1, LBUTTON = 1, RBUTTON = 1,
+  MBUTTON = 1}
 local DEVICES = {con = 1, prn = 1, aux = 1, nul = 1, ["conin$"] = 1, ["conout$"] = 1}
 for i = 1, 9 do DEVICES["com" .. i], DEVICES["lpt" .. i] = 1, 1 end
 
@@ -242,6 +252,12 @@ local function api()
     for i = 1, t.n do t[i] = tostring(t[i]) end
     fake.logs[#fake.logs + 1] = table.concat(t, "\t")
   end
+  function vh.log_file(...)
+    local t = table.pack(...)
+    for i = 1, t.n do t[i] = tostring(t[i]) end
+    fake.file_logs[#fake.file_logs + 1] = table.concat(t, "\t")
+    return true
+  end
   function vh.ticks() return fake.now end
   function vh.version() return fake.version end
   function vh.read_file(name) checkName(name) return fake.files[name] end
@@ -275,6 +291,54 @@ local function api()
       if other == e then table.remove(fake.entities, i) break end
     end
     return true
+  end
+  -- The entities of the fake world, and for vh.nearby those within RADIUS of POS, nearest first
+  local function worldList(kind, pos, radius)
+    if kind ~= "ped" and kind ~= "vehicle" and kind ~= "object" then fail("a kind is ped, vehicle or object") end
+    if fake.world_off then return nil, fake.world_off end
+    local out, d = {}, {}
+    local function add(e)
+      if not e or e.kind ~= kind or e.deleted or d[e] then return end
+      d[e] = pos and math.sqrt((e.pos.x - pos.x) ^ 2 + (e.pos.y - pos.y) ^ 2 + (e.pos.z - pos.z) ^ 2) or 0
+      if not pos or d[e] <= radius then out[#out + 1] = e end
+    end
+    add(fake.player)
+    for _, e in ipairs(fake.entities) do add(e) end
+    local place = {}
+    for i, e in ipairs(out) do place[e] = i end
+    if pos then table.sort(out, function(a, b) return d[a] < d[b] or d[a] == d[b] and place[a] < place[b] end) end
+    return out
+  end
+  function vh.world(kind) return worldList(kind) end
+  function vh.nearby(kind, pos, radius)
+    checkVector(pos, "nearby position")
+    for _, k in ipairs({"x", "y", "z"}) do  -- nan isn't itself
+      if pos[k] ~= pos[k] or math.abs(pos[k]) == math.huge then fail("a position needs finite numbers") end
+    end
+    if type(radius) ~= "number" or not (radius > 0) or radius == math.huge then fail("a radius is a number of metres above 0") end
+    return worldList(kind, pos, radius)
+  end
+  function vh.raycast(from, to, opt)
+    checkVector(from, "raycast from")
+    checkVector(to, "raycast to")
+    if opt ~= nil and type(opt) ~= "table" then fail("raycast: the third argument is a table") end
+    opt = opt or {}
+    for _, k in ipairs({"flags", "options"}) do
+      if opt[k] ~= nil and not math.tointeger(opt[k]) then fail("vh.raycast: " .. k .. " is a whole number") end
+    end
+    local ignore = opt.ignore
+    if ignore == nil then ignore = fake.player
+    elseif ignore == false then ignore = nil
+    elseif not isEntity(ignore) then fail("vh.raycast: ignore is an entity, or false for none") end
+    if not fake.ray then return nil end
+    local hit, why = fake.ray(copy(from), copy(to), {flags = opt.flags or -1, options = opt.options or 4, ignore = ignore})
+    if not hit then return nil, why end
+    return {pos = copy(hit.pos), normal = copy(hit.normal or {x = 0, y = 0, z = 1}), entity = hit.entity}
+  end
+  function vh.world_to_screen(pos)
+    checkVector(pos, "world_to_screen")
+    if not fake.to_screen then return nil end
+    return fake.to_screen(copy(pos))
   end
   function vh.model_key(e)
     if e ~= nil and not isEntity(e) then fail("model_key takes an entity") end
@@ -896,6 +960,18 @@ local function api()
     coroutine.yield(ms)
   end
   function vh.game_time() return fake.game_time end
+  function vh.game_state()
+    local s = {phone = fake.phone_open == true}
+    local names = {"loading", "faded_out", "fading", "map", "pause_menu", "paused", "switching", "cutscene", "dead", "shop_menu",
+                   "phone", "menu", "not_ready"}
+    for _, name in ipairs(names) do
+      if fake.game_states[name] ~= nil then s[name] = fake.game_states[name] == true
+      elseif s[name] == nil then s[name] = false end
+      if s[name] and not s.reason then s.reason = name end
+    end
+    s.free = s.reason == nil
+    return s
+  end
   -- vh.json: the same rules as ViceHook's (lists 1..n, objects with string keys, 64 deep at most).
   local function encode(v, depth, out)
     local t = type(v)
@@ -1068,6 +1144,124 @@ local function api()
     if not saved then t[k] = old error(why, 0) end
   end
   function vh.store.delete(k) store()[key(k)] = nil save() end
+  -- vh.config: fake.files["config.ini"], read and changed as ViceHook does: names ignore case, the last of a doubled key
+  -- counts, a ; after a space starts a comment, and a set changes that key's line only.
+  do
+  local function trim(s) return (s:gsub("^[ \t\r\n]+", ""):gsub("[ \t\r\n]+$", "")) end
+  local function valueEnd(s)  -- how long the value is without its comment
+    if s:sub(1, 1) == ";" then return 0 end
+    local at = s:find("[ \t];")
+    return at and #trim(s:sub(1, at)) or #s
+  end
+  local function iniLines()  -- each line: raw text, section, and for a key=value line key, value and where that starts
+    local out, section = {}, ""
+    for raw in (fake.files["config.ini"] or ""):gmatch("[^\n]*\n?") do
+      if raw == "" then break end
+      local bom = #out == 0 and raw:sub(1, 3) == "\xEF\xBB\xBF" and 3 or 0
+      local s, line = trim(raw:sub(bom + 1)), {raw = raw, bom = bom}
+      local name = s:match("^%[(.*)%]$") or s:match("^%[(.-)%][ \t]*[;#]")
+      if s:sub(1, 1) == "[" then section, line.header = name and name ~= "" and trim(name) or "?", true
+      elseif not s:find("^[;#]") then
+        local k, v = s:match("^([^=]+)=(.*)$")
+        if k then line.key, line.value = trim(k), trim(v) end
+      end
+      line.section = section
+      out[#out + 1] = line
+    end
+    return out
+  end
+  local function same(a, b) return a:lower() == b:lower() end
+  local function iniText(v, i)
+    if v == nil then return "" end
+    if type(v) ~= "string" and type(v) ~= "number" then fail("vh.config argument " .. i .. ": a string") end
+    return tostring(v)
+  end
+  local function namesOk(section, k)
+    for _, s in ipairs({section, k}) do if #s > 256 or s:find("[\r\n\0]") or trim(s) ~= s then return false end end
+    return k ~= "" and section ~= "?" and not section:find("]", 1, true) and not k:find("=", 1, true) and not k:find("^[;#%[]")
+  end
+  vh.config = {}
+  function vh.config.get(section, k, default)
+    if k == nil then fail("vh.config argument 2: a string") end
+    section, k = iniText(section, 1), iniText(k, 2)
+    local kind = type(default)
+    if kind ~= "nil" and kind ~= "string" and kind ~= "number" and kind ~= "boolean" then
+      fail("vh.config.get: the default is a string, a number, a boolean or nil")
+    end
+    local found
+    for _, l in ipairs(namesOk(section, k) and iniLines() or {}) do
+      if l.key and same(l.key, k) and same(l.section, section) then found = l.value:sub(1, valueEnd(l.value)) end
+    end
+    if not found then return default end
+    if kind == "boolean" then
+      local v = found:lower()
+      if v == "1" or v == "true" or v == "on" then return true end
+      if v == "0" or v == "false" or v == "off" then return false end
+      return default
+    elseif kind == "number" then
+      if not found:find("^[+-]?[%d.]+[eE]?[+-]?%d*$") and not found:find("^0[xX]%x+$") then return default end
+      local n = tonumber(found)
+      if not n or n == math.huge or n == -math.huge then return default end
+      return math.type(default) == "float" and n + 0.0 or n
+    end
+    return found
+  end
+  function vh.config.set(section, k, ...)
+    if k == nil then fail("vh.config argument 2: a string") end
+    if select("#", ...) == 0 then fail("vh.config.set takes a value (nil takes the key out)") end
+    local v = ...
+    section, k = iniText(section, 1), iniText(k, 2)
+    if v ~= nil and type(v) ~= "string" and type(v) ~= "number" and type(v) ~= "boolean" then
+      fail("vh.config.set: a string, a number, a boolean or nil")
+    end
+    if type(v) == "boolean" then v = v and "1" or "0" end
+    if math.type(v) == "float" then
+      if v ~= v or v == math.huge or v == -math.huge then return nil, "the number is not finite" end
+      local a, s = math.abs(v), nil  -- an exponent only for a very small or very large number
+      local form = (a == 0 or a >= 1e-6 and a < 1e15) and "f" or "e"
+      for digits = 0, 24 do
+        s = string.format("%." .. digits .. form, v)
+        if tonumber(s) == v then break end
+      end
+      v = s
+    end
+    v = v ~= nil and tostring(v) or nil
+    if not namesOk(section, k) then return nil, "not a section and key an .ini can hold" end
+    if v and (v:find("[\r\n\0]") or trim(v) ~= v or valueEnd(v) ~= #v) then
+      return nil, "not a value an .ini can hold: no line breaks, no space at either end, no ; at the start or after a space"
+    end
+    local lines, under, at = iniLines(), section == "" and 0 or nil, nil
+    local eol = lines[1] and lines[1].raw:find("\n$") and not lines[1].raw:find("\r\n$") and "\n" or "\r\n"
+    for i, l in ipairs(lines) do
+      if (l.key or l.header) and same(l.section, section) then
+        under = i
+        if l.key and same(l.key, k) then
+          at = i
+          if not v then l.raw = "" end
+        end
+      end
+    end
+    if v and at then
+      local head, rest = lines[at].raw:match("^([^=]*=[ \t]*)(.*)$")
+      local cut = valueEnd(trim(rest))
+      local tail = rest:sub(cut + 1)
+      lines[at].raw = head .. v .. (tail:sub(1, 1) == ";" and " " or "") .. tail
+    elseif v then
+      local last = lines[under or #lines]
+      local empty = last and last.raw == "\xEF\xBB\xBF"  -- only a byte order mark
+      if last and not empty and not last.raw:find("\n$") then last.raw = last.raw .. eol end
+      if under == 0 and lines[1] and lines[1].bom == 3 then  -- the byte order mark stays first
+        lines[1].raw = "\xEF\xBB\xBF" .. k .. "=" .. v .. eol .. lines[1].raw:sub(4)
+      elseif under then table.insert(lines, under + 1, {raw = k .. "=" .. v .. eol})
+      else lines[#lines + 1] = {raw = (last and not empty and eol or "") .. "[" .. section .. "]" .. eol .. k .. "=" .. v .. eol} end
+    end
+    if v or at then
+      for i, l in ipairs(lines) do lines[i] = l.raw end
+      fake.files["config.ini"] = table.concat(lines)
+    end
+    return true
+  end
+  end
   vh.exports = {}
   function vh.keep(name, v)
     if type(name) ~= "string" then fail("vh.keep takes a name") end
@@ -1186,6 +1380,30 @@ local function api()
     return 0
   end
   function vh.autosave_running() return fake.autosave end
+  -- fake.weapon_list = the weapons of vh.weapons and vh.find_weapon, each {key = 8 hex digits, name = ...}; or a text, the reason
+  -- both give with nil ("pending" while the game's files are read)
+  function vh.weapons()
+    if type(fake.weapon_list) == "string" then return nil, fake.weapon_list end
+    local out = {}
+    for i, w in ipairs(fake.weapon_list) do
+      out[i] = {kind = "weapon", key = w.key, hash = tonumber(w.key, 16), id = w.id or "", label = w.label or w.key, name = w.name or ""}
+    end
+    return out
+  end
+  function vh.find_weapon(name)
+    if type(name) ~= "string" and math.type(name) ~= "integer" then fail("vh.find_weapon: a name or a hash") end
+    local list, why = vh.weapons()
+    if not list then return nil, why end
+    local text = type(name) == "string" and name:lower() or ""
+    local hash = type(name) == "string" and vh.joaat(name) or name & 0xFFFFFFFF
+    local function first(same)
+      for _, w in ipairs(list) do if same(w) then return w end end
+    end
+    local found = first(function(w) return text ~= "" and w.name:lower() == text end)
+      or first(function(w) return text ~= "" and w.id:lower() == text end) or first(function(w) return w.hash == hash end)
+    if not found then return nil, "no such weapon" end
+    return found
+  end
   function vh.give_weapon(ped, key)
     fake.weapons[#fake.weapons + 1] = {ped = ped, key = type(key) == "string" and vh.joaat(key) or key}
     return ped ~= nil
@@ -1547,6 +1765,27 @@ local function api()
     end
     return false
   end
+  -- fake.money = {wallet =, stash =, checking =, savings =}: the balances (nil: vh.money can't read that one; checking 0: the save doesn't have the account).
+  -- A move lands at once here. In the game a bank's balance changes a moment later. fake.no_money = true: every vh.money_add is refused
+  local kinds = {wallet = true, stash = true, checking = true, savings = true}
+  function vh.money(kind)
+    if not kinds[kind] then fail("vh.money: wallet, stash, checking or savings") end
+    local n = fake.money[kind]
+    if not n then return nil, "the balance can't be read now" end
+    return n
+  end
+  function vh.money_add(kind, amount)
+    if not kinds[kind] then fail("vh.money_add: wallet, stash, checking or savings") end
+    amount = type(amount) == "number" and math.tointeger(amount)  -- 500.0 is fine, as in the game
+    if not amount or amount == 0 or math.abs(amount) > 999999999 then fail("vh.money_add: -999999999 to 999999999, and not 0") end
+    local has = fake.money[kind]
+    local left = has and has + amount
+    local bad = not has or fake.no_money or kind == "savings" or (kind == "stash" and amount < 0) or left < 0
+      or (kind == "checking" and (has == 0 or left < 1 or amount > 16777216))
+    if bad then return false, "refused, ViceHook.log says why" end
+    fake.money[kind] = left
+    return true
+  end
   -- fake.wheels[vehicle] = {{radius = m, rotation_speed = rad/s, load = N, drive_share = n, driven = bool}, ...}: the stand-in car's wheels (nil: not a vehicle the stand-in knows)
   fake.wheels = fake.wheels or {}
   function vh.vehicle_wheels(vehicle)
@@ -1684,6 +1923,62 @@ local function api()
     local had = mine[tag] ~= nil
     mine[tag] = nil
     return had
+  end
+  -- Many bones in one call; they go in fake.bone_set and fake.bone_xform as the calls above put them there
+  function vh.bones(ped, list)
+    if type(list) ~= "table" then fail("vh.bones: a ped and a list of bones") end
+    if #list > 1024 then fail("vh.bones: at most 1024 bones") end
+    local function three(i, e, key)
+      local v = e[key]
+      if v == nil then return nil end
+      local n = type(v) == "table" and {tonumber(v[1]), tonumber(v[2]), tonumber(v[3])} or {}
+      if not (n[1] and n[2] and n[3]) then fail("vh.bones: bone " .. i .. ": " .. key .. " is a table of three numbers") end
+      return n
+    end
+    local todo, seen = {}, {}
+    for i = 1, #list do
+      local e = list[i]
+      if type(e) ~= "table" then fail("vh.bones: bone " .. i .. " is not a table") end
+      if type(e.bone) ~= "string" and type(e.bone) ~= "number" then fail("vh.bones: bone " .. i .. " has no bone tag or name") end
+      if type(e.bone) == "number" and (not math.tointeger(e.bone) or e.bone < 0 or e.bone > 0xFFFF) then
+        fail("vh.bones: bone " .. i .. ": not a bone tag (0 to 0xFFFF)")
+      end
+      local tag = boneTag(type(e.bone) == "number" and math.tointeger(e.bone) or e.bone)
+      if seen[tag] then fail("vh.bones: bone " .. i .. " is the same bone as bone " .. seen[tag]) end
+      seen[tag] = i
+      local rot, pos, scale = three(i, e, "rot"), three(i, e, "pos"), three(i, e, "scale")
+      if e.clear and (rot or pos or scale) then fail("vh.bones: bone " .. i .. " has clear and also rot, pos or scale") end
+      if not (e.clear or rot or pos or scale) then fail("vh.bones: bone " .. i .. " needs rot, pos, scale or clear") end
+      todo[i] = {tag = tag, rot = rot, pos = pos, scale = scale, clear = e.clear}
+    end
+    local done, refused = 0, {}
+    for i, t in ipairs(todo) do
+      local ok = t.clear or (isEntity(ped) and ped.kind == "ped" and (not fake.bones or fake.bones[t.tag]))
+      local move = (t.pos or t.scale) and {0, 0, 0, 1, 1, 1}
+      for k = 1, move and 3 or 0 do
+        if t.pos then move[k] = t.pos[k] end
+        if t.scale then move[k + 3] = t.scale[k] end
+        if math.abs(move[k]) > 1 or move[k + 3] < 0.1 or move[k + 3] > 4 then ok = false end
+      end
+      if not ok then
+        refused[#refused + 1] = list[i].bone
+      else
+        done = done + 1
+        if t.clear then
+          if fake.bone_set[ped] then fake.bone_set[ped][t.tag] = nil end
+          if fake.bone_xform[ped] then fake.bone_xform[ped][t.tag] = nil end
+        end
+        if t.rot then
+          fake.bone_set[ped] = fake.bone_set[ped] or {}
+          fake.bone_set[ped][t.tag] = {t.rot[1], t.rot[2], t.rot[3]}
+        end
+        if move then
+          fake.bone_xform[ped] = fake.bone_xform[ped] or {}
+          fake.bone_xform[ped][t.tag] = move
+        end
+      end
+    end
+    return done, refused
   end
   -- A spawned car's plate is drawn fake.plate_ms after it is made (a car from fake.vehicle has none to wait for). Until then
   -- the text can be set, after that a set returns false, as in the game. A plate nobody set reads fake.plate.
@@ -2046,9 +2341,20 @@ local function api()
     return p ~= nil and p.dict == animKey(d) and p.clip == animKey(c)
   end
 
-  function vh.text_width(text, size)
-    nums("text_width", size)
-    return #tostring(text) * size * 0.5  -- about half the height a letter: a stand-in, not the game's font
+  local function measured(what, text, size, font)
+    if type(text) ~= "string" and type(text) ~= "number" then fail(what .. ": a string") end
+    nums(what, size)
+    font = font or 0
+    if math.type(font) ~= "integer" or font < 0 or (font > 5 and font < 64) then fail("font is 0 to 5, or a number vh.font gave") end
+    return tostring(text)
+  end
+  function vh.text_width(text, size, font)
+    return #measured("text_width", text, size, font) * size * 0.5  -- about half the height a letter: a stand-in, not the game's font
+  end
+  function vh.text_height(text, size, font)
+    text = measured("text_height", text, size, font)
+    if text == "" then return 0.0 end
+    return (select(2, text:gsub("\n", "")) + 1) * size * 1.33  -- a line is about a third higher than its letters' size
   end
 
   dofile(here .. "vh.lua")(vh)  -- ViceMenu's own vh.ui and vh.settings (menu/vh.lua); widgets draw into fake.draws
@@ -2116,6 +2422,8 @@ function fake.reset()
   fake.natives, fake.version, fake.now, fake.frame_ms, fake.dir = {}, "0.9.0", 0, 16, nil
   fake.textures = {}
   fake.part_slot, fake.parts_full, fake.collision, fake.session = {}, true, true, 0
+  fake.ray, fake.to_screen = nil, nil
+  fake.money, fake.no_money = {wallet = 1000, stash = 0, checking = 2300, savings = 0}, nil
   fake.restart(true)
 end
 
@@ -2132,8 +2440,9 @@ end
 -- A new game session: the world and the mod start again; files, models and settings stay.
 function fake.restart(noLoad)
   fake.notes, fake.logs, fake.calls, fake.spawned, fake.entities, fake.draws = {}, {}, {}, {}, {}, {}
+  fake.file_logs = {}
   fake.held, fake.pressed, fake.keyQueue, fake.keyFns, fake.blocked = {}, {}, {}, {}, {}
-  fake.owners, fake.entity_tags = {}, {}
+  fake.owners, fake.entity_tags, fake.world_off = {}, {}, nil
   fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}
   fake.timers, fake.waits, fake.threads, fake.nextTimer, fake.game_time = {}, {}, setmetatable({}, {__mode = "k"}), 0, 0
   fake.frameTimer = 0  -- the last timer made before the frame before ended: only those run
@@ -2147,10 +2456,12 @@ function fake.restart(noLoad)
   fake.screen, fake.missions, fake.anims, fake.playing = {1280, 720}, {}, {}, {}
   fake.game_text, fake.text_set = {}, {}
   fake.game_timecycle, fake.timecycle_set = {}, {}
-  fake.bones, fake.bone_set = nil, {}
+  fake.bones, fake.bone_set, fake.bone_xform = nil, {}, {}
   fake.plate_ms, fake.plate = 1000, "FAKE  01"
   fake.thumbs, fake.next_thumb = {}, nil
+  fake.weapon_list = {{key = "63701876", name = "Duke 1922 Pistol"}, {key = "796a1f2a", name = "Hawk & Little Morgan"}}
   fake.phone_open, fake.phone_layer, fake.phone_home, fake.phone_focus = nil, nil, nil, nil
+  fake.game_states = {}
   fake.phone_badges, fake.phone_wallpaper, fake.phone_mod_apps, fake.phone_generation = nil, nil, nil, nil
   fake.phone_threads, fake.phone_states, fake.phone_contacts, fake.phone_sims = nil, nil, nil, nil
   fake.phone_reminders = nil
@@ -2180,7 +2491,7 @@ end
 function fake.reload()
   for i = #fake.unloadFns, 1, -1 do fake.unloadFns[i]("reload") end
   if fake.mod_vh then fake.mod_vh.shop_clear() end  -- the mod's shop changes go back, as in the game
-  fake.text_set, fake.timecycle_set, fake.bone_set = {}, {}, {}
+  fake.text_set, fake.timecycle_set, fake.bone_set, fake.bone_xform = {}, {}, {}, {}
   fake.phone_layer = nil  -- the mod's layers go, so its screen on the phone does
   fake.map_swaps, fake.ui_swaps = {}, {}
   for i = #fake.owners, 1, -1 do if fake.owners[i].mine then table.remove(fake.owners, i) end end

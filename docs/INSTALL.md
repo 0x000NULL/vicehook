@@ -368,7 +368,17 @@ comment line comes first, like in the example. `ViceHook.log` warns about a BOM.
 docs/PLUGINS.md for what it sends (one request to GitHub's releases API, nothing else).
 
 `perf_log=1` writes the game thread's timings to `ViceHook.log` every 10 s. It covers keys and pads, plugins, and
-the end of the frame.
+the end of the frame. Since next, the line ends with how often ViceHook called Windows' `VirtualQuery` in that time:
+
+```text
+...; VirtualQuery 8 calls, in 2 frames, most 5 in one
+```
+
+That call looks up a piece of memory and can hold up the game. A few calls now and then are normal. Some things make a
+few each time a mod uses them: `worldGetAll`, animated scenes, and a spawn or a give that waits. The mission events can
+make many at once, one for each part of the game's script memory they search. If
+nearly every frame has calls and no mod does any of those, open an issue with that log. The count is for all of
+ViceHook's threads.
 
 `in_frame=1` draws the overlay (ViceMenu and every plugin's drawing) into the game's own picture, before it goes to
 the screen, instead of in a window of its own over the game. So a game capture in OBS or a recording app shows the
@@ -404,6 +414,19 @@ each place.
 `[phone] read=0` keeps ViceHook from reading the phone's home screen. It only starts reading when a plugin asks
 (`phoneHomeApps`, `phoneHomeStatus`, `phoneFocusedApp`; added in 0.26.0), and `ViceHook.log` then says "phone:
 reading the home screen". With this line those give nothing back. Plugins' own phone apps (`phoneAppAdd`) still work.
+
+`[phone] tiles=0` keeps plugins and Lua mods from adding tiles to the phone's home screen (`phoneAppAdd`,
+`vh.phone_app_add`). Reading the home screen still works, and `read=0` does not stop tiles. (Since next.)
+
+`[text] labels=0` keeps ViceHook from changing the game's texts. Plugins and Lua mods then can't set one (`textLabelSet`,
+`vh.text_label`), and ViceHook doesn't hook the game's text lookup. The text of the rows and pages plugins add to the pause menu,
+of their tabs and rows in Settings, and the names of added radio stations go through the same hook, so those are missing too.
+(Since next.)
+
+ViceHook reads `tiles` and `labels` when a plugin first uses them, and again after each plugin reload. `ViceHook.log` says
+when one is off. A tile that is already on the phone stays there until the plugins reload. A text hook that is already in stays
+in until the game restarts, but it changes no text. A pause menu row that a plugin added without a function stays through a plugin
+reload, so after `labels=0` and back to `1` it has no text until the game restarts.
 
 `[saves] backup=0` turns off the copy ViceHook makes of your saves at startup. `folder=` in the same part names the
 runner's data folder, for a runner ViceHook doesn't know. See [Copies of your saves](#copies-of-your-saves). (Since 0.31.0.)
@@ -443,7 +466,7 @@ These lines in `ViceHook.ini` are for ViceHook's own tests. Do not use them for 
 | `[debug]` `detour_drill=1` | Puts a jump over the first bytes of four of the game's natives (`GET_GAME_TIMER`, `GET_FRAME_COUNT`, `GET_FRAME_TIME`, `GET_ID_OF_THIS_THREAD`), as another mod can. It checks that ViceHook still finds and runs them. It stays on for the whole run. | 0.25.0 |
 | `[debug]` `tick_drill=1` | Leaves the `PLAYER_PED_ID` tick off, so only the fallback tick starts the plugins. It checks that fallback. | after 0.28.1 |
 | `[debug]` `tick_call_drill=1` | Puts a counting jump on the first bytes of `PLAYER_PED_ID` before ViceHook starts, as another mod's hook. It checks that the tick runs beside it. It stays on until the test takes it off. | next |
-| `[debug]` `pool_bulk_fail=1` | Makes `worldGetAll`'s one read of an entity pool fail on purpose, so the slower slot by slot read runs. | 0.26.0 |
+| `[debug]` `pool_bulk_fail=1` | Makes the one read of an entity pool in `worldGetAll` and `worldGetNear` fail on purpose, so the slower read, region by region, runs. | 0.26.0 |
 | `[debug]` `pause_probe=1` | Hooks the pause menu's list from the start and logs what the parser and the list hold. It helps when a plugin's pause row does not show. | 0.28.1 |
 | `[debug]` `pad_probe=1` | Logs, at most every 250 ms and 60 times, when the pad the game reads shows A down and no ViceHook press holds it. It looks for stray accepts in the pause menu. | 0.28.1 |
 | `[updates]` `fixtures=0` | With a `ViceHookTest` plugin loaded, the update check answers from files. `0` makes that one run ask GitHub for real. The default is `1`. It does nothing without that plugin. | 0.21.0 |

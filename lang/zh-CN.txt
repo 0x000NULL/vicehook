@@ -61,6 +61,7 @@ The game would not switch you back	游戏无法把你换回原角色
 You are your own character again	你已变回自己的角色
 The game is saving: you are your own character until it's done	游戏正在存档：存完之前你是自己的角色
 The game is saving: try again in a moment	游戏正在存档：请稍后再试
+Not saved: you are another model. Change back first	未存档：你现在是别的模型。请先变回自己
 Show cash	显示现金
 Cash: $%lld	现金：$%lld
 Add cash (story cheat, +$250,000)	增加现金（剧情秘籍，+$250,000）

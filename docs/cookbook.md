@@ -586,16 +586,17 @@ end)
 
 ## 35. A banner that fits its text
 
-`vh.text_width` measures text, so the box around it fits. Measure each frame, since the window can change size.
+`vh.text_width` and `vh.text_height` (since next) measure text, so the box around it fits. Measure each frame, since the
+window can change size.
 
 ```lua
 local text = "Welcome to Leonida"
 
 vh.on_frame(function()
   local size = 0.035
-  local w = vh.text_width(text, size)
-  if w == 0 then return end
-  vh.draw.rect(0.5 - w / 2 - 0.01, 0.1, w + 0.02, size + 0.02, 0x101418C0)
+  local w, h = vh.text_width(text, size), vh.text_height(text, size)
+  if w == 0 or not h then return end
+  vh.draw.rect(0.5 - w / 2 - 0.01, 0.1, w + 0.02, h + 0.02, 0x101418C0)
   vh.draw.text(text, 0.5, 0.11, size, 0xFFFFFFFF, 1)
 end)
 ```
@@ -877,6 +878,7 @@ end)
 ## 51. Do something while a key is held
 
 `vh.key_down` is true while the key is down. Hold Numpad 9 to push the car forward.
+Since next the names `SHIFT`, `CTRL`, `ALT` and `LBUTTON` work too.
 
 ```lua
 vh.on_frame(function()
@@ -1232,5 +1234,208 @@ vh.hotkey("F15", function()
   if guard then guard:follow("player") end
   if enemy then enemy:stay() end
   starting = false
+end)
+```
+
+## 69. Show your HUD only while the player is free
+
+`vh.game_state()` says what is in the way: a loading screen, a fade, a cutscene, a menu and more. This one draws a line of text
+while the player is free, and F16 says what is in the way now. Since next.
+
+```lua
+vh.phone.is_open()  -- starts the watching, so the phone counts too
+
+vh.on_frame(function()
+  local s = vh.game_state()
+  if s and (s.free or s.reason == "menu" and not s.not_ready) then  -- "menu": a mod's menu is open, and the HUD may stay
+    vh.draw.text("Free to go", 0.02, 0.5, 0.02, 0xFFFFFFFF)
+  end
+end)
+
+vh.hotkey("F16", function()
+  local s, why = vh.game_state()
+  vh.notify(not s and why or s.free and "You're free" or "Not now: " .. s.reason)
+end)
+```
+
+## 70. Find what is near the player
+
+`vh.nearby` lists the peds, vehicles or objects within a radius of a point, nearest first. This one names the nearest car, and clears the
+cars within 15 m, but not one another mod has tagged. It leaves out what the game has given no script handle, so some traffic can be missed.
+Look for objects a few times a second, not every frame: there are up to 27,500 to go through. Since next.
+
+```lua
+local function here()
+  return vh.native("ENTITY::GET_ENTITY_COORDS", vh.native("PLAYER::PLAYER_PED_ID"), true)
+end
+
+local page = vh.page("Near me")
+
+page:action("Name the nearest car", function()
+  local cars, why = vh.nearby("vehicle", here(), 50)
+  if not cars then return vh.notify("Can't look: " .. why) end
+  if not cars[1] then return vh.notify("No car within 50 m") end
+  vh.notify(vh.model_name(vh.model_key(cars[1])) or "A car that is in no list")
+end)
+
+page:action("Clear the cars within 15 m", function()
+  local gone = 0
+  for _, car in ipairs(vh.nearby("vehicle", here(), 15) or {}) do
+    if not vh.entity_owner(car) and vh.delete_entity(car) then gone = gone + 1 end
+  end
+  vh.notify("Cleared " .. gone)
+end)
+```
+
+## 71. See what the camera looks at
+
+A ray from the camera, 100 m ahead. The place it hits gets a label on the screen. Since next.
+
+```lua
+local on = false
+vh.hotkey("F16", function() on = not on end)
+
+vh.on_frame(function()
+  if not on then return end
+  local at, turn = vh.native("CAM::GET_GAMEPLAY_CAM_COORD"), vh.native("CAM::GET_GAMEPLAY_CAM_ROT", 2)
+  local flat = math.cos(turn.x) * 100  -- the turn is in radians
+  local far = {x = at.x - math.sin(turn.z) * flat, y = at.y + math.cos(turn.z) * flat, z = at.z + math.sin(turn.x) * 100}
+  local hit = vh.raycast(at, far)  -- goes through the player's own ped
+  if not hit then return end
+  local x, y = vh.world_to_screen(hit.pos)
+  if not x then return end
+  local name = hit.entity and (vh.model_name(vh.model_key(hit.entity)) or "an entity") or "the map"
+  vh.draw.text(name, x, y, 0.03, 0xFFFFFFFF, 1)
+end)
+```
+
+From a C++ plugin, in your script's tick:
+
+```cpp
+VhRayHit hit;
+const Vector3 from = ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), TRUE);
+const Vector3 to = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(PLAYER::PLAYER_PED_ID(), Vector3{0, 50, 0, 0});
+if (raycast(&from, &to, VH_RAY_ALL, PLAYER::PLAYER_PED_ID(), VH_RAY_GLASS_STOPS, &hit) == 1) {
+    float x, y;
+    if (worldToScreen(&hit.pos, &x, &y)) { /* draw at x, y */ }
+}
+```
+
+## 72. A menu of every weapon in the game
+
+`vh.weapons` lists the game's weapons with their names. The first time it gives nil and `"pending"` for a few seconds, so ask again.
+Since next.
+
+```lua
+local page = vh.page("Every weapon")
+
+local function fill()  -- false while the list isn't ready
+  local list, why = vh.weapons()
+  if not list and why == "pending" then return false end
+  if not list then
+    page:info("No list: " .. why)
+    return true
+  end
+  for _, w in ipairs(list) do
+    if w.name ~= "" then
+      page:action(w.name, function() vh.give_weapon(vh.native("PLAYER::PLAYER_PED_ID"), w.hash) end)
+    end
+  end
+  return true
+end
+
+if not fill() then
+  local timer
+  timer = vh.every(1000, function()
+    if fill() then vh.cancel(timer) end
+  end)
+end
+```
+
+To find one by name, use `vh.find_weapon("Pistol")`. The names follow the game's language, so a mod for everyone is safer with the hash.
+
+## 73. Take money out of the bank
+
+$500 from BuckMe checking to the wallet. The bank's balance changes a moment after the call, so the mod waits for it before it
+pays the wallet. Checking always keeps $1. The wallet holds $20,000 at most. A pay-in over that stops there and still returns
+true, so the mod looks for room before the take-out and again before it pays. If the bank never answers, the button stays off
+until the mod is reloaded, so the money isn't taken twice. The $500 is lost if the bank answers after more than 3 seconds, or
+if you reload the mod between the two payments. Since next.
+
+```lua
+local busy = false
+
+local function room()
+  local w = vh.money("wallet")
+  return w and w <= 19500
+end
+
+vh.page("Bank"):action("Take out $500", function()
+  if busy then return vh.notify("The last one isn't done yet") end
+  if not room() then return vh.notify("The wallet has no room for $500, or can't be read now") end
+  local before = vh.money("checking")
+  if not before then return vh.notify("Checking can't be read now") end
+  local ok, why = vh.money_add("checking", -500)
+  if not ok then return vh.notify("Not now: " .. why) end
+  busy = true
+  vh.after(0, function()
+    for _ = 1, 30 do  -- up to 3 seconds
+      local now = vh.money("checking")
+      if now and now <= before - 500 then
+        if room() and vh.money_add("wallet", 500) then
+          vh.notify("$500 taken out, $" .. now .. " left")
+        else
+          local back, reason = vh.money_add("checking", 500)  -- the wallet can't take it, so it goes back
+          if back then
+            vh.notify("The wallet can't take $500, so it goes back to checking")
+          else
+            vh.log("Bank: the $500 didn't go back to checking: " .. tostring(reason))
+            vh.notify("The $500 is lost: neither the wallet nor checking took it")
+          end
+        end
+        busy = false
+        return
+      end
+      vh.wait(100)
+    end
+    vh.notify("The bank hasn't answered. ViceHook.log says how it ended.")  -- don't send it again: it can still arrive
+  end)
+end)
+```
+
+From a C++ plugin, in your script's tick:
+
+```cpp
+const int64_t before = moneyGet(VH_MONEY_CHECKING);
+if (moneyAdd(VH_MONEY_CHECKING, -500)) {
+    for (int i = 0; i < 30 && moneyGet(VH_MONEY_CHECKING) != before - 500; i++) WAIT(100);
+}
+```
+
+## 74. Pose a ped with one call
+
+`vh.bones` changes many bones in the same frame. This one bends both elbows and makes the hands bigger. F16 turns it on and
+off. Since next.
+
+```lua
+local posed = false
+
+vh.hotkey("F16", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  if posed then
+    vh.bone_rotation_clear(me)
+    vh.bone_transform_clear(me)
+    posed = false
+    return
+  end
+  local done, refused = vh.bones(me, {
+    {bone = "SKEL_L_FOREARM", rot = {0, 0, 80}},
+    {bone = "SKEL_R_FOREARM", rot = {0, 0, 80}},
+    {bone = "SKEL_L_HAND", scale = {2, 2, 2}},
+    {bone = "SKEL_R_HAND", scale = {2, 2, 2}},
+  })
+  if not done then return vh.notify("No bones here: " .. refused) end
+  posed = done > 0
+  vh.notify("Set " .. done .. " bones, refused " .. #refused)
 end)
 ```

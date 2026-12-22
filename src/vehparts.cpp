@@ -211,7 +211,7 @@ struct Marked {
 void mark(Marked& m, uint8_t* rec) {
     if (!rec || rec[0x19] == 1 || m.n >= kMaxList) return;
     MEMORY_BASIC_INFORMATION mi;
-    if (!VirtualQuery(rec + 0x19, &mi, sizeof(mi)) || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) return;
+    if (!regionQuery(rec + 0x19, &mi) || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) return;
     m.rec[m.n] = rec, m.was[m.n] = rec[0x19], m.n++;
     rec[0x19] = 1;
 }

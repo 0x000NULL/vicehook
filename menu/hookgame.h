@@ -124,6 +124,14 @@ struct HookGame : lh::Game {
         ::drawImage(id, x, y, w, h, opacity);
     }
     float textWidth(const std::string& s, float size) override { return getTextWidth(s.c_str(), size); }
+    float textWidthFont(const std::string& s, float size, int font) override {
+        static auto fn = hookProc<decltype(::getTextWidthFont)>("getTextWidthFont");
+        return font && fn ? fn(s.c_str(), size, font) : getTextWidth(s.c_str(), size);
+    }
+    float textHeight(const std::string& s, float size, int font) override {
+        static auto fn = hookProc<decltype(::getTextHeight)>("getTextHeight");
+        return fn ? fn(s.c_str(), size, font) : -1;
+    }
     int texture(const std::wstring& path) override {
         if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return -1;  // createTexture logs a missing file
         std::string u(WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, nullptr, 0, nullptr, nullptr), '\0');
@@ -370,6 +378,12 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::pedBoneTransformSet)>("pedBoneTransformSet");
         return fn ? fn(ped, tag, t[0], t[1], t[2], s[0], s[1], s[2]) != FALSE : -1;
     }
+    int bonesSet(Entity ped, VhBonePose* bones, int n) override {
+        static auto fn = hookProc<decltype(::pedBonesSet)>("pedBonesSet");
+        if (!fn) return -1;
+        const int r = fn(ped, bones, n, sizeof(VhBonePose));
+        return r < 0 ? -2 : r;
+    }
     int weaponStatGet(uint32_t weapon, const char* stat, double* v) override {
         static auto fn = hookProc<decltype(::weaponStatGet)>("weaponStatGet");
         if (!fn) return -3;
@@ -422,6 +436,22 @@ struct HookGame : lh::Game {
         return fn ? (fn(mode) != FALSE) : -3;
     }
     bool cameraViewModeKnown() override { return hookProc<decltype(::cameraViewModeSet)>("cameraViewModeSet") != nullptr; }
+    int raycast(const Vector3& from, const Vector3& to, int flags, Entity ignore, int options, VhRayHit* hit) override {
+        static auto fn = hookProc<decltype(::raycast)>("raycast");
+        return fn ? fn(&from, &to, flags, ignore, options, hit) : -2;
+    }
+    int worldToScreen(const Vector3& at, float* x, float* y) override {
+        static auto fn = hookProc<decltype(::worldToScreen)>("worldToScreen");
+        return fn ? (fn(&at, x, y) != FALSE) : -2;
+    }
+    int64_t moneyGet(int which) override {
+        static auto fn = hookProc<decltype(::moneyGet)>("moneyGet");
+        return fn ? fn(which) : -2;
+    }
+    int moneyAdd(int which, int64_t amount) override {
+        static auto fn = hookProc<decltype(::moneyAdd)>("moneyAdd");
+        return fn ? (fn(which, amount) != FALSE) : -2;
+    }
     void boneTransformClear(Entity ped, int tag) override {
         static auto fn = hookProc<decltype(::pedBoneTransformClear)>("pedBoneTransformClear");
         if (fn) fn(ped, tag);
@@ -451,6 +481,10 @@ struct HookGame : lh::Game {
     int phoneOpen() override {
         static auto fn = hookProc<decltype(::phoneScreenOpen)>("phoneScreenOpen");
         return fn ? fn() != FALSE : -1;
+    }
+    int gameState(uint32_t* on, uint32_t* known) override {
+        static auto fn = hookProc<decltype(::gameState)>("gameState");
+        return fn ? (*on = fn(known), 1) : -1;
     }
     int phoneHome(std::vector<uint32_t>* ids) override {
         static auto fn = hookProc<decltype(::phoneHomeApps)>("phoneHomeApps");
@@ -537,6 +571,26 @@ struct HookGame : lh::Game {
         if (n < 0) return out->clear(), 0;
         out->resize(std::min(out->size(), static_cast<size_t>(n)));
         return 1;
+    }
+    int configGet(const std::string& path, const char* section, const char* key, std::string* out) override {
+        static auto fn = hookProc<decltype(::configGetStringIn)>("configGetStringIn");
+        if (!fn) return -1;
+        std::string s(256, '\0');
+        for (;;) {
+            const int n = fn(path.c_str(), section, key, nullptr, &s[0], static_cast<int>(s.size()));
+            if (n < 0) return 0;
+            const bool all = static_cast<size_t>(n) < s.size();
+            s.resize(static_cast<size_t>(n) + (all ? 0 : 1));
+            if (all) return *out = std::move(s), 1;
+        }
+    }
+    int configSet(const std::string& path, const char* section, const char* key, const char* value) override {
+        static auto fn = hookProc<decltype(::configSetIn)>("configSetIn");
+        return fn ? fn(path.c_str(), section, key, value) != FALSE : -1;
+    }
+    int modLog(const std::string& path, const std::string& text) override {
+        static auto fn = hookProc<decltype(::modLogIn)>("modLogIn");
+        return fn ? fn(path.c_str(), text.c_str()) != FALSE : -1;
     }
     int phoneReminders(std::vector<std::array<uint32_t, 4>>* out) override {
         static auto fn = hookProc<decltype(::phoneReminders)>("phoneReminders");
@@ -664,6 +718,23 @@ struct HookGame : lh::Game {
             *why = b[0] ? b : "no picture";
         }
         return id;
+    }
+    int catalog(const std::string& kind, std::string* json, std::string* why) override {
+        static auto get = hookProc<decltype(::catalogGet)>("catalogGet");
+        static auto error = hookProc<decltype(::catalogGetError)>("catalogGetError");
+        if (!get) return -3;
+        int n = get(kind.c_str(), nullptr, 0);
+        for (int size = 0; n > size;) {  // the names are read again on each call: a longer answer than the last one is asked for again
+            json->resize(static_cast<size_t>(size = n) + 1);
+            n = get(kind.c_str(), json->data(), size + 1);
+        }
+        json->resize(n > 0 ? n : 0);
+        if (n > 0) return 1;
+        if (!n) return -2;
+        char b[400] = "";
+        if (error) error(b, sizeof(b));
+        *why = b[0] ? b : "no catalogue";
+        return -1;
     }
     int inputClaim(const std::string& owner, const std::vector<int>& keys, const std::string& label) override {
         static auto fn = hookProc<decltype(::inputClaim)>("inputClaim");
@@ -889,6 +960,22 @@ struct HookGame : lh::Game {
         const int n = fn ? fn(owner.c_str(), out.data(), static_cast<int>(out.size())) : 0;
         out.resize(std::min(n, static_cast<int>(out.size())));
         return out;
+    }
+    int world(int kind, const Vector3* pos, float radius, std::vector<Entity>* out) override {
+        static auto all = hookProc<decltype(::worldGetAll)>("worldGetAll");
+        static auto near_ = hookProc<decltype(::worldGetNear)>("worldGetNear");  // near is a Windows macro
+        if (pos ? !near_ : !all) return -2;
+        auto ask = [&] {
+            const int cap = static_cast<int>(out->size());
+            return pos ? near_(kind, pos, radius, out->data(), cap) : all(kind, out->data(), cap);
+        };
+        out->resize(1024);
+        int n = ask();
+        if (n > static_cast<int>(out->size())) out->resize(n), n = ask();
+        out->resize(std::clamp(n, 0, static_cast<int>(out->size())));
+        if (n >= 0) return 0;
+        static auto feature = hookProc<decltype(::getHookFeature)>("getHookFeature");
+        return feature && feature(pos ? "worldGetNear" : "worldGetAll") == 0 ? -3 : -1;
     }
     int inputOwnerPush(const std::string& name, uint32_t block) override {
         static auto fn = hookProc<decltype(::inputOwnerPush)>("inputOwnerPush");

@@ -614,6 +614,28 @@ vh.on("vhfields.scene", function()
   end)
 end)
 
+-- B93: the weapon list, one weapon found by the name the plugin sends ({name, hash, count}) and given, and a text's size in font 4 as
+-- "height width" on "vhfields.weaponsready", for the weaponlist part to compare with getTextHeight and getTextWidthFont
+vh.on("vhfields.weapons", function(_, want)
+  local list, why = vh.weapons()
+  local good, bad = 0, ""
+  for _, w in ipairs(list or {}) do
+    if string.format("%08x", w.hash) == w.key and type(w.name) == "string" and type(w.id) == "string" then good = good + 1 else bad = tostring(w.key) end
+  end
+  report("B93 lua: vh.weapons lists as many weapons as catalogGet, each with its key as a number", list and #list == want.count and good == #list,
+    list and string.format("%d listed, %d wanted, %d good %s", #list, want.count, good, bad) or tostring(why))
+  local w, no = vh.find_weapon(want.name)
+  local upper, byHash = vh.find_weapon(want.name:upper()), vh.find_weapon(want.hash)
+  local none, reason = vh.find_weapon("no weapon has this name")
+  report("B93 lua: vh.find_weapon finds a weapon by the game's name, in capitals and by hash, and says when there is none",
+    w and w.hash == want.hash and upper and upper.hash == want.hash and byHash and byHash.name == want.name and none == nil and reason == "no such weapon",
+    string.format("'%s' -> %s %s, none: %s", want.name, w and w.key or "nil", tostring(no), tostring(reason)))
+  local gave = w and vh.give_weapon(vh.native("PLAYER::PLAYER_PED_ID"), w.hash)
+  report("B93 lua: vh.give_weapon takes the found weapon's hash", gave == true, tostring(gave))
+  local h, hw = vh.text_height("Agj\nAgj", 0.05, 4)
+  vh.emit("vhfields.weaponsready", h and string.format("%.6f %.6f", h, vh.text_width("Agj", 0.05, 4)) or tostring(hw))
+end)
+
 -- B54: the player's wardrobe from Lua (vh.wardrobe), as "count first-key last-key" on "vhfields.wardrobeready", for the animscene
 -- part to compare with wardrobeItems
 vh.on("vhfields.wardrobe", function()

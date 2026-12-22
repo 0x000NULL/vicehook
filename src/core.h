@@ -47,6 +47,7 @@ void* nativeHandler(uint64_t id);  // the bound handler (hooks may sit in front 
 bool scriptCanWait();               // a script fiber runs on the tick thread (not an unload handler)
 bool scriptCanCall();               // natives run here: the tick thread with a script current (fiber, unload handler, asScript)
 bool onScriptThread();              // the tick thread: a script fiber, a keyboard handler, ViceHook's own tick work
+HMODULE callbackModule();           // the plugin whose row function, or on the tick thread whose script or handler, runs now; null for none, or inside a native
 bool nativeHooked(uint64_t id);    // PLAYER_PED_ID, where ViceHook's own tick comes in
 bool tickTarget(const void* p);    // P is in PLAYER_PED_ID in the game's code, where the tick comes in
 uint8_t* gameBase();
@@ -78,17 +79,49 @@ void overlayLayerStop();  // ends a layerBegin left open on this thread (a scrip
 void phonePictureSet(const uint32_t* px, int w, int h);  // present.cpp: the picture of the phone's layer (512 x 1024 premultiplied BGRA), px null: none
 std::string phoneScreenStatus();                          // present.cpp: the console's `phone`
 bool phoneScreenLayer(int layer);                         // overlay.cpp: which recorded layer is the phone's screen, 0 none
+int phoneScreenState();  // present.cpp: the phone open (1), closed (0), or its screen not seen yet, so can't tell (-1). Starts nothing.
+// gamestate.cpp: is the player free. One reading of the game, each 1, 0 or -1 for can't tell; its VH_STATE_* bits; and
+// the tick's part, a reading a frame once someone asked.
+struct GameRead {
+    int loading = -1, fadedOut = -1, fading = -1, map = -1, pauseMenu = -1, paused = -1, switching = -1, cutscene = -1, dead = -1,
+        shopMenu = -1, phone = -1, menu = -1;
+    int player = -1;  // the player has a ped
+};
+uint32_t gameStateBits(const GameRead& r, uint32_t* known);
+void gameStateSet(const GameRead& r);  // the reading callers get from now on, for 250 ms
+bool gameStateWanted();
+void gameStateTick();  // as a script
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
 void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
+// Runs the function of a pause or settings row of MODULE, on the thread that the pick came on; a fault in it is caught
+void pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE module);
+extern thread_local HMODULE t_rowModule;  // the plugin whose row function runs on this thread now; null inside a native
 void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
 void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1
 std::string settingsTabLine();  // pause.cpp: the console's SETTINGSTAB: the Settings screen's tabs of plugins on one line
 std::string pauseRowLine(int id);  // pause.cpp: the console's PAUSEROW: a row's state on one line
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
-// textlabel.cpp: text labels at run time. OWNER null is ViceHook's own (its labels stay through a reload).
-bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text);
+// A switch of ViceHook.ini that turns one thing off: SECTION KEY=0. It is read at the first use, and again at the first use after
+// each plugin reload. SAID goes to the log each time it is read as off.
+class IniSwitch {
+public:
+    IniSwitch(const wchar_t* section, const wchar_t* key, const char* said) : section_(section), key_(key), said_(said) {}
+    bool off();  // any thread
+private:
+    const wchar_t *section_, *key_;
+    const char* said_;
+    std::atomic<unsigned> read_{0};  // which reading OFF_ is of
+    std::atomic<bool> off_{false};
+};
+void iniSwitchesReload();          // the switches are read again at their next use
+// textlabel.cpp: text labels at run time. OWNER null is ViceHook itself (its labels stay through a reload). OWN: one of ViceHook's own
+// texts, also when it goes with a plugin (a radio station's name): these may use the slots kept for them.
+bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text, bool own);
+bool textLabelsOff();                 // ViceHook.ini [text] labels=0
+void textLabelsReload();              // after iniSwitchesReload
+bool phoneTilesOff();                 // flow.cpp: ViceHook.ini [phone] tiles=0
 void textLabelClearFor(uint32_t hash);
 void textLabelsDrop(HMODULE module);  // a plugin's labels, when it is unloaded
 void texturesDrop(HMODULE module);    // a plugin's texture swaps, when it is unloaded
@@ -139,6 +172,9 @@ const BuildInfo* knownBuild();     // this game's row, or nullptr for a build Vi
 // items. Script fiber only. Its transaction id, or 0 and WHY.
 struct GrantAttr { uint32_t attribute; float value; };
 uint32_t grantAward(uint32_t inventory, uint32_t award, const GrantAttr* attrs, int n, std::string& why);
+// flow.cpp: AMOUNT out of the one stack of ITEM that has HAS and the id GUID, by the game's own remove. Script fiber only.
+// Its transaction id, or 0 and WHY. The game carries it out on a later tick.
+uint32_t removeFromStack(uint32_t inventory, uint32_t item, const uint64_t guid[2], int64_t has, int64_t amount, std::string& why);
 bool storyLayoutKnown();           // flow, cash and tasktypes know this build's script programs
 
 // Timings: with ViceHook.ini [debug] perf_log=1, or a plugin's setPerfLog(TRUE), the game thread's share (keys and
@@ -155,6 +191,14 @@ struct PerfStat {
     }
     double avg() const { return n ? sum / n : 0; }
 };
+// VirtualQuery, counted for the perf log. It can wait on a lock of the whole process, so none should be asked every frame.
+// ViceHook's own code calls it through here, on any thread. perf_log's line takes the count and starts it again.
+inline std::atomic<uint32_t> g_regionQueries{0};
+inline SIZE_T regionQuery(const void* p, MEMORY_BASIC_INFORMATION* mi) {
+    g_regionQueries.fetch_add(1, std::memory_order_relaxed);
+    return VirtualQuery(p, mi, sizeof(*mi));
+}
+bool memReadable(const void* p, size_t n);  // memRead's own check: N bytes at P can be read, and no guard page is touched
 
 // overlay.cpp
 void overlayStart();
@@ -163,6 +207,8 @@ void overlayPreloadStop(); // ends preloadTextures' worker and waits for it (a p
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
+void overlayNotifyHeld(const char* utf8);  // any thread: one line below the notifications for 8 s, also while the pause menu holds the scripts; null or empty takes it away
+std::wstring overlayHeldLineForTest();     // that line, empty when there is none
 std::string overlayViewText();  // the console's view line: in front, in plain view or held, and by what
 bool overlayGameInView();  // ours in front, or the game in plain view with another program in front (pads count then)
 
@@ -209,6 +255,9 @@ void padConnect();                  // slot 0 reads as a connected pad from now 
 void keyPress(int vk, DWORD ms);
 bool keyPressedNow(int vk);
 bool keyPressedPoll(int vk);        // the key poll's view: also down once more if no poll saw the press yet
+bool gameHasFocus();                // a window of the game is in front. Any thread
+void inputFocusForTest(int focus);  // tests only: 1 in front, 0 not, -1 ask Windows again
+void inputPadHeldUpdate(uint32_t held);  // the pad keys held as the keyboard poll read them, for keyIsDown: bit n is VK_GAMEPAD_A + n
 DWORD inputPadHookForTest(DWORD slot, void* xinputState, void* originalGetState);  // tests: hkPad over ORIGINAL
 void copyUtf8(char* out, int cap, const char* s);  // S into OUT (CAP bytes with the 0), cut at a whole UTF-8 character
 struct _XINPUT_STATE;
@@ -216,8 +265,10 @@ using PadSourceForTest = DWORD(WINAPI*)(DWORD, _XINPUT_STATE*);
 PadSourceForTest inputPadSourceForTest(PadSourceForTest fn);  // tests only: stands in for XInputGetState, returns the old one
 void inputPadPollForTest(ULONGLONG now);                       // tests only: one frame of pad polling at time now
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
+bool pauseSaveHookForTest(void* fn, const int* job);  // tests only: FN stands in for the game's pause-menu save, JOB for its job's state
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned
+bool nativeAnswered();             // the last nativeCall ran and returned: not missing, refused, cut off or faulted
 uint64_t* nativeCallUncounted(); // nativeCall for the console: no fault cutoff, its faults don't count
 
 // console.cpp
@@ -275,7 +326,8 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_AMMO_POOL, P_AMMO_VT, P_MOVER, P_VEH_CONTROL, P_PEDAL_WRITE, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_HEAT_COMP, P_HEAT_CLEAR, P_AWARD_LOOKUP, P_AWARD_MGR, P_COST_LOOKUP, P_COST_MGR,
                      P_CATALOG_READY, P_ITEM_CAPACITY, P_AWARD_CAPACITY, P_COST_CAPACITY,
                      P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_VEH_STORE, P_CHASSIS_DESC, P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD,
-                     P_SETTINGS_GROUP_SHOWN, P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY, P_SETTINGS_SELECT, P_SETTINGS_ROW_AT, P_SCENE_METHODS, P_COUNT };
+                     P_SETTINGS_GROUP_SHOWN, P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY, P_SETTINGS_SELECT, P_SETTINGS_ROW_AT, P_SCENE_METHODS,
+                     P_UI_APP_OPEN, P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST, P_LOADING_SCREEN, P_PAUSE_SAVE, P_PAUSE_SAVE_JOB, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -292,6 +344,11 @@ bool wheelRegiveDue(ULONGLONG& missSince, bool present, ULONGLONG now);  // spaw
 void wheelItemForTest(uint32_t key);  // selftest: KEY as one wheelItemAdd gave
 size_t wheelTakesForTest();          // selftest: how many wait for ViceHook's script to take them
 int checkingStacks();       // spawn.cpp, script thread: how many cash stacks BuckMe checking has (0: not open yet), -1 when unreadable
+std::string bankTakeWhy(uint32_t stacks, int64_t has, int64_t amount);  // spawn.cpp: why AMOUNT can't be taken out of checking, "" when it can
+enum BankStep { BANK_WAIT, BANK_SLOW, BANK_DONE, BANK_FAILED, BANK_UNSEEN };
+// spawn.cpp: how a bank transaction stands, by the game's STATE for it, checking BEFORE it and NOW, and its age in ms
+BankStep bankStep(uint32_t state, int64_t before, int64_t amount, int64_t now, ULONGLONG age);
+void bankTick();           // spawn.cpp, script thread: logs how each bank transaction ended
 uint64_t vehiclePointer(uint64_t ha, uint64_t hb);  // spawn.cpp, script thread: the engine object of a vehicle by its handle (the pool walked), 0 when not found
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
 void camViewTick();        // camview.cpp, script thread: the camera component caught or checked, the view request written
@@ -312,6 +369,14 @@ struct TableSwap {
     uint8_t* origBase = nullptr;
     uint16_t origCount = 0, origCap = 0;
     uint8_t* ours = nullptr;
+    uint16_t oursCount = 0;    // the count written with OURS: another one means that something else changed the table
+    uint8_t* clean = nullptr;  // the game's rows with spare empty ones after them (cleanReady), made once and never freed
+    uint16_t cleanCount = 0;
+    bool told = false;         // swapSizes has said its line
+};
+struct TableRow {
+    uint32_t key;                // the u32 the row starts with, which the table is sorted by
+    std::vector<uint8_t> bytes;  // the whole row
 };
 using CatalogReadyFn = bool (*)(uint8_t* root);
 bool catalogReadyAt(CatalogReadyFn fn, uint8_t* root);
@@ -320,6 +385,13 @@ std::string swapBeginAt(TableSwap& s, uint8_t* mgr, CatalogReadyFn ready, uint8_
 bool swapLost(TableSwap& s, uint8_t* mgr);
 bool swapPublish(TableSwap& s, uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows);
 void swapForget(TableSwap& s);
+uint8_t* tableMerge(const uint8_t* src, uint32_t count, uint32_t record, std::vector<TableRow> extra, uint32_t spare, uint16_t* outCount);
+uint8_t* swapManager(const void* holder);
+std::string swapPut(TableSwap& s, const void* holder, uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows, uint32_t record);
+std::string swapPutAt(TableSwap& s, const void* holder, uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows, uint32_t record, CatalogReadyFn ready, uint8_t* root);
+std::string swapBack(TableSwap& s, const void* holder, uint8_t* mgr, uint32_t record, bool anyCount = false);
+std::string swapSizes(TableSwap& s);
+extern void (*g_swapWait)();  // the wait of a first add and of swapBack, about 2 ms; the self-test puts its own in
 void weaponStatsDrop();    // weaponstats.cpp: every weapon stat ViceHook changed given back, on reload
 std::string camViewCrashNote(const void* faultAt);  // camview.cpp: the redirect's state for the crash report
 bool camViewPatchRelForTest(uint8_t* call, int32_t was, int32_t now);  // camview.cpp: the byte rules, for the self-test
@@ -327,6 +399,7 @@ void pedDressTick();       // peddress.cpp, script thread: the peds the game dre
 void pedDressOwn(uint64_t pedA, uint64_t pedB);  // peddress.cpp: around ViceHook's own outfitApply of a ped (its handle), so it isn't counted
 void updatesTick();           // updates.cpp, each frame: the update check, when the player said yes
 void bonePosesDrop();      // pose.cpp: every turned bone back to its animation, on reload
+void bonePosesDropFor(HMODULE module);  // pose.cpp: the bones a plugin set, when it is switched off
 void handlingDrop();       // handling.cpp, script thread: every vehicle back on its model's handling, on reload
 void handlingTick();       // handling.cpp, script thread: set masses written again each frame
 // selftest: stands in for the game's lookup, component and DOES_ENTITY_EXIST (a null lookup undoes it)
@@ -366,6 +439,8 @@ void entityOwnersTick();  // entityowners.cpp: once a second, the tags of entiti
 uint32_t inputOwnersBlock();
 bool inputOwnerWithheld(HMODULE module);
 void inputOwnersDrop(HMODULE module);
+void modFilesReread();  // modfiles.cpp: on a reload, plugins' .ini files are read again and what waits is written
+void modFilesFlush();   // for a crash: what waits, when no lock is held
 // The module CODE (an address in it) belongs to, or null
 inline HMODULE moduleOf(const void* code) {
     HMODULE m = nullptr;

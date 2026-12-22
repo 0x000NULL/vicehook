@@ -742,10 +742,18 @@ constexpr DWORD kSaveHoldMs = 600000;
 // ViceMenu holds the game's saves: from changeModel until guardSaves lets them go. Idle, it leaves the hold alone, so a
 // plugin can hold saves itself (holdGameSaves has one holder).
 bool g_holdingSaves;
+// The pause menu's Save too (B92): refused, not made later, with a line that says why. Its time runs only while scripts
+// run, so a minute covers the frames spawnPed waits. A ViceHook older than that leaves those saves alone.
+constexpr DWORD kPauseSaveHoldMs = 60000;
+void holdPause(DWORD ms) {
+    static auto hold = hookProc<decltype(::holdPauseSave)>("holdPauseSave");
+    if (hold) hold(ms, tr("Not saved: you are another model. Change back first"));
+}
 
 bool changeModel(const SpawnModel& m) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     holdGameSaves(kSaveHoldMs);  // from now on the game's saves wait (guardSaves)
+    holdPause(kPauseSaveHoldMs);
     g_holdingSaves = true;
     if (gameSaving()) return notify("The game is saving: try again in a moment"), false;
     forgetIfReplaced();
@@ -786,10 +794,8 @@ bool backToOwn() {
     g_modelAgain = 0;  // Back by hand: they stay themselves (guardSaves sets it again after its own Back)
     if (!g_ownPed.valid() || forgetIfReplaced()) return notify("You are already your own character"), false;
     Ped own = g_ownPed, cur = me();
-    if (!ENTITY::DOES_ENTITY_EXIST(own)) {
-        g_ownPed = Ped{};
-        return notify("Your own character is gone: load a save"), false;
-    }
+    // g_ownPed stays set: the player is still the model, so guardSaves must go on holding the saves
+    if (!ENTITY::DOES_ENTITY_EXIST(own)) return notify("Your own character is gone: load a save"), false;
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     teleport(own, ENTITY::GET_ENTITY_COORDS(cur, FALSE));
     ENTITY::SET_ENTITY_HEADING(own, ENTITY::GET_ENTITY_HEADING(cur));
@@ -832,6 +838,7 @@ bool playAs(Ped t) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     if (!t.valid()) return notify("No one near you: aim at someone or go closer"), false;
     holdGameSaves(kSaveHoldMs);
+    holdPause(kPauseSaveHoldMs);
     g_holdingSaves = true;
     if (gameSaving()) return notify("The game is saving: try again in a moment"), false;
     forgetIfReplaced();
@@ -902,8 +909,18 @@ uint32_t guardSaves() {
     if (!g_ownPed.valid() && !g_holdingSaves) return 0;
     g_holdingSaves = g_ownPed.valid();
     uint32_t waiting = holdGameSaves(g_holdingSaves ? kSaveHoldMs : 0);
+    holdPause(g_holdingSaves ? kPauseSaveHoldMs : 0);
     if (!changed || !waiting || waiting == 0xFFFFFFFFu || myVehicle().valid()) return waiting;
     if (gameSaving()) return waiting;  // not while a save is being written, as the game's own lead switch checks
+    if (!ENTITY::DOES_ENTITY_EXIST(g_ownPed)) {  // no one to go back to: the save waits until the game gives the player another ped
+        static Ped said;
+        if (said != g_ownPed) {
+            said = g_ownPed;
+            logLine("ViceMenu: the game asked to save, but the own character is gone: the save waits until a save is loaded");
+            notify("Your own character is gone: load a save");
+        }
+        return waiting;
+    }
     logLine("ViceMenu: the game asked to save while the player is another model: back to the own character first");
     uint64_t key = modelKey(g_modelPed);
     if (backToOwn()) {

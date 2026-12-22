@@ -10,6 +10,7 @@ VH_API BOOL getPadState(VhPad* out) { simCalled("getPadState"); return {}; }
 VH_API int getPadKind() { simCalled("getPadKind"); return {}; }
 VH_API BOOL getMouseState(VhMouse* out) { simCalled("getMouseState"); return {}; }
 VH_API float getTextWidth(const char* utf8, float size) { simCalled("getTextWidth"); return {}; }
+VH_API float getTextHeight(const char* utf8, float size, int font) { simCalled("getTextHeight"); return {}; }
 VH_API int createTexture(const char* utf8Path) { simCalled("createTexture"); return {}; }
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity) { simCalled("drawImage"); }
 VH_API int createTextureFromPixels(const uint32_t* bgra, int width, int height) { simCalled("createTextureFromPixels"); return {}; }
@@ -66,8 +67,11 @@ VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z) 
 VH_API void pedBoneRotationClear(Ped ped, int boneTag) { simCalled("pedBoneRotationClear"); }
 VH_API BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float tz, float sx, float sy, float sz) { simCalled("pedBoneTransformSet"); return {}; }
 VH_API void pedBoneTransformClear(Ped ped, int boneTag) { simCalled("pedBoneTransformClear"); }
+VH_API int pedBonesSet(Ped ped, VhBonePose* bones, int n, int stride) { simCalled("pedBonesSet"); return {}; }
 VH_API int cameraViewMode() { simCalled("cameraViewMode"); return {}; }
 VH_API BOOL cameraViewModeSet(int mode) { simCalled("cameraViewModeSet"); return {}; }
+VH_API int raycast(const Vector3* from, const Vector3* to, int flags, Entity ignore, int options, VhRayHit* hit) { simCalled("raycast"); return {}; }
+VH_API BOOL worldToScreen(const Vector3* at, float* x, float* y) { simCalled("worldToScreen"); return {}; }
 VH_API BOOL weaponStatGet(uint32_t weapon, const char* stat, float* value) { simCalled("weaponStatGet"); return {}; }
 VH_API BOOL weaponStatSet(uint32_t weapon, const char* stat, float value) { simCalled("weaponStatSet"); return {}; }
 VH_API BOOL weaponStatClear(uint32_t weapon, const char* stat) { simCalled("weaponStatClear"); return {}; }
@@ -115,6 +119,7 @@ VH_API BOOL wheelItemRemove(uint32_t key) { simCalled("wheelItemRemove"); return
 VH_API BOOL wheelItemHas(uint32_t key) { simCalled("wheelItemHas"); return {}; }
 VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap) { simCalled("streamFiles"); return {}; }
 VH_API int worldGetAll(int kind, Entity* out, int cap) { simCalled("worldGetAll"); return {}; }
+VH_API int worldGetNear(int kind, const Vector3* pos, float radius, Entity* out, int cap) { simCalled("worldGetNear"); return {}; }
 VH_API BOOL poolCapacity(int kind, int* used, int* max) { simCalled("poolCapacity"); return {}; }
 VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit) { simCalled("scriptSpawnCount"); return {}; }
 VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap) { simCalled("scriptSpawnCounts"); return {}; }
@@ -218,6 +223,8 @@ VH_API int menuTakeOpen() { simCalled("menuTakeOpen"); return {}; }
 VH_API uint32_t holdGameSaves(DWORD ms) { simCalled("holdGameSaves"); return {}; }
 VH_API void dropHeldSaves(uint32_t bits) { simCalled("dropHeldSaves"); }
 VH_API int autosaveRunning() { simCalled("autosaveRunning"); return {}; }
+VH_API BOOL holdPauseSave(DWORD ms, const char* why) { simCalled("holdPauseSave"); return {}; }
+VH_API int pauseSavesRefused() { simCalled("pauseSavesRefused"); return {}; }
 VH_API BOOL nativeWatch(uint64_t id, NativeWatcher watcher) { simCalled("nativeWatch"); return {}; }
 VH_API int scriptList(uint32_t* ids, uint32_t* hashes, int cap) { simCalled("scriptList"); return {}; }
 VH_API void* scriptStatics(uint32_t threadId, uint32_t module) { simCalled("scriptStatics"); return {}; }
@@ -281,6 +288,17 @@ VH_API int entitiesOwnedBy(const char* owner, Entity* out, int cap) { simCalled(
 VH_API int getNativeCount() { simCalled("getNativeCount"); return {}; }
 VH_API int getLayerName(char* out, int cap) { simCalled("getLayerName"); return {}; }
 VH_API int getLogPath(char* out, int cap) { simCalled("getLogPath"); return {}; }
+VH_API int configGetInt(const char* section, const char* key, int def) { simCalled("configGetInt"); return {}; }
+VH_API float configGetFloat(const char* section, const char* key, float def) { simCalled("configGetFloat"); return {}; }
+VH_API BOOL configGetBool(const char* section, const char* key, BOOL def) { simCalled("configGetBool"); return {}; }
+VH_API int configGetString(const char* section, const char* key, const char* def, char* out, int cap) { simCalled("configGetString"); return {}; }
+VH_API BOOL configSet(const char* section, const char* key, const char* value) { simCalled("configSet"); return {}; }
+VH_API int configVersion() { simCalled("configVersion"); return {}; }
+VH_API BOOL modLog(const char* utf8) { simCalled("modLog"); return {}; }
+VH_API int configGetStringIn(const char* iniPath, const char* section, const char* key, const char* def, char* out, int cap) { simCalled("configGetStringIn"); return {}; }
+VH_API BOOL configSetIn(const char* iniPath, const char* section, const char* key, const char* value) { simCalled("configSetIn"); return {}; }
+VH_API int configVersionIn(const char* iniPath) { simCalled("configVersionIn"); return {}; }
+VH_API BOOL modLogIn(const char* logPath, const char* utf8) { simCalled("modLogIn"); return {}; }
 VH_API int getPatterns(char* out, int cap) { simCalled("getPatterns"); return {}; }
 VH_API void pluginsReload() { simCalled("pluginsReload"); }
 VH_API int getPluginCount() { simCalled("getPluginCount"); return {}; }
@@ -294,6 +312,7 @@ VH_API BOOL setHookKey(int which, int vk) { simCalled("setHookKey"); return {}; 
 VH_API void requestPluginReload() { simCalled("requestPluginReload"); }
 VH_API void setPerfLog(BOOL on) { simCalled("setPerfLog"); }
 VH_API BOOL gameInView() { simCalled("gameInView"); return {}; }
+VH_API uint32_t gameState(uint32_t* known) { simCalled("gameState"); return {}; }
 VH_API int rpfModInstall(const char* utf8Path) { simCalled("rpfModInstall"); return {}; }
 VH_API int rpfModUninstall(const char* utf8Name) { simCalled("rpfModUninstall"); return {}; }
 VH_API int rpfModList() { simCalled("rpfModList"); return {}; }

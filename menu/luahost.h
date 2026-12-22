@@ -76,6 +76,9 @@ struct Game {
     virtual void drawText(const std::string& text, float x, float y, float size, uint32_t rgba, int align, int font) = 0;
     virtual void drawImage(int texture, float x, float y, float w, float h, float opacity) = 0;
     virtual float textWidth(const std::string& text, float size) = 0;
+    // B93: the same in a font of drawText's; and how high the text is drawn, in 0..1 of the window's height, -1 not in this ViceHook.
+    virtual float textWidthFont(const std::string& text, float size, int) { return textWidth(text, size); }
+    virtual float textHeight(const std::string&, float, int) { return -1; }
     // A picture file (PNG, JPEG, BMP, GIF) by its full path: a texture id for drawImage, or -1.
     virtual int texture(const std::wstring& path) = 0;
     // A picture of the game's UI store, "game-picture:<name>" or "game-picture:#<key>", as createTexture takes it: an id,
@@ -229,11 +232,17 @@ struct Game {
     virtual int entityOwnerSet(Entity, const std::string&) { return -2; }
     virtual std::string entityOwnerGet(Entity) { return ""; }
     virtual std::vector<Entity> entitiesOwnedBy(const std::string&) { return {}; }
+    // B85: worldGetNear, or worldGetAll without a position: 0 with the entities, -1 it can't say now, -2 not in this
+    // ViceHook, -3 this game build lacks it
+    virtual int world(int /*kind*/, const Vector3* /*pos*/, float /*radius*/, std::vector<Entity>*) { return -2; }
     // B30: an input owner in the stack (inputOwnerPush as this host's plugin; -2 not in this ViceHook, 0 refused), taken
     // out, and whether it is on top
     virtual int inputOwnerPush(const std::string&, uint32_t) { return -2; }
     virtual bool inputOwnerPop(int) { return false; }
     virtual bool inputOwnerIsTop(int) { return true; }
+    // B83: gameState, the VH_STATE_* bits that are on into ON and those that can be told into KNOWN (1), not in this
+    // ViceHook (-1). Script thread.
+    virtual int gameState(uint32_t*, uint32_t*) { return -1; }
     // B29: layerBegin (-1 refused, -2 not in this ViceHook), layerEnd, layerDraw, layerFree and drawBlur
     virtual int layerBegin(int) { return -2; }
     virtual void layerEnd() {}
@@ -252,12 +261,18 @@ struct Game {
     // such ped or bone, or a value out of range), -1 not in this ViceHook. pedBoneTransformClear gives the transform back.
     virtual int boneTransformSet(Entity, int, const float[3], const float[3]) { return -1; }
     virtual void boneTransformClear(Entity, int) {}
+    // B91: pedBonesSet (N entries, one per bone; the call writes each entry's result): how many were done, -1 not in this ViceHook, -2 this
+    // game build isn't known.
+    virtual int bonesSet(Entity, VhBonePose*, int) { return -1; }
     // B38: the on-foot camera's view mode. cameraViewMode: 0 third person, 2 first person, -1 can't tell yet, -2 refused (an unknown build or
     // another mod's change of the game's call), -3 not in this ViceHook. cameraViewModeSet(-1 gives it back): 1 done, 0 refused, -3 not in this ViceHook.
     virtual int cameraViewMode() { return -3; }
     virtual int cameraViewModeSet(int) { return -3; }
     // Whether this ViceHook has cameraViewModeSet. It asks the game nothing: cameraViewMode() starts the watch for the camera component.
     virtual bool cameraViewModeKnown() { return false; }
+    // B86: raycast 1 hit, 0 miss, -1 could not run, -2 not in this ViceHook. worldToScreen 1 on the screen, 0 not, -2 not in this ViceHook.
+    virtual int raycast(const Vector3&, const Vector3&, int, Entity, int, VhRayHit*) { return -2; }
+    virtual int worldToScreen(const Vector3&, float*, float*) { return -2; }
     // B38: a weapon type's aim numbers by the weapon's hash and the stat's name. weaponStatGet: 1 read, 0 refused (no such weapon or stat, or a build ViceHook
     // doesn't know), -3 not in this ViceHook. weaponStatSet: 1 set and read back, 0 refused, -3 not in this ViceHook. weaponStatClear: 1 gave something back, 0 nothing.
     virtual int weaponStatGet(uint32_t, const char*, double*) { return -3; }
@@ -268,6 +283,9 @@ struct Game {
     struct Ammo { uint32_t weapon; int magazineSize, rounds, total; };
     virtual int pedAmmo(Entity, std::vector<Ammo>*) { return -2; }
     virtual int pedAmmoSet(Entity, uint32_t, int, int) { return -2; }
+    // B89: money by VH_MONEY_*. moneyGet: the balance, -1 can't be read, -2 not in this ViceHook. moneyAdd: 1 the game took it, 0 refused, -2 not in this ViceHook.
+    virtual int64_t moneyGet(int) { return -2; }
+    virtual int moneyAdd(int, int64_t) { return -2; }
     // B38: a short pedal input for a car: pedal 0 gas or 1 brake, value 0 to 1, milliseconds 1 to 200. 1 the game took it, 0 refused, -2 not in this ViceHook.
     virtual int vehiclePedal(Entity, int, float, int) { return -2; }
     // B38: a car's wheels: {radius m, rotation speed rad/s, load N, drive share, driven}. vehicleWheels gives how many (-1 ViceHook can't tell for this vehicle, -2 not in this ViceHook).
@@ -285,6 +303,9 @@ struct Game {
     // W19: thumbGet (KIND "vehicle" or "weapon", KEY as catalogGet gives it, SIZE 16 to 1024): a texture id for drawImage (0
     // is one), -2 while it is made, -1 failed (*WHY is thumbGetError's text), -3 not in this ViceHook. The range is the export's to check.
     virtual int thumb(const std::string&, const std::string&, int, std::string*) { return -3; }
+    // B93: catalogGet's JSON for KIND: 1 done, -2 while the files are made (ask again on a later frame), -1 failed (*WHY is
+    // catalogGetError's text), -3 not in this ViceHook.
+    virtual int catalog(const std::string&, std::string*, std::string*) { return -3; }
     // B14: phoneScreenShow (a recorded layer is the in-game phone's screen, 0 gives the game's own back): 1 done, 0 refused (no
     // such layer, or the phone can't be drawn on here), -1 not in this ViceHook. phoneScreenOpen: 1 open, 0 not, -1 not in this ViceHook.
     virtual int phoneShow(int) { return -1; }
@@ -367,6 +388,11 @@ struct Game {
     virtual int radioIcon(uint32_t, uint64_t /*key*/) { return -1; }
     virtual int radioTune(uint32_t /*0: the car's own*/) { return -1; }
     virtual int64_t radioNow() { return -1; }
+    // B87: a mod's own config.ini and mod.log, by their full UTF-8 paths. configGet: 1 found, 0 no such key. configSet (VALUE
+    // null takes the key out) and modLog: 1 done, 0 refused. -1 from each: not in this ViceHook.
+    virtual int configGet(const std::string& /*path*/, const char* /*section*/, const char* /*key*/, std::string*) { return -1; }
+    virtual int configSet(const std::string& /*path*/, const char* /*section*/, const char* /*key*/, const char* /*value*/) { return -1; }
+    virtual int modLog(const std::string& /*path*/, const std::string& /*text*/) { return -1; }
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
 };
@@ -405,7 +431,7 @@ struct NamedThings {
     std::vector<std::pair<uint32_t, uint32_t>> prices;        // vh.item_price_add: item, the one whose price it copied
     int cameraView = -1;                    // vh.camera_view_mode_set: the view it asked for, -1 none
     struct Bone { Entity ped; int tag; bool rot, xform; float r[3], t[3], s[3]; };
-    std::vector<Bone> bones;                // vh.bone_rotation and vh.bone_transform: one per (ped, tag)
+    std::vector<Bone> bones;                // vh.bone_rotation, vh.bone_transform and vh.bones: one per (ped, tag)
 };
 
 struct Mod : NamedThings {  // the named things are given back when the mod closes, reloads or is turned off

@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	現金作弊未執行（原�
 The clipboard could not be opened	無法開啟剪貼簿
 The flow did not answer (ViceHook.log says why)	流程沒有回應（原因見 ViceHook.log）
 The game is saving: try again in a moment	遊戲正在存檔：請稍後再試
+Not saved: you are another model. Change back first	未存檔：你現在是別的模型。請先變回自己
 The game is saving: you are your own character until it's done	遊戲正在存檔：存完之前你是自己的角色
 The game refused %s (ViceHook.log says why)	遊戲拒絕了 %s（原因見 ViceHook.log）
 The game would not let you be %s	遊戲不允許你變成 %s

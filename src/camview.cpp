@@ -57,7 +57,7 @@ std::string moduleOf(const void* address) {
     HMODULE m = nullptr;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCWSTR>(address), &m) || !m) {
         MEMORY_BASIC_INFORMATION mi{};
-        if (VirtualQuery(address, &mi, sizeof(mi)) && mi.State == MEM_COMMIT && mi.Type == MEM_PRIVATE) return "memory some module allocated (a stub)";
+        if (regionQuery(address, &mi) && mi.State == MEM_COMMIT && mi.Type == MEM_PRIVATE) return "memory some module allocated (a stub)";
         return "no module";
     }
     wchar_t name[MAX_PATH] = L"?";
@@ -167,7 +167,7 @@ uint8_t* allocNear(const uint8_t* at) {
         for (int sign = 0; sign < 2; sign++) {
             const uintptr_t a = (sign ? base + d : base - d) & ~(gran - 1);
             MEMORY_BASIC_INFORMATION mi{};
-            if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi)) || mi.State != MEM_FREE) continue;
+            if (!regionQuery(reinterpret_cast<void*>(a), &mi) || mi.State != MEM_FREE) continue;
             if (void* p = VirtualAlloc(reinterpret_cast<void*>(a), si.dwPageSize, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE)) return static_cast<uint8_t*>(p);
         }
     return nullptr;

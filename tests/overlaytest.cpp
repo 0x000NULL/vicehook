@@ -1552,7 +1552,36 @@ int wmain(int argc, wchar_t** argv) {
                 textWidthPx(L"", size, h, false) == 0 && getTextWidth("W", size) == 0;
     printf("%s text width (GDI): W %.0f px, WW %.0f px; nothing for an empty text or without a game window\n",
            soft ? "pass" : "FAIL", gdi1, gdi2);
-    const bool widthOk = drawn && soft && std::abs(wide2 - 2 * wide1) <= slack;
+    // getTextHeight's measure the same way: the ink's first and last rows lie in the box it gives, near both ends, for one line and two.
+    auto inkRows = [&](const std::wstring& str, int* top, int* bottom) {
+        *top = *bottom = -1;
+        rt->BeginDraw();
+        paint(rt, dw, wic, {{TEXT_, at, 0.05f, 0, size, 0xFFFFFFFF, 0, str}}, w, h);
+        IWICBitmapLock* rows = nullptr;
+        if (SUCCEEDED(rt->EndDraw()) && SUCCEEDED(target->Lock(&all, WICBitmapLockRead, &rows)) && SUCCEEDED(rows->GetDataPointer(&len, &px)))
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    if (px[(y * w + x) * 4 + 3]) {
+                        if (*top < 0) *top = y;
+                        *bottom = y;
+                        break;
+                    }
+        if (rows) rows->Release();
+    };
+    const float line1 = textSizePx(L"\u00C5g", size, h, false).h, line2 = textSizePx(L"\u00C5g\n\u00C5g", size, h, false).h, from = 0.05f * h;
+    int top1, bottom1, top2, bottom2;
+    inkRows(L"\u00C5g", &top1, &bottom1), inkRows(L"\u00C5g\n\u00C5g", &top2, &bottom2);
+    const float room = 0.35f * textPx(size, h);  // what a line keeps free above its tallest letter and below its lowest, at most
+    const bool high = top1 >= from - 1 && top1 <= from + room && bottom1 <= from + line1 + 1 && bottom1 >= from + line1 - room && top2 == top1 &&
+                      bottom2 <= from + line2 + 1 && bottom2 >= from + line2 - room && std::abs(line2 - 2 * line1) <= 1;
+    printf("%s text height (DirectWrite): one line %.1f px, drawn in rows %d to %d (from %.1f); two lines %.1f px, rows %d to %d\n", high ? "pass" : "FAIL",
+           line1, top1, bottom1, from, line2, top2, bottom2);
+    const float gdiH = textSizePx(L"W", size, h, true).h, gdiTwo = textSizePx(L"W\ng", size, h, true).h;
+    const bool softHigh = gdiH >= 0.9f * textPx(size, h) && gdiH <= 1.6f * textPx(size, h) && gdiTwo == gdiH && textSizePx(L"", size, h, true).h == 0 &&
+                          textSizePx(L"", size, h, false).h == 0 && getTextHeight("W", size, 0) == 0;
+    printf("%s text height (GDI): %.0f px for one line, a text with \\n %.0f px; nothing for an empty text or without a game window\n",
+           softHigh ? "pass" : "FAIL", gdiH, gdiTwo);
+    const bool widthOk = drawn && soft && high && softHigh && std::abs(wide2 - 2 * wide1) <= slack;
 
     rt->BeginDraw();
     paint(rt, dw, wic, g_building, w, h);
@@ -1668,6 +1697,24 @@ int wmain(int argc, wchar_t** argv) {
                         g_building[2].str == L"Sent while the game is behind another window";
     printf("%s a toast's time starts only once the game is in front\n", waits && starts ? "pass" : "FAIL");
     ok = ok && waits && starts;
+
+    // The line for a time when no tick runs (B92, the pause menu): the overlay thread's list gets it at once, with no frame
+    // published, and loses it when its time is up.
+    std::vector<Item> list;
+    const ULONGLONG t0 = GetTickCount64();
+    takeList(list, t0);
+    const size_t plain = g_published.size();
+    const bool still = !takeList(list, t0);
+    overlayNotifyHeld("Not saved: a test");
+    const bool came = takeList(list, GetTickCount64()) && list.size() == plain + 3 && list.back().str == L"Not saved: a test";
+    const bool stays = !takeList(list, GetTickCount64());
+    const bool left = takeList(list, GetTickCount64() + kHeldLineMs + 1) && list.size() == plain && !takeList(list, GetTickCount64());
+    overlayNotifyHeld("Not saved: a test");
+    takeList(list, GetTickCount64());
+    overlayNotifyHeld(nullptr);
+    const bool taken = takeList(list, GetTickCount64()) && list.size() == plain && !takeList(list, GetTickCount64());
+    printf("%s a line sent while no script tick runs shows, then goes by itself or when it is taken away\n", still && came && stays && left && taken ? "pass" : "FAIL");
+    ok = ok && still && came && stays && left && taken;
 
     // The real test behind g_toastsSeen: seen only while the window the overlay thread found and published is in front
     // or in plain view. A window of ours, shown without being activated, is found; minimized, it is not seen. Last: the

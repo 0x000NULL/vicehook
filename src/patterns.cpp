@@ -50,6 +50,18 @@ constexpr char kWeatherSeason[] =
 constexpr char kCompWalk[] =
     "0F B6 05 ? ? ? ? 01 C0 48 8D 04 40 8A 4C 07 18 80 F9 1E 0F 84 ? ? ? ? 0F B6 C1 48 8B 94 C7 A0 00 00 00 48 85 D2 74 09 48 8B 06 48 89 F1 FF 50 60 48 89 F9 E8 ? ? ? ? 0F B6 0D ? ? ? ? 0F B6 8C 08 C0 00 00 00 48 81 F9 FF 00 00 00";
 
+// The time update's code that keeps two of the game's three pause bytes: SET_GAME_PAUSED's (paused_script, at +31, one byte of
+// the instruction after it) and the black or loading screen's (paused_screen, at +8). Read in one match. The two bytes at +2
+// and +22 are its requests, not its answer.
+constexpr char kPauseBytes[] =
+    "8A 05 ? ? ? ? 38 05 ? ? ? ? 74 06 88 05 ? ? ? ? 80 3D ? ? ? ? 01 75 0E C6 05 ? ? ? ? 01 C6 05 ? ? ? ? 00";
+
+// The start of the function the pause menu's Save and Load go through (pause_save, below), up to the look at Save's job:
+// the first cmp, at +8, is Load's. The je at +6 (kind 0, a save) goes to the second, at +0x31.
+constexpr char kPauseSave[] =
+    "48 83 EC 28 85 C9 74 29 83 3D ? ? ? ? 01 74 3E ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? "
+    "83 3D ? ? ? ? 01";
+
 struct Pattern {
     const char* name;
     const char* bytes;
@@ -110,18 +122,19 @@ const Pattern kPatterns[P_COUNT] = {
     // ped_pool: the global pointing at the ped pool's header, read by what _GET_NUM_FREE_SLOTS_IN_PED_POOL counts:
     // sub rsp, 0x28; call (its capacity); mov rcx, [pool]; sub eax, [rcx+0x10] (used); ... Build 1.0.2.1
     // game+0xABB6918. The pools' layout was seen in VISE (MIT; docs/architecture/gta6-scarlett-ecs-reference.md).
-    {"ped_pool", "48 83 EC 28 E8 ? ? ? ? 48 8B 0D ? ? ? ? 2B 41 10 89 C1 C1 F9 1F", 12, "worldGetAll"},
+    {"ped_pool", "48 83 EC 28 E8 ? ? ? ? 48 8B 0D ? ? ? ? 2B 41 10 89 C1 C1 F9 1F", 12, "worldGetAll, worldGetNear"},
     // vehicle_pool: a slot lookup in the vehicle pool: mov rcx, [pool]; mov rdi, r8; mov eax, edx; and eax, 0x1FFFF;
     // mov r8, [rcx+0x28] (the slots). Build 1.0.2.1 game+0xABBE8C8.
-    {"vehicle_pool", "48 8B 0D ? ? ? ? 4C 89 C7 89 D0 25 FF FF 01 00 4C 8B 41 28 45 8B", 3, "worldGetAll"},
+    {"vehicle_pool", "48 8B 0D ? ? ? ? 4C 89 C7 89 D0 25 FF FF 01 00 4C 8B 41 28 45 8B", 3, "worldGetAll, worldGetNear"},
     // object_pool: the same lookup in the object pool: mov rax, [pool]; mov rcx, [rsp+0x20]; and ecx, 0x1FFFF;
     // mov rdx, [rax+0x28]. Build 1.0.2.1 game+0xABBE2E8.
-    {"object_pool", "48 8B 05 ? ? ? ? 48 8B 4C 24 20 81 E1 FF FF 01 00 48 8B 50 28 8B", 3, "worldGetAll"},
-    // entity_handle: the script handle of an entity, void(entity, out16, mode), mode 2 reads without registering.
+    {"object_pool", "48 8B 05 ? ? ? ? 48 8B 4C 24 20 81 E1 FF FF 01 00 48 8B 50 28 8B", 3, "worldGetAll, worldGetNear"},
+    // entity_handle: the script handle of an entity, void(entity, out16, mode). Mode 0 only looks it
+    // up; mode 2 makes one for an entity that has none, and mode 1 can, so a walk of a whole pool uses mode 0.
     // Pushes; sub rsp, 0x38; vxorps; mov rsi, rdx; mov rdi, rcx; ...; cmp r8d, 2; je; cmp r8d, 1. Build 1.0.2.1
     // game+0x2A6520. Seen in VISE (MIT).
     {"entity_handle", "41 56 56 57 53 48 83 EC 38 C5 F8 57 C0 48 89 D6 48 89 CF C5 F8 29 44 24 20 41 83 F8 02 74 20 41 83 F8 01 75 1E", -1,
-     "worldGetAll"},
+     "worldGetAll, worldGetNear"},
     // pickup_resolve: what DOES_PICKUP_EXIST asks, CPickup*(const handle16*): calls the registry's owner (+0x08), looks
     // the handle up in its list (+0x28), and takes an entry whose type (vtable +0x08) is 6. worldGetAll walks that list
     // with the same calls. Build 1.0.2.1 game+0x5897A00.
@@ -567,6 +580,28 @@ const Pattern kPatterns[P_COUNT] = {
     // a builtin's code pointer at start-up: mov edi, [rip]; test rdi, rdi; je; mov rcx, [rip + global]; xor eax, eax; mov edx, edi;
     // mov r8, [rcx + rax*8]. Build 1.0.2.1: the code at game+0x165D4DA, the global game+0x98C4848.
     {"scene_methods", "8B 3D ? ? ? ? 48 85 FF 74 ? 48 8B 0D ? ? ? ? 31 C0 89 FA 4C 8B 04 C1", 14, "animSceneMake and the other animScene calls"},
+    // ui_app_open: is one of the game's own screens open, bool(u32 name hash) (B83, gameState); build 1.0.2.1 game+0x5B7D380. False
+    // with no list of screens yet, and for a name that isn't in it. The whole pattern is needed: a shorter one also matches a
+    // twin at game+0x1883D80. It searches the list with no lock: the game's thread only.
+    {"ui_app_open", "56 48 83 EC 20 89 CE E8 ? ? ? ? 48 85 C0 74 15 0F B7 50 28 48 8B 48 20 41 89 F0 48 83 C4 20 5E E9 ? ? ? ? 31 C0 48 83 C4 20 5E C3 CC CC E9", -1,
+     "gameState's map and pause menu"},
+    // The game's three pause bytes, any of them not 0 while the game is paused. Build 1.0.2.1: the code at game+0x22265C3, the bytes
+    // at game+0xABBE2E0 and +0xABBE2E1; the code at game+0x2226990 (or [rip], cl; ret; int3s; not cl; and [rip], cl; ret), the byte
+    // at game+0x7446278, one bit for each kind of request, the pause menu's among them.
+    {"paused_script", kPauseBytes, 31, "gameState's paused", 1},
+    {"paused_screen", kPauseBytes, 8, "gameState's paused"},
+    {"pause_request", "08 0D ? ? ? ? C3 CC CC CC CC CC CC CC CC CC F6 D1 20 0D ? ? ? ? C3", 2, "gameState's paused"},
+    // loading_screen: the dword that is not 0 while a loading screen is up, what GET_IS_LOADING_SCREEN_ACTIVE looks at; found in the
+    // code that sets it, build 1.0.2.1 game+0x22572D0, the dword game+0x7453ED0.
+    {"loading_screen", "56 48 83 EC 20 8B 05 ? ? ? ? 39 C8 75 06 48 83 C4 20 5E C3 89 CE 89 C1 89 F2 E8 ? ? ? ? 89 35 ? ? ? ? EB E7", 7,
+     "gameState's loading on a thread of your own"},
+    // pause_save: bool(u32 kind), what the save app calls when the player picks Save (kind 0) or Load (kind 1) in the pause menu. For a
+    // save it answers 0 when a job is already running or the queue is full, else it queues the job that captures the game:
+    // sub rsp, 0x28; test ecx, ecx; je save; cmp dword [rip + load's state], 1; je; ...; save: cmp dword [rip + save's state], 1.
+    // Build 1.0.2.1 game+0x28BBCF0, called from game+0x2351A26 only.
+    // pause_save_job: the save job's state, an int, 1 while it is queued or running. Build 1.0.2.1 game+0x78CB770 (Load's is 0x78CB6E0).
+    {"pause_save", kPauseSave, -1, "holdPauseSave"},
+    {"pause_save_job", kPauseSave, 0x33, "holdPauseSave (the job's state in the log)", 1},
 };
 
 PatternResult g_found[P_COUNT];
@@ -574,7 +609,7 @@ PatternResult g_found[P_COUNT];
 bool readableRange(const uint8_t* p, size_t n) {
     MEMORY_BASIC_INFORMATION mi;
     for (const uint8_t* q = p; q < p + n; q = static_cast<const uint8_t*>(mi.BaseAddress) + mi.RegionSize)
-        if (!VirtualQuery(q, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+        if (!regionQuery(q, &mi) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
             return false;
     return true;
 }

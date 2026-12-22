@@ -1,0 +1,16 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the middle of the screen, where the pause menu is",
+   "box": [
+    0.2,
+    0.1,
+    0.6,
+    0.8
+   ],
+   "expect": "drawn",
+   "accepted": "only that something is drawn: a person looks whether it is the pause menu"
+  }
+ ]
+}

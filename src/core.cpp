@@ -96,6 +96,7 @@ void indexTable() {
 }  // namespace
 
 thread_local bool t_ours;
+thread_local HMODULE t_rowModule;
 
 std::atomic<bool> g_perfLog{false};
 
@@ -368,7 +369,7 @@ const uint8_t* cleanImage() {
     MEMORY_BASIC_INFORMATION mb{};
     const uint32_t size = ng->OptionalHeader.SizeOfImage;
     if (nv->FileHeader.TimeDateStamp != ng->FileHeader.TimeDateStamp || nv->OptionalHeader.SizeOfImage != size ||
-        !VirtualQuery(v + size - 1, &mb, sizeof(mb)) || mb.AllocationBase != v || mb.State != MEM_COMMIT) {
+        !regionQuery(v + size - 1, &mb) || mb.AllocationBase != v || mb.State != MEM_COMMIT) {
         vhLog("the game file %ls is not the mapped image (time stamp or size differ, or it is not mapped whole): "
               "natives are matched on the mapped image only", path.c_str());
         UnmapViewOfFile(v);
@@ -477,6 +478,7 @@ struct Script {
     void* fiber = nullptr;
     ULONGLONG wakeAt = 0;
     bool dead = false;
+    int inNative = 0;  // natives it is inside of: a hook or a watcher that runs there can be another plugin's
 };
 
 std::mutex g_scriptsLock;
@@ -546,6 +548,7 @@ void WINAPI scriptEntry(void* p) {
 std::mutex g_kbLock;
 std::vector<KeyboardHandler> g_keyboard;
 BYTE g_keyWas[256];
+bool g_keySent[256];  // B84: the handlers got this key's press and not its release yet
 
 // ViceHook's own keys: ` opens the console and Insert reloads the plugins, unless ViceHook.ini (beside ViceHook.dll)
 // says otherwise, or a plugin changes them with setHookKey (Kerosene's Settings > Hotkeys > Reload Plugins):
@@ -739,20 +742,17 @@ const struct { WORD bit; BYTE vk; } kPadKeys[] = {
     {XINPUT_GAMEPAD_RIGHT_THUMB, VK_GAMEPAD_RIGHT_THUMBSTICK_BUTTON},
 };
 
-bool gameHasFocus() {
-    HWND fg = GetForegroundWindow();
-    DWORD pid = 0;
-    GetWindowThreadProcessId(fg, &pid);
-    return fg && pid == GetCurrentProcessId();
-}
-
+HMODULE g_keyModule;  // of the keyboard handler that runs now
 bool callKeyHandler(KeyboardHandler h, int vk, BYTE scan, bool alt, bool down) {  // no C++ objects here (__try)
+    bool ok = false;
+    g_keyModule = moduleOf(reinterpret_cast<const void*>(h));
     __try {
         h(vk, 1, scan, FALSE, alt, down ? FALSE : TRUE, down ? FALSE : TRUE);
-        return true;
+        ok = true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
     }
+    g_keyModule = nullptr;
+    return ok;
 }
 
 void pollKeyboard() {
@@ -771,33 +771,17 @@ void pollKeyboard() {
     padPressSay();
     uint8_t triggers = (padOk ? padTriggersRaw() : 0) | (padPressedNow() >> 10 & 3);  // kPadLT, kPadRT
     inputPadKeysUpdate(pad, triggers);  // B57: [padkeys] combos
-    for (int vk = 1; vk < 255; vk++) {
-        bool down;
-        if (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) {
-            down = false;
-            for (auto& k : kPadKeys) if (k.vk == vk) down = (pad & k.bit) != 0;
-            if (vk == VK_GAMEPAD_LEFT_TRIGGER) down = (triggers & 1) != 0;
-            if (vk == VK_GAMEPAD_RIGHT_TRIGGER) down = (triggers & 2) != 0;
-        } else {
-            down = (focus && keyDownRaw(vk)) || keyPressedPoll(vk);
-        }
-        if (down == (g_keyWas[vk] != 0)) continue;
-        g_keyWas[vk] = down;
-        // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins (ViceHook.ini or
-        // setHookKey can move either, or take it away). Their presses and releases don't reach plugins.
-        if (vk == g_hookKeys[VH_KEY_CONSOLE]) {
-            if (down) consoleKeyTypes() ? consoleKey(vk) : consoleToggle();
-            continue;
-        }
-        if (vk == g_hookKeys[VH_KEY_RELOAD]) { if (down) requestReload(); continue; }
-        if (consoleOpen()) {
-            if (down) consoleKey(vk);
-            continue;
-        }
+    uint32_t padHeld = 0;  // bit n: the key VK_GAMEPAD_A + n
+    for (auto& k : kPadKeys) if (pad & k.bit) padHeld |= 1u << (k.vk - VK_GAMEPAD_A);
+    if (triggers & 1) padHeld |= 1u << (VK_GAMEPAD_LEFT_TRIGGER - VK_GAMEPAD_A);
+    if (triggers & 2) padHeld |= 1u << (VK_GAMEPAD_RIGHT_TRIGGER - VK_GAMEPAD_A);
+    inputPadHeldUpdate(padHeld);  // for keyIsDown
+    auto send = [&](int vk, bool down) {
+        g_keySent[vk] = down;
         BYTE scan = static_cast<BYTE>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
-        for (auto h : hs)
-            if (down && inputOwnerWithheld(moduleOf(reinterpret_cast<const void*>(h)))) {
-                continue;  // B30: its owner is under another one; a release still reaches it
+        for (auto& h : hs)
+            if (!h || (down && inputOwnerWithheld(moduleOf(reinterpret_cast<const void*>(h))))) {
+                continue;  // it faulted in this poll, or B30: its owner is under another one (a release still reaches it)
             } else if (const double t0 = perfMs(); !callKeyHandler(h, vk, scan, alt, down) || (keyTime(h, perfMs() - t0), false)) {  // dropped, and counted against its plugin
                 {
                     std::lock_guard<std::mutex> lock(g_kbLock);
@@ -808,13 +792,58 @@ void pollKeyboard() {
                                    reinterpret_cast<LPCWSTR>(h), &m);
                 vhLog("keyboard handler %p (module %p) faulted: unregistered", reinterpret_cast<void*>(h), m);
                 pluginFault(m, "its keyboard handler");
+                h = nullptr;
             }
+    };
+    for (int vk = 1; vk < 255; vk++) {
+        const bool down = vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT
+                              ? (padHeld >> (vk - VK_GAMEPAD_A) & 1) != 0
+                              : (focus && keyDownRaw(vk)) || keyPressedPoll(vk);
+        if (down == (g_keyWas[vk] != 0)) continue;
+        g_keyWas[vk] = down;
+        // B84: a release goes to the handlers when they got the press, whatever the key does by now (setHookKey can make it
+        // one of ViceHook's own in between), and never without one (a key typed in the console).
+        if (!down) {
+            if (g_keySent[vk]) send(vk, false);
+            continue;
+        }
+        // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins (ViceHook.ini or
+        // setHookKey can move either, or take it away). Their presses don't reach plugins.
+        if (vk == g_hookKeys[VH_KEY_CONSOLE]) {
+            consoleKeyTypes() ? consoleKey(vk) : consoleToggle();
+        } else if (vk == g_hookKeys[VH_KEY_RELOAD]) {
+            requestReload();
+        } else if (consoleOpen()) {
+            consoleKey(vk);
+        } else {
+            send(vk, true);
+        }
     }
+    // B84: the console takes the keyboard, so the keys the handlers hold as down go up for them now. Before, one let go
+    // while the console was open stayed held for them until its next press.
+    if (consoleOpen())
+        for (int vk = 1; vk < 255; vk++)
+            if (g_keySent[vk]) send(vk, false);
 }
 
 // Only while no script fiber runs: a dead script's fiber is deleted where it
 // waits (its stack objects are not destroyed, as in Script Hook V).
 }  // namespace
+
+static std::atomic<unsigned> g_iniReading{1};  // counted up when the plugins reload
+bool IniSwitch::off() {
+    const unsigned now = g_iniReading.load();
+    if (read_.load() == now) return off_;
+    static std::mutex lock;
+    std::lock_guard<std::mutex> hold(lock);
+    if (read_.load() == now) return off_;  // another thread just read it
+    const bool off = GetPrivateProfileIntW(section_, key_, 1, hookIniPath().c_str()) == 0;
+    off_ = off;
+    read_ = now;
+    if (off) vhLog("%s", said_);
+    return off;
+}
+void iniSwitchesReload() { g_iniReading++; }
 
 std::string keyName(int vk) { return keyText(vk); }
 
@@ -1011,25 +1040,32 @@ std::atomic<bool> g_reload{false};
 void reloadPlugins();
 
 // The game thread's share, timed with perf_log: keys and pads, the plugins' scripts, and ViceHook's end of the frame
-// (notifications, publishing the draw list). Logged every 10 s.
+// (notifications, publishing the draw list). Logged every 10 s, with the VirtualQuery calls of those frames: a few now
+// and then are normal. A steady number each frame is not, unless a mod uses something that asks each time (worldGetAll,
+// animated scenes, a waiting spawn; N22).
 struct TickPerf {
     PerfStat keys, scripts, end;  // the pads' share comes from input.cpp (inputPerfTake)
+    PerfStat queries;             // VirtualQuery calls a frame, not ms
+    long queryFrames = 0;         // the frames with at least one
     double since = 0;
 };
 TickPerf g_tickPerf;
 
 void tickPerf(double t0, double t1, double t2, double t3) {
     TickPerf& p = g_tickPerf;
-    if (p.since == 0) p.since = t0;
+    const uint32_t asked = g_regionQueries.exchange(0, std::memory_order_relaxed);
+    if (p.since == 0) p.since = t0;       // the first frame isn't counted: most of it is from before the log was on
+    else p.queries.add(asked), p.queryFrames += asked != 0;
     p.keys.add(t1 - t0);
     p.scripts.add(t2 - t1);
     p.end.add(t3 - t2);
     if (t3 - p.since < 10000) return;
     const PerfStat pads = inputPerfTake();
     vhLog("perf: game thread, %.0f s, %ld frames: keys and pads avg %.3f ms, max %.3f (of it the pads avg %.3f, "
-          "max %.3f); plugins avg %.2f ms, max %.2f; end of frame avg %.3f ms, max %.3f",
+          "max %.3f); plugins avg %.2f ms, max %.2f; end of frame avg %.3f ms, max %.3f; VirtualQuery %.0f calls, in %ld "
+          "frames, most %.0f in one",
           (t3 - p.since) / 1000.0, p.keys.n, p.keys.avg(), p.keys.max, pads.avg(), pads.max, p.scripts.avg(),
-          p.scripts.max, p.end.avg(), p.end.max);
+          p.scripts.max, p.end.avg(), p.end.max, p.queries.sum, p.queryFrames, p.queries.max);
     p = TickPerf();
     p.since = t3;
 }
@@ -1040,7 +1076,7 @@ const wchar_t* antiCheatLoaded() {
         if (GetModuleHandleW(m)) return m;
     return nullptr;
 }
-bool g_stoodDown;
+std::atomic<bool> g_stoodDown{false};  // keyIsDown reads it from any thread
 ULONGLONG g_acCheckedAt;
 
 // The other copy may be any build: a fault in its logLine or getHookVersion is caught.
@@ -1126,6 +1162,7 @@ void onTick() {
     const bool perf = g_perfLog.load(std::memory_order_relaxed);
     const double t0 = perf ? perfMs() : 0;
     overlayBeginFrame();
+    if (gameStateWanted()) asScript(gameStateTick);  // first, so key handlers and scripts of this frame get this frame's
     pollKeyboard();
     pluginFaultsDrain();
     eventsTick(true);
@@ -1139,6 +1176,7 @@ void onTick() {
     asScript(mapMarkersTick);
     asScript(audioTick);
     timecycleTick();
+    asScript(bankTick);
     asScript(bonePosesTick);
     asScript(camViewTick);
     asScript(handlingTick);
@@ -1593,7 +1631,10 @@ void reloadPlugins() {
     costDrop();
     asScript(picturesDrop);
     asScript(handlingDrop);
+    iniSwitchesReload();
+    textLabelsReload();
     purgeDead();
+    modFilesReread();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
     if (!g_shadowRoot.empty()) sweepShadows();  // the old copies are free now: reloads don't pile them up in %TEMP%
@@ -1799,6 +1840,11 @@ DWORD WINAPI start(void*) {
 bool scriptCanWait() { return GetCurrentThreadId() == g_tickThread && g_current && g_current->fiber; }
 bool scriptCanCall() { return GetCurrentThreadId() == g_tickThread && g_current; }
 bool onScriptThread() { return GetCurrentThreadId() == g_tickThread; }
+HMODULE callbackModule() {
+    if (t_rowModule) return t_rowModule;
+    if (!onScriptThread()) return nullptr;
+    return !g_current ? g_keyModule : g_current->inNative ? nullptr : g_current->module;
+}
 bool scriptsStarted() { return g_scriptsStarted.load(); }
 
 // ---------------------------------------------------------------------------
@@ -1896,6 +1942,7 @@ VH_API void nativePush64(uint64_t cell) {
     if (GetCurrentThreadId() == g_tickThread && g_argc < 32) g_args[g_argc++] = cell;
 }
 
+bool g_answered = false;  // nativeAnswered; the tick thread's
 uint64_t* callNative(bool counted) {
     if (GetCurrentThreadId() != g_tickThread) {
         thread_local uint64_t none[16];
@@ -1906,6 +1953,7 @@ uint64_t* callNative(bool counted) {
     }
     memset(g_ret, 0, sizeof(g_ret));
     g_lastFault = 0;
+    g_answered = false;
     if (!g_current) {
         warnOnce(g_id, "called outside a script fiber: refused");
         return g_ret;
@@ -1923,7 +1971,12 @@ uint64_t* callNative(bool counted) {
     if (counted && run >= kFaultCutoff) return g_ret;
     NativeContext ctx{g_args, g_ret, g_argc, 4};
     const uint32_t held = nativeLockHeld();
-    int code = callHandler(it->second, &ctx);
+    Script* const caller = g_current;
+    const HMODULE row = t_rowModule;
+    caller->inNative++, t_rowModule = nullptr;
+    int code = callHandler(it->second, &ctx);  // a fault comes back here too
+    caller->inNative--, t_rowModule = row;
+    g_answered = !code;
     if (code) {
         // A handler that faulted after taking the natives' lock left it held: the game's next native would hang
         if (const int n = nativeLockReleaseTo(held))
@@ -1952,6 +2005,7 @@ VH_API uint64_t* nativeCall() { return callNative(true); }
 uint64_t* nativeCallUncounted() { return callNative(false); }
 
 int nativeLastFault() { return g_lastFault; }
+bool nativeAnswered() { return g_answered; }
 
 VH_API BOOL nativeExists(uint64_t id) { return g_natives.count(id) ? TRUE : FALSE; }
 
@@ -2080,6 +2134,7 @@ void pluginTimesTick() {
 // The crash report's own lines. It runs as the game dies: no waiting on a lock another thread may hold.
 std::string crashExtra() {
     g_logWriter.flushNow();  // the log's last lines, before the game is gone
+    modFilesFlush();         // and the plugins' own
     std::string s = "ViceHook: " + std::to_string(kHookVersion >> 16) + "." + std::to_string((kHookVersion >> 8) & 0xFF) +
                     "." + std::to_string(kHookVersion & 0xFF) + "; game build " + std::to_string(g_build) + "\nPlugins loaded:";
     if (g_pluginListLock.try_lock()) {
@@ -2137,7 +2192,7 @@ void pluginFault(HMODULE module, const char* what) {
                 return a >= p.lo && a < p.hi;
             }), g_keyboard.end());
         }
-        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module), texturesDrop(module), radioDrop(module), pauseDrop(module), animScenesDrop(module);
+        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module), bonePosesDropFor(module), texturesDrop(module), radioDrop(module), pauseDrop(module), animScenesDrop(module);
         std::wstring file;
         {
             std::lock_guard<std::mutex> lock(g_pluginListLock);
@@ -2192,7 +2247,7 @@ bool pagesAre(const void* p, size_t n, DWORD want) {
     if (pagesInSetAre(a, n, want)) return true;
     for (uintptr_t end = a + n; a < end;) {
         MEMORY_BASIC_INFORMATION mi{};
-        if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
+        if (!regionQuery(reinterpret_cast<void*>(a), &mi) || mi.State != MEM_COMMIT ||
             (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & want))
             return false;
         a = reinterpret_cast<uintptr_t>(mi.BaseAddress) + mi.RegionSize;
@@ -2209,8 +2264,10 @@ bool copyGuarded(void* to, const void* from, size_t n) {  // no C++ objects here
 }
 }  // namespace
 
+bool memReadable(const void* p, size_t n) { return pagesAre(p, n, kReadable); }
+
 VH_API BOOL memRead(const void* address, void* out, size_t size) {
-    if (!out || !pagesAre(address, size, kReadable)) return FALSE;
+    if (!out || !memReadable(address, size)) return FALSE;
     return copyGuarded(out, address, size) ? TRUE : FALSE;
 }
 
@@ -2372,10 +2429,13 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "settingsRow", 11))
         return found({P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD, P_SETTINGS_GROUP_SHOWN,
                       P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY});
+    if (!strcmp(name, "phoneAppAdd") && phoneTilesOff()) return 0;
     if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
     if (!strcmp(name, "giveItem")) return knownBuild() && found({P_PIN, P_UNPIN});
+    if (!strcmp(name, "holdPauseSave") || !strcmp(name, "pauseSavesRefused")) return found({P_PAUSE_SAVE});
     if (!strcmp(name, "outfitApply")) return found({P_OUTFIT_REQUEST});
+    if (!strcmp(name, "textLabelSet") && textLabelsOff()) return 0;
     if (!strncmp(name, "textLabel", 9)) return found({P_TEXT_LOOKUP, P_TEXT_OF_LABEL});
     if (!strcmp(name, "spawnPedOutfit")) return knownBuild() && found({P_PIN, P_UNPIN, P_OUTFIT_REQUEST});
     if (!strcmp(name, "moneyGet")) return knownBuild() != nullptr;
@@ -2394,6 +2454,8 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "pedAmmo", 7)) return found({P_ENTITY_REF, P_AMMO_POOL, P_AMMO_VT});
     if (!strncmp(name, "weaponStat", 10)) return found({P_ITEM_DEF_BY_HASH, P_WSTAT_SPREAD, P_WSTAT_RMAX, P_WSTAT_RERR, P_WSTAT_RREC});
     if (!strncmp(name, "cameraViewMode", 14)) return found({P_CAM_SWITCH, P_CAM_SITE});
+    if (!strcmp(name, "raycast")) return nativeExists(0x5CE1AA79C886F927ull) && nativeExists(0xAEF704E212175383ull);
+    if (!strcmp(name, "worldToScreen")) return nativeExists(0x3374F13934AF2850ull);
     if (!strncmp(name, "pedBone", 7)) return found({P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL});
     if (!strcmp(name, "pedWorn")) return found({P_ENTITY_REF, P_METAPED});
     if (!strcmp(name, "pedWornRemove")) return found({P_ENTITY_REF, P_METAPED, P_METAPED_REMOVE_ITEM});
@@ -2414,6 +2476,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "mapMarkerInfo")) return found({P_BLIP_POOL});
     if (!strcmp(name, "hudHint")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER});
     if (!strcmp(name, "worldGetAll")) return found({P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE, P_PICKUP_RESOLVE});
+    if (!strcmp(name, "worldGetNear")) return found({P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE});
     if (!strcmp(name, "moneyAdd")) return knownBuild() && found({P_PAY_CREDIT, P_PAY_OUT, P_NO_TRANSACTION, P_LOCAL_INVENTORY});
     for (const char* s : kStory)
         if (!strcmp(name, s)) return storyLayoutKnown() && found({P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE});

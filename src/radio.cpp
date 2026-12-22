@@ -175,7 +175,7 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     reinterpret_cast<uint8_t**>(mgr + 0x40)[count] = object;
     *reinterpret_cast<int32_t*>(mgr + 0x840) = count + 1;
     *reinterpret_cast<uint8_t*>(mgr + 0x978) = 1;  // the game counts and sorts the stations again
-    textLabelSetFor(module, hash, name);
+    textLabelSetFor(module, hash, name, true);
     g_stations.push_back({hash, module, tracksIn(folder), object, record});
     vhLog("radioStationAdd: %s (0x%08X) \"%s\", %zu tracks", id, hash, name, g_stations.back().tracks.size());
     return hash;

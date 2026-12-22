@@ -26,7 +26,7 @@ None of these need the game.
   whole repaint. It does that for the kind of changes a menu makes.
 - `build\Release\dirtytest.exe` checks the overlay's changed-part logic (`src/overlay_dirty.h`). It runs random draw
   lists against whole repaints.
-- `build\Release\bonetest.exe` checks the table of changed bones (`src/boneslots.h`). It fills all 64 slots, and it checks the counter that the game part `luakept` uses (`tests/bonecount.h`).
+- `build\Release\bonetest.exe` checks the table of changed bones (`src/bonetable.h`). It fills all 512 slots, and it checks the counter that the game part `luakept` uses (`tests/bonecount.h`).
 - `build\Release\settingstest.exe` tests ViceMenu's ini reading and writing, key names and search matching.
 - `build\Release\luatest.exe` tests Lua mods without the game: loading, reloading, a failing mod getting turned off
   by itself, and the sandbox. `build\Release\lua.exe tools/test.lua` runs those mods' own tests. Run it in
@@ -143,8 +143,14 @@ A word in the file runs only part of it:
 - `draw`: the drawing calls added in 0.11.0, each drawn for 2 s
 - `hud`: the game's objective line, hints, subtitles, notices and prompts from plugins
 - `helpers`: money, giving an item, time-cycle modifiers, outfits and `worldGetAll`
+- `bankout`: money out of BuckMe checking (`moneyAdd` with a negative amount). It needs a copied save in a test home, and
+  `vh-bankout.txt` beside the plugin with `home=` (that home) and `save=` (the original of the copy, which must not change)
 - `frame`: drawing in the game's own frame (`ViceHook.ini` `[overlay]` `in_frame` on or off)
 - `lock`: a native that faults while it holds the natives' lock
+- `playerfree`: `gameState` in the load, free play, the phone, the pause menu and the map (needs the run script)
+- `raycast`: `raycast` and `worldToScreen` with a car 6 m ahead, the ground, the sky and the camera (needs the run script)
+- `near`: `worldGetNear`, `vh.nearby` and `vh.world` with peds, cars and objects at known places
+- `weaponlist`: the weapon list and a text's height, from C++ and Lua. It gives a weapon, so it needs a copied save
 - `drill`: a build ViceHook doesn't know (see [NEW-BUILD.md](NEW-BUILD.md))
 - `pausemap`: the run script's way into the map's index (`selftest: pausemappic`, see [CONSOLE.md](CONSOLE.md))
 
@@ -153,7 +159,11 @@ counts so far go to the new copy of the plugin and the done line counts the whol
 - `others KEY`: another project's plugin on the VISE or ScriptHook VI host, opened with KEY
 - `pipe`: `GET_ENTITY_COORDS` sent through the control pipe with the console closed (needs the run script)
 - `crash`: `vh-crash.asi` crashes the game, for its crash report
-- `hold`: no checks, only in the world, for the console and the pipe
+- `hold`: no checks, only in the world, for the console and the pipe. At a game start it leaves what `gameState` said in the load in
+  `vh-playerfree-load.txt` beside the plugin, so `playerfree` can check the load when it is run later in the same game
+- `pausesave`, `pausesave2`: the pause menu's Save refused and let through (B92), only on a copied save, through
+  `tests/pausesave.py`
+- `boneperf`: what four bones held turned cost, from the perf log's own lines (45 s, on foot, no other mod that turns bones)
 
 It waits 15 s after reaching the world before it checks anything. Loaded into a world that is already running, by a
 reload in a live game (`tools/live.py`), it waits 1 s, except `hud` and `phone`, which keep 15 s. `settle N` in the

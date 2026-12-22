@@ -35,6 +35,7 @@ $checks['vhcli'] = 'pwsh -NoProfile -File tests\vhcli.ps1 -Lua build\Release\lua
 $checks['vhzip'] = 'pwsh -NoProfile -File tests\vhzip.ps1'
 $checks['rust'] = 'cargo test --offline --manifest-path sdk\rust\vicehook\Cargo.toml --target-dir build\check\cargo'
 $checks['releasetest'] = 'pwsh -NoProfile -File tests\releasetest.ps1'
+$checks['pausesave'] = 'python tests\pausesave.py selftest'
 foreach ($t in 'doccheck', 'apidocs', 'nativenames', 'abi', 'sync', 'changes') { $checks[$t] = "python tools\$t.py selftest && python tools\$t.py" }
 $checks['apidocs'] += ' check'
 $checks['nativenames'] += ' check'
@@ -82,7 +83,7 @@ foreach ($d in Get-ChildItem examples\*\test.lua | ForEach-Object { $_.Directory
 $breaks = [ordered]@{
     '^docs/vh\.md$'                  = 'apidocs', 'cookbook', 'nativenames', 'vhzip'  # vhzip runs that page's commands
     '^(docs/.*|[^/]*\.md)$'          = 'apidocs', 'cookbook', 'nativenames'
-    '^tests/(\w+)\.(cpp|ps1)$'       = '$1'
+    '^tests/(\w+)\.(cpp|ps1|py)$'    = '$1'
     '^tools/(mcp|jobcheck|previews|cliplist|apidocs|doccheck|langcheck|loadergen|restamp|simgen)\.py$' = '$1'
     '^examples/(hud|exports)/.*$'    = '$1', 'luatest', 'overlaytest'
     '^examples/(js|csharp)/.*$'      = 'vhcli'

@@ -9,12 +9,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <mutex>
 #include <utility>
 #include <vector>
 
 #include "core.h"
+#include "shoplist.h"
 #include "../sdk/inc/main.h"
 
 namespace {
@@ -30,7 +32,7 @@ bool readable(uint64_t p, size_t n) {
     MEMORY_BASIC_INFORMATION mi;
     if (p < 0x10000 || p + n < p) return false;
     for (uint64_t q = p & ~0xFFFull; q < p + n; q += 0x1000)
-        if (!VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
+        if (!regionQuery(reinterpret_cast<void*>(q), &mi) || mi.State != MEM_COMMIT ||
             (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & 0xEE))
             return false;
     return true;
@@ -756,14 +758,101 @@ static const uint32_t kMoneyPathset[] = {0, 0xA1768710, 0x545AA73A, 0x3CC9BCDC};
 // The cash the game holds in one of those buckets, summed over its stacks the way the game's own totals sum them (the
 // stash total game+0xB7C990, the bank total game+0xB7C940, both through game+0xB1EF00); 0 for a bucket with no stack,
 // -1 when it can't be read (a pattern not found, no inventory yet, or not ready).
-static int64_t bucketCash(int which, uint32_t* stacks = nullptr) {
+// STACKS: how many stacks (8 at most are kept); FIRST: the first one's item.
+static int64_t bucketCash(int which, uint32_t* stacks = nullptr, uint8_t** first = nullptr) {
     if (!patternNeed({P_LOCAL_INVENTORY, P_ITEM_DEFINITION, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY}).empty()) return -1;
     uint8_t* inv = localInventoryGuarded(pattern(P_LOCAL_INVENTORY).at);
     const void* def = inv ? definitionGuarded(pattern(P_ITEM_DEFINITION).at, kMoneyPathset[which]) : nullptr;
     CashStacks c{pattern(P_ITEM_LOOKUP).at};
     if (!def || !cashStacksGuarded(pattern(P_INVENTORY_READY).at, pattern(P_INVENTORY_FOR_EACH).at, inv, def, &c)) return -1;
     if (stacks) *stacks = c.count;
+    if (first) *first = c.items[0];
     return stacksSumGuarded(c.items, c.count);
+}
+
+// ---- B89: money out of BuckMe checking, by the game's own remove from the account's cash stack (flow.cpp removeFromStack).
+// The game carries a bank transaction out on a later tick, and its id alone doesn't say it worked: bankTick watches each
+// one and logs how it ended. No take-out starts while one is on its way, so the $1 that stays is counted right.
+constexpr uint32_t kBankInventory = 0xC0000002;  // holds checking, whoever plays
+constexpr ULONGLONG kBankLandsIn = 2000;         // a deposit landed after about 87 ms in game
+struct BankMove {
+    uint32_t id;
+    int64_t before, amount;  // checking before it; AMOUNT below 0 for a take-out
+    ULONGLONG at;
+    bool saidSlow;
+};
+static std::vector<BankMove> g_bankMoves;  // script thread only
+
+std::string bankTakeWhy(uint32_t stacks, int64_t has, int64_t amount) {
+    if (!stacks) return "BuckMe checking isn't open in this save yet (the game opens it at Buck Me, chapter 1)";
+    if (stacks > 1) return "the game keeps this account's money in " + std::to_string(stacks) + (stacks >= 8 ? " or more" : "") +
+                           " cash stacks, and taking out of more than one is not done yet";
+    if (amount <= 0) return "a take-out is $1 or more";
+    if (amount >= has) return "a take-out leaves $1 in BuckMe checking, and it has $" + std::to_string(has);
+    return "";
+}
+
+// The game's states: 1 queued, 3 waiting, 4 accepted, 5 done, 6 failed, 0 not known (too new, or long over)
+BankStep bankStep(uint32_t state, int64_t before, int64_t amount, int64_t now, ULONGLONG age) {
+    if (state == 5) return BANK_DONE;
+    if (state == 6) return BANK_FAILED;
+    if (!state && now == before + amount) return BANK_DONE;
+    if (age < kBankLandsIn) return BANK_WAIT;
+    return state ? BANK_SLOW : BANK_UNSEEN;
+}
+
+void bankTick() {
+    if (g_bankMoves.empty()) return;
+    const int64_t now = bucketCash(VH_MONEY_CHECKING);
+    for (size_t i = 0; i < g_bankMoves.size();) {
+        BankMove& m = g_bankMoves[i];
+        nativeInit(0x370F26D5ED02CF31ull), nativePush64(kBankInventory), nativePush64(m.id);
+        const uint32_t state = static_cast<uint32_t>(nativeCall()[0]);
+        const ULONGLONG age = GetTickCount64() - m.at;
+        const BankStep step = bankStep(state, m.before, m.amount, now, age);
+        if (step == BANK_WAIT || (step == BANK_SLOW && std::exchange(m.saidSlow, true))) {
+            i++;
+            continue;
+        }
+        static const char* const kSay[] = {"", "still on its way", "done", "failed after it was sent",
+                                           "sent, but the balance was not seen to change: don't send it again"};
+        vhLog("moneyAdd: transaction %u (%s $%lld), state %u after %llu ms: %s; checking $%lld -> $%lld", m.id,
+              m.amount < 0 ? "out" : "in", static_cast<long long>(m.amount < 0 ? -m.amount : m.amount), state, age,
+              step == BANK_DONE && !state ? "done by its balance, the game doesn't know the transaction any more" : kSay[step],
+              static_cast<long long>(m.before), static_cast<long long>(now));
+        if (step == BANK_SLOW) i++;
+        else g_bankMoves.erase(g_bankMoves.begin() + static_cast<ptrdiff_t>(i));
+    }
+}
+
+static BOOL takeFromChecking(const char* what, int64_t amount) {
+    if (!onScriptThread()) return vhLog("%s: checking is refused off the script thread", what), FALSE;
+    if (!pattern(P_NO_TRANSACTION).at) return vhLog("%s: %s", what, patternNeed({P_NO_TRANSACTION}).c_str()), FALSE;
+    uint32_t stacks = 0;
+    uint8_t* item = nullptr;
+    const int64_t has = bucketCash(VH_MONEY_CHECKING, &stacks, &item);
+    if (has < 0) return vhLog("%s: BuckMe checking can't be read now", what), FALSE;
+    if (const std::string why = bankTakeWhy(stacks, has, amount); !why.empty()) return vhLog("%s: %s", what, why.c_str()), FALSE;
+    bankTick();
+    if (!g_bankMoves.empty())
+        return vhLog("%s: bank transaction %u is still on its way: try again when it has ended", what, g_bankMoves[0].id), FALSE;
+    uint64_t guid[2] = {};
+    if (!memRead(item + 0x20, guid, sizeof(guid))) return vhLog("%s: the cash stack can't be read", what), FALSE;
+    nativeInit(0x966C9177B27F5C85ull), nativePush64(kBankInventory);
+    if (!(nativeCall()[0] & 0xFF)) return vhLog("%s: the game's bank inventory isn't ready now", what), FALSE;
+    // A mission can move the bank's money itself (the freeze in chapter 2). Asked last: it searches the script heaps (0.1 to 0.3 s)
+    VhFlow flow{};
+    if (!getFlowState(&flow)) return vhLog("%s: can't tell in this frame whether a mission is running, so nothing is taken out: try again the next frame", what), FALSE;
+    if (flow.running != 1 || !flow.ticking || flow.busy) return vhLog("%s: not during a mission (or while the story is stopped)", what), FALSE;
+    uint32_t none = 0;
+    memcpy(&none, pattern(P_NO_TRANSACTION).at, 4);
+    std::string why;
+    const uint32_t tx = removeFromStack(kBankInventory, kCurrencyCash, guid, has, amount, why);
+    if (!tx) return vhLog("%s: $%lld out of BuckMe checking: %s", what, static_cast<long long>(amount), why.c_str()), FALSE;
+    if (tx == none) return vhLog("%s: the game made no transaction for $%lld out of BuckMe checking", what, static_cast<long long>(amount)), FALSE;
+    g_bankMoves.push_back({tx, has, -amount, GetTickCount64(), false});
+    vhLog("%s: $%lld out of BuckMe checking, transaction %u", what, static_cast<long long>(amount), tx);
+    return TRUE;
 }
 
 // Cash into the wallet as the game pays it in (a transaction of its own, which the HUD and the save see as any other
@@ -776,8 +865,10 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     const char* what = "moneyAdd";
     if (which < VH_MONEY_WALLET || which > VH_MONEY_SAVINGS) return vhLog("%s: no money kind %d", what, which), FALSE;
     // Changing an account's cash stacks directly left the game's stash and bank stats out of step with them (in game
-    // 2026-12-18), and the game's own commit faulted on both bank buckets (2026-12-17): neither is done until that is known
-    if (which != VH_MONEY_WALLET && amount < 0) return vhLog("%s: taking out of the stash or a bank account is not done yet", what), FALSE;
+    // 2026-12-18), and the game's own commit faulted on both bank buckets (2026-12-17). Checking goes through the scripts' own
+    // remove instead (takeFromChecking); the stash and savings wait until that is known for them
+    if ((which == VH_MONEY_STASH || which == VH_MONEY_SAVINGS) && amount < 0)
+        return vhLog("%s: taking out of the stash or Family Savings is not done yet", what), FALSE;
     // Savings has only awards of fixed amounts (research 2026-12-18)
     if (which == VH_MONEY_SAVINGS) return vhLog("%s: deposits into Family Savings are not done yet", what), FALSE;
     if (amount == 0 || amount < -999999999 || amount > 999999999)
@@ -787,15 +878,20 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     // 0xC0000002, which holds checking whoever plays (vh-reach, from the save files). In game 2026-12-18 on a copy of
     // our save Recalibration: checking $2300 -> $2400. A save where the account isn't open yet has no checking stack:
     // the grant then makes a transaction but nothing lands, so that is refused here.
+    if (which == VH_MONEY_CHECKING && amount < 0) return takeFromChecking(what, -amount);
     if (which == VH_MONEY_CHECKING) {
         if (!onScriptThread()) return vhLog("%s: checking is refused off the script thread", what), FALSE;
         if (amount > 16777216) return vhLog("%s: the game's grant carries the amount as a float: up to $16,777,216 into checking at once", what), FALSE;
         uint32_t stacks = 0;
-        if (bucketCash(VH_MONEY_CHECKING, &stacks) < 0) return vhLog("%s: BuckMe checking can't be read now", what), FALSE;
+        const int64_t has = bucketCash(VH_MONEY_CHECKING, &stacks);
+        if (has < 0) return vhLog("%s: BuckMe checking can't be read now", what), FALSE;
         if (!stacks) return vhLog("%s: BuckMe checking isn't open in this save yet (the game opens it at Buck Me, chapter 1)", what), FALSE;
         const GrantAttr cash{0x5A4BCFC9, static_cast<float>(amount)};
-        const uint32_t tx = awardInto(what, 0xC0000002, 0x42B5AA6A, &cash, 1);
+        const uint32_t tx = awardInto(what, kBankInventory, 0x42B5AA6A, &cash, 1);
         if (!tx) return FALSE;
+        int64_t before = has;  // with the moves still on their way, so two in one frame each know their own balance
+        for (const BankMove& m : g_bankMoves) before += m.amount;
+        if (g_bankMoves.size() < 256) g_bankMoves.push_back({tx, before, amount, GetTickCount64(), false});
         vhLog("%s: $%lld into BuckMe checking, transaction %u", what, static_cast<long long>(amount), tx);
         return TRUE;
     }
@@ -886,6 +982,87 @@ static int pickupsGuarded(uint8_t* resolve, Entity* out, int cap) {
     }
 }
 
+namespace {
+const EnginePattern kPoolPattern[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
+
+// One pool as it was at one moment: its header, its slots' flags and a copy of its entities
+struct PoolCopy {
+    PoolHeader h{};
+    std::vector<uint32_t> flags;
+    std::vector<uint8_t> items;
+    bool bulk = false;                                // the storage was read in one piece
+    std::vector<std::pair<size_t, size_t>> readable;  // else what was: [from, to) offsets into items, in order
+
+    // Were these bytes of items read? They can start in one region and end in the next
+    bool has(size_t off, size_t n) const {
+        if (bulk) return true;
+        const size_t end = off + n;
+        for (const auto& r : readable)
+            if (off >= r.first && off < r.second && (off = r.second) >= end) return true;
+        return false;
+    }
+    // a full mask is a used slot in all three pools: the counts agree with the pool's own count of used slots (seen in game
+    // 2026-12-17)
+    bool used(uint32_t i) const { return (flags[i] & h.mask) == h.mask; }
+    size_t offset(uint32_t i) const { return static_cast<size_t>(i) * h.stride; }
+    uint64_t entity(uint32_t i) const { return h.storage + offset(i); }
+    // peds and objects carry their type at +0x30; vehicles carry several (cars, bikes, boats...): not checked
+    bool ofKind(int kind, uint32_t i) const {
+        static const uint8_t kType[] = {3, 2, 4};
+        return kind == VH_WORLD_VEHICLES || (has(offset(i) + 0x30, 1) && items[offset(i) + 0x30] == kType[kind]);
+    }
+    // Where slot I's entity is; false when that part of it wasn't read. x and y are a float and a number of 32 m cells
+    bool position(uint32_t i, double out[3]) const {
+        const size_t at = offset(i) + 0x70;
+        if (!has(at, 0x10)) return false;
+        float f[3];
+        int16_t cell[2];
+        memcpy(f, &items[at], 12), memcpy(cell, &items[at + 0xC], 4);
+        out[0] = f[0] + 32.0 * cell[0], out[1] = f[1] + 32.0 * cell[1], out[2] = f[2];
+        return true;
+    }
+};
+
+// KIND's pool into C. Empty when it worked, else why not. C can be one that was filled before: what this read didn't
+// reach keeps its old bytes, so ask has() first.
+std::string poolCopy(const char* what, int kind, PoolCopy* c) {
+    std::string off = patternNeed({kPoolPattern[kind], P_ENTITY_HANDLE});
+    if (!off.empty()) return off;
+    PoolHeader& h = c->h;
+    if (!poolHeader(kind, &h)) return std::string("the ") + kPoolName[kind] + " pool can't be read";
+    c->flags.resize(h.capacity);
+    if (!memRead(reinterpret_cast<void*>(h.slots), c->flags.data(), c->flags.size() * 4)) return std::string("the ") + kPoolName[kind] + " pool's slots can't be read";
+    c->items.resize(static_cast<size_t>(h.capacity) * h.stride);  // one read, not one per slot
+    // Under VODKA 0.8.1 part of the storage block isn't readable in one piece (vicehook #83): then it's read region by
+    // region, each readable region in one go, and slots in a region that can't be read are left out. Not slot by slot:
+    // each read asks Windows about its pages, which took about 0.7 ms a read under larp (3.4 s for the objects pool).
+    // ViceHook.ini [debug] pool_bulk_fail=1 makes that read fail on purpose, so the region-by-region path runs in a test
+    static const bool drill = GetPrivateProfileIntW(L"debug", L"pool_bulk_fail", 0, (vhDir() + L"\\ViceHook.ini").c_str()) != 0;
+    static bool saidDrill;
+    if (drill && !saidDrill)
+        saidDrill = true, vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] pool_bulk_fail=1): %s's one read of a pool fails on purpose. For ViceHook's own tests only: take that line out of ViceHook.ini", what);
+    c->readable.clear();
+    c->bulk = !drill && memRead(reinterpret_cast<void*>(h.storage), c->items.data(), c->items.size()) != FALSE;
+    if (!c->bulk) {
+        const uintptr_t start = static_cast<uintptr_t>(h.storage), end = start + c->items.size();
+        for (uintptr_t a = start; a < end;) {
+            MEMORY_BASIC_INFORMATION mi{};
+            if (!regionQuery(reinterpret_cast<void*>(a), &mi)) break;
+            const uintptr_t to = std::min<uintptr_t>(end, reinterpret_cast<uintptr_t>(mi.BaseAddress) + mi.RegionSize);
+            if (to <= a) break;
+            if (mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
+                memRead(reinterpret_cast<void*>(a), c->items.data() + (a - start), to - a))
+                c->readable.push_back({a - start, to - start});
+            a = to;
+        }
+    }
+    static bool saidRegions[3];
+    if (!c->bulk && !saidRegions[kind])
+        saidRegions[kind] = true, vhLog("%s: the %s pool's storage isn't readable in one piece: read region by region, %zu readable", what, kPoolName[kind], c->readable.size());
+    return {};
+}
+}  // namespace
+
 VH_API int worldGetAll(int kind, Entity* out, int cap) {
     const char* what = "worldGetAll";
     if (kind == VH_WORLD_PICKUPS) {
@@ -896,71 +1073,100 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
         if (n < 0) vhLog("%s: the pickups' list can't be read", what);
         return n;
     }
-    static const EnginePattern kPool[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
-    static const uint8_t kType[] = {3, 2, 4};
-    const char* const* kName = kPoolName;
     if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || cap < 0 || (cap && !out)) return -1;
-    std::string off = patternNeed({kPool[kind], P_ENTITY_HANDLE});
-    if (!off.empty()) return vhLog("%s: %s", what, off.c_str()), -1;
-    PoolHeader h{};
-    if (!poolHeader(kind, &h)) return vhLog("%s: the %s pool can't be read", what, kName[kind]), -1;
-    std::vector<uint32_t> flags(h.capacity);
-    if (!memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4)) return vhLog("%s: the %s pool's slots can't be read", what, kName[kind]), -1;
-    std::vector<uint8_t> items(static_cast<size_t>(h.capacity) * h.stride);  // one read, not one per slot
-    // Under VODKA 0.8.1 part of the storage block isn't readable in one piece (vicehook #83): then it's read region by
-    // region, each readable region in one go, and slots in a region that can't be read are left out. Not slot by slot:
-    // each read asks Windows about its pages, which took about 0.7 ms a read under larp (3.4 s for the objects pool).
-    // ViceHook.ini [debug] pool_bulk_fail=1 makes that read fail on purpose, so the slot-by-slot path runs in a test
-    static const bool drill = GetPrivateProfileIntW(L"debug", L"pool_bulk_fail", 0, (vhDir() + L"\\ViceHook.ini").c_str()) != 0;
-    static bool saidDrill;
-    if (drill && !saidDrill)
-        saidDrill = true, vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] pool_bulk_fail=1): worldGetAll's one read of a pool fails on purpose. For ViceHook's own tests only: take that line out of ViceHook.ini");
-    const bool bulk = !drill && memRead(reinterpret_cast<void*>(h.storage), items.data(), items.size()) != FALSE;
-    std::vector<std::pair<size_t, size_t>> readable;  // [from, to) offsets into items, when not read in one piece
-    if (!bulk) {
-        const uintptr_t start = static_cast<uintptr_t>(h.storage), end = start + items.size();
-        for (uintptr_t a = start; a < end;) {
-            MEMORY_BASIC_INFORMATION mi{};
-            if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi))) break;
-            const uintptr_t to = std::min<uintptr_t>(end, reinterpret_cast<uintptr_t>(mi.BaseAddress) + mi.RegionSize);
-            if (to <= a) break;
-            if (mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
-                memRead(reinterpret_cast<void*>(a), items.data() + (a - start), to - a))
-                readable.push_back({a - start, to - start});
-            a = to;
-        }
-    }
-    static bool saidRegions[3];
-    if (!bulk && !saidRegions[kind])
-        saidRegions[kind] = true, vhLog("%s: the %s pool's storage isn't readable in one piece: read region by region, %zu readable", what, kName[kind], readable.size());
-    auto inReadable = [&](size_t off) {
-        for (const auto& r : readable)
-            if (off >= r.first && off < r.second) return true;
-        return false;
-    };
+    PoolCopy c;
+    const std::string why = poolCopy(what, kind, &c);
+    if (!why.empty()) return vhLog("%s: %s", what, why.c_str()), -1;
     int n = 0, typed = 0, full = 0;
-    for (uint32_t i = 0; i < h.capacity; i++) {
-        // a full mask is a used slot in all three pools: in the vehicle pool too, where VISE's vehicle code read it as
-        // free (the counts agree with the pool's own count of used slots, seen in game 2026-12-17)
-        if ((flags[i] & h.mask) != h.mask) continue;
+    for (uint32_t i = 0; i < c.h.capacity; i++) {
+        if (!c.used(i)) continue;
         full++;
-        const uint64_t e = h.storage + static_cast<uint64_t>(i) * h.stride;
-        // peds and objects carry their type at +0x30; vehicles carry several (cars, bikes, boats...): not checked
-        if (kind != VH_WORLD_VEHICLES) {
-            const size_t at = static_cast<size_t>(i) * h.stride + 0x30;
-            if (!bulk && !inReadable(at)) continue;
-            if (items[at] != kType[kind]) continue;
-        }
+        if (!c.ofKind(kind, i)) continue;
         typed++;
         Entity ent;
-        if (!handleGuarded(pattern(P_ENTITY_HANDLE).at, e, &ent)) continue;
+        if (!handleGuarded(pattern(P_ENTITY_HANDLE).at, c.entity(i), &ent)) continue;
         if (n < cap) out[n] = ent;
         n++;
     }
     static bool said[3];
     if (!said[kind]) said[kind] = true, vhLog("%s: %s pool: capacity %u, %u used, mask 0x%X: %d slots used, %d of the kind, %d with a handle",
-                                       what, kName[kind], h.capacity, h.used, h.mask, full, typed, n);
+                                       what, kPoolName[kind], c.h.capacity, c.h.used, c.h.mask, full, typed, n);
     return n;
+}
+
+namespace {
+// Does the place read from the copy (+0x70) agree with the game's own GET_ENTITY_COORDS? The offsets are fixed numbers,
+// so a new game build could move them. 1: an entity is where the copy says. 0: none could be asked. -1: all that were
+// asked are over 1 m off. One call looks up at most 256 handles and the next goes on from there: few objects have one.
+int poolPlacesAgree(int kind, const PoolCopy& c) {
+    static uint32_t next[3];
+    int wrong = 0, asked = 0, lookups = 0;
+    for (uint32_t k = 0; k < c.h.capacity && wrong < 8 && asked < 64 && lookups < 256; k++) {
+        const uint32_t i = next[kind] % c.h.capacity;
+        next[kind] = i + 1;
+        double p[3];
+        Entity e;
+        if (!c.used(i) || !c.ofKind(kind, i) || !c.position(i, p)) continue;
+        lookups++;
+        if (!handleGuarded(pattern(P_ENTITY_HANDLE).at, c.entity(i), &e)) continue;
+        asked++;
+        nativeInit(0x6C660BB25792A0F9ull);  // GET_ENTITY_COORDS; true: its own place, not what it rides
+        nativePush64(e.a), nativePush64(e.b), nativePush64(1);
+        Vector3 at;
+        memcpy(&at, nativeCall(), 16);
+        if (at.x == 0 && at.y == 0 && at.z == 0) continue;  // the answer for an entity it doesn't find
+        const double x = p[0] - at.x, y = p[1] - at.y, z = p[2] - at.z;
+        if (x * x + y * y + z * z <= 1) return 1;
+        wrong++;
+    }
+    return wrong ? -1 : 0;
+}
+}  // namespace
+
+// B85
+VH_API int worldGetNear(int kind, const Vector3* pos, float radius, Entity* out, int cap) {
+    const char* what = "worldGetNear";
+    if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || cap < 0 || (cap && !out) || !pos || !std::isfinite(pos->x) ||
+        !std::isfinite(pos->y) || !std::isfinite(pos->z) || !std::isfinite(radius) || !(radius > 0) || !scriptCanCall())
+        return -1;
+    // Kept from call to call: a new one is zeroed first, which is 7.5 MB for the objects
+    static PoolCopy copies[3];
+    static bool agreed[3], checking;
+    static std::string said[3];  // mods call this every frame: a reason is logged once
+    if (checking) return -1;     // a plugin's hook on GET_ENTITY_COORDS called this from inside the check below
+    PoolCopy& c = copies[kind];
+    std::string why = poolCopy(what, kind, &c);
+    if (why.empty() && c.h.stride < 0x80) why = std::string("the ") + kPoolName[kind] + " pool's entities are too small to hold a place";
+    if (why.empty() && !agreed[kind]) {
+        checking = true;
+        const int r = poolPlacesAgree(kind, c);
+        checking = false;
+        if (r > 0) agreed[kind] = true;
+        // Not turned off for good: a fast entity can move between the copy and the question
+        if (r < 0) why = std::string("the places read from the ") + kPoolName[kind] + " pool don't agree with GET_ENTITY_COORDS";
+    }
+    if (!why.empty()) {
+        if (said[kind] != why) said[kind] = why, vhLog("%s: %s", what, why.c_str());
+        return -1;
+    }
+    struct Hit {
+        double d2;
+        uint32_t slot;
+        Entity e;
+    };
+    std::vector<Hit> hits;
+    const double r2 = static_cast<double>(radius) * radius;
+    for (uint32_t i = 0; i < c.h.capacity; i++) {
+        double p[3];
+        if (!c.used(i) || !c.ofKind(kind, i) || !c.position(i, p)) continue;
+        const double x = p[0] - pos->x, y = p[1] - pos->y, z = p[2] - pos->z, d2 = x * x + y * y + z * z;
+        Hit hit{d2, i, {}};
+        if (!(d2 <= r2) || !handleGuarded(pattern(P_ENTITY_HANDLE).at, c.entity(i), &hit.e)) continue;
+        hits.push_back(hit);
+    }
+    std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.d2 != b.d2 ? a.d2 < b.d2 : a.slot < b.slot; });
+    for (size_t i = 0; i < hits.size() && i < static_cast<size_t>(cap); i++) out[i] = hits[i].e;
+    return static_cast<int>(hits.size());
 }
 
 // B27: how full a pool is, from its own header (the counts worldGetAll logs once)
@@ -1790,19 +1996,17 @@ void mapMarkersDrop() {
 
 // Shops' item lists (docs/PLUGINS.md). The item database keeps catalog_shop_sp loaded behind P_SHOP_CATALOG: at +0x20 a
 // sorted array of 24-byte records, one per shop (u32 shop key at +0, a list of 8-byte (item, category) pairs at +8, its
-// u16 count at +0x10), the count of records a u16 at +0x28; whether a shop offers an item is read from that list
+// u16 count at +0x10, its u16 capacity at +0x12), the count of records a u16 at +0x28; whether a shop offers an item is read from that list
 // (_0xD790C2F4B1F419C5). A changed shop gets a list of ViceHook's own; the game's own stays untouched, and goes back on
-// reload.
+// reload. src/shoplist.h has the order of the writes and why no list is freed.
 namespace {
 // committed, readable memory for N bytes at P (the catalogue is the game's heap; a wrong pointer is not followed)
 bool shopReadable(const void* p, size_t n) {
     MEMORY_BASIC_INFORMATION mi;
     for (const uint8_t* q = static_cast<const uint8_t*>(p); p && q < static_cast<const uint8_t*>(p) + n; q = static_cast<const uint8_t*>(mi.BaseAddress) + mi.RegionSize)
-        if (!VirtualQuery(q, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
+        if (!regionQuery(q, &mi) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
     return p != nullptr;
 }
-struct ShopList { uint8_t* record; uint32_t* gameList; uint16_t gameCount; std::vector<uint32_t> pairs; };
-std::vector<ShopList> g_shops;
 uint8_t* shopRecord(uint32_t shop) {
     if (!pattern(P_SHOP_CATALOG).at) return nullptr;
     uint8_t* mgr = *reinterpret_cast<uint8_t**>(pattern(P_SHOP_CATALOG).at);
@@ -1814,48 +2018,30 @@ uint8_t* shopRecord(uint32_t shop) {
         if (*reinterpret_cast<uint32_t*>(recs + i * 24) == shop) return recs + i * 24;
     return nullptr;
 }
-// The shop's list as ViceHook keeps it: made from the game's on the first change.
-ShopList* shopList(uint32_t shop, const char* what) {
-    uint8_t* rec = shopRecord(shop);
-    if (!rec) return vhLog("%s: no shop 0x%08X in the item database (%s)", what, shop, pattern(P_SHOP_CATALOG).at ? "not loaded yet, or another key" : patternNeed({P_SHOP_CATALOG}).c_str()), nullptr;
-    for (ShopList& s : g_shops)
-        if (s.record == rec) return &s;
-    uint32_t* list = *reinterpret_cast<uint32_t**>(rec + 8);
-    const uint16_t count = *reinterpret_cast<uint16_t*>(rec + 0x10);
-    if (count && !shopReadable(list, count * 8ull)) return vhLog("%s: shop 0x%08X's list is not readable", what, shop), nullptr;
-    g_shops.push_back({rec, list, count, std::vector<uint32_t>(list, list + count * 2)});
-    return &g_shops.back();
-}
-void shopPublish(ShopList& s) {
-    *reinterpret_cast<uint32_t**>(s.record + 8) = s.pairs.data();
-    *reinterpret_cast<uint16_t*>(s.record + 0x10) = static_cast<uint16_t>(s.pairs.size() / 2);
+shoplist::ShopLists g_shops(shopRecord);
+// Whether SHOP is there for a change; the reason is in the log when it isn't.
+bool shopFor(uint32_t shop, const char* what) {
+    if (!shopRecord(shop)) return vhLog("%s: no shop 0x%08X in the item database (%s)", what, shop, pattern(P_SHOP_CATALOG).at ? "not loaded yet, or another key" : patternNeed({P_SHOP_CATALOG}).c_str()), false;
+    return true;
 }
 }  // namespace
 
 VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category) {
     if (!onScriptThread()) return vhLog("shopItemAdd: refused off the script thread"), FALSE;
     if (!item || !category) return vhLog("shopItemAdd: no item or category"), FALSE;
-    ShopList* s = shopList(shop, "shopItemAdd");
-    if (!s) return FALSE;
-    for (size_t i = 0; i < s->pairs.size(); i += 2)
-        if (s->pairs[i] == item && s->pairs[i + 1] == category) return TRUE;
-    if (s->pairs.size() / 2 >= 0xFFFF) return vhLog("shopItemAdd: shop 0x%08X is full", shop), FALSE;
-    s->pairs.push_back(item), s->pairs.push_back(category);
-    shopPublish(*s);
+    if (!shopFor(shop, "shopItemAdd")) return FALSE;
+    if (const std::string why = g_shops.add(shop, {item, category}); !why.empty()) return vhLog("shopItemAdd: item 0x%08X not added to shop 0x%08X: %s", item, shop, why.c_str()), FALSE;
+    static bool said = false;  // once a session: what the game's own capacity was before it became 0
+    uint32_t count = 0, capacity = 0;
+    if (!said && g_shops.own(shop, &count, &capacity)) said = true, vhLog("shopItemAdd: the game's own list of shop 0x%08X had %u items and a capacity of %u", shop, count, capacity);
     return TRUE;
 }
 
 VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category) {
     if (!onScriptThread()) return vhLog("shopItemRemove: refused off the script thread"), FALSE;
-    ShopList* s = shopList(shop, "shopItemRemove");
-    if (!s) return FALSE;
+    if (!shopFor(shop, "shopItemRemove")) return FALSE;
     bool found = false;
-    for (size_t i = 0; i < s->pairs.size();)
-        if (s->pairs[i] == item && (!category || s->pairs[i + 1] == category))
-            s->pairs.erase(s->pairs.begin() + i, s->pairs.begin() + i + 2), found = true;
-        else
-            i += 2;
-    if (found) shopPublish(*s);
+    if (const std::string why = g_shops.remove(shop, item, category, &found); !why.empty()) return vhLog("shopItemRemove: item 0x%08X not taken out of shop 0x%08X: %s", item, shop, why.c_str()), FALSE;
     return found ? TRUE : FALSE;
 }
 
@@ -1871,11 +2057,7 @@ VH_API int shopItems(uint32_t shop, uint32_t* out, int cap) {
 }
 
 void shopItemsDrop() {
-    for (ShopList& s : g_shops) {
-        *reinterpret_cast<uint32_t**>(s.record + 8) = s.gameList;
-        *reinterpret_cast<uint16_t*>(s.record + 0x10) = s.gameCount;
-    }
-    g_shops.clear();
+    if (const int left = g_shops.drop()) vhLog("shop lists: %d left as they are on the reload (the game has loaded its lists again, or they could not be written)", left);
 }
 
 // The loose streamed files the game registered through vicerpf_mods.dll (vicerpf-modloader 0.2.2 or newer: its export

@@ -93,6 +93,11 @@ int main() {
     for (int vk = 1; vk < 255; vk++)
         if (vkFromName(vkName(vk)) != vk) round = false, printf("  vk 0x%02X -> %s\n", vk, vkName(vk).c_str());
     check(round, "every key name reads back as its key");
+    check(vkFromName("shift") == VK_SHIFT && vkFromName("CTRL") == VK_CONTROL && vkFromName("Alt") == VK_MENU &&
+              vkFromName("LBUTTON") == VK_LBUTTON && vkFromName("RBUTTON") == VK_RBUTTON && vkFromName("MBUTTON") == VK_MBUTTON,
+          "Shift, Ctrl, Alt and the mouse buttons have names");
+    check(vkName(VK_SHIFT) == "0x10" && vkName(VK_CONTROL) == "0x11" && vkName(VK_MENU) == "0x12" && vkName(VK_LBUTTON) == "0x01",
+          "those keys are still written as hex, as before they had names");
     check(vkLabel(VK_NUMPAD5) == "Num 5" && vkLabel(VK_MULTIPLY) == "Num *" && vkLabel(VK_F4) == "F4", "screen labels");
 
     // 0.7: menu keys with a second key each, routing, hotkeys and their conflicts, the update answer.
@@ -890,6 +895,39 @@ int main() {
         check(saved("[lua]\nmemory_mb = 4096\n", &mb, &bad) == "4096" && mb == 64 && bad == 1,
               "lua memory: a value out of range counts as bad, is 64 MB, and stays in the file to be put right");
     }
+    {   // B87: a mod's own .ini, changed one line at a time
+        const std::string t = "\xEF\xBB\xBF; mine\r\n\r\ntop=1\r\n[Car]\r\n speed = 60 ; km/h\r\njunk line\r\nnote=a;b\r\n[Two]\r\nx=1\r\n[car]\r\nSPEED=70\r\n";
+        const std::string v80 = "80";
+        auto swapped = [&](const std::string& a, const std::string& b) { std::string s = t; return s.replace(s.find(a), a.size(), b); };
+        std::string got;
+        const Ini ini = Ini::parse(t.substr(3));
+        check(iniFind(ini, "CAR", "Speed", &got) && got == "70" && iniFind(ini, "car", "note", &got) && got == "a;b" &&
+                  iniFind(ini, "", "top", &got) && got == "1" && !iniFind(ini, "car", "x", &got),
+              "own ini: names ignore case, the last of a doubled key counts, a ; inside a word is text");
+        check(iniSet(t, "car", "speed", &v80) == swapped("SPEED=70", "SPEED=80"), "own ini: a set changes the last one's value, every other byte stays");
+        check(iniSet(t, "TWO", "x", &v80) == swapped("x=1", "x=80") && iniSet(t, "", "top", &v80) == swapped("top=1", "top=80") &&
+                  iniSet(t, "two", "y", &v80) == swapped("x=1\r\n", "x=1\r\ny=80\r\n") && iniSet(t, "", "new", &v80) == swapped("top=1\r\n", "top=1\r\nnew=80\r\n"),
+              "own ini: a new key goes under its section's last one");
+        std::string out = swapped(" speed = 60 ; km/h\r\n", "");
+        out.erase(out.find("SPEED=70\r\n"), 10);
+        check(iniSet(t, "car", "speed", nullptr) == out && iniSet(t, "car", "none", nullptr) == t, "own ini: a key taken out goes each time it is there");
+        check(iniSet("a = 1 ; why\n", "", "a", &v80) == "a = 80 ; why\n" && iniSet("a = ; why\n", "", "a", &v80) == "a = 80 ; why\n" &&
+                  iniSet("[s]\na=1", "s", "b", &v80) == "[s]\na=1\nb=80\n" && iniSet("", "s", "b", &v80) == "[s]\r\nb=80\r\n" &&
+                  iniSet("a=1\n", "s", "b", &v80) == "a=1\n\n[s]\nb=80\n",
+              "own ini: comments stay behind a value, new lines end as the file's do");
+        check(iniNameOk("", "a b") && iniNameOk("a.b", "k") && !iniNameOk("a]", "k") && !iniNameOk("a", "") && !iniNameOk("a", "k=") &&
+                  !iniNameOk("a", ";k") && !iniNameOk("a", "[k") && !iniNameOk("a", " k") && !iniNameOk("a\n", "k") && !iniNameOk("?", "k") &&
+                  !iniNameOk("a", std::string("k\0k", 3)),
+              "own ini: names a line can't hold are refused");
+        check(iniValueOk("") && iniValueOk("a;b") && iniValueOk("#1") && !iniValueOk("a ;b") && !iniValueOk(";b") && !iniValueOk("a\nb") &&
+                  !iniValueOk(" a") && !iniValueOk(std::string("a\0", 2)),
+              "own ini: values that would read back as something else are refused");
+        double d = 0;
+        check(parseFloat("0.5", &d) && d == 0.5 && parseFloat("+2", &d) && d == 2 && parseFloat("-1e3", &d) && d == -1000 && !parseFloat("", &d) &&
+                  !parseFloat("0,5", &d) && !parseFloat("1x", &d) && !parseFloat("inf", &d) && !parseFloat("nan", &d) && !parseFloat("1e999", &d),
+              "own ini: a decimal number has a point, nothing after it, and an end");
+    }
+
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);
     return g_fail ? 1 : 0;
 }

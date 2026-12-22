@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	Der Geld-Cheat lief nicht (Vi
 The clipboard could not be opened	Die Zwischenablage ließ sich nicht öffnen
 The flow did not answer (ViceHook.log says why)	Der Flow hat nicht geantwortet (ViceHook.log nennt den Grund)
 The game is saving: try again in a moment	Das Spiel speichert: gleich nochmal versuchen
+Not saved: you are another model. Change back first	Nicht gespeichert: anderes Modell. Erst zurückwechseln
 The game is saving: you are your own character until it's done	Das Spiel speichert: du bist deine eigene Figur, bis es fertig ist
 The game refused %s (ViceHook.log says why)	Das Spiel hat %s abgelehnt (ViceHook.log nennt den Grund)
 The game would not let you be %s	Das Spiel ließ dich nicht %s sein
