@@ -341,6 +341,17 @@ std::string stopIfLost(const Culprit& c) {
     return "";
 }
 
+// A mod it looks at that ViceHook set aside since: it is off by itself now, so a start says nothing about the others.
+std::string stopIfAside(const Culprit& c, const std::vector<Line>& lines) {
+    for (const auto* list : {&c.suspects, &c.cleared})
+        for (const std::string& mod : *list)
+            for (const Line& l : lines)
+                if (same(l.file, mod) && isOff(l))
+                    return "The culprit search stopped: " + mod + " is set aside, because " + whyOf(l) +
+                           ". If the problem is still there, type \"culprit start\" again." + endSearch();
+    return "";
+}
+
 // In safe mode the search stands still, but the start before it may still need its answer.
 std::string waitingSearch() {
     bool ok;
@@ -364,12 +375,7 @@ std::string runSearch() {
     std::string say;
     const std::vector<Line> lines = readLines(&ok);
     if (!ok) return std::string("The culprit search stands still for this start, with every mod on. ") + kListUnread;
-    for (const auto* list : {&c.suspects, &c.cleared})
-        for (const std::string& mod : *list)
-            for (const Line& l : lines)
-                if (same(l.file, mod) && isOff(l))
-                    return "The culprit search stopped: " + mod + " is set aside, because " + whyOf(l) +
-                           ". If the problem is still there, type \"culprit start\" again." + endSearch();
+    if (const std::string aside = stopIfAside(c, lines); !aside.empty()) return aside;
     if (const std::string lost = stopIfLost(c); !lost.empty()) return lost;
     if (c.crashed == c.round) {
         culpritAnswer(c, true, true);
@@ -479,6 +485,9 @@ std::string modGuardCulprit(const std::string& word) {
         return "the search is over, and every mod is back from the next start";
     }
     if (const std::string lost = stopIfLost(c); !lost.empty()) return lost;
+    const std::vector<Line> lines = readLines(&ok);
+    if (!ok) return kListUnread;
+    if (const std::string aside = stopIfAside(c, lines); !aside.empty()) return aside;
     const bool bad = word == "bad";
     if (c.ran < c.round)
         return bad || word == "good" ? "that start is answered already. " + restart()
@@ -531,8 +540,8 @@ ModAside modGuardCheck(const std::wstring& file, std::string& why, bool look) {
     if (g_safe) return why = "safe mode is on", ModAside::held;
     const std::string name = narrow(file);
     std::lock_guard<std::mutex> lock(g_guardLock);
-    if (has(g_guardOn, name)) return ModAside::no;
-    std::vector<Line> lines = readLines();
+    std::vector<Line> lines;
+    if (!has(g_guardOn, name)) lines = readLines();  // turned on for this run only: its line doesn't count, a round does
     for (const Line& l : lines) {
         if (!same(l.file, name)) continue;
         const Line found = l;
@@ -561,12 +570,13 @@ int modGuardTurnOn(const std::string& file) {
     bool ok;
     std::vector<Line> lines = readLines(&ok);
     if (has(g_guardOn, file) || (ok && !drop(lines, file))) return 0;
+    const char* const round = g_round.round ? ". A mod the culprit search leaves out stays off for this start" : "";
     if (ok && writeLines(lines)) {
-        vhLog("plugin %s turned back on: the next plugin load tries it again", file.c_str());
+        vhLog("plugin %s turned back on: the next plugin load tries it again%s", file.c_str(), round);
         return 1;
     }
     g_guardOn.push_back(file);
-    vhLog("plugin %s turned back on for this run only: the next start leaves it out again", file.c_str());
+    vhLog("plugin %s turned back on for this run only: the next start leaves it out again%s", file.c_str(), round);
     return 2;
 }
 
