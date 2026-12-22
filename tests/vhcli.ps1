@@ -76,6 +76,26 @@ try {
         Check 'deploy takes a package with an .asi, a .dll and a Lua part' ($r.ok -and (Test-Path "$mods\Demo.asi") -and (Test-Path "$mods\Demo Helper.v2.dll") -and (Test-Path "$mods\scripts\demo\lib\console.lua")) $r.out
         $r = Vh deploy $zip -Mods $t
         Check 'deploy refuses a folder with no ViceHook.dll' (-not $r.ok -and $r.out -match 'no ViceHook.dll') $r.out
+        # Zips vh deploy has to refuse: each has a good file first, which must not be left behind
+        $far = Join-Path $t 'far\mods'
+        New-Item -ItemType Directory -Force $far | Out-Null
+        Set-Content (Join-Path $far 'ViceHook.dll') 'stand-in'
+        foreach ($bad in 'scripts/x/../../../out.txt', 'scripts/x/..\..\..\out.txt', 'scripts/x/a:b.txt', '/scripts/x/out.txt', 'data/a.bin', 'other/a.txt') {
+            $zip = Join-Path $t 'bad.zip'
+            Remove-Item $zip -ErrorAction SilentlyContinue
+            $z = [IO.Compression.ZipFile]::Open($zip, 'Create')
+            foreach ($name in 'vicemod.json', 'asi/good.asi', 'scripts/x/main.lua', $bad) {
+                $w = New-Object IO.StreamWriter($z.CreateEntry($name).Open()); $w.Write('{"id":"x"}'); $w.Dispose()
+            }
+            $z.Dispose()
+            $r = Vh deploy $zip -Mods $far
+            $left = @(Get-ChildItem (Join-Path $t 'far') -Recurse -File | Where-Object Name -ne 'ViceHook.dll')
+            Check "deploy refuses a zip with $bad and writes nothing" (-not $r.ok -and $r.out.Contains($bad.Split('/')[0]) -and -not $left -and -not (Test-Path "$t\out.txt")) "$($r.out) left: $($left.FullName -join ', ')"
+        }
+        foreach ($bad in 'C:\Mods\New', 'My "Best" Mod', 'My Mod"') {
+            $r = Vh new lua $bad -Dir (Join-Path $t 'names')
+            Check "new refuses the name $bad" (-not $r.ok -and $r.out -match 'quote mark in it' -and -not (Test-Path (Join-Path $t 'names'))) $r.out
+        }
     }
     if ('js' -in $Kinds) {
         $r = Vh new js 'Spawn Thing' -Dir $t
