@@ -163,7 +163,8 @@ Since 0.12.0. Memory of `size` bytes (1 to 65,536), zeroed, for a native's point
 | `buf:string(offset)` | The text from the offset up to a 0 byte. |
 | `buf:size()` | Its size. |
 
-An offset past the end is an error. Natives that write more than the buffer holds overwrite memory and can crash the
+An offset past the end is an error. Since next, a buffer starts on a 16-byte boundary. Put vectors at offsets that divide
+by 16: some natives crash the game when one sits anywhere else. Natives that write more than the buffer holds overwrite memory and can crash the
 game: make it as big as the native needs.
 
 ### The API level and hashes

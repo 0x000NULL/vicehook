@@ -159,18 +159,21 @@ const LuaNative* nativeById(uint64_t id) {
 }
 
 // vh.buffer(size): memory a native can write into through a pointer argument, read back with its methods.
+// It starts on a 16-byte boundary: some natives store a vector with an aligned move, and Lua's own memory is only 8.
 const char* kBuffer = "vh.buffer";
 constexpr size_t kMaxBuffer = 64 * 1024;
 struct Buffer {
     size_t size;
-    uint8_t* bytes() { return reinterpret_cast<uint8_t*>(this + 1); }
+    uint8_t* data;  // inside the same userdata, which never moves
+    uint8_t* bytes() { return data; }
 };
 Buffer* checkBuffer(lua_State* L, int i) { return static_cast<Buffer*>(luaL_checkudata(L, i, kBuffer)); }
 int vhBuffer(lua_State* L) {
     const lua_Integer n = luaL_checkinteger(L, 1);
     if (n < 1 || n > static_cast<lua_Integer>(kMaxBuffer)) return luaL_error(L, "a buffer is 1 to %d bytes", static_cast<int>(kMaxBuffer));
-    auto* b = static_cast<Buffer*>(lua_newuserdatauv(L, sizeof(Buffer) + static_cast<size_t>(n), 0));
+    auto* b = static_cast<Buffer*>(lua_newuserdatauv(L, sizeof(Buffer) + static_cast<size_t>(n) + 15, 0));
     b->size = static_cast<size_t>(n);
+    b->data = reinterpret_cast<uint8_t*>((reinterpret_cast<uintptr_t>(b + 1) + 15) & ~uintptr_t(15));
     memset(b->bytes(), 0, b->size);
     luaL_setmetatable(L, kBuffer);
     return 1;

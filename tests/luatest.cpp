@@ -790,6 +790,15 @@ local r = vh.native(0xF111ED, 1, 2.5, true, buf)
 vh.notify(string.format("raw %d filled %d size %d", r, buf:i32(0), buf:size()))
 buf:set_f32(4, 1.5) buf:set_i64(8, -2) buf:set_u8(0, 255)
 vh.notify(string.format("buf %.1f %d %d %d", buf:f32(4), buf:i64(8), buf:u8(0), buf:u32(0)))
+local ends = 0
+for _, n in ipairs({1, 4, 7, 8, 12, 16, 17, 24, 40, 100, 4096, 65536}) do
+  local b = vh.buffer(n)
+  vh.native(0xA11641, b)
+  b:set_u8(0, 1) b:set_u8(n - 1, 200)
+  if b:size() == n and b:u8(n - 1) == 200 and not pcall(b.u8, b, n) and not pcall(b.set_u8, b, n, 1) and
+     not pcall(b.i32, b, n - 3) and not pcall(b.u8, b, -1) then ends = ends + 1 end
+end
+vh.notify("buf ends " .. ends)
 vh.notify("buf errors " .. tostring(pcall(buf.i32, buf, 13)) .. " " .. tostring(pcall(buf.i32, buf, -1)) .. " " ..
   tostring(pcall(vh.buffer, 0)) .. " " .. tostring(pcall(vh.buffer, 70000)))
 vh.notify(string.format("api %d has %s %s %s %s", vh.api, tostring(vh.has("draw.rect")), tostring(vh.has("api")),
@@ -815,6 +824,11 @@ vh.notify(string.format("joaat %d %d %d", vh.joaat("banshee"), vh.joaat("BANSHEE
             }
         check("natives: an unknown id takes an integer, a float, a boolean and a buffer's address as cells", cells);
         check("natives: the game fills a buffer through its pointer; the raw result comes back", ag.noted("raw 7 filled 42 size 16"));
+        int buffers = 0, aligned = 0;
+        for (auto& c : ag.calls)
+            if (c.first == 0xA11641ull) buffers++, aligned += c.second[0] % 16 == 0;
+        check("buffer: its memory starts on a 16-byte boundary, whatever its size", buffers == 12 && aligned == 12, std::to_string(aligned));
+        check("buffer: the first and the last byte are the mod's, one past either end is an error", ag.noted("buf ends 12"));
         check("buffer: set and read back f32, i64, u8, u32", ag.noted("buf 1.5 -2 255 255"));
         check("buffer: reads past it, a negative offset, sizes 0 and over 64 KiB are errors", ag.noted("buf errors false false false false"));
         check("api: vh.api is 2; vh.has finds functions and values, not what isn't there",

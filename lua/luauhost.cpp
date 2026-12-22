@@ -513,7 +513,7 @@ int nativeCall(lua_State* L) {
     Target t;
     if (!resolve(L, name, &t)) return LERR(L, "vise.native.call: no native %s here", name);
     std::vector<uint64_t> c;
-    struct Struct { std::vector<uint8_t> mem; uint8_t* at; void* buf; size_t n; };
+    struct Struct { std::vector<uint8_t> mem; uint8_t* at; void* buf; size_t n; int past; };
     std::vector<Struct> sbufs;
     sbufs.reserve(args.size());
     for (int i = 0, a = 3; i < static_cast<int>(args.size()); i++, a++) {
@@ -542,13 +542,18 @@ int nativeCall(lua_State* L) {
             size_t n = 0;
             void* b = lua_tobuffer(L, a, &n);
             if (!b || !n) return LERR(L, "vise.native.call: argument %d is a buffer that isn't empty", i + 1);
-            if (k == "sbuf") {  // a script struct: its address 8 bytes past a 16-byte boundary
-                Struct s{std::vector<uint8_t>(n + 32), nullptr, b, n};
-                s.at = reinterpret_cast<uint8_t*>((reinterpret_cast<uintptr_t>(s.mem.data()) + 15) & ~uintptr_t(15)) + 8;
+            // The native gets a copy, copied back after the call. A buffer's starts on a 16-byte boundary (some natives
+            // store a vector with an aligned move, and Luau's own memory is only 8), a script struct's 8 bytes past one.
+            const int past = k == "sbuf" ? 8 : 0;
+            auto same = std::find_if(sbufs.begin(), sbufs.end(), [&](const Struct& s) { return s.buf == b && s.past == past; });
+            if (same == sbufs.end()) {
+                Struct s{std::vector<uint8_t>(n + 32), nullptr, b, n, past};
+                s.at = reinterpret_cast<uint8_t*>((reinterpret_cast<uintptr_t>(s.mem.data()) + 15) & ~uintptr_t(15)) + past;
                 memcpy(s.at, b, n);
                 sbufs.push_back(std::move(s));
-                c.push_back(reinterpret_cast<uint64_t>(sbufs.back().at));
-            } else c.push_back(reinterpret_cast<uint64_t>(b));
+                same = sbufs.end() - 1;
+            }
+            c.push_back(reinterpret_cast<uint64_t>(same->at));
         } else return LERR(L, "vise.native.call: unknown slot \"%s\"", k.c_str());
     }
     uint64_t r[4] = {};

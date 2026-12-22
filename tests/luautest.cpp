@@ -29,6 +29,10 @@ struct FakeGame : lh::Game {
             const float v[4] = {1, 2, 3, 0};
             return memcpy(ret, v, 16), true;
         }
+        if (id == 0xB0Full) {  // counts its buffers' first bytes up and says how far past a 16-byte boundary the last is
+            for (int i = 0; i < n; i++) ++*reinterpret_cast<uint8_t*>(cells[i]);
+            return ret[0] = cells[n - 1] % 16, true;
+        }
         if (id == 0x1111ull) return *why = "not in this game", false;
         return ret[0] = 0, true;
     }
@@ -132,6 +136,16 @@ vise.log("wait at load " .. tostring(ok))
 local ok2, why2 = vise.gameui.page("t", "b", {"ok"})
 vise.log("page " .. tostring(ok2) .. " " .. tostring(why2))
 local ok3, err3 = pcall(vise.native.call, "NO::SUCH", "->")
+local off, count = 0, 0
+for _, size in {1, 8, 12, 16, 24, 40, 100, 4096} do
+    local b = buffer.create(size)
+    off += vise.native.call("0xB0F", "buf->i32", b)
+    count += buffer.readu8(b, 0)
+end
+local twice = buffer.create(16)
+vise.native.call("0xB0F", "buf,buf->", twice, twice)
+vise.log("buffers " .. off .. " " .. count .. " " .. buffer.readu8(twice, 0) .. " " ..
+    vise.native.call("0xB0F", "sbuf->i32", buffer.create(16)))
 vise.native.call("VISE::_SET_TEXT_LABEL", "u32,str->b", 0x2226FB22, "Ours")
 local key = vise.gameui.text_key("Keyed")
 vise.log("labels " .. vise.native.call("VISE::_GET_TEXT_LABEL", "u32->str", 0x2226FB22) .. " " .. tostring(key > 0))
@@ -183,6 +197,8 @@ int wmain(int argc, wchar_t** argv) {
     check("load: the failing script's error names its file and line", g.logged("bad.luau:2: boom"));
     check("natives: a handle comes back as 16 bytes and is valid", g.logged("handle 16 true"));
     check("natives: h,b->v3 passes the handle and gives three numbers", g.logged("coords 1.0 2.0 3.0"));
+    check("natives: a buffer reaches the native on a 16-byte boundary (an sbuf 8 past) and what it writes comes back",
+          g.logged("buffers 0 8 2 8"));
     check("natives: an unknown name is an error a script can pcall", g.logged("unknown native false"));
     check("hashes: joaat, and mm3_64 gives the game's model key", g.logged("hash 3253274834 0x4892BE1F9E76DE37"));
     check("storage: set and get a copy, keys", g.logged("storage 1 1"));
