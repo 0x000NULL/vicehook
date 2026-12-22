@@ -34,9 +34,11 @@ $checks['ports'] += ' && cd examples\ports && ..\..\build\Release\lua.exe test.l
 $checks['vhcli'] = 'pwsh -NoProfile -File tests\vhcli.ps1 -Lua build\Release\lua.exe -Kinds lua,js,cs,cpp'  # rust gets the crate from GitHub
 $checks['rust'] = 'cargo test --offline --manifest-path sdk\rust\vicehook\Cargo.toml --target-dir build\check\cargo'
 $checks['releasetest'] = 'pwsh -NoProfile -File tests\releasetest.ps1'
-foreach ($t in 'doccheck', 'apidocs', 'nativenames', 'abi') { $checks[$t] = "python tools\$t.py selftest && python tools\$t.py" }
+foreach ($t in 'doccheck', 'apidocs', 'nativenames', 'abi', 'sync', 'changes') { $checks[$t] = "python tools\$t.py selftest && python tools\$t.py" }
 $checks['apidocs'] += ' check'
 $checks['nativenames'] += ' check'
+$checks['sync'] += ' check'
+$checks['changes'] += ' check'
 $checks['abi'] += ' check build\Release\ViceHook.dll'
 foreach ($t in 'live', 'mcp', 'loadergen', 'shotcheck', 'runsummary', 'jobcheck', 'results', 'status', 'previews', 'cliplist',
     'bundle', 'gen_natives', 'restamp') { $checks[$t] = "python tools\$t.py selftest" }
@@ -84,6 +86,7 @@ $breaks = [ordered]@{
     '^examples/([\w-]+)/.*$'         = '$1'
     '^vscode/.*$'                    = 'vscode'
     '^installer/.*$'                 = 'installtest'
+    '^changes/.*$'                   = 'changes'
     '^\.github/.*$'                  = @()
 }
 

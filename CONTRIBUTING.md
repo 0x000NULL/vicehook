@@ -29,6 +29,8 @@ python tools/sync.py check                                        # every copy a
 python tools/changes.py check                                     # the changelog entries in changes/
 ```
 
+`pwsh tools/check.ps1` builds and runs all of these at the same time ([docs/TESTING.md](docs/TESTING.md)).
+
 CI runs the same things on every push and pull request. It builds `template/` too. Anything that needs the game
 gets checked in game. ViceHook's own exports: put `ViceHookTest.asi` and an empty `ViceHookTest.selftest` next to
 `ViceHook.dll`, without ViceMenu. ViceMenu: put an empty `ViceMenu.selftest` file next to `ViceMenu.asi`. Both log

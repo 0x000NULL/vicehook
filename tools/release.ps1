@@ -304,6 +304,7 @@ if ($Publish) {
     $sha = git rev-parse HEAD
     if ($sha -ne (git rev-parse origin/main)) { throw "HEAD is not origin/main: push main, or pull it, and wait for build.yml" }
     if ($Commit) { $sha = $Commit }
+    else { Run python tools/doccheck.py release $Version }  # newer work on main says "Since next": that needs -Commit
     $ci = Run gh run list --workflow build.yml --commit $sha --limit 1 --json 'status,conclusion' | ConvertFrom-Json | Select-Object -First 1
     if (-not $ci) { throw "build.yml has no run on ${sha}: wait for it to start and pass" }
     if ($ci.status -ne 'completed') { throw "build.yml is still running on ${sha}: wait for it to pass" }
