@@ -4,7 +4,8 @@
 
 1. Run the game under your layer once. That's VIctory, darner, larp or VODKA.
 2. Close the game. A ViceHook that's in use can't be replaced. The installer tells you if that's what happened.
-3. Unzip the release and double-click `install.bat`. It has been in the release since 0.7.0.
+3. Unzip `ViceHook-<version>-windows-x64.zip` from the [latest release](https://github.com/0x000NULL/vicehook/releases/latest)
+   to a folder and double-click `install.bat`. It has been in the release since 0.7.0.
 4. Start the game like normal and press F4.
 
 The installer finds the mods folder for each layer on the PC. It copies `ViceHook.dll`, `ViceLua.asi` (Lua mods
@@ -44,6 +45,19 @@ picks for every folder.
 - `-Menu Kerosene` in a folder with ViceMenu turns ViceMenu off. It becomes `ViceMenu.asi.off`. `ViceMenu.ini` and
   your Lua mods stay. `-Menu ViceMenu` turns it back on.
 - `-Uninstall` removes the Kerosene files the installer put there. Files Kerosene saved there stay.
+
+### Add a mod
+
+Since next. Drop the mod's zip on `install.bat` in Explorer. It takes the same zips as `-Mod`: a Lua mod, or a mod package
+([PACKAGE.md](PACKAGE.md)). You can drop several at once. If one of them can't be installed, none is, and it says why:
+
+- **Not a zip, or only part of one:** download it again.
+- **A folder:** drop the zip as you downloaded it, not the unzipped folder.
+- **ViceHook itself:** unzip it and double-click the `install.bat` in there.
+- **A zip with only a plugin (`.asi`):** if you trust who made it, unzip it and copy the file into the mods folder yourself.
+- **A `.rar` or `.7z`:** look on the mod's page for a zip, or for its own install steps.
+
+Install ViceHook first. A Lua mod needs `ViceLua.asi` or `ViceMenu.asi` in the folder to run.
 
 ### Options
 

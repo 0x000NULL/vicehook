@@ -1,7 +1,8 @@
 # Mod packages
 
 One zip for a mod that has a plugin, a Lua part and changed game data, or any one of them. `install.bat -Mod
-<zip>` installs it into every mods folder, and `install.bat -RemoveMod <id>` takes it out again.
+<zip>` installs it into every mods folder, and `install.bat -RemoveMod <id>` takes it out again. Players can also drop the
+zip on `install.bat` (since next).
 
 ## The zip
 

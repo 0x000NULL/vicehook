@@ -43,7 +43,8 @@
 #
 # Lua mods: install.bat -Mod <mod.zip>[,<other.zip>] puts each mod (a zip made by a mod's tools\package.ps1:
 # every file under scripts/<id>/) into scripts\<id>\ of every mods folder, and nothing else. Files the mod saved
-# there (its settings, a garage) stay; the mod's own files are replaced.
+# there (its settings, a garage) stay; the mod's own files are replaced. A zip dropped on install.bat in Explorer (or
+# several at once) goes in the same way.
 #
 # Mod packages (docs/PACKAGE.md): a zip with vicemod.json on top and up to three folders. -Mod installs it into every
 # mods folder: asi\ files beside ViceHook (not checked by ViceHook: their SHA-256 is shown; a file turned off in
@@ -95,8 +96,9 @@
 #                            xinput1_4.dll is kept, unless -Replace is given too (then it is backed up first)
 #   -LoaderFrom <folder>     take the loader from this folder instead
 #   -RemoveLoader <folder>   remove it from that folder, only if it is the ViceHook loader
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding = $false)]
 param(
+    [Parameter(ValueFromRemainingArguments = $true)][string[]]$Dropped = @(),  # files dropped on install.bat: as -Mod
     [string[]]$Mod = @(),
     [string[]]$FromList = @(),
     [switch]$ListMods,
@@ -307,7 +309,7 @@ if ($Loader -and $RemoveLoader) { Write-Host 'Give -Loader or -RemoveLoader, not
 if ($Loader -or $RemoveLoader) {
     # Of the other options only -Replace, -DryRun, -LoaderFrom and -LocalAppData (where a backup goes with no folder above
     # the program) mean something here; a refused one would otherwise be dropped with a success line
-    $refused = @('Mod', 'RemoveMod', 'ModsFolder', 'SearchRoot', 'Depth', 'From', 'DarnerHome', 'LarpModsDir', 'AppData') | Where-Object { $PSBoundParameters.ContainsKey($_) }
+    $refused = @('Dropped', 'Mod', 'RemoveMod', 'ModsFolder', 'SearchRoot', 'Depth', 'From', 'DarnerHome', 'LarpModsDir', 'AppData') | Where-Object { $PSBoundParameters.ContainsKey($_) }
     if ($refused) {
         Write-Host "-$($refused -join ', -') can't be given with -$(if ($Loader) { 'Loader' } else { 'RemoveLoader' }): it only $(if ($Loader) { 'puts the loader beside' } else { 'removes the loader from' }) the program. Run install.bat again without -$(if ($Loader) { 'Loader' } else { 'RemoveLoader' }) for the rest."
         exit 1
@@ -566,6 +568,16 @@ function Read-Vmod([string]$path, [string[]]$names) {
 }
 # install.bat starts this script with -File, which hands -Mod a.zip,b.zip over as one string
 $Mod = @($Mod | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+# Files dropped on install.bat: one full path each, commas and all. cmd cuts a path Explorer didn't quote at an & and
+# takes a ^ out, so install.bat hands its whole command line over too: when all of it after install.bat is full paths,
+# those are the files.
+if ("$env:VICEHOOK_CMDLINE" -match '(?i)\s/c\s+""[^"]*\\install\.bat"\s+(.*)"\s*$') {
+    $paths = @([regex]::Matches($Matches[1], '"([^"]*)"|([^"\s]+)') | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value })
+    if ($paths -and -not @($paths | Where-Object { $_ -notmatch '^([A-Za-z]:\\|\\\\)' })) { $Dropped = $paths }
+}
+$unknown = @($Dropped | Where-Object { $_ -like '-*' })
+if ($unknown) { Write-Host "$($unknown[0]) is not an option of install.bat. docs\INSTALL.md lists them. Nothing was changed."; exit 1 }
+$Mod = @($Mod) + @($Dropped | Where-Object { $_ })
 $FromList = @($FromList | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $RemoveMod = @($RemoveMod | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 
@@ -644,22 +656,41 @@ if ($ListMods -or $FromList) {
 }
 $mods = @($listEntries)
 foreach ($z in $Mod) {
-    if (-not (Test-Path -LiteralPath $z -PathType Leaf)) { Write-Host "No file $z"; exit 1 }
+    if (Test-Path -LiteralPath $z -PathType Container) { Write-Host "$z is a folder. Give install.bat the mod's zip as you downloaded it, not the unzipped folder. Nothing was changed."; exit 1 }
+    if (-not (Test-Path -LiteralPath $z -PathType Leaf)) { Write-Host "No file $z. Check the path, or drop the zip on install.bat. Nothing was changed."; exit 1 }
     $full = (Resolve-Path -LiteralPath $z).Path
     # Nerr's .vmod has the same name as VISE's but no published format: only VISE's is read
     $nerr = "$z is a .vmod that isn't VISE's (no vmod.json with schema vise.vmod.v1), as Nerr's are. Those can't be installed yet."
     try {
         $zip = [IO.Compression.ZipFile]::OpenRead($full)
         try { $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
-    } catch { Write-Host $(if ($z -like '*.vmod') { $nerr } else { "$z is not a zip" }); exit 1 }
-    if (@($names | Where-Object { $_ -match '(^|/)\.\.(/|$)|\\|:' }).Count) { Write-Host "$z has a path that leaves its folder: refused"; exit 1 }
+    } catch {
+        $e = $_.Exception.GetBaseException()
+        Write-Host $(if ($z -like '*.vmod') { $nerr }
+            elseif ($z -match '\.(asi|dll)$') { "$z is a plugin, not a zip. If you trust who made it, copy it into the mods folder yourself (docs\INSTALL.md says where that is). Nothing was changed." }
+            elseif ($z -notlike '*.zip') { "$z is not a zip, and install.bat only takes zips. Look on the mod's page for a zip, or for its own install steps. Nothing was changed." }
+            elseif ($e -is [IO.InvalidDataException]) { "$z is not a zip, or only part of one: the download probably stopped early. Download it again. Nothing was changed." }
+            else { "$z could not be opened: $($e.Message) Nothing was changed." })
+        exit 1
+    }
+    if (@($names | Where-Object { $_ -match '(^|[/\\])\.\.([/\\]|$)|:|^[/\\]' }).Count) { Write-Host "$z has a path that leaves its folder: refused. Don't use this zip. Nothing was changed."; exit 1 }
+    if (@($names | Where-Object { $_ -match '\\' }).Count) { Write-Host "$z has \ between its folder names, where a zip has /. Unzip it, zip the same files again in Explorer (Compress to, ZIP File), and give install.bat that one. Nothing was changed."; exit 1 }
+    if (@($names | Where-Object { $_ -match '(^|/)bin/ViceHook\.dll$' }).Count) { Write-Host "$z is ViceHook itself, not a mod. Unzip it to a folder and double-click the install.bat in there. Nothing was changed."; exit 1 }
     if ($names -contains 'vicemod.json') { $mods += Read-Package $full $names; continue }
     if ($names -contains 'vmod.json' -and ($o = Read-Vmod $full $names)) { $mods += $o; continue }
     if ($z -like '*.vmod') { Write-Host $nerr; exit 1 }
     if ($o = Read-OtherPackage $full $names) { $mods += $o; continue }
     $ids = @($names | ForEach-Object { if ($_ -match '^scripts/([A-Za-z0-9_-]+)/[^:\\]+$') { $Matches[1] } else { '' } } | Sort-Object -Unique)
     $bad = $ids.Count -ne 1 -or -not $ids[0] -or ($names -notcontains "scripts/$($ids[0])/main.lua")
-    if ($bad) { Write-Host "$z is not a Lua mod zip (every file under scripts/<id>/, with scripts/<id>/main.lua) nor a mod package (vicemod.json, Keystone's mod.json, VISE's mods.json or vise.mod.json on top)"; exit 1 }
+    if ($bad) {
+        Write-Host "$z is not a mod install.bat knows. A Lua mod zip has every file under scripts/<id>/, with scripts/<id>/main.lua. A mod package has vicemod.json, mod.json, mods.json or vise.mod.json on top."
+        $plugin = @($names | Where-Object { $_ -like '*.asi' })
+        Write-Host $(if ($plugin) { "It has a plugin in it, $($plugin[0]). If you trust who made it, unzip it and copy that file into the mods folder yourself (docs\INSTALL.md says where that is)." }
+            elseif (@($names | Where-Object { $_ -match '/(main\.lua|vicemod\.json)$' }).Count) { "It looks like a mod's source, or a mod in a folder of its own. Get the zip from the mod's release page." }
+            else { "Look on the mod's page for another zip, or for its own install steps." })
+        Write-Host 'Nothing was changed.'
+        exit 1
+    }
     $mods += [pscustomobject]@{ Path = $full; Id = $ids[0]; Count = $names.Count; Package = $false; Scripts = $true; Asi = @(); Data = $null }
 }
 
@@ -1076,7 +1107,7 @@ function Install-Package([string]$dir, $m) {
                 } catch { $state = 'NOT installed (a file in use?)'; $ok = $false }
             }
             Write-Host ("  scripts\{0,-18} {1}" -f $m.Id, $(if ($state -like "NOT*") { $state } else { "$would$state" }))
-            if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi')) -and -not (Test-Path -LiteralPath (Join-Path $dir 'ViceLua.asi'))) { Write-Host "  No ViceMenu.asi or ViceLua.asi here: install ViceHook too, or the Lua part won't run" }
+            if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi')) -and -not (Test-Path -LiteralPath (Join-Path $dir 'ViceLua.asi'))) { Write-Host "  No ViceMenu.asi or ViceLua.asi here: double-click install.bat to install ViceHook too, or the Lua part won't run" }
         }
         if ($m.Loose) {
             # loose files: copied to loose\<id>\<mount>\<path>; vicerpf_mods.dll reads them in place of the game's, nothing
@@ -1379,7 +1410,7 @@ foreach ($dir in @($targets.Keys)) {
             } catch { $state = 'NOT installed (a file in use?)'; $failed++ } finally { $zip.Dispose() }
         }
         Write-Host ("  scripts\{0,-18} {1} ({2} files)" -f $m.Id, $state, $m.Count)
-        if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi')) -and -not (Test-Path -LiteralPath (Join-Path $dir 'ViceLua.asi'))) { Write-Host "  No ViceMenu.asi or ViceLua.asi here: install ViceHook too, or the mod won't run" }
+        if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi')) -and -not (Test-Path -LiteralPath (Join-Path $dir 'ViceLua.asi'))) { Write-Host "  No ViceMenu.asi or ViceLua.asi here: double-click install.bat to install ViceHook too, or the mod won't run" }
     }
 
     # This folder's menu (-Menu; else the one it has, ViceMenu first, so an update keeps Lua mods running; else the

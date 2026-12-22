@@ -37,11 +37,16 @@ what to do after that.
 ## Install
 
 1. Run the game once under your layer (larp, VODKA, darner or another VIctory-family layer), then close it.
-2. Download the [latest release](https://github.com/0x000NULL/vicehook/releases/latest) and unzip it.
+2. Open the [latest release](https://github.com/0x000NULL/vicehook/releases/latest), download
+   `ViceHook-<version>-windows-x64.zip` and unzip it to a folder. That's the only file you need. The other zips there are
+   for developers, except `garage`, which is a mod.
 3. Run `install.bat`. It finds the mods folder for each layer on the PC and copies `ViceHook.dll` there. It asks
    which menu you want: Kerosene (press Enter), ViceMenu or none. Kerosene is downloaded from
    [its latest release](https://github.com/ACDevkit/Kerosene/releases/latest) and checked first.
 4. Start the game and press F4 to open the menu.
+
+To add a mod, drop its zip on `install.bat` in that folder. Don't unzip the mod first. You can drop several at once.
+If a zip isn't a mod it can install, it says why and what to do, and changes nothing. Since next.
 
 Lua mods run with Kerosene too, through `ViceLua.asi`, but their pages only show in ViceMenu. An update of a
 folder that already has ViceMenu keeps ViceMenu.
@@ -117,7 +122,8 @@ It's sandboxed. It can't reach files outside its folder. It has no `os.execute`,
 from its own folder or the shared `scripts\lib` (0.12.0). Mods can call each other's functions (0.12.0). If a mod fails,
 only that mod gets turned off. Its file and line are in `ViceHook.log`.
 
-To install one, run `install.bat -Mod <mod.zip>` or unzip it into the mods folder. ViceMenu > Lua mods lists them.
+To install one, drop its zip on `install.bat` (since next), run `install.bat -Mod <mod.zip>`, or unzip it into the mods
+folder. ViceMenu > Lua mods lists them.
 `install.bat -ListMods` shows the [mod list](https://projects.ethanaldrich.net/vicehook/mods/), and
 `install.bat -FromList <id>` installs one of its mods from its author's own release, after checking its SHA-256.
 A mod with a plugin or changed game data too can come as one package zip, which `install.bat -Mod` also takes and

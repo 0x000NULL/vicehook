@@ -728,6 +728,85 @@ Invoke-Install $r @('-Mod', "$one,$two", '-NoPrompt', '-GameProcess', 'no-such-g
 Assert-Run 'two Lua mods in one run (-Mod a.zip,b.zip through install.bat): both installed' 0 '.' `
     ((Test-Path "$r\$mods\scripts\one\main.lua") -and (Test-Path "$r\$mods\scripts\two\main.lua"))
 
+# B74: zips dropped on install.bat. The real install.bat, started the way Explorer starts it (cmd /c, a path quoted only
+# when it has a space), with an install.ps1 beside it that hands everything to the real one inside the tree.
+$run = '-NoPrompt', '-GameProcess', 'no-such-game'
+$dropDir = "$t\drop here"
+New-Item -ItemType Directory -Force -Path $dropDir | Out-Null
+Copy-Item -LiteralPath "$repo\installer\install.bat" -Destination $dropDir
+function Invoke-Drop([string]$r, [string[]]$paths) {
+    $q = { "'" + $args[0].Replace("'", "''") + "'" }
+    [IO.File]::WriteAllText("$dropDir\install.ps1", "& $(& $q "$repo\installer\install.ps1") -From $(& $q $bin) -SearchRoot $(& $q "$r\Games") -LocalAppData $(& $q "$r\LocalAppData") " +
+        "-AppData $(& $q "$r\AppData") -DarnerHome $(& $q "$r\none") -LarpModsDir $(& $q "$r\none") -VictoryHome $(& $q "$r\none") $run @args`r`nexit `$LASTEXITCODE`r`n", (New-Object Text.UTF8Encoding $true))
+    $line = @($paths | ForEach-Object { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -join ' '
+    $i = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', "/c `"`"$dropDir\install.bat`" $line`""
+    $i.UseShellExecute = $false; $i.CreateNoWindow = $true
+    $i.RedirectStandardInput = $true; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
+    $p = [Diagnostics.Process]::Start($i)
+    $p.StandardInput.Close()  # pause returns at once
+    $err = $p.StandardError.ReadToEndAsync()
+    $text = $p.StandardOutput.ReadToEnd()
+    $p.WaitForExit()
+    $script:out = @(($text + $err.Result) -split "`r?`n")
+    $script:code = $p.ExitCode
+}
+$none = { -not (Test-Path "$r\$mods\scripts") }  # nothing went in
+$r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+Invoke-Drop $r @($one)
+Assert-Run 'a zip dropped on install.bat: installed' 0 '.' (Test-Path "$r\$mods\scripts\one\main.lua")
+$n = 0
+foreach ($name in 'two mods.zip', 'a,b.zip', 'mod (1).zip', 'mod(1).zip', 'a&b.zip', 'a & b.zip', 'a^b.zip', '100%.zip', 'wow!.zip', "it's.zip", '[x].zip') {
+    $n++
+    $z = New-Zip "$t\$name" @{ "scripts/drop$n/main.lua" = 'vh.log("x")' }
+    $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+    Invoke-Drop $r @($z)
+    Assert-Run "dropped on install.bat: $name" 0 '.' ((Test-Path "$r\$mods\scripts\drop$n\main.lua") -and -not @($script:out -match 'not recognized').Count)
+}
+$r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+Invoke-Drop $r @("$t\a&b.zip", $one, "$t\two mods.zip")
+Assert-Run 'three zips dropped at once, one with an &: all installed' 0 '.' `
+    ((Test-Path "$r\$mods\scripts\drop5\main.lua") -and (Test-Path "$r\$mods\scripts\one\main.lua") -and (Test-Path "$r\$mods\scripts\drop1\main.lua"))
+
+# A bad one says what is wrong and what to do, and nothing goes in
+[IO.File]::WriteAllText("$t\page.zip", '<html>not found</html>')
+[IO.File]::WriteAllText("$t\mod.rar", 'Rar!')
+[IO.File]::WriteAllText("$t\Trainer.asi", 'MZ')
+$whole = [IO.File]::ReadAllBytes($two)
+[IO.File]::WriteAllBytes("$t\half.zip", [byte[]]$whole[0..([int]($whole.Length / 2))])
+New-Item -ItemType Directory -Force -Path "$t\unzipped mod" | Out-Null
+$own = New-Zip "$t\ViceHook-9.9.9-windows-x64.zip" @{ 'bin/ViceHook.dll' = 'x'; 'install.bat' = 'x'; 'install.ps1' = 'x' }
+$slashes = New-Zip "$t\slashes.zip" @{ 'scripts\s\main.lua' = 'x' }
+$loose = New-Zip "$t\loose.zip" @{ 'Trainer.asi' = 'x'; 'readme.txt' = 'x' }
+$source = New-Zip "$t\mod-main.zip" @{ 'mod-main/scripts/m/main.lua' = 'x'; 'mod-main/README.md' = 'x' }
+$other = New-Zip "$t\pictures.zip" @{ 'a.png' = 'x' }
+$r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+foreach ($c in @(
+    @('a web page saved as a zip', "$t\page.zip", 'is not a zip, or only part of one: .* Download it again\. Nothing was changed\.$'),
+    @('half a zip', "$t\half.zip", 'Download it again\. Nothing was changed\.$'),
+    @('a .rar', "$t\mod.rar", 'is not a zip, and install\.bat only takes zips\. Look on the mod''s page for a zip'),
+    @('a plugin', "$t\Trainer.asi", 'is a plugin, not a zip\. If you trust who made it, copy it into the mods folder yourself'),
+    @('a folder', "$t\unzipped mod", 'is a folder\. Give install\.bat the mod''s zip as you downloaded it'),
+    @('a zip that is gone', "$t\gone.zip", '^No file .*gone\.zip\. Check the path'),
+    @("ViceHook's own zip", $own, 'is ViceHook itself, not a mod\. Unzip it to a folder and double-click the install\.bat in there'),
+    @('a zip with \ between folders', $slashes, 'Unzip it, zip the same files again in Explorer'),
+    @('a zip with a loose plugin', $loose, '^It has a plugin in it, Trainer\.asi\. If you trust who made it, unzip it and copy'),
+    @("a mod's source", $source, '^It looks like a mod''s source, or a mod in a folder of its own\. Get the zip from the mod''s release page\.$'),
+    @('a zip of something else', $other, "^Look on the mod's page for another zip"))) {
+    Invoke-Drop $r @($one, $c[1])  # a good one with it: that one stays out too
+    Assert-Run "dropped on install.bat, $($c[0]): says what to do, installs nothing" 1 $c[2] (& $none)
+}
+$lock = [IO.File]::Open($two, 'Open', 'ReadWrite', 'None')
+try { Invoke-Drop $r @($two) } finally { $lock.Dispose() }
+Assert-Run 'dropped on install.bat, a zip another program has open: says so' 1 'two\.zip could not be opened: .* Nothing was changed\.$' (& $none)
+Invoke-Drop $r @('-Updte')
+Assert-Run 'install.bat with a mistyped option: named, nothing changed' 1 '^-Updte is not an option of install\.bat\.' (& $none)
+Remove-Item -LiteralPath "$dropDir\install.ps1"
+$i = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', "/c `"`"$dropDir\install.bat`" `""
+$i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardInput = $true; $i.RedirectStandardOutput = $true
+$p = [Diagnostics.Process]::Start($i); $p.StandardInput.Close()
+$script:out = @($p.StandardOutput.ReadToEnd() -split "`r?`n"); $p.WaitForExit(); $script:code = $p.ExitCode
+Assert-Run 'install.bat run from inside the zip: says to unzip it first' 1 '^install\.ps1 is not beside install\.bat\. Unzip the whole ViceHook zip'
+
 # K3: Kerosene, the default menu. Fake releases as GitHub's API gives them (here as files): the larp and
 # victory-darner zips with Ashton's ViceHook.dll, loader and SDL3 beside Kerosene's files, and a SHA256SUMS file.
 function New-KeroRelease([string]$name, [hashtable]$extra = @{}, [string]$zipName = 'Kerosene-9.9.9-victory-darner.zip', [switch]$BadHash) {
