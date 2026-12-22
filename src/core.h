@@ -178,6 +178,8 @@ void overlayPreloadStop(); // ends preloadTextures' worker and waits for it (a p
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
+void overlayNotifyHeld(const char* utf8);  // any thread: one line below the notifications for 8 s, also while the pause menu holds the scripts; null or empty takes it away
+std::wstring overlayHeldLineForTest();     // that line, empty when there is none
 std::string overlayViewText();  // the console's view line: in front, in plain view or held, and by what
 bool overlayGameInView();  // ours in front, or the game in plain view with another program in front (pads count then)
 
@@ -234,6 +236,7 @@ using PadSourceForTest = DWORD(WINAPI*)(DWORD, _XINPUT_STATE*);
 PadSourceForTest inputPadSourceForTest(PadSourceForTest fn);  // tests only: stands in for XInputGetState, returns the old one
 void inputPadPollForTest(ULONGLONG now);                       // tests only: one frame of pad polling at time now
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
+bool pauseSaveHookForTest(void* fn, const int* job);  // tests only: FN stands in for the game's pause-menu save, JOB for its job's state
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned
 bool nativeAnswered();             // the last nativeCall ran and returned: not missing, refused, cut off or faulted
@@ -295,7 +298,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_CATALOG_READY, P_ITEM_CAPACITY, P_AWARD_CAPACITY, P_COST_CAPACITY,
                      P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_VEH_STORE, P_CHASSIS_DESC, P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD,
                      P_SETTINGS_GROUP_SHOWN, P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY, P_SETTINGS_SELECT, P_SETTINGS_ROW_AT, P_SCENE_METHODS,
-                     P_UI_APP_OPEN, P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST, P_LOADING_SCREEN, P_COUNT };
+                     P_UI_APP_OPEN, P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST, P_LOADING_SCREEN, P_PAUSE_SAVE, P_PAUSE_SAVE_JOB, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once

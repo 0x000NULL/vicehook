@@ -1698,6 +1698,24 @@ int wmain(int argc, wchar_t** argv) {
     printf("%s a toast's time starts only once the game is in front\n", waits && starts ? "pass" : "FAIL");
     ok = ok && waits && starts;
 
+    // The line for a time when no tick runs (B92, the pause menu): the overlay thread's list gets it at once, with no frame
+    // published, and loses it when its time is up.
+    std::vector<Item> list;
+    const ULONGLONG t0 = GetTickCount64();
+    takeList(list, t0);
+    const size_t plain = g_published.size();
+    const bool still = !takeList(list, t0);
+    overlayNotifyHeld("Not saved: a test");
+    const bool came = takeList(list, GetTickCount64()) && list.size() == plain + 3 && list.back().str == L"Not saved: a test";
+    const bool stays = !takeList(list, GetTickCount64());
+    const bool left = takeList(list, GetTickCount64() + kHeldLineMs + 1) && list.size() == plain && !takeList(list, GetTickCount64());
+    overlayNotifyHeld("Not saved: a test");
+    takeList(list, GetTickCount64());
+    overlayNotifyHeld(nullptr);
+    const bool taken = takeList(list, GetTickCount64()) && list.size() == plain && !takeList(list, GetTickCount64());
+    printf("%s a line sent while no script tick runs shows, then goes by itself or when it is taken away\n", still && came && stays && left && taken ? "pass" : "FAIL");
+    ok = ok && still && came && stays && left && taken;
+
     // The real test behind g_toastsSeen: seen only while the window the overlay thread found and published is in front
     // or in plain view. A window of ours, shown without being activated, is found; minimized, it is not seen. Last: the
     // thread keeps running.

@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	لم يعمل غش المال
 The clipboard could not be opened	تعذر فتح الحافظة
 The flow did not answer (ViceHook.log says why)	لم يردّ مسار القصة (ViceHook.log يبيّن السبب)
 The game is saving: try again in a moment	اللعبة تحفظ: حاول مرة أخرى بعد قليل
+Not saved: you are another model. Change back first	لم يُحفظ: أنت شخصية أخرى. عد إلى شخصيتك أولاً
 The game is saving: you are your own character until it's done	اللعبة تحفظ: أنت شخصيتك الأصلية حتى ينتهي الحفظ
 The game refused %s (ViceHook.log says why)	رفضت اللعبة %s (ViceHook.log يبيّن السبب)
 The game would not let you be %s	لم تسمح لك اللعبة بأن تكون %s

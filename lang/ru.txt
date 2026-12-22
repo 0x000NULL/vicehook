@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	Чит денег не сра
 The clipboard could not be opened	Не удалось открыть буфер обмена
 The flow did not answer (ViceHook.log says why)	Поток не ответил (причина в ViceHook.log)
 The game is saving: try again in a moment	Игра сохраняется: повтори чуть позже
+Not saved: you are another model. Change back first	Не сохранено: ты другая модель. Сначала вернись к себе
 The game is saving: you are your own character until it's done	Игра сохраняется: до конца ты свой герой
 The game refused %s (ViceHook.log says why)	Игра отказала: %s (причина в ViceHook.log)
 The game would not let you be %s	Игра не дала стать: %s

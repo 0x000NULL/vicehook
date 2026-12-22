@@ -65,6 +65,56 @@ std::atomic<uint32_t> g_heldOps{0};     // the bits above: a game script asked f
 ULONGLONG g_refusedSince;               // tick thread: when the game first refused a held save made again
 DWORD g_giveUpMs = 10000;               // after that long it is dropped
 
+// holdPauseSave: the pause menu's Save, refused while a plugin asks. The game answers 0 there by itself when a save job is
+// already running, and leaves the save screen. The pause menu holds the scripts, so a holder can't renew its hold there:
+// the hold's time is read against the last tick, and stands still while no tick runs.
+using PauseSaveFn = uint8_t (*)(uint32_t kind);
+PauseSaveFn g_pauseSaveOrig;
+std::atomic<const int*> g_pauseSaveJob{nullptr};  // the game's job state, 1 while a save is queued or running
+bool g_pauseSaveTried, g_pauseSaveHooked;         // script thread only
+std::atomic<ULONGLONG> g_lastTick{0}, g_pauseSaveUntil{0};
+std::atomic<int> g_pauseSavesRefused{0};
+constexpr char kPauseWhy[] = "Not saved: a mod holds saves now";
+std::mutex g_pauseWhyLock;
+char g_pauseWhy[192] = "";     // our own copy: the holder's string may be gone by the time the line is drawn
+bool g_pauseLineUp;             // the refusal's line was sent to the overlay; under g_pauseWhyLock too
+
+// The hold ended, ran out or its plugin was unloaded: the line that says why goes with it.
+void pauseLineDown() {
+    std::lock_guard<std::mutex> lock(g_pauseWhyLock);
+    if (g_pauseLineUp) g_pauseLineUp = false, overlayNotifyHeld(nullptr);
+}
+
+uint8_t hkPauseSave(uint32_t kind) {  // the game's UI thread
+    if (kind) return vhLog("saves: the pause menu's Load was picked: passed on"), g_pauseSaveOrig(kind);
+    const bool held = g_lastTick.load() < g_pauseSaveUntil.load();
+    const int* job = g_pauseSaveJob.load();
+    vhLog("saves: the pause menu's Save was picked: hold %s, the game's save job %s", held ? "on" : "off",
+          !job ? "unknown" : *job == 1 ? "running" : "not running");
+    if (!held) {
+        const uint8_t r = g_pauseSaveOrig(kind);
+        vhLog("saves: the game answered %d to the pause menu's Save", r);
+        return r;
+    }
+    const int n = ++g_pauseSavesRefused;
+    std::lock_guard<std::mutex> lock(g_pauseWhyLock);
+    vhLog("saves: the pause menu's Save was refused (%d so far): %s", n, g_pauseWhy);
+    if (g_lastTick.load() < g_pauseSaveUntil.load()) g_pauseLineUp = true, overlayNotifyHeld(g_pauseWhy);  // not when it ended just now
+    return 0;
+}
+
+bool hookPauseSave(void* fn, const int* job) {
+    g_pauseSaveTried = true;
+    g_pauseSaveJob = job;
+    if (!fn) return vhLog("saves: the pause menu's Save can't be held: its engine pattern was not found"), false;
+    MH_STATUS st = MH_CreateHook(fn, reinterpret_cast<void*>(&hkPauseSave), reinterpret_cast<void**>(&g_pauseSaveOrig));
+    if (st == MH_OK) st = MH_EnableHook(fn);
+    g_pauseSaveHooked = st == MH_OK;
+    if (g_pauseSaveHooked) vhLog("saves: the pause menu's Save can be held now");
+    else vhLog("saves: the pause menu's Save could not be hooked (%d): it can't be held", st);
+    return g_pauseSaveHooked;
+}
+
 void writeLine(const std::string& s) {
     std::lock_guard<std::mutex> lock(g_fileLock);
     if (!g_file) {
@@ -512,6 +562,8 @@ void releaseHeldSaves() {
 }
 
 void traceTick() {
+    g_lastTick = GetTickCount64();  // after the scripts of this tick: a holder has renewed holdPauseSave by now
+    if (g_lastTick.load() >= g_pauseSaveUntil.load()) pauseLineDown();
     releaseHeldSaves();
     if (!g_countOnly || GetTickCount64() < g_countEnd) return;
     std::string r = traceStop();
@@ -547,6 +599,30 @@ VH_API uint32_t holdGameSaves(DWORD ms) {
     return g_heldOps.load();
 }
 
+bool pauseSaveHookForTest(void* fn, const int* job) { return hookPauseSave(fn, job); }
+
+VH_API BOOL holdPauseSave(DWORD ms, const char* why) {
+    if (!onScriptThread()) return FALSE;
+    const bool was = g_lastTick.load() < g_pauseSaveUntil.load();
+    if (!ms) {
+        g_pauseSaveUntil = 0;
+        pauseLineDown();
+        if (was) vhLog("saves: the hold on the pause menu's Save is off");
+        return TRUE;
+    }
+    if (!g_pauseSaveTried) hookPauseSave(pattern(P_PAUSE_SAVE).at, reinterpret_cast<const int*>(pattern(P_PAUSE_SAVE_JOB).at));
+    if (!g_pauseSaveHooked) return FALSE;
+    {
+        std::lock_guard<std::mutex> lock(g_pauseWhyLock);
+        copyUtf8(g_pauseWhy, sizeof(g_pauseWhy), why && *why ? why : kPauseWhy);
+    }
+    g_pauseSaveUntil = GetTickCount64() + ms;
+    if (!was) vhLog("saves: the hold on the pause menu's Save is on");
+    return TRUE;
+}
+
+VH_API int pauseSavesRefused() { return g_pauseSavesRefused.load(); }
+
 VH_API BOOL nativeWatch(uint64_t id, NativeWatcher watcher) {
     if (!onScriptThread()) return FALSE;  // hooks a native: the hook table is the tick's
     Slot* s = watcher ? slotOf(id) : nullptr;
@@ -574,6 +650,11 @@ void watchersDrop() {
     }
     MH_ApplyQueued();
     while (g_inWatch.load()) Sleep(0);  // a watcher returns at once: this is not a wait on the game
+    // A holder that comes back renews its hold; one that doesn't leaves the pause menu's Save held for 10 s more at most.
+    if (const ULONGLONG most = GetTickCount64() + 10000; g_pauseSaveUntil.load() > most) g_pauseSaveUntil = most;
+    pauseLineDown();  // the text was that plugin's
+    std::lock_guard<std::mutex> lock(g_pauseWhyLock);
+    copyUtf8(g_pauseWhy, sizeof(g_pauseWhy), kPauseWhy);
 }
 
 VH_API void dropHeldSaves(uint32_t bits) {

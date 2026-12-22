@@ -323,6 +323,73 @@ void saveHoldTests() {
     expect(autosaveRunning() == -1, "autosaveRunning: -1 before the engine pattern is found");
 }
 
+int g_pauseSaves, g_pauseLoads;
+__declspec(noinline) uint8_t fakePauseSave(uint32_t kind) { return (kind ? g_pauseLoads : g_pauseSaves)++, static_cast<uint8_t>(kind + 1); }
+
+// holdPauseSave on a stand-in for the game's function: Save (kind 0) is refused while held, Load (kind 1) never is, and the
+// hold's time stands still while no tick runs, as in the pause menu.
+void pauseSaveTests() {
+    OnScriptThread here;
+    uint8_t (*volatile pick)(uint32_t) = &fakePauseSave;
+    static int job = 0;
+    expect(holdPauseSave(0, nullptr) && pauseSavesRefused() == 0, "B92: letting go with no hold is fine");
+    expect(!holdPauseSave(1000, "no"), "B92: no hold when the engine pattern is not found");
+    expect(pauseSaveHookForTest(reinterpret_cast<void*>(&fakePauseSave), &job), "B92: the stand-in is hooked");
+    expect(pick(0) == 1 && g_pauseSaves == 1, "B92: no hold: Save goes to the game");
+    traceTick();
+    expect(holdPauseSave(100, "Not saved: a test"), "B92: the hold goes on");
+    expect(pick(0) == 0 && g_pauseSaves == 1 && pauseSavesRefused() == 1, "B92: held: Save is refused and the game doesn't see it");
+    Sleep(150);
+    expect(pick(0) == 0 && pauseSavesRefused() == 2, "B92: no tick ran, as in the pause menu: held past its time");
+    expect(pick(1) == 2 && g_pauseLoads == 1 && pauseSavesRefused() == 2, "B92: Load goes to the game while held");
+    traceTick();
+    expect(pick(0) == 1 && g_pauseSaves == 2, "B92: a tick past its time: the hold has lapsed");
+    holdPauseSave(60000, nullptr);
+    watchersDrop();  // a reload shortens the hold, it doesn't end it
+    expect(pick(0) == 0 && pauseSavesRefused() == 3, "B92: a reload keeps the hold for the holder to renew");
+    expect(holdPauseSave(0, nullptr) && pick(0) == 1 && g_pauseSaves == 3 && pauseSavesRefused() == 3, "B92: let go: Save goes to the game");
+
+    // The line that says why: our own copy, cut at a whole character, and gone with the hold
+    const std::wstring plain = L"Not saved: a mod holds saves now";
+    {
+        std::string mine = "Not saved: mine";
+        holdPauseSave(60000, mine.c_str());
+        mine.assign(mine.size(), 'x');  // the plugin's string changed or freed
+    }
+    pick(0);
+    expect(overlayHeldLineForTest() == L"Not saved: mine", "B92: the line is a copy of the holder's text");
+    holdPauseSave(0, nullptr);
+    expect(overlayHeldLineForTest().empty(), "B92: let go: the line goes away");
+    for (const char* none : {static_cast<const char*>(nullptr), ""}) {
+        holdPauseSave(60000, none);
+        pick(0);
+        expect(overlayHeldLineForTest() == plain, "B92: null or empty text gives the plain line");
+        holdPauseSave(0, nullptr);
+    }
+    std::string longText = "a";
+    for (int i = 0; i < 200; i++) longText += "\xC3\xA9";  // two bytes each, from an odd place: 191 bytes end inside or after one
+    for (int shift = 0; shift < 2; shift++) {
+        holdPauseSave(60000, longText.c_str() + shift);
+        pick(0);
+        const std::wstring line = overlayHeldLineForTest();
+        expect(line.size() == (shift ? 95u : 96u) && line.back() == L'\u00E9', "B92: long text is cut at a whole character");
+    }
+    holdPauseSave(50, "Not saved: short");
+    traceTick();
+    pick(0);
+    expect(overlayHeldLineForTest() == L"Not saved: short", "B92: the line shows while the hold runs");
+    Sleep(80);
+    traceTick();
+    expect(overlayHeldLineForTest().empty(), "B92: the hold ran out: the line goes away");
+    holdPauseSave(60000, "Not saved: a plugin's");
+    pick(0);
+    watchersDrop();
+    expect(overlayHeldLineForTest().empty(), "B92: the plugin is unloaded: its line goes away");
+    pick(0);
+    expect(overlayHeldLineForTest() == plain, "B92: a save refused after that shows the plain line, not the old plugin's");
+    holdPauseSave(0, nullptr);
+}
+
 bool g_faultNow;
 int g_flakyCalls;
 __declspec(noinline) void flakyNative(NativeContext* c) {
@@ -2322,7 +2389,8 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x52D3CD0, 0x57B4581, 0x57A93D2, 0x57B1B5C,
                                           0x23A5590, 0x23A5790, 0x1943A10, 0x6DC9BC0,
                                           0x239D470, 0x239E120, 0x239E1F0, 0x239C710, 0x230F020, 0x5A0ECA0, 0x23ACCD0, 0x23ACD20, 0x98C4848,
-                                          0x5B7D380, 0xABBE2E0, 0xABBE2E1, 0x7446278, 0x7453ED0};
+                                          0x5B7D380, 0xABBE2E0, 0xABBE2E1, 0x7446278, 0x7453ED0,
+                                          0x28BBCF0, 0x78CB770};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -2918,6 +2986,7 @@ int wmain(int argc, wchar_t** argv) {
     offThreadTests();
     tracerTests();
     saveHoldTests();
+    pauseSaveTests();
     inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    worldNearTests();    raycastTests();    wheelRemoveTests();
     keyIsDownTests();
     eventTests();
@@ -3006,7 +3075,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 141 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 143 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -3494,7 +3563,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "141 of 141 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "143 of 143 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both
         {

@@ -56,6 +56,12 @@ constexpr char kCompWalk[] =
 constexpr char kPauseBytes[] =
     "8A 05 ? ? ? ? 38 05 ? ? ? ? 74 06 88 05 ? ? ? ? 80 3D ? ? ? ? 01 75 0E C6 05 ? ? ? ? 01 C6 05 ? ? ? ? 00";
 
+// The start of the function the pause menu's Save and Load go through (pause_save, below), up to the look at Save's job:
+// the first cmp, at +8, is Load's. The je at +6 (kind 0, a save) goes to the second, at +0x31.
+constexpr char kPauseSave[] =
+    "48 83 EC 28 85 C9 74 29 83 3D ? ? ? ? 01 74 3E ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? "
+    "83 3D ? ? ? ? 01";
+
 struct Pattern {
     const char* name;
     const char* bytes;
@@ -589,6 +595,13 @@ const Pattern kPatterns[P_COUNT] = {
     // code that sets it, build 1.0.2.1 game+0x22572D0, the dword game+0x7453ED0.
     {"loading_screen", "56 48 83 EC 20 8B 05 ? ? ? ? 39 C8 75 06 48 83 C4 20 5E C3 89 CE 89 C1 89 F2 E8 ? ? ? ? 89 35 ? ? ? ? EB E7", 7,
      "gameState's loading on a thread of your own"},
+    // pause_save: bool(u32 kind), what the save app calls when the player picks Save (kind 0) or Load (kind 1) in the pause menu. For a
+    // save it answers 0 when a job is already running or the queue is full, else it queues the job that captures the game:
+    // sub rsp, 0x28; test ecx, ecx; je save; cmp dword [rip + load's state], 1; je; ...; save: cmp dword [rip + save's state], 1.
+    // Build 1.0.2.1 game+0x28BBCF0, called from game+0x2351A26 only.
+    // pause_save_job: the save job's state, an int, 1 while it is queued or running. Build 1.0.2.1 game+0x78CB770 (Load's is 0x78CB6E0).
+    {"pause_save", kPauseSave, -1, "holdPauseSave"},
+    {"pause_save_job", kPauseSave, 0x33, "holdPauseSave (the job's state in the log)", 1},
 };
 
 PatternResult g_found[P_COUNT];

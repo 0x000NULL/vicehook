@@ -100,7 +100,8 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `giveWeapon(ped, key)` | give one weapon (key = joaat of the `WEAPONSPEC_*` name), as the game's weapon cheats do; waits a few frames, script fiber only; since 0.6.0 |
 | `unloadHandlerRegister(module, handler)` | `handler` runs on the script thread, where natives work, just before a reload unloads the plugin: it must return within the frame (`scriptWait` returns at once in it); not run when the game exits; since 0.10.0 |
 | `getVehicleParts(vehicle, out, cap)`, `addVehiclePart(vehicle, part)`, `removeVehiclePart(vehicle, part)` | the parts a vehicle has now (32-bit ids of the game's part catalogue: paint, rims, neon, body and performance parts; -1 when it can't tell), and put one on or take one off, the ones the game's add and remove natives refuse too; a change shows a frame later; script thread only; since 0.9.0 |
-| `holdGameSaves(ms)`, `dropHeldSaves(bits)`, `autosaveRunning()` | keep the game's own saves waiting for `ms` more milliseconds (the free-roam autosave and `_QUEUE_SAVEGAME_OPERATION` ops 0 and 1, not a pause-menu save; call it every frame); a save asked for meanwhile is made once the hold ends, unless dropped; whether the autosave is queued or being written (-1 when it can't tell). ViceMenu holds while its Change model is in use, so don't hold then; script thread only; since 0.9.1 |
+| `holdGameSaves(ms)`, `dropHeldSaves(bits)`, `autosaveRunning()` | keep the game's own saves waiting for `ms` more milliseconds (the free-roam autosave and `_QUEUE_SAVEGAME_OPERATION` ops 0 and 1, not a pause-menu save, see `holdPauseSave`; call it every frame); a save asked for meanwhile is made once the hold ends, unless dropped; whether the autosave is queued or being written (-1 when it can't tell). ViceMenu holds while its Change model is in use, so don't hold then; script thread only; since 0.9.1 |
+| `holdPauseSave(ms, why)`, `pauseSavesRefused()` | refuse the pause menu's Save for `ms` more milliseconds (0 lets go), and how many it refused since the game started. A refused save is **not** made later: the game leaves its save screen, and ViceHook's overlay draws `why` as one line at the bottom left. The line stays 8 s, or until the hold ends or the plugins are reloaded. ViceHook copies `why`: keep it under about 55 characters (NULL gives a plain line). Load still works. Call it every frame; the time runs only while scripts run. ViceMenu holds while its Change model is in use, so don't hold then. FALSE when the game's save function wasn't found; script thread only (see [Refuse a save](#refuse-a-save)); since next |
 | `nativeWatch(id, watcher)` | `watcher` is called after each call a game script makes to that native, with its arguments and result, on the game thread that made the call (several at once, beside the plugin's own script): it must return at once and call no natives; one that faults is dropped. What the tracer logs, for a plugin (since 0.10.0) |
 | `phoneAppAdd(id, icon)`, `phoneAppRemove(id)`, `phoneAppShown(id)` | a tile of the plugin's own on the in-game phone's home screen, after the game's (up to 14, since 0.29.2, six before that; `icon` is the name64 of a tiled texture's name), and how many times it has been put there. The game gives the tile focus and reports `id` in `ITEM_FOCUSED`, but names and opens only its own apps. So the plugin draws the name and the screen itself with `phoneScreenShow`, as [examples/phone-app/](../examples/phone-app/) does (see [Phone tiles](#phone-tiles)). A UI mod (layout files loaded by vicerpf's mod loader) is the other way. A 15th tile is refused: `phoneAppAdd` returns FALSE and nothing is logged. Nothing is added when the game's app list is not as expected (`ViceHook.log` says so once; `phoneAppShown` stays 0); since 0.10.0 |
 | `hudObjective(text, ms)`, `hudObjectiveClear()`, `hudObjectiveGet(buf, n)` | the game's own objective line with your words, never over one of the game's, and what the line holds now; script thread only; since 0.14.0 |
@@ -263,6 +264,26 @@ Each state is a bit. The lowest bit that is set is the best one to show as the r
 - Any thread may call it. The first call starts the reading, once a frame.
 
 Lua has [`vh.game_state()`](lua-api.md#timers-and-waiting) with a field for each state.
+
+## Refuse a save
+
+A save made while your plugin has the game in a state that can't be loaded again is a broken save. Refuse the pause menu's
+Save for that time, and hold the game's own saves too:
+
+```cpp
+void script() {
+    for (;;) {
+        if (g_modeOn) {
+            holdGameSaves(1000);  // the autosave waits, and is made when the mode ends
+            holdPauseSave(1000, "Not saved: end the race first");
+        }
+        scriptWait(0);
+    }
+}
+```
+
+Both holds end by themselves about a second after the mode does. A save screen that was already open when the hold began
+isn't refused.
 
 ## Phone tiles
 

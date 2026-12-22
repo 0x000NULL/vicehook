@@ -124,6 +124,24 @@ void build(Item&& it) {
 std::vector<Item> g_published;  // read by the overlay thread
 bool g_dirty;
 HANDLE g_wake;
+// overlayNotifyHeld's line, under g_lock. The overlay thread adds it to the list itself: no script tick draws it.
+std::wstring g_heldLine;
+ULONGLONG g_heldLineUntil;  // 0: none
+constexpr ULONGLONG kHeldLineMs = 8000;
+// The published list when it changed since the last call, with that line in it while its time runs.
+bool takeList(std::vector<Item>& items, ULONGLONG now) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (g_heldLineUntil && now >= g_heldLineUntil) g_heldLineUntil = 0, g_dirty = true;
+    if (!g_dirty) return false;
+    g_dirty = false;
+    items = g_published;
+    if (!g_heldLineUntil) return true;
+    constexpr float y = 0.906f;  // below the lowest notification (overlayToasts)
+    items.push_back({RECT_, 0.015f, y, 0.30f, 0.040f, 0x0E1118E8, 0, {}});
+    items.push_back({RECT_, 0.015f, y, 0.004f, 0.040f, 0xFF3E9AFF, 0, {}});
+    items.push_back({TEXT_, 0.026f, y + 0.009f, 0, 0.019f, 0xF2F2F7FF, 0, g_heldLine});
+    return true;
+}
 
 // Textures: paths from createTexture (any thread), decoded on the overlay thread or the preload worker.
 struct Texture {
@@ -2358,13 +2376,7 @@ DWORD WINAPI overlayThread(void*) {
         openGamePictures();
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
-        bool newList;
-        {
-            std::lock_guard<std::mutex> lock(g_lock);
-            newList = g_dirty;
-            g_dirty = false;
-            if (newList) items = g_published;
-        }
+        const bool newList = takeList(items, GetTickCount64());
         tendTextures(soft ? &sw : nullptr);
         if (!soft && rt) phonePaintTick(rt, dw, wic, phonePaint);  // B14
         const ULONGLONG now = GetTickCount64();
@@ -3439,6 +3451,21 @@ VH_API BOOL getImageInfo(int texture, int* width, int* height, int* frames, int*
     if (frames) *frames = info->frames();
     if (durationMs) *durationMs = static_cast<int>(std::min<long long>(info->duration(), INT_MAX));
     return TRUE;
+}
+
+void overlayNotifyHeld(const char* utf8) {
+    const bool on = utf8 && *utf8;
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (!on && !g_heldLineUntil) return;
+    g_heldLine = on ? wide(utf8) : L"";
+    g_heldLineUntil = on ? GetTickCount64() + kHeldLineMs : 0;
+    g_dirty = true;
+    if (g_wake) SetEvent(g_wake);
+}
+
+std::wstring overlayHeldLineForTest() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    return g_heldLineUntil ? g_heldLine : L"";
 }
 
 VH_API void showNotification(const char* utf8) {

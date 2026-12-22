@@ -160,6 +160,8 @@ counts so far go to the new copy of the plugin and the done line counts the whol
 - `pipe`: `GET_ENTITY_COORDS` sent through the control pipe with the console closed (needs the run script)
 - `crash`: `vh-crash.asi` crashes the game, for its crash report
 - `hold`: no checks, only in the world, for the console and the pipe
+- `pausesave`, `pausesave2`: the pause menu's Save refused and let through (B92), only on a copied save, through
+  `tests/pausesave.py`
 
 It waits 15 s after reaching the world before it checks anything. Loaded into a world that is already running, by a
 reload in a live game (`tools/live.py`), it waits 1 s, except `hud` and `phone`, which keep 15 s. `settle N` in the

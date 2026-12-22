@@ -27,7 +27,7 @@
 // ViceLua.asi and scripts\vh-luatest for the Lua half), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
-// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
+// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "pausesave" the pause menu's Save refused as another model and "pausesave2" the same with real saves (B92; only on a copied save, through tests/pausesave.py), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "bankout" money out of BuckMe checking (B89; needs a copied save in a test home and vh-bankout.txt),
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
@@ -1371,6 +1371,8 @@ void selftestCube();
 void selftestTcVar();
 void selftestMap();
 void selftestWardrobe();
+void selftestPauseSave();
+void selftestPauseSave2();
 void selftestShop();
 void selftestStreamList();
 void selftestStreamGone();
@@ -2187,7 +2189,7 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers}, {"modmeekeys", selftestModmeeKeys},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", [] { selftestPipe(); selftestPipeSpawn(); }},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"animscene", selftestAnimScene}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
+                                  {"pipe", [] { selftestPipe(); selftestPipeSpawn(); }},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"pausesave", selftestPauseSave}, {"pausesave2", selftestPauseSave2}, {"animscene", selftestAnimScene}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
@@ -6245,6 +6247,572 @@ void selftestPhoneReload() {
     const std::string d2 = phoneDigest(phoneRead());
     snprintf(d, sizeof(d), "%s; then scans %d, the list %s", spoiled.c_str(), phoneScans(), d2 == d1 ? "the same as after the load" : "different");
     check("B41: after the load, a spoiled cache scans again and reads the same threads", phoneScans() == s1 + 1 && d2 == d1, d);
+}
+
+// ---- parts "pausesave" and "pausesave2": B92, the pause menu's Save held while the player is another model (holdPauseSave).
+// Only on a copied save in a test home, through tests/pausesave.py, which writes vh-pausesave.txt beside the plugin. Both
+// stop with a SETUP line, before a key is pressed, when the saves the game uses are not inside that home.
+// "pausesave" makes no save: Save is picked twice as a model and must be refused, Load must still open, no story save changes.
+// "pausesave2" makes three real saves: as the own character, as a model with no hold (the control), and as the own
+// character again. One more with the hold on must be refused. Each written save is copied to vh-pausesave\ beside the
+// plugin, because the game keeps only the newest version of a slot.
+// The pause menu holds the scripts, so a thread of the part presses the pad through the run script. It finds the Game row
+// from our own row, which is always the one under Settings: 5 up from there. A picture comes before every A.
+namespace pausesave {
+constexpr const char* kWhy = "Not saved: the test holds saves now";
+constexpr int kJason = 0x072B3FF4, kLucia = static_cast<int>(0xD058819Fu);
+// The fade of 1.0.2.1's save screen (docs/research/player-model.md), used only when the code there is that build's.
+constexpr uintptr_t kFlowCode = 0x28BBCF0, kFade = 0x7458418, kFadePtr = 0x78AEF20, kFadeClock = 0xAB73138;
+constexpr uintptr_t kFadeIn = 0x22FD790, kFadeInCall = 0x27E81F3;  // the game's fade in, and one place that calls it
+struct Fade {
+    uint32_t start, ms, color;  // start: on the game's clock, 0 when no fade runs
+    float alpha;                // 1 is black
+    uint8_t target, above;      // target 1: to black
+};
+Fade fadeNow() {
+    const volatile Fade* f = reinterpret_cast<const volatile Fade*>(static_cast<const char*>(getGameBase()) + kFade);
+    return {f->start, f->ms, f->color, f->alpha, f->target, f->above};
+}
+uint32_t fadeClock() { return *reinterpret_cast<const volatile uint32_t*>(static_cast<const char*>(getGameBase()) + kFadeClock); }
+
+struct FileRec {
+    unsigned long long size, time;
+    uint64_t hash;
+    bool operator==(const FileRec& o) const { return size == o.size && time == o.time && hash == o.hash; }
+};
+using Files = std::map<std::wstring, FileRec>;  // the path below the save folder
+
+bool hashFile(const std::wstring& path, uint64_t* out) {
+    HANDLE f = CreateFileW((L"\\\\?\\" + path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                           OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    uint64_t h = 1469598103934665603ull;  // FNV-1a
+    std::vector<unsigned char> b(1 << 16);
+    DWORD n = 0;
+    BOOL ok = TRUE;
+    while ((ok = ReadFile(f, b.data(), static_cast<DWORD>(b.size()), &n, nullptr)) && n)
+        for (DWORD i = 0; i < n; i++) h = (h ^ b[i]) * 1099511628211ull;
+    CloseHandle(f);
+    *out = h;
+    return ok != FALSE;
+}
+// Every file below DIR. False when one could not be read, as while the game writes there.
+bool listFiles(const std::wstring& dir, const std::wstring& rel, Files& out) {
+    WIN32_FIND_DATAW f;
+    HANDLE h = FindFirstFileW((L"\\\\?\\" + dir + L"\\*").c_str(), &f);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    bool ok = true;
+    do {
+        const std::wstring name = f.cFileName;
+        if (name == L"." || name == L"..") continue;
+        const std::wstring r = rel.empty() ? name : rel + L"\\" + name;
+        if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            ok &= listFiles(dir + L"\\" + name, r, out);
+            continue;
+        }
+        FileRec rec{(static_cast<unsigned long long>(f.nFileSizeHigh) << 32) | f.nFileSizeLow,
+                    (static_cast<unsigned long long>(f.ftLastWriteTime.dwHighDateTime) << 32) | f.ftLastWriteTime.dwLowDateTime, 0};
+        ok &= hashFile(dir + L"\\" + name, &rec.hash);
+        out[r] = rec;
+    } while (FindNextFileW(h, &f));
+    ok &= GetLastError() == ERROR_NO_MORE_FILES;
+    FindClose(h);
+    return ok;
+}
+// Where the story save's folder name (SARC0015~...) starts in REL; npos for the player's and the settings' folders.
+size_t storyAt(const std::wstring& rel) {
+    if (rel.rfind(L"SARC", 0) == 0) return 0;
+    const size_t at = rel.find(L"\\SARC");
+    return at == std::wstring::npos ? at : at + 1;
+}
+struct Diff {
+    std::set<std::wstring> written;  // the version folders with a new or changed story file
+    std::string story, other;        // what changed, for the log
+};
+Diff compare(const Files& a, const Files& b) {
+    Diff d;
+    auto note = [&](const std::wstring& rel, const char* what) {
+        const size_t at = storyAt(rel);
+        std::string& to = at == std::wstring::npos ? d.other : d.story;
+        if (to.size() < 400) to += (to.empty() ? "" : ", ") + narrow(at == std::wstring::npos ? rel : rel.substr(at)) + " " + what;
+        else if (to.back() != '.') to += " ...";
+    };
+    for (const auto& [rel, rec] : b) {
+        const auto was = a.find(rel);
+        if (was != a.end() && was->second == rec) continue;
+        note(rel, was == a.end() ? "new" : "changed");
+        if (storyAt(rel) != std::wstring::npos) d.written.insert(rel.substr(0, rel.find_last_of(L'\\')));
+    }
+    for (const auto& [rel, rec] : a)
+        if (!b.count(rel)) note(rel, "gone");
+    return d;
+}
+std::wstring wide(const std::string& s) {
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
+    return w;
+}
+std::wstring fullPath(const std::wstring& p) {
+    wchar_t b[1024] = L"";
+    const DWORD n = GetFullPathNameW(p.c_str(), 1024, b, nullptr);
+    std::wstring s = n && n < 1024 ? b : L"";
+    while (!s.empty() && s.back() == L'\\') s.pop_back();
+    return s;
+}
+std::string lineValue(const std::string& text, const char* key) {
+    std::istringstream in(text);
+    for (std::string l; std::getline(in, l);) {
+        while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
+        if (l.rfind(key, 0) == 0) return l.substr(strlen(key));
+    }
+    return "";
+}
+int countInLog(const char* what) {
+    const std::string log = logSinceLoad();
+    int n = 0;
+    for (size_t at = log.find(what); at != std::string::npos; at = log.find(what, at + 1)) n++;
+    return n;
+}
+int leadNow() { return vh::invoke<int>(0x6BB683FC651CCE47ull, PLAYER::GET_PLAYER_INDEX()); }  // 0 for a ped that is no lead
+void park(Ped p, bool on) {  // hidden, not solid, held where it is, unhurt
+    ENTITY::SET_ENTITY_VISIBLE(p, !on);
+    ENTITY::SET_ENTITY_COLLISION(p, !on, !on, FALSE);
+    ENTITY::FREEZE_ENTITY_POSITION(p, on);
+    ENTITY::SET_ENTITY_INVINCIBLE(p, on);
+}
+void removePed(Ped p) {
+    if (ENTITY::DOES_ENTITY_EXIST(p)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&p));
+}
+bool switchTo(Ped p) {
+    _UNNAMED::_0x0AB768C90340657C(PLAYER::GET_PLAYER_INDEX(), p, FALSE, TRUE, FALSE);
+    for (int i = 0; i < 10 && !(me() == p); i++) WAIT(0);
+    return me() == p;
+}
+
+enum Pick { NOT_PICKED, REFUSED, PASSED_ON };
+
+struct SaveRun {
+    const char* part;
+    std::wstring saves;
+    Files atStart;
+    int row = 0, lead = 0, pics = 0;
+    Ped own{}, model{};
+    bool connected = false;           // the drive's thread only
+    std::string lost;                 // why the drive could not go on; its thread writes it, read after the join
+    float lastAlpha = -1.f, maxAlpha = -1.f;  // the fade at the end of the watch, and its highest
+    bool fadeSwitch = false;          // fadeBack may call the game's fade in: only after a whole watch that ended black
+    std::atomic<ULONGLONG> beat{0};   // the last script frame: old while the pause menu holds the scripts
+    std::atomic<bool> finished{false};
+    explicit SaveRun(const char* p) : part(p) {}
+
+    void info(const std::string& what) { stInfo(part, what.c_str()); }
+    void setup(const std::string& why) { logLine((std::string("selftest SETUP: ") + part + ": " + why).c_str()); }
+    bool no(const std::string& why) { return setup(why), false; }
+
+    // ---- the script thread
+    bool begin() {
+        for (const char* f : {"holdPauseSave", "pauseSavesRefused", "holdGameSaves", "pauseRowAdd", "getGameBase"})
+            if (lacks(f)) return no(std::string("this ViceHook.dll has no ") + f);
+        if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return no("the run script is not there to press the pad");
+        bool ok = false;
+        const std::string text = readFileText(besideMe(L"vh-pausesave.txt"), &ok);
+        if (!ok) return no("no vh-pausesave.txt beside the plugin: tests/pausesave.py writes it");
+        const std::string said = lineValue(text, "saves=");
+        const std::wstring home = fullPath(wide(lineValue(text, "home=")));
+        saves = fullPath(wide(said));
+        if (home.size() < 4 || saves.size() <= home.size() + 1 || _wcsnicmp(saves.c_str(), (home + L"\\").c_str(), home.size() + 1))
+            return no("the save folder " + said + " is not inside the test home " + narrow(home));
+        std::istringstream log(logSinceLoad(true));
+        bool named = false;
+        for (std::string l; !named && std::getline(log, l);) named = l.find("save backup: ") != std::string::npos && l.find(said) != std::string::npos;
+        if (!named) return no("ViceHook.log's save backup lines don't name " + said);
+
+        if (!waitUntil([] { return CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN(); }, 60000)) return no("the world did not show within 60 s");
+        WAIT(2000);
+        lead = leadNow();
+        if (lead != kJason && lead != kLucia) return no("the player is no lead character at the start");
+        if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return no("the player sits in a vehicle");
+        if (holdGameSaves(600000) == 0xFFFFFFFF) return no("the game's own saves can't be held");
+        if (!holdPauseSave(60000, kWhy)) return no("the pause menu's Save can't be held (ViceHook.log says why)");
+        if (!waitUntil([] { return autosaveRunning() != 1; }, 30000)) return no("the game was still saving after 30 s");
+        WAIT(2000);  // from here on only the pause menu's Save can write a story save
+        if (!listFiles(saves, L"", atStart)) return no("a file in the save folder could not be read");
+        int stories = 0;
+        for (const auto& [rel, rec] : atStart) stories += storyAt(rel) != std::wstring::npos;
+        if (!stories) return no("there is no story save in the save folder");
+        row = pauseRowAdd("ViceHook pass row", "The test finds its way from this row.", pausePassCb, nullptr);
+        VhPauseRowInfo in{};
+        if (row) pauseRowInfo(row, &in);
+        if (!row || !in.ready) return no("the pause menu takes no row of ours, so the way to Game is not known");
+        char d[200];
+        snprintf(d, sizeof(d), "%zu files in the save folder, %d of them story saves; the lead is %s", atStart.size(), stories, lead == kJason ? "Jason" : "Lucia");
+        info(d);
+        return true;
+    }
+    bool beModel() {
+        const Ped cur = me();
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(cur, FALSE);
+        const float h = ENTITY::GET_ENTITY_HEADING(cur);
+        const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+        Entity e{};
+        park(cur, true);
+        if (!m || !spawnPed(m->key, at, h, &e)) return park(cur, false), false;
+        if (!switchTo(e)) return removePed(e), park(cur, false), false;
+        own = cur, model = e;
+        pump(1000);
+        return me() == model && leadNow() == 0;
+    }
+    bool beOwn() {
+        if (!own.valid()) return true;
+        const Ped cur = me();
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(own, ENTITY::GET_ENTITY_COORDS(cur, FALSE), FALSE, FALSE, FALSE, 0.f);
+        ENTITY::SET_ENTITY_HEADING(own, ENTITY::GET_ENTITY_HEADING(cur));
+        park(model, true);
+        park(own, false);
+        if (!switchTo(own)) return park(own, true), park(model, false), false;
+        removePed(model);
+        own = model = Ped{};
+        pump(1000);
+        return leadNow() == lead;
+    }
+    // The drive on its own thread, while this one keeps the holds up. Every wait of the thread has an end, so the join comes.
+    template <class F>
+    void drive(bool hold, F steps) {
+        lost.clear();
+        finished = false;
+        for (int i = 0; i < 5; i++) renew(hold), WAIT(0);
+        beat = GetTickCount64();
+        std::thread t([&] {
+            steps();
+            finished = true;
+        });
+        while (!finished) {
+            renew(hold);
+            beat = GetTickCount64();
+            WAIT(0);
+        }
+        t.join();
+    }
+    void renew(bool hold) {
+        holdPauseSave(hold ? 60000 : 0, hold ? kWhy : nullptr);
+        holdGameSaves(600000);
+    }
+    // The own character first, then the autosaves that waited are forgotten, and only then the holds end. Still a model: the
+    // holds stay, or the next autosave would store it.
+    bool end() {
+        const bool back = beOwn() && (!lead || leadNow() == lead);
+        if (!back) {
+            holdPauseSave(600000, kWhy);
+            holdGameSaves(600000);
+            info("the player is not their own character again: both holds stay on for 10 minutes");
+        } else if (!lacks("holdPauseSave")) {
+            const uint32_t waiting = holdGameSaves(600000);
+            if (waiting && waiting != 0xFFFFFFFF) dropHeldSaves(waiting);
+            holdGameSaves(0);
+            holdPauseSave(0, nullptr);
+        }
+        if (row) pauseRowRemove(row), row = 0;
+        return back;
+    }
+
+    // ---- the drive's thread: Sleep, never WAIT, and no natives
+    bool stop(const std::string& why) {
+        if (lost.empty()) lost = why;
+        info("the drive stops: " + why);
+        return false;
+    }
+    bool held() const { return static_cast<long long>(GetTickCount64() - beat.load()) > 1500; }  // the pause menu is open
+    void press(const char* button, DWORD after) {
+        askFrom(std::string("pad ") + button);
+        Sleep(after);
+    }
+    std::string pictureName(const char* what) {
+        char n[32];
+        snprintf(n, sizeof(n), "pausesave-%02d", pics++);
+        info(std::string(n) + ".png: " + what);
+        return n;
+    }
+    void picture(const char* what) {
+        const std::string n = pictureName(what);
+        if (!askOffThread(n, "window", "picture")) info(n + ": no picture came within 20 s");
+    }
+    bool openMenu() {
+        if (!connected) press("CONNECT", 2500), connected = true;
+        for (int t = 0; t < 3 && !held(); t++) press("START", 3000);
+        return held() || stop("the pause menu did not open: the scripts ran on after 3 presses of Start");
+    }
+    std::string rowLine() { return askFrom("pauserow " + std::to_string(row)); }
+    // The focus on the pause list's Game row, from wherever the menu is.
+    bool toGame() {
+        if (!openMenu()) return false;
+        std::string a = rowLine();
+        if (a.find("list 1") == std::string::npos) return stop("our row is not in the pause list: " + a);
+        int last = numAfter(a, "rowgains", -1), stuck = 0, backs = 0;
+        for (int i = 0; i < 30 && !focusOnRow(a); i++) {  // Down moves no row on another page: B goes back to the list
+            press("DOWN", 500);
+            a = rowLine();
+            const int now = numAfter(a, "rowgains", -1);
+            stuck = now == last ? stuck + 1 : 0, last = now;
+            if (stuck < 2 || backs == 3) continue;
+            press("B", 2000);
+            backs++, stuck = 0;
+            if (!openMenu()) return false;
+            last = numAfter(rowLine(), "rowgains", -1);
+        }
+        if (!focusOnRow(a)) return stop("Down never reached our row: " + a);
+        for (int up = 0, missed = 0; up < 5;) {  // Settings, Photo Studio, Help, Store, Game
+            press("UP", 600);
+            a = rowLine();
+            const int now = numAfter(a, "rowgains", -1);
+            if (now == last + 1) up++, missed = 0;
+            else if (now != last || ++missed == 3) return stop("Up did not go one row at a time: " + a);
+            last = now;
+        }
+        return true;
+    }
+    Pick pickSave() {
+        if (!toGame()) return NOT_PICKED;
+        const int refused = pauseSavesRefused(), picked = countInLog("the pause menu's Save was picked");
+        picture("before A on the Game row");
+        press("A", 2000);
+        picture("before A on Save Game");
+        press("A", 0);
+        for (ULONGLONG end = GetTickCount64() + 5000; GetTickCount64() < end; Sleep(200)) {
+            if (pauseSavesRefused() > refused) return REFUSED;
+            if (countInLog("the pause menu's Save was picked") == picked) continue;
+            Sleep(500);
+            return pauseSavesRefused() > refused ? REFUSED : PASSED_ON;
+        }
+        stop("no Save was picked within 5 s: the row is grey, or the way there is another one");
+        return NOT_PICKED;
+    }
+    // What the game's fade does by itself for 10 s after a refusal. No picture here: the run script presses LB before each
+    // one, and that alone could bring the screen back.
+    void watchFade() {
+        const ULONGLONG t0 = GetTickCount64();
+        const uint32_t clock0 = fadeClock();
+        std::string line;
+        Fade last{0, 0, 0, -1.f, 0, 0};
+        int changes = 0;
+        for (ULONGLONG t = 0; t <= 10000; Sleep(100), t = GetTickCount64() - t0) {
+            const Fade f = fadeNow();
+            if ((f.alpha != last.alpha || f.start != last.start || f.target != last.target) && ++changes <= 40) {
+                char c[80];
+                snprintf(c, sizeof(c), "%s%llu ms %.2f (start %u, to %s)", line.empty() ? "" : ", ", t, f.alpha, f.start, f.target ? "black" : "clear");
+                line += c;
+            }
+            last = f;
+            if (f.alpha > maxAlpha) maxAlpha = f.alpha;
+        }
+        lastAlpha = last.alpha;
+        info("the fade in the 10 s after the refusal, " + std::to_string(changes) + " changes: " + line + "; the game's fade clock went on by " +
+             std::to_string(fadeClock() - clock0) + " ms");
+        info(held() ? "10 s after the refusal the pause menu is still open" : "10 s after the refusal the scripts run: the pause menu has closed");
+    }
+    // The game's own fade in, to learn if it brings the picture back. This plugin alone can call it, and only with fadeSwitch on.
+    // Not before the fade to black is done: the game does nothing then, and the black still comes.
+    void fadeBack() {
+        if (!fadeSwitch) return;
+        const char* base = static_cast<const char*>(getGameBase());
+        const char* call = base + kFadeInCall;
+        void* fade = *reinterpret_cast<void* const*>(base + kFadePtr);
+        int32_t rel = 0;
+        if (!IsBadReadPtr(call, 5)) memcpy(&rel, call + 1, 4);
+        if (!rel || static_cast<unsigned char>(*call) != 0xE8 || call + 5 + rel != base + kFadeIn || fade != base + kFade)
+            return info("the switch is on, but the game's fade in is not where it should be: not called");
+        Fade f = fadeNow();
+        for (const ULONGLONG end = GetTickCount64() + 2000; !(f.target == 1 && f.start == 0) && GetTickCount64() < end; f = fadeNow()) Sleep(20);
+        char c[200];
+        if (f.target != 1 || f.start) {
+            snprintf(c, sizeof(c), "the switch is on, but no finished fade to black came in 2 s: %.2f, start %u, to %s: not called", f.alpha, f.start, f.target ? "black" : "clear");
+            return info(c);
+        }
+        reinterpret_cast<void (*)(void*, int, uint32_t, bool)>(const_cast<char*>(base) + kFadeIn)(fade, 300, f.color, f.above != 0);
+        const Fade at = fadeNow();
+        Sleep(2000);
+        const Fade now = fadeNow();
+        snprintf(c, sizeof(c), "the switch is on, the game's fade in was called: %.2f to %s at once, %.2f to %s with start %u after 2 s (color %08X, above %d)", at.alpha,
+                 at.target ? "black" : "clear", now.alpha, now.target ? "black" : "clear", now.start, f.color, f.above);
+        info(c);
+        picture("2 s after the game's fade in was called");
+    }
+    bool close() {
+        for (int i = 0; i < 10 && held(); i++) press("B", 3000);
+        return !held() || stop("the pause menu did not close: the scripts are still held after 10 presses of B");
+    }
+    bool snap(Files& out) {
+        for (int i = 0; i < 10; i++, Sleep(1000)) {
+            out.clear();
+            if (listFiles(saves, L"", out)) return true;
+        }
+        return stop("the save folder could not be read for 10 s");
+    }
+    // Waits up to MS for a story save to be written, then until the folder stands still.
+    bool waitWritten(const Files& before, Files& after, DWORD ms) {
+        for (const ULONGLONG end = GetTickCount64() + ms;; Sleep(500)) {
+            if (!snap(after)) return false;
+            if (!compare(before, after).written.empty()) break;
+            if (GetTickCount64() >= end) return false;
+        }
+        for (int i = 0; i < 10; i++) {
+            Files again;
+            Sleep(2000);
+            if (!snap(again)) return false;
+            if (again == after) return true;
+            after = again;
+        }
+        return stop("the save folder did not stand still for 20 s");
+    }
+    // The written versions, copied to vh-pausesave\NAME beside the plugin.
+    bool keep(const Diff& d, const Files& files, const wchar_t* name) {
+        int copied = 0, failed = 0;
+        for (const auto& [rel, rec] : files) {
+            if (!d.written.count(rel.substr(0, rel.find_last_of(L'\\')))) continue;
+            const std::wstring to = besideMe(L"vh-pausesave\\") + name + L"\\" + rel.substr(storyAt(rel));
+            for (size_t at = besideMe(L"").size(); (at = to.find(L'\\', at)) != std::wstring::npos; at++)
+                CreateDirectoryW((L"\\\\?\\" + to.substr(0, at)).c_str(), nullptr);
+            uint64_t h = 0;
+            const bool ok = CopyFileW((L"\\\\?\\" + saves + L"\\" + rel).c_str(), (L"\\\\?\\" + to).c_str(), FALSE) && hashFile(to, &h) && h == rec.hash;
+            (ok ? copied : failed)++;
+        }
+        info("copied to vh-pausesave\\" + narrow(name) + ": " + std::to_string(copied) + " files, " + std::to_string(failed) + " failed; " + d.story);
+        return copied && !failed;
+    }
+};
+bool fadeKnown() {
+    const unsigned char* c = static_cast<const unsigned char*>(getGameBase()) + kFlowCode;
+    if (IsBadReadPtr(c, 8)) return false;
+    static const unsigned char kStock[] = {0x48, 0x83, 0xEC, 0x28, 0x85, 0xC9, 0x74, 0x29};
+    return !memcmp(c + 5, kStock + 5, 3) && (!memcmp(c, kStock, 5) || c[0] == 0xE9);  // E9: holdPauseSave's own hook is on it
+}
+}  // namespace pausesave
+
+void selftestPauseSave() {
+    using namespace pausesave;
+    SaveRun r("pausesave");
+    if (!r.begin()) return (void)r.end();
+    if (!fadeKnown()) return r.setup("this build's fade is at another place, so it can't be watched"), (void)r.end();
+    if (!r.beModel()) return r.setup("the player could not become the model"), (void)r.end();
+    const int answered = countInLog("the game answered");
+    Pick first = NOT_PICKED, second = NOT_PICKED;
+    int atLoad = -1, afterLoad = -2, loads = 0;
+    bool closed = false;
+    auto touched = [] { return pauseSavesRefused() + countInLog("the pause menu's Save was picked"); };
+    r.drive(true, [&] {
+        first = r.pickSave();
+        if (first == REFUSED) {
+            r.watchFade();
+            r.fadeSwitch = r.lastAlpha != 0.f;
+            r.info(r.fadeSwitch ? "the screen stayed black by itself: the fade switch goes on" : "the picture came back by itself: the fade switch stays off");
+            r.fadeBack();
+            second = r.pickSave();
+            if (second == REFUSED) {
+                r.picture("about 3 s after the second refusal (LB was pressed for it), ViceHook's line at the bottom left");
+                r.picture("a few seconds later");
+                r.fadeBack();
+            }
+            if (second == REFUSED && r.toGame()) {
+                r.press("A", 2000);
+                r.press("DOWN", 700);
+                r.picture("before A on Load Game");
+                atLoad = touched(), loads = countInLog("the pause menu's Load was picked");
+                r.press("A", 3000);
+                r.picture("Load Game's list");
+                afterLoad = touched(), loads = countInLog("the pause menu's Load was picked") - loads;
+                r.press("B", 1500);
+            }
+        }
+        closed = r.close();
+    });
+    if (first == NOT_PICKED) return r.setup("Save was not picked: " + r.lost), (void)r.end();
+    pump(5000);  // the autosaves are still held: only the pause menu's Save could write now
+    Files now;
+    const bool readable = waitUntil([&] { now.clear(); return listFiles(r.saves, L"", now); }, 10000);
+    const Diff d = compare(r.atStart, now);
+    if (!d.other.empty()) r.info("other save folders, not judged: " + d.other);
+    const int answers = countInLog("the game answered") - answered;
+    const bool line = logSinceLoad().find(std::string("so far): ") + kWhy) != std::string::npos;
+    const bool back = r.end();
+    const std::string lost = r.lost.empty() ? "the drive went to its end" : r.lost;
+    char t[160];
+    check("B92: as a model with the hold on, the pause menu's Save is refused", first == REFUSED, first == REFUSED ? "refused" : "the game got the pick");
+    check("B92: the refusal is logged with the holder's reason", line, kWhy);
+    snprintf(t, sizeof(t), "the fade reads %.2f after 10 s, 0 is a clear picture; its highest was %.2f", r.lastAlpha, r.maxAlpha);
+    if (first == REFUSED && r.maxAlpha <= 0.f) r.setup("the fade never left 0, so the watch says nothing: look at the pictures after the second refusal");
+    else check("B92: the picture comes back by itself within 10 s of a refusal", r.lastAlpha == 0.f, t);
+    check("B92: Save picked a second time is refused too", second == REFUSED, lost.c_str());
+    snprintf(t, sizeof(t), "picks and refusals of Save %d before, %d after; Load was picked %d times", atLoad, afterLoad, loads);
+    if (atLoad >= 0 && afterLoad == atLoad && !loads) r.setup("ViceHook saw no pick of Load Game: the way there is another one, or Load takes another path");
+    else check("B92: Load Game is not refused and counts as no save (a person looks at its picture)", atLoad >= 0 && afterLoad == atLoad, t);
+    check("B92: the game never answered a pick itself", answers == 0, (std::to_string(answers) + " answers").c_str());
+    check("B92: the pause menu closes and the scripts run again", closed, lost.c_str());
+    check("B92: no story save changed", readable && d.story.empty(), !readable ? "the save folder could not be read" : d.story.empty() ? "all the same" : d.story.c_str());
+    check("B92: the player is their own character again", back, back ? "yes" : "no");
+}
+
+void selftestPauseSave2() {
+    using namespace pausesave;
+    SaveRun r("pausesave2");
+    if (!r.begin()) return (void)r.end();
+    bool closedAll = true;
+    Files before = r.atStart;
+    // One Save from the pause menu. Its slot is the first one of the list the game shows.
+    struct Saved { Pick pick; bool written, kept; Diff diff; };
+    auto save = [&](bool hold, const wchar_t* name) {
+        Saved s{NOT_PICKED, false, false, {}};
+        Files after;
+        char c[120];
+        snprintf(c, sizeof(c), "%ls: hold %s, the player reads as lead 0x%08X", name, hold ? "on" : "off", static_cast<unsigned>(leadNow()));
+        r.info(c);
+        r.drive(hold, [&] {
+            const int yes = countInLog("the game answered 1 to");
+            s.pick = r.pickSave();
+            if (s.pick == PASSED_ON) {
+                Sleep(2000);
+                if (countInLog("the game answered 1 to") == yes) r.stop("the game itself said no to this save");
+                else {
+                    r.picture("the save list, before A on its first slot");
+                    r.press("A", 2500);
+                    r.picture("after A on the slot");
+                    s.written = r.waitWritten(before, after, 4000);
+                    if (!s.written && r.lost.empty()) {  // it asks first
+                        r.press("A", 1500);
+                        r.picture("after a second A, for the question");
+                        s.written = r.waitWritten(before, after, 20000);
+                    }
+                }
+            } else if (s.pick == REFUSED) Sleep(5000);
+            closedAll &= r.close();
+            if (!r.snap(after)) return;
+            s.diff = compare(before, after);
+            s.written = !s.diff.written.empty();
+            if (s.written) s.kept = r.keep(s.diff, after, name);
+            before = after;
+        });
+        if (!s.diff.other.empty()) r.info("other save folders, not judged: " + s.diff.other);
+        return s;
+    };
+    auto say = [&](const Saved& s) {
+        return std::string(s.pick == REFUSED ? "refused" : s.pick == PASSED_ON ? "the game got the pick" : "not picked") + "; " +
+               (s.diff.story.empty() ? "no story save changed" : std::to_string(s.diff.written.size()) + " written: " + s.diff.story) + (r.lost.empty() ? "" : "; " + r.lost);
+    };
+    const Saved own = save(false, L"own");
+    if (own.pick == NOT_PICKED) return r.setup("Save was not picked: " + r.lost), (void)r.end();
+    check("B92: with no hold a save from the pause menu is written", own.pick == PASSED_ON && own.written && own.kept, say(own).c_str());
+    if (!own.written) return (void)r.end();  // the way through the list is wrong, or saving is broken: the rest would say nothing
+    if (!r.beModel()) return r.setup("the player could not become the model"), (void)r.end();
+    const Saved asModel = save(false, L"model");
+    if (asModel.pick != PASSED_ON || !asModel.kept) return r.setup("the control, a save as the model with no hold, was not written: " + say(asModel)), (void)r.end();
+    const Saved refused = save(true, L"refused");
+    check("B92: as a model with the hold on, Save is refused and no story save changes", refused.pick == REFUSED && refused.diff.story.empty() && r.lost.empty(), say(refused).c_str());
+    const bool backNow = r.beOwn();
+    check("B92: the player is their own character again", backNow, backNow ? "yes" : "no");
+    if (!backNow) return (void)r.end();
+    const Saved again = save(false, L"back");
+    check("B92: as the own character again, a save from the pause menu is written", again.pick == PASSED_ON && again.written && again.kept, say(again).c_str());
+    check("B92: the pause menu closed each time and the scripts ran again", closedAll, closedAll ? "4 of 4" : "not each time");
+    r.end();
 }
 
 // ---- part "phonetexts": B41 slice 1, the phone's text messages from the game's store. phoneThreads and phoneMessages on

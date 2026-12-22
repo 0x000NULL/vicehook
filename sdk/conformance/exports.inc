@@ -238,6 +238,8 @@ inline const ExportLine kExports[] = {
     {"holdGameSaves", "0.9.1"},
     {"dropHeldSaves", "0.9.1"},
     {"autosaveRunning", "0.9.1"},
+    {"holdPauseSave", "next"},
+    {"pauseSavesRefused", "next"},
     {"nativeWatch", "0.10.0"},
     {"scriptList", "0.19.0"},
     {"scriptStatics", "0.19.0"},

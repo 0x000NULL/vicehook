@@ -1217,7 +1217,7 @@ VH_API int menuTakeOpen();
 // ---- Saves ----------------------------------------------------------------
 // Holds the game's own saves for MS more milliseconds; 0 lets them go. Held: its scripts' _QUEUE_SAVEGAME_OPERATION
 // calls (ops 0 and 1, in-memory story saves) and the free-roam autosave _0xC558FB942845F764, which writes the story
-// save SARC0015 "(Autosave) ...". Not held: a save made from the pause menu. Call it every frame while saves must
+// save SARC0015 "(Autosave) ...". Not held: a save made from the pause menu (holdPauseSave). Call it every frame while saves must
 // wait: the hold lapses by itself. A save asked for while held is not lost: ViceHook makes it at the end of the first
 // tick the hold is off (one the game refuses is tried again each tick and dropped after 10 s). Returns the saves
 // waiting (bit 0: op 0, bit 1: op 1, bit 2: the autosave), or 0xFFFFFFFF when neither native could be hooked.
@@ -1231,6 +1231,18 @@ VH_API void dropHeldSaves(uint32_t bits);
 // 0 when it is not, -1 when ViceHook can't tell (its engine pattern autosave_job was not found). Any thread.
 // The three: since ViceHook 0.9.1 (GetProcAddress for older ones).
 VH_API int autosaveRunning();
+// Refuses the pause menu's Save for MS more milliseconds; 0 lets it go. A refused save writes nothing and is not made
+// later: the game leaves its save screen, and ViceHook's overlay draws WHY as one line at the bottom left. The line stays
+// 8 s, less when the hold ends or the plugins are reloaded. WHY is UTF-8 and copied: keep it under about 55 characters
+// (cut after 191 bytes); NULL or "" gives a plain line. Load is never refused. Call it every frame while a save must
+// not be made: the hold lapses by itself. The time runs only while scripts run, so the hold doesn't lapse in the pause
+// menu. Not covered: a save screen that was already open when the hold began. One holder: the last call wins. ViceMenu
+// holds while its Change model is in use: don't call it then. Returns FALSE when the game's save function wasn't found
+// or hooked (ViceHook.log says so; saves then work as in the plain game); letting go with 0 always gives TRUE. Script
+// thread only (off it: FALSE, the hold unchanged). Since next (GetProcAddress for older ones).
+VH_API BOOL holdPauseSave(DWORD ms, const char* why);
+// How many pause-menu saves holdPauseSave has refused since the game started. Any thread. Since next.
+VH_API int pauseSavesRefused();
 // WATCHER is called after each call a game script makes to native ID, on the game thread that made it, with the
 // arguments as passed (ARGS, ARGC cells) and the result cells (RET; null for a native that returns nothing). A pointer
 // argument still points at the game's buffer, filled by then: this is how a plugin reads what a native gave a game

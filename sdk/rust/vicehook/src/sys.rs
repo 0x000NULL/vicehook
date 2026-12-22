@@ -481,6 +481,10 @@ extern "C" {
     pub fn dropHeldSaves(bits: u32);
     /// Since ViceHook 0.9.1.
     pub fn autosaveRunning() -> i32;
+    /// Since ViceHook next.
+    pub fn holdPauseSave(ms: u32, why: *const c_char) -> BOOL;
+    /// Since ViceHook next.
+    pub fn pauseSavesRefused() -> i32;
     /// Since ViceHook 0.10.0.
     pub fn nativeWatch(id: u64, watcher: *mut c_void) -> BOOL;
     /// Since ViceHook 0.19.0.

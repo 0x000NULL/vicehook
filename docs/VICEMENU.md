@@ -213,8 +213,14 @@ Change model also has:
 
 A save made as a model might load as the other lead. So since 0.9.1 the game's autosave waits while you're a model.
 ViceMenu takes you back to your own character first, and then the game saves. If you're in a vehicle, that happens
-once you get out. Then you're the model again a couple of seconds after the save is written (#72). A save from
-the pause menu isn't held. So go back before you save there.
+once you get out. Then you're the model again a couple of seconds after the save is written (#72). If the game has deleted
+your own character, there is no way back. Then nothing is saved until you load a save, and ViceMenu tells you so.
+
+**Go back to your own character before you save from the pause menu.** Since next, Save there is refused while you're a
+model. Nothing is written, and a line at the bottom left says why. It isn't made later, so save again once you're back.
+Load works as before. Three cases aren't covered: a save screen that was already open when you changed, a change while
+a save from the pause menu is still being written, and a game build where ViceHook can't find the save function
+(`ViceHook.log` says so).
 
 ### Weapons
 

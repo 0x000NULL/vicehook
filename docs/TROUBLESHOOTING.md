@@ -288,8 +288,15 @@ ViceMenu: the game asked to save while the player is another model: back to the 
 ViceMenu: the save is done: the model again
 ```
 
-In a vehicle, or while you're dead, it waits. A save from the pause menu doesn't wait for this, so change back to your own
-character before you save there.
+In a vehicle, or while you're dead, it waits.
+
+A save from the pause menu doesn't wait. Change back to your own character before you save there. Since next, Save is
+refused while you're a model, and the game leaves the save screen. The line "Not saved: you are another model. Change back
+first" shows at the bottom left, and `ViceHook.log` has:
+
+```
+saves: the pause menu's Save was refused (1 so far): Not saved: you are another model. Change back first
+```
 
 If the first line is there and the second one never comes, and you didn't pick another model or start a mission, open an
 issue with the log.

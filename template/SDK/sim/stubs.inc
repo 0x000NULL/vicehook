@@ -222,6 +222,8 @@ VH_API int menuTakeOpen() { simCalled("menuTakeOpen"); return {}; }
 VH_API uint32_t holdGameSaves(DWORD ms) { simCalled("holdGameSaves"); return {}; }
 VH_API void dropHeldSaves(uint32_t bits) { simCalled("dropHeldSaves"); }
 VH_API int autosaveRunning() { simCalled("autosaveRunning"); return {}; }
+VH_API BOOL holdPauseSave(DWORD ms, const char* why) { simCalled("holdPauseSave"); return {}; }
+VH_API int pauseSavesRefused() { simCalled("pauseSavesRefused"); return {}; }
 VH_API BOOL nativeWatch(uint64_t id, NativeWatcher watcher) { simCalled("nativeWatch"); return {}; }
 VH_API int scriptList(uint32_t* ids, uint32_t* hashes, int cap) { simCalled("scriptList"); return {}; }
 VH_API void* scriptStatics(uint32_t threadId, uint32_t module) { simCalled("scriptStatics"); return {}; }

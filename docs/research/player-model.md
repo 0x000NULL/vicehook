@@ -143,7 +143,7 @@ How the game saves, found offline from the exe and the script programs:
 |---|---|---|---|
 | Free-roam autosave | the autosave manager in program `shared` calls `VI_START_FREE_ROAM_AUTOSAVE` (`_0xC558FB942845F764`, handler `0x4461180`, its only call site); free roam asks for one every 5 minutes or 500 m, with a 60 s cooldown and a retry every 2 s while blocked | queues the job at `*0x78B2680` (worker `0x28B80B0`), which captures the game some frames later and writes slot 15, "SARC0015", labelled "(Autosave) <mission>" | yes |
 | `_QUEUE_SAVEGAME_OPERATION` ops 0 and 1 | story scripts | fills a save buffer in memory (worker `0x289F070`); no path from it reaches the file writer, so no SARC file comes of it | yes |
-| Pause-menu save | the `saveload_menu` screen (handler `0x23519E0`, events "save" and "pause_save") through `0x28BBCF0`, its only caller | the job at `0x78CB768` (worker `0x2899EB0`) captures when the screen opens and writes the slot picked | no |
+| Pause-menu save | the `saveload_menu` screen (handler `0x23519E0`, events "save" and "pause_save") through `0x28BBCF0`, its only caller | the job at `0x78CB768` (worker `0x2899EB0`) captures when the screen opens and writes the slot picked | refused, see 6 |
 
 - The autosave script ignores the native's result and stamps its timer either way, so an autosave refused or answered
   without being made is lost until the next one. That is why a held autosave is made by ViceHook once the hold ends.
@@ -155,7 +155,7 @@ How the guard works (`src/trace.cpp`; `menu/menu.cpp`, `guardSaves` and `changeM
 1. `holdGameSaves(ms)` hooks both natives' handlers the first time, with the detour the native tracer uses. While a hold
    is on, a game script's call is answered "done" and remembered (bit 2 for the autosave, bits 0 and 1 for the ops).
    Plugin calls are not held.
-2. ViceMenu renews the hold each frame while the own character is parked. When a save waits and the player is on foot
+2. ViceMenu renews the hold each frame while the player is the model, also when the parked own character is gone. When a save waits and the player is on foot
    and no save is being written, it goes Back and says "The game is saving: you are your own character again".
 3. When the hold ends, ViceHook makes each waiting save at the end of the tick, the autosave with no arguments as the
    script calls it. One the game refuses is tried each tick and dropped after 10 s. If the game switches the player
@@ -167,9 +167,17 @@ How the guard works (`src/trace.cpp`; `menu/menu.cpp`, `guardSaves` and `changeM
    some frames later, and `spawnPed` waits frames.
 5. ViceMenu holds only from a change until the player is back. Idle, it leaves the hold alone, so a plugin can use
    `holdGameSaves` itself (it has one holder).
+6. The pause-menu save is refused, not held: `holdPauseSave` hooks `0x28BBCF0` (engine pattern `pause_save`) and answers 0
+   for a save, as the game does when a save job is already running. No job is queued, so nothing is captured or written,
+   and the save screen takes its own way out. Load goes to the game. ViceMenu renews this hold beside the other one.
+   The pause menu holds the scripts, so the hold's time is read against the last tick, and the overlay thread draws the
+   line that says why. The save screen fades to black over 0.4 s before it learns the answer (fade object `0x7458418`:
+   start time, ms, color, alpha, target; the game's own fade in is `0x22FD790`). Not checked in game yet: whether the
+   picture comes back by itself after a refusal.
 
-Not covered: the pause-menu save (what its screen does when a save is refused is not known, so it is not held; go back
-before saving there), and `CHANGE_PLAYER_PED` called by a mod itself. A held autosave is also let go while the player
+Not covered: a pause-menu save whose screen was already open when the model changed (the game captures again after each
+save made there), a model changed while a pause-menu save is still being written (only the autosave's job is looked
+at), and `CHANGE_PLAYER_PED` called by a mod itself. Both holds are also let go while the player
 is still a model when Back finds the own character gone ("Your own character is gone: load a save"), and nothing is
 held when neither native could be hooked (ViceHook.log says so).
 
@@ -198,6 +206,6 @@ the scans above answered that.
 
 1. What `CHANGE_PLAYER_PED`'s first two bools mean.
 2. Which lead a save made as a model loads as when the own character is Lucia (Jason's case loaded as Lucia; since 0.9.1
-   a save is made as a model only from the pause menu, or in the cases under "Not covered" above), and what a cutscene
+   a save is made as a model only in the cases under "Not covered" above), and what a cutscene
    does with a changed player. (Death, a mission start and a save are answered under "In game".)
 3. Whether the parked character survives the player going far away from it.
