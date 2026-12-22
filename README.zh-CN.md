@@ -112,7 +112,7 @@ ViceHook 适用于所有 Xbox 兼容层：VIctory 及其分支、darner，以及
 | larp（LarpCity） | `<larp folder>\mods`、`<larp.exe folder>\mods` 或 `%LOCALAPPDATA%\larp\mods` |
 | GIMZZY 的 larp 版本 | `<larp folder>\mods` 或 `<larp.exe folder>\mods`，并在 `larp.exe` 旁放 ViceHook 加载器：这个版本自己不加载模组 |
 | Nerr（larp 的版本） | 与 larp 相同，但只在 Nerr 的 **Load local DLL and ASI mods** 打开时加载（`LARP_LOAD_MODS=1`，默认关闭；勾选 ASI 或 DLL 模组时，它的 Mods 页面会打开此项） |
-| [VODKA](https://github.com/skuza-oss/vodka)（larp 的分支） | `<vodka.exe folder>\mods`，或 `LARP_MODS_DIR` 中的文件夹 |
+| VODKA（larp 的分支） | `<vodka.exe folder>\mods`，或 `LARP_MODS_DIR` 中的文件夹 |
 
 可选的 ViceHook 加载器（`xinput1_4.dll`，发布页上单独的文件）只用于自己不加载模组的层，目前是 GIMZZY 的 larp 版本：
 放置和移除方法见 [loader/LOADER.md](loader/LOADER.md)。

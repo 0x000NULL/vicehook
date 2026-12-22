@@ -1,4 +1,4 @@
-larp (LarpCity) 3384f9f (github.com/larpcity/larp, built from source), 2026-12-13; ViceHook v0.9.1 branch build; vicerpf 0.3.3 main build; NVIDIA GPU, Windows 11
+larp (LarpCity) 3384f9f (built from source), 2026-12-13; ViceHook v0.9.1 branch build; vicerpf 0.3.3 main build; NVIDIA GPU, Windows 11
 
 == ViceHook.log (game, natives, patterns, plugins, every self-test line)
 [10:36:17.562] ViceHook 0.9.0 in <mods>

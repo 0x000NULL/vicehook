@@ -40,7 +40,7 @@ stay off there and say so in `ViceHook.log`.
 | 2026-12-15 | larp (LarpCity) 3384f9f, built from its source | 0.10.0's code (dev build 4629b1b) | self-test 59 PASS, 0 FAIL; vicerpf: the rebuilt `common.rpf` opened; on 622af07 the `marker` part 6 PASS (the `phone` part was run under larp by its author, #46) | [compat/larp-20261215.txt](compat/larp-20261215.txt), [marker](compat/larp-20261215-marker.txt) |
 | 2026-12-13 | VIctory-NVIDIA c71899d, built from source | 0.9.1 (release build 7455499; the published v0.9.1 adds only comments, tests and docs) | self-test 55 PASS, 0 FAIL | [compat/victory-nvidia-20261213.txt](compat/victory-nvidia-20261213.txt) |
 | 2026-12-13 | larp (LarpCity) 3384f9f, built from its source | 0.9.1 (release build a9b78a4, before toasts waited until they could be seen) | self-test 55 PASS, 0 FAIL; vicerpf: the rebuilt `common.rpf` opened and the game went on to the world | [compat/larp-20261213-0.9.1.txt](compat/larp-20261213-0.9.1.txt) |
-| 2026-12-13 | VODKA 1891845, built from [its source](https://github.com/skuza-oss/vodka) | 0.9.1 (release build a9b78a4) | two runs: every check that ran passed (55, then 54) and the rebuilt `common.rpf` opened, but VODKA lost the GPU device (device removed) at a different step each time, before the self-test's last line | [compat/vodka-20261213.txt](compat/vodka-20261213.txt) |
+| 2026-12-13 | VODKA 1891845, built from its source | 0.9.1 (release build a9b78a4) | two runs: every check that ran passed (55, then 54) and the rebuilt `common.rpf` opened, but VODKA lost the GPU device (device removed) at a different step each time, before the self-test's last line | [compat/vodka-20261213.txt](compat/vodka-20261213.txt) |
 | 2026-12-13 | larp (LarpCity) 3384f9f, built from its source | v0.9.1 branch (an early build, which still reported 0.9.0) | self-test 55 PASS, 0 FAIL; vicerpf: the rebuilt `common.rpf` opened and the game went on to the world | [compat/larp-20261213.txt](compat/larp-20261213.txt) |
 | 2026-12-12 | VIctory-NVIDIA, larp | 0.9.0 | full self-test, every check PASS but the known ones | [TEST-LOG.md](TEST-LOG.md) |
 | 2026-12-11 | VODKA v0.5.5 (8c65543) | 0.6.0 | self-test passed in full, waypoint teleport included | [INSTALL.md](INSTALL.md#other-layers) |
@@ -55,7 +55,7 @@ larp; the last column is the newest run of a published ViceHook.
 |---|---|---|
 | VIctory | Not built here. Its forks VIctory-NVIDIA and foxhound are | VIctory-NVIDIA c71899d: 0.20.0, 84 PASS, 0 FAIL (2026-12-19) |
 | VODKA | Built from its source, 1891845 | 0.20.0, 84 PASS, 0 FAIL (2026-12-19) |
-| Larp | Not on either test PC as its own build: the larp built here is LarpCity's (github.com/larpcity/larp) | none of its own. A report is welcome |
+| Larp | Not on either test PC as its own build: the larp built here is LarpCity's | none of its own. A report is welcome |
 | LarpCity | Built from its source, 3384f9f | 0.20.0's release pass, 84 PASS, 0 FAIL, two boots (2026-12-18) |
 | CNF-Larp | Not on either test PC | none. A report is welcome |
 | LARPSLOP | Not on either test PC | none. A report is welcome |
