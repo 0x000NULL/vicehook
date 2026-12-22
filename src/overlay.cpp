@@ -3163,7 +3163,7 @@ VH_API void preloadTextures(const int* ids, int n) {
         const int id = ids[i];
         if (id < 0 || id >= static_cast<int>(g_textures.size())) continue;
         Texture& t = g_textures[id];
-        if (t.bitmap || t.cpu || t.failed || t.loading) continue;
+        if (t.bitmap || t.cpu || t.pixels || t.failed || t.loading) continue;
         t.loading = true;
         g_preloadQueue.push_back(id);
         queued = true;
