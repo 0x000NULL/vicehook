@@ -375,7 +375,7 @@ struct TableSwap {
     uint16_t origCount = 0, origCap = 0;
     uint8_t* ours = nullptr;
     uint16_t oursCount = 0;    // the count written with OURS: another one means that something else changed the table
-    uint8_t* clean = nullptr;  // the game's rows with spare empty ones after them (cleanReady), made once and never freed
+    uint8_t* clean = nullptr;  // the game's rows with spare ones after them (cleanReady), never freed. It is OURS after the last removal
     uint16_t cleanCount = 0;
     bool told = false;         // swapSizes has said its line
 };
@@ -394,7 +394,8 @@ uint8_t* tableMerge(const uint8_t* src, uint32_t count, uint32_t record, std::ve
 uint8_t* swapManager(const void* holder);
 std::string swapPut(TableSwap& s, const void* holder, uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows, uint32_t record);
 std::string swapPutAt(TableSwap& s, const void* holder, uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows, uint32_t record, CatalogReadyFn ready, uint8_t* root);
-std::string swapBack(TableSwap& s, const void* holder, uint8_t* mgr, uint32_t record, bool anyCount = false);
+std::string swapOut(TableSwap& s, const void* holder, uint8_t* mgr, uint32_t record);
+std::string swapBack(TableSwap& s, const void* holder, uint8_t* mgr, uint32_t record);
 std::string swapSizes(TableSwap& s);
 extern void (*g_swapWait)();  // the wait of a first add and of swapBack, about 2 ms; the self-test puts its own in
 void weaponStatsDrop();    // weaponstats.cpp: every weapon stat ViceHook changed given back, on reload

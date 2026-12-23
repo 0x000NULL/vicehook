@@ -9312,8 +9312,8 @@ void selftestNames3() {
 }
 
 // ---- part "iteminfo" (B54 S1): an item the game knows. itemInfoAdd copies another item's info under a new key; the game's own lookup (itemInfoHas) finds it, a
-// second add of the same key and an add of a key with no source are refused, itemInfoRemove takes one back and leaves the other, and the last remove gives the game's
-// table back. One key is left added when the part ends: part "iteminfoafter", run after the reload, must find it gone.
+// second add of the same key and an add of a key with no source are refused, itemInfoRemove takes one back and leaves the other, and after the last remove a copy of the
+// game's own rows is in. One key is left added when the part ends: part "iteminfoafter", run after the reload, must find it gone.
 static const uint32_t kInfoKeyA = 0xB54A0001u, kInfoKeyB = 0xB54A0002u;
 // The item catalogue as it is now: the root, the game's own ready answer, the item table's object, and its array, count and capacity (+0x58, +0x60, +0x62). Read only.
 struct ItemCatalog {
@@ -9326,6 +9326,11 @@ struct ItemCatalog {
         return found ? d : "code not found";
     }
 };
+// Whether two of a table's arrays have the same COUNT rows of ROW bytes. Both stay allocated: the game frees none while the table's capacity is 0, and ViceHook frees none of its own.
+static bool sameRows(const uint8_t* a, const uint8_t* b, unsigned count, unsigned row) {
+    std::vector<uint8_t> x(static_cast<size_t>(count) * row), y(x.size());
+    return !x.empty() && memRead(a, x.data(), x.size()) && memRead(b, y.data(), y.size()) && x == y;
+}
 static ItemCatalog itemCatalogNow() {
     ItemCatalog c;
     int n = 0, m = 0;
@@ -9347,7 +9352,7 @@ void selftestItemInfo() {
     const bool known = getHookFeature("itemInfoAdd") != 0;
     check("B54: the item info calls are known on this build", known, "");
     if (!known) return;
-    // What has to be true first: the game's catalogue is loaded, and no other mod's item is in it (then +0x62 is 0 already and says nothing)
+    // What has to be true first: the game's catalogue is loaded, and no item was added since the last plugin reload (then +0x62 is 0 already and says nothing: a copy stays in after the last one is taken out)
     const ItemCatalog cat0 = itemCatalogNow();
     if (!cat0.found || !cat0.ready || !cat0.table || !cat0.cap)
         return logLine(("selftest SETUP: B54 the item catalogue isn't loaded, or an item was added already; nothing was tested: " + cat0.text()).c_str());
@@ -9372,13 +9377,14 @@ void selftestItemInfo() {
     check("B54: a key itemInfoAdd didn't make can't be removed", !itemInfoRemove(clone) && itemInfoHas(clone), "");
     check("B54: the first is taken out and the second stays", itemInfoRemove(kInfoKeyA) && !itemInfoHas(kInfoKeyA) && itemInfoHas(kInfoKeyB), "");
     check("B54: removing it twice is refused", !itemInfoRemove(kInfoKeyA), "");
-    // every worn item the game had is still found, after the table was published twice and swapped back once
+    // every worn item the game had is still found, after the table was published twice and one item taken out
     int had = 0;
     for (int i = 0; i < n; i++) had += itemInfoHas(worn[i].item);
     snprintf(d, sizeof(d), "%d of %d worn items found by the game's lookup, %d before the first add", had, n, had0);
     check("B54: the game's own items are still all found (as many as before the first add)", had == had0 && had0 >= 1 && itemInfoHas(clone), d);
-    check("B54: the last item is taken out, the table is the game's again", itemInfoRemove(kInfoKeyB) && !itemInfoHas(kInfoKeyB) && itemInfoHas(clone), "");
+    check("B54: the last item is taken out and the game's own is still found", itemInfoRemove(kInfoKeyB) && !itemInfoHas(kInfoKeyB) && itemInfoHas(clone), "");
     const ItemCatalog cat2 = itemCatalogNow();
+    const bool rows = cat2.base != cat0.base && cat2.count == cat0.count && sameRows(cat2.base, cat0.base, cat0.count, 0x68);
     stInfo("B54: the item catalogue", ("before the first add: " + cat0.text() + "; an item in: " + cat1.text() + "; all taken out: " + cat2.text()).c_str());
     // a load of the catalogue keeps the table's object and gives it a new array with a capacity; ours have capacity 0
     if (cat1.table != cat0.table || cat2.table != cat0.table || (cat2.base != cat0.base && cat2.cap))
@@ -9386,8 +9392,8 @@ void selftestItemInfo() {
     else {
         snprintf(d, sizeof(d), "capacity %u, count %u to %u", cat1.cap, cat0.count, cat1.count);
         check("B54: with an item in, the catalogue is ready and the table's capacity is 0", cat1.ready && cat1.cap == 0 && cat1.count == cat0.count + 1, d);
-        snprintf(d, sizeof(d), "capacity %u and count %u, %u and %u before the first add", cat2.cap, cat2.count, cat0.cap, cat0.count);
-        check("B54: with all taken out, the table has its first array, capacity and count again", cat2.ready && cat2.base == cat0.base && cat2.cap == cat0.cap && cat2.count == cat0.count, d);
+        snprintf(d, sizeof(d), "array %p, capacity %u and count %u; %p, %u and %u before the first add; array %p with an item in; the game's rows in it: %s", cat2.base, cat2.cap, cat2.count, cat0.base, cat0.cap, cat0.count, cat1.base, rows ? "yes" : "no");
+        check("B54: with all taken out, a copy of the game's rows is in, with the game's count and capacity 0", cat2.ready && cat2.base && cat2.base != cat0.base && cat2.base != cat1.base && !cat2.cap && cat2.count == cat0.count && rows, d);
     }
     check("B54: one is added again and left for the reload", itemInfoAdd(kInfoKeyA, clone) && itemInfoHas(kInfoKeyA), "");
 }
@@ -10731,7 +10737,7 @@ void selftestAwardGrantAfter() {
     check("B54 S2c: the made award and item are gone from the game's tables", !awardHas(kAwardKey) && !itemInfoHas(kAwardItem), "");
 }
 // ---- part "itemreload": the game loads its item catalogue again while a made item, award and price are in its tables (itemInfoAdd, awardAdd, itemPriceAdd). What we added has to be gone, removing it refused with
-// nothing written, a new add has to work, and its removal has to give the new table's own array, count and capacity back.
+// nothing written, a new add has to work, and its removal has to leave a copy of the new table's own rows in, with its count and capacity 0.
 // THE TEST MAKES THE RELOAD HAPPEN: a story load asks the catalogue for its ready answer (game+0x333A1B0) and keeps a ready one, so a second story load alone doesn't load it again. The part loads the 4th save by the
 // pause menu (kLoadDrive) and hooks that function. On its next call, on the game's own thread, the hook sets the catalogue's state word (root+4) from 3 (loaded) to 0, and the game's own code then clears the
 // catalogue and loads it. That the state was 0 is our own doing and proves nothing: the proof is that all three tables have a new array after it. Our array and the game's first one both stay allocated (the clear
@@ -10925,8 +10931,13 @@ void selftestItemReload() {
     check("item table reload: a new item, award and price can be added", again && oursFound() == 7 && gamesOwn() && oursIn(t4, t2), t4.text().c_str());
     const int out = removeAll();
     const Tables t5 = tablesNow(g_root);
-    snprintf(d, sizeof(d), "removed %d, ready %d; ", out, itemCatalogNow().ready);
-    check("item table reload: the last remove gives each new table its own array, count and capacity back", out == 7 && t5 == t2 && !oursFound() && gamesOwn() && itemCatalogNow().ready, (d + t5.text()).c_str());
+    static const unsigned kRowBytes[3] = {0x68, 0x70, 0x28};
+    bool copies = t5.read;
+    int rows = 0;
+    for (int i = 0; i < 3 && t5.read; i++) rows |= t5.t[i].count == t2.t[i].count && sameRows(t5.t[i].base, t2.t[i].base, t2.t[i].count, kRowBytes[i]) ? 1 << i : 0;
+    for (int i = 0; i < 3; i++) copies = copies && t5.t[i].base && t5.t[i].base != t2.t[i].base && t5.t[i].base != t4.t[i].base && t5.t[i].count == t2.t[i].count && !t5.t[i].cap;
+    snprintf(d, sizeof(d), "removed %d, ready %d, the game's rows in it (1 items, 2 awards, 4 prices): %d; ", out, itemCatalogNow().ready, rows);
+    check("item table reload: after the last remove each table has a copy of its own rows, its own count and capacity 0", out == 7 && copies && rows == 7 && !oursFound() && gamesOwn() && itemCatalogNow().ready, (d + t5.text()).c_str());
 }
 
 // ---- parts "awardsave", "awardsaveafter" and "awardsavemod": B54, the copied-save check (three boots on the second PC's own copy of the game's data, never a real save). Boot 1 (awardsave) makes the item and the

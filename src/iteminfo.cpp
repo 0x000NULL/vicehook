@@ -1,12 +1,13 @@
 // B54 S1: an item the game knows. The game keeps its item info in one table (a manager the global the item factory reads names: records from the pointer at
 // +0x58, a u16 count at +0x60, 0x68 bytes each, sorted by the u32 at the start of each record, and the game's lookup returns record + 8). itemInfoAdd
-// publishes a bigger copy of that table with one more record, a copy of another item's under a new hash, and itemInfoRemove / a plugin reload give the
-// game's own table back. Nothing is touched until a plugin first asks. The game's table is never written: our copy is, and it is swapped in by the two
-// fields (the base first when it grows, the count first when it shrinks, with a few spare records after the end so a reader holding the other value stays in range).
+// publishes a bigger copy of that table with one more record, a copy of another item's under a new hash, and itemInfoRemove takes it out. A plugin
+// reload gives the game's own table back. Nothing is touched until a plugin first asks. The game's table is never written: our copy is, and it is swapped in by the two
+// fields (the base first when it grows, the count first when it shrinks, with a few spare records after the end so a reader holding the other value stays in range; each is a copy of the last record, so such a reader finds a whole one).
 // What was published is never freed: the game's inventory items keep a pointer to their record in the table (giveItem on a made item stores one), so a freed copy would leave
 // them pointing at freed memory. Each swap leaves one array (about 2.8 MB) allocated until the game closes, so the number of swaps is capped.
 // The clean copy below is one more, made again only when the game's rows changed.
-// The game's own array may have no row to spare, so a clean copy with spare rows is in for about 2 ms between it and ours, on the first add (swapPutAt) and on the way back (swapBack).
+// The game's own array may have no row to spare, so a clean copy with spare rows goes in between it and ours: for about 2 ms on the first add (swapPutAt) and on a plugin reload (swapBack). When the last
+// added record is taken out in play (swapOut) the clean copy stays in until a reload: the game has code that walks the whole table and may still use the longer count.
 // The swap itself (TableSwap below) is shared with the awards (awards.cpp) and the prices (costs.cpp): the three tables belong to one catalogue, which the game loads and clears as a whole.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
@@ -22,7 +23,7 @@
 namespace {
 constexpr uint32_t kBaseAt = 0x58, kCountAt = 0x60, kCapAt = 0x62, kRecord = 0x68, kSlack = 8, kHashAt = 0x10;
 constexpr unsigned kMaxSwaps = 40;  // each leaves an array of the whole table behind
-constexpr uint32_t kSpare = 64;     // empty rows after the clean copy's: more than kMaxSwaps adds can make
+constexpr uint32_t kSpare = 64;     // spare rows after the clean copy's: more than kMaxSwaps adds can make
 using LookupFn = uint8_t* (*)(uint8_t* mgr, uint32_t hash);
 
 TableSwap g_swap{"item", kBaseAt, kCountAt, kCapAt};
@@ -81,7 +82,7 @@ bool catalogReadyAt(CatalogReadyFn fn, uint8_t* root) {
 
 void swapForget(TableSwap& s) { s.origBase = s.ours = nullptr, s.origCount = s.origCap = s.oursCount = 0; }
 
-// A new array: the COUNT rows of RECORD bytes at SRC with the rows in EXTRA put in by their keys, and SPARE empty rows after them. Null when SRC can't be read, the count would not fit or memory is short.
+// A new array: the COUNT rows of RECORD bytes at SRC with the rows in EXTRA put in by their keys, and SPARE copies of the last row after them (a search still finds the keys in order). Null when SRC can't be read, the count would not fit or memory is short.
 uint8_t* tableMerge(const uint8_t* src, uint32_t count, uint32_t record, std::vector<TableRow> extra, uint32_t spare, uint16_t* outCount) {
     std::sort(extra.begin(), extra.end(), [](const TableRow& x, const TableRow& y) { return x.key < y.key; });
     const uint32_t total = count + static_cast<uint32_t>(extra.size());
@@ -96,6 +97,7 @@ uint8_t* tableMerge(const uint8_t* src, uint32_t count, uint32_t record, std::ve
         else if (i < count && rd(src + static_cast<uint64_t>(i) * record, mem + static_cast<uint64_t>(o) * record, record)) o++, i++;
         else return free(mem), nullptr;
     }
+    for (uint32_t i = 0; o && i < spare; i++) memcpy(mem + static_cast<uint64_t>(o + i) * record, mem + static_cast<uint64_t>(o - 1) * record, record);
     *outCount = static_cast<uint16_t>(o);
     return mem;
 }
@@ -174,7 +176,7 @@ static std::string swapStale(const TableSwap& s, const void* holder, uint8_t* mg
     return "";
 }
 
-// Whether s.clean holds the game's rows as they are now, with spare empty ones after them; made here when it doesn't. False when the rows can't be read or memory is short.
+// Whether s.clean holds the game's rows as they are now, with spare ones after them; made here when it doesn't. False when the rows can't be read or memory is short.
 static bool cleanReady(TableSwap& s, uint32_t record) {
     if (!s.clean || s.cleanCount != s.origCount || !same(s.clean, s.origBase, static_cast<size_t>(s.origCount) * record))
         s.clean = tableMerge(s.origBase, s.origCount, record, {}, kSpare, &s.cleanCount);  // an older one stays allocated: a reader may be in it
@@ -208,13 +210,22 @@ std::string swapPut(TableSwap& s, const void* holder, uint8_t* mgr, uint8_t* arr
     return swapPutAt(s, holder, mgr, arr, count, grows, record, grows ? readyFn() : nullptr, grows ? catalogRoot() : nullptr);
 }
 
-// The game's own array back, with none of ours left. A reader that still holds our count would read past the end of the game's array, so a clean copy with spare rows goes in first, and the game's array
-// about 2 ms later. The copy is kept and used again while the game's rows are the same; with no memory for one the game's array goes back at once. ANYCOUNT (a reload): also when something else changed the count.
-// "" when ours is out, else why not, with nothing written.
-std::string swapBack(TableSwap& s, const void* holder, uint8_t* mgr, uint32_t record, bool anyCount) {
+// The last added row is taken out: the clean copy goes in and stays. A reader that still holds our count meets its spare rows, however long it takes, and the next add grows from it with no wait. With no memory for
+// a clean copy the game's own array goes back at once. "" when what was added is out, else why not, with nothing written.
+std::string swapOut(TableSwap& s, const void* holder, uint8_t* mgr, uint32_t record) {
     if (!s.ours) return "nothing of ours is in";
     const bool clean = cleanReady(s, record);
-    if (std::string why = swapStale(s, holder, mgr, anyCount); !why.empty()) return why;
+    if (std::string why = swapStale(s, holder, mgr, false); !why.empty()) return why;
+    if (swapLost(s, mgr)) return "";  // the game loaded a new table: ours went with the old one
+    return swapPublish(s, mgr, clean ? s.clean : s.origBase, s.origCount, false) ? "" : "the table could not be swapped in";
+}
+
+// A plugin reload: the game's own array back, also when something else changed the count. A reader that still holds our count would read past the end of the game's array, so the clean copy goes in first (it may be in
+// already), and the game's array about 2 ms later. With no memory for a clean copy the game's array goes back at once. "" when ours is out, else why not, with nothing written.
+std::string swapBack(TableSwap& s, const void* holder, uint8_t* mgr, uint32_t record) {
+    if (!s.ours) return "nothing of ours is in";
+    const bool clean = s.ours == s.clean || cleanReady(s, record);
+    if (std::string why = swapStale(s, holder, mgr, true); !why.empty()) return why;
     if (swapLost(s, mgr)) return "";  // the game loaded a new table: ours went with the old one
     if (clean) {
         if (!swapPublish(s, mgr, s.clean, s.origCount, false)) return "the table could not be swapped in";
@@ -265,7 +276,7 @@ VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey) {
     return callLookup(look, mgr, newKey) != nullptr;
 }
 
-// Takes out an item itemInfoAdd made, putting the game's own table back when none is left.
+// Takes out an item itemInfoAdd made. With none left the clean copy of the game's table is in.
 VH_API BOOL itemInfoRemove(uint32_t key) {
     const char* what = "itemInfoRemove";
     if (!onScriptThread()) return vhLog("%s: refused: script thread only", what), FALSE;
@@ -281,7 +292,7 @@ VH_API BOOL itemInfoRemove(uint32_t key) {
     uint16_t n = g_swap.origCount;
     uint8_t* arr = keep.empty() ? nullptr : tableMerge(g_swap.origBase, g_swap.origCount, kRecord, keep, kSlack, &n);
     if (!arr && !keep.empty()) return vhLog("%s: could not make the smaller table", what), FALSE;
-    if (const std::string why = keep.empty() ? swapBack(g_swap, holder(), mgr, kRecord) : swapPut(g_swap, holder(), mgr, arr, n, false, kRecord); !why.empty())
+    if (const std::string why = keep.empty() ? swapOut(g_swap, holder(), mgr, kRecord) : swapPut(g_swap, holder(), mgr, arr, n, false, kRecord); !why.empty())
         return free(arr), vhLog("%s: refused: %s", what, why.c_str()), FALSE;
     if (!keep.empty()) g_swaps++;
     g_added = keep;
@@ -299,6 +310,6 @@ VH_API BOOL itemInfoHas(uint32_t key) {
 // On reload: the game's own table back. Our arrays stay allocated: items the game made from them point into them.
 void itemInfoDrop() {
     if (g_swap.ours)
-        if (const std::string why = swapBack(g_swap, holder(), swapManager(holder()), kRecord, true); !why.empty()) vhLog("item table: not given back: %s", why.c_str());
+        if (const std::string why = swapBack(g_swap, holder(), swapManager(holder()), kRecord); !why.empty()) vhLog("item table: not given back: %s", why.c_str());
     swapForget(g_swap), g_added.clear();
 }
