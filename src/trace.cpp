@@ -72,7 +72,8 @@ DWORD g_giveUpMs = 10000;               // after that long it is dropped
 using PauseSaveFn = uint8_t (*)(uint32_t kind);
 PauseSaveFn g_pauseSaveOrig;
 std::atomic<const int*> g_pauseSaveJob{nullptr};  // the game's job state, 1 while a save is queued or running
-bool g_pauseSaveTried, g_pauseSaveHooked;         // script thread only
+void* g_pauseSaveFn;                              // these four: script thread only
+bool g_pauseSaveTried, g_pauseSaveHooked, g_pauseSaveTaken;  // taken: another mod's hook is on it, so the next hold tries again
 std::atomic<ULONGLONG> g_lastTick{0}, g_pauseSaveUntil{0};
 std::atomic<int> g_pauseSavesRefused{0};
 constexpr char kPauseWhy[] = "Not saved: a mod holds saves now";
@@ -106,12 +107,16 @@ uint8_t hkPauseSave(uint32_t kind) {  // the game's UI thread
 
 bool hookPauseSave(void* fn, const int* job) {
     g_pauseSaveTried = true;
+    g_pauseSaveFn = fn;
     g_pauseSaveJob = job;
     if (!fn) return vhLog("saves: the pause menu's Save can't be held: its engine pattern was not found"), false;
     const MH_STATUS st = gateOpen(fn, reinterpret_cast<void*>(&hkPauseSave), reinterpret_cast<void**>(&g_pauseSaveOrig));
     g_pauseSaveHooked = st == MH_OK;
+    const bool said = g_pauseSaveTaken;
+    g_pauseSaveTaken = st == MH_ERROR_ALREADY_CREATED;
     if (g_pauseSaveHooked) vhLog("saves: the pause menu's Save can be held now");
-    else vhLog("saves: the pause menu's Save could not be hooked (%d): it can't be held", st);
+    else if (!g_pauseSaveTaken) vhLog("saves: the pause menu's Save could not be hooked (%d): it can't be held", st);
+    else if (!said) vhLog("saves: another mod has hooked the pause menu's Save: it can't be held until that hook is out");
     return g_pauseSaveHooked;
 }
 
@@ -611,6 +616,7 @@ VH_API BOOL holdPauseSave(DWORD ms, const char* why) {
         return TRUE;
     }
     if (!g_pauseSaveTried) hookPauseSave(pattern(P_PAUSE_SAVE).at, reinterpret_cast<const int*>(pattern(P_PAUSE_SAVE_JOB).at));
+    else if (g_pauseSaveTaken) hookPauseSave(g_pauseSaveFn, g_pauseSaveJob.load());
     if (!g_pauseSaveHooked) return FALSE;
     {
         std::lock_guard<std::mutex> lock(g_pauseWhyLock);

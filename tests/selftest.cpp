@@ -720,7 +720,15 @@ void pauseSaveTests() {
     static int job = 0;
     expect(holdPauseSave(0, nullptr) && pauseSavesRefused() == 0, "B92: letting go with no hold is fine");
     expect(!holdPauseSave(1000, "no"), "B92: no hold when the engine pattern is not found");
-    expect(pauseSaveHookForTest(reinterpret_cast<void*>(&fakePauseSave), &job), "B92: the stand-in is hooked");
+    // Another plugin has its hook on the function first. No hold until it lets go, and then one without a restart
+    void* const fn = reinterpret_cast<void*>(&fakePauseSave);
+    static uint8_t (*theirs)(uint32_t);
+    uint8_t (*const their)(uint32_t) = [](uint32_t kind) { return static_cast<uint8_t>(theirs(kind) + 10); };
+    expect(gateOpen(fn, reinterpret_cast<void*>(their), reinterpret_cast<void**>(&theirs)) == MH_OK, "B92: another plugin hooks the stand-in");
+    expect(!pauseSaveHookForTest(fn, &job) && !holdPauseSave(1000, "no") && !holdPauseSave(1000, "no"), "B92: no hold while another plugin's hook is on");
+    expect(pick(0) == 11 && g_pauseSaves == 1 && pauseSavesRefused() == 0, "B92: the other plugin's hook still works");
+    expect(gateClose(fn) == MH_OK && holdPauseSave(1000, nullptr) && holdPauseSave(0, nullptr), "B92: the hold works once the other plugin's hook is out");
+    g_pauseSaves = 0;
     expect(pick(0) == 1 && g_pauseSaves == 1, "B92: no hold: Save goes to the game");
     traceTick();
     expect(holdPauseSave(100, "Not saved: a test"), "B92: the hold goes on");
