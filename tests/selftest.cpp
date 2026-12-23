@@ -8,6 +8,7 @@
 #include "../src/bonetable.h"
 #include "../src/labeltable.h"
 #include "../src/ttpf.h"
+#include "callorder.h"
 
 #include <algorithm>
 #include <cmath>
@@ -2284,6 +2285,12 @@ void buildTests() {
     for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE}) set(p, true);
     expect(getHookFeature("itemCount") == 0 && itemCount(Ped{1, 1}, 0x279FB9DF) == -1, "itemCount: 0 and -1 on an unknown build");
     expect(getHookFeature("itemAwardGrant") == 0 && itemAwardGrant(0xA7328FCC) == 0, "itemAwardGrant: off on an unknown build, and 0 off the script thread");
+    expect(sizeof(VhPhoneCall) == 52, "VhPhoneCall is 52 bytes, the reserved fields included");
+    VhPhoneCall call;
+    memset(&call, 0x5A, sizeof(call));
+    const VhPhoneCall callWas = call;
+    expect(getHookFeature("phoneCall") == 0 && phoneCall(&call) == -1 && phoneCall(nullptr) == -1 && !memcmp(&call, &callWas, sizeof(call)),
+           "phoneCall: off and -1 on an unknown build, and OUT left alone");
     expect(streamFiles(0, nullptr, 0) == -1 && streamFiles(VH_STREAM_CLIP_DICTIONARY, nullptr, 0) == -1, "streamFiles: -1 without vicerpf_mods.dll");
     expect(spawn && getHookFeature("getFlowState") == 0,
            "getHookFeature: spawning once pin and unpin are found; the flow not on a build whose programs are unknown");
@@ -4991,6 +4998,61 @@ void animSceneTests() {
     at(P_PIN, was[0]), at(P_UNPIN, was[1]), at(P_SCENE_METHODS, was[2]);
 }
 
+// The phonecall part's rule for a dialed call (tests/callorder.h), on made-up calls: the two right ways, and wrong ones
+void callOrderTests() {
+    const auto step = [](int state, int handle, int end = 0) {
+        CallStep s = {state == VH_CALL_ENDED || state == VH_CALL_NONE ? 0 : 1, {}};
+        s.call.state = state, s.call.contact = 0x1234, s.call.direction = VH_CALL_OUTGOING, s.call.end = end;
+        s.call.handle = handle, s.call.phase = handle ? 1 : -1;
+        return s;
+    };
+    const CallStep dial = step(VH_CALL_DIALING, 0), object = step(VH_CALL_DIALING, 1), talk = step(VH_CALL_TALKING, 1);
+    const CallStep heard = step(VH_CALL_ENDED, 1, VH_CALL_HEARD), hungUp = step(VH_CALL_ENDED, 1, VH_CALL_HUNG_UP);
+    const CallStep nobody = step(VH_CALL_ENDED, 0, VH_CALL_NOT_ANSWERED), none = step(VH_CALL_NONE, 0);
+    CallStep unread = none, other = talk, in = talk, early = talk, answered = heard;
+    unread.answer = -1, other.call.contact = 0x5678, in.call.direction = VH_CALL_INCOMING, early.call.end = VH_CALL_HEARD, answered.answer = 1;
+    const CallOrder right = CallOrder::Right, wrong = CallOrder::Wrong, unclear = CallOrder::Unclear;
+    const struct { const char* name; CallOrder want; std::vector<CallStep> steps; } kCalls[] = {
+        {"nobody answers", right, {dial, nobody}},
+        {"nobody answers, unread after the end", right, {dial, nobody, unread, nobody}},
+        {"answered, the object comes late", right, {dial, object, object, talk, talk, heard}},
+        {"answered, the object is there at once", right, {object, talk, heard}},
+        {"answered, then hung up", right, {dial, object, talk, hungUp}},
+        {"still talking", CallOrder::StillTalking, {dial, object, talk}},
+        {"no step", wrong, {}},
+        {"still dialing", wrong, {dial}},
+        {"still dialing with an object", wrong, {dial, object}},
+        {"talking first", wrong, {talk, heard}},
+        {"ended first", wrong, {nobody}},
+        {"talking, then dialing", wrong, {dial, talk, object, heard}},
+        {"a call after the end", wrong, {dial, nobody, dial}},
+        {"an object after the end", wrong, {dial, nobody, step(VH_CALL_ENDED, 1, VH_CALL_NOT_ANSWERED)}},
+        {"gone without an end", wrong, {dial, none}},
+        {"none after the end", wrong, {dial, nobody, none}},
+        {"talking without an object", wrong, {dial, step(VH_CALL_TALKING, 0), heard}},
+        {"the handle goes back to 0", wrong, {dial, object, step(VH_CALL_TALKING, 0), heard}},
+        {"the handle is 0 at the end", wrong, {dial, object, talk, step(VH_CALL_ENDED, 0, VH_CALL_HEARD)}},
+        {"an object, ended before anyone answered", unclear, {dial, object, step(VH_CALL_ENDED, 1, VH_CALL_NOT_ANSWERED)}},
+        {"an object, heard without talking", wrong, {dial, object, heard}},
+        {"answered, but the end says nobody did", wrong, {dial, object, talk, step(VH_CALL_ENDED, 1, VH_CALL_NOT_ANSWERED)}},
+        {"nobody answers, but the end says heard", wrong, {dial, step(VH_CALL_ENDED, 0, VH_CALL_HEARD)}},
+        {"ended, but not how", wrong, {dial, object, talk, step(VH_CALL_ENDED, 1)}},
+        {"an end while talking", wrong, {dial, object, early, heard}},
+        {"another contact", wrong, {dial, object, other, heard}},
+        {"incoming", wrong, {dial, object, in, heard}},
+        {"ringing", wrong, {dial, step(VH_CALL_RINGING, 1), talk, heard}},
+        {"unread in the middle", unclear, {dial, unread, dial, nobody}},
+        {"unread in the middle, then another contact", wrong, {dial, object, unread, other, heard}},
+        {"still on after it ended", wrong, {dial, object, talk, answered}},
+    };
+    std::string bad;
+    for (const auto& c : kCalls) {
+        std::string why;
+        if (judgeCall(c.steps, 0x1234, why) != c.want) bad += (bad.empty() ? "" : "; ") + std::string(c.name) + " (" + why + ")";
+    }
+    expect(bad.empty(), ("the phonecall part's rule takes both right ways, refuses the wrong orders and calls the unclear ones unclear" + (bad.empty() ? std::string() : ": " + bad)).c_str());
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
@@ -6005,6 +6067,15 @@ int wmain(int argc, wchar_t** argv) {
     }
     tickCallTests();
     entityOwnerTickTests();
+    {
+        const std::string bad = phoneObjectsSelfTest();
+        expect(bad.empty(), ("the phone's id sets are read with a cap, and bad ones are refused" + (bad.empty() ? std::string() : ": " + bad)).c_str());
+    }
+    {
+        const std::string bad = callStateSelfTest();
+        expect(bad.empty(), ("phoneCall follows made-up calls from start to end and refuses bad pointers" + (bad.empty() ? std::string() : ": " + bad)).c_str());
+    }
+    callOrderTests();
     importTests();
     animSceneTests();
     twoCopiesTests();  // last: it leaves ViceHook copies loaded

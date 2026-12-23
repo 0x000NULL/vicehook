@@ -71,6 +71,7 @@
 
 #include "../src/callpatch.h"
 #include "../sdk/inc/natives.h"
+#include "callorder.h"
 #include "../menu/weaponlist.h"
 #include "bonecount.h"
 
@@ -1391,6 +1392,8 @@ void selftestPhoneMany();
 void selftestPhonePill();
 void selftestPhoneApp();
 void selftestPhoneReminders();
+void selftestPhoneCall();
+void selftestPhoneObjects();
 void selftestB48Off();
 void selftestTickFallback();
 void selftestTickCall();
@@ -2250,7 +2253,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
@@ -5953,6 +5956,544 @@ void selftestPhoneReminders() {
     const std::string after = reminderDigest(again, n2 > 0 ? std::min(n2, 32) : 0);
     snprintf(d, sizeof(d), "phone closed %d; 5 s later %d reminders, %s", closed, n2, after == want ? "the same copy" : "different");
     check("B41: with the phone put away, phoneReminders gives the same copy (nothing read from the closed phone)", closed && n2 == n && after == want, d);
+}
+
+// ---- part "phonecall": B41, the call on the phone. Boot with live.ps1 -NoPresses, on a copied save, stop with -Fresh. The
+// game's saves are held for the whole part and the held ones forgotten, and it is SETUP when they can't be held.
+// phoneCall must answer 0 before the phone opens. "flow phonecalls" says where Contacts is: state 2 is its front page (All
+// Contacts, then the suggested ones), 3 the full list, open 1 a contact's page over either. An accept can only dial with open
+// 1, so each accept on the way there is pressed right after a read that says open 0, and the state and a picture are logged:
+//   1. accept on the Contacts tile: state 2, open 0
+//   2. accept on All Contacts, the row with focus: state 3, open 0
+//   3. accept on a row of the full list: state 3, open 1 and the contact. Open 0 is a letter's header, so it goes a row down
+//   4. accept on the contact's page: the dial
+// It dials only a contact with no call waiting, right after a second read says the same, and tries up to 10 rows. When none
+// can be shown to have none it doesn't dial, and that is SETUP. phoneCall is read every frame and each change is logged beside the game's own
+// natives. From the dial on every change is kept and nothing is pressed until the call is over. Two ways are right, and
+// tests/callorder.h has the rule for both:
+//   no call object: the phone gives up after about 20 s. Dialing, then ended, not answered
+//   a call object, since the game can have one for a contact with nothing waiting: dialing, talking, ended after an answer
+// Every step has the dialed contact and says outgoing. Any other order is a FAIL. It is SETUP when no call starts, when the
+// hold on the saves is lost, or when the call is still talking after 90 s.
+// The pictures go through the pipe as frameshot, since the run script's own picture line presses LB on the pad first.
+void selftestPhoneCall() {
+    char d[600];
+    if (lacks("phoneCall")) return check("B41: phoneCall", false, "this ViceHook.dll has no phoneCall");
+    static const char* const kState[] = {"none", "ringing", "dialing", "talking", "ended"};
+    // Contacts that other scripts listen for when they are dialed, beside the calls waiting by contact
+    static const uint32_t kOthers[] = {0xD7BC1572, 0xD93815D1, 0x072B3DF4, 0xD058819F, 0x909572CC, 0xFDAE3C8A, 0x6953FE3C, 0x72835A4A};
+    VhPhoneCall now = {}, last = {};
+    int answer = -2, conversation = -1;
+    bool held = true, dialed = false;
+    std::vector<CallStep> steps;  // each change of the call since the dial
+    const ULONGLONG t0 = GetTickCount64();
+    const Entity ped = PLAYER::PLAYER_PED_ID();
+    auto look = [&] {  // one frame's look, a line for each change; the saves stay held
+        if (holdGameSaves(2000) == 0xFFFFFFFF) held = false;
+        VhPhoneCall c = {};
+        const int a = phoneCall(&c);
+        if (a == answer && !memcmp(&c, &last, sizeof(c))) return;
+        answer = a, last = now = c;
+        if (dialed && (!steps.empty() || c.state != VH_CALL_NONE || c.handle)) steps.push_back({a, c});
+        char s[400];
+        snprintf(s, sizeof(s), "%llu ms: %d %s, contact %08X, direction %d, end %d, set %08X, conversation %08X, handle %d, phase %d, flags %X; phone task %d, loaded conversation %d playing %d",
+                 GetTickCount64() - t0, a, c.state >= 0 && c.state < 5 ? kState[c.state] : "?", c.contact, c.direction, c.end, c.set, c.conversation,
+                 c.handle, c.phase, c.flags, PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(ped, FALSE), conversation,
+                 conversation > 0 ? AUDIO::IS_SCRIPTED_CONVERSATION_PLAYING(conversation) : 0);
+        stInfo("B41 call", s);
+    };
+    auto wait = [&](int ms, const std::function<bool()>& until) {
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + ms; WAIT(0)) {
+            look();
+            if (until && until()) return true;
+        }
+        return false;
+    };
+    int pad = 0;
+    auto press = [&](const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f), look();
+        wait(500, nullptr);
+    };
+    auto finish = [&] {  // cancel on each pad until the phone is away, then forget the held saves and let go
+        for (int k = 0; k < 8 && phoneScreenOpen(); k++) {
+            for (int p = 0; p < 3; p++)
+                for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f), look();
+            wait(1500, nullptr);
+        }
+        if (const uint32_t waiting = holdGameSaves(2000); waiting != 0xFFFFFFFF && waiting) dropHeldSaves(waiting);
+        holdGameSaves(0);
+    };
+    auto setup = [&](const std::string& why) {
+        logLine(("selftest SETUP: B41 call (" + why + ")").c_str());
+        finish();
+    };
+    // The game's frame as shots\NAME.png. It never blocks the game: every frame of the wait is a look, and STOP ends it early.
+    auto picture = [&](const char* name, const std::function<bool()>& stop) {
+        const std::wstring dir = besideMe(L"shots\\"), base(name, name + strlen(name)), frame = besideMe(L"ViceFrame.png");
+        const bool script = GetFileAttributesW((dir + L".on").c_str()) != INVALID_FILE_ATTRIBUTES;
+        if (script) DeleteFileW(frame.c_str()), DeleteFileW((dir + base + L".done").c_str());
+        logLine((std::string("selftest: pipeask ") + name + " frameshot").c_str());
+        if (!script) return;
+        auto stopped = [&] { return stop && stop(); };
+        wait(15000, [&] { return stopped() || DeleteFileW((dir + base + L".done").c_str()) != 0; });
+        if (!stopped()) wait(5000, [&] { return stopped() || GetFileAttributesW(frame.c_str()) != INVALID_FILE_ATTRIBUTES; });
+        if (!stopped()) wait(300, stop);  // the file is written whole
+        const bool moved = !stopped() && MoveFileExW(frame.c_str(), (dir + base + L".png").c_str(), MOVEFILE_REPLACE_EXISTING);
+        stInfo("B41 picture", (std::string(name) + (moved ? ".png is in the mods folder's shots" : " wasn't taken")).c_str());
+    };
+    struct Page { int pairs = 0, pages = 0, state = -1, open = 0, registered = -1; uint32_t contact = 0; };
+    auto readPage = [&] {  // the open contact page and whether that contact has a call waiting
+        Page p;
+        bool ok = false;
+        const std::string s = flowText("phonecalls", &ok);
+        stInfo("B41 page", s.c_str());
+        if (!ok || sscanf(s.c_str(), "phonecalls pairs %d pages %d state %d open %d contact %X registered %d conversation %d", &p.pairs, &p.pages,
+                          &p.state, &p.open, &p.contact, &p.registered, &conversation) != 7) p = Page{};
+        return p;
+    };
+    if (lacks("holdGameSaves")) return setup("this ViceHook.dll has no holdGameSaves, so nothing was dialed");
+    if (holdGameSaves(40000) == 0xFFFFFFFF) held = false;  // the pad's answer can take 30 s
+    phoneFocusedApp();  // starts the looking
+    phoneScreenOpen();
+    pipeAsk("phonecall-pad", "pad CONNECT");
+    wait(500, nullptr);
+    if (!held) return setup("the game's saves can't be held, so nothing was dialed");
+    if (logSinceLoad(true).find("those saves can't be held") != std::string::npos)
+        return setup("one of the two kinds of saves can't be held, so nothing was dialed");
+    wait(15000, [&] { return answer >= 0; });
+    if (answer == 1) return setup("there was a call before the part began");
+    snprintf(d, sizeof(d), "answer %d, state %d, after %llu ms", answer, now.state, GetTickCount64() - t0);
+    check("B41: phoneCall answers 0 before the phone opens", answer == 0, d);
+    if (answer != 0) return finish();
+    if (now.state != VH_CALL_NONE) return setup("there was a call before the part began");
+    static VhPhoneContact contacts[200];
+    int n = 0;
+    wait(15000, [&] { return (n = phoneContacts(contacts, 200)) > 0; });
+    if (n <= 0) return setup("phoneContacts gave " + std::to_string(n) + ", so no contact can be checked");
+    auto known = [&](uint32_t contact) {
+        for (int i = 0; i < n && i < 200; i++)
+            if (contacts[i].contact == contact) return true;
+        return false;
+    };
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {
+        pad = tryN % 3;
+        press("INPUT_PHONE");
+        open = wait(3500, [] { return phoneScreenOpen() != FALSE; });
+    }
+    if (!open) return setup("the phone never opened");
+    wait(2500, nullptr);
+    for (int k = 0; k < 3 && !phoneFocusedApp(); k++) press("INPUT_GAME_MENU_CANCEL");  // back to the home screen
+    static const char* const kSnake[] = {"INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_DOWN",
+                                         "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_DOWN"};
+    const uint32_t app = joaat("contacts");
+    for (int k = 0; phoneFocusedApp() != app && k < 40; k++) press(kSnake[k % std::size(kSnake)]);
+    if (phoneFocusedApp() != app) return setup("the Contacts tile never had focus");
+    const auto up = [&] { return now.state != VH_CALL_NONE || now.handle != 0; };
+    // Reads until Contacts shows STATE with no contact's page open, for 6 s at most. The last read is what it returns.
+    const auto at = [](const Page& p, int state, int open) { return p.pages == 1 && p.state == state && p.open == open && (p.contact != 0) == (open == 1); };
+    auto reach = [&](int state) {
+        Page p = readPage();
+        for (int k = 0; k < 12 && !at(p, state, 0) && !up(); k++) wait(500, nullptr), p = readPage();
+        return p;
+    };
+    auto saw = [&](const Page& p) {
+        char s[120];
+        snprintf(s, sizeof(s), " (pages %d, state %d, open %d, contact %08X), so nothing was dialed", p.pages, p.state, p.open, p.contact);
+        return std::string(s);
+    };
+    if (up()) return setup("a call showed up on the home screen, so the part backed out");
+    press("INPUT_GAME_MENU_ACCEPT");  // the Contacts tile
+    wait(1000, nullptr);
+    Page p = reach(2);
+    picture("phonecall-front", nullptr);
+    if (!at(p, 2, 0)) return setup("Contacts didn't come up on its front page" + saw(p));
+    p = readPage();  // again, the picture took a while
+    if (up() || !at(p, 2, 0)) return setup("the front page changed before All Contacts was opened" + saw(p));
+    press("INPUT_GAME_MENU_ACCEPT");  // All Contacts: no contact's page is open, so this can't dial
+    p = reach(3);
+    picture("phonecall-list", nullptr);
+    if (!at(p, 3, 0)) return setup("All Contacts didn't open the full list" + saw(p));
+
+    uint32_t pick = 0, before = 0;
+    std::string why = "every row tried was a letter's header";
+    for (int row = 0; row < 10 && !pick; row++) {
+        p = readPage();
+        if (up() || !at(p, 3, 0)) { why = "the full list isn't what is on the screen"; break; }
+        press("INPUT_GAME_MENU_ACCEPT");  // the row with focus: no contact's page is open, so this can't dial
+        wait(1500, nullptr);
+        if (up()) return setup("a call showed up when the contact's page was opened, so the part backed out");
+        p = readPage();
+        if (at(p, 3, 0)) {
+            stInfo("B41 call", ("row " + std::to_string(row) + " opened nothing: a letter's header").c_str());
+            press("INPUT_GAME_MENU_DOWN");
+            continue;
+        }
+        if (!at(p, 3, 1)) { why = "the accept didn't open a contact's page that can be read"; break; }
+        if (p.contact == before) { why = "moving down the list gave the same contact"; break; }
+        before = p.contact;
+        const bool other = std::find(std::begin(kOthers), std::end(kOthers), p.contact) != std::end(kOthers);
+        if (p.registered == 0 && !other && known(p.contact)) { pick = p.contact; break; }
+        snprintf(d, sizeof(d), "row %d, contact %08X isn't dialed: call waiting %d, other scripts listen for it %d, in phoneContacts %d", row, p.contact,
+                 p.registered, other, known(p.contact));
+        stInfo("B41 call", d);
+        why = "none of the rows tried could be shown to have no call waiting";
+        press("INPUT_GAME_MENU_CANCEL");
+        if (p = reach(3); !at(p, 3, 0)) { why = "cancel didn't go back to the full list"; break; }
+        press("INPUT_GAME_MENU_DOWN");
+    }
+    picture("phonecall-page", nullptr);
+    if (!pick) return setup(why + ", so nothing was dialed");
+    p = readPage();  // again, right before the dial
+    look();
+    if (!held || answer != 0 || up() || !at(p, 3, 1) || p.contact != pick || p.registered != 0)
+        return setup("the page, its waiting calls, the phone or the held saves changed before the dial, so nothing was dialed");
+    dialed = true;
+    press("INPUT_GAME_MENU_ACCEPT");  // the first thing on the contact's page: call
+    if (steps.empty() && !wait(4000, [&] { return !steps.empty(); })) {
+        picture("phonecall-dial", nullptr);
+        snprintf(d, sizeof(d), "phoneCall answered %d and saw no call after the accept on %08X's page. If phonecall-dial shows Dialing this is a FAIL", answer, pick);
+        return setup(d);
+    }
+    // Nothing is pressed from here to the end of the call. A lost hold ends the part at once, also while a picture is waited for.
+    const ULONGLONG dialAt = GetTickCount64();
+    const auto lost = [&] { return !held; };
+    const auto over = [&] { return !held || now.state == VH_CALL_ENDED || now.state == VH_CALL_NONE; };
+    picture("phonecall-dial", lost);
+    if (!over()) wait(45000, [&] { return over() || now.handle != 0; });
+    if (!over() && now.handle) wait(90000, over);
+    const ULONGLONG callMs = GetTickCount64() - dialAt;
+    if (held) wait(3000, lost);  // nothing may follow the end
+    if (held && answer < 0) wait(5000, [&] { return answer >= 0 || !held; });
+    if (!held) return setup("the hold on the game's saves was lost, so the part backed out");
+    std::string way;
+    const CallOrder order = judgeCall(steps, pick, way);
+    if (order == CallOrder::Unclear) return setup(way + ", so this run can't say how the call goes");
+    const VhPhoneCall first = steps.front().call, end = steps.back().call;
+    if (order == CallOrder::StillTalking) picture("phonecall-end", lost);
+    snprintf(d, sizeof(d), "%s, contact %08X, its page said %08X, one of the %d contacts %d, direction %d, handle %d, phase %d",
+             first.state >= 0 && first.state < 5 ? kState[first.state] : "?", first.contact, pick, n, known(first.contact), first.direction, first.handle, first.phase);
+    check("B41: phoneCall says the phone is dialing, out, to one of the player's contacts",
+          first.state == VH_CALL_DIALING && first.direction == VH_CALL_OUTGOING && first.contact == pick && known(first.contact), d);
+    if (order == CallOrder::StillTalking)
+        return setup("the call was still talking " + std::to_string(callMs) + " ms after the dial. If phonecall-end shows no call this is a FAIL");
+    snprintf(d, sizeof(d), "%s; %zu steps, %s after %llu ms, contact %08X, end %d, handle %d, answer %d", way.c_str(), steps.size(),
+             end.state >= 0 && end.state < 5 ? kState[end.state] : "?", callMs, end.contact, end.end, end.handle, answer);
+    check("B41: the call goes one of the two right ways from the dial to its end, with the same contact",
+          order == CallOrder::Right && answer == 0, d);
+    finish();
+}
+
+// ---- part "phoneobjects": B41, our reading of the phone's own objects. Boot with live.ps1 -NoPresses, on a copied save, stop
+// with -Fresh. It writes nothing to the game and dials nobody: it opens the phone on the pad, looks with "flow phoneobjects"
+// at the home screen, in Contacts, in its full list, with the phone closed and once more after opening it again, and logs every value. The saves
+// are held as in the phonecall part. What is open comes from the app manager's list: made (state 2) with an object that names
+// the manager back is open; gone, or state 4 with no object, is closed. How many objects the heap has is only logged. The controls are
+// phoneHomeApps, phoneContacts and the closed phone. A look that found nothing, a heap that was collected during it, two app
+// managers that fit and a screen that didn't open are SETUP. A read that worked and says something else FAILS.
+void selftestPhoneObjects() {
+    using Lines = std::vector<std::string>;
+    bool held = true;
+    int pad = 0;
+    auto wait = [&](int ms, const std::function<bool()>& until) {
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + ms; WAIT(0)) {
+            if (holdGameSaves(2000) == 0xFFFFFFFF) held = false;
+            if (until && until()) return true;
+        }
+        return false;
+    };
+    auto press = [&](const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        wait(500, nullptr);
+    };
+    auto setup = [](const std::string& name, const std::string& why) { logLine(("selftest SETUP: B41 objects, " + name + " (" + why + ")").c_str()); };
+    auto closePhone = [&] {
+        for (int k = 0; k < 8 && phoneScreenOpen(); k++) {
+            for (int p = 0; p < 3; p++)
+                for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+            wait(1500, nullptr);
+        }
+        return !phoneScreenOpen();
+    };
+    auto finish = [&] {  // put the phone away, forget the held saves and let go
+        closePhone();
+        if (const uint32_t waiting = holdGameSaves(2000); waiting != 0xFFFFFFFF && waiting) dropHeldSaves(waiting);
+        holdGameSaves(0);
+    };
+    auto picture = [&](const char* name) {  // the game's own frame, to see which screen was open
+        const std::wstring dir = besideMe(L"shots\\"), base(name, name + strlen(name)), frame = besideMe(L"ViceFrame.png");
+        const bool script = GetFileAttributesW((dir + L".on").c_str()) != INVALID_FILE_ATTRIBUTES;
+        if (script) DeleteFileW(frame.c_str()), DeleteFileW((dir + base + L".done").c_str());
+        logLine((std::string("selftest: pipeask ") + name + " frameshot").c_str());
+        if (!script) return;
+        wait(15000, [&] { return DeleteFileW((dir + base + L".done").c_str()) != 0; });
+        wait(5000, [&] { return GetFileAttributesW(frame.c_str()) != INVALID_FILE_ATTRIBUTES; });
+        wait(300, nullptr);
+        const bool moved = MoveFileExW(frame.c_str(), (dir + base + L".png").c_str(), MOVEFILE_REPLACE_EXISTING);
+        stInfo("B41 picture", (std::string(name) + (moved ? ".png is in the mods folder's shots" : " wasn't taken")).c_str());
+    };
+
+    // ---- the lines: NAME KEY=VALUE ...
+    auto all = [](const Lines& l, const std::string& name, const std::vector<std::string>& with = {}) {
+        Lines v;
+        for (const std::string& s : l)
+            if (s.rfind(name + " ", 0) == 0 && std::all_of(with.begin(), with.end(), [&](const std::string& w) { return (s + " ").find(" " + w + " ") != std::string::npos; }))
+                v.push_back(s + " ");
+        return v;
+    };
+    auto line = [&](const Lines& l, const std::string& name, const std::vector<std::string>& with = {}) {
+        const Lines v = all(l, name, with);
+        return v.empty() ? std::string() : v[0];
+    };
+    auto text = [](const std::string& s, const std::string& key) -> std::string {
+        const size_t at = s.find(" " + key + "=");
+        if (at == std::string::npos) return "";
+        const size_t from = at + key.size() + 2;
+        return s.substr(from, s.find(' ', from) - from);
+    };
+    auto hex = [&](const std::string& s, const std::string& key) { return strtoull(text(s, key).c_str(), nullptr, 16); };
+    auto num = [&](const std::string& s, const std::string& key) { const std::string v = text(s, key); return v.empty() ? -1 : atoi(v.c_str()); };
+    auto ids = [&](const std::string& s) {
+        std::vector<uint32_t> v;
+        const std::string t = text(s, "ids");
+        for (size_t at = 0; at + 8 <= t.size(); at += 9) v.push_back(static_cast<uint32_t>(strtoul(t.substr(at, 8).c_str(), nullptr, 16)));
+        std::sort(v.begin(), v.end());
+        return v;
+    };
+    auto joined = [](const Lines& v) {
+        std::string s;
+        for (const std::string& one : v) s += (s.empty() ? "" : "| ") + one;
+        return s;
+    };
+    auto idText = [](const std::vector<uint32_t>& v) {
+        std::string s;
+        for (const uint32_t id : v) {
+            char t[12];
+            snprintf(t, sizeof(t), " %08X", id);
+            s += t;
+        }
+        return s;
+    };
+    auto look = [] {
+        Lines l;
+        std::istringstream in(flowText("phoneobjects"));
+        for (std::string s; std::getline(in, s);) l.push_back(s);
+        return l;
+    };
+    // The heap wasn't collected while it was looked at: the count is there and the same at both ends
+    auto steady = [&](const Lines& l) {
+        const std::string n = text(line(l, "scan"), "collections");
+        return !n.empty() && n != "0" && n == text(line(l, "end"), "collections");
+    };
+    auto collections = [&](const Lines& l) { return text(line(l, "scan"), "collections"); };
+    // One look, every line logged, again when it wasn't steady. Empty and SETUP when it never was.
+    auto take = [&](const char* name) {
+        for (int tryN = 0; tryN < 4; tryN++) {
+            if (tryN) wait(700, nullptr);
+            const Lines l = look();
+            for (const std::string& s : l) stInfo((std::string("B41 objects, ") + name).c_str(), s.c_str());
+            if (steady(l)) return l;
+            if (tryN == 3) setup(name, l.empty() ? "no answer" : line(l, "scan").empty() ? l[0] : "the heap was collected during each look, or its count can't be read");
+        }
+        return Lines();
+    };
+    auto picked = [&](const Lines& l) { return text(line(l, "managers"), "picked"); };  // "0": none, or it can't be told which
+    const std::string kHome = "id=0B4A69C4", kContacts = "id=DAAF4950", kMade = "state=2";
+    // Opens the phone on its home screen: "" or why not. The game's list of tiles is new, or the app list has the home app made, and
+    // no other app is made. Cancel only goes back from another app: on the home screen it would put the phone away.
+    auto openHome = [&]() -> std::string {
+        const int before = phoneHomeGeneration();
+        std::string why;
+        Lines l;
+        for (int tryN = 0; tryN < 6; tryN++) {
+            bool open = phoneScreenOpen() != FALSE;
+            for (int k = 0; k < 6 && !open; k++) pad = k % 3, press("INPUT_PHONE"), open = wait(3500, [] { return phoneScreenOpen() != FALSE; });
+            if (!open) return "the phone never opened";
+            wait(2500, nullptr);
+            l = look();
+            const Lines made = all(l, "app", {"in=" + picked(l), kMade}), home = all(l, "app", {"in=" + picked(l), kMade, kHome});
+            const bool fresh = phoneHomeGeneration() != before;
+            why = "tiles " + std::string(fresh ? "new" : "not new") + ", made: " + joined(made) + line(l, "managers");
+            if (phoneScreenOpen() && steady(l) && made.size() == home.size() && (fresh || !home.empty())) return "";
+            if (made.size() > home.size()) press("INPUT_GAME_MENU_CANCEL");
+        }
+        for (const std::string& s : l) stInfo("B41 objects, no home screen", s.c_str());
+        return "the phone isn't on its home screen: " + why;
+    };
+    const std::vector<uint32_t> kUnavailable = {0xAC967F6F, 0xE64B7E34};
+    // A line that isn't there, or a read that didn't work, says nothing about our reading: SETUP
+    auto judge = [&](const std::string& what, const std::string& s, bool ok, const std::string& detail) {
+        if (s.empty() || text(s, "read").find("unreadable") != std::string::npos) setup(what, "nothing to read: " + detail);
+        else check(("B41: " + what).c_str(), ok, detail.c_str());
+    };
+    // Our reading against the game's tiles. A mismatch after a collection can be our last known place: SETUP
+    std::string opened;  // the collections when the phone was opened
+    auto tiles = [&] {
+        uint32_t t[64] = {};
+        const int n = phoneHomeApps(t, 64);
+        std::vector<uint32_t> v(t, t + std::clamp(n, 0, 64));
+        std::sort(v.begin(), v.end());
+        return v;
+    };
+    auto homeChecks = [&](const Lines& l, const std::string& when) {
+        const std::string in = "in=" + picked(l), list = line(l, "applist", {in}), home = line(l, "home"), un = line(l, "unavailable"), screen = line(l, "screenids");
+        const Lines entries = all(l, "app", {in, kHome});
+        // The list keeps the closed entry when the phone is opened again: one is open and names the manager, any other is closed
+        const auto open = std::count_if(entries.begin(), entries.end(), [&](const std::string& s) {
+            return num(s, "state") == 2 && text(s, "objecttype") == "17CA1D94:T1161" && text(s, "names") == picked(l);
+        });
+        const auto closed = std::count_if(entries.begin(), entries.end(), [&](const std::string& s) { return num(s, "state") == 4 && text(s, "object") == "0"; });
+        judge(when + ", the app manager's list holds one open home app, made", list,
+              text(list, "read") == "ok" && open == 1 && open + closed == static_cast<ptrdiff_t>(entries.size()), list + "| " + joined(entries));
+        judge(when + ", the home app names that app manager", home, hex(home, "m50") && text(home, "m50") == picked(l), home);
+        const std::vector<uint32_t> want = tiles();
+        const bool field = hex(home, "m70") && hex(home, "m70") == hex(home, "field"), same = text(screen, "read") == "ok" && !want.empty() && ids(screen) == want;
+        const std::string what = when + ", the home app holds the screen phoneHomeApps reads", said = home + "| " + screen + "| phoneHomeApps" + idText(want);
+        if (!field && !same && (want.empty() || collections(l) != opened)) setup(what, "no tiles, or the heap was collected since the phone opened: " + said);
+        else judge(what, home, field || same, said);
+        judge(when + ", the unavailable set holds the two ids the game puts in it", un,
+              text(un, "read") == "ok" && num(un, "count") == 2 && num(un, "length") == 4 && num(un, "size") == 4 && ids(un) == kUnavailable, un);
+    };
+    auto noManager = [&](const Lines& l) { return "no app manager, or more than one that could be it: " + line(l, "managers"); };
+
+    // ---- the run
+    if (lacks("holdGameSaves")) return setup("the saves", "this ViceHook.dll has no holdGameSaves");
+    if (holdGameSaves(40000) == 0xFFFFFFFF) held = false;  // the pad's answer can take 30 s
+    phoneFocusedApp(), phoneScreenOpen(), phoneHomeGeneration();  // starts the looking
+    pipeAsk("phoneobjects-pad", "pad CONNECT");
+    wait(500, nullptr);
+    if (!held) return setup("the saves", "they can't be held"), finish();
+    if (logSinceLoad(true).find("those saves can't be held") != std::string::npos) return setup("the saves", "one of the two kinds can't be held"), finish();
+    if (phoneScreenOpen()) return setup("home open", "the phone was open already"), finish();
+
+    opened = collections(look());
+    if (const std::string why = openHome(); !why.empty()) return setup("home open", why), finish();
+    const Lines first = take("home open");
+    if (first.empty()) return finish();
+    if (picked(first) == "0") return setup("home open", noManager(first)), finish();
+    homeChecks(first, "home open");
+    {
+        const std::vector<uint32_t> want = tiles();
+        const std::string on = line(first, "onhome"), stock = line(first, "stock"), calls = line(first, "calls"), said = on + "| phoneHomeApps" + idText(want);
+        const bool same = text(on, "read") == "ok" && ids(on) == want;
+        if (want.empty() || (!same && collections(first) != opened)) setup("home tiles", "no tiles, or the heap was collected since the phone opened: " + said);
+        else judge("the home app's set of ids on the home screen is the home screen's tiles", on, same, said);
+        judge("the manager's set of stock home apps has a count of 10", stock, text(stock, "read") == "ok" && num(stock, "count") == 10, line(first, "manager") + "| " + stock);
+        judge("the home app names the call manager, and it has nobody dialed", calls, text(calls, "read") == "ok" && text(calls, "m2C") == "00000000", calls);
+    }
+    picture("phoneobjects-home");
+
+    static const char* const kSnake[] = {"INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_DOWN",
+                                         "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_DOWN"};
+    const uint32_t app = joaat("contacts");
+    Lines last = first;  // the last look with the phone open and its manager known
+    bool contactsSeen = false;
+    for (int k = 0; phoneFocusedApp() != app && k < 40; k++) press(kSnake[k % std::size(kSnake)]);
+    if (phoneFocusedApp() != app) {
+        setup("Contacts open", "the Contacts tile never had focus");
+    } else {
+        press("INPUT_GAME_MENU_ACCEPT");  // its front page
+        wait(3000, nullptr);
+        const Lines l = take("Contacts open");
+        picture("phoneobjects-contacts");
+        const std::string entry = line(l, "app", {"in=" + picked(l), kContacts, kMade});
+        contactsSeen = !l.empty() && picked(l) != "0" && text(entry, "objecttype") == "17CA1D94:T1994" && text(entry, "names") == picked(l);
+        if (l.empty()) {
+            // take said why
+        } else if (!contactsSeen) {
+            setup("Contacts open", "the app list doesn't have it open: " + line(l, "managers") + "| " + joined(all(l, "app", {kContacts})));
+        } else {
+            last = l;
+            check("B41: Contacts open, the app manager's list holds the Contacts app, made, and it names that manager", true, entry.c_str());
+            static VhPhoneContact known[200];
+            int n = 0;
+            wait(15000, [&] { return (n = phoneContacts(known, 200)) > 0; });
+            // Contacts opens on its front page (2): All Contacts, then the suggested ones. The rows of the full list are only made
+            // when All Contacts is opened (3), so on the front page only the app's own list of contacts can be compared.
+            const std::string source = line(l, "source"), front = line(l, "contacts");
+            const std::vector<uint32_t> own = ids(source);
+            std::vector<uint32_t> strange;
+            for (const uint32_t id : own)
+                if (std::none_of(known, known + std::clamp(n, 0, 200), [&](const VhPhoneContact& c) { return c.contact == id; })) strange.push_back(id);
+            const std::string said = source + "| phoneContacts gave " + std::to_string(n) + ", not in it:" + idText(strange);
+            if (n < 1) setup("Contacts open, its contacts", said);
+            else judge("Contacts open, its list of contacts holds only phoneContacts' contacts", source, text(source, "read") == "ok" && !own.empty() && strange.empty(), said);
+            auto page = [&](const std::string& s, uint64_t want) { return hex(s, "mA0") == want && text(s, "mA0") != "" && !(hex(s, "mB0") & 0xFF); };
+            // Read again right before the press: the picture and the wait above can take 35 s
+            const Lines now = look();
+            const std::string fresh = line(now, "contacts");
+            if (!page(front, 2) || !steady(now) || !page(fresh, 2)) {
+                setup("All Contacts open", "Contacts isn't on its front page, so nothing was pressed: " + front + "| right before the press: " + fresh);
+            } else {
+                press("INPUT_GAME_MENU_ACCEPT");  // All Contacts, or a suggested contact's page. No contact's page is open, so it can't dial
+                for (int k = 0; k < 6 && !page(line(look(), "contacts"), 3); k++) wait(700, nullptr);
+                const Lines full = take("All Contacts open");
+                picture("phoneobjects-all");
+                const std::string rows = line(full, "rows"), its = line(full, "contacts");
+                if (full.empty()) {
+                    // take said why
+                } else if (!page(its, 3)) {
+                    setup("All Contacts open", "the full list isn't what is open: " + its);
+                } else {
+                    const std::vector<uint32_t> r = ids(rows), all3 = ids(line(full, "source"));
+                    std::vector<uint32_t> odd;
+                    for (const uint32_t id : r)
+                        if (id && std::find(all3.begin(), all3.end(), id) == all3.end()) odd.push_back(id);
+                    const size_t headers = std::count(r.begin(), r.end(), 0u);
+                    judge("All Contacts open, its rows are the app's contacts with a 0 for each header", rows,
+                          text(rows, "read") == "ok" && headers && headers < r.size() && odd.empty(), rows + "| not in its contacts:" + idText(odd) + "| " + line(full, "source"));
+                }
+            }
+            // Back to the home screen: only logged, whether going back keeps the same home app
+            for (int k = 0; k < 4 && phoneScreenOpen(); k++) {
+                const Lines b = look();
+                if (steady(b) && all(b, "app", {"in=" + picked(b), kContacts, kMade}).empty()) break;
+                press("INPUT_GAME_MENU_CANCEL");
+                wait(1500, nullptr);
+            }
+            if (phoneScreenOpen()) {
+                const Lines back = look();
+                for (const std::string& s : back) stInfo("B41 objects, back from Contacts", s.c_str());
+                if (steady(back) && picked(back) != "0") last = back;
+            }
+        }
+    }
+
+    if (!closePhone()) return setup("phone closed", "the phone didn't go away"), finish();
+    wait(1500, nullptr);
+    if (const Lines closed = take("phone closed"); !closed.empty()) {
+        // The same manager as before. After a collection it can be somewhere else, and then it has to be the only one.
+        const bool only = num(line(closed, "managers"), "found") == 1;
+        const std::string at = collections(closed) == collections(last) ? picked(last) : only ? text(line(closed, "apps"), "at") : "0";
+        const std::string list = line(closed, "applist", {"in=" + at});
+        auto gone = [&](const std::string& what, const std::string& id) {
+            const Lines e = all(closed, "app", {"in=" + at, id});
+            const bool ok = std::all_of(e.begin(), e.end(), [&](const std::string& s) { return num(s, "state") == 4 && text(s, "object") == "0"; });
+            check(("B41: phone closed, " + what + " is closed in the app manager's list").c_str(), ok, (list + "| " + (e.empty() ? "no entry" : joined(e))).c_str());
+        };
+        const bool homeSeen = !all(first, "app", {"in=" + picked(first), kHome, kMade}).empty();
+        if (at == "0" || text(list, "read") != "ok") {
+            setup("phone closed", "the app manager from before can't be told or read: " + line(closed, "managers") + "| " + list);
+        } else {
+            if (homeSeen) gone("the home app", kHome);
+            else setup("phone closed", "the home app was never seen open, so closed says nothing");
+            if (contactsSeen) gone("the Contacts app", kContacts);
+            else setup("phone closed", "Contacts was never seen open, so closed says nothing");
+        }
+    }
+
+    opened = collections(look());
+    if (const std::string why = openHome(); !why.empty()) return setup("open again", why), finish();
+    const Lines again = take("open again");
+    if (again.empty()) return finish();
+    if (picked(again) == "0") return setup("open again", noManager(again)), finish();
+    homeChecks(again, "open again");
+    auto same = [&](const char* name) { return hex(line(first, name), "at") == hex(line(again, name), "at") ? "the same" : "another"; };
+    stInfo("B41 objects, open again beside the first", (std::string("app manager at ") + (picked(first) == picked(again) ? "the same" : "another") + " address, home app at " +
+                                                      same("home") + ", unavailable set at " + same("unavailable") + "; collections " + collections(first) + " then " +
+                                                      collections(again)).c_str());
+    if (!held) setup("the saves", "they stopped being held");
+    finish();
 }
 
 // ---- part "stall": B50, a script that doesn't wait for 20 s. The game's hang watchdog ends the game 30 s after its
