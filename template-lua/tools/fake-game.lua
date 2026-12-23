@@ -1298,6 +1298,11 @@ local function api()
   function vh.phone_app_add(id, icon) fake.phone[id] = {icon = icon, shown = 0} return true end
   function vh.phone_app_remove(id) local p = fake.phone[id] fake.phone[id] = nil return p ~= nil end
   function vh.phone_app_shown(id) return fake.phone[id] and fake.phone[id].shown or nil end
+  function vh.phone_app_badge(id, on)
+    if type(on) ~= "boolean" then fail("phone_app_badge: true or false") end
+    if fake.phone[id] then fake.phone[id].badge = on end
+    return fake.phone[id] ~= nil
+  end
   function vh.flow_state()
     local f = fake.flow
     return f and {running = f.running ~= false, ticking = f.ticking ~= false, busy = f.busy == true, active = #(f.active or {})}

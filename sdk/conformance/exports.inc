@@ -248,6 +248,7 @@ inline const ExportLine kExports[] = {
     {"scriptNativeAs", "0.19.0"},
     {"phoneAppAdd", "0.10.0"},
     {"phoneAppRemove", "0.10.0"},
+    {"phoneAppBadge", "next"},
     {"phoneAppShown", "0.10.0"},
     {"phoneHomeApps", "0.26.0"},
     {"phoneHomeStatus", "0.27.0"},

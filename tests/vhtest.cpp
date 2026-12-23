@@ -40,8 +40,10 @@
 // Lua half), "weaponlist" the weapon list and a text's height, from C++ and Lua (B93; with ViceLua.asi and
 // scripts\vh-fields, needs vicerpf and a copied save: it gives a weapon), "limits" many bones and
 // labels, and the tile and label switches (B91; without ViceMenu.asi and ViceLua.asi; it writes ViceHook.ini and reloads the plugins),
+// "phonebadge" the red dot on a tile of the test's own (B41; needs the run script),
 // "hold" no checks (for the console and the pipe).
 // With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
+#include <array>
 #include <windows.h>
 #include <bcrypt.h>
 #include <psapi.h>
@@ -1382,6 +1384,7 @@ void selftestPhoneReload();
 void selftestPhoneMany();
 void selftestPhonePill();
 void selftestPhoneApp();
+void selftestPhoneBadge();
 void selftestPhoneReminders();
 void selftestB48Off();
 void selftestTickFallback();
@@ -2238,7 +2241,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonebadge", selftestPhoneBadge}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -5789,6 +5792,96 @@ void selftestPhoneApp() {
             for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
         WAIT(1500);
     }
+}
+
+// ---- part "phonebadge": B41, the red dot on a plugin's tile (phoneAppBadge). The phone is opened with our tile and no dot, then
+// the dot goes on while it is open, off again, and on while the phone is closed. Each step has a picture; the specs look
+// for red at our tile's corner, and for the dot the game's own first tile (messages) has on the test save. "phonebadge-list"
+// follows "phonebadge-on" after ViceHook had the phone read its whole list again (flow phonebadge list): when only that one
+// shows the dot, the phone doesn't redraw a tile from the announced badge alone.
+void selftestPhoneBadge() {
+    char d[300];
+    const uint32_t id = 0x56485430;
+    if (lacks("phoneAppBadge") || lacks("phoneAppShown") || lacks("phoneScreenOpen"))
+        return check("B41: this ViceHook has phoneAppBadge", false, "an older ViceHook.dll");
+    phoneScreenOpen();  // the first call starts the looking
+    const BOOL before = phoneAppBadge(id, TRUE), added = phoneAppAdd(id, 0x7F76BAFA77B67264ull);
+    snprintf(d, sizeof(d), "before phoneAppAdd %d, phoneAppAdd %d", before, added);
+    check("B41: phoneAppBadge refuses a tile that wasn't added", !before && added, d);
+    if (!added) return;
+    pipeAsk("phonebadge-pad", "pad CONNECT");
+    int pad = 0;
+    auto press = [&](const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 500;) WAIT(0);
+    };
+    auto open = [&] {  // pads 0, 1, 2, twice; true once this open's list has our tile
+        const int had = phoneAppShown(id);
+        for (int tryN = 0; tryN < 6 && phoneAppShown(id) == had; tryN++) {
+            pad = tryN % 3;
+            press("INPUT_PHONE");
+            for (ULONGLONG t = GetTickCount64(); phoneAppShown(id) == had && GetTickCount64() < t + 5000;) WAIT(100);
+        }
+        for (ULONGLONG t = GetTickCount64(); !phoneScreenOpen() && GetTickCount64() < t + 3000;) WAIT(100);
+        WAIT(2000);
+        return phoneAppShown(id) > had && phoneScreenOpen();
+    };
+    auto close = [&] {
+        for (int n = 0; n < 6 && phoneScreenOpen(); n++) {
+            for (int p = 0; p < 3; p++)
+                for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+            WAIT(1500);
+        }
+        return !phoneScreenOpen();
+    };
+    // What ViceHook wrote so far: "phonebadge written N found again N waiting N redrawn N"
+    auto state = [&](const char* name, const char* line = "flow phonebadge") {
+        std::array<int, 4> n{-1, -1, -1, -1};
+        const std::string r = pipeAsk(name, line);
+        const size_t at = r.find("phonebadge written ");
+        if (at != std::string::npos) sscanf_s(r.c_str() + at, "phonebadge written %d found again %d waiting %d redrawn %d", &n[0], &n[1], &n[2], &n[3]);
+        return n;
+    };
+    // Sets the dot on the open phone and waits up to 20 s for ViceHook to have written it
+    auto set = [&](bool on, const char* name, const char* what) {
+        const auto was = state((std::string(name) + "-0").c_str());
+        const BOOL ok = phoneAppBadge(id, on);
+        const ULONGLONG t0 = GetTickCount64();
+        auto now = was;
+        for (int i = 1; i <= 20 && now[0] <= was[0]; i++) WAIT(1000), now = state((std::string(name) + "-" + std::to_string(i)).c_str());
+        snprintf(d, sizeof(d), "phoneAppBadge %d; written %d then %d, found again %d then %d, waiting %d, phone open %d, %llu ms", ok, was[0], now[0], was[1],
+                 now[1], now[2], phoneScreenOpen(), GetTickCount64() - t0);
+        check(what, ok && was[0] >= 0 && now[0] == was[0] + 1 && !now[2] && phoneScreenOpen(), d);
+        WAIT(2000);
+    };
+    if (!open()) {
+        snprintf(d, sizeof(d), "shown %d times, phone open %d", phoneAppShown(id), phoneScreenOpen());
+        setupMiss("B41: the phone opens with our tile", d);
+        phoneAppRemove(id);
+        return;
+    }
+    shot("phonebadge-off", "frame");
+    set(true, "phonebadge-seton", "B41: the dot goes on the open phone's tile");
+    shot("phonebadge-on", "frame");
+    const auto asked = state("phonebadge-redraw", "flow phonebadge list");
+    auto drawn = asked;
+    for (int i = 1; i <= 20 && drawn[3] <= asked[3]; i++) WAIT(1000), drawn = state(("phonebadge-redraw-" + std::to_string(i)).c_str());
+    snprintf(d, sizeof(d), "redrawn %d then %d, found again %d then %d, phone open %d", asked[3], drawn[3], asked[1], drawn[1], phoneScreenOpen());
+    check("B41: the open phone is told to read its list again", asked[3] >= 0 && drawn[3] == asked[3] + 1 && phoneScreenOpen(), d);
+    WAIT(2000);
+    shot("phonebadge-list", "frame");
+    set(false, "phonebadge-setoff", "B41: the dot comes off the open phone's tile");
+    shot("phonebadge-gone", "frame");
+    const bool closed = close();
+    const BOOL on = phoneAppBadge(id, TRUE);
+    const bool again = closed && open();
+    snprintf(d, sizeof(d), "closed %d, phoneAppBadge %d, open again %d, shown %d times", closed, on, again, phoneAppShown(id));
+    check("B41: a dot set while the phone is closed, and the phone opens again", closed && on && again, d);
+    if (again) shot("phonebadge-open", "frame");
+    close();
+    const BOOL gone = phoneAppRemove(id), after = phoneAppBadge(id, FALSE);
+    snprintf(d, sizeof(d), "phoneAppRemove %d, phoneAppBadge after it %d", gone, after);
+    check("B41: with the tile taken off the dot is refused again", gone && !after, d);
 }
 
 // ---- part "phonereminders": B41, the reminders card on the phone's home screen. Boot with live.ps1 -NoPresses (nothing

@@ -80,6 +80,12 @@ static int makeScreen() {
     return layer;
 }
 
+// The red dot on our tile, as on a game app with news. A ViceHook older than the call has none, so it is looked up.
+static void setDot(bool on) {
+    static const auto badge = reinterpret_cast<decltype(&phoneAppBadge)>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "phoneAppBadge"));
+    if (badge) badge(kApp, on);
+}
+
 static void scriptMain() {
     // Both are forgotten by a reload, so they are set up here and not in DllMain.
     if (!nativeWatch(kPeek, &onPeek) || !phoneAppAdd(kApp, kIcon)) {
@@ -90,6 +96,7 @@ static void scriptMain() {
     Hash box = DATABINDING::_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH(0, joaat("examplephoneapp"));
     Hash focus = DATABINDING::_DATABINDING_ADD_DATA_BOOL_BY_HASH(static_cast<int>(box), joaat("focus"), FALSE);
     const int name = kOwnScreen ? makeName() : 0, screen = kOwnScreen ? makeScreen() : 0;
+    setDot(true);  // until the app is opened
     bool shown = false;
     int up = 0;  // 0 the game's own screen, 1 our name, 2 our screen
     for (;;) {
@@ -97,6 +104,7 @@ static void scriptMain() {
             shown = now;
             DATABINDING::_DATABINDING_WRITE_DATA_BOOL(static_cast<int>(focus), shown);
         }
+        if (g_chosen) setDot(false);
         if (kOwnScreen) {
             const int want = shown && phoneScreenOpen() ? (g_chosen ? 2 : 1) : 0;
             if (want != up) phoneScreenShow(want == 2 ? screen : want == 1 ? name : 0), up = want;

@@ -107,6 +107,7 @@ struct Game {
     virtual bool phoneAdd(uint32_t, uint64_t) { return false; }
     virtual bool phoneRemove(uint32_t) { return false; }
     virtual int phoneShown(uint32_t) { return -1; }
+    virtual int phoneBadge(uint32_t, bool) { return -1; }  // -1: needs a newer ViceHook
     virtual bool flowState(VhFlow*) { return false; }
     virtual int flowActive(std::vector<uint32_t>*) { return -1; }
     virtual int flowRun(const std::string&, std::string* out) { return *out = "flow: not in this ViceHook", 0; }
@@ -418,6 +419,7 @@ struct Page {
 // a reload takes the old version's off before the new main.lua runs. Each entry keeps the value too, so a failed edit can put them back.
 struct NamedThings {
     std::vector<std::pair<uint32_t, uint64_t>> phoneApps;     // vh.phone_app_add: app, icon
+    std::vector<uint32_t> phoneBadges;                        // vh.phone_app_badge: the apps with the dot on
     std::vector<uint32_t> wheelItems;                         // vh.wheel_item_add
     std::vector<std::pair<uint32_t, std::string>> labels;     // vh.text_label: label, text
     std::vector<std::pair<uint32_t, float>> timecycleVars;    // vh.timecycle_var_set

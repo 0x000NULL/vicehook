@@ -595,6 +595,7 @@ void help() {
              "flow pass NODE [CODE]  give an active content node the result CODE (default 0) as a mission end does",
              "   (only while that mission has not been started; refused while a mission holds the runner)",
              "flow arm NODE... [code=N] | flow arm [clear]   pass each node on the first frame it can be passed",
+             "flow phonebadge [list]   badges put on an open phone's tiles; list (for tests) has the phone read its app list again",
              "flow phonecache [spoil]   where the phone's message store was found; spoil (for tests) makes the next read scan again",
              "cash              run the story cheat playercash (+$250,000, as far as the carried cash has room)",
              "flow ctl | stop | start | jump NODE... [flags=30] [restart=1] [timeout=18000]   flow controller:",

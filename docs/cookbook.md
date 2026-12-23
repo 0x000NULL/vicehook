@@ -875,6 +875,8 @@ vh.page("Phone"):action("How often was it shown?", function()
 end)
 ```
 
+Recipe 75 puts a red dot on the tile.
+
 ## 51. Do something while a key is held
 
 `vh.key_down` is true while the key is down. Hold Numpad 9 to push the car forward.
@@ -1437,5 +1439,22 @@ vh.hotkey("F16", function()
   if not done then return vh.notify("No bones here: " .. refused) end
   posed = done > 0
   vh.notify("Set " .. done .. " bones, refused " .. #refused)
+end)
+```
+
+## 75. A red dot on your phone tile
+
+`vh.phone_app_badge` puts the red dot on the mod's own tile, as the game does for a new text. The tile gets it 30 seconds
+after the mod loads and loses it when the player selects the tile. Since next.
+
+```lua
+local APP = vh.joaat("cookbookapp")
+
+vh.phone_app_add(APP, 0x7F76BAFA77B67264)
+vh.phone.selected_app()  -- the first call starts phone_select
+
+vh.after(30000, function() vh.phone_app_badge(APP, true) end)
+vh.on("phone_select", function(e)
+  if e.home and e.item == 0xE15DE0A1 and e.focused == APP then vh.phone_app_badge(APP, false) end
 end)
 ```

@@ -1,0 +1,44 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the game's own dot on the first tile (the control)",
+   "box": [
+    0.41,
+    0.356,
+    0.026,
+    0.045
+   ],
+   "expect": "colour",
+   "colour": "#C32337",
+   "tol": 45,
+   "min": 0.012
+  },
+  {
+   "name": "no dot on our tile",
+   "box": [
+    0.472,
+    0.51,
+    0.026,
+    0.045
+   ],
+   "expect": "colour",
+   "colour": "#C32337",
+   "tol": 45,
+   "max": 0.003
+  },
+  {
+   "name": "our grey tile is there",
+   "box": [
+    0.478,
+    0.52,
+    0.026,
+    0.048
+   ],
+   "expect": "colour",
+   "colour": "#76736F",
+   "tol": 14,
+   "min": 0.2
+  }
+ ]
+}
