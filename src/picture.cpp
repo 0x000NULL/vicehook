@@ -56,10 +56,11 @@ ULONGLONG g_hookTried = 0;
 // swapped for the mod's, and the lookup answers the new sprite with it. Records are kept for good: the map may hold
 // one after a reload, which only takes them out of the lookup.
 constexpr uint32_t kBankSprite = 0x8A7166BC;              // joaat("blip_location_bank"), its texture's too
-// The record also names the icon's tail picture at +0x5C, joaat("blip_location_bank_tail"), which the pause map draws
+// The record also names another sprite at +0x5C, joaat("blip_location_bank_tail"), which the pause map draws in its place
 // (vicehook #86: with the bank's tail kept, the pause map showed the bank icon in the marker's colour; the record read
-// in game 2026-12-20, b43dbg-58b374b: +0x54 blip_gang_bg, the background, +0x5C the tail). It's swapped for the mod's
-// texture too, so both maps draw the mod's picture.
+// in game 2026-12-20, b43dbg-58b374b: +0x54 blip_gang_bg, the background, +0x5C the tail). It's swapped for the
+// mod's texture's joaat. No sprite has that id (unless the texture is named after one), so the pause map draws the
+// mod's sprite itself.
 constexpr uint32_t kBankTail = 0x22C21F9A;
 constexpr uint64_t kBlipsDictionary = 0x6D1CC0F2D54799BBull; // name64("blips")
 constexpr size_t kRecordSize = 0x70;
