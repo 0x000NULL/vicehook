@@ -386,7 +386,7 @@ bulmasına yardımcı olur.
 - Geckomacabre: para, araç görünümü ve hareket araştırma notları (#10).
 - Gamen0ut: Lua belgelerindeki üç native kimliği ve öznitelik numaraları, Gamen0ut'un Kerosene için tuttuğu notlardandır.
 - YorangSama: ilk zh-CN çevirisi (#2), vicehook-zh'de sürdürülüyor.
-- sdelectron: larp altında yol noktası çökme bildirimi (#9).
+- sdelectron: larp altında harita işareti çökme bildirimi (#9).
 
 ## Nasıl geliştiriliyor
 
