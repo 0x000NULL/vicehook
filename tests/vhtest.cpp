@@ -5700,9 +5700,9 @@ void selftestPlayerFree() {
 }
 
 // ---- part "phonemany": B14, more than six tiles. The list's array has room for 16 and the game puts 10 of its own in it,
-// so more than six tiles of ours need a bigger one (ViceHook.log says when it made it). The home screen shows 24 tiles (4 a
-// row, 6 rows) and does not scroll, so 14 is the most that fit beside the game's 10 (the first run added 16: the last two
-// took focus and were off the screen). The part adds 14 tiles and a 15th that must be refused, opens the phone, checks that
+// so more than six tiles of ours need a bigger one (ViceHook.log says when it made it). The game's home screen shows 24 tiles
+// (4 a row, 6 rows) and does not scroll; ViceHook edits its layout to show 4 rows and scroll, and says so in ViceHook.log. The
+// part adds 14 tiles and a 15th that must be refused, opens the phone, checks that
 // every tile was put in the list, walks the focus with the game's own controls in a snake over the four-wide grid until each
 // of ours has had focus (phoneFocusedApp follows the tiles of the home list, the plugin's too), and takes a picture of the
 // home screen at the start and where the walk ended; the pictures' specs look for our first and last tile on the screen.
@@ -5723,6 +5723,8 @@ void selftestPhoneMany() {
     auto removeAll = [&] {
         for (int i = 0; i <= kN; i++) phoneAppRemove(ids[i]);
     };
+    check("the phone's home screen was made to scroll", logSinceLoad().find("phone: the home screen scrolls") != std::string::npos,
+          "ViceHook.log: phone: the home screen scrolls");
     if (added != kN) return removeAll();
     phoneFocusedApp();  // the first call starts the looking
     phoneScreenOpen();  // the same for the phone being open, which the cancels at the end ask

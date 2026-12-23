@@ -1941,6 +1941,7 @@ DWORD WINAPI start(void*) {
         padHoldsFree(true);
         vhLog("input: ViceHook.ini [input] pad_holds=0: no plugin can keep pad buttons or sticks from the game");
     }
+    if (GetPrivateProfileIntW(L"phone", L"scroll", 1, hookIniPath().c_str())) phoneScrollStart();
     if (GetPrivateProfileIntW(L"debug", L"pause_probe", 0, hookIniPath().c_str())) pauseProbeStart();
     if (GetPrivateProfileIntW(L"debug", L"pad_probe", 0, hookIniPath().c_str())) padProbeStart();
     if (GetPrivateProfileIntW(L"ui", L"hide_cursor", 0, hookIniPath().c_str())) cursorStart();

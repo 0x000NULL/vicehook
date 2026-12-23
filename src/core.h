@@ -102,6 +102,7 @@ void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
 void pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE module);
 extern thread_local HMODULE t_rowModule;  // the plugin whose row function runs on this thread now; null inside a native
 void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
+void phoneScrollStart();          // pause.cpp: the phone's home screen scrolls, unless ViceHook.ini [phone] scroll=0
 void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1
 std::string settingsTabLine();  // pause.cpp: the console's SETTINGSTAB: the Settings screen's tabs of plugins on one line
 std::string pauseRowLine(int id);  // pause.cpp: the console's PAUSEROW: a row's state on one line

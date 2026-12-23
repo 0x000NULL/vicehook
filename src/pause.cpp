@@ -14,6 +14,7 @@
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
+#include "phonelayout.h"
 
 #include <algorithm>
 #include <MinHook.h>
@@ -25,6 +26,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <vector>
 
 namespace {
 constexpr int kRows = 4;
@@ -297,6 +299,7 @@ void probeParser(void* parser, void* element) {
         }
     }
 }
+std::atomic<bool> g_phoneScroll{false};  // edit the phone's home screen
 // Every UI resource read: while it runs the size of the file is known, and in probe mode the first 120 are logged with their first bytes.
 uint64_t hkRead(void* loader, void* out, const uint8_t* buf, int size, uint64_t a5, uint64_t a6) {
     const int was = g_fileSize, wasHolds = g_fileHolds;
@@ -305,7 +308,7 @@ uint64_t hkRead(void* loader, void* out, const uint8_t* buf, int size, uint64_t 
     g_fileSize = size;
     g_fileHead = 0;
     if (buf && size >= 16 && !IsBadReadPtr(buf, 16)) g_fileHead = *reinterpret_cast<const uint32_t*>(buf);
-    if (buf && size >= 32 && size < (64 << 20) && !IsBadReadPtr(buf, static_cast<size_t>(size)) && *reinterpret_cast<const uint32_t*>(buf) == 0x30464252) {  // an RBF0 file keeps its names as text
+    if ((g_hooked || g_probe) && buf && size >= 32 && size < (64 << 20) && !IsBadReadPtr(buf, static_cast<size_t>(size)) && *reinterpret_cast<const uint32_t*>(buf) == 0x30464252) {  // an RBF0 file keeps its names as text
         const char* b = reinterpret_cast<const char*>(buf);
         const char* end = b + size;
         if (std::search(b, end, kSettingsName, kSettingsName + sizeof(kSettingsName) - 1) != end) g_fileHolds |= 1;
@@ -318,7 +321,14 @@ uint64_t hkRead(void* loader, void* out, const uint8_t* buf, int size, uint64_t 
         vhLog("pause probe: read %d size %d head %02X %02X %02X %02X %02X %02X %02X %02X%s", g_reads, size, buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7],
               size == 106766 ? "  <- pause_menu_main's size" : "");
     }
-    const uint64_t r = g_read(loader, out, buf, size, a5, a6);
+    // The phone's home screen: the game gets an edited copy that scrolls. It parses the bytes within the call and keeps none.
+    std::vector<uint8_t> edited;
+    if (g_phoneScroll && buf && size > 0 && size < (1 << 20) && !IsBadReadPtr(buf, static_cast<size_t>(size)) && phonelayout::maybeHome(buf, static_cast<size_t>(size))) {
+        const char* why = phonelayout::makeScroll(buf, static_cast<size_t>(size), edited);
+        if (why) edited.clear(), vhLog("phone: the home screen's layout is left as it is (%s)%s", why, why == phonelayout::kScrollsAlready ? "" : ", so it does not scroll");
+        else vhLog("phone: the home screen scrolls (its layout edited as the game read it, %d bytes to %d)", size, static_cast<int>(edited.size()));
+    }
+    const uint64_t r = edited.empty() ? g_read(loader, out, buf, size, a5, a6) : g_read(loader, out, edited.data(), static_cast<int>(edited.size()), a5, a6);
     g_fileSize = was, g_fileHead = wasHead, g_fileHolds = wasHolds;
     return r;
 }
@@ -758,7 +768,6 @@ struct Target {
 };
 const Target kTargets[] = {
     {P_UI_PARSE_ARRAY, reinterpret_cast<void*>(&hkParse), reinterpret_cast<void**>(&g_parse)},
-    {P_UI_READ_RESOURCE, reinterpret_cast<void*>(&hkRead), reinterpret_cast<void**>(&g_read)},
     {P_UI_ATTACH, reinterpret_cast<void*>(&hkAttach), reinterpret_cast<void**>(&g_attach)},
     {P_UI_SEND, reinterpret_cast<void*>(&hkSend), reinterpret_cast<void**>(&g_send)},
     {P_UI_ROUTE, reinterpret_cast<void*>(&hkRoute), reinterpret_cast<void**>(&g_route)},
@@ -792,13 +801,24 @@ bool ensureAlertHooks() {
     return installAlertHooks();
 }
 
+// The UI file reader's hook, for the phone's home screen from the start and for the pause rows (g_hookLock held)
+bool installReadHook() {
+    static bool on = false;
+    if (on) return true;
+    void* const target = pattern(P_UI_READ_RESOURCE).at;
+    const MH_STATUS s = MH_CreateHook(target, reinterpret_cast<void*>(&hkRead), reinterpret_cast<void**>(&g_read));
+    if (s != MH_OK) return vhLog("ui files: hooking the reader failed (%s)", MH_StatusToString(s)), false;  // tried again later
+    if (MH_EnableHook(target) != MH_OK) return MH_RemoveHook(target), false;
+    return on = true;
+}
+
 bool installHooks() {
     const std::string need = patternNeed({P_UI_PARSE_ARRAY, P_UI_COPY_ELEMENT, P_UI_INSERT_AFTER, P_UI_ATTACH, P_UI_SEND,
                                           P_UI_ROUTE, P_UI_IS_PANEL, P_TEXT_LOOKUP, P_ALERT_MANAGER, P_ALERT_PUSH,
                                           P_ALERT_REMOVE, P_ALERT_BUTTON, P_VT_UI_ROW, P_VT_FOCUS_IN, P_VT_FOCUS_OUT,
                                           P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE});
     if (!need.empty()) return turnOff(need.c_str()), false;
-    if (!installAlertHooks()) return false;
+    if (!installAlertHooks() || !installReadHook()) return false;
     g_copy = reinterpret_cast<void* (*)(void*)>(pattern(P_UI_COPY_ELEMENT).at);
     g_insertAfter = reinterpret_cast<void (*)(void*, void*)>(pattern(P_UI_INSERT_AFTER).at);
     g_isPanel = reinterpret_cast<void* (*)(void*)>(pattern(P_UI_IS_PANEL).at);
@@ -1157,6 +1177,13 @@ std::string pauseRowLine(int id) {
     return b;
 }
 
+// From the start, as the game reads the phone's home screen once, on its way into the world.
+void phoneScrollStart() {
+    if (!patternNeed({P_UI_READ_RESOURCE}).empty()) return vhLog("phone: this game build's UI file reader is not known, so the home screen does not scroll");
+    std::lock_guard<std::mutex> lock(g_hookLock);
+    g_phoneScroll = true;  // before the hook: the first read may be the one
+    installReadHook();
+}
 void pauseProbeStart() {
     g_probe = true;
     vhLog("pause rows: [debug] pause_probe=1: hooked from the start, the parser and attach logged");

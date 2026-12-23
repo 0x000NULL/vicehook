@@ -174,6 +174,7 @@ Leave these alone unless you're looking for a problem. Each one turns a part off
 | `[textures] storage_hook` | 1 | Mods can't swap textures while the game runs | 0.28.1 |
 | `[phone] read` | 1 | Mods can't see what's on the phone's home screen. Adding an app still works | 0.28.1 |
 | `[phone] tiles` | 1 | Plugins and Lua mods can't add tiles to the phone's home screen. Reading it still works | Since 0.32.0 |
+| `[phone] scroll` | 1 | The phone's home screen doesn't scroll, so the lowest rows can be cut off | 0.32.0 |
 | `[text] labels` | 1 | ViceHook doesn't change the game's texts. Mods can't set one. The text of rows, pages and tabs that plugins add to the pause menu and Settings, and the names of added radio stations, are missing too | Since 0.32.0 |
 
 If one of these fixes a crash, please [report it](report-a-bug.md) and say which one.
