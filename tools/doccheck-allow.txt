@@ -1,3 +1,15 @@
 # Things the code has that the docs leave out on purpose, for tools/doccheck.py. One per line: kind name why.
-# kind is lua, event, ini or command. Say why. An empty list is the aim.
+# kind is lua, event, ini, command, option, vh, mcp or menu (a label's spaces as _). Say why. An empty list is the aim.
 command module a trial for people working on ViceHook itself; it gets its docs if the trial is kept
+option Zips a zip dropped on install.bat lands here; add-mods.md describes the drop
+option From another folder with the release's files; install.bat always has its own bin folder beside it
+option LocalAppData stands in for the LOCALAPPDATA variable in the installer's tests
+option AppData stands in for the APPDATA variable in the installer's tests
+option GameProcess stands in for the game's process name in the installer's tests
+option UpdateUrl points -Update at a test server
+option KeroseneUrl points the Kerosene download at a test server
+option VicerpfUrl points the vicerpf download at a test server
+option VicerpfLoaderUrl points the loader download at a test server
+option LarpModsDir stands in for the LARP_MODS_DIR variable, which launchers.md has
+option DarnerHome stands in for the DARNER_HOME variable, which launchers.md has
+option VictoryHome stands in for the VICTORY_HOME variable, which launchers.md has

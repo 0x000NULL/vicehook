@@ -205,6 +205,7 @@ Run these from a command prompt in the ViceHook folder. Put a path with spaces i
 | `-Update` | Downloads and installs the latest release |
 | `-Uninstall` | Removes what the installer put there |
 | `-Doctor` | Checks each mods folder |
+| `-ListFolders` | Lists the mods folders it would install into, one per line, and changes nothing |
 | `-Toggle <file>` | Turns an `.asi` or `.dll` off, or back on |
 | `-Replace` | Installs over a `ViceHook.dll` it would normally keep |
 | `-NoPrompt` | Asks nothing. You get Kerosene in a folder with no menu. A Kerosene you turned off stays off |

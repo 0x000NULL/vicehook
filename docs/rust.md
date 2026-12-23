@@ -17,7 +17,8 @@ described in the C++ pages, starting with [scripts and natives](wiki/cpp-scripts
 - `vicehook::sys`: every export of ViceHook.dll, as `main.h` declares it. It's made from `sdk/abi/exports.txt` by
   `tools/rustsys.py`, so no layout is copied by hand. Each one is `unsafe`.
 - The rest: `vicehook::plugin!` for the entry point, `vicehook::natives` (every native, typed, made from `natives.h`),
-  `wait`, `log`, `notify`, `draw_text`, `spawn_vehicle`, `model_key`, `key_down` and `key_pressed`.
+  `wait`, `log`, `notify`, `draw_text`, `spawn_vehicle`, `model_key`, `key_down` and `key_pressed`. The `unsafe`
+  `invoke(id, args)` calls a native by its id.
 
 ViceHook.dll is linked by name (`raw-dylib`), so you don't need `ViceHook.lib`.
 

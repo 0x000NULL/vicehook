@@ -56,7 +56,7 @@ Since 0.32.0. This page shows the [copies ViceHook makes of your saves](files-an
 | Row | What it does |
 |---|---|
 | Back up now | Makes a copy now, if anything is new since the last one. |
-| A copy | Puts that copy back. The menu asks first, and it opens on No. |
+| A copy | Puts that copy back. The menu asks first, and it opens on **No, keep my saves**. |
 | Cancel the restore | Drops it, until the start that puts it in. |
 | Put the chosen backup back | It's there when your saves are newer than your choice, so the page asks again. |
 

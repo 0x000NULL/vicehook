@@ -14,6 +14,10 @@ The Lua docs are docs/lua-api.md and the wiki's docs/wiki/lua-*.md. What it look
   - each ViceHook.ini key read with GetPrivateProfile*W, and each ViceMenu.ini key (menu.cpp savedFields, ini.get and ini.set),
     by key name, in any doc
   - each console command in src/console.cpp, by name, in docs/CONSOLE.md or the wiki's console pages
+  - each option of installer/install.ps1 (its param block), as `-Name`, in docs/wiki
+  - each `vh` command (the switch in tools/vh.ps1), in docs/vh.md
+  - each MCP tool (TOOLS in tools/mcp.py), in docs/wiki/mcp.md
+  - each ViceMenu row that does something (action, toggle, choice, link, stepper) with a fixed label, by that label, in any doc
   - each table in the .md files: rows cut off from their header by a blank line show as plain text, not as a table
   - no "Newer than X.Y.Z" in a file that carries version notes: the phrase is "Since X", and "Since next" while the release
     has no number yet. A dry run on a temp copy turns "Since next" into a made-up release and checks the result, so the
@@ -22,7 +26,8 @@ The Lua docs are docs/lua-api.md and the wiki's docs/wiki/lua-*.md. What it look
     it, and its functions say "Since V". A "Since next" on a line added after that commit is new work, and passes. So main
     can take new work between the release commit and its tag. The tag goes on the release commit (release.ps1 -Commit), or
     since-next V is run again first: `release V` still fails on any "Since next".
-A thing that is meant to stay out of the docs goes in tools/doccheck-allow.txt: `kind name  why`, kind lua, event, ini or command.
+A thing that is meant to stay out of the docs goes in tools/doccheck-allow.txt: `kind name  why`, kind lua, event, ini, command,
+option, vh, mcp or menu. A menu label with spaces is written with _ in place of each space.
 """
 import functools
 import pathlib
@@ -125,6 +130,28 @@ def commands(root):
     return set(re.findall(r'cmd == "([A-Z0-9_]+)"', t)) | set(re.findall(r'upper\(t\[0\]\) == "([A-Z0-9_]+)"', t))
 
 
+def options(root):
+    m = re.search(r"(?ms)^param\s*\((.*?)^\)", read(root, "installer/install.ps1"))
+    return set(re.findall(r"(?m)^\s*(?:\[[^\n]*?\]\s*)*\$(\w+)", re.sub(r"#.*", "", m.group(1)))) if m else set()
+
+
+def vh_commands(root):
+    m = re.search(r"(?ms)^( *)switch \(\$command\) \{(.*?)^\1\}", read(root, "tools/vh.ps1"))
+    return set(re.findall(r"(?m)^%s    '(\w+)' \{" % m.group(1), m.group(2))) | {"help"} if m else set()
+
+
+def mcp_tools(root):
+    return set(re.findall(r'(?m)^    \{"name": "(\w+)"', read(root, "tools/mcp.py")))
+
+
+def menu_rows(root):
+    """The labels written out in the code. A label put together while the menu runs isn't one of them."""
+    out = set()
+    for t in sources(root, "menu/*.cpp", "menu/*.h", "menu/pages/*.cpp"):
+        out |= set(re.findall(r'\b(?:action|toggle|choice|link|stepper)\(\s*"((?:[^"\\]|\\.)+)"', t))
+    return {n.replace('\\"', '"') for n in out}
+
+
 def allowed(root):
     out = set()
     for line in read(root, "tools/doccheck-allow.txt").split("\n"):
@@ -188,6 +215,15 @@ def check(root):
     for n in sorted(commands(root)):
         if not re.search(r"\b%s\b" % n, console, re.I) and ("command", n.lower()) not in allow and ("command", n) not in allow:
             problems.append("console command %s is in src/console.cpp and not in docs/wiki/console.md" % n.lower())
+    wiki = joined(root, [p.relative_to(root).as_posix() for p in sorted(root.glob("docs/wiki/*.md"))])
+    for kind, names, text, pattern, say in (
+            ("option", options(root), wiki, r"(?<![\w-])-%s(?!\w)", "installer option -%s is in installer/install.ps1 and in no docs/wiki page"),
+            ("vh", vh_commands(root), read(root, "docs/vh.md"), r"\bvh(?:\.bat|\.ps1)? %s\b", "vh command %s is in tools/vh.ps1 and not in docs/vh.md"),
+            ("mcp", mcp_tools(root), read(root, "docs/wiki/mcp.md"), r"`%s`", "MCP tool %s is in tools/mcp.py and not in docs/wiki/mcp.md"),
+            ("menu", menu_rows(root), docs, r"(?<!\w)%s(?!\w)", "menu row \"%s\" is in the ViceMenu code and in no doc")):
+        for n in sorted(names):
+            if not re.search(pattern % re.escape(n), text) and (kind, n.replace(" ", "_")) not in allow:
+                problems.append(say % n)
     for where in split_tables(root):
         problems.append("%s: table rows with no header row above them (a blank line inside the table?)" % where)
     return problems + left_behind(root)
@@ -426,6 +462,13 @@ def selftest():
             "menu/vh.lua": "function vh.ui.thing(a) end",
             "src/core.cpp": 'GetPrivateProfileIntW(L"debug", L"some_key", 0, p);',
             "src/console.cpp": 'if (cmd == "SPIN") {}',
+            "installer/install.ps1": "param(\n  [string[]]$Zips,\n  [switch]$DryRun, # $Not\n  [string]$Url = 'x'\n)\n$After = 1\n",
+            "tools/vh.ps1": "try {\n    switch ($command) {\n        'new' { a }\n        'zap' {\n            b\n        }\n    }\n}\n",
+            "tools/mcp.py": 'TOOLS = [\n    {"name": "lua",\n     "x": {"name": "inner"}},\n    {"name": "warp",\n',
+            "menu/pages/one.cpp": 'p = {toggle("Never wanted", &a), action( "Fix \\"it\\"", [] {}), info("A row"), transaction("no")};',
+            "docs/vh.md": "`vh.bat new`, `.\\vh.bat help`\n",
+            "docs/wiki/mcp.md": "`lua`\n",
+            "docs/wiki/install.md": "`-DryRun`, `-ZipsAll`, **Never wanted**\n",
             "docs/lua-api.md": "| f | d |\n|---|---|\n| `vh.hello()` | x |\n| `vh.ui.thing()` | x |\n`vh.buffer(` buf:i32\n## Events\n| e | d |\n|---|---|\n| `ev_one` | x |\n| `ev_two` | x |\n",
             "docs/CONSOLE.md": "nothing here",
             "README.md": "",
@@ -434,15 +477,15 @@ def selftest():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text, encoding="utf-8")
         got = "\n".join(check(root))
-        for must in ("vh.bye", "ev_three", "some_key", "spin"):
+        for must in ("vh.bye", "ev_three", "some_key", "spin", "option -Zips", "option -Url", "vh command zap", "MCP tool warp", 'row "Fix "it""'):
             assert must in got, (must, got)
+        assert len(got.split("\n")) == 9, got  # nothing else: not $Not, $After, inner, the info row or transaction()
         assert "vh.hello" not in got and "ev_one" not in got and "vh.ui.thing" not in got and "i32" not in got, got
-        (root / "tools").mkdir(exist_ok=True)
-        (root / "tools/doccheck-allow.txt").write_text("lua vh.bye why\nevent ev_three why\nini some_key why\ncommand spin why\n", encoding="utf-8")
+        more = 'option Zips why\noption Url why\nvh zap why\nmcp warp why\nmenu Fix_"it" why\n'
+        (root / "tools/doccheck-allow.txt").write_text("lua vh.bye why\nevent ev_three why\nini some_key why\ncommand spin why\n" + more, encoding="utf-8")
         assert check(root) == [], check(root)
         # the wiki counts too: a function, an event and a command that only a wiki page has
-        (root / "tools/doccheck-allow.txt").write_text("ini some_key why\n", encoding="utf-8")
-        (root / "docs/wiki").mkdir()
+        (root / "tools/doccheck-allow.txt").write_text("ini some_key why\n" + more, encoding="utf-8")
         (root / "docs/wiki/lua-more.md").write_text("`vh.bye()` says bye.\n\n## Events\n`ev_three`\n\n## Next\n", encoding="utf-8")
         assert [p for p in check(root) if "spin" not in p] == [] and len(check(root)) == 1, check(root)
         (root / "docs/wiki/console.md").write_text("`spin` spins.\n", encoding="utf-8")
