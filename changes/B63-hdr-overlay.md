@@ -5,4 +5,5 @@
   With `in_frame=0`, the default, nothing changes. With `in_frame=1` ViceHook now watches the swap chain as soon as its
   overlay starts, with HDR on or off, to see which kind of HDR the game sets. With HDR off the picture is drawn as before.
   `presentRegister`, `captureScreen`, `phoneScreenShow` and `phoneScreenOpen` must not be called from `DllMain`.
-  Tested offline on a software renderer only. It has not run in a game with HDR yet.
+  With HDR off it's checked in the game: outside the overlay's own drawing every pixel stayed the same. HDR is tested
+  offline on a software renderer only. It has not run in a game with HDR yet.
