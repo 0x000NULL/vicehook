@@ -44,7 +44,7 @@ in each other's way.
 - `vise.input`: keys by code or name, the pad's buttons by Xbox or PlayStation names, sticks, triggers, pad type.
 - `vise.events` (on ViceHook's event bus, so plugins and Lua mods hear them too; an emit with no payload sends `null`),
   `vise.timer`, `vise.storage` (kept in `scripts\.data\<script>.json`).
-  Since next, `get` gives a copy of a table: call `set` to store what you changed, and keep a big table in a local instead
+  Since 0.32.0, `get` gives a copy of a table: call `set` to store what you changed, and keep a big table in a local instead
   of getting it every frame.
   Since 0.31.0, a file there that isn't a JSON object is kept as `<script>.json.bad` and the store starts empty. One that
   can't be read, because another program has it open, is left as it is. Each `vise.storage` call is an error until then.

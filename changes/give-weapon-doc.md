@@ -1,1 +1,0 @@
-- **The Lua docs now name a weapon the game has for `vh.give_weapon`.** The old example, `weapon_pistol`, gave nothing.

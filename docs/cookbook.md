@@ -651,7 +651,7 @@ end)
 
 ## 35. A banner that fits its text
 
-`vh.text_width` and `vh.text_height` (since next) measure text, so the box around it fits. Measure each frame, since the
+`vh.text_width` and `vh.text_height` (since 0.32.0) measure text, so the box around it fits. Measure each frame, since the
 window can change size.
 
 ```lua
@@ -954,7 +954,7 @@ end)
 ## 51. Do something while a key is held
 
 `vh.key_down` is true while the key is down. Hold Numpad 9 to push the car forward.
-Since next the names `SHIFT`, `CTRL`, `ALT` and `LBUTTON` work too.
+Since 0.32.0 the names `SHIFT`, `CTRL`, `ALT` and `LBUTTON` work too.
 
 ```lua
 vh.on_frame(function()
@@ -1317,7 +1317,7 @@ end)
 ## 69. Show your HUD only while the player is free
 
 `vh.game_state()` says what is in the way: a loading screen, a fade, a cutscene, a menu and more. This one draws a line of text
-while the player is free, and F16 says what is in the way now. Since next.
+while the player is free, and F16 says what is in the way now. Since 0.32.0.
 
 ```lua
 vh.phone.is_open()  -- starts the watching, so the phone counts too
@@ -1339,7 +1339,7 @@ end)
 
 `vh.nearby` lists the peds, vehicles or objects within a radius of a point, nearest first. This one names the nearest car, and clears the
 cars within 15 m, but not one another mod has tagged. It leaves out what the game has given no script handle, so some traffic can be missed.
-Objects have the most to go through, up to 27,500: call it once a frame and keep the list, not in a loop. Since next.
+Objects have the most to go through, up to 27,500: call it once a frame and keep the list, not in a loop. Since 0.32.0.
 
 ```lua
 local function here()
@@ -1366,7 +1366,7 @@ end)
 
 ## 71. See what the camera looks at
 
-A ray from the camera, 100 m ahead. The place it hits gets a label on the screen. Since next.
+A ray from the camera, 100 m ahead. The place it hits gets a label on the screen. Since 0.32.0.
 
 ```lua
 local on = false
@@ -1401,7 +1401,7 @@ if (raycast(&from, &to, VH_RAY_ALL, PLAYER::PLAYER_PED_ID(), VH_RAY_GLASS_STOPS,
 ## 72. A menu of every weapon in the game
 
 `vh.weapons` lists the game's weapons with their names. The first time it gives nil and `"pending"` for a few seconds, so ask again.
-Since next.
+Since 0.32.0.
 
 ```lua
 local page = vh.page("Every weapon")
@@ -1433,7 +1433,7 @@ To find one by name, use `vh.find_weapon("Pistol")`. The names follow the game's
 ## 73. Pose a ped with one call
 
 `vh.bones` changes many bones in the same frame. This one bends both elbows and makes the hands bigger. F16 turns it on and
-off. Since next.
+off. Since 0.32.0.
 
 ```lua
 local posed = false

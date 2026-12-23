@@ -102,7 +102,7 @@ How this was worked out is in the [spawning notes](../SPAWNING.md).
 | Export | |
 |---|---|
 | `worldGetAll(kind, out, cap)` | The peds, vehicles or objects that have a script handle now, or the pickups. Returns how many it found, which can be more than `cap`. With `cap` 0 it only counts. -1 when this game build isn't supported. Script only. Since 0.14.0. |
-| `worldGetNear(kind, &pos, radius, out, cap)` | The peds, vehicles or objects within `radius` metres of `pos`, nearest first. Returns how many there are, which can be more than `cap`. 0 is none, -1 a bad argument or a game build without it. Script only. Since next. |
+| `worldGetNear(kind, &pos, radius, out, cap)` | The peds, vehicles or objects within `radius` metres of `pos`, nearest first. Returns how many there are, which can be more than `cap`. 0 is none, -1 a bad argument or a game build without it. Script only. Since 0.32.0. |
 | `poolCapacity(kind, &used, &max)` | How full the game's own list of peds, vehicles or objects is. FALSE for pickups. Any thread. Since 0.21.0. |
 
 The kinds are `VH_WORLD_PEDS`, `VH_WORLD_VEHICLES`, `VH_WORLD_OBJECTS` and `VH_WORLD_PICKUPS`. Pickups are only the ones scripts made with `CREATE_PICKUP`.
@@ -135,8 +135,8 @@ if (found > 0) drawText("A car is close", 0.02f, 0.95f, 0.025f, 0xFFFFFFFF, 0);
 
 | Export | |
 |---|---|
-| `raycast(from, to, flags, ignore, options, hit)` | Casts a ray and answers at once: 1 for a hit, 0 for nothing in the way, -1 when the ray could not run. The log says why. Script only. Since next. |
-| `worldToScreen(at, x, y)` | Where a point of the world is on the screen, from 0 to 1, as the [drawing functions](cpp-drawing.md) take it. FALSE, and -1 in both, when the point is off the screen or behind the camera. Script only. Since next. |
+| `raycast(from, to, flags, ignore, options, hit)` | Casts a ray and answers at once: 1 for a hit, 0 for nothing in the way, -1 when the ray could not run. The log says why. Script only. Since 0.32.0. |
+| `worldToScreen(at, x, y)` | Where a point of the world is on the screen, from 0 to 1, as the [drawing functions](cpp-drawing.md) take it. FALSE, and -1 in both, when the point is off the screen or behind the camera. Script only. Since 0.32.0. |
 
 - `hit` is a `VhRayHit` with `pos`, `normal` and `entity`. `entity` is the vehicle, ped or object the ray hit. It's 0 for the ground, a building or anything else of the map. All of it is zeros unless the answer is 1.
 - `flags` is `VH_RAY_ALL` for everything. We haven't measured what each single bit picks in this game.
@@ -301,9 +301,9 @@ shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA);
 | `pedBoneRotationClear(ped, boneTag)` | Takes the turn off. Bone 0 is all of that ped's. Script only. Since 0.20.0. |
 | `pedBoneTransformSet(ped, boneTag, tx, ty, tz, sx, sy, sz)` | Moves a bone by up to 1 m each way and scales it 0.1 to 4 times. Script only. Since 0.28.1. |
 | `pedBoneTransformClear(ped, boneTag)` | Takes the move and scale off. It leaves the turn. Script only. Since 0.28.1. |
-| `pedBonesSet(ped, bones, n, stride)` | Many bones of one ped in one call, which all change in the same frame. Returns how many were done, or -1 when nothing could be changed. Script only. Since next. |
+| `pedBonesSet(ped, bones, n, stride)` | Many bones of one ped in one call, which all change in the same frame. Returns how many were done, or -1 when nothing could be changed. Script only. Since 0.32.0. |
 
-A bone stays changed every frame until you clear it or the plugins reload. The bones under it follow, so a turned elbow carries the hand. Up to 512 bones can be changed at once since next, and 64 before. A ped that is gone gives its places back.
+A bone stays changed every frame until you clear it or the plugins reload. The bones under it follow, so a turned elbow carries the hand. Up to 512 bones can be changed at once since 0.32.0, and 64 before. A ped that is gone gives its places back.
 
 Bone 0 in the two clears is all of that ped's changes, also those of other plugins. For the root bone alone, use `pedBonesSet` with `VH_BONE_CLEAR`.
 

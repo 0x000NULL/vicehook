@@ -48,7 +48,7 @@ A function that takes an id gives `false` for one it doesn't know. It knows ever
 |---|---|
 | `vh.marker_sprite(id, sprite) -> bool` | Since 0.18.0. Its icon: one of the game's `blip_` names, such as `"blip_location_bank"`, a sprite hash, or a sprite of your own from `vh.map_sprite`. |
 | `vh.marker_colour(id, colour) -> bool` | Since 0.18.0. Its colour: `"red"`, `"green"`, `"light_blue"`, `"yellow"`, `"gold"`, `"orange"`, `"purple"`, `"pink"`, `"white"`, `"grey"`, a blip modifier hash, or `nil` for the style's own. |
-| `vh.marker_scale(id, scale) -> bool` | Since 0.18.0. Its size as a multiple of the icon's own, above 0 and up to 10. It works since next, and stays when the icon changes. In older versions it gives true and changes nothing. false for an id it doesn't know, or a game version ViceHook doesn't know. |
+| `vh.marker_scale(id, scale) -> bool` | Since 0.18.0. Its size as a multiple of the icon's own, above 0 and up to 10. It works since 0.32.0, and stays when the icon changes. In older versions it gives true and changes nothing. false for an id it doesn't know, or a game version ViceHook doesn't know. |
 
 This puts a yellow bank icon where you stand:
 
@@ -71,7 +71,7 @@ end)
 |---|---|
 | `vh.picture_dictionary(dictionary) -> true, or nil and why` | Since 0.21.0. Loads a texture dictionary your mod streams as a loose file, `loose\<mod>\stream\<dictionary>.ztd` in the mods folder. nil and `"loading"` while the game loads it, nil and `"no such dictionary"` when there is none by that name. |
 | `vh.map_sprite(dictionary, texture) -> sprite, or nil and why` | Since 0.21.0. A map sprite from one picture of a loaded dictionary, for `vh.marker_sprite`. |
-| `vh.map_sprite_swap(sprite, dictionary, texture) -> bool` | Since 0.21.0. Shows your picture in place of one of the game's map sprites, everywhere the game uses it. `sprite` is its blip name (`"blip_location_bank"`) or its hash. Before, about one sprite in four didn't change. Since next, it is meant to cover every sprite with a picture of its own. We checked 3 of them in the game. |
+| `vh.map_sprite_swap(sprite, dictionary, texture) -> bool` | Since 0.21.0. Shows your picture in place of one of the game's map sprites, everywhere the game uses it. `sprite` is its blip name (`"blip_location_bank"`) or its hash. Before, about one sprite in four didn't change. Since 0.32.0, it is meant to cover every sprite with a picture of its own. We checked 3 of them in the game. |
 | `vh.map_sprite_restore(sprite) -> bool` | Since 0.21.0. Gives back one you swapped. With no sprite it gives back all of your mod's. `false` for one you didn't swap, or that another mod swapped after you. |
 
 A PNG in your mod's folder doesn't work here. The picture has to be in a dictionary, and the dictionary needs vicerpf's mod loader. [How to package a mod](../PACKAGE.md) says how to make one. Call `vh.picture_dictionary` until it gives `true`, then stop:
@@ -92,7 +92,7 @@ end
 place()
 ```
 
-Some of the game's sprites draw the same picture. A swap changes all of those, and the last swap of a picture shows. 44 sprites have no picture of their own, and a swap of one gives false since next. For 347 sprites, such as `blip_location_bank`, the pause map draws another sprite in its place. All but 3 of those have the same picture, so one swap covers both. That comes from the game's files and code. No game test has shown it yet.
+Some of the game's sprites draw the same picture. A swap changes all of those, and the last swap of a picture shows. 44 sprites have no picture of their own, and a swap of one gives false since 0.32.0. For 347 sprites, such as `blip_location_bank`, the pause map draws another sprite in its place. All but 3 of those have the same picture, so one swap covers both. That comes from the game's files and code. No game test has shown it yet.
 
 The map tints a sprite with its marker's colour, so use a white picture. The dictionary stays loaded until the plugins reload. The sprites and swaps are given back when the mod closes or reloads.
 
@@ -100,9 +100,9 @@ The map tints a sprite with its marker's colour, so use a white picture. The dic
 
 | Function | What it does |
 |---|---|
-| `vh.give_weapon(ped, weapon) -> bool` | Since 0.12.0. Gives a ped a weapon, by name or hash. `true` when the ped has it afterwards. `vh.weapons()` has the hash of each. Since next, `ViceHook.log` says it once for each name that gave nothing and isn't in ViceHook's own list, up to 32 names a mod. |
-| `vh.weapons() -> list, or nil and why` | Since next. Every weapon of the game. nil and `"pending"` until the list has been read. |
-| `vh.find_weapon(name) -> weapon, or nil and why` | Since next. One weapon of that list, by its `name`, its `id`, its hash or the name `vh.give_weapon` takes. Capitals don't matter. nil and `"no such weapon"` when the game has none. |
+| `vh.give_weapon(ped, weapon) -> bool` | Since 0.12.0. Gives a ped a weapon, by name or hash. `true` when the ped has it afterwards. `vh.weapons()` has the hash of each. Since 0.32.0, `ViceHook.log` says it once for each name that gave nothing and isn't in ViceHook's own list, up to 32 names a mod. |
+| `vh.weapons() -> list, or nil and why` | Since 0.32.0. Every weapon of the game. nil and `"pending"` until the list has been read. |
+| `vh.find_weapon(name) -> weapon, or nil and why` | Since 0.32.0. One weapon of that list, by its `name`, its `id`, its hash or the name `vh.give_weapon` takes. Capitals don't matter. nil and `"no such weapon"` when the game has none. |
 | `vh.ped_ammo(ped) -> list, or nil and why` | Since 0.29.2. The weapons a ped has out on it. Each has `weapon` (its hash), `magazine_size`, `rounds` (in the magazine) and `total` (the magazine and the spare rounds). |
 | `vh.ped_ammo_set(ped, weapon, rounds, total) -> bool` | Since 0.29.2. Sets one weapon's rounds and total, `0 <= rounds <= total <= 100000`. Anything else is an error. `false` for a weapon that isn't in the list of `vh.ped_ammo`. |
 | `vh.weapon_stat(weapon, stat) -> number, or nil and why` | Since 0.29.2. One of a weapon type's aim numbers. |

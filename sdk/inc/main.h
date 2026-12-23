@@ -52,7 +52,7 @@ VH_API BOOL nativeExists(uint64_t id);
 // also arrive while the game is in plain view behind another program (gameInView). Pad buttons
 // (see getPadState: XInput, and SDL 3 under larp) arrive here too, as VK_GAMEPAD_A ... VK_GAMEPAD_VIEW
 // (winuser.h): A B X Y, the shoulders, the triggers, the d-pad, Menu and View.
-// No key presses reach plugins while ViceHook's console is open. Since next the keys a handler holds as down get their
+// No key presses reach plugins while ViceHook's console is open. Since 0.32.0 the keys a handler holds as down get their
 // release when the console opens. Before that, one let go in the console never got it. A key still held when the
 // console closes gets no new press. A handler can get a release whose press it never got (one registered while the key
 // was held). Register and unregister from any thread; a handler unregistered off the script thread may still get that
@@ -67,7 +67,7 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
 // another program is in front, while ViceHook's console is open, for a plugin whose input owner is under another one
 // (inputOwnerPush), and for any other code. A pad button also counts while the game is in plain view behind another
 // program (gameInView). It is as the last frame read it, and FALSE once no frame has run for half a second (the pause
-// menu). A key still held when the console closes reads TRUE again at once. Any thread. Since next (GetProcAddress for older ones).
+// menu). A key still held when the console closes reads TRUE again at once. Any thread. Since 0.32.0 (GetProcAddress for older ones).
 VH_API BOOL keyIsDown(int vk);
 // Keeps input from the game for this frame: call it every frame you need it
 // (it lapses on its own). The game reads the keyboard through the layer, which
@@ -171,7 +171,7 @@ VH_API float getTextWidth(const char* utf8, float size);
 // the text's y down to the end of its last line, with the room a line keeps above and below its letters, so it is more
 // than SIZE. "\n" starts a line, but where the overlay draws in software (Wine) a text is one line and is measured as
 // one. 0 for an empty text, and until ViceHook has found the game window. Measure again after a resize. Any thread.
-// Since next (GetProcAddress for older ones).
+// Since 0.32.0 (GetProcAddress for older ones).
 VH_API float getTextHeight(const char* utf8, float size, int font);
 // Any thread. PNG, JPEG, BMP, GIF and TIFF paths are relative to ViceHook's
 // folder unless absolute. Load once and draw every frame.
@@ -370,7 +370,7 @@ VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_
 // rectangle X, Y, W, H until its clipEnd, for a list that scrolls inside a panel. Clips nest and work with masks; a
 // clipEnd closes the innermost clip still open (and a mask opened inside it), one left open ends with the frame's
 // list, and a clipEnd without a clipBegin does nothing. A clipBegin with a
-// number that isn't finite clips nothing and still takes its clipEnd (since next). Inside a layer a clip moves with layerDraw's offset.
+// number that isn't finite clips nothing and still takes its clipEnd (since 0.32.0). Inside a layer a clip moves with layerDraw's offset.
 // drawImageAdd draws nothing inside a clip. A reusable canvas is a layer: record it once with layerBegin and
 // layerEnd, then layerDraw it each frame. Any thread. Since 0.24.0.
 VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float radius,
@@ -483,7 +483,7 @@ VH_API BOOL vehicleSirenTraffic(Vehicle vehicle, BOOL on);
 // carries the hand). BONETAG is the game's bone tag, as GET_PED_BONE_INDEX takes it: (ElfHash of the upper-case
 // name % 0xFE8F) + 0x170, so SKEL_HEAD is 21030 (0x5226), SKEL_R_FOREARM 0xD3AB. Setting the same bone again
 // replaces its turn. FALSE for no such ped or bone, 512 bones changed already, or a build ViceHook can't find the pose
-// code in (getHookFeature). Since next there is room for 512 changed bones, 64 before. pedBoneRotationClear gives a bone back to its
+// code in (getHookFeature). Since 0.32.0 there is room for 512 changed bones, 64 before. pedBoneRotationClear gives a bone back to its
 // animation (BONETAG 0: all of that ped's, other plugins' too).
 VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z);
 VH_API void pedBoneRotationClear(Ped ped, int boneTag);
@@ -496,7 +496,7 @@ VH_API void pedBoneRotationClear(Ped ped, int boneTag);
 // code is hooked only when the first bone is set, so a plugin that never sets one leaves the game's own code as it is.
 VH_API BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float tz, float sx, float sy, float sz);
 VH_API void pedBoneTransformClear(Ped ped, int boneTag);
-// Many bones of one ped in one call, which all change in the same frame. Script thread. Since next (GetProcAddress).
+// Many bones of one ped in one call, which all change in the same frame. Script thread. Since 0.32.0 (GetProcAddress).
 // BONES is N entries of STRIDE bytes each: pass sizeof(VhBonePose). An entry names a bone by its TAG and says in FLAGS what it gets:
 // VH_BONE_ROTATION its turn (ROT, as pedBoneRotationSet), VH_BONE_TRANSFORM its place and size (POS and SCALE, as
 // pedBoneTransformSet, with the same limits), or both. VH_BONE_CLEAR takes those parts off that one bone, both when it is the only
@@ -529,7 +529,7 @@ VH_API int pedBonesSet(Ped ped, VhBonePose* bones, int n, int stride);
 // "cameraViewMode" is 1 where ViceHook found the code.
 VH_API int cameraViewMode();
 VH_API BOOL cameraViewModeSet(int mode);
-// A ray through the world (since next), answered at once: what is between FROM and TO, and where. Returns 1 when it hit something and fills
+// A ray through the world (since 0.32.0), answered at once: what is between FROM and TO, and where. Returns 1 when it hit something and fills
 // HIT (null: only the answer), 0 when nothing is in the way, -1 when the ray could not run, with the reason in ViceHook.log: a point that is null
 // or not finite, called outside a script's tick, the native failed, or all 10 of the game's ray results are in use (the game's scripts share them). HIT is all zeros unless the
 // answer is 1. pos is the point it hit, normal the direction the surface faces, entity the vehicle, ped or object it hit (all zeros for the
@@ -546,7 +546,7 @@ typedef struct VhRayHit {
 } VhRayHit;
 VH_STATIC_ASSERT(sizeof(VhRayHit) == 48, "VhRayHit keeps its size for good");
 VH_API int raycast(const Vector3* from, const Vector3* to, int flags, Entity ignore, int options, VhRayHit* hit);
-// Where a point of the world is on the screen (since next): X and Y from 0 to 1, from the top left, as the drawing calls take them. FALSE, and
+// Where a point of the world is on the screen (since 0.32.0): X and Y from 0 to 1, from the top left, as the drawing calls take them. FALSE, and
 // -1 in both, when the point is off the screen or behind the camera, or when it is called outside a script's tick. A point behind a wall still
 // has a place on the screen: use raycast to know whether it can be seen. Script thread.
 VH_API BOOL worldToScreen(const Vector3* at, float* x, float* y);
@@ -680,7 +680,7 @@ VH_API BOOL mapMarkerName(int id, uint32_t label);
 // colour (a VH_MARKER_COLOUR_*, or any of the game's blip modifiers; 0 back to the style's own: since 0.17.0,
 // before that it took a COLOR_* hash and changed nothing), and its size (above 0, up to 10), as a multiple of the
 // sprite's own: 1 is the sprite's own size. It stays when the sprite changes. The size works
-// since next: before that mapMarkerScale said TRUE and changed nothing. It is FALSE when it can't write the size
+// since 0.32.0: before that mapMarkerScale said TRUE and changed nothing. It is FALSE when it can't write the size
 // (getHookFeature("mapMarkerScale") is 0 on a game version ViceHook doesn't know).
 // The pause map's filter row a marker shows under comes with its style (VH_MARKER_SAFEHOUSE shows under
 // Safehouses). mapMarkerInfo reads what the game holds for a marker now: FALSE when it can't (an id it no longer has,
@@ -701,7 +701,7 @@ VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out);
 // mapSpriteAdd gives a sprite of the mod's own for mapMarkerSprite (0 when the dictionary isn't loaded yet);
 // mapSpriteSwap answers one of the game's sprites (the joaat of its blip_ name, which the ~BLIP_...~ text icons use
 // too) with the mod's texture, and mapSpriteRestore gives it back (0: every sprite, the added ones too). Some of the
-// game's sprites draw the same picture: a swap changes all of those, and the last swap of a picture shows. Since next
+// game's sprites draw the same picture: a swap changes all of those, and the last swap of a picture shows. Since 0.32.0
 // the swap takes the picture from the sprite's own record (before, about one sprite in four didn't change), and is FALSE
 // for a sprite the game doesn't have and for the 44 that have no picture of their own. For 347 sprites, such as
 // blip_location_bank, the pause map draws another sprite in its place. For all but 3 of them it has the same picture, so a
@@ -794,7 +794,7 @@ VH_API int worldGetAll(int kind, Entity* out, int cap);
 // and the player is in the ped list. Lists only what has a script handle, like worldGetAll, so "cars near me" can miss
 // some traffic. Objects have the most to go through, up to 27,500: call it once a frame and keep the list, not in a loop.
 // 0: none. -1: a bad argument (pickups too), not on the script thread, or this game build lacks what it needs
-// (getHookFeature("worldGetNear") is 0, or the log says why). Script thread only. Since next.
+// (getHookFeature("worldGetNear") is 0, or the log says why). Script thread only. Since 0.32.0.
 VH_API int worldGetNear(int kind, const Vector3* pos, float radius, Entity* out, int cap);
 // How full the ped, vehicle or object pool is (VH_WORLD_PEDS, _VEHICLES, _OBJECTS): the entities in it now and how
 // many it holds, from the pool's own count (peds 130 of 600 and vehicles 306 of 700 in one run). FALSE for pickups or
@@ -825,7 +825,7 @@ VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
 // FM until radioStationIcon gives it another (a UI picture's name64). While the player's radio plays it, ViceHook plays
 // the sound files in FOLDER (WAV, MP3, FLAC, WMA, M4A, AAC; by name) one after another with audioPlay; the game itself
 // plays nothing on it. radioStationTune puts the player's car radio on a station (the game's or ours; 0 gives the car
-// its own choice back, and only when the caller tuned it last, since next); radioStationNow: the station the player's
+// its own choice back, and only when the caller tuned it last, since 0.32.0); radioStationNow: the station the player's
 // radio plays, 0 for none. A plugin's stations go when it is unloaded, and the car gets its own station back if that
 // plugin tuned it (since 0.31.0). Script thread. Since 0.24.0. A station's files play only while the radio is switched
 // on (since 0.27.0; before that they also played with it off). radioStationNow is the selected station, on or off.
@@ -917,7 +917,7 @@ VH_API void hudPromptDelete(int handle);
 // Text labels: the text the game shows for a label, by the label's 32-bit hash. textLabelSet gives it TEXT (UTF-8, up to
 // 511 bytes) wherever the game shows that label, its own labels included, and can change it while it shows; FALSE when
 // the text is too long, the labels are full, the player turned them off (ViceHook.ini [text] labels=0) or this game build's text
-// lookup wasn't found (getHookFeature is 0 for the last two). Since next there is room for 1,024 labels, 256 before: plugins
+// lookup wasn't found (getHookFeature is 0 for the last two). Since 0.32.0 there is room for 1,024 labels, 256 before: plugins
 // can set 896 in all, and 128 are kept for ViceHook's own, which are the pause rows, its pages and the radio names.
 // textLabelClear gives the game's own text back. A plugin's labels are cleared when it is reloaded. textLabelGet copies
 // the text the game would show for LABEL now (a plugin's or the game's own) into OUT, and returns its length, 0 for a
@@ -1279,9 +1279,9 @@ VH_API int autosaveRunning();
 // menu. Not covered: a save screen that was already open when the hold began. One holder: the last call wins. ViceMenu
 // holds while its Change model is in use: don't call it then. Returns FALSE when the game's save function wasn't found
 // or hooked (ViceHook.log says so; saves then work as in the plain game); letting go with 0 always gives TRUE. Script
-// thread only (off it: FALSE, the hold unchanged). Since next (GetProcAddress for older ones).
+// thread only (off it: FALSE, the hold unchanged). Since 0.32.0 (GetProcAddress for older ones).
 VH_API BOOL holdPauseSave(DWORD ms, const char* why);
-// How many pause-menu saves holdPauseSave has refused since the game started. Any thread. Since next.
+// How many pause-menu saves holdPauseSave has refused since the game started. Any thread. Since 0.32.0.
 VH_API int pauseSavesRefused();
 // WATCHER is called after each call a game script makes to native ID, on the game thread that made it, with the
 // arguments as passed (ARGS, ARGC cells) and the result cells (RET; null for a native that returns nothing). A pointer
@@ -1429,7 +1429,7 @@ VH_API int phoneReminders(VhPhoneReminder* out, int cap);
 // tests. By the game's scripts a dial that never gets a call ends as VH_CALL_NOT_ANSWERED. Dialing, talking and
 // VH_CALL_HEARD were seen in game; ringing, incoming calls and the other two ends come from the scripts and haven't been
 // seen yet. A read can take about 0.1 s when ViceHook looks for the call data, usually no more than once a minute while it
-// is found. This only reads: it does not start, answer or end a call. Script thread, build 1.0.2.1. Since next.
+// is found. This only reads: it does not start, answer or end a call. Script thread, build 1.0.2.1. Since 0.32.0.
 #define VH_CALL_NONE 0
 #define VH_CALL_RINGING 1
 #define VH_CALL_DIALING 2
@@ -1645,7 +1645,7 @@ VH_API int getLogPath(char* out, int cap);
 // The plugin is the DLL the call comes from. Any thread, but not DllMain, and not as the last statement of a thread's main
 // function, a present callback, a native watcher or a function put in with hookInstall: the compiler can make that a jump,
 // which hides whose call it is.
-// Since next (GetProcAddress for older ones).
+// Since 0.32.0 (GetProcAddress for older ones).
 VH_API int configGetInt(const char* section, const char* key, int def);
 VH_API float configGetFloat(const char* section, const char* key, float def);
 VH_API BOOL configGetBool(const char* section, const char* key, BOOL def);
@@ -1654,7 +1654,7 @@ VH_API BOOL configSet(const char* section, const char* key, const char* value);
 VH_API int configVersion();
 VH_API BOOL modLog(const char* utf8);
 // The same for a file given by its full path (UTF-8), which must end in .ini or .log: for a plugin that runs other mods'
-// scripts, and for code that is in no DLL. ViceHook's, ViceMenu's and manifest files are refused. Since next.
+// scripts, and for code that is in no DLL. ViceHook's, ViceMenu's and manifest files are refused. Since 0.32.0.
 VH_API int configGetStringIn(const char* iniPath, const char* section, const char* key, const char* def, char* out, int cap);
 VH_API BOOL configSetIn(const char* iniPath, const char* section, const char* key, const char* value);
 VH_API int configVersionIn(const char* iniPath);
@@ -1700,25 +1700,25 @@ VH_API float getPluginTime(int index, float* most);
 // ERROR is VH_PLUGIN_NEEDS, and getPluginNeeds gives the reason ("needs ViceHook 0.22.0 or newer (this is 0.21.0); it
 // needs vicerpf.exe, which isn't here ..."), returning its whole length (0 for a plugin that loaded or failed for
 // another reason). install.bat -Doctor checks the same. Since 0.21.0.
-// Since next, getPluginNeeds also gives the reason of a plugin that failed any other way (a DLL that isn't there, a
+// Since 0.32.0, getPluginNeeds also gives the reason of a plugin that failed any other way (a DLL that isn't there, a
 // 32-bit file, a missing export), and each reason ends with what the player can do. ViceHook.log has them all after each
 // load, under "load report".
 #define VH_PLUGIN_NEEDS 0x20564802u
 VH_API int getPluginNeeds(int index, char* out, int cap);
 // ERROR for a plugin that is set aside: in an earlier run its own code crashed the game, stopped its script
 // or got it switched off after three faults, so ViceHook leaves it out. getPluginNeeds gives what it did ("it crashed the game at Foo.asi+0x12A0 (2026-12-21 23:10)").
-// A new version of its file loads again by itself. The mod's files are never touched. Since next.
+// A new version of its file loads again by itself. The mod's files are never touched. Since 0.32.0.
 #define VH_PLUGIN_SET_ASIDE 0x20564803u
 // Turns a set aside plugin back on, by its file name ("Foo.asi"): the next plugin load tries it (pluginsReload, or the
 // next start). 1; 2 when it's on for this run only, because ViceHook-setaside.txt can't be written; 0 when it wasn't set
-// aside. Any thread. Since next.
+// aside. Any thread. Since 0.32.0.
 VH_API int turnPluginOn(const char* file);
 // ERROR for a plugin left out of this start only: safe mode is on, or the culprit search has it off. getPluginNeeds says
-// which. Since next.
+// which. Since 0.32.0.
 #define VH_PLUGIN_HELD 0x20564804u
 // Whether ViceHook leaves a mod out, by its file ("Foo.asi") or, for a Lua mod, its folder ("scripts\\foo"): 1 when it is
 // set aside, 2 when it is off for this start only (safe mode or the culprit search), 0 when it may run. The reason goes
-// into WHY (UTF-8, at most CAP bytes, "" for 0). Any thread. Since next.
+// into WHY (UTF-8, at most CAP bytes, "" for 0). Any thread. Since 0.32.0.
 VH_API int getModAside(const char* id, char* why, int cap);
 // Plugin INDEX: its file name ("ViceMenu.asi", UTF-8) into NAME, cut to CAP bytes; ERROR gets 0 when it loaded, else
 // the Windows error LoadLibrary gave. Returns the name's whole length, or -1 for an INDEX past the end. Any thread.
@@ -1752,7 +1752,7 @@ VH_API BOOL setHookKey(int which, int vk);
 VH_API void requestPluginReload();
 // Timings in ViceHook.log every 10 s: the game thread's share (keys and pads, plugins, the end of the frame) and the
 // overlay's repaints, as ViceHook.ini [debug] perf_log=1 does from the start. For a plugin's own performance switch.
-// Since next, the game thread's line also has how many VirtualQuery calls ViceHook made.
+// Since 0.32.0, the game thread's line also has how many VirtualQuery calls ViceHook made.
 // Any thread. Since ViceHook 0.9.1 (GetProcAddress for older ones).
 VH_API void setPerfLog(BOOL on);
 // TRUE while the game is in front (a window of its process is the foreground window), or while another program is in
@@ -1775,7 +1775,7 @@ VH_API BOOL gameInView();
 // phoneScreenOpen once first: PHONE is told from the first time the phone is opened after that. MAP, PAUSE_MENU, PAUSED,
 // SWITCHING, CUTSCENE and SHOP_MENU come from reading the game's code: no test run has seen them on yet. Among the
 // things it never says: that a mission took the controls away, and that the player stands in a shop with no menu open.
-// The states are read once a frame, from the first call on. Any thread. Since next.
+// The states are read once a frame, from the first call on. Any thread. Since 0.32.0.
 #define VH_STATE_LOADING 1u
 #define VH_STATE_FADED_OUT 2u
 #define VH_STATE_FADING 4u
@@ -1823,7 +1823,7 @@ VH_API int rpfModJobOutput(int job, char* out, int cap);
 VH_API int rpfModInfo(char* out, int cap);
 
 // ---- Copies of the player's saves (docs/INSTALL.md) ------------------------
-// Since next. ViceHook copies the saves at startup, and can put a copy back at the next start. Nothing here changes the
+// Since 0.32.0. ViceHook copies the saves at startup, and can put a copy back at the next start. Nothing here changes the
 // saves of the running game. All six: any thread, not from DllMain. The last three start work on a thread of its own and
 // return 1, or 0 when they can't: the reason is then the third line of savesInfo, and so is the result once the state is
 // no longer VH_SAVES_BUSY. Ask the player before you call savesRestore.

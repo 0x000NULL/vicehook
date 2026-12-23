@@ -112,7 +112,7 @@ These come from the game, ViceHook and ViceMenu:
 
 ## Is the player free?
 
-Since next. `vh.game_state()` says whether the player can move and play now. Ask it before you open a window or start something:
+Since 0.32.0. `vh.game_state()` says whether the player can move and play now. Ask it before you open a window or start something:
 
 ```lua
 vh.page("Race"):action("Start", function()
@@ -125,7 +125,7 @@ end)
 
 | Function | What it does |
 |---|---|
-| `vh.game_state() -> state, or nil and why` | Since next. `state.free` is true when none of the states below is on. `state.reason` is the name of the first one that is. Each state is a field too, true or false. |
+| `vh.game_state() -> state, or nil and why` | Since 0.32.0. `state.free` is true when none of the states below is on. `state.reason` is the name of the first one that is. Each state is a field too, true or false. |
 
 The states are `loading`, `faded_out`, `fading`, `map`, `pause_menu`, `paused`, `switching`, `cutscene`, `dead`, `shop_menu`, `phone`, `menu` and `not_ready`. `menu` is a mod's menu that holds the input, such as ViceMenu.
 
@@ -155,7 +155,7 @@ vh.page("Saves"):action("Is it saving now?", function()
 end)
 ```
 
-A save you make from the pause menu sends no event, and `vh.autosave_running` doesn't see it. `vh.hold_saves` doesn't stop it. ViceMenu holds the saves itself while its Change model is in use. Since next, it refuses the pause menu's Save for that time too. Older versions don't, so [don't save there](lua-spawning.md#change-the-players-model) until the player is their own character again.
+A save you make from the pause menu sends no event, and `vh.autosave_running` doesn't see it. `vh.hold_saves` doesn't stop it. ViceMenu holds the saves itself while its Change model is in use. Since 0.32.0, it refuses the pause menu's Save for that time too. Older versions don't, so [don't save there](lua-spawning.md#change-the-players-model) until the player is their own character again.
 
 To clean up when your own mod closes, use [`vh.on_unload`](lua-modules.md#clean-up-when-the-mod-closes), not an event.
 

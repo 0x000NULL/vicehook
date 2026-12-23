@@ -77,7 +77,7 @@ The blur works only with `in_frame=1` in [ViceHook.ini](vicehook-ini.md). Withou
 | `createFont(file or family, weight, italic)` | A font from a `.ttf`, `.otf` or `.ttc` file, or one Windows has by its name. A file's path starts in ViceHook's folder. `weight` is 1 to 999, and 0 is regular. Returns its number, 64 and up, or -1. 64 fonts at most. Since 0.15.0. |
 | `getTextWidth(text, size)` | How wide `drawText` draws it, from 0 to 1. Since 0.10.0. |
 | `getTextWidthFont(text, size, font)` | The same for another font. Since 0.15.0. |
-| `getTextHeight(text, size, font)` | How high that text is, from its `y` to the end of its last line, from 0 to 1. `"\n"` starts a line. A line keeps room above and below its letters, so it's more than `size`. In software (Wine) a text is measured as one line. 0 for an empty text, and until ViceHook has found the game's window. Any thread. Since next. |
+| `getTextHeight(text, size, font)` | How high that text is, from its `y` to the end of its last line, from 0 to 1. `"\n"` starts a line. A line keeps room above and below its letters, so it's more than `size`. In software (Wine) a text is measured as one line. 0 for an empty text, and until ViceHook has found the game's window. Any thread. Since 0.32.0. |
 | `textStyleCreate(style)` | Makes a style with an outline, a shadow, a fade or a box to fit in. Returns its number, or -1. 256 at most. Since 0.21.0. |
 | `drawTextStyled(text, x, y, w, h, style)` | Text in that style, inside a box. `w` 0 means no box. Since 0.21.0. |
 
@@ -207,7 +207,7 @@ For the game's own message lines, see [Phone, map and HUD](cpp-phone-and-hud.md)
 
 The game has 17 fonts and 38 button icons. ViceHook makes one picture of them from the player's own game files.
 
-Since next, ViceHook reads those files by itself, so your mod doesn't need vicerpf for this. ViceHook 0.31.0 and older need [vicerpf](cpp-game-files.md#what-you-need) installed. In every version, ViceHook has to find the [game folder](cpp-game-files.md#what-you-need). If it can't make the picture, the call's own error function gives the reason: `gameAtlasError`, `gameAtlasAtError` or `gameAtlasSdfError`.
+Since 0.32.0, ViceHook reads those files by itself, so your mod doesn't need vicerpf for this. ViceHook 0.31.0 and older need [vicerpf](cpp-game-files.md#what-you-need) installed. In every version, ViceHook has to find the [game folder](cpp-game-files.md#what-you-need). If it can't make the picture, the call's own error function gives the reason: `gameAtlasError`, `gameAtlasAtError` or `gameAtlasSdfError`.
 
 | Export | |
 |---|---|

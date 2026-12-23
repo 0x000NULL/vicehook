@@ -91,7 +91,7 @@ In 0.30.0 and older, Lua has no function for this. `ENTITY::DELETE_ENTITY` wants
 
 ## Find what is near you
 
-Since next. `vh.nearby` lists the people, vehicles or objects around a place, nearest first. This tells you the nearest car:
+Since 0.32.0. `vh.nearby` lists the people, vehicles or objects around a place, nearest first. This tells you the nearest car:
 
 ```lua
 vh.hotkey("F13", function()
@@ -105,8 +105,8 @@ end)
 
 | Function | What it does |
 |---|---|
-| `vh.nearby(kind, pos, radius) -> list, or nil and why` | Since next. The entities of a kind, `"ped"`, `"vehicle"` or `"object"`, within `radius` metres of `pos`. The list is empty when there are none. Another kind, or a radius that isn't above 0, is an error. |
-| `vh.world(kind) -> list, or nil and why` | Since next. All of that kind, in no order. |
+| `vh.nearby(kind, pos, radius) -> list, or nil and why` | Since 0.32.0. The entities of a kind, `"ped"`, `"vehicle"` or `"object"`, within `radius` metres of `pos`. The list is empty when there are none. Another kind, or a radius that isn't above 0, is an error. |
+| `vh.world(kind) -> list, or nil and why` | Since 0.32.0. All of that kind, in no order. |
 
 - The distance is in 3D. The player's own ped is in the `"ped"` list too.
 - **They only list what the game has given a script handle.** What a mod spawns has one. Some traffic and nearly all of the world's own objects don't, so "cars near me" can miss some.
@@ -114,7 +114,7 @@ end)
 
 ## Find what is between two points
 
-Since next. `vh.raycast` sends a ray through the world and gives what it hits first. `vh.world_to_screen` says where a place is on the screen. This puts a dot on what is up to 50 m in front of the player:
+Since 0.32.0. `vh.raycast` sends a ray through the world and gives what it hits first. `vh.world_to_screen` says where a place is on the screen. This puts a dot on what is up to 50 m in front of the player:
 
 ```lua
 vh.on_frame(function()
@@ -131,8 +131,8 @@ end)
 
 | Function | What it does |
 |---|---|
-| `vh.raycast(from, to, opts) -> hit, or nil and why` | Since next. `hit.pos` is the point it hit, `hit.normal` the direction the surface faces, and `hit.entity` the vehicle, ped or object. That one is nil for the ground or a building. nil alone when nothing is in the way, and nil and a reason when the ray couldn't run. |
-| `vh.world_to_screen(pos) -> x, y` | Since next. Where a point of the world is on the screen, 0 to 1 from the top left, as `vh.draw` takes it. nil when it's off the screen or behind the camera. |
+| `vh.raycast(from, to, opts) -> hit, or nil and why` | Since 0.32.0. `hit.pos` is the point it hit, `hit.normal` the direction the surface faces, and `hit.entity` the vehicle, ped or object. That one is nil for the ground or a building. nil alone when nothing is in the way, and nil and a reason when the ray couldn't run. |
+| `vh.world_to_screen(pos) -> x, y` | Since 0.32.0. Where a point of the world is on the screen, 0 to 1 from the top left, as `vh.draw` takes it. nil when it's off the screen or behind the camera. |
 
 You can leave `opts` out, or any part of it:
 
@@ -199,7 +199,7 @@ end)
 Both need ViceMenu. Without it you get false and no message. With it, a notification says why a change isn't possible, but not when the key isn't a ped from the spawn lists.
 
 - **Save your game first.** Missions expect the player's own character.
-- **Don't save from the pause menu until the player is back.** Since next, ViceMenu refuses that Save while a model is on. Older versions don't, and then it can load with the other lead as the player. Tell your players too.
+- **Don't save from the pause menu until the player is back.** Since 0.32.0, ViceMenu refuses that Save while a model is on. Older versions don't, and then it can load with the other lead as the player. Tell your players too.
 - Their own character waits, hidden, where they changed.
 - The game's autosave waits while a model is on. ViceMenu goes back to the player's own character, lets the game save, then puts the model back on.
 - That only covers `vh.change_model`. If you call the native `_UNNAMED::VI_CHANGE_PLAYER_PED` yourself, nothing guards the save, and it may load as the other lead.

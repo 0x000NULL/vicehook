@@ -48,7 +48,7 @@ if (gameInView()) drawText("The game is in view", 0.05f, 0.60f, 0.03f, 0xFFFFFFF
 
 **This isn't quite "has focus".** It is also TRUE while another program is in front, as long as nothing covers the game's picture. That's what you want for drawing, sounds and the pad.
 
-For keys you don't need a check at all. A handler from `keyboardHandlerRegister` only gets keys while the game is in front. To know if a key is held, call [`keyIsDown`](cpp-input.md#is-a-key-held) (since next). On an older ViceHook, keep what the handler tells you:
+For keys you don't need a check at all. A handler from `keyboardHandlerRegister` only gets keys while the game is in front. To know if a key is held, call [`keyIsDown`](cpp-input.md#is-a-key-held) (since 0.32.0). On an older ViceHook, keep what the handler tells you:
 
 ```cpp
 #include <atomic>
@@ -82,7 +82,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 Your handler doesn't hear a key that comes up while ViceHook's console is open.
 
-To ask for one key in C++, call [`keyIsDown`](cpp-input.md#is-a-key-held) (since next). In Lua it's `vh.key_down("K")`. More: [keys in C++](cpp-input.md#keyboard), [keys in Lua](lua-keys-and-frames.md).
+To ask for one key in C++, call [`keyIsDown`](cpp-input.md#is-a-key-held) (since 0.32.0). In Lua it's `vh.key_down("K")`. More: [keys in C++](cpp-input.md#keyboard), [keys in Lua](lua-keys-and-frames.md).
 
 ## Read the pad
 
@@ -157,7 +157,7 @@ More: [money](cpp-world.md#money).
 
 ## List what is in the world
 
-`worldGetAll` gives you the peds, vehicles or objects that have a script handle right now, or the pickups the game's scripts made. It has no radius. For the ones near a point, [`worldGetNear`](cpp-world.md#find-what-is-in-the-world) gives them nearest first (since next). On an older ViceHook, measure the distance yourself:
+`worldGetAll` gives you the peds, vehicles or objects that have a script handle right now, or the pickups the game's scripts made. It has no radius. For the ones near a point, [`worldGetNear`](cpp-world.md#find-what-is-in-the-world) gives them nearest first (since 0.32.0). On an older ViceHook, measure the distance yourself:
 
 ```cpp part
 static Entity cars[1024];
@@ -252,7 +252,7 @@ Don't hook a native such as `PLAYER_PED_ID` to get a tick. In a script you can c
 
 ## Settings and a log file of your own
 
-`configGetInt` and its sisters read `MyPlugin.ini` beside your `.asi`, `configSet` saves a value there, and `modLog` writes a line to `MyPlugin.log`. All since next. More: [settings](cpp-events-and-storage.md#settings). Lua has [settings and a store](lua-settings-and-files.md).
+`configGetInt` and its sisters read `MyPlugin.ini` beside your `.asi`, `configSet` saves a value there, and `modLog` writes a line to `MyPlugin.log`. All since 0.32.0. More: [settings](cpp-events-and-storage.md#settings). Lua has [settings and a store](lua-settings-and-files.md).
 
 ## What you still write yourself
 

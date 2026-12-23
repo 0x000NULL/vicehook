@@ -127,7 +127,7 @@ plugin MyPlugin.asi not loaded: it needs ViceHook 0.22.0 or newer (this is 0.21.
 
 ### The load report
 
-Since next, `ViceHook.log` lists every plugin after each load, and every Lua mod after them. A refused one has its reason and what to do about it:
+Since 0.32.0, `ViceHook.log` lists every plugin after each load, and every Lua mod after them. A refused one has its reason and what to do about it:
 
 ```text
 load report, plugins: 1 loaded, 2 refused, 1 skipped
@@ -171,7 +171,7 @@ ViceHook doesn't catch these:
 
 ### Set aside after a crash
 
-Since next, a plugin is set aside when its own code crashed the game, stopped its script or got it switched off after three faults. The next start leaves it out. `ViceHook.log`, a message and ViceMenu's Mods page say which one, where in it and when.
+Since 0.32.0, a plugin is set aside when its own code crashed the game, stopped its script or got it switched off after three faults. The next start leaves it out. `ViceHook.log`, a message and ViceMenu's Mods page say which one, where in it and when.
 
 - **Turn it back on** with the switch on the [Mods page](menu-mods.md), `mods on MyPlugin.asi` in the [console](console.md#mods), or `turnPluginOn` from code. The old crash doesn't count again after that.
 - **A new version of the file** loads again by itself, so a rebuild needs nothing.

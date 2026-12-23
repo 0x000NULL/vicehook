@@ -27,7 +27,7 @@ extern "C" {
     pub fn keyboardHandlerRegister(handler: Option<KeyboardHandler>);
     /// Since ViceHook 0.1.0.
     pub fn keyboardHandlerUnregister(handler: Option<KeyboardHandler>);
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn keyIsDown(vk: i32) -> BOOL;
     /// Since ViceHook 0.2.0.
     pub fn blockGameInput(what: u32);
@@ -49,7 +49,7 @@ extern "C" {
     pub fn drawText(utf8: *const c_char, x: f32, y: f32, size: f32, rgba: u32, align: i32);
     /// Since ViceHook 0.10.0.
     pub fn getTextWidth(utf8: *const c_char, size: f32) -> f32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn getTextHeight(utf8: *const c_char, size: f32, font: i32) -> f32;
     /// Since ViceHook 0.2.0.
     pub fn createTexture(utf8Path: *const c_char) -> i32;
@@ -165,15 +165,15 @@ extern "C" {
     pub fn pedBoneTransformSet(ped: Entity, boneTag: i32, tx: f32, ty: f32, tz: f32, sx: f32, sy: f32, sz: f32) -> BOOL;
     /// Since ViceHook 0.28.1.
     pub fn pedBoneTransformClear(ped: Entity, boneTag: i32);
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn pedBonesSet(ped: Entity, bones: *mut c_void, n: i32, stride: i32) -> i32;
     /// Since ViceHook 0.29.2.
     pub fn cameraViewMode() -> i32;
     /// Since ViceHook 0.29.2.
     pub fn cameraViewModeSet(mode: i32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn raycast(from: *const Vector3, to: *const Vector3, flags: i32, ignore: Entity, options: i32, hit: *mut c_void) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn worldToScreen(at: *const Vector3, x: *mut f32, y: *mut f32) -> BOOL;
     /// Since ViceHook 0.29.2.
     pub fn weaponStatGet(weapon: u32, stat: *const c_char, value: *mut f32) -> BOOL;
@@ -269,7 +269,7 @@ extern "C" {
     pub fn streamFiles(type_: u32, out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.14.0.
     pub fn worldGetAll(kind: i32, out: *mut Entity, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn worldGetNear(kind: i32, pos: *const Vector3, radius: f32, out: *mut Entity, cap: i32) -> i32;
     /// Since ViceHook 0.21.0.
     pub fn poolCapacity(kind: i32, used: *mut i32, max: *mut i32) -> BOOL;
@@ -483,9 +483,9 @@ extern "C" {
     pub fn dropHeldSaves(bits: u32);
     /// Since ViceHook 0.9.1.
     pub fn autosaveRunning() -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn holdPauseSave(ms: u32, why: *const c_char) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn pauseSavesRefused() -> i32;
     /// Since ViceHook 0.10.0.
     pub fn nativeWatch(id: u64, watcher: *mut c_void) -> BOOL;
@@ -525,7 +525,7 @@ extern "C" {
     pub fn phoneSimThreads(sim: u32, out: *mut u32, cap: i32) -> i32;
     /// Since ViceHook 0.30.0.
     pub fn phoneReminders(out: *mut c_void, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn phoneCall(out: *mut c_void) -> i32;
     /// Since ViceHook 0.24.0.
     pub fn phoneScreenShow(layer: i32) -> BOOL;
@@ -619,27 +619,27 @@ extern "C" {
     pub fn getLayerName(out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.9.0.
     pub fn getLogPath(out: *mut c_char, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn configGetInt(section: *const c_char, key: *const c_char, def: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn configGetFloat(section: *const c_char, key: *const c_char, def: f32) -> f32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn configGetBool(section: *const c_char, key: *const c_char, def: BOOL) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn configGetString(section: *const c_char, key: *const c_char, def: *const c_char, out: *mut c_char, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn configSet(section: *const c_char, key: *const c_char, value: *const c_char) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn configVersion() -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn modLog(utf8: *const c_char) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn configGetStringIn(iniPath: *const c_char, section: *const c_char, key: *const c_char, def: *const c_char, out: *mut c_char, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn configSetIn(iniPath: *const c_char, section: *const c_char, key: *const c_char, value: *const c_char) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn configVersionIn(iniPath: *const c_char) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn modLogIn(logPath: *const c_char, utf8: *const c_char) -> BOOL;
     /// Since ViceHook 0.9.0.
     pub fn getPatterns(out: *mut c_char, cap: i32) -> i32;
@@ -653,9 +653,9 @@ extern "C" {
     pub fn getPluginTime(index: i32, most: *mut f32) -> f32;
     /// Since ViceHook 0.21.0.
     pub fn getPluginNeeds(index: i32, out: *mut c_char, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn turnPluginOn(file: *const c_char) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn getModAside(id: *const c_char, why: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.9.0.
     pub fn getPluginInfo(index: i32, name: *mut c_char, cap: i32, error: *mut u32) -> i32;
@@ -673,7 +673,7 @@ extern "C" {
     pub fn setPerfLog(on: BOOL);
     /// Since ViceHook 0.9.1.
     pub fn gameInView() -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn gameState(known: *mut u32) -> u32;
     /// Since ViceHook 0.13.0.
     pub fn rpfModInstall(utf8Path: *const c_char) -> i32;
@@ -687,16 +687,16 @@ extern "C" {
     pub fn rpfModJobOutput(job: i32, out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.13.0.
     pub fn rpfModInfo(out: *mut c_char, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn savesState() -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn savesInfo(out: *mut c_char, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn savesList(out: *mut c_char, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn savesBackup() -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn savesRestore(id: *const c_char) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.32.0.
     pub fn savesCancel() -> i32;
 }

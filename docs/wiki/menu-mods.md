@@ -12,11 +12,11 @@ Since 0.12.0. Open **Mods** from the main page.
 |---|---|
 | Install from a zip | Opens [the list of zips](#install-from-a-zip) you can install. |
 | Check for newer versions | Asks GitHub about every Lua mod that names its GitHub repo. |
-| Save backups | Opens [the copies of your saves](#save-backups). Since next. |
+| Save backups | Opens [the copies of your saves](#save-backups). Since 0.32.0. |
 | Lua mods | A heading. Your Lua mods are under it. |
 | A Lua mod, like "Speedo 1.0.0: 0.04 ms" | Opens [that mod's page](#a-lua-mods-page). It ends in its time per frame, "off" or "error". |
 | Plugins (.asi) | A heading. Your plugins are under it. |
-| A plugin, like "MyMod.asi: 0.02 ms" | Opens [that plugin's page](#a-plugins-page). It ends in its time per frame, "on", "off", "not loaded" or "switched off by ViceHook". Since next also "set aside" and "off for this start". |
+| A plugin, like "MyMod.asi: 0.02 ms" | Opens [that plugin's page](#a-plugins-page). It ends in its time per frame, "on", "off", "not loaded" or "switched off by ViceHook". Since 0.32.0 also "set aside" and "off for this start". |
 | Data mods (they change with the game closed) | A heading. It's only there if you have a mod that changes the game's files. |
 | "... : install.bat -RemoveMod ..." | One line per data mod. Close the game and run that command to remove it. |
 
@@ -43,15 +43,15 @@ Time is built into ViceMenu. You can switch it off, but not remove it.
 | Time per frame | The average, and the most it took. |
 | ViceHook switched it off after its code faulted three times | The plugin kept crashing, so ViceHook stopped it. |
 | Not loaded: Windows error | Windows couldn't load the file. `ViceHook.log` has more. |
-| Set aside | The plugin crashed the game or kept faulting, so ViceHook leaves it out. **On** loads it again. See [set aside after a crash](asi-mods.md#set-aside-after-a-crash). Since next. |
-| Off for this start | [Safe mode](add-mods.md#safe-mode) or the [search for a bad mod](add-mods.md#find-the-mod-behind-a-problem) left it out. Since next. |
+| Set aside | The plugin crashed the game or kept faulting, so ViceHook leaves it out. **On** loads it again. See [set aside after a crash](asi-mods.md#set-aside-after-a-crash). Since 0.32.0. |
+| Off for this start | [Safe mode](add-mods.md#safe-mode) or the [search for a bad mod](add-mods.md#find-the-mod-behind-a-problem) left it out. Since 0.32.0. |
 | Remove (to the Recycle Bin) | Moves the `.asi` to the Recycle Bin. |
 
 Switching or removing a plugin loads all plugins again, ViceMenu too, so the menu closes for a moment. ViceMenu's own page has no switch. To stop it, close the game and remove `ViceMenu.asi`.
 
 ## Save backups
 
-Since next. This page shows the [copies ViceHook makes of your saves](files-and-logs.md#copies-of-your-saves), the newest first, and says when the last one was made.
+Since 0.32.0. This page shows the [copies ViceHook makes of your saves](files-and-logs.md#copies-of-your-saves), the newest first, and says when the last one was made.
 
 | Row | What it does |
 |---|---|

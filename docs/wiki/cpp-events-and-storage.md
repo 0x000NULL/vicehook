@@ -162,12 +162,12 @@ ViceHook reads and saves `MyPlugin.ini` and writes `MyPlugin.log`, both beside `
 
 | Export | |
 |---|---|
-| `configGetInt(section, key, def)` | A whole number, or `def` when there is none. Since next. |
-| `configGetFloat(section, key, def)` | A decimal number. It has a point on every PC. Since next. |
-| `configGetBool(section, key, def)` | A yes or no. Since next. |
-| `configGetString(section, key, def, out, cap)` | A text. Returns its whole length, or -1 with no key and no default. Since next. |
-| `configSet(section, key, value)` | Saves a value, given as text. A null `value` takes the key out. FALSE for a name or value an `.ini` can't hold. Since next. |
-| `configVersion()` | Goes up when the file was changed outside the game. Since next. |
+| `configGetInt(section, key, def)` | A whole number, or `def` when there is none. Since 0.32.0. |
+| `configGetFloat(section, key, def)` | A decimal number. It has a point on every PC. Since 0.32.0. |
+| `configGetBool(section, key, def)` | A yes or no. Since 0.32.0. |
+| `configGetString(section, key, def, out, cap)` | A text. Returns its whole length, or -1 with no key and no default. Since 0.32.0. |
+| `configSet(section, key, value)` | Saves a value, given as text. A null `value` takes the key out. FALSE for a name or value an `.ini` can't hold. Since 0.32.0. |
+| `configVersion()` | Goes up when the file was changed outside the game. Since 0.32.0. |
 
 This reads a speed the player can change, and reads it again when they edit the file:
 
@@ -228,10 +228,10 @@ For a plugin that runs other mods' scripts, these take the file's full path. Vic
 
 | Export | |
 |---|---|
-| `configGetStringIn(ini, section, key, def, out, cap)` | `configGetString` for that file. Since next. |
-| `configSetIn(ini, section, key, value)` | `configSet` for that file. Since next. |
-| `configVersionIn(ini)` | `configVersion` for that file. Since next. |
-| `modLogIn(log, text)` | `modLog` for that file. Since next. |
+| `configGetStringIn(ini, section, key, def, out, cap)` | `configGetString` for that file. Since 0.32.0. |
+| `configSetIn(ini, section, key, value)` | `configSet` for that file. Since 0.32.0. |
+| `configVersionIn(ini)` | `configVersion` for that file. Since 0.32.0. |
+| `modLogIn(log, text)` | `modLog` for that file. Since 0.32.0. |
 
 ### On an older ViceHook
 
@@ -252,7 +252,7 @@ WAIT(60000);
 
 | Export | |
 |---|---|
-| `modLog(text)` | Writes a line with the date and time to `MyPlugin.log` beside your `.asi`. FALSE when too many lines wait. Any thread. Since next. |
+| `modLog(text)` | Writes a line with the date and time to `MyPlugin.log` beside your `.asi`. FALSE when too many lines wait. Any thread. Since 0.32.0. |
 | `logLine(text)` | Writes a line to `ViceHook.log`. Any thread. Since 0.1.0. |
 
 - `ViceHook.log` is shared by every mod. Start the line with your plugin's name there, so a player can find it.

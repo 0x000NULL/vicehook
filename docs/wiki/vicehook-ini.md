@@ -39,7 +39,7 @@ For the settings with 0 and 1, 1 is on and 0 is off.
 |---|---|---|
 | `console_key` | the key left of 1 | Opens [the console](console.md). On some keyboards [it's another key](#the-console-key-on-other-keyboards), and on more of them in 0.30.0 and older |
 | `reload_key` | `Insert` | Unloads every plugin and loads them again, see [Hot reload](hot-reload.md) |
-| `safe_key` | `F8` | Hold it while the game starts for [safe mode](add-mods.md#safe-mode). Since next |
+| `safe_key` | `F8` | Hold it while the game starts for [safe mode](add-mods.md#safe-mode). Since 0.32.0 |
 
 A key can be:
 
@@ -72,7 +72,7 @@ On a US keyboard the key left of 1 is `` ` ``. Since 0.31.0, it's the key left o
 
 ## [safe]
 
-Since next.
+Since 0.32.0.
 
 | Key | Default | What it does |
 |---|---|---|
@@ -173,8 +173,8 @@ Leave these alone unless you're looking for a problem. Each one turns a part off
 | `[natives] file_bytes` | 1 | ViceHook can't find game functions another program changed first. Try it if the game crashes at startup and `ViceHook.log` stops before `natives bound` | 0.27.1 |
 | `[textures] storage_hook` | 1 | Mods can't swap textures while the game runs | 0.28.1 |
 | `[phone] read` | 1 | Mods can't see what's on the phone's home screen. Adding an app still works | 0.28.1 |
-| `[phone] tiles` | 1 | Plugins and Lua mods can't add tiles to the phone's home screen. Reading it still works | Since next |
-| `[text] labels` | 1 | ViceHook doesn't change the game's texts. Mods can't set one. The text of rows, pages and tabs that plugins add to the pause menu and Settings, and the names of added radio stations, are missing too | Since next |
+| `[phone] tiles` | 1 | Plugins and Lua mods can't add tiles to the phone's home screen. Reading it still works | Since 0.32.0 |
+| `[text] labels` | 1 | ViceHook doesn't change the game's texts. Mods can't set one. The text of rows, pages and tabs that plugins add to the pause menu and Settings, and the names of added radio stations, are missing too | Since 0.32.0 |
 
 If one of these fixes a crash, please [report it](report-a-bug.md) and say which one.
 
@@ -202,7 +202,7 @@ The line `tick on PLAYER_PED_ID` in `ViceHook.log` says which way is in use, and
 | `[pipe] on` | 0 | 1 opens the [control pipe](control-pipe.md), so a program on this PC can run console lines in the game | 0.12.0 |
 | `[pipe] name` | `ViceHook` | The pipe's name. Two games on one PC [each need their own](control-pipe.md#two-games-on-one-pc) | Since 0.31.0 |
 
-Since next, each `perf_log` line ends with how often ViceHook called Windows' `VirtualQuery` in that time:
+Since 0.32.0, each `perf_log` line ends with how often ViceHook called Windows' `VirtualQuery` in that time:
 
 ```text
 ...; VirtualQuery 8 calls, in 2 frames, most 5 in one

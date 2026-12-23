@@ -90,7 +90,7 @@ Since 0.21.0.
 | `ViceHook.ini` | ViceHook's settings. You make it yourself, see [ViceHook.ini](vicehook-ini.md) |
 | `ViceMenu.ini` | Everything ViceMenu remembers. Delete it to start over. Since 0.31.0, when ViceMenu can't read it at the start of the game, it uses the defaults and saves nothing until it can. See [ViceMenu's settings](menu-settings.md) |
 | `ViceMenu.theme` | Your own [colours, banner and font](vicemenu.md#your-own-colours-vicemenutheme) for ViceMenu |
-| `<plugin>.ini` | A plugin's settings, when it keeps them [with ViceHook](cpp-events-and-storage.md#settings). Since next |
+| `<plugin>.ini` | A plugin's settings, when it keeps them [with ViceHook](cpp-events-and-storage.md#settings). Since 0.32.0 |
 | `ViceMenu-lang\` | Extra languages for ViceMenu |
 | `ViceMenu props\` | Prop sets you saved in ViceMenu, one `.txt` each |
 
@@ -101,7 +101,7 @@ Since 0.21.0.
 | `scripts\<mod>\main.lua` | A Lua mod |
 | `scripts\<mod>\manifest.ini` | The mod's name and version |
 | `scripts\<mod>\store.json` | What the mod saved. If it can't be read, it's kept as `store.json.bad` and the mod starts empty. Since 0.31.0, one that another program has open is left as it is |
-| `scripts\<mod>\config.ini` | The mod's settings. You can change them in Notepad. An update of the mod keeps the file. Since next |
+| `scripts\<mod>\config.ini` | The mod's settings. You can change them in Notepad. An update of the mod keeps the file. Since 0.32.0 |
 | `scripts\garage\garage.txt` | The cars in the Garage mod |
 | `scripts\<name>.luau` | A VISE script. What it saved is in `scripts\.data\`. Since 0.31.0, a file there that isn't valid any more is kept as `<script>.json.bad` |
 | `packages\<mod>\` | A VISE package. Ones you turned off are in `packages\.disabled\` |
@@ -120,7 +120,7 @@ To keep a mod's data when you move to a new PC, copy its whole folder in `script
 | `ViceHook-crash.txt` | The last crash |
 | `ViceConsole.log` | Every line you typed in the console and its answer. It keeps growing, and you can delete it |
 | `ViceTrace.log` | What the console's trace commands found. It keeps growing too |
-| `<plugin>.log`, `scripts\<mod>\mod.log` | A mod's own log, when it writes one. Since next |
+| `<plugin>.log`, `scripts\<mod>\mod.log` | A mod's own log, when it writes one. Since 0.32.0 |
 | `vicerpf_mods.log` | What the loader for game file mods did |
 | `ViceHookLoader.log` | One line from the optional [ViceHook loader](launchers.md#gimzzys-larp-build) |
 | `ViceHookKelvaroq.log` | What the Kelvaroq version of the loader did |
@@ -138,9 +138,9 @@ To keep a mod's data when you move to a new PC, copy its whole folder in `script
 
 | File | What it is |
 |---|---|
-| `ViceHook-setaside.txt` | The plugins that were [set aside after a crash](asi-mods.md#set-aside-after-a-crash). Since next |
-| `ViceHook-culprit.txt` | How far the [search for a bad mod](add-mods.md#find-the-mod-behind-a-problem) is. Since next |
-| `ViceHook-restore.json` | The copy of your saves that goes in at the next start. Since next |
+| `ViceHook-setaside.txt` | The plugins that were [set aside after a crash](asi-mods.md#set-aside-after-a-crash). Since 0.32.0 |
+| `ViceHook-culprit.txt` | How far the [search for a bad mod](add-mods.md#find-the-mod-behind-a-problem) is. Since 0.32.0 |
+| `ViceHook-restore.json` | The copy of your saves that goes in at the next start. Since 0.32.0 |
 
 ### Files you make to switch something
 
@@ -175,7 +175,7 @@ Since 0.31.0. ViceHook copies your saves once each time it starts, and keeps the
 - **When:** at the start, in the background. The game doesn't wait for it. A save you make later is in the next start's copy. If nothing changed since the last copy, there's no new one.
 - **Where:** `%LOCALAPPDATA%\ViceHook\save-backups`. Each save folder on your PC has its own folder in there, with a name like `1a2b3c4d`. In it is one folder per copy, named by date and time, like `20261222-183005`. The file `backup.json` in a copy says which save folder it came from.
 - **How many:** 10 for each save folder. After a new copy, ViceHook deletes the oldest ones over 10. The copies it makes when you put one back are counted apart, and it keeps the last 3 of those. If you rename a copy or put a file in it, ViceHook leaves that one alone for good.
-- **Make one now:** **Mods > Save backups > Back up now** in ViceMenu, or `saves backup` in the console. Since next.
+- **Make one now:** **Mods > Save backups > Back up now** in ViceMenu, or `saves backup` in the console. Since 0.32.0.
 - **Turn it off:** set `backup=0` under [`[saves]` in ViceHook.ini](vicehook-ini.md#saves). That only stops the copy at the start.
 
 ViceHook makes no copy in these cases, and `ViceHook.log` says why:
@@ -194,13 +194,13 @@ These copies are on the same disk as your saves. So keep [a copy of your own](fi
 
 A copy has all your saves as they were then, so they all go back together. Saves you made later are in a copy named `before a restore`, or in `saves-old` when you do it by hand.
 
-**In ViceMenu** (since next):
+**In ViceMenu** (since 0.32.0):
 
 1. Open **Mods > Save backups**. It lists the copies, the newest first.
 2. Choose one, and answer **Yes, put them back**. ViceHook checks every file in it and puts a copy of it next to your saves. **Cancel the restore** takes it back.
 3. Close the game and start it again with the same launcher. The copy goes in before the launcher reads your saves. A notice then says if it worked, or why not.
 
-**In the console** (since next):
+**In the console** (since 0.32.0):
 
 1. Open [the console](console.md) and type `saves`. It lists the copies with a number, the newest first.
 2. Type `saves restore 2` for the second one. ViceHook checks it the same way. Type `saves` again to see that it's queued. `saves cancel` takes it back.

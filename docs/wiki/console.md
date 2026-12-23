@@ -12,7 +12,7 @@ ViceHook has a console you can open in the game. This page lists every command i
 
 Press the same key or Esc to close it. On some keyboards [it's another key](vicehook-ini.md#the-console-key-on-other-keyboards). In 0.30.0 and older that was more of them, like `ù` on a French one. You can pick your own with `console_key` in [ViceHook.ini](vicehook-ini.md#keys).
 
-While the console is open, the keyboard doesn't reach the game or any plugin. Since next, a key you hold as it opens counts as let go for plugins and Lua mods.
+While the console is open, the keyboard doesn't reach the game or any plugin. Since 0.32.0, a key you hold as it opens counts as let go for plugins and Lua mods.
 
 | Key | What it does |
 |---|---|
@@ -115,9 +115,9 @@ ViceHook can't catch every bad call. A wrong argument can still crash the game o
 | [`pools`](#pools) | How full the game's object lists are | 0.21.0 |
 | [`reload`](#reload) | Loads the plugins again | 0.2.0 |
 | [`where`](#where-and-log), [`log`](#where-and-log) | The folder in use, and the log's last lines | 0.16.0 |
-| [`mods`](#mods) | The plugins set aside after a crash, and safe mode | Since next |
-| [`culprit`](#culprit) | Finds the mod behind a problem | Since next |
-| [`saves`](#saves) | Copies of your saves: list, make one, put one back | Since next |
+| [`mods`](#mods) | The plugins set aside after a crash, and safe mode | Since 0.32.0 |
+| [`culprit`](#culprit) | Finds the mod behind a problem | Since 0.32.0 |
+| [`saves`](#saves) | Copies of your saves: list, make one, put one back | Since 0.32.0 |
 | [`bundle`](#bundle) | Zips the logs for a bug report | 0.21.0 |
 | [`updates`](#updates) | The update check | 0.21.0 |
 | [`lua`](#lua) | Runs a line of Lua | 0.16.0 |
@@ -299,7 +299,7 @@ When a list is full, the game can't make more of that kind.
 | `mods safe on` | Starts with no plugin and no Lua mod, from the next start. See [safe mode](add-mods.md#safe-mode) |
 | `mods safe off` | Back to normal, from the next start |
 
-Since next.
+Since 0.32.0.
 
 ### culprit
 
@@ -313,7 +313,7 @@ Looks for [the mod behind a problem](add-mods.md#find-the-mod-behind-a-problem) 
 | `culprit` | Says how far it is |
 | `culprit stop` | Ends the search |
 
-Since next.
+Since 0.32.0.
 
 ### saves
 
@@ -326,7 +326,7 @@ Since next.
 | `saves restore NAME` | The same by the copy's name. ViceHook gives you the name when it asks again |
 | `saves cancel` | Takes that back |
 
-Your saves don't change while the game runs. Since next.
+Your saves don't change while the game runs. Since 0.32.0.
 
 ### where and log
 

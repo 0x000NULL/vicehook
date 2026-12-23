@@ -93,7 +93,7 @@ To keep values only until the game closes, use [`vh.keep`](lua-modules.md#keep-v
 
 ## A settings file the player can edit
 
-Since next. `vh.config` reads and changes `config.ini` in your mod's folder. It's a text file, so the player can edit it. Use it for what a player sets, and `vh.store` for what the mod itself keeps.
+Since 0.32.0. `vh.config` reads and changes `config.ini` in your mod's folder. It's a text file, so the player can edit it. Use it for what a player sets, and `vh.store` for what the mod itself keeps.
 
 ```ini
 ; config.ini
@@ -118,8 +118,8 @@ end)
 
 | Function | What it does |
 |---|---|
-| `vh.config.get(section, key, default) -> value` | Since next. The key's value. The type of `default` says how it's read: a number, a boolean (`1` or `0`, `true` or `false`, `on` or `off`) or text. You get `default` when the file or the key isn't there, or the text doesn't fit. With no default you get the text, or nil. |
-| `vh.config.set(section, key, value) -> true, or nil and why` | Since next. Changes only that key. Comments, order and the other lines stay. `value` is a string, a number or a boolean, which is written as `1` or `0`. nil takes the key out. |
+| `vh.config.get(section, key, default) -> value` | Since 0.32.0. The key's value. The type of `default` says how it's read: a number, a boolean (`1` or `0`, `true` or `false`, `on` or `off`) or text. You get `default` when the file or the key isn't there, or the text doesn't fit. With no default you get the text, or nil. |
+| `vh.config.set(section, key, value) -> true, or nil and why` | Since 0.32.0. Changes only that key. Comments, order and the other lines stay. `value` is a string, a number or a boolean, which is written as `1` or `0`. nil takes the key out. |
 
 - The file is UTF-8 text, up to 4 MB. The section `""` is the part before the first `[section]`.
 - Capitals don't matter in section and key names. When a key is there twice, the last one counts.
@@ -136,7 +136,7 @@ end)
 |---|---|
 | `vh.read_file(name) -> text or nil` | Since 0.9.0. The whole file as text. nil when it isn't there or is over 4 MB. |
 | `vh.write_file(name, text)` | Since 0.9.0. Writes the file. What was in it before is gone. An error when it can't be written. |
-| `vh.log_file(...) -> true, or nil and why` | Since next. Writes a line with the date and time to `mod.log` in the mod's folder. It doesn't wait for the disk. The values are joined as `vh.log` joins them. |
+| `vh.log_file(...) -> true, or nil and why` | Since 0.32.0. Writes a line with the date and time to `mod.log` in the mod's folder. It doesn't wait for the disk. The values are joined as `vh.log` joins them. |
 
 ```lua
 local text = vh.read_file("notes.txt") or ""
@@ -158,7 +158,7 @@ A mod reads and writes only in its own folder. The name is a plain file name:
 
 Any other name is an error. So is a file over 4 MB when you write it.
 
-The text goes to a temporary file first, which then takes the old one's place. If the game crashes in between, you still have the old file. An update of your mod replaces the files that are in its zip and keeps the rest. It also keeps `store.json`, and since next a `config.ini` at the top of the mod's folder.
+The text goes to a temporary file first, which then takes the old one's place. If the game crashes in between, you still have the old file. An update of your mod replaces the files that are in its zip and keeps the rest. It also keeps `store.json`, and since 0.32.0 a `config.ini` at the top of the mod's folder.
 
 When `mod.log` gets over 1 MB, it becomes `mod.old.log` and a new one starts. The support zip leaves both out, so ask the player to send yours separately.
 

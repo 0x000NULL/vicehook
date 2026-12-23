@@ -318,7 +318,7 @@ function vh.pad() end
 function vh.mouse() end
 ---@param what "keyboard"|"pad"|string
 function vh.block_input(what) end
----Since next. Keeps these parts of the pad from the game for this frame: the button and trigger names in vh.pad, plus "lstick" and
+---Since 0.32.0. Keeps these parts of the pad from the game for this frame: the button and trigger names in vh.pad, plus "lstick" and
 ---"rstick".
 ---"start" and unknown names are errors. nil and why on a ViceHook without it.
 ---@param ... string
@@ -754,7 +754,7 @@ function vh.bone_transform_clear(ped, bone) end
 ---`vh.bone_rotation`), a transform (`pos` and `scale`, as `vh.bone_transform`; one left out is 0 or 1) or both. `clear = true` gives back
 ---what this mod set on that bone. Each bone is in the list once, and the list has at most 1024. Returns how many were done and the bones
 ---that were refused, as the list names them: no such bone, a number that is not allowed, or 512 bones changed already. nil and a reason
----without that in this ViceHook. Since next.
+---without that in this ViceHook. Since 0.32.0.
 ---@param ped userdata
 ---@param list {bone: string|integer, rot?: number[], pos?: number[], scale?: number[], clear?: boolean}[]
 ---@return integer? done, (string|integer)[]|string refused

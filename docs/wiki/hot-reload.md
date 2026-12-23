@@ -109,7 +109,7 @@ The handler runs on the script thread, so natives work in it. It can't wait: `WA
 
 ## A thread in your hook
 
-A reload can come while a game thread is still in one of your hooks. Since next, your plugin's old copy then stays in memory until the game closes. The new copy loads and its hooks run.
+A reload can come while a game thread is still in one of your hooks. Since 0.32.0, your plugin's old copy then stays in memory until the game closes. The new copy loads and its hooks run.
 
 The old copy gets no `DLL_PROCESS_DETACH`, because the thread may still need what that would free. `ViceHook.log` names it. So stop your own threads in a handler you give to `unloadHandlerRegister()` too.
 

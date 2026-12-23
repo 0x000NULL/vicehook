@@ -152,7 +152,7 @@ The **Mods** page also shows how long each mod takes per frame. If your game got
 
 ## Safe mode
 
-Since next. Hold F8 while the game starts, and no plugin and no Lua mod is loaded for that start. ViceMenu is a plugin, so it's off too. ViceHook and its console stay on.
+Since 0.32.0. Hold F8 while the game starts, and no plugin and no Lua mod is loaded for that start. ViceMenu is a plugin, so it's off too. ViceHook and its console stay on.
 
 - **Another key:** set `safe_key` under [`[keys]` in ViceHook.ini](vicehook-ini.md#keys), or `none` for no key. The key counts in whichever window is in front, because the game has no window yet when ViceHook looks. So if another program uses F8, pick another key.
 - **Every start:** set `mode=1` under `[safe]` in that file, until you set it to 0. [`mods safe on` and `mods safe off`](console.md#mods) in the console write that line for you.
@@ -161,7 +161,7 @@ No mod file is changed. ViceHook can't stop a plugin that another ASI loader has
 
 ## Find the mod behind a problem
 
-Since next, the console can find it for you:
+Since 0.32.0, the console can find it for you:
 
 1. Open [the console](console.md) and type `culprit start`. If the game doesn't get that far with your mods on, hold F8 while it starts, then type it there.
 2. Close the game and start it again, without F8. Each start leaves out about half of the mods that could be the cause, plugins and Lua mods alike.
@@ -211,7 +211,7 @@ A package's ID is the name of its file in `ViceHook-mods`, in the mods folder. `
 
 1. Open **Mods**. A mod that didn't start says `error` or `not loaded`. Pick it to see why.
 2. Open `ViceHook.log` in your mods folder and search for the mod's name.
-3. Turn off your other mods and try again, in case two of them get in each other's way. Since next, ViceHook can [look for the bad one](#find-the-mod-behind-a-problem).
+3. Turn off your other mods and try again, in case two of them get in each other's way. Since 0.32.0, ViceHook can [look for the bad one](#find-the-mod-behind-a-problem).
 
 What the installer can say:
 

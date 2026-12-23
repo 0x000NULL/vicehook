@@ -92,16 +92,16 @@ end)
 | `vh.bone_rotation_clear(ped, bone) -> bool` | Since 0.20.0. Takes your turn off. With no bone it takes all of yours off that ped. False when there was none. |
 | `vh.bone_transform(ped, bone, tx, ty, tz, sx, sy, sz) -> bool` | Since 0.28.1. Moves a bone by up to 1 m each way and scales it 0.1 to 4 times. False for a bone the ped doesn't have or a number outside that. |
 | `vh.bone_transform_clear(ped, bone) -> bool` | Since 0.28.1. Takes your move and scale off, the same way. |
-| `vh.bones(ped, list) -> done, refused, or nil and why` | Since next. Changes many bones of one ped in one call, all in the same frame. |
+| `vh.bones(ped, list) -> done, refused, or nil and why` | Since 0.32.0. Changes many bones of one ped in one call, all in the same frame. |
 
 - `bone` is the bone's name, like `"SKEL_L_FOREARM"`, or its tag, a number from 0 to 0xFFFF.
 - The bones under it follow. A turned forearm carries the hand.
-- 512 bones can be changed at a time since next, and 64 before, for all mods and plugins together. One more gives false.
+- 512 bones can be changed at a time since 0.32.0, and 64 before, for all mods and plugins together. One more gives false.
 - A turn and a move are separate. Clearing one leaves the other.
 - **To lift a whole ped**, give the same offset to `SKEL_PELVIS` (the legs) and `SKEL_SPINE_ROOT` (the upper body). `SKEL_ROOT` is refused. The ped's own coordinates stay where they were.
 - Your changes are taken off when the mod closes or reloads.
 
-Since next, `vh.bones` takes a list, with one table for each bone. This nods the head and lifts a forearm at once, and F14 gives both back:
+Since 0.32.0, `vh.bones` takes a list, with one table for each bone. This nods the head and lifts a forearm at once, and F14 gives both back:
 
 ```lua
 vh.hotkey("F13", function()

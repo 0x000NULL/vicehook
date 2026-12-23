@@ -21,7 +21,7 @@ If the game gets an update, wait for a ViceHook release that names it.
 - A mission you pass from the **Story** page can't be undone.
 - Cars and people you spawned are gone when you close the game. A switch you left on in ViceMenu, like god mode, is on again the next time you start.
 - ViceMenu can warn you when a save starts with mods on. It doesn't see a save you make from the pause menu.
-- Since next, the pause menu's **Save** is refused while you're another model. We tested that offline only, so change back before you save.
+- Since 0.32.0, the pause menu's **Save** is refused while you're another model. We tested that offline only, so change back before you save.
 
 ## One of each
 

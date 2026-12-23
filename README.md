@@ -68,10 +68,10 @@ To uninstall, run `install.bat -Uninstall`. If something doesn't work, look at `
 
 If a mod gives you trouble:
 
-- Hold F8 while the game starts. Every plugin and Lua mod stays off, the menu too. Mods that change the game's files stay on. Since next.
-- When a plugin's own code crashes the game, the next start leaves it out. A message says which one, and you can turn it back on. Since next.
-- Type `culprit start` in the console to find the mod behind a problem. Each start leaves out about half of the mods, and you type `culprit good` or `culprit bad`. A crash with a crash report counts by itself. Since next. [The steps](docs/wiki/add-mods.md#find-the-mod-behind-a-problem) are in the wiki.
-- ViceHook copies your saves each time it starts, and keeps the last 10 copies. Since 0.31.0. You can put one back from ViceMenu or the console. Since next. That's tested in the game on larp only, and on darner and GIMZZY's build you do it by hand. [Copies of your saves](docs/wiki/files-and-logs.md#copies-of-your-saves) says which launchers it knows.
+- Hold F8 while the game starts. Every plugin and Lua mod stays off, the menu too. Mods that change the game's files stay on. Since 0.32.0.
+- When a plugin's own code crashes the game, the next start leaves it out. A message says which one, and you can turn it back on. Since 0.32.0.
+- Type `culprit start` in the console to find the mod behind a problem. Each start leaves out about half of the mods, and you type `culprit good` or `culprit bad`. A crash with a crash report counts by itself. Since 0.32.0. [The steps](docs/wiki/add-mods.md#find-the-mod-behind-a-problem) are in the wiki.
+- ViceHook copies your saves each time it starts, and keeps the last 10 copies. Since 0.31.0. You can put one back from ViceMenu or the console. Since 0.32.0. That's tested in the game on larp only, and on darner and GIMZZY's build you do it by hand. [Copies of your saves](docs/wiki/files-and-logs.md#copies-of-your-saves) says which launchers it knows.
 
 [Launchers](docs/wiki/launchers.md) has the mods folder for every layer. [Install](docs/wiki/install.md) has the installer's
 options, and what it does when another mod already put a `ViceHook.dll` there. [docs/COMPAT.md](docs/COMPAT.md) lists
@@ -125,9 +125,9 @@ A mod can:
 - react to game events (player died, got in a car, wanted level, mission started) and talk to other mods and
   plugins through events (0.12.0)
 - keep files in its own folder, and settings in a store that lasts between sessions (0.12.0)
-- have a `config.ini` the player can edit, and a log of its own. Since next.
+- have a `config.ini` the player can edit, and a log of its own. Since 0.32.0.
 - spawn things
-- find the cars, people or objects near a point, and what is between two points. It misses some traffic and most of the world's own objects. Since next.
+- find the cars, people or objects near a point, and what is between two points. It misses some traffic and most of the world's own objects. Since 0.32.0.
 - read and change vehicle parts
 - draw on the screen: boxes, lines, shapes, text and pictures from its own folder (0.12.0)
 - play sound files from its own folder, also at a place in the world, quieter further away (0.14.0)

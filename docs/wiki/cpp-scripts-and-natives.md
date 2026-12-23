@@ -84,8 +84,8 @@ When a native crashes on what you gave it, ViceHook catches that. The answer is 
 |---|---|
 | `holdGameSaves(ms)` | Keeps the game from saving for `ms` more milliseconds. 0 lets it save. Returns what is waiting: 1 and 2 are story saves, 4 is the autosave, 0xFFFFFFFF means it can't hold. Script only. Since 0.9.1. |
 | `dropHeldSaves(bits)` | Forgets the waiting saves in `bits`, so they aren't made later. Any thread. Since 0.9.1. |
-| `holdPauseSave(ms, why)` | Refuses the pause menu's Save for `ms` more milliseconds. 0 lets go. FALSE when the game's save function wasn't found. Script only. Since next. |
-| `pauseSavesRefused()` | How many pause menu saves were refused since the game started. Script only. Since next. |
+| `holdPauseSave(ms, why)` | Refuses the pause menu's Save for `ms` more milliseconds. 0 lets go. FALSE when the game's save function wasn't found. Script only. Since 0.32.0. |
+| `pauseSavesRefused()` | How many pause menu saves were refused since the game started. Script only. Since 0.32.0. |
 | `autosaveRunning()` | 1 while the autosave is waiting or being written, 0 when not, -1 when ViceHook can't tell. Any thread. Since 0.9.1. |
 
 ### Know when the game saves
@@ -123,7 +123,7 @@ There's one hold for everyone and the last call wins. ViceMenu uses it while [Ch
 
 ### Refuse a save from the pause menu
 
-A save made while your plugin has the game in a state that can't be loaded again is a broken save. Refuse the pause menu's Save for that time, and hold the game's own saves too. Since next.
+A save made while your plugin has the game in a state that can't be loaded again is a broken save. Refuse the pause menu's Save for that time, and hold the game's own saves too. Since 0.32.0.
 
 ```cpp part
 const ULONGLONG raceEnd = GetTickCount64() + 30000;
@@ -146,12 +146,12 @@ ViceHook copies the player's saves at startup, and can put a copy back at the ne
 
 | Export | |
 |---|---|
-| `savesList(out, cap)` | The copies, one JSON object per line, the newest first. Since next. |
-| `savesBackup()` | Makes a copy now. Since next. |
-| `savesRestore(id)` | Checks a copy and queues it for the next start. `id` is from the list. Since next. |
-| `savesCancel()` | Takes the queued one back. Since next. |
-| `savesState()` | What goes on now, as a `VH_SAVES_` value. Since next. |
-| `savesInfo(out, cap)` | The save folder, the queued id and what the last call did, each on its own line. Since next. |
+| `savesList(out, cap)` | The copies, one JSON object per line, the newest first. Since 0.32.0. |
+| `savesBackup()` | Makes a copy now. Since 0.32.0. |
+| `savesRestore(id)` | Checks a copy and queues it for the next start. `id` is from the list. Since 0.32.0. |
+| `savesCancel()` | Takes the queued one back. Since 0.32.0. |
+| `savesState()` | What goes on now, as a `VH_SAVES_` value. Since 0.32.0. |
+| `savesInfo(out, cap)` | The save folder, the queued id and what the last call did, each on its own line. Since 0.32.0. |
 
 ```cpp part
 char list[8192];
@@ -179,7 +179,7 @@ if (savesState() == VH_SAVES_PENDING) showNotification("The copy goes in when th
 
 | Export | |
 |---|---|
-| `gameState(&known)` | What stands between the player and the game, as bits. 0 when none of the states below is on. Any thread. Since next. |
+| `gameState(&known)` | What stands between the player and the game, as bits. 0 when none of the states below is on. Any thread. Since 0.32.0. |
 
 ```cpp part
 phoneScreenOpen();  // once, when your plugin starts: the phone can be told from the first time it opens after that

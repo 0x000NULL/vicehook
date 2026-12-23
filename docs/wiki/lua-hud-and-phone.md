@@ -76,7 +76,7 @@ Every text of the game has a label. You can change what a label says, while it i
 
 | Function | What it does |
 |---|---|
-| `vh.text_label(label, text) -> bool` | Since 0.16.0. Changes the text of a label, up to 511 bytes. `label` is its name or its hash. false when it wasn't set. All mods and plugins together have room for 896 labels since next, and about 256 before. Since next, `[text] labels=0` in [ViceHook.ini](vicehook-ini.md) turns them all off. |
+| `vh.text_label(label, text) -> bool` | Since 0.16.0. Changes the text of a label, up to 511 bytes. `label` is its name or its hash. false when it wasn't set. All mods and plugins together have room for 896 labels since 0.32.0, and about 256 before. Since 0.32.0, `[text] labels=0` in [ViceHook.ini](vicehook-ini.md) turns them all off. |
 | `vh.text_label_clear(label)` | Since 0.16.0. Gives the game's text back. Since 0.31.0, only for a text your mod set. |
 | `vh.text_label_get(label) -> text or nil` | Since 0.16.0. What the game would show now, yours or its own. nil when there is no such label. |
 
@@ -146,7 +146,7 @@ end)
 
 ### The tile
 
-- There is room for 14 tiles from all mods together, since 0.29.2. It was 6 before. One more gives false. Since next, every one does with `[phone] tiles=0` in [ViceHook.ini](vicehook-ini.md).
+- There is room for 14 tiles from all mods together, since 0.29.2. It was 6 before. One more gives false. Since 0.32.0, every one does with `[phone] tiles=0` in [ViceHook.ini](vicehook-ini.md).
 - Tiles go when the mod reloads or is turned off.
 - To give the tile your own icon, add a picture to the game's UI with vicerpf, or [swap a stock one](#swap-the-phones-icons-and-wallpaper).
 

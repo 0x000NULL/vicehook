@@ -287,7 +287,7 @@ ViceMenu: the save is done: the model again
 
 In a vehicle, or while you're dead, it waits.
 
-A save from the pause menu doesn't wait. Change back to your own character before you save there. Since next, Save is
+A save from the pause menu doesn't wait. Change back to your own character before you save there. Since 0.32.0, Save is
 refused while you're a model, and the game leaves the save screen. The line "Not saved: you are another model. Change back
 first" shows at the bottom left, and `ViceHook.log` has:
 

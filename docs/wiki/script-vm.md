@@ -75,7 +75,7 @@ if (spawnPed(0x6B13B6B43F959856ull, ENTITY::GET_ENTITY_COORDS(me, FALSE), 0.0f, 
 WAIT(0);
 ```
 
-The old ped stays in the world, so hide it and keep it to go back to. Keep the game from saving meanwhile, with [`holdGameSaves`](cpp-scripts-and-natives.md#saves). It doesn't hold a save from the pause menu, and that save can load with the other lead as the player. So refuse it with [`holdPauseSave`](cpp-scripts-and-natives.md#refuse-a-save-from-the-pause-menu) (since next). On an older ViceHook, tell your players not to save there until they're back to their own character. [Changing the player model](../research/player-model.md) has the whole story.
+The old ped stays in the world, so hide it and keep it to go back to. Keep the game from saving meanwhile, with [`holdGameSaves`](cpp-scripts-and-natives.md#saves). It doesn't hold a save from the pause menu, and that save can load with the other lead as the player. So refuse it with [`holdPauseSave`](cpp-scripts-and-natives.md#refuse-a-save-from-the-pause-menu) (since 0.32.0). On an older ViceHook, tell your players not to save there until they're back to their own character. [Changing the player model](../research/player-model.md) has the whole story.
 
 ## Driving styles
 

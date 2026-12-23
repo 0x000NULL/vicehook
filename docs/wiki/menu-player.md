@@ -76,7 +76,7 @@ ViceMenu can't read or change these on build 1.0.2.1, so there's no row for them
 
 This turns you into any ped or animal in the game. It's marked EXPERIMENTAL. **Save first**: missions expect your own character.
 
-**Don't save from the pause menu until you're back to your own character.** ViceMenu holds the game's autosave while you're a model. Since next, it refuses the pause menu's Save too. Older versions don't. A save made as a model can load with the wrong lead. In the one we tried, Jason's game loaded with Lucia as the player and Jason as the other lead.
+**Don't save from the pause menu until you're back to your own character.** ViceMenu holds the game's autosave while you're a model. Since 0.32.0, it refuses the pause menu's Save too. Older versions don't. A save made as a model can load with the wrong lead. In the one we tried, Jason's game loaded with Lucia as the player and Jason as the other lead.
 
 <!-- picture: change-model-animal | the player as a large animal (an alligator) in the street, with the Change model page open and an animal's picture beside the menu -->
 
@@ -99,7 +99,7 @@ Your own character waits where you changed. They're hidden, and nothing can hurt
 
 **Saving while you're a model.** The game's autosave would keep the wrong character. So ViceMenu makes you yourself again, lets the save run, and puts you back in the model. If you're in a vehicle, the save waits until you get out. If a mission switches your character, the waiting autosave is dropped. If the game has deleted your own character, there's no way back. Then nothing is saved until you load a save, and ViceMenu tells you so.
 
-**The pause menu's Save.** Since next, it's refused while you're a model. Nothing is written, and a line at the bottom left says why. It isn't made later. So select **Back to my own character** first, then save. Load works as before. In older versions that save isn't caught.
+**The pause menu's Save.** Since 0.32.0, it's refused while you're a model. Nothing is written, and a line at the bottom left says why. It isn't made later. So select **Back to my own character** first, then save. Load works as before. In older versions that save isn't caught.
 
 These three cases aren't covered:
 
