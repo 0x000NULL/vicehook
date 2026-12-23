@@ -78,7 +78,7 @@ Put `tools = vicerpf.exe` in your plugin's [manifest](asi-mods.md#the-manifest).
 | `catalogGet(kind, out, cap)` | One of the game's lists as JSON text. Returns its length in bytes, 0 while it's being made, or -1 when it failed. Any thread. Since 0.21.0. |
 | `catalogGetError(out, cap)` | Why the last one failed. Returns the length, 0 when nothing failed. Any thread. Since 0.21.0. |
 
-`kind` is `weapon`, `vehicle`, `ped`, `clothing`, `kit`, `part`, `paint` or `shopitem`. You get one JSON array:
+`kind` is `weapon`, `vehicle`, `ped`, `clothing`, `kit`, `part`, `paint` or `shopitem`. Since next, it's also `addon-vehicle` or `addon-ped`. You get one JSON array:
 
 ```json
 [{"kind": "vehicle", "key": "4892be1f9e76de37", "id": "banshee", "label": "...", "name": "..."}]
@@ -112,6 +112,16 @@ if (size > 0) {
 ```
 
 If your buffer is too small, nothing is written and you get the size again.
+
+### Add-on cars and peds
+
+Since next. A mod's add-on cars come after the game's own in `vehicle`, and its add-on peds in `ped`. They have `"addon": true`.
+
+- `addon-vehicle` and `addon-ped` give only the add-ons. They answer at once and don't need `vicerpf.exe`. You get `[]` while there are none.
+- An add-on car has its model's name as `id` and `name`.
+- An add-on ped does too, when a loose file of the mod has that name. If none has, both are empty, but its `key` works.
+- The game has room for 23 add-on cars and about 735 add-on peds. The rest is left out, and `ViceHook.log` says so. A ped pack that doesn't fit is left out whole. A list that also brings in the game's own peds is never left out.
+- After a game update, the game's new cars and peds show as add-ons until ViceHook knows that build.
 
 To make a weapon or a car from its key, see [spawn things](cpp-world.md#spawn-things).
 

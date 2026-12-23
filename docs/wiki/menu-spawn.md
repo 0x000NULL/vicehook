@@ -53,6 +53,14 @@ The groups, with how many each has:
 
 Planes and helicopters are in Flyers. Boats and yachts need water, so stand at the edge of it.
 
+### Add-on cars
+
+Since next. When a mod adds a car to the game, it's on **Spawn > Vehicles > Add-on cars**. The row is only there while the game has such a car. Search, favourites, the garage and Spawn by name have it too.
+
+- A car shows as its model's name, with no picture yet.
+- The game has room for 23 add-on cars. Any more are left out. A message says how many, and `ViceHook.log` has their names.
+- After a game update, the game's own new cars show there until ViceHook knows them.
+
 To change its paint or keep it, see [Vehicle](menu-vehicle.md) and [Garage](menu-garage-story.md#garage).
 
 ## Peds
@@ -74,6 +82,14 @@ A ped is any person or animal in the game.
 | Unnamed (by key) (218) | Models whose name nobody has found yet. They're listed by their key. |
 
 To become one of them, use [Player > Change model](menu-player.md#change-model).
+
+### Add-on peds
+
+Since next. When a mod adds a ped to the game, it's on **Spawn > Peds > Add-on peds**. The row is only there while the game has such a ped. Search, favourites and Spawn by name have it too.
+
+- A ped shows as its model's name. When the mod's files don't give the name, it shows as its key, such as `0x0123456789ABCDEF`. You can still type its name in Spawn by name.
+- The game has room for about 735 add-on peds. A ped pack that doesn't fit is left out whole. A message says so, and `ViceHook.log` has the numbers.
+- After a game update, the game's own new peds show there until ViceHook knows them.
 
 ## Bodyguards
 
