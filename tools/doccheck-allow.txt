@@ -1,5 +1,5 @@
 # Things the code has that the docs leave out on purpose, for tools/doccheck.py. One per line: kind name why.
-# kind is lua, event, ini, command, option, vh, mcp or menu (a label's spaces as _). Say why. An empty list is the aim.
+# kind is lua, event, ini, command, option, vh, mcp, luau or menu (a label's spaces as _). Say why. An empty list is the aim.
 command module a trial for people working on ViceHook itself; it gets its docs if the trial is kept
 option Zips a zip dropped on install.bat lands here; add-mods.md describes the drop
 option From another folder with the release's files; install.bat always has its own bin folder beside it

@@ -114,10 +114,12 @@ def stub_type(text):
     return text
 
 
-def typed(name, text):
-    """`name: type` in words: a type that ends in ? or |nil is "or nil"."""
-    bare = text.removesuffix("?").removesuffix("|nil")
-    return "`%s%s`%s" % (name and name + ": ", bare, " or nil" if bare != text else "")
+def typed(name, text, optional=False):
+    """`name: type` in words: a type that ends in ? or |nil, or an OPTIONAL one, is "or nil"."""
+    bare = text
+    if not re.search(r"\)\s*:[^)]*$", text):  # the ? after a function's result belongs to the result
+        bare = text.removesuffix("?").removesuffix("|nil")
+    return "`%s%s`%s" % (name and name + ": ", bare, " or nil" if optional or bare != text else "")
 
 
 def takes(item):
@@ -127,7 +129,7 @@ def takes(item):
         if note.startswith("@param "):
             _, name, rest = note.split(None, 2)
             kind = stub_type(rest)
-            stubs[name.rstrip("?")] = typed(name.rstrip("?"), kind + ("?" if name.endswith("?") and not kind.endswith("?") else "")), rest[len(kind):].strip()
+            stubs[name.rstrip("?")] = typed(name.rstrip("?"), kind, name.endswith("?")), rest[len(kind):].strip()
     return [stubs.get(name, ("`%s`" % name, "")) for name in re.findall(r"[^\s,]+", item.decl.partition("(")[2].rpartition(")")[0])]
 
 
@@ -399,9 +401,9 @@ VH_API int e();
     expect("stubs", [s[0] for s in stubs], ["vh.f", "vh.ui.g"])
     expect("stub notes", stubs[0][2], ["@param x number", "@return integer"])
     expect("stub notes reset", stubs[1][2], [])
-    f = Item("vh.f", "", "vh.f(model, at, on, more)", "", ["@param at vh.Vector? the player's place", "@param on? fun(a: integer, b: any)", "@return vh.Entity? car, string? why", "@return a|b|nil", "@return boolean?, {x: number, y: number}[]"])
-    expect("takes", takes(f), [("`model`", ""), ("`at: vh.Vector` or nil", "the player's place"), ("`on: fun(a: integer, b: any)` or nil", ""), ("`more`", "")])
-    expect("gives", gives(f), [("`vh.Entity` or nil", "car"), ("`string` or nil", "why"), ("`a|b` or nil", ""),
+    f = Item("vh.f", "", "vh.f(model, at, on, more, cb)", "", ["@param at vh.Vector? the player's place", "@param on? fun(a: integer, b: any)", "@param cb? fun(): boolean", "@return vh.Entity? car, string? why", "@return a|b|nil", "@return fun(a: x): boolean?", "@return boolean?, {x: number, y: number}[]"])
+    expect("takes", takes(f), [("`model`", ""), ("`at: vh.Vector` or nil", "the player's place"), ("`on: fun(a: integer, b: any)` or nil", ""), ("`more`", ""), ("`cb: fun(): boolean` or nil", "")])
+    expect("gives", gives(f), [("`vh.Entity` or nil", "car"), ("`string` or nil", "why"), ("`a|b` or nil", ""), ("`fun(a: x): boolean?`", ""),
                               ("`boolean` or nil", ""), ("`{x: number, y: number}[]`", "")])
     # The wiki's words, and the Markdown reader the pages share.
     page = sitepage.Page("docs/wiki/lua-x.md", "g", "X", "lua-x", "X", "# X\n\nText.\n\n## Drawing\n\nSince 0.12.0. Text.\n\n| Function | What |\n|---|---|\n"

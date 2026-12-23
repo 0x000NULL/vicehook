@@ -77,7 +77,7 @@ text you can log.
 
 | Function | What it does |
 |---|---|
-| `vise.log(text)` | Writes a line with your script's name to `ViceHook.log`. Text past 256 characters is cut. |
+| `vise.log(text)` | Writes a line with your script's name to `ViceHook.log`. Text past 256 bytes is cut. |
 | `vise.on_tick(fn)` | Runs `fn` every frame. It may wait. Up to 8 per script. |
 | `vise.on_unload(fn)` | Runs `fn` when the script reloads or goes off. Up to 8 per script. |
 | `vise.wait(ms)` | Waits 0 to 60000 milliseconds. Works only in an `on_tick` handler. `WAIT(ms)` is the same. |
@@ -202,7 +202,7 @@ Places and sizes are in pixels, colours are four numbers from 0 to 1.
 
 The widgets work only inside a `window`. Outside one they are an error. `vise.ui.push_font` and
 `vise.ui.pop_font` do nothing, so give `draw_text` the font. What `vise.ui.canvas_update`, `vise.ui.canvas_draw` and
-`vise.ui.canvas_destroy` take is in the next part.
+`vise.ui.canvas_destroy` take is in [Windows and canvases](#windows-and-canvases).
 
 ### Notices, prompts and labels
 

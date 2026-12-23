@@ -19,7 +19,9 @@ The Lua docs are docs/lua-api.md and the wiki's docs/wiki/lua-*.md. What it look
   - each MCP tool (TOOLS in tools/mcp.py), in docs/wiki/mcp.md
   - each function of the Luau host that does something (the luaL_Reg tables in lua/luauhost.cpp), as `vise.lib.name`, in
     docs/luau.md
-  - each ViceMenu row that does something (action, toggle, choice, link, stepper) with a fixed label, by that label, in any doc
+  - each ViceMenu row that does something (action, toggle, choice, link, stepper) with a fixed label, by that label in bold, in code or
+    as the first cell of a table row, in the wiki's ViceMenu pages
+  - each of the lists above that comes from one file: when the file is there and nothing is found in it, the reader is out of date
   - each table in the .md files: rows cut off from their header by a blank line show as plain text, not as a table
   - no "Newer than X.Y.Z" in a file that carries version notes: the phrase is "Since X", and "Since next" while the release
     has no number yet. A dry run on a temp copy turns "Since next" into a made-up release and checks the result, so the
@@ -154,6 +156,14 @@ def menu_rows(root):
     return {n.replace('\\"', '"') for n in out}
 
 
+def marked(text):
+    """What TEXT has in bold, in code or as the first cell of a table row, one per line."""
+    out = []
+    for line in text.split("\n"):
+        out += re.findall(r"^\|\s*(.*?)\s*\|", line) + re.findall(r"`([^`]+)`", line) + re.findall(r"\*\*(.+?)\*\*", line)
+    return "\n".join(out)
+
+
 def allowed(root):
     out = set()
     for line in read(root, "tools/doccheck-allow.txt").split("\n"):
@@ -228,12 +238,18 @@ def check(root):
     for n in sorted(commands(root)):
         if not re.search(r"\b%s\b" % n, console, re.I) and ("command", n.lower()) not in allow and ("command", n) not in allow:
             problems.append("console command %s is in src/console.cpp and not in docs/wiki/console.md" % n.lower())
-    wiki = joined(root, [p.relative_to(root).as_posix() for p in sorted(root.glob("docs/wiki/*.md"))])
+    pages = [p.relative_to(root).as_posix() for p in sorted(root.glob("docs/wiki/*.md"))]
+    wiki = joined(root, pages)
+    menu = marked(joined(root, [p for p in pages if re.match(r"docs/wiki/(menu-|vicemenu|files-and-logs)", p)]))
+    for rel, reader in (("src/console.cpp", commands), ("installer/install.ps1", options), ("tools/vh.ps1", vh_commands),
+                        ("tools/mcp.py", mcp_tools), ("menu/menu.cpp", menu_rows), ("lua/luauhost.cpp", luau_functions)):
+        if read(root, rel) and not reader(root):
+            problems.append("%s: doccheck's %s() finds nothing in it, so nothing of it is checked" % (rel, reader.__name__))
     for kind, names, text, pattern, say in (
             ("option", options(root), wiki, r"(?<![\w-])-%s(?!\w)", "installer option -%s is in installer/install.ps1 and in no docs/wiki page"),
             ("vh", vh_commands(root), read(root, "docs/vh.md"), r"\bvh(?:\.bat|\.ps1)? %s\b", "vh command %s is in tools/vh.ps1 and not in docs/vh.md"),
             ("mcp", mcp_tools(root), read(root, "docs/wiki/mcp.md"), r"`%s`", "MCP tool %s is in tools/mcp.py and not in docs/wiki/mcp.md"),
-            ("menu", menu_rows(root), docs, r"(?<!\w)%s(?!\w)", "menu row \"%s\" is in the ViceMenu code and in no doc"),
+            ("menu", menu_rows(root), menu, r"(?<!\w)%s(?!\w)", "menu row \"%s\" is in the ViceMenu code and not marked as a name in the wiki's ViceMenu pages"),
             ("luau", luau_functions(root), read(root, "docs/luau.md"), r"\bvise\.%s\b", "Luau function vise.%s is in lua/luauhost.cpp and not in docs/luau.md")):
         for n in sorted(names):
             if not re.search(pattern % re.escape(n), text) and (kind, n.replace(" ", "_")) not in allow:
@@ -485,7 +501,8 @@ def selftest():
             "docs/luau.md": "`vise.log(text)`, `vise.timer.after(ms)`, `vise.audio.stop(id)`\n",
             "docs/vh.md": "`vh.bat new`, `.\\vh.bat help`\n",
             "docs/wiki/mcp.md": "`lua`\n",
-            "docs/wiki/install.md": "`-DryRun`, `-ZipsAll`, **Never wanted**\n",
+            "docs/wiki/install.md": "`-DryRun`, `-ZipsAll`, **Fix \"it\"**\n",
+            "docs/wiki/menu-one.md": "**Never wanted** and Fix \"it\" and **more**\n",
             "docs/lua-api.md": "| f | d |\n|---|---|\n| `vh.hello()` | x |\n| `vh.ui.thing()` | x |\n`vh.buffer(` buf:i32\n## Events\n| e | d |\n|---|---|\n| `ev_one` | x |\n| `ev_two` | x |\n",
             "docs/CONSOLE.md": "nothing here",
             "README.md": "",
@@ -501,6 +518,11 @@ def selftest():
         more = 'option Zips why\noption Url why\nvh zap why\nmcp warp why\nluau timer.stop why\nmenu Fix_"it" why\n'
         (root / "tools/doccheck-allow.txt").write_text("lua vh.bye why\nevent ev_three why\nini some_key why\ncommand spin why\n" + more, encoding="utf-8")
         assert check(root) == [], check(root)
+        # a file a reader finds nothing in any more
+        old = (root / "tools/mcp.py").read_text(encoding="utf-8")
+        (root / "tools/mcp.py").write_text(old.replace('"name"', "'name'"), encoding="utf-8")
+        assert ["mcp_tools() finds nothing" in p for p in check(root)] == [True], check(root)
+        (root / "tools/mcp.py").write_text(old, encoding="utf-8")
         # the wiki counts too: a function, an event and a command that only a wiki page has
         (root / "tools/doccheck-allow.txt").write_text("ini some_key why\n" + more, encoding="utf-8")
         (root / "docs/wiki/lua-more.md").write_text("`vh.bye()` says bye.\n\n## Events\n`ev_three`\n\n## Next\n", encoding="utf-8")

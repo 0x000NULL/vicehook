@@ -355,7 +355,7 @@ cmake --install build --config Release --prefix dist
 - Geckomacabre：金钱、载具外观和移动的研究笔记（#10）。
 - Gamen0ut：Lua 文档里的三个原生函数 id 和属性编号，来自 Gamen0ut 为 Kerosene 写的笔记。
 - YorangSama：第一个简体中文翻译（#2），在 vicehook-zh 中继续。
-- sdelectron：larp 下标记点传送崩溃的报告（#9）。
+- sdelectron：larp 下标记点崩溃的报告（#9）。
 
 ## 它是怎样做出来的
 
