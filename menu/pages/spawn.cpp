@@ -4,15 +4,15 @@
 
 // Spawn, and its Props shelf.
 void buildSpawnPage() {
-    g_vehicleShelf = shelfPage(kVehicles, SPAWN_VEHICLE);
-    g_addonPage = addPage({tr("Add-on cars"), {}});  // filled by buildAddonCars
+    const int vehicles = shelfPage(kVehicles, SPAWN_VEHICLE);
+    addAddonPage(g_addonPages[0], vehicles, 0);
     g_pages[SPAWN_P] = {tr("Spawn"), {
         named(action("Search", [] { g_query.clear(); g_dirtyPages = true; g_stack.push_back(SEARCH_P); }), ""),
         link("Favourites", FAV_P),
         link("Recently spawned", RECENT_P),
         link("Prop editor", PROPS_P),
         toggle("Put me in spawned vehicles", &S.enterSpawned),
-        link("Vehicles", g_vehicleShelf),
+        link("Vehicles", vehicles),
         link("Peds", shelfPage(kPeds, SPAWN_PED)),
         link("Bodyguards", guardsPage()),
         action("Spawn by name or key (type it)", [] { startNaming(NAME_SPAWN, ""); }),

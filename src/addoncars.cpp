@@ -164,8 +164,8 @@ void addonCarsTick() {
 
 // Build 1.0.2.1: the catalogue has its count at +0x14 and its offsets at +0x18. An item is the items' base + its offset (0: an
 // empty place), with the car's record at +0x10 and its key (name64) at +0x20. The record has a pointer to the name at +8.
-std::vector<AddonCar> addonCars() {
-    std::vector<AddonCar> cars;
+std::vector<AddonModel> addonCars() {
+    std::vector<AddonModel> cars;
     if (!patternNeed({P_VEH_CATALOG, P_VEH_ITEMS}).empty()) return logOnce("off, the game's car list was not found on this build"), cars;
     const uint8_t *catalogue = nullptr, *items = nullptr, *offsets = nullptr;
     uint32_t count = 0;
@@ -177,13 +177,13 @@ std::vector<AddonCar> addonCars() {
         uint32_t offset = 0;
         if (!rd(offsets + i * 4ull, &offset)) return logOnce("the game's car list can't be read"), cars;
         const uint8_t *item = items + offset, *record = nullptr, *name = nullptr;
-        AddonCar car;
+        AddonModel car;
         if (!offset || !rd(item + 0x20, &car.key) || std::binary_search(std::begin(kStockCars), std::end(kStockCars), car.key)) continue;
         if (!rd(item + 0x10, &record) || !record || !rd(record + 8, &name) || !name) continue;
         car.name = text(name);
         // The key is the name's hash. Where it isn't, this is no car, or the game was changing it as it was read.
         if (!car.name.empty() && ttpf::name64(car.name) == car.key) cars.push_back(std::move(car));
     }
-    std::sort(cars.begin(), cars.end(), [](const AddonCar& a, const AddonCar& b) { return a.name < b.name; });
+    std::sort(cars.begin(), cars.end(), [](const AddonModel& a, const AddonModel& b) { return a.name < b.name; });
     return cars;
 }

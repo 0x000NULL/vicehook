@@ -28,6 +28,12 @@
 
 namespace {
 const char* const kKinds[] = {"weapon", "vehicle", "ped", "clothing", "kit", "part", "paint", "shopitem"};
+// The kinds a mod can add models to: LIST gives those, after the game's own in KIND and by themselves in ALONE.
+struct AddonKind {
+    const char *kind, *alone;
+    std::vector<AddonModel> (*list)();
+};
+const AddonKind kAddons[] = {{"vehicle", "addon-vehicle", addonCars}};
 
 struct Entry {
     std::string key, id, label, name, slot;
@@ -181,11 +187,15 @@ void esc(std::string& o, const std::string& s) {
 
 // The JSON array of KIND's entries: its length in bytes (without the 0), written into OUT when CAP holds it and the 0;
 // 0 while vicerpf makes the files (the first call starts it); -1 for an unknown kind or when making them failed
-// (catalogGetError says why). "addon-vehicle" answers at once.
+// (catalogGetError says why). A kind of kAddons' ALONE answers at once.
 VH_API int catalogGet(const char* kind, char* out, int cap) {
-    const bool addonOnly = kind && !strcmp(kind, "addon-vehicle");
-    if (!addonOnly && !knownKind(kind)) return -1;
-    if (addonOnly) kind = "vehicle";
+    if (!kind) return -1;
+    const AddonKind* addon = nullptr;
+    for (const AddonKind& a : kAddons)
+        if (!strcmp(kind, a.alone) || !strcmp(kind, a.kind)) addon = &a;
+    const bool addonOnly = addon && !strcmp(kind, addon->alone);
+    if (addonOnly) kind = addon->kind;
+    if (!knownKind(kind)) return -1;
     std::vector<Entry> v;
     if (!addonOnly) {
         std::lock_guard<std::mutex> g(g_lock);
@@ -196,15 +206,14 @@ VH_API int catalogGet(const char* kind, char* out, int cap) {
         if (g_state != 2) return g_state == -1 ? -1 : 0;
         v = g_kinds[kind];
     }
-    if (!strcmp(kind, "vehicle"))
-        for (AddonCar& car : addonCars()) {
-            char key[17];
-            snprintf(key, sizeof(key), "%016llx", static_cast<unsigned long long>(car.key));
-            if (std::any_of(v.begin(), v.end(), [&](const Entry& e) { return e.key == key; })) continue;
-            Entry e;
-            e.key = key, e.id = e.name = car.name, e.addon = true;
-            v.push_back(std::move(e));
-        }
+    for (const AddonModel& m : addon ? addon->list() : std::vector<AddonModel>()) {
+        char key[17];
+        snprintf(key, sizeof(key), "%016llx", static_cast<unsigned long long>(m.key));
+        if (std::any_of(v.begin(), v.end(), [&](const Entry& e) { return e.key == key; })) continue;
+        Entry e;
+        e.key = key, e.id = e.name = m.name, e.addon = true;
+        v.push_back(std::move(e));
+    }
     std::string o = "[";
     char name[512];
     for (size_t i = 0; i < v.size(); i++) {

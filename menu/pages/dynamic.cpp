@@ -7,17 +7,19 @@
 // ---------------------------------------------------------------------------
 constexpr int kMaxResults = 200;
 
-// The add-on cars' page, and its row on top of Vehicles while there are any (B73).
-int g_vehicleShelf, g_addonPage;
-void buildAddonCars() {
-    std::vector<Item>& rows = g_pages[g_vehicleShelf].items;
-    const bool shown = !rows.empty() && rows[0].page == g_addonPage;
-    const auto cars = addonModels();
-    if (shown && cars.empty()) rows.erase(rows.begin());
-    if (cars.empty()) return;  // the page keeps its rows: someone may be on it
-    if (!shown) rows.insert(rows.begin(), link("Add-on cars", g_addonPage));
-    g_pages[g_addonPage].items.clear();
-    for (const SpawnModel* m : cars) g_pages[g_addonPage].items.push_back(spawnItem(m, SPAWN_VEHICLE));
+// The pages of add-on models, each with its row on its shelf while there are any (B73).
+void buildAddonPages() {
+    for (const AddonPage& p : g_addonPages) {
+        std::vector<Item>& rows = g_pages[p.shelf].items;
+        const auto row = rows.begin() + p.row;
+        const bool shown = row != rows.end() && row->page == p.page;
+        const auto models = addonModels(p.kind);
+        if (shown && models.empty()) rows.erase(row);
+        if (models.empty()) continue;  // the page keeps its rows: someone may be on it
+        if (!shown) rows.insert(row, link(p.title, p.page));
+        g_pages[p.page].items.clear();
+        for (const SpawnModel* m : models) g_pages[p.page].items.push_back(p.item(m));
+    }
 }
 
 void buildSearch() {

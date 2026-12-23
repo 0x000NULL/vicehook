@@ -603,7 +603,7 @@ template <typename F> void forEachModel(F f) {
     shelf(kVehicles, SPAWN_VEHICLE);
     shelf(kPeds, SPAWN_PED);
     for (auto& s : kProps) shelf(s, SPAWN_OBJECT);
-    for (const SpawnModel* m : addonModels()) f(*m, SPAWN_VEHICLE);
+    for (const SpawnModel* m : addonModels(lh::VEHICLE)) f(*m, SPAWN_VEHICLE);
 }
 
 const SpawnModel* findByKey(uint64_t key, int* kind) {
@@ -627,7 +627,7 @@ const SpawnModel* findModel(const char* name) {
     if (auto m = in(kPeds)) return m;
     for (auto& s : kProps)
         if (auto m = in(s)) return m;
-    for (const SpawnModel* m : addonModels())
+    for (const SpawnModel* m : addonModels(lh::VEHICLE))
         if (!strcmp(m->name, name)) return m;
     return nullptr;
 }
@@ -1571,6 +1571,22 @@ int shelfPage(const SpawnShelf& s, int kind) {
     return addPage(std::move(shelf));
 }
 
+// A page of add-on models and its row on SHELF, there while the game has any (B73). buildAddonPages fills it.
+struct AddonPage {
+    const char* title;
+    lh::ModelKind kind;
+    Item (*item)(const SpawnModel*);
+    int shelf = 0, row = 0, page = 0;        // ROW: the row's place on SHELF
+    std::vector<const SpawnModel*> models;  // as last shown
+};
+AddonPage g_addonPages[] = {
+    {"Add-on cars", lh::VEHICLE, [](const SpawnModel* m) { return spawnItem(m, SPAWN_VEHICLE); }},
+};
+// Gives P its page and its place at ROW of SHELF.
+void addAddonPage(AddonPage& p, int shelf, int row) {
+    p.shelf = shelf, p.row = row, p.page = addPage({tr(p.title), {}});
+}
+
 #include "pages/model.cpp"
 #include "pages/animations.cpp"
 #include "pages/loadouts.cpp"
@@ -1595,7 +1611,7 @@ void buildDynamic() {
     buildHotkeys();
     buildKeysInUse();
     buildUpdates();
-    buildAddonCars();
+    buildAddonPages();
     buildSearch();
     buildKeyPage(FAV_P, "Favourites", g_favs, "No favourites yet: Num * or Y on an option or a spawn list entry adds one");
     // Favourite options first, each working as the row itself; one whose row is gone (a Lua mod removed) is left out
@@ -2329,9 +2345,9 @@ void refreshPages() {
         buildUpdates();
         clampCursors();
     }
-    // Add-on cars: the game's list, looked at each second while the menu is open (B73)
-    static std::vector<const SpawnModel*> addons;
-    if (g_open && addonModels() != addons) addons = addonModels(), g_dirtyPages = true;
+    // Add-on models: the game's list, looked at each second while the menu is open (B73)
+    for (AddonPage& p : g_addonPages)
+        if (g_open && addonModels(p.kind) != p.models) p.models = addonModels(p.kind), g_dirtyPages = true;
     if (g_dirtyPages) {
         g_dirtyPages = false;
         buildDynamic();

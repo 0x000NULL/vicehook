@@ -38,27 +38,33 @@ inline lh::PauseFires& settingsFires() {  // the same for rows on Settings tabs
 }
 inline void settingsRowPicked(int id, void* ctx) { settingsFires().push(static_cast<int>(reinterpret_cast<intptr_t>(ctx)), id); }
 
-// B73: the add-on cars the game has now, as ViceHook's catalogGet("addon-vehicle") gives them; none under an older ViceHook.dll.
-// Asked again after a second at the earliest. A model stays good for the whole run, also when its car is gone. Script thread.
-inline std::vector<const SpawnModel*> addonModels() {
-    static std::deque<std::string> names;
-    static std::deque<SpawnModel> known;
-    static std::vector<const SpawnModel*> now;
-    static ULONGLONG at = 0;
+// B73: the add-on models of KIND the game has now, as ViceHook's catalogGet("addon-vehicle") gives the cars; none under an
+// older ViceHook.dll. Asked again after a second at the earliest. A model stays good for the whole run, also when its mod's
+// car is gone. Script thread.
+inline std::vector<const SpawnModel*> addonModels(lh::ModelKind kind) {
+    static struct List {
+        const char* catalog;
+        std::deque<std::string> names;
+        std::deque<SpawnModel> known;
+        std::vector<const SpawnModel*> now;
+        ULONGLONG at = 0;
+    } lists[] = {{"addon-vehicle"}};  // by lh::ModelKind
+    if (static_cast<size_t>(kind) >= std::size(lists)) return {};
+    auto& [catalog, names, known, now, at] = lists[kind];
     static auto fn = hookProc<decltype(::catalogGet)>("catalogGet");
     if (!fn || (at && GetTickCount64() - at < 1000)) return now;
     at = GetTickCount64();
-    const int n = fn("addon-vehicle", nullptr, 0);
+    const int n = fn(catalog, nullptr, 0);
     std::string text(n > 0 ? n + 1 : 1, '\0');
     minijson::Json list;
-    if (n > 0 && fn("addon-vehicle", text.data(), n + 1) != n) return now;  // it changed in between: next time
+    if (n > 0 && fn(catalog, text.data(), n + 1) != n) return now;  // it changed in between: next time
     if (n > 0 && !minijson::Parser(text.data(), n).value(list)) return now;
     now.clear();
-    for (const minijson::Json& car : list.arr) {
-        const uint64_t key = strtoull(car["key"].str.c_str(), nullptr, 16);
+    for (const minijson::Json& model : list.arr) {
+        const uint64_t key = strtoull(model["key"].str.c_str(), nullptr, 16);
         auto it = std::find_if(known.begin(), known.end(), [&](const SpawnModel& m) { return m.key == key; });
         if (it == known.end()) {
-            names.push_back(car["id"].str);
+            names.push_back(model["id"].str);
             known.push_back({names.back().c_str(), key});
             it = known.end() - 1;
         }
@@ -79,7 +85,7 @@ struct HookGame : lh::Game {
         shelf(kVehicles, lh::VEHICLE);
         shelf(kPeds, lh::PED);
         for (auto& s : kProps) shelf(s, lh::OBJECT);
-        for (const SpawnModel* m : addonModels()) f(*m, lh::VEHICLE);
+        for (const SpawnModel* m : addonModels(lh::VEHICLE)) f(*m, lh::VEHICLE);
     }
 
     bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
@@ -117,7 +123,7 @@ struct HookGame : lh::Game {
         for (int g = 0; g < kVehicles.count; g++)
             for (int i = 0; i < kVehicles.groups[g].count; i++)
                 v.push_back({kVehicles.groups[g].models[i].name, kVehicles.groups[g].models[i].key, false});
-        for (const SpawnModel* m : addonModels()) v.push_back({m->name, m->key, true});
+        for (const SpawnModel* m : addonModels(lh::VEHICLE)) v.push_back({m->name, m->key, true});
         return v;
     }
     bool changeModel(uint64_t) override { return false; }  // ViceMenu's Change model only

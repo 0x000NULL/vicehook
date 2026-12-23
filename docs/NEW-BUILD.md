@@ -88,6 +88,8 @@ is N"). Spawning, pin and the flow commands depend on it. Check that line first 
 `newbuild.ps1 -Regenerate -VehParts <vehparts.json>` also runs vicerpf's `names build` and `index`, then
 `tools/spawnlist.py` and `tools/perflist.py`. The others are by hand. Each script says where its inputs come from:
 `tools/storylist.py` (the save editor's `storyflow.json`), `tools/landmarks.py` and `tools/weaponlist.py`.
+`tools/stockmodels.py` writes the game's own cars, from vicerpf's catalogue. Until it's run for a new build, that build's new
+cars show as add-ons.
 
 ## 8. Loading it
 
