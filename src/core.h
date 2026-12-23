@@ -514,4 +514,5 @@ std::string phoneObjectsSelfTest();  // selftest: the phone's id sets on made-up
 std::string storyCash();   // script fiber: runs the "playercash" story cheat; "" or why not
 void phoneAppsDrop();      // script thread, a reload: forgets every plugin's phoneAppAdd tile
 int phoneListCount(uint64_t list, uint32_t* lastId);  // selftest: the app list's shape check
+std::string phoneBadgeSelfTest();  // selftest: a badge on the open phone's tile ("" when it holds)
 void flowTick();           // script thread: reports a flow jump's outcome when the controller is no longer busy

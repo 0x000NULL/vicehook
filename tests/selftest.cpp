@@ -516,6 +516,8 @@ void tracerTests() {
         boxes[1][0] = 0x2000, list[2] = 17;
         expect(!phoneListCount(reinterpret_cast<uint64_t>(list), nullptr) && !phoneListCount(8, nullptr), "phone apps: a count above the room, or no pointer, is not the app list");
         expect(!phoneAppAdd(0, 1) && !phoneAppRemove(5) && phoneAppShown(5) == -1, "phone apps: FALSE for id 0 and for removing an id that was not added; -1 shown");
+        const std::string badge = phoneBadgeSelfTest();
+        expect(badge.empty(), ("phone badge: " + badge).c_str());
     }
     // phoneScreenShow(0) is for the caller's own layer
     {
@@ -4922,7 +4924,7 @@ static void switchTests() {
     };
     const char *noLabels = "text labels: off ([text] labels=0", *noTiles = "phone: tiles from plugins are off ([phone] tiles=0";
     auto labels = [] { return getHookFeature("textLabelSet"); };
-    auto tiles = [] { return getHookFeature("phoneAppAdd"); };
+    auto tiles = [] { return getHookFeature("phoneAppAdd") == getHookFeature("phoneAppBadge") ? getHookFeature("phoneAppAdd") : -1; };
     const auto labels0 = said(noLabels), tiles0 = said(noTiles);
     start("");
     expect(labels() == 1 && tiles() == 1 && said(noLabels) == labels0 && said(noTiles) == tiles0, "switches: with neither key in ViceHook.ini labels and tiles are on, and the log says nothing");

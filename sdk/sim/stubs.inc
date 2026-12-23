@@ -232,6 +232,7 @@ VH_API BOOL scriptFunctionCall(uint32_t program, uint32_t offset, const uint64_t
 VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* args, int argc, uint64_t* ret, int retc) { simCalled("scriptNativeAs"); return {}; }
 VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon) { simCalled("phoneAppAdd"); return {}; }
 VH_API BOOL phoneAppRemove(uint32_t id) { simCalled("phoneAppRemove"); return {}; }
+VH_API BOOL phoneAppBadge(uint32_t id, BOOL on) { simCalled("phoneAppBadge"); return {}; }
 VH_API int phoneAppShown(uint32_t id) { simCalled("phoneAppShown"); return {}; }
 VH_API int phoneHomeApps(uint32_t* out, int cap) { simCalled("phoneHomeApps"); return {}; }
 VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap) { simCalled("phoneHomeStatus"); return {}; }

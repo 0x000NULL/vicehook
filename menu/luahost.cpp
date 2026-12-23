@@ -1857,13 +1857,30 @@ int vhPhoneAdd(lua_State* L) {
     const uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 1));
     const uint64_t icon = static_cast<uint64_t>(luaL_checkinteger(L, 2));
     const bool ok = gameOf(L).phoneAdd(id, icon);
-    if (ok && putNamed(modOf(L).phoneApps, id, icon)) claim(modOf(L), [&](auto& n) { n.phoneApps.push_back({id, icon}); });
+    if (ok && putNamed(modOf(L).phoneApps, id, icon)) {
+        gameOf(L).phoneBadge(id, false);  // another mod's tile until now: its dot goes
+        claim(modOf(L), [&](auto& n) { n.phoneApps.push_back({id, icon}); });
+    }
     return lua_pushboolean(L, ok), 1;
 }
 int vhPhoneRemove(lua_State* L) {
     const uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 1));
     const bool mine = takeNamed(modOf(L).phoneApps, id);  // not the mod's own, or another mod's by now: that tile stays
+    auto& dots = modOf(L).phoneBadges;
+    dots.erase(std::remove(dots.begin(), dots.end(), id), dots.end());
     return lua_pushboolean(L, mine && gameOf(L).phoneRemove(id)), 1;
+}
+int vhPhoneBadge(lua_State* L) {
+    const uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 1));
+    luaL_checktype(L, 2, LUA_TBOOLEAN);
+    const bool on = lua_toboolean(L, 2) != 0;
+    Mod& m = modOf(L);
+    if (std::none_of(m.phoneApps.begin(), m.phoneApps.end(), [&](const auto& a) { return a.first == id; })) return lua_pushboolean(L, 0), 1;
+    const int r = gameOf(L).phoneBadge(id, on);
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    m.phoneBadges.erase(std::remove(m.phoneBadges.begin(), m.phoneBadges.end(), id), m.phoneBadges.end());
+    if (r && on) m.phoneBadges.push_back(id);
+    return lua_pushboolean(L, r), 1;
 }
 int vhPhoneShown(lua_State* L) {
     const int n = gameOf(L).phoneShown(static_cast<uint32_t>(luaL_checkinteger(L, 1)));
@@ -4216,7 +4233,7 @@ void openApi(lua_State* L, Mod& m) {
         {"marker_add", vhMarkerAdd},  {"marker_add_for", vhMarkerAddFor}, {"marker_move", vhMarkerMove},
         {"marker_remove", vhMarkerRemove}, {"marker_name", vhMarkerName}, {"marker_sprite", vhMarkerSprite},
         {"marker_colour", vhMarkerColour}, {"marker_scale", vhMarkerScale}, {"marker_info", vhMarkerInfo},
-        {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
+        {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown}, {"phone_app_badge", vhPhoneBadge},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
         {"weapons", vhWeapons},       {"find_weapon", vhFindWeapon},
@@ -4586,6 +4603,7 @@ static NamedThings takeShared(NamedThings& from, const NamedThings& names) {
     };
     const auto first = [](const auto& a, const auto& b) { return a.first == b.first; };
     move(from.phoneApps, names.phoneApps, out.phoneApps, first);
+    move(from.phoneBadges, names.phoneApps, out.phoneBadges, [](uint32_t a, const auto& b) { return a == b.first; });  // a dot goes with its tile
     move(from.wheelItems, names.wheelItems, out.wheelItems, [](uint32_t a, uint32_t b) { return a == b; });
     move(from.labels, names.labels, out.labels, first);
     move(from.timecycleVars, names.timecycleVars, out.timecycleVars, first);
@@ -4627,6 +4645,8 @@ void Host::putBack(Mod& m, const NamedThings& had, const std::vector<Mod::Swap>&
     for (const auto& e : had.labels) put(game_.labelSet(e.first, e.second), m.labels, e);
     for (const auto& e : had.timecycleVars) put(game_.timecycleVarSet(e.first, e.second), m.timecycleVars, e);
     for (const auto& e : had.phoneApps) put(game_.phoneAdd(e.first, e.second), m.phoneApps, e);
+    for (const uint32_t id : had.phoneBadges)
+        if (game_.phoneBadge(id, true) == 1) m.phoneBadges.push_back(id);
     for (const uint32_t key : had.wheelItems) put(game_.wheelItemAdd(key) == 1, m.wheelItems, key);
     for (const auto& s : had.weaponStats) put(game_.weaponStatSet(s.weapon, s.name.c_str(), s.value) == 1, m.weaponStats, s);
     if (had.cameraView != -1) {

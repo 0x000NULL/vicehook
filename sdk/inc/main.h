@@ -1338,6 +1338,10 @@ VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* a
 VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon);
 // Takes the tile off again (from the next time the phone opens). FALSE when ID was not added.
 VH_API BOOL phoneAppRemove(uint32_t id);
+// Turns the red dot (the notification badge) of your own tile ID on or off, without adding the tile again. It is kept until you
+// change it, take the tile off, or a reload: each phone open shows it. A phone that is open gets it within a moment, or now
+// and then only when it opens next. FALSE when ID was not added; a game app's tile is not yours to change. The dot has no number. Any thread. Since next (GetProcAddress for older ones).
+VH_API BOOL phoneAppBadge(uint32_t id, BOOL on);
 // How many times ViceHook has put the tile ID in the phone's list since it was added (once per phone open), -1 when
 // ID is not added. 0 after the phone was opened means the list was not as expected: the tile is not there.
 VH_API int phoneAppShown(uint32_t id);

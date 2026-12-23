@@ -178,6 +178,10 @@ struct HookGame : lh::Game {
     bool phoneAdd(uint32_t id, uint64_t icon) override { return phoneAppAdd(id, icon) != FALSE; }
     bool phoneRemove(uint32_t id) override { return phoneAppRemove(id) != FALSE; }
     int phoneShown(uint32_t id) override { return phoneAppShown(id); }
+    int phoneBadge(uint32_t id, bool on) override {
+        static auto fn = hookProc<decltype(::phoneAppBadge)>("phoneAppBadge");
+        return fn ? fn(id, on) != FALSE : -1;
+    }
     bool flowState(VhFlow* f) override { return getFlowState(f) != FALSE; }
     int flowActive(std::vector<uint32_t>* ids) override {
         ids->resize(512);

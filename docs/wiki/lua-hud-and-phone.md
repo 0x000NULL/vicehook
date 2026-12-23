@@ -138,6 +138,7 @@ end)
 |---|---|
 | `vh.phone_app_add(id, icon) -> bool` | Since 0.12.0. Adds a tile. `id` is a number no app of the game has. `icon` is the 64-bit key of a picture of the game's UI. |
 | `vh.phone_app_remove(id) -> bool` | Since 0.12.0. Takes your tile away. Since 0.31.0, false for one that isn't your mod's. |
+| `vh.phone_app_badge(id, on) -> bool` | Since next. Turns the red dot on your own tile on or off, without adding the tile again. false for a tile that isn't your mod's. For your own, nil and `"needs a newer ViceHook"` without it. |
 | `vh.phone_app_shown(id) -> number or nil` | Since 0.12.0. How often the home screen has shown the tile. |
 | `vh.phone.show(layer) -> true, or nil and a reason` | Since 0.24.0. Puts one of your [layers](lua-drawing.md#keep-a-panel-in-a-layer) on the phone's screen. |
 | `vh.phone.hide() -> bool` | Since 0.24.0. Gives the game's own screen back. false when your layer isn't on it. |
@@ -148,6 +149,7 @@ end)
 
 - There is room for 14 tiles from all mods together, since 0.29.2. It was 6 before. One more gives false. Since 0.32.0, every one does with `[phone] tiles=0` in [ViceHook.ini](vicehook-ini.md).
 - Tiles go when the mod reloads or is turned off.
+- The red dot stays until you change it, take the tile off or the mod reloads. An open phone gets it within a moment. Now and then it only shows the next time the phone opens. The dot has no number.
 - To give the tile your own icon, add a picture to the game's UI with vicerpf, or [swap a stock one](#swap-the-phones-icons-and-wallpaper).
 
 ### The screen

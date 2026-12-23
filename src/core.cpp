@@ -2652,8 +2652,9 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "settingsRow", 11))
         return found({P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD, P_SETTINGS_GROUP_SHOWN,
                       P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY});
-    if (!strcmp(name, "phoneAppAdd") && phoneTilesOff()) return 0;
-    if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
+    const bool tile = !strcmp(name, "phoneAppAdd") || !strcmp(name, "phoneAppBadge");
+    if (tile && phoneTilesOff()) return 0;
+    if (tile) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
     if (!strcmp(name, "phoneCall")) return storyLayoutKnown() && found({P_OLD_SPACE, P_YOUNG_SPACE});
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
     if (!strcmp(name, "giveItem")) return knownBuild() && found({P_PIN, P_UNPIN});

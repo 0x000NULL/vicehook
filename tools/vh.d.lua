@@ -397,6 +397,9 @@ function vh.phone_app_add(id, icon) end
 function vh.phone_app_remove(id) end
 ---@return integer?
 function vh.phone_app_shown(id) end
+---Turns the red dot on this mod's own tile on or off, also while the phone is open. false for a tile this mod didn't add. Since next.
+---@return boolean?, string?
+function vh.phone_app_badge(id, on) end
 ---@return {running: boolean, ticking: boolean, busy: boolean, active: integer}?
 function vh.flow_state() end
 ---@return integer[]?

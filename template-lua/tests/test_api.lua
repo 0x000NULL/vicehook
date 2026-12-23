@@ -357,6 +357,17 @@ test("phone: reminders is the home screen's card as last seen; {} before the pho
   eq(r[1].title .. "|" .. tostring(r[1].action) .. "|" .. r[1].kind, "Vinny, Jason, Lucia|nil|text", "a thread's reminder has no action")
   eq(r[2].action .. "|" .. r[2].kind, "View recent posts|social", "an account's reminder")
 end)
+test("phone: the red dot on the mod's own tile", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  vh.phone_app_add(5, 0x77)
+  eq(vh.phone_app_badge(5, true), true, "on")
+  eq(fake.phone[5].badge, true, "the tile has it")
+  eq(vh.phone_app_badge(5, false), true, "off")
+  eq(fake.phone[5].badge, false, "and it is gone")
+  eq(vh.phone_app_badge(6, true), false, "false for a tile that wasn't added")
+  fails(function() vh.phone_app_badge(5) end, "true or false")
+end)
 test("weapons: the list, one by name, id or hash, and the reasons for nil", function()
   fake.load("mod")
   local vh = fake.mod_vh

@@ -4,6 +4,7 @@ A tile on the phone's home screen that you scroll to and open like any other app
 one plugin, `PhoneApp.asi`, and it needs no UI mod and no game files.
 
 - `phoneAppAdd` puts the tile on the home screen after the game's own. A plugin can add up to 14, and the home screen scrolls.
+- `phoneAppBadge` puts the red dot on the tile until the app is opened. An older ViceHook leaves it out.
 - The game names and opens only the apps of its own table, so the plugin draws the rest itself on the phone's own screen
   with `phoneScreenShow`: a name under the tile while it has focus, in the place of the game's own pill, and a screen of
   its own when the tile is chosen. Moving the focus, or closing the phone, takes the drawing away.

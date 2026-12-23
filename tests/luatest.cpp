@@ -1780,6 +1780,8 @@ vh.notify(string.format("features %d %d %s %s %s %s %s|%s %d %d %d|%s %s|%s %d %
   vh.mem_read(0x1000, 4), tostring(vh.mem_read(0x2000, 4)), vh.game_base()))
 vh.notify("feature errors " .. tostring(pcall(vh.marker_add, {x = 0, y = 0, z = 0}, "nope")) .. " " ..
   tostring(pcall(vh.mem_read, 0x1000, 5000)) .. " " .. tostring(pcall(vh.hold_saves, -1)))
+local dot, why = vh.phone_app_badge(5, true)
+vh.notify("dot " .. tostring(dot) .. " " .. tostring(why) .. " " .. tostring(vh.phone_app_badge(6, true)))
 )");
     {
         FeatureGame fg;
@@ -1795,6 +1797,7 @@ vh.notify("feature errors " .. tostring(pcall(vh.marker_add, {x = 0, y = 0, z = 
         bool calls = false;
         for (size_t i = 0; i + 1 < fg.did.size(); i++) calls |= fg.did[i] == "add 3 408396114" && fg.did[i + 1] == "for 5 2244253819";
         check("features: a style by name (objective) and the waypoint by default", calls);
+        check("features: a dot on the mod's tile says when ViceHook is too old for it, and false for a tile it didn't add", fg.noted("dot nil needs a newer ViceHook false"));
         check("features: an unknown style, a read over 4096 bytes and a negative hold are errors",
               fg.noted("feature errors false false false"));
         fg.did.clear();
@@ -6032,7 +6035,8 @@ vh.notify("ask " .. tostring(ok) .. " " .. tostring(why))
                 return ret[0] = 1, true;  // DOES_ENTITY_EXIST
             }
             bool phoneAdd(uint32_t id, uint64_t icon) override { return put("phone" + num(id), num(static_cast<double>(icon))); }
-            bool phoneRemove(uint32_t id) override { return take("phone" + num(id)); }
+            bool phoneRemove(uint32_t id) override { return take("badge" + num(id)), take("phone" + num(id)); }  // the dot goes with the tile
+            int phoneBadge(uint32_t id, bool on) override { return on ? put("badge" + num(id), "on") : (take("badge" + num(id)), true); }
             int wheelItemAdd(uint32_t k) override { return put("wheel" + num(k), "on"); }
             int wheelItemRemove(uint32_t k) override { return take("wheel" + num(k)); }
             bool labelSet(uint32_t k, const std::string& t) override { return put("label" + num(k), t); }
@@ -6090,6 +6094,7 @@ vh.notify("ask " .. tostring(ok) .. " " .. tostring(why))
         const std::string sets = R"(
 local ped = vh.native("PLAYER::PLAYER_PED_ID")
 vh.phone_app_add(3, 100 + V)
+vh.phone_app_badge(3, true)
 vh.wheel_item_add(21)
 vh.text_label(31, "text " .. V)
 vh.timecycle_var_set(41, V)
@@ -6115,7 +6120,7 @@ vh.weapon_stat_set(81, "recoil", V + 10)
         nh.loadAll(g_root + L"\\named");
         const std::string first = ng.all();
         check("named things: a name set twice has the second value", ng.set["label31"] == "text 1 again" && ng.set["stat81recoil"] == "11", first);
-        check("named things: the first version sets them all", nh.mods()[0]->on && ng.set.size() == 16 && ng.shop == std::vector<uint32_t>{51, 8},
+        check("named things: the first version sets them all", nh.mods()[0]->on && ng.set.size() == 17 && ng.shop == std::vector<uint32_t>{51, 8},
               nh.mods()[0]->error + " " + first);
         put(L"named\\w\\main.lua", ("V = 2\n" + sets + "error('late mistake')\n").c_str());
         const bool bad = nh.reloadMod(0);
@@ -6269,7 +6274,8 @@ vh.weapon_stat_set(81, "recoil", V + 10)
             int weaponStatClear(uint32_t, const char* n) override { return set.erase(n), 1; }
             int cameraViewModeSet(int m) override { return m == -1 ? set.erase("camera") : (set["camera"] = std::to_string(m), 0), 1; }
             bool phoneAdd(uint32_t id, uint64_t icon) override { return set["phone" + std::to_string(id)] = std::to_string(icon), true; }
-            bool phoneRemove(uint32_t id) override { return set.erase("phone" + std::to_string(id)) == 1; }
+            bool phoneRemove(uint32_t id) override { return set.erase("badge" + std::to_string(id)), set.erase("phone" + std::to_string(id)) == 1; }
+            int phoneBadge(uint32_t id, bool on) override { return on ? (set["badge" + std::to_string(id)] = "on", 1) : (set.erase("badge" + std::to_string(id)), 1); }
             int wheelItemAdd(uint32_t k) override { return set["wheel" + std::to_string(k)] = "on", 1; }
             int wheelItemHas(uint32_t k) override { return static_cast<int>(set.count("wheel" + std::to_string(k))); }
             int cameraViewMode() override { return set.count("camera") ? atoi(set["camera"].c_str()) : 0; }
@@ -6340,6 +6346,19 @@ vh.bone_rotation(ped, 5, V, 0, 0)
         put(L"twomods\\a\\main.lua", ("V = 3\n" + shared + down + "vh.on_frame(down)\n").c_str());
         th.reloadMod(0), tg.now += 16, th.frame();
         check("two mods: it takes down what it set last itself", tg.set.empty() && tg.noted("down true true true"), all());
+        // the dot on a tile both add: only the last to add the tile changes it, and it starts with none
+        put(L"twomods\\a\\main.lua", "vh.phone_app_add(9, 1)\nvh.phone_app_badge(9, true)\n");
+        th.reloadMod(0);
+        const bool aDot = tg.set.count("badge9") == 1;
+        put(L"twomods\\b\\main.lua", "vh.phone_app_add(9, 2)\nvh.phone_app_badge(9, true)\nerror('late')\n");
+        th.reloadMod(1);
+        check("two mods: a load that took a tile and failed gives it back with its dot", aDot && tg.set["phone9"] == "1" && tg.set.count("badge9"), all());
+        put(L"twomods\\b\\main.lua", "vh.phone_app_add(9, 2)\n"), tg.notes.clear();
+        th.reloadMod(1);
+        check("two mods: a tile taken over has no dot", tg.set["phone9"] == "2" && !tg.set.count("badge9"), all());
+        put(L"twomods\\a\\main.lua", "vh.notify('not mine ' .. tostring(vh.phone_app_badge(9, true)) .. ' ' .. tostring(pcall(vh.phone_app_badge, 9)))\n");
+        th.reloadMod(0);
+        check("two mods: the dot of another mod's tile is not a mod's to change, and on or off must be said", !tg.set.count("badge9") && tg.noted("not mine false false"), all());
     }
 
     // A mod at its memory cap: the host's own strings, tables and threads in its state fail too, and that turns the mod off.

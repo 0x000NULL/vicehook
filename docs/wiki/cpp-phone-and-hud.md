@@ -273,6 +273,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 |---|---|
 | `phoneAppAdd(id, icon)` | Adds a tile after the game's own. `id` is a number no game app uses. `icon` is the name64 of a picture's name in the game. Adding an id again changes its icon. Script only. Since 0.10.0. |
 | `phoneAppRemove(id)` | Takes it off. Any thread. Since 0.10.0. |
+| `phoneAppBadge(id, on)` | Turns the red dot on your own tile on or off, without adding the tile again. FALSE for a tile you didn't add. Any thread. Since next. |
 | `phoneAppShown(id)` | How many times it was put on the phone, once each time the phone opens. -1 for an id you didn't add. Any thread. Since 0.10.0. |
 
 - A tile shows the next time the phone opens.
@@ -282,6 +283,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 - `[phone] tiles=0` in `ViceHook.ini` turns tiles off. Every `phoneAppAdd` returns FALSE then, and `ViceHook.log` says so once. Since 0.32.0.
 - `[phone] scroll=0` in `ViceHook.ini` keeps the game's own home screen. It doesn't scroll, so the lowest rows can be cut off. Since next.
 - When `phoneAppShown` is still 0 after the phone was opened, the tile is not there. That happens when the game's list isn't as ViceHook expects, and `ViceHook.log` says so once.
+- The red dot stays until you change it, take the tile off or the plugins reload. An open phone gets it within a moment. Now and then it only shows the next time the phone opens. The dot has no number, and a game app's tile isn't yours to change.
 - For your own picture on the tile, use a stock icon's key and answer that key with [`uiPictureSwap`](#your-own-map-icons). Every tile with that icon changes.
 
 ### The screen

@@ -501,6 +501,8 @@ extern "C" {
     pub fn phoneAppAdd(id: u32, icon: u64) -> BOOL;
     /// Since ViceHook 0.10.0.
     pub fn phoneAppRemove(id: u32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn phoneAppBadge(id: u32, on: BOOL) -> BOOL;
     /// Since ViceHook 0.10.0.
     pub fn phoneAppShown(id: u32) -> i32;
     /// Since ViceHook 0.26.0.
