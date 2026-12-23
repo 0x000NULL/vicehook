@@ -915,10 +915,13 @@ int wmain(int argc, wchar_t** argv) {
         HMODULE now = g_plugins.empty() ? nullptr : g_plugins[0].module;
         uint32_t err = 1;
         char nm[64];
+        const int screen = layerBegin(0);
+        layerEnd();
+        const bool shown = phoneScreenLayer(screen, now);
         eventEmit("boom", "{}");
         eventsTick(false);
         getPluginInfo(0, nm, sizeof(nm), &err);
-        const bool still = err == 0 && !g_plugins[0].off && g_plugins[0].faults == 1;
+        const bool still = err == 0 && !g_plugins[0].off && g_plugins[0].faults == 1, stillShown = phoneScreenLayerNow() == screen;
         pluginFault(now, "a test");
         pluginFault(now, "a test");
         int which = -1;
@@ -929,6 +932,8 @@ int wmain(int argc, wchar_t** argv) {
         getPluginInfo(which, nm, sizeof(nm), &err);
         expect(still && err == VH_PLUGIN_SWITCHED_OFF && g_plugins[0].off && pingPong() == 0,
                "faults: a faulting event handler counts; the third fault switches the plugin off (getPluginInfo says so, its events go)");
+        expect(shown && stillShown && phoneScreenLayerNow() == 0, "faults: the third fault takes the plugin's layer off the phone's screen");
+        layerFree(screen);
         reloadPlugins();
         getPluginInfo(which, nm, sizeof(nm), &err);
         expect(err == 0 && pingPong() == 1, "faults: a reload gives it a fresh start");
@@ -1096,8 +1101,20 @@ int wmain(int argc, wchar_t** argv) {
         expect(last == 2, "own files: a handler that ends in modLog writes to its own plugin's log");
         expect(!configSet("own", "who", "nobody") && configGetInt("own", "who", 7) == 7 && !modLog("nobody"),
                "own files: a call that comes from no plugin is refused and gets its default");
+        HMODULE owner = nullptr;
+        for (auto& p : g_plugins)
+            if (auto own = GetProcAddress(p.module, "ownFiles"))
+                if (pluginOf(reinterpret_cast<const void*>(own)) == p.module) owner = p.module;
+        expect(owner && !pluginOf(reinterpret_cast<const void*>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "Sleep"))) &&
+                   !pluginOf(reinterpret_cast<const void*>(&reloadPlugins)) && !pluginOf(nullptr),
+               "pluginOf: a plugin's code is that plugin's; Windows', ViceHook's own and none are nobody's");
+        const int screen = layerBegin(0);
+        layerEnd();
+        const bool shown = phoneScreenLayer(screen, owner) && phoneScreenLayerNow() == screen;
         for (auto s : stems) DeleteFileW((g_dir + s + L".asi").c_str());
         reloadPlugins();
+        expect(shown && phoneScreenLayerNow() == 0, "phone screen: a reload takes an unloaded plugin's layer off it");
+        layerFree(screen);
         for (auto s : stems) DeleteFileW((g_dir + s + L".ini").c_str()), DeleteFileW((g_dir + s + L".log").c_str());
         DeleteFileW((g_dir + L"\\testplugin.log").c_str());
     }

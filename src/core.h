@@ -82,8 +82,9 @@ void overlayBlurRects(std::vector<OverlayBlur>* out);
 void overlayLayerStop();  // ends a layerBegin left open on this thread (a script that waited, a Lua mod that failed)
 void phonePictureSet(const uint32_t* px, int w, int h);  // present.cpp: the picture of the phone's layer (512 x 1024 premultiplied BGRA), px null: none
 std::string phoneScreenStatus();                          // present.cpp: the console's `phone`
-bool phoneClears(int layer, HMODULE caller, HMODULE owner, HMODULE self);  // present.cpp: phoneScreenShow(0) is for the caller's own layer
-bool phoneScreenLayer(int layer);                         // overlay.cpp: which recorded layer is the phone's screen, 0 none
+bool phoneScreenLayer(int layer, HMODULE owner);          // overlay.cpp: which recorded layer is the phone's screen, 0 none, and whose it is
+int phoneScreenLayerNow();                                // overlay.cpp: the recorded layer that is the phone's screen, 0 none
+void phoneScreenDrop(HMODULE module);                     // overlay.cpp: a plugin's layer off the phone's screen, when it is unloaded
 int phoneScreenState();  // present.cpp: the phone open (1), closed (0), or its screen not seen yet, so can't tell (-1). Starts nothing.
 // gamestate.cpp: is the player free. One reading of the game, each 1, 0 or -1 for can't tell; its VH_STATE_* bits; and
 // the tick's part, a reading a frame once someone asked.
@@ -445,6 +446,7 @@ void entityOwnersTick();  // entityowners.cpp: once a second, the tags of entiti
 uint32_t inputOwnersBlock();
 bool inputOwnerWithheld(HMODULE module);
 void inputOwnersDrop(HMODULE module);
+HMODULE pluginOf(const void* code);  // modfiles.cpp: the plugin CODE is in, the running one when that is ViceHook (a tail call); null for none
 void modFilesReread();  // modfiles.cpp: on a reload, plugins' .ini files are read again and what waits is written
 void modFilesFlush();   // for a crash: what waits, when no lock is held
 // The module CODE (an address in it) belongs to, or null

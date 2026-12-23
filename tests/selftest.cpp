@@ -519,14 +519,6 @@ void tracerTests() {
         const std::string badge = phoneBadgeSelfTest();
         expect(badge.empty(), ("phone badge: " + badge).c_str());
     }
-    // phoneScreenShow(0) is for the caller's own layer
-    {
-        const HMODULE a = GetModuleHandleW(nullptr), b = GetModuleHandleW(L"kernel32.dll"), vh = GetModuleHandleW(L"ntdll.dll");
-        expect(phoneClears(0, a, nullptr, vh) && phoneClears(0, a, a, vh) && phoneClears(3, a, b, vh), "phone screen: a plugin takes its own layer away, and shows one over another's");
-        expect(!phoneClears(0, a, b, vh), "phone screen: a plugin does not take another's layer away");
-        expect(phoneClears(0, vh, b, vh), "phone screen: ViceHook itself (the console's phone hide) takes any plugin's layer away");
-        expect(phoneClears(0, a, reinterpret_cast<HMODULE>(0x10000000000ull), vh), "phone screen: an unloaded plugin's layer can be taken away");
-    }
     // The phone's home screen made to scroll: the edit on a small layout of the same shape, and what must be left alone
     {
         using namespace phonelayout;

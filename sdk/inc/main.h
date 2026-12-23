@@ -1478,11 +1478,12 @@ VH_API int phoneCall(VhPhoneCall* out);
 // drawn on the phone's own screen while the phone is open, over what the game draws there, in the game's frame. The
 // screen is a 512 x 1024 picture: x and y of the layer run 0 to 1 across and down it, and a text size of 0.03 is 30 pixels.
 // Colours blend as anywhere else, so a box that isn't opaque lets the game's screen show through. Record the layer again
-// and the screen changes (a few ms later). LAYER 0 gives the game's own screen back. FALSE for a layer that isn't there,
-// or when the game's phone can't be drawn on here (the first call puts the hooks in, and ViceHook.log says what it
-// found). One layer at a time: the last call wins, but 0 takes away only a layer of the calling plugin's own,
-// never one another plugin has shown, and is TRUE too when there was nothing of yours to clear (Since next). Any thread.
-// Since 0.24.0.
+// and the screen changes (a few ms later). LAYER 0 takes your layer off, so the game's own screen is back. FALSE for a
+// layer that isn't there, or when the game's phone can't be drawn on here (the first call puts the hooks in, and
+// ViceHook.log says what it found). One layer at a time: the last one shown wins. Since next, 0 leaves another plugin's
+// layer on (TRUE too), and your layer comes off when you free it or your plugin is unloaded. Any thread, but not as the last statement
+// of a thread's main function, a present callback, a native watcher or a function put in with hookInstall: the compiler can
+// make that a jump, which hides whose layer it is. Since 0.24.0.
 VH_API BOOL phoneScreenShow(int layer);
 // Whether the phone's screen was drawn in the last moments, so whether the phone is open. FALSE until the phone has been
 // seen after the first call to this or to phoneScreenShow (that call starts the looking). Any thread. Since 0.24.0.

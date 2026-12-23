@@ -93,6 +93,7 @@ The handler runs on the script thread, so natives work in it. It can't wait: `WA
 - menu pages, pause menu rows and settings
 - hooks made with `hookInstall`
 - drawing callbacks, textures and replaced game textures
+- a layer shown on the phone's screen (since next)
 - changed texts, phone tiles, map markers, sounds, shop and weapon wheel items
 - changed prices, awards, item info, pictures, weapon stats and handling
 - bone poses, a held camera, timecycle values and changed wanted level (heat) values

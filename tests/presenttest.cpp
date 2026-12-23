@@ -45,7 +45,10 @@ VH_API BOOL memRead(const void* address, void* out, size_t size) {
 }
 std::vector<OverlayBlur> g_testBlurs;  // overlay.cpp's drawBlur list, which this test doesn't build
 void overlayBlurRects(std::vector<OverlayBlur>* out) { *out = g_testBlurs; }
-bool phoneScreenLayer(int) { return false; }  // overlay.cpp's (B14)
+const HMODULE kTestPlugin = reinterpret_cast<HMODULE>(0x1000);
+HMODULE g_phoneOwner;  // the owner phoneScreenShow gave the last layer
+bool phoneScreenLayer(int, HMODULE owner) { return g_phoneOwner = owner, true; }        // overlay.cpp's (B14)
+HMODULE pluginOf(const void* code) { return code ? kTestPlugin : nullptr; }  // modfiles.cpp's
 const std::wstring& vhDir() {
     static std::wstring d = ownTemp(L"vh-presenttest");
     return d;
@@ -348,6 +351,11 @@ int main() {
     sc->Present(0, 0);
     finish();
     expect(g_calls == 6, "an unregistered callback isn't called");
+
+    if (phoneScreenShow(0))
+        expect(g_phoneOwner == kTestPlugin, "phoneScreenShow says which plugin the layer belongs to");
+    else
+        printf("skip phoneScreenShow: the phone's hooks don't go in on this device\n");
 
     sc->Release(), sc1->Release(), g_fence->Release(), g_queue->Release(), g_dev->Release(), warp->Release(), f->Release();
     DestroyWindow(w);

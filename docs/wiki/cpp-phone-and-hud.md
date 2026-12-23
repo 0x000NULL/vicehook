@@ -318,10 +318,12 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 | Export | |
 |---|---|
-| `phoneScreenShow(layer)` | Draws a [layer](cpp-drawing.md#keep-a-panel-in-a-layer) over the phone's screen while the phone is open. 0 gives the game's screen back. FALSE when the layer isn't there or the phone can't be drawn on. Any thread. Since 0.24.0. |
+| `phoneScreenShow(layer)` | Draws a [layer](cpp-drawing.md#keep-a-panel-in-a-layer) over the phone's screen while the phone is open. 0 takes your layer off again. FALSE when the layer isn't there or the phone can't be drawn on. Any thread. Since 0.24.0. |
 | `phoneScreenOpen()` | Whether the phone is open. The first call starts the looking, so it is FALSE until the phone has been seen after it. Any thread. Since 0.24.0. |
 
-The screen is a picture of 512 x 1024. x and y run from 0 to 1 across it and down it, and a text size of 0.03 is 30 pixels. Record the layer again to change what it shows. There is one layer at a time for all plugins, and the last call wins. `phoneScreenShow(0)` takes away only your own layer, so an app that closes doesn't wipe the one opened after it. It returns TRUE when there was nothing of yours to clear. Since next.
+The screen is a picture of 512 x 1024. x and y run from 0 to 1 across it and down it, and a text size of 0.03 is 30 pixels. Record the layer again to change what it shows. There is one layer at a time for all plugins, and the last one shown wins. `phoneScreenShow(0)` takes off only your own layer, and your layer comes off when you free it or your plugin is unloaded. It returns TRUE too when there was nothing of yours to take off. Since next. Before that, 0 took off any plugin's layer.
+
+Don't make `phoneScreenShow` the last statement of a thread's main function, a present callback, a native watcher or a function put in with `hookInstall`. The compiler can make that call a jump, and ViceHook can't tell whose layer it is then: it stays on after an unload, and any plugin's 0 takes it off.
 
 ViceHook doesn't handle Back for your app. Take the drawing away yourself, as the sample does when the focus moves or the phone closes.
 

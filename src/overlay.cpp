@@ -2284,6 +2284,7 @@ void saveSnapshot(IWICImagingFactory* wic, void* bits, int w, int h, POINT at) {
 // handed to present.cpp (phonePictureSet), which draws it on the phone's screen inside the game's frame. Painted again when
 // the layer is recorded again. Defined below, with the layers.
 std::atomic<int> g_phoneLayer{0};
+HMODULE g_phoneOwner = nullptr;  // under g_layerLock: the plugin whose layer that is, null when not known
 struct PhonePaint {
     HDC dc = nullptr;
     HBITMAP dib = nullptr;
@@ -2908,14 +2909,24 @@ void setBlurs(std::vector<OverlayBlur>&& b) {
 }
 }  // namespace
 
-bool phoneScreenLayer(int layer) {  // B14: which recorded layer is the phone's screen (0: none, the game's own)
-    if (layer) {
-        std::lock_guard<std::mutex> lock(g_layerLock);
-        if (layer < 1 || layer > static_cast<int>(g_layers.size()) || !g_layers[layer - 1].live) return false;
-    }
+// B14: which recorded layer is the phone's screen (0: none, the game's own). OWNER is the plugin that asks, null when not
+// known. Its 0 leaves another plugin's layer on.
+bool phoneScreenLayer(int layer, HMODULE owner) {
+    std::lock_guard<std::mutex> lock(g_layerLock);
+    if (layer && (layer < 1 || layer > static_cast<int>(g_layers.size()) || !g_layers[layer - 1].live)) return false;
+    if (!layer && owner && g_phoneOwner && owner != g_phoneOwner) return true;
     g_phoneLayer = layer;
+    g_phoneOwner = layer ? owner : nullptr;
     if (g_wake) SetEvent(g_wake);
     return true;
+}
+int phoneScreenLayerNow() { return g_phoneLayer; }
+void phoneScreenDrop(HMODULE module) {
+    std::lock_guard<std::mutex> lock(g_layerLock);
+    if (!module || g_phoneOwner != module) return;
+    g_phoneLayer = 0;
+    g_phoneOwner = nullptr;
+    if (g_wake) SetEvent(g_wake);
 }
 
 int phoneScreenLayerNow() { return g_phoneLayer.load(); }
@@ -3009,6 +3020,10 @@ VH_API void layerFree(int layer) {
     if (layer < 1 || layer > static_cast<int>(g_layers.size())) return;
     Layer& l = g_layers[layer - 1];
     l.items = {}, l.live = false, l.version++;
+    if (g_phoneLayer != layer) return;  // else off the phone too: the next plugin's layer can get this number
+    g_phoneLayer = 0;
+    g_phoneOwner = nullptr;
+    if (g_wake) SetEvent(g_wake);
 }
 
 VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint) {

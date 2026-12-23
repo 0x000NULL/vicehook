@@ -1390,6 +1390,28 @@ bool layerTests() {
     check(layerBegin(0) == masked, "its number is given out again");
     layerEnd();
     check(published([&] { layerDraw(999, 0, 0); layerDraw(-1, 0, 0); }).empty(), "a layer never made draws nothing");
+    // the phone's screen (B14) and whose layer is on it. Two system modules stand in for two plugins.
+    HMODULE one = GetModuleHandleW(L"kernel32.dll"), two = GetModuleHandleW(L"ntdll.dll");
+    check(phoneScreenLayer(layer, one) && phoneScreenLayer(0, two) && g_phoneLayer == layer, "a plugin's phoneScreenShow(0) leaves another plugin's layer on the phone");
+    check(!phoneScreenLayer(999, two) && g_phoneLayer == layer, "a layer that isn't there is refused, and the one on the phone stays");
+    phoneScreenDrop(two);
+    check(g_phoneLayer == layer, "unloading another plugin leaves the layer on the phone");
+    phoneScreenDrop(one);
+    check(g_phoneLayer == 0, "unloading a plugin takes its layer off the phone");
+    check(phoneScreenLayer(layer, one) && phoneScreenLayer(outer, two) && g_phoneLayer == outer && phoneScreenLayer(0, one) && g_phoneLayer == outer,
+          "the last layer shown wins, and the first plugin's 0 doesn't take it off");
+    check(phoneScreenLayer(0, two) && g_phoneLayer == 0, "a plugin's own 0 takes its layer off");
+    check(phoneScreenLayer(layer, one) && phoneScreenLayer(0, nullptr) && g_phoneLayer == 0, "0 from a caller that isn't known takes any layer off");
+    check(phoneScreenLayer(layer, nullptr) && phoneScreenLayer(0, two) && g_phoneLayer == 0, "a layer whose plugin isn't known goes with anyone's 0");
+    const int gone = layerBegin(0);
+    layerEnd();
+    const bool shown = phoneScreenLayer(gone, one) && g_phoneLayer == gone;
+    layerFree(layerBegin(0)), layerEnd();
+    const bool stays = g_phoneLayer == gone;
+    layerFree(gone);
+    check(shown && stays && g_phoneLayer == 0 && layerBegin(0) == gone && g_phoneLayer == 0, "a freed layer is off the phone, and the next one with its number isn't on it");
+    layerEnd();
+    layerFree(gone);
     // drawBlur: out of the painted list, into the present hook's; its tint is a rectangle
     std::vector<OverlayBlur> blurs;
     const auto b = published([&] { drawBlur(0.1f, 0.2f, 0.3f, 0.4f, 0.01f, 0x00000080); drawBlur(0, 0, 0, 1, 0.01f, 0); drawBlur(0, 0, 1, 1, 2, 0); });

@@ -31,16 +31,20 @@ bool noPlugin(HMODULE m, wchar_t (&path)[1024]) {
     return !n || n >= 1024 || m == moduleOf(&g_used) || m == GetModuleHandleW(nullptr) || m == reinterpret_cast<HMODULE>(gameBase()) ||
            (w && w < MAX_PATH && _wcsnicmp(path, windows, w) == 0 && path[w] == L'\\');
 }
-// The file of the module that CODE is in, with EXT for .asi. A plugin runs from a copy; GetModuleFileNameW gives its place
-// in the mods folder (core.cpp's hook on it). When a handler's last statement is the call, the compiler may make it a jump:
-// CODE is then in ViceHook, which called the handler, so the plugin it is running counts. Only then: a function put in
-// with hookInstall is called by the game, and may run while ViceHook runs some other plugin. Inside a native that plugin
-// called nobody counts: the call can be from another plugin's hook on the native, or from its watcher.
-bool fileOf(const void* code, const wchar_t* ext, std::wstring* out) {
-    wchar_t path[1024];
+// The plugin that CODE is in, null for none, and its file in PATH. When a handler's last statement is the call, the compiler
+// may make it a jump: CODE is then in ViceHook, which called the handler, so the plugin it is running counts. Only then: a
+// function put in with hookInstall is called by the game, and may run while ViceHook runs some other plugin. Inside a native
+// that plugin called nobody counts: the call can be from another plugin's hook on the native, or from its watcher.
+HMODULE pluginAt(const void* code, wchar_t (&path)[1024]) {
     HMODULE m = moduleOf(code);
     if (m && m == moduleOf(&g_used)) m = callbackModule();
-    if (!noPlugin(m, path)) {
+    return noPlugin(m, path) ? nullptr : m;
+}
+// The file of the plugin that CODE is in, with EXT for .asi. A plugin runs from a copy; GetModuleFileNameW gives its place
+// in the mods folder (core.cpp's hook on it).
+bool fileOf(const void* code, const wchar_t* ext, std::wstring* out) {
+    wchar_t path[1024];
+    if (pluginAt(code, path)) {
         std::wstring p = path;
         const size_t dot = p.find_last_of(L'.'), slash = p.find_last_of(L"\\/");
         if (dot != std::wstring::npos && (slash == std::wstring::npos || dot > slash)) p.resize(dot);
@@ -79,6 +83,11 @@ BOOL put(const std::wstring& path, const char* section, const char* key, const c
     return files().set(path, section ? section : "", key, value ? &v : nullptr) ? TRUE : FALSE;
 }
 }  // namespace
+
+HMODULE pluginOf(const void* code) {
+    wchar_t path[1024];
+    return pluginAt(code, path);
+}
 
 void modFilesReread() {
     if (g_used) files().reread();
