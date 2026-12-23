@@ -41,6 +41,13 @@ void expect(bool ok, const char* what) {
     if (!ok) g_failed++;
 }
 
+// Makes a piece of the mapped exe writable, as a private copy. That needs memory, so it can fail: say so, don't write to it.
+bool writableCopy(void* at, size_t n, DWORD* old) {
+    if (VirtualProtect(at, n, PAGE_WRITECOPY, old)) return true;
+    printf("  can't make %zu bytes at %p writable: error %lu\n", n, at, GetLastError());
+    return false;
+}
+
 uint64_t f32(float f) {
     uint32_t b;
     memcpy(&b, &f, 4);
@@ -3961,6 +3968,7 @@ void saveFolderLineTests() {
 }
 
 int wmain(int argc, wchar_t** argv) {
+    setvbuf(stdout, nullptr, _IONBF, 0);  // a crash keeps every line before it
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
     buildTests();
@@ -4493,8 +4501,10 @@ int wmain(int argc, wchar_t** argv) {
             bool patched = true;
             for (int i = 0; i < 4; i++) {
                 at[i] = static_cast<uint8_t*>(g_natives[ids[i]]);
+                patched = patched && at[i] && writableCopy(at[i], 16, &old);  // writing to a page that stays read-only is a crash
+            }
+            for (int i = 0; patched && i < 4; i++) {
                 memcpy(saved[i], at[i], 16);
-                patched = patched && VirtualProtect(at[i], 16, PAGE_WRITECOPY, &old);
                 at[i][0] = 0xE9;  // jmp rel32, as a detour writes it, then filler over what the scan looks at
                 memset(at[i] + 1, 0xCC, 15);
             }
@@ -4507,7 +4517,7 @@ int wmain(int argc, wchar_t** argv) {
             expect(patched && again == n && same && g_nativesThroughDetour == 4,
                    "#75: four handlers with a jump over their first bytes still bind, at their own addresses");
             puts(d);
-            for (int i = 0; i < 4; i++) memcpy(at[i], saved[i], 16);
+            for (int i = 0; patched && i < 4; i++) memcpy(at[i], saved[i], 16);
             g_natives.clear();
             scanNatives();
         }
@@ -4557,7 +4567,7 @@ int wmain(int argc, wchar_t** argv) {
         // One byte off in this mapped copy: only the part it belongs to goes unread
         const auto without = [&](uint32_t rva, SaveSignals* left) {
             DWORD was;
-            if (!VirtualProtect(g_base + rva, 1, PAGE_WRITECOPY, &was)) return std::vector<std::string>{};
+            if (!writableCopy(g_base + rva, 1, &was)) return std::vector<std::string>{};
             g_base[rva] ^= 0xFF;
             std::vector<std::string> said = saveSignalFind(left);
             g_base[rva] ^= 0xFF;
