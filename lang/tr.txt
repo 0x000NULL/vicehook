@@ -7,7 +7,7 @@
 %s (%d looks)	%s (%d görünüm)
 %s could not be read	%s okunamadı
 %s could not be written	%s yazılamadı
-%s is ViceHook's key now: RB + d-pad right opens ViceMenu	Artık ViceHook'un tuşu %s: RB + d-pad sağ ViceMenu'yü açar
+%s is ViceHook's key now: RB + d-pad right opens ViceMenu	Artık %s ViceHook'un tuşu: ViceMenu RB + yön tuşu sağ ile açılır
 %s, second key: %s	%s, ikinci tuş: %s
 %s: %s	%s: %s
 %s: %s; press another key (Esc cancels)	%s: %s; başka bir tuşa bas (Esc iptal eder)
@@ -17,10 +17,10 @@
 %s: set a hotkey	%s: kısayol ata
 %s: settings	%s: ayarlar
 (empty)	(boş)
-A save made as a model may load another lead	Model olarak yapılan kayıt başka bir karakteri yükleyebilir
+A save made as a model may load another lead	Model olarak yapılan kayıt başka bir ana karakteri yükleyebilir
 About	Hakkında
 Accent	Vurgu
-Add cash (story cheat, +$250,000)	Para ekle (hikaye hilesi, +$250,000)
+Add cash (story cheat, +$250,000)	Para ekle (hikaye hilesi, +$250.000)
 Added %s to favourites	%s favorilere eklendi
 Apply	Uygula
 Arm a mission that starts by itself	Kendiliğinden başlayan görevi kur
@@ -42,14 +42,14 @@ Centre	Orta
 Change model	Model değiştir
 Chapter %d: %s	Bölüm %d: %s
 Check for a new version at start	Başlangıçta yeni sürümü denetle
-Check for new versions at start?	Başlangıçta yeni sürümler denetlensin mi?
+Check for new versions at start?	Başlangıçta yeni sürüm denetlensin mi?
 Clear	Temizle
 Clear armed missions	Kurulu görevleri temizle
 Clear screen effects	Ekran efektlerini temizle
 Clear the area (50 m)	Çevreyi temizle (50 m)
-Clear wanted level	Aranma seviyesini sil
+Clear wanted level	Aranma seviyesini sıfırla
 Close all doors	Tüm kapıları kapat
-Compact	Sıkışık
+Compact	Kompakt
 Copied the Discord invite: paste it in your browser	Discord daveti kopyalandı: tarayıcına yapıştır
 Copied the troubleshooting link: paste it in your browser	Sorun giderme bağlantısı kopyalandı: tarayıcına yapıştır
 Copied: paste it into the bug report, with ViceHook.log	Kopyalandı: ViceHook.log ile birlikte hata raporuna yapıştır
@@ -79,7 +79,7 @@ Fast run	Hızlı koşu
 Favourite	Favori
 Favourites	Favoriler
 Fix tyres	Lastikleri onar
-Flip upright	Ayağa kaldır
+Flip upright	Aracı düz çevir
 Flow status	Akış durumu
 Fog	Sis
 Follow PC clock	PC saatini izle
@@ -120,13 +120,13 @@ Hour -1	Saat -1
 Hurricane	Kasırga
 Indestructible	Yıkılmaz
 Infinite ammo (no reload)	Sınırsız mermi (şarjör yok)
-Into the nearest vehicle	En yakın araca
+Into the nearest vehicle	En yakın araca bin
 Invisible	Görünmez
 Invisible vehicle	Görünmez araç
 Jump	Zıpla
 Keep this weather	Bu havayı koru
 Keys	Tuşlar
-Landmarks (mission starts)	Yerler (görev başlangıçları)
+Landmarks (mission starts)	Önemli yerler (görev başlangıçları)
 Language	Dil
 Launch up	Yukarı fırlat
 Launchers	Roketatarlar
@@ -137,7 +137,7 @@ Letters, digits and - (for _); Backspace deletes	Harf, rakam ve - (_ yerine); Ba
 Letters, digits, space, - and _ (Shift: capitals)	Harf, rakam, boşluk, - ve _ (Shift: büyük harf)
 Level it (no tilt or roll)	Düzelt (eğim ve yatış yok)
 Lightning	Şimşek
-Lights normal	Normal farlar
+Lights normal	Farlar normal
 Lights on	Farlar açık
 Like ViceMenu? Star ViceHook on GitHub	ViceMenu'yü sevdin mi? GitHub'da ViceHook'a yıldız ver
 Load a prop set	Nesne seti yükle
@@ -192,7 +192,7 @@ Noon (12:00)	Öğle (12:00)
 Normal	Normal
 Not changed	Değişmedi
 Not in a vehicle	Araçta değil
-Not tried in game yet: what each part	Oyunda henüz denenmedi: her bölüm ne yapar
+Not tried in game yet: what each part	Oyunda henüz denenmedi: her parçanın
 Nothing found	Bir şey bulunamadı
 Nothing spawned yet	Henüz bir şey oluşturulmadı
 NumLock is off: the Num keys act as arrows	NumLock kapalı: Num tuşları ok olarak çalışır
@@ -272,7 +272,7 @@ Special	Özel
 Speed boost	Hız artışı
 Speedometer	Hız göstergesi
 Sports	Spor
-Stop	Dur
+Stop	Durdur
 Stop camera shake	Kamera sarsıntısını durdur
 Story	Hikaye
 Sunny	Güneşli
@@ -294,14 +294,14 @@ The game would not switch you back	Oyun seni geri döndürmedi
 The garage is empty	Garaj boş
 The garage is full (%d): forget one first	Garaj dolu (%d): önce birini unut
 The other character is not available	Diğer karakter kullanılamıyor
-The other character is parked off the map	Diğer karakter haritanın dışında park etti
+The other character is parked off the map	Diğer karakter harita dışında bekletiliyor
 The pad's buttons are fixed	Kumanda düğmeleri sabit
 The story tools know game build 1.0.2.1 only	Hikaye araçları yalnızca 1.0.2.1 oyun sürümünü tanır
 This ViceHook has no menu pages for plugins (0.12.0 and newer)	Bu ViceHook'ta eklenti menü sayfası yok (0.12.0 ve üstü)
 This page is gone (the mod was reloaded or turned off)	Bu sayfa yok artık (mod yeniden yüklendi veya kapatıldı)
 This page is gone (the plugin was reloaded)	Bu sayfa yok artık (eklenti yeniden yüklendi)
 This vehicle is not in the spawn list, so it can't be saved	Bu araç oluşturma listesinde yok, kaydedilemez
-Thrown	Fırlatılan
+Thrown	Fırlatılanlar
 Thunderstorm	Gök gürültülü fırtına
 Tilt forward / back	Öne / arkaya eğ
 Time	Zaman
@@ -329,9 +329,9 @@ ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d bu
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d yüklendi: %s (veya RB + d-pad sağ) ViceMenu'yü açar
 ViceMenu	ViceMenu
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: %d değer anlaşılmadı, varsayılanda bırakıldı
-Walk on water (on foot)	Suda yürü (yaya)
+Walk on water (on foot)	Suda yürü (yayayken)
 Wanted level %d	Aranma seviyesi %d
-Wanted level cleared	Aranma seviyesi silindi
+Wanted level cleared	Aranma seviyesi sıfırlandı
 Wanted level to set	Ayarlanacak aranma seviyesi
 Weapons	Silahlar
 Weather	Hava
@@ -341,19 +341,19 @@ Wind speed	Rüzgar hızı
 Window tint	Cam filmi
 World	Dünya
 Yes	Evet
-Yes: at each start, ViceHook asks GitHub	Evet: her başlangıçta ViceHook GitHub'a sorar
+Yes: at each start, ViceHook asks GitHub	Evet: her başlangıçta ViceHook GitHub'dan
 You are already your own character	Zaten kendi karakterinsin
 You are now %s	Artık %s oldun
 You are your own character again	Yine kendi karakterinsin
 Your own character is gone: load a save	Kendi karakterin yok: bir kayıt yükle
-does is not known (README)	does bilinmiyor (README)
-for the latest release; nothing else is sent	son sürüm için; başka bir şey gönderilmez
+does is not known (README)	ne yaptığı bilinmiyor (README)
+for the latest release; nothing else is sent	son sürümü sorar; başka bir şey gönderilmez
 none	yok
 (machine-made)	(makine çevirisi)
 %s or %s: back	%s veya %s: geri
 %s or %s: change	%s veya %s: değiştir
 %s or %s: favourite	%s veya %s: favori
-%s or %s: move	%s veya %s: taşı
+%s or %s: move	%s veya %s: gezin
 %s or %s: select	%s veya %s: seç
 Ammo and bullet options, and weapons to give yourself.	Mermi seçenekleri ve kendine verebileceğin silahlar.
 At each start, ViceMenu asks GitHub for the latest release and says if one is out.	ViceMenu her başlangıçta GitHub'dan son sürümü sorar ve yeni sürüm varsa söyler.
@@ -365,7 +365,7 @@ Change the keys that run the menu, and see or remove your hotkeys.	Menüyü çal
 Changes the menu's highlight colour. A ViceMenu.theme file wins over it.	Menünün vurgu rengini değiştirir. ViceMenu.theme dosyası bunun önüne geçer.
 Changes the menu's language. Automatic follows the Windows display language.	Menünün dilini değiştirir. Otomatik, Windows görüntü dilini izler.
 Clears the area within 50 m of you.	Çevrendeki 50 m'lik alanı temizler.
-Clears your wanted level now. The police can still come after you again.	Aranma seviyeni hemen siler. Polis yine peşine düşebilir.
+Clears your wanted level now. The police can still come after you again.	Aranma seviyeni hemen sıfırlar. Polis yine peşine düşebilir.
 Copies the Discord invite link, to paste in your browser.	Discord davet bağlantısını kopyalar, tarayıcına yapıştırabilirsin.
 Copies the link to the page of common problems and fixes, to paste in your browser.	Sık görülen sorunlar ve çözümleri sayfasının bağlantısını kopyalar, tarayıcına yapıştırabilirsin.
 Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	ViceHook sürümünü, oyun sürümünü, katmanı ve günlük yolunu kopyalar. ViceHook.log dosyasını da ekle.
@@ -379,20 +379,20 @@ Enter runs it.	Enter çalıştırır.
 Enter spawns it. Num * or %s adds it to Favourites.	Enter oluşturur. Num * veya %s Favoriler'e ekler.
 Enter turns it on or off.	Enter açar veya kapatır.
 Fills your health and your vitals to full.	Canını ve durumunu tamamen doldurur.
-Finds options on every page and models to spawn by the name you type.	Aradığın ada göre her sayfadaki seçenekleri ve oluşturulacak modelleri bulur.
+Finds options on every page and models to spawn by the name you type.	Yazdığın ada göre her sayfadaki seçenekleri ve oluşturulacak modelleri bulur.
 Fixes every burst tyre on the vehicle you're in.	İçinde olduğun aracın patlak lastiklerini onarır.
 Fixes the body, engine and fuel tank of the vehicle you're in, and washes it.	İçinde olduğun aracın kaportasını, motorunu ve yakıt deposunu onarır, aracı yıkar.
 Fly through anything: W/S along the camera, Space/Ctrl up and down, Shift faster.	Her şeyin içinden uç: W/S kamera yönünde, Space/Ctrl yukarı aşağı, Shift daha hızlı.
 Gives you every weapon except tools, sports items and the Other group.	Aletler, spor eşyaları ve Diğer grubu hariç her silahı verir.
 Gives you every weapon on this page.	Bu sayfadaki her silahı verir.
-Gives you the wanted level picked in Wanted level to set.	Ayarlanacak aranma seviyesi'nde seçtiğin aranma seviyesini verir.
+Gives you the wanted level picked in Wanted level to set.	"Ayarlanacak aranma seviyesi" ayarında seçtiğin seviyeyi verir.
 Go to the waypoint, a saved position, a landmark or the other character, or no-clip.	Yol noktasına, kayıtlı bir konuma, bir yere veya diğer karaktere git, ya da no-clip.
 Health, wanted level, movement, model and cash for your character.	Karakterin için can, aranma seviyesi, hareket, model ve para.
 Hits, falls and crashes don't knock you over. Saved in ViceMenu.ini.	Darbeler, düşüşler ve çarpışmalar seni devirmez. ViceMenu.ini'ye kaydedilir.
 Holds you where you are until you turn it off. Always off when the game starts.	Kapatana kadar seni olduğun yerde tutar. Oyun başlarken hep kapalıdır.
 How far the prop moves per step: 0.05, 0.25, 1 or 5 m.	Nesnenin her adımda ne kadar hareket edeceği: 0,05, 0,25, 1 veya 5 m.
 How far the prop turns per step: 1, 5, 15 or 45 degrees.	Nesnenin her adımda ne kadar döneceği: 1, 5, 15 veya 45 derece.
-How fast Fast run makes you, from 1.25 to 3 times normal.	Hızlı koşu seni ne kadar hızlandırır: normalin 1,25 ile 3 katı arası.
+How fast Fast run makes you, from 1.25 to 3 times normal.	"Hızlı koşu" açıkken hızın: normalin 1,25 ile 3 katı arası.
 Keeps putting back the weather picked above. Saved in ViceMenu.ini.	Yukarıda seçilen havayı sürekli geri koyar. ViceMenu.ini'ye kaydedilir.
 Keeps your stamina full. Saved in ViceMenu.ini.	Dayanıklılığını hep dolu tutar. ViceMenu.ini'ye kaydedilir.
 Keeps your wanted level at zero. Turning it off puts the max level back.	Aranma seviyeni sıfırda tutar. Kapatınca en yüksek seviye geri gelir.
@@ -411,7 +411,7 @@ Locks the doors of the vehicle you're in.	İçinde olduğun aracın kapıların�
 Looks, parts, garage, repair and handling for the vehicle you're in.	İçinde olduğun araç için görünüm, parça, garaj, onarım ve yol tutuşu.
 Makes people around you run away. Saved in ViceMenu.ini.	Çevrendeki insanları kaçırır. ViceMenu.ini'ye kaydedilir.
 Makes the vehicle you're in invisible. Turning it off shows it again.	İçinde olduğun aracı görünmez yapar. Kapatınca tekrar görünür.
-Makes you run faster, at the Run speed picked below. Saved in ViceMenu.ini.	Aşağıda seçilen koşu hızında daha hızlı koşturur. ViceMenu.ini'ye kaydedilir.
+Makes you run faster, at the Run speed picked below. Saved in ViceMenu.ini.	Aşağıda seçtiğin koşu hızıyla daha hızlı koşarsın. ViceMenu.ini'ye kaydedilir.
 Makes your character invisible until you turn it off. Saved in ViceMenu.ini.	Karakterini kapatana kadar görünmez yapar. ViceMenu.ini'ye kaydedilir.
 Move, turn and delete props you spawned here, and save or load them as sets.	Burada oluşturduğun nesneleri taşı, döndür ve sil; set olarak kaydet veya yükle.
 Moves the game clock one hour back.	Oyun saatini bir saat geri alır.
@@ -431,21 +431,21 @@ Pages that .asi plugins added to the menu. Needs ViceHook 0.12.0 or newer.	.asi 
 Paint, window tint, neon, wheels and rims for the vehicle you're in.	İçinde olduğun araç için boya, cam filmi, neon, tekerlekler ve jantlar.
 Pass or arm story missions and see the flow status. Game build 1.0.2.1 only.	Hikaye görevlerini geç veya kur, akış durumunu gör. Yalnızca oyun sürümü 1.0.2.1.
 Peds by group. Pick one to spawn it in front of you.	Gruba göre yayalar. Birini seç, tam önünde oluşsun.
-Picks a weather. Apply sets it now, Keep this weather holds it.	Bir hava seçer. Uygula hemen ayarlar, Bu havayı koru sürekli tutar.
+Picks a weather. Apply sets it now, Keep this weather holds it.	Bir hava seçer. "Uygula" hemen ayarlar, "Bu havayı koru" sabit tutar.
 Position and speed on screen, screen effects, the menu's look, language and updates.	Ekranda konum ve hız, ekran efektleri, menünün görünümü, dil ve güncellemeler.
 Props by group. Pick one to spawn it in front of you.	Gruba göre nesneler. Birini seç, tam önünde oluşsun.
 Pushes the vehicle you're in forward, 15 m/s faster than it was going.	İçinde olduğun aracı ileri iter, gittiği hızdan 15 m/sn daha hızlı.
-Puts the vehicle's lights back to normal after Lights on.	Farlar açık'tan sonra aracın farlarını normale döndürür.
+Puts the vehicle's lights back to normal after Lights on.	"Farlar açık" kullanıldıktan sonra aracın farlarını normale döndürür.
 Puts you back in your own character. Get out of any vehicle first.	Seni kendi karakterine döndürür. Önce araçtan in.
 Puts you in the driver's seat of each vehicle you spawn. Saved in ViceMenu.ini.	Oluşturduğun her aracın sürücü koltuğuna oturtur. ViceMenu.ini'ye kaydedilir.
 Puts you in the driver's seat of the nearest vehicle within 50 m.	Seni 50 m içindeki en yakın aracın sürücü koltuğuna oturtur.
 Removes a colour filter the game put on the screen.	Oyunun ekrana koyduğu renk filtresini kaldırır.
 Repairs and cleans the vehicle you're in twice a second.	İçinde olduğun aracı saniyede iki kez onarır ve temizler.
 Rolls the prop left or right by the turn step.	Nesneyi dönüş adımı kadar sola veya sağa yatırır.
-Runs the game's story cash cheat for $250,000 and shows your cash before and after.	Oyunun hikaye para hilesini çalıştırır: $250,000, paranı önce ve sonra gösterir.
+Runs the game's story cash cheat for $250,000 and shows your cash before and after.	Oyunun 250.000 $'lık hikaye para hilesini çalıştırır; paranı önce ve sonra gösterir.
 Save the vehicle you're in with the looks set here, and spawn it again later.	İçinde olduğun aracı buradaki görünümlerle kaydet, sonra yeniden oluştur.
 Save where you are, go back to a saved position, or forget one.	Olduğun yeri kaydet, kayıtlı konuma dön veya birini unut.
-Saves every prop in the editor, where it is now, as a set you name.	Editördeki her nesneyi şu anki yeriyle, adını verdiğin bir set olarak kaydeder.
+Saves every prop in the editor, where it is now, as a set you name.	Düzenleyicideki her nesneyi şu anki yeriyle, adını verdiğin bir set olarak kaydeder.
 Saves the name you typed.	Yazdığın adı kaydeder.
 Saves the vehicle you're in with the looks you set here. The garage holds 10.	İçinde olduğun aracı burada ayarladığın görünümlerle kaydeder. Garajda 10 yer var.
 Saves where you are now right away, as Position and the next number.	Olduğun yeri hemen Konum ve sıradaki numara adıyla kaydeder.
@@ -453,9 +453,9 @@ Saves where you are now under a name you type.	Olduğun yeri yazdığın adla ka
 Set or freeze the game clock, and change the game speed.	Oyun saatini ayarla veya dondur, oyun hızını değiştir.
 Sets every menu key back to its default. A hotkey on one of those keys is removed.	Tüm menü tuşlarını varsayılana döndürür. Bu tuşlardaki kısayol kaldırılır.
 Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	Yerçekimini ayarlar: normal, düşük, çok düşük veya yok. ViceMenu.ini'ye kaydedilir.
-Sets how hard it rains, from none to full.	Yağmurun şiddetini ayarlar, yoktan tam şiddete.
-Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	Çevredeki insan sayısını ayarlar, yoktan normalin iki katına. ViceMenu.ini'ye kaydedilir.
-Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	Trafik yoğunluğunu ayarlar, yoktan normalin iki katına. ViceMenu.ini'ye kaydedilir.
+Sets how hard it rains, from none to full.	Yağmurun şiddetini hiç yağmamaktan en şiddetliye kadar ayarlar.
+Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	Çevredeki insan sayısını sıfırdan normalin iki katına kadar ayarlar. ViceMenu.ini'ye kaydedilir.
+Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	Trafik yoğunluğunu sıfırdan normalin iki katına kadar ayarlar. ViceMenu.ini'ye kaydedilir.
 Sets off an explosion 12 m in front of you.	Önünde 12 m ileride bir patlama başlatır.
 Sets the game clock to 00:00.	Oyun saatini 00:00'a ayarlar.
 Sets the game clock to 07:00.	Oyun saatini 07:00'ye ayarlar.
@@ -473,12 +473,12 @@ Shows your speed in km/h at the bottom right of the screen.	Hızını km/sa olar
 Shows your story cash.	Hikaye paranı gösterir.
 Shuts all doors of the vehicle you're in.	İçinde olduğun aracın tüm kapılarını kapatır.
 Skips the radio to the next track.	Radyoyu sonraki parçaya atlatır.
-Slows the whole game down, to as little as a quarter speed. Saved in ViceMenu.ini.	Tüm oyunu yavaşlatır, en fazla dörtte bir hıza kadar. ViceMenu.ini'ye kaydedilir.
+Slows the whole game down, to as little as a quarter speed. Saved in ViceMenu.ini.	Oyunun tamamını dörtte bir hıza kadar yavaşlatır. ViceMenu.ini'ye kaydedilir.
 Spawn vehicles, peds and props, with search, favourites and a prop editor.	Aramayla, favorilerle ve nesne düzenleyiciyle araç, yaya ve nesne oluştur.
 Starts the engine of the vehicle you're in right away.	İçinde olduğun aracın motorunu hemen çalıştırır.
 Stops random boats. Saved in ViceMenu.ini.	Rastgele tekneleri durdurur. ViceMenu.ini'ye kaydedilir.
 Stops random trains. Saved in ViceMenu.ini.	Rastgele trenleri durdurur. ViceMenu.ini'ye kaydedilir.
-Stops the camera shaking.	Kamera sallanmasını durdurur.
+Stops the camera shaking.	Kamera sarsıntısını durdurur.
 Stops the game clock until you turn it off. Saved in ViceMenu.ini.	Sen kapatana kadar oyun saatini durdurur. ViceMenu.ini'ye kaydedilir.
 Stops the game making random police. Saved in ViceMenu.ini.	Oyunun rastgele polis oluşturmasını durdurur. ViceMenu.ini'ye kaydedilir.
 Stops the vehicle you're in dead.	İçinde olduğun aracı olduğu yerde durdurur.
@@ -490,13 +490,13 @@ The last 20 models you spawned, to spawn again.	Oluşturduğun son 20 model, yen
 The options and models you marked as favourites, on one page.	Favori işaretlediğin seçenekler ve modeller, tek sayfada.
 The police leave you alone while it's on. Saved in ViceMenu.ini.	Açıkken polis seni rahat bırakır. ViceMenu.ini'ye kaydedilir.
 The vehicle you're in takes no damage and its tyres can't burst.	İçinde olduğun araç hasar almaz ve lastikleri patlamaz.
-The wanted level, 0 to 5, that Set wanted level gives you.	Aranma seviyesi ayarla'nın verdiği aranma seviyesi, 0 ile 5 arası.
+The wanted level, 0 to 5, that Set wanted level gives you.	"Aranma seviyesi ayarla" seçeneğinin vereceği seviye (0-5).
 Throws the vehicle you're in up into the air, keeping its speed.	İçinde olduğun aracı hızını koruyarak havaya fırlatır.
 Throws you much higher and further when you jump. Saved in ViceMenu.ini.	Zıplayınca seni çok daha yükseğe ve uzağa fırlatır. ViceMenu.ini'ye kaydedilir.
 Throws you straight up into the air.	Seni dümdüz havaya fırlatır.
 Tilts the prop forward or back by the turn step.	Nesneyi dönüş adımı kadar öne veya arkaya eğer.
 Traffic, people, police, trains, boats and gravity.	Trafik, insanlar, polis, trenler, tekneler ve yerçekimi.
-Turns off Keep this weather and lets the game pick the weather again.	Bu havayı koru'yu kapatır ve havayı yine oyunun seçmesine bırakır.
+Turns off Keep this weather and lets the game pick the weather again.	"Bu havayı koru" ayarını kapatır; havayı yine oyun seçer.
 Turns on the lights of the vehicle you're in.	İçinde olduğun aracın farlarını açar.
 Turns the prop left or right by the turn step.	Nesneyi dönüş adımı kadar sola veya sağa çevirir.
 Turns the vehicle you're in back onto its wheels.	İçinde olduğun aracı tekerleklerinin üstüne çevirir.
@@ -518,11 +518,11 @@ anywhere	her yerde
 in a vehicle	araçta
 on foot	yayayken
 8 profiles at most: delete one first	En fazla 8 profil: önce birini sil
-Delete %s	%s sil
+Delete %s	%s profilini sil
 Every setting back to its default	Tüm ayarlar varsayılana
 Everything off	Hepsi kapalı
 Name this profile	Bu profile ad ver
-Named sets of every setting. Save one, then switch to it at once, or turn everything off.	Tüm ayarların adlı kümeleri. Birini kaydet ve hemen ona geç, ya da hepsini kapat.
+Named sets of every setting. Save one, then switch to it at once, or turn everything off.	Tüm ayarların adlandırılmış setleri. Birini kaydedip tek seferde ona geç ya da hepsini kapat.
 No profile %s	%s profili yok
 No profiles yet	Henüz profil yok
 Profile %s deleted	%s profili silindi
@@ -534,8 +534,8 @@ Reset every setting	Tüm ayarları sıfırla
 Save these settings as a profile (type a name)	Bu ayarları profil olarak kaydet (ad yaz)
 Save these settings to %s	Bu ayarları %s profiline kaydet
 Turn everything off	Hepsini kapat
-Turns off every saved toggle at once. Choices keep their values.	Kayıtlı tüm anahtarları tek seferde kapatır. Seçimler değerini korur.
-Use %s	%s kullan
+Turns off every saved toggle at once. Choices keep their values.	Kayıtlı tüm aç/kapa ayarlarını tek seferde kapatır. Seçimler değerini korur.
+Use %s	%s profilini kullan
 The Time mod isn't running: ViceMenu > Lua mods says why	Zaman modu çalışmıyor: nedeni ViceMenu > Lua modları sayfasında
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s denetlenecek bir GitHub deposu belirtmiyor (manifest.ini repo = owner/name)
@@ -577,12 +577,12 @@ on	açık
 switched off by ViceHook	ViceHook tarafından kapatıldı
 Animal abilities	Hayvan yetenekleri
 Attack the nearest ped	En yakın yayaya saldır
-Become an animal first (Change model, Animals)	Önce bir hayvana dönüş (Modeli değiştir, Hayvanlar)
+Become an animal first (Change model, Animals)	Önce bir hayvana dönüş (Model değiştir, Hayvanlar)
 Fly ahead (birds)	İleri uç (kuşlar)
 Forget a saved look	Kayıtlı bir görünümü unut
 No one near you: aim at someone or go closer	Yakında kimse yok: birine nişan al ya da yaklaş
 No saved looks	Kayıtlı görünüm yok
-Only birds fly	Sadece kuşlar uçar
+Only birds fly	Yalnızca kuşlar uçabilir
 Play as the nearest NPC	En yakın NPC olarak oyna
 Save this look	Bu görünümü kaydet
 Saved looks	Kayıtlı görünümler
@@ -597,7 +597,7 @@ Too far to bite: get within 3 m	Isırmak için çok uzak: 3 m yaklaş
 Back to where I was	Bulunduğum yere dön
 Cities and towns	Şehirler ve kasabalar
 Counties	İlçeler
-Districts	Bölgeler
+Districts	Semtler
 Go to coordinates (type x y z)	Koordinatlara git (x y z yaz)
 Nearest places	En yakın yerler
 Neighbourhoods	Mahalleler
@@ -617,14 +617,14 @@ Waves	Dalgalar
 %d interiors	%d iç mekân
 Interiors	İç mekânlar
 Interiors (the game's own)	İç mekânlar (oyunun kendi)
-Fill focus	Odaklanmayı doldur
+Fill focus	Odağı doldur
 Focus %.0f	Odak %.0f
 Go back to your own character first	Önce kendi karakterine dön
 Health regeneration	Sağlık yenilenmesi
-Heat %d	Sıcaklık %d
+Heat %d	Aranma puanı %d
 Off	Kapalı
 Refill stamina	Dayanıklılığı doldur
-Show heat	Sıcaklığı göster
+Show heat	Aranma puanını göster
 Show wallet and stash	Cüzdanı ve zulayı göster
 Switch to the other character	Diğer karaktere geç
 The game would not switch you	Oyun geçmene izin vermedi
@@ -640,21 +640,21 @@ Night vision	Gece görüşü
 Animations	Animasyonlar
 Big ones	Büyük olanlar
 Birds	Kuşlar
-Carry	Taşı
-Cower	Sinmek
-Kneel	Diz çök
-Lean	Yaslan
-Lie down	Uzan
+Carry	Taşıma
+Cower	Sinme
+Kneel	Diz çökme
+Lean	Yaslanma
+Lie down	Uzanma
 Mammals	Memeliler
 Other animals	Diğer hayvanlar
 Reptiles	Sürüngenler
 Shared	Ortak
 Short ones	Kısa olanlar
-Sit	Otur
-Squat	Çömel
-Stand	Ayakta
+Sit	Oturma
+Squat	Çömelme
+Stand	Ayakta durma
 Stop the animation	Animasyonu durdur
-Swim	Yüz
+Swim	Yüzme
 The animal ones play when you are that animal (Change model)	Hayvan olanlar, o hayvan olduğunda çalışır (Model değiştir)
 Use an item	Eşya kullan
 With a prop	Bir eşyayla
@@ -680,9 +680,9 @@ Dismiss the squad	Ekibi dağıt
 Follow me	Beni takip edin
 Following you	Seni takip ediyorlar
 No bodyguard model in this build's list	Bu sürümün listesinde koruma modeli yok
-No one to take on	Alınacak kimse yok
+No one to take on	İşe alınacak kimse yok
 Recruit the nearest NPC	En yakın NPC'yi işe al
-Spawn a bodyguard	Koruma çağır
+Spawn a bodyguard	Koruma oluştur
 Squad dismissed	Ekip dağıtıldı
 Stay here	Burada kalın
 Staying here	Burada kalıyorlar
@@ -690,8 +690,8 @@ The game refused the bodyguard	Oyun korumayı reddetti
 The squad is full (%d)	Ekip dolu (%d)
 Saved %s with %d parts	%s, %d parçayla kaydedildi
 Auto drive	Otomatik sürüş
-Drive me to the waypoint	Beni işarete götür
-Driving to the waypoint	İşarete gidiliyor
+Drive me to the waypoint	Beni yol noktasına götür
+Driving to the waypoint	Yol noktasına gidiliyor
 Fly (W goes where the camera points)	Uç (W, kameranın baktığı yöne gider)
 Delete	Sil
 Freeze	Dondur
@@ -699,20 +699,20 @@ Gun mode (what a shot does to the target)	Silah modu (atışın hedefe yaptığ�
 Push	İt
 Set on fire	Ateşe ver
 Teleport to	Hedefe ışınlan
-Spawn by name or key (type it)	Ad veya anahtarla çağır (yaz)
-Spawned %s as a ped	%s yaya olarak çağrıldı
-Spawned %s as a vehicle	%s araç olarak çağrıldı
-Spawned %s as an object	%s nesne olarak çağrıldı
+Spawn by name or key (type it)	Ad veya anahtarla oluştur (yaz)
+Spawned %s as a ped	%s yaya olarak oluşturuldu
+Spawned %s as a vehicle	%s araç olarak oluşturuldu
+Spawned %s as an object	%s nesne olarak oluşturuldu
 The game has no model %s (ViceHook.log says why)	Oyunda %s modeli yok (ViceHook.log nedenini yazar)
 Type a model name or its 16-digit key	Bir model adı ya da 16 haneli anahtarını yaz
 Type a model name or its key	Bir model adı ya da anahtarı yaz
 Stunt jumps	Akrobatik atlayışlar
-Base jumps	Base atlayışları
+Base jumps	BASE atlayışları
 Bridges to fly under	Altından uçulacak köprüler
-Knife flights	Bıçak uçuşları
+Knife flights	Bıçak sırtı uçuşlar
 Drone races	Drone yarışları
 Photo spots	Fotoğraf noktaları
-Discoverables	Keşifler
+Discoverables	Keşfedilecekler
 Puzzles	Bulmacalar
 Secrets	Sırlar
 Activities and strangers	Etkinlikler ve yabancılar
@@ -735,15 +735,15 @@ No plugin or Lua mod has claimed a key	Hiçbir eklenti veya Lua modu bir tuş ay
 ViceHook and this runner	ViceHook ve bu çalıştırıcı
 Other runners and VISE mods	Diğer çalıştırıcılar ve VISE modları
 This ViceHook is older than the list of keys in use	Bu ViceHook, kullanılan tuşlar listesinden daha eski
-%s %s is out (this is %s)	%s %s çıktı (bu %s)
-%s %s is the latest	%s %s en yenisi
+%s %s is out (this is %s)	%s %s yayımlandı (yüklü sürüm: %s)
+%s %s is the latest	%s %s güncel
 %s: no answer from GitHub	%s: GitHub'dan yanıt yok
 Asking GitHub for updates	GitHub'a güncellemeler soruluyor
 Asking GitHub...	GitHub'a soruluyor...
 Check now	Şimdi denetle
 Misc turns it on	Çeşitli'den açılır
 Not now: a check ran under a minute ago	Şimdi değil: son denetim bir dakikadan az önceydi
-The update check is off: nothing goes online	Güncelleme denetimi kapalı: hiçbir şey çevrimiçi olmaz
+The update check is off: nothing goes online	Güncelleme denetimi kapalı: internete bir şey gönderilmez
 This ViceHook has no update check	Bu ViceHook'ta güncelleme denetimi yok
 Updates	Güncellemeler
 Warn when a save starts with mods on	Mod açıkken kayıt başladığında uyar

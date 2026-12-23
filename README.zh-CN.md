@@ -6,7 +6,7 @@
 [![Downloads](https://img.shields.io/github/downloads/0x000NULL/vicehook/total?color=2ee6d6)](https://github.com/0x000NULL/vicehook/releases)
 [![Build](https://github.com/0x000NULL/vicehook/actions/workflows/build.yml/badge.svg)](https://github.com/0x000NULL/vicehook/actions/workflows/build.yml)
 
-[English](README.md)
+[English](README.md) | [Türkçe](README.tr.md) | **中文说明**
 
 GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu，用于离线故事模式；运行于 Xbox Series 版，支持所有 PC 兼容层。
 

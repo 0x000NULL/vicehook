@@ -13,7 +13,7 @@
 <img src="assets/console.png" width="49%" alt="The ViceHook console">
 </p>
 
-[中文说明](README.zh-CN.md)
+**English** | [Türkçe](README.tr.md) | [中文说明](README.zh-CN.md)
 
 ViceHook is a script hook for GTA VI. It does what Script Hook V does for GTA V. It loads `.asi` plugins and Lua mods
 into the game and gives plugin writers the game's natives. It also comes with ViceMenu, a mod menu.
