@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <cstring>
+#include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -36,7 +38,26 @@ inline lh::PauseFires& pauseFires() {
     static lh::PauseFires q;
     return q;
 }
-inline void pauseRowPicked(int id, void* ctx) { pauseFires().push(static_cast<int>(reinterpret_cast<intptr_t>(ctx)), id); }
+// The rows that close the pause menu when picked (vh.pause.row_close): set on the host's tick, read on the thread of the pick.
+struct PauseCloses {
+    std::mutex lock;
+    std::set<int> rows;
+};
+inline PauseCloses& pauseCloses() {
+    static PauseCloses c;
+    return c;
+}
+inline void pauseRowPicked(int id, void* ctx) {
+    pauseFires().push(static_cast<int>(reinterpret_cast<intptr_t>(ctx)), id);
+    static auto close = hookProc<decltype(::pauseMenuClose)>("pauseMenuClose");
+    bool wanted = false;
+    {
+        PauseCloses& c = pauseCloses();
+        std::lock_guard<std::mutex> hold(c.lock);
+        wanted = c.rows.count(id) != 0;
+    }
+    if (wanted && close) close();  // refused: the page opens as always, and ViceHook.log says why
+}
 inline lh::PauseFires& settingsFires() {  // the same for rows on Settings tabs
     static lh::PauseFires q;
     return q;
@@ -624,6 +645,7 @@ struct HookGame : lh::Game {
         return fn(label, text, &pauseRowPicked, reinterpret_cast<void*>(static_cast<intptr_t>(mod)));
     }
     bool pauseRowRemove(int id) override {
+        pauseRowClose(id, false);
         static auto fn = hookProc<decltype(::pauseRowRemove)>("pauseRowRemove");
         return fn && fn(id) != FALSE;
     }
@@ -639,6 +661,13 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::pauseRowPass)>("pauseRowPass");
         if (!fn) return -1;
         return fn(id, pass ? TRUE : FALSE) ? 1 : 0;
+    }
+    bool pauseRowClose(int id, bool close) override {
+        PauseCloses& c = pauseCloses();
+        std::lock_guard<std::mutex> hold(c.lock);
+        if (!close) return c.rows.erase(id), true;
+        if (!hookProc<decltype(::pauseMenuClose)>("pauseMenuClose")) return false;
+        return c.rows.insert(id), true;
     }
     int pauseRowFires(std::vector<std::pair<int, int>>* out) override { return pauseFires().take(out); }
     int settingsSectionAdd(const char* label) override {
