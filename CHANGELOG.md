@@ -184,6 +184,7 @@
 
 - **Known issue: the game can lose the graphics device and close.** On one of our PCs (RTX 5060 Ti, driver 616.92, larp) this happened in 2 of 6
   runs of the menu's self-test with this version. We also saw it once with the map open in a test build, and once in the pause menu on 0.29.2.
+  It has happened in other test games too, with builds made from 0.31.0, and once on a second PC (RTX 4090, driver 621.47) with 0.25.0.
   We haven't found the cause, and we don't know yet if ViceHook has a part in it. If it happens to you, please send us `ViceHook.log`, your
   graphics card and your driver version.
 
