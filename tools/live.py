@@ -38,9 +38,13 @@ the part asks of a run script, as the boot-per-run script does:
     selftest: pausemappic NAME             the map's index (its filter list) opened with the pad: BACK opens the map
                                            (picture NAME-map), LEFT then RIGHT open the index on its first tab
                                            (NAME-01), DOWN goes through the other tabs (NAME-02, ...) until the first
-                                           comes round again, then B and B back to the game. Each step is told by
-                                           the picture (map_screen) and tried up to 3 times. No picture: the reason
-                                           in MODS/shots/NAME.none instead of NAME.done
+                                           comes round again, then B until the game is back. The scripts tell
+                                           whether a menu is open, as a menu holds them, and the picture (map_screen)
+                                           which one it is. BACK can open another tab of the pause menu (JASON &
+                                           LUCIA in a new game): RB goes to the map. BACK and RIGHT are tried up to
+                                           3 times. No picture: the reason in MODS/shots/NAME.none instead of
+                                           NAME.done. A screen that isn't known is kept as OUT/NAME-unknown.png, or
+                                           OUT/fixture-unknown.png for the fixture pausemap
     selftest: legendpic NAME [tab=K]       the map's index lists, to read (not checked): with no tab, each tab's own
                                            list opened (RIGHT) and pictured, NAME-tab1 on, then LEFT, DOWN, RIGHT to
                                            the next, up to 8 or until the first comes round. With tab=K, tab K's list
@@ -122,8 +126,24 @@ def shot_lines(shots, specs):
     return buf.getvalue().splitlines()
 
 
+def stop_io(th):
+    """Ends the file or pipe call that thread TH waits in: the call fails there, and the thread goes on."""
+    k = ctypes.windll.kernel32
+    k.OpenThread.restype = ctypes.c_void_p
+    h = k.OpenThread(1, False, th.native_id)  # THREAD_TERMINATE: CancelSynchronousIo asks for this right
+    if not h:
+        return
+    for _ in range(10):  # again when the thread was between two calls
+        k.CancelSynchronousIo(ctypes.c_void_p(h))
+        th.join(0.2)
+        if not th.is_alive():
+            break
+    k.CloseHandle(ctypes.c_void_p(h))
+
+
 def pipe_send(line, timeout=120.0, name=PIPE):
-    """One line out, one line back. Waits up to 10 s for the pipe while another client has it."""
+    """One line out, one line back, or "pipe: ..." and why not. Waits up to 10 s for the pipe while another client has it,
+    and TIMEOUT s for the answer, also when the game is frozen."""
     path = r"\\.\pipe" + "\\" + name
     t0 = time.time()
     while True:
@@ -134,33 +154,30 @@ def pipe_send(line, timeout=120.0, name=PIPE):
             if time.time() - t0 > 10:
                 return "pipe: %s" % e
             time.sleep(0.1)
-    got = {}
+    data, got = (line + "\n").encode("utf-8", "replace"), {}
 
-    def read():
+    def talk():  # only this thread uses f: a close in another one would wait for the read, so for as long as the game is frozen
         buf = b""
         try:
-            while not buf.endswith(b"\n"):
-                c = f.read(4096)
-                if not c:
-                    break
-                buf += c
+            with f:
+                f.write(data)
+                while not buf.endswith(b"\n"):
+                    c = f.read(4096)
+                    if not c:
+                        break
+                    buf += c
         except OSError as e:
             got["err"] = str(e)
-        got["line"] = buf.decode("utf-8", "replace").strip()
+        got["line"], got["whole"] = buf.decode("utf-8", "replace").strip(), buf.endswith(b"\n")
 
-    try:
-        f.write((line + "\n").encode("utf-8"))
-        th = threading.Thread(target=read, daemon=True)
-        th.start()
-        th.join(timeout)
-        if th.is_alive():
+    th = threading.Thread(target=talk, daemon=True)
+    th.start()
+    th.join(timeout)
+    if th.is_alive():
+        stop_io(th)
+        if not got.get("whole"):  # it can come in the last moment
             return "pipe: no answer within %d s" % timeout
-        return got.get("line") or "pipe: %s" % got.get("err", "closed with no answer")
-    finally:
-        try:
-            f.close()
-        except OSError:
-            pass
+    return got.get("line") or "pipe: %s" % got.get("err", "closed with no answer")
 
 
 class LogTail:
@@ -246,9 +263,23 @@ def pause_picture(pid, png, pipe=PIPE):
     return "not open after 5 presses"
 
 
+# The tabs along the top of the pause menu, and where each name is, as shares of the picture's width (English, larp, 1.0.2.1)
+MAP_TABS = (("jason & lucia", .36, .46), ("map", .47, .505), ("brief", .515, .56), ("progress", .565, .64))
+
+
+def lit_tab(w, h, rows):
+    """The tab whose name is lit in the bar along the top of a window picture, or "": its letters are pink, the bar is dark."""
+    pink = [x / w for y in range(int(.02 * h), int(.075 * h)) for x in range(int(.3 * w), int(.7 * w))
+            if rows[y][x][0] > 200 and 70 < rows[y][x][1] < 150 and 100 < rows[y][x][2] < 200]
+    if not pink or len(pink) < 7e-5 * w * h or any(max(rows[int(.012 * h)][int(x * w)][:3]) >= 80 for x in (.3, .5, .7)):
+        return ""
+    return next((name for name, lo, hi in MAP_TABS if sum(lo <= x <= hi for x in pink) >= .9 * len(pink)), "")
+
+
 def map_screen(path):
-    """What a window picture of the game shows: "index" (the map's index list on the left), "map", "pause" (the pause
-    menu's own list) or "game" (larp, 1.0.2.1, the colours read off pictures at 1264x681)."""
+    """What a window picture of the game shows: "index" (the map's index list on the left), "map", "tab" (another tab of
+    the pause menu, such as JASON & LUCIA), "pause" (the pause menu's own list) or "game", which is also what it says of a
+    screen it doesn't know (larp, 1.0.2.1, the colours read off pictures at 1264x681)."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from shotcheck import read_png
     w, h, rows = read_png(path)
@@ -262,107 +293,205 @@ def map_screen(path):
         return near / max(n, 1)
     if share(.04, .26, .45, .95, (0x1C, 0x20, 0x2C), 6) > .9:  # the index list's panel
         return "index"
-    if share(.70, .95, .005, .07, (0x1C, 0x1C, 0x2C), 10) > .9:  # the map's bar of tabs along the top
-        return "map"
+    lit = lit_tab(w, h, rows)
+    if lit:
+        return "map" if lit == "map" else "tab"
     return "pause" if share(.05, .25, .70, .93, (0x20, 0x20, 0x2D), 20) > .8 else "game"
 
 
 PAD_SETTLE = 1.0  # times each wait for a screen after a pad press (the selftest makes it short)
 
 
+class PauseMap:
+    """The pause map by pad. Whether a menu is open is told by the game's scripts, which a menu holds; which one it is, by
+    a window picture (PROBE, taken away at the end). A pipe that doesn't answer ends the work with a RuntimeError, as every
+    later press would wait as long. run() closes what is open after any error."""
+
+    def __init__(self, pid, probe, pipe=PIPE, shoot=None, keep=None, opened=False):
+        self.pid, self.probe, self.pipe, self.keep = pid, probe, pipe, keep  # KEEP: where a screen that isn't known goes
+        self.shoot, self.opened = shoot or window_picture, opened  # OPENED: a menu may be open
+        self.dead = self.stuck = False  # the pipe gave no answer; B didn't bring the game back
+        self.bad = ""  # why the last picture couldn't be read
+
+    def send(self, line):
+        a = pipe_send(line, timeout=20, name=self.pipe)
+        if a.startswith("pipe:"):
+            self.dead = True
+            raise RuntimeError(a)
+        return a
+
+    def pad(self, button, settle=1.5):
+        a = self.send("pad %s 200" % button)
+        time.sleep(settle * PAD_SETTLE)
+        return a
+
+    def screen(self):
+        """map_screen's word for what the window shows now, "" without a picture."""
+        self.bad = ""
+        self.drop()  # an older picture must not pass for this one
+        try:
+            return map_screen(self.probe) if self.shoot(self.pid, self.probe) else ""
+        except Exception as e:  # a file that is held, or half a picture: no reason to leave a menu open
+            self.bad = "picture: %s" % (e or type(e).__name__)
+            return ""
+
+    def told(self, said):
+        """SAID, and why the last picture couldn't be read, if it couldn't."""
+        return said + (" (%s)" % self.bad if self.bad else "")
+
+    def press(self, button, want, tries=3):
+        for _ in range(tries):
+            self.pad(button, 2.5)
+            if self.screen() == want:
+                return True
+        return False
+
+    def running(self):
+        """Whether the game's scripts run. A menu holds them, and then the answer takes 10 s and says that none ran it."""
+        return '"ok":true' in self.send("GET_GAME_TIMER")
+
+    def open(self):
+        """The map opened from the game. Returns "", or why not."""
+        self.send("pad CONNECT")
+        n = others = 0
+        while n < 3 and others < 2 and not self.stuck:  # a menu without the map in it comes again: twice is enough
+            self.opened, n = True, n + 1
+            self.pad("BACK", 2.5)
+            if self.running():  # nothing opened, whatever the picture looks like. Or it comes late: ask once more
+                time.sleep(2 * PAD_SETTLE)
+                if self.running():
+                    continue
+            others, unknown = others + 1, False
+            for _ in range(6):  # BACK opens the tab the game chooses. There are 4, and RB goes round
+                now = self.screen()
+                if now == "map":
+                    return ""
+                if now in ("tab", "index"):
+                    self.pad("RB" if now == "tab" else "B", 2.5)
+                elif unknown:
+                    break
+                else:
+                    unknown = True  # it may still fade in, so look once more
+                    time.sleep(2 * PAD_SETTLE)
+            if now not in ("tab", "index") and self.keep and os.path.exists(self.probe):
+                try:
+                    shutil.copyfile(self.probe, self.keep)
+                except OSError as e:
+                    self.bad = "picture not kept: %s" % e
+            bad = self.bad
+            self.back(True)  # a menu left open would be closed by the next BACK
+            self.bad = bad
+        return self.told("the map didn't open after %d BACK press%s" % (n, "" if n == 1 else "es"))
+
+    def back(self, held=False, tries=4):
+        """B until the scripts run again: the picture can't tell, as a screen that isn't known looks like the game, and
+        a scene can look like a menu. HELD: they are known not to run now."""
+        for _ in range(tries):
+            if not held and self.running():
+                return True
+            held = self.screen() == "index"  # B goes from the index to the map, which holds them too: no need to ask
+            self.pad("B", 2)
+        self.stuck = not self.running()
+        return not self.stuck
+
+    def end(self):
+        """Back to the game, the last picture taken away. Says how that went, and never raises over a pipe or a picture."""
+        said = ""
+        if self.opened and self.stuck:
+            said = "; still not back in the game after 4 B presses"
+        elif self.opened:
+            for _ in range(1 if self.dead else 2):  # one bad answer, as when another client had the pipe, is no reason to stop
+                try:
+                    said = ", back in the game" if self.back() else "; still not back in the game after 4 B presses"
+                    break
+                except RuntimeError as e:
+                    said = "; still not back in the game, a menu may be open: %s" % e
+        self.drop()
+        return said
+
+    def drop(self):
+        try:
+            os.remove(self.probe)
+        except OSError:
+            pass
+
+    def run(self, work, stay=False):
+        """What WORK() says and how the close after it went. An error in WORK is told in the text, and the menu is closed
+        after it. STAY: when WORK says "" the map stays open."""
+        try:
+            said = work()
+        except Exception as e:
+            said = "failed: %s" % (e or type(e).__name__)
+        except BaseException:  # Ctrl-C: no text, but no menu left open
+            self.end()
+            raise
+        if stay and not said:
+            self.drop()
+            return ""
+        return said + self.end()
+
+
 def pausemap_pictures(pid, shots, name, pipe=PIPE, shoot=None):
     """The map's index opened by pad, a picture of the map and of each of its tabs, then back to the game. Says how
     it went; the pictures are SHOTS/NAME-map.png and NAME-01.png on."""
-    shoot = shoot or window_picture
-    wait = lambda s: time.sleep(s * PAD_SETTLE)  # noqa: E731
     probe = os.path.join(shots, name + ".probe.png")
+    pm = PauseMap(pid, probe, pipe, shoot, os.path.join(os.path.dirname(shots), name + "-unknown.png"))
 
-    def press(button, want, tries=3):
-        for _ in range(tries):
-            pipe_send("pad %s 200" % button, name=pipe)
-            wait(2.5)
-            if shoot(pid, probe) and map_screen(probe) == want:
-                return True
-        return False
-    said = []
-    try:
-        pipe_send("pad CONNECT", name=pipe)
-        if not press("BACK", "map"):
-            return "the map didn't open after 3 BACK presses"
+    def pictures():
+        why = pm.open()
+        if why:
+            return why
         os.replace(probe, os.path.join(shots, name + "-map.png"))
-        pipe_send("pad LEFT 200", name=pipe)  # the index's column of tabs
-        wait(1)
-        if not press("RIGHT", "index"):
-            return "the map's index didn't open after 3 RIGHT presses"
+        pm.pad("LEFT", 1)  # the index's column of tabs
+        if not pm.press("RIGHT", "index"):
+            return pm.told("the map's index didn't open after 3 RIGHT presses")
         os.replace(probe, os.path.join(shots, name + "-01.png"))
         # The index opens in its first tab's list: LEFT goes to the column of tabs, where DOWN goes to the next tab
-        pipe_send("pad LEFT 200", name=pipe)
-        wait(1.5)
+        pm.pad("LEFT")
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from shotcheck import read_png, region
         panel = [0, 0, .3, 1]
-        start = region(read_png(probe), panel) if shoot(pid, probe) else []
+        start = region(read_png(probe), panel) if pm.shoot(pid, probe) else []
         n = 1
         for n in range(2, 16):  # a tab of each kind of marker: DOWN until the first tab comes round again
-            pipe_send("pad DOWN 200", name=pipe)
-            wait(1.5)
+            pm.pad("DOWN")
             png = os.path.join(shots, "%s-%02d.png" % (name, n))
-            if not shoot(pid, png):
+            if not pm.shoot(pid, png):
                 break
             now = region(read_png(png), panel)
             if sum(1 for a, b in zip(start, now) if max(abs(a[i] - b[i]) for i in range(3)) > 30) / len(now) < .01:
                 os.remove(png)  # round again
                 n -= 1
                 break
-        said.append("map and %d index tab%s pictured" % (n, "" if n == 1 else "s"))
-    finally:
-        for _ in range(4):  # B closes the index, B the map
-            if shoot(pid, probe) and map_screen(probe) not in ("index", "map", "pause"):
-                break
-            pipe_send("pad B 200", name=pipe)
-            wait(2)
-        else:
-            said.append("still not back in the game after 4 B presses")
-        if os.path.exists(probe):
-            os.remove(probe)
-    return "; ".join(said) + ("" if said[-1:] and "still" in said[-1] else ", back in the game")
+        return "map and %d index tab%s pictured" % (n, "" if n == 1 else "s")
+    return pm.run(pictures)
 
 
 def legend_pictures(pid, shots, name, tab=0, pipe=PIPE, shoot=None, walk=False):
     """The map's index lists, pictured to be read: every tab's list (NAME-tab1.png on), tab TAB's list a page at a
     time (NAME-tabK-p1.png on), or with WALK each tab's list past its end and then the map's shoulder buttons
     (NAME-walk-01.png on). Then back to the game. Says how it went."""
-    shoot = shoot or window_picture
-    wait = lambda s: time.sleep(s * PAD_SETTLE)  # noqa: E731
     probe = os.path.join(shots, name + ".probe.png")
+    pm = PauseMap(pid, probe, pipe, shoot, os.path.join(os.path.dirname(shots), name + "-unknown.png"))
+    shoot, pad = pm.shoot, pm.pad
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from shotcheck import read_png, region
     panel = [0, 0, .3, 1]
-
-    def pad(button, settle=1.5):
-        pipe_send("pad %s 200" % button, name=pipe)
-        wait(settle)
-
-    def press(button, want, tries=3):
-        for _ in range(tries):
-            pad(button, 2.5)
-            if shoot(pid, probe) and map_screen(probe) == want:
-                return True
-        return False
 
     def same(a, b):  # the index panel within 1% of its pixels
         return sum(1 for x, y in zip(a, b) if max(abs(x[i] - y[i]) for i in range(3)) > 30) / max(len(b), 1) < .01
 
     def picture(png):
         return region(read_png(png), panel) if shoot(pid, png) else None
-    said = []
-    try:
-        pipe_send("pad CONNECT", name=pipe)
-        if not press("BACK", "map"):
-            return "the map didn't open after 3 BACK presses"
+
+    def pictures():
+        said = []
+        why = pm.open()
+        if why:
+            return why
         pad("LEFT", 1)  # the index's column of tabs
-        if not press("RIGHT", "index"):
-            return "the map's index didn't open after 3 RIGHT presses"
+        if not pm.press("RIGHT", "index"):
+            return pm.told("the map's index didn't open after 3 RIGHT presses")
         if walk:  # each list past its end, then the shoulder buttons on the map: what's further down or behind them
             pics = []
 
@@ -382,14 +511,12 @@ def legend_pictures(pid, shots, name, tab=0, pipe=PIPE, shoot=None, walk=False):
                 pad("LEFT"), pad("DOWN"), pad("RIGHT")
             said.append("%d tab%s walked" % (n, "" if n == 1 else "s"))
             pad("B", 2)  # out of the index, onto the map
-            if not (shoot(pid, probe) and map_screen(probe) == "map"):
+            if pm.screen() != "map":
                 said.append("not on the map after B")
             for b in ("LB", "RB", "LT", "RT"):
-                a = pipe_send("pad %s 200" % b, name=pipe)
-                if "what is" in a:
+                if "what is" in pad(b, 2):
                     said.append("%s: this ViceHook has no such pad button" % b)
                     continue
-                wait(2)
                 snap()
             said[0] += ", %d pictures" % len(pics)
         elif not tab:  # each tab's list: LEFT to the tabs, DOWN to the next, RIGHT into its list
@@ -424,18 +551,10 @@ def legend_pictures(pid, shots, name, tab=0, pipe=PIPE, shoot=None, walk=False):
                 if page < 4:
                     for _ in range(10):
                         pad("DOWN", .3)
-                    wait(1)
+                    time.sleep(PAD_SETTLE)
             said.append("tab %d: %d page%s pictured" % (tab, n, "" if n == 1 else "s"))
-    finally:
-        for _ in range(6):  # B out of the list, the index and the map
-            if shoot(pid, probe) and map_screen(probe) not in ("index", "map", "pause"):
-                break
-            pad("B", 2)
-        else:
-            said.append("still not back in the game after 6 B presses")
-        if os.path.exists(probe):
-            os.remove(probe)
-    return "; ".join(said) + ("" if said[-1:] and "still" in said[-1] else ", back in the game")
+        return "; ".join(said)
+    return pm.run(pictures)
 
 
 def game_pid(pipe=PIPE):
@@ -592,20 +711,17 @@ class FixedCamera(Game):
 FIXTURE_WAIT = 1.0  # times each wait in a fixture (the selftest makes it short)
 
 
-def fixture(name, place=None, pipe=PIPE, pid=0, shots=None):
-    """Sets up a named ready state through the pipe and checks it took. Returns (ok, what it did or what failed)."""
+def fixture(name, place=None, pipe=PIPE, pid=0, shots=None, keep=None):
+    """Sets up a named ready state through the pipe and checks it took. Returns (ok, what it did or what failed). KEEP: the
+    picture file for a screen pausemap doesn't know."""
     g, did = Game(pipe), []
     wait = lambda s: time.sleep(s * FIXTURE_WAIT)  # noqa: E731
     if name == "pausemap":
         shots = shots or tempfile.gettempdir()
         probe = os.path.join(shots, "fixture-pausemap.png")
-        for _ in range(3):
-            pipe_send("pad CONNECT", name=pipe)
-            pipe_send("pad BACK 200", name=pipe)
-            wait(2.5)
-            if window_picture(pid or game_pid(pipe), probe) and map_screen(probe) in ("map", "index"):
-                return True, "the pause map is open"
-        return False, "the pause map didn't open after 3 BACK presses"
+        pm = PauseMap(pid or game_pid(pipe), probe, pipe, keep=keep)
+        why = pm.run(pm.open, stay=True)
+        return not why, why or "the pause map is open"
     if name == "checking":  # set at boot (the save), so only checked here: ViceHook's console line money
         a = pipe_send("money", name=pipe)
         said = ", ".join(json.loads(a).get("lines", [])) if a.startswith("{") else a
@@ -886,10 +1002,11 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                 m = ASK_FIXTURE.search(line)
                 if m:
                     try:
-                        ok, how = fixture(m.group(1), m.group(2), pipe, pid, shots)
+                        ok, how = fixture(m.group(1), m.group(2), pipe, pid, shots, os.path.join(out, "fixture-unknown.png"))
                     except (RuntimeError, OSError) as e:
                         ok, how = False, "failed: %s" % e
-                    paused = paused or (ok and m.group(1) == "pausemap")
+                    if m.group(1) == "pausemap":  # one that may still be open is tried again at the end
+                        paused = ok or "still not back" in how
                     res["asks"].append("fixture %s%s -> %s" % (m.group(1), " " + m.group(2) if m.group(2) else "", how))
                     if ok:
                         open(os.path.join(asks_dir, m.group(1) + ".done"), "w").close()
@@ -904,6 +1021,7 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                         a = pausemap_pictures(pid or game_pid(pipe), shots, name, pipe)
                     except (RuntimeError, OSError) as e:
                         a = "failed: %s" % e
+                    paused = paused or "still not back" in a
                     res["asks"].append("pausemappic %s -> %s" % (name, a))
                     if os.path.exists(os.path.join(shots, name + "-01.png")):
                         open(os.path.join(asks_dir, name + ".done"), "w").close()
@@ -918,6 +1036,7 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                         a = legend_pictures(pid or game_pid(pipe), shots, name, tab, pipe, walk=walk)
                     except (RuntimeError, OSError) as e:
                         a = "failed: %s" % e
+                    paused = paused or "still not back" in a
                     res["asks"].append("legendpic %s%s -> %s" % (name, " tab=%d" % tab if tab else " walk" if walk else "", a))
                     first = name + "-walk-01.png" if walk else "%s-tab%d%s.png" % (name, tab or 1, "-p1" if tab else "")
                     if os.path.exists(os.path.join(shots, first)):
@@ -969,16 +1088,15 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
         res["ended"] = ended
         return res
     finally:
-        try:
-            camera.down()  # the player's own camera back, whatever happened
-        except (RuntimeError, OSError) as e:
-            res["asks"].append("fixedpic camera not taken away: %s" % e)
-        if paused:  # a pausemap fixture: B closes the index and the map
-            for _ in range(2):
-                pipe_send("pad B 200", name=pipe)
-                time.sleep(2 * FIXTURE_WAIT)
-        with open(word, "w") as f:  # a later reload runs nothing
+        with open(word, "w") as f:  # a later reload runs nothing. First, as the rest talks to the game
             f.write("hold")
+        try:
+            if paused:  # a pausemap fixture, or a menu that didn't close: B closes the index and the map. Before the camera, whose lines need the scripts
+                pm = PauseMap(pid or game_pid(pipe), os.path.join(shots, "fixture-pausemap.png"), pipe, opened=True)
+                res["asks"].append("the pause map at the end" + pm.end())
+            camera.down()  # the player's own camera back, whatever happened
+        except Exception as e:  # the results below are written whatever this was
+            res["asks"].append("not put back at the end: %s" % (e or type(e).__name__))
         res["seconds"] = time.time() - t0
         with open(os.path.join(out, "lines.txt"), "w", encoding="utf-8") as f:
             f.write("\n".join(res["lines"] + [""]))
@@ -1020,6 +1138,7 @@ class FakeGame:
         self.lost = "no native or command where (help lists the commands)"
         self.at, self.seated, self.stubborn, self.driving = (100.0, -200.0, 10.0), False, False, False
         self.checking, self.sticky, self.stuck_in = "not open", 0, False
+        self.held = lambda: False  # whether a menu holds the scripts
         self.log = os.path.join(mods, "ViceHook.log")
         with open(self.log, "a") as f:
             f.write("ViceHook started\nselftest: hold: in the world, no checks\n")
@@ -1074,6 +1193,8 @@ class FakeGame:
             return '{"ok":true,"lines":["$4 = %s"]}' % ("true" if self.seated else "false")
         elif line == "IS_PED_IN_ANY_VEHICLE me false false false":
             return '{"ok":true,"lines":["$5 = %s"]}' % ("true" if self.driving else "false")
+        elif line == "GET_GAME_TIMER" and self.held():
+            return '{"ok":false,"lines":["not run: no script ran it within 10 s (the pause menu holds them)"]}'
         elif line == "money":
             return '{"ok":true,"lines":["wallet $50, stash $0, checking %s, savings $0"]}' % self.checking
         elif line.startswith("TASK_LEAVE_ANY_VEHICLE me 0 ") and (line.endswith(" 16") or not self.stuck_in):
@@ -1113,6 +1234,27 @@ class FakeGame:
             k.CloseHandle(ctypes.c_void_p(h))
 
 
+def frozen_game(line, room):
+    """pipe_send of LINE to a pipe nobody reads or answers, with ROOM bytes of space: its answer (None when it wasn't back
+    after 15 s), the seconds it took, and whether it let go of the pipe."""
+    k = ctypes.windll.kernel32
+    k.CreateNamedPipeW.restype = ctypes.c_void_p
+    name = "vh-live-frozen-%d" % os.getpid()
+    h = ctypes.c_void_p(k.CreateNamedPipeW(r"\\.\pipe" + "\\" + name, 3, 0, 1, room, room, 0, None))
+    got, t0 = [], time.time()
+    th = threading.Thread(target=lambda: got.append(pipe_send(line, timeout=1, name=name)), daemon=True)
+    th.start()
+    th.join(15)
+    took, n = time.time() - t0, ctypes.c_ulong(1)
+    chunk = ctypes.create_string_buffer(4096)
+    while k.PeekNamedPipe(h, None, 0, None, ctypes.byref(n), None) and n.value:  # what was sent is still in there
+        k.ReadFile(h, chunk, 4096, ctypes.byref(n), None)
+    gone = not k.PeekNamedPipe(h, None, 0, None, ctypes.byref(n), None)  # fails once the other end is closed
+    k.CloseHandle(h)  # frees a pipe_send that still waits
+    th.join(5)
+    return (got[0] if took < 15 and got else None), took, gone
+
+
 def selftest():
     if os.name != "nt":
         print("live selftest: skipped (Windows named pipes)")
@@ -1131,6 +1273,11 @@ def selftest():
                                ("MyTest", "box", "box")):
         got = word_text(plugin, part)
         expect("the word file of %s for part %r says %r" % (plugin, part, want), got == want, repr(got))
+
+    for what, line, room in (("never answers", "where", 65536), ("never reads, and the line doesn't fit", "x" * 100000, 512)):
+        got, took, gone = frozen_game(line, room)
+        expect("a game that %s: pipe_send comes back in time and lets go of the pipe" % what,
+               got == "pipe: no answer within 1 s" and took < 6 and gone, "%s after %.1f s, let go: %s" % (got, took, gone))
 
     with tempfile.TemporaryDirectory() as tmp:
         # pausepic tells the pause menu by its list's panel: a picture with it, and a scene without it
@@ -1207,14 +1354,47 @@ def selftest():
         expect("fixedpic: both pictures checked, the part passes", res["verdict"] == "PASS" and res["passes"] == 3,
                summary(res, "cam"))
 
+        # map_screen on drawn tab screens, at the two window sizes seen: the bar, one lit name and three white ones, over
+        # a page that is not the map's colour. A sunset with the same pink is no tab screen
+        for w, h in ((1264, 681), (1008, 537)):
+            said = {}
+            for lit in ("jason & lucia", "map", "brief", "progress", "pink sky", "pink bar", "bright bar"):
+                rows = []
+                for y in range(h):
+                    bar = y < .085 * h and lit not in ("pink sky", "bright bar")
+                    row = bytearray(bytes((41, 37, 53, 255) if bar else (150, 80, 150, 255)) * w)
+                    if .035 * h <= y < .06 * h:
+                        for tab, a, b in (("jason & lucia", .372, .451), ("map", .476, .496), ("brief", .521, .549), ("progress", .574, .627)):
+                            for x in range(int(a * w), int(b * w)):  # as measured in the game
+                                if x % 6 < 3:
+                                    pink = tab == lit or lit in ("pink sky", "pink bar") or (lit == "bright bar" and tab == "map")
+                                    row[x * 4:x * 4 + 3] = bytes((255, 120, 170) if pink else (240, 240, 240))
+                    rows.append(bytes(row))
+                write_png(os.path.join(tmp, "tabs.png"), w, h, b"".join(rows))
+                said[lit] = map_screen(os.path.join(tmp, "tabs.png"))
+            expect("map_screen: the map tab and the three others told at %dx%d, pink in another way is the game" % (w, h),
+                   said == {"jason & lucia": "tab", "map": "map", "brief": "tab", "progress": "tab", "pink sky": "game",
+                            "pink bar": "game", "bright bar": "game"}, repr(said))
+        write_png(os.path.join(tmp, "none.png"), 0, 0, b"")
+        expect("map_screen: an empty picture is the game", map_screen(os.path.join(tmp, "none.png")) == "game")
+
         # pausemappic: a stand-in screen that follows the pad presses the pipe got (game, map, the index on tab 0 or 1,
-        # in the column of tabs or in the tab's list, which is 3 pages of 10 rows and scrolls with DOWN)
+        # in the column of tabs or in the tab's list, which is 3 pages of 10 rows and scrolls with DOWN). BACK opens the
+        # screen in OPENS and closes the pause menu, as in the game. From another tab ("tabN") RB goes round the four
+        opens, stays, looks_like = ["map"], [False], [""]  # STAYS: B closes nothing. LOOKS_LIKE: what the game itself looks like
+
         def screen_now(got, scrolled=False):
             st, tab, column, row = "game", 0, False, 0
             for l in got:
                 b = l.split()[1] if l.startswith("pad ") else ""
+                if b == "B" and stays[0]:
+                    continue
                 if st == "game" and b == "BACK":
-                    st = "map"
+                    st = opens[0]
+                elif st != "index" and b in ("BACK", "B"):
+                    st = "game"
+                elif st.startswith("tab") and b == "RB":
+                    st = {"tab0": "map", "tab2": "tab3", "tab3": "tab0"}[st]
                 elif st == "map" and b == "RIGHT":
                     st, tab, column, row = "index", 0, False, 0
                 elif st == "index" and b == "LEFT":
@@ -1231,15 +1411,19 @@ def selftest():
 
         def fake_shoot(pid, png):
             st, tab, page = screen_now(game.got, True)
+            st = looks_like[0] or st if st == "game" else st
             w, h = 64, 36
             px = bytearray()
             for y in range(h):
                 for x in range(w):
                     c = (120, 120, 120)
+                    if st.startswith("tab"):  # the page, the dark bar and the lit name in it
+                        lo, hi = MAP_TABS[int(st[3])][1:]
+                        c = (150, 80, 150) if y >= 4 else (255, 120, 170) if y == 1 and lo + .02 < x / w < hi - .01 else (41, 37, 53)
                     if st in ("map", "index"):
                         c = (0x14, 0x1C, 0x34)
-                        if y < 3 and st == "map":
-                            c = (0x1C, 0x1C, 0x2C)
+                        if y < 3 and st == "map":  # the dark bar with MAP lit in it
+                            c = (255, 120, 170) if y == 1 and .47 < x / w < .5 else (41, 37, 53)
                         if st == "index" and x < 20:
                             c = (0x1C, 0x20, 0x2C) if not (y < 10 and x < 8 + 8 * tab) else (250, 250, 250)
                             if 12 + 4 * page <= y < 14 + 4 * page:
@@ -1249,6 +1433,7 @@ def selftest():
             return True
         was_shoot = window_picture
         globals()["PAD_SETTLE"], globals()["window_picture"] = 0.01, fake_shoot
+        game.held = lambda: screen_now(game.got)[0] != "game"
         try:
             game.script = [("pausemappic", "pm"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
             game.got = []
@@ -1258,6 +1443,142 @@ def selftest():
                    pics == ["pm-01.png", "pm-02.png", "pm-map.png"] and screen_now(game.got)[0] == "game" and
                    any(a.startswith("pausemappic pm -> map and 2 index tabs pictured, back in the game") for a in res["asks"]),
                    "%s; %s; %r" % (pics, res["asks"], game.got))
+            for first, presses in (("tab0", 1), ("tab2", 3)):
+                opens[0], game.got = first, []
+                res = run_part(mods, "pm", plugin="MyTest", out=os.path.join(tmp, "r9-" + first), minutes=0.5, pipe=name, specs="")
+                expect("pausemappic: BACK opens tab %s, RB x%d goes to the map, then as before" % (first[3], presses),
+                       any(a.startswith("pausemappic pm -> map and 2 index tabs pictured, back in the game") for a in res["asks"]) and
+                       screen_now(game.got)[0] == "game" and game.got.count("pad RB 200") == presses and
+                       game.got.count("pad BACK 200") == 1, "%s; %r" % (res["asks"], game.got))
+            opens[0], game.got = "odd", []  # a menu that looks like the game: only the held scripts give it away
+            out = os.path.join(tmp, "r9-odd")
+            res = run_part(mods, "pm", plugin="MyTest", out=out, minutes=0.5, pipe=name, specs="")
+            expect("pausemappic: a screen that isn't known is kept, and closed before a second BACK and at the end",
+                   any("didn't open after 2 BACK presses, back in the game" in a for a in res["asks"]) and
+                   screen_now(game.got)[0] == "game" and game.got.count("pad BACK 200") == 2 and
+                   os.path.exists(os.path.join(out, "pm-unknown.png")) and not os.listdir(os.path.join(out, "shots")),
+                   "%s; %r; %s" % (res["asks"], game.got, os.listdir(out)))
+            opens[0], game.got = "tab0", []
+            game.script = [("fixture", "pausemap"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+            out = os.path.join(tmp, "r9-fix")
+            res = run_part(mods, "fixmap", plugin="MyTest", out=out, minutes=0.5, pipe=name, specs="")
+            expect("fixture pausemap: the map from another tab, closed after the part, no picture left to fail it",
+                   "fixture pausemap -> the pause map is open" in res["asks"] and res["verdict"] == "PASS" and
+                   "the pause map at the end, back in the game" in res["asks"] and screen_now(game.got)[0] == "game" and
+                   not os.listdir(os.path.join(out, "shots")), "%s; %s; %r" % (res["verdict"], res["asks"], game.got))
+            opens[0], stays[0], game.got = "odd", True, []
+            game.script = [("pausemappic", "pm"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+            res = run_part(mods, "pm", plugin="MyTest", out=os.path.join(tmp, "r9-stays"), minutes=0.5, pipe=name, specs="")
+            expect("pausemappic: a menu that B doesn't close ends it after one BACK and 4 B, and it says so",
+                   any(a.endswith("didn't open after 1 BACK press; still not back in the game after 4 B presses") for a in res["asks"]) and
+                   game.got.count("pad BACK 200") == 1, "%s; %r" % (res["asks"], game.got))
+            was_first, FixedCamera.FIRST_WAIT = FixedCamera.FIRST_WAIT, 0
+            for ask in (("pausemappic", "pm"), ("legendpic", "pm"), ("fixture", "pausemap")):
+                game.script, game.got = [("fixedpic", "cam overlay 0"), ask, "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"], []
+                res = run_part(mods, "pm", plugin="MyTest", out=os.path.join(tmp, "r9-again-" + ask[0]), minutes=0.5, pipe=name, specs="")
+                last = max(i for i, l in enumerate(game.got) if l == "pad B 200")
+                expect("%s: a menu that is still open gets 4 more B at the part's end, before the camera goes" % ask[0],
+                       game.got.count("pad B 200") == 8 and "DESTROY_CAM 77 false" in game.got[last:] and
+                       "the pause map at the end; still not back in the game after 4 B presses" in res["asks"],
+                       "%s; %r" % (res["asks"], game.got))
+            FixedCamera.FIRST_WAIT = was_first
+            opens[0], stays[0], looks_like[0], game.got = "game", False, "map", []
+            said = pausemap_pictures(0, tmp, "neon", name)
+            expect("pausemappic: a scene that looks like the map isn't taken for it while the scripts run, and gets no B",
+                   said == "the map didn't open after 3 BACK presses, back in the game" and "pad B 200" not in game.got and
+                   "pad LEFT 200" not in game.got, "%s; %r" % (said, game.got))
+            opens[0], looks_like[0] = "map", ""
+
+            # the pipe with a fault: FAULT(line) gives a bad answer, or None for the game's own
+            sent, was_send = [], pipe_send
+
+            def faulty(fault, work):
+                del sent[:]
+                game.got = []
+                globals()["pipe_send"] = lambda line, timeout=0, name="": sent.append(line) or fault(line) or was_send(line, timeout, name)
+                try:
+                    return work()
+                finally:
+                    globals()["pipe_send"] = was_send
+            no = "pipe: no answer within 20 s"
+            said = faulty(lambda l: no, lambda: pausemap_pictures(0, tmp, "dead", name))
+            expect("pausemappic: a pipe that gives no answer ends it at the first line, not after a row of presses",
+                   said == "failed: " + no and len(sent) == 1, "%s; %r" % (said, sent))
+            opens[0] = "tab0"
+            busy = lambda l: "pipe: busy" if l.startswith("pad RB") else None  # noqa: E731
+            said = faulty(busy, lambda: pausemap_pictures(0, tmp, "busy", name))
+            expect("pausemappic: a bad answer with a menu open: the menu is closed",
+                   said == "failed: pipe: busy, back in the game" and screen_now(game.got)[0] == "game", "%s; %r" % (said, sent))
+            said = faulty(busy, lambda: fixture("pausemap", None, name, 1, tmp))
+            expect("fixture pausemap: the same", said == (False, "failed: pipe: busy, back in the game") and
+                   screen_now(game.got)[0] == "game", "%s; %r" % (said, sent))
+            said = faulty(lambda l: no if "pad BACK 200" in sent[:-1] else None, lambda: pausemap_pictures(0, tmp, "gone", name))
+            expect("pausemappic: a pipe that stops with a menu open: one more try, and it says that a menu may be open",
+                   said == "failed: %s; still not back in the game, a menu may be open: %s" % (no, no) and len(sent) == 4, "%s; %r" % (said, sent))
+            opens[0] = "map"
+            late = lambda l: '{"ok":true,"lines":["1"]}' if l == "GET_GAME_TIMER" and sent.count(l) == 1 else None  # noqa: E731
+            said = faulty(late, lambda: pausemap_pictures(0, tmp, "late", name))
+            expect("pausemappic: a menu that comes late is seen, and gets no second BACK",
+                   said == "map and 2 index tabs pictured, back in the game" and sent.count("pad BACK 200") == 1, "%s; %r" % (said, sent))
+            once = lambda l: "pipe: busy" if l == "pad B 200" and sent.count(l) == 1 else None  # noqa: E731
+            said = faulty(once, lambda: pausemap_pictures(0, tmp, "once", name))
+            expect("pausemappic: one bad answer in the close: it is tried again",
+                   said == "map and 2 index tabs pictured, back in the game" and screen_now(game.got)[0] == "game", "%s; %r" % (said, sent))
+            game.got = []
+
+            def no_index(pid, png):  # the index's pictures can't be written
+                if screen_now(game.got)[0] == "index":
+                    raise PermissionError("the file is held")
+                return fake_shoot(pid, png)
+            for what, work in (("pausemappic", pausemap_pictures), ("legendpic", legend_pictures)):
+                game.got = []
+                said = work(0, tmp, "noindex", pipe=name, shoot=no_index)
+                expect("%s: no picture of the index: it says why" % what, said ==
+                       "the map's index didn't open after 3 RIGHT presses (picture: the file is held), back in the game", said)
+            game.got, was_opens, opens[0] = [], opens[0], "tab0"
+            keep, shots_taken = os.path.join(tmp, "old-unknown.png"), []
+
+            def gone(pid, png):  # one picture, of another tab, then the window gives none
+                shots_taken.append(png)
+                return len(shots_taken) == 1 and fake_shoot(pid, png)
+            pm = PauseMap(0, os.path.join(tmp, "old.probe.png"), name, gone, keep)
+            said = pm.run(pm.open)
+            expect("pausemappic: a picture from before isn't kept as the screen that isn't known", not os.path.exists(keep) and
+                   said == "the map didn't open after 2 BACK presses, back in the game", said)
+            opens[0], game.got = was_opens, []
+
+            def held_file(pid, png):
+                raise PermissionError("the file is held")
+            globals()["window_picture"] = held_file
+            said = fixture("pausemap", None, name, 1, tmp)
+            globals()["window_picture"] = fake_shoot
+            expect("fixture pausemap: a picture that can't be taken: the menu is closed, and it says why",
+                   said == (False, "the map didn't open after 2 BACK presses (picture: the file is held), back in the game") and
+                   screen_now(game.got)[0] == "game", "%s; %r" % (said, game.got))
+            game.got, stays[0] = [], True
+
+            def half(pid, png):  # the index's pictures break off
+                if screen_now(game.got)[0] == "index" and not png.endswith(".probe.png"):
+                    raise ValueError("half a picture")
+                return fake_shoot(pid, png)
+            said = pausemap_pictures(0, tmp, "half", name, half)
+            expect("pausemappic: an error in its pictures and a menu that stays open are both told",
+                   said == "failed: half a picture; still not back in the game after 4 B presses", said)
+            stays[0], game.got, was_end, word_then = False, [], PauseMap.end, []
+
+            def broken(self):
+                word_then.append(open(os.path.join(mods, "MyTest.selftest")).read())
+                raise ValueError("the close broke")
+            game.script = [("fixture", "pausemap"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+            out, PauseMap.end = os.path.join(tmp, "r9-broken"), broken
+            try:
+                res = run_part(mods, "fixmap", plugin="MyTest", out=out, minutes=0.5, pipe=name, specs="")
+            finally:
+                PauseMap.end = was_end
+            expect("an error in the close at a part's end: the word file says hold and the results are written",
+                   word_then == ["hold"] and "not put back at the end: the close broke" in res["asks"] and
+                   all(os.path.exists(os.path.join(out, f)) for f in ("lines.txt", "asks.txt", "result.json")), repr(res["asks"]))
+            opens[0] = "map"
             game.script = [("legendpic", "lg"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
             game.got = []
             res = run_part(mods, "lg", plugin="MyTest", out=os.path.join(tmp, "r9b"), minutes=0.5, pipe=name, specs="")
@@ -1291,8 +1612,11 @@ def selftest():
             none = os.path.join(mods, "shots", "stuck.none")
             expect("pausemappic: no map, the reason in NAME.none for the part",
                    os.path.exists(none) and "didn't open" in open(none).read(), "; ".join(res["asks"]))
+            expect("pausemappic: without a picture the menu is closed all the same", screen_now(game.got)[0] == "game" and
+                   any("back in the game" in a for a in res["asks"]), "%s; %r" % (res["asks"], game.got))
         finally:
             globals()["PAD_SETTLE"], globals()["window_picture"] = 1.0, was_shoot
+            game.held = lambda: False
 
         # fixtures: a player seated on a stool lets go and stands at the place; a car; a scenario that won't let go
         globals()["FIXTURE_WAIT"] = 0.0
