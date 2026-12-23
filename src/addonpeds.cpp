@@ -25,6 +25,7 @@
 #include <unordered_map>
 
 #include "../sdk/inc/main.h"
+#include "addonnames.h"
 #include "core.h"
 #include "saferead.h"
 #include "stockpeds.h"
@@ -78,18 +79,23 @@ std::set<uint64_t> pedsIn(const Pool& pool, const std::vector<uint32_t>& state) 
     return keys;
 }
 
-// The names of KEYS that are known, by key. With LOOK it goes through the loader's files for a key without a name: at once for a
-// new one, else after 5 seconds, then 10, and so on up to 80. No lock is held meanwhile, as the loader may have its own.
+// The names of KEYS that are known, by key. A mod's vicerpf-mod.json may give them. With LOOK it goes through the loader's
+// files for a key without a name: at once for a new one, else after 5 seconds, then 10, and so on up to 80. No lock is held
+// meanwhile, as the loader may have its own.
 std::unordered_map<uint64_t, std::string> namesOf(const std::set<uint64_t>& keys, bool look) {
     static std::mutex lock;
     static std::unordered_map<uint64_t, std::string> known;
     static std::set<uint64_t> asked;  // looked for the last time
     static ULONGLONG at = 0, wait = 5000;
     std::set<uint64_t> missing;
+    const auto pack = packModels("peds");
     {
         std::lock_guard<std::mutex> l(lock);
-        for (uint64_t key : keys)
-            if (!known.count(key)) missing.insert(key);
+        for (uint64_t key : keys) {
+            if (known.count(key)) continue;
+            if (const auto it = pack->find(key); it != pack->end()) known.emplace(key, it->second.name);
+            else missing.insert(key);
+        }
         const bool fresh = std::any_of(missing.begin(), missing.end(), [](uint64_t key) { return !asked.count(key); });
         if (!look || missing.empty() || (!fresh && GetTickCount64() - at < wait)) return known;
         wait = fresh ? 5000 : std::min<ULONGLONG>(wait * 2, 80000);

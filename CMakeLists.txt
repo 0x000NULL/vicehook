@@ -123,7 +123,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_lua.h "// Made by CMakeLists
 add_library(gamepictures STATIC src/ttpf.cpp)
 
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/tickcall.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/plate.cpp src/platemod.cpp src/modules.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/addoncars.cpp src/addonpeds.cpp src/gameatlas.cpp src/thumbs.cpp src/handling.cpp src/animscene.cpp src/savebackup.cpp
+add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/tickcall.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/plate.cpp src/platemod.cpp src/modules.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/addoncars.cpp src/addonpeds.cpp src/addonnames.cpp src/gameatlas.cpp src/thumbs.cpp src/handling.cpp src/animscene.cpp src/savebackup.cpp
   src/version.rc)
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures delayimp)
@@ -330,7 +330,7 @@ install(CODE [[
 
 # ViceHook's sources without core.cpp, which each of these tests includes itself: compiled once for selftest, reloadtest,
 # visetest and shvitest. A new src/*.cpp goes here and in ViceHook above, which compiles its own with the shipped flags.
-add_library(vhsrc OBJECT src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/tickcall.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/platemod.cpp src/modules.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/addoncars.cpp src/addonpeds.cpp src/thumbs.cpp src/gameatlas.cpp src/savebackup.cpp)
+add_library(vhsrc OBJECT src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/tickcall.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/platemod.cpp src/modules.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/addoncars.cpp src/addonpeds.cpp src/addonnames.cpp src/thumbs.cpp src/gameatlas.cpp src/savebackup.cpp)
 target_link_libraries(vhsrc PUBLIC minhook psapi gamepictures)
 target_compile_options(vhsrc PUBLIC /EHa)
 target_include_directories(vhsrc PUBLIC ${CMAKE_CURRENT_BINARY_DIR}/generated)
@@ -459,7 +459,7 @@ add_executable(fakevicerpf tests/fakevicerpf.cpp)
 add_executable(rpfmodtest tests/rpfmodtest.cpp src/rpfmods.cpp)
 target_compile_options(rpfmodtest PRIVATE /EHsc /utf-8)
 # catalogGet (src/catalog.cpp) against the same stand-in: catalogtest build\Release\fakevicerpf.exe
-add_executable(catalogtest tests/catalogtest.cpp src/catalog.cpp src/addoncars.cpp src/addonpeds.cpp src/rpfmods.cpp src/thumbs.cpp)
+add_executable(catalogtest tests/catalogtest.cpp src/catalog.cpp src/addoncars.cpp src/addonpeds.cpp src/addonnames.cpp src/rpfmods.cpp src/thumbs.cpp)
 target_link_libraries(catalogtest PRIVATE gamepictures minhook)
 target_compile_options(catalogtest PRIVATE /EHsc /utf-8)
 # The start-up copy of the saves (src/savebackup.cpp), on made-up folders in temp

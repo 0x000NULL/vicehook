@@ -581,11 +581,11 @@ Entity spawnModel(int kind, const SpawnModel& m) {
               : kind == SPAWN_PED   ? spawnPed(m.key, at, h + 180.f * kRad, &e)
                                     : spawnObject(m.key, at, &e);
     if (!ok) {
-        notifyf("The game refused %s (ViceHook.log says why)", m.name);
+        notifyf("The game refused %s (ViceHook.log says why)", m.label());
         return Entity{};
     }
     if (kind == SPAWN_VEHICLE && S.enterSpawned) PED::SET_PED_INTO_VEHICLE(p, e, -1);
-    notifyf("Spawned %s", m.name);
+    notifyf("Spawned %s", m.label());
     if (kind == SPAWN_OBJECT) g_props.push_back({e, m.key, m.name});
     g_recent.erase(std::remove(g_recent.begin(), g_recent.end(), m.key), g_recent.end());
     g_recent.insert(g_recent.begin(), m.key);
@@ -761,7 +761,7 @@ bool changeModel(const SpawnModel& m) {
     Ped e{};
     if (!spawnPed(m.key, at, h, &e)) {
         park(cur, false);
-        return notifyf("The game refused %s (ViceHook.log says why)", m.name), false;
+        return notifyf("The game refused %s (ViceHook.log says why)", m.label()), false;
     }
     // again: a save a game script queued on another thread as the hold went on has shown by now (spawnPed waits frames)
     if (gameSaving()) {
@@ -772,13 +772,13 @@ bool changeModel(const SpawnModel& m) {
     if (!switchTo(e)) {
         deletePed(e);
         park(cur, false);
-        return notifyf("The game would not let you be %s", m.name), false;
+        return notifyf("The game would not let you be %s", m.label()), false;
     }
     if (!g_ownPed.valid()) g_ownPed = cur;
     else deletePed(cur);  // the last model's ped (forgetIfReplaced made sure it is)
     g_modelPed = e;
     rememberPeds();
-    notifyf("You are now %s", m.name);
+    notifyf("You are now %s", m.label());
     return true;
 }
 
@@ -859,7 +859,7 @@ bool wearLook(Ped t) {
     const uint64_t key = modelKey(t);
     const SpawnModel* m = findByKey(key, &kind);
     static std::string name;
-    name = m ? m->name : vm::hex64(key);
+    name = m ? m->label() : vm::hex64(key);
     return changeModel(SpawnModel{name.c_str(), key});
 }
 
@@ -969,7 +969,7 @@ void saveVehicle() {
     if (n > static_cast<int>(c.parts.size())) c.parts.resize(n), n = getVehicleParts(v, c.parts.data(), n);
     c.parts.resize(n > 0 && n <= static_cast<int>(c.parts.size()) ? n : 0);
     g_garage.push_back(c);
-    notifyf("Saved %s with %d parts", m->name, static_cast<int>(c.parts.size()));
+    notifyf("Saved %s with %d parts", m->label(), static_cast<int>(c.parts.size()));
 }
 
 Entity spawnSaved(const GarageCar& c) {
@@ -1533,7 +1533,7 @@ Item stepper(const std::string& l, std::function<void(int)> f) {
 Item link(const std::string& l, int page) { Item i; i.label = tr(l.c_str()); i.id = l + " (page)"; i.en = l; i.page = page; return i; }
 Item info(const std::string& l) { Item i; i.label = tr(l.c_str()); return i; }  // a line to read: select does nothing
 Item spawnItem(const SpawnModel* m, int kind) {
-    Item i; i.label = i.id = m->name; i.model = m->key;
+    Item i; i.label = m->label(); i.id = m->name; i.model = m->key;
     if (kind == SPAWN_VEHICLE) i.preview = {vm::Preview::Vehicle, m->key, m->name};
     if (kind == SPAWN_OBJECT) i.preview = {vm::Preview::Prop, m->key, m->name};
     if (kind == SPAWN_PED) i.preview = vm::native::animal(m->key, m->name);
@@ -1576,7 +1576,7 @@ int shelfPage(const SpawnShelf& s, int kind) {
 // A model to become, on Change model. No hotkey id and no favourite: the Spawn items have those.
 Item lookItem(const SpawnModel* m) {
     Item it;
-    it.label = m->name;
+    it.label = m->label();
     it.action = [m] { changeModel(*m); };
     it.preview = vm::native::animal(m->key, m->name);
     return it;

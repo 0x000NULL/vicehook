@@ -514,8 +514,9 @@ int vhFindModel(lua_State* L) {
 int pushModels(lua_State* L, const std::vector<ListedModel>& list) {
     lua_createtable(L, static_cast<int>(list.size()), 0);
     for (size_t i = 0; i < list.size(); i++) {
-        lua_createtable(L, 0, 3);
+        lua_createtable(L, 0, 4);
         lua_pushstring(L, list[i].name.c_str()), lua_setfield(L, -2, "name");
+        lua_pushstring(L, (list[i].shown.empty() ? list[i].name : list[i].shown).c_str()), lua_setfield(L, -2, "shown");
         lua_pushinteger(L, static_cast<lua_Integer>(list[i].key)), lua_setfield(L, -2, "key");
         lua_pushboolean(L, list[i].addon), lua_setfield(L, -2, "addon");
         lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));

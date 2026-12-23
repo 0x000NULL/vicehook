@@ -17,6 +17,7 @@
 #include "../src/core.h"
 #include "../src/stockcars.h"
 #include "../src/stockpeds.h"
+#include "../src/addonnames.h"
 #include "../src/ttpf.h"
 
 #include <windows.h>
@@ -505,6 +506,56 @@ static int thumb(const char* kind, const char* key, int size) {
     return t;
 }
 
+// The names from the installed mods' vicerpf-mod.json, on the car "vrcar1" and the peds put in here.
+static void nameTests() {
+    CreateDirectoryW((g_dir + L"\\vicerpf").c_str(), nullptr);
+    const std::wstring path = g_dir + L"\\vicerpf\\mods.json";
+    auto write = [&](const std::string& text) {
+        FILE* f = nullptr;
+        CHECK(!_wfopen_s(&f, path.c_str(), L"wb") && f && fwrite(text.data(), 1, text.size(), f) == text.size() && !fclose(f));
+    };
+    auto has = [](const char* kind, const std::string& id, const std::string& name) {
+        return get(kind).find("\"id\":\"" + id + "\",\"label\":\"\",\"name\":\"" + name + "\",\"addon\":true}") != std::string::npos;
+    };
+    CHECK(packModels("cars")->empty() && packModels("peds")->empty());  // vicerpf has installed nothing
+    g_peds.pool = g_peds.head;
+    for (uint32_t i = 3000; i < kPedPlaces; i++) g_peds.state[i] = 5;
+    pedPut(3100, ttpf::name64("pack_ped")), pedPut(3101, ttpf::name64("plain_ped")), pedPut(3102, ttpf::name64("nobodys_ped"));
+    CHECK(get("addon-ped").find("pack_ped") == std::string::npos && has("addon-vehicle", "vrcar1", "vrcar1"));
+    write(R"({"mods": [{"name": "One", "cars": [{"name": "vrcar1", "shown": "Old"}, {"name": "not_in_the_game", "shown": "x"}]},
+        {"name": "Two", "cars": [{"name": "VRCAR1", "shown": "  Véhicule R1 ", "class": "?"}],
+         "peds": [{"name": "plain_ped"}, 7, {"name": 5, "shown": "x"}, {"shown": "x"}, {"name": "bad name", "shown": "x"}, {"name": "Pack_Ped", "shown": "A \"Big\" Ped"}]},
+        {"name": "Three", "cars": {"name": "vrcar1", "shown": "x"}, "peds": "none"}, "no mod"], "deployed": []})");
+    CHECK(packModels("cars")->size() == 2 && packModels("peds")->size() == 2);
+    CHECK(has("addon-vehicle", "vrcar1", "Véhicule R1") && has("vehicle", "vrcar1", "Véhicule R1"));  // the later mod's
+    // a ped with no loose file has its name now; by the name shown, the one nobody names last
+    CHECK(has("addon-ped", "pack_ped", "A \\\"Big\\\" Ped") && has("addon-ped", "plain_ped", "plain_ped") && has("ped", "pack_ped", "A \\\"Big\\\" Ped"));
+    const std::string peds = get("addon-ped");
+    CHECK(peds.find("\"pack_ped\"") < peds.find("\"plain_ped\"") && peds.find("\"plain_ped\"") < peds.find("\"id\":\"\""));
+    // a shown name too long is cut between two characters; one with a line break or broken bytes isn't used
+    std::string wide, cut;
+    for (int i = 0; i < 70; i++) wide += i == 59 ? " " : "é", cut += i < 59 ? "é" : "";  // the 60th is a space
+    write("{\"mods\":[{\"cars\":[{\"name\":\"vrcar1\",\"shown\":\"" + wide + "\"}],\"peds\":[{\"name\":\"pack_ped\",\"shown\":\"a\\nb\"},{\"name\":\"plain_ped\",\"shown\":\"a\xFF\"}]}]}");
+    CHECK(has("addon-vehicle", "vrcar1", cut) && has("addon-ped", "pack_ped", "pack_ped") && has("addon-ped", "plain_ped", "plain_ped"));
+    // a file that is broken: no shown names, said once
+    g_logged.clear();
+    const std::string big = std::string(17u << 20, ' ') + "{\"mods\":[{\"cars\":[{\"name\":\"vrcar1\",\"shown\":\"Big\"}]}]}";
+    for (const std::string& broken : {std::string("{\"mods\":[{\"cars\":["), std::string("[]"), std::string("{\"mods\": 5}"), std::string(" "), big}) {
+        g_logged.clear(), write(broken);
+        CHECK(has("addon-vehicle", "vrcar1", "vrcar1") && has("addon-vehicle", "vrcar1", "vrcar1"));
+        CHECK(g_logged.find("mods.json can't be read") != std::string::npos && g_logged.find("mods.json can't be read") == g_logged.rfind("mods.json can't be read"));
+    }
+    write("{\"mods\":[{\"cars\":[{\"name\":\"vrcar1\",\"shown\":\"Back\"}]}]}");
+    CHECK(has("addon-vehicle", "vrcar1", "Back"));
+    CHECK(DeleteFileW(path.c_str()));  // the last mod is uninstalled; what is left in packages isn't read
+    CreateDirectoryW((g_dir + L"\\vicerpf\\packages").c_str(), nullptr), CreateDirectoryW((g_dir + L"\\vicerpf\\packages\\One").c_str(), nullptr);
+    FILE* f = nullptr;
+    CHECK(!_wfopen_s(&f, (g_dir + L"\\vicerpf\\packages\\One\\vicerpf-mod.json").c_str(), L"wb") && f &&
+          fputs("{\"name\":\"One\",\"cars\":[{\"name\":\"vrcar1\",\"shown\":\"Left\"}]}", f) >= 0 && !fclose(f));
+    CHECK(has("addon-vehicle", "vrcar1", "vrcar1") && packModels("cars")->empty());
+    g_peds.pool = nullptr;
+}
+
 static int child(const std::wstring& self, const std::wstring& fake, const std::wstring& root, const wchar_t* mode) {
     std::wstring cmd = L"\"" + self + L"\" \"" + fake + L"\" " + mode + L" \"" + root + L"\"";
     STARTUPINFOW si{sizeof(si)};
@@ -625,6 +676,7 @@ int wmain(int argc, wchar_t** argv) {
     pedPut(3000, ttpf::name64("my_ped"));
     CHECK(get("addon-ped").find("\"name\":\"my_ped\",\"addon\":true}]") != std::string::npos && get("ped") == get("addon-ped"));
     g_peds.pool = nullptr;
+    nameTests();
     // W19: thumbGet refuses what it can't make, then draws vicerpf's model (a red box) once and keeps it
     CHECK(thumbGet("clothing", "01b42dd9", 64) == -1 && thumbGet("weapon", "01B42DD9", 64) == -1 && thumbGet("weapon", "01b42dd9", 8) == -1 &&
           thumbGet(nullptr, "01b42dd9", 64) == -1 && thumbGet("weapon", nullptr, 64) == -1);

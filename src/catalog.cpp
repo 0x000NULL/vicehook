@@ -6,10 +6,12 @@
 // For parts and paints vicerpf also gives the models whose vehicle metadata names each one, and a wheel step's values;
 // vehicleModFits and vehiclePartValue (src/vehparts.cpp) read those through catalogPartFits and catalogPartValue.
 // A mod's add-on cars come from the game's own list in memory (src/addoncars.cpp): after the others in "vehicle", and alone
-// as "addon-vehicle", which needs no vicerpf. Add-on peds are the same, in "ped" and "addon-ped" (src/addonpeds.cpp).
+// as "addon-vehicle", which needs no vicerpf. Add-on peds are the same, in "ped" and "addon-ped" (src/addonpeds.cpp). The names
+// to show come from the mods' own vicerpf-mod.json (src/addonnames.cpp).
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "addoncars.h"
+#include "addonnames.h"
 #include "addonpeds.h"
 #include "core.h"
 #include "gamepictures.h"
@@ -33,8 +35,9 @@ const char* const kKinds[] = {"weapon", "vehicle", "ped", "clothing", "kit", "pa
 struct AddonKind {
     const char *kind, *alone;
     std::vector<AddonModel> (*list)();
+    const char* pack;  // their list in a mod's vicerpf-mod.json (addonnames.h)
 };
-const AddonKind kAddons[] = {{"vehicle", "addon-vehicle", addonCars}, {"ped", "addon-ped", addonPeds}};
+const AddonKind kAddons[] = {{"vehicle", "addon-vehicle", addonCars, "cars"}, {"ped", "addon-ped", addonPeds, "peds"}};
 
 struct Entry {
     std::string key, id, label, name, slot;
@@ -207,14 +210,21 @@ VH_API int catalogGet(const char* kind, char* out, int cap) {
         if (g_state != 2) return g_state == -1 ? -1 : 0;
         v = g_kinds[kind];
     }
+    const size_t own = v.size();
+    const auto pack = addon ? packModels(addon->pack) : nullptr;
     for (const AddonModel& m : addon ? addon->list() : std::vector<AddonModel>()) {
         char key[17];
         snprintf(key, sizeof(key), "%016llx", static_cast<unsigned long long>(m.key));
         if (std::any_of(v.begin(), v.end(), [&](const Entry& e) { return e.key == key; })) continue;
         Entry e;
         e.key = key, e.id = e.name = m.name, e.addon = true;
+        if (const auto it = pack->find(m.key); it != pack->end() && !it->second.shown.empty()) e.name = it->second.shown;
         v.push_back(std::move(e));
     }
+    // by the name shown, those without one last
+    std::stable_sort(v.begin() + own, v.end(), [](const Entry& a, const Entry& b) {
+        return a.name.empty() != b.name.empty() ? b.name.empty() : _stricmp(a.name.c_str(), b.name.c_str()) < 0;
+    });
     std::string o = "[";
     char name[512];
     for (size_t i = 0; i < v.size(); i++) {

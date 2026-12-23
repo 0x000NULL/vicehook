@@ -16,7 +16,7 @@
 --                                       can't read parts (vh.vehicle_parts gives only those added, and false)
 --   fake.collision = false              the ground around the player has not loaded
 --   fake.models[key] = {name=, kind=}   models the game knows (parts=: the ids a spawned one comes with,
---                                       addon = true: a mod added it);
+--                                       addon = true: a mod added it, shown=: the name its mod shows);
 --                                       fake.player, fake.vehicle(...), fake.enter(v)
 --   fake.own                            the player's own ped while vh.change_model made them another (else nil)
 --   fake.plate_ms, fake.plate           a car vh.spawn_vehicle made gets its plate drawn fake.plate_ms (1000) after;
@@ -290,7 +290,7 @@ local function api()
   local function listed(kind)
     local t = {}
     for key, m in pairs(fake.models) do
-      if m.kind == kind then t[#t + 1] = {name = m.name, key = key, addon = m.addon == true} end
+      if m.kind == kind then t[#t + 1] = {name = m.name, shown = m.shown or m.name, key = key, addon = m.addon == true} end
     end
     table.sort(t, function(a, b) return a.name < b.name end)
     return t

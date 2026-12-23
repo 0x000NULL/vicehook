@@ -84,7 +84,7 @@ struct FakeGame : lh::Game {
         return true;
     }
     std::vector<lh::VehicleModel> vehicles() override {
-        return {{"Test car", 0xABCDEF0123ull, false}, {"addon_car", 0xF000000000000001ull, true}};
+        return {{"Test car", 0xABCDEF0123ull, false}, {"addon_car", 0xF000000000000001ull, true, "Shown Car"}};
     }
     std::vector<lh::ListedModel> peds() override {
         return {{"Test ped", 0xBEEF, false}, {"addon_ped", 0xF000000000000002ull, true}};
@@ -208,6 +208,7 @@ page:action("Spawn", function()
   vh.notify(string.format("spawned %s %s %d parts %s %s", name, kind, #parts, tostring(vh.add_part(car, 33)),
     tostring(vh.spawn_vehicle(5, {x = 0, y = 0, z = 0}))))
   local cars = vh.vehicles()
+  vh.notify("shown " .. cars[1].shown .. ", " .. cars[2].shown .. ", " .. vh.peds()[2].shown)
   vh.notify(string.format("vehicles %d %s %s %s %X %s", #cars, cars[1].name, tostring(cars[1].addon), cars[2].name, cars[2].key,
     tostring(cars[2].addon)))
   local peds = vh.peds()
@@ -342,6 +343,7 @@ vh.notify("sandbox " .. table.concat(r, " "))
           g.calls.size() == 3 && g.calls[1].second == std::vector<uint64_t>{5, 6, 1} &&
               g.calls[2].second.size() == 3 && g.calls[2].second[2] == 0x3FC00000ull);
     h.select(gen, 0, 0, 8);  // Spawn
+    check("vehicles, peds: the shown name, or the model's", g.noted("shown Test car, Shown Car, addon_ped"));
     check("vehicles: the game's own and the add-on cars", g.noted("vehicles 2 Test car false addon_car F000000000000001 true"));
     check("peds: the game's own and the add-on peds", g.noted("peds 2 Test ped false addon_ped F000000000000002 true"));
     check("spawn, model and parts reach the game", g.noted("spawned Test car vehicle 2 parts true nil") && g.spawned.size() == 1);

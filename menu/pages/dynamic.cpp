@@ -54,7 +54,8 @@ void buildSearch() {
     }
     int found = options;
     forEachModel([&](const SpawnModel& m, int kind) {
-        if (vm::matchesQuery(m.name, g_query) && found++ < kMaxResults) p.items.push_back(spawnItem(&m, kind));
+        const bool match = m.shown ? vm::matchesQuery((std::string(m.shown) + " " + m.name).c_str(), g_query) : vm::matchesQuery(m.name, g_query);
+        if (match && found++ < kMaxResults) p.items.push_back(spawnItem(&m, kind));
     });
     if (!found) p.items.push_back(info("Nothing found"));
     else if (found > kMaxResults) p.items.push_back(info(trf("%d more: type more of the name", found - kMaxResults)));
@@ -76,7 +77,7 @@ std::string garageLabel(const GarageCar& c, vm::Preview* preview = nullptr) {
     const SpawnModel* m = findByKey(c.key, &kind);
     if (preview && m && kind == SPAWN_VEHICLE) *preview = {vm::Preview::Vehicle, m->key, m->name};
     for (int l : c.look) looks += l >= 0;
-    return trf("%s (%d looks)", m ? m->name : vm::hex64(c.key).c_str(), looks);
+    return trf("%s (%d looks)", m ? m->label() : vm::hex64(c.key).c_str(), looks);
 }
 
 void buildGarage() {

@@ -32,7 +32,7 @@ int modelPage() {
 std::string lookName(uint64_t key) {
     int kind = -1;
     const SpawnModel* m = findByKey(key, &kind);
-    return m ? m->name : vm::hex64(key);
+    return m ? m->label() : vm::hex64(key);
 }
 
 // The model the player is now, kept by its key in ViceMenu.ini ([looks] saved). The clothes a model picks can

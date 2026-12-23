@@ -71,10 +71,13 @@ inline std::vector<const SpawnModel*> addonModels(lh::ModelKind kind) {
             snprintf(hex, sizeof(hex), "0x%016llX", static_cast<unsigned long long>(key));
             name = hex;
         }
-        auto it = std::find_if(known.begin(), known.end(), [&](const SpawnModel& m) { return m.key == key && name == m.name; });
+        std::string shown = model["name"].str;
+        if (shown.empty()) shown = name;
+        auto it = std::find_if(known.begin(), known.end(), [&](const SpawnModel& m) { return m.key == key && name == m.name && shown == m.label(); });
         if (it == known.end()) {
             names.push_back(name);
             known.push_back({names.back().c_str(), key});
+            if (shown != name) names.push_back(shown), known.back().shown = names.back().c_str();
             it = known.end() - 1;
         }
         now.push_back(&*it);
@@ -137,7 +140,7 @@ struct HookGame : lh::Game {
         std::vector<lh::ListedModel> v;
         for (int g = 0; g < s.count; g++)
             for (int i = 0; i < s.groups[g].count; i++) v.push_back({s.groups[g].models[i].name, s.groups[g].models[i].key, false});
-        for (const SpawnModel* m : addonModels(kind)) v.push_back({m->name, m->key, true});
+        for (const SpawnModel* m : addonModels(kind)) v.push_back({m->name, m->key, true, m->label()});
         return v;
     }
     std::vector<lh::VehicleModel> vehicles() override { return listed(kVehicles, lh::VEHICLE); }

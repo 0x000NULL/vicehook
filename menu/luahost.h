@@ -47,7 +47,7 @@ private:
 };
 
 enum ModelKind { VEHICLE, PED, OBJECT };
-struct ListedModel { std::string name; uint64_t key; bool addon; };
+struct ListedModel { std::string name; uint64_t key; bool addon; std::string shown = {}; };  // SHOWN: empty for the same as NAME
 using VehicleModel = ListedModel;
 
 struct Game {
