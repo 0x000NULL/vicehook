@@ -4,7 +4,7 @@
 // itemPriceAdd makes a record for an item from the record of an item that has one (LIKE): the same 0x28 bytes with the key at +0 and the hash at +0x10 set to the new item, so it shares LIKE's variants (and
 // so its price, which is read only). Nothing is touched until a plugin first asks. The game's table is never written: a bigger copy of the first table is published by its two fields (the base first when it
 // grows, the count first when it shrinks, with a few spare records after the end). What was published is never freed, because the game may hold pointers into it, so the number of swaps is capped with the
-// item table's budget (itemInfoSwapAllowed), and a refused call says so in ViceHook.log. itemPriceRemove and a plugin reload give the game's own table back.
+// item table's budget (itemInfoSwapAllowed), and a refused call says so in ViceHook.log. itemPriceRemove takes one out, and a plugin reload gives the game's own table back.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -100,7 +100,7 @@ VH_API BOOL itemPriceAdd(uint32_t item, uint32_t like) {
     return callLookup(look, item) != nullptr;
 }
 
-// Takes out a price itemPriceAdd made, putting the game's own table back when none is left. FALSE for an item itemPriceAdd didn't make. Script thread.
+// Takes out a price itemPriceAdd made. With none left the clean copy of the game's table is in. FALSE for an item itemPriceAdd didn't make. Script thread.
 VH_API BOOL itemPriceRemove(uint32_t item) {
     const char* what = "itemPriceRemove";
     if (!onScriptThread()) return vhLog("%s: refused: script thread only", what), FALSE;
@@ -116,7 +116,7 @@ VH_API BOOL itemPriceRemove(uint32_t item) {
     uint16_t n = g_swap.origCount;
     uint8_t* arr = keep.empty() ? nullptr : build(mgr, g_swap.origBase, g_swap.origCount, keep, &n);
     if (!arr && !keep.empty()) return vhLog("%s: could not make the smaller table", what), FALSE;
-    if (const std::string why = keep.empty() ? swapBack(g_swap, holder(), mgr, kRec) : swapPut(g_swap, holder(), mgr, arr, n, false, kRec); !why.empty())
+    if (const std::string why = keep.empty() ? swapOut(g_swap, holder(), mgr, kRec) : swapPut(g_swap, holder(), mgr, arr, n, false, kRec); !why.empty())
         return free(arr), vhLog("%s: refused: %s", what, why.c_str()), FALSE;
     if (!keep.empty()) g_swaps++;
     g_added = keep;
@@ -133,6 +133,6 @@ VH_API BOOL itemPriceHas(uint32_t item) {
 // On reload: the game's own table back. Our arrays stay allocated.
 void costDrop() {
     if (g_swap.ours)
-        if (const std::string why = swapBack(g_swap, holder(), manager(), kRec, true); !why.empty()) vhLog("price table: not given back: %s", why.c_str());
+        if (const std::string why = swapBack(g_swap, holder(), manager(), kRec); !why.empty()) vhLog("price table: not given back: %s", why.c_str());
     swapForget(g_swap), g_added.clear();
 }

@@ -4,7 +4,7 @@
 // two empty sub lists}, and the second word says where in the wardrobe the item goes. awardAdd makes a new award from a record that gives an item like the one asked for: the same record with its items
 // replaced by one node for the new item, whose second word is copied from that item (LIKE), and its second list made of one entry for the new item: the second list holds, for each item, three flags
 // (three records of a u32, 1 and 0 that every entry of the award points at the same copy of: run b54s2m), which the grant sets for the item, so the entry's key is the new item and its flags are
-// copied from LIKE's entry. awardRemove and a plugin reload give the game's own table back.
+// copied from LIKE's entry. awardRemove takes one out, and a plugin reload gives the game's own table back.
 // Nothing is touched until a plugin first asks. The game's table is never written: our copy is, and it is swapped in by the two fields (the base first when it grows, the count first when it
 // shrinks, with a few spare records after the end). What was published is never freed (a grant may keep pointers into an award's items), so the number of swaps is capped.
 #define VICEHOOK_BUILDING
@@ -138,7 +138,7 @@ VH_API BOOL awardAdd(uint32_t newKey, uint32_t item, uint32_t like) {
     return callLookup(look, mgr, newKey) != nullptr;
 }
 
-// Takes out an award awardAdd made, putting the game's own table back when none is left.
+// Takes out an award awardAdd made. With none left the clean copy of the game's table is in.
 VH_API BOOL awardRemove(uint32_t key) {
     const char* what = "awardRemove";
     if (!onScriptThread()) return vhLog("%s: refused: script thread only", what), FALSE;
@@ -154,7 +154,7 @@ VH_API BOOL awardRemove(uint32_t key) {
     uint16_t n = g_swap.origCount;  // the awards kept already have their trees: build() makes none
     uint8_t* arr = keep.empty() ? nullptr : build(g_swap.origBase, g_swap.origCount, keep, &n);
     if (!arr && !keep.empty()) return vhLog("%s: could not make the smaller table", what), FALSE;
-    if (const std::string why = keep.empty() ? swapBack(g_swap, holder(), mgr, kRow) : swapPut(g_swap, holder(), mgr, arr, n, false, kRow); !why.empty())
+    if (const std::string why = keep.empty() ? swapOut(g_swap, holder(), mgr, kRow) : swapPut(g_swap, holder(), mgr, arr, n, false, kRow); !why.empty())
         return free(arr), vhLog("%s: refused: %s", what, why.c_str()), FALSE;
     if (!keep.empty()) g_swaps++;
     g_added = keep;
@@ -172,6 +172,6 @@ VH_API BOOL awardHas(uint32_t key) {
 // On reload: the game's own table back. Our arrays and item trees stay allocated.
 void awardDrop() {
     if (g_swap.ours)
-        if (const std::string why = swapBack(g_swap, holder(), manager(), kRow, true); !why.empty()) vhLog("award table: not given back: %s", why.c_str());
+        if (const std::string why = swapBack(g_swap, holder(), manager(), kRow); !why.empty()) vhLog("award table: not given back: %s", why.c_str());
     swapForget(g_swap), g_added.clear();
 }
