@@ -793,3 +793,5 @@ ViceHook's copies of your saves. Make a new one, or put one back at the next sta
 Copies your saves now, if anything in them is new since the last backup.	如果自上次备份以来有新内容，立即复制你的存档。
 Asks once more. Yes puts it in at the next start, although your saves are newer.	会再问一次。选“是”后，即使你的存档更新，也会在下次启动时恢复。
 Your saves stay as they are. The backup stays in the list.	你的存档保持不变。备份仍留在列表中。
+The ground did not load: back where you were	地面未加载：已回到原来的位置
+The teleport waits for the game to finish loading	传送将等待游戏加载完成

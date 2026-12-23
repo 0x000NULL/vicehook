@@ -58,7 +58,7 @@ If the game gets an update, wait for a ViceHook release that names it.
 
 ## Known problems
 
-- After a teleport to your waypoint you can stand about 4 m above the ground at some spots. In our tests it was one street, on one PC. A car you spawn in the first seconds after a teleport can sink into the ground or disappear. Wait until the street has loaded.
+- Up to 0.31.0, after a teleport to your waypoint you can stand about 4 m above the ground at some spots. In our tests it was one street, on one PC. A car you spawn in the first seconds after a teleport can sink into the ground or disappear. Wait until the street has loaded.
 - In one of 10 test starts the screen stayed black for about 34 seconds. It's usually 3 to 7. Give it a minute before you close the game.
 - Rarely, the game loses the graphics device with the map or another pause menu page open, and closes. We saw it twice in our tests, once on 0.29.2. We haven't found the cause yet.
 - With `install.bat -Menu Kerosene`, two menus can stay on if copying Kerosene fails part way. Run `install.bat -Menu Kerosene` again.

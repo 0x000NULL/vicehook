@@ -18,6 +18,7 @@ Item placeItem(const MapPlace& p) {
 int placesPage() {
     Page top{tr("Places (the map's regions)"), {
         action("Back to where I was", [] {
+            endTrip();
             if (g_undo.empty()) return notify("No teleport to undo");
             Vector3 v = g_undo.back();
             g_undo.pop_back();
@@ -106,8 +107,10 @@ void scanInteriors() {
 // around it has loaded. An interior 93 m up (0x0493F7588B5ED292 at -457 -876, an M29 run, 2026-12-17) let the player
 // fall to death before its floor came. A player who still falls goes back where they were.
 bool goIntoInterior(const FoundInterior& in) {
-    rememberSpot();
-    const Vector3 from = g_undo.back(), at = vec(in.at.x, in.at.y, in.at.z + 1.f);
+    const bool up = upInAir();  // the spot to go back to is where that trip began
+    endTrip();
+    if (!up) rememberSpot();
+    const Vector3 from = up ? g_tp.from : g_undo.back(), at = vec(in.at.x, in.at.y, in.at.z + 1.f);
     INTERIOR::PIN_INTERIOR_IN_MEMORY(in.id);
     teleport(mover(), at);
     ENTITY::FREEZE_ENTITY_POSITION(mover(), TRUE);

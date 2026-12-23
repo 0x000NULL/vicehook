@@ -793,3 +793,5 @@ ViceHook's copies of your saves. Make a new one, or put one back at the next sta
 Copies your saves now, if anything in them is new since the last backup.	Copia tus partidas ahora, si hay algo nuevo en ellas desde la última copia.
 Asks once more. Yes puts it in at the next start, although your saves are newer.	Pregunta otra vez. Con Sí se restaura en el próximo inicio, aunque tus partidas sean más nuevas.
 Your saves stay as they are. The backup stays in the list.	Tus partidas se quedan como están. La copia sigue en la lista.
+The ground did not load: back where you were	El suelo no cargó: de vuelta donde estabas
+The teleport waits for the game to finish loading	El teletransporte espera a que el juego termine de cargar

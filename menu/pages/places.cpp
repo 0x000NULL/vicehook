@@ -22,6 +22,7 @@ void goToPlace(size_t i) {
     if (i >= g_places.size()) return;
     const vm::Place& p = g_places[i];
     Entity e = mover();
+    endTrip();
     teleport(e, vec(p.x, p.y, p.z));
     ENTITY::SET_ENTITY_HEADING(e, p.heading);
 }
