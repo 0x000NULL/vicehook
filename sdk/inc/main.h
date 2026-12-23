@@ -368,7 +368,8 @@ VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_
 // fractions of the window's height). W and H must be over 0. clipBegin keeps what is drawn after it inside the
 // rectangle X, Y, W, H until its clipEnd, for a list that scrolls inside a panel. Clips nest and work with masks; a
 // clipEnd closes the innermost clip still open (and a mask opened inside it), one left open ends with the frame's
-// list, and a clipEnd without a clipBegin does nothing. Inside a layer a clip moves with layerDraw's offset.
+// list, and a clipEnd without a clipBegin does nothing. A clipBegin with a
+// number that isn't finite clips nothing and still takes its clipEnd (since next). Inside a layer a clip moves with layerDraw's offset.
 // drawImageAdd draws nothing inside a clip. A reusable canvas is a layer: record it once with layerBegin and
 // layerEnd, then layerDraw it each frame. Any thread. Since 0.24.0.
 VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float radius,
@@ -637,7 +638,7 @@ VH_API int vehicleWheels(Ped vehicle, VhWheel* out, int cap);
 // scriptWait. Model keys are the game's 64-bit keys (GET_ENTITY_MODEL in the console shows one), not 32-bit
 // hashes. FALSE when the game refused it or this game build is unknown; ViceHook.log says why. A position or a heading
 // that is NaN or infinite is FALSE too, and the game isn't asked. spawnPed shows the new ped (SET_ENTITY_VISIBLE): the
-// game creates it hidden.
+// game creates it hidden. HEADING is in radians, as in the game's own natives.
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
@@ -821,10 +822,10 @@ VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
 // FM until radioStationIcon gives it another (a UI picture's name64). While the player's radio plays it, ViceHook plays
 // the sound files in FOLDER (WAV, MP3, FLAC, WMA, M4A, AAC; by name) one after another with audioPlay; the game itself
 // plays nothing on it. radioStationTune puts the player's car radio on a station (the game's or ours; 0 gives the car
-// its own choice back); radioStationNow: the station the player's radio plays, 0 for none. A plugin's stations go when
-// it is unloaded, and the car gets its own station back if that plugin tuned it (since 0.31.0). Script thread. Since
-// 0.24.0. A station's files play only while the radio is switched on (since 0.27.0; before that they also played with it
-// off). radioStationNow is the selected station, on or off.
+// its own choice back, and only when the caller tuned it last, since next); radioStationNow: the station the player's
+// radio plays, 0 for none. A plugin's stations go when it is unloaded, and the car gets its own station back if that
+// plugin tuned it (since 0.31.0). Script thread. Since 0.24.0. A station's files play only while the radio is switched
+// on (since 0.27.0; before that they also played with it off). radioStationNow is the selected station, on or off.
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder);
 VH_API BOOL radioStationRemove(uint32_t station);
 VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon);
@@ -866,7 +867,7 @@ VH_API BOOL updatesCheck();
 VH_API int updatesStatus(int* requests);
 // What the last pass found: ViceHook first, then each plugin that names a repo, newer or not. Returns how many (cap 0 counts).
 VH_API int updatesList(VhUpdate* out, int cap);
-// Spawns a ped as spawnPed does, then puts OUTFIT (from outfitSave) on it. FALSE when either failed (*OUT is set when
+// Spawns a ped as spawnPed does (HEADING in radians), then puts OUTFIT (from outfitSave) on it. FALSE when either failed (*OUT is set when
 // the ped was made). Script fiber only. Since ViceHook 0.14.0.
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out);
 
@@ -977,7 +978,7 @@ VH_API BOOL settingsRowRemove(int id);
 
 // An anim scene: the game's .zas state machine (a stock scene or a loose one through vicerpf), with variables of its own,
 // that plays peds through its states. animSceneMake makes one by the scene's name hash (joaat of the file name, as
-// "scripted@activities@gym@squat"); ORIGIN (x, y, z, heading) places it, or null for the file's own origin. ViceHook holds
+// "scripted@activities@gym@squat"); ORIGIN (x, y, z, heading in radians) places it, or null for the file's own origin. ViceHook holds
 // the scene until animSceneRelease or until the plugin is unloaded; 16 from all plugins. Returns an id, or 0 (ViceHook.log
 // says why). To play a ped in one, animSceneStart it, wait until animSceneState says playing, and then animSceneEnter the
 // ped under one of the scene's entries (a ped's is usually "ped"): that walks the ped into the playing scene

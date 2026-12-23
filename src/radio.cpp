@@ -200,12 +200,14 @@ VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon) {
 }
 
 // The player's car radio to STATION (any of the game's, or ours), as the car's own request list asks for it; 0 gives
-// the car its own choice back
+// the car its own choice back, when the tune is the caller's
 VH_API BOOL radioStationTune(uint32_t station) {
     if (!ready("radioStationTune")) return FALSE;
+    const HMODULE caller = scriptCaller(_ReturnAddress());
     uint8_t* mgr = manager();
     std::lock_guard<std::mutex> lock(g_lock);
-    untune();
+    // The caller's own tune ends here, also when this one fails. Another plugin's stays unless this one works.
+    if (!g_tuned.module || g_tuned.module == caller) untune();
     if (!station) return TRUE;
     uint8_t* object = objectOf(mgr, station);
     uint8_t* radio = radioOf(mgr);
@@ -217,11 +219,10 @@ VH_API BOOL radioStationTune(uint32_t station) {
     uint8_t* was = nullptr;
     if (!memRead(radio + 0x294, &count, 4) || !memRead(radio + 0x298, &data, 8) || !count || !data || !memRead(data, &was, 8))
         return vhLog("radioStationTune: the car's radio has no request of its own to retune"), FALSE;
+    untune();
+    memcpy(&was, data, 8);  // again: it was that plugin's station until untune
     memcpy(data, &object, 8);
-    HMODULE module = nullptr;  // whose tune it is, for radioDrop
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       static_cast<const wchar_t*>(_ReturnAddress()), &module);
-    g_tuned = {radio, data, was, object, module};
+    g_tuned = {radio, data, was, object, caller};
     return TRUE;
 }
 

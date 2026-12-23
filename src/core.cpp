@@ -1996,6 +1996,11 @@ bool finiteFor(const char* what, std::initializer_list<double> v) {
 }
 
 bool scriptCanWait() { return GetCurrentThreadId() == g_tickThread && g_current && g_current->fiber; }
+HMODULE scriptCaller(void* ret) {
+    HMODULE m = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCWSTR>(ret), &m);
+    return (!m || m == g_self) && g_current ? g_current->module : m;
+}
 bool scriptCanCall() { return GetCurrentThreadId() == g_tickThread && g_current; }
 bool onScriptThread() { return GetCurrentThreadId() == g_tickThread; }
 HMODULE callbackModule() {

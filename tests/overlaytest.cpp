@@ -575,6 +575,15 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
          {{{8, 16}, 0}, {{20, 16}, 0xFFFFFFFF}, {{40, 16}, 0}}, "nested clips: only where both rectangles meet");
     both(listOf([&] {
              clipBegin(0, 0, 0.5f, 1);
+             clipBegin(NAN, 0, 1, 1);  // refused
+             drawRect(0, 0, 0.25f, 1, 0xFFFFFFFF);
+             clipEnd();  // its own
+             drawRect(0.25f, 0, 0.75f, 1, 0xFFFFFFFF);
+             clipEnd();
+         }),
+         {{{8, 16}, 0xFFFFFFFF}, {{24, 16}, 0xFFFFFFFF}, {{40, 16}, 0}}, "a refused clipBegin hides nothing, and its clipEnd leaves the clip around it open");
+    both(listOf([&] {
+             clipBegin(0, 0, 0.5f, 1);
              beginMask(zeros, 2, 2);
              clipEnd();  // closes the mask opened inside it too
              drawRect(0, 0, 1, 1, 0xFFFFFFFF);
@@ -602,6 +611,12 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
          {{{32, 16}, 0xFFFF0000}}, "drawImageAdd: white tinted 0xFF000080 over black is pure red");
     both(listOf([&] { drawImageAdd(tex, 0, 0, 1, 1, 0x00FF0080); }), {{{32, 16}, 0xFF00FF00}},
          "drawImageAdd: light on a transparent picture is opaque");
+    both(listOf([&] {
+             clipBegin(NAN, 0, 1, 1);  // refused
+             drawImageAdd(tex, 0, 0, 1, 1, 0x00FF0080);
+             clipEnd();
+         }),
+         {{{32, 16}, 0xFF00FF00}}, "drawImageAdd draws inside a refused clipBegin");
     both(listOf([&] {
              drawRect(0, 0, 1, 1, 0x000000FF);
              drawImageAdd(tex, 0.25f, 0, 0.5f, 1, 0x40404080);

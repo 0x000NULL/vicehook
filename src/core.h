@@ -47,6 +47,7 @@ const NativeInfo* nativeTable(size_t* count);
 void* nativeHandler(uint64_t id);  // the bound handler (hooks may sit in front of it), or null
 bool scriptCanWait();               // a script fiber runs on the tick thread (not an unload handler)
 bool finiteFor(const char* what, std::initializer_list<double> v);  // no NaN and no infinity in V; else false, and WHAT's log line once
+HMODULE scriptCaller(void* ret);    // script thread: the module RET is in; the running script's when that is ViceHook or none (a tail call)
 bool scriptCanCall();               // natives run here: the tick thread with a script current (fiber, unload handler, asScript)
 bool onScriptThread();              // the tick thread: a script fiber, a keyboard handler, ViceHook's own tick work
 HMODULE callbackModule();           // the plugin whose row function, or on the tick thread whose script or handler, runs now; null for none, or inside a native
@@ -419,7 +420,7 @@ void handlingStandDown();  // handling.cpp: the game's mass setter back as it wa
 const char* handlingPatchForTest(uint8_t* f, uint8_t* stub);  // selftest: the setter patch on test bytes (null: done)
 void handlingUnpatchForTest();
 void radioTick();          // radio.cpp, script thread: the files of the station of ours the player hears
-void radioDrop(HMODULE module);  // radio.cpp: a plugin's stations, when it is unloaded
+void radioDrop(HMODULE module);  // radio.cpp: a plugin's stations and tune, when it is unloaded
 bool handlingDecode(uint8_t* h, uint32_t* objId, uint32_t* data, uint8_t** lookup, uint8_t** has, uint8_t** comp, const char** why);
 bool wheelsDecode(uint8_t* h, uint8_t** wheelComp, uint8_t** wheelOf, const char** why);  // handling.cpp: the tyre-burst native's wheel functions
 void handlingWheelsFakeForTest(uint8_t* wheelComp, uint8_t* wheelOf);
