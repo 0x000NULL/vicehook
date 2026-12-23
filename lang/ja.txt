@@ -750,3 +750,4 @@ Warn when a save starts with mods on	Modが有効な状態でセーブが始ま�
 Saving with mods on: %s. The save may not load without them.	Modが有効な状態でセーブ中: %s。Modなしではセーブを読み込めない場合があります。
 and %d more	ほか%d件
 Add-on cars	追加車両
+Add-on peds	追加通行人

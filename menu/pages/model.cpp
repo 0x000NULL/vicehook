@@ -1,7 +1,7 @@
 // ViceMenu's Change model page, its saved looks and the animal abilities. Included by menu.cpp before build(), and
 // built as part of it: it uses the menu's state and helpers above that point.
 
-// Change model: the Peds shelf again, each model one to become. No hotkey ids and no favourites: the Spawn items have those.
+// Change model: the Peds shelf again, each model one to become.
 int modelPage() {
     Page shelf{tr("Change model"), {
         info("Save first: missions expect your own character"),
@@ -12,17 +12,10 @@ int modelPage() {
         link("Saved looks", LOOKS_SAVED_P),
         link("Animal abilities", ANIMAL_P),
     }};
+    const int addonRow = static_cast<int>(shelf.items.size());
     for (int g = 0; g < kPeds.count; g++) {
         Page group{kPeds.groups[g].title, {}};
-        for (int i = 0; i < kPeds.groups[g].count; i++) {
-            const SpawnModel* m = &kPeds.groups[g].models[i];
-            Item it;
-            it.label = m->name;
-            it.id = "";
-            it.action = [m] { changeModel(*m); };
-            it.preview = vm::native::animal(m->key, m->name);
-            group.items.push_back(std::move(it));
-        }
+        for (int i = 0; i < kPeds.groups[g].count; i++) group.items.push_back(lookItem(&kPeds.groups[g].models[i]));
         shelf.items.push_back(link(kPeds.groups[g].title, addPage(std::move(group))));
     }
     g_pages[ANIMAL_P] = {tr("Animal abilities"), {
@@ -31,7 +24,9 @@ int modelPage() {
         action("Attack the nearest ped", [] { animalAttack(nearestPed()); }),
         action("Fly ahead (birds)", [] { animalFly(); }),
     }};
-    return addPage(std::move(shelf));
+    const int page = addPage(std::move(shelf));
+    addAddonPage(g_addonPages[2], page, addonRow);
+    return page;
 }
 
 std::string lookName(uint64_t key) {

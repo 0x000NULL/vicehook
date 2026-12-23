@@ -594,7 +594,7 @@ Entity spawnModel(int kind, const SpawnModel& m) {
     return e;
 }
 
-// Every spawn list and the add-on cars, with the kind each spawns as.
+// Every spawn list and the add-on models, with the kind each spawns as.
 template <typename F> void forEachModel(F f) {
     auto shelf = [&](const SpawnShelf& s, int kind) {
         for (int g = 0; g < s.count; g++)
@@ -604,6 +604,7 @@ template <typename F> void forEachModel(F f) {
     shelf(kPeds, SPAWN_PED);
     for (auto& s : kProps) shelf(s, SPAWN_OBJECT);
     for (const SpawnModel* m : addonModels(lh::VEHICLE)) f(*m, SPAWN_VEHICLE);
+    for (const SpawnModel* m : addonModels(lh::PED)) f(*m, SPAWN_PED);
 }
 
 const SpawnModel* findByKey(uint64_t key, int* kind) {
@@ -627,8 +628,9 @@ const SpawnModel* findModel(const char* name) {
     if (auto m = in(kPeds)) return m;
     for (auto& s : kProps)
         if (auto m = in(s)) return m;
-    for (const SpawnModel* m : addonModels(lh::VEHICLE))
-        if (!strcmp(m->name, name)) return m;
+    for (lh::ModelKind kind : {lh::VEHICLE, lh::PED})
+        for (const SpawnModel* m : addonModels(kind))
+            if (!strcmp(m->name, name)) return m;
     return nullptr;
 }
 
@@ -1571,19 +1573,32 @@ int shelfPage(const SpawnShelf& s, int kind) {
     return addPage(std::move(shelf));
 }
 
+// A model to become, on Change model. No hotkey id and no favourite: the Spawn items have those.
+Item lookItem(const SpawnModel* m) {
+    Item it;
+    it.label = m->name;
+    it.action = [m] { changeModel(*m); };
+    it.preview = vm::native::animal(m->key, m->name);
+    return it;
+}
+
 // A page of add-on models and its row on SHELF, there while the game has any (B73). buildAddonPages fills it.
 struct AddonPage {
     const char* title;
     lh::ModelKind kind;
     Item (*item)(const SpawnModel*);
+    const char* id = nullptr;                // the row's hotkey id, when another row has the same title
     int shelf = 0, row = 0, page = 0;        // ROW: the row's place on SHELF
     std::vector<const SpawnModel*> models;  // as last shown
 };
 AddonPage g_addonPages[] = {
     {"Add-on cars", lh::VEHICLE, [](const SpawnModel* m) { return spawnItem(m, SPAWN_VEHICLE); }},
+    {"Add-on peds", lh::PED, [](const SpawnModel* m) { return spawnItem(m, SPAWN_PED); }},
+    {"Add-on peds", lh::PED, lookItem, "Change model: Add-on peds (page)"},
 };
 // Gives P its page and its place at ROW of SHELF.
 void addAddonPage(AddonPage& p, int shelf, int row) {
+    // never without a row: the pages may be built again with someone on this one after its models are gone
     p.shelf = shelf, p.row = row, p.page = addPage({tr(p.title), {info("Nothing found")}});
 }
 

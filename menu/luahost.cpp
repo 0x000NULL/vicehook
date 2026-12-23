@@ -511,8 +511,7 @@ int vhFindModel(lua_State* L) {
     lua_pushstring(L, kindName(k));
     return 2;
 }
-int vhVehicles(lua_State* L) {
-    const auto list = gameOf(L).vehicles();
+int pushModels(lua_State* L, const std::vector<ListedModel>& list) {
     lua_createtable(L, static_cast<int>(list.size()), 0);
     for (size_t i = 0; i < list.size(); i++) {
         lua_createtable(L, 0, 3);
@@ -523,6 +522,8 @@ int vhVehicles(lua_State* L) {
     }
     return 1;
 }
+int vhVehicles(lua_State* L) { return pushModels(L, gameOf(L).vehicles()); }
+int vhPeds(lua_State* L) { return pushModels(L, gameOf(L).peds()); }
 int vhChangeModel(lua_State* L) {
     lua_pushboolean(L, gameOf(L).changeModel(static_cast<uint64_t>(luaL_checkinteger(L, 1))));
     return 1;
@@ -3811,6 +3812,7 @@ void openApi(lua_State* L, Mod& m) {
         {"spawn_vehicle", vhSpawnVehicle}, {"spawn_ped", vhSpawnPed}, {"spawn_object", vhSpawnObject},
         {"delete_entity", vhDeleteEntity},
         {"model_key", vhModelKey},    {"model_name", vhModelName}, {"find_model", vhFindModel}, {"vehicles", vhVehicles},
+        {"peds", vhPeds},
         {"change_model", vhChangeModel}, {"back_to_own", vhBackToOwn},
         {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {"remove_part", vhRemovePart},
         {"session", vhSession},       {"text_width", vhTextWidth}, {"texture", vhTexture},

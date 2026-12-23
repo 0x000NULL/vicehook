@@ -86,6 +86,9 @@ struct FakeGame : lh::Game {
     std::vector<lh::VehicleModel> vehicles() override {
         return {{"Test car", 0xABCDEF0123ull, false}, {"addon_car", 0xF000000000000001ull, true}};
     }
+    std::vector<lh::ListedModel> peds() override {
+        return {{"Test ped", 0xBEEF, false}, {"addon_ped", 0xF000000000000002ull, true}};
+    }
     std::vector<uint32_t> parts(Entity, bool* full) override { return *full = true, std::vector<uint32_t>{11, 22}; }
     bool addPart(Entity, uint32_t id) override { return id == 33; }
     bool removePart(Entity, uint32_t id) override { return id == 11; }
@@ -207,6 +210,9 @@ page:action("Spawn", function()
   local cars = vh.vehicles()
   vh.notify(string.format("vehicles %d %s %s %s %X %s", #cars, cars[1].name, tostring(cars[1].addon), cars[2].name, cars[2].key,
     tostring(cars[2].addon)))
+  local peds = vh.peds()
+  vh.notify(string.format("peds %d %s %s %s %X %s", #peds, peds[1].name, tostring(peds[1].addon), peds[2].name, peds[2].key,
+    tostring(peds[2].addon)))
   vh.notify(string.format("full %s removed %s %s session %X", tostring(full), tostring(vh.remove_part(car, 11)),
     tostring(vh.remove_part(car, 12)), vh.session()))
   vh.notify(string.format("model %s %s back %s", tostring(vh.change_model(0xBEEF)), tostring(vh.change_model(5)),
@@ -337,6 +343,7 @@ vh.notify("sandbox " .. table.concat(r, " "))
               g.calls[2].second.size() == 3 && g.calls[2].second[2] == 0x3FC00000ull);
     h.select(gen, 0, 0, 8);  // Spawn
     check("vehicles: the game's own and the add-on cars", g.noted("vehicles 2 Test car false addon_car F000000000000001 true"));
+    check("peds: the game's own and the add-on peds", g.noted("peds 2 Test ped false addon_ped F000000000000002 true"));
     check("spawn, model and parts reach the game", g.noted("spawned Test car vehicle 2 parts true nil") && g.spawned.size() == 1);
     check("parts: the full list flag, remove_part, the game session",
           g.noted("full true removed true false session 1234567890"));

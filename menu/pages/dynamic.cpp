@@ -16,7 +16,11 @@ void buildAddonPages() {
         const auto models = addonModels(p.kind);
         if (shown && models.empty()) rows.erase(row);
         if (models.empty()) continue;  // the page keeps its rows: someone may be on it
-        if (!shown) rows.insert(row, link(p.title, p.page));
+        if (!shown) {
+            Item it = link(p.title, p.page);
+            if (p.id) it.id = p.id;
+            rows.insert(row, std::move(it));
+        }
         g_pages[p.page].items.clear();
         for (const SpawnModel* m : models) g_pages[p.page].items.push_back(p.item(m));
     }
@@ -35,6 +39,9 @@ void buildSearch() {
     int options = 0;
     for (size_t pi = 0; pi < g_pages.size(); pi++) {
         if (pi == SEARCH_P || pi == FAV_P || pi == RECENT_P) continue;
+        if (std::any_of(std::begin(g_addonPages), std::end(g_addonPages), [&](const AddonPage& a) {
+                return a.page == static_cast<int>(pi) && addonModels(a.kind).empty();
+            })) continue;  // it still has the rows of models that are gone
         const Page& pg = g_pages[pi];
         for (const Item& it : pg.items) {
             const bool usable = it.flag || it.value || it.action || it.onStep || it.page >= 0;

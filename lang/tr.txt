@@ -750,3 +750,4 @@ Warn when a save starts with mods on	Mod açıkken kayıt başladığında uyar
 Saving with mods on: %s. The save may not load without them.	Modlar açıkken kaydediliyor: %s. Kayıt onlar olmadan yüklenmeyebilir.
 and %d more	ve %d tane daha
 Add-on cars	Eklenen arabalar
+Add-on peds	Eklenen yayalar

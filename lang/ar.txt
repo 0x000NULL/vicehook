@@ -750,3 +750,4 @@ Warn when a save starts with mods on	تنبيه عند بدء الحفظ مع ت
 Saving with mods on: %s. The save may not load without them.	الحفظ مع المودات المفعّلة: %s. قد لا يتم تحميل الحفظ بدونها.
 and %d more	و%d أخرى
 Add-on cars	سيارات مضافة
+Add-on peds	مشاة مضافون

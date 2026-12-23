@@ -750,3 +750,4 @@ Warn when a save starts with mods on	Warnen, wenn ein Speichern mit aktiven Mods
 Saving with mods on: %s. The save may not load without them.	Speichern mit aktiven Mods: %s. Der Spielstand lässt sich ohne sie womöglich nicht laden.
 and %d more	und %d weitere
 Add-on cars	Add-on-Autos
+Add-on peds	Add-on-Passanten

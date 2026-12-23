@@ -750,3 +750,4 @@ Warn when a save starts with mods on	Avisar quando um salvamento começa com mod
 Saving with mods on: %s. The save may not load without them.	Salvando com mods ativos: %s. O jogo salvo pode não carregar sem eles.
 and %d more	e mais %d
 Add-on cars	Carros adicionados
+Add-on peds	Pedestres adicionados

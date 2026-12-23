@@ -750,3 +750,4 @@ Warn when a save starts with mods on	Prévenir quand une sauvegarde commence ave
 Saving with mods on: %s. The save may not load without them.	Sauvegarde avec des mods actifs : %s. La sauvegarde risque de ne pas se charger sans eux.
 and %d more	et %d autres
 Add-on cars	Voitures ajoutées
+Add-on peds	Piétons ajoutés
