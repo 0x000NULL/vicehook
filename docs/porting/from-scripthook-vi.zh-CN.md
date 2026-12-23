@@ -2,19 +2,24 @@
 
 如何把 ScriptHook VI 插件改用 ViceHook 自己的 API，附带一个完整的移植示例。[English](from-scripthook-vi.md)
 
+> 本文对应 **0.32.0** 版的[英文页面](from-scripthook-vi.md)。这是机器翻译，如两者不一致，请以英文版为准。
+> 除 `.zh-CN.md` 文件外，本文链接的文档都是英文的。
+
 你可能不需要迁移。从 0.13.0 起，ViceHook 可以原样运行 ScriptHook VI 插件：导出 `shvi_plugin_load` 的 `.asi`
-放进 mods 文件夹即可。哪些能用见 [PLUGINS.md](../PLUGINS.md#scripthook-vi-plugins)（英文）。
+放进 mods 文件夹即可。哪些能用见[兼容性](../wiki/cpp-compatibility.md)。
+最多加载 16 个这样的插件，它们合起来最多 64 个脚本。
 
 需要函数表在这里给不了的东西时再迁移。`global_ptr`、`world_get_all`、`entity_ptr`、`static_ptr`、present 回调、
-调用游戏自己的脚本，以及字幕和帮助框，都返回 `SHVI_E_UNSUPPORTED`。ViceHook 对其中大多数有自己的做法：`worldGetAll`、
-`hudSubtitle`、`hudHint` 和覆盖层。迁移后还能用 ViceMenu 页面、生成实体、地图标记，以及 [PLUGINS.md](../PLUGINS.md)
-中的其他功能。
+调用游戏自己的脚本、脚本的固定（pin）和上下文、任务，以及字幕和帮助框，都返回 `SHVI_E_UNSUPPORTED`，返回指针的则给出空指针。
+ViceHook 对其中大多数有自己的做法：`worldGetAll`、
+`hudSubtitle`、`hudHint` 和覆盖层。迁移后还能用 ViceMenu 页面、生成实体、地图标记，以及 [C++ 插件](../wiki/first-plugin.md)
+能做的其他事。
 
 ## 移植示例
 
 [before/shvi-hop.c](../../examples/ports/before/shvi-hop.c) 是一个 ScriptHook VI 插件。
 [after/hop.cpp](../../examples/ports/after/hop.cpp) 是同一个插件的 ViceHook 版本。按 Page Up 把玩家抬高 3 米，并显示
-一条提示。CI 会构建这两个。
+一条提示。CI 会构建这两个。它们在源代码仓库里，不在发布 zip 里，所以请先克隆仓库。
 
 1. `cd examples\ports`
 2. `cmake -S . -B build -G "Visual Studio 17 2022" -A x64`
@@ -28,7 +33,7 @@ ViceHook 的 SDK 和 ScriptHook V 的形状相同，所以 ScriptHook VI 插件�
 | ScriptHook VI | ViceHook |
 |---|---|
 | `shvi_plugin_load(api)`，检查 `abi_major` | `DllMain`：`scriptRegister(module, scriptMain)` |
-| `shvi_plugin_unload`：`module_unregister` | `DLL_PROCESS_DETACH`：`scriptUnregister(module)`；`unloadHandlerRegister(module, fn)` |
+| `shvi_plugin_unload`：`module_unregister` | `DLL_PROCESS_DETACH`：`scriptUnregister(module)`。需要调用原生函数的清理工作用 `unloadHandlerRegister(module, fn)` |
 | `script_register(module, fn, user)` | `scriptRegister(module, fn)`，更多脚本用 `scriptRegisterAdditionalThread` |
 | `script_wait(ms)` | `WAIT(ms)` |
 | `tick_register` | 一个用 `WAIT(0)` 循环的脚本 |
@@ -64,4 +69,4 @@ Vector3 at = ENTITY::GET_ENTITY_COORDS(me, TRUE);
 
 ScriptHook VI 插件用 `0x5649 << 48 | joaat(name)` 命名原生函数。ViceHook 用真正的 64 位 id，`natives.h` 中都有。
 如果只有名称，可以在控制台中用 `find` 查，或在[原生函数列表](https://vicehook.com/natives.html)
-（英文）中查。
+中查。

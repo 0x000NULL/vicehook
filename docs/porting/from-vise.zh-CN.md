@@ -3,17 +3,23 @@
 如何把 VISE 插件（C 或 C++）或 VISE 的 Luau 脚本改用 ViceHook 自己的 API，每种都附带一个完整的移植示例。
 [English](from-vise.md)
 
+> 本文对应 **0.32.0** 版的[英文页面](from-vise.md)。这是机器翻译，如两者不一致，请以英文版为准。
+> 除 `.zh-CN.md` 文件外，本文链接的文档都是英文的。
+
 你可能不需要迁移。ViceHook 可以原样运行这两种：VISE 插件从 0.13.0 起，Luau 脚本从 0.17.0 起（通过
-`ViceLuau.asi`）。把 `.asi` 放进 mods 文件夹，或把 `.luau` 文件放进 `scripts\`。哪些能用、哪些还不能用，见
-[PLUGINS.md](../PLUGINS.md#vise-plugins) 和 [luau.md](../luau.md)（英文）。
+`ViceLuau.asi`）。把 `.asi` 放进 mods 文件夹，或把 `.luau` 文件放进 `scripts\`。
+包（带有 `vise.mod.json` 的文件夹）放进 `packages\<id>\`，0.28.1 起。
+哪些能用、哪些还不能用，见[兼容性](../wiki/cpp-compatibility.md)和 [luau.md](../luau.md)。
 
 需要 VISE 函数表在这里给不了的东西时再迁移：ViceMenu 页面、HUD 的目标行和提示框、生成实体、地图标记、服装、手机应用，
-以及 Lua 模组的离线测试。另外，`register_ui` 和暂停菜单项在这里返回 `VISE_ERR_NOT_SUPPORTED`，Luau 脚本也还没有
+以及 Lua 模组的离线测试。另外，`register_ui`、暂停菜单项和 `invoke_interface` 在这里返回 `VISE_ERR_NOT_SUPPORTED`。插件用 VISE
+的菜单扩展制作的页面可以显示，在 ViceMenu 的 Plugins 下。Luau 脚本还没有
 `vise.menu` 和 VISE 自己的大多数 `VISE::_...` 原生函数。
 
 ## 移植示例
 
-示例在 [examples/ports/](../../examples/ports/)。CI 会构建其中每个插件，并运行 Lua 测试。
+示例在 [examples/ports/](../../examples/ports/)。它们在源代码仓库里，不在发布 zip 里，所以请先克隆仓库。
+CI 会构建其中每个插件，并运行 Lua 测试。
 
 | VISE | ViceHook |
 |---|---|
@@ -29,15 +35,15 @@
 3. `cmake --build build --config Release`
 4. 把 `build\Release\hop.asi` 复制到 mods 文件夹。
 
-测试 Lua 模组：在 `examples\ports` 中运行 `..\..\build\Release\lua.exe test.lua`（或用任意 Lua 5.4 运行
-`lua test.lua`）。安装：把 `after\hop-lua` 复制为 `scripts\hop`。
+测试 Lua 模组：在 `examples\ports` 中用任意 Lua 5.4 运行 `lua test.lua`。如果你在克隆的仓库里构建过 ViceHook，
+`..\..\build\Release\lua.exe test.lua` 效果相同。安装：把 `after\hop-lua` 复制为 `scripts\hop`。
 
 ## 插件
 
 | VISE | ViceHook |
 |---|---|
 | `vise_plugin_init(host, info)`，检查 `vise_host_compatible` | `DllMain`：`scriptRegister(module, scriptMain)` |
-| `vise_plugin_shutdown` | `DLL_PROCESS_DETACH`：`scriptUnregister(module)`；`unloadHandlerRegister(module, fn)` |
+| `vise_plugin_shutdown` | `DLL_PROCESS_DETACH`：`scriptUnregister(module)`。需要调用原生函数的清理工作用 `unloadHandlerRegister(module, fn)` |
 | `register_tick(ctx, fn, user, &handle)` | `scriptMain` 循环，每帧调用一次 `WAIT(0)` |
 | `register_script`、`script_wait(ms)` | `scriptRegisterAdditionalThread(module, fn)`、`WAIT(ms)` |
 | `register_key` | `keyboardHandlerRegister(handler)` |
@@ -106,4 +112,5 @@ vh.native("ENTITY::SET_ENTITY_COORDS", me, at, false, false, false, false, -1.0)
 ViceHook 的 Lua 是 Lua 5.4，不是 Luau。所以 `+=`、`continue`、类型注解和反引号字符串都要去掉。改写成
 `x = x + 1`、带 `::continue::` 标签的 `goto continue`，以及 `string.format`。
 
-所有 `vh` 函数见 [lua-api.md](../lua-api.md)（英文）。新模组从 [template-lua/](../../template-lua/) 开始，它带有测试。
+所有 `vh` 函数见 [lua-api.md](../lua-api.md)。要新建一个带测试的模组，运行 `vh new lua hop`（[vh.md](../vh.md)），
+或复制 [template-lua/](../../template-lua/)。

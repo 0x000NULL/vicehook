@@ -1,17 +1,22 @@
 # 从 Menyoo DX12 插件迁移
 
-如何把 Menyoo DX12 插件（SDK v6）改成 ViceHook 插件，附带一个完整的移植示例。[English](from-menyoo.md)
+如何把 Menyoo DX12 插件（SDK v6）或 `.ms` 宏迁移到 ViceHook，附带一个完整的移植示例。[English](from-menyoo.md)
+
+> 本文对应 **0.32.0** 版的[英文页面](from-menyoo.md)。这是机器翻译，如两者不一致，请以英文版为准。
+> 除 `.zh-CN.md` 文件外，本文链接的文档都是英文的。
 
 ViceHook 不加载 Menyoo 插件，所以这是真正的移植。ViceHook 和 Menyoo DX12 可以同时安装
-（[COMPAT.md](../COMPAT.md#beside-other-projects)，英文），所以迁移期间可以保留 Menyoo 版本。
+（[COMPAT.md](../COMPAT.md#beside-other-projects)），所以迁移期间可以保留 Menyoo 版本。
 
-Menyoo 插件大多用 Rust 针对它的 `menyoo-plugin-sdk` crate 编写。ViceHook 的 SDK 是 C（`main.h`），所以移植示例用
-C++。Rust 插件也可以继续用 Rust：`main.h` 是纯 C，bindgen 可以读取。这里不涉及这种做法。
+Menyoo 插件大多用 Rust 针对它的 `menyoo-plugin-sdk` crate 编写。移植示例用 C++。Rust 插件可以继续用
+Rust：ViceHook 有一个 Rust crate，包含每个原生函数和 `main.h` 的全部内容（[rust.md](../rust.md)），
+`vh new rust my-plugin` 会新建一个可以构建的工程。下面的表格写的是 C 函数，它们在 `vicehook::sys` 里，名称相同。
 
 ## 移植示例
 
 [after/menu-demo.cpp](../../examples/ports/after/menu-demo.cpp) 和 Menyoo 自己的示例插件结构相同。它有一个页面，
 包含一个动作、一个开关、一个滑块和一个通往第二个页面的链接，还有一个每帧绘制的标记。CI 会构建它。
+它在源代码仓库里，不在发布 zip 里，所以请先克隆仓库。
 
 1. `cd examples\ports`
 2. `cmake -S . -B build -G "Visual Studio 17 2022" -A x64`
@@ -72,12 +77,40 @@ speed.value = 100, speed.min = 25, speed.max = 100, speed.step = 25;
 `scriptMain` 中完成。
 
 ViceHook 没有插件描述，也没有自己的菜单标题图。ViceMenu 在 Plugins 下按标题列出页面。读取 ViceHook 页面注册表的其他
-菜单也会显示它。完整的菜单 API 见 [PLUGINS.md](../PLUGINS.md)（英文）。
+菜单也会显示它。完整的菜单 API 见[菜单页面](../wiki/cpp-menu-pages.md)。
 
 ## Menyoo 的 `.ms` 脚本
 
 Menyoo DX12 还能在 Main Menu > Scripts & Macros 中运行纯文本宏（`menyooStuff\scripts\*.ms`）。ViceHook 没有 `.ms`
-运行器。一个宏改写成一个小的 Lua 模组（`mods\scripts\<名称>\main.lua`），每条命令一两行；`wait` 在 `vh.after` 中可用。
-命令与 Lua 的对应关系见[英文版](from-menyoo.md#menyoos-ms-scripts)的表格和 `god_cruise.ms` 的移植示例。
+运行器。一个宏改写成一个小的 Lua 模组（`mods\scripts\<名称>\main.lua`），每条命令一两行。`wait` 可以在 `vh.after` 里用：
+
+| `.ms` 命令 | Lua |
+|---|---|
+| `notify <title> \| <text>` | `vh.notify(text)` |
+| `wait <ms>` | `vh.wait(ms)` |
+| `repeat <n>` ... `end` | `for i = 1, n do` ... `end` |
+| `god_mode on` | `vh.native("ENTITY::SET_ENTITY_INVINCIBLE", me, true)`，在 `vh.on_frame` 中每帧调用 |
+| `never_wanted on` | `vh.native("PLAYER::SET_MAX_WANTED_LEVEL", 0)` 和 `PLAYER::CLEAR_PLAYER_WANTED_LEVEL`，每帧调用 |
+| `set_time <h> <m>` | `vh.native("CLOCK::SET_CLOCK_TIME", h, m, 0, false)` |
+| `set_weather <id>` | `vh.native("MISC::SET_WEATHER_TYPE", hash, true, true, true, 0.0, true, false)`，会一直保持，直到调用 `MISC::CLEAR_WEATHER_TYPE_PERSIST` |
+| `set_time_scale <x>` | `MISC::SET_TIME_SCALE`，每帧设置，这样别处改了速度也能保持 |
+| `teleport <x> <y> <z>` | `ENTITY::SET_ENTITY_COORDS` |
+| `spawn_vehicle <hash>`、`spawn_ped <hash>` | `vh.spawn_vehicle(model, at, heading)`、`vh.spawn_ped(...)` |
+| `give_item <hash>` | 武器用 `vh.give_weapon(me, hash)`，服装用 `vh.item_award` |
+| `equip_item <hash>` | `WEAPON::SET_CURRENT_PED_WEAPON` |
+| `rainbomizer_traffic`、`rainbomizer_peds` | 没有：它们控制的是 Menyoo 自己的功能 |
+
+Menyoo 的 `god_cruise.ms`（无敌、永不通缉、18:30）改成启动时运行一次的模组：
+
+```lua
+vh.after(0, function()
+  vh.notify("God Cruise: God Mode, Never Wanted and golden hour")
+  vh.native("CLOCK::SET_CLOCK_TIME", 18, 30, 0, false)
+end)
+vh.on_frame(function()
+  vh.native("ENTITY::SET_ENTITY_INVINCIBLE", vh.native("PLAYER::PLAYER_PED_ID"), true)
+  vh.native("PLAYER::SET_MAX_WANTED_LEVEL", 0)
+end)
+```
 
 Menyoo 的 Lua（`docs/LUA_SCRIPTING.md`）只用于它的多人服务器。ViceHook 只支持故事模式，所以这部分没有需要移植的内容。
