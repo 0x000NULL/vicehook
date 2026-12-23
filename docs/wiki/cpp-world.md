@@ -341,6 +341,7 @@ pedBonesSet(PLAYER::PLAYER_PED_ID(), pose, 2, sizeof(VhBonePose));
 
 - `flags` says what an entry does: `VH_BONE_ROTATION` takes `rot`, `VH_BONE_TRANSFORM` takes `pos` and `scale`, and `VH_BONE_CLEAR` gives the bone back.
 - Each entry gets a `result`: 1 done, 0 refused. A refused one doesn't stop the others. A clear always counts as done.
+- Some bones can't be bent yet. In a game test one call did 18 of 20.
 - The room a clear gives back is there from the next call, not for a later entry of the same one.
 - At most 1,024 entries in a call. With more it returns 0 and changes nothing.
 - It gives -1 outside a script, and on a game build where ViceHook can't bend bones. `getHookFeature("pedBonesSet")` is 0 there.

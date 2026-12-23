@@ -130,7 +130,7 @@ end)
 The states are `loading`, `faded_out`, `fading`, `map`, `pause_menu`, `paused`, `switching`, `cutscene`, `dead`, `shop_menu`, `phone`, `menu` and `not_ready`. `menu` is a mod's menu that holds the input, such as ViceMenu.
 
 - A state that can't be told has no field. `phone` has none until the phone has been opened once after the first `vh.phone.is_open()`.
-- `map`, `pause_menu`, `paused`, `switching`, `cutscene` and `shop_menu` come from reading the game's code. No test run has seen them on yet.
+- `switching`, `cutscene` and `shop_menu` come from reading the game's code. We haven't checked them in a test run yet.
 - No Lua runs while the pause menu is up.
 - It can't tell that a mission took the controls away, or that the player stands in a shop with no menu open.
 
