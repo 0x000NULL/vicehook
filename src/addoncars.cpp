@@ -119,7 +119,8 @@ bool inCatalogue(uint64_t key) {
     return false;
 }
 
-// The game takes a car out, looked up by its name's key.
+// The game takes a car out, looked up by its name's key. When standDown() takes the hooks off, a session with cars left out
+// can still stop the game when it ends.
 uint64_t unregisterHook(uint8_t* record) {
     const std::string name = recordName(record);
     if (name.empty() || inCatalogue(ttpf::name64(name))) return g_unregister(record);
