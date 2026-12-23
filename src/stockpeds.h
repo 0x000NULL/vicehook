@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 
-inline constexpr uint64_t kStockPeds[2715] = {
+inline constexpr uint64_t kStockPeds[2714] = {
     0x002732C49A2B3B85ull,  // s_m_x_aa_shopkeeperclothingstorefashion_00
     0x00541A3823676E19ull,  // a_m_x_aa_local_swim_mixed_mid_00
     0x005EECF9D1881384ull,  // a_m_y_aa_hiphopbeachparty_mixed_mixed_mid_00
@@ -486,7 +486,6 @@ inline constexpr uint64_t kStockPeds[2715] = {
     0x29D309F3EC502AA1ull,  // ie_atmrb_m_00
     0x2A0DA1D605FB260Aull,  // m_bil_pent_m_03
     0x2A183FEB65E84A8Cull,  // a_m_y_aa_hiphop_casual_mixed_mid_00
-    0x2A45CF89E1C8B2F4ull,  // ie_gsshp_f_00
     0x2A46C0F1601B77E7ull,  // a_m_y_aa_motocrosscity_casual_mixed_mid_00
     0x2A46F54D26BB9102ull,  // m_mny_escrt_f_00
     0x2A48446C69F9D5FAull,  // cs_naked_john
@@ -1884,6 +1883,7 @@ inline constexpr uint64_t kStockPeds[2715] = {
     0xAC8542F2AC438A96ull,  // crm_dog_retrieverlabradorstray_f_00
     0xAC97ADEDD3E53F90ull,  // s_f_x_aa_barstaffformal_00
     0xAC9A0A25B567AAB7ull,  // a_f_x_aa_genpopbasic_mixed_mixed_low_00
+    0xAC9C64FD18F2D324ull,
     0xACBC61BD43E88850ull,  // a_f_x_aa_genpopfishing_casual_mixed_mid_00
     0xACDD9A6F90AB10B2ull,  // m_bil_house_f_00
     0xAD10AAE9DA5F8EBEull,  // a_m_x_aa_touristinternational_swim_mixed_mid_00
@@ -1901,7 +1901,6 @@ inline constexpr uint64_t kStockPeds[2715] = {
     0xAF03E34B3CAEFB2Aull,  // crm_rat_brown_m_00
     0xAF42F835B1358E45ull,  // shops_m_mannequin_upper_nohead_short
     0xAF494D6C75A6409Bull,  // ci_up_blfgdpr_f_00
-    0xAF5824FC117F8F72ull,  // ie_gsshp_m_00
     0xAF5AC7ECB5B222AEull,  // shops_m_mannequin_upper_nohead
     0xAF5F9C9EB910F948ull,  // cmp_safeh_m_00
     0xAF9AEC68FB944609ull,  // cmp_recrd_m_01

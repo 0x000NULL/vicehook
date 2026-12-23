@@ -100,7 +100,7 @@ Since next, the cars and peds that mods add are in the lists too. They come afte
 - `name` is the name the mod gives in its [`vicerpf-mod.json`](package-and-share.md#name-your-cars-and-peds), else the model's name.
 - `id` and `name` are empty for a ped that its mod doesn't name anywhere. Its `key` works all the same.
 - `addon-vehicle` and `addon-ped` give only these, at once and without vicerpf. You get `[]` while there are none.
-- The game has room for 23 more cars and, by ViceHook's count, about 735 more peds. That many peds at once is not tried in game yet. The rest is left out, and `ViceHook.log` says so. A ped mod that doesn't fit is left out whole.
+- The game has room for 23 more cars and, by ViceHook's count, about 736 more peds. That many peds at once is not tried in game yet. The rest is left out, and `ViceHook.log` says so. A ped mod that doesn't fit is left out whole.
 
 The first call starts making the lists. That takes some seconds. ViceHook keeps them in `%LOCALAPPDATA%\ViceHook\cache\catalog` and makes them once per game build.
 

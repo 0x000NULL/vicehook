@@ -252,7 +252,7 @@ static void* pedIn(const TestPedList* list) {
     return const_cast<uint8_t*>(list->records);
 }
 static void pedTests() {
-    CHECK(std::size(kStockPeds) == 2715 && std::is_sorted(std::begin(kStockPeds), std::end(kStockPeds)));
+    CHECK(std::size(kStockPeds) == 2714 && std::is_sorted(std::begin(kStockPeds), std::end(kStockPeds)));
     CHECK(std::adjacent_find(std::begin(kStockPeds), std::end(kStockPeds)) == std::end(kStockPeds));
     CHECK(get("addon-ped") == "[]");  // the pool isn't made yet
     g_peds.item.assign(static_cast<size_t>(kPedPlaces) * kPedItem, 0), g_peds.state.assign(kPedPlaces, 5);
@@ -298,7 +298,7 @@ static void pedTests() {
     CHECK(pedNames() == "my_ped ");
     g_peds.state[3000] = 5, pedUsed();
 
-    // The hook, with 2714 of the game's 2715 in: 3500 - 2714 - 1 - 50 = 735 places for a mod's list.
+    // The hook, with all 2714 of the game's own peds in: 3500 - 2714 - 50 = 736 places for a mod's list.
     auto code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
     CHECK(code && MH_Initialize() == MH_OK);
     auto jump = [](uint8_t* at, void* to) { memcpy(at, "\x48\xB8", 2), memcpy(at + 2, &to, 8), memcpy(at + 10, "\xFF\xE0", 2); };
@@ -339,20 +339,20 @@ static void pedTests() {
     g_peds.state[3000] = 5, pedUsed();
     CHECK(addonPedsStart() && code[0] == 0xE9 && g_logged.find("left out. Peds the game had before: 2714\n") != std::string::npos);
     g_said.clear();
-    CHECK(send({}) == 0 && send(pack(735)) == 735);
+    CHECK(send({}) == 0 && send(pack(736)) == 736);
     addonPedsTick();
     CHECK(g_said.empty());
-    CHECK(send(pack(736)) == 0);  // one too many: the whole pack
+    CHECK(send(pack(737)) == 0);  // one too many: the whole pack
     addonPedsTick();
-    CHECK(g_said == "An add-on ped pack was left out. It has 736 new peds and the game has room for 735.");
+    CHECK(g_said == "An add-on ped pack was left out. It has 737 new peds and the game has room for 736.");
     g_said.clear();
-    CHECK(send(pack(736)) == 0);  // the next session: left out again, not said again
+    CHECK(send(pack(737)) == 0);  // the next session: left out again, not said again
     addonPedsTick();
     CHECK(g_said.empty());
-    CHECK(send(pack(735)) == 735);  // nothing of the lists before is still counted
-    auto mixed = pack(735);
+    CHECK(send(pack(736)) == 736);  // nothing of the lists before is still counted
+    auto mixed = pack(736);
     for (uint32_t i = 0; i < 100; i++) mixed.push_back(kStockPeds[i]), mixed.push_back(1 + i);  // known ones and doubles take no place
-    CHECK(send(mixed) == 935);
+    CHECK(send(mixed) == 936);
     // One too many, with peds of the game's own that are in already: the game loses nothing, so the pack is left out.
     mixed.push_back(5000);
     CHECK(send(mixed) == 0);
@@ -374,10 +374,10 @@ static void pedTests() {
         pedUsed();
         return second;
     };
-    CHECK(inside(335, 5000, 0) == 335 && inside(336, 5000, 0) == 0);
-    CHECK(inside(335, 5000, 150) == 335 && inside(336, 5000, 150) == 0);
-    CHECK(inside(335, 5000, 400) == 335 && inside(336, 5000, 400) == 0);
-    CHECK(inside(735, 1, 0) == 735);  // the same peds in both lists take their places once
+    CHECK(inside(336, 5000, 0) == 336 && inside(337, 5000, 0) == 0);
+    CHECK(inside(336, 5000, 150) == 336 && inside(337, 5000, 150) == 0);
+    CHECK(inside(336, 5000, 400) == 336 && inside(337, 5000, 400) == 0);
+    CHECK(inside(736, 1, 0) == 736);  // the same peds in both lists take their places once
     auto now = [&](const std::vector<uint64_t>& keys) {  // a list while the game takes another, the count the game's function saw
         std::vector<uint8_t> two(keys.size() * 0x180, 0);
         for (size_t i = 0; i < keys.size(); i++) memcpy(two.data() + i * 0x180, &keys[i], 8);
@@ -386,15 +386,15 @@ static void pedTests() {
         return g_peds.got;
     };
     int third = -1;  // a list with the same peds ends: the first one's are still coming
-    g_peds.during = [&] { second = now(pack(400)), third = now(pack(336, 5000)); };
+    g_peds.during = [&] { second = now(pack(400)), third = now(pack(337, 5000)); };
     CHECK(send(pack(400)) == 400 && second == 400 && third == 0);
-    CHECK(send(pack(735)) == 735);
+    CHECK(send(pack(736)) == 736);
     for (uint32_t i = 0; i < 700; i++) pedPut(2720 + i, 1 + i);
     pedUsed();
-    CHECK(send(pack(735)) == 735 && send(pack(36, 5000)) == 0 && send(pack(35, 5000)) == 35);
+    CHECK(send(pack(736)) == 736 && send(pack(37, 5000)) == 0 && send(pack(36, 5000)) == 36);
     const uint32_t none = 0;  // the game's own count is lower than the places counted
     memcpy(head + 0x10, &none, 4);
-    CHECK(send(pack(36, 5000)) == 0 && send(pack(35, 5000)) == 35);
+    CHECK(send(pack(37, 5000)) == 0 && send(pack(36, 5000)) == 36);
     const uint32_t more = 3490;  // and higher
     memcpy(head + 0x10, &more, 4);
     CHECK(send(pack(1, 6000)) == 0);
@@ -408,9 +408,14 @@ static void pedTests() {
     std::fill(g_peds.state.begin(), g_peds.state.end(), 5), pedUsed();
     const std::vector<uint64_t> own(std::begin(kStockPeds), std::end(kStockPeds));
     g_logged.clear();
-    CHECK(send(own) == 2715 && g_logged == "add-on peds: the game takes its own peds. Peds in the list: 2715\n");
-    CHECK(send(pack(736)) == 0 && send(pack(735)) == 735 && send(pack(735, 60000)) == 735);
-    CHECK(g_logged.find("room for 735 (3500 places, 0 used, 2715 for other peds still to come, 50 kept free)") != std::string::npos);
+    CHECK(send(own) == 2714 && g_logged == "add-on peds: the game takes its own peds. Peds in the list: 2714\n");
+    CHECK(send(pack(737)) == 0 && send(pack(736)) == 736 && send(pack(736, 60000)) == 736);
+    CHECK(g_logged.find("room for 736 (3500 places, 0 used, 2714 for other peds still to come, 50 kept free)") != std::string::npos);
+    for (uint32_t i = 0; i < 2000; i++) pedPut(i, kStockPeds[i]);  // some of the game's own are in, the rest still to come
+    pedUsed(), g_logged.clear();
+    CHECK(send(pack(737)) == 0 && send(pack(736)) == 736);
+    CHECK(g_logged.find("room for 736 (3500 places, 2000 used, 714 for other peds still to come, 50 kept free)") != std::string::npos);
+    std::fill(g_peds.state.begin(), g_peds.state.end(), 5), pedUsed();
     int during = -1;  // a pack while the game takes its own list
     g_peds.during = [&] {
         for (uint32_t i = 0; i < 1000; i++) pedPut(i, kStockPeds[i]);
@@ -420,17 +425,17 @@ static void pedTests() {
         reinterpret_cast<void* (*)(const TestPedList*)>(g_peds.in)(&list);
         during = g_peds.got;
     };
-    CHECK(send(own) == 2715 && during == 1);
+    CHECK(send(own) == 2714 && during == 1);
     std::fill(g_peds.state.begin(), g_peds.state.end(), 5), pedUsed();
     memcpy(head + 0x10, &more, 4);
-    CHECK(send(own) == 2715);
+    CHECK(send(own) == 2714);
     // A list with peds of the game's own and more of a mod's than fit goes through, with a warning said once.
     pedUsed(), g_said.clear(), g_logged.clear();
     auto both = own;
-    for (uint64_t key : pack(735, 7000)) both.push_back(key);
-    CHECK(send(both) == 3450 && g_logged.find("the game takes a ped pack. New peds in it: 735") != std::string::npos && g_logged.find("WARNING") == std::string::npos);
+    for (uint64_t key : pack(736, 7000)) both.push_back(key);
+    CHECK(send(both) == 3450 && g_logged.find("the game takes a ped pack. New peds in it: 736") != std::string::npos && g_logged.find("WARNING") == std::string::npos);
     both.push_back(9000);
-    CHECK(send(both) == 3451 && g_logged.find("WARNING: a ped list with the game's own peds has too many add-on peds, 736. The game has room for 735") != std::string::npos);
+    CHECK(send(both) == 3451 && g_logged.find("WARNING: a ped list with the game's own peds has too many add-on peds, 737. The game has room for 736") != std::string::npos);
     addonPedsTick();
     CHECK(g_said.find("WARNING: ") == 0);
     g_said.clear(), g_logged.clear();
@@ -438,11 +443,11 @@ static void pedTests() {
     // The mod's peds of such a list count for the lists that come meanwhile, also when the pool couldn't be read for it.
     auto big = own;
     for (uint64_t key : pack(700, 7000)) big.push_back(key);
-    g_peds.during = [&] { second = now(pack(35, 5000)), third = now(pack(36, 5000)); };
-    CHECK(send(big) == 3415 && second == 35 && third == 0);
+    g_peds.during = [&] { second = now(pack(36, 5000)), third = now(pack(37, 5000)); };
+    CHECK(send(big) == 3414 && second == 36 && third == 0);
     g_peds.pool = nullptr;
-    g_peds.during = [&] { g_peds.pool = head, second = now(pack(35, 5000)), third = now(pack(36, 5000)); };
-    CHECK(send(big) == 3415 && second == 35 && third == 0);
+    g_peds.during = [&] { g_peds.pool = head, second = now(pack(36, 5000)), third = now(pack(37, 5000)); };
+    CHECK(send(big) == 3414 && second == 36 && third == 0);
     // Two packs left out in one frame are both said.
     addonPedsTick(), g_said.clear(), g_saidCount = 0;
     CHECK(send(pack(737, 20000)) == 0 && send(pack(738, 20000)) == 0);
@@ -458,10 +463,10 @@ static void pedTests() {
         CHECK(send(pack(2, 8000 + i * 10)) == 0 && g_logged.find("left out whole, as the game's ped models can't be read") != std::string::npos);
         addonPedsTick();
         CHECK(g_said == "An add-on ped pack was left out. ViceHook can't tell how much room the game has.");
-        CHECK(send(own) == 2715 && send(both) == 3451);
+        CHECK(send(own) == 2714 && send(both) == 3451);
     }
     memcpy(head + 0x28, &state, 8);
-    CHECK(send(pack(735)) == 735);  // it can be read again, and nothing is still counted
+    CHECK(send(pack(736)) == 736);  // it can be read again, and nothing is still counted
     // A pack left out because the pool can't be read, then for want of room: both are logged.
     g_peds.pool = nullptr, g_logged.clear();
     CHECK(send(pack(740, 30000)) == 0 && g_logged.find("may not fit") != std::string::npos);
@@ -479,11 +484,11 @@ static void pedTests() {
     CHECK(send(pack(741, 40000)) == 0 && send(pack(5, 40000)) == 5);
     auto ownLess = own;
     ownLess.pop_back();
-    CHECK(send(ownLess) == 2714);
+    CHECK(send(ownLess) == 2713);
     for (uint64_t key : pack(742, 40000)) ownLess.push_back(key);
-    CHECK(send(ownLess) == 2714 + 742);
+    CHECK(send(ownLess) == 2713 + 742);
     g_peds.pool = nullptr;
-    CHECK(send(ownLess) == 2714 + 742 && send(pack(6, 40000)) == 0);
+    CHECK(send(ownLess) == 2713 + 742 && send(pack(6, 40000)) == 0);
     g_peds.pool = head, g_lockWatch = false;
     pedPut(3000, 50000);
     g_lockWatch = true;

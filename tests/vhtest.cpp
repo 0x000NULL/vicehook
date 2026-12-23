@@ -10130,8 +10130,8 @@ void selftestCatalog() {
           wellFormed && weapons == groups[0xE68A4A98] && clothing == groups[0xC2286F01] && kits == groups[0xB9B40A57] && vehicles == types[5] &&
               weapons > 100 && vehicles > 300 && count(got["part"]) > 40000 && count(got["paint"]) > 500 && count(got["shopitem"]) > 1000,
           c.c_str());
-    // peds: vicerpf lists the .zkit files, one more than the model table holds
-    checkAccepted("W18: the ped count is the game's own, give or take the one .zkit the model table doesn't hold", std::abs(peds - types[6]) <= 1,
+    // peds: vicerpf lists the .zkit files, one more than the model table holds: two have no ped, and one ped has no kit
+    checkAccepted("W18: the ped count is the game's own, give or take the one more that vicerpf's kits have", std::abs(peds - types[6]) <= 1,
                   c.c_str(), peds == types[6] ? nullptr : "vicerpf counts 2715 .zkit files, the game's model table 2714 peds");
     // a weapon's name is the game's text for its label, in the language the game shows
     char text[256] = "";

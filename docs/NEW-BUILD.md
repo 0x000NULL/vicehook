@@ -92,6 +92,8 @@ wildcards. The build stops if one has them.
 `tools/spawnlist.py` and `tools/perflist.py`. The others are by hand. Each script says where its inputs come from:
 `tools/storylist.py` (the save editor's `storyflow.json`), `tools/landmarks.py` and `tools/weaponlist.py`.
 `tools/stockmodels.py` writes the game's own cars and peds, from vicerpf's catalogue. It needs one run for each of the two files.
+The catalogue counts ped kits, and the game's own ped list differs by three peds. The script has their keys. For a new build,
+compare the catalogue with `packs/base/data/metapeds.zmt` from `packs.rpf` and update them.
 Until then, a new build's new cars and peds show as add-ons.
 
 ## 8. Loading it
