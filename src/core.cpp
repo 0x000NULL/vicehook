@@ -474,6 +474,20 @@ size_t scanNatives() {
     cleanImageRelease();  // the handlers are bound at their live addresses: the clean copy isn't needed after the scan
     return g_natives.size();
 }
+// The scan for start(), whose thread has nothing above it to catch a bad_alloc: that ended the game. False when there is no
+// memory for the scan's tables: nothing is bound, and the line says so.
+bool scanNativesOrOff(size_t* natives) {
+    try {
+        *natives = scanNatives();
+        return true;
+    } catch (const std::bad_alloc&) {
+        cleanImageRelease();
+        g_natives.clear();
+        *natives = 0;
+        vhLog("out of memory while looking for the game's natives: ViceHook stays off");
+        return false;
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Scripts (fibers on the game's script update thread)
@@ -1862,7 +1876,7 @@ DWORD WINAPI start(void*) {
     size_t natives = 0;
     for (int i = 0;; i++) {
         if ((g_base = findGameImage())) {
-            natives = scanNatives();
+            if (!scanNativesOrOff(&natives)) return 0;
             // the game has about 6,800; a layer's exe at most a few chance matches of the handler shape
             if (natives >= 1000 || g_imageRule != kMainRule) break;
             vhLog("the main module (%ls) has %zu native handlers, so it is not the game: waiting for the layer to map it",
@@ -1896,7 +1910,7 @@ DWORD WINAPI start(void*) {
     if (GetPrivateProfileIntW(L"debug", L"detour_drill", 0, hookIniPath().c_str())) {
         const int placed = detourDrill();
         g_natives.clear();
-        natives = scanNatives();
+        if (!scanNativesOrOff(&natives)) return 0;
         vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): %d of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini", placed);
     }
     size_t remapped = known && known->remaps ? applyNativeRemap(known->remap, known->remaps) : 0;
@@ -1907,7 +1921,7 @@ DWORD WINAPI start(void*) {
         if (!i) vhLog("natives bound: %zu, without PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD: scanning again for up to 30 s", natives);
         Sleep(500);
         g_natives.clear();
-        natives = scanNatives();
+        if (!scanNativesOrOff(&natives)) return 0;
         if (known && known->remaps) remapped = applyNativeRemap(known->remap, known->remaps);
     }
     vhLog("natives bound: %zu", natives);

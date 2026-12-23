@@ -17,6 +17,15 @@
 #include <map>
 #include <thread>
 
+// t_failNew = n: this thread's n-th operator new from here throws, once. 0: none does.
+static thread_local int t_failNew;
+void* operator new(size_t n) {
+    if (t_failNew && !--t_failNew) throw std::bad_alloc();
+    if (void* p = malloc(n ? n : 1)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { free(p); }
+
 namespace {
 
 int g_failed;
@@ -6001,6 +6010,22 @@ int wmain(int argc, wchar_t** argv) {
         printf("  paintNearest: Pink in Paint 1 -> part %08X colour %06X distance %.3f; pure green -> %06X at %.1f\n", part, colour, dist, gc, gd);
         expect(exact && green && slots, "paintNearest with no game: Pink is found exactly, green gets a green one with a distance, slots 0 and 6 are refused");
     }
+    {   // no memory for the scan's tables: start() stays off with a line, where the exception ended the game
+        uint8_t* const base = g_base;
+        g_base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+        g_natives[1] = nullptr;
+        size_t n = 7;
+        t_failNew = 1;
+        const bool off = !scanNativesOrOff(&n);
+        t_failNew = 0;
+        std::vector<std::pair<uint64_t, std::string>> said;
+        logHistory(0, &said);
+        expect(off && !n && g_natives.empty() && !said.empty() && said.back().second == "out of memory while looking for the game's natives: ViceHook stays off",
+               "no memory for the native scan: nothing is bound, and the log says ViceHook stays off");
+        expect(scanNativesOrOff(&n) && n == g_natives.size(), "with memory again the scan runs");
+        g_natives.clear();
+        g_base = base;
+    }
     if (argc >= 2) {
         // #87: under a layer the first scan can be of the layer's own exe, before the game is mapped. That scan maps
         // the exe's file; the game's scan must map the game's file, not read the game's offsets in the exe's
@@ -6050,6 +6075,13 @@ int wmain(int argc, wchar_t** argv) {
             for (int i = 0; patched && i < 4; i++) memcpy(at[i], saved[i], 16);
             g_natives.clear();
             scanNatives();
+        }
+        {   // memory runs out halfway: the clean copy is unmapped (the count below) and no half table is left
+            t_failNew = 5000;
+            const bool off = !scanNativesOrOff(&n), mid = !t_failNew;
+            t_failNew = 0;
+            const bool empty = g_natives.empty();
+            expect(off && mid && empty && scanNativesOrOff(&n) && n == 6820, "no memory halfway through the native scan: nothing stays bound, and a new scan finds them all");
         }
         {  // #93: the clean copy the #75 scan used is unmapped once the scan ends, so the game's file is mapped as an image
            // once: a mod that scans memory for the game found the extra read-only copy first and couldn't patch it
