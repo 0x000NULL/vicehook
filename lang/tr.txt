@@ -328,7 +328,7 @@ Very low	Çok düşük
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d uyumsuz (ViceHook.log)
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d hazır: %s / RB+d-pad sağ
 ViceMenu	ViceMenu
-ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: %d değer anlaşılmadı
+ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: %d değer anlaşılmadı, varsayılanda kaldı
 Walk on water (on foot)	Suda yürü (yayayken)
 Wanted level %d	Aranma seviyesi %d
 Wanted level cleared	Aranma seviyesi sıfırlandı
@@ -341,13 +341,13 @@ Wind speed	Rüzgar hızı
 Window tint	Cam filmi
 World	Dünya
 Yes	Evet
-Yes: at each start, ViceHook asks GitHub	Evet: açılışta GitHub'a sorulur
+Yes: at each start, ViceHook asks GitHub	Evet: her açılışta ViceHook GitHub'a
 You are already your own character	Zaten asıl karakter
 You are now %s	Artık %s oldun
 You are your own character again	Asıl karaktere dönüldü
 Your own character is gone: load a save	Asıl karakter yok: bir kayıt yükle
 does is not known (README)	ne yaptığı bilinmiyor (README)
-for the latest release; nothing else is sent	yalnızca son sürüm sorulur
+for the latest release; nothing else is sent	son sürümü sorar; başka veri gitmez
 none	yok
 (machine-made)	(makine çevirisi)
 %s or %s: back	%s veya %s: geri
