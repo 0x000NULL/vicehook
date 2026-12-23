@@ -135,7 +135,7 @@ def check(name, spec, shots):
         elif e == "colour":
             want = [int(r["colour"][i:i + 2], 16) for i in (1, 3, 5)]
             tol = r.get("tol", 30)
-            share = sum(1 for p in px if all(abs(p[i] - want[i]) <= tol for i in range(3))) / len(px)
+            share = sum(1 for p in px if p[3] > 8 and all(abs(p[i] - want[i]) <= tol for i in range(3))) / len(px)
             ok = share <= r["max"] if "max" in r else share >= r.get("min", 0.2)  # max: the colour must not be there
             out.append((ok, f"{what} ({share:.1%} within {tol} of {r['colour']})"))
         elif e == "differs":
@@ -250,6 +250,7 @@ def selftest():
         for name in greys:
             os.remove(os.path.join(shots, name + ".png"))
         ok2 = (not check("blank", {"kind": "overlay", "regions": [{"box": box, "expect": "drawn"}]}, shots)[0][0] and
+               not check("blank", {"regions": [{"box": box, "expect": "colour", "colour": "#000000"}]}, shots)[0][0] and
                not check("hud", {"regions": [{"box": box, "expect": "colour", "colour": "#FF8020", "max": 0.01}]}, shots)[0][0] and
                not check("hud", {"regions": [{"box": box, "expect": "differs", "from": "blank", "max": 0.01}]}, shots)[0][0])
         import io
@@ -267,7 +268,7 @@ def selftest():
                      (ok5, "smoother: grey is smoother than stripes, stripes are not smoother than grey or themselves; with min, stripes are as sharp as themselves and grey is not"),
                      (ok6, "darker and brighter: 45 is darker than 100, 100 brighter than 45; 80 and 100, the wrong way round, a picture and itself and two black ones are neither"),
                      (ok1, "a picture that shows what its spec says passes every region"),
-                     (ok2, "an empty overlay fails a region that should be drawn; a colour that is there, or a change, fails its max"),
+                     (ok2, "an empty overlay fails a region that should be drawn, and one that should have a colour; a colour that is there, or a change, fails its max"),
                      (ok3, "a run counts the failures; no spec fails, a numbered picture uses its base spec, not taken is accepted, missing fails")):
         print(("pass " if ok else "FAIL ") + what)
     return 0 if ok1 and ok2 and ok3 and ok4 and ok5 and ok6 else 1
