@@ -93,7 +93,7 @@ if (getPadState(&pad) && pad.rightTrigger > 128) drawText("Right trigger", 0.05f
 
 All pads come as one, with the button bits of XInput. It reads a DualSense, a DualSense Edge and a DualShock 4 too. Call it from a script or a key handler.
 
-**It only reads.** It can't keep the pad from the game. `blockGameInput(VH_BLOCK_PAD_NAV)` keeps the d-pad, A and B away for one frame, so call it every frame you need it. ViceHook has no call that keeps the sticks, the triggers or the other buttons away.
+**It only reads.** It can't keep the pad from the game. `blockGameInput(VH_BLOCK_PAD_NAV)` keeps the d-pad, A and B away for one frame, so call it every frame you need it. For the sticks, the triggers and the other buttons, use [`holdGamePad`](cpp-input.md#keep-input-from-the-game), since 0.31.0.
 
 ```lua
 vh.on_frame(function()
