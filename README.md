@@ -66,6 +66,13 @@ too, then start the game with `WINMAC_MODS=1`. [Linux and Mac](docs/wiki/linux-m
 
 To uninstall, run `install.bat -Uninstall`. If something doesn't work, look at `ViceHook.log` in the same folder first, then find the problem in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md). After a crash, `ViceHook-crash.txt` there names the mod it happened in.
 
+If a mod gives you trouble:
+
+- Hold F8 while the game starts. Every plugin and Lua mod stays off, the menu too. Mods that change the game's files stay on. Since next.
+- When a plugin's own code crashes the game, the next start leaves it out. A message says which one, and you can turn it back on. Since next.
+- Type `culprit start` in the console to find the mod behind a problem. Each start leaves out about half of the mods, and you type `culprit good` or `culprit bad`. A crash with a crash report counts by itself. Since next. [The steps](docs/wiki/add-mods.md#find-the-mod-behind-a-problem) are in the wiki.
+- ViceHook copies your saves each time it starts, and keeps the last 10 copies. Since 0.31.0. You can put one back from ViceMenu or the console. Since next. That's tested in the game on larp only, and on darner and GIMZZY's build you do it by hand. [Copies of your saves](docs/wiki/files-and-logs.md#copies-of-your-saves) says which launchers it knows.
+
 [Launchers](docs/wiki/launchers.md) has the mods folder for every layer. [Install](docs/wiki/install.md) has the installer's
 options, and what it does when another mod already put a `ViceHook.dll` there. [docs/COMPAT.md](docs/COMPAT.md) lists
 what's been run under each layer. For a later game build, see [docs/NEW-BUILD.md](docs/NEW-BUILD.md).
@@ -96,6 +103,7 @@ What's in it:
 - A garage, saved positions, 149 landmarks, the map's 1,086 regions, 2,190 activity spots (stunt jumps, shops, gas stations ...) and about 2,590 interiors to teleport to
 - Story: pass a mission that's on offer
 - Time, weather (167 types, 4,591 time-cycle presets, thermal and night vision) and world settings
+- Mods: a switch for each mod, the reason when one didn't load, and the copies of your saves
 - A hotkey for any toggle or action, and every menu key can be changed
 - Pictures of every prop and vehicle, drawn from your own game files by `tools/previews.py` (with Blender)
 
@@ -117,7 +125,9 @@ A mod can:
 - react to game events (player died, got in a car, wanted level, mission started) and talk to other mods and
   plugins through events (0.12.0)
 - keep files in its own folder, and settings in a store that lasts between sessions (0.12.0)
+- have a `config.ini` the player can edit, and a log of its own. Since next.
 - spawn things
+- find the cars, people or objects near a point, and what is between two points. It misses some traffic and most of the world's own objects. Since next.
 - read and change vehicle parts
 - draw on the screen: boxes, lines, shapes, text and pictures from its own folder (0.12.0)
 - play sound files from its own folder, also at a place in the world, quieter further away (0.14.0)
