@@ -127,7 +127,7 @@ end)
 | `pos = {x, y, z}`, `scale = {x, y, z}` | A move and a scale, as `vh.bone_transform` does it. With only one of the two, `pos` is 0 and `scale` is 1. |
 | `clear = true` | Alone. Gives back what your mod set on that bone. |
 
-`done` is how many were done. `refused` lists the bones that weren't, as you named them: one the ped doesn't have, a number out of range, or no room. The others are still set. Some bones can't be bent yet: in a game test one call did 18 of 20. You get nil and `"not on this game build"` when ViceHook can't bend bones there, and then nothing changed. The room a clear gives back is there from the next call.
+`done` is how many were done. `refused` lists the bones that weren't, as you named them: one the ped doesn't have, a number out of range, or no room. The others are still set. A bone the game has an index for can be refused too. Since next, `ViceHook.log` says why for the first 16. Since next, every part of a ped's skeleton is looked at too. 0.32.0 looks at the first 8 parts only, and there one call in a game test did 18 of 20 bones. You get nil and `"not on this game build"` when ViceHook can't bend bones there, and then nothing changed. The room a clear gives back is there from the next call.
 
 ## Play a sound at a place
 

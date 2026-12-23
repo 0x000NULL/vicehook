@@ -732,8 +732,9 @@ function vh.bone_transform_clear(ped, bone) end
 ---Changes many bones of one ped in one call: all of them change in the same frame. An entry names its `bone` and has a turn (`rot`, as
 ---`vh.bone_rotation`), a transform (`pos` and `scale`, as `vh.bone_transform`; one left out is 0 or 1) or both. `clear = true` gives back
 ---what this mod set on that bone. Each bone is in the list once, and the list has at most 1024. Returns how many were done and the bones
----that were refused, as the list names them: no such bone, a number that is not allowed, or 512 bones changed already. nil and a reason
----without that in this ViceHook. Since 0.32.0.
+---that were refused, as the list names them: no such bone, a number that is not allowed, or 512 bones changed already. A bone
+---the game has an index for can be refused too. Since next, ViceHook.log says why for the first 16. nil and a reason without that in this
+---ViceHook. Since 0.32.0.
 ---@param ped userdata
 ---@param list {bone: string|integer, rot?: number[], pos?: number[], scale?: number[], clear?: boolean}[]
 ---@return integer? done, (string|integer)[]|string refused
