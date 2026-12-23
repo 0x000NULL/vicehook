@@ -285,6 +285,15 @@ local function api()
     if m then return m.name, m.kind end
     return nil
   end
+  -- A vehicle in fake.models with addon = true is an add-on car.
+  function vh.vehicles()
+    local t = {}
+    for key, m in pairs(fake.models) do
+      if m.kind == "vehicle" then t[#t + 1] = {name = m.name, key = key, addon = m.addon == true} end
+    end
+    table.sort(t, function(a, b) return a.name < b.name end)
+    return t
+  end
   function vh.find_model(name)
     for key, m in pairs(fake.models) do if m.name == name then return key, m.kind end end
     return nil
