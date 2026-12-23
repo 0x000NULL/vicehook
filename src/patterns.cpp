@@ -12,6 +12,7 @@
 #include <cstring>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core.h"
@@ -71,7 +72,7 @@ struct Pattern {
                        // end of the instruction
 };
 // Indexed by EnginePattern (core.h).
-const Pattern kPatterns[P_COUNT] = {
+constexpr Pattern kPatterns[P_COUNT] = {
     // pin: the engine's strong-handle helper void(holder, object), keeps a task object alive (docs/SPAWNING.md 2);
     // build 1.0.2.1 game+0x381A110. Starts push r15/r14/r12/rsi/rdi/rbx; sub rsp, 0x38; mov rdi, rdx; mov eax, [rip].
     {"pin", "41 57 41 56 41 54 56 57 53 48 83 EC 38 48 89 D7 8B 05 ? ? ? ?", -1, "spawning, console pin"},
@@ -593,9 +594,23 @@ const Pattern kPatterns[P_COUNT] = {
     // game+0xA9E90E0.
     {"ped_model_pool", "41 B8 A0 02 00 00 48 C7 47 20 00 00 00 00 E8 ? ? ? ? 48 8B 4C 24 20 48 89 3D ? ? ? ?", 27, "add-on peds in catalogGet, and leaving out a pack the game has no room for"},
     // ped_register: the function that takes the peds of a ped list, hooked in src/addonpeds.cpp. Build 1.0.2.1: game+0x1831070.
-    {"ped_register", "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 C5 F8 29 74 24 30 66 83 79 08 00 0F 84 ? ? ? ? 65 48 8B 04 25 58 00 00 00",
-     -1, "add-on peds in catalogGet, and leaving out a pack the game has no room for"},
+    // Pushes; sub rsp, 0x48; vmovaps [rsp+0x30], xmm6; cmp word [rcx+8], 0; je; mov rax, gs:[0x58] (9 bytes, wildcards: a layer can
+    // rewrite it in memory, see script_call); mov rsi, rcx; xor r13d, r13d.
+    {"ped_register",
+     "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 C5 F8 29 74 24 30 66 83 79 08 00 0F 84 ? ? ? ? ? ? ? ? ? ? ? ? ? 48 89 CE 45 31 ED", -1,
+     "add-on peds in catalogGet, and leaving out a pack the game has no room for"},
 };
+
+// No pattern has the bytes of a load from gs (65 48 8B or 65 4C 8B): a layer can rewrite those loads in memory, so the pattern would
+// match the file and not the running game. Wildcards go there, all 9 of them.
+constexpr bool noGsLoad() {
+    for (const Pattern& p : kPatterns) {
+        const std::string_view s = p.bytes;
+        if (s.find("65 48 8B") != s.npos || s.find("65 4C 8B") != s.npos) return false;
+    }
+    return true;
+}
+static_assert(noGsLoad(), "a pattern has a fixed gs load: make its 9 bytes wildcards");
 
 PatternResult g_found[P_COUNT];
 

@@ -83,6 +83,9 @@ Under a layer the game's `gs:[0x58]` loads are redirected to the layer's own TLS
 real TEB's. `spawn.cpp` searches for the slot the way it is used either way. The log names it ("the game's TLS slot
 is N"). Spawning, pin and the flow commands depend on it. Check that line first if they fail.
 
+A layer can change the code of those loads in memory. So a pattern never has their bytes: end it before the load, or use 9
+wildcards. The build stops if one has them.
+
 ## 7. Generated headers
 
 `newbuild.ps1 -Regenerate -VehParts <vehparts.json>` also runs vicerpf's `names build` and `index`, then

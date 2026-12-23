@@ -57,6 +57,7 @@
 #include <vector>
 
 #include "../src/callpatch.h"
+#include "../src/stockpeds.h"
 #include "../sdk/inc/natives.h"
 #include "../menu/weaponlist.h"
 #include "bonecount.h"
@@ -9952,7 +9953,7 @@ void selftestDressed() {
 }
 
 // ---- part "addonpeds": B73, the peds of the mods that are on. The pool of ped models is read again here, by build 1.0.2.1's
-// address, and compared with catalogGet("addon-ped"). The game's own peds are the ones of the files' list. Then the first 3
+// address, and compared with catalogGet("addon-ped"). The game's own peds are the ones of src/stockpeds.h. Then the first 3
 // add-on peds are spawned, before any other ped of the test, with a picture each. With no ped mod on, it checks that the list
 // is empty and that all of the game's own peds are in, and says SETUP for the rest.
 namespace catalogcheck { bool readable(const void* p, size_t n); }
@@ -9975,8 +9976,8 @@ void selftestAddonPeds() {
         return keys;
     };
     const std::string all = list("ped"), added = list("addon-ped");
-    const std::set<uint64_t> own = keysOf(all, false), addons = keysOf(added, true);
-    if (own.empty()) return setupMiss("B73: the add-on peds", "the catalogue has none of the game's own peds yet");
+    const std::set<uint64_t> own(std::begin(kStockPeds), std::end(kStockPeds)), addons = keysOf(added, true);
+    if (keysOf(all, false).empty()) return setupMiss("B73: the add-on peds", "the catalogue has none of the game's own peds yet");
     // the pool, as the game has it
     const uintptr_t game = (uintptr_t)getGameBase();
     const uint8_t* pool = catalogcheck::readable((void*)(game + 0xA9E90E0), 8) ? *(const uint8_t* const*)(game + 0xA9E90E0) : nullptr;
@@ -9998,19 +9999,33 @@ void selftestAddonPeds() {
     }
     snprintf(d, sizeof(d), "size 0x%X, %u places, %u used by its count, %u by its states, %u of the game's own", size, places, used, taken, stock);
     check("B73: the pool of ped models has 3500 places, and all of the game's own peds are in", size == 0x2A0 && places == 3500 && taken == used && stock == 2714, d);
-    snprintf(d, sizeof(d), "%zu in the list, %zu in the pool: %.600s", addons.size(), mine.size(), added.c_str());
+    std::string others;  // the first peds of the pool that aren't the game's own
+    for (uint64_t key : mine) {
+        if (others.size() > 150) break;
+        char one[24];
+        snprintf(one, sizeof(one), " 0x%016llX", static_cast<unsigned long long>(key));
+        others += one;
+    }
+    snprintf(d, sizeof(d), "%zu in the list, %zu in the pool:%s; the list: %.500s", addons.size(), mine.size(), others.c_str(), added.c_str());
     check("B73: catalogGet(\"addon-ped\") lists the peds of the pool that aren't the game's own", !added.empty() && addons == mine, d);
     check("B73: \"ped\" has the same add-on peds", keysOf(all, true) == addons, "");
     auto isPed = [](uint64_t key) { return vh::invoke<BOOL>(0x292E82253C0F6216ull, key) != FALSE; };
     check("B73: IS_MODEL_A_PED is true for one of the game's own peds and false for a made-up key",
-          !own.empty() && isPed(*own.begin()) && !isPed(0x1234567812345678ull), "");
+          isPed(*own.begin()) && !isPed(0x1234567812345678ull), "");
     // The hook must have been on before the game read its first ped list, or it guards nothing.
     const std::string log = logSinceLoad(true);
     const bool on = log.find("add-on peds: a pack the game has no room for is left out. Peds the game had before: none") != std::string::npos;
     const size_t line = log.find("add-on peds: the game takes its own peds. Peds in the list: ");
+    std::string bytes;  // of the function that is hooked, as they are in memory now: all that the hook looks at before it goes in
+    for (const uint8_t* at = (const uint8_t*)(game + 0x1831070); !on && bytes.size() < 0x61 * 3 && catalogcheck::readable(at, 1); at++) {
+        char one[8];
+        snprintf(one, sizeof(one), " %02X", *at);
+        bytes += one;
+    }
     check("B73: the hook was on before the game took its own peds", on && line != std::string::npos,
-          line == std::string::npos ? (on ? "the hook is on, but the game's own list never came through it" : "the hook isn't on, or it came after the game read its peds: see the line \"Peds the game had before\"")
-                                    : log.substr(line, log.find('\n', line) - line).c_str());
+          !on ? ("the hook isn't on, or it came after the game read its peds: see the line \"Peds the game had before\". The function's bytes now:" + bytes).c_str()
+          : line == std::string::npos ? "the hook is on, but the game's own list never came through it"
+                                      : log.substr(line, log.find('\n', line) - line).c_str());
     if (addons.empty()) return setupMiss("B73: add-on peds spawn", "no mod with a ped is on");
     check("B73: the add-on peds came through the hook", log.find("add-on peds: the game takes a ped pack. New peds in it: ") != std::string::npos, "");
     int bad = 0, n = 0;

@@ -319,6 +319,7 @@ static void pedTests() {
         for (int i = 0; i < n; i++) v.push_back(from + i);
         return v;
     };
+    memcpy(code + 0x4D, "\x48\x8D\x1C\x7F", 4), memcpy(code + 0x59, "\x48\xC1\xE3\x07\x4C\x8B\x34\x18", 8);
     // Other bytes at the function or where the pool is made: no hook, no list, and the log says so.
     g_peds.state[3000] = 0x1FFFF, pedUsed();
     CHECK(pedNames() == "my_ped ");
@@ -328,8 +329,7 @@ static void pedTests() {
         CHECK(pedNames().empty() && std::count(g_logged.begin(), g_logged.end(), '\n') == 1);  // one line
     }
     g_peds.missing = P_COUNT;
-    // The function is there but reads its records another way (a step of 0x100, or a key that isn't first): no hook.
-    memcpy(code + 0x4D, "\x48\x8D\x1C\x7F", 4), memcpy(code + 0x59, "\x48\xC1\xE3\x07\x4C\x8B\x34\x18", 8);
+    // The function is there but reads its records another way (a step of 0xC0, or a key that isn't first): no hook.
     for (int moved : {0x50, 0x5C, 0x60}) {
         const uint8_t was = code[moved];
         code[moved] ^= 1, g_logged.clear();
