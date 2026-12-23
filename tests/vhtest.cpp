@@ -42,6 +42,7 @@
 // scripts\vh-fields, needs vicerpf and a copied save: it gives a weapon), "limits" many bones and
 // labels, and the tile and label switches (B91; without ViceMenu.asi and ViceLua.asi; it writes ViceHook.ini and reloads the plugins),
 // "phonebadge" the red dot on a tile of the test's own (B41; needs the run script),
+// "phonetileid" a tile of the test's own with the id of the game's camera app (B41; needs the run script),
 // "hold" no checks (for the console and the pipe).
 // With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
 #include <array>
@@ -1390,6 +1391,7 @@ void selftestPhoneMany();
 void selftestPhonePill();
 void selftestPhoneApp();
 void selftestPhoneBadge();
+void selftestPhoneTileId();
 void selftestPhoneReminders();
 void selftestPhoneCall();
 void selftestPhoneObjects();
@@ -2252,7 +2254,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
@@ -5982,6 +5984,60 @@ void selftestPhoneBadge() {
     const BOOL gone = phoneAppRemove(id), after = phoneAppBadge(id, FALSE);
     snprintf(d, sizeof(d), "phoneAppRemove %d, phoneAppBadge after it %d", gone, after);
     check("B41: with the tile taken off the dot is refused again", gone && !after, d);
+}
+
+// ---- part "phonetileid": B41, a tile with an id that a game app has. The phone is opened without a tile of ours and the game's
+// tiles are read. Then a tile with the camera's id is added and the phone opened again: ours must be put there, and
+// phoneHomeApps must still give the same tiles, the camera among them. The picture shows our grey tile after the game's.
+void selftestPhoneTileId() {
+    char d[400];
+    const uint32_t id = joaat("camera");
+    if (lacks("phoneAppShown") || lacks("phoneHomeApps") || lacks("phoneScreenOpen")) return check("B41: this ViceHook has phoneHomeApps", false, "an older ViceHook.dll");
+    phoneScreenOpen(), phoneHomeApps(nullptr, 0);  // the first call of each starts the looking
+    pipeAsk("phonetileid-pad", "pad CONNECT");
+    auto open = [&] {  // pads 0, 1, 2, twice; then the time the home list needs
+        for (int tryN = 0; tryN < 6 && !phoneScreenOpen(); tryN++) {
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(tryN % 3, joaat("INPUT_PHONE"), 1.0f);
+            for (ULONGLONG t = GetTickCount64(); !phoneScreenOpen() && GetTickCount64() < t + 5000;) WAIT(100);
+        }
+        WAIT(3000);
+        return phoneScreenOpen() != FALSE;
+    };
+    auto close = [&] {
+        for (int n = 0; n < 6 && phoneScreenOpen(); n++) {
+            for (int p = 0; p < 3; p++)
+                for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+            WAIT(1500);
+        }
+        return !phoneScreenOpen();
+    };
+    auto read = [] {
+        uint32_t ids[64] = {};
+        const int n = phoneHomeApps(ids, 64);
+        return std::vector<uint32_t>(ids, ids + (n < 0 ? 0 : n > 64 ? 64 : n));
+    };
+    const bool first = open();
+    const std::vector<uint32_t> before = read();
+    const int cameras = static_cast<int>(std::count(before.begin(), before.end(), id));
+    const bool closed = close();
+    snprintf(d, sizeof(d), "opened %d, %zu tiles, the camera %d times, closed again %d", first, before.size(), cameras, closed);
+    if (!first || cameras != 1 || !closed) return setupMiss("B41: the phone opens with the game's camera tile", d);
+    const BOOL added = phoneAppAdd(id, 0x7F76BAFA77B67264ull);
+    const bool again = open();
+    const std::vector<uint32_t> after = read();
+    snprintf(d, sizeof(d), "phoneAppAdd %d, phone open %d, shown %d times", added, again, phoneAppShown(id));
+    if (!again) {
+        phoneAppRemove(id);
+        return setupMiss("B41: the phone opens a second time", d);
+    }
+    check("B41: a tile with the camera's id is put on the phone", added && phoneAppShown(id) == 1, d);
+    snprintf(d, sizeof(d), "%zu tiles before, %zu with ours, the camera %d times", before.size(), after.size(), static_cast<int>(std::count(after.begin(), after.end(), id)));
+    check("B41: phoneHomeApps still gives the game's tiles, the camera among them", after == before, d);
+    shot("phonetileid", "frame");
+    close();
+    const BOOL gone = phoneAppRemove(id);
+    snprintf(d, sizeof(d), "phoneAppRemove %d, then shown %d", gone, phoneAppShown(id));
+    check("B41: our tile comes off, once", gone && phoneAppShown(id) == -1 && !phoneAppRemove(id), d);
 }
 
 // ---- part "phonereminders": B41, the reminders card on the phone's home screen. Boot with live.ps1 -NoPresses (nothing

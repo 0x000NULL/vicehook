@@ -284,6 +284,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 - `[phone] scroll=0` in `ViceHook.ini` keeps the game's own home screen. It doesn't scroll, so the lowest rows can be cut off. Since next.
 - When `phoneAppShown` is still 0 after the phone was opened, the tile is not there. That happens when the game's list isn't as ViceHook expects, and `ViceHook.log` says so once.
 - The red dot stays until you change it, take the tile off or the plugins reload. An open phone gets it within a moment. Now and then it only shows the next time the phone opens. The dot has no number, and a game app's tile isn't yours to change.
+- Your tile is still added when a game app has the same `id`, since next. Before that it stayed away. `phoneFocusedApp` and `phone_select` give only the `id`, so they can't tell the two apart. Pick another `id` then.
 - For your own picture on the tile, use a stock icon's key and answer that key with [`uiPictureSwap`](#your-own-map-icons). Every tile with that icon changes.
 
 ### The screen
