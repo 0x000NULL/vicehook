@@ -45,7 +45,7 @@ Since 0.14.0.
 | `vh.hud.pressed(id) -> bool` | Whether that prompt was pressed this frame. Ask in a `vh.on_frame` function. |
 | `vh.hud.choices(choices [, title]) -> id or nil` | Since 0.16.0. Up to 4 prompts at once: A (E on the keyboard), then B, X and Y. `title` shows above them as a hint, for a minute at most. |
 | `vh.hud.chosen(id) -> number or nil` | Since 0.16.0. The place in the list of the one pressed this frame. |
-| `vh.hud.clear(id, kind)` | Takes one down. `kind` is `"hint"`, `"subtitle"`, `"tip"`, `"toast"`, `"prompt"` or `"choices"`. |
+| `vh.hud.clear(id, kind)` | Takes one down: `kind` is `"hint"`, `"subtitle"`, `"tip"`, `"toast"`, `"prompt"`, `"choices"` or `"card"` (from `vh.phone.text`). |
 
 - A text is UTF-8, 1 to 255 bytes, with no line breaks or other control characters. Seconds are above 0 and at most 60. Anything else is an error.
 - Prompts and choices stay until you clear them. They go when the mod reloads, is turned off or fails. The other messages end by themselves.
@@ -235,6 +235,7 @@ Messages and contacts:
 | `vh.phone.contacts() -> {{contact, sims, sim_count}, ...}` | Since 0.29.2. The contacts. `contact` is the joaat of a name, like `vh.joaat("brian")`. `sims` has the first 4 SIMs they are on. |
 | `vh.phone.sims() -> {{sim, lead, newest}, ...}` | Since 0.29.2. The SIMs, one for each character's phone. `lead` is the joaat of `"player_jason"` or `"player_lucia"`, or nil. |
 | `vh.phone.sim_threads(sim) -> {thread, ...}` | Since 0.29.2. The threads on that SIM's phone, newest first. |
+| `vh.phone.text(sender, text, options) -> id, or nil and a reason` | Since next. The small card the game shows for a text message, with `sender` and `text` (1 to 255 bytes each). It is shown only: nothing goes in the game's messages, and nothing in the save. `options` may have `picture` (the name or key of a UI picture; a contact's own is what `PED::_0xDA5A36CE85898F68` returns for the character's hash), `seconds` (8 by default, up to 60) and `layer`. `layer` is a layer of the mod's own: when the player opens the phone while the card is up, it becomes the phone's screen, as with `vh.phone.show`. It comes off when the phone closes, when an item of the phone is chosen, and with `vh.hud.clear(id, "card")`. `vh.phone.hide()` is `false` for it. The event `phone_card` says the phone was opened on a card. The game shows its cards one after another and can hold one back, so an id is no promise that it was seen. Not run in the game yet. |
 
 - They only read. No function writes a message or adds a contact.
 - They work on game build 1.0.2.1 only, and once the story is loaded. Before that, or on another build, the lists are empty.

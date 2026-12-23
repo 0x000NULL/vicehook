@@ -495,6 +495,14 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::phoneScreenOpen)>("phoneScreenOpen");
         return fn ? fn() != FALSE : -1;
     }
+    int textCard(const std::string& sender, const std::string& text, uint64_t picture, float seconds, int layer) override {
+        static auto fn = hookProc<decltype(::hudTextCard)>("hudTextCard");
+        return fn ? fn(sender.c_str(), text.c_str(), picture, seconds, layer) : -1;
+    }
+    void textCardClear(int id) override {
+        static auto fn = hookProc<decltype(::hudTextCardClear)>("hudTextCardClear");
+        if (fn) fn(id);
+    }
     int gameState(uint32_t* on, uint32_t* known) override {
         static auto fn = hookProc<decltype(::gameState)>("gameState");
         return fn ? (*on = fn(known), 1) : -1;

@@ -3206,6 +3206,12 @@ vh.notify("refused " .. tostring(pcall(vh.text_height, "a", 0.5, 6)) .. " " .. t
         void layerFree(int l) override { did.push_back("free " + std::to_string(l)); }
         int phoneShow(int l) override { did.push_back("show " + std::to_string(l)); return old ? -1 : 1; }
         int phoneOpen() override { return old ? -1 : open; }
+        int textCard(const std::string& who, const std::string& text, uint64_t picture, float s, int layer) override {
+            did.push_back("card " + who + "|" + text + "|" + std::to_string(picture) + "|" + std::to_string(int(s * 10)) + "|" + std::to_string(layer));
+            return old ? -1 : text == "None" ? 0 : ++card;
+        }
+        void textCardClear(int id) override { did.push_back("clear " + std::to_string(id)); }
+        int card = 40;
     };
     CreateDirectoryW((g_root + L"\\phone").c_str(), nullptr);
     put(L"phone\\p\\main.lua", R"(
@@ -3243,6 +3249,50 @@ vh.notify(string.format("phone %s %s|%s %s|%s|%d %d|%s %s", tostring(foreign), t
         ph.loadAll(g_root + L"\\phone");
         check("phone: a ViceHook without the exports gives nil and \"needs a newer ViceHook\", is_open is false",
               pg.noted("phone nil that isn't one of this mod's layers (vh.layer_begin makes one)|nil needs a newer ViceHook|false|512 1024|false false"), pg.notes.empty() ? "" : pg.notes[0]);
+    }
+    // vh.phone.text: the card's texts, picture (a name's name64 or a number), time and layer; nil and a reason for a layer that isn't
+    // the mod's and when the game takes none; wrong arguments are errors; a card is cleared by hand once, and by the mod's close
+    CreateDirectoryW((g_root + L"\\phonecard").c_str(), nullptr);
+    put(L"phonecard\\p\\main.lua", R"(
+local a = vh.phone.text("Brian", "Come over")
+local page = vh.layer_begin()
+vh.layer_end()
+local b = vh.phone.text("Cal", "Look", {picture = "abc", seconds = 2.5, layer = page})
+local c = vh.phone.text("Cal", "Look", {picture = 7})
+vh.notify(string.format("cards %s %s %s", a, b, c))
+local none, why = vh.phone.text("Cal", "None")
+local foreign, whyNot = vh.phone.text("Cal", "Look", {layer = 99})
+vh.notify(string.format("refused %s %s|%s %s", tostring(none), tostring(why), tostring(foreign), tostring(whyNot)))
+vh.notify("errors " .. tostring(pcall(vh.phone.text, "", "x")) .. " " .. tostring(pcall(vh.phone.text, "x")) .. " " ..
+  tostring(pcall(vh.phone.text, "x", "a\nb")) .. " " .. tostring(pcall(vh.phone.text, "x", "y", {seconds = 61})) .. " " ..
+  tostring(pcall(vh.phone.text, "x", "y", {picture = 0})) .. " " .. tostring(pcall(vh.phone.text, "x", "y", 5)))
+vh.hud.clear(a, "card")
+)");
+    {
+        PhoneGame pg;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\phonecard");
+        const std::vector<std::string> want = {"card Brian|Come over|0|80|0", "card Cal|Look|" + std::to_string(vm::name64("abc")) + "|25|4", "card Cal|Look|7|80|0",
+                                               "card Cal|None|0|80|0", "clear 41"};
+        check("phone text: a card reaches ViceHook with its sender, text, picture, time and layer, and vh.hud.clear takes it down",
+              pg.noted("cards 41 42 43") && pg.did == want, pg.did.empty() ? "none" : pg.did.back());
+        check("phone text: nil and a reason when the game takes no card and for a layer that isn't the mod's",
+              pg.noted("refused nil the game took no card (ViceHook.log says why)|nil that isn't one of this mod's layers (vh.layer_begin makes one)"), pg.notes.empty() ? "" : pg.notes.back());
+        check("phone text: an empty or missing text, a control character, over 60 s, a picture of 0 and options that are no table are errors",
+              pg.noted("errors false false false false false false"), pg.notes.empty() ? "" : pg.notes.back());
+        pg.did.clear();
+        ph.close();
+        const std::vector<std::string> wantClose = {"clear 42", "clear 43", "free 4"};
+        check("phone text: a mod's close clears its cards before it frees their layer", pg.did == wantClose, pg.did.empty() ? "none" : pg.did[0]);
+    }
+    {
+        PhoneGame pg;
+        pg.old = true;
+        lh::Host ph(pg);
+        CreateDirectoryW((g_root + L"\\phonecardold").c_str(), nullptr);
+        put(L"phonecardold\\p\\main.lua", "local id, why = vh.phone.text('Cal', 'Look')\nvh.notify('old ' .. tostring(id) .. ' ' .. why)");
+        ph.loadAll(g_root + L"\\phonecardold");
+        check("phone text: a ViceHook without the export gives nil and a reason", pg.noted("old nil needs a newer ViceHook"), pg.notes.empty() ? "" : pg.notes.back());
     }
 
     // ---- reading the phone: vh.phone.home_apps and selected_app, the three outcomes apart

@@ -173,6 +173,9 @@ const Pattern kPatterns[P_COUNT] = {
     // zeroed. Build 1.0.2.1 game+0x237EA50 and game+0x5A7A130. Seen in VISE (MIT; core/src/game_ui.cpp).
     {"tip_ctor", "56 48 83 EC 20 BA 04 00 00 00 48 89 CE E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 89 06 48 89 4E 10 C7 46 58 00 00 00 00 48 C7 46 60 00 00 00 00 48 89 F0", -1, "hudNotice"},
     {"toast_ctor", "56 48 83 EC 20 BA 0B 00 00 00 48 89 CE E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 89 06 48 89 4E 10 C7 46 58 00 00 00 00 48 C7 46 60 00 00 00 00 48 89 F0", -1, "hudNotice"},
+    // card_ctor: the constructor of a HUD message of type 12 (the phone's card in the corner), 0xC8 bytes: as the two above
+    // with its picture part built at +0x58 and +0x90 (the title's label) zeroed. Build 1.0.2.1 game+0x237F0E0.
+    {"card_ctor", "56 48 83 EC 20 BA 0C 00 00 00 48 89 CE E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 89 06 48 89 4E 10 48 8D 4E 58 E8 ? ? ? ? 31 C0 C5 F8 57 C0 89 86 90 00 00 00", -1, "hudTextCard"},
     // prompt_lookup: a prompt of the prompt manager by its handle, void*(int32): push rsi; sub rsp, 0x20; call; test rax,
     // rax; je; ... mov edx, 0x658AF017; ... call [r8+8]. Build 1.0.2.1 game+0x29E8D30. Seen in VISE (MIT).
     {"prompt_lookup", "56 48 83 EC 20 E8 ? ? ? ? 48 85 C0 74 1B 4C 8B 00 48 89 C1 BA 17 F0 8A 65 48 89 C6 41 FF 50 08", -1, "hudPrompt"},

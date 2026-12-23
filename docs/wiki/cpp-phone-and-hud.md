@@ -161,6 +161,33 @@ These use the game's own HUD, so they look like the game's. All of them are scri
 
 For a message that doesn't depend on the game's HUD, use [showNotification](cpp-drawing.md#a-message-in-the-corner).
 
+## Text cards
+
+`hudTextCard` shows the game's own card for a text message. It is only shown: nothing goes in the game's messages, and nothing in the save. Since next, build 1.0.2.1.
+
+```cpp part
+int page = layerBegin(0);
+drawRect(0, 0, 1, 1, 0x10141CFF);
+layerEnd();
+int card = hudTextCard("Brian", "Come over when you can.", 0, 8.0f, page);
+```
+
+| Export | |
+|---|---|
+| `hudTextCard(sender, text, picture, seconds, layer)` | Shows the card and gives its id, 0 when it can't. Script thread only. Since next. |
+| `hudTextCardStatus(id)` | The game's number for its state. Script thread only. Since next. |
+| `hudTextCardOpened(id)` | Whether the player opened the phone on it. Script thread only. Since next. |
+| `hudTextCardClear(id)` | Takes the card or its page down. Script thread only. Since next. |
+
+- When the player opens the phone while the card is up, `page` becomes the phone's screen, as with `phoneScreenShow`, and the card is taken down. The page comes off when the phone closes, when an item of the phone is chosen, or with `hudTextCardClear(card)`. The phone then shows the layer it had before, if there was one.
+- The event `phone_card` comes with `{"id":card}`. `hudTextCardOpened(card)` says the same for the last 16 cards.
+- `picture` is the name64 of a texture's name, 0 for none. A contact's own is what `PED::_0xDA5A36CE85898F68` returns for the hash of the character's name.
+- The game puts its cards in a line and can hold one back, so an id is no promise that the card was seen. `hudTextCardStatus(card)` is the game's own number for its state. 6 is gone.
+- The card has no button prompt. The game's home screen stays under the page and still gets the buttons.
+- It was made from the game's scripts. No card has been shown in the game yet.
+
+Lua: `vh.phone.text(sender, text, {picture =, seconds =, layer =})` and `vh.on("phone_card", fn)`.
+
 ## Ask the player with a button prompt
 
 | Export | |

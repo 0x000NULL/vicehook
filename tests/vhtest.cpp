@@ -43,6 +43,7 @@
 // labels, and the tile and label switches (B91; without ViceMenu.asi and ViceLua.asi; it writes ViceHook.ini and reloads the plugins),
 // "phonebadge" the red dot on a tile of the test's own (B41; needs the run script),
 // "phonetileid" a tile of the test's own with the id of the game's camera app (B41; needs the run script),
+// "textcard" the game's card for a text message, and a page of ours on the phone (B41; without ViceMenu.asi and ViceLua.asi),
 // "hold" no checks (for the console and the pipe).
 // With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
 #include <array>
@@ -1374,6 +1375,7 @@ void selftestPlates();
 void selftestModPlates();
 void selftestPaintNearest();
 void selftestPhoneScreen();
+void selftestTextCard();
 void selftestPlayerFree();
 void freeWatchStart();
 void freeWatchStop();
@@ -2254,7 +2256,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
@@ -5287,6 +5289,116 @@ void selftestPhoneScreen() {
     }
     snprintf(d, sizeof(d), closed ? "closed after %d cancels" : "still open after %d cancels", cancels);
     check("B14: phoneScreenOpen says the phone is closed once it is", closed, d);
+    layerFree(layer);
+}
+
+// ---- part "textcard": B41, the game's card for a text message (hudTextCard). A card with the stock picture is shown until the
+// game says it is gone, another is taken down early, and a third has a page of the plugin's: the phone is opened while it is up, and
+// the page must be on the phone's screen, and off it when the phone is opened the next time. The pictures of the cards are for the
+// eye: they show where the game puts one. Each change of the game's own state of a card is an INFO line.
+std::vector<std::string> g_cardEvents;  // the phone_card events' texts, script thread
+void selftestTextCard() {
+    char d[400];
+    if (lacks("hudTextCard")) return check("B41: this ViceHook has hudTextCard", false, "an older ViceHook.dll");
+    constexpr uint64_t kStock = 0x45A6A00E796DD897ull, kBrian = 0x3878C221F7BDB10Cull;  // the game's picture for no contact, and brian's
+    eventSubscribe(g_module, "phone_card", [](const char*, const char* json, void*) { g_cardEvents.push_back(json ? json : ""); }, nullptr);
+    const int none = hudTextCard("", "x", 0, 5, 0), longer = hudTextCard("x", "y", 0, 61, 0);
+    snprintf(d, sizeof(d), "no sender: %d, 61 s: %d", none, longer);
+    check("B41: hudTextCard is 0 for no sender and for over 60 s", !none && !longer, d);
+
+    std::string states;  // the card's states since it was made, "state@ms"
+    int state = -2;
+    ULONGLONG since = 0;
+    auto begin = [&] { states.clear(), state = -2, since = GetTickCount64(); };
+    auto look = [&](int id) {
+        const int now = hudTextCardStatus(id);
+        if (now == state) return;
+        state = now;
+        states += (states.empty() ? "" : ", ") + std::to_string(now) + "@" + std::to_string(GetTickCount64() - since);
+    };
+    auto untilGone = [&](int id, ULONGLONG ms) {  // not in the first half second: a card may not be up yet
+        for (const ULONGLONG t = GetTickCount64(); GetTickCount64() - t < ms; WAIT(0)) {
+            look(id);
+            if (state == 6 && GetTickCount64() - since > 500) return true;
+        }
+        return false;
+    };
+
+    begin();
+    const int first = hudTextCard("ViceHook", "The first card, with the stock picture.", kStock, 12, 0);
+    for (const ULONGLONG t = GetTickCount64(); GetTickCount64() - t < 1500; WAIT(0)) look(first);
+    const int early = state;
+    shot("textcard-stock", "frame", [&] { look(first), WAIT(0); });
+    const bool gone = first && untilGone(first, 60000);
+    stInfo("B41 card 1", states.c_str());
+    snprintf(d, sizeof(d), "id %d, state %d after 1.5 s, gone %d; %s", first, early, gone, states.substr(0, 250).c_str());
+    check("B41: a card is up after 1.5 s and gone by itself after its time", first > 0 && early >= 0 && early != 6 && gone, d);
+    if (!first) return;
+
+    begin();
+    const int second = hudTextCard("ViceHook", "This card is taken down early.", 0, 30, 0);
+    for (const ULONGLONG t = GetTickCount64(); GetTickCount64() - t < 2500; WAIT(0)) look(second);
+    shot("textcard-plain", "frame", [&] { look(second), WAIT(0); });  // no picture: the game has another style for that
+    const int before = state;
+    hudTextCardClear(second);
+    const bool cleared = second && untilGone(second, 5000);
+    stInfo("B41 card 2", states.c_str());
+    snprintf(d, sizeof(d), "id %d, state %d before, gone %d; %s", second, before, cleared, states.substr(0, 250).c_str());
+    check("B41: hudTextCardClear takes a card down", second > 0 && before >= 0 && before != 6 && cleared, d);
+
+    pipeAsk("textcard-pad", "pad CONNECT");
+    auto open = [&] {
+        for (int tryN = 0; tryN < 6 && !phoneScreenOpen(); tryN++) {
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(tryN % 3, joaat("INPUT_PHONE"), 1.0f);
+            for (const ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !phoneScreenOpen();) WAIT(100);
+        }
+        return phoneScreenOpen() != FALSE;
+    };
+    auto close = [&] {
+        for (int n = 0; n < 6 && phoneScreenOpen(); n++) {
+            for (int pad = 0; pad < 3; pad++)
+                for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+            for (const ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 2000 && phoneScreenOpen();) WAIT(100);
+        }
+        WAIT(1500);
+        return !phoneScreenOpen();
+    };
+    if (!close()) return setupMiss("B41: the phone is closed before the card with a page", "still open after 6 cancels");
+    const int layer = layerBegin(0);
+    drawRect(0.f, 0.f, 1.f, 1.f, 0x10141CFF);  // the same bars as part "phonescreen"'s, on a page of its own
+    drawRect(0.f, 0.f, 1.f, 0.16f, 0x2040C0FF);
+    drawText("Card page", 0.06f, 0.04f, 0.035f, 0xFFFFFFFF, 0);
+    drawRect(0.1f, 0.6f, 0.8f, 0.1f, 0xE02020FF);
+    layerEnd();
+    g_cardEvents.clear();
+    begin();
+    const int third = hudTextCard("Brian", "Open the phone to read this.", kBrian, 60, layer);
+    for (const ULONGLONG t = GetTickCount64(); GetTickCount64() - t < 1500; WAIT(0)) look(third);
+    shot("textcard-brian", "frame", [&] { look(third), WAIT(0); });
+    const BOOL tooEarly = hudTextCardOpened(third);
+    const int up = state;
+    const bool opened = third && open();
+    WAIT(300);
+    look(third);
+    stInfo("B41 card 3", states.c_str());
+    snprintf(d, sizeof(d), "id %d, layer %d, state %d before, phone open %d, opened before %d, after %d, events %d: %s; %s", third, layer, up, opened, tooEarly,
+             hudTextCardOpened(third), static_cast<int>(g_cardEvents.size()), g_cardEvents.empty() ? "-" : g_cardEvents[0].c_str(), states.substr(0, 150).c_str());
+    if (!opened || up < 0 || up == 6) {
+        setupMiss("B41: the phone opens while the card is up", d);
+    } else {
+        check("B41: opening the phone on a card is told once, by hudTextCardOpened and the event phone_card",
+              !tooEarly && hudTextCardOpened(third) && g_cardEvents.size() == 1 && g_cardEvents[0] == "{\"id\":" + std::to_string(third) + "}", d);
+        WAIT(2200);
+        shot("textcard-page", "frame");  // its spec checks the page's bars on the phone's screen
+        const bool shut = close(), again = shut && open();
+        WAIT(2500);
+        if (again) shot("textcard-page-off", "frame");  // its spec checks that they are gone
+        snprintf(d, sizeof(d), "closed %d, open again %d, events %d", shut, again, static_cast<int>(g_cardEvents.size()));
+        if (!again) setupMiss("B41: the phone closes and opens again", d);
+        else check("B41: the phone opened again with no card up tells nothing", g_cardEvents.size() == 1, d);
+    }
+    close();
+    hudTextCardClear(third);
     layerFree(layer);
 }
 

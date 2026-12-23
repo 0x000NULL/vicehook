@@ -1390,6 +1390,195 @@ VH_API int hudNotice(int kind, const char* text, float seconds) {
 }
 VH_API void hudNoticeClear(int kind, int id) { nativeInit(0x028F05B3DB4CB0FAull), nativePush64(static_cast<uint32_t>(kind)), nativePush64(static_cast<uint32_t>(id)), nativeCall(); }
 
+// The game's small card for a text message: a HUD message of type 12 (0xC8 bytes) from the game's allocate and the type's
+// own constructor, its texts at +0x98 and +0xA8, its picture's name at +0x58, posted as the hint is. The game's own post
+// of a plain card fills the same fields. Nothing goes in the game's message store.
+// The phone: the card doesn't take the button. The player opens the phone as always, and when that happens while a card
+// is up its layer becomes the phone's screen until the phone closes or an item of it is chosen.
+namespace {
+constexpr int kCardKind = 12, kCardGone = 6;
+constexpr ULONGLONG kCardSettleMs = 1000,  // a phone first seen sooner than this after the looking began was open before
+                    kCardLongestMs = 120000,  // a card the game never calls gone is forgotten this long after its time
+                    kCardStartMs = 500;       // "gone" this soon after the post may be a card that isn't up yet
+
+int cardGuarded(const ObjectiveFns& o, const HintFns& h, uint8_t* ctor, const char* sender, const char* text, uint64_t picture, float seconds) {
+    reinterpret_cast<void (*)(void*)>(o.lock)(o.nativeLock);
+    int id = 0;
+    __try {
+        uint8_t* mgr = reinterpret_cast<uint8_t* (*)()>(h.manager)();
+        // The post's filter reads its rules through +0x1448 with no check of its own
+        uint8_t* rec = mgr && *reinterpret_cast<uint64_t*>(mgr + 0x1448) ? reinterpret_cast<uint8_t* (*)(uint64_t)>(h.allocate)(0xC8) : nullptr;
+        if (rec) {
+            reinterpret_cast<void* (*)(void*)>(ctor)(rec);  // sets the kind, and fields that aren't 0: nothing is zeroed after it
+            *reinterpret_cast<uint32_t*>(rec + 0x34) = picture ? 0x33104E7C : 0xFDECCF42;                          // the game's style for a card with a picture, and without
+            *reinterpret_cast<uint32_t*>(rec + 0x3C) = 0xA7389CF6, *reinterpret_cast<uint32_t*>(rec + 0x40) = 0x13F721AC;  // its sound
+            *reinterpret_cast<float*>(rec + 0x4C) = seconds;
+            *reinterpret_cast<uint64_t*>(rec + 0x58) = picture;
+            auto setString = reinterpret_cast<void (*)(void*, const char*)>(h.setString);
+            setString(rec + 0x98, sender), setString(rec + 0xA8, text);
+            id = reinterpret_cast<int (*)(void*, int, void*)>(h.post)(mgr, kCardKind, rec);  // the game's from here on, also when it says no
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        id = -1;
+    }
+    reinterpret_cast<void (*)(void*)>(o.unlock)(o.nativeLock);
+    return id;
+}
+
+// When the phone opens and closes, told from phoneScreenState (1 open, 0 closed, -1 can't tell yet)
+struct PhoneEdges {
+    bool open = false;
+    ULONGLONG since = 0, unknown = 0;  // when the looking began; since when the state is -1, 0 when it isn't
+    void start(int state, ULONGLONG now) { open = state == 1, since = now, unknown = state < 0 ? now : 0; }
+    int step(int state, ULONGLONG now) {  // 1 it opened, -1 it closed, 0 neither
+        const ULONGLONG blind = unknown;
+        unknown = state < 0 ? (blind ? blind : now) : 0;
+        if (state == 1 && !open) {
+            open = true;
+            return blind && now - since < kCardSettleMs ? 0 : 1;  // never seen before and seen at once: it was open already
+        }
+        if (open && (state == 0 || (state < 0 && now - unknown >= kCardSettleMs))) return open = false, -1;
+        return 0;
+    }
+};
+struct TextCard {
+    int id, layer;
+    ULONGLONG at, longest;
+    bool up, opened;
+};
+std::mutex g_cardLock;            // layerFree comes from any thread; the rest is the script thread's. Never held over a native or an event.
+std::vector<TextCard> g_cards;    // the last 16
+PhoneEdges g_cardPhone;
+int g_cardShown = 0, g_cardShownId = 0, g_cardBefore = 0;  // the layer a card put on the phone, that card, and the layer there before
+
+void cardPageOff() {  // under g_cardLock: the phone gets the screen back that it had
+    if (!g_cardShown) return;
+    if (phoneScreenLayerNow() == g_cardShown && !phoneScreenLayer(g_cardBefore)) phoneScreenLayer(0);
+    g_cardShown = g_cardShownId = g_cardBefore = 0;
+}
+int cardStatus(int id) {
+    nativeInit(0x333B03B7D4BE2E66ull), nativePush64(static_cast<uint64_t>(kCardKind)), nativePush64(static_cast<uint32_t>(id));
+    return static_cast<int32_t>(nativeCall()[0]);
+}
+}  // namespace
+
+VH_API int hudTextCard(const char* sender, const char* text, uint64_t picture, float seconds, int layer) {
+    const char* what = "hudTextCard";
+    if (!sender || !*sender || !textOk(sender, 255) || !text || !*text || !textOk(text, 255) || !(seconds > 0) || seconds > 60 || layer < 0)
+        return vhLog("%s: a sender and a text of 1 to 255 bytes with no control characters, 0 to 60 s, a layer or 0", what), 0;
+    if (!onScriptThread()) return vhLog("%s: only on the script thread", what), 0;
+    ObjectiveFns o;
+    HintFns h;
+    if (!objectiveReady(&o, what)) return 0;
+    std::string off = patternNeed({P_HINT_BUILDER, P_CARD_CTOR});
+    if (!off.empty()) return vhLog("%s: text cards are %s", what, off.c_str()), 0;
+    if (!hintFnsGuarded(&h)) return vhLog("%s: the messages' functions are not where this build's were", what), 0;
+    const int id = cardGuarded(o, h, pattern(P_CARD_CTOR).at, sender, text, picture, seconds);
+    if (id < 0) vhLog("%s: building the card faulted", what);
+    if (id == 0) vhLog("%s: the game took no card", what);
+    if (id <= 0) return 0;
+    phoneScreenOpen();             // the looking starts here when nothing asked before
+    if (layer) phoneFocusedApp();  // and the one for a chosen item, which takes the page off
+    const ULONGLONG now = GetTickCount64();
+    const int state = phoneScreenState();
+    std::lock_guard<std::mutex> lock(g_cardLock);
+    if (!g_cardShown && std::none_of(g_cards.begin(), g_cards.end(), [](const TextCard& c) { return c.up; })) g_cardPhone.start(state, now);
+    if (g_cards.size() >= 16) g_cards.erase(g_cards.begin());
+    g_cards.push_back({id, layer, now, static_cast<ULONGLONG>(seconds * 1000) + kCardLongestMs, true, false});
+    return id;
+}
+VH_API int hudTextCardStatus(int id) { return id > 0 && onScriptThread() ? cardStatus(id) : -1; }
+VH_API BOOL hudTextCardOpened(int id) {
+    std::lock_guard<std::mutex> lock(g_cardLock);
+    return std::any_of(g_cards.begin(), g_cards.end(), [&](const TextCard& c) { return c.id == id && c.opened; }) ? TRUE : FALSE;
+}
+VH_API void hudTextCardClear(int id) {
+    if (id <= 0) return;
+    {
+        std::lock_guard<std::mutex> lock(g_cardLock);
+        if (g_cardShownId == id) cardPageOff();
+        for (TextCard& c : g_cards)
+            if (c.id == id) c.up = false;
+    }
+    hudNoticeClear(kCardKind, id);
+}
+
+void textCardTick() {
+    std::vector<int> ask;
+    {
+        std::lock_guard<std::mutex> lock(g_cardLock);
+        for (const TextCard& c : g_cards)
+            if (c.up) ask.push_back(c.id);
+        if (ask.empty() && !g_cardShown) return;
+    }
+    const ULONGLONG now = GetTickCount64();
+    std::vector<int> gone;
+    for (int id : ask)
+        if (cardStatus(id) == kCardGone) gone.push_back(id);
+    const int state = phoneScreenState();
+    int opened = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_cardLock);
+        const int edge = g_cardPhone.step(state, now);
+        if (edge < 0) cardPageOff();
+        for (TextCard& c : g_cards)
+            if (c.up && ((std::find(gone.begin(), gone.end(), c.id) != gone.end() && now - c.at >= kCardStartMs) || now - c.at >= c.longest)) c.up = false;
+        if (edge > 0) {
+            const auto it = std::find_if(g_cards.rbegin(), g_cards.rend(), [](const TextCard& c) { return c.up; });  // the newest
+            if (it != g_cards.rend()) {
+                it->up = false, it->opened = true, opened = it->id;
+                const int before = phoneScreenLayerNow();
+                if (it->layer && phoneScreenShow(it->layer)) g_cardShown = it->layer, g_cardShownId = it->id, g_cardBefore = before;
+            }
+        }
+    }
+    if (!opened) return;
+    hudNoticeClear(kCardKind, opened);  // read now
+    char json[32];
+    snprintf(json, sizeof(json), "{\"id\":%d}", opened);
+    eventEmit("phone_card", json);
+}
+void textCardPhoneItem() {
+    std::lock_guard<std::mutex> lock(g_cardLock);
+    cardPageOff();
+}
+void textCardLayerGone(int layer) {
+    std::lock_guard<std::mutex> lock(g_cardLock);
+    if (layer <= 0) return;
+    for (TextCard& c : g_cards)
+        if (c.layer == layer) c.layer = 0;
+    if (g_cardBefore == layer) g_cardBefore = 0;
+    if (g_cardShown == layer) cardPageOff();
+}
+void textCardsDrop() {
+    std::vector<int> up;
+    {
+        std::lock_guard<std::mutex> lock(g_cardLock);
+        cardPageOff();
+        for (const TextCard& c : g_cards)
+            if (c.up) up.push_back(c.id);
+        g_cards.clear();
+    }
+    for (int id : up) hudNoticeClear(kCardKind, id);
+}
+std::string textCardSelfTest() {
+    std::string bad;
+    auto expect = [&](bool ok, const char* what) { if (!ok) bad += std::string(bad.empty() ? "" : "; ") + what; };
+    PhoneEdges p;
+    p.start(0, 5000);
+    expect(p.step(0, 5016) == 0 && p.step(1, 5032) == 1 && p.step(1, 5048) == 0, "closed, then open: opened once");
+    expect(p.step(0, 6000) == -1 && p.step(0, 6016) == 0 && p.step(1, 6032) == 1, "closed once, and it opens again");
+    p.start(1, 5000);
+    expect(p.step(1, 9000) == 0 && p.step(0, 9100) == -1 && p.step(1, 9200) == 1, "open at the post: only the next time counts");
+    p.start(-1, 5000);
+    expect(p.step(-1, 5016) == 0 && p.step(1, 5100) == 0 && p.step(0, 7000) == -1 && p.step(1, 7100) == 1, "seen for the first time at once: it was open already");
+    p.start(-1, 5000);
+    expect(p.step(-1, 5016) == 0 && p.step(-1, 9000) == 0 && p.step(1, 9016) == 1, "seen for the first time later: it opened");
+    expect(p.step(-1, 9100) == 0 && p.step(1, 9200) == 0, "a short gap while open is no edge");
+    expect(p.step(-1, 9300) == 0 && p.step(-1, 10300) == -1 && p.step(1, 12000) == 1, "a long gap closes it");
+    return bad;
+}
+
 // A prompt of the game's prompt manager (a button and a label near the bottom), made as the game's own Leave prompt is:
 // register, types 7 and 17 (no input test, shows anywhere), the A / E context action, standard mode, the label as
 // literal text (under the UI lock), end registration. Seen in VISE (MIT; core/src/game_ui.cpp).

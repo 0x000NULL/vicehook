@@ -314,7 +314,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_LOCAL_INVENTORY, P_PAY_OUT, P_PED_POOL,
                      P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE, P_PICKUP_RESOLVE, P_ITEM_DEFINITION,
                      P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_SUBTITLE_ADD, P_SUBTITLE_REMOVE,
-                     P_SUBTITLE_DATA, P_TIP_CTOR, P_TOAST_CTOR, P_PROMPT_LOOKUP,
+                     P_SUBTITLE_DATA, P_TIP_CTOR, P_TOAST_CTOR, P_CARD_CTOR, P_PROMPT_LOOKUP,
                      P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY,
                      P_TC_VARS, P_TC_MANAGER, P_TC_PUSH, P_NEW_ARRAY, P_SHOP_CATALOG,
                      P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL,
@@ -512,6 +512,12 @@ std::string flowReaderSelfTest();  // selftest: the guarded reader's region cach
 std::string callStateSelfTest();  // selftest: phoneCall's watch on made-up calls; "" or what is wrong
 std::string phoneObjectsSelfTest();  // selftest: the phone's id sets on made-up memory; "" or what is wrong
 std::string storyCash();   // script fiber: runs the "playercash" story cheat; "" or why not
+void textCardTick();       // script thread, asScript: the cards of hudTextCard, and the page one puts on the phone
+void textCardPhoneItem();  // script thread: the player chose an item of the phone, so a card's page comes off it
+void textCardLayerGone(int layer);  // any thread: a recorded layer was freed, so no card may put it on the phone
+void textCardsDrop();      // script thread, asScript, a reload: takes every card down and its page off the phone
+std::string textCardSelfTest();     // selftest: when the phone counts as opened and closed ("" when it holds)
+int phoneScreenLayerNow();          // overlay.cpp: the layer that is the phone's screen, 0 for none
 void phoneAppsDrop();      // script thread, a reload: forgets every plugin's phoneAppAdd tile
 int phoneListCount(uint64_t list, uint32_t* lastId);  // selftest: the app list's shape check
 std::string phoneBadgeSelfTest();  // selftest: a badge on the open phone's tile ("" when it holds)

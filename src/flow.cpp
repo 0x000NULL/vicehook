@@ -1201,6 +1201,7 @@ void flowTick() {
         snprintf(json, sizeof(json), "{\"focused\":%u,\"item\":%u,\"home\":%s}", g_phoneSelectOn.load(), g_phoneSelect.load(),
                  g_phoneSelectHome.load() ? "true" : "false");
         eventEmit("phone_select", json);
+        textCardPhoneItem();
     }
     if (uint64_t field = g_phoneAnnounce.exchange(0)) phoneAnnounce(field);  // tiles were added
     if (std::vector<uint64_t> cells; phoneBadgesWrite(cells), !cells.empty())

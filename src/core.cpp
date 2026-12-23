@@ -1197,6 +1197,7 @@ void onTick() {
     const double t2 = perf ? perfMs() : 0;
     traceTick();
     flowTick();
+    asScript(textCardTick);
     asScript(mapMarkersTick);
     asScript(audioTick);
     timecycleTick();
@@ -1748,6 +1749,7 @@ void reloadPlugins() {
     overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();
+    asScript(textCardsDrop);
     asScript(mapMarkersDrop);
     audioDropAll();
     timecycleVarsDrop();
@@ -2698,6 +2700,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "hudObjective", 12)) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});
     if (!strncmp(name, "hudSubtitle", 11)) return found({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA});
     if (!strcmp(name, "hudNotice")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_TIP_CTOR, P_TOAST_CTOR});
+    if (!strncmp(name, "hudTextCard", 11)) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_CARD_CTOR});
     if (!strcmp(name, "hudPrompt")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_PROMPT_LOOKUP, P_PROMPT_SET_TEXT});
     if (!strcmp(name, "mapMarkerInfo")) return found({P_BLIP_POOL});
     if (!strcmp(name, "mapMarkerScale")) return knownBuild() && found({P_BLIP_POOL});
