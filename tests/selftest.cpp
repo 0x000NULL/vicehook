@@ -4938,6 +4938,12 @@ thread_local uint8_t t_gameBlock[0x3000];  // zero but while animSceneTests runs
 
 void gameBlockTests(uint8_t* block) {
     const int own = static_cast<int>(_tls_index), before = gameSlotForTest(-1);
+    // The lookup reads 128 slots, more than this program has, and what lies past the end of the list can look like a game block.
+    // So this thread gets a list of 128 with only its own slot filled, until the end of this test.
+    static void* only[128];
+    void** const list = reinterpret_cast<void**>(__readgsqword(0x58));
+    only[own] = list[own];
+    __writegsqword(0x58, reinterpret_cast<uint64_t>(only));
     expect(vhGameBlock() == block && gameSlotForTest(own) == own, "vhGameBlock: finds the slot whose block has the script context");
     bool found = true;
     for (int wrong = 0; wrong < 128; wrong += 9)
@@ -4985,6 +4991,7 @@ void gameBlockTests(uint8_t* block) {
     memcpy(block + 0x1478, &context, 8);
     Sleep(1100);
     expect(none && vhGameBlock() == block, "vhGameBlock: a second after a search that found none it looks again");
+    __writegsqword(0x58, reinterpret_cast<uint64_t>(list));
     gameSlotForTest(before);
 }
 
