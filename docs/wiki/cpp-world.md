@@ -218,7 +218,7 @@ Taking money out of checking is refused during a mission, while another of ViceH
 
 In some frames the game's story can't be read, and `moneyAdd` is FALSE then too. Try again the next frame. After a TRUE, read `moneyGet` until the balance changes, and don't send a take-out again. `ViceHook.log` says how each one ended.
 
-This works on build 1.0.2.1. `addStoryCash` is the older way: see [the story](cpp-scripts-and-natives.md#the-story).
+This works on build 1.0.2.1. We haven't checked taking money out of checking in the game yet. `addStoryCash` is the older way: see [the story](cpp-scripts-and-natives.md#the-story).
 
 ## Clothes
 

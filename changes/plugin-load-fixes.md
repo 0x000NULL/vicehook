@@ -6,3 +6,4 @@
   crash the game. It is now done right after loading.
 - **Textures made from pixels survive preloading.** `preloadTextures` marked one that was not drawn yet as failed,
   so it never showed.
+  None of this is checked in the game yet.

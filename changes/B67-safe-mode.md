@@ -5,3 +5,4 @@
   hold F8 at the next start and type `culprit bad`. At the end it names the mod and leaves it out.
   If only a crash or a hang points at a mod, that mod runs once more before it is named.
   If you remove or switch off a mod it is looking at, or ViceHook sets one aside, the search stops and says so.
+  Safe mode from `ViceHook.ini` is tested in the game. F8 and `culprit` are not yet.

@@ -5,3 +5,4 @@
   `keyIsDown` reads such a key as held at once.
 - **Lua and ViceMenu.ini know more key names.** `SHIFT`, `CTRL`, `ALT`, `LBUTTON`, `RBUTTON` and `MBUTTON` work as key names,
   as in `vh.key_down("SHIFT")`. A ViceMenu hotkey still can't be one of them alone.
+  None of this is checked in the game yet.

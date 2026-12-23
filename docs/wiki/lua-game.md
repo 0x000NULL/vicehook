@@ -71,7 +71,7 @@ end)
 |---|---|
 | `vh.picture_dictionary(dictionary) -> true, or nil and why` | Since 0.21.0. Loads a texture dictionary your mod streams as a loose file, `loose\<mod>\stream\<dictionary>.ztd` in the mods folder. nil and `"loading"` while the game loads it, nil and `"no such dictionary"` when there is none by that name. |
 | `vh.map_sprite(dictionary, texture) -> sprite, or nil and why` | Since 0.21.0. A map sprite from one picture of a loaded dictionary, for `vh.marker_sprite`. |
-| `vh.map_sprite_swap(sprite, dictionary, texture) -> bool` | Since 0.21.0. Shows your picture in place of one of the game's map sprites, everywhere the game uses it. `sprite` is its blip name (`"blip_location_bank"`) or its hash. Since next, it works for every sprite with a picture of its own. Before, about one in four didn't change. |
+| `vh.map_sprite_swap(sprite, dictionary, texture) -> bool` | Since 0.21.0. Shows your picture in place of one of the game's map sprites, everywhere the game uses it. `sprite` is its blip name (`"blip_location_bank"`) or its hash. Before, about one sprite in four didn't change. Since next, it is meant to cover every sprite with a picture of its own. We haven't checked that in the game yet. |
 | `vh.map_sprite_restore(sprite) -> bool` | Since 0.21.0. Gives back one you swapped. With no sprite it gives back all of your mod's. `false` for one you didn't swap, or that another mod swapped after you. |
 
 A PNG in your mod's folder doesn't work here. The picture has to be in a dictionary, and the dictionary needs vicerpf's mod loader. [How to package a mod](../PACKAGE.md) says how to make one. Call `vh.picture_dictionary` until it gives `true`, then stop:
@@ -199,6 +199,7 @@ end)
 - `false` comes with a reason, and `ViceHook.log` says more. In some frames the game's story can't be read. Then try again in the next frame.
 - The answer takes 0.1 to 0.3 s, so don't ask every frame.
 - **Taking out of checking always leaves $1.** The game drops an empty account and then takes no deposit.
+- We haven't checked taking money out of checking in the game yet.
 - Taking out of checking is refused during a mission, while another of ViceHook's bank transactions is on its way, and when the game keeps the money in more than one cash stack. Checking has up to four ($15,000, $85,000, $400,000 and $1,500,000), so expect that with more than $15,000 in it.
 
 ## Items, awards and shops

@@ -704,7 +704,7 @@ VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out);
 // the swap takes the picture from the sprite's own record (before, about one sprite in four didn't change), and is FALSE
 // for a sprite the game doesn't have and for the 44 that have no picture of their own. For 347 sprites, such as
 // blip_location_bank, the pause map draws another sprite in its place. For all but 3 of them it has the same picture, so a
-// swap covers both. The game's files and code say so, a game test hasn't shown it yet.
+// swap covers both. That is from the game's files and code. No game test has shown the new swap yet.
 // uiPictureSwap answers a picture of the game's UI store (its name64 key, as phoneAppAdd's icon takes: a stock phone
 // icon, a radio tile) with the mod's texture, and uiPictureRestore gives it back (0: all of them). The UI keeps a
 // picture it has made: one already on screen changes when its screen is made again (the phone opened again, the map).
