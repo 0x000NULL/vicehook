@@ -5283,7 +5283,12 @@ int wmain(int argc, wchar_t** argv) {
         const bool ok = spriteRecordRewrite(rec, sizeof(rec), mine, tex, &d, &t);
         memcpy(&v0, rec, 8), memcpy(&v10, rec + 0x10, 8), memcpy(&v1c, rec + 0x1C, 4), memcpy(&v54, rec + 0x54, 4), memcpy(&v5c, rec + 0x5C, 4);
         expect(ok && d == 1 && t == 1 && v0 == blips && v10 == mine && v1c == tex, "W12: the sprite record's dictionary and texture swapped");
-        expect(v5c == tex && v54 == bg, "B43: the record's tail picture (the pause map's) swapped for the mod's texture too, the background kept");
+        expect(v5c == 0 && v54 == bg, "B43: the record names no other sprite for the pause map (0, as most of the game's), the background kept");
+        // a texture of the mod's named after one of the game's sprites, here the tail itself: its joaat stays out of +0x5C
+        memcpy(rec + 0x10, &blips, 8), memcpy(rec + 0x1C, &bank, 4), memcpy(rec + 0x5C, &tail, 4);
+        const bool named = spriteRecordRewrite(rec, sizeof(rec), mine, tail, &d, &t);
+        memcpy(&v1c, rec + 0x1C, 4), memcpy(&v5c, rec + 0x5C, 4);
+        expect(named && v1c == tail && v5c == 0, "a mod's texture named after a game sprite: the pause map isn't sent to that sprite");
         uint8_t two[0x70] = {};
         memcpy(two + 0x10, &blips, 8), memcpy(two + 0x20, &blips, 8), memcpy(two + 0x2C, &bank, 4);
         expect(!spriteRecordRewrite(two, sizeof(two), mine, tex, &d, &t) && d == 2 && t == 1, "W12: a record with \"blips\" twice is refused");

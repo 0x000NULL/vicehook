@@ -51,16 +51,16 @@ bool g_hooked = false;
 ULONGLONG g_hookTried = 0;
 
 // A sprite of the mod's own needs a record, as the map draws a marker's icon from its sprite's record (P_SPRITE_RECORD,
-// game+0x1CC3750: the dictionary's name64 and the texture's joaat, a size and a background): an unknown sprite gets the
-// default record, a bare shape. mapSpriteAdd makes one, a copy of blip_location_bank's with its dictionary and texture
-// swapped for the mod's, and the lookup answers the new sprite with it. Records are kept for good: the map may hold
-// one after a reload, which only takes them out of the lookup.
+// game+0x1CC3750: the dictionary's name64 and the texture's joaat, a size and a background): the lookup has none
+// for a sprite the game doesn't know. mapSpriteAdd makes one, a copy of blip_location_bank's with its dictionary and
+// texture swapped for the mod's, and the lookup answers the new sprite with it. Records are kept for good: the map may
+// hold one after a reload, which only takes them out of the lookup.
 constexpr uint32_t kBankSprite = 0x8A7166BC;              // joaat("blip_location_bank"), its texture's too
 // The record also names another sprite at +0x5C, joaat("blip_location_bank_tail"), which the pause map draws in its place
 // (vicehook #86: with the bank's tail kept, the pause map showed the bank icon in the marker's colour; the record read
-// in game 2026-12-20, b43dbg-58b374b: +0x54 blip_gang_bg, the background, +0x5C the tail). It's swapped for the
-// mod's texture's joaat. No sprite has that id (unless the texture is named after one), so the pause map draws the
-// mod's sprite itself.
+// in game 2026-12-20, b43dbg-58b374b: +0x54 blip_gang_bg, the background, +0x5C the tail). The copy gets 0
+// there, as 1,262 of the game's 1,609 sprites have: the pause map then draws the sprite itself. Before, it got the mod's
+// texture's joaat, and a texture named after one of the game's sprites made the pause map draw that one.
 constexpr uint32_t kBankTail = 0x22C21F9A;
 constexpr uint64_t kBlipsDictionary = 0x6D1CC0F2D54799BBull; // name64("blips")
 constexpr size_t kRecordSize = 0x70;
@@ -180,7 +180,8 @@ bool spritePicture(uint32_t sprite, Target* out) {
     }
     if (!record) {
         record = static_cast<const uint8_t*>(g_spriteRecord(sprite));
-        // a sprite the game doesn't have gets the default record, and so does this name
+        // null for a sprite the game doesn't have (the code of build 1.0.2.1). The compare is for a build that gives those a
+        // default record: this name would get it too
         if (!record || record == g_spriteRecord(joaatOf("vh:no such sprite"))) return true;
     }
     *out = {*reinterpret_cast<const uint64_t*>(record + dict), *reinterpret_cast<const uint32_t*>(record + tex)};
@@ -199,7 +200,8 @@ void answersMake() {  // g_lock held
 }  // namespace
 
 // blip_location_bank's record copied for a sprite of the mod's: its "blips" name64 and its own joaat (after the vtable)
-// swapped for the mod's dictionary and texture. TRUE only when each is there once.
+// swapped for the mod's dictionary and texture, and no other sprite for the pause map (0 for the tail). TRUE only when the
+// first two are there once each.
 bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex) {
     *dict = *tex = 0;
     for (size_t at = 8; at + 8 <= size; at += 8)
@@ -208,7 +210,7 @@ bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint
     for (size_t at = 8; at + 4 <= size; at += 4) {
         uint32_t& v = *reinterpret_cast<uint32_t*>(record + at);
         if (v == kBankSprite) v = texture, ++*tex;
-        else if (v == kBankTail) v = texture, ++tails;
+        else if (v == kBankTail) v = 0, ++tails;
     }
     return *dict == 1 && *tex == 1 && tails <= 1;
 }
