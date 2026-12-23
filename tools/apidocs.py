@@ -104,6 +104,50 @@ def read_stubs(text):
     return out
 
 
+def stub_type(text):
+    """The type a @param or @return line starts with: up to the first space that isn't inside brackets, nor after a : , or |."""
+    depth = 0
+    for n, ch in enumerate(text):
+        depth += (ch in "({[<") - (ch in ")}]>")
+        if ch == " " and not depth and text[n - 1] not in ":,|":
+            return text[:n]
+    return text
+
+
+def typed(name, text):
+    """`name: type` in words: a type that ends in ? or |nil is "or nil"."""
+    bare = text.removesuffix("?").removesuffix("|nil")
+    return "`%s%s`%s" % (name and name + ": ", bare, " or nil" if bare != text else "")
+
+
+def takes(item):
+    """[(Markdown, note)] for each argument in the declaration. One the stubs have no type for is only named."""
+    stubs = {}
+    for note in item.notes:
+        if note.startswith("@param "):
+            _, name, rest = note.split(None, 2)
+            kind = stub_type(rest)
+            stubs[name.rstrip("?")] = typed(name.rstrip("?"), kind + ("?" if name.endswith("?") and not kind.endswith("?") else "")), rest[len(kind):].strip()
+    return [stubs.get(name, ("`%s`" % name, "")) for name in re.findall(r"[^\s,]+", item.decl.partition("(")[2].rpartition(")")[0])]
+
+
+def gives(item):
+    """[(Markdown, name or note)] for each value in the @return lines."""
+    out = []
+    for note in item.notes:
+        depth, parts = 0, [""]
+        for ch in note[8:] if note.startswith("@return ") else "":
+            depth += (ch in "({[<") - (ch in ")}]>")
+            if ch == "," and not depth:
+                parts.append("")
+            else:
+                parts[-1] += ch
+        for part in filter(None, map(str.strip, parts)):
+            kind = stub_type(part)
+            out.append((typed("", kind), part[len(kind):].strip()))
+    return out
+
+
 # ---- What the wiki says of each one ----------------------------------------------------------------------------------
 
 class Item:
@@ -240,7 +284,8 @@ def item_page(item, lua, by_name):
     if item.page:
         body.append(markdown(item.text, shift=1, resolve=wiki_link(item.page)))
     if item.notes:
-        body.append("<h2>What it takes and gives back</h2><pre><code>%s</code></pre>" % html.escape("\n".join(item.notes)))
+        rows = ["- %s %s%s" % (what, kind, " (%s)" % note if note else "") for what, part in (("Takes", takes(item)), ("Gives back", gives(item))) for kind, note in part]
+        body.append("<h2>What it takes and gives back</h2>" + markdown("\n".join(rows)))
     if item.example and item.example[1] not in item.text:
         page, code = item.example
         body.append('<h2>Example</h2><pre><code>%s</code></pre><p class="dim">From <a href="../../wiki/%s">%s</a>.</p>' % (
@@ -354,6 +399,10 @@ VH_API int e();
     expect("stubs", [s[0] for s in stubs], ["vh.f", "vh.ui.g"])
     expect("stub notes", stubs[0][2], ["@param x number", "@return integer"])
     expect("stub notes reset", stubs[1][2], [])
+    f = Item("vh.f", "", "vh.f(model, at, on, more)", "", ["@param at vh.Vector? the player's place", "@param on? fun(a: integer, b: any)", "@return vh.Entity? car, string? why", "@return a|b|nil", "@return boolean?, {x: number, y: number}[]"])
+    expect("takes", takes(f), [("`model`", ""), ("`at: vh.Vector` or nil", "the player's place"), ("`on: fun(a: integer, b: any)` or nil", ""), ("`more`", "")])
+    expect("gives", gives(f), [("`vh.Entity` or nil", "car"), ("`string` or nil", "why"), ("`a|b` or nil", ""),
+                              ("`boolean` or nil", ""), ("`{x: number, y: number}[]`", "")])
     # The wiki's words, and the Markdown reader the pages share.
     page = sitepage.Page("docs/wiki/lua-x.md", "g", "X", "lua-x", "X", "# X\n\nText.\n\n## Drawing\n\nSince 0.12.0. Text.\n\n| Function | What |\n|---|---|\n"
                          "| `vh.f(x) -> n` | Does f. Uses `a|b`. |\n| `vh.k()` | Since 0.14.0. K. |\n\n### `vh.g(y)`\n\nG text.\n\n```lua part\nvh.g(1)\n# no heading\n```\n\n## Next\n\nMore.\n")

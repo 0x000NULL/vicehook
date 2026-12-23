@@ -30,22 +30,22 @@ A hash is a long number made from a file. If one byte differs, the number is dif
 
 1. Download the zip and the `.sha256` file with the same name.
 2. Open your Downloads folder. Right-click an empty spot and pick **Open in Terminal**.
-3. Type this with your version and press Enter:
+3. Type this, with your version in place of `<version>`, and press Enter:
 
 ```bat
-certutil -hashfile ViceHook-0.29.2-windows-x64.zip SHA256
+certutil -hashfile ViceHook-<version>-windows-x64.zip SHA256
 ```
 
 4. Open the `.sha256` file with Notepad and compare. The two have to be the same. Big or small letters don't matter.
 
-In PowerShell, `Get-FileHash ViceHook-0.29.2-windows-x64.zip` does the same. The release page also lists the hashes of `ViceHook.dll` and `ViceMenu.asi`, so you can check a copy that came with another mod.
+In PowerShell, `Get-FileHash ViceHook-<version>-windows-x64.zip` does the same. The release page also lists the hashes of `ViceHook.dll` and `ViceMenu.asi`, so you can check a copy that came with another mod.
 
 ## Check where it was built
 
 Releases after 0.10.0 are built on GitHub from the public source code, and GitHub keeps a record for every file. With the [GitHub CLI](https://cli.github.com/) you can check it:
 
 ```bat
-gh attestation verify ViceHook-0.29.2-windows-x64.zip -R 0x000NULL/vicehook
+gh attestation verify ViceHook-<version>-windows-x64.zip -R 0x000NULL/vicehook
 ```
 
 It only passes for a file that this project's release build made. It also works on one file, like `ViceHook.dll`, `ViceMenu.asi` or the loader's `xinput1_4.dll`.

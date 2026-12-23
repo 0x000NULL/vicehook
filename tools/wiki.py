@@ -104,16 +104,6 @@ SITE = {"", "README.html", "README.zh-CN.txt.html", "BUILDS.txt.html", "CHANGELO
 
 # ---- Reading ----------------------------------------------------------------------------------------------------------
 
-def stub_type(text):
-    """The type a @param or @return line starts with: up to the first space that isn't inside brackets, nor after a : , or |."""
-    depth = 0
-    for n, ch in enumerate(text):
-        depth += (ch in "({[<") - (ch in ")}]>")
-        if ch == " " and not depth and text[n - 1] not in ":,|":
-            return text[:n]
-    return text
-
-
 class Wiki:
     def __init__(self, root):
         self.root, self.problems, self.folders = root, [], {}
@@ -171,9 +161,8 @@ class Wiki:
             out += ["", "## What each one takes", "", "From the type stubs an editor reads. Each name opens its own page.", "",
                     "| Function | Takes | Gives back |", "|---|---|---|"]
             for i in lua:
-                takes = ["`%s: %s`" % (n.split()[1], stub_type(n.split(None, 2)[2]).replace("|", "\\|")) for n in i.notes if n.startswith("@param ")]
-                gives = ["`%s`" % stub_type(n[8:]).replace("|", "\\|") for n in i.notes if n.startswith("@return ")]
-                out.append("| [`%s`](%sapi/%s) | %s | %s |" % (i.name, HOME, i.file, ", ".join(takes), ", ".join(gives)))
+                takes, gives = (", ".join(x[0] for x in part).replace("|", "\\|") for part in (apidocs.takes(i), apidocs.gives(i)))
+                out.append("| [`%s`](%sapi/%s) | %s | %s |" % (i.name, HOME, i.file, takes, gives))
         return "\n".join(out) + "\n" if out else ""
 
     def anchors(self, path):
@@ -544,7 +533,7 @@ def selftest():
         expect("the source is still there", (root / "README.md").exists() and (root / "docs/wiki/home.md").exists())
         for text, want in (("fun(a: x, b: y) what it does", "fun(a: x, b: y)"), ("fun(a: x): boolean? called", "fun(a: x): boolean?"),
                            ("{a: x, b: y[]?}[]?, string? why", "{a: x, b: y[]?}[]?, string?"), ("table<string, any> values", "table<string, any>"), ("number", "number")):
-            expect("a stub's type", stub_type(text), want)
+            expect("a stub's type", apidocs.stub_type(text), want)
         slugs = sitepage.Slugs()
         expect("GitHub's anchors", [slugs(s) for s in ("Dup", "Dup", "Dup-1", "Dup")], ["dup", "dup-1", "dup-1-1", "dup-2"])
         expect("GitHub: a picture", RAW + "assets/m.png" in (root.parent / "gh/Home.md").read_text(encoding="utf-8"))

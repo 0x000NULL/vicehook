@@ -7,7 +7,7 @@ ViceHook is for story mode only. It works with one version of the game, the Xbox
 ## Download the right file
 
 1. Open <https://github.com/0x000NULL/vicehook/releases/latest>.
-2. Under **Assets**, click `ViceHook-<version>-windows-x64.zip`. For 0.29.2 that's `ViceHook-0.29.2-windows-x64.zip`.
+2. Under **Assets**, click `ViceHook-<version>-windows-x64.zip`. `<version>` is the release's number.
 
 That's the only file you need. The others on that page are for something else:
 
@@ -29,6 +29,8 @@ That's the only file you need. The others on that page are for something else:
 5. It asks `Menu: Kerosene (default) / ViceMenu / none`. Type `v` and press Enter for ViceMenu. The next section says what the choice means.
 6. Read the end of the window. `Changed:` lists the folders it put ViceHook in. Then press any key to close it.
 7. Start the game like you always do. Once you can walk around, press **F4**.
+
+If Windows shows a blue window, "Windows protected your PC", see [what to do](check-your-download.md#windows-protected-your-pc).
 
 If nothing opens, go to [Troubleshooting](../TROUBLESHOOTING.md).
 
