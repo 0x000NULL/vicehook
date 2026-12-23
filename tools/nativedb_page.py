@@ -10,6 +10,7 @@ import html
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -116,7 +117,7 @@ function show(exact) {{
   }}
   status.textContent = s ? n.toLocaleString("en") + " of " + rows.length.toLocaleString("en") + " match"
                          : rows.length.toLocaleString("en") + " natives";
-  if (one && first) first.scrollIntoView({{block: "center"}});
+  if (exact && s && first) first.scrollIntoView({{block: "center"}});
 }}
 function fromHash() {{ q.value = decodeURIComponent(location.hash.slice(1)); show(true); }}
 q.addEventListener("input", () => {{
@@ -202,8 +203,9 @@ def build(db, when):
         ld="\n".join('<script type="application/ld+json">' + json.dumps(x, ensure_ascii=False).replace("<", "\\u003c")
                      + "</script>" for x in ld),
         # optional end tags left out: about a fifth of the page's size
-        rows="\n".join(f"<tr><td>{e(ns)}::{e(n)}<td>0x{h}<td>{e(p) or 'none'}<td>{e(r)}<td>{e(c)}"
-                       for ns, n, h, p, r, c in data),
+        # the first row of each namespace has its id, so the Namespaces links also work without JavaScript
+        rows="\n".join(f"<tr{f' id={e(ns)}::' if i == 0 or data[i - 1][0] != ns else ''}><td>{e(ns)}::{e(n)}<td>0x{h}"
+                       f"<td>{e(p) or 'none'}<td>{e(r)}<td>{e(c)}" for i, (ns, n, h, p, r, c) in enumerate(data)),
         namespaces="\n".join(f'<li><a href="#{e(ns)}::">{e(ns)}</a> ({k:,})'
                              for ns, k in sorted(Counter(d[0] for d in data).items())),
         faq="\n".join(f"<dt>{e(qn)}</dt><dd>{e(a)}</dd>" for qn, a in questions))
@@ -213,7 +215,9 @@ def build(db, when):
 def main():
     out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build" / "natives.html"
     page, count = build(json.loads(SRC.read_text(encoding="utf-8")), updated())
-    assert f"{count:,} natives" in page and page.count("<tr><td>") == count, "every native is on the page"
+    assert f"{count:,} natives" in page and len(re.findall(r"<tr(?: id=\S+)?><td>", page)) == count, "every native is on the page"
+    dead = set(re.findall(r'href="#([^"]+)"', page)) - set(re.findall(r'\bid="?([^">\s]+)', page))
+    assert not dead, f"links to a place the page doesn't have: {sorted(dead)}"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(page, encoding="utf-8", newline="\n")
     print(f"{out}: {count:,} natives")
