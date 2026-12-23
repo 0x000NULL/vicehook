@@ -695,13 +695,21 @@ bool viseLoad(HMODULE module, const char* name) {
 // Before the module goes (a reload): its shutdown, then everything it registered. Its ViceHook scripts, event
 // subscriptions and hooks go with the module's (core.cpp's reload).
 void viseUnload(HMODULE module) {
-    std::lock_guard<std::recursive_mutex> lock(g_lock);
-    for (Plugin& p : g_plugins) {
-        if (p.module != module) continue;
+    Plugin* gone = nullptr;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        for (Plugin& p : g_plugins)
+            if (p.module == module) gone = &p;
+    }
+    if (gone) {  // without g_lock: it may call natives, and a detour inside a native on another thread may want g_lock
         auto down = reinterpret_cast<vise_plugin_shutdown_fn>(GetProcAddress(module, "vise_plugin_shutdown"));
-        if (down && !guardShutdown(down, &p.host)) vhLog("VISE plugin %s: vise_plugin_shutdown faulted", p.name.c_str());
-        g_pluginModules[&p - g_plugins].store(nullptr);
-        p = Plugin{};
+        if (down && !guardShutdown(down, &gone->host))
+            vhLog("VISE plugin %s: vise_plugin_shutdown faulted", gone->name.c_str());
+    }
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    if (gone) {
+        g_pluginModules[gone - g_plugins].store(nullptr);
+        *gone = Plugin{};
     }
     for (auto it = g_menuPages.begin(); it != g_menuPages.end();)  // menuDrop takes the pages themselves
         it = it->first.first == module ? g_menuPages.erase(it) : std::next(it);

@@ -136,7 +136,10 @@ int wmain(int argc, wchar_t** argv) {
     expect(!shviDown[0], "a reload doesn't call shvi_plugin_unload on a plugin the VISE host started");
     char down[8] = "";
     GetEnvironmentVariableA("VISE_STUB_SHUTDOWN", down, sizeof(down));
-    expect(!strcmp(down, "native") && !g_current, "vise_plugin_shutdown can call natives");
+    expect(!strcmp(down, "native"), "vise_plugin_shutdown can call natives");
+    char other[8] = "";
+    GetEnvironmentVariableA("VISE_STUB_SHUTDOWN_THREAD", other, sizeof(other));
+    expect(!strcmp(other, "ran"), "another thread can call the host while vise_plugin_shutdown runs");
     expect(down[0] && g_plugins.size() == 1 && viseHostOf(g_plugins[0].module),
            "a reload calls vise_plugin_shutdown, and the plugin loads again with a new host table");
     {

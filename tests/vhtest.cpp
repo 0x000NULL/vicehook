@@ -4672,7 +4672,7 @@ std::string moduleSwap(const wchar_t* file) {
 }
 void selftestModPlates() {
     const char* const back = "last stop: 0 hooks left by it, the game's own bytes are back at 1 of 1";
-    const auto setup = [](const std::string& why) { logLine(("SETUP modplates: " + why + "; nothing was tested").c_str()); };
+    const auto setup = [](const std::string& why) { logLine(("selftest SETUP: modplates: " + why + "; nothing was tested").c_str()); };
     if (!getHookFeature("vehiclePlateSet")) return setup("this build has no plate calls, so there is nothing to swap");
     for (const wchar_t* f : {L"first", L"second", L"oldversion", L"othertable", L"faults"})
         if (GetFileAttributesW(besideMe((std::wstring(L"ViceHookModuleTest\\") + f + L".asi").c_str()).c_str()) == INVALID_FILE_ATTRIBUTES)
@@ -4686,7 +4686,7 @@ void selftestModPlates() {
     const auto noCar = [](int step) {
         moduleSwap(nullptr);
         RemoveDirectoryW(besideMe(L"ViceHookModules").c_str());
-        logLine(("SETUP modplates: no test car could be made at step " + std::to_string(step) + "; that step and the ones after it were not tested").c_str());
+        logLine(("selftest SETUP: modplates: no test car could be made at step " + std::to_string(step) + "; that step and the ones after it were not tested").c_str());
     };
 
     logLine("modplates: 1, the built-in one");
@@ -4735,7 +4735,7 @@ void selftestModPlates() {
     check("modules 4: 20 swaps one after the other: each taken, the setup's own bytes back in each", swapped == 20 && bytes == 20, d);
     // A made car with a wrong count or plate is a FAIL however many there are; too few right ones prove nothing
     const bool enough = made >= 15;
-    if (!enough) logLine((std::string("SETUP modplates 4: fewer than 15 of 20 cars were made, so the hooks and plates were not tested enough: ") + d).c_str());
+    if (!enough) logLine((std::string("selftest SETUP: modplates 4: fewer than 15 of 20 cars were made, so the hooks and plates were not tested enough: ") + d).c_str());
     if (enough || oneHook != made) check("modules 4: one hook after each swap a car was made for", oneHook == made, d);
     if (enough || kept != made) check("modules 4: each car made keeps the plate it was given over its swap", kept == made, d);
 
@@ -4750,7 +4750,7 @@ void selftestModPlates() {
         char t[16] = {};
         const bool ok = car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &v) && v.valid();
         const bool plates = ok && vehiclePlateSet(v, "STILL") && vehiclePlateGet(v, t, sizeof(t)) && !strcmp(t, "STILL   ");
-        if (!ok) logLine("SETUP modplates 5: no car was made, so the plate was not read");
+        if (!ok) logLine("selftest SETUP: modplates 5: no car was made, so the plate was not read");
         check(b.what, has(m, b.why) && has(m, "build second") && (plates || !ok), (m + " plate '" + t + "'").c_str());
         if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
     }

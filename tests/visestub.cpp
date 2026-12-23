@@ -209,6 +209,14 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host) {
     c.arg_count = 2, c.args[0] = 20, c.args[1] = 3;
     const bool called = host->invoke_native(host->ctx, 0x1234, &c) == VISE_OK && c.returns[0] == 23;
     SetEnvironmentVariableA("VISE_STUB_SHUTDOWN", called ? "native" : "1");
+    // Another thread has to get through a host function meanwhile, as a detour inside a native may call one. The host
+    // table outlives this call, so a thread that is still stuck after 2 seconds can finish later.
+    HANDLE t = CreateThread(nullptr, 0, [](void* h) -> DWORD {
+        auto* api = static_cast<const vise_host_api_v1*>(h);
+        return api->unregister_hook(api->ctx, vise_handle_t{}), 0;
+    }, const_cast<vise_host_api_v1*>(host), 0, nullptr);
+    SetEnvironmentVariableA("VISE_STUB_SHUTDOWN_THREAD", t && WaitForSingleObject(t, 2000) == WAIT_OBJECT_0 ? "ran" : "stuck");
+    if (t) CloseHandle(t);
 }
 
 extern "C" __declspec(dllexport) const char* vise_stub_report(int* ticks, int* huds, int* pings, int* script) {
