@@ -21,6 +21,7 @@
 
 #include "MinHook.h"
 #include "core.h"
+#include "gate.h"
 #include "../sdk/inc/main.h"
 
 namespace {
@@ -107,8 +108,7 @@ bool hookPauseSave(void* fn, const int* job) {
     g_pauseSaveTried = true;
     g_pauseSaveJob = job;
     if (!fn) return vhLog("saves: the pause menu's Save can't be held: its engine pattern was not found"), false;
-    MH_STATUS st = MH_CreateHook(fn, reinterpret_cast<void*>(&hkPauseSave), reinterpret_cast<void**>(&g_pauseSaveOrig));
-    if (st == MH_OK) st = MH_EnableHook(fn);
+    const MH_STATUS st = gateOpen(fn, reinterpret_cast<void*>(&hkPauseSave), reinterpret_cast<void**>(&g_pauseSaveOrig));
     g_pauseSaveHooked = st == MH_OK;
     if (g_pauseSaveHooked) vhLog("saves: the pause menu's Save can be held now");
     else vhLog("saves: the pause menu's Save could not be hooked (%d): it can't be held", st);
