@@ -44,6 +44,13 @@ void expect(bool ok, const char* what) {
     if (!ok) g_failed++;
 }
 
+// Makes a piece of the mapped exe writable, as a private copy. That needs memory, so it can fail: say so, don't write to it.
+bool writableCopy(void* at, size_t n, DWORD* old) {
+    if (VirtualProtect(at, n, PAGE_WRITECOPY, old)) return true;
+    printf("  can't make %zu bytes at %p writable: error %lu\n", n, at, GetLastError());
+    return false;
+}
+
 uint64_t f32(float f) {
     uint32_t b;
     memcpy(&b, &f, 4);
@@ -5152,6 +5159,7 @@ void callOrderTests() {
 }
 
 int wmain(int argc, wchar_t** argv) {
+    setvbuf(stdout, nullptr, _IONBF, 0);  // a crash keeps every line before it
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
     buildTests();
@@ -5930,8 +5938,9 @@ int wmain(int argc, wchar_t** argv) {
         const size_t own = scanNatives();
         printf("  #87: this exe first: %zu natives\n", own);
         g_natives.clear();
-        g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
-        if (reinterpret_cast<uintptr_t>(g_base) < 0x1000) { fprintf(stderr, "cannot map %ls\n", argv[1]); return 2; }
+        const HMODULE mapped = LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+        if (!mapped) return printf("FAIL cannot map %ls: error %lu\n", argv[1], GetLastError()), 2;  // checked before the - 2: null - 2 is no small number
+        g_base = reinterpret_cast<uint8_t*>(mapped) - 2;
         g_imageFile = argv[1];  // the clean copy a patched handler is matched on (an image resource has no module name)
         size_t n = scanNatives();
         auto rva = [](uint64_t id) {
@@ -5952,8 +5961,10 @@ int wmain(int argc, wchar_t** argv) {
             bool patched = true;
             for (int i = 0; i < 4; i++) {
                 at[i] = static_cast<uint8_t*>(g_natives[ids[i]]);
+                patched = patched && at[i] && writableCopy(at[i], 16, &old);  // writing to a page that stays read-only is a crash
+            }
+            for (int i = 0; patched && i < 4; i++) {
                 memcpy(saved[i], at[i], 16);
-                patched = patched && VirtualProtect(at[i], 16, PAGE_WRITECOPY, &old);
                 at[i][0] = 0xE9;  // jmp rel32, as a detour writes it, then filler over what the scan looks at
                 memset(at[i] + 1, 0xCC, 15);
             }
@@ -5966,7 +5977,7 @@ int wmain(int argc, wchar_t** argv) {
             expect(patched && again == n && same && g_nativesThroughDetour == 4,
                    "#75: four handlers with a jump over their first bytes still bind, at their own addresses");
             puts(d);
-            for (int i = 0; i < 4; i++) memcpy(at[i], saved[i], 16);
+            for (int i = 0; patched && i < 4; i++) memcpy(at[i], saved[i], 16);
             g_natives.clear();
             scanNatives();
         }
