@@ -509,6 +509,8 @@ extern "C" {
     pub fn phoneSimThreads(sim: u32, out: *mut u32, cap: i32) -> i32;
     /// Since ViceHook 0.30.0.
     pub fn phoneReminders(out: *mut c_void, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn phoneCall(out: *mut c_void) -> i32;
     /// Since ViceHook 0.24.0.
     pub fn phoneScreenShow(layer: i32) -> BOOL;
     /// Since ViceHook 0.24.0.
