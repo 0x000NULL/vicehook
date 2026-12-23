@@ -750,3 +750,4 @@ Updates	更新
 Warn when a save starts with mods on	Modが有効な状態でセーブが始まるときに警告する
 Saving with mods on: %s. The save may not load without them.	Modが有効な状態でセーブ中: %s。Modなしではセーブを読み込めない場合があります。
 and %d more	ほか%d件
+The teleport waits for the game to finish loading	ゲームの読み込みが終わるまでテレポートを待ちます

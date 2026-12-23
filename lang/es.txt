@@ -750,3 +750,4 @@ Updates	Actualizaciones
 Warn when a save starts with mods on	Avisar cuando se guarda con mods activos
 Saving with mods on: %s. The save may not load without them.	Guardando con mods activos: %s. Puede que la partida no cargue sin ellos.
 and %d more	y %d más
+The teleport waits for the game to finish loading	El teletransporte espera a que el juego termine de cargar

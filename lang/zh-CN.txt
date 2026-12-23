@@ -750,3 +750,4 @@ Updates	更新
 Warn when a save starts with mods on	存档开始时若有模组启用则提醒
 Saving with mods on: %s. The save may not load without them.	正在带模组存档：%s。没有这些模组时，存档可能无法读取。
 and %d more	另有 %d 个
+The teleport waits for the game to finish loading	传送将等待游戏加载完成

@@ -750,3 +750,4 @@ Updates	Обновления
 Warn when a save starts with mods on	Предупреждать, когда сохранение начинается с активными модами
 Saving with mods on: %s. The save may not load without them.	Сохранение с активными модами: %s. Сохранение может не загрузиться без них.
 and %d more	и ещё %d
+The teleport waits for the game to finish loading	Телепорт ждёт, пока игра закончит загрузку

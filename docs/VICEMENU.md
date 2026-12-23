@@ -352,10 +352,14 @@ skip keeps.
 
 ### Teleport
 
-To the map waypoint, into the nearest vehicle, to the other protagonist, forward / up / down, and no-clip. No-clip
-uses W/S along the camera, Space/Ctrl for up and down, and Shift to go faster. The waypoint teleport waits up to 8 s
-at 150 m above the waypoint, where the game streams the ground in. If the ground doesn't load, it uses the
-waypoint's height. You are then held still until the ground has been loaded and at the same height for 2 s, 30 s at
+To the map waypoint, into the nearest vehicle, to the other protagonist, forward / up / down, and no-clip. No-clip uses
+W/S along the camera, Space/Ctrl for up and down, and Shift to go faster. The waypoint teleport waits up to 8 s at 150 m
+above the waypoint, where the game streams the ground in. If the ground doesn't load, it uses the waypoint's height. If
+the game plays a scene of its own when you ask, as it does right after a save loads, the teleport doesn't begin until 3
+s after its end, 35 s at most. In the first 5 s after ViceMenu starts it waits for that scene to come. You stay where
+you are, a notice says that the teleport waits, and Back to where I was, a saved place or an interior ends the wait. If
+you load a save while the game is already running, a teleport in the few seconds before that scene can still be undone.
+Once you are on the spot you are held still until the ground has been loaded and at the same height for 2 s, 30 s at
 most. If that doesn't happen in time, you go back to where you were and are held there up to 10 s more. For 10 s after
 you are let go, ViceMenu checks the landing. If the ground unloads, you and your car are held again. If one of you sank
 into it, that one goes back up to the landing spot. If that still happens after the 30 s, you go back to where you were.

@@ -750,3 +750,4 @@ Updates	Mises à jour
 Warn when a save starts with mods on	Prévenir quand une sauvegarde commence avec des mods actifs
 Saving with mods on: %s. The save may not load without them.	Sauvegarde avec des mods actifs : %s. La sauvegarde risque de ne pas se charger sans eux.
 and %d more	et %d autres
+The teleport waits for the game to finish loading	La téléportation attend que le jeu ait fini de charger

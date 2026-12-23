@@ -750,3 +750,4 @@ Updates	Updates
 Warn when a save starts with mods on	Warnen, wenn ein Speichern mit aktiven Mods beginnt
 Saving with mods on: %s. The save may not load without them.	Speichern mit aktiven Mods: %s. Der Spielstand lässt sich ohne sie womöglich nicht laden.
 and %d more	und %d weitere
+The teleport waits for the game to finish loading	Der Teleport wartet, bis das Spiel fertig geladen ist
