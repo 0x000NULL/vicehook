@@ -1,0 +1,1 @@
+- `tools/live.py` finds the pause map when BACK opens another tab, such as JASON & LUCIA in a new game. It used to leave that tab open, so the part never went on.

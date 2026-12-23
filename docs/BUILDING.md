@@ -173,6 +173,9 @@ it first, as `drive` and `others` read the words after them as their own: `settl
 The line `selftest: player ped found, checking in N s (...)` says how long. A part that reloads the plugins itself
 (`limits`, `massreload`, `textlabel`, `textinput`) waits again after each reload, so `settle 1` saves 14 s each time.
 
+When the game is frozen, `tools/live.py pipe` stops waiting for the answer after 120 s and says `pipe: no answer within 120 s`.
+The next call can't open the pipe, as the frozen game still has it taken. It tries for 10 s and gives Windows' error after `pipe:`.
+
 Checks that look for a line in `ViceHook.log` read only what was logged since the plugins were last loaded, so a line
 from an earlier run in the same game can't pass them. `phone` measures frame rates over 5 s each, not 20 s, when the ped
 was there at the first tick.

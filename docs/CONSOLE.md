@@ -258,9 +258,19 @@ change to show.
 The pause menu holds the game's scripts, so a part asks the script for what needs it open: `selftest: pausepic NAME`
 pictures the pause menu's list, and `selftest: pausemappic NAME` the map's index, its filter list. For that one the
 script presses BACK (the map, picture NAME-map), LEFT and RIGHT (the index on its first tab, NAME-01), then DOWN
-through the other tabs (NAME-02 on) until the first comes round again, and B twice back to the game. It writes
+through the other tabs (NAME-02 on) until the first comes round again, and B back to the game. It writes
 `shots\NAME.done`, or `shots\NAME.none` with the reason. It tells each screen from the picture and tries each press
 up to 3 times. All of this is pad state through the pipe, no Windows key presses.
+Since next: BACK may open another tab of the pause menu, such as JASON & LUCIA in a new game. The script then presses RB until
+MAP is lit. It looks for the names where the English game has them at 16:9, so in another language it may not find the map.
+At the end it presses B until the scripts run again, up to 4 times, and says so when they don't. A screen it doesn't know is
+kept in the part's results folder, as `NAME-unknown.png` or, for the fixture `pausemap`, `fixture-unknown.png`. For example:
+
+```
+selftest: pausemappic mymap
+pausemappic mymap -> map and 3 index tabs pictured, back in the game
+```
+
 `selftest: legendpic NAME` pictures the index's lists to be read, with nothing checked in them: each tab's own list
 (RIGHT into it, NAME-tab1 on, then LEFT, DOWN and RIGHT to the next), up to 8 or until the first comes round again.
 `selftest: legendpic NAME tab=K` opens only tab K's list and pictures it a page at a time (NAME-tabK-p1, then 10
@@ -277,7 +287,7 @@ take:
 - `checking`: the save has a BuckMe checking account, read with the console line `money`. A save is chosen at boot,
   so this one only checks: start the live game on a save that has one (`live.ps1 start -Backup FOLDER`)
 
-PLACE is one of those names or `x,y,z`. Each takes about 3 s. The MCP server has the same as its `fixture` tool.
+PLACE is one of those names or `x,y,z`. Each takes about 3 s, `pausemap` 15 s or more. The MCP server has the same as its `fixture` tool.
 Once the part is done, `tools/shotcheck.py` compares its pictures with their specs in `tests/shots` (`--specs`
 picks another folder). A picture that fails its spec, never came or has no spec fails the part.
 It exits 0 when the part passed. Plugins load from copies, so the file in the mods folder can be overwritten while the
