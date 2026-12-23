@@ -297,6 +297,8 @@ with `vh.phone_app_add`. The home screen shows 24 tiles, four a row in six rows,
 
 - `phoneAppAdd(id, icon)` adds a tile and returns TRUE. `id` is a number no game app uses, such as the joaat of a name of
   your own. `icon` is the name64 of a tiled texture's name.
+- If a game app has your `id` anyway, your tile is still added, and `phoneHomeApps` still lists the game's. Until now your tile
+  stayed away. `phoneFocusedApp` and `phone_select` give only the `id`, so they can't tell the two tiles apart. Pick another `id` then. Since next.
 - The 15th tile is refused. `phoneAppAdd` returns FALSE, nothing is drawn and nothing is logged. Adding an `id` you
   already added only changes its icon and returns TRUE. If the game ever has more tiles of its own, fewer of yours are put
   there, and `phoneAppShown` stays 0 for the ones left out.

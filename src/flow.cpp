@@ -893,8 +893,18 @@ constexpr uint64_t kReminderText = 0x3656CF6A2E116706ull, kReminderSocial = 0x7F
 VhPhoneReminder g_reminders[kReminderMax];  // the copy, under g_phoneMx
 int g_reminderN = 0;
 bool remindersCopy(uint64_t field);
-struct PhoneList { uint64_t list, data, lastTile, boxType, countCell; uint32_t count, cap, lastId; bool ours; uint32_t ids[kHomeMax], flags[kHomeMax]; };
+// OWNFROM is the place after the game's SETTINGS tile, where ours start (0: no SETTINGS yet). A tile with one of our ids before
+// it is the game's own. OURS: one of ours is in the list.
+struct PhoneList { uint64_t list, data, lastTile, boxType, countCell; uint32_t count, cap, lastId, ownFrom; bool ours; uint32_t ids[kHomeMax], flags[kHomeMax]; };
 bool heapPtr(uint64_t v) { return v > 0x10000 && !(v & 7) && !(v >> 47); }
+
+// Whether the tile at place I of S, with this ID, is one that ViceHook added. Under g_phoneMx.
+bool ownTile(const PhoneList& s, uint32_t i, uint32_t id) {
+    if (!s.ownFrom || i < s.ownFrom) return false;
+    for (int a = 0; a < g_phoneAppN; a++)
+        if (g_phoneApps[a].id == id) return true;
+    return false;
+}
 
 // Whether LIST reads as the app list: every element a box of one type holding a tile of one type.
 bool phoneList(uint64_t list, PhoneList& s) {
@@ -902,7 +912,7 @@ bool phoneList(uint64_t list, PhoneList& s) {
     if (!heapPtr(list) || !rd(list, l, sizeof(l)) || !heapPtr(l[1]) || !rd(l[1], d, sizeof(d))) return false;
     uint32_t count = static_cast<uint32_t>(l[2]), cap = static_cast<uint32_t>(d[1]);
     if (count < 1 || cap > 64 || count > cap) return false;
-    s = {list, l[1], 0, 0, l[2], count, cap, 0, false};
+    s = {list, l[1], 0, 0, l[2], count, cap, 0, 0, false};
     for (uint32_t i = 0; i < count; i++) {
         if (!rd(l[1] + 0x28 + 8ull * i, box, 8) || !heapPtr(box[0]) || !rd(box[0], box, sizeof(box)) || !heapPtr(box[1]) ||
             !rd(box[1], tile, sizeof(tile)))
@@ -911,7 +921,8 @@ bool phoneList(uint64_t list, PhoneList& s) {
         s.boxType = box[0] & kHeaderMask, tileType = tile[0] & kHeaderMask, s.lastTile = box[1];
         s.lastId = static_cast<uint32_t>(tile[1]);
         if (i < kHomeMax) s.ids[i] = s.lastId, s.flags[i] = static_cast<uint32_t>(tile[3]);
-        for (int a = 0; a < g_phoneAppN; a++) s.ours |= g_phoneApps[a].id == s.lastId;
+        s.ours |= ownTile(s, i, s.lastId);
+        if (!s.ownFrom && s.lastId == kSettingsApp) s.ownFrom = i + 1;
     }
     return true;
 }
@@ -1021,9 +1032,7 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
     remindersCopy(field);
     g_homeN = 0;  // the game's tiles: not the ones a plugin added
     for (uint32_t i = 0; i < s.count && i < kHomeMax; i++) {
-        bool ours = false;
-        for (int a = 0; a < g_phoneAppN; a++) ours |= g_phoneApps[a].id == s.ids[i];
-        if (!ours) g_homeFlags[g_homeN] = s.flags[i], g_homeIds[g_homeN++] = s.ids[i];
+        if (!ownTile(s, i, s.ids[i])) g_homeFlags[g_homeN] = s.flags[i], g_homeIds[g_homeN++] = s.ids[i];
     }
     uint64_t sig = 1469598103934665603ull ^ s.list;  // the list's object and its tiles: a new list or a changed tile makes a new generation
     for (int i = 0; i < g_homeN; i++) sig = (sig ^ g_homeIds[i] ^ (static_cast<uint64_t>(g_homeFlags[i]) << 32)) * 1099511628211ull;
@@ -1107,11 +1116,10 @@ void phoneBadgesWrite(std::vector<uint64_t>& cells) {
     const bool fresh = g_phoneField && g_phoneGcAt && q64(g_phoneGcAt) == g_phoneGc;
     if (fresh && phoneList(q64(g_phoneField), s)) {
         const uint32_t n = std::min<uint32_t>(s.count, kHomeMax);
-        const uint32_t first = static_cast<uint32_t>(std::find(s.ids, s.ids + n, kSettingsApp) - s.ids);  // ours come after SETTINGS, the game's last
         for (int a = 0; a < g_phoneAppN; a++) {
             PhoneApp& p = g_phoneApps[a];
-            if (!p.badgeNew || first == n) continue;  // no SETTINGS: a list still being built, or another one
-            const uint32_t i = static_cast<uint32_t>(std::find(s.ids + first + 1, s.ids + n, p.id) - s.ids);
+            if (!p.badgeNew || !s.ownFrom) continue;  // no SETTINGS: a list still being built, or another one
+            const uint32_t i = static_cast<uint32_t>(std::find(s.ids + s.ownFrom, s.ids + n, p.id) - s.ids);
             if (i == n) {  // not on this phone: the next open makes its tile with the badge
                 p.badgeNew = false;
                 continue;
@@ -2284,6 +2292,29 @@ std::string phoneBadgeSelfTest() {
     expect(phoneAppBadge(71, TRUE) && write() == 0 && tiles[1][3] == 0x100 && g_badgeUntil, "a list without SETTINGS is left alone, and the badge waits");
     tiles[0][1] = kSettingsApp;
     expect(write() == 1 && tiles[1][3] == 0x101 && phoneAppBadge(71, FALSE) && write() == 1, "until SETTINGS is there");
+    // A game app's tile with our id: only the one after SETTINGS is ours.
+    uint64_t same[3][4] = {{0x1000, 71, 0, 0x101}, {0x1000, kSettingsApp, 0, 0x100}, {0x1000, 71, 0, 0x101}};
+    uint64_t sameBoxes[3][2] = {{0x2000, at(same[0])}, {0x2000, at(same[1])}, {0x2000, at(same[2])}};
+    uint64_t sameData[5 + 16] = {0, 16, 0, 0, 0, at(sameBoxes[0]), at(sameBoxes[1]), at(sameBoxes[2])}, sameList[3] = {0x3000, at(sameData), 1};
+    {
+        std::lock_guard<std::mutex> lock(g_phoneMx);
+        PhoneList s{};
+        expect(phoneList(at(sameList), s) && !s.ours && !s.ownFrom, "a game app's tile with our id, no SETTINGS yet: not ours");
+        sameList[2] = 2;
+        expect(phoneList(at(sameList), s) && !s.ours && s.ownFrom == 2, "nor when SETTINGS is there, so ours is still to be added");
+        sameList[2] = 3;
+        expect(phoneList(at(sameList), s) && s.ours && s.ownFrom == 2, "the tile after SETTINGS is ours");
+    }
+    home[40] = at(sameList), gc++;
+    expect(phoneAppBadge(71, TRUE) && phoneAppBadge(71, FALSE) && write() == 0, "the badge waits for the list");
+    phoneWatch(0, &cell, 1, nullptr);
+    {
+        std::lock_guard<std::mutex> lock(g_phoneMx);
+        expect(g_badgeFound == 2 && g_homeN == 2 && g_homeIds[0] == 71 && g_homeFlags[0] == 0x101 && g_homeIds[1] == kSettingsApp,
+               "the game's tile with our id stays one of the game's");
+        g_phoneGcAt = at(&gc), g_phoneGc = gc;  // no VM heap here
+    }
+    expect(write() == 1 && cells[0] == at(&same[2][3]) && same[2][3] == 0x100 && same[0][3] == 0x101, "and keeps its dot when ours goes");
     home[40] = 0;  // the phone closed
     expect(phoneAppBadge(71, TRUE) && write() == 0 && tiles[1][3] == 0x100, "a closed phone is left alone");
     phoneAppsDrop();

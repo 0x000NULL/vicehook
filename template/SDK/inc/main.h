@@ -1329,7 +1329,8 @@ VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* a
 // A tile of the plugin's own on the phone's home screen, after the game's, each time the phone is opened from now
 // on (a phone that is open shows it the next time). ID is the app id the tile carries: the game sends it on the
 // CELLPHONE script event channel when the tile gets focus (ITEM_FOCUSED), so pick one no game app has (theirs are the
-// joaat of names such as "camera"). ICON is the name64 of a tiled texture's name (APP_ICON_CAMERA's is
+// joaat of names such as "camera"). When a game app does have it, your tile is still added (since next), but
+// phoneFocusedApp and phone_select can't tell the two apart. ICON is the name64 of a tiled texture's name (APP_ICON_CAMERA's is
 // 0xC25D6A6B7CA1E49F). The game knows nothing else about the app: it shows no name for it, and selecting it opens
 // nothing unless the plugin (or a UI mod) reacts to the focus and select events itself. Adding an id again changes
 // its icon. Up to 14 tiles: the home screen shows 24 (four a row, six rows) and does not scroll, and the game puts 10 of
