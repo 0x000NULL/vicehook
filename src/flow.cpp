@@ -1560,6 +1560,9 @@ std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::str
                                  "}: applies on the runner's next tick",
                        !x});
         vhLog("flow post node %08llX kind %llu port %08llX -> %s", node, kind, port, x ? "fault" : "ok");
+    } else if (!sub.empty()) {  // without this flowRun answers 1 for a line that did nothing
+        out.push_back({"flow: nothing done, no such command: " + sub + " (active, finished, node, ctl, stop, start, jump, guid, "
+                       "pass, arm, post, phoneobjects, phonecalls, phonecache)", false});
     }
     return out;
 }
