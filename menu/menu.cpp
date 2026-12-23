@@ -2765,6 +2765,7 @@ void drawHud() {
 
 // With ViceMenu.selftest beside the .asi: once in the world, check reads and
 // writes by reading them back, open the menu for a while, log PASS/FAIL.
+bool g_firstLoad = true;  // no ViceMenu ran in this game process before this one
 bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").c_str()) != INVALID_FILE_ATTRIBUTES; }
 // A word in ViceMenu.selftest runs one part instead of the whole self-test: "garage" the Lua mods and Garage checks
 // (0.9.0), "model" Change model and what dying as another model does, "edge" Change model, a story autosave while
@@ -3112,7 +3113,7 @@ void pictureAtLandmark(const char* name, Entity e, Vector3 off, int ms) {
     bool loaded = false;
     for (ULONGLONG end = GetTickCount64() + 5000;
          !(loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) != FALSE) && GetTickCount64() < end;)
-        pump(100);
+        STREAMING::REQUEST_COLLISION_AT_COORD(ENTITY::GET_ENTITY_COORDS(mover(), FALSE)), pump(100);
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     const float away = dist(at, vec(kLandmarks[0].x, kLandmarks[0].y, kLandmarks[0].z));
     if (away <= 50.f && loaded) return picture(name, e, off, ms);
@@ -3192,13 +3193,19 @@ void run() {
         for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; pump(16)) tickWaypointTeleport();
         pump(1000);
     }
-    // Only on ground that is loaded, 30 s at most: on a street still loading the car can fall through or go away. A game
-    // that never got the player there on loaded ground says nothing about Garage.
+    // Only on ground that reads loaded for 3 s in a row, 30 s at most: on a street still loading the car can fall through
+    // or go away, and right after a teleport it read loaded, then not, up to 5.4 s after the landing (2 logs of
+    // 2026-12-22). A game that never got the player there on loaded ground says nothing about Garage.
     {
         const ULONGLONG t0 = GetTickCount64();
         bool loaded = false;
-        while (!(loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover())) && GetTickCount64() - t0 < 30000)
+        int reads = 0;  // and 10 of them: one long frame isn't 3 s of loaded ground
+        for (ULONGLONG since = t0; !loaded && GetTickCount64() - t0 < 30000;) {
             STREAMING::REQUEST_COLLISION_AT_COORD(ENTITY::GET_ENTITY_COORDS(mover(), FALSE)), pump(100);
+            if (ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover())) reads++;
+            else reads = 0, since = GetTickCount64();
+            loaded = reads >= 10 && GetTickCount64() - since >= 3000;
+        }
         const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
         const float off = dist(at, home);  // with the height: the player can have fallen through the street
         snprintf(d, sizeof(d), "at %.1f %.1f %.1f, %.0f m from the landmark, loaded %d after %llu ms", at.x, at.y, at.z, off, loaded,
@@ -3244,10 +3251,14 @@ void run() {
             auto after = partsOf(other);
             snprintf(d, sizeof(d), "of %zu spawned, one differed in %zu parts; after: missing %s; extra %s", tried.size(),
                      minus(own, before).size(), hexList(minus(own, after)).c_str(), hexList(minus(after, own)).c_str());
-            check("vehicle parts: a banshee of another trim is made exactly another (remove + add)", after == own, d);
+            check("vehicle parts: a banshee of another trim is made exactly another by remove and add", after == own, d);
             pictureAtLandmark("trim-made-same", other, vec(5, 5, 2), 4000);
         } else {
-            logLine("selftest: 5 banshees spawned, all of car's trim: the trim check was not run");
+            const auto spawned = std::count_if(tried.begin(), tried.end(), [](Vehicle t) { return t.valid(); });
+            snprintf(d, sizeof(d), "%d of 5 banshees spawned, none of another trim than the first one's", static_cast<int>(spawned));
+            const char* const kTrim = "vehicle parts: a banshee of another trim is made exactly another by remove and add";
+            if (spawned == 5) notTested({kTrim, "picture trim-made-same"}, d);
+            else check(kTrim, false, d);
         }
         for (Vehicle t : tried)
             if (ENTITY::DOES_ENTITY_EXIST(t) && !sameEntity(t, other)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&t));
@@ -3397,31 +3408,31 @@ void run() {
     const Vector3 there = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     snprintf(d, sizeof(d), "%zu spawns, the player at %.1f %.1f %.1f, %.0f m from the car", whileFar, there.x, there.y, there.z, away);
     logLine((std::string("selftest: garage far away: ") + d).c_str());
-    const auto comesBack = {"garage: the trip back to the car lands", kComesBack, "garage: it has exactly its saved parts",
-                            "picture last-car-at-night"};
+    const char* const kTripBack = "garage: the trip back to the car lands";
+    const char* const kItsParts = "garage: it has exactly its saved parts";
+    check("garage: the trip away from the car lands", !g_tp.phase && away >= 100.f, d);
     if (away < 100.f) {
-        notTested(comesBack, d);
+        notTested({kTripBack, kComesBack, kItsParts, "picture last-car-at-night"}, d);
         return finish();
     }
     teleportToward(home);
     Entity arrived{};
+    bool homeLoaded = false;  // Garage waits for loaded ground near the car
     // Until the car is back AND the trip has landed: nothing else ticks the teleport, and the car can spawn first.
     for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && (g_tp.phase || g_luaSpawned.size() == spawns);) {
         if (g_tp.phase) tickWaypointTeleport();
+        else if (ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) && dist(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), home) <= 50.f)
+            homeLoaded = true;
         pump(50);
     }
-    if (g_luaSpawned.size() == spawns) {
-        // Garage waits for loaded ground near the car, so without that no car says nothing about Garage.
-        const bool loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) != FALSE;
-        const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
-        if (!loaded || dist(at, home) > 50.f) {
-            snprintf(d, sizeof(d), "no car came in 30 s, the player at %.1f %.1f %.1f, %.0f m from where they left, "
-                     "loaded %d", at.x, at.y, at.z, dist(at, home), loaded);
-            notTested(comesBack, d);
-            return finish();
-        }
+    const Vector3 landed = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    snprintf(d, sizeof(d), "%zu spawns, the player at %.1f %.1f %.1f, %.0f m from where they left, loaded there %d",
+             g_luaSpawned.size() - spawns, landed.x, landed.y, landed.z, dist(landed, home), homeLoaded);
+    check(kTripBack, !g_tp.phase && dist(landed, home) <= 50.f, d);
+    if (g_luaSpawned.size() == spawns && !homeLoaded) {  // no car, but the ground was never there for it either
+        notTested({kComesBack, kItsParts, "picture last-car-at-night"}, d);
+        return finish();
     }
-    check("garage: the trip back to the car lands", !g_tp.phase, "");
     if (g_luaSpawned.size() > spawns) arrived = g_luaSpawned.back();
     pump(1000);
     Vector3 a0 = arrived.valid() ? ENTITY::GET_ENTITY_COORDS(arrived, FALSE) : Vector3{};
@@ -3432,7 +3443,7 @@ void run() {
     check(kComesBack,
           whileFar == 0 && arrived.valid() && std::fabs(a1.z - l.at.z) < 1.5f, d);
     auto arrivedParts = partsOf(arrived);
-    check("garage: it has exactly its saved parts", arrivedParts == mine, hexList(minus(mine, arrivedParts)).c_str());
+    check(kItsParts, arrivedParts == mine, hexList(minus(mine, arrivedParts)).c_str());
     if (arrived.valid()) {
         int h0 = CLOCK::GET_CLOCK_HOURS();
         CLOCK::SET_CLOCK_TIME(23, 0, 0, FALSE);
@@ -5404,20 +5415,23 @@ void selftestUpdates() {
 
 void selftest() {
     logLine("selftest: waiting for the player ped");
-    const bool reload = me().valid();  // loaded into a running world: a reload in a live game
+    // Loaded into a running world: a reload in a live game. The ped is there at a game's first load too, so ViceMenu
+    // also has to have been in this process before (scriptMain leaves the variable).
+    const bool reload = me().valid() && !g_firstLoad;
     for (int i = 0; !me().valid(); i++) {
         if (i % 20 == 0) logLine("selftest: no player ped yet");
         WAIT(500);
     }
-    // The world settles 15 s after loading. A reload into a running world (tools/live.py) needs 1 s, but garage
+    // The world settles 15 s after loading, and the game's scene below begins 1 to 4 s after it. A reload into a running world (tools/live.py) needs 1 s, but garage
     // (Garage may bring the last car back meanwhile), guard and edge (the game's own autosave) keep 15 s. "settle N" in
-    // the word file asks for N seconds.
+    // the word file asks for N seconds, and for no wait on the game's scene below.
     int settle = reload && !selftestOnly("garage") && !selftestOnly("guard") && !selftestOnly("edge") ? 1 : 15;
+    bool sceneToo = true;
     {
         bool ok = false;
         const std::string word = readFileText(besideMe(L"ViceMenu.selftest"), &ok);
         const size_t at = word.find("settle ");
-        if (at != std::string::npos) settle = std::clamp(atoi(word.c_str() + at + 7), 0, 120);
+        if (at != std::string::npos) settle = std::clamp(atoi(word.c_str() + at + 7), 0, 120), sceneToo = false;
     }
     char said[160];
     snprintf(said, sizeof(said), "selftest: player ped found, checking in %d s (%s)", settle,
@@ -5430,7 +5444,18 @@ void selftest() {
     CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE);
     setWeather(0);  // sunny
     logLine("selftest: the start: 12:00, weather sunny");
-    gt::pump(settle * 1000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
+    // Let the world settle after loading (Garage may bring the last car back meanwhile). The game plays a scene of its
+    // own then, 8 to 25 s and once 61 s, and near its end it puts the player on the save's spot, wherever a trip has
+    // taken them by then (2026-12-22). So the checks start 3 s after it, 90 s later at most.
+    const ULONGLONG began = GetTickCount64(), planned = began + settle * 1000ull;
+    ULONGLONG scene = 0;  // when it was last seen
+    for (ULONGLONG now = began; now < planned || (sceneToo && scene && now - scene < 3000 && now < planned + 90000); now = GetTickCount64()) {
+        if (AUDIO::_0x5729033625EDA6F2()) scene = now;
+        gt::pump(now < planned ? static_cast<int>(std::min<ULONGLONG>(planned - now, 100)) : 100);
+    }
+    snprintf(said, sizeof(said), "selftest: the checks start after %llu ms, the game's scene last seen at %lld ms", GetTickCount64() - began,
+             scene ? static_cast<long long>(scene - began) : -1LL);
+    logLine(said);
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
     if (selftestOnly("updates")) {
         selftestUpdates();
@@ -6340,6 +6365,8 @@ void scriptMain() {
             if (emit) emit("vicehook.menu.tree.result", menuTreeJson(std::isnan(id) ? 0 : id).c_str());
         }, nullptr);
     }
+    g_firstLoad = !GetEnvironmentVariableW(L"VICEMENU_WAS_HERE", nullptr, 0);
+    SetEnvironmentVariableW(L"VICEMENU_WAS_HERE", L"1");
     if (selftestAsked()) selftest();
     uint32_t v = getHookVersion();
     notifyf("ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu", v >> 16, (v >> 8) & 0xFF, v & 0xFF,
