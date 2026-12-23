@@ -1026,25 +1026,37 @@ struct PoolView {
     std::vector<uint32_t> flags;
     std::vector<uint32_t> slots;            // the used ones, in order
     std::vector<uint8_t> pages, flagPages;  // one for each page the storage (the flags) touches: 1 can be read
+    bool quick = true, faulted = false;     // how the pages are checked; a read of the storage faulted since then
 
     size_t page(uint64_t at) const { return static_cast<size_t>(at / kPage - h.storage / kPage); }
-    bool read(uint64_t at, void* to, size_t n) const {
-        for (size_t p = page(at); p <= page(at + n - 1); p++)
+    // Should the storage go away while it is walked, a read faults: its page isn't read again, and the first
+    // time all the other pages are checked once more. So storage that is gone costs one fault, not one for each used slot.
+    // What goes away after that check costs one fault for each page
+    bool read(uint64_t at, void* to, size_t n) {
+        auto* o = static_cast<uint8_t*>(to);
+        for (size_t k; n; at += k, o += k, n -= k) {
+            k = std::min<size_t>(n, kPage - at % kPage);
+            const size_t p = page(at);
             if (!pages[p]) return false;
-        return memCopyGuarded(to, reinterpret_cast<void*>(at), n);
+            if (memCopyGuarded(o, reinterpret_cast<void*>(at), k)) continue;
+            pages[p] = 0;
+            if (!std::exchange(faulted, true)) memPagesCheck(static_cast<uintptr_t>(h.storage / kPage * kPage), pages.data(), pages.size(), quick);
+            return false;
+        }
+        return true;
     }
     // a full mask is a used slot in all three pools: the counts agree with the pool's own count of used slots (seen in game
     // 2026-12-17)
     bool used(uint32_t i) const { return (flags[i] & h.mask) == h.mask; }
     uint64_t entity(uint32_t i) const { return h.storage + static_cast<uint64_t>(i) * h.stride; }
     // peds and objects carry their type at +0x30; vehicles carry several (cars, bikes, boats...): not checked
-    bool ofKind(int kind, uint32_t i) const {
+    bool ofKind(int kind, uint32_t i) {
         static const uint8_t kType[] = {3, 2, 4};
         uint8_t type = 0;
         return kind == VH_WORLD_VEHICLES || (read(entity(i) + 0x30, &type, 1) && type == kType[kind]);
     }
     // Where slot I's entity is; false when that part of it can't be read. x and y are a float and a number of 32 m cells
-    bool position(uint32_t i, double out[3]) const {
+    bool position(uint32_t i, double out[3]) {
         struct { float f[3]; int16_t cell[2]; } at;
         static_assert(sizeof(at) == 0x10);
         if (!read(entity(i) + 0x70, &at, sizeof(at))) return false;
@@ -1077,6 +1089,7 @@ std::string poolView(const char* what, int kind, bool places, PoolView* v) {
     if (places && h.stride < 0x80) return pool + "'s entities are too small to hold a place";
     v->pages.assign(v->page(v->entity(h.capacity) - 1) + 1, 0);
     v->slots.clear();
+    v->quick = !drill, v->faulted = false;
     for (uint32_t i = 0; i < h.capacity; i++) {
         if (!v->used(i)) continue;
         v->slots.push_back(i);
@@ -1129,7 +1142,7 @@ namespace {
 // Does the place read from the pool (+0x70) agree with the game's own GET_ENTITY_COORDS? The offsets are fixed numbers,
 // so a new game build could move them. 1: an entity is where the pool says. 0: none could be asked. -1: all that were
 // asked are over 1 m off. One call looks up at most 256 handles and the next goes on from there: few objects have one.
-int poolPlacesAgree(int kind, const PoolView& c) {
+int poolPlacesAgree(int kind, PoolView& c) {
     static uint32_t next[3];
     int wrong = 0, asked = 0, lookups = 0;
     for (uint32_t k = 0; k < c.h.capacity && wrong < 8 && asked < 64 && lookups < 256; k++) {

@@ -1252,6 +1252,73 @@ void poolReadTests() {
     g_current = wasScript;
 }
 
+// The pool's storage goes away while a call walks it. The stand-in for the game's handle function takes the pages: it runs
+// in the middle of the walk, as the game's own threads can.
+uint8_t* g_goingPool;
+int g_goingFaults;
+LONG CALLBACK goingFault(EXCEPTION_POINTERS* e) {
+    const EXCEPTION_RECORD& r = *e->ExceptionRecord;
+    const auto from = reinterpret_cast<uintptr_t>(g_goingPool);
+    if (r.ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r.ExceptionInformation[1] >= from && r.ExceptionInformation[1] < from + 0x9000) g_goingFaults++;
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+void goingHandle(uint64_t entity, uint64_t* out, int) {
+    const uint64_t slot = (entity - g_bigPool.storage) / g_bigPool.stride, page = (entity + 0x30 - reinterpret_cast<uint64_t>(g_goingPool)) / 0x1000;
+    DWORD old;
+    if (slot == 0) VirtualProtect(g_goingPool + 0x2000, 0x2000, PAGE_NOACCESS, &old);
+    if (page == 5) VirtualProtect(g_goingPool + 0x6000, 0x2000, PAGE_NOACCESS, &old);
+    out[0] = 0x1000 + slot, out[1] = 0x55;
+}
+void poolGoesTests() {
+    constexpr uint32_t kSlots = 128;  // 0x110 bytes each, from 0xC8 on: pages 0 to 8, about 15 slots a page
+    auto* m = g_goingPool = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x9000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!m) return expect(false, "pool goes: no memory for the test");
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    Script* const wasScript = std::exchange(g_current, &standIn);
+    static FakePool* global = &g_bigPool;
+    auto set = [](EnginePattern e, void* at) { const_cast<PatternResult&>(pattern(e)).at = static_cast<uint8_t*>(at); };
+    for (EnginePattern e : {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL}) set(e, &global);
+    set(P_ENTITY_HANDLE, reinterpret_cast<void*>(&goingHandle));
+    static uint32_t flags[kSlots];
+    std::fill(flags, flags + kSlots, 0x1FFFFu);
+    for (uint32_t i = 0; i < kSlots; i++) m[0xC8 + i * kPoolStride + 0x30] = 4;  // all are objects at 0,0,0, so a tie is by slot
+    g_bigPool = FakePool{reinterpret_cast<uint64_t>(m + 0xC8), kPoolStride, kSlots, kSlots, 0, 0, 0, reinterpret_cast<uint64_t>(flags), 0x1FFFF, 0};
+    const Vector3 p{0, 0, 0};
+    Entity out[kSlots];
+    void* const handler = AddVectoredExceptionHandler(1, &goingFault);
+    auto walk = [&](bool near_, int kind) { return near_ ? worldGetNear(kind, &p, 20, out, kSlots) : worldGetAll(kind, out, kSlots); };
+    // The slots that have none of the bytes the call reads in pages 2, 3, 6 and 7, in order. Pages 2 and 3 go together, and
+    // the check after the first fault finds both. Pages 6 and 7 go later: a fault for each
+    auto right = [&](bool near_, int kind) {
+        std::vector<uint64_t> want;
+        for (uint32_t i = 0; i < kSlots; i++) {
+            const uint32_t e = 0xC8 + i * kPoolStride;
+            auto gone = [&](uint32_t at) { const uint32_t page = (e + at) / 0x1000; return page == 2 || page == 3 || page == 6 || page == 7; };
+            if (!(kind != VH_WORLD_VEHICLES && gone(0x30)) && !(near_ && (gone(0x70) || gone(0x7F)))) want.push_back(0x1000 + i);
+        }
+        g_goingFaults = 0;
+        const int n = walk(near_, kind), faults = g_goingFaults;
+        bool ok = n == static_cast<int>(want.size()) && n > 50 && n < 80 && faults == 3;
+        for (int i = 0; ok && i < n; i++) ok = out[i].a == want[i];
+        if (!ok) printf("  pool goes: near %d, kind %d: %d listed, %d wanted, %d faults\n", near_, kind, n, static_cast<int>(want.size()), faults);
+        DWORD old;
+        VirtualProtect(m, 0x9000, PAGE_READWRITE, &old);
+        return ok;
+    };
+    expect(right(false, VH_WORLD_OBJECTS), "worldGetAll: pages that go away during the walk are left out, with 3 faults, not one for each slot");
+    expect(right(true, VH_WORLD_OBJECTS), "worldGetNear: the same");
+    expect(right(true, VH_WORLD_VEHICLES), "worldGetNear: the same for vehicles");
+    set(P_ENTITY_HANDLE, reinterpret_cast<void*>(&bigPoolHandle));
+    g_goingFaults = 0;
+    const int all = walk(false, VH_WORLD_OBJECTS), near_ = walk(true, VH_WORLD_OBJECTS);
+    expect(all == near_ && all > 100 && g_goingFaults == 0, "worldGetAll, worldGetNear: the next call has the pages again");
+    if (handler) RemoveVectoredExceptionHandler(handler);
+    VirtualFree(m, 0, MEM_RELEASE);
+    for (EnginePattern e : {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE}) set(e, nullptr);
+    g_current = wasScript;
+}
+
 // B86: raycast and worldToScreen over fake natives
 std::vector<uint64_t> g_probeCells;
 uint32_t g_rayHandle = 3, g_rayState = 2, g_rayStruck = 1;
@@ -4793,7 +4860,7 @@ int wmain(int argc, wchar_t** argv) {
     tracerTests();
     saveHoldTests();
     pauseSaveTests();
-    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    finiteTests();    worldNearTests();    poolReadTests();    raycastTests();    wheelRemoveTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    finiteTests();    worldNearTests();    poolReadTests();    poolGoesTests();    raycastTests();    wheelRemoveTests();
     keyIsDownTests();
     eventTests();
     memoryTests();
