@@ -82,7 +82,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 Your handler doesn't hear a key that comes up while ViceHook's console is open.
 
-C++ has no call that asks for one key. Lua does: `vh.key_down("K")`. More: [keys in C++](cpp-input.md#keyboard), [keys in Lua](lua-keys-and-frames.md).
+To ask for one key in C++, call [`keyIsDown`](cpp-input.md#is-a-key-held) (since next). In Lua it's `vh.key_down("K")`. More: [keys in C++](cpp-input.md#keyboard), [keys in Lua](lua-keys-and-frames.md).
 
 ## Read the pad
 
@@ -93,7 +93,7 @@ if (getPadState(&pad) && pad.rightTrigger > 128) drawText("Right trigger", 0.05f
 
 All pads come as one, with the button bits of XInput. It reads a DualSense, a DualSense Edge and a DualShock 4 too. Call it from a script or a key handler.
 
-**It only reads.** It can't keep the pad from the game. `blockGameInput(VH_BLOCK_PAD_NAV)` keeps the d-pad, A and B away for one frame, so call it every frame you need it. For the sticks, the triggers and the other buttons, use [`holdGamePad`](cpp-input.md#keep-input-from-the-game), since 0.31.0.
+**It only reads.** It can't keep the pad from the game. `blockGameInput(VH_BLOCK_PAD_NAV)` keeps the d-pad, A and B away for one frame, so call it every frame you need it. For the sticks, the triggers and the other buttons except START, use [`holdGamePad`](cpp-input.md#keep-input-from-the-game), since 0.31.0. Call it every frame too. It doesn't work on every pad, and that page says which.
 
 ```lua
 vh.on_frame(function()
