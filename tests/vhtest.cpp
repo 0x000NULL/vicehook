@@ -10032,16 +10032,29 @@ void selftestAddonPeds() {
     for (uint64_t key : addons) bad += !isPed(key);
     snprintf(d, sizeof(d), "%d of %zu are not", bad, addons.size());
     check("B73: IS_MODEL_A_PED is true for every add-on ped", !bad, d);
+    // Ours stands to the left and is made first, a stock ped comes after it on the right as the control. Straight ahead the
+    // player's back would hide them. When ours isn't there, a stock ped is tried in its place: if that fails too, it's the place.
+    const uint64_t stockPed = 0x97EB860B08D7BFB4ull;  // cs_lance_the_dancer
+    const auto stand = [&](uint64_t key, float x, Entity* ped) {
+        const bool made = spawnPed(key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(x, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 3.14159265f, ped);
+        if (made) TASK::TASK_STAND_STILL(*ped, 20000);
+        return made;
+    };
+    const auto remove = [](Entity& ped) { if (ped.valid() && ENTITY::DOES_ENTITY_EXIST(ped)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&ped)); };
     for (uint64_t key : addons) {
         if (n++ == 3) break;
-        Entity ped{};
-        const bool made = spawnPed(key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 3.14159265f, &ped);
+        Entity ped{}, control{};
+        const bool made = stand(key, -1, &ped);
         WAIT(3000);
         const bool there = made && ped.valid() && ENTITY::DOES_ENTITY_EXIST(ped), same = there && modelOf(ped) == key;
-        snprintf(d, sizeof(d), "0x%016llX: spawned %d, there after 3 s %d, its model %d", static_cast<unsigned long long>(key), made, there, same);
-        check("B73: an add-on ped spawns by its key and stays", same, d);
+        const bool other = stand(stockPed, there ? 1.f : -1.f, &control);
+        WAIT(3000);
+        const bool otherThere = other && control.valid() && ENTITY::DOES_ENTITY_EXIST(control);
+        snprintf(d, sizeof(d), "0x%016llX: spawned %d, there after 3 s %d, its model %d; the stock ped after it: %d", static_cast<unsigned long long>(key), made, there, same, otherThere);
+        if (!there && !otherThere) setupMiss("B73: an add-on ped spawns by its key and stays", (std::string("a stock ped doesn't spawn here either: ") + d).c_str());
+        else check("B73: an add-on ped spawns by its key and stays", same, d);
         shot(("addonped-" + std::to_string(n)).c_str());
-        if (there) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&ped));
+        remove(ped), remove(control);
         WAIT(500);
     }
 }
