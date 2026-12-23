@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <windows.h>
 
-#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <map>
@@ -2424,52 +2423,6 @@ vh.notify(string.format("%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tostrin
                         : "vehicle pedal: nil and 'needs a newer ViceHook' when ViceHook has no export",
               pg.noted(want), pg.notes.empty() ? "" : pg.notes[0]);
         if (mode == 0) check("vehicle pedal: the vehicle, the pedal, the value and the time reach the game (55 ms by default), and the errors never do", pg.did.size() == 2 && pg.did[0] == "9 0 50 80" && pg.did[1] == "9 1 100 55", pg.did.empty() ? "" : pg.did[0]);
-    }
-
-    // ---- B89: vh.money and vh.money_add
-    struct MoneyGame : FakeGame {
-        std::vector<std::string> did;
-        int mode = 1;
-        int64_t moneyGet(int which) override { return mode == -2 ? -2 : which == VH_MONEY_SAVINGS ? -1 : 100 + which; }
-        int moneyAdd(int which, int64_t amount) override {
-            did.push_back(std::to_string(which) + " " + std::to_string(amount));
-            return mode;
-        }
-    };
-    CreateDirectoryW((g_root + L"\\money").c_str(), nullptr);
-    CreateDirectoryW((g_root + L"\\money\\money").c_str(), nullptr);
-    put(L"money\\money\\main.lua", R"(
-vh.notify(string.format("has %s %s %s", vh.money("wallet"), vh.money("stash"), vh.money("checking")))
-local n, why = vh.money("savings")
-vh.notify("savings " .. tostring(n) .. " " .. tostring(why))
-local ok, no = vh.money_add("checking", -500)
-vh.notify("out " .. tostring(ok) .. " " .. tostring(no))
-vh.money_add("wallet", 500)
-vh.notify("bad " .. tostring(pcall(vh.money, "pocket")) .. " " .. tostring(pcall(vh.money)) .. " " .. tostring(pcall(vh.money_add, "wallet", 0)) ..
-  " " .. tostring(pcall(vh.money_add, "wallet", 1.5)) .. " " .. tostring(pcall(vh.money_add, "wallet", 1000000000)) .. " " .. tostring(pcall(vh.money_add, 5, 5)))
-)");
-    {
-        auto run = [&](int mode) {
-            MoneyGame g;
-            g.mode = mode;
-            lh::Host h(g);
-            h.loadAll(g_root + L"\\money");
-            return std::make_pair(g.notes, g.did);
-        };
-        auto has = [](const std::vector<std::string>& notes, const char* text) {
-            return std::any_of(notes.begin(), notes.end(), [&](const std::string& n) { return n.find(text) != std::string::npos; });
-        };
-        const auto [notes, did] = run(1);
-        check("vh.money: each kind reads its own balance, nil and why for one that can't be read",
-              has(notes, "has 100 101 102") && has(notes, "savings nil the balance can't be read now"));
-        check("vh.money_add: the kind and the signed amount reach the game, true when it took it",
-              has(notes, "out true nil") && did.size() == 2 && did[0] == "2 -500" && did[1] == "0 500");
-        check("vh.money, vh.money_add: another kind, 0, a fraction or too much is an error, and nothing is sent", has(notes, "bad false false false false false false"));
-        const auto refused = run(0);
-        check("vh.money_add: false and why when it's refused", has(refused.first, "out false refused, ViceHook.log says why"));
-        const auto old = run(-2);
-        check("vh.money, vh.money_add: nil and why with an older ViceHook",
-              has(old.first, "savings nil needs a newer ViceHook") && has(old.first, "out nil needs a newer ViceHook"));
     }
 
     // ---- a ped's ammo (B38): vh.ped_ammo lists {weapon, magazine_size, rounds, total}, vh.ped_ammo_set reaches the game with the ped, the weapon and both numbers, a

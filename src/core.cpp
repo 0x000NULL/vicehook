@@ -1200,7 +1200,6 @@ void onTick() {
     asScript(mapMarkersTick);
     asScript(audioTick);
     timecycleTick();
-    asScript(bankTick);
     asScript(bonePosesTick);
     asScript(camViewTick);
     asScript(handlingTick);

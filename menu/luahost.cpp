@@ -2338,22 +2338,6 @@ int vhPedAmmoSet(lua_State* L) {  // vh.ped_ammo_set(ped, weapon, rounds, total)
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     return lua_pushboolean(L, r == 1), 1;
 }
-constexpr const char* kMoneyKinds[] = {"wallet", "stash", "checking", "savings", nullptr};  // VH_MONEY_*, in order
-int vhMoney(lua_State* L) {  // vh.money(kind): the balance in dollars
-    const int64_t n = gameOf(L).moneyGet(luaL_checkoption(L, 1, nullptr, kMoneyKinds));
-    if (n == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
-    if (n < 0) return lua_pushnil(L), lua_pushliteral(L, "the balance can't be read now"), 2;
-    return lua_pushinteger(L, n), 1;
-}
-int vhMoneyAdd(lua_State* L) {  // vh.money_add(kind, amount): below 0 takes out
-    const int which = luaL_checkoption(L, 1, nullptr, kMoneyKinds);
-    const lua_Integer amount = luaL_checkinteger(L, 2);
-    luaL_argcheck(L, amount && amount >= -999999999 && amount <= 999999999, 2, "-999999999 to 999999999, and not 0");
-    const int r = gameOf(L).moneyAdd(which, amount);
-    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
-    if (r != 1) return lua_pushboolean(L, 0), lua_pushliteral(L, "refused, ViceHook.log says why"), 2;
-    return lua_pushboolean(L, 1), 1;
-}
 int vhVehicleWheels(lua_State* L) {  // vh.vehicle_wheels(vehicle): each wheel as {radius, rotation_speed, load, drive_share, driven}
     std::vector<Game::Wheel> list;
     const int n = gameOf(L).vehicleWheels(checkEntity(L, 1), &list);
@@ -4236,7 +4220,7 @@ void openApi(lua_State* L, Mod& m) {
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
         {"weapons", vhWeapons},       {"find_weapon", vhFindWeapon},
-        {"give_weapon", vhGiveWeapon}, {"wheel_item_add", vhWheelItemAdd}, {"wheel_item_remove", vhWheelItemRemove}, {"wheel_item_has", vhWheelItemHas}, {"item_info_add", vhItemInfoAdd}, {"item_info_remove", vhItemInfoRemove}, {"item_info_has", vhItemInfoHas}, {"award_add", vhAwardAdd}, {"award_remove", vhAwardRemove}, {"award_has", vhAwardHas}, {"item_price_add", vhItemPriceAdd}, {"item_price_remove", vhItemPriceRemove}, {"item_price_has", vhItemPriceHas}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"money", vhMoney}, {"money_add", vhMoneyAdd}, {"vehicle_pedal", vhVehiclePedal}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
+        {"give_weapon", vhGiveWeapon}, {"wheel_item_add", vhWheelItemAdd}, {"wheel_item_remove", vhWheelItemRemove}, {"wheel_item_has", vhWheelItemHas}, {"item_info_add", vhItemInfoAdd}, {"item_info_remove", vhItemInfoRemove}, {"item_info_has", vhItemInfoHas}, {"award_add", vhAwardAdd}, {"award_remove", vhAwardRemove}, {"award_has", vhAwardHas}, {"item_price_add", vhItemPriceAdd}, {"item_price_remove", vhItemPriceRemove}, {"item_price_has", vhItemPriceHas}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"vehicle_pedal", vhVehiclePedal}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
         {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"ped_body", vhPedBody}, {"ped_body_set", vhPedBodySet}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"settings_tab_add", vhSettingsTabAdd}, {"settings_tab_remove", vhSettingsTabRemove},
         {"settings_row_add", vhSettingsRowAdd}, {"settings_row_remove", vhSettingsRowRemove},

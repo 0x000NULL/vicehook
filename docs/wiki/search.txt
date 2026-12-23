@@ -52,7 +52,6 @@ lua-spawning.md#find-what-is-near-you | nearby nearest closest car ped around
 lua-spawning.md#find-what-is-between-two-points | raycast line of sight trace aim look at
 cpp-world.md#what-is-between-two-points | raycast line of sight trace aim look at
 cpp-world.md#find-what-is-in-the-world | nearby nearest closest car ped around
-lua-game.md#money | bank cash dollars wallet take money
 cpp-world.md#money | bank cash dollars wallet take money
 lua-game.md#weapons-and-ammo | gun guns weapon list names
 lua-keys-and-frames.md#keep-one-button-or-stick-from-the-game | block_pad controller button gamepad

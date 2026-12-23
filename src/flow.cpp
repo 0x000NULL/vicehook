@@ -419,23 +419,14 @@ uint64_t newObj(uint64_t rec) {
     return out;
 }
 
-// A native that faults after taking the natives' lock leaves it held, and the game's next native would hang. So it is
-// given back here, as callNative does.
 DWORD runHandler(void* h, NativeContext* c) {
-    const uint32_t held = nativeLockHeld();
-    DWORD code = 0;
     __try {
         reinterpret_cast<Handler>(h)(c);
         return 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        code = GetExceptionCode();
+        return GetExceptionCode();
     }
-    if (const int n = nativeLockReleaseTo(held)) vhLog("flow: a native faulted holding the natives' lock: given back (%d)", n);
-    return code;
 }
-// Set for the rest of the session once the native that moves the money or gives the award faulted itself: how far it got
-// is not known, so no more are sent.
-bool g_grantFaulted, g_removeFaulted;
 
 std::string hex(uint64_t v) {
     char b[24];
@@ -1235,7 +1226,7 @@ uint64_t newArrayGuarded(uint32_t length, uint64_t elem) {
         return reinterpret_cast<uint64_t (*)(uint32_t, uint32_t, uint64_t)>(pattern(P_NEW_ARRAY).at)(length, length, elem);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_vmSuspect = true;
-        vhLog("flow: new_array faulted 0x%08X: the script thread is suspect, every later flow call is refused", GetExceptionCode());
+        vhLog("award grant: new_array faulted 0x%08X: the script thread is suspect, every later flow call is refused", GetExceptionCode());
         return 0;
     }
 }
@@ -1251,7 +1242,6 @@ uint32_t grantAward(uint32_t inventory, uint32_t award, const GrantAttr* attrs, 
     constexpr uint64_t kRequestHash = 0xC2C570759322BA5Bull, kAttrHash = 0x66ACC9FF61642ACBull, kGrant = 0xD164F9540BA81328ull;
     const uint32_t reason = 0x43B7248B, zero = 0;
     if (n < 0 || n > 16 || (n && !attrs)) return why = "bad attributes", 0;
-    if (g_grantFaulted) return why = "the grant native faulted earlier, so no more are sent until the game restarts", 0;
     if (!storyLayoutKnown()) return why = "this game build's programs are not known", 0;
     if (std::string off = patternNeed({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE}); !off.empty()) return why = off, 0;
     if (g_vmSuspect) return why = "an earlier script call faulted, the script thread is suspect", 0;
@@ -1283,69 +1273,10 @@ uint32_t grantAward(uint32_t inventory, uint32_t award, const GrantAttr* attrs, 
             return why = "writing the request failed", 0;
     uint64_t args[2] = {inventory, req}, ret[4] = {};
     NativeContext c{args, ret, 2, 4};
-    if (DWORD x = runHandler(h, &c)) return g_grantFaulted = true, why = "the grant native faulted " + hex(x), 0;
+    if (DWORD x = runHandler(h, &c)) return why = "the grant native faulted " + hex(x), 0;
     vhLog("award grant: award 0x%08X (%d attributes) into inventory %u: transaction 0x%08X", award, n, inventory, static_cast<uint32_t>(ret[0]));
     if (!static_cast<uint32_t>(ret[0])) why = "the game made no transaction (0)";
     return static_cast<uint32_t>(ret[0]);
-}
-
-// Money out of one cash stack the way the game's scripts use an item up: their preflight native, then the remove native,
-// both with a request object of 48391b87:T1466: +8 the reason (0x518E5C1C, use up), +12 a context (0), +20 the item, +24
-// the stack's guid, +40 the amount. The preflight takes an array of requests (T1920). It answers 0 when the game would
-// take it and 0xAB0603BC for more than the stack has. A stack it can't find gives that code too, so HAS is asked for
-// first (0 wanted), then HAS + 1 (that code wanted): the two together show it read this stack. Its transaction id, or 0 and WHY.
-uint32_t removeFromStack(uint32_t inventory, uint32_t item, const uint64_t guid[2], int64_t has, int64_t amount, std::string& why) {
-    constexpr uint32_t kProgram = 0x48391B87, kRequestType = 1466, kReason = 0x518E5C1C, kTooMuch = 0xAB0603BC;
-    constexpr uint64_t kRequestHash = 0x5C1D1191FBC36CF7ull, kPreflight = 0xDB7F6CAE1493F80Eull, kRemove = 0x57630A15EAAA0AC4ull;
-    const uint64_t context = 0;
-    if (g_removeFaulted) return why = "the remove native faulted earlier, so no more are sent until the game restarts", 0;
-    if (!guid || !(guid[0] | guid[1])) return why = "the cash stack has no id", 0;
-    if (amount <= 0 || amount > has) return why = "the stack has less than that", 0;
-    if (!storyLayoutKnown()) return why = "this game build's programs are not known", 0;
-    if (std::string off = patternNeed({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE}); !off.empty()) return why = off, 0;
-    if (g_vmSuspect) return why = "an earlier script call faulted, the script thread is suspect", 0;
-    const uint64_t thread = scriptThread(), lib = thread ? libProgram(thread, true) : 0;
-    const uint64_t prog = lib ? importOf(lib, kProgram) : 0;
-    if (!prog) return why = "program 48391B87 not found through the script thread's imports", 0;
-    const uint64_t rec = typeRecord(prog, kRequestType);
-    if (q64(rec + kRecHash) != kRequestHash) return why = "the remove request's type is not as expected", 0;
-    void *preflight = nativeHandler(kPreflight), *remove = nativeHandler(kRemove);
-    if (!preflight || !remove) return why = "the remove natives are not in this build", 0;
-    // Held only here, as grantAward's request: nothing is sent once a collection ran, which could move or free them
-    const uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), collections = block ? q64(block + kTlsHeap) + kHeapCollections : 0;
-    if (!block || !readable(collections, 8)) return why = "the VM heap's collection count is not readable", 0;
-    const uint64_t gc0 = q64(collections), req = newObj(rec), arr = req ? newArrayGuarded(1, rec) : 0;
-    const uint64_t young = q64(reinterpret_cast<uint64_t>(pattern(P_YOUNG_SPACE).at));
-    auto isYoung = [&](uint64_t p) { return p >= young && p - young < kYoungSize; };
-    if (!req || !arr) return why = "making the request failed", 0;
-    if (q64(collections) != gc0) return why = "a garbage collection ran while the request was made", 0;
-    if (!is(req, rec) || !isYoung(req) || !isYoung(arr) || q32(arr + 8) != 1 || q32(arr + 0x10) != 8)
-        return why = "the request or its array is not as expected (array length " + std::to_string(q32(arr + 8)) + ", element size " +
-                     std::to_string(q32(arr + 0x10)) + ")", 0;
-    if (!wr(req + 8, &kReason, 4) || !wr(req + 12, &context, 8) || !wr(req + 20, &item, 4) || !wr(req + 24, guid, 16) || !wr(arr + 0x28, &req, 8))
-        return why = "writing the request failed", 0;
-    // The request for N sent to H (the preflight takes the array, the remove the request itself); false with WHY
-    auto send = [&](void* h, uint64_t what, int64_t n, uint32_t* got) {
-        if (q64(collections) != gc0) return why = "a garbage collection ran before the request was sent", false;  // before the write: REQ may have moved
-        if (!wr(req + 40, &n, 8)) return why = "writing the request failed", false;
-        uint64_t args[2] = {inventory, what}, ret[4] = {};
-        NativeContext c{args, ret, 2, 4};
-        if (DWORD x = runHandler(h, &c)) return g_removeFaulted |= h == remove, why = "the game's native faulted " + hex(x), false;
-        return *got = static_cast<uint32_t>(ret[0]), true;
-    };
-    // For the log only: the scripts' own array is 48391B87:T1920, hash 0x77F7E723FE961BD2
-    const std::string arrType = typeOf(arr);
-    const uint64_t arrHash = q64((q64(arr) & kHeaderMask) + kRecHash);
-    uint32_t all = 0, more = 0, this_ = 0, tx = 0;
-    if (!send(preflight, arr, has, &all) || !send(preflight, arr, has + 1, &more) || !send(preflight, arr, amount, &this_)) return 0;
-    vhLog("remove from stack: preflight for $%lld 0x%08X, for $%lld 0x%08X, for $%lld 0x%08X; request array %s, type hash 0x%016llX", static_cast<long long>(has), all,
-          static_cast<long long>(has + 1), more, static_cast<long long>(amount), this_, arrType.c_str(), static_cast<unsigned long long>(arrHash));
-    if (this_) return why = "the game refused it: " + hex(this_), 0;
-    if (all || more != kTooMuch) return why = "the game's own check doesn't read this stack as ViceHook does", 0;
-    if (!send(remove, req, amount, &tx)) return 0;
-    vhLog("remove from stack: $%lld of $%lld out of inventory 0x%08X: transaction 0x%08X", static_cast<long long>(amount), static_cast<long long>(has), inventory, tx);
-    if (!tx) why = "the game made no transaction (0)";
-    return tx;
 }
 
 // The story exports run the game's script VM and share this file's statics with the tick: script thread only.

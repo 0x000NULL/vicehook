@@ -1119,19 +1119,11 @@ VH_API void timecycleVarClear(uint32_t var);
 #define VH_MONEY_SAVINGS 3
 VH_API int64_t moneyGet(int which);
 // Pays AMOUNT (1 to 999,999,999) into the wallet the way the game pays money in, as a transaction of its own; a
-// negative AMOUNT takes it out the way the game takes it (FALSE when the wallet has less). The wallet holds $20,000 at
-// most: a pay-in over that stops there and is still TRUE, so read moneyGet first. Into the stash it is a
+// negative AMOUNT takes it out the way the game takes it (FALSE when the wallet has less). Into the stash it is a
 // deposit as the game makes one (positive amounts only). Into BuckMe checking it is the game's own deposit, up to
 // $16,777,216 at once, from a script fiber, and only once the save has the account (the game opens it at Buck Me, in
-// chapter 1; FALSE before that); since 0.19.0. A negative AMOUNT takes money out of BuckMe checking, from a script fiber
-// (since next). It always leaves $1, because the game drops an empty account and then takes no deposit. It is refused
-// during a mission, while another of ViceHook's bank transactions is on its way, and when the game keeps the money in more than one cash
-// stack. Checking has up to four ($15,000, $85,000, $400,000 and $1,500,000), so expect that with more than $15,000 in
-// it. In some frames the game's story can't be read: that is FALSE too, so try again the next frame. The answer takes
-// 0.1 to 0.3 s, so don't ask every frame. TRUE means that the game took it: the balance changes a moment later, so read
-// moneyGet until it does. Don't send a take-out again because the balance hasn't changed yet.
-// Family Savings, and taking out of the stash, are not done yet (FALSE). FALSE when it can't; ViceHook.log says why, and
-// how each bank transaction ended. Build 1.0.2.1.
+// chapter 1; FALSE before that); since 0.19.0. Family Savings and taking out of the bank are not done yet (FALSE).
+// FALSE when it can't; ViceHook.log says why. Build 1.0.2.1.
 VH_API BOOL moneyAdd(int which, int64_t amount);
 
 // ---- Vehicle parts --------------------------------------------------------

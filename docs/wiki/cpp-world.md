@@ -211,14 +211,12 @@ A change is for the weapon type. Everyone who holds that weapon gets it, not onl
 |---|---|---|
 | `VH_MONEY_WALLET`, the current character's cash | Up to $999,999,999 at once. The wallet holds $20,000 at most: a pay-in over that stops there and still returns TRUE. | Yes, with a negative amount. FALSE when there isn't enough. |
 | `VH_MONEY_STASH`, Jason's stash | Yes | No |
-| `VH_MONEY_CHECKING`, BuckMe checking | Up to $16,777,216 at once, since 0.19.0. The save needs the account, which the game opens in chapter 1. | Since next, with a negative amount. It always leaves $1. |
+| `VH_MONEY_CHECKING`, BuckMe checking | Up to $16,777,216 at once, since 0.19.0. The save needs the account, which the game opens in chapter 1. | No |
 | `VH_MONEY_SAVINGS`, Family Savings | No | No |
 
-Taking money out of checking is refused during a mission, while another of ViceHook's bank transactions is on its way, and when the game keeps the money in more than one cash stack. Checking has up to four ($15,000, $85,000, $400,000 and $1,500,000), so expect that with more than $15,000 in it. The $1 stays because the game drops an empty account and then takes no deposit.
+In some frames the game's story can't be read, and `moneyAdd` is FALSE then too. Try again the next frame.
 
-In some frames the game's story can't be read, and `moneyAdd` is FALSE then too. Try again the next frame. After a TRUE, read `moneyGet` until the balance changes, and don't send a take-out again. `ViceHook.log` says how each one ended.
-
-This works on build 1.0.2.1. We haven't checked taking money out of checking in the game yet. `addStoryCash` is the older way: see [the story](cpp-scripts-and-natives.md#the-story).
+This works on build 1.0.2.1. `addStoryCash` is the older way: see [the story](cpp-scripts-and-natives.md#the-story).
 
 ## Clothes
 

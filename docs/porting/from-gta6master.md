@@ -41,7 +41,7 @@ It's in the source repository, not in the release zip, so clone it first.
 | `gta6master.memory.find_pattern`, `memory.write` | Not in Lua. A C++ plugin has `patternFind` and `memWrite` |
 | `gta6master.trainer.set("never_wanted", true)` | The natives the option uses, held in `vh.on_frame`. For example `PLAYER::SET_MAX_WANTED_LEVEL` with 0 |
 | `gta6master.trainer.run("teleport_to_waypoint")` | `HUD::IS_WAYPOINT_ACTIVE` and `MAP::_GET_WAYPOINT_COORDS`, then `ENTITY::SET_ENTITY_COORDS` |
-| `gta6master.trainer.run("add_cash", n)` | `vh.money_add("wallet", n)`, since next. A C++ plugin has `moneyAdd` |
+| `gta6master.trainer.run("add_cash", n)` | `vh.native` can't do it. A C++ plugin has `moneyAdd` |
 
 ## Things to watch
 

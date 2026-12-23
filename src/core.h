@@ -177,9 +177,6 @@ const BuildInfo* knownBuild();     // this game's row, or nullptr for a build Vi
 // items. Script fiber only. Its transaction id, or 0 and WHY.
 struct GrantAttr { uint32_t attribute; float value; };
 uint32_t grantAward(uint32_t inventory, uint32_t award, const GrantAttr* attrs, int n, std::string& why);
-// flow.cpp: AMOUNT out of the one stack of ITEM that has HAS and the id GUID, by the game's own remove. Script fiber only.
-// Its transaction id, or 0 and WHY. The game carries it out on a later tick.
-uint32_t removeFromStack(uint32_t inventory, uint32_t item, const uint64_t guid[2], int64_t has, int64_t amount, std::string& why);
 bool storyLayoutKnown();           // flow, cash and tasktypes know this build's script programs
 
 // Timings: with ViceHook.ini [debug] perf_log=1, or a plugin's setPerfLog(TRUE), the game thread's share (keys and
@@ -354,11 +351,6 @@ bool wheelRegiveDue(ULONGLONG& missSince, bool present, ULONGLONG now);  // spaw
 void wheelItemForTest(uint32_t key);  // selftest: KEY as one wheelItemAdd gave
 size_t wheelTakesForTest();          // selftest: how many wait for ViceHook's script to take them
 int checkingStacks();       // spawn.cpp, script thread: how many cash stacks BuckMe checking has (0: not open yet), -1 when unreadable
-std::string bankTakeWhy(uint32_t stacks, int64_t has, int64_t amount);  // spawn.cpp: why AMOUNT can't be taken out of checking, "" when it can
-enum BankStep { BANK_WAIT, BANK_SLOW, BANK_DONE, BANK_FAILED, BANK_UNSEEN };
-// spawn.cpp: how a bank transaction stands, by the game's STATE for it, checking BEFORE it and NOW, and its age in ms
-BankStep bankStep(uint32_t state, int64_t before, int64_t amount, int64_t now, ULONGLONG age);
-void bankTick();           // spawn.cpp, script thread: logs how each bank transaction ended
 uint64_t vehiclePointer(uint64_t ha, uint64_t hb);  // spawn.cpp, script thread: the engine object of a vehicle by its handle (the pool walked), 0 when not found
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
 void camViewTick();        // camview.cpp, script thread: the camera component caught or checked, the view request written

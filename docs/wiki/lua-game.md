@@ -169,39 +169,6 @@ end)
 - The game puts back a body control that its animation drives.
 - **These calls hold up every Lua mod until they're done**, not only yours. The game goes on. `vh.ped_worn_equip` takes up to 420 frames, which is 7 seconds at 60 frames a second. The two removals take up to 60 frames. So don't call them in a loop over many peds.
 
-## Money
-
-Since next. A mod can read the player's money in story mode and pay some in or take some out:
-
-```lua
-vh.page("Bank"):action("Get $500", function()
-  local before, why = vh.money("wallet")
-  if not before then return vh.notify("Can't tell: " .. why) end
-  local ok, reason = vh.money_add("wallet", 500)
-  vh.notify(ok and "Paid" or "Refused: " .. tostring(reason))
-end)
-```
-
-| Function | What it does |
-|---|---|
-| `vh.money(kind) -> dollars, or nil and why` | Since next. A balance: `"wallet"` (the cash of the character you play), `"stash"` (Jason's), `"checking"` (BuckMe checking) or `"savings"` (Family Savings). Checking reads 0 until the save has the account. Another kind is an error. |
-| `vh.money_add(kind, amount) -> bool, why` | Since next. Pays `amount` dollars in, or takes them out when it's below 0. The game does it as a transaction of its own. 0, or more than 999,999,999, is an error. |
-
-| Kind | Pay in | Take out |
-|---|---|---|
-| `"wallet"` | yes | yes |
-| `"stash"` | yes | no |
-| `"checking"` | yes | yes |
-| `"savings"` | no | no |
-
-- **The wallet holds $20,000 at most.** A pay-in over that stops there and still gives true. So read `vh.money("wallet")` first.
-- `true` means the game took it. The balance changes a moment later, so read `vh.money` until it does. Don't send a take-out again.
-- `false` comes with a reason, and `ViceHook.log` says more. In some frames the game's story can't be read. Then try again in the next frame.
-- The answer takes 0.1 to 0.3 s, so don't ask every frame.
-- **Taking out of checking always leaves $1.** The game drops an empty account and then takes no deposit.
-- We haven't checked taking money out of checking in the game yet.
-- Taking out of checking is refused during a mission, while another of ViceHook's bank transactions is on its way, and when the game keeps the money in more than one cash stack. Checking has up to four ($15,000, $85,000, $400,000 and $1,500,000), so expect that with more than $15,000 in it.
-
 ## Items, awards and shops
 
 | Function | What it does |
