@@ -1473,14 +1473,19 @@ int hookImports(const wchar_t* path, uint8_t* host, char* missing, size_t cap) {
 
 // A plugin's optional ViceHookOnLoad (main.h), called once LoadLibraryExW returned: outside the loader lock. The first
 // load runs on the start thread, which has no fault guard, and on a reload a fault would stop the loading midway, so a
-// fault is caught here. Returns 0, or the exception code.
-DWORD callOnLoad(FARPROC onLoad) {
+// fault is caught here. Returns 0, or the exception code. What it adds in its last statement belongs to MODULE
+// (callbackModule).
+DWORD callOnLoad(FARPROC onLoad, HMODULE module) {
+    const HMODULE was = t_rowModule;
+    DWORD fault = 0;
+    t_rowModule = module;
     __try {
         reinterpret_cast<void (*)()>(onLoad)();
-        return 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return GetExceptionCode();
+        fault = GetExceptionCode();
     }
+    t_rowModule = was;
+    return fault;
 }
 
 // Asked a few times while the game starts, so the key counts whenever it is held before the plugins load (B67).
@@ -1608,7 +1613,7 @@ size_t loadPlugins() {
         loadreport::loaded(fd.cFileName);
         FARPROC onLoad = GetProcAddress(m, "ViceHookOnLoad");
         vhLog("plugin %s loaded%s", name, onLoad ? ", calling its ViceHookOnLoad" : "");
-        DWORD fault = onLoad ? callOnLoad(onLoad) : 0;
+        DWORD fault = onLoad ? callOnLoad(onLoad, m) : 0;
         if (fault) vhLog("plugin %s: its ViceHookOnLoad faulted (0x%08lX)", name, fault);
         // One host per plugin: VISE's (vise_plugin_init) first, else ScriptHook VI's (shvi_plugin_load). A plugin that
         // exports both (Modmee) would otherwise run twice.

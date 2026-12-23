@@ -993,6 +993,20 @@ int wmain(int argc, wchar_t** argv) {
     SetEnvironmentVariableA("VH_TEST_ONLOAD_FAULT", "1");
     expect(loadPlugins() == 1 && onLoads(g_plugins[0].module) == 1, "a ViceHookOnLoad that faults is caught");
     SetEnvironmentVariableA("VH_TEST_ONLOAD_FAULT", nullptr);
+    expect(!t_rowModule, "after that fault no plugin counts as running");
+    // A pause row without a function, added in the last statement of ViceHookOnLoad, goes with its plugin.
+    auto pauseRows = [] {
+        VhPauseRowInfo info;
+        int n = 0;
+        for (int id = 1; id <= 16; id++) n += pauseRowInfo(id, &info) ? 1 : 0;
+        return n;
+    };
+    SetEnvironmentVariableA("VH_TEST_ONLOAD_ROW", "1");
+    reloadPlugins();
+    SetEnvironmentVariableA("VH_TEST_ONLOAD_ROW", nullptr);
+    const int added = pauseRows();
+    reloadPlugins();
+    expect(added == 1 && pauseRows() == 0, "a pause row from the last statement of ViceHookOnLoad goes when its plugin is unloaded");
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
     DeleteFileW(original.c_str());

@@ -57,7 +57,7 @@ static int g_menuCalls;
 static void onItem(int, int item, int value, void*) { g_menuCalls += (item + 1) * 100 + value; }
 extern "C" __declspec(dllexport) int menuCalls() { return g_menuCalls; }
 
-extern "C" __declspec(dllexport) void ViceHookOnLoad() {
+static __declspec(noinline) void onLoad() {
     g_onLoads++;
     if (auto page = hook<int(HMODULE, const char*)>("menuPageAdd")) {
         auto add = hook<int(int, const MenuItem*)>("menuItemAdd");
@@ -82,6 +82,14 @@ extern "C" __declspec(dllexport) void ViceHookOnLoad() {
         int* volatile nowhere = nullptr;
         *nowhere = 1;
     }
+}
+// With VH_TEST_ONLOAD_ROW set, a pause row without a function is the last statement: an optimised build jumps to it.
+static int (*g_pauseRowAdd)(const char*, const char*, void (*)(int, void*), void*);
+extern "C" __declspec(dllexport) void ViceHookOnLoad() {
+    onLoad();
+    if (GetEnvironmentVariableA("VH_TEST_ONLOAD_ROW", nullptr, 0))
+        g_pauseRowAdd = hook<int(const char*, const char*, void (*)(int, void*), void*)>("pauseRowAdd");
+    if (g_pauseRowAdd) g_pauseRowAdd("From ViceHookOnLoad", nullptr, nullptr, nullptr);
 }
 extern "C" __declspec(dllexport) int onLoadCalls() { return g_onLoads; }
 // For crashtest: a fault nothing catches.

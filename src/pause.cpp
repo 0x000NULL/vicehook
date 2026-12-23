@@ -852,6 +852,15 @@ bool ensureHooks() {
     g_hooked = installHooks();
     return g_hooked;
 }
+// The plugin a row, tab or page belongs to: the one CODE is in, its function or the place that called. A call that is a
+// function's last statement may be a jump, and then CODE is in ViceHook, which called that function: the plugin it is
+// running counts. ViceHook's own stay its own.
+HMODULE ownerOf(const void* code) {
+    const HMODULE m = moduleOf(code);
+    if (m != moduleOf(&g_off)) return m;
+    const HMODULE plugin = callbackModule();
+    return plugin ? plugin : m;
+}
 bool textOk(const char* t, size_t max) {
     if (!t || strlen(t) >= max) return false;
     for (const unsigned char* p = reinterpret_cast<const unsigned char*>(t); *p; p++)
@@ -1216,9 +1225,7 @@ std::string settingsTabLine() {
 
 VH_API int settingsSectionAdd(const char* label) {
     if (!textOk(label, 64) || !*label) return vhLog("settingsSectionAdd: a label is 1 to 63 bytes, no control characters"), 0;
-    HMODULE m = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(_ReturnAddress()), &m);
+    const HMODULE m = ownerOf(_ReturnAddress());
     if (!ensureTabHooks()) return vhLog("settingsSectionAdd: Settings tabs are not ready (see above in ViceHook.log)"), 0;
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     for (int i = 0; i < kSections; i++) {
@@ -1237,9 +1244,7 @@ VH_API BOOL settingsSectionRemove(int id) {
 }
 VH_API int settingsRowAdd(int section, const char* label, VhSettingsRowFn fn, void* ctx) {
     if (!textOk(label, 64) || !*label) return vhLog("settingsRowAdd: a label is 1 to 63 bytes, no control characters"), 0;
-    HMODULE m = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       fn ? reinterpret_cast<LPCWSTR>(fn) : reinterpret_cast<LPCWSTR>(_ReturnAddress()), &m);
+    const HMODULE m = ownerOf(fn ? reinterpret_cast<const void*>(fn) : _ReturnAddress());
     if (!ensureTabHooks()) return vhLog("settingsRowAdd: Settings tabs are not ready (see above in ViceHook.log)"), 0;
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     if (!g_rowsReady) return vhLog("settingsRowAdd: Settings rows are not ready on this game build (see above in ViceHook.log)"), 0;
@@ -1265,10 +1270,7 @@ VH_API BOOL settingsRowRemove(int id) {
 VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, void* ctx) {
     if (!textOk(label, sizeof(Row::label)) || !*label) return vhLog("pauseRowAdd: a label is 1 to 127 bytes, no control characters"), 0;
     if (text && !textOk(text, sizeof(Row::body))) return vhLog("pauseRowAdd: the text is up to 511 bytes, no control characters"), 0;
-    HMODULE m = nullptr;
-    if (fn)
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           reinterpret_cast<LPCWSTR>(fn), &m);
+    const HMODULE m = ownerOf(fn ? reinterpret_cast<const void*>(fn) : _ReturnAddress());
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     if (g_off) return vhLog("pauseRowAdd: pause rows are off (ViceHook.log says why)"), 0;
     for (auto& r : g_rows) {
@@ -1334,9 +1336,7 @@ VH_API int alertOpen(const char* heading, const char* body, const char* buttons)
     } else {
         b[0] = "Back", n = 1;  // none given: a page the player can close
     }
-    HMODULE m = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(_ReturnAddress()), &m);
+    const HMODULE m = ownerOf(_ReturnAddress());
     if (!ensureAlertHooks()) return vhLog("alertOpen: alert pages are not ready (see above in ViceHook.log)"), 0;
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     int slot = -1;

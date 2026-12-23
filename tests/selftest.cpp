@@ -4322,6 +4322,16 @@ void gameStateTests() {
     expect(phoneScreenState() == -1, "game state: the phone can't be told before it is watched");
 }
 
+// A pause row with no function still belongs to the plugin that added it, so its unload takes the row out.
+void pauseOwnerTest() {
+    const int id = pauseRowAdd("no function", nullptr, nullptr, nullptr);
+    pauseDrop(GetModuleHandleW(L"kernel32.dll"));
+    VhPauseRowInfo info;
+    expect(id > 0 && pauseRowInfo(id, &info), "pause row: another plugin's unload leaves it in");
+    pauseDrop(GetModuleHandleW(nullptr));
+    expect(id > 0 && !pauseRowInfo(id, &info), "pause row: one with no function goes when its plugin is unloaded");
+}
+
 void inputOwnerTests() {
     printf("\n## Input owners (B30)\n\n");
     HMODULE kerosene = GetModuleHandleW(L"kernel32.dll"), menu = GetModuleHandleW(L"user32.dll"), other = GetModuleHandleW(L"ntdll.dll");
@@ -5226,6 +5236,7 @@ int wmain(int argc, wchar_t** argv) {
     memoryTests();
     pipeTests();
     keyClaimTests();
+    pauseOwnerTest();
     inputOwnerTests();
     radioTuneTests();
     radioIconTests();
