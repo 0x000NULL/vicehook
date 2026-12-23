@@ -413,7 +413,7 @@ static void pedTests() {
     CHECK(g_logged.find("room for 736 (3500 places, 0 used, 2714 for other peds still to come, 50 kept free)") != std::string::npos);
     for (uint32_t i = 0; i < 2000; i++) pedPut(i, kStockPeds[i]);  // some of the game's own are in, the rest still to come
     pedUsed(), g_logged.clear();
-    CHECK(send(pack(737)) == 0 && send(pack(736)) == 736);
+    CHECK(send(pack(737)) == 0 && send(pack(736, 120000)) == 736);  // a pack that was not in the log yet
     CHECK(g_logged.find("room for 736 (3500 places, 2000 used, 714 for other peds still to come, 50 kept free)") != std::string::npos);
     std::fill(g_peds.state.begin(), g_peds.state.end(), 5), pedUsed();
     int during = -1;  // a pack while the game takes its own list
