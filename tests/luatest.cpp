@@ -27,6 +27,7 @@ void check(const char* what, bool ok, const std::string& detail = "") {
 
 struct FakeGame : lh::Game {
     std::vector<std::string> notes, logs;
+    DWORD spawnMs = 0;
     std::vector<std::pair<uint64_t, std::vector<uint64_t>>> calls;
     std::map<uint64_t, std::vector<uint64_t>> results;  // native id -> result cells
     std::vector<uint64_t> spawned;
@@ -68,6 +69,7 @@ struct FakeGame : lh::Game {
     void notify(const std::string& t) override { notes.push_back(t); }
     void log(const std::string& t) override { logs.push_back(t); }
     bool spawn(lh::ModelKind kind, uint64_t model, Vector3, float, Entity* out) override {
+        Sleep(spawnMs);  // the game makes it over many frames
         if (model != 0xABCDEF0123ull || kind != lh::VEHICLE) return false;  // the one model is a car: no ped comes of it
         spawned.push_back(model);
         out->a = 7, out->b = 9;
@@ -5658,6 +5660,19 @@ vh.bone_rotation(ped, 5, V, 0, 0)
         bool said = false;
         for (auto& l : cg.logs) said |= l.find("not enough memory") != std::string::npos;
         check("full: closing it is safe too, and the log says why vh.on_unload didn't run", said && ch.mods().empty());
+    }
+
+    {   // A spawn waits for the game over many frames: that is no Lua time
+        CreateDirectoryW((g_root + L"\\slow").c_str(), nullptr);
+        put(L"slow\\spawner\\main.lua", "vh.after(0, function() vh.spawn_vehicle(0xABCDEF0123, {x = 1, y = 2, z = 3}, 0) end)\n");
+        FakeGame cg;
+        cg.spawnMs = 400;
+        lh::Host ch(cg);
+        ch.loadAll(g_root + L"\\slow");
+        cg.now += 16, ch.frame(), cg.now += 16, ch.frame();
+        const lh::Mod* m = ch.mods().empty() ? nullptr : ch.mods()[0].get();
+        check("slow: a mod that spawns something isn't named as slow", m && cg.spawned.size() == 1 && !m->slowSaid && m->maxMs < 100,
+              m ? std::to_string(cg.spawned.size()) + " spawned, " + std::to_string(m->maxMs) + " ms at most" : "not loaded");
     }
 
     // Tidy up the temp folder.

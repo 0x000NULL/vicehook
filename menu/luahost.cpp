@@ -20,6 +20,7 @@
 #include "wholefile.h"
 
 namespace lh {
+double nowMs();
 namespace {
 
 constexpr int64_t kBudget = 50'000'000;      // Lua instructions per call into a mod (load, a frame, a callback)
@@ -473,12 +474,20 @@ int vhWriteFile(lua_State* L) {
 
 // ---- spawning, models, vehicle parts ------------------------------------------------------------------------
 
+// CALL waits for the game over many frames, so its time is no Lua time of the mod's: Host::run and Host::resume count it in later.
+template <typename F> bool waitedCall(lua_State* L, F call) {
+    const double t0 = nowMs();
+    const bool ok = call();
+    modOf(L).frameMs -= nowMs() - t0;
+    return ok;
+}
+
 int spawnAs(lua_State* L, ModelKind kind) {
     uint64_t model = static_cast<uint64_t>(luaL_checkinteger(L, 1));
     Vector3 at = checkVector(L, 2);
     float heading = static_cast<float>(luaL_optnumber(L, 3, 0));
     Entity e{};
-    if (!gameOf(L).spawn(kind, model, at, heading, &e)) return lua_pushnil(L), 1;
+    if (!waitedCall(L, [&] { return gameOf(L).spawn(kind, model, at, heading, &e); })) return lua_pushnil(L), 1;
     pushEntity(L, e);
     return 1;
 }
@@ -526,7 +535,8 @@ int pushModels(lua_State* L, const std::vector<ListedModel>& list) {
 int vhVehicles(lua_State* L) { return pushModels(L, gameOf(L).vehicles()); }
 int vhPeds(lua_State* L) { return pushModels(L, gameOf(L).peds()); }
 int vhChangeModel(lua_State* L) {
-    lua_pushboolean(L, gameOf(L).changeModel(static_cast<uint64_t>(luaL_checkinteger(L, 1))));
+    const uint64_t key = static_cast<uint64_t>(luaL_checkinteger(L, 1));
+    lua_pushboolean(L, waitedCall(L, [&] { return gameOf(L).changeModel(key); }));
     return 1;
 }
 int vhBackToOwn(lua_State* L) {
