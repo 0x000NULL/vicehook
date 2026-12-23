@@ -1410,6 +1410,7 @@ void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
+void selftestSpriteSwap();
 void selftestSpriteDbg();
 void selftestCatalog();
 void selftestWeaponList();
@@ -2241,7 +2242,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"limits", selftestLimits}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"limits", selftestLimits}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"spriteswap", selftestSpriteSwap}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"bankout", selftestBankOut}};
     for (const Part& part : kParts)
@@ -11309,6 +11310,128 @@ void selftestSprite() {
     shot("sprite-phone-gone");
     spritePhoneClose();
     phoneAppRemove(tile);
+}
+
+// ---- part "spriteswap": mapSpriteSwap on the game's own map sprites, with the picture taken from the sprite's record. Run
+// with loose\w12\stream\vh_w12.ztd in the mods folder before the game starts, as part sprite. One marker at a time, all on the
+// same spot and in purple, each made new and pictured on the minimap: the game's pictures first, then with the mod's
+// plain white square swapped in, then restored. blip_store_food_burgershot and blip_store_food_peewees both draw
+// blip_store_food_takeaway, and only the first is swapped. blip_store_food_pollodiablo_drivethru is swapped before this part
+// shows it: if only that one changes, the map keeps a picture it has made. blip_location_bank's picture has its own name.
+// Then the ~BLIP_...~ icons in the hint box, before and after a swap to the magenta disc: no check, the pictures answer it.
+// Last the pause map, no check either: it draws another sprite for some of them, with a picture of the same name.
+// What a picture shows is read from the pictures (tests/shots/spriteswap-*.json only ask that the marker is there): the
+// square fills its own box in the marker's flat purple. The game's house icon doesn't, the food and bank icons weren't measured.
+void selftestSpriteSwap() {
+    char d[500];
+    constexpr uint32_t kBurger = 0x90C51895, kPeewees = 0xA10E0F45, kDrive = 0x11FA6853, kBank = 0x8A7166BC, kHalo = 0xEFC64107;
+    constexpr uint32_t kSwapped[] = {kBurger, kDrive, kBank};
+    if (lacks("mapSpriteSwap")) return setupMiss("spriteswap: this ViceHook has mapSpriteSwap", "an older ViceHook.dll");
+    int state = 0;
+    for (ULONGLONG end = GetTickCount64() + 20000; GetTickCount64() < end && (state = pictureDictionaryLoad("vh_w12")) == 0;) WAIT(200);
+    if (state != 1) {
+        snprintf(d, sizeof(d), "pictureDictionaryLoad(vh_w12) %d: loose\\w12\\stream\\vh_w12.ztd goes in the mods folder before the game starts", state);
+        return setupMiss("spriteswap: the test's pictures", d);
+    }
+    // one swap that worked before too (by the code), so a FALSE further down is a refusal and not a build where ViceHook can't swap at all
+    if (getHookFeature("mapSpriteAdd") != 1 || !mapSpriteSwap(kBank, "vh_w12", "player_status_cash_bag"))
+        return setupMiss("spriteswap: ViceHook can swap a map sprite in this game", "it can't: see the pictures: and mapSpriteSwap: lines in ViceHook.log");
+    mapSpriteRestore(kBank);
+    // a name the game doesn't have, and a sprite whose record names no picture: refused, with a line each
+    const uint32_t none = joaat("vh_no_such_sprite");
+    const BOOL noneOn = mapSpriteSwap(none, "vh_w12", "player_status_cash_bag"), haloOn = mapSpriteSwap(kHalo, "vh_w12", "player_status_cash_bag");
+    WAIT(500);  // ViceHook writes its log from a thread of its own
+    const std::string log = logSinceLoad();
+    auto refused = [&](uint32_t sprite) {
+        char line[80];
+        snprintf(line, sizeof(line), "mapSpriteSwap: the game has no map sprite 0x%08X", sprite);
+        return log.find(line) != std::string::npos;
+    };
+    snprintf(d, sizeof(d), "0x%08X: %d, a log line %d; blip_emoji_halo: %d, a log line %d", none, noneOn, refused(none), haloOn, refused(kHalo));
+    check("spriteswap: a sprite the game doesn't have and one without a picture are refused, and ViceHook.log says so",
+          !noneOn && !haloOn && refused(none) && refused(kHalo), d);
+    if (noneOn) mapSpriteRestore(none);
+    if (haloOn) mapSpriteRestore(kHalo);
+
+    const int moves = spriteOutdoors();
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    const float yaw = CAM::GET_GAMEPLAY_CAM_ROT(2).z, fx = -sinf(yaw), fy = cosf(yaw);  // radians; the minimap turns with the camera
+    const Vector3 spot = vec(p.x + fx * 8.f + fy * 4.f, p.y + fy * 8.f - fx * 4.f, p.z);  // 8 m ahead, 4 m right: clear of the player's arrow
+    int pictures = 0, wanted = 0;
+    std::string missed;
+    auto picture = [&](const char* name, uint32_t sprite) {
+        wanted++;
+        const int marker = mapMarkerAdd(spot, VH_MARKER_SAFEHOUSE);
+        const BOOL on = marker && mapMarkerSprite(marker, sprite) && mapMarkerColour(marker, VH_MARKER_COLOUR_PURPLE);
+        pump(2500);  // a new marker pulses at first
+        spriteEndIdleCam();
+        VhMarkerInfo info{};
+        const bool held = on && mapMarkerInfo(marker, &info) && info.sprite == sprite;
+        const bool taken = shot(name);
+        if (marker) mapMarkerRemove(marker);
+        pump(500);
+        if (held && taken) pictures++;
+        else missed += std::string(missed.empty() ? "" : ", ") + name + (held ? " (no picture)" : " (the marker didn't take the sprite)");
+    };
+    picture("spriteswap-burger-game", kBurger);
+    picture("spriteswap-bank-game", kBank);
+    int swapped = 0;
+    for (uint32_t sprite : kSwapped) swapped += mapSpriteSwap(sprite, "vh_w12", "player_status_cash_bag") != FALSE;
+    picture("spriteswap-burger-mod", kBurger);
+    picture("spriteswap-peewees-mod", kPeewees);
+    picture("spriteswap-drive-mod", kDrive);
+    picture("spriteswap-bank-mod", kBank);
+    for (uint32_t sprite : kSwapped) mapSpriteRestore(sprite);
+    picture("spriteswap-burger-back", kBurger);
+    picture("spriteswap-peewees-back", kPeewees);
+    picture("spriteswap-bank-back", kBank);
+    snprintf(d, sizeof(d), "%d of 3 swaps taken; %d of %d pictures; moved outdoors %d time(s)", swapped, pictures, wanted, moves);
+    check("spriteswap: blip_store_food_burgershot, blip_store_food_pollodiablo_drivethru and blip_location_bank take a swap", swapped == 3, d);
+    if (pictures != wanted) setupMiss("spriteswap: a picture of each marker", missed.c_str());
+
+    // the icons in a text: the burger sprite's own name is also a texture of the game's, which its marker doesn't show. An
+    // icon found by the sprite's record changes with the swap, one found by its name doesn't. The bank's has to change either way
+    std::string said;
+    auto hint = [&](const char* name, const char* body) {
+        const int id = hudHint("ViceHook test", body, 20.f);
+        WAIT(1500);
+        const int up = id ? hudMessageStatus(id) : -1;
+        const bool taken = shot(name, "window", [] { WAIT(0); });
+        const int after = id ? hudMessageStatus(id) : -1;
+        if (id) hudHintClear(id);
+        WAIT(1500);
+        char one[120];
+        snprintf(one, sizeof(one), "%s%s: id %d, status 0x%X, 0x%X after the picture (%d)", said.empty() ? "" : "; ", name, id, up, after, taken);
+        said += one;
+    };
+    const char *burger = "Icon: ~BLIP_STORE_FOOD_BURGERSHOT~", *bank = "Icon: ~BLIP_LOCATION_BANK~";
+    hint("spriteswap-text-burger-game", burger);
+    hint("spriteswap-text-bank-game", bank);
+    const BOOL burgerOn = mapSpriteSwap(kBurger, "vh_w12", "player_status_danger"), bankOn = mapSpriteSwap(kBank, "vh_w12", "player_status_danger");
+    hint("spriteswap-text-burger-mod", burger);
+    hint("spriteswap-text-bank-mod", bank);
+    mapSpriteRestore(kBurger);
+    mapSpriteRestore(kBank);
+    char on[40];
+    snprintf(on, sizeof(on), "; swaps %d %d", burgerOn, bankOn);
+    stInfo("spriteswap: icons in a text", (said + on).c_str());
+
+    // the pause map, last, as its menu holds this script: 8 m east the bank's sprite with the square swapped in, 8 m west
+    // the gun range's, which nobody swapped. For both the pause map draws another sprite (blip_location_bank_tail)
+    const Vector3 q = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    const BOOL square = mapSpriteSwap(kBank, "vh_w12", "player_status_cash_bag");
+    int markers[2] = {}, placed = 0;
+    for (int i = 0; i < 2; i++) {
+        markers[i] = mapMarkerAdd(vec(q.x + (i ? -8.f : 8.f), q.y, q.z), VH_MARKER_SAFEHOUSE);
+        placed += markers[i] && mapMarkerSprite(markers[i], i ? joaat("blip_store_gun_range") : kBank) && mapMarkerColour(markers[i], VH_MARKER_COLOUR_PURPLE);
+    }
+    pump(1500);
+    const bool pm = pauseMapPicture("spriteswap-pm");
+    for (int marker : markers)
+        if (marker) mapMarkerRemove(marker);
+    mapSpriteRestore(kBank);
+    snprintf(d, sizeof(d), "swap %d, markers with their sprites %d of 2, pictured %d (spriteswap-pm-map)", square, placed, pm);
+    stInfo("spriteswap: the pause map", d);
 }
 
 // ---- part "thumbs": W19, catalogue thumbnails. thumbGet for a vehicle (the banshee) and a weapon (the Kozlov Hind, the
