@@ -129,6 +129,7 @@ void iniSwitchesReload();          // the switches are read again at their next 
 // texts, also when it goes with a plugin (a radio station's name): these may use the slots kept for them.
 bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text, bool own);
 bool textLabelsOff();                 // ViceHook.ini [text] labels=0
+void textLabelsStart();               // at the start: the hook on the game's text lookup, unless labels=0
 void textLabelsReload();              // after iniSwitchesReload
 bool phoneTilesOff();                 // flow.cpp: ViceHook.ini [phone] tiles=0
 void textLabelClearFor(uint32_t hash);

@@ -4970,6 +4970,56 @@ static void switchTests() {
     g_dir = wasDir;
 }
 
+// The game's text lookup made up, for the hook to go in: never called, only its first bytes are looked at.
+__declspec(noinline) const char* __fastcall fakeTextLookup(void* self, uint32_t hash, uint64_t* out) {
+    volatile uint32_t asked = hash;
+    for (int i = 0; i < 4; i++) out[i] = asked * 3ull + i;
+    return asked ? static_cast<const char*>(self) + asked : nullptr;
+}
+// ViceHook puts the text lookup's hook in at its start, so the first label set in play puts none in: that stops every
+// thread. The hook stays in for the rest of this program: run after the tests that need labels refused.
+static void labelHookTests() {
+    const std::wstring wasDir = g_dir;
+    const HMODULE self = g_self;
+    const auto build = g_build;
+    g_dir = scratch(L"vh-labelhook");
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    g_self = GetModuleHandleW(nullptr), g_build = 1794606036;
+    MH_Initialize();
+    const char* (__fastcall *volatile lookup)(void*, uint32_t, uint64_t*) = &fakeTextLookup;
+    uint8_t* const code = reinterpret_cast<uint8_t*>(lookup);
+    PatternResult& found = const_cast<PatternResult&>(pattern(P_TEXT_LOOKUP));
+    uint8_t* const was = found.at;
+    found.at = code;
+    auto bytes = [&] { return std::vector<uint8_t>(code, code + 16); };
+    auto ready = [] {
+        std::lock_guard<std::mutex> lock(g_logLock);
+        return std::count_if(g_logHistory.begin(), g_logHistory.end(), [](const auto& l) { return l.second.rfind("text labels: ready", 0) == 0; });
+    };
+    auto ini = [](const char* text) {
+        if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fputs(text, f), fclose(f);
+        iniSwitchesReload();
+    };
+    const auto game = bytes();
+    const auto ready0 = ready();
+    ini("[text]\r\nlabels=0\r\n");
+    textLabelsStart();
+    expect(bytes() == game && ready() == ready0, "text labels: labels=0 keeps the hook out of the game's text lookup at the start");
+    ini("");
+    textLabelsStart();
+    const auto hooked = bytes();
+    expect(hooked != game && ready() == ready0 + 1, "text labels: the start puts the hook in with no label set");
+    const bool set = textLabelSetFor(nullptr, 0x2226FB22, "x", true);
+    textLabelsStart();
+    expect(set && bytes() == hooked && ready() == ready0 + 1, "text labels: after the start the first label puts no hook in");
+    textLabelClearFor(0x2226FB22);
+    DeleteFileW(hookIniPath().c_str());
+    iniSwitchesReload();
+    found.at = was, g_self = self, g_build = build;
+    RemoveDirectoryW(g_dir.c_str());
+    g_dir = wasDir;
+}
+
 // An anim scene on a made-up script engine: animSceneBind finds the scene's bind method by its name hash and gives it the entry
 // and the ped. The engine is a program with the scene's type, the object's vtable and the table of the game's own methods.
 constexpr uint32_t kSceneHashes[16] = {0x903552FE, 0x152D01D0, 0xC5177966, 0xD1C980A8, 0x5EC0ED81, 0xD54B0BF6, 0x21CAE173, 0xB1F0B127,
@@ -5348,6 +5398,7 @@ int wmain(int argc, wchar_t** argv) {
                "text labels: off until text_lookup and text_of_label are found");
         expect(!textLabelSet(0, "x") && !textLabelSet(0x2226FB22, nullptr), "text labels: no label 0, no null text");
     }
+    labelHookTests();
     {  // W12: a sprite record of the mod's own, from blip_location_bank's: "blips" and its joaat swapped, the vtable kept
         uint8_t rec[0x70] = {};
         const uint64_t blips = 0x6D1CC0F2D54799BBull, mine = 0x1122334455667788ull;

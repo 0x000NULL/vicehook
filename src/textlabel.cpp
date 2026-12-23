@@ -67,6 +67,12 @@ bool ensureHook() {
 
 bool textLabelsOff() { return g_switch.off(); }
 
+// While the game still loads: a hook going in stops every thread of the game, and the first label can come in the middle of
+// play (a radio station added there). With no label set it costs the game one atomic read a lookup (src/labeltable.h).
+void textLabelsStart() {
+    if (!textLabelsOff()) ensureHook();
+}
+
 bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text, bool own) {
     if (!hash || !text || strlen(text) >= kTextMax || textLabelsOff() || !ensureHook()) return false;
     const LabelTable::Result got = g_labels.set(owner, own, hash, text);

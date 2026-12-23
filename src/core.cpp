@@ -1962,6 +1962,7 @@ DWORD WINAPI start(void*) {
     if (HANDLE w = CreateThread(nullptr, 0, tickWatchdog, nullptr, 0, nullptr)) CloseHandle(w);
 
     texturesStart();
+    textLabelsStart();
     inputStart();
     if (!GetPrivateProfileIntW(L"input", L"pad_holds", 1, hookIniPath().c_str())) {
         padHoldsFree(true);
