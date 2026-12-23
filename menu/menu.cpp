@@ -1584,7 +1584,7 @@ AddonPage g_addonPages[] = {
 };
 // Gives P its page and its place at ROW of SHELF.
 void addAddonPage(AddonPage& p, int shelf, int row) {
-    p.shelf = shelf, p.row = row, p.page = addPage({tr(p.title), {}});
+    p.shelf = shelf, p.row = row, p.page = addPage({tr(p.title), {info("Nothing found")}});
 }
 
 #include "pages/model.cpp"
