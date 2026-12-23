@@ -108,6 +108,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `hudHint(title, body, seconds)`, `hudHintClear(id)`, `hudMessageStatus(id)` | the game's own hint box with your words; script thread only; since 0.14.0 |
 | `hudSubtitle(text, ms)`, `hudSubtitleClear(handle)`, `hudSubtitleCount()` | a subtitle line through the game's own subtitle renderer; since 0.14.0 |
 | `hudNotice(kind, text, seconds)`, `hudNoticeClear(kind, id)` | a tip or a toast of the game's own HUD with your words; script thread only; since 0.14.0 |
+| `hudTextCard(sender, text, picture, seconds, layer)`, `hudTextCardStatus(id)`, `hudTextCardOpened(id)`, `hudTextCardClear(id)` | the small card the game shows for a text message, with your sender and words, and a layer of yours for the phone's screen when the player opens the phone on it: see [Text cards](#text-cards); script thread only; since next |
 | `hudPrompt(text)`, `hudPromptFor(text, action)`, `hudPromptPressed(h)`, `hudPromptShown(h)`, `hudPromptDelete(h)` | a prompt of the game's own (a button and your label) and whether it was pressed; `hudPromptFor` puts it on another button (`joaat("INPUT_CONTEXT_B")`, `_X`, `_Y`), so several make a choice (since 0.16.0); script thread only; since 0.14.0 |
 | `textLabelSet(label, text)`, `textLabelClear(label)`, `textLabelGet(label, out, cap)` | the text the game shows for a text label (its 32-bit hash), the game's own labels too: set it, change it while it shows, give the game's text back; read what the game would show now. Up to 896 labels for all plugins together, 511 bytes each (since next; 256 before): one more is refused, and `ViceHook.log` says so once. A plugin's go when it reloads. `[text] labels=0` in ViceHook.ini refuses every label (since next); any thread; since 0.16.0 |
 | `pauseRowAdd(label, text, fn, ctx)`, `pauseRowRemove(id)`, `pauseRowInfo(id, &info)`, `pauseRowPass(id, pass)` | a row of your own in the game's pause menu, below Settings (4 rows in all): picking it runs `fn`, then opens the game's alert page with your label and text. `pauseRowPass(id, TRUE)`, called from `fn` or before, sends the pick on to the game instead: no page, and the game opens Settings (since 0.29.2). It shows from the next time the game reads the pause menu's layout (when the pause menu first opens in a run), so add it from `ViceHookOnLoad` to have it from the start; since 0.28.1 |
@@ -310,6 +311,31 @@ and `item` is `E15DE0A1` on the home screen. Record a layer with `layerBegin` an
 `phoneScreenShow(layer)` (Lua: `vh.phone.show(layer)`). The plugin takes it away itself with `phoneScreenShow(0)`, when the focus
 moves or the phone closes. ViceHook has no Back handling for it.
 
+### Text cards
+
+`hudTextCard` shows the game's own card for a text message. It is only shown: nothing goes in the game's messages, and nothing
+in the save. Since next, build 1.0.2.1.
+
+```cpp
+int page = layerBegin(0);
+drawRect(0, 0, 1, 1, 0x10141CFF);
+layerEnd();
+int card = hudTextCard("Brian", "Come over when you can.", 0, 8.0f, page);
+```
+
+- When the player opens the phone while the card is up, `page` becomes the phone's screen, as with `phoneScreenShow`, and the
+  card is taken down. The page comes off when the phone closes, when an item of the phone is chosen, or with
+  `hudTextCardClear(card)`. The phone then shows the layer it had before, if there was one.
+- The event `phone_card` comes with `{"id":card}`. `hudTextCardOpened(card)` says the same for the last 16 cards.
+- `picture` is the name64 of a texture's name, 0 for none. A contact's own is what `PED::_0xDA5A36CE85898F68` returns for the
+  hash of the character's name.
+- The game puts its cards in a line and can hold one back, so an id is no promise that the card was seen.
+  `hudTextCardStatus(card)` is the game's own number for its state. 6 is gone.
+- The card has no button prompt. The game's home screen stays under the page and still gets the buttons.
+- It was made from the game's scripts. No card has been shown in the game yet.
+
+Lua: `vh.phone.text(sender, text, {picture =, seconds =, layer =})` and `vh.on("phone_card", fn)`.
+
 [examples/phone-app/](../examples/phone-app/) does all of this as one plugin, with no UI mod and no game files. It draws a name
 under the tile while the tile has focus, in the place of the game's own pill, and a screen of its own when the tile is chosen.
 It needs `phoneAppAdd`, `phoneScreenShow`, `phoneScreenOpen` and `nativeWatch` (0.24.0 or newer). It is tested in the game: the
@@ -331,7 +357,7 @@ it. ViceHook.log lists each pattern at start. The names:
 
 | Area | Names |
 |---|---|
-| HUD | `uilog.objective.set`, `uilog.objective.clear`, `uilog.hint.builder`, `uilog.subtitle.add`, `uilog.subtitle.remove`, `uilog.subtitle.data`, `uilog.notice.tip_ctor`, `uilog.notice.toast_ctor`, `uilog.prompt.lookup`, `uilog.prompt.set_text` |
+| HUD | `uilog.objective.set`, `uilog.objective.clear`, `uilog.hint.builder`, `uilog.subtitle.add`, `uilog.subtitle.remove`, `uilog.subtitle.data`, `uilog.notice.tip_ctor`, `uilog.notice.toast_ctor`, `uilog.notice.card_ctor`, `uilog.prompt.lookup`, `uilog.prompt.set_text` |
 | Text | `text.label.lookup`, `text.label.of` |
 | World | `world.pool.peds`, `world.pool.vehicles`, `world.pool.objects`, `world.pool.blips`, `entity.handle`, `entity.ref`, `pickup.resolve`, `ped.skeleton` |
 | Items and money | `item.definition`, `item.lookup`, `inventory.local`, `inventory.for_each`, `inventory.ready`, `money.pay_credit`, `money.pay_out`, `shop.catalog` |

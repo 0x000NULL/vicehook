@@ -2851,6 +2851,8 @@ bool phoneScreenLayer(int layer) {  // B14: which recorded layer is the phone's 
     return true;
 }
 
+int phoneScreenLayerNow() { return g_phoneLayer.load(); }
+
 void overlayLayerStop() {
     if (t_recording) layerEnd();
 }
@@ -2935,6 +2937,7 @@ VH_API void layerDraw(int layer, float dx, float dy) {
 }
 
 VH_API void layerFree(int layer) {
+    textCardLayerGone(layer);  // before the lock: it may take the layer off the phone, which locks too
     std::lock_guard<std::mutex> lock(g_layerLock);
     if (layer < 1 || layer > static_cast<int>(g_layers.size())) return;
     Layer& l = g_layers[layer - 1];

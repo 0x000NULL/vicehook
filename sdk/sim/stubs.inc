@@ -147,6 +147,10 @@ VH_API BOOL hudSubtitleClear(uint32_t handle) { simCalled("hudSubtitleClear"); r
 VH_API int hudSubtitleCount() { simCalled("hudSubtitleCount"); return {}; }
 VH_API int hudNotice(int kind, const char* text, float seconds) { simCalled("hudNotice"); return {}; }
 VH_API void hudNoticeClear(int kind, int id) { simCalled("hudNoticeClear"); }
+VH_API int hudTextCard(const char* sender, const char* text, uint64_t picture, float seconds, int layer) { simCalled("hudTextCard"); return {}; }
+VH_API int hudTextCardStatus(int id) { simCalled("hudTextCardStatus"); return {}; }
+VH_API BOOL hudTextCardOpened(int id) { simCalled("hudTextCardOpened"); return {}; }
+VH_API void hudTextCardClear(int id) { simCalled("hudTextCardClear"); }
 VH_API int hudPrompt(const char* text) { simCalled("hudPrompt"); return {}; }
 VH_API int hudPromptFor(const char* text, uint32_t controlAction) { simCalled("hudPromptFor"); return {}; }
 VH_API BOOL hudPromptPressed(int handle) { simCalled("hudPromptPressed"); return {}; }

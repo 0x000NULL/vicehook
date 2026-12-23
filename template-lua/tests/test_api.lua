@@ -110,6 +110,21 @@ test("phone: a layer of the mod's own goes on the phone's screen, hide gives it 
   eq(fake.phone_layer, nil, "a layer that is freed comes off the phone first")
   fails(function() vh.phone.show(1.5) end, "a layer number")
 end)
+test("phone.text: a card has its sender, text, picture, time and layer, and vh.hud.clear takes it down", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local page = vh.layer_begin()
+  vh.layer_end()
+  local id = vh.phone.text("Brian", "Come over", {picture = "abc", seconds = 5, layer = page})
+  local card = fake.hud[id]
+  eq(card.kind .. "|" .. card.title .. "|" .. card.text .. "|" .. card.picture .. "|" .. card.seconds, "card|Brian|Come over|abc|5", "the card")
+  eq(card.layer, page, "its layer")
+  eq(fake.hud[vh.phone.text("Brian", "Hi")].seconds, 8, "8 s when no time is given")
+  eq(select(2, vh.phone.text("Brian", "Hi", {layer = 99})), "that isn't one of this mod's layers (vh.layer_begin makes one)", "a layer it doesn't have")
+  vh.hud.clear(id, "card")
+  eq(fake.hud[id], nil, "cleared")
+  fails(function() vh.phone.text("Brian", "") end, "1 to 255 bytes")
+end)
 test("game_state: free at first, then the first state that is on is the reason", function()
   fake.load("mod")
   local vh = fake.mod_vh

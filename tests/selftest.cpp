@@ -3265,7 +3265,7 @@ void memoryTests() {
 
 // What build 1.0.2.1 has, for the exe checks and the report.
 // The engine patterns' addresses before patterns.cpp replaced them.
-const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680, 0x27993D0, 0x11FC930, 0xAB3CD80, 0x2EDE700, 0x11FC840, 0xABB6918, 0xABBE8C8, 0xABBE2E8, 0x2A6520, 0x5897A00, 0x3338D40, 0x44CD584, 0x44BC7A0, 0x44F2520, 0x27F76F0, 0x27F7D40, 0xAB83DC8, 0x237EA50, 0x5A7A130, 0x29E8D30, 0x508D30, 0x7BC6828, 0x37580D0, 0xB85CF0, 0x2EB7360, 0x2EB6CA0, 0x129270, 0xAB7ED20, 0xAB468C0, 0x52A9890, 0xAEB590, 0xABB8E50, 0x526E340, 0x4E258A0, 0x4DA5740, 0x4DA5A80, 0x1A2FED0, 0x4037A10, 0x1CC3750, 0x1293F30,
+const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680, 0x27993D0, 0x11FC930, 0xAB3CD80, 0x2EDE700, 0x11FC840, 0xABB6918, 0xABBE8C8, 0xABBE2E8, 0x2A6520, 0x5897A00, 0x3338D40, 0x44CD584, 0x44BC7A0, 0x44F2520, 0x27F76F0, 0x27F7D40, 0xAB83DC8, 0x237EA50, 0x5A7A130, 0x237F0E0, 0x29E8D30, 0x508D30, 0x7BC6828, 0x37580D0, 0xB85CF0, 0x2EB7360, 0x2EB6CA0, 0x129270, 0xAB7ED20, 0xAB468C0, 0x52A9890, 0xAEB590, 0xABB8E50, 0x526E340, 0x4E258A0, 0x4DA5740, 0x4DA5A80, 0x1A2FED0, 0x4037A10, 0x1CC3750, 0x1293F30,
                                           0xAB5CDF8, 0x19843AC, 0x4FD4560,
                                           0xAB46408, 0xAB461CC, 0xAB461B0, 0xAB461D0, 0xAB46418,
                                           0xAB461C5, 0xAB461C6, 0xAB461C8, 0xAB461E8, 0xAB46140,
@@ -4952,7 +4952,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 143 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 144 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
         char cut[8] = {'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'}, one[2] = {'x', 'x'}, none[1] = {'x'};
         const int whole = getPatterns(nullptr, 0);
         expect(whole > 255 && getPatterns(nullptr, 100) == whole && getPatterns(cut, 5) == whole && !strcmp(cut, "0 of") && cut[5] == 'x' &&
@@ -5713,7 +5713,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "143 of 143 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "144 of 144 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both
         {
@@ -5862,6 +5862,10 @@ int wmain(int argc, wchar_t** argv) {
         const std::string bad = flowReaderSelfTest();
         expect(bad.empty(), ("flow's guarded reader keeps a region for the frame and still refuses what was freed, made PAGE_NOACCESS or "
                              "is a guard page" + (bad.empty() ? std::string() : ": " + bad)).c_str());
+    }
+    {
+        const std::string bad = textCardSelfTest();
+        expect(bad.empty(), ("a text card knows when the phone opens and closes" + (bad.empty() ? std::string() : ": " + bad)).c_str());
     }
     tickCallTests();
     importTests();

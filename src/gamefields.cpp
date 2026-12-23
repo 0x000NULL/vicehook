@@ -68,6 +68,7 @@ constexpr FnName kFns[] = {
     {"uilog.hint.builder", P_HINT_BUILDER},       {"uilog.subtitle.add", P_SUBTITLE_ADD},
     {"uilog.subtitle.remove", P_SUBTITLE_REMOVE}, {"uilog.subtitle.data", P_SUBTITLE_DATA},
     {"uilog.notice.tip_ctor", P_TIP_CTOR},        {"uilog.notice.toast_ctor", P_TOAST_CTOR},
+    {"uilog.notice.card_ctor", P_CARD_CTOR},
     {"uilog.prompt.lookup", P_PROMPT_LOOKUP},     {"uilog.prompt.set_text", P_PROMPT_SET_TEXT},
     {"text.label.lookup", P_TEXT_LOOKUP},         {"text.label.of", P_TEXT_OF_LABEL},
     {"world.pool.peds", P_PED_POOL},              {"world.pool.vehicles", P_VEHICLE_POOL},

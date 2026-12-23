@@ -1439,3 +1439,29 @@ vh.hotkey("F16", function()
   vh.notify("Set " .. done .. " bones, refused " .. #refused)
 end)
 ```
+
+## 75. Send the player a text message
+
+`vh.phone.text` shows the game's own card for a text message. When the player opens the phone while the card is up, the mod's
+page is on its screen. Nothing goes in the game's messages. F17 sends it. Since next.
+
+```lua
+local page = vh.layer_begin()
+vh.draw.rect(0, 0, 1, 1, 0x10141CFF)
+vh.draw.text("Brian", 0.08, 0.10, 0.05, 0xFFFFFFFF)
+vh.draw.text("The boat is ready.", 0.08, 0.20, 0.035, 0xFFFFFFFF)
+vh.draw.text("Meet me at the marina.", 0.08, 0.25, 0.035, 0xFFFFFFFF)
+vh.layer_end()
+
+local card
+
+vh.hotkey("F17", function()
+  local id, why = vh.phone.text("Brian", "The boat is ready.", {seconds = 10, layer = page})
+  if not id then return vh.notify("No card: " .. why) end
+  card = id
+end)
+
+vh.on("phone_card", function(_, v)
+  if v.id == card then vh.log("The player read the message") end
+end)
+```

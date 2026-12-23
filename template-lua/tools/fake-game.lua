@@ -1357,10 +1357,21 @@ local function api()
   function vh.hud.tip(text, seconds) return shown("tip", nil, hudText(text, 255), hudSeconds(seconds, 7.5)) end
   function vh.hud.toast(text, seconds) return shown("toast", nil, hudText(text, 255), hudSeconds(seconds, 5)) end
   function vh.hud.prompt(text) return shown("prompt", nil, hudText(text, 255), 0) end
+  -- vh.phone.text: the card is fake.hud[id] = {kind = "card", title = the sender, text =, seconds =, picture =, layer =}. What the phone
+  -- opened on a card does is a test's to do: fake.phone_layer = the card's layer, and the event "phone_card" with {id = id}
+  function vh.phone.text(sender, text, o)
+    if o ~= nil and type(o) ~= "table" then fail("vh.phone.text: {picture =, seconds =, layer =}") end
+    o = o or {}
+    if o.picture == 0 then fail("vh.phone.text: a picture key (0 is every picture)") end
+    if o.layer and not fake.layers[o.layer] then return nil, "that isn't one of this mod's layers (vh.layer_begin makes one)" end
+    local id = shown("card", hudText(sender, 255), hudText(text, 255), hudSeconds(o.seconds, 8))
+    fake.hud[id].picture, fake.hud[id].layer = o.picture, o.layer
+    return id
+  end
   function vh.hud.pressed(id) return fake.pressed_prompt == id end
   function vh.hud.clear(id, kind)
-    if kind ~= "hint" and kind ~= "subtitle" and kind ~= "tip" and kind ~= "toast" and kind ~= "prompt" and kind ~= "choices" then
-      fail("vh.hud.clear: hint, subtitle, tip, toast, prompt or choices")
+    if kind ~= "hint" and kind ~= "subtitle" and kind ~= "tip" and kind ~= "toast" and kind ~= "prompt" and kind ~= "choices" and kind ~= "card" then
+      fail("vh.hud.clear: hint, subtitle, tip, toast, prompt, choices or card")
     end
     if kind == "choices" then fake.choices[id] = nil else fake.hud[id] = nil end
   end

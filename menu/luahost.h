@@ -310,6 +310,9 @@ struct Game {
     // such layer, or the phone can't be drawn on here), -1 not in this ViceHook. phoneScreenOpen: 1 open, 0 not, -1 not in this ViceHook.
     virtual int phoneShow(int) { return -1; }
     virtual int phoneOpen() { return -1; }
+    // hudTextCard, the game's card for a text message: its id, 0 when the game took none, -1 not in this ViceHook.
+    virtual int textCard(const std::string& sender, const std::string& text, uint64_t picture, float seconds, int layer) { return -1; }
+    virtual void textCardClear(int) {}
     // The ids of the game's tiles on the phone's home screen into IDS (1), none seen yet (0), not in this ViceHook (-1).
     virtual int phoneHome(std::vector<uint32_t>*) { return -1; }
     // The app that has focus on the phone's home screen into ID (1), none seen (0), not in this ViceHook (-1).
@@ -451,6 +454,7 @@ struct Mod : NamedThings {  // the named things are given back when the mod clos
     std::vector<int> settingsTabs;          // vh.settings_tab_add: its tabs in the game's Settings screen, taken out the same way
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
+    std::vector<int> cards;                 // vh.phone.text: the last 16, cleared the same way
     std::vector<int> keyClaims;             // vh.input_claim: released the same way
     std::vector<uint32_t> unknownWeapons;   // vh.give_weapon: the names it has logged, by hash
     std::vector<int> layers;                // vh.layer_begin: freed the same way

@@ -325,6 +325,14 @@ extern "C" {
     pub fn hudNotice(kind: i32, text: *const c_char, seconds: f32) -> i32;
     /// Since ViceHook 0.14.0.
     pub fn hudNoticeClear(kind: i32, id: i32);
+    /// Since ViceHook next.
+    pub fn hudTextCard(sender: *const c_char, text: *const c_char, picture: u64, seconds: f32, layer: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn hudTextCardStatus(id: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn hudTextCardOpened(id: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn hudTextCardClear(id: i32);
     /// Since ViceHook 0.14.0.
     pub fn hudPrompt(text: *const c_char) -> i32;
     /// Since ViceHook 0.16.0.

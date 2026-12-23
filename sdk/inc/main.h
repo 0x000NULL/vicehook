@@ -902,6 +902,20 @@ VH_API int hudSubtitleCount();
 #define VH_NOTICE_TOAST 11
 VH_API int hudNotice(int kind, const char* text, float seconds);
 VH_API void hudNoticeClear(int kind, int id);
+// The small card the game shows for a text message, with SENDER and TEXT (UTF-8, 1 to 255 bytes each, no control
+// characters) for SECONDS (above 0, up to 60). PICTURE is the name64 of a texture's name, 0 for none; a contact's own is
+// what PED::_0xDA5A36CE85898F68 returns for the character's hash. Nothing is stored in the game's messages.
+// LAYER is a layer you recorded (layerBegin, layerEnd), 0 for none: when the player opens the phone while the card is up, it
+// becomes the phone's screen (phoneScreenShow), and comes off again when the phone closes or an item of it is chosen.
+// The event "phone_card" with {"id":ID} says the phone was opened on a card. The newest card up is the one that counts.
+// Returns the card's id, or 0 when it can't (ViceHook.log says why). The game can still hold a card back after that:
+// hudTextCardStatus is what it says of the card now (6: it is gone), -1 when it can't be asked.
+// hudTextCardOpened: the phone was opened on that card (kept for the last 16 cards). hudTextCardClear takes the card
+// down and its layer off the phone. Freeing the layer takes it off too. Script thread only.
+VH_API int hudTextCard(const char* sender, const char* text, uint64_t picture, float seconds, int layer);
+VH_API int hudTextCardStatus(int id);
+VH_API BOOL hudTextCardOpened(int id);
+VH_API void hudTextCardClear(int id);
 // A prompt of the game's own: a button (A on a pad, E on the keyboard) and TEXT (UTF-8, up to 255 bytes, no control
 // characters), shown wherever the player is until hudPromptDelete. Its handle, or 0. hudPromptPressed: pressed since the
 // game's last prompt update (poll each frame); hudPromptShown: the game still has it.

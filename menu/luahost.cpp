@@ -2499,10 +2499,10 @@ int hudChosenL(lua_State* L) {
     return lua_pushnil(L), 1;
 }
 int hudPressedL(lua_State* L) { return lua_pushboolean(L, gameOf(L).hudPromptPressed(static_cast<int>(luaL_checkinteger(L, 1)))), 1; }
-// vh.hud.clear(id, kind): KIND "hint", "subtitle", "tip", "toast" or "prompt"
+// vh.hud.clear(id, kind): KIND "hint", "subtitle", "tip", "toast", "prompt", "choices" or "card" (vh.phone.text)
 int hudClearL(lua_State* L) {
-    static const char* const kNames[] = {"hint", "subtitle", "tip", "toast", "prompt", "choices", nullptr};
-    static const int kKinds[] = {7, 100, 4, 11, 200, -1};
+    static const char* const kNames[] = {"hint", "subtitle", "tip", "toast", "prompt", "choices", "card", nullptr};
+    static const int kKinds[] = {7, 100, 4, 11, 200, -1, 12};
     const int id = static_cast<int>(luaL_checkinteger(L, 1));
     const int kind = kKinds[luaL_checkoption(L, 2, nullptr, kNames)];
     if (kind < 0) {  // a vh.hud.choices: its prompts and its title
@@ -2518,6 +2518,11 @@ int hudClearL(lua_State* L) {
                 break;
             }
         return 0;
+    }
+    if (kind == 12) {
+        auto& mine = modOf(L).cards;
+        mine.erase(std::remove(mine.begin(), mine.end(), id), mine.end());
+        return gameOf(L).textCardClear(id), 0;
     }
     if (kind == 200) {
         auto& mine = modOf(L).prompts;
@@ -3679,6 +3684,33 @@ uint64_t pictureKeyArg(lua_State* L, int i) {
     luaL_argcheck(L, k != 0, i, "a picture key (0 is every picture)");
     return k;
 }
+// vh.phone.text(sender, text, {picture =, seconds =, layer =}): the game's own card for a text message. Its id, or nil and a reason.
+int vhPhoneText(lua_State* L) {
+    const std::string sender = hudText(L, 1, 255), text = hudText(L, 2, 255);
+    uint64_t picture = 0;
+    float seconds = 8;
+    int layer = 0;
+    Mod& m = modOf(L);
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua_settop(L, 3);
+        lua_getfield(L, 3, "picture"), lua_getfield(L, 3, "seconds"), lua_getfield(L, 3, "layer");  // 4, 5, 6
+        if (!lua_isnil(L, 4)) picture = pictureKeyArg(L, 4);
+        seconds = hudSeconds(L, 5, 8);
+        if (!lua_isnil(L, 6)) {
+            const lua_Integer asked = luaL_checkinteger(L, 6);
+            layer = asked < 1 || asked > INT_MAX ? 0 : static_cast<int>(asked);
+            if (std::find(m.layers.begin(), m.layers.end(), layer) == m.layers.end())
+                return lua_pushnil(L), lua_pushstring(L, "that isn't one of this mod's layers (vh.layer_begin makes one)"), 2;
+        }
+    }
+    const int id = gameOf(L).textCard(sender, text, picture, seconds, layer);
+    if (id < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (!id) return lua_pushnil(L), lua_pushstring(L, "the game took no card (ViceHook.log says why)"), 2;
+    if (m.cards.size() >= 16) m.cards.erase(m.cards.begin());  // ViceHook keeps as many
+    m.cards.push_back(id);
+    return lua_pushinteger(L, id), 1;
+}
 uint32_t spriteArg(lua_State* L, int i) {
     const uint32_t s = hashArg(L, i);
     luaL_argcheck(L, s != 0, i, "a sprite (0 is every sprite)");
@@ -4260,7 +4292,7 @@ void openApi(lua_State* L, Mod& m) {
                                     {"playing", animPlaying}, {nullptr, nullptr}};
     luaL_newlib(L, anim);
     lua_setfield(L, -2, "anim");
-    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"threads", vhPhoneThreads}, {"messages", vhPhoneMessages}, {"message_state", vhPhoneMessageState}, {"contacts", vhPhoneContacts}, {"sims", vhPhoneSims}, {"sim_threads", vhPhoneSimThreads}, {"reminders", vhPhoneReminders}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {"state", vhPhoneState}, {nullptr, nullptr}};
+    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"threads", vhPhoneThreads}, {"text", vhPhoneText}, {"messages", vhPhoneMessages}, {"message_state", vhPhoneMessageState}, {"contacts", vhPhoneContacts}, {"sims", vhPhoneSims}, {"sim_threads", vhPhoneSimThreads}, {"reminders", vhPhoneReminders}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {"state", vhPhoneState}, {nullptr, nullptr}};
     luaL_newlib(L, phone);
     lua_setfield(L, -2, "phone");
     static const luaL_Reg animScene[] = {{"make", vhSceneMake}, {"release", vhSceneRelease}, {"bind", vhSceneBind}, {"start", vhSceneStart}, {"enter", vhSceneEnter},
@@ -4619,6 +4651,8 @@ void Host::dropGameThings(Mod& m) {
     dropNamed(m);
     for (int id : m.sounds) game_.soundStop(id);
     for (int id : m.prompts) game_.hudClear(200, id);
+    for (int id : m.cards) game_.textCardClear(id);  // before the layers: a card's may be on the phone
+    m.cards.clear();
     for (auto& c : m.choices)
         if (c.hint) game_.hudClear(7, c.hint);
     m.choices.clear();
