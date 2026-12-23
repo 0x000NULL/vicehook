@@ -851,14 +851,15 @@ PhoneApp g_phoneApps[kMaxPhoneApps];
 std::atomic<int> g_phoneAppN{0};
 uint64_t g_phoneField = 0;           // where the list was last found: the field's object is new for each phone open
 std::atomic<uint64_t> g_phoneAnnounce{0};  // a field to announce again from flowTick (no natives inside a watcher)
-// The badge of a tile on the open phone (phoneAppBadge): flowTick writes it through g_phoneField, which is right only while the
-// VM heap's collection count is the one it was found at (a collection moves the objects). After one, the watcher looks for the
-// list again, by its type and one of our ids, for as long as a badge waits.
+// The badge of a tile on the open phone (phoneAppBadge): while one waits, the watcher looks for the list, by its type and one of
+// our ids, and writes and announces the badge right there. A collection moves the objects, and one runs nearly every frame, so
+// the place a list was found at is no good to a later tick (measured in game: a badge that waited for flowTick was never written).
 constexpr uint32_t kBadgeCell = 0x18;       // the badge's byte in a tile: the first of its flags word
 constexpr uint64_t kBadgeWaitMs = 60000;    // then the next open shows it: its tile is made with the badge
 uint64_t g_phoneListRec = 0, g_phoneGcAt = 0, g_phoneGc = 0;  // the list's type, the collection count's address, the count
+uint64_t g_phoneGcStand = 0;                // selftest: a count's address, used when there is no VM heap
 std::atomic<uint64_t> g_badgeUntil{0};      // a badge (or a redraw) waits until this tick, 0 when none does
-int g_badgeWrites = 0, g_badgeFound = 0;    // written on an open phone; lists found again after a collection
+int g_badgeWrites = 0, g_badgeFound = 0;    // written on an open phone; lists found while one waited
 bool g_badgeRedraw = false;                 // flow phonebadge list: still to do
 int g_badgeRedraws = 0;                     // done
 bool g_phoneBuilding = false;        // a list not yet ending in SETTINGS was seen: this open's list is a new one
@@ -994,9 +995,48 @@ void phonePoll(uint64_t, const uint64_t* args, int argc, const uint64_t* ret) {
     }
 }
 
+// Puts the badges that wait on the tiles of list S, which was just found; CELLS gets the address of each badge written, to
+// announce. Under g_phoneMx.
+void phoneBadgesWrite(const PhoneList& s, std::vector<uint64_t>& cells) {
+    if (!g_badgeUntil.load(std::memory_order_relaxed) || !g_phoneGcAt || q64(g_phoneGcAt) != g_phoneGc) return;
+    const uint32_t n = std::min<uint32_t>(s.count, kHomeMax);
+    for (int a = 0; a < g_phoneAppN; a++) {
+        PhoneApp& p = g_phoneApps[a];
+        if (!p.badgeNew || !s.ownFrom) continue;  // no SETTINGS: a list still being built, or another one
+        const uint32_t i = static_cast<uint32_t>(std::find(s.ids + s.ownFrom, s.ids + n, p.id) - s.ids);
+        if (i == n) {  // not on this phone: the next open makes its tile with the badge
+            p.badgeNew = false;
+            continue;
+        }
+        const uint64_t tile = q64(q64(s.data + 0x28 + 8ull * i) + 8);
+        const uint8_t on = static_cast<uint8_t>((s.flags[i] & 0xFE) | (p.badge ? 1 : 0));
+        if (q32(tile + 8) != p.id || !wr(tile + kBadgeCell, &on, 1) || q64(g_phoneGcAt) != g_phoneGc) continue;
+        p.badgeNew = false, g_badgeWrites++;
+        cells.push_back(tile + kBadgeCell);
+    }
+    if (g_badgeRedraw && s.ours) {  // the list's version goes up as when a tile is added, so the UI reads all of it again
+        const uint64_t counted = s.countCell + (1ull << 32);
+        if (wr(s.list + 16, &counted, 8)) cells.push_back(g_phoneField), g_badgeRedraw = false, g_badgeRedraws++;
+    }
+}
+// flowTick: stops the looking once no badge waits, or after kBadgeWaitMs.
+void phoneBadgesSettle() {
+    if (!g_badgeUntil.load(std::memory_order_relaxed)) return;
+    std::lock_guard<std::mutex> lock(g_phoneMx);
+    bool waits = g_badgeRedraw;
+    for (int a = 0; a < g_phoneAppN; a++) waits |= g_phoneApps[a].badgeNew;
+    if (!waits || GetTickCount64() > g_badgeUntil) g_badgeUntil = 0, g_badgeRedraw = false;
+}
+// Tells the UI a field was set, as the game's scripts do after each.
+void phoneAnnounce(uint64_t cell) {
+    uint64_t ret[4] = {};
+    NativeContext c{&cell, ret, 1, 4};
+    if (void* h = nativeHandler(kFieldChanged)) runHandler(h, &c);
+}
+
 // After each "field changed" notice of a game script: find the list next to the announced cell, and when it is
-// complete and has none of ours, add ours. Any check that fails leaves the game's memory as it was.
-void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
+// complete and has none of ours, add ours. Any check that fails leaves the game's memory as it was. CELLS: see phoneBadgesWrite.
+void phoneLook(const uint64_t* args, int argc, std::vector<uint64_t>& cells) {
     if ((!g_phoneAppN.load(std::memory_order_relaxed) && !g_phoneRead.load(std::memory_order_relaxed)) || argc < 1 || !heapPtr(args[0])) return;
     std::unique_lock<std::mutex> lock(g_phoneMx, std::try_to_lock);
     if (!lock.owns_lock() || !(g_phoneAppN || g_phoneRead)) return;
@@ -1009,10 +1049,10 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
     // the young space is looked at (a list being built is young), so most notices cost the read of AROUND and three
     // small ones.
     // The collection count is read before the search: one that changes meanwhile may leave FIELD in a dead copy.
-    const uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), collections = block ? q64(block + kTlsHeap) + kHeapCollections : 0;
+    const uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), collections = block ? q64(block + kTlsHeap) + kHeapCollections : g_phoneGcStand;
     const uint64_t gc = q64(collections);
-    const bool again = g_badgeUntil.load(std::memory_order_relaxed) && g_phoneField && g_phoneListRec && q64(g_phoneGcAt) != g_phoneGc;
-    auto isOurs = [&](uint64_t p) { return again && heapPtr(p) && (q64(p) & kHeaderMask) == g_phoneListRec && phoneList(p, s) && s.ours; };
+    const bool waits = g_badgeUntil.load(std::memory_order_relaxed) && g_phoneField && g_phoneListRec;
+    auto isOurs = [&](uint64_t p) { return waits && heapPtr(p) && (q64(p) & kHeaderMask) == g_phoneListRec && phoneList(p, s) && s.ours; };
     if (rd(args[0] - 0x100, around, sizeof(around)))
         for (int i = 0; i < 65 && !field; i++)
             if ((isYoung(around[i]) && phoneList(around[i], s)) || isOurs(around[i])) field = args[0] - 0x100 + 8ull * i;
@@ -1022,7 +1062,7 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
             phoneSay("no app list seen yet in 20000 UI notices: the phone was not opened, or its list is not as expected");
         return;
     }
-    if (again) g_badgeFound++;
+    if (waits) g_badgeFound++;
     g_phoneField = field, g_phoneListRec = q64(s.list) & kHeaderMask, g_phoneGcAt = collections, g_phoneGc = q64(collections) == gc ? gc : ~0ull;
     remindersCopy(field);
     g_homeN = 0;  // the game's tiles: not the ones a plugin added
@@ -1033,6 +1073,7 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
     for (int i = 0; i < g_homeN; i++) sig = (sig ^ g_homeIds[i] ^ (static_cast<uint64_t>(g_homeFlags[i]) << 32)) * 1099511628211ull;
     if (sig != g_homeSig) g_homeSig = sig, g_homeGen++;
     if (!g_phoneAppN) return;  // only reading: nothing to add
+    phoneBadgesWrite(s, cells);
     if (s.lastId != kSettingsApp) g_phoneBuilding = true;
     if (!g_phoneBuilding || s.ours || s.lastId != kSettingsApp) return;
     g_phoneBuilding = false;
@@ -1101,44 +1142,16 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
     }
     if (added) g_phoneAnnounce = field;
 }
-
-// Puts the badges that wait on the open phone's tiles; CELLS gets the address of each badge written, to announce. Nothing is
-// written while the list's field may be stale: after a collection the watcher finds the list again first.
-void phoneBadgesWrite(std::vector<uint64_t>& cells) {
-    if (!g_badgeUntil.load(std::memory_order_relaxed)) return;
-    std::lock_guard<std::mutex> lock(g_phoneMx);
-    PhoneList s{};
-    const bool fresh = g_phoneField && g_phoneGcAt && q64(g_phoneGcAt) == g_phoneGc;
-    if (fresh && phoneList(q64(g_phoneField), s)) {
-        const uint32_t n = std::min<uint32_t>(s.count, kHomeMax);
-        for (int a = 0; a < g_phoneAppN; a++) {
-            PhoneApp& p = g_phoneApps[a];
-            if (!p.badgeNew || !s.ownFrom) continue;  // no SETTINGS: a list still being built, or another one
-            const uint32_t i = static_cast<uint32_t>(std::find(s.ids + s.ownFrom, s.ids + n, p.id) - s.ids);
-            if (i == n) {  // not on this phone: the next open makes its tile with the badge
-                p.badgeNew = false;
-                continue;
-            }
-            const uint64_t tile = q64(q64(s.data + 0x28 + 8ull * i) + 8);
-            const uint8_t on = static_cast<uint8_t>((s.flags[i] & 0xFE) | (p.badge ? 1 : 0));
-            if (q32(tile + 8) != p.id || !wr(tile + kBadgeCell, &on, 1) || q64(g_phoneGcAt) != g_phoneGc) continue;
-            p.badgeNew = false, g_badgeWrites++;
-            cells.push_back(tile + kBadgeCell);
-        }
-        if (g_badgeRedraw && s.ours) {  // the list's version goes up as when a tile is added, so the UI reads all of it again
-            const uint64_t counted = s.countCell + (1ull << 32);
-            if (wr(s.list + 16, &counted, 8)) cells.push_back(g_phoneField), g_badgeRedraw = false, g_badgeRedraws++;
-        }
-    }
-    bool waits = g_badgeRedraw;
-    for (int a = 0; a < g_phoneAppN; a++) waits |= g_phoneApps[a].badgeNew;
-    if (!waits || GetTickCount64() > g_badgeUntil) g_badgeUntil = 0, g_badgeRedraw = false;
-}
-// Tells the UI a field was set, as the game's scripts do after each. Script thread.
-void phoneAnnounce(uint64_t cell) {
-    uint64_t ret[4] = {};
-    NativeContext c{&cell, ret, 1, 4};
-    if (void* h = nativeHandler(kFieldChanged)) runHandler(h, &c);
+void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
+    std::vector<uint64_t> cells;
+    phoneLook(args, argc, cells);
+    if (cells.empty()) return;
+    // Now, not from flowTick: the native takes the cell's object from its address, and the next collection moves it. g_phoneMx is
+    // free again, and t_ours keeps the call from coming back in here.
+    const bool was = t_ours;
+    t_ours = true;
+    for (uint64_t cell : cells) phoneAnnounce(cell);
+    t_ours = was;
 }
 
 }  // namespace
@@ -1204,8 +1217,7 @@ void flowTick() {
         textCardPhoneItem();
     }
     if (uint64_t field = g_phoneAnnounce.exchange(0)) phoneAnnounce(field);  // tiles were added
-    if (std::vector<uint64_t> cells; phoneBadgesWrite(cells), !cells.empty())
-        for (uint64_t cell : cells) phoneAnnounce(cell);
+    phoneBadgesSettle();
     armTick();
     // The stats-bus result one frame after B348, as the game's jump does (17ca1d94 f_124BBA 0x124D03..0x124DDF);
     // "flow pass" runs in the console fiber earlier in the same tick, so the first tick only arms it.
@@ -2841,7 +2853,8 @@ int phoneListCount(uint64_t list, uint32_t* lastId) {
     return static_cast<int>(s.count);
 }
 
-// selftest: a badge on the open phone's tile, on a stand-in list of a game's tile and two of ours. "" when all hold, else what didn't.
+// selftest: a badge on the open phone's tile, on a stand-in list of a game's tile and two of ours. The collection count
+// changes after every notice, as it does in the game. "" when all hold, else what didn't.
 std::string phoneBadgeSelfTest() {
     std::string bad;
     auto expect = [&](bool ok, const char* what) { if (!ok) bad += std::string(bad.empty() ? "" : "; ") + what; };
@@ -2855,10 +2868,14 @@ std::string phoneBadgeSelfTest() {
     {
         std::lock_guard<std::mutex> lock(g_phoneMx);
         g_phoneApps[0] = {71, 1, 1, false, false}, g_phoneApps[1] = {72, 1, 0, false, false}, g_phoneAppN = 2;
-        g_phoneField = at(&home[40]), g_phoneListRec = 0x3000, g_phoneGcAt = at(&gc), g_phoneGc = gc;
+        g_phoneField = at(&home[40]), g_phoneListRec = 0x3000, g_phoneGcStand = at(&gc);
     }
     std::vector<uint64_t> cells;
-    auto write = [&] { return cells.clear(), phoneBadgesWrite(cells), cells.size(); };
+    auto notice = [&](const uint64_t* beside) {
+        const uint64_t cell = at(beside);
+        return cells.clear(), phoneLook(&cell, 1, cells), gc++, phoneBadgesSettle(), cells.size();
+    };
+    auto write = [&] { return notice(&home[38]); };
     expect(!phoneAppBadge(73, TRUE) && write() == 0, "FALSE for a tile that was not added");
     expect(phoneAppBadge(71, TRUE) && write() == 1 && cells[0] == at(&tiles[1][3]) && tiles[1][3] == 0x101, "on: the tile's badge is set and its cell announced");
     expect(tiles[0][3] == 0x101 && tiles[2][3] == 0x100 && list[2] == ((7ull << 32) | 3), "the other tiles and the list stay as they were");
@@ -2872,30 +2889,24 @@ std::string phoneBadgeSelfTest() {
     expect(phoneAppBadge(71, TRUE) && write() == 1 && tiles[1][3] == 0x101, "and its new one comes");
     expect(phoneAppBadge(kSettingsApp, FALSE) && write() == 0 && tiles[0][3] == 0x101 && !g_badgeUntil, "a game app's tile is left alone, and nothing waits");
     phoneAppRemove(kSettingsApp);
-    gc++;
-    expect(phoneAppBadge(71, FALSE) && write() == 0 && tiles[1][3] == 0x101 && g_badgeUntil, "after a collection nothing is written, and the badge waits");
-    uint64_t cell = at(&gone[40]);
-    phoneWatch(0, &cell, 1, nullptr);
-    expect(g_phoneField == at(&home[40]), "a notice from an object without the list finds nothing");
-    cell = at(&home[38]);
-    phoneWatch(0, &cell, 1, nullptr);
+    expect(phoneAppBadge(71, FALSE) && notice(&gone[40]) == 0 && tiles[1][3] == 0x101 && g_badgeUntil, "a notice from an object without the list writes nothing, and the badge waits");
+    phoneBadgesSettle();
+    expect(tiles[1][3] == 0x101 && g_badgeUntil, "nor does a tick");
+    g_phoneField = at(&gone[40]);  // where a collection moved it away from
+    expect(write() == 1 && tiles[1][3] == 0x100 && g_phoneField == at(&home[40]) && !g_badgeUntil, "a notice beside the list's field finds it again and the badge goes off, and none waits");
+    const bool asked = flowCommand({"flow", "phonebadge", "list"})[0].second;
+    expect(asked && notice(&gone[40]) == 0 && g_badgeRedraw && list[2] == ((7ull << 32) | 3), "a redraw waits for the list too");
+    expect(write() == 1 && cells[0] == at(&home[40]) && list[2] == ((8ull << 32) | 3) && g_badgeRedraws == 1 && !g_badgeUntil, "then the list's version goes up and its field is announced");
+    expect(phoneAppBadge(71, TRUE) && g_badgeUntil, "a badge waits");
     {
         std::lock_guard<std::mutex> lock(g_phoneMx);
-        expect(g_badgeFound == 1 && g_phoneField == at(&home[40]), "a notice beside the list's field finds it again");
-        g_phoneGcAt = at(&gc), g_phoneGc = gc;  // no VM heap here
+        PhoneList s{};
+        cells.clear(), g_phoneGc = ~0ull;  // the count changed during the search
+        expect(phoneList(at(list), s) && (phoneBadgesWrite(s, cells), cells.empty()) && tiles[1][3] == 0x100, "a list found while a collection ran is not trusted");
     }
-    expect(write() == 1 && tiles[1][3] == 0x100 && !g_badgeUntil, "then the badge goes off, and none waits");
-    gc++;
-    const bool asked = flowCommand({"flow", "phonebadge", "list"})[0].second;
-    expect(asked && write() == 0 && g_badgeRedraw && list[2] == ((7ull << 32) | 3), "a redraw waits for the list too");
-    g_phoneGc = gc;
-    expect(write() == 1 && cells[0] == at(&home[40]) && list[2] == ((8ull << 32) | 3) && g_badgeRedraws == 1 && !g_badgeUntil, "then the list's version goes up and its field is announced");
-    g_phoneGc = ~0ull;  // the count changed during the search
-    expect(phoneAppBadge(71, TRUE) && write() == 0 && g_badgeUntil, "a list found while a collection ran is not trusted");
     g_badgeUntil = 1;
-    expect(write() == 0 && !g_badgeUntil && phoneAppBadge(71, TRUE) && !g_badgeUntil, "the wait runs out, and the same value does not start it again");
+    expect(notice(&gone[40]) == 0 && !g_badgeUntil && phoneAppBadge(71, TRUE) && !g_badgeUntil, "the wait runs out, and the same value does not start it again");
     expect(phoneAppBadge(71, FALSE) && g_badgeUntil, "a new value does");
-    g_phoneGc = gc;
     expect(write() == 1 && tiles[1][3] == 0x100 && !g_badgeUntil, "and is written");
     tiles[0][1] = 70;
     expect(phoneAppBadge(71, TRUE) && write() == 0 && tiles[1][3] == 0x100 && g_badgeUntil, "a list without SETTINGS is left alone, and the badge waits");
@@ -2914,22 +2925,19 @@ std::string phoneBadgeSelfTest() {
         sameList[2] = 3;
         expect(phoneList(at(sameList), s) && s.ours && s.ownFrom == 2, "the tile after SETTINGS is ours");
     }
-    home[40] = at(sameList), gc++;
-    expect(phoneAppBadge(71, TRUE) && phoneAppBadge(71, FALSE) && write() == 0, "the badge waits for the list");
-    phoneWatch(0, &cell, 1, nullptr);
+    home[40] = at(sameList);
+    expect(phoneAppBadge(71, TRUE) && phoneAppBadge(71, FALSE) && write() == 1 && cells[0] == at(&same[2][3]) && same[2][3] == 0x100 && same[0][3] == 0x101,
+           "ours loses its dot and the game's tile with our id keeps its own");
     {
         std::lock_guard<std::mutex> lock(g_phoneMx);
-        expect(g_badgeFound == 2 && g_homeN == 2 && g_homeIds[0] == 71 && g_homeFlags[0] == 0x101 && g_homeIds[1] == kSettingsApp,
-               "the game's tile with our id stays one of the game's");
-        g_phoneGcAt = at(&gc), g_phoneGc = gc;  // no VM heap here
+        expect(g_homeN == 2 && g_homeIds[0] == 71 && g_homeFlags[0] == 0x101 && g_homeIds[1] == kSettingsApp, "and stays one of the game's");
     }
-    expect(write() == 1 && cells[0] == at(&same[2][3]) && same[2][3] == 0x100 && same[0][3] == 0x101, "and keeps its dot when ours goes");
     home[40] = 0;  // the phone closed
     expect(phoneAppBadge(71, TRUE) && write() == 0 && tiles[1][3] == 0x100, "a closed phone is left alone");
     phoneAppsDrop();
     expect(!g_badgeUntil && !phoneAppBadge(71, FALSE), "a reload forgets it");
     std::lock_guard<std::mutex> lock(g_phoneMx);
-    g_phoneField = g_phoneListRec = g_phoneGcAt = g_phoneGc = 0, g_badgeWrites = g_badgeFound = g_badgeRedraws = 0;
+    g_phoneField = g_phoneListRec = g_phoneGcAt = g_phoneGc = g_phoneGcStand = 0, g_badgeWrites = g_badgeFound = g_badgeRedraws = 0;
     return bad;
 }
 
