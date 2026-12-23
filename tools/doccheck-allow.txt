@@ -13,3 +13,6 @@ option VicerpfLoaderUrl points the loader download at a test server
 option LarpModsDir stands in for the LARP_MODS_DIR variable, which launchers.md has
 option DarnerHome stands in for the DARNER_HOME variable, which launchers.md has
 option VictoryHome stands in for the VICTORY_HOME variable, which launchers.md has
+luau audio.listener does nothing; docs/luau.md says ViceHook hears from the game camera
+luau menu.sync always answers false; docs/luau.md points at the menus that work
+luau menu.poll_cmd gives nothing back; docs/luau.md points at the menus that work

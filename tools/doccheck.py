@@ -17,6 +17,8 @@ The Lua docs are docs/lua-api.md and the wiki's docs/wiki/lua-*.md. What it look
   - each option of installer/install.ps1 (its param block), as `-Name`, in docs/wiki
   - each `vh` command (the switch in tools/vh.ps1), in docs/vh.md
   - each MCP tool (TOOLS in tools/mcp.py), in docs/wiki/mcp.md
+  - each function of the Luau host that does something (the luaL_Reg tables in lua/luauhost.cpp), as `vise.lib.name`, in
+    docs/luau.md
   - each ViceMenu row that does something (action, toggle, choice, link, stepper) with a fixed label, by that label, in any doc
   - each table in the .md files: rows cut off from their header by a blank line show as plain text, not as a table
   - no "Newer than X.Y.Z" in a file that carries version notes: the phrase is "Since X", and "Since next" while the release
@@ -27,7 +29,7 @@ The Lua docs are docs/lua-api.md and the wiki's docs/wiki/lua-*.md. What it look
     can take new work between the release commit and its tag. The tag goes on the release commit (release.ps1 -Commit), or
     since-next V is run again first: `release V` still fails on any "Since next".
 A thing that is meant to stay out of the docs goes in tools/doccheck-allow.txt: `kind name  why`, kind lua, event, ini, command,
-option, vh, mcp or menu. A menu label with spaces is written with _ in place of each space.
+option, vh, mcp, menu or luau. A menu label with spaces is written with _ in place of each space.
 """
 import functools
 import pathlib
@@ -188,6 +190,17 @@ def split_tables(root):
     return out
 
 
+def luau_functions(root):
+    """vise.* functions of the Luau host that do something, as lib.name (the ones bound to notYet... or return... don't)."""
+    src = read(root, "lua/luauhost.cpp")
+    lib = {var: name + "." for name, var in re.findall(r'lib\(L, "(\w+)", (\w+)\)', src)}
+    lib.update(top="", gu="gameui.", phone="gameui.phone.")
+    found = set()
+    for var, body in re.findall(r"static const luaL_Reg (\w+)\[\] = \{(.*?)\{nullptr, nullptr\}\};", src, re.S):
+        found |= {lib.get(var, var + ".") + n for n, f in re.findall(r'\{"(\w+)", (\w+)\}', body) if not re.match(r"notYet|return[A-Z]", f)}
+    return found
+
+
 def check(root):
     """The list of problems, each a line of text."""
     root = pathlib.Path(root)
@@ -220,7 +233,8 @@ def check(root):
             ("option", options(root), wiki, r"(?<![\w-])-%s(?!\w)", "installer option -%s is in installer/install.ps1 and in no docs/wiki page"),
             ("vh", vh_commands(root), read(root, "docs/vh.md"), r"\bvh(?:\.bat|\.ps1)? %s\b", "vh command %s is in tools/vh.ps1 and not in docs/vh.md"),
             ("mcp", mcp_tools(root), read(root, "docs/wiki/mcp.md"), r"`%s`", "MCP tool %s is in tools/mcp.py and not in docs/wiki/mcp.md"),
-            ("menu", menu_rows(root), docs, r"(?<!\w)%s(?!\w)", "menu row \"%s\" is in the ViceMenu code and in no doc")):
+            ("menu", menu_rows(root), docs, r"(?<!\w)%s(?!\w)", "menu row \"%s\" is in the ViceMenu code and in no doc"),
+            ("luau", luau_functions(root), read(root, "docs/luau.md"), r"\bvise\.%s\b", "Luau function vise.%s is in lua/luauhost.cpp and not in docs/luau.md")):
         for n in sorted(names):
             if not re.search(pattern % re.escape(n), text) and (kind, n.replace(" ", "_")) not in allow:
                 problems.append(say % n)
@@ -466,6 +480,9 @@ def selftest():
             "tools/vh.ps1": "try {\n    switch ($command) {\n        'new' { a }\n        'zap' {\n            b\n        }\n    }\n}\n",
             "tools/mcp.py": 'TOOLS = [\n    {"name": "lua",\n     "x": {"name": "inner"}},\n    {"name": "warp",\n',
             "menu/pages/one.cpp": 'p = {toggle("Never wanted", &a), action( "Fix \\"it\\"", [] {}), info("A row"), transaction("no")};',
+            "lua/luauhost.cpp": 'static const luaL_Reg top[] = {{"log", a}, {nullptr, nullptr}};\nstatic const luaL_Reg tm[] = {{"stop", b}, {"after", c}, '
+                                '{"later", notYetNil}, {nullptr, nullptr}};\nlib(L, "timer", tm);',
+            "docs/luau.md": "`vise.log(text)`, `vise.timer.after(ms)`, `vise.audio.stop(id)`\n",
             "docs/vh.md": "`vh.bat new`, `.\\vh.bat help`\n",
             "docs/wiki/mcp.md": "`lua`\n",
             "docs/wiki/install.md": "`-DryRun`, `-ZipsAll`, **Never wanted**\n",
@@ -477,11 +494,11 @@ def selftest():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text, encoding="utf-8")
         got = "\n".join(check(root))
-        for must in ("vh.bye", "ev_three", "some_key", "spin", "option -Zips", "option -Url", "vh command zap", "MCP tool warp", 'row "Fix "it""'):
+        for must in ("vh.bye", "ev_three", "some_key", "spin", "option -Zips", "option -Url", "vh command zap", "MCP tool warp", "vise.timer.stop", 'row "Fix "it""'):
             assert must in got, (must, got)
-        assert len(got.split("\n")) == 9, got  # nothing else: not $Not, $After, inner, the info row or transaction()
+        assert len(got.split("\n")) == 10, got  # nothing else: not $Not, $After, inner, the info row or transaction()
         assert "vh.hello" not in got and "ev_one" not in got and "vh.ui.thing" not in got and "i32" not in got, got
-        more = 'option Zips why\noption Url why\nvh zap why\nmcp warp why\nmenu Fix_"it" why\n'
+        more = 'option Zips why\noption Url why\nvh zap why\nmcp warp why\nluau timer.stop why\nmenu Fix_"it" why\n'
         (root / "tools/doccheck-allow.txt").write_text("lua vh.bye why\nevent ev_three why\nini some_key why\ncommand spin why\n" + more, encoding="utf-8")
         assert check(root) == [], check(root)
         # the wiki counts too: a function, an event and a command that only a wiki page has
