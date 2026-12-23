@@ -3,6 +3,7 @@
 //   selftest.exe <path>\game_scarlett_master.exe   also the native scan against a game dump (maps
 //                                                  the exe as an image, binds natives by id as in game)
 #include "../src/core.cpp"
+#include "../src/phonelayout.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -207,6 +208,49 @@ void tracerTests() {
         boxes[1][0] = 0x2000, list[2] = 17;
         expect(!phoneListCount(reinterpret_cast<uint64_t>(list), nullptr) && !phoneListCount(8, nullptr), "phone apps: a count above the room, or no pointer, is not the app list");
         expect(!phoneAppAdd(0, 1) && !phoneAppRemove(5) && phoneAppShown(5) == -1, "phone apps: FALSE for id 0 and for removing an id that was not added; -1 shown");
+    }
+    // The phone's home screen made to scroll: the edit on a small layout of the same shape, and what must be left alone
+    {
+        using namespace phonelayout;
+        Tokens t{{kVersion, {}, std::string("\1\0", 2)}};
+        put(t, {open("UIScreen"), open("Children"), open("Item", 1), type("rage__fwuiWrapPanel"), open("LayoutParams"), number(kFloat, "leftMargin", 64), number(kFloat, "rightMargin", 64)});
+        word(t, "widthContentMode", "CONTENT_MODE_AUTO");
+        put(t, {close(), open("BehaviorSet"), open("Behaviors"), open("Item", 1), type("uiScreenNavigationBehavior"), close(), close(), close()});
+        put(t, {open("SpecializedLayoutParams", 1), type("rage__WrapPanelParams"), number(kFloat, "padding", 32), number(kInt, "rounding", 0), close()});
+        put(t, {open("DependencyLayoutParams", 1), type("rage__GridChildParams"), number(kInt, "row", 4), close()});
+        word(t, "Name", "WPAN_AppList");
+        put(t, {close(), close(), close()});
+        const std::vector<uint8_t> in = phonelayout::write(t);
+        std::vector<uint8_t> out, again;
+        Tokens back;
+        expect(phonelayout::read(in.data(), in.size(), back) && phonelayout::write(back) == in, "phone scroll: a layout is read and written back as it was");
+        const char* why = makeScroll(in.data(), in.size(), out);
+        expect(!why && phonelayout::read(out.data(), out.size(), back), "phone scroll: the edited layout reads as one");
+        size_t viewer = 0, panel = 0;
+        for (size_t i = 0; i < back.size(); i++) {
+            if (back[i].type == kString && back[i].value == "rage__fwuiScrollViewer") viewer = i - 1;
+            if (back[i].type == kString && back[i].value == "rage__fwuiWrapPanel") panel = i - 1;
+        }
+        expect(viewer && panel > viewer && panel < past(back, viewer) && child(back, viewer, "DependencyLayoutParams") && !child(back, panel, "DependencyLayoutParams") &&
+                   child(back, viewer, "BehaviorSet") && child(back, panel, "SpecializedLayoutParams") && child(back, panel, "Name"),
+               "phone scroll: the panel is in a scroll viewer that has its place in the grid, and keeps its own settings and name");
+        double wide = 0;  // as wide as the viewer (800) the game lays the phone out for ever and freezes
+        for (size_t i = panel; i < past(back, panel); i++)
+            if (back[i].type == kFloat && (back[i].name == "leftMargin" || back[i].name == "rightMargin" || back[i].name == "width")) {
+                double v;
+                memcpy(&v, back[i].value.data(), 8), wide += v;
+            }
+        expect(wide > 700 && wide < 799, "phone scroll: the panel is narrower than its viewer");
+        expect(makeScroll(out.data(), out.size(), again) == kScrollsAlready && again.empty(), "phone scroll: a layout that scrolls already is left alone, and said to scroll");
+        Tokens wider = t;
+        for (Token& k : wider)
+            if (k.name == "rightMargin") k = number(kFloat, "rightMargin", 32);
+        const std::vector<uint8_t> other = phonelayout::write(wider);
+        expect(makeScroll(other.data(), other.size(), again) && again.empty(), "phone scroll: a panel of another size is left alone");
+        bool cut = true;
+        for (size_t n = 0; n < in.size(); n++) cut &= makeScroll(in.data(), n, again) && again.empty();
+        expect(cut, "phone scroll: a file cut short anywhere is left alone");
+        expect(!maybeHome(in.data(), in.size()) && !maybeHome(nullptr, 9000), "phone scroll: a small file or none is not the home screen");
     }
     watchersDrop();
     expect(run(2) == 3 && g_watchCalls == 3, "nativeWatch: a reload forgets the watcher, and the handler still works");

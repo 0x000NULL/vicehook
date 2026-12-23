@@ -834,8 +834,11 @@ bool exportFailed(std::string& last, const char* fn, const std::string& why) {
 // pill and LaunchFocusedApp opens nothing.
 constexpr uint64_t kFieldChanged = 0x635B9DBEC306DF1Dull;
 constexpr uint32_t kSettingsApp = 0xA4FEB6F7;  // joaat("settings")
-// The home screen shows 4 tiles a row and 6 rows and does not scroll: a tile after the 24th is in the list and takes
+// The game's home screen shows 4 tiles a row and 6 rows and does not scroll: a tile after the 24th is in the list and takes
 // focus but is off the phone's screen (measured in game, the 15th and 16th of 16 added tiles). The game puts 10 of its own.
+// phoneScrollStart (pause.cpp) makes it scroll, and the bound stays: on each change of focus the game collects the CELLPHONE
+// channel's UI objects in a list of 32 on its stack and never checks the count, so a home screen of 46 tiles crashed it.
+// Other parts of the phone may use some of the 32. 24 tiles is the most that was played with.
 constexpr uint32_t kPhoneVisible = 24;
 constexpr int kMaxPhoneApps = 14;  // what fits beside the game's 10; the list's own room is 16, so more tiles get a bigger array
 constexpr uint32_t kPhoneQuiet = 20000;  // notices with a tile added and no list seen before the log says so
@@ -1014,7 +1017,7 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
     uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), collections = block ? q64(block + kTlsHeap) + kHeapCollections : 0;
     if (!block || !readable(collections, 8)) return phoneSay("the VM heap's collection count is not readable, nothing added");
     int added = 0;
-    const uint32_t room = s.count < kPhoneVisible ? kPhoneVisible - s.count : 0;  // tiles that fit on the screen
+    const uint32_t room = s.count < kPhoneVisible ? kPhoneVisible - s.count : 0;  // tiles the home screen can take
     const int put = static_cast<int>(std::min<uint32_t>(room, static_cast<uint32_t>(g_phoneAppN)));
     if (put < g_phoneAppN && !g_phoneSaid) phoneSay("the home screen holds 24 tiles, so tiles of a plugin after them are left out");
     const uint32_t wanted = s.count + static_cast<uint32_t>(put);  // the list's length when our tiles are in
@@ -1562,7 +1565,10 @@ VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon) {
 VH_API BOOL phoneAppRemove(uint32_t id) {
     std::lock_guard<std::mutex> lock(g_phoneMx);
     for (int a = 0; a < g_phoneAppN; a++)
-        if (g_phoneApps[a].id == id) return g_phoneApps[a] = g_phoneApps[g_phoneAppN - 1], g_phoneAppN--, TRUE;
+        if (g_phoneApps[a].id == id) {  // the ones after it move up, so the others keep their order on the phone
+            std::copy(g_phoneApps + a + 1, g_phoneApps + g_phoneAppN, g_phoneApps + a);
+            return g_phoneAppN--, TRUE;
+        }
     return FALSE;
 }
 

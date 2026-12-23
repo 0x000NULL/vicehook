@@ -270,8 +270,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 | `phoneAppShown(id)` | How many times it was put on the phone, once each time the phone opens. -1 for an id you didn't add. Any thread. Since 0.10.0. |
 
 - A tile shows the next time the phone opens.
-- You get up to 14 tiles, all plugins and mods together. It was 6 up to 0.28.1. The home screen shows 24 and doesn't scroll, and the game puts 10 there.
+- Each new app takes the next free place after the ones added before it, so mods don't fight over a place. Two mods with the same `id` share one tile. Make yours the joaat of your mod's name.
+- You get up to 14 tiles, all plugins and mods together. The home screen holds 24 with the game's own, which are 10 or more, and shows four rows of four and scrolls to the rest. More than that can crash the game.
 - The 15th is refused. `phoneAppAdd` returns FALSE and nothing is logged.
+- `[phone] scroll=0` in `ViceHook.ini` keeps the game's own home screen. It doesn't scroll, so the lowest rows can be cut off.
 - When `phoneAppShown` is still 0 after the phone was opened, the tile is not there. That happens when the game's list isn't as ViceHook expects, and `ViceHook.log` says so once.
 - For your own picture on the tile, use a stock icon's key and answer that key with [`uiPictureSwap`](#your-own-map-icons). Every tile with that icon changes.
 
