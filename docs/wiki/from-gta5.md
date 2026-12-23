@@ -44,6 +44,8 @@ If you downloaded vicerpf yourself, use its folder there.
 vicerpf gta5 ls my-car.oiv
 ```
 
+In 0.9.9 an `.oiv` that also edits one of the game's own files stops with `an <add> without a source`. Unzip it and list the folder instead.
+
 2. Get the `handling.meta` out of the mod. An `.oiv` is a zip, so 7-Zip opens it. If the file is inside an `.rpf`, use the tool you used for GTA V.
 
 3. Convert it. `--to` is the GTA VI car that gets the values:
@@ -52,7 +54,7 @@ vicerpf gta5 ls my-car.oiv
 vicerpf gta5 handling handling.meta --to banshee -o my-handling
 ```
 
-It lists every value it wrote, and every value it left out with the reason. If the file has more than one car in it, it names them. Pick one with `--car`.
+It lists every value it wrote, and every value it left out with the reason. It skips the `SubHandlingData` block without listing it. If the file has more than one car in it, it names them. Pick one with `--car`.
 
 4. Write the mod's name and version into it:
 
@@ -66,7 +68,7 @@ vicerpf mod init my-handling --name my-handling --author "Your name" --game "D:\
 vicerpf mod check "D:\Games\GTA VI" my-handling
 ```
 
-You want `0 errors`. If it says a patch `finds nothing in the entry`, that car has no handling of its own under that name. Check the name, or pick another car.
+You want `0 errors`. If it says a patch `finds nothing in the entry`, that car has no handling of its own under that name. Check the name, or pick another car. Then delete the `my-handling` folder and do steps 3 to 5 again.
 
 6. Make a zip you can share:
 
@@ -81,7 +83,7 @@ vicerpf mod loader --mods "D:\Games\larp\mods"
 vicerpf mod install "D:\Games\GTA VI" my-handling-1.0.zip --mods "D:\Games\larp\mods"
 ```
 
-The first command asks before it downloads the loader. Type `y`. Your game folder isn't changed. Don't delete `vicerpf_mods.dll` while the mod is installed. The game stops without it.
+The first command asks before it downloads the loader. Type `y`. Your game folder isn't changed. Don't delete `vicerpf_mods.dll` while the mod is installed. Without it the game doesn't use your mods.
 
 To take the mod out again:
 
@@ -105,10 +107,10 @@ The rest stays behind. That includes the grip curve, the engine's force, the gea
 
 ## Limits
 
-- We read seven of the values back in the running game: mass, brake force, handbrake force, traction bias, low speed traction loss, steering lock and `fInitialDriveMaxFlatVel`. We checked one other car, and it kept its own. The rest are written the same way, but we haven't read them back yet.
+- We read seven of the values back in the running game: mass, brake force, handbrake force, traction bias, low speed traction loss, steering lock and `fInitialDriveMaxFlatVel`. We checked one other car's top speed value, and it hadn't changed. The rest are written the same way, but we haven't read them back yet.
 - We haven't measured how a converted car drives. Don't expect it to feel like it did in GTA V, because the grip and the engine stay GTA VI's.
 - `fInitialDriveMaxFlatVel` goes to the speed the game's own drivers aim for. It doesn't cap the car. A plugin can set the real top speed of one car with [`VH_HANDLING_SPEED_CAP`](cpp-vehicles.md#handling).
 - Every car in the game that uses those handling values changes, not only yours.
-- We ran it under larp only. That run used `vicerpf mod pack`, not the `mod install` steps above. We ran those outside the game, and `mod check` found no errors.
+- We ran it under larp only. That run used a loose file from `vicerpf mod pack --loose`, not the `mod install` steps above. We ran those outside the game, and `mod check` found no errors.
 - Only files from GTA V Legacy work, not GTA V Enhanced.
 - vicerpf can't read encrypted archives.
