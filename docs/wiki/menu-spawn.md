@@ -91,7 +91,7 @@ Since next, there is an **Add-on peds** row when a mod adds a ped to the game. S
 
 - A ped shows as the name its mod gives it, or its model's name.
 - If the mod's files give neither, it shows as its key, like `0x0123456789ABCDEF`. You can still type its name in **Spawn by name or key**.
-- The game has room for about 735 more peds. A ped mod that doesn't fit is left out whole. A message says so, and `ViceHook.log` has the numbers.
+- By ViceHook's count the game has room for about 735 more peds. That many at once is not tried in game yet. A ped mod that doesn't fit is left out whole. A message says so, and `ViceHook.log` has the numbers.
 
 Making a mod like that? [Give your cars and peds a name](package-and-share.md#name-your-cars-and-peds).
 

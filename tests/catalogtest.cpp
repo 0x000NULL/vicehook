@@ -278,11 +278,11 @@ static void pedTests() {
     CHECK(pedNames() == "- - " && g_peds.asked == asked);  // the files are read again after 5 seconds, or for a new ped
     pedPut(3005, ttpf::name64("zped"));
     CHECK(pedNames() == "my_ped - - ");  // those with a name first
-    g_peds.files.push_back("other_ped"), g_peds.files.push_back("ZPed"), g_peds.files.push_back("half");
+    g_peds.files.push_back("other_ped"), g_peds.files.push_back("ZPed"), g_peds.files.push_back("half");  // listed in lower case
     pedPut(3004, ttpf::name64("half"));
-    CHECK(pedNames() == "ZPed half my_ped other_ped ");
+    CHECK(pedNames() == "half my_ped other_ped zped ");
     pedPut(3006, mine);
-    CHECK(pedNames() == "ZPed half my_ped other_ped ");  // each ped once
+    CHECK(pedNames() == "half my_ped other_ped zped ");  // each ped once
     const uint8_t* noItems = reinterpret_cast<const uint8_t*>(0x10000);
     memcpy(head, &noItems, 8);
     CHECK(pedNames().empty());  // no memory at the places
@@ -328,6 +328,14 @@ static void pedTests() {
         CHECK(pedNames().empty() && std::count(g_logged.begin(), g_logged.end(), '\n') == 1);  // one line
     }
     g_peds.missing = P_COUNT;
+    // The function is there but reads its records another way (a step of 0x100, or a key that isn't first): no hook.
+    memcpy(code + 0x4D, "\x48\x8D\x1C\x7F", 4), memcpy(code + 0x59, "\x48\xC1\xE3\x07\x4C\x8B\x34\x18", 8);
+    for (int moved : {0x50, 0x5C, 0x60}) {
+        const uint8_t was = code[moved];
+        code[moved] ^= 1, g_logged.clear();
+        CHECK(!addonPedsStart() && code[0] == 0x48 && g_logged.find("not read as build 1.0.2.1") != std::string::npos);
+        code[moved] = was;
+    }
     g_peds.state[3000] = 5, pedUsed();
     CHECK(addonPedsStart() && code[0] == 0xE9 && g_logged.find("left out. Peds the game had before: 2714\n") != std::string::npos);
     g_said.clear();

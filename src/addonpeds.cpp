@@ -110,7 +110,10 @@ std::unordered_map<uint64_t, std::string> namesOf(const std::set<uint64_t>& keys
         const std::string name = files[i].name;
         if (name.empty() || std::any_of(name.begin(), name.end(), [](char c) { return c < 0x20 || c > 0x7E; })) continue;
         const uint64_t key = ttpf::name64(name);
-        if (missing.count(key)) found.emplace(key, name);
+        if (!missing.count(key)) continue;
+        std::string low = name;  // as mods.json's names, so a hotkey's row keeps its name whichever of the two gave it
+        std::transform(low.begin(), low.end(), low.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
+        found.emplace(key, low);
     }
     std::lock_guard<std::mutex> l(lock);
     known.insert(found.begin(), found.end());
@@ -242,13 +245,18 @@ void* registerHook(const PedList* list, void* b, void* c, void* d) {
 
 bool addonPedsStart() {
     std::string why = patternNeed({P_PED_REGISTER, P_PED_MODEL_POOL}), before = "none";
+    // Where the function takes a ped's key: lea rbx, [rdi*3]; shl rbx, 7; mov r14, [rax+rbx]. So a record is 0x180 bytes, key first.
+    // With another layout the game's own peds would look like a mod's and be left out.
+    uint8_t* at = pattern(P_PED_REGISTER).at;
+    uint8_t step[4] = {}, key[8] = {};
+    if (why.empty() && (!rd(at + 0x4D, &step) || memcmp(step, "\x48\x8D\x1C\x7F", 4) || !rd(at + 0x59, &key) || memcmp(key, "\x48\xC1\xE3\x07\x4C\x8B\x34\x18", 8)))
+        why = "a ped list is not read as build 1.0.2.1 reads it";
     if (why.empty()) {
         Pool pool{};  // a hook that comes after the game read its peds guards nothing, so the log says what was there
         std::vector<uint32_t> state;
         bool nullPool = false;
         if (readPool(&pool, &state, &nullPool)) before = pool.used ? std::to_string(pool.used) : "none";
         else if (!nullPool) before = "not known";
-        uint8_t* at = pattern(P_PED_REGISTER).at;
         MH_STATUS s = MH_CreateHook(at, reinterpret_cast<void*>(registerHook), reinterpret_cast<void**>(&g_register));
         const bool made = s == MH_OK;
         if (made) s = MH_EnableHook(at);
