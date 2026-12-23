@@ -499,11 +499,12 @@ VH_API void pedBoneTransformClear(Ped ped, int boneTag);
 // VH_BONE_ROTATION its turn (ROT, as pedBoneRotationSet), VH_BONE_TRANSFORM its place and size (POS and SCALE, as
 // pedBoneTransformSet, with the same limits), or both. VH_BONE_CLEAR takes those parts off that one bone, both when it is the only
 // flag; here TAG 0 is the root bone and not "all". RESULT is written into each entry: 1 done, 0 no such bone, a number that is not
-// allowed, no flag, or no room (512 changed bones in all). Every number is looked at before the first bone changes, and a refused
-// entry does not stop the others. A clear always counts as done, and the room it gives back is there from the next call. Returns how
-// many were done, 0 also for a bad argument (N over 1,024 too: then no RESULT is written), or -1 off the script thread, on a build
-// ViceHook can't bend bones in (getHookFeature "pedBonesSet") and when the pose hook didn't go in: then nothing changed. On a ped
-// without a skeleton only the clears are done.
+// allowed, no flag, or no room (512 changed bones in all). A bone GET_PED_BONE_INDEX has an index for can be refused too, when the
+// ped's skeleton has no entry for it: look at RESULT. ViceHook.log names a bone it can't find, once for each reason (the first 16).
+// Every number is looked at before the first bone changes, and a refused entry does not stop the others. A clear always counts as
+// done, and the room it gives back is there from the next call. Returns how many were done, 0 also for a bad argument (N over 1,024
+// too: then no RESULT is written), or -1 off the script thread, on a build ViceHook can't bend bones in (getHookFeature
+// "pedBonesSet") and when the pose hook didn't go in: then nothing changed. On a ped without a skeleton only the clears are done.
 // What it sets stays until it is cleared, by any of the calls here, or the plugins reload.
 #define VH_BONE_ROTATION 1
 #define VH_BONE_TRANSFORM 2

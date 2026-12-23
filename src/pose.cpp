@@ -28,6 +28,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <mutex>
+#include <string>
 #include <vector>
 
 namespace {
@@ -38,6 +40,11 @@ BoneTable g_bones;
 bool g_hooked = false;
 ULONGLONG g_hookTried = 0;
 std::atomic<bool> g_saidFull{false};  // the full table is said once until the plugins reload
+std::atomic<bool> g_saidNoPed{false};  // and so is a pedBonesSet on no ped
+std::atomic<bool> g_saidLate{false};   // and the first bone found past a skeleton's 8th part
+std::mutex g_refusedLock;  // the bones pedBonesSet has said a refusal of
+long long g_refused[16];
+int g_refusedCount = 0;
 
 using PassFn = void(__fastcall*)(void* skeleton, void* output, void* places);
 using LocalFn = void(__fastcall*)(float* out, const void* output, const uint16_t* places, const float* record);
@@ -144,7 +151,7 @@ bool ensureHooks() {
     return true;
 }
 
-constexpr int kParts = 8;  // a skeleton's parts looked at
+constexpr int kParts = 48;  // the most parts a skeleton has in the game: their pointers end at +0x198
 
 // The game's look-ups. Script thread. The skeleton is found each frame for each ped with a changed bone (bonePosesTick), so this uses
 // memRead's check, which asks about the pages alone.
@@ -158,36 +165,62 @@ struct GameBones : BoneLookup {
         using SkelFn = void*(__fastcall*)(void*);
         auto* skel = static_cast<const uint8_t*>(reinterpret_cast<SkelFn>(pattern(P_SKELETON).at)(entity));
         if (!memReadable(skel, 0x1E0)) return nullptr;
+        readParts(skel);
         uint64_t h = 0xCBF29CE484222325ull;
         auto mix = [&](uint64_t v) { h = (h ^ v) * 0x100000001B3ull; };
-        const int parts = *reinterpret_cast<const int*>(skel + 0x14);
-        mix(static_cast<uint64_t>(parts));
-        for (int p = 0; p < parts && p < kParts; p++) {
-            auto* part = *reinterpret_cast<const uint8_t* const*>(skel + 0x18 + p * 8);
-            mix(reinterpret_cast<uint64_t>(part));
-            if (!memReadable(part, 0x70)) break;
-            mix(*reinterpret_cast<const uint16_t*>(part + 0x6C));
-            mix(*reinterpret_cast<const uint64_t*>(part + 0x28));
+        mix(static_cast<uint64_t>(parts.all));
+        for (int p = 0; p < parts.read; p++) {
+            mix(reinterpret_cast<uint64_t>(parts.at[p].part));
+            mix(static_cast<uint64_t>(parts.at[p].count));
+            mix(reinterpret_cast<uint64_t>(parts.at[p].rows));
         }
         *shape = h;
         return skel;
     }
+    // The parts of the skeleton looked at last. Read once for all of a ped's bones: each part costs a check of its pages.
+    struct Parts {
+        const void* skeleton = nullptr;
+        int all = 0, read = 0;  // how many it has, and how many could be read
+        struct {
+            const uint8_t *part, *rows;
+            int count;
+        } at[kParts];
+    } parts;
+    void readParts(const void* skeleton) {
+        auto* skel = static_cast<const uint8_t*>(skeleton);
+        parts.skeleton = skel, parts.all = *reinterpret_cast<const int*>(skel + 0x14), parts.read = 0;
+        for (int p = 0; p < parts.all && p < kParts; p++) {
+            auto* part = *reinterpret_cast<const uint8_t* const*>(skel + 0x18 + p * 8);
+            if (!memReadable(part, 0x70)) return;
+            parts.at[parts.read++] = {part, *reinterpret_cast<const uint8_t* const*>(part + 0x28), *reinterpret_cast<const uint16_t*>(part + 0x6C)};
+        }
+    }
+    int missed = -1;  // the game's index for the bone record() was asked for last
+    std::string whyNot() const {
+        if (missed < 0) return "the ped has no such bone (GET_PED_BONE_INDEX gives -1)";
+        std::string counts;
+        int bones = 0;
+        for (int p = 0; p < parts.read; p++) {
+            counts += (p ? "+" : "") + std::to_string(parts.at[p].count) + (parts.at[p].rows ? "" : " (no rows)");
+            bones += parts.at[p].count;
+        }
+        return "GET_PED_BONE_INDEX gives " + std::to_string(missed) + ", and " + std::to_string(parts.read) + " of the skeleton's " +
+               std::to_string(parts.all) + " parts were read, with " + std::to_string(bones) + " bones" + (counts.empty() ? "" : ": " + counts);
+    }
     const void* record(const Entity& ped, const void* skeleton, int tag) override {
         nativeInit(kGetPedBoneIndex);
         nativePush64(ped.a), nativePush64(ped.b), nativePush64(static_cast<uint64_t>(static_cast<int64_t>(tag)));
-        int index = static_cast<int>(*nativeCall());
+        int index = missed = static_cast<int>(*nativeCall());
         if (index < 0) return nullptr;
-        auto* skel = static_cast<const uint8_t*>(skeleton);
-        const int parts = *reinterpret_cast<const int*>(skel + 0x14);
-        for (int p = 0; p < parts && p < kParts; p++) {
-            auto* part = *reinterpret_cast<const uint8_t* const*>(skel + 0x18 + p * 8);
-            if (!memReadable(part, 0x70)) return nullptr;
-            const int count = *reinterpret_cast<const uint16_t*>(part + 0x6C);
-            if (index < count) {
-                auto* rows = *reinterpret_cast<const uint8_t* const*>(part + 0x28);
-                return rows ? rows + static_cast<size_t>(index) * 0x50 : nullptr;
+        if (parts.skeleton != skeleton) readParts(skeleton);
+        for (int p = 0; p < parts.read; p++) {
+            const auto& part = parts.at[p];
+            if (index < part.count) {
+                if (p >= 8 && part.rows && !g_saidLate.exchange(true))  // versions before looked at 8 parts only
+                    vhLog("bone poses: bone 0x%X is in part %d of its skeleton's %d", tag, p + 1, parts.all);
+                return part.rows ? part.rows + static_cast<size_t>(index) * 0x50 : nullptr;
             }
-            index -= count;
+            index -= part.count;
         }
         return nullptr;
     }
@@ -233,7 +266,9 @@ void bonePosesTick() {
 
 void bonePosesDrop() {
     g_bones.dropAll();
-    g_saidFull = false;
+    g_saidFull = false, g_saidNoPed = false, g_saidLate = false;
+    std::lock_guard<std::mutex> lock(g_refusedLock);
+    g_refusedCount = 0;
 }
 
 void bonePosesDropFor(HMODULE module) { g_bones.dropOwner(module); }
@@ -263,10 +298,27 @@ BOOL setBone(const char* what, Ped ped, BoneChange change, HMODULE owner) {
     void* entity = look.entity(ped);
     const void* skel = entity ? look.skeleton(entity, &shape) : nullptr;
     if (skel) change.record = look.record(ped, skel, change.tag);
-    if (!change.record) return vhLog("%s: no ped, skeleton or bone 0x%X", what, change.tag), FALSE;
+    if (!skel) return vhLog("%s: no ped or no skeleton for bone 0x%X", what, change.tag), FALSE;
+    if (!change.record) return vhLog("%s: bone 0x%X refused: %s", what, change.tag, look.whyNot().c_str()), FALSE;
     if (!ensureHooks()) return FALSE;
     if (!g_bones.apply(ped, skel, shape, &change, 1, owner)) return vhLog("%s: %d bones are changed already, the most", what, kMaxBones), FALSE;
     return TRUE;
+}
+
+// Logs a bone pedBonesSet refused, once for a bone the ped hasn't and once for one that is not in its skeleton. The first 16 until
+// the plugins reload: a mod can call it each frame.
+void sayRefused(int tag, const GameBones& look) {
+    const long long key = tag * 2LL + (look.missed >= 0);
+    int count;
+    {
+        std::lock_guard<std::mutex> lock(g_refusedLock);
+        const auto end = g_refused + g_refusedCount;
+        if (g_refusedCount == static_cast<int>(std::size(g_refused)) || std::find(g_refused, end, key) != end) return;
+        g_refused[g_refusedCount++] = key;
+        count = g_refusedCount;
+    }
+    vhLog("pedBonesSet: bone 0x%X refused: %s%s", tag, look.whyNot().c_str(),
+          count == static_cast<int>(std::size(g_refused)) ? ". No more of these lines until the plugins reload" : "");
 }
 
 // What an entry of pedBonesSet asks for. False when it asks for nothing, or has a number that is not allowed.
@@ -333,7 +385,11 @@ VH_API int pedBonesSet(Ped ped, VhBonePose* bones, int n, int stride) {
         if (!changeOf(entry(i), c)) continue;
         if (c.set) {
             if (skel) c.record = look.record(ped, skel, c.tag);
-            if (!c.record) continue;
+            if (!c.record) {
+                if (skel) sayRefused(c.tag, look);
+                else if (!g_saidNoPed.exchange(true)) vhLog("pedBonesSet: no such ped, or it has no skeleton: only the clears are done");
+                continue;
+            }
             sets = true;
         }
         changes.push_back(c), from.push_back(i);

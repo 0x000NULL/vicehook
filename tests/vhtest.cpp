@@ -8290,7 +8290,7 @@ void bones() {
     TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
     pump(1000);
     int none = 0;
-    const std::vector<int> tags = tagsOf(p, &none);
+    std::vector<int> tags = tagsOf(p, &none);
     auto has = [&](int tag) { return std::find(tags.begin(), tags.end(), tag) != tags.end(); };
     if (tags.size() < 20 || !none || !has(kUpperArm) || !has(kForearm) || !has(kHand)) {
         snprintf(d, sizeof(d), "the player's ped answers for %zu bones, and 20 with the left arm's are needed; the bones were not tested", tags.size());
@@ -8301,16 +8301,31 @@ void bones() {
     std::string said;
     const float plus = turnPairs(80.f, &said), minus = turnPairs(-80.f, &said);
     pedBoneRotationClear(p, 0);
+    const std::vector<int> tagsBefore = tags;
+    tags = tagsOf(p, &none);  // again right before the call: the turns take seconds, and a bone can be gone by then
+    if (tags.size() < 20 || !none || !has(kUpperArm) || !has(kForearm) || !has(kHand)) {
+        snprintf(d, sizeof(d), "the player's ped answered for %zu bones, and for %zu a few seconds later; the bones were not tested", tagsBefore.size(), tags.size());
+        return setup(d);
+    }
     std::vector<VhBonePose> list{entry(kForearm, VH_BONE_ROTATION), entry(none, VH_BONE_TRANSFORM), entry(kUpperArm, VH_BONE_TRANSFORM)};
     list[0].rot[2] = plus >= minus ? 80.f : -80.f;
     for (float& s : list[2].scale) s = 2.f;
-    for (size_t i = 0; i < tags.size() && list.size() < 21; i++)
-        if (tags[i] != kForearm && tags[i] != kUpperArm && tags[i] != kHand) list.push_back(entry(tags[i], VH_BONE_TRANSFORM));
+    auto others = [](const std::vector<int>& from) {  // the 18 more that a call takes from this list
+        std::vector<int> some;
+        for (size_t i = 0; i < from.size() && some.size() < 18; i++)
+            if (from[i] != kForearm && from[i] != kUpperArm && from[i] != kHand) some.push_back(from[i]);
+        return some;
+    };
+    for (int tag : others(tags)) list.push_back(entry(tag, VH_BONE_TRANSFORM));
+    int gone = 0;  // of those the first list gives: a call with them would have been refused
+    for (int tag : others(tagsBefore)) gone += !has(tag);
     std::vector<float> turned, longer;
     bool counts = list.size() == 21;
     int got = 0;
     double ms = 0;
     float angle0 = 0, long0 = 0;
+    std::string refused;  // of the first call that refused any but the one that doesn't exist
+    int refusedIn = 0;
     for (int i = 0; i < 8; i++) {
         pedBoneRotationClear(p, 0), pedBoneTransformClear(p, 0);
         poseShown();
@@ -8321,11 +8336,26 @@ void bones() {
         ms = msSince(t);
         for (size_t k = 0; k < list.size(); k++) counts = counts && list[k].result == (k == 1 ? 0 : 1);
         counts = counts && got == 20;
+        for (size_t k = 0; k < list.size(); k++)
+            if (k != 1 && list[k].result != 1 && (!refusedIn || refusedIn == i + 1)) {
+                refusedIn = i + 1;
+                char one[48];
+                snprintf(one, sizeof(one), " 0x%X (index %d)", list[k].tag, PED::GET_PED_BONE_INDEX(p, list[k].tag));
+                refused += one;
+            }
         poseShown();
         turned.push_back(fabsf(elbowAngle() - angle0));
         longer.push_back(long0 > 0 ? dist3(boneAt(kUpperArm), boneAt(kForearm)) / long0 : 0.f);
     }
-    snprintf(d, sizeof(d), "%zu entries, the last call gave %d in %.3f ms; the entry for tag 0x%X, which the ped hasn't, got %d", list.size(), got, ms, none, list[1].result);
+    // now, before the table is filled: that sets every bone the peds have
+    const std::string log = logSinceLoad();
+    const size_t late = log.find("bone poses: bone 0x");
+    const std::string lateLine = late == std::string::npos ? "none" : log.substr(late, log.find_first_of("\r\n", late) - late);
+    snprintf(d, sizeof(d),
+             "%zu entries, the last call gave %d in %.3f ms; the entry for tag 0x%X, which the ped hasn't, got %d; the ped had %zu bones, then %zu, and %d of the 18 from the first list are gone; "
+             "refused of the 20 (call %d of 8):%.400s; a bone past the skeleton's 8th part so far: %.100s",
+             list.size(), got, ms, none, list[1].result, tagsBefore.size(), tags.size(), gone, refusedIn, refused.empty() ? " none" : refused.c_str(),
+             lateLine.c_str());
     check("B91: pedBonesSet does 20 bones in one call and marks the one that doesn't exist", counts, d);
     const float mt = middleOf(turned), ml = middleOf(longer);
     snprintf(d, sizeof(d), "the elbow turned %.0f degrees, the shoulder-to-elbow distance times %.2f (middle of eight pairs)", mt, ml);
