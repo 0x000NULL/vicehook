@@ -3256,6 +3256,13 @@ vh.notify(string.format("phone %s %s|%s %s|%s|%d %d|%s %s", tostring(foreign), t
             if (mode == 1) *r = {{0x32420F57u, 0x21D4D8A8u, 0u, 1u}, {0x1C36C2D2u, 0xC75F82E5u, 0x146B6807u, 2u}, {0xD00A3366u, 0xFFAF9F30u, 0x12345678u, 9u}};
             return mode;  // 0: this game build's phone isn't known, which Lua sees as {}
         }
+        int callMode = 0;  // for mode 1: 0 it rings, 1 the last one was missed, 2 not found yet, 3 not readable
+        int phoneCall(std::array<uint32_t, 7>* c) override {
+            if (mode != 1) return mode;
+            if (callMode >= 2) return callMode == 2 ? 0 : -2;
+            *c = {callMode ? 0u : 2u, 0xF7550E55u, 0u, 5u, 0x11u, 0x22u, callMode ? 4u : 0u};
+            return 1;
+        }
         bool labelGet(uint32_t id, std::string* out) override {
             if (id == 0x21D4D8A8u) return *out = "Vinny, Jason, Lucia", true;
             if (id == 0xC75F82E5u) return *out = "@Cal_zone", true;
@@ -3304,6 +3311,24 @@ vh.notify(string.format("phonesims %s %s|%s|%s %s|%s|%s %s|%s %s", c and ("#" ..
   s and ("#" .. #s) or "nil", tostring(sWhy), table.concat(sr, ","),
   st2 and table.concat({string.format("%X", st2[1] or 0), string.format("%X", st2[2] or 0)}, ",") or "nil", tostring(stWhy2), tostring(stn), tostring(stnWhy)))
 )");
+    CreateDirectoryW((g_root + L"\\phonecall").c_str(), nullptr);
+    put(L"phonecall\\p\\main.lua", R"(
+local c, why = vh.phone.call()
+if not c then return vh.notify("phonecall nil " .. tostring(why)) end
+vh.notify(string.format("phonecall %s %X %s %d %X %X %s", c.state, c.contact, tostring(c.outgoing), c.handle, c.conversation, c.set, tostring(c.ended)))
+)");
+    for (int i = 0; i < 6; i++) {
+        PhoneReadGame pg;
+        pg.mode = i < 4 ? 1 : i == 4 ? 0 : -1, pg.callMode = i < 4 ? i : 0;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\phonecall");
+        static const char* const kWant[] = {"phonecall ringing F7550E55 false 5 11 22 nil", "phonecall none F7550E55 false 5 11 22 missed", "phonecall nil not ready",
+                                            "phonecall nil not on this game build", "phonecall nil not ready", "phonecall nil needs a newer ViceHook"};
+        static const char* const kWhat[] = {"phone: vh.phone.call gives a call that rings", "phone: with no call vh.phone.call tells of the last one and how it ended",
+                                            "phone: vh.phone.call is nil and \"not ready\" until the calls are found", "phone: and a reason where they can't be read",
+                                            "phone: nothing seen yet is \"not ready\"", "phone: a ViceHook without the export gives nil and \"needs a newer ViceHook\" for call"};
+        check(kWhat[i], pg.noted(kWant[i]), pg.notes.empty() ? "" : pg.notes[0]);
+    }
     for (int mode : {1, 0, -1}) {
         PhoneReadGame pg;
         pg.mode = mode;

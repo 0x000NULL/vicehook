@@ -792,6 +792,14 @@ local function api()
     end
     return out
   end
+  -- fake.phone_call = {state = "ringing", contact = hash, ...}: what vh.phone.call gives; false: "not ready". The event that comes with a
+  -- change is fake.event("phone_call", '{"state":"ringing","contact":1,"outgoing":false}')
+  function vh.phone.call()
+    if fake.phone_call == false then return nil, "not ready" end
+    local c = fake.phone_call or {}
+    return {state = c.state or "none", contact = c.contact or 0, outgoing = c.outgoing == true, handle = c.handle or 0,
+            conversation = c.conversation or 0, set = c.set or 0, ended = c.ended}
+  end
   -- fake.phone_badges = {[id] = true} marks the tiles that carry the red dot; fake.phone_wallpaper is the {dictionary, texture} that holds it
   function vh.phone.home_status()
     local out = {}
@@ -2464,7 +2472,7 @@ function fake.restart(noLoad)
   fake.game_states = {}
   fake.phone_badges, fake.phone_wallpaper, fake.phone_mod_apps, fake.phone_generation = nil, nil, nil, nil
   fake.phone_threads, fake.phone_states, fake.phone_contacts, fake.phone_sims = nil, nil, nil, nil
-  fake.phone_reminders = nil
+  fake.phone_reminders, fake.phone_call = nil, nil
   fake.pause_rows = nil
   fake.anim_scenes = nil
   fake.radio_stations, fake.radio_now, fake.radio_refuse, fake.radio_no_tune = nil, nil, nil, nil

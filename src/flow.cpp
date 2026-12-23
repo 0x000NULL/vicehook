@@ -1131,8 +1131,10 @@ std::string flowReaderSelfTest() {
     return bad;
 }
 
+namespace { void callTick(); }  // the phone call, below
 void flowTick() {
     g_flowFrame++;
+    callTick();
     if (g_phoneSelectNew.exchange(false)) {  // an item of the phone was chosen: tell the plugins
         char json[80];
         snprintf(json, sizeof(json), "{\"focused\":%u,\"item\":%u,\"home\":%s}", g_phoneSelectOn.load(), g_phoneSelect.load(),
@@ -1425,7 +1427,7 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
     return static_cast<int>(act.size());
 }
 
-namespace { std::string phoneCacheCommand(const std::string& sub); }  // B41, with the phone's messages below
+namespace { std::string phoneCacheCommand(const std::string& sub); std::string phoneCallCommand(const std::string& sub); }  // B41, with the phone's messages below
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
     std::vector<std::pair<std::string, bool>> out;
     std::string sub = t.size() > 1 ? t[1] : "";
@@ -1433,6 +1435,10 @@ std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::str
     if (sub == "phonecache" && t.size() <= 3) {
         const std::string line = phoneCacheCommand(t.size() == 3 ? t[2] : "");
         return out.push_back({line, line.rfind("phonecache", 0) == 0}), out;
+    }
+    if (sub == "phonecall" && t.size() <= 3) {
+        const std::string line = phoneCallCommand(t.size() == 3 ? t[2] : "");
+        return out.push_back({line, line.rfind("phonecall ", 0) == 0}), out;
     }
     if (sub == "arm" && t.size() <= 3 && (t.size() == 2 || _stricmp(t[2].c_str(), "clear") == 0)) {
         if (t.size() == 3) g_armed.clear();
@@ -1648,11 +1654,14 @@ VH_API int phoneAppShown(uint32_t id) {
 
 // Reading the home screen starts at a plugin's first call (the watchers on the script thread), once; ViceHook.ini [phone]
 // read=0 keeps it off, so phoneHomeApps, phoneHomeStatus and phoneHomeGeneration give -1 and phoneFocusedApp 0.
+bool phoneReadOff() {
+    static const bool off = GetPrivateProfileIntW(L"phone", L"read", 1, (vhDir() + L"\\ViceHook.ini").c_str()) == 0;
+    return off;
+}
 static bool phoneReadOn() {
     if (g_phoneRead) return true;
-    static const bool off = GetPrivateProfileIntW(L"phone", L"read", 1, (vhDir() + L"\\ViceHook.ini").c_str()) == 0;
     static bool said;
-    if (off) {
+    if (phoneReadOff()) {
         if (!said) said = true, vhLog("phone: a plugin asked to read the home screen; off ([phone] read=0 in ViceHook.ini)");
         return false;
     }
@@ -2121,9 +2130,506 @@ VH_API int phoneSimThreads(uint32_t sim, uint32_t* out, int cap) {
     return -1;
 }
 
+// ---- The phone call (phoneCall, the phone_call event) -----------------------------------------------------------
+// The story program keeps one call manager, 17CA1D94:T2388, made once when the story world starts. Read from the script
+// programs, build 1.0.2.1 (object offsets; not yet seen in game):
+//   T2388 +0x08 the queue T2020, +0x2C the contact the player is dialling, 0 for none
+//   T2020 +0x18 the call T2014, 0 for none: it is cleared right after the call ended
+//   T2014 +0x08 handle, +0x14 conversation, +0x18 its set, +0x28 contact, +0x30 u8 1 outgoing, +0x40 u16 bits (kCall*),
+//         +0x60 i8 0 waiting 1 started 2 ended, +0x61 i8 phase: -1 queued, 0 and 1 outgoing, 2 and 3 incoming (3 rings),
+//         4 talking, 5 waits for the player's reply, 7 ended
+// Nothing here writes to the game. The manager is found by its type in the script heaps and then read by address each tick,
+// with its type checked. A scan takes 50 to 85 ms: up to 3 after a loading screen, one when a manager may have moved, and
+// one after a break in the ticks (callLook). An earlier world's manager can still lie in the heap, so the one whose call was
+// seen to change is taken, or the only one found since the last loading screen.
+namespace {
+constexpr uint32_t kCallManagerType = 2388, kCallQueueType = 2020, kCallType = 2014;
+constexpr uint16_t kCallAnswered = 2, kCallDeclined = 8, kCallTalked = 64, kCallCompleted = 256;
+constexpr size_t kCallManagers = 32;
+constexpr int kCallGap = 30;  // ticks a dialled contact may be gone before its call is there
+constexpr uint64_t kCallBreak = 5000, kCallBreakWait = 45000, kCallBreakRest = 60000;  // ms, see callBreak
+
+struct CallRaw {
+    uint64_t call = 0;  // the T2014, 0 for none: the fields after DIAL are its
+    uint32_t dial = 0, handle = 0, conversation = 0, set = 0, contact = 0;
+    uint16_t bits = 0;
+    int8_t status = 0, phase = 0;
+    bool outgoing = false;
+    bool operator==(const CallRaw& o) const {
+        return call == o.call && dial == o.dial && handle == o.handle && conversation == o.conversation && set == o.set && contact == o.contact &&
+               bits == o.bits && status == o.status && phase == o.phase && outgoing == o.outgoing;
+    }
+};
+bool callFields(uint64_t call, CallRaw* r) {
+    uint8_t b[0x5A];  // from the object's first field, +8
+    if (!typeIs(q64(call) & kHeaderMask, kStoryProgram, kCallType) || !rd(call + 8, b, sizeof(b))) return false;
+    r->call = call;
+    memcpy(&r->handle, b, 4), memcpy(&r->conversation, b + 0x0C, 4), memcpy(&r->set, b + 0x10, 4);
+    memcpy(&r->contact, b + 0x20, 4), memcpy(&r->bits, b + 0x38, 2);
+    r->outgoing = b[0x28] != 0, r->status = static_cast<int8_t>(b[0x58]), r->phase = static_cast<int8_t>(b[0x59]);
+    return true;
+}
+// What the call manager at MANAGER holds now. False when it, its queue or its call isn't of its type (any more).
+bool callRead(uint64_t manager, CallRaw* r) {
+    *r = {};
+    uint64_t m[6], call = 0;
+    if (!typeIs(q64(manager) & kHeaderMask, kStoryProgram, kCallManagerType) || !rd(manager, m, sizeof(m)) ||
+        !typeIs(q64(m[1]) & kHeaderMask, kStoryProgram, kCallQueueType) || !rd(m[1] + 0x18, &call, 8))
+        return false;
+    r->dial = static_cast<uint32_t>(m[5] >> 32);
+    return !call || callFields(call, r);
+}
+
+const char* callName(int state) {
+    return state == VH_CALL_DIALING ? "dialing" : state == VH_CALL_RINGING ? "ringing" : state == VH_CALL_TALKING ? "talking" : "none";
+}
+const char* callEndName(int end) {
+    return end == VH_CALL_FINISHED ? "finished" : end == VH_CALL_CUT ? "cut" : end == VH_CALL_DECLINED ? "declined" : "missed";
+}
+// Where the call in R is, as phoneCall gives it. A queued call is none, unless the player is dialling its contact.
+int callState(const CallRaw& r) {
+    if (!r.call || r.status == 2) return VH_CALL_NONE;
+    if (r.phase == 4 || r.phase == 5) return VH_CALL_TALKING;
+    if (r.phase >= 0 && r.phase <= 3) return r.outgoing ? VH_CALL_DIALING : r.phase >= 2 ? VH_CALL_RINGING : VH_CALL_NONE;
+    return r.phase == -1 && r.outgoing && r.dial && r.dial == r.contact ? VH_CALL_DIALING : VH_CALL_NONE;
+}
+int callEnd(uint16_t bits) {
+    return bits & kCallCompleted ? VH_CALL_FINISHED : bits & (kCallAnswered | kCallTalked) ? VH_CALL_CUT
+         : bits & kCallDeclined ? VH_CALL_DECLINED : VH_CALL_MISSED;
+}
+
+struct CallTrack {
+    VhPhoneCall now = {};    // what phoneCall gives
+    uint64_t object = 0;     // the active call's T2014, 0 while the contact is only being dialled
+    uint16_t bits = 0;       // its bits as last read
+    int gap = 0;             // ticks since the dialled contact was last named
+    uint32_t spentDial = 0;  // the contact of the call that just ended: the manager can still name it as dialled
+};
+std::string callJson(const VhPhoneCall& c) {
+    char b[240];
+    int n = snprintf(b, sizeof(b), "{\"state\":\"%s\",\"contact\":%u,\"outgoing\":%s,\"handle\":%d,\"conversation\":%u,\"set\":%u",
+                     c.state ? callName(c.state) : "ended", c.contact, c.outgoing ? "true" : "false", c.handle, c.conversation, c.set);
+    if (!c.state) snprintf(b + n, sizeof(b) - n, ",\"ended\":\"%s\"}", callEndName(c.end));
+    else snprintf(b + n, sizeof(b) - n, "}");
+    return b;
+}
+// One tick: T takes what the manager holds, R. OUT gets the text of a phone_call event for each change, in order.
+void callStep(CallTrack& t, const CallRaw& r, std::vector<std::string>* out) {
+    int state = callState(r);
+    const bool active = t.now.state != VH_CALL_NONE;
+    // The dialled contact's call can be queued for long, its conversation loading, with the contact no longer named as dialled
+    if (t.now.state == VH_CALL_DIALING && r.call && r.status != 2 && r.phase == -1 && r.outgoing && r.contact == t.now.contact) state = VH_CALL_DIALING;
+    if (r.dial != t.spentDial) t.spentDial = 0;
+    // The same call: its handle, or the call that came of the dialling
+    const bool same = active && state && (t.object ? t.now.handle == static_cast<int>(r.handle) : t.now.contact == r.contact && r.outgoing);
+    // Still dialling: the contact is named, or it was a moment ago and nothing else came (its call may be queued)
+    const bool named = r.dial && r.dial == t.now.contact, other = state || (r.dial && !named) || (r.call && r.contact != t.now.contact);
+    t.gap = named ? 0 : t.gap + 1;
+    const bool dialling = active && !t.object && !other && t.gap < kCallGap;
+    if (active && !same && !dialling) {
+        CallRaw last;  // the call is gone from the manager, but its own last bits say how it ended
+        if (t.object && callFields(t.object, &last) && static_cast<int>(last.handle) == t.now.handle) t.bits = last.bits;
+        t.now.state = VH_CALL_NONE, t.now.end = callEnd(t.bits);
+        t.spentDial = r.dial == t.now.contact ? r.dial : 0;
+        t.object = 0, t.bits = 0;
+        out->push_back(callJson(t.now));
+    }
+    const int before = t.now.state;
+    if (state) {
+        t.now = {state, r.contact, r.outgoing, static_cast<int>(r.handle), r.conversation, r.set, VH_CALL_NOT_ENDED};
+        t.object = r.call, t.bits = r.bits;
+    } else if (!r.call && r.dial && r.dial != t.spentDial) {
+        t.now = {VH_CALL_DIALING, r.dial, TRUE, 0, 0, 0, VH_CALL_NOT_ENDED};
+        t.object = 0, t.bits = 0, t.gap = 0;
+    }
+    if (t.now.state != before) out->push_back(callJson(t.now));
+}
+
+struct CallManager {
+    uint64_t at;
+    CallRaw last;
+    uint64_t changed;  // the count of changes when its last one was seen, 0 for none
+    bool old;          // there before the last loading screen, or left behind by a collection
+};
+struct CallFinder {
+    std::vector<CallManager> found;
+    uint64_t changes = 0;
+    uint64_t since = 0;        // the last scan, or the end of a loading screen
+    int tries = 0;             // scans since then with no new manager
+    int youngScans = 0;
+    uint32_t collections = 0;  // the heap's collections at the last scan
+    uint64_t ticked = 0;       // the last tick
+    uint64_t recheck = 0;      // when a break in the ticks asks for a scan, 0 for never
+    uint64_t used = 0;         // the manager last picked
+    bool lost = false;         // that one is gone, most likely moved: the call is held as it was until the next scan
+    int scans = 0;
+    double scanMs = 0;
+    bool loading = false, crowded = false;
+};
+CallFinder g_calls;    // script thread
+CallTrack g_callTrack;  // script thread
+VhPhoneCall g_callNow = {};  // the copy phoneCall gives, under g_phoneMx
+bool g_callReady = false;    // under g_phoneMx
+std::atomic<bool> g_callOn{false}, g_callLog{false};
+
+// Each manager's reading. One that no longer checks out goes.
+void callManagersRead(CallFinder& f) {
+    for (auto it = f.found.begin(); it != f.found.end();) {
+        CallRaw r;
+        if (!callRead(it->at, &r)) {
+            if (!it->old && !f.used) f.lost = true, f.tries = 0;  // it could have been the one, before any had changed
+            it = f.found.erase(it);
+            continue;
+        }
+        if (!(r == it->last)) it->last = r, it->changed = ++f.changes;
+        ++it;
+    }
+}
+// The manager in use: the last one seen to change, else the only new one. READY: its silence means there is no call.
+const CallManager* callPick(const CallFinder& f, bool* ready) {
+    const CallManager *best = nullptr, *fresh = nullptr;
+    int n = 0;
+    for (const CallManager& m : f.found) {
+        if (m.changed && (!best || m.changed > best->changed)) best = &m;
+        if (!m.old) fresh = &m, n++;
+    }
+    if (!best && n == 1) best = fresh;
+    *ready = best || n > 1;
+    return best;
+}
+// A loading screen: what was found belongs to the world before it, until it is seen to change.
+void callManagersOld(CallFinder& f, uint64_t now) {
+    for (CallManager& m : f.found) m.old = true, m.changed = 0;
+    f.since = now, f.tries = 0, f.youngScans = 0, f.recheck = 0, f.used = 0, f.lost = false;
+}
+// Managers a scan found that weren't known. The ones before them are an earlier world's, or were left behind when theirs
+// moved, so those have to change again to count. With none new the known ones stay as they are.
+int callManagersAdd(CallFinder& f, const std::vector<CallManager>& fresh) {
+    if (fresh.empty()) return 0;
+    for (CallManager& m : f.found) m.old = true, m.changed = 0;
+    f.tries = 0;
+    int added = 0;
+    for (const CallManager& m : fresh) {
+        if (f.found.size() >= kCallManagers) {
+            const auto spent = std::find_if(f.found.begin(), f.found.end(), [](const CallManager& k) { return k.old; });
+            if (spent == f.found.end()) {
+                if (!std::exchange(f.crowded, true)) vhLog("phone call: more than %zu new call managers in the script heaps, the rest are left out", kCallManagers);
+                break;
+            }
+            f.found.erase(spent);
+        }
+        f.found.push_back(m), added++;
+    }
+    return added;
+}
+// After callManagersRead: whether the manager in use is gone, or a new one while none was. The looking then starts over.
+bool callLost(CallFinder& f) {
+    if (f.used && std::none_of(f.found.begin(), f.found.end(), [&](const CallManager& m) { return m.at == f.used; })) f.lost = true, f.used = 0, f.tries = 0;
+    return f.lost;
+}
+// A scan has added ADDED managers. The third in a row with no new one: the loading screen kept the world, so the ones there
+// count again.
+void callTried(CallFinder& f, int added) {
+    if (added > 0 || ++f.tries < 3) return;
+    for (CallManager& m : f.found) m.old = false;
+}
+// A tick at NOW. No ticks for some seconds can be a loading screen that nobody saw, so one scan is due a while later.
+void callBreak(CallFinder& f, uint64_t now) {
+    if (f.ticked && now - f.ticked >= kCallBreak) f.recheck = std::max(now + kCallBreakWait, f.since + kCallBreakRest);
+    f.ticked = now;
+}
+// How long after SINCE the next scan is due with no new manager, 0 for never: soon, since the story makes its manager a
+// while after the loading screen, then rarely, since each scan is a hitch.
+uint64_t callScanWait(int tries, bool none) {
+    static constexpr uint64_t kWait[] = {2000, 13000, 30000};
+    return tries < 3 ? kWait[tries] : none ? std::min<uint64_t>(300000, 60000ull << std::min(tries - 3, 3)) : 0;
+}
+
+uint32_t callCollections() {
+    const uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), heap = block ? q64(block + kTlsHeap) : 0;
+    return heap ? q32(heap + kHeapCollections) : 0;
+}
+bool callYoung(uint64_t p) {
+    const uint64_t young = q64(reinterpret_cast<uint64_t>(pattern(P_YOUNG_SPACE).at));
+    return young && p - young < kYoungSize;
+}
+// The story program, from a running script: its root program or one of that one's imports. 0 before the story runs.
+uint64_t storyProgram() {
+    uint32_t ids[256];
+    const int n = scriptList(ids, nullptr, 256);
+    for (int i = 0; i < n && i < 256; i++) {
+        const uint64_t w = wrapperOf(ids[i]), root = w ? q64(w + 0x270) : 0;
+        if (!root) continue;
+        if (q32(root + 0x10) == kStoryProgram) return root;
+        if (const uint64_t p = importOf(root, kStoryProgram)) return p;
+    }
+    return 0;
+}
+// Looks for call managers and adds the ones not known yet: how many, -1 when the story program isn't running.
+int callScan(CallFinder& f) {
+    uint64_t prog = 0;
+    asScriptOf(nullptr, [](void* p) { *static_cast<uint64_t*>(p) = storyProgram(); }, &prog);
+    const uint64_t rec = prog ? typeRecord(prog, kCallManagerType) : 0;
+    if (!rec || !typeIs(rec, kStoryProgram, kCallManagerType)) return -1;
+    const double t0 = perfMs();
+    std::vector<uint64_t> hits;
+    scanHeaps([&](uint64_t obj, uint64_t h) {
+        if (h == rec && hits.size() < 256) hits.push_back(obj);
+    });
+    std::vector<CallManager> fresh;
+    for (const uint64_t at : hits) {
+        CallRaw r;
+        if (std::none_of(f.found.begin(), f.found.end(), [&](const CallManager& m) { return m.at == at; }) && callRead(at, &r)) fresh.push_back({at, r, 0, false});
+    }
+    const int added = callManagersAdd(f, fresh);
+    f.scans++, f.scanMs = perfMs() - t0;
+    f.collections = callCollections();
+    vhLog("phone call: scan %d found %zu call managers, %d of them new (%.0f ms)", f.scans, f.found.size(), added, f.scanMs);
+    return added;
+}
+void callLook(CallFinder& f, uint64_t now) {
+    const bool fresh = std::any_of(f.found.begin(), f.found.end(), [](const CallManager& m) { return !m.old; });
+    if (f.lost) {
+        if (now - f.since < 2000) return;
+        f.lost = false, f.since = now;
+        callScan(f);
+        return;
+    }
+    if (f.recheck && now >= f.recheck) {
+        f.recheck = callScan(f) >= 0 ? 0 : now + 2000;
+        if (!f.recheck) f.since = now;
+        return;
+    }
+    if (fresh) {  // a manager still among the young objects moves at a collection, and leaves its old self behind
+        const bool young = std::any_of(f.found.begin(), f.found.end(), [](const CallManager& m) { return !m.old && callYoung(m.at); });
+        if (!young || callCollections() == f.collections || now - f.since < 2000ull * (f.youngScans + 1)) return;
+        f.youngScans++, f.since = now;
+        callScan(f);
+        return;
+    }
+    const uint64_t wait = callScanWait(f.tries, f.found.empty());
+    if (!wait || now - f.since < wait) return;
+    const int added = callScan(f);
+    if (added < 0) return void(f.since = now - wait + 2000);  // no story yet: ask again in 2 s, which is cheap
+    f.since = now;
+    callTried(f, added);
+}
+
+void callTick() {
+    if (!g_callOn.load(std::memory_order_relaxed)) return;
+    CallFinder& f = g_calls;
+    const uint64_t now = GetTickCount64();
+    const bool loading = gameLoading() == 1;
+    callBreak(f, now);
+    if (loading || f.loading) callManagersOld(f, now);
+    f.loading = loading;
+    bool ready = false;
+    const CallManager* m = nullptr;
+    if (!loading) {
+        callManagersRead(f), callLost(f), callLook(f, now);
+        if (f.lost) return;  // no longer than 2 s
+        m = callPick(f, &ready);
+        f.used = m ? m->at : 0;
+    }
+    const CallRaw r = m ? m->last : CallRaw{};
+    if (static CallRaw said; g_callLog.load(std::memory_order_relaxed) && !(r == said)) {
+        said = r;
+        vhLog("phone call: manager 0x%llX dial %08X call 0x%llX handle %d contact %08X %s conversation %08X set %08X bits %u status %d phase %d",
+              static_cast<unsigned long long>(m ? m->at : 0), r.dial, static_cast<unsigned long long>(r.call), static_cast<int>(r.handle), r.contact,
+              r.outgoing ? "outgoing" : "incoming", r.conversation, r.set, r.bits, r.status, r.phase);
+    }
+    std::vector<std::string> events;
+    callStep(g_callTrack, r, &events);
+    {
+        std::lock_guard<std::mutex> lock(g_phoneMx);
+        g_callNow = g_callTrack.now, g_callReady = ready;
+    }
+    for (const std::string& e : events) {
+        vhLog("phone call: %s", e.c_str());
+        eventEmit("phone_call", e.c_str());
+    }
+}
+
+// "flow phonecall [log|nolog]": what the reader has found; log has each change of the game's own fields written to
+// ViceHook.log, nolog stops that.
+std::string phoneCallCommand(const std::string& sub) {
+    if (!sub.empty() && sub != "log" && sub != "nolog") return "flow phonecall [log|nolog]";
+    VhPhoneCall c;
+    const int r = phoneCall(&c);
+    if (r < 0) return "phonecall: this game build's calls can't be read, or [phone] read=0 is set";
+    if (!sub.empty()) g_callLog = sub == "log";
+    const CallFinder& f = g_calls;
+    std::string s = "phonecall " + std::string(r ? callName(c.state) : "not ready") + " managers " + std::to_string(f.found.size()) + " scans " +
+                    std::to_string(f.scans) + " last " + std::to_string(static_cast<int>(f.scanMs)) + " ms";
+    for (const CallManager& m : f.found)
+        s += "; " + hex(m.at) + (m.old ? " old" : "") + " changed " + std::to_string(m.changed) + " dial " + hex(m.last.dial) + " handle " +
+             std::to_string(static_cast<int>(m.last.handle)) + " contact " + hex(m.last.contact) + " bits " + std::to_string(m.last.bits) +
+             " status " + std::to_string(m.last.status) + " phase " + std::to_string(m.last.phase) + (m.last.call ? "" : " (no call)");
+    return s;
+}
+}  // namespace
+
+// The phone call as it is now (sdk/inc/main.h). The first call starts the looking, from the next tick.
+VH_API int phoneCall(VhPhoneCall* out) {
+    if (!out || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE, P_LOADING_SCREEN}).empty() || phoneReadOff()) return -1;
+    if (!g_callOn.exchange(true)) vhLog("phone call: reading the game's calls, for a plugin that asked ([phone] read=0 in ViceHook.ini turns it off)");
+    std::lock_guard<std::mutex> lock(g_phoneMx);
+    const bool ready = g_callReady && !stoodDown();
+    *out = ready ? g_callNow : VhPhoneCall{};
+    return ready;
+}
+
+// selftest: the call reader on made-up objects: the three types' fields, the states and events of whole calls, and which
+// manager is taken. "" when all hold, else what didn't.
+std::string phoneCallSelfTest() {
+    std::string bad;
+    auto expect = [&](bool ok, const char* what) { if (!ok) bad += std::string(bad.empty() ? "" : "; ") + what; };
+    auto at = [](const auto& a) { return reinterpret_cast<uint64_t>(&a[0]); };
+    uint64_t prog[4] = {}, recs[3][17] = {}, manager[6] = {}, queue[4] = {}, call[13] = {};
+    prog[2] = kStoryProgram;
+    const uint32_t types[] = {kCallManagerType, kCallQueueType, kCallType};
+    for (int i = 0; i < 3; i++) recs[i][kRecIndex / 8] = static_cast<uint64_t>(types[i]) << 32, recs[i][kRecProgram / 8] = at(prog);
+    manager[0] = at(recs[0]) | 0x01ull << 56, queue[0] = at(recs[1]), call[0] = at(recs[2]);  // the high byte is the collector's
+    manager[1] = at(queue);
+    uint8_t* const c = reinterpret_cast<uint8_t*>(call);
+    auto put = [&](uint32_t handle, uint32_t contact, bool out, int phase, uint16_t bits, int status = 1) {
+        const uint32_t conversation = 0x11, set = 0x22;
+        memcpy(c + 0x08, &handle, 4), memcpy(c + 0x14, &conversation, 4), memcpy(c + 0x18, &set, 4), memcpy(c + 0x28, &contact, 4);
+        c[0x30] = out, memcpy(c + 0x40, &bits, 2), c[0x60] = static_cast<uint8_t>(status), c[0x61] = static_cast<uint8_t>(phase);
+        queue[3] = at(call);
+    };
+    auto dial = [&](uint32_t contact) { manager[5] = static_cast<uint64_t>(contact) << 32; };
+    CallTrack t;
+    std::string got;  // the events since the last look: "ringing 7,ended finished,..."
+    auto tick = [&](int times = 1) {
+        for (int i = 0; i < times; i++) {
+            CallRaw r;
+            if (!callRead(at(manager), &r)) return void(got += "unread,");
+            std::vector<std::string> e;
+            callStep(t, r, &e);
+            for (const std::string& s : e) {
+                const size_t end = s.find("\"ended\":\"");
+                got += end == std::string::npos ? callName(t.now.state) : "ended " + s.substr(end + 9, s.size() - end - 11);
+                got += ",";
+            }
+        }
+    };
+    auto events = [&](const char* want, const char* what) { expect(got == want, (std::string(what) + " (got " + got + ")").c_str()), got.clear(); };
+
+    tick();
+    events("", "no call is no event");
+    expect(t.now.state == VH_CALL_NONE && t.now.end == VH_CALL_NOT_ENDED, "none seen yet");
+    put(5, 0xF7550E55, false, -1, 0, 0), tick(), put(5, 0xF7550E55, false, 2, 1), tick(), put(5, 0xF7550E55, false, 3, 1), tick(3);
+    events("ringing,", "a queued call says nothing, a ringing one once");
+    expect(t.now.contact == 0xF7550E55 && t.now.handle == 5 && t.now.conversation == 0x11 && t.now.set == 0x22 && !t.now.outgoing, "its fields");
+    expect(callJson(t.now) == "{\"state\":\"ringing\",\"contact\":4149546581,\"outgoing\":false,\"handle\":5,\"conversation\":17,\"set\":34}", "its event's text");
+    put(5, 0xF7550E55, false, 4, 2 | 64), tick(), put(5, 0xF7550E55, false, 5, 2 | 64), tick();
+    events("talking,", "answered; the wait for a reply is still talking");
+    put(5, 0xF7550E55, false, 7, 2 | 64 | 128 | 256, 2), queue[3] = 0, tick(2);  // cleared before a tick saw phase 7
+    events("ended finished,", "heard to the end, from the call's own last bits");
+    expect(t.now.state == VH_CALL_NONE && t.now.contact == 0xF7550E55 && t.now.end == VH_CALL_FINISHED, "the last call stays to read");
+    put(6, 7, false, 3, 1), tick(), put(6, 7, false, 7, 8, 2), tick(), queue[3] = 0, tick();
+    events("ringing,ended declined,", "declined, and told once");
+    put(7, 7, false, 3, 1), tick(), put(7, 7, false, 7, 4, 2), tick();
+    events("ringing,ended missed,", "never answered");
+    put(8, 7, false, 4, 2 | 64), tick(), put(9, 7, false, 3, 1), tick();
+    events("talking,ended cut,ringing,", "another call in the same tick: the first one ends, then the second rings");
+    queue[3] = 0, tick();
+    events("ended missed,", "and ends");
+
+    dial(3), tick(2);
+    events("dialing,", "the player dials a contact");
+    expect(t.now.contact == 3 && t.now.outgoing && !t.now.handle, "a call without a handle yet");
+    dial(0), tick(3), put(10, 3, true, -1, 0, 0), tick(), put(10, 3, true, 1, 0), tick();
+    events("", "the call that comes of it is the same call, also with ticks between");
+    expect(t.now.handle == 10 && t.now.state == VH_CALL_DIALING, "its handle is filled in");
+    dial(3), put(10, 3, true, 4, 64), tick(), put(10, 3, true, 7, 64 | 8, 2), tick(), queue[3] = 0, tick(3);
+    events("talking,ended cut,", "hung up while talking; the contact still named as dialled is no new call");
+    dial(0), tick(), dial(3), tick();
+    events("dialing,", "dialled again");
+    dial(4), tick();
+    events("ended missed,dialing,", "another contact is another call");
+    put(11, 4, true, -1, 0, 0), tick(), dial(0), tick(3 * kCallGap);
+    events("", "its call queued for long, once seen with the contact named, is still dialling");
+    put(11, 4, true, 0, 0), tick(), put(11, 4, true, 7, 0, 2), tick(), queue[3] = 0, tick();
+    events("ended missed,", "and ends once");
+    dial(4), tick(), dial(0), put(12, 4, true, -1, 0, 0), tick(3 * kCallGap), put(12, 4, true, 4, 64), tick();
+    events("dialing,talking,", "also when the contact was no longer named as the call came");
+    queue[3] = 0, tick(), put(13, 4, true, -1, 0, 0), tick(3);
+    events("ended cut,", "a queued call that nobody dialled says nothing");
+    queue[3] = 0, dial(4), tick();
+    events("dialing,", "and one more");
+    dial(0), tick(kCallGap - 1);
+    events("", "a dialled call that is gone is given a moment");
+    tick(2);
+    events("ended missed,", "then it has ended");
+    manager[1] = at(call), tick();
+    events("unread,", "a queue of another type is refused");
+    manager[1] = at(queue), queue[3] = at(queue), tick();
+    events("unread,", "and a call of another type");
+    CallRaw r;
+    expect(!callRead(0, &r) && !callRead(at(queue), &r), "and what isn't a manager");
+
+    CallFinder f;
+    bool ready = false;
+    expect(!callPick(f, &ready) && !ready, "no manager: not ready");
+    f.found = {{0x100, {}, 0, true}};
+    expect(!callPick(f, &ready) && !ready, "one from before a loading screen: not ready");
+    f.found.push_back({0x200, {}, 0, false});
+    expect(callPick(f, &ready) == &f.found[1] && ready, "the only new one is taken");
+    f.found.push_back({0x300, {}, 0, false});
+    expect(!callPick(f, &ready) && ready, "two new ones that never changed: no call");
+    f.found[0].changed = 1, f.found[2].changed = 2;
+    expect(callPick(f, &ready) == &f.found[2] && ready, "the last one seen to change is taken");
+    queue[3] = 0, dial(0);
+    CallRaw first;
+    callRead(at(manager), &first);
+    f.found = {{at(manager), first, 0, false}, {at(queue), {}, 0, false}}, f.changes = 4;
+    callManagersRead(f);
+    expect(f.found.size() == 1 && !f.found[0].changed, "one that doesn't check out goes, one that is the same has not changed");
+    expect(f.lost && callLost(f), "a new one that goes while none is in use starts the looking over");
+    f.found.push_back({at(queue), {}, 0, true}), f.lost = false, callManagersRead(f);
+    expect(f.found.size() == 1 && !f.lost, "one from before that goes doesn't");
+    f.found.push_back({at(queue), {}, 0, false}), f.used = at(manager), callManagersRead(f);
+    expect(f.found.size() == 1 && !callLost(f), "nor does a new one beside the one in use");
+    f.used = 0;
+    dial(3), callManagersRead(f);
+    expect(f.found[0].changed == 5, "a change is counted");
+    callManagersOld(f, 77);
+    expect(f.found[0].old && !f.found[0].changed && f.since == 77 && !callPick(f, &ready) && !ready, "a loading screen starts over");
+    f.found = {{0x100, {}, 3, false}, {0x200, {}, 0, true}};
+    expect(!callManagersAdd(f, {}) && callPick(f, &ready) == &f.found[0], "a scan with nothing new changes nothing");
+    expect(callManagersAdd(f, {{0x300, {}, 0, false}}) == 1 && callPick(f, &ready) == &f.found[2] && ready, "a new one beats the copy it left behind");
+    std::vector<CallManager> many(kCallManagers, CallManager{0x400, {}, 0, false});
+    expect(callManagersAdd(f, many) == static_cast<int>(kCallManagers) && f.found.size() == kCallManagers && f.found[0].at == 0x400,
+           "with no room the ones from before go first");
+    CallFinder b;
+    callBreak(b, 100000), callBreak(b, 100016);
+    expect(!b.recheck, "ticks with no break ask for no scan");
+    callBreak(b, 100016 + kCallBreak);
+    expect(b.recheck == 100016 + kCallBreak + kCallBreakWait, "a break asks for one");
+    b.since = 105016, callBreak(b, 112000);
+    expect(b.recheck == 105016 + kCallBreakRest, "but not soon after the last scan");
+    CallFinder l;
+    l.found = {{0x100, {}, 0, true}}, l.tries = 2;
+    expect(callManagersAdd(l, {{0x200, {}, 0, false}}) == 1, "the third scan finds the new one");
+    callTried(l, 1);
+    expect(l.found[0].old && !l.found[1].old && !l.tries, "the one from before stays old then");
+    l.used = 0x200;
+    expect(!callLost(l), "the one in use is there");
+    l.found.pop_back();
+    expect(callLost(l) && callLost(l) && !l.used && callScanWait(l.tries, false) == 2000, "it is gone: held until a scan, and the looking starts over");
+    for (int i = 0; i < 3; i++) expect(l.found[0].old, "old until three scans found nothing"), callTried(l, 0);
+    expect(!l.found[0].old, "then it counts again");
+    expect(callScanWait(0, false) == 2000 && callScanWait(2, true) == 30000 && !callScanWait(3, false) && callScanWait(3, true) == 60000 &&
+               callScanWait(60, true) == 300000, "scans get rare, and stop once managers are there");
+    return bad;
+}
+
 // reloadPlugins: the plugins that added the tiles are about to be unloaded (watchersDrop takes the watcher).
 void phoneAppsDrop() {
     std::lock_guard<std::mutex> lock(g_phoneMx);
+    g_callOn = false, g_callLog = false, g_callReady = false, g_callNow = {}, g_callTrack = {}, g_calls = {};
     g_reminderN = 0;
     g_phoneRead = false, g_homeN = 0, g_phoneFocus = 0, g_phoneSelectNew = false, g_homeSig = 0;
     g_phoneAppN = 0, g_phoneAnnounce = 0, g_phoneNotices = 0;

@@ -5859,6 +5859,8 @@ int wmain(int argc, wchar_t** argv) {
         }
     }
     {
+        const std::string call = phoneCallSelfTest();
+        expect(call.empty(), ("phone call: the reader on made-up objects" + (call.empty() ? std::string() : ": " + call)).c_str());
         const std::string bad = flowReaderSelfTest();
         expect(bad.empty(), ("flow's guarded reader keeps a region for the frame and still refuses what was freed, made PAGE_NOACCESS or "
                              "is a guard page" + (bad.empty() ? std::string() : ": " + bad)).c_str());

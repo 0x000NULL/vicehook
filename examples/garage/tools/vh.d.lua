@@ -239,6 +239,13 @@ function vh.phone.sim_threads(sim) end
 ---the phone has been opened; after it closes, the copy from the last time it was open. nil and a reason without it in this ViceHook.
 ---@return {source: integer, title: string?, action: string?, kind: "text"|"social"|"news"|nil, title_key: integer, action_key: integer?}[]?, string?
 function vh.phone.reminders() end
+---Since next. The phone call as it is now. state: "dialing" (the player calls, or it rings at the other end), "ringing" (a contact calls the
+---player), "talking" or "none". contact is the joaat of the contact's name, as vh.phone.contacts gives it. With "none" the rest tells of
+---the last call seen, and ended how it ended (nil when none was seen). nil and "not ready" until the game's calls are found (the first
+---call starts the looking, and a loading screen starts it over), or nil and a reason. From the first call on, the event "phone_call"
+---(vh.on) carries {state, contact, outgoing, handle, conversation, set} with each change; state "ended" has ended too.
+---@return {state: "none"|"dialing"|"ringing"|"talking", contact: integer, outgoing: boolean, handle: integer, conversation: integer, set: integer, ended: "finished"|"cut"|"declined"|"missed"|nil}?, string?
+function vh.phone.call() end
 ---Answers the phone's wallpaper with a picture of the mod's: a texture of a dictionary the game or the mod streams, as vh.ui_picture_swap.
 ---One mod holds it at a time, and a mod's close, reload or turn-off gives it back. true, false when the picture can't be found, or nil and a reason.
 ---@param dictionary string

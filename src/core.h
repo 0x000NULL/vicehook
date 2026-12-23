@@ -92,6 +92,7 @@ uint32_t gameStateBits(const GameRead& r, uint32_t* known);
 void gameStateSet(const GameRead& r);  // the reading callers get from now on, for 250 ms
 bool gameStateWanted();
 void gameStateTick();  // as a script
+int gameLoading();     // a loading screen is up: 1, 0, or -1 when this build can't say. Any thread
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
 void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
@@ -123,6 +124,7 @@ bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text, bool own);
 bool textLabelsOff();                 // ViceHook.ini [text] labels=0
 void textLabelsReload();              // after iniSwitchesReload
 bool phoneTilesOff();                 // flow.cpp: ViceHook.ini [phone] tiles=0
+bool phoneReadOff();                  // flow.cpp: ViceHook.ini [phone] read=0
 void textLabelClearFor(uint32_t hash);
 void textLabelsDrop(HMODULE module);  // a plugin's labels, when it is unloaded
 void texturesDrop(HMODULE module);    // a plugin's texture swaps, when it is unloaded
@@ -511,5 +513,6 @@ std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::str
 std::string flowReaderSelfTest();  // selftest: the guarded reader's region cache ("" when it holds)
 std::string storyCash();   // script fiber: runs the "playercash" story cheat; "" or why not
 void phoneAppsDrop();      // script thread, a reload: forgets every plugin's phoneAppAdd tile
+std::string phoneCallSelfTest();  // selftest: the call reader on made-up objects ("" when it holds)
 int phoneListCount(uint64_t list, uint32_t* lastId);  // selftest: the app list's shape check
 void flowTick();           // script thread: reports a flow jump's outcome when the controller is no longer busy

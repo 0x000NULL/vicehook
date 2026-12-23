@@ -1426,6 +1426,34 @@ typedef struct VhPhoneReminder {
     int kind;          // VH_REMINDER_TEXT, VH_REMINDER_SOCIAL, VH_REMINDER_NEWS, 0 when not known
 } VhPhoneReminder;
 VH_API int phoneReminders(VhPhoneReminder* out, int cap);
+// The phone call as it is now: with whom, who called, and whether it rings or is being talked on. OUT is filled and it is 1.
+// STATE is VH_CALL_DIALING (the player calls a contact, or it rings at the other end), VH_CALL_RINGING (a contact calls
+// the player), VH_CALL_TALKING, or VH_CALL_NONE. With no call the other fields tell of the last call seen, and END how it
+// ended. CONTACT is the joaat of the contact's name, as phoneContacts gives it. 0 while the game's calls are not found yet
+// (the first call starts the looking, and a loading screen starts it over); OUT then has no call. -1 when OUT is null,
+// this game build's calls can't be read, or ViceHook.ini has [phone] read=0. Each look scans the script heaps, a hitch of
+// under 0.1 s: at the start, up to 3 times after a loading screen, and now and then. From the first call on, the event "phone_call" comes with each change: {"state":"ringing",
+// "contact":N,"outgoing":false,"handle":N,"conversation":N,"set":N}, and STATE "ended" has "ended":"finished", "cut",
+// "declined" or "missed" too. It only reads. Any thread. Build 1.0.2.1. Since next (GetProcAddress for older ones).
+#define VH_CALL_NONE 0
+#define VH_CALL_DIALING 1
+#define VH_CALL_RINGING 2
+#define VH_CALL_TALKING 3
+#define VH_CALL_NOT_ENDED 0  // END: a call is on, or none has been seen
+#define VH_CALL_FINISHED 1   // it was heard to the end
+#define VH_CALL_CUT 2        // it was answered and stopped before its end
+#define VH_CALL_DECLINED 3   // the player declined it, or hung up before it was answered
+#define VH_CALL_MISSED 4     // nobody answered. Also for a contact that was only being dialled, when the player hangs up
+typedef struct VhPhoneCall {
+    int state;              // VH_CALL_NONE, VH_CALL_DIALING, VH_CALL_RINGING or VH_CALL_TALKING
+    uint32_t contact;       // joaat of the contact's name
+    BOOL outgoing;          // the player called
+    int handle;             // the game's number for the call, 0 while the contact is only being dialled
+    uint32_t conversation;  // the game's id of what is said, 0 as HANDLE
+    uint32_t set;           // the set that conversation is in, 0 as HANDLE
+    int end;                // VH_CALL_NOT_ENDED, VH_CALL_FINISHED, VH_CALL_CUT, VH_CALL_DECLINED or VH_CALL_MISSED
+} VhPhoneCall;
+VH_API int phoneCall(VhPhoneCall* out);
 // A screen of the plugin's own on the in-game phone. LAYER is a recorded layer (layerBegin, the drawing calls, layerEnd): it is
 // drawn on the phone's own screen while the phone is open, over what the game draws there, in the game's frame. The
 // screen is a 512 x 1024 picture: x and y of the layer run 0 to 1 across and down it, and a text size of 0.03 is 30 pixels.

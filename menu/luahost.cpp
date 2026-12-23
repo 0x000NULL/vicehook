@@ -940,6 +940,26 @@ int vhPhoneReminders(lua_State* L) {
     }
     return 1;
 }
+// vh.phone.call(): the phone call as it is now, {state = "none"|"dialing"|"ringing"|"talking", contact, outgoing, handle, conversation,
+// set, ended = "finished"|"cut"|"declined"|"missed" (nil while one is on, or none was seen)}. nil and "not ready" until the game's calls
+// are found. The event "phone_call" is a ViceHook event: vh.on gets it once a call of this has started the looking.
+int vhPhoneCall(lua_State* L) {
+    std::array<uint32_t, 7> c{};
+    const int r = gameOf(L).phoneCall(&c);
+    if (r != 1)
+        return lua_pushnil(L), lua_pushstring(L, r == 0 ? "not ready" : r == -1 ? "needs a newer ViceHook" : "not on this game build"), 2;
+    static const char* const kStates[] = {"none", "dialing", "ringing", "talking"};
+    static const char* const kEnds[] = {nullptr, "finished", "cut", "declined", "missed"};
+    lua_createtable(L, 0, 7);
+    lua_pushstring(L, c[0] < 4 ? kStates[c[0]] : "none"), lua_setfield(L, -2, "state");
+    lua_pushboolean(L, c[2] != 0), lua_setfield(L, -2, "outgoing");
+    lua_pushinteger(L, static_cast<int32_t>(c[3])), lua_setfield(L, -2, "handle");
+    lua_pushinteger(L, c[1]), lua_setfield(L, -2, "contact");
+    lua_pushinteger(L, c[4]), lua_setfield(L, -2, "conversation");
+    lua_pushinteger(L, c[5]), lua_setfield(L, -2, "set");
+    if (c[6] >= 1 && c[6] <= 4) lua_pushstring(L, kEnds[c[6]]), lua_setfield(L, -2, "ended");
+    return 1;
+}
 int vhPhoneState(lua_State* L) {
     Game& g = gameOf(L);
     int gen = 0;
@@ -4260,7 +4280,7 @@ void openApi(lua_State* L, Mod& m) {
                                     {"playing", animPlaying}, {nullptr, nullptr}};
     luaL_newlib(L, anim);
     lua_setfield(L, -2, "anim");
-    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"threads", vhPhoneThreads}, {"messages", vhPhoneMessages}, {"message_state", vhPhoneMessageState}, {"contacts", vhPhoneContacts}, {"sims", vhPhoneSims}, {"sim_threads", vhPhoneSimThreads}, {"reminders", vhPhoneReminders}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {"state", vhPhoneState}, {nullptr, nullptr}};
+    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"threads", vhPhoneThreads}, {"messages", vhPhoneMessages}, {"message_state", vhPhoneMessageState}, {"contacts", vhPhoneContacts}, {"sims", vhPhoneSims}, {"sim_threads", vhPhoneSimThreads}, {"reminders", vhPhoneReminders}, {"call", vhPhoneCall}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {"state", vhPhoneState}, {nullptr, nullptr}};
     luaL_newlib(L, phone);
     lua_setfield(L, -2, "phone");
     static const luaL_Reg animScene[] = {{"make", vhSceneMake}, {"release", vhSceneRelease}, {"bind", vhSceneBind}, {"start", vhSceneStart}, {"enter", vhSceneEnter},

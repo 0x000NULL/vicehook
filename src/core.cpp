@@ -2477,6 +2477,7 @@ VH_API int getHookFeature(const char* name) {
                       P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY});
     if (!strcmp(name, "phoneAppAdd") && phoneTilesOff()) return 0;
     if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
+    if (!strcmp(name, "phoneCall")) return storyLayoutKnown() && !phoneReadOff() && found({P_OLD_SPACE, P_YOUNG_SPACE, P_LOADING_SCREEN});
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
     if (!strcmp(name, "giveItem")) return knownBuild() && found({P_PIN, P_UNPIN});
     if (!strcmp(name, "holdPauseSave") || !strcmp(name, "pauseSavesRefused")) return found({P_PAUSE_SAVE});

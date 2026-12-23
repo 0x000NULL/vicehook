@@ -121,6 +121,8 @@ void gameStateSet(const GameRead& r) {
     g_readAt = GetTickCount64();
 }
 
+int gameLoading() { return loadingNow(); }
+
 bool gameStateWanted() { return g_wanted.load(std::memory_order_relaxed); }
 
 void gameStateTick() { gameStateSet(readGame()); }

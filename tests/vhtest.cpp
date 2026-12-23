@@ -40,6 +40,7 @@
 // Lua half), "weaponlist" the weapon list and a text's height, from C++ and Lua (B93; with ViceLua.asi and
 // scripts\vh-fields, needs vicerpf and a copied save: it gives a weapon), "limits" many bones and
 // labels, and the tile and label switches (B91; without ViceMenu.asi and ViceLua.asi; it writes ViceHook.ini and reloads the plugins),
+// "phonecall" a contact called with the phone's own Contacts app, read by phoneCall (B41; needs the run script and a copied save),
 // "hold" no checks (for the console and the pipe).
 // With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1382,6 +1383,7 @@ void selftestPhoneReload();
 void selftestPhoneMany();
 void selftestPhonePill();
 void selftestPhoneApp();
+void selftestPhoneCall();
 void selftestPhoneReminders();
 void selftestB48Off();
 void selftestTickFallback();
@@ -2238,7 +2240,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonecall", selftestPhoneCall}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -5789,6 +5791,138 @@ void selftestPhoneApp() {
             for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
         WAIT(1500);
     }
+}
+
+// ---- part "phonecall": B41, reading the phone's calls (phoneCall, the phone_call event). The part dials a contact with the
+// phone's own Contacts app, through the controls. A contact with nothing to say is only dialled: the page says so and closes
+// by itself after about 20 s. One with a call of its own answers, and then the ringing and the talking are read too. The
+// picture "phonecall-dial" is the control: it shows whether the phone was calling, and whom. ViceHook.log has each change
+// of the game's own fields (flow phonecall log).
+std::vector<std::string> g_callEvents;  // the phone_call events' texts, script thread
+void selftestPhoneCall() {
+    char d[600];
+    constexpr uint32_t kContactsApp = 0xDAAF4950;  // joaat("contacts")
+    static const char* const kStates[] = {"none", "dialing", "ringing", "talking"};
+    static const char* const kEnds[] = {"not ended", "finished", "cut", "declined", "missed"};
+    if (lacks("phoneCall")) return check("B41: this ViceHook has phoneCall", false, "an older ViceHook.dll");
+    VhPhoneCall c = {};
+    const int first = phoneCall(&c);  // starts the looking
+    snprintf(d, sizeof(d), "phoneCall said %d, state %d", first, c.state);
+    check("B41: phoneCall can read this game build's calls", first >= 0, d);
+    if (first < 0) return;
+    eventSubscribe(g_module, "phone_call", [](const char*, const char* json, void*) { g_callEvents.push_back(json ? json : ""); }, nullptr);
+    pipeAsk("phonecall-log", "flow phonecall log");
+    struct NoLog {
+        ~NoLog() { pipeAsk("phonecall-nolog", "flow phonecall nolog"); }
+    } noLog;  // at each way out
+    phoneFocusedApp();  // starts the looking at the home screen
+    phoneScreenOpen();
+    const ULONGLONG t0 = GetTickCount64();
+    int ready = first;
+    while (!ready && GetTickCount64() - t0 < 90000) WAIT(100), ready = phoneCall(&c);
+    const std::string raw = pipeAsk("phonecall-found", "flow phonecall");
+    snprintf(d, sizeof(d), "phoneCall says %d after %llu ms, state %d; %s", ready, GetTickCount64() - t0, c.state, raw.substr(0, 400).c_str());
+    if (ready == 1 && c.state != VH_CALL_NONE) return setupMiss("B41: no call is on before the part dials", d);
+    check("B41: phoneCall finds the game's calls, and there is no call", ready == 1, d);
+    if (ready != 1) return;
+
+    pipeAsk("phonecall-pad", "pad CONNECT");
+    std::function<void()> each = [] {};  // once a frame while a control is pressed
+    auto press = [&](const char* control) {
+        for (int pad = 0; pad < 3; pad++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f), each();
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 400; WAIT(0)) each();
+    };
+    auto close = [&] {
+        each = [] {};
+        for (int n = 0; n < 8 && phoneScreenOpen(); n++) press("INPUT_GAME_MENU_CANCEL"), WAIT(1500);
+        return !phoneScreenOpen();
+    };
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(tryN % 3, joaat("INPUT_PHONE"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    WAIT(1500);
+    // The phone opens in the screen it was left in, so step back until a move gives a home tile focus (as part "phoneread")
+    for (int step = 0; open && step < 6 && phoneFocusedApp() == 0; step++) {
+        press("INPUT_GAME_MENU_LEFT");
+        if (phoneFocusedApp() == 0) press("INPUT_GAME_MENU_CANCEL");
+    }
+    for (int m = 0; open && m < 16 && phoneFocusedApp() != kContactsApp; m++) press("INPUT_GAME_MENU_RIGHT");
+    if (!open || phoneFocusedApp() != kContactsApp) {
+        snprintf(d, sizeof(d), "phone open %d, focus %08X", open, phoneFocusedApp());
+        setupMiss("B41: the phone opens and its Contacts tile gets focus", d);
+        shot("phonecall-nocontacts", "frame");
+        close();
+        return;
+    }
+    press("INPUT_GAME_MENU_ACCEPT");
+    WAIT(2000);  // no picture here: the run script's LB before one could move the app
+    // The contact, then its first choice, Call. No third press: another choice could open its messages.
+    g_callEvents.clear();
+    VhPhoneCall dial = {};   // the call as first seen
+    std::string seen;        // each state since then
+    int state = VH_CALL_NONE;
+    bool lost = false, sameContact = true;
+    auto poll = [&] {  // once a frame, also while a picture is taken
+        if (phoneCall(&c) != 1) return void(lost = true);
+        if (seen.empty() && c.state) dial = c;
+        if (dial.state) sameContact &= c.contact == dial.contact;
+        if (c.state == state) return;
+        state = c.state;
+        seen += (seen.empty() ? "" : ",") + std::string(kStates[state & 3]);
+        stInfo("B41 call", (std::string(kStates[state & 3]) + (AUDIO::IS_SCRIPTED_CONVERSATION_PLAYING(0) ? ", a conversation plays" : ", no conversation plays")).c_str());
+    };
+    each = poll;
+    for (int n = 0; n < 2 && !dial.state; n++) {
+        press("INPUT_GAME_MENU_ACCEPT");
+        for (ULONGLONG t = GetTickCount64(); !dial.state && GetTickCount64() < t + 3000; WAIT(0)) poll();
+    }
+    const BOOL task = PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(PLAYER::PLAYER_PED_ID(), FALSE);
+    shot("phonecall-dial", "frame", [&] { poll(), WAIT(0); });
+    if (!dial.state) {
+        const std::string now = pipeAsk("phonecall-nodial", "flow phonecall");
+        snprintf(d, sizeof(d), "no call seen after two presses, phone task %d; if phonecall-dial shows a call this is a FAIL; %s", task, now.substr(0, 350).c_str());
+        setupMiss("B41: the first contact is called", d);
+        close();
+        return;
+    }
+    VhPhoneContact list[64] = {};
+    const int n = phoneContacts(list, 64);
+    bool known = false;
+    for (int i = 0; i < n && i < 64; i++) known |= list[i].contact == dial.contact;
+    snprintf(d, sizeof(d), "state %s, contact %08X, one of the phone's %d contacts: %d, outgoing %d, handle %d, conversation %08X, phone task %d",
+             kStates[dial.state & 3], dial.contact, n, known, dial.outgoing, dial.handle, dial.conversation, task);
+    if (n <= 0) setupMiss("B41: the phone's contacts can be read", d);
+    else check("B41: phoneCall gives the call the player makes: dialing, outgoing, one of the phone's contacts",
+               dial.state == VH_CALL_DIALING && dial.outgoing && known, d);
+
+    // Until it ends by itself, or is hung up after 60 s: a contact with a call of its own can talk for long
+    bool hungUp = false;
+    const ULONGLONG t1 = GetTickCount64();
+    for (; state && !lost && GetTickCount64() - t1 < 90000; WAIT(0)) {
+        poll();
+        if (state && !hungUp && GetTickCount64() - t1 > 60000) press("INPUT_GAME_MENU_CANCEL"), hungUp = true;
+    }
+    WAIT(200);  // the last event comes a frame later
+    // The events must tell the same: each state the polling saw, in order, the last one "ended" with how
+    std::string told;
+    bool contacts = true;
+    for (const std::string& e : g_callEvents) {
+        stInfo("B41 phone_call", e.c_str());
+        const size_t s = e.find("\"state\":\""), q = s == std::string::npos ? s : e.find('"', s + 9);
+        const std::string name = q == std::string::npos ? "?" : e.substr(s + 9, q - s - 9);
+        told += (told.empty() ? "" : ",") + (name == "ended" ? std::string("none") : name);
+        contacts &= e.find("\"contact\":" + std::to_string(dial.contact) + ",") != std::string::npos;
+    }
+    const int end = c.end >= 0 && c.end <= 4 ? c.end : 0;
+    const bool endTold = !g_callEvents.empty() && g_callEvents.back().find(std::string("\"ended\":\"") + kEnds[end] + "\"") != std::string::npos;
+    snprintf(d, sizeof(d), "%s after %llu ms, hung up by the part %d; polled %s, told %s; the same contact %d and in the events %d, the calls lost %d", kEnds[end],
+             GetTickCount64() - t1, hungUp, seen.c_str(), told.c_str(), sameContact, contacts, lost);
+    check("B41: the call ends, phoneCall says how, and the phone_call events told each step", !lost && !c.state && end && endTold && told == seen && sameContact && contacts, d);
+    shot("phonecall-after", "frame");
+    close();
 }
 
 // ---- part "phonereminders": B41, the reminders card on the phone's home screen. Boot with live.ps1 -NoPresses (nothing

@@ -404,6 +404,7 @@ each place.
 `[phone] read=0` keeps ViceHook from reading the phone's home screen. It only starts reading when a plugin asks
 (`phoneHomeApps`, `phoneHomeStatus`, `phoneFocusedApp`; added in 0.26.0), and `ViceHook.log` then says "phone:
 reading the home screen". With this line those give nothing back. Plugins' own phone apps (`phoneAppAdd`) still work.
+Since next it also turns off the reading of phone calls (`phoneCall`, `vh.phone.call`).
 
 `[phone] tiles=0` keeps plugins and Lua mods from adding tiles to the phone's home screen (`phoneAppAdd`,
 `vh.phone_app_add`). Reading the home screen still works, and `read=0` does not stop tiles. (Since next.)

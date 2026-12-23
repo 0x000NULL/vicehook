@@ -1439,3 +1439,23 @@ vh.hotkey("F16", function()
   vh.notify("Set " .. done .. " bones, refused " .. #refused)
 end)
 ```
+
+## 75. See who is calling
+
+`vh.phone.call` reads the phone call, and the event `phone_call` comes with each change. This one says who calls and how the
+call ended. Since next.
+
+```lua
+local NAMES = {[vh.joaat("brian")] = "Brian", [vh.joaat("cal")] = "Cal", [vh.joaat("joey")] = "Joey"}
+
+vh.phone.call()  -- the first call starts the looking, and with it the event
+
+vh.on("phone_call", function(_, c)
+  local who = NAMES[c.contact] or "Someone"
+  if c.state == "ringing" then
+    vh.notify(who .. " is calling")
+  elseif c.state == "ended" then
+    vh.notify("The call with " .. who .. ": " .. c.ended)  -- finished, cut, declined or missed
+  end
+end)
+```

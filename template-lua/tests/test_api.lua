@@ -357,6 +357,24 @@ test("phone: reminders is the home screen's card as last seen; {} before the pho
   eq(r[1].title .. "|" .. tostring(r[1].action) .. "|" .. r[1].kind, "Vinny, Jason, Lucia|nil|text", "a thread's reminder has no action")
   eq(r[2].action .. "|" .. r[2].kind, "View recent posts|social", "an account's reminder")
 end)
+test("phone: call is the phone call as it is, and phone_call says when it changes", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local c = vh.phone.call()
+  eq(c.state .. " " .. c.contact .. " " .. tostring(c.ended), "none 0 nil", "no call yet")
+  fake.phone_call = false
+  local none, why = vh.phone.call()
+  eq(tostring(none) .. " " .. why, "nil not ready", "not found yet")
+  local got
+  vh.on("phone_call", function(_, v) got = v end)
+  fake.phone_call = {state = "ringing", contact = 0xF7550E55, handle = 5}
+  fake.event("phone_call", '{"state":"ringing","contact":4149546581,"outgoing":false,"handle":5}')
+  fake.frame()
+  eq(vh.phone.call().state .. " " .. vh.phone.call().contact, "ringing " .. 0xF7550E55, "it rings")
+  eq(got.state .. " " .. got.contact .. " " .. tostring(got.outgoing), "ringing " .. 0xF7550E55 .. " false", "the event")
+  fake.phone_call = {state = "none", contact = 0xF7550E55, ended = "missed"}
+  eq(vh.phone.call().ended, "missed", "how the last one ended")
+end)
 test("weapons: the list, one by name, id or hash, and the reasons for nil", function()
   fake.load("mod")
   local vh = fake.mod_vh

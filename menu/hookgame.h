@@ -603,6 +603,14 @@ struct HookGame : lh::Game {
         for (size_t i = 0; i < r.size() && i < static_cast<size_t>(n); i++) out->push_back({r[i].source, r[i].title, r[i].action, static_cast<uint32_t>(r[i].kind)});
         return 1;
     }
+    int phoneCall(std::array<uint32_t, 7>* out) override {
+        static auto fn = hookProc<decltype(::phoneCall)>("phoneCall");
+        if (!fn) return -1;
+        VhPhoneCall c{};
+        const int r = fn(&c);
+        *out = {static_cast<uint32_t>(c.state), c.contact, c.outgoing ? 1u : 0u, static_cast<uint32_t>(c.handle), c.conversation, c.set, static_cast<uint32_t>(c.end)};
+        return r < 0 ? -2 : r;
+    }
     int phoneGeneration(int* gen) override {
         static auto fn = hookProc<decltype(::phoneHomeGeneration)>("phoneHomeGeneration");
         if (!fn) return -1;
