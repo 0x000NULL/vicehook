@@ -30,6 +30,7 @@ bool frameInFrameNow() { return false; }  // present.cpp's, which this test does
 void framePicture(const uint32_t*, int, int, RECT, int, int) {}
 void phonePictureSet(const uint32_t*, int, int) {}  // present.cpp's (B14)
 void textCardLayerGone(int) {}  // spawn.cpp's (B41)
+void textCardOwnerOff(HMODULE, bool) {}
 
 const std::wstring& vhDir() {
     static std::wstring d = L".";

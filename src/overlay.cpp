@@ -2920,16 +2920,19 @@ bool phoneScreenLayer(int layer, HMODULE owner) {
     if (g_wake) SetEvent(g_wake);
     return true;
 }
-int phoneScreenLayerNow() { return g_phoneLayer; }
+int phoneScreenLayerNow(HMODULE* owner) {
+    std::lock_guard<std::mutex> lock(g_layerLock);
+    if (owner) *owner = g_phoneOwner;
+    return g_phoneLayer;
+}
 void phoneScreenDrop(HMODULE module) {
+    textCardOwnerOff(module, true);  // before the lock, as in layerFree
     std::lock_guard<std::mutex> lock(g_layerLock);
     if (!module || g_phoneOwner != module) return;
     g_phoneLayer = 0;
     g_phoneOwner = nullptr;
     if (g_wake) SetEvent(g_wake);
 }
-
-int phoneScreenLayerNow() { return g_phoneLayer.load(); }
 
 void overlayLayerStop() {
     if (t_recording) layerEnd();

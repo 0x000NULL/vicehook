@@ -6251,7 +6251,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     {
         const std::string bad = textCardSelfTest();
-        expect(bad.empty(), ("a text card knows when the phone opens and closes" + (bad.empty() ? std::string() : ": " + bad)).c_str());
+        expect(bad.empty(), ("a text card knows when the phone opens and closes, and whose layer its page covers" + (bad.empty() ? std::string() : ": " + bad)).c_str());
     }
     tickCallTests();
     entityOwnerTickTests();

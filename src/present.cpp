@@ -1303,7 +1303,9 @@ VH_API BOOL phoneScreenShow(int layer) {
     const void* ret = _ReturnAddress();
     if (!ensureHooks() || !hookPhoneScreen()) return FALSE;
     phoneTrackStart();
-    return phoneScreenLayer(layer, pluginOf(ret)) ? TRUE : FALSE;
+    const HMODULE owner = pluginOf(ret);
+    if (!layer) textCardOwnerOff(owner, false);  // also a layer of it that a text card covers
+    return phoneScreenLayer(layer, owner) ? TRUE : FALSE;
 }
 VH_API BOOL phoneScreenOpen() {
     if (!ensureHooks() || !hookPhoneScreen()) return FALSE;

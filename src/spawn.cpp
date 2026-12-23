@@ -1445,16 +1445,23 @@ struct TextCard {
     int id, layer;
     ULONGLONG at, longest;
     bool up, opened;
+    HMODULE owner;  // the plugin that sent it, null when not known
 };
 std::mutex g_cardLock;            // layerFree comes from any thread; the rest is the script thread's. Never held over a native or an event.
 std::vector<TextCard> g_cards;    // the last 16
 PhoneEdges g_cardPhone;
 int g_cardShown = 0, g_cardShownId = 0, g_cardBefore = 0;  // the layer a card put on the phone, that card, and the layer there before
+HMODULE g_cardBeforeOwner = nullptr;                       // whose that one is
 
 void cardPageOff() {  // under g_cardLock: the phone gets the screen back that it had
     if (!g_cardShown) return;
-    if (phoneScreenLayerNow() == g_cardShown && !phoneScreenLayer(g_cardBefore)) phoneScreenLayer(0);
-    g_cardShown = g_cardShownId = g_cardBefore = 0;
+    if (phoneScreenLayerNow() == g_cardShown && !phoneScreenLayer(g_cardBefore, g_cardBefore ? g_cardBeforeOwner : nullptr)) phoneScreenLayer(0, nullptr);
+    g_cardShown = g_cardShownId = g_cardBefore = 0, g_cardBeforeOwner = nullptr;
+}
+void cardPageOn(const TextCard& c) {  // under g_cardLock
+    HMODULE owner = nullptr;
+    const int before = phoneScreenLayerNow(&owner);
+    if (c.layer && phoneScreenLayer(c.layer, c.owner)) g_cardShown = c.layer, g_cardShownId = c.id, g_cardBefore = before, g_cardBeforeOwner = owner;
 }
 int cardStatus(int id) {
     nativeInit(0x333B03B7D4BE2E66ull), nativePush64(static_cast<uint64_t>(kCardKind)), nativePush64(static_cast<uint32_t>(id));
@@ -1463,6 +1470,7 @@ int cardStatus(int id) {
 }  // namespace
 
 VH_API int hudTextCard(const char* sender, const char* text, uint64_t picture, float seconds, int layer) {
+    const HMODULE owner = pluginOf(_ReturnAddress());
     const char* what = "hudTextCard";
     if (!sender || !*sender || !textOk(sender, 255) || !text || !*text || !textOk(text, 255) || !(seconds > 0) || seconds > 60 || layer < 0)
         return vhLog("%s: a sender and a text of 1 to 255 bytes with no control characters, 0 to 60 s, a layer or 0", what), 0;
@@ -1484,7 +1492,7 @@ VH_API int hudTextCard(const char* sender, const char* text, uint64_t picture, f
     std::lock_guard<std::mutex> lock(g_cardLock);
     if (!g_cardShown && std::none_of(g_cards.begin(), g_cards.end(), [](const TextCard& c) { return c.up; })) g_cardPhone.start(state, now);
     if (g_cards.size() >= 16) g_cards.erase(g_cards.begin());
-    g_cards.push_back({id, layer, now, static_cast<ULONGLONG>(seconds * 1000) + kCardLongestMs, true, false});
+    g_cards.push_back({id, layer, now, static_cast<ULONGLONG>(seconds * 1000) + kCardLongestMs, true, false, owner});
     return id;
 }
 VH_API int hudTextCardStatus(int id) { return id > 0 && onScriptThread() ? cardStatus(id) : -1; }
@@ -1527,8 +1535,7 @@ void textCardTick() {
             const auto it = std::find_if(g_cards.rbegin(), g_cards.rend(), [](const TextCard& c) { return c.up; });  // the newest
             if (it != g_cards.rend()) {
                 it->up = false, it->opened = true, opened = it->id;
-                const int before = phoneScreenLayerNow();
-                if (it->layer && phoneScreenShow(it->layer)) g_cardShown = it->layer, g_cardShownId = it->id, g_cardBefore = before;
+                cardPageOn(*it);
             }
         }
     }
@@ -1549,6 +1556,16 @@ void textCardLayerGone(int layer) {
         if (c.layer == layer) c.layer = 0;
     if (g_cardBefore == layer) g_cardBefore = 0;
     if (g_cardShown == layer) cardPageOff();
+}
+void textCardOwnerOff(HMODULE owner, bool gone) {
+    if (!owner) return;
+    std::lock_guard<std::mutex> lock(g_cardLock);
+    if (g_cardBeforeOwner == owner) g_cardBefore = 0, g_cardBeforeOwner = nullptr;
+    HMODULE shown = nullptr;
+    if (g_cardShown && phoneScreenLayerNow(&shown) == g_cardShown && shown == owner) cardPageOff();
+    if (!gone) return;
+    for (TextCard& c : g_cards)
+        if (c.owner == owner) c.layer = 0, c.owner = nullptr;
 }
 void textCardsDrop() {
     std::vector<int> up;
@@ -1576,6 +1593,35 @@ std::string textCardSelfTest() {
     expect(p.step(-1, 5016) == 0 && p.step(-1, 9000) == 0 && p.step(1, 9016) == 1, "seen for the first time later: it opened");
     expect(p.step(-1, 9100) == 0 && p.step(1, 9200) == 0, "a short gap while open is no edge");
     expect(p.step(-1, 9300) == 0 && p.step(-1, 10300) == -1 && p.step(1, 12000) == 1, "a long gap closes it");
+    // A card's page over another plugin's layer, with two made-up plugins
+    const HMODULE one = reinterpret_cast<HMODULE>(0x1000), two = reinterpret_cast<HMODULE>(0x2000);
+    const int under = layerBegin(0);
+    layerEnd();
+    const int page = layerBegin(0);
+    layerEnd();
+    auto put = [&] {  // plugin one's layer, and the page of plugin two's card on it
+        phoneScreenLayer(0, nullptr);
+        phoneScreenLayer(under, one);
+        std::lock_guard<std::mutex> lock(g_cardLock);
+        cardPageOn({1, page, 0, 0, false, true, two});
+    };
+    auto is = [](int layer, HMODULE owner) {
+        HMODULE o = nullptr;
+        return phoneScreenLayerNow(&o) == layer && o == owner;
+    };
+    put();
+    const bool shown = is(page, two);
+    textCardPhoneItem();
+    expect(shown && is(under, one), "a card's page is its sender's, and the layer under it comes back as its own plugin's");
+    put(), textCardOwnerOff(one, false);
+    const bool stays = is(page, two);
+    textCardPhoneItem();
+    expect(stays && is(0, nullptr), "a layer its plugin took off under a card's page doesn't come back");
+    put(), phoneScreenDrop(two);
+    expect(is(under, one), "the sender is unloaded: the page goes, and the layer under it comes back");
+    put(), phoneScreenDrop(one), phoneScreenDrop(two);
+    expect(is(0, nullptr), "both are unloaded: the game's own screen");
+    layerFree(page), layerFree(under);
     return bad;
 }
 

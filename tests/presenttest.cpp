@@ -48,6 +48,7 @@ void overlayBlurRects(std::vector<OverlayBlur>* out) { *out = g_testBlurs; }
 const HMODULE kTestPlugin = reinterpret_cast<HMODULE>(0x1000);
 HMODULE g_phoneOwner;  // the owner phoneScreenShow gave the last layer
 bool phoneScreenLayer(int, HMODULE owner) { return g_phoneOwner = owner, true; }        // overlay.cpp's (B14)
+void textCardOwnerOff(HMODULE, bool) {}  // spawn.cpp's (B41)
 HMODULE pluginOf(const void* code) { return code ? kTestPlugin : nullptr; }  // modfiles.cpp's
 const std::wstring& vhDir() {
     static std::wstring d = ownTemp(L"vh-presenttest");
