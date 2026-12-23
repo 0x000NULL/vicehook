@@ -4479,8 +4479,9 @@ int wmain(int argc, wchar_t** argv) {
                    "save signals: bytes that don't match go unread, with a reason for each part");
         }
         g_natives.clear();
-        g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
-        if (reinterpret_cast<uintptr_t>(g_base) < 0x1000) { fprintf(stderr, "cannot map %ls\n", argv[1]); return 2; }
+        const HMODULE mapped = LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+        if (!mapped) return printf("FAIL cannot map %ls: error %lu\n", argv[1], GetLastError()), 2;  // checked before the - 2: null - 2 is no small number
+        g_base = reinterpret_cast<uint8_t*>(mapped) - 2;
         g_imageFile = argv[1];  // the clean copy a patched handler is matched on (an image resource has no module name)
         size_t n = scanNatives();
         auto rva = [](uint64_t id) {
