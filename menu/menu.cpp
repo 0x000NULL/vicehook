@@ -615,6 +615,13 @@ const SpawnModel* findByKey(uint64_t key, int* kind) {
     return found;
 }
 
+// What the game says a key is: a ped, a vehicle, or else an object. natives.h types the key as a 32-bit Hash, which cuts it.
+int gameKind(uint64_t key) {
+    if (vh::invoke<BOOL>(0x292E82253C0F6216ull, key)) return SPAWN_PED;      // IS_MODEL_A_PED
+    if (vh::invoke<BOOL>(0xD21824F5CAB09D98ull, key)) return SPAWN_VEHICLE;  // IS_MODEL_A_VEHICLE
+    return SPAWN_OBJECT;
+}
+
 bool isFav(uint64_t key) { return std::find(g_favs.begin(), g_favs.end(), key) != g_favs.end(); }
 
 const SpawnModel* findModel(const char* name) {
@@ -4452,6 +4459,15 @@ void selftestObjects() {
     const bool byKey = spawnTyped(vm::hex64(vm::name64("prop_am_barrel_biohazard_01a"))) && g_props.size() == before + 2;
     snprintf(d, sizeof(d), "by name %d, by key %d (%zu -> %zu props)", byName, byKey, before, g_props.size());
     check("objects: spawn by a typed name and by a typed key", byName && byKey, d);
+    // a typed key outside the lists goes by what the game says it is
+    int wrong[3] = {}, seen[3] = {};
+    forEachModel([&](const SpawnModel& m, int k) {
+        if (seen[k] < 25) seen[k]++, wrong[k] += gameKind(m.key) != k;
+    });
+    snprintf(d, sizeof(d), "vehicles %d of %d wrong, objects %d of %d, peds %d of %d", wrong[SPAWN_VEHICLE], seen[SPAWN_VEHICLE],
+             wrong[SPAWN_OBJECT], seen[SPAWN_OBJECT], wrong[SPAWN_PED], seen[SPAWN_PED]);
+    check("objects: the game tells a ped's, a vehicle's and an object's key apart",
+          seen[0] && seen[1] && seen[2] && !wrong[0] && !wrong[1] && !wrong[2], d);
     while (g_props.size() > before) {
         Entity e = g_props.back().e;
         if (ENTITY::DOES_ENTITY_EXIST(e)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));

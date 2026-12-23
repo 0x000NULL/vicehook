@@ -16,7 +16,7 @@ The Spawn page of ViceMenu puts any vehicle, person, animal or object from GTA V
 | Vehicles | [325 vehicles in 45 groups](#vehicles). |
 | Peds | [2,715 people and animals in 24 groups](#peds). |
 | Bodyguards | [People who follow and protect you](#bodyguards). |
-| Spawn by name or key (type it) | Type a model's name, or its key, and it spawns. Handy for a model that isn't in the lists. |
+| Spawn by name or key (type it) | Type a model's name, or its key, and it spawns as what it is: a ped, a vehicle or an object. Handy for a model that isn't in the lists. |
 | Props | [26,566 objects](#props). |
 
 Vehicles, peds and props appear 5 m in front of you. Leave some room for a big one. A bodyguard appears beside you. Since 0.31.0, a ped looks at you. Up to 0.30.0 it could look any way.
