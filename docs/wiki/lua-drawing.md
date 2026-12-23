@@ -283,7 +283,7 @@ You can record one layer at a time. One you don't end is ended when the function
 
 ## The game's fonts and button icons
 
-ViceHook can make a picture, an atlas, with the letters of the game's own fonts and its button icons. It makes it from the player's game files, so it needs vicerpf and the game's folder in ViceHook.ini. The first call starts it and gives nil and `"making"`. It's ready a few seconds later.
+ViceHook can make a picture, an atlas, with the letters of the game's own fonts and its button icons. It makes it from the player's game files, so it has to find the game's folder. If it doesn't, set `game` under `[vicerpf]` in ViceHook.ini. Since next, that's all it needs. ViceHook 0.31.0 and older also need vicerpf. The first call starts it and gives nil and `"making"`. It's ready a few seconds later.
 
 ```lua
 local style = vh.text_style{size = 0.09, align = 1, color = 0xFFFFFFFF, outline = 0.003, outline_color = 0x000000FF}

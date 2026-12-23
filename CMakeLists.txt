@@ -483,8 +483,10 @@ target_compile_options(bonetest PRIVATE /W4 /EHsc /utf-8)
 add_executable(animtest tests/animtest.cpp)
 
 # The game's glyphs and button icons drawn into one picture (src/gameatlas.h) from a movie made in the test; with the
-# two game movies given, the real one to atlastest.png: build/Release/atlastest.exe [fonts.gfx icons.gfx]
+# two game movies given, the real one to atlastest.png: build/Release/atlastest.exe [[game folder] fonts.gfx icons.gfx]
+# It also checks the reader that gets those movies out of the game's archives (src/rpfread.h), on archives made in the test.
 add_executable(atlastest tests/atlastest.cpp)
+target_link_libraries(atlastest PRIVATE gamepictures)
 
 # Native preview lookup and both overlay backends. An optional game folder enables the full catalog check.
 # The vicerpf mod exports (src/rpfmods.cpp) against a stand-in vicerpf.exe: rpfmodtest build\Release\fakevicerpf.exe

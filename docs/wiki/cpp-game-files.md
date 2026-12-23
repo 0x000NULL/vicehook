@@ -64,6 +64,7 @@ A path in the ini is used as it is. If it's wrong, ViceHook doesn't look further
 
 | What you call | Oldest vicerpf |
 |---|---|
+| `gameAtlas`, `gameAtlasAt`, `gameAtlasSdf`, `drawGameText` | None since next. ViceHook reads the fonts and button icons by itself. |
 | `catalogGet` | 0.7.0 |
 | `thumbGet` | 0.8.0, and 0.8.1 for animals |
 | `textureReplace` | 0.8.0 |

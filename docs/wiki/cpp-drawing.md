@@ -205,7 +205,9 @@ For the game's own message lines, see [Phone, map and HUD](cpp-phone-and-hud.md)
 
 ## The game's own fonts and button icons
 
-The game has 17 fonts and 38 button icons. ViceHook makes one picture of them from the player's own game files. That needs [vicerpf](cpp-game-files.md#what-you-need) installed.
+The game has 17 fonts and 38 button icons. ViceHook makes one picture of them from the player's own game files.
+
+Since next, ViceHook reads those files by itself, so your mod doesn't need vicerpf for this. ViceHook 0.31.0 and older need [vicerpf](cpp-game-files.md#what-you-need) installed. In every version, ViceHook has to find the [game folder](cpp-game-files.md#what-you-need). If it can't make the picture, the call's own error function gives the reason: `gameAtlasError`, `gameAtlasAtError` or `gameAtlasSdfError`.
 
 | Export | |
 |---|---|

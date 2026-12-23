@@ -1526,7 +1526,7 @@ void selftestPicture();
 // L1 and L2: Lua mods under ViceLua.asi, with no ViceMenu. Run with -NoMenu, ViceLua.asi beside (-Asi), and in the
 // mods folder (-Extra) scripts\vh-luatest (tests/luamods), scripts\clock-hud and Kerosene's Kerosene folder and
 // Kerosene.asi, plus W15's loose clip dictionary in loose\w7\stream\vh_w7_dance.zcd and a mod loader with its list
-// (-ModLoader, vicerpf_mods.dll 0.2.2 or newer), and vicerpf.exe with the game folder for the game atlas (W13).
+// (-ModLoader, vicerpf_mods.dll 0.2.2 or newer), and the game folder for the game atlas (W13).
 // The mod reports each check as a "vhlua.check" event, and draws for one
 // overlay picture.
 std::vector<std::pair<std::string, std::string>> g_luaEvents;  // name, the payload as text
@@ -7874,8 +7874,8 @@ void scriptMain() {
 }
 
 
-// ---- part "atlas": W13, the game's glyphs and button icons as one picture. gameAtlas is waited for (vicerpf copies the
-// two movies out, a few seconds), the places of a glyph and an icon are read, and then the overlay draws the word
+// ---- part "atlas": W13, the game's glyphs and button icons as one picture. gameAtlas is waited for (ViceHook reads
+// the two movies from data.rpf and draws them, a few seconds), the places of a glyph and an icon are read, and then the overlay draws the word
 // VICEHOOK in pricedown and the icon Main_Button_23 from the picture with drawImagePart (tests/shots/atlas-*.json).
 void selftestAtlas() {
     int tex = -1, w = 0, h = 0, state = 0;

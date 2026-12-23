@@ -263,7 +263,8 @@ VH_API void drawImageFrame(int texture, int frame, float x, float y, float w, fl
 VH_API void drawImagePart(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, float opacity);
 // The game's font glyphs and button icons as one picture with their places. The glyphs and icons are drawn from the
 // outlines in the player's own game files (gfxfontlib_efigs.gfx: 17 fonts; input_icons.gfx: 38 buttons named
-// Main_Button_<n>), which vicerpf copies out, so it needs vicerpf.exe and the game's folder as rpfModInstall does.
+// Main_Button_<n>), so it needs the game's folder as rpfModInstall does. ViceHook 0.31.0 and older also need
+// vicerpf.exe for it; newer ones read the files themselves and only try vicerpf.exe when that fails.
 // gameAtlas: 1 ready (the texture, the picture's size and the glyphs' size in pixels to the em), 0 being made (the
 // first call starts it, a few seconds; ask again on a later frame), -1 failed (gameAtlasError says why, and returns
 // the length of that text). The glyphs are white: draw them with drawImagePart. A place is in the picture's pixels;

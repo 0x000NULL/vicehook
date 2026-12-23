@@ -568,18 +568,26 @@ inline bool pack(std::vector<Item>& items, int width, Atlas& a) {
 
 }  // namespace detail
 
+// Whether D is a movie, and as long as its own header says.
+inline bool wholeMovie(const std::vector<uint8_t>& d) {
+    if (d.size() < 12 || std::memcmp(d.data(), "GFX", 3) != 0 && std::memcmp(d.data(), "FWS", 3) != 0) return false;
+    uint32_t n;
+    std::memcpy(&n, d.data() + 4, 4);
+    return n == d.size();
+}
+
 // The atlas from the two movies' bytes: every glyph of every font at EM pixels to the em, and every exported icon at
 // ICONSCALE times its own size; with ONLYFONT, that font's glyphs alone (case ignored) and no icons. False with WHY
 // when a movie doesn't read, there is no such font, or the picture would be too big (8192 x 8192 at most).
 // With SPREAD over 0 the glyphs are signed distance fields (sdf above), each SPREAD pixels bigger on every side, and
-// there are no icons (they are pictures of several colours, not shapes of one).
+// there are no icons (they are pictures of several colours, not shapes of one). ICONS is only read for an atlas with icons.
 inline bool build(const std::vector<uint8_t>& fonts, const std::vector<uint8_t>& icons, float em, float iconScale,
                   Atlas& out, std::string* why, const char* onlyFont = nullptr, float spread = 0) {
     using namespace detail;
     Movie fm, im;
     std::string w;
     if (!readMovie(fonts.data(), fonts.size(), fm, &w)) return why && (*why = "fonts: " + w, true), false;
-    if (!readMovie(icons.data(), icons.size(), im, &w)) return why && (*why = "icons: " + w, true), false;
+    if (!onlyFont && spread <= 0 && !readMovie(icons.data(), icons.size(), im, &w)) return why && (*why = "icons: " + w, true), false;
     std::vector<Item> items;
     out = Atlas{};
     out.em = em;
@@ -621,7 +629,6 @@ inline bool build(const std::vector<uint8_t>& fonts, const std::vector<uint8_t>&
     if (onlyFont && out.fonts.empty()) return why && (*why = std::string("no font ") + onlyFont + " in the game's font movie", true), false;
     const float s = iconScale / 20.f;
     for (const auto& [name, id] : im.exports) {
-        if (onlyFont || spread > 0) break;
         std::vector<std::pair<const Shape*, Placed>> parts;
         flatten(im, id, Matrix{}, Cx{}, parts);
         if (parts.empty()) continue;
