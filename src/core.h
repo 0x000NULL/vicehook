@@ -94,11 +94,16 @@ uint32_t gameStateBits(const GameRead& r, uint32_t* known);
 void gameStateSet(const GameRead& r);  // the reading callers get from now on, for 250 ms
 bool gameStateWanted();
 void gameStateTick();  // as a script
+// One of the game's own screens, by its name's hash: 1 open, 0 not (or closing), -1 unknown. Searches a list with no lock: the
+// game's thread, or while the game is paused and nothing loads (closeCheck in pause.cpp says why).
+int gameScreenOpen(uint32_t name);
+int gamePausedNow();   // plain fields of the game, any thread: 1, 0, or -1 unknown
+int gameLoadingNow();  // the same
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
 void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
-// Runs the function of a pause or settings row of MODULE, on the thread that the pick came on; a fault in it is caught
-void pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE module);
+// Runs the function of a pause or settings row of MODULE, on the thread that the pick came on; a fault in it is caught: false then
+bool pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE module);
 extern thread_local HMODULE t_rowModule;  // the plugin whose row function runs on this thread now; null inside a native
 void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
 void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1
@@ -271,6 +276,8 @@ using PadSourceForTest = DWORD(WINAPI*)(DWORD, _XINPUT_STATE*);
 PadSourceForTest inputPadSourceForTest(PadSourceForTest fn);  // tests only: stands in for XInputGetState, returns the old one
 void inputPadPollForTest(ULONGLONG now);                       // tests only: one frame of pad polling at time now
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
+// tests only: a pick of a row whose function is FN, with the row focused: did the close go out after it; the focus after it
+bool pauseRowPickForTest(void (*fn)(int id, void* ctx), void* ctx, int* focused);
 bool pauseSaveHookForTest(void* fn, const int* job);  // tests only: FN stands in for the game's pause-menu save, JOB for its job's state
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned
@@ -333,7 +340,8 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_CATALOG_READY, P_ITEM_CAPACITY, P_AWARD_CAPACITY, P_COST_CAPACITY, P_SHOP_CAPACITY,
                      P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_VEH_STORE, P_CHASSIS_DESC, P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD,
                      P_SETTINGS_GROUP_SHOWN, P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY, P_SETTINGS_SELECT, P_SETTINGS_ROW_AT, P_SCENE_METHODS,
-                     P_UI_APP_OPEN, P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST, P_LOADING_SCREEN, P_PAUSE_SAVE, P_PAUSE_SAVE_JOB, P_COUNT };
+                     P_UI_APP_OPEN, P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST, P_LOADING_SCREEN, P_PAUSE_SAVE, P_PAUSE_SAVE_JOB,
+                     P_PAUSE_LOAD_JOB, P_UI_CLOSE_APP, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once

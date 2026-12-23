@@ -2651,6 +2651,8 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
     if (!strcmp(name, "giveItem")) return knownBuild() && found({P_PIN, P_UNPIN});
     if (!strcmp(name, "holdPauseSave") || !strcmp(name, "pauseSavesRefused")) return found({P_PAUSE_SAVE});
+    if (!strcmp(name, "pauseMenuClose"))
+        return found({P_UI_CLOSE_APP, P_UI_APP_OPEN, P_PAUSE_SAVE_JOB, P_PAUSE_LOAD_JOB, P_LOADING_SCREEN, P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST});
     if (!strcmp(name, "outfitApply")) return found({P_OUTFIT_REQUEST});
     if (!strcmp(name, "textLabelSet") && textLabelsOff()) return 0;
     if (!strncmp(name, "textLabel", 9)) return found({P_TEXT_LOOKUP, P_TEXT_OF_LABEL});

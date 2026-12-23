@@ -171,6 +171,7 @@ pauseRowAdd  0.28.1  int pauseRowAdd(const char* label, const char* text, VhPaus
 pauseRowRemove  0.28.1  BOOL pauseRowRemove(int id)
 pauseRowInfo  0.28.1  BOOL pauseRowInfo(int id, VhPauseRowInfo* out)
 pauseRowPass  0.29.2  BOOL pauseRowPass(int id, BOOL pass)
+pauseMenuClose  next  int pauseMenuClose(void)
 alertOpen  0.29.2  int alertOpen(const char* heading, const char* body, const char* buttons)
 alertUpdate  0.29.2  BOOL alertUpdate(int id, const char* heading, const char* body, const char* buttons)
 alertPoll  0.29.2  int alertPoll(int id)

@@ -586,9 +586,9 @@ const Pattern kPatterns[P_COUNT] = {
     {"scene_methods", "8B 3D ? ? ? ? 48 85 FF 74 ? 48 8B 0D ? ? ? ? 31 C0 89 FA 4C 8B 04 C1", 14, "animSceneMake and the other animScene calls"},
     // ui_app_open: is one of the game's own screens open, bool(u32 name hash) (B83, gameState); build 1.0.2.1 game+0x5B7D380. False
     // with no list of screens yet, and for a name that isn't in it. The whole pattern is needed: a shorter one also matches a
-    // twin at game+0x1883D80. It searches the list with no lock: the game's thread only.
+    // twin at game+0x1883D80. It searches the list with no lock: the game's thread, or while the game is paused (pauseMenuClose).
     {"ui_app_open", "56 48 83 EC 20 89 CE E8 ? ? ? ? 48 85 C0 74 15 0F B7 50 28 48 8B 48 20 41 89 F0 48 83 C4 20 5E E9 ? ? ? ? 31 C0 48 83 C4 20 5E C3 CC CC E9", -1,
-     "gameState's map and pause menu"},
+     "gameState's map and pause menu, pauseMenuClose"},
     // The game's three pause bytes, any of them not 0 while the game is paused. Build 1.0.2.1: the code at game+0x22265C3, the bytes
     // at game+0xABBE2E0 and +0xABBE2E1; the code at game+0x2226990 (or [rip], cl; ret; int3s; not cl; and [rip], cl; ret), the byte
     // at game+0x7446278, one bit for each kind of request, the pause menu's among them.
@@ -605,7 +605,14 @@ const Pattern kPatterns[P_COUNT] = {
     // Build 1.0.2.1 game+0x28BBCF0, called from game+0x2351A26 only.
     // pause_save_job: the save job's state, an int, 1 while it is queued or running. Build 1.0.2.1 game+0x78CB770 (Load's is 0x78CB6E0).
     {"pause_save", kPauseSave, -1, "holdPauseSave"},
-    {"pause_save_job", kPauseSave, 0x33, "holdPauseSave (the job's state in the log)", 1},
+    {"pause_save_job", kPauseSave, 0x33, "holdPauseSave (the job's state in the log), pauseMenuClose", 1},
+    // pause_load_job: the same for a load, the first cmp of pause_save. Build 1.0.2.1 game+0x78CB6E0.
+    {"pause_load_job", kPauseSave, 0x0A, "pauseMenuClose", 1},
+    // ui_close_app: void(u32 name hash, u8 force), what the game's own pause menu calls to close itself, with force 0. It posts a
+    // message: on the thread that handles them the close runs at once, from any other it goes in a queue, under a lock. The whole
+    // function: it builds the message (the hash, then the flag), posts it and returns. Build 1.0.2.1 game+0x23555D0.
+    {"ui_close_app", "56 48 83 EC 40 41 89 D0 48 8D 54 24 24 48 8D 74 24 28 89 0A 48 89 F1 E8 ? ? ? ? E8 ? ? ? ? 48 89 C1 48 89 F2 E8 ? ? ? ? 90 48 83 C4 40 5E C3", -1,
+     "pauseMenuClose"},
 };
 
 PatternResult g_found[P_COUNT];
