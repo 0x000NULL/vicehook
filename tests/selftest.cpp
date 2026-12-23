@@ -4265,8 +4265,10 @@ void gameStateTests() {
     gameStateSet(r);
     expect(gameState(&known) == VH_STATE_CUTSCENE && known == kTold, "game state: any thread gets the frame's reading");
     const int owner = inputOwnerPush(GetModuleHandleW(L"user32.dll"), "A menu", 0);
+    gameStateSet(r);  // a fresh reading: a busy PC can take over 250 ms to get here
     expect(gameState(nullptr) == (VH_STATE_CUTSCENE | VH_STATE_MENU), "game state: a menu that holds the input counts at once");
     inputOwnerPop(owner);
+    gameStateSet(r);
     expect(gameState(nullptr) == VH_STATE_CUTSCENE, "game state: and stops counting when it closes");
     Sleep(300);
     expect(gameState(&known) == VH_STATE_NOT_READY && !(known & VH_STATE_CUTSCENE), "game state: a reading of 300 ms ago says nothing about now");
