@@ -205,7 +205,9 @@ animals (`tools/spawnlist.py` reads them from vicerpf's index). Kits with no kno
 Change model also has:
 
 - **Play as the nearest NPC**: you become the ped you aim at, or else the nearest one within 30 m, with its own
-  look. Back to my own character puts you back and deletes that ped.
+  look. Back to my own character puts you back and deletes that ped. Since next the nearest one can also be
+  someone who is running away. Someone of a mission, or an NPC that you spawned, is still missed while they run. When
+  one of them is the nearest and everyone else is running away too, no one is found.
 - **Wear the nearest NPC's look**: a new ped of that NPC's model. A model can pick other clothes each time it's made.
 - **Saved looks**: up to 200 models, kept in ViceMenu.ini (`[looks] saved`). Pick one to become it again.
 - **Animal abilities**, for when you are an animal: Jump (a hop), Attack the nearest ped (the game's own animal
@@ -274,8 +276,8 @@ Spawn by name or key (since 0.14.0): type a model's name (prop_am_barrel_biohaza
 of the lists spawns as what it is; any other one is tried as an object, then a ped, then a vehicle.
 
 Bodyguards (since 0.14.0, on the Spawn page): spawn one (a private security guard with a Kalinga .50) or recruit
-the nearest NPC, up to 7. They join your group, so they follow you and fight whoever fights you. Orders: follow me,
-stay here, attack what I aim at, and dismiss the squad (which deletes them).
+the nearest NPC (the same one as Play as the nearest NPC takes), up to 7. They join your group, so they follow you and fight
+whoever fights you. Orders: follow me, stay here, attack what I aim at, and dismiss the squad (which deletes them).
 
 Search goes across all of them, and across every option on every page too. Type part of a name (letters, digits,
 `-` for `_`). Words separated by a space all have to match, and an option's page title counts: `vehicle invisible`

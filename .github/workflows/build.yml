@@ -149,6 +149,9 @@ jobs:
         run: build\Release\atlastest.exe
       - name: settingstest
         run: build\Release\settingstest.exe
+      # ViceMenu in the plugin simulator: what its nearest NPC options ask the game for
+      - name: menusim
+        run: python tests/menusim.py build\vhsim\vhsim.exe build\Release\ViceMenu.asi
       - name: picturetest
         run: build\Release\picturetest.exe
       # The vicerpf mod exports against a stand-in vicerpf.exe: arguments, the loader, exit codes, order, refusals

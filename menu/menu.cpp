@@ -813,7 +813,19 @@ bool backToOwn() {
     return true;
 }
 
-// The ped the player aims at, else the nearest other ped within 30 m: GET_CLOSEST_PED writes it through its pointer.
+// The nearest ped within r of a spot: GET_CLOSEST_PED writes it through its pointer. With both flags false it takes only people on
+// their default task, so it missed people who were running away (seen in game 2026-12-22). script adds those on a task a script
+// gave them, any takes people on every task. The native leaves out players, dead or dying peds and population types 3 and 4,
+// whatever these two say.
+Ped closestPed(const Vector3& at, float r, bool script, bool any) {
+    alignas(16) uint64_t out[2] = {};
+    if (!PED::GET_CLOSEST_PED(at, r, TRUE, TRUE, reinterpret_cast<Any>(out), FALSE, script, FALSE, any)) return Ped{};
+    return Ped{out[0], out[1]};
+}
+
+// The ped the player aims at, else the nearest other ped within 30 m, whatever they are doing. When that one is a mission entity
+// (a ped that ViceHook spawned is one too) or on a script's task right now, it's the nearest one on their default task, if there is
+// one. A script's ped that runs away is off the script's task: it's left out only when it's a mission entity.
 Ped nearestPed() {
     Ped p = me();
     alignas(16) Ped t{};  // the game writes through these with aligned stores: see groundZ
@@ -824,11 +836,11 @@ Ped nearestPed() {
     const bool parked = g_ownPed.valid() && g_ownPed != p && ENTITY::DOES_ENTITY_EXIST(g_ownPed);
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), ownAt = parked ? ENTITY::GET_ENTITY_COORDS(g_ownPed, FALSE) : at;
     if (parked) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(g_ownPed, vec(ownAt.x, ownAt.y, ownAt.z - 200.f), FALSE, FALSE, FALSE, 0.f);
-    alignas(16) uint64_t out[2] = {};
-    BOOL found = PED::GET_CLOSEST_PED(at, 30.f, TRUE, TRUE, reinterpret_cast<Any>(out), FALSE, FALSE, FALSE, FALSE);
+    Ped c = closestPed(at, 30.f, false, true);
+    if (!c.valid() || ENTITY::IS_ENTITY_A_MISSION_ENTITY(c) ||
+        closestPed(ENTITY::GET_ENTITY_COORDS(c, TRUE), 1.f, true, false) == c)  // TRUE: the ped's own place, also in a vehicle
+        c = closestPed(at, 30.f, false, false);
     if (parked) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(g_ownPed, ownAt, FALSE, FALSE, FALSE, 0.f);
-    if (!found) return Ped{};
-    Ped c{out[0], out[1]};
     return c.valid() && c != p && c != g_ownPed && ENTITY::DOES_ENTITY_EXIST(c) ? c : Ped{};
 }
 

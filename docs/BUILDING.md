@@ -28,6 +28,8 @@ None of these need the game.
   lists against whole repaints.
 - `build\Release\bonetest.exe` checks the table of changed bones (`src/bonetable.h`). It fills all 512 slots, and it checks the counter that the game part `luakept` uses (`tests/bonecount.h`).
 - `build\Release\settingstest.exe` tests ViceMenu's ini reading and writing, key names and search matching.
+- `python tests/menusim.py build\vhsim\vhsim.exe build\Release\ViceMenu.asi` runs ViceMenu in the plugin simulator. It
+  presses a hotkey for each option that uses the nearest NPC, and checks what ViceMenu asks the game for.
 - `build\Release\luatest.exe` tests Lua mods without the game: loading, reloading, a failing mod getting turned off
   by itself, and the sandbox. `build\Release\lua.exe tools/test.lua` runs those mods' own tests. Run it in
   `template-lua/` and `examples/garage/`.

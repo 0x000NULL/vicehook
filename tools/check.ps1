@@ -36,6 +36,7 @@ $checks['vhzip'] = 'pwsh -NoProfile -File tests\vhzip.ps1'
 $checks['rust'] = 'cargo test --offline --manifest-path sdk\rust\vicehook\Cargo.toml --target-dir build\check\cargo'
 $checks['releasetest'] = 'pwsh -NoProfile -File tests\releasetest.ps1'
 $checks['pausesave'] = 'python tests\pausesave.py selftest'
+$checks['menusim'] = 'python tests\menusim.py build\vhsim\vhsim.exe build\Release\ViceMenu.asi'
 foreach ($t in 'doccheck', 'apidocs', 'nativenames', 'abi', 'sync', 'changes') { $checks[$t] = "python tools\$t.py selftest && python tools\$t.py" }
 $checks['apidocs'] += ' check'
 $checks['nativenames'] += ' check'
