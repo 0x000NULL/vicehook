@@ -37,7 +37,7 @@
 | VISE | ViceHook |
 |---|---|
 | `vise_plugin_init(host, info)`，检查 `vise_host_compatible` | `DllMain`：`scriptRegister(module, scriptMain)` |
-| `vise_plugin_shutdown` | `DLL_PROCESS_DETACH`：`scriptUnregister(module)` |
+| `vise_plugin_shutdown` | `DLL_PROCESS_DETACH`：`scriptUnregister(module)`；`unloadHandlerRegister(module, fn)` |
 | `register_tick(ctx, fn, user, &handle)` | `scriptMain` 循环，每帧调用一次 `WAIT(0)` |
 | `register_script`、`script_wait(ms)` | `scriptRegisterAdditionalThread(module, fn)`、`WAIT(ms)` |
 | `register_key` | `keyboardHandlerRegister(handler)` |

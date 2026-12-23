@@ -379,9 +379,9 @@ What each function does here:
 - `register_key`, `unregister_key`: ViceHook's keyboard handlers.
 - `register_hook`, `unregister_hook`: `hookInstall` on the game image, with the expected bytes checked first.
 - `is_menu_open`: 1 while ViceMenu, or another plugin, holds the keyboard.
-- `vise_plugin_shutdown` runs when plugins reload, and it can call natives. It can't wait: no frame passes in it, so a
-  loop that waits for the game to change never ends.
 - `target_image`: the game image, its build stamp and ViceHook's name for the build.
+- `vise_plugin_shutdown` runs when plugins reload. It doesn't run when the game exits. Since next, it can call natives. It
+  can't wait: no frame passes in it, so a loop that waits for the game to change never ends.
 
 Not here yet, and their capability is 0: `register_ui` (VISE's own ImGui tabs) and the pause menu entries. They answer
 `VISE_ERR_NOT_SUPPORTED`. So does `invoke_interface`, which takes VISE's own type ids. A fault in a tick, a HUD, a key
@@ -402,8 +402,8 @@ licence beside it).
 - `ped_create` is `spawnPed`. `game_image`, `game_find`, `game_hook` and `game_unhook` are `getGameImage`,
   `patternFind`, `hookInstall` and `hookRemove`. `game_call` calls a function with up to 12 arguments.
 - `is_blocked` is 1 once an anti-cheat module was seen.
-- `shvi_plugin_unload` runs when plugins reload, and it can call natives. It can't wait: no frame passes in it, so a
-  loop that waits for the game to change never ends.
+- `shvi_plugin_unload` runs when plugins reload. It doesn't run when the game exits. Since next, it can call natives. It
+  can't wait: no frame passes in it, so a loop that waits for the game to change never ends.
 
 Not here yet: `global_ptr`, `world_get_all`, `entity_ptr`, `static_ptr`, the present callbacks, calls into the game's
 own scripts and their objects, contexts and tasks, and the subtitle and help box. They answer `SHVI_E_UNSUPPORTED`,

@@ -48,6 +48,7 @@ int wmain(int argc, wchar_t** argv) {
     g_natives[0x1234] = reinterpret_cast<void*>(&fakeAdd);
     overlaySizeForTest(1280, 720);
     SetEnvironmentVariableA("VISE_STUB_SHUTDOWN", nullptr);
+    SetEnvironmentVariableA("VISE_STUB_SHUTDOWN_THREAD", nullptr);
 
     expect(loadPlugins() == 1 && viseHostOf(g_plugins[0].module), "the stub loads, with a VISE host table of its own");
     const HMODULE m = g_plugins.empty() ? nullptr : g_plugins[0].module;
