@@ -25,7 +25,7 @@ Since next, ViceMenu also holds you on the spot until the ground is loaded and h
 
 Right after a save loads, the game plays a short scene of its own and then puts you on the save's spot. Since next, a teleport you ask for in that time waits until 3 seconds after the scene, 35 seconds at most. A notice says that it waits. "Back to where I was", a saved position or an interior ends the wait. If you load a save while the game is already running, a teleport in the few seconds before the scene can still be undone.
 
-**Known issue:** after a waypoint teleport you can end up about 4 m above the ground at some spots. In our tests it was one street, on one PC. You drop down from there. A car you spawn in the first seconds after a teleport can also sink into the ground or disappear, so wait until the street has loaded.
+**Known issue up to 0.31.0:** after a waypoint teleport you can end up about 4 m above the ground at some spots. In our tests it was one street, on one PC. You drop down from there. A car you spawn in the first seconds after a teleport can also sink into the ground or disappear, so wait until the street has loaded. With the two changes above we didn't see either in three test starts at that street.
 
 ## Saved positions
 

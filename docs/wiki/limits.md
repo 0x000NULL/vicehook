@@ -57,7 +57,7 @@ If the game gets an update, wait for a ViceHook release that names it.
 
 ## Known problems in 0.31.0
 
-- After a teleport to your waypoint you can stand about 4 m above the ground at some spots. In our tests it was one street, on one PC. A car you spawn in the first seconds after a teleport can sink into the ground or disappear. Wait until the street has loaded.
+- Up to 0.31.0, after a teleport to your waypoint you can stand about 4 m above the ground at some spots. In our tests it was one street, on one PC. A car you spawn in the first seconds after a teleport can sink into the ground or disappear. Wait until the street has loaded.
 - In one of 10 test starts the screen stayed black for about 34 seconds. It's usually 3 to 7. Give it a minute before you close the game.
 - With `install.bat -Menu Kerosene`, two menus can stay on if copying Kerosene fails part way. Run `install.bat -Menu Kerosene` again.
 - In a Luau script, change a copy of the table `vise.storage.get` gives you. If you change the table itself and it gets too big, later saves fail until you make it smaller or the script reloads.
