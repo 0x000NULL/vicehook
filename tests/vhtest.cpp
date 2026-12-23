@@ -7173,7 +7173,24 @@ struct SaveRun {
         for (std::string l; !named && std::getline(log, l);) named = l.find("save backup: ") != std::string::npos && l.find(said) != std::string::npos;
         if (!named) return no("ViceHook.log's save backup lines don't name " + said);
 
-        if (!waitUntil([] { return CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN(); }, 60000)) return no("the world did not show within 60 s");
+        // As in "playerfree": the idle camera may not count as the gameplay camera, and a pad press ends it. Not in the load.
+        auto shown = [] { return CAM::IS_SCREEN_FADED_IN() && !DLC::GET_IS_LOADING_SCREEN_ACTIVE(); };
+        auto inPlay = [&] { return shown() && CAM::IS_GAMEPLAY_CAM_RENDERING(); };
+        auto now = [] {
+            char v[160];
+            snprintf(v, sizeof(v), "faded in %d, loading screen %d, idle camera %d, gameplay camera %d", CAM::IS_SCREEN_FADED_IN(),
+                     DLC::GET_IS_LOADING_SCREEN_ACTIVE(), CAM::IS_CINEMATIC_IDLE_CAM_RENDERING(), CAM::IS_GAMEPLAY_CAM_RENDERING());
+            return std::string(v);
+        };
+        if (!waitUntil(shown, 60000)) return no("the world did not show within 60 s: " + now());
+        info("before the first press: " + now());
+        for (int i = 0; i < 3 && !inPlay(); i++) {
+            if (!i) pipeAsk("pausesave-connect", "pad CONNECT"), pump(500);  // a press on an empty pad slot can be missed
+            const std::string lb = pipeAsk("pausesave-lb", "pad LB 100");
+            waitUntil(inPlay, 15000);
+            info("after LB: " + now() + "; " + lb.substr(0, 120));
+        }
+        if (!inPlay()) return no("no gameplay camera after 3 presses of LB: " + now());
         WAIT(2000);
         lead = leadNow();
         if (lead != kJason && lead != kLucia) return no("the player is no lead character at the start");
@@ -14916,14 +14933,16 @@ void selftestLuaDelete() {
 // frozen. worldGetNear with a radius of 20 has to list A, B, C in that order and neither D nor E. Controls: worldGetAll
 // lists all five, a radius of 40 has D and E, and with B deleted the list is A, C. Everything else it lists is checked
 // against GET_ENTITY_COORDS in the same frame. Then 60 calls, one a frame: the middle one has to take under 1 ms. SETUP
-// when one didn't spawn or isn't where it was put. Then the Lua mod scripts\vh-near does a smaller round of the same
+// when one didn't spawn or isn't where it was put. The cars go 40 m up: near the ground they were pushed up to 1.9 m off
+// their spots (2026-12-22). Then the Lua mod scripts\vh-near does a smaller round of the same
 // with vh.nearby, vh.world and vh.delete_entity.
 void selftestNear() {
     static Entity list[4096], all[70000];
     const int cap = static_cast<int>(std::size(list)), capAll = static_cast<int>(std::size(all));
     char d[900];
-    const Vector3 mine = ENTITY::GET_ENTITY_COORDS(me(), TRUE), p = vec(mine.x + 15, mine.y, mine.z + 3);
-    snprintf(d, sizeof(d), "the point is %.2f %.2f %.2f", p.x, p.y, p.z);
+    const Vector3 mine = ENTITY::GET_ENTITY_COORDS(me(), TRUE);
+    Vector3 p = vec(mine.x + 15, mine.y, mine.z + 3);
+    snprintf(d, sizeof(d), "the point is %.2f %.2f %.2f, for vehicles 37 m higher", p.x, p.y, p.z);
     stInfo("B85: point", d);
     if (p.x >= 0 && p.y >= 0) return logLine("selftest SETUP: near: x and y are both above 0 here, so a wrong sign would pass: start from a place where one is negative");
     auto ms = [] {
@@ -14942,8 +14961,9 @@ void selftestNear() {
     };
     static const char* const kNames[] = {"peds", "vehicles", "objects"};
     static const uint64_t kModels[] = {0x11CE72690BB236BCull, 0x4892BE1F9E76DE37ull, 0x8F8AD1211E7CA63Bull};  // the last a cone
-    const Vector3 spots[5] = {vec(p.x + 4, p.y, p.z), vec(p.x, p.y + 8, p.z), vec(p.x, p.y - 12, p.z), vec(p.x + 30, p.y, p.z), vec(p.x, p.y + 2, p.z + 30)};
     for (int kind = VH_WORLD_PEDS; kind <= VH_WORLD_OBJECTS; kind++) {
+        p.z = mine.z + (kind == VH_WORLD_VEHICLES ? 40 : 3);
+        const Vector3 spots[5] = {vec(p.x + 4, p.y, p.z), vec(p.x, p.y + 8, p.z), vec(p.x, p.y - 12, p.z), vec(p.x + 30, p.y, p.z), vec(p.x, p.y + 2, p.z + 30)};
         auto name = [&](const char* what) { return std::string("B85: ") + kNames[kind] + ": " + what; };
         auto setup = [&](const char* why) { logLine((std::string("selftest SETUP: near: ") + kNames[kind] + ": " + why).c_str()); };
         Entity e[5];

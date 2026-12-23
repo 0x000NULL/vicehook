@@ -1,6 +1,6 @@
 -- ViceHookTest's "near" part (tests/vhtest.cpp) sends "vhnear.start". For each kind the mod spawns three, 4, 8 and 12 m
--- from a point beside the player, in the order 8, 12, 4 m, and freezes them. vh.nearby has to list them nearest first.
--- Then it deletes the middle one, as the entity from the list, and lists again. It answers "vhnear.result".
+-- from a point beside the player (40 m up for the cars, so nothing pushes them), in the order 8, 12, 4 m, and freezes
+-- them. vh.nearby has to list them nearest first. Then it deletes the middle one, as the entity from the list, and lists again. It answers "vhnear.result".
 local function there(e) return e ~= nil and vh.native("ENTITY::DOES_ENTITY_EXIST", e) == true end
 local function metres(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2) end
 local function place(list, e)
@@ -16,8 +16,9 @@ vh.on("vhnear.start", function()
     local r = {}
     local me = vh.native("ENTITY::GET_ENTITY_COORDS", vh.native("PLAYER::PLAYER_PED_ID"), true)
     local p = {x = me.x + 15, y = me.y, z = me.z + 3}
-    local spots = {{x = p.x + 4, y = p.y, z = p.z}, {x = p.x, y = p.y + 8, z = p.z}, {x = p.x, y = p.y - 12, z = p.z}}
     for _, kind in ipairs({"ped", "vehicle", "object"}) do
+      p.z = me.z + (kind == "vehicle" and 40 or 3)
+      local spots = {{x = p.x + 4, y = p.y, z = p.z}, {x = p.x, y = p.y + 8, z = p.z}, {x = p.x, y = p.y - 12, z = p.z}}
       local e = {}
       for _, i in ipairs({2, 3, 1}) do
         e[i] = SPAWN[kind](MODELS[kind], spots[i], 0) or nil
