@@ -87,6 +87,11 @@ ViceHook couldn't find the game in the program that loaded it. Check that your l
 
 ViceHook only runs in offline story mode. There is no setting to change that.
 
+`out of memory while looking for the game's natives: ViceHook stays off`
+
+Windows had no memory left when the game started. Close other programs or make the page file bigger, then start the game
+again.
+
 `PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD missing after 30 s: ViceHook stays off`
 
 ViceHook couldn't find three of the game's functions that it can't work without. Either it doesn't know your game build,

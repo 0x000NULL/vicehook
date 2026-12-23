@@ -17,10 +17,10 @@
 #include <map>
 #include <thread>
 
-// t_failNew = n: this thread's n-th operator new from here throws, once. 0: none does.
+// t_failNew = n: this thread's n-th operator new from here throws, once. 0: none does. -1: every one does until it is 0 again.
 static thread_local int t_failNew;
 void* operator new(size_t n) {
-    if (t_failNew && !--t_failNew) throw std::bad_alloc();
+    if (t_failNew && (t_failNew < 0 || !--t_failNew)) throw std::bad_alloc();
     if (void* p = malloc(n ? n : 1)) return p;
     throw std::bad_alloc();
 }
@@ -6022,7 +6022,20 @@ int wmain(int argc, wchar_t** argv) {
         logHistory(0, &said);
         expect(off && !n && g_natives.empty() && !said.empty() && said.back().second == "out of memory while looking for the game's natives: ViceHook stays off",
                "no memory for the native scan: nothing is bound, and the log says ViceHook stays off");
-        expect(scanNativesOrOff(&n) && n == g_natives.size(), "with memory again the scan runs");
+        // memory stays gone: vhLog throws too, and the line is written to the file without it
+        FILE* const log = g_log;
+        g_log = nullptr;
+        tmpfile_s(&g_log);
+        n = 7;
+        t_failNew = -1;
+        const bool gone = !scanNativesOrOff(&n);
+        t_failNew = 0;
+        char line[128] = "";
+        if (g_log) rewind(g_log), fgets(line, sizeof(line), g_log), fclose(g_log);
+        g_log = log;
+        expect(gone && !n && g_natives.empty() && !strcmp(line, "out of memory while looking for the game's natives: ViceHook stays off\n"),
+               "no memory for the scan or for the log line: ViceHook stays off and the line is still in the file");
+        expect(scanNativesOrOff(&n), "with memory again the scan runs");
         g_natives.clear();
         g_base = base;
     }
@@ -6076,12 +6089,12 @@ int wmain(int argc, wchar_t** argv) {
             g_natives.clear();
             scanNatives();
         }
-        {   // memory runs out halfway: the clean copy is unmapped (the count below) and no half table is left
+        {   // memory runs out halfway: the clean copy is unmapped and no half table is left
             t_failNew = 5000;
             const bool off = !scanNativesOrOff(&n), mid = !t_failNew;
             t_failNew = 0;
-            const bool empty = g_natives.empty();
-            expect(off && mid && empty && scanNativesOrOff(&n) && n == 6820, "no memory halfway through the native scan: nothing stays bound, and a new scan finds them all");
+            const bool empty = g_natives.empty() && !g_clean && !g_cleanFor;
+            expect(off && mid && empty && scanNativesOrOff(&n) && n == 6820, "no memory halfway through the native scan: nothing stays bound or mapped, and a new scan finds them all");
         }
         {  // #93: the clean copy the #75 scan used is unmapped once the scan ends, so the game's file is mapped as an image
            // once: a mod that scans memory for the game found the extra read-only copy first and couldn't patch it

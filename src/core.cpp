@@ -376,9 +376,9 @@ const uint8_t* cleanImage() {
     const uint32_t size = ng->OptionalHeader.SizeOfImage;
     if (nv->FileHeader.TimeDateStamp != ng->FileHeader.TimeDateStamp || nv->OptionalHeader.SizeOfImage != size ||
         !regionQuery(v + size - 1, &mb) || mb.AllocationBase != v || mb.State != MEM_COMMIT) {
+        UnmapViewOfFile(v);
         vhLog("the game file %ls is not the mapped image (time stamp or size differ, or it is not mapped whole): "
               "natives are matched on the mapped image only", path.c_str());
-        UnmapViewOfFile(v);
         return nullptr;
     }
     return clean = v;
@@ -484,7 +484,11 @@ bool scanNativesOrOff(size_t* natives) {
         cleanImageRelease();
         g_natives.clear();
         *natives = 0;
-        vhLog("out of memory while looking for the game's natives: ViceHook stays off");
+        try {
+            vhLog("out of memory while looking for the game's natives: ViceHook stays off");
+        } catch (...) {  // still no memory: vhLog allocates, so the line goes straight to the file
+            if (g_log) fputs("out of memory while looking for the game's natives: ViceHook stays off\n", g_log), fflush(g_log);
+        }
         return false;
     }
 }
