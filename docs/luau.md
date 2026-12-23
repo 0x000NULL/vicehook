@@ -101,6 +101,7 @@ isn't in ViceHook on purpose: a wrong slot crashes the game. Plugins can do that
   each other. Since 0.31.0.
 - `vise.storage` holds up to 64 KiB of JSON for each script. A `set`, `remove` or `clear` that can't be saved gives `false`
   and keeps what was there. Since 0.31.0. Change a copy of the table `vise.storage.get` gives you, not the table itself:
-  if it gets too big that way, later saves fail too, until the script reloads.
+  if the store gets too big that way, every later `set` gives `false` until a `remove` or `clear` makes it small enough,
+  or the script reloads.
 - `require` loads only `scripts\lib\<name>.luau`.
 - Up to 8 tick handlers, 8 unload handlers, 64 event listeners and 256 timers per script.

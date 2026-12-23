@@ -1558,7 +1558,8 @@ void runUnloadHandlers(HMODULE module) {
 void reloadPlugins() {
     size_t before = g_plugins.size();
     for (auto& p : g_plugins) runUnloadHandlers(p.module);
-    for (auto& p : g_plugins) viseUnload(p.module), shviUnload(p.module);
+    for (auto& p : g_plugins)  // their shutdown functions may call natives, like an unload handler
+        asScriptOf(p.module, [](void* m) { viseUnload(static_cast<HMODULE>(m)), shviUnload(static_cast<HMODULE>(m)); }, p.module);
     for (auto& p : g_plugins) {
         {
             std::lock_guard<std::mutex> lock(g_scriptsLock);

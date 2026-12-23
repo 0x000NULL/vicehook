@@ -203,7 +203,13 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     return VISE_OK;
 }
 
-VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*) { SetEnvironmentVariableA("VISE_STUB_SHUTDOWN", "1"); }
+VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host) {
+    vise_native_ctx_v1 c{};
+    c.size = sizeof(c);
+    c.arg_count = 2, c.args[0] = 20, c.args[1] = 3;
+    const bool called = host->invoke_native(host->ctx, 0x1234, &c) == VISE_OK && c.returns[0] == 23;
+    SetEnvironmentVariableA("VISE_STUB_SHUTDOWN", called ? "native" : "1");
+}
 
 extern "C" __declspec(dllexport) const char* vise_stub_report(int* ticks, int* huds, int* pings, int* script) {
     *ticks = g_ticks, *huds = g_huds, *pings = g_pings, *script = g_script;

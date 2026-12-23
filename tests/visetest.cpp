@@ -134,9 +134,10 @@ int wmain(int argc, wchar_t** argv) {
     char shviDown[4] = "";
     GetEnvironmentVariableA("VISE_STUB_SHVI_UNLOAD", shviDown, sizeof(shviDown));
     expect(!shviDown[0], "a reload doesn't call shvi_plugin_unload on a plugin the VISE host started");
-    char down[4] = "";
+    char down[8] = "";
     GetEnvironmentVariableA("VISE_STUB_SHUTDOWN", down, sizeof(down));
-    expect(!strcmp(down, "1") && g_plugins.size() == 1 && viseHostOf(g_plugins[0].module),
+    expect(!strcmp(down, "native") && !g_current, "vise_plugin_shutdown can call natives");
+    expect(down[0] && g_plugins.size() == 1 && viseHostOf(g_plugins[0].module),
            "a reload calls vise_plugin_shutdown, and the plugin loads again with a new host table");
     {
         int page = 0;
