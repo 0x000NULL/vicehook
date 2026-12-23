@@ -95,10 +95,8 @@ The names are the ones in ViceMenu's [spawn lists](menu-spawn.md).
 
 | Function | What it does |
 |---|---|
-| `vh.find_model(name) -> key, kind` | Since 0.9.0. The key of a name like `"banshee"`, and `"vehicle"`, `"ped"` or `"object"`. nil when no list has it. Since next, it also finds the add-on cars and peds of the mods that are on. |
-| `vh.model_name(key) -> name, kind` | Since 0.9.0. The other way round. nil when the key is in no list. Since next, it knows add-on cars and peds too. An add-on ped whose name isn't known gives its key as text. |
-| `vh.vehicles() -> {{name, key, addon}, ...}` | Since next. Every vehicle in the spawn lists, then the add-on cars. `key` goes to `vh.spawn_vehicle`. `addon` is true for a mod's car. |
-| `vh.peds() -> {{name, key, addon}, ...}` | Since next. The same for the peds. `key` goes to `vh.spawn_ped` and `vh.change_model`. An add-on ped whose name isn't known has its key as `name`, such as `"0x0123456789ABCDEF"`. `vh.find_model` still finds it by its real name. |
+| `vh.find_model(name) -> key, kind` | Since 0.9.0. The key of a name like `"banshee"`, and `"vehicle"`, `"ped"` or `"object"`. nil when no list has it. Since next, it also knows the cars and peds that mods add. |
+| `vh.model_name(key) -> name, kind` | Since 0.9.0. The other way round. nil when the key is in no list. Since next, it also knows the cars and peds that mods add. |
 | `vh.model_key(entity) -> key` | Since 0.9.0. The model of something that is in the world already. Use this one, not `GET_ENTITY_MODEL`, which gives only half of the key. |
 
 This tells you what you are driving:
@@ -111,9 +109,25 @@ vh.hotkey("F7", function()
 end)
 ```
 
-`vh.vehicles` and `vh.peds` make the list when you call them, so don't call them each frame. Under an older ViceHook they have no add-ons.
+## List the vehicles and peds
 
-This page has a row for each add-on ped. Pick one to become it. **Look again** reads the list again:
+| Function | What it does |
+|---|---|
+| `vh.vehicles() -> list` | Since next. Every vehicle in ViceMenu's spawn lists, then the cars that mods add. `key` goes to `vh.spawn_vehicle`. |
+| `vh.peds() -> list` | Since next. The same for the peds. `key` goes to `vh.spawn_ped` and `vh.change_model`. |
+
+Each entry has four fields:
+
+- `name` is the model's name.
+- `shown` is the name for a list. It's the one the mod gives in its [`vicerpf-mod.json`](package-and-share.md#name-your-cars-and-peds), else the same as `name`.
+- `key` is the model's key.
+- `addon` is true when a mod added it. After a game update, the game's own new models show as add-ons too, until ViceHook knows that build.
+
+The game keeps no names of its peds. A ped that its mod doesn't name anywhere has its key as `name`, such as `"0x0123456789ABCDEF"`. `vh.find_model` finds it by its real name all the same.
+
+Both make the list when you call them, so don't call them each frame. Under an older ViceHook they have no models from mods.
+
+This page has a row for each ped a mod adds. Pick one to become it. **Look again** reads the list again:
 
 ```lua
 local page = vh.page("My add-on peds")
@@ -122,7 +136,7 @@ local function fill()
   page:action("Look again", fill)
   for _, ped in ipairs(vh.peds()) do
     if ped.addon then
-      page:action(ped.name, function() vh.change_model(ped.key) end)
+      page:action(ped.shown, function() vh.change_model(ped.key) end)
     end
   end
 end
@@ -144,7 +158,7 @@ Since 0.31.0, a tag stays as long as the entity does. In game, two tags were sti
 
 | Function | What it does |
 |---|---|
-| `vh.change_model(key) -> ok` | Since 0.9.1. The player becomes a new ped of that model. It has to be a ped from the spawn lists or, since next, an add-on ped. The player has to be on foot. |
+| `vh.change_model(key) -> ok` | Since 0.9.1. The player becomes a new ped of that model. It has to be a ped from the spawn lists or, since next, one that a mod adds. The player has to be on foot. |
 | `vh.back_to_own() -> ok` | Since 0.9.1. The player is their own character again. False when they already are. |
 
 ```lua

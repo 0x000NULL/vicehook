@@ -77,6 +77,24 @@ A package can't have ViceHook's own files, its loader or `vicerpf_mods.dll` in i
 
 Changed game files go in `data`, as a vicerpf mod folder or as loose files. Loose files are quicker to install, because nothing is built again. If your package has a vicerpf mod folder, tell your players to install it with the `install.bat` from ViceHook 0.31.0 or newer. An older one stops part way with many of them. [Mod packages](../PACKAGE.md#loose-files) has the folder layout, and also the [other launchers' formats](../PACKAGE.md#other-formats) that the installer takes. Don't ship game files you didn't change.
 
+## Name your cars and peds
+
+Since next. A mod that adds cars or peds can say how lists show them. Add `cars` and `peds` to the `vicerpf-mod.json` that `vicerpf mod init` made, beside what is in it:
+
+```json
+{
+  "cars": [{"name": "my_car", "shown": "My Car"}],
+  "peds": [{"name": "my_ped", "shown": "My Ped"}, {"name": "my_other_ped"}]
+}
+```
+
+- `name` is the model's name. Spawning goes by this name.
+- `shown` is the name that ViceMenu and other mods show, up to 60 characters. You can leave it out.
+- List a ped even without `shown`. The game keeps no names of its peds, so ViceHook may only know its key otherwise.
+- When two mods name the same model, the later one in the load order wins, also when it gives no `shown`.
+
+This only works for mods that vicerpf installed. Loose files have no `vicerpf-mod.json`. After you change it, install the mod again. `vicerpf mod init` writes the file new, so put `cars` and `peds` back in after you run it again.
+
 ## Before you publish
 
 1. Build the Release version, not Debug.

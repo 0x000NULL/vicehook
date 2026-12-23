@@ -90,6 +90,18 @@ Put `tools = vicerpf.exe` in your plugin's [manifest](asi-mods.md#the-manifest).
 - `name` is the name in the language the game shows now. It's empty when there is none. Peds and paints have none, and most kits, parts and clothing don't either. A few weapons and vehicles have none too, so have something else to show.
 - A `part` and a `paint` also have a `slot`.
 
+Since next, the cars and peds that mods add are in the lists too. They come after the game's own in `vehicle` and `ped`:
+
+```json
+[{"kind": "ped", "key": "0123456789abcdef", "id": "my_ped", "label": "", "name": "My Ped", "addon": true}]
+```
+
+- Only these have `"addon": true`. After a game update, the game's own new cars and peds have it too, until ViceHook knows that build.
+- `name` is the name the mod gives in its [`vicerpf-mod.json`](package-and-share.md#name-your-cars-and-peds), else the model's name.
+- `id` and `name` are empty for a ped that its mod doesn't name anywhere. Its `key` works all the same.
+- `addon-vehicle` and `addon-ped` give only these, at once and without vicerpf. You get `[]` while there are none.
+- The game has room for 23 more cars and about 735 more peds. The rest is left out, and `ViceHook.log` says so. A ped mod that doesn't fit is left out whole.
+
 The first call starts making the lists. That takes some seconds. ViceHook keeps them in `%LOCALAPPDATA%\ViceHook\cache\catalog` and makes them once per game build.
 
 A `kind` that isn't in the table gives -1, and `catalogGetError` has no reason for it. If making the lists fails, you get -1 until the game is restarted.
@@ -112,16 +124,6 @@ if (size > 0) {
 ```
 
 If your buffer is too small, nothing is written and you get the size again.
-
-### Add-on cars and peds
-
-Since next. A mod's add-on cars come after the game's own in `vehicle`, and its add-on peds in `ped`. They have `"addon": true`.
-
-- `addon-vehicle` and `addon-ped` give only the add-ons. They answer at once and don't need `vicerpf.exe`. You get `[]` while there are none.
-- An add-on car has its model's name as `id` and `name`.
-- An add-on ped does too, when a loose file of the mod has that name. If none has, both are empty, but its `key` works.
-- The game has room for 23 add-on cars and about 735 add-on peds. The rest is left out, and `ViceHook.log` says so. A ped pack that doesn't fit is left out whole. A list that also brings in the game's own peds is never left out.
-- After a game update, the game's new cars and peds show as add-ons until ViceHook knows that build.
 
 To make a weapon or a car from its key, see [spawn things](cpp-world.md#spawn-things).
 
