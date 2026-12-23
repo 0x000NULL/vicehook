@@ -4,3 +4,4 @@
   If part of the pool goes away during a call, the entities in it are left out of that call. ViceHook checks the pages again then, so it
   doesn't run into a fault for each ped or object in it.
   `vh.world` and `vh.nearby` gain from it too. In a game test with 72 objects, a call for the objects took about 0.17 ms.
+  Vehicles are not timed yet.

@@ -4,4 +4,4 @@
   ViceHook.log says so at the next change or reload. While the catalogue is still loading, `shopItemAdd` and
   `shopItemRemove` (`vh.shop_item_add` and `vh.shop_item_remove`) are now refused, and `shopItems` is -1
   (`vh.shop_items` is nil). The add and the remove are also off on a build where ViceHook can't find how the game
-  reads a list's capacity. The reload was not tested in game.
+  reads a list's capacity.
