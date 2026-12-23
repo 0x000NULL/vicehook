@@ -93,6 +93,7 @@ natives.md | Natives
 ../javascript.md | JavaScript
 ../luau.md | Luau
 porting.md | Porting
+from-gta5.md | Bring a GTA V mod to GTA VI
 ../porting/from-scripthook-vi.md | From ScriptHook VI
 ../porting/from-gta6-mod-sdk.md | From gta6-mod-sdk
 ../porting/from-gta6master.md | From gta6master
