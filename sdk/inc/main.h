@@ -370,6 +370,8 @@ VH_API void clipEnd();
 // A mod's add-on cars come after the game's own in "vehicle", with "addon":true and the model's name as ID and NAME. KIND
 // "addon-vehicle" gives only those, at once and without vicerpf: "[]" while there are none. They are there once the game has
 // registered them. After a game update its new cars show as add-ons until ViceHook knows that build. Since next.
+// Add-on peds do the same in "ped" and "addon-ped". The game keeps no names of its peds: ID and NAME are "" for one whose
+// name isn't the name of a loose file the mod added. Its KEY works all the same. Since next.
 VH_API int catalogGet(const char* kind, char* out, int cap);
 VH_API int catalogGetError(char* out, int cap);
 // From the same catalogues. vehicleModFits: 1 when PART (a part or paint id, as getVehicleParts gives them) suits

@@ -21,6 +21,7 @@
 
 #include "MinHook.h"
 #include "addoncars.h"
+#include "addonpeds.h"
 #include "core.h"
 #include "callpatch.h"
 #include "tickcall.h"
@@ -1147,6 +1148,7 @@ void onTick() {
     asScript(radioTick);
     updatesTick();
     addonCarsTick();
+    addonPedsTick();
     overlayToasts();
     inputEndFrame();
     cursorTick();
@@ -1769,6 +1771,7 @@ DWORD WINAPI start(void*) {
     if (HANDLE w = CreateThread(nullptr, 0, tickWatchdog, nullptr, 0, nullptr)) CloseHandle(w);
 
     addonCarsStart();
+    addonPedsStart();
     texturesStart();
     inputStart();
     if (!GetPrivateProfileIntW(L"input", L"pad_holds", 1, hookIniPath().c_str())) {

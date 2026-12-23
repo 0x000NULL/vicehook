@@ -588,6 +588,13 @@ const Pattern kPatterns[P_COUNT] = {
     {"veh_unregister", kVehUnregister, -1, "leaving out the add-on cars the game has no place for"},
     {"veh_register", kVehRegister, -1, "leaving out the add-on cars the game has no place for"},
     {"veh_pool", kVehRegister, 0x89, "leaving out the add-on cars the game has no place for"},
+    // ped_model_pool: the global that holds the pointer to the pool of every ped model the game knows (B73, src/addonpeds.cpp
+    // says how it is laid out), written where the game makes it. Build 1.0.2.1: the code at game+0x5ABBCF4, the global
+    // game+0xA9E90E0.
+    {"ped_model_pool", "41 B8 A0 02 00 00 48 C7 47 20 00 00 00 00 E8 ? ? ? ? 48 8B 4C 24 20 48 89 3D ? ? ? ?", 27, "add-on peds in catalogGet, and leaving out a pack the game has no room for"},
+    // ped_register: the function that takes the peds of a ped list, hooked in src/addonpeds.cpp. Build 1.0.2.1: game+0x1831070.
+    {"ped_register", "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 C5 F8 29 74 24 30 66 83 79 08 00 0F 84 ? ? ? ? 65 48 8B 04 25 58 00 00 00",
+     -1, "add-on peds in catalogGet, and leaving out a pack the game has no room for"},
 };
 
 PatternResult g_found[P_COUNT];

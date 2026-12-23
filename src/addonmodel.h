@@ -5,5 +5,5 @@
 
 struct AddonModel {
     uint64_t key = 0;  // name64 of the name
-    std::string name;  // the model's name, as the mod's files give it
+    std::string name;  // the model's name, as the mod's files give it; empty when it isn't known
 };

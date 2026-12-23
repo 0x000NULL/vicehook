@@ -6,10 +6,11 @@
 // For parts and paints vicerpf also gives the models whose vehicle metadata names each one, and a wheel step's values;
 // vehicleModFits and vehiclePartValue (src/vehparts.cpp) read those through catalogPartFits and catalogPartValue.
 // A mod's add-on cars come from the game's own list in memory (src/addoncars.cpp): after the others in "vehicle", and alone
-// as "addon-vehicle", which needs no vicerpf.
+// as "addon-vehicle", which needs no vicerpf. Add-on peds are the same, in "ped" and "addon-ped" (src/addonpeds.cpp).
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "addoncars.h"
+#include "addonpeds.h"
 #include "core.h"
 #include "gamepictures.h"
 #include "minijson.h"
@@ -33,14 +34,14 @@ struct AddonKind {
     const char *kind, *alone;
     std::vector<AddonModel> (*list)();
 };
-const AddonKind kAddons[] = {{"vehicle", "addon-vehicle", addonCars}};
+const AddonKind kAddons[] = {{"vehicle", "addon-vehicle", addonCars}, {"ped", "addon-ped", addonPeds}};
 
 struct Entry {
     std::string key, id, label, name, slot;
     bool hasModels = false;                         // vicerpf before part models (0.7.0) leaves them out
     std::vector<uint64_t> models;                   // name64 of each model whose metadata names it; none: a common part
     std::vector<std::pair<uint32_t, float>> values; // a wheel step's values, by field hash
-    bool addon = false;                             // a mod's car, from the game's memory
+    bool addon = false;                             // a mod's car or ped, from the game's memory
 };
 std::mutex g_lock;
 int g_state;  // 0 not asked, 1 making, 2 ready, -1 failed

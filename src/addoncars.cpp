@@ -20,20 +20,11 @@
 
 #include "../sdk/inc/main.h"
 #include "core.h"
+#include "saferead.h"
 #include "stockcars.h"
 #include "ttpf.h"
 
 namespace {
-bool rd(const void* at, void* out, size_t n) {
-    __try {
-        memcpy(out, at, n);
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
-}
-template <class T> bool rd(const uint8_t* at, T* out) { return rd(static_cast<const void*>(at), out, sizeof(T)); }
-
 // The name at AT, at most 63 plain letters; empty when it can't be read, has no end by then or has other bytes in it.
 // ANY: up to 255 letters of any kind.
 std::string text(const uint8_t* at, bool any = false) {

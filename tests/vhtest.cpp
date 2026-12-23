@@ -1373,6 +1373,7 @@ void selftestWardrobeAfter();
 void selftestSprite();
 void selftestSpriteDbg();
 void selftestCatalog();
+void selftestAddonPeds();
 void selftestDressed();
 void selftestThumbs();
 void selftestHandling();
@@ -2180,7 +2181,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"addonpeds", selftestAddonPeds}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
     for (const Part& part : kParts)
@@ -9948,6 +9949,86 @@ void selftestDressed() {
         if (o) outfitRelease(o);
     for (Ped* p : {&a, &b})
         if (p->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(p));
+}
+
+// ---- part "addonpeds": B73, the peds of the mods that are on. The pool of ped models is read again here, by build 1.0.2.1's
+// address, and compared with catalogGet("addon-ped"). The game's own peds are the ones of the files' list. Then the first 3
+// add-on peds are spawned, before any other ped of the test, with a picture each. With no ped mod on, it checks that the list
+// is empty and that all of the game's own peds are in, and says SETUP for the rest.
+namespace catalogcheck { bool readable(const void* p, size_t n); }
+void selftestAddonPeds() {
+    char d[900];
+    auto list = [](const char* kind) {
+        int n = 0;
+        for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end && (n = catalogGet(kind, nullptr, 0)) == 0; WAIT(100)) {}
+        std::string s(n > 0 ? n + 1 : 0, 0);
+        if (n > 0) catalogGet(kind, s.data(), n + 1), s.resize(n);
+        return s;
+    };
+    auto keysOf = [](const std::string& json, bool addon) {
+        std::set<uint64_t> keys;
+        for (size_t at = 0; (at = json.find("{\"kind\":", at)) != std::string::npos; at++) {
+            const std::string one = json.substr(at, json.find('}', at) - at);
+            const size_t key = one.find("\"key\":\"");
+            if (key != std::string::npos && (one.find("\"addon\":true") != std::string::npos) == addon) keys.insert(strtoull(one.c_str() + key + 7, nullptr, 16));
+        }
+        return keys;
+    };
+    const std::string all = list("ped"), added = list("addon-ped");
+    const std::set<uint64_t> own = keysOf(all, false), addons = keysOf(added, true);
+    if (own.empty()) return setupMiss("B73: the add-on peds", "the catalogue has none of the game's own peds yet");
+    // the pool, as the game has it
+    const uintptr_t game = (uintptr_t)getGameBase();
+    const uint8_t* pool = catalogcheck::readable((void*)(game + 0xA9E90E0), 8) ? *(const uint8_t* const*)(game + 0xA9E90E0) : nullptr;
+    if (!pool || !catalogcheck::readable(pool, 0x38)) return check("B73: the pool of ped models is where build 1.0.2.1 has it", false, "no pool");
+    const uint8_t* items = *(const uint8_t* const*)pool;
+    const uint32_t size = *(const uint32_t*)(pool + 8), places = *(const uint32_t*)(pool + 0xC), used = *(const uint32_t*)(pool + 0x10);
+    const uint32_t* state = *(const uint32_t* const*)(pool + 0x28);
+    std::set<uint64_t> mine;
+    uint32_t taken = 0, stock = 0;
+    for (uint32_t i = 0; size == 0x2A0 && i < places && catalogcheck::readable(state + i, 4); i++) {
+        if (i % 500 == 499) WAIT(0);
+        const uint8_t* item = items + i * 0x2A0ull;
+        if ((state[i] & 0x1FFFF) != 0x1FFFF) continue;
+        taken++;
+        if (!catalogcheck::readable(item, 0x2A0) || (item[0x99] & 7) != 6) continue;
+        const uint64_t key = *(const uint64_t*)(item + 0x60);
+        if (own.count(key)) stock++;
+        else mine.insert(key);
+    }
+    snprintf(d, sizeof(d), "size 0x%X, %u places, %u used by its count, %u by its states, %u of the game's own", size, places, used, taken, stock);
+    check("B73: the pool of ped models has 3500 places, and all of the game's own peds are in", size == 0x2A0 && places == 3500 && taken == used && stock == 2714, d);
+    snprintf(d, sizeof(d), "%zu in the list, %zu in the pool: %.600s", addons.size(), mine.size(), added.c_str());
+    check("B73: catalogGet(\"addon-ped\") lists the peds of the pool that aren't the game's own", !added.empty() && addons == mine, d);
+    check("B73: \"ped\" has the same add-on peds", keysOf(all, true) == addons, "");
+    auto isPed = [](uint64_t key) { return vh::invoke<BOOL>(0x292E82253C0F6216ull, key) != FALSE; };
+    check("B73: IS_MODEL_A_PED is true for one of the game's own peds and false for a made-up key",
+          !own.empty() && isPed(*own.begin()) && !isPed(0x1234567812345678ull), "");
+    // The hook must have been on before the game read its first ped list, or it guards nothing.
+    const std::string log = logSinceLoad(true);
+    const bool on = log.find("add-on peds: a pack the game has no room for is left out. Peds the game had before: none") != std::string::npos;
+    const size_t line = log.find("add-on peds: the game takes its own peds. Peds in the list: ");
+    check("B73: the hook was on before the game took its own peds", on && line != std::string::npos,
+          line == std::string::npos ? (on ? "the hook is on, but the game's own list never came through it" : "the hook isn't on, or it came after the game read its peds: see the line \"Peds the game had before\"")
+                                    : log.substr(line, log.find('\n', line) - line).c_str());
+    if (addons.empty()) return setupMiss("B73: add-on peds spawn", "no mod with a ped is on");
+    check("B73: the add-on peds came through the hook", log.find("add-on peds: the game takes a ped pack. New peds in it: ") != std::string::npos, "");
+    int bad = 0, n = 0;
+    for (uint64_t key : addons) bad += !isPed(key);
+    snprintf(d, sizeof(d), "%d of %zu are not", bad, addons.size());
+    check("B73: IS_MODEL_A_PED is true for every add-on ped", !bad, d);
+    for (uint64_t key : addons) {
+        if (n++ == 3) break;
+        Entity ped{};
+        const bool made = spawnPed(key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 3.14159265f, &ped);
+        WAIT(3000);
+        const bool there = made && ped.valid() && ENTITY::DOES_ENTITY_EXIST(ped), same = there && modelOf(ped) == key;
+        snprintf(d, sizeof(d), "0x%016llX: spawned %d, there after 3 s %d, its model %d", static_cast<unsigned long long>(key), made, there, same);
+        check("B73: an add-on ped spawns by its key and stays", same, d);
+        shot(("addonped-" + std::to_string(n)).c_str());
+        if (there) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&ped));
+        WAIT(500);
+    }
 }
 
 // ---- part "catalog": W18, catalogGet. Each kind is waited for (vicerpf makes the files the first time, a few

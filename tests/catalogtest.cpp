@@ -8,32 +8,55 @@
 // vicerpf failing, and vicerpf's own error line for a key it doesn't have. The add-on cars (src/addoncars.cpp) are read from
 // a made-up car list: the game's own cars, empty places and broken items left out. Its two hooks go on made-up functions: with
 // the pool full a new car is left out and a known one goes through, a car that isn't in the list isn't taken out, and both
-// hooks are on or neither.
+// hooks are on or neither. The add-on peds (src/addonpeds.cpp) are read from a made-up pool of 3500 places, with names from
+// made-up loose files. A ped pack that doesn't fit is left out whole, and the game's own list never is.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "../src/addoncars.h"
+#include "../src/addonpeds.h"
 #include "../src/core.h"
 #include "../src/stockcars.h"
+#include "../src/stockpeds.h"
 #include "../src/ttpf.h"
 
 #include <windows.h>
 #include <MinHook.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <functional>
+#include <memory>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 static std::wstring g_dir;
 const std::wstring& vhDir() { return g_dir; }
+static std::string g_logged;
+// While on: at each log line and each look at the loader's files, another thread must get through addonPedsTick, or a lock is held.
+static bool g_lockWatch = false;
+static int g_lockSeen = 0, g_lockTries = 0;
+static void lockProbe() {
+    if (!g_lockWatch) return;
+    g_lockWatch = false, g_lockTries++;
+    auto done = std::make_shared<std::atomic<bool>>(false);
+    std::thread([done] { addonPedsTick(), *done = true; }).detach();
+    for (int i = 0; i < 200 && !*done; i++) Sleep(10);
+    g_lockSeen += !*done, g_lockWatch = true;
+}
 void vhLog(const char* fmt, ...) {
+    char line[2048];
     va_list ap;
     va_start(ap, fmt);
-    vprintf(fmt, ap);
+    vsnprintf(line, sizeof(line), fmt, ap);
     va_end(ap);
-    printf("\n");
+    g_logged += std::string(line) + "\n";
+    printf("%s\n", line);
+    lockProbe();
 }
 void copyUtf8(char* out, int cap, const char* s) {
     if (!out || cap <= 0) return;
@@ -60,16 +83,41 @@ static struct {
     uint8_t head[0x30] = {}, place[4 * 0x70] = {};
     int ins = 0, outs = 0;
 } g_pool;
+// the game's ped pool, made up, with the game's look-up and the function that takes a list; the loader's loose files
+constexpr uint32_t kPedPlaces = 3500, kPedItem = 0x2A0;
+static struct {
+    uint8_t *pool = nullptr, *in = nullptr;
+    uint8_t head[0x38] = {};
+    std::vector<uint8_t> item;
+    std::vector<uint32_t> state;
+    int calls = 0, got = -1;  // the game's function: how often, and the last count it saw
+    std::function<void()> during;  // runs once inside the game's function
+    bool listBack = false;         // the game's function gives back the list it got
+    std::vector<std::string> files;
+    int asked = 0;
+    EnginePattern missing = P_COUNT;  // the pattern whose bytes aren't in this game
+} g_peds;
+VH_API int streamFiles(uint32_t, VhStreamFile* out, int cap) {
+    g_peds.asked++;
+    lockProbe();
+    for (int i = 0; out && i < cap && i < static_cast<int>(g_peds.files.size()); i++) snprintf(out[i].name, sizeof(out[i].name), "%s", g_peds.files[i].c_str());
+    return g_peds.files.empty() ? -1 : static_cast<int>(g_peds.files.size());
+}
 static std::string g_said;
-VH_API void showNotification(const char* s) { g_said = s; }
+static int g_saidCount = 0;
+VH_API void showNotification(const char* s) { g_said = s, g_saidCount++; }
 const PatternResult& pattern(EnginePattern p) {
     static PatternResult r;
     if (p == P_VEH_REGISTER) return r = {"", g_pool.in, 1};
     if (p == P_VEH_UNREGISTER) return r = {"", g_pool.out, 1};
+    if (p == P_PED_REGISTER) return r = {"", g_peds.in, 1};
+    if (p == P_PED_MODEL_POOL) return r = {"", reinterpret_cast<uint8_t*>(&g_peds.pool), 1};
     if (p == P_VEH_POOL) return r = {"", reinterpret_cast<uint8_t*>(&g_pool.pool), 1};
     return r = {"", reinterpret_cast<uint8_t*>(p == P_VEH_CATALOG ? &g_cars.list : &g_cars.items), 1};
 }
-std::string patternNeed(std::initializer_list<EnginePattern>) { return g_cars.missing ? "off" : ""; }
+std::string patternNeed(std::initializer_list<EnginePattern> need) {
+    return g_cars.missing || std::count(need.begin(), need.end(), g_peds.missing) ? "off" : "";
+}
 static void carCount(uint32_t n) { memcpy(g_cars.head + 0x14, &n, 4); }
 // place AT (1 to 7; place 0's offset would be 0, an empty one) of the list is a car with this name, and KEY or the name's own
 static void carPut(uint32_t at, const char* name, uint64_t key = 0) {
@@ -178,6 +226,267 @@ static void hookTests() {
     MH_DisableHook(MH_ALL_HOOKS), MH_Uninitialize();
 }
 
+static std::string get(const char* kind);
+// place AT of the ped pool holds a ped with this key
+static void pedPut(uint32_t at, uint64_t key, uint8_t type = 6) {
+    uint8_t* item = g_peds.item.data() + at * kPedItem;
+    memcpy(item + 0x60, &key, 8), memcpy(item + 0x220, &key, 8), item[0x99] = type | 0x40;
+    g_peds.state[at] = 0x1FFFF;
+}
+static void pedUsed() {
+    const uint32_t n = static_cast<uint32_t>(std::count(g_peds.state.begin(), g_peds.state.end(), 0x1FFFFu));
+    memcpy(g_peds.head + 0x10, &n, 4);
+}
+static std::string pedNames() {
+    std::string s;
+    for (auto& p : addonPeds()) s += (p.name.empty() ? "-" : p.name) + (p.name.empty() || p.key == ttpf::name64(p.name) ? " " : "? ");
+    return s;
+}
+struct TestPedList { const uint8_t* records; uint16_t count, capacity; };
+static void* pedIn(const TestPedList* list) {
+    g_peds.calls++, g_peds.got = list->count;
+    if (list->count) CHECK(list->capacity == 0x1234);
+    if (auto during = std::exchange(g_peds.during, nullptr)) during(), g_peds.got = list->count;
+    if (g_peds.listBack) return const_cast<TestPedList*>(list);
+    return const_cast<uint8_t*>(list->records);
+}
+static void pedTests() {
+    CHECK(std::size(kStockPeds) == 2715 && std::is_sorted(std::begin(kStockPeds), std::end(kStockPeds)));
+    CHECK(std::adjacent_find(std::begin(kStockPeds), std::end(kStockPeds)) == std::end(kStockPeds));
+    CHECK(get("addon-ped") == "[]");  // the pool isn't made yet
+    g_peds.item.assign(static_cast<size_t>(kPedPlaces) * kPedItem, 0), g_peds.state.assign(kPedPlaces, 5);
+    const uint8_t* items = g_peds.item.data();
+    const uint32_t *state = g_peds.state.data(), size = kPedItem, places = kPedPlaces, mask = 0x1FFFF;
+    uint8_t* head = g_peds.head;
+    memcpy(head, &items, 8), memcpy(head + 8, &size, 4), memcpy(head + 0xC, &places, 4), memcpy(head + 0x28, &state, 8), memcpy(head + 0x30, &mask, 4);
+    g_peds.pool = head;
+    CHECK(get("addon-ped") == "[]");
+    // The list: the game's own peds, other models, half filled and free places are left out.
+    for (uint32_t i = 0; i < 2714; i++) pedPut(i, kStockPeds[i]);
+    const uint64_t mine = ttpf::name64("my_ped"), other = ttpf::name64("other_ped");
+    pedPut(3000, mine), pedPut(3001, ttpf::name64("a_car"), 5), pedPut(3002, 0), pedPut(3003, other), pedPut(3004, ttpf::name64("half"));
+    memset(g_peds.item.data() + 3004 * kPedItem + 0x220, 0, 8);
+    pedPut(3499, ttpf::name64("gone")), g_peds.state[3499] = 0x1FFFE;
+    pedUsed();
+    CHECK(pedNames() == "- - ");  // no loader, so no names
+    char key[17];
+    snprintf(key, 17, "%016llx", std::min(mine, other));
+    CHECK(get("addon-ped").rfind("[{\"kind\":\"ped\",\"key\":\"" + std::string(key) + "\",\"id\":\"\",\"label\":\"\",\"name\":\"\",\"addon\":true},", 0) == 0);
+    g_peds.files = {"some_prop", "my_ped", "gone"};
+    const int asked = g_peds.asked;
+    CHECK(pedNames() == "- - " && g_peds.asked == asked);  // the files are read again after 5 seconds, or for a new ped
+    pedPut(3005, ttpf::name64("zped"));
+    CHECK(pedNames() == "my_ped - - ");  // those with a name first
+    g_peds.files.push_back("other_ped"), g_peds.files.push_back("ZPed"), g_peds.files.push_back("half");
+    pedPut(3004, ttpf::name64("half"));
+    CHECK(pedNames() == "ZPed half my_ped other_ped ");
+    pedPut(3006, mine);
+    CHECK(pedNames() == "ZPed half my_ped other_ped ");  // each ped once
+    const uint8_t* noItems = reinterpret_cast<const uint8_t*>(0x10000);
+    memcpy(head, &noItems, 8);
+    CHECK(pedNames().empty());  // no memory at the places
+    memcpy(head, &items, 8);
+    for (uint32_t i = 3000; i < 3007; i++) g_peds.state[i] = 5;
+    pedUsed();
+    CHECK(pedNames().empty());
+    const uint32_t bad = 0x2B0;
+    memcpy(head + 8, &bad, 4);
+    pedPut(3000, mine);
+    CHECK(pedNames().empty());  // an item of another size: another build
+    memcpy(head + 8, &size, 4);
+    CHECK(pedNames() == "my_ped ");
+    g_peds.state[3000] = 5, pedUsed();
+
+    // The hook, with 2714 of the game's 2715 in: 3500 - 2714 - 1 - 50 = 735 places for a mod's list.
+    auto code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    CHECK(code && MH_Initialize() == MH_OK);
+    auto jump = [](uint8_t* at, void* to) { memcpy(at, "\x48\xB8", 2), memcpy(at + 2, &to, 8), memcpy(at + 10, "\xFF\xE0", 2); };
+    memset(code, 0xCC, 4096);
+    jump(code, reinterpret_cast<void*>(pedIn));
+    g_peds.in = code;
+    std::vector<uint8_t> records;
+    auto send = [&](const std::vector<uint64_t>& keys) {  // the count the game's function saw
+        records.assign(keys.size() * 0x180 + 1, 0);
+        for (size_t i = 0; i < keys.size(); i++) memcpy(records.data() + i * 0x180, &keys[i], 8);
+        const TestPedList list{records.data(), static_cast<uint16_t>(keys.size()), 0x1234};
+        CHECK(reinterpret_cast<void* (*)(const TestPedList*)>(g_peds.in)(&list) == records.data());
+        CHECK(list.count == keys.size());  // the caller's own list is never changed
+        return g_peds.got;
+    };
+    auto pack = [](int n, uint64_t from = 1) {
+        std::vector<uint64_t> v;
+        for (int i = 0; i < n; i++) v.push_back(from + i);
+        return v;
+    };
+    // Other bytes at the function or where the pool is made: no hook, no list, and the log says so.
+    g_peds.state[3000] = 0x1FFFF, pedUsed();
+    CHECK(pedNames() == "my_ped ");
+    for (EnginePattern p : {P_PED_REGISTER, P_PED_MODEL_POOL}) {
+        g_peds.missing = p, g_logged.clear();
+        CHECK(!addonPedsStart() && code[0] == 0x48 && g_logged.find("No hook made") != std::string::npos);
+        CHECK(pedNames().empty() && std::count(g_logged.begin(), g_logged.end(), '\n') == 1);  // one line
+    }
+    g_peds.missing = P_COUNT;
+    g_peds.state[3000] = 5, pedUsed();
+    CHECK(addonPedsStart() && code[0] == 0xE9 && g_logged.find("left out. Peds the game had before: 2714\n") != std::string::npos);
+    g_said.clear();
+    CHECK(send({}) == 0 && send(pack(735)) == 735);
+    addonPedsTick();
+    CHECK(g_said.empty());
+    CHECK(send(pack(736)) == 0);  // one too many: the whole pack
+    addonPedsTick();
+    CHECK(g_said == "An add-on ped pack was left out. It has 736 new peds and the game has room for 735.");
+    g_said.clear();
+    CHECK(send(pack(736)) == 0);  // the next session: left out again, not said again
+    addonPedsTick();
+    CHECK(g_said.empty());
+    CHECK(send(pack(735)) == 735);  // nothing of the lists before is still counted
+    auto mixed = pack(735);
+    for (uint32_t i = 0; i < 100; i++) mixed.push_back(kStockPeds[i]), mixed.push_back(1 + i);  // known ones and doubles take no place
+    CHECK(send(mixed) == 935);
+    // One too many, with peds of the game's own that are in already: the game loses nothing, so the pack is left out.
+    mixed.push_back(5000);
+    CHECK(send(mixed) == 0);
+    // Lists the game takes at the same time. A pack that isn't in yet takes its places; one that is in is counted once.
+    int second = -1;
+    auto inside = [&](int n, uint64_t from, int placed) {
+        g_peds.during = [&, n, from, placed] {
+            for (int i = 0; i < placed; i++) pedPut(2720 + i, 1 + i);
+            pedUsed();
+            const auto keys = pack(n, from);
+            std::vector<uint8_t> two(keys.size() * 0x180, 0);
+            for (size_t i = 0; i < keys.size(); i++) memcpy(two.data() + i * 0x180, &keys[i], 8);
+            const TestPedList list{two.data(), static_cast<uint16_t>(keys.size()), 0x1234};
+            reinterpret_cast<void* (*)(const TestPedList*)>(g_peds.in)(&list);
+            second = g_peds.got;
+        };
+        send(pack(400));
+        for (int i = 0; i < placed; i++) g_peds.state[2720 + i] = 5;
+        pedUsed();
+        return second;
+    };
+    CHECK(inside(335, 5000, 0) == 335 && inside(336, 5000, 0) == 0);
+    CHECK(inside(335, 5000, 150) == 335 && inside(336, 5000, 150) == 0);
+    CHECK(inside(335, 5000, 400) == 335 && inside(336, 5000, 400) == 0);
+    CHECK(inside(735, 1, 0) == 735);  // the same peds in both lists take their places once
+    auto now = [&](const std::vector<uint64_t>& keys) {  // a list while the game takes another, the count the game's function saw
+        std::vector<uint8_t> two(keys.size() * 0x180, 0);
+        for (size_t i = 0; i < keys.size(); i++) memcpy(two.data() + i * 0x180, &keys[i], 8);
+        const TestPedList list{two.data(), static_cast<uint16_t>(keys.size()), 0x1234};
+        reinterpret_cast<void* (*)(const TestPedList*)>(g_peds.in)(&list);
+        return g_peds.got;
+    };
+    int third = -1;  // a list with the same peds ends: the first one's are still coming
+    g_peds.during = [&] { second = now(pack(400)), third = now(pack(336, 5000)); };
+    CHECK(send(pack(400)) == 400 && second == 400 && third == 0);
+    CHECK(send(pack(735)) == 735);
+    for (uint32_t i = 0; i < 700; i++) pedPut(2720 + i, 1 + i);
+    pedUsed();
+    CHECK(send(pack(735)) == 735 && send(pack(36, 5000)) == 0 && send(pack(35, 5000)) == 35);
+    const uint32_t none = 0;  // the game's own count is lower than the places counted
+    memcpy(head + 0x10, &none, 4);
+    CHECK(send(pack(36, 5000)) == 0 && send(pack(35, 5000)) == 35);
+    const uint32_t more = 3490;  // and higher
+    memcpy(head + 0x10, &more, 4);
+    CHECK(send(pack(1, 6000)) == 0);
+    addonPedsTick();
+    CHECK(g_said == "An add-on ped pack was left out. It has 1 new ped and the game has room for 0.");
+    g_peds.files.push_back("late_ped"), g_logged.clear();  // the next frame logs the names there are
+    CHECK(send({ttpf::name64("late_ped")}) == 0 && g_logged.find("late_ped") == std::string::npos);
+    addonPedsTick();
+    CHECK(g_logged.find("add-on peds: left out: late_ped") != std::string::npos);
+    // The game's own list goes through, whatever the pool says. A mod's list before it leaves room for it.
+    std::fill(g_peds.state.begin(), g_peds.state.end(), 5), pedUsed();
+    const std::vector<uint64_t> own(std::begin(kStockPeds), std::end(kStockPeds));
+    g_logged.clear();
+    CHECK(send(own) == 2715 && g_logged == "add-on peds: the game takes its own peds. Peds in the list: 2715\n");
+    CHECK(send(pack(736)) == 0 && send(pack(735)) == 735 && send(pack(735, 60000)) == 735);
+    CHECK(g_logged.find("room for 735 (3500 places, 0 used, 2715 for other peds still to come, 50 kept free)") != std::string::npos);
+    int during = -1;  // a pack while the game takes its own list
+    g_peds.during = [&] {
+        for (uint32_t i = 0; i < 1000; i++) pedPut(i, kStockPeds[i]);
+        pedUsed();
+        uint8_t record[0x180] = {9};
+        const TestPedList list{record, 1, 0x1234};
+        reinterpret_cast<void* (*)(const TestPedList*)>(g_peds.in)(&list);
+        during = g_peds.got;
+    };
+    CHECK(send(own) == 2715 && during == 1);
+    std::fill(g_peds.state.begin(), g_peds.state.end(), 5), pedUsed();
+    memcpy(head + 0x10, &more, 4);
+    CHECK(send(own) == 2715);
+    // A list with peds of the game's own and more of a mod's than fit goes through, with a warning said once.
+    pedUsed(), g_said.clear(), g_logged.clear();
+    auto both = own;
+    for (uint64_t key : pack(735, 7000)) both.push_back(key);
+    CHECK(send(both) == 3450 && g_logged.find("the game takes a ped pack. New peds in it: 735") != std::string::npos && g_logged.find("WARNING") == std::string::npos);
+    both.push_back(9000);
+    CHECK(send(both) == 3451 && g_logged.find("WARNING: a ped list with the game's own peds has too many add-on peds, 736. The game has room for 735") != std::string::npos);
+    addonPedsTick();
+    CHECK(g_said.find("WARNING: ") == 0);
+    g_said.clear(), g_logged.clear();
+    CHECK(send(both) == 3451 && g_logged.empty());
+    // The mod's peds of such a list count for the lists that come meanwhile, also when the pool couldn't be read for it.
+    auto big = own;
+    for (uint64_t key : pack(700, 7000)) big.push_back(key);
+    g_peds.during = [&] { second = now(pack(35, 5000)), third = now(pack(36, 5000)); };
+    CHECK(send(big) == 3415 && second == 35 && third == 0);
+    g_peds.pool = nullptr;
+    g_peds.during = [&] { g_peds.pool = head, second = now(pack(35, 5000)), third = now(pack(36, 5000)); };
+    CHECK(send(big) == 3415 && second == 35 && third == 0);
+    // Two packs left out in one frame are both said.
+    addonPedsTick(), g_said.clear(), g_saidCount = 0;
+    CHECK(send(pack(737, 20000)) == 0 && send(pack(738, 20000)) == 0);
+    addonPedsTick();
+    CHECK(g_saidCount == 2);
+    // The pool can't be read: a mod's pack is left out, the game's own list goes through. Not made yet, another size, no memory.
+    const uint8_t* nowhere = reinterpret_cast<const uint8_t*>(0x10000);
+    for (int i = 0; i < 3; i++) {
+        if (i == 0) g_peds.pool = nullptr;
+        if (i == 1) g_peds.pool = head, memcpy(head + 8, &bad, 4);
+        if (i == 2) memcpy(head + 8, &size, 4), memcpy(head + 0x28, &nowhere, 8);
+        g_said.clear(), g_logged.clear();
+        CHECK(send(pack(2, 8000 + i * 10)) == 0 && g_logged.find("left out whole, as the game's ped models can't be read") != std::string::npos);
+        addonPedsTick();
+        CHECK(g_said == "An add-on ped pack was left out. ViceHook can't tell how much room the game has.");
+        CHECK(send(own) == 2715 && send(both) == 3451);
+    }
+    memcpy(head + 0x28, &state, 8);
+    CHECK(send(pack(735)) == 735);  // it can be read again, and nothing is still counted
+    // A pack left out because the pool can't be read, then for want of room: both are logged.
+    g_peds.pool = nullptr, g_logged.clear();
+    CHECK(send(pack(740, 30000)) == 0 && g_logged.find("may not fit") != std::string::npos);
+    g_peds.pool = head, g_logged.clear();
+    CHECK(send(pack(740, 30000)) == 0 && g_logged.find("New peds in it: 740") != std::string::npos);
+    // The caller gets its own list back, never the copy a refused pack goes in with.
+    uint8_t none2[0x180] = {};
+    memcpy(none2, &mine, 8);
+    const TestPedList gone{none2, 1, 0x1234};
+    g_peds.pool = nullptr, g_peds.listBack = true;
+    CHECK(reinterpret_cast<void* (*)(const TestPedList*)>(g_peds.in)(&gone) == &gone && g_peds.got == 0);
+    g_peds.pool = head, g_peds.listBack = false;
+    // No lock is held in a log line or in a look at the loader's files.
+    addonPedsTick(), g_lockWatch = true;
+    CHECK(send(pack(741, 40000)) == 0 && send(pack(5, 40000)) == 5);
+    auto ownLess = own;
+    ownLess.pop_back();
+    CHECK(send(ownLess) == 2714);
+    for (uint64_t key : pack(742, 40000)) ownLess.push_back(key);
+    CHECK(send(ownLess) == 2714 + 742);
+    g_peds.pool = nullptr;
+    CHECK(send(ownLess) == 2714 + 742 && send(pack(6, 40000)) == 0);
+    g_peds.pool = head, g_lockWatch = false;
+    pedPut(3000, 50000);
+    g_lockWatch = true;
+    CHECK(pedNames() == "- ");
+    g_peds.state[3000] = 5;
+    CHECK(g_lockSeen == 0 && g_lockTries >= 7);
+    g_peds.pool = nullptr;
+    g_lockWatch = false;
+    MH_DisableHook(MH_ALL_HOOKS), MH_Uninitialize();
+    g_peds.files.clear();
+}
+
 static std::string get(const char* kind) {
     int n = 0;
     for (int i = 0; i < 1000 && (n = catalogGet(kind, nullptr, 0)) == 0; i++) Sleep(10);
@@ -214,7 +523,7 @@ int wmain(int argc, wchar_t** argv) {
     GetTempPathW(MAX_PATH, tmp);
     const bool again = argc > 3 && !wcscmp(argv[2], L"--cached"), fails = argc > 3 && !wcscmp(argv[2], L"--fails");
     const bool emptied = argc > 3 && !wcscmp(argv[2], L"--emptied");
-    const std::wstring root = again || fails || emptied ? std::wstring(argv[3]) : std::wstring(tmp) + L"vh-catalogtest-" + std::to_wstring(GetCurrentProcessId());
+    const std::wstring root = again || fails || emptied ? std::wstring(argv[3]) : std::wstring(tmp) + L"vh-catalogtest-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64());
     g_dir = root + L"\\mods";
     const std::wstring game = root + L"\\game";
     for (auto& d : {root, g_dir, game}) CreateDirectoryW(d.c_str(), nullptr);
@@ -288,6 +597,7 @@ int wmain(int argc, wchar_t** argv) {
     g_cars.offsets[2] = 0;
     CHECK(carNames() == "vrcar1 ");
     hookTests();
+    pedTests();
     CHECK(catalogGet("weapon", nullptr, 0) == 0);  // the first call starts vicerpf and doesn't wait for it
     const std::string w = get("weapon");
     printf("weapon: %s\n", w.c_str());
@@ -311,6 +621,10 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(catalogPartValue(0x3459b82d, VH_PART_WHEEL_WIDTH, &f) && fabsf(f - 0.3f) < 1e-6f);  // vicerpf names this member "width", not its hash
     CHECK(!catalogPartValue(0x3459b82d, VH_PART_WHEEL_SIZE, &f) && !catalogPartValue(0x00022ae1, VH_PART_RIM_SIZE, &f));
     CHECK(get("ped") == "[]" && get("shopitem") == "[]");
+    g_peds.pool = g_peds.head;  // an add-on ped comes in "ped" too
+    pedPut(3000, ttpf::name64("my_ped"));
+    CHECK(get("addon-ped").find("\"name\":\"my_ped\",\"addon\":true}]") != std::string::npos && get("ped") == get("addon-ped"));
+    g_peds.pool = nullptr;
     // W19: thumbGet refuses what it can't make, then draws vicerpf's model (a red box) once and keeps it
     CHECK(thumbGet("clothing", "01b42dd9", 64) == -1 && thumbGet("weapon", "01B42DD9", 64) == -1 && thumbGet("weapon", "01b42dd9", 8) == -1 &&
           thumbGet(nullptr, "01b42dd9", 64) == -1 && thumbGet("weapon", nullptr, 64) == -1);
