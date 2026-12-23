@@ -61,8 +61,8 @@ speed.value = 100, speed.min = 25, speed.max = 100, speed.step = 25;
 | `notify(title, subtitle, text)` | `showNotification(text)`，游戏自己的提示用 `hudNotice` |
 | `log_info` | `logLine` |
 | `player_pos`、`teleport_player` | `ENTITY::GET_ENTITY_COORDS`、`ENTITY::SET_ENTITY_COORDS` |
-| `set_time_scale` | `MISC::SET_TIME_SCALE`，每帧设置：游戏会把它重置 |
-| `set_time`、`set_weather` | `CLOCK::SET_CLOCK_TIME`、`MISC::SET_WEATHER_TYPE` |
+| `set_time_scale` | `MISC::SET_TIME_SCALE`，每帧设置，这样别处改了速度也能保持 |
+| `set_time`、`set_weather` | `CLOCK::SET_CLOCK_TIME`、`MISC::SET_WEATHER_TYPE(hash, TRUE, TRUE, TRUE, 0.0f, TRUE, FALSE)`，会一直保持，直到调用 `MISC::CLEAR_WEATHER_TYPE_PERSIST` |
 | `draw_overlay_rect`、`draw_overlay_text`（像素） | `drawRect`、`drawText`（窗口的 0 到 1，同样是 `0xRRGGBBAA`） |
 | `game_base`、`lookup_rva`、`safe_read` | `getGameImage`、`patternFind`：用特征码，不用地址表 |
 | `get_trainer_feature`、`invoke_trainer_action_u64` | 没有：它们控制的是 Menyoo 自己的修改器。改为调用原生函数 |

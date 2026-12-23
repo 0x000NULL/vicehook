@@ -127,8 +127,14 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           python tools/apidocs.py selftest
           python tools/apidocs.py check
+      # The wiki (docs/wiki): every page is listed and every link works, and each export and vh function is on a page.
+      - name: wiki
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python tools/wiki.py selftest
+          python tools/wiki.py check
       # The docs against the code: each Lua function, event, ini key and console command has a doc entry. With the release
-      # tags in the checkout it also checks the "Newer than" versions in docs/lua-api.md.
+      # tags in the checkout it also checks the "Since X" of each Lua row.
       - name: doccheck
         run: |
           $PSNativeCommandUseErrorActionPreference = $true

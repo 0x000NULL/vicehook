@@ -36,8 +36,9 @@ $checks['vhzip'] = 'pwsh -NoProfile -File tests\vhzip.ps1'
 $checks['rust'] = 'cargo test --offline --manifest-path sdk\rust\vicehook\Cargo.toml --target-dir build\check\cargo'
 $checks['releasetest'] = 'pwsh -NoProfile -File tests\releasetest.ps1'
 $checks['pausesave'] = 'python tests\pausesave.py selftest'
-foreach ($t in 'doccheck', 'apidocs', 'nativenames', 'abi', 'sync', 'changes') { $checks[$t] = "python tools\$t.py selftest && python tools\$t.py" }
+foreach ($t in 'doccheck', 'apidocs', 'wiki', 'nativenames', 'abi', 'sync', 'changes') { $checks[$t] = "python tools\$t.py selftest && python tools\$t.py" }
 $checks['apidocs'] += ' check'
+$checks['wiki'] += ' check'
 $checks['nativenames'] += ' check'
 $checks['sync'] += ' check'
 $checks['changes'] += ' check'
@@ -81,13 +82,14 @@ foreach ($d in Get-ChildItem examples\*\test.lua | ForEach-Object { $_.Directory
 # -Quick: a changed file, and the checks it could break. The first line that matches counts. A file no line names, or a name
 # that is no check, runs everything. doccheck always runs: it reads every text file.
 $breaks = [ordered]@{
-    '^docs/vh\.md$'                  = 'apidocs', 'cookbook', 'nativenames', 'vhzip'  # vhzip runs that page's commands
-    '^(docs/.*|[^/]*\.md)$'          = 'apidocs', 'cookbook', 'nativenames'
+    '^docs/vh\.md$'                  = 'apidocs', 'wiki', 'cookbook', 'nativenames', 'vhzip'  # vhzip runs that page's commands
+    '^(docs/.*|[^/]*\.md)$'          = 'apidocs', 'wiki', 'cookbook', 'nativenames'
     '^tests/(\w+)\.(cpp|ps1|py)$'    = '$1'
-    '^tools/(mcp|jobcheck|previews|cliplist|apidocs|doccheck|langcheck|loadergen|restamp|simgen)\.py$' = '$1'
-    '^examples/(hud|exports)/.*$'    = '$1', 'luatest', 'overlaytest'
-    '^examples/(js|csharp)/.*$'      = 'vhcli'
-    '^examples/([\w-]+)/.*$'         = '$1'
+    '^tools/(mcp|jobcheck|previews|cliplist|apidocs|wiki|doccheck|langcheck|loadergen|restamp|simgen)\.py$' = '$1'
+    '^tools/sitepage\.py$'          = 'apidocs', 'wiki'
+    '^examples/(hud|exports)/.*$'    = '$1', 'luatest', 'overlaytest', 'wiki'
+    '^examples/(js|csharp)/.*$'      = 'vhcli', 'wiki'
+    '^examples/([\w-]+)/.*$'         = '$1', 'wiki'
     '^vscode/.*$'                    = 'vscode'
     '^installer/.*$'                 = 'installtest', 'vhzip'
     '^tools/vh\.(ps1|bat)$'          = 'vhcli', 'vhzip'

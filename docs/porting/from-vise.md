@@ -1,19 +1,22 @@
 # Moving from VISE
 
-How to move a VISE plugin (C or C++) or a VISE Luau script to ViceHook's own API, with a worked port of each. [中文](from-vise.zh-CN.md)
+This guide is for moving a VISE plugin (C or C++) or a VISE Luau script to ViceHook's own API. It has a worked port of each. [中文](from-vise.zh-CN.md)
 
 You may not need to. ViceHook runs both as they are: VISE plugins since 0.13.0 and Luau scripts since 0.17.0 (with
 `ViceLuau.asi`). Put the `.asi` in the mods folder, or the `.luau` file in `scripts\`.
-[PLUGINS.md](../PLUGINS.md#vise-plugins) and [luau.md](../luau.md) say what works and what doesn't yet.
+A package (a folder with `vise.mod.json`) goes in `packages\<id>\`, since 0.28.1.
+[Compatibility](../wiki/cpp-compatibility.md) and [luau.md](../luau.md) say what works and what doesn't yet.
 
 Port when you want what the VISE table doesn't give you here. That's ViceMenu pages, the HUD's objective and hint
-lines, spawning, map markers, outfits, phone apps and the offline tests for Lua mods. Also `register_ui` and the
-pause menu entries answer `VISE_ERR_NOT_SUPPORTED` here, and Luau scripts don't have `vise.menu` or most of VISE's own
-`VISE::_...` natives yet.
+lines, spawning, map markers, outfits, phone apps and the offline tests for Lua mods. Also `register_ui`, the
+pause menu entries and `invoke_interface` answer `VISE_ERR_NOT_SUPPORTED` here. A plugin's pages made with VISE's menu
+extension do show, in ViceMenu under Plugins. Luau scripts don't have `vise.menu` or most of VISE's own `VISE::_...`
+natives yet.
 
 ## The worked ports
 
-[examples/ports/](../../examples/ports/) has them. CI builds every plugin there and runs the Lua test.
+[examples/ports/](../../examples/ports/) has them. They're in the
+source repository, not in the release zip, so clone it first. CI builds every plugin there and runs the Lua test.
 
 | VISE | ViceHook |
 |---|---|
@@ -29,8 +32,8 @@ To build the plugins:
 3. `cmake --build build --config Release`
 4. Copy `build\Release\hop.asi` to the mods folder.
 
-To test the Lua mod, run `..\..\build\Release\lua.exe test.lua` in `examples\ports` (or `lua test.lua` with any
-Lua 5.4). To install it, copy `after\hop-lua` to `scripts\hop`.
+To test the Lua mod, run `lua test.lua` in `examples\ports` with any Lua 5.4. If you built ViceHook in that clone,
+`..\..\build\Release\lua.exe test.lua` does the same. To install it, copy `after\hop-lua` to `scripts\hop`.
 
 ## A plugin
 
@@ -107,5 +110,5 @@ vh.native("ENTITY::SET_ENTITY_COORDS", me, at, false, false, false, false, -1.0)
 ViceHook's Lua is Lua 5.4, not Luau. So `+=`, `continue`, type annotations and backtick strings have to go. Write
 `x = x + 1`, a `goto continue` with a `::continue::` label, and `string.format`.
 
-[lua-api.md](../lua-api.md) has every `vh` function. [template-lua/](../../template-lua/) is the place to start a
-new mod, with its tests.
+[lua-api.md](../lua-api.md) has every `vh` function. To start a new mod, with its tests, run `vh new lua hop`
+([vh.md](../vh.md)) or copy [template-lua/](../../template-lua/).

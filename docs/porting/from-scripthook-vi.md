@@ -1,20 +1,22 @@
 # Moving from ScriptHook VI
 
-How to move a ScriptHook VI plugin to ViceHook's own API, with a worked port. [中文](from-scripthook-vi.zh-CN.md)
+This guide is for moving a ScriptHook VI plugin to ViceHook's own API. It has a worked port. [中文](from-scripthook-vi.zh-CN.md)
 
 You may not need to. Since 0.13.0 ViceHook runs ScriptHook VI plugins as they are: an `.asi` that exports
-`shvi_plugin_load` goes in the mods folder. [PLUGINS.md](../PLUGINS.md#scripthook-vi-plugins) says what works.
+`shvi_plugin_load` goes in the mods folder. [Compatibility](../wiki/cpp-compatibility.md) says what works.
+Up to 16 of them load, with 64 scripts between them.
 
 Port when you need what the table doesn't give you here. `global_ptr`, `world_get_all`, `entity_ptr`, `static_ptr`,
-the present callbacks, calls into the game's own scripts, and the subtitle and help box answer `SHVI_E_UNSUPPORTED`.
+the present callbacks, calls into the game's own scripts, script pins and contexts, tasks, and the subtitle and help
+box answer `SHVI_E_UNSUPPORTED`, or null for a pointer.
 ViceHook has its own ways to do most of these: `worldGetAll`, `hudSubtitle`, `hudHint` and the overlay. A port also
-gets ViceMenu pages, spawning, map markers and the rest of [PLUGINS.md](../PLUGINS.md).
+gets ViceMenu pages, spawning, map markers and the rest of what a [C++ plugin](../wiki/first-plugin.md) can do.
 
 ## The worked port
 
 [before/shvi-hop.c](../../examples/ports/before/shvi-hop.c) is a ScriptHook VI plugin.
 [after/hop.cpp](../../examples/ports/after/hop.cpp) is the same plugin on ViceHook. Page Up lifts the player 3 m and
-says so. CI builds both.
+says so. CI builds both. They're in the source repository, not in the release zip, so clone it first.
 
 1. `cd examples\ports`
 2. `cmake -S . -B build -G "Visual Studio 17 2022" -A x64`

@@ -135,7 +135,7 @@ menu. The [Mac steps](INSTALL.md#mac-winmac-preview) say what to use instead.
 The log says why a mod didn't start. If you have ViceMenu, its Mods page also lists each mod and plugin, and you can turn
 them on and off there.
 
-If you have the zip of a Lua mod or a mod package, drop it on `install.bat` (since 0.31.0) or run
+If you have the zip of a Lua mod or a mod package, drop it on `install.bat` (since 0.30.0) or run
 `install.bat -Mod <mod.zip>`. A plain `.asi` you copy yourself.
 
 A plugin is an `.asi` file. It goes beside `ViceHook.dll`, and gets one of these lines:
@@ -194,7 +194,7 @@ If there is no such line:
 
 1. Press the key left of 1 (<kbd>`</kbd> on a US keyboard) to open ViceHook's console, type `perf` and press Enter. It
    lists how many ms each plugin takes. On 0.30.0 and older the key is `ù` on a French keyboard and `ö` on a German one
-   ([more on this key](INSTALL.md#vicehookini)). At 60 FPS the game has about 16 ms for a whole frame. For Lua mods, use
+   ([more on this key](wiki/vicehook-ini.md)). At 60 FPS the game has about 16 ms for a whole frame. For Lua mods, use
    **Time per frame** in ViceMenu.
 2. Take out all the mods except `ViceHook.dll` and your menu, then put them back one at a time.
 3. Play once with no mods at all, not even ViceHook. If it still stutters, it isn't ViceHook.
@@ -305,7 +305,7 @@ That was a bug, and 0.27.1 fixed it. Update ViceHook.
 ## What to attach to a bug report
 
 If the game runs, open ViceHook's console with the key left of 1 (<kbd>`</kbd> on a US keyboard,
-[more on this key](INSTALL.md#vicehookini)), type `bundle` and press Enter. It makes
+[more on this key](wiki/vicehook-ini.md)), type `bundle` and press Enter. It makes
 `ViceHook-support-<date>-<time>.zip` beside `ViceHook.dll` and prints where it is. The zip has the logs and `.ini` files
 from your mods folder, any crash file, and a list of your mods. It isn't sent anywhere. Look through it before you post
 it, because other mods' logs and settings are in there too.
