@@ -793,3 +793,5 @@ ViceHook's copies of your saves. Make a new one, or put one back at the next sta
 Copies your saves now, if anything in them is new since the last backup.	Копирует сохранения сейчас, если в них есть новое с последней копии.
 Asks once more. Yes puts it in at the next start, although your saves are newer.	Спрашивает ещё раз. «Да» вернёт её при следующем запуске, хотя твои сохранения новее.
 Your saves stay as they are. The backup stays in the list.	Твои сохранения останутся как есть. Копия останется в списке.
+The ground did not load: back where you were	Земля не загрузилась: возврат на прежнее место
+The teleport waits for the game to finish loading	Телепорт ждёт, пока игра закончит загрузку

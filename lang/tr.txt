@@ -793,3 +793,5 @@ ViceHook's copies of your saves. Make a new one, or put one back at the next sta
 Copies your saves now, if anything in them is new since the last backup.	Son yedekten beri yeni bir şey varsa kayıtlarını şimdi kopyalar.
 Asks once more. Yes puts it in at the next start, although your saves are newer.	Bir kez daha sorar. Evet, kayıtların daha yeni olsa da bir sonraki başlangıçta onu geri yükler.
 Your saves stay as they are. The backup stays in the list.	Kayıtların olduğu gibi kalır. Yedek listede kalır.
+The ground did not load: back where you were	Zemin yüklenmedi: önceki yerine geri konuldu
+The teleport waits for the game to finish loading	Işınlanma, oyunun yüklenmesinin bitmesini bekliyor

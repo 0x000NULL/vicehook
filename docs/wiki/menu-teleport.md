@@ -21,6 +21,10 @@ The Teleport page of ViceMenu takes you anywhere on the GTA VI map: your waypoin
 
 After a jump across the map, the game has to load the ground. ViceMenu holds you in the air until it's there: up to 8 seconds for the waypoint, up to 20 seconds for a place. So you may hang there for a moment. If the ground never loads, you land at the waypoint's own height, or on the water. If it knows neither, it leaves you in the air and says so. If the spot is under water, ViceMenu looks for dry ground within 150 m.
 
+Since next, ViceMenu also holds you on the spot until the ground is loaded and has stayed at one height for 2 seconds. That takes 30 seconds at most. If the ground doesn't get there, you go back to where you were, and a notice says so. For 10 seconds after it lets go, it still checks the landing, and holds you and your car again if the ground unloads.
+
+Right after a save loads, the game plays a short scene of its own and then puts you on the save's spot. Since next, a teleport you ask for in that time waits until 3 seconds after the scene, 35 seconds at most. A notice says that it waits. "Back to where I was", a saved position or an interior ends the wait. If you load a save while the game is already running, a teleport in the few seconds before the scene can still be undone.
+
 **Known issue:** after a waypoint teleport you can end up about 4 m above the ground at some spots. In our tests it was one street, on one PC. You drop down from there. A car you spawn in the first seconds after a teleport can also sink into the ground or disappear, so wait until the street has loaded.
 
 ## Saved positions
