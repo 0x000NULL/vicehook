@@ -282,7 +282,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 | `phoneScreenShow(layer)` | Draws a [layer](cpp-drawing.md#keep-a-panel-in-a-layer) over the phone's screen while the phone is open. 0 gives the game's screen back. FALSE when the layer isn't there or the phone can't be drawn on. Any thread. Since 0.24.0. |
 | `phoneScreenOpen()` | Whether the phone is open. The first call starts the looking, so it is FALSE until the phone has been seen after it. Any thread. Since 0.24.0. |
 
-The screen is a picture of 512 x 1024. x and y run from 0 to 1 across it and down it, and a text size of 0.03 is 30 pixels. Record the layer again to change what it shows. There is one layer at a time for all plugins, and the last call wins.
+The screen is a picture of 512 x 1024. x and y run from 0 to 1 across it and down it, and a text size of 0.03 is 30 pixels. Record the layer again to change what it shows. There is one layer at a time for all plugins, and the last call wins. `phoneScreenShow(0)` takes away only your own layer, so an app that closes doesn't wipe the one opened after it (since 0.32.0).
 
 ViceHook doesn't handle Back for your app. Take the drawing away yourself, as the sample does when the focus moves or the phone closes.
 

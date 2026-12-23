@@ -77,6 +77,7 @@ void overlayBlurRects(std::vector<OverlayBlur>* out);
 void overlayLayerStop();  // ends a layerBegin left open on this thread (a script that waited, a Lua mod that failed)
 void phonePictureSet(const uint32_t* px, int w, int h);  // present.cpp: the picture of the phone's layer (512 x 1024 premultiplied BGRA), px null: none
 std::string phoneScreenStatus();                          // present.cpp: the console's `phone`
+bool phoneClears(int layer, HMODULE caller, HMODULE owner);  // present.cpp: phoneScreenShow(0) is for the caller's own layer
 bool phoneScreenLayer(int layer);                         // overlay.cpp: which recorded layer is the phone's screen, 0 none
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);

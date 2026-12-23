@@ -24,6 +24,7 @@
 #include "../sdk/inc/main.h"
 #include "core.h"
 #include <MinHook.h>
+#include <intrin.h>  // _ReturnAddress: the plugin that shows a layer on the phone
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "d3d12.lib")
@@ -1143,6 +1144,12 @@ void phonePictureSet(const uint32_t* px, int w, int h) {  // overlay.cpp: the pi
         g_phoneHasPic = !g_phonePicPx.empty();
     }
 }
+// Whether a phoneScreenShow(LAYER) of CALLER's goes through while OWNER's layer is shown (null: no plugin's)
+bool phoneClears(int layer, HMODULE caller, HMODULE owner) {
+    if (layer || !owner || owner == caller) return true;
+    MEMORY_BASIC_INFORMATION m;  // an owner that was unloaded holds nothing
+    return !VirtualQuery(owner, &m, sizeof(m)) || m.State != MEM_COMMIT;
+}
 std::string phoneScreenStatus() {  // the console's `phone`
     char b[240];
     const ULONGLONG last = g_phoneLastEnd.load();
@@ -1153,7 +1160,16 @@ std::string phoneScreenStatus() {  // the console's `phone`
 VH_API BOOL phoneScreenShow(int layer) {
     if (!ensureHooks() || !hookPhoneScreen()) return FALSE;
     g_phoneTrack = true;
-    return phoneScreenLayer(layer) ? TRUE : FALSE;
+    // Whose layer is on the phone. A plugin that takes its own away (the focus left its tile) must not take away the one
+    // another plugin has put there meanwhile: which of the two calls comes last is chance.
+    static std::mutex mx;
+    static HMODULE owner = nullptr;
+    const HMODULE caller = moduleOf(_ReturnAddress());
+    std::lock_guard<std::mutex> lock(mx);
+    if (!phoneClears(layer, caller, owner)) return TRUE;
+    if (!phoneScreenLayer(layer)) return FALSE;
+    owner = layer ? caller : nullptr;
+    return TRUE;
 }
 VH_API BOOL phoneScreenOpen() {
     if (!ensureHooks() || !hookPhoneScreen()) return FALSE;

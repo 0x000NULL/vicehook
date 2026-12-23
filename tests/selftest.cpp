@@ -208,6 +208,13 @@ void tracerTests() {
         expect(!phoneListCount(reinterpret_cast<uint64_t>(list), nullptr) && !phoneListCount(8, nullptr), "phone apps: a count above the room, or no pointer, is not the app list");
         expect(!phoneAppAdd(0, 1) && !phoneAppRemove(5) && phoneAppShown(5) == -1, "phone apps: FALSE for id 0 and for removing an id that was not added; -1 shown");
     }
+    // phoneScreenShow(0) is for the caller's own layer
+    {
+        const HMODULE a = GetModuleHandleW(nullptr), b = GetModuleHandleW(L"kernel32.dll");
+        expect(phoneClears(0, a, nullptr) && phoneClears(0, a, a) && phoneClears(3, a, b), "phone screen: a plugin takes its own layer away, and shows one over another's");
+        expect(!phoneClears(0, a, b), "phone screen: a plugin does not take another's layer away");
+        expect(phoneClears(0, a, reinterpret_cast<HMODULE>(0x10000000000ull)), "phone screen: an unloaded plugin's layer can be taken away");
+    }
     watchersDrop();
     expect(run(2) == 3 && g_watchCalls == 3, "nativeWatch: a reload forgets the watcher, and the handler still works");
     g_natives.erase(0x1111);

@@ -1317,7 +1317,8 @@ VH_API int phoneReminders(VhPhoneReminder* out, int cap);
 // Colours blend as anywhere else, so a box that isn't opaque lets the game's screen show through. Record the layer again
 // and the screen changes (a few ms later). LAYER 0 gives the game's own screen back. FALSE for a layer that isn't there,
 // or when the game's phone can't be drawn on here (the first call puts the hooks in, and ViceHook.log says what it
-// found). One layer at a time: the last call wins. Any thread. Since 0.24.0.
+// found). One layer at a time: the last call wins, but 0 takes away only a layer of the calling plugin's own (since
+// 0.32.0), never one another plugin has shown since. Any thread. Since 0.24.0.
 VH_API BOOL phoneScreenShow(int layer);
 // Whether the phone's screen was drawn in the last moments, so whether the phone is open. FALSE until the phone has been
 // seen after the first call to this or to phoneScreenShow (that call starts the looking). Any thread. Since 0.24.0.
