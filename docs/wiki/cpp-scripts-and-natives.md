@@ -84,8 +84,8 @@ When a native crashes on what you gave it, ViceHook catches that. The answer is 
 |---|---|
 | `holdGameSaves(ms)` | Keeps the game from saving for `ms` more milliseconds. 0 lets it save. Returns what is waiting: 1 and 2 are story saves, 4 is the autosave, 0xFFFFFFFF means it can't hold. Script only. Since 0.9.1. |
 | `dropHeldSaves(bits)` | Forgets the waiting saves in `bits`, so they aren't made later. Any thread. Since 0.9.1. |
-| `holdPauseSave(ms, why)` | Refuses the pause menu's Save for `ms` more milliseconds. 0 lets go. FALSE when the game's save function wasn't found. Script only. Since 0.32.0. |
-| `pauseSavesRefused()` | How many pause menu saves were refused since the game started. Script only. Since 0.32.0. |
+| `holdPauseSave(ms, why)` | Refuses the pause menu's Save for `ms` more milliseconds. 0 lets go. FALSE when the game's save function wasn't found, or while another plugin has hooked it. Script only. Since 0.32.0. |
+| `pauseSavesRefused()` | How many pause menu saves were refused since the game started. Any thread. Since 0.32.0. |
 | `autosaveRunning()` | 1 while the autosave is waiting or being written, 0 when not, -1 when ViceHook can't tell. Any thread. Since 0.9.1. |
 
 ### Know when the game saves
