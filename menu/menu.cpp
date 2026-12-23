@@ -6145,6 +6145,18 @@ void selftest() {
         for (const Page& pg : g_pages)
             for (const Item& it : pg.items)
                 if (!helpKey(it).empty()) ids.insert(helpKey(it));
+        if (savesThere()) {  // two rows of Save backups are only there while a restore waits
+            const vm::SavesDesk deskWas = g_saves;
+            g_saves = {};
+            g_saves.known = true;
+            g_saves.state = vm::SaveState::Asking;
+            g_saves.info.queued = "selftest";
+            buildSaves();
+            for (const Item& it : g_pages[SAVES_P].items)
+                if (!helpKey(it).empty()) ids.insert(helpKey(it));
+            g_saves = deskWas;
+            buildSaves();
+        }
         int reached = 0;
         std::string missing;
         for (auto& h : kHelp) {
