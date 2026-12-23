@@ -28,7 +28,7 @@ ViceHook's SDK is shaped like ScriptHook V's, so most of a ScriptHook VI plugin 
 | ScriptHook VI | ViceHook |
 |---|---|
 | `shvi_plugin_load(api)`, check `abi_major` | `DllMain`: `scriptRegister(module, scriptMain)` |
-| `shvi_plugin_unload`: `module_unregister` | `DLL_PROCESS_DETACH`: `scriptUnregister(module)` |
+| `shvi_plugin_unload`: `module_unregister` | `DLL_PROCESS_DETACH`: `scriptUnregister(module)`. `unloadHandlerRegister(module, fn)` for cleanup that calls natives |
 | `script_register(module, fn, user)` | `scriptRegister(module, fn)`, `scriptRegisterAdditionalThread` for more |
 | `script_wait(ms)` | `WAIT(ms)` |
 | `tick_register` | a script that loops with `WAIT(0)` |

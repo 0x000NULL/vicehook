@@ -14186,7 +14186,7 @@ void selftestEntityOwner() {
     snprintf(d, sizeof(d), "spawned %d, tagged %d, read \"%s\" (%d), %d listed", spawned, tagged, owner, len, n);
     check("B32: a spawned car tagged as this plugin's reads back, and is listed", spawned && tagged && !strcmp(owner, "ViceHookTest") && n == 1, d);
     for (ULONGLONG end = GetTickCount64() + 2500; GetTickCount64() < end;) WAIT(0);  // ViceHook looks at the tags each second
-    if (tagged && !ENTITY::DOES_ENTITY_EXIST(car)) return logLine("SETUP B32: the game took the test car away; its tag was not tested");
+    if (tagged && !ENTITY::DOES_ENTITY_EXIST(car)) return logLine("selftest SETUP: B32: the game took the test car away; its tag was not tested");
     entityOwnerGet(car, owner, sizeof(owner));
     check("B32: the tag is still there 2.5 s later", tagged && !strcmp(owner, "ViceHookTest"), owner);
     const Entity nothing{};

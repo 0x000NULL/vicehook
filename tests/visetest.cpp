@@ -48,6 +48,7 @@ int wmain(int argc, wchar_t** argv) {
     g_natives[0x1234] = reinterpret_cast<void*>(&fakeAdd);
     overlaySizeForTest(1280, 720);
     SetEnvironmentVariableA("VISE_STUB_SHUTDOWN", nullptr);
+    SetEnvironmentVariableA("VISE_STUB_SHUTDOWN_THREAD", nullptr);
 
     expect(loadPlugins() == 1 && viseHostOf(g_plugins[0].module), "the stub loads, with a VISE host table of its own");
     const HMODULE m = g_plugins.empty() ? nullptr : g_plugins[0].module;
@@ -134,9 +135,13 @@ int wmain(int argc, wchar_t** argv) {
     char shviDown[4] = "";
     GetEnvironmentVariableA("VISE_STUB_SHVI_UNLOAD", shviDown, sizeof(shviDown));
     expect(!shviDown[0], "a reload doesn't call shvi_plugin_unload on a plugin the VISE host started");
-    char down[4] = "";
+    char down[8] = "";
     GetEnvironmentVariableA("VISE_STUB_SHUTDOWN", down, sizeof(down));
-    expect(!strcmp(down, "1") && g_plugins.size() == 1 && viseHostOf(g_plugins[0].module),
+    expect(!strcmp(down, "native"), "vise_plugin_shutdown can call natives");
+    char other[8] = "";
+    GetEnvironmentVariableA("VISE_STUB_SHUTDOWN_THREAD", other, sizeof(other));
+    expect(!strcmp(other, "ran"), "another thread can call the host while vise_plugin_shutdown runs");
+    expect(down[0] && g_plugins.size() == 1 && viseHostOf(g_plugins[0].module),
            "a reload calls vise_plugin_shutdown, and the plugin loads again with a new host table");
     {
         int page = 0;
