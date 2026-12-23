@@ -1,12 +1,15 @@
 # Shipping ViceHook with your mod
 
+This page is for modders who want their mod's download to bring ViceHook along, and for people who build their own
+ViceHook. If you only want to share a mod, read [Package and share](wiki/package-and-share.md).
+
 ViceHook is MIT, so a mod can ship it. A mods folder has one `ViceHook.dll`, and every plugin in it uses that one.
 So how your mod ships it decides if the other mods in the folder keep working. Lua mods don't need any of this. They
 only ship their `scripts\<mod>\` folder.
 
 ## Don't ship it if you can
 
-The best option is to not ship it. Say which ViceHook your mod needs ("ViceHook 0.9.0 or newer") and link the
+The best option is to not ship it. Say which ViceHook your mod needs ("ViceHook 0.29.0 or newer") and link the
 [releases page](https://github.com/0x000NULL/vicehook/releases). Its `install.bat` finds the usual mods folders
 ([INSTALL.md](INSTALL.md)).
 
@@ -49,7 +52,8 @@ On uninstall, leave `ViceHook.dll` there, because other mods use it.
 
 Since 0.9.1, ViceHook's own `install.bat` reads and hashes the file this way. It's the player's own ViceHook
 install, so it keeps a ViceHook that reports a newer version. It leaves a file that isn't ViceHook alone. It replaces
-another project's build only after copying it to `ViceHook-backup`. It names the mod that probably put it there
+another project's build only after copying it to `ViceHook-backup`. VISE's own `ViceHook.dll` and the one Leonida
+Undead needs stay as they are. It names the mod that probably put it there
 ([INSTALL.md](INSTALL.md#when-theres-already-a-vicehookdll)). ViceMenu says in game when the `ViceHook.dll` next to
 it can't run it. So if your installer put a copy over a newer one, the player sees it right away.
 
@@ -57,8 +61,8 @@ it can't run it. So if your installer put a copy over a newer one, the player se
 
 Keep `getHookVersion` at the release you started from. A number ViceHook never released, like 0.3.4, sends bug
 reports to the wrong place. Put your project's name in the first line of `ViceHook.log`, for example
-`ViceHook 0.9.0 (Kerosene build) in …`. From 0.9.1 on, put it next to the build, like
-`ViceHook 0.9.1 (Kerosene build, dev 1a2b3c4) in …`. Leave it as a dev build. That means don't configure with
+`ViceHook 0.9.0 (MyMod build) in …`. From 0.9.1 on, put it next to the build, like
+`ViceHook 0.9.1 (MyMod build, dev 1a2b3c4) in …`. Leave it as a dev build. That means don't configure with
 `-DVICEHOOK_RELEASE=ON` and don't run `tools/release.ps1` as it is. Say in your README that it replaces ViceHook's
 DLL.
 

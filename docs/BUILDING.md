@@ -109,11 +109,15 @@ The originals live here, so change the templates in ViceHook and never in their 
 - `python tools/apidocs.py [OUT]` builds the site's
   [API reference](https://projects.ethanaldrich.net/vicehook/api.html): `api.html` and the pages in `api/`, under
   `build/site` by default. There is a page for each export, made from `sdk/abi/exports.txt` and the comments in
-  `sdk/inc/main.h`, a page for each Lua `vh` function, from `tools/vh.d.lua` and `docs/lua-api.md`, and the cookbook.
+  `sdk/inc/main.h`, a page for each Lua `vh` function, from `tools/vh.d.lua` and the wiki's `docs/wiki/lua-*.md`, and the cookbook.
   `apidocs.py check` fails when an export or a `vh` function has no page or nothing says what it does. CI runs it.
+- `python tools/wiki.py site OUT` builds the site's [wiki](https://projects.ethanaldrich.net/vicehook/wiki/) from
+  `docs/wiki`, and `python tools/wiki.py github OUT` builds the same pages for the GitHub wiki. `docs/wiki/pages.txt` has
+  the pages in the order of the side menu. A page that isn't in it fails the check. `wiki.py check` also fails on a link
+  that goes nowhere, and on an export or a `vh` function no page mentions. CI runs it.
 - `python tools/doccheck.py` checks the docs against the code. It fails when a Lua function, an event, an ini key (ViceHook.ini or
   ViceMenu.ini) or a console command in the code has no entry in the docs. With the release tags in the checkout it also fails when a
-  `Since` at the start of a row in `docs/lua-api.md` is not the first release that has the function. It also fails when rows of a
+  `Since` at the start of a row in `docs/lua-api.md` or `docs/wiki/lua-*.md` is not the first release that has the function. It also fails when rows of a
   table in any `.md` file lost their header row to a blank line, which shows them as plain text, and on any `Newer than X.Y.Z` left
   in a file (the phrase is `Since X`). A thing that is meant to stay out of the docs goes in `tools/doccheck-allow.txt`, with the
   reason. CI runs it.

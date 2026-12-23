@@ -107,7 +107,7 @@ so in the PR, and test it in the game first.
 
 - One topic per pull request. A layer's support, an input change and an overlay change are three pull requests,
   even if you wrote them together. That way each one can be reviewed and reverted on its own.
-- A new layer gets a row in the "Other layers" table in [docs/INSTALL.md](docs/INSTALL.md#other-layers), with its
+- A new layer gets a row in a table in [docs/wiki/launchers.md](docs/wiki/launchers.md#other-launchers), with its
   mods folder and whether it's tested.
 - New exports in `sdk/inc/main.h` say which thread they may be called from. Most are script thread only. They also
   say since which version, so plugins for older builds can look them up with `GetProcAddress`.

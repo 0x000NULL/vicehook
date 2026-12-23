@@ -1,17 +1,18 @@
 # Lua cookbook
 
-Short Lua mods for ViceMenu, one job each. Every recipe is a whole `main.lua`. To try one, make a folder
+Short Lua mods for ViceMenu to copy and change, one job each. If you haven't made a mod yet, start with
+[your first Lua mod](wiki/first-lua-mod.md). Every recipe is a whole `main.lua`. To try one, make a folder
 `scripts\<name>\` beside `ViceMenu.asi`, save the code there as `main.lua`, then pick ViceMenu > Lua mods > Reload
 Lua mods. The functions are all in [lua-api.md](lua-api.md).
 
-Most recipes need ViceHook and ViceMenu 0.12.0 or newer. The hotkeys here are `PAGEUP`, `PAGEDOWN`, the number pad
-and `F13` to `F24`, since other mods use most F keys. Change them to suit you.
+Most recipes need ViceHook and ViceMenu 0.12.0 or newer. The ones with `vh.on_unload` need 0.16.0. The hotkeys here
+are `PAGEUP`, `PAGEDOWN`, the number pad and `F13` to `F24`, since other mods use most F keys. Change them to suit you.
 
-`tools/cookbook-test.lua` runs every recipe offline in the Lua template's stand-in game. It loads each one, uses
+`tools/cookbook-test.lua`, in the source repository, runs every recipe offline in the Lua template's stand-in game. It loads each one, uses
 every menu item it makes, presses each hotkey and runs frames, timers and events. CI runs it on each push, so the
-code here always runs. From the repo root:
+code here always runs. `lua.exe` comes from a build of ViceHook ([BUILDING.md](BUILDING.md)). From the repo root:
 
-```
+```bat
 build\Release\lua.exe tools\cookbook-test.lua
 ```
 
@@ -28,21 +29,26 @@ end)
 ## 2. An ON/OFF item that works every frame
 
 The toggle keeps a flag, and the frame function does the work while it is on. Turning it off undoes it once.
+`vh.on_unload` undoes it when the mod reloads. Without that, god mode would stay on while the item says OFF.
 
 ```lua
 local god = false
 
+local function set(on)
+  vh.native("ENTITY::SET_ENTITY_INVINCIBLE", vh.native("PLAYER::PLAYER_PED_ID"), on)
+end
+
 vh.page("God mode"):toggle("Can't be hurt", god, function(on)
   god = on
-  if not on then
-    vh.native("ENTITY::SET_ENTITY_INVINCIBLE", vh.native("PLAYER::PLAYER_PED_ID"), false)
-  end
+  if not on then set(false) end
 end)
 
 vh.on_frame(function()
-  if god then
-    vh.native("ENTITY::SET_ENTITY_INVINCIBLE", vh.native("PLAYER::PLAYER_PED_ID"), true)
-  end
+  if god then set(true) end
+end)
+
+vh.on_unload(function()
+  if god then set(false) end
 end)
 ```
 
@@ -167,7 +173,7 @@ end)
 
 ## 10. A hotkey that turns something on and off
 
-Keep the state in a local and flip it on each press.
+Keep the state in a local and flip it on each press. A reload puts it back.
 
 ```lua
 local ignored = false
@@ -176,6 +182,10 @@ vh.hotkey("NUMPAD1", function()
   ignored = not ignored
   vh.native("PLAYER::SET_POLICE_IGNORE_PLAYER", vh.native("PLAYER::PLAYER_PED_ID"), ignored)
   vh.notify(ignored and "Police ignore you" or "Police see you again")
+end)
+
+vh.on_unload(function()
+  if ignored then vh.native("PLAYER::SET_POLICE_IGNORE_PLAYER", vh.native("PLAYER::PLAYER_PED_ID"), false) end
 end)
 ```
 
@@ -209,6 +219,12 @@ The waypoint has no height. So the mod holds the player high up until the ground
 for the ground's height. That native writes into memory, so it gets buffers, and it is called by its id from
 natives.h.
 
+The player is frozen in the air while that runs, so the mod must always let go. `pcall` catches an error, and
+`vh.on_unload` covers a reload. Both put the player back where they were.
+
+Since 0.31.0, this recipe finds the ground. In older versions the game can't write its answer into the buffer, so the mod
+says "No ground found there" every time and puts you back.
+
 ```lua
 local GROUND_Z = 0x9CE61954D5D63565  -- MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD
 
@@ -221,25 +237,45 @@ local function put(e, x, y, z)
   vh.native("ENTITY::SET_ENTITY_COORDS", e, {x = x, y = y, z = z}, false, false, false, false, -1.0)
 end
 
-vh.page("Waypoint"):action("Go to the waypoint", function()
+local undo  -- set while the player hangs in the air
+vh.on_unload(function() if undo then undo() end end)
+
+local function go()
+  if undo then return end  -- still on the way
   if not vh.native("HUD::IS_WAYPOINT_ACTIVE") then return vh.notify("No waypoint set") end
   local to = vh.native("MAP::_GET_WAYPOINT_COORDS")
   local me = vh.native("PLAYER::PLAYER_PED_ID")
   local mover = vh.native("PED::GET_VEHICLE_PED_IS_USING", me, false) or me
   local from = vh.native("ENTITY::GET_ENTITY_COORDS", mover, true)
-  vh.after(0, function()
+  local function letGo()
+    undo = nil
+    vh.native("ENTITY::FREEZE_ENTITY_POSITION", mover, false)
+  end
+  undo = function()
+    letGo()
+    put(mover, from.x, from.y, from.z)
+  end
+  local ok, z = pcall(function()
     vh.native("ENTITY::FREEZE_ENTITY_POSITION", mover, true)
     put(mover, to.x, to.y, 300.0)
     for _ = 1, 50 do  -- up to 5 seconds for the ground to load
       if vh.native("ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY", mover) then break end
       vh.wait(100)
     end
-    local z = groundZ(to.x, to.y)
-    if z then put(mover, to.x, to.y, z + 1.0) else put(mover, from.x, from.y, from.z) end
-    vh.native("ENTITY::FREEZE_ENTITY_POSITION", mover, false)
-    if not z then vh.notify("No ground found there") end
+    return groundZ(to.x, to.y)
   end)
-end)
+  if not undo then return end  -- a reload put the player back meanwhile
+  if ok and z then
+    letGo()
+    put(mover, to.x, to.y, z + 1.0)
+  else
+    undo()
+    if not ok then vh.log(z) end  -- z is the error's text here
+    vh.notify(ok and "No ground found there" or "That didn't work, see ViceHook.log")
+  end
+end
+
+vh.page("Waypoint"):action("Go to the waypoint", function() vh.after(0, go) end)
 ```
 
 ## 14. Save a spot and come back to it
@@ -319,7 +355,8 @@ end)
 ## 18. Become someone else for a while
 
 `vh.change_model` swaps the player for a new ped. `vh.back_to_own` brings their own character back. Save first,
-since missions expect the player's own character.
+since missions expect the player's own character. Don't save from the pause menu until they're back: nothing holds that
+save, and it can load with the other lead as the player.
 
 ```lua
 local page = vh.page("Disguise")
@@ -461,6 +498,10 @@ end)
 vh.on_frame(function()
   if on then vh.native("WEAPON::SET_PED_INFINITE_AMMO_CLIP", vh.native("PLAYER::PLAYER_PED_ID"), true) end
 end)
+
+vh.on_unload(function()
+  if on then vh.native("WEAPON::SET_PED_INFINITE_AMMO_CLIP", vh.native("PLAYER::PLAYER_PED_ID"), false) end
+end)
 ```
 
 ## 26. Set the time of day
@@ -478,30 +519,46 @@ end)
 
 ## 27. Stop the clock
 
-`PAUSE_CLOCK` holds the time of day where it is.
+`PAUSE_CLOCK` holds the time of day where it is. A reload starts the clock again.
 
 ```lua
-vh.page("Clock stop"):toggle("Stop the clock", false, function(on)
+local stopped = false
+
+vh.page("Clock stop"):toggle("Stop the clock", stopped, function(on)
+  stopped = on
   vh.native("CLOCK::PAUSE_CLOCK", on, false)
+end)
+
+vh.on_unload(function()
+  if stopped then vh.native("CLOCK::PAUSE_CLOCK", false, false) end
 end)
 ```
 
 ## 28. Change the weather
 
-The weather natives take a hash of the weather's name. `vh.joaat` makes it.
+The weather natives take a hash of the weather's name. `vh.joaat` makes it. Called like this, the weather changes at
+once and stays until you pick "Back to normal". After that it takes about a minute before the game decides again.
 
 ```lua
 local NAMES = {"Sunny", "Fog", "Heavy rain", "Thunderstorm", "Hurricane"}
 local TYPES = {"sunny", "fog", "am_heavyrain", "am_thunder_storm", "hurricane"}
 
-vh.page("Weather"):choice("Weather", NAMES, 1, function(i)
-  vh.native("MISC::SET_WEATHER_TYPE", vh.joaat(TYPES[i]), true, false, true, 0.0, false, false)
+local page = vh.page("Weather")
+
+page:choice("Weather", NAMES, 1, function(i)
+  vh.native("MISC::SET_WEATHER_TYPE", vh.joaat(TYPES[i]), true, true, true, 0.0, true, false)
+end)
+
+page:action("Back to normal", function()
+  vh.native("MISC::CLEAR_WEATHER_TYPE_PERSIST")
+  vh.notify("The game picks the weather again in about a minute")
 end)
 ```
 
 ## 29. Slow motion
 
-`SET_TIME_SCALE` slows the game. 1.0 is normal speed.
+`SET_TIME_SCALE` slows the game. 1.0 is normal speed. The mod sets it each frame while it is slow, so it holds even if
+something else sets the speed.
 
 ```lua
 local scales = {1.0, 0.5, 0.25}
@@ -509,8 +566,16 @@ local at = 1
 
 vh.hotkey("NUMPAD0", function()
   at = at % #scales + 1
-  vh.native("MISC::SET_TIME_SCALE", scales[at])
+  if at == 1 then vh.native("MISC::SET_TIME_SCALE", 1.0) end
   vh.notify(string.format("Speed %d%%", scales[at] * 100))
+end)
+
+vh.on_frame(function()
+  if at ~= 1 then vh.native("MISC::SET_TIME_SCALE", scales[at]) end
+end)
+
+vh.on_unload(function()
+  if at ~= 1 then vh.native("MISC::SET_TIME_SCALE", 1.0) end
 end)
 ```
 
@@ -602,11 +667,16 @@ end)
 
 ## 36. A window of widgets on a hotkey
 
-Draw the window each frame while it is open. When it closes, `vh.ui.focus(nil)` gives the keys back to the game.
+Draw the window each frame while it is open. When it closes, `vh.ui.focus(nil)` gives the keys back to the game. The
+box keeps working while the window is closed, until you untick it or the mod reloads.
 
 ```lua
 local open = false
 local s = {god = false, hour = 12}
+
+local function setGod(on)
+  vh.native("ENTITY::SET_ENTITY_INVINCIBLE", vh.native("PLAYER::PLAYER_PED_ID"), on)
+end
 
 vh.hotkey("F14", function()
   open = not open
@@ -614,14 +684,20 @@ vh.hotkey("F14", function()
 end)
 
 vh.on_frame(function()
+  if s.god then setGod(true) end
   if not open then return end
   open = vh.ui.window("Quick tools", 0.05, 0.2, 0.25, function()
+    local was = s.god
     s.god = vh.ui.checkbox("Can't be hurt", s.god)
+    if was and not s.god then setGod(false) end
     s.hour = vh.ui.slider("Hour", s.hour, 0, 23, 1)
     if vh.ui.button("Set the time") then vh.native("CLOCK::SET_CLOCK_TIME", s.hour, 0, 0, false) end
   end)
-  vh.native("ENTITY::SET_ENTITY_INVINCIBLE", vh.native("PLAYER::PLAYER_PED_ID"), s.god)
   if not open then vh.ui.focus(nil) end
+end)
+
+vh.on_unload(function()
+  if s.god then setGod(false) end
 end)
 ```
 
@@ -952,12 +1028,12 @@ end)
 ## 56. Read a native's results from a buffer
 
 Some natives write their answers into memory. Give them a `vh.buffer` and read it after. This one asks for the
-weather, by its id from natives.h.
+weather, by its id from natives.h. A weather that isn't in the list shows as a number.
 
 ```lua
 local WEATHER_STATE = 0xCBD0EB0DF539864D  -- MISC::GET_CURR_WEATHER_STATE
 local NAMES = {}
-for _, n in ipairs({"sunny", "am_clear", "fog", "am_heavyrain", "am_thunder_storm", "hurricane"}) do
+for _, n in ipairs({"am_sunny", "am_clear", "am_fog", "am_heavyrain", "am_thunder_storm", "am_hurricane"}) do
   NAMES[vh.joaat(n)] = n
 end
 
@@ -1059,7 +1135,8 @@ end)
 
 ## 63. Delete what you spawned
 
-`vh.delete_entity` deletes a car, a ped or an object. Keep what you spawn in a list, so you only delete your own.
+`vh.delete_entity` deletes a car, a ped or an object. Since 0.31.0. Keep what you spawn in a list, so you only delete
+your own.
 
 ```lua
 local cones = {}

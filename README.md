@@ -19,15 +19,16 @@ ViceHook is a script hook for GTA VI. It does what Script Hook V does for GTA V.
 into the game and gives plugin writers the game's natives. It also comes with ViceMenu, a mod menu.
 [Kerosene](https://github.com/ACDevkit/Kerosene) is built on it, and it runs plugins and scripts made for VISE.
 
-**Play:** [install](#install) (download, run `install.bat`, press F4). **Write a mod:** [Lua, no compiler](#lua-mods) or
-[a plugin](#writing-plugins). **What runs on it:** [docs/COMPAT.md](docs/COMPAT.md).
+**Play:** [install](#install) (download, run `install.bat`), then [your first ten minutes](docs/wiki/first-ten-minutes.md).
+**Write a mod:** [Lua, no compiler](#lua-mods) or [a plugin](#writing-plugins). **The wiki:** [docs/wiki/home.md](docs/wiki/home.md)
+has a page for everything. **What runs on it:** [docs/COMPAT.md](docs/COMPAT.md).
 
 It works on offline story mode only. The game build is Xbox Series v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
 `1794606036`). You run that build on a PC under an Xbox compatibility layer. Nothing in it touches online play.
 
 Only download it from this repo's [Releases](https://github.com/0x000NULL/vicehook/releases) or the mirror at
 [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/). Every zip has a `.sha256` next to
-it ([how to check a download](docs/INSTALL.md#verify-your-download)). I don't make or check copies posted anywhere
+it ([how to check a download](docs/wiki/check-your-download.md)). I don't make or check copies posted anywhere
 else. I also don't check menus built on ViceHook. Problems with those go to whoever published them.
 
 Antivirus warning? ViceHook hooks the game's code and loads other DLLs into it, as malware also does. Its
@@ -44,32 +45,35 @@ what to do after that.
 3. Run `install.bat`. It finds the mods folder for each layer on the PC and copies `ViceHook.dll` there. It asks
    which menu you want: Kerosene (press Enter), ViceMenu or none. Kerosene is downloaded from
    [its latest release](https://github.com/ACDevkit/Kerosene/releases/latest) and checked first.
-4. Start the game and press F4 to open the menu.
+4. Start the game and open the menu. ViceMenu opens with F4. Kerosene opens with F4 under larp and VODKA, F5 under Nerr,
+   F6 under darner and F7 under VIctory.
 
 To add a mod, drop its zip on `install.bat` in that folder. Don't unzip the mod first. You can drop several at once.
 If a zip isn't a mod it can install, it says why and what to do, and changes nothing. Since 0.30.0.
+[Add mods](docs/wiki/add-mods.md) has every kind of mod.
 
 Lua mods run with Kerosene too, through `ViceLua.asi`, but their pages only show in ViceMenu. An update of a
 folder that already has ViceMenu keeps ViceMenu.
 
-To install by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods folder. For VIctory that's
-`%LOCALAPPDATA%\victory\mods`. Make the folder if it isn't there.
+To install by hand, copy `ViceHook.dll` and the `.asi` files from the zip's `bin` folder into the layer's mods folder. For
+VIctory that's `%LOCALAPPDATA%\victory\mods`. Make the folder if it isn't there.
+[Install by hand](docs/wiki/install.md#install-by-hand) says what each file does.
 
 On Linux, run `sh install.sh` in place of step 3. It finds the Wine and Proton prefixes.
 
 On a Mac, ViceHook runs under [WinMac](https://github.com/sahib453/WinMac) (preview, untested on a Mac). Run `sh install.sh`
-too, then start the game with `WINMAC_MODS=1`. [docs/INSTALL.md](docs/INSTALL.md#mac-winmac-preview) has the steps.
+too, then start the game with `WINMAC_MODS=1`. [Linux and Mac](docs/wiki/linux-mac.md) has the steps.
 
 To uninstall, run `install.bat -Uninstall`. If something doesn't work, look at `ViceHook.log` in the same folder first, then find the problem in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md). After a crash, `ViceHook-crash.txt` there names the mod it happened in.
 
-[docs/INSTALL.md](docs/INSTALL.md) has the mods folder for every layer and the installer's options. It also says
-what the installer does when another mod already put a `ViceHook.dll` there. [docs/COMPAT.md](docs/COMPAT.md) lists
+[Launchers](docs/wiki/launchers.md) has the mods folder for every layer. [Install](docs/wiki/install.md) has the installer's
+options, and what it does when another mod already put a `ViceHook.dll` there. [docs/COMPAT.md](docs/COMPAT.md) lists
 what's been run under each layer. For a later game build, see [docs/NEW-BUILD.md](docs/NEW-BUILD.md).
 
 ## ViceMenu
 
 ViceMenu is the mod menu that comes with ViceHook. It works with a keyboard or an Xbox pad. The keyboard doesn't
-need a numpad. It's in English and Simplified Chinese.
+need a numpad. It's in English and 12 other languages.
 
 | Keyboard | Without a numpad | Xbox pad | |
 |---|---|---|---|
@@ -95,8 +99,8 @@ What's in it:
 - A hotkey for any toggle or action, and every menu key can be changed
 - Pictures of every prop and vehicle, drawn from your own game files by `tools/previews.py` (with Blender)
 
-[docs/VICEMENU.md](docs/VICEMENU.md) has all of it: every page, the hotkeys, the settings file and the optional
-preview pictures. [docs/TEST-LOG.md](docs/TEST-LOG.md) has what was run in game for each version.
+[The ViceMenu pages of the wiki](docs/wiki/vicemenu.md) have all of it: every page, the hotkeys, the settings file and the
+optional preview pictures. [docs/TEST-LOG.md](docs/TEST-LOG.md) has what was run in game for each version.
 
 ## Lua mods
 
@@ -133,7 +137,7 @@ place of the game's, with nothing rebuilt. [docs/PACKAGE.md](docs/PACKAGE.md) sa
 Reload Lua mods loads them all again without restarting the game. Since 0.12.0 a mod also reloads by itself when you
 save one of its `.lua` files, and an edit with a mistake leaves the old version running.
 
-To write one, start from [template-lua/](template-lua/). It's also on GitHub as
+To write one, go through [your first Lua mod](docs/wiki/first-lua-mod.md), then start from [template-lua/](template-lua/). It's also on GitHub as
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). It has offline tests that run against a
 stand-in game. The API is in [docs/lua-api.md](docs/lua-api.md).
 [docs/cookbook.md](docs/cookbook.md) has 68 short mods to copy from. `.\vh.bat` in the release zip makes, tests,
@@ -154,12 +158,13 @@ Since 0.17.0 `ViceLuau.asi` also runs the `.luau` scripts written for VISE, unch
 A C++ plugin is for what Lua can't get to. That's the overlay, raw engine access or your own threads. The SDK is
 `sdk/inc` plus `ViceHook.lib`. Both are in the release zip under `SDK/`.
 
-Start by copying [template/](template/). It's also on GitHub as
+[Your first plugin](docs/wiki/first-plugin.md) goes through it step by step. Start by copying [template/](template/). It's also on GitHub as
 [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template). It's a CMake project. It builds
 `MyPlugin.asi` and opens a one-item menu on F12.
 
 ```cpp
 #include "natives.h"   // includes main.h, types.h, nativecaller.h
+#include <stdio.h>
 
 void scriptMain() {
     for (;;) {
@@ -203,7 +208,7 @@ in `%TEMP%\ViceHook`. So you can rebuild an `.asi` straight into the mods folder
 
 ## Native console
 
-Press `` ` `` in game. It's the key left of 1. Type a native's name and its arguments. The result shows up below it.
+Press the key left of 1 in game. That's `` ` `` on a US keyboard. Type a native's name and its arguments. The result shows up below it.
 Every call and result also goes to `ViceConsole.log`. That helps with working out the natives that don't have a
 name yet.
 
@@ -238,7 +243,7 @@ reload_key=Insert
 perf_log=1
 ```
 
-Without those lines, the console is on the key left of 1 on most keyboards and the reload is on `Insert`. The key names and the rest are in [docs/INSTALL.md](docs/INSTALL.md#vicehookini).
+Without those lines, the console is on the key left of 1 and the reload is on `Insert`. On [some keyboards](docs/wiki/vicehook-ini.md#the-console-key-on-other-keyboards) the console has another key. The key names and the rest are in [ViceHook.ini](docs/wiki/vicehook-ini.md).
 
 ## Shipping ViceHook with your mod
 
@@ -348,6 +353,7 @@ If ViceHook is useful to you, a [star](https://github.com/0x000NULL/vicehook/sta
 - Cosatal (Leonida Undead): the name and timing of `ViceHookOnLoad` (ssyst3mfr/leonida-undead#4, 0.9.1).
 - Woovie: drawing in software where Direct2D has no DC target, for Wine (#8, brought in for 0.6.0).
 - Geckomacabre: the money, vehicle looks and movement research notes (#10).
+- Gamen0ut: the three native ids and the attribute numbers of the Lua docs are from Gamen0ut's notes for Kerosene.
 - YorangSama: the first zh-CN translation (#2), continued in vicehook-zh.
 - sdelectron: the waypoint crash report under larp (#9).
 

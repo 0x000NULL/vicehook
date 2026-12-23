@@ -2,7 +2,7 @@
 --
 -- Every function of `vh` (ViceHook's docs/lua-api.md) is here, with the same checks: native names come from
 -- tools/natives.lua (the list ViceHook was built with), file names must be plain names in the mod's folder, and the
--- mod runs in the same sandbox (no io, os.execute, require, debug). The game is a small world you set up and look at
+-- mod runs in the same sandbox (no io, os.execute, debug). The game is a small world you set up and look at
 -- from a test:
 --
 --   fake.load("mod")                    run mod/main.lua (and mod/manifest.ini) like ViceHook does
@@ -1348,7 +1348,7 @@ local function api()
     return true
   end
 
-  -- Since 0.15.0 (docs/lua-api.md): what the rest of VISE's Luau has, the way ViceHook does it.
+  -- Since 0.15.0 (docs/lua-api.md): more of the vh functions, checked the way ViceHook checks them.
   function vh.on_unload(f) fake.unloadFns[#fake.unloadFns + 1] = fn(f) end
   function vh.platform() return fake.platform end
   function vh.stats()

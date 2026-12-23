@@ -1,7 +1,8 @@
 # Running gta6-mod-sdk mods on ViceHook
 
-[gta6-mod-sdk](https://github.com/KillianG/gta6-mod-sdk) mods are DLLs that export `victory_mod_query` (its C ABI
-version 1). `ViceModSdk.asi` runs them under ViceHook, unchanged. You don't need to port anything.
+This page is for running a [gta6-mod-sdk](https://github.com/KillianG/gta6-mod-sdk) mod on ViceHook. You don't need to
+port anything: since 0.19.0 `ViceModSdk.asi` runs these mods unchanged. They are DLLs that export `victory_mod_query`
+(the SDK's C ABI version 1).
 
 1. Put `ViceModSdk.asi` in the mods folder, beside `ViceHook.dll`. It comes in the release zip's `bin` folder.
 2. Put the mod DLLs in `mods\gta6-mod-sdk\`. That is the same folder the SDK's own host uses.

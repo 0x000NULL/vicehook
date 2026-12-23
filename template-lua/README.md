@@ -44,8 +44,8 @@ With the ViceHook release zip, `.\vh.bat new lua "My Mod"` copies this folder an
 - An error only turns off this mod. `ViceHook.log` has the file, the line and a traceback.
 - `vh.read_file` and `vh.write_file` only reach the mod's own folder. Installing a new version keeps the saved
   files.
-- The mod has no `io`, no `os.execute` and no `debug`. So mods are safe to share. If you want several files, put
-  them beside `main.lua` and load them with `require("name")`.
+- The mod has no `io`, no `os.execute` and no `debug`, so it can't reach other files or programs on the PC. If you
+  want several files, `require("name")` loads `name.lua` from the mod's folder (ViceHook 0.12.0 or newer).
 - `tools/natives.lua` comes from ViceHook's `tools/luanatives.py`. Copy in a newer one when ViceHook adds natives.
 - `tools/vh.d.lua` gives editors with the Lua language server (LuaLS, as in VS Code's Lua extension) the whole `vh`
   API and every native name, for completion and checks. Add `tools` to the server's library setting. It comes from

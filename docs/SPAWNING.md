@@ -1,5 +1,9 @@
 # Spawning entities: research notes
 
+This page is for people who want to know how the game creates objects, vehicles and people, and how ViceHook's own spawn
+calls were worked out. To spawn something from a mod you don't need any of it: read [spawning in Lua](wiki/lua-spawning.md)
+or [spawning in C++](wiki/cpp-world.md#spawn-things).
+
 Status (2026-12-01): objects, vehicles and peds spawn (ViceHook's `spawnObject`, `spawnVehicle`, `spawnPed`). See
 "Results" below for how this was worked out. This page records what
 the game does, what is known to work elsewhere, and the experiments that ViceHook's console and
@@ -32,7 +36,7 @@ What each handler does with its cells (read from the handlers):
 
 ## 2. Why a plain call fails
 
-1. **The task type token belongs to the calling script program.** `0x192D3C0` builds the task. It reads the current script thread from TLS (`gs:[0x58]`), asks it for its program, and binary-searches that program's type table (`+0x148`, with the count at `+0x144`) for the token. A token with bit 31 set takes the built-in type table instead. The built-in `Task` (`0x8000002E`) and the open `Task`1` (`0x8000002F`) both crashed the game when a plugin passed them *(SHVI, runs 8-9)*. Scripts push the token as a float constant *(SHVI)*.
+1. **The task type token belongs to the calling script program.** `0x192D3C0` builds the task. It reads the current script thread from TLS (`gs:[0x58]`), asks it for its program, and binary-searches that program's type table (`+0x148`, with the count at `+0x144`) for the token. A token with bit 31 set takes the built-in type table instead. The built-in `Task` (`0x8000002E`) and the open ``Task`1`` (`0x8000002F`) both crashed the game when a plugin passed them *(SHVI, runs 8-9)*. Scripts push the token as a float constant *(SHVI)*.
 2. **The task is weakly held.** It is registered in GC handle table 0, which is weak, so the script runtime reclaims it within a frame unless a script keeps a reference to it. A strong handle from the engine's helper `0x381A110(holder[4], object)` keeps it alive, and `0x205D410(holder)` releases it *(SHVI)*.
 3. **Model keys are 64-bit.** `0xBF810` looks a model up by comparing the whole 8-byte key in a hash table, so a 32-bit hash is not a model. The player's key is `0x6B13B6B43F959856` *(SHVI)*. A key is the low 64 bits of MurmurHash3 x64_128 (seed 0) of the lowercase model name: `player_story000_00` gives `0x6B13B6B43F959856`, `prop_am_gurney_01a` `0x69A90EE1885248A2` (`tools/spawnlist.py`, which builds ViceMenu's spawn lists). `natives.h` still types model parameters as the 32-bit `Hash`. The console keeps 64-bit keys whole (`GET_ENTITY_MODEL veh` shows one).
 4. **Script heaps.** The task is a pooled script object. Heaps 1 and 2 have pool regions for it and heap 0 has none, so creating it under heap 0 faults in the allocator (`0x6728F0`) *(SHVI)*.
@@ -111,7 +115,7 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
 
 - **Captured tokens.** These were the last cell of the game's own calls, seen within 20 s of loading a save. Vehicle `2810` (= `0xAFA`) came from threads 32 and 33. Object `35599` came from thread 29 and `1443` from thread 32. World item `36620` came from thread 7, which is ViceHook's thread.
 - **Type ranges.** Thread 7's program has 4 ranges: `[0]` tokens 0..29307, `[1]` 29308..33335 (the module with hash `0x48391B87`), `[2]` 33336..44356 and `[3]` 44357..46574. Range `[0]` looks shared by every program. That is why `2810` is the same in two threads. Tokens in it (`2810`, `1443`) are safe to use from any thread. A token in a higher range (`35599`) means a different type in another program.
-- **TLS under VIctory.** VIctory rewrites the game's `mov reg, gs:[0x58]` as a call to a thunk that returns `gs:[0x58] + 0x80`. So code outside the game must read the game's TLS block at `[gs:[0x58] + 0x80]`, not `[gs:[0x58]]`.
+- **TLS under VIctory.** VIctory rewrites the game's `mov reg, gs:[0x58]` as a call to a thunk that returns `gs:[0x58] + 0x80`. So code outside the game must read the game's TLS block through that slot, not at `[gs:[0x58]]`. **Correction:** the slot isn't always `+0x80` (slot 16). It has been seen at another number under VIctory, and other layers have their own. `src/spawn.cpp` finds it: it's the slot whose block has a running script's context at `+0x1478`. `ViceHook.log` names it: `the game's TLS slot is N`.
 - **A create call works.**
   - The call: `VI_CREATE_OBJECT_ASYNC(0x69A90EE1885248A2, pos, false, true, 0, false, false, 0, 0, 1443)` from a plugin script on thread 7. It returned a task whose `+0x00` is the type record and whose status byte at `+0x12` is 3.
   - The pin: `0x381A110` gave a strong handle `0x80000000 | heap<<28 | slot<<4 | 2`.
@@ -142,6 +146,8 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
 - **Releasing the pin** (`0x205D410`) once the status is 5 is safe: the game ran on for 2 minutes after it (test 7).
   Only a release while the task is still running corrupts the heap.
 - **In ViceHook:** `src/spawn.cpp` (`spawnObject`, `spawnVehicle`, `spawnPed`, and the console's `spawn`) does all of this.
+  It looks for a task type in the calling program first, then in the program the engine's own type lookup uses. Giving a
+  weapon or an item works the same way, with task type `0x8DD851918FCDCCA4`.
 - **Peds (test 9):** a mission scene's `VI_CREATE_PED_ASYNC` calls showed ped task type **`0x50C400F33D4A0D55`** and the cells:
   model, position, heading, `true, false, true`, (unread), a u64 that changes per call, `-15793149`, `true`, two cells
   `{0, managed object}`, token. With 0 for the per-call u64 and both last cells, the ped spawned at the requested
@@ -151,7 +157,7 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
     with `player_story000_00`; a spawned vehicle reads not visible for its first seconds, then shows by itself, seen
     2026-12-14). Which of the flag cells, if any, says so is not
     known, so `spawnPed` calls `SET_ENTITY_VISIBLE` on the new ped.
-  - **Why not guess:** the object and vehicle task records are closed generics of the built-in `Task`1`: dword
+  - **Why not guess:** the object and vehicle task records are closed generics of the built-in ``Task`1``: dword
     `+0x34` = `0x8000002F`, `+0x20` is the same for both, and the high dword of `+0x18` is the index in the defining
     module (1443 and 2810). One program has 126 such types, and `T` isn't readable from the record. So the ped's
     task type can't be picked out without seeing the game use it, and a wrong type can crash the game later (test 2).

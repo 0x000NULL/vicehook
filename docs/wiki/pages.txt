@@ -1,0 +1,111 @@
+# The wiki's pages in reading order. tools/wiki.py makes the site's pages and the GitHub wiki from them.
+# A line is a file, then | and a short name for the side menu when the title is long. "?" in front: the file may not be there yet.
+# "= name" gives the page another name on the site.
+# "made" is a page tools/wiki.py writes itself.
+
+## Start here
+home.md | Welcome
+install.md | Install and update
+launchers.md | Launchers
+linux-mac.md | Linux and Mac
+first-ten-minutes.md | First ten minutes
+add-mods.md | Add mods
+check-your-download.md | Check your download
+../TROUBLESHOOTING.md | Troubleshooting
+report-a-bug.md | Report a bug
+
+## ViceMenu
+vicemenu.md | Open it and get around
+menu-player.md | Player
+menu-weapons.md | Weapons
+menu-vehicle.md | Vehicle
+menu-spawn.md | Spawn
+menu-garage-story.md | Garage and Story
+menu-teleport.md | Teleport
+menu-world.md | World
+menu-mods.md | Mods
+menu-settings.md | Settings
+
+## Settings and files
+vicehook-ini.md | ViceHook.ini
+files-and-logs.md | Files and logs
+limits.md | Limits
+glossary.md | Glossary
+
+## Make a mod
+pick-a-language.md | Pick a language
+first-lua-mod.md | First Lua mod
+first-plugin.md | First C++ plugin
+already-built-in.md | Already built in
+test-a-mod.md | Test without the game
+test-in-the-game.md | Test in the game
+hot-reload.md | Hot reload
+package-and-share.md | Package and share
+../PACKAGE.md | Package format
+../SHIPPING.md | Ship a mod
+../LAUNCHERS.md = for-launchers | For launcher makers
+
+## Lua
+lua-basics.md | How a Lua mod works
+lua-natives.md | Natives and buffers
+lua-menu.md | Menu pages
+lua-keys-and-frames.md | Keys and frames
+lua-drawing.md | Drawing
+lua-widgets.md | Widgets
+lua-settings-and-files.md | Settings and files
+lua-timers-and-events.md | Timers and events
+lua-game.md | The game and player
+lua-hud-and-phone.md | HUD and phone
+lua-animation-and-sound.md | Animation and sound
+lua-spawning.md | Spawning
+lua-vehicles.md | Vehicles
+lua-modules.md | Modules and other mods
+lua-characters.md | Characters and trips
+lua-hudkit.md | HUD pieces
+../cookbook.md | Cookbook
+made all-lua-functions | All Lua functions
+
+## C++ plugins
+asi-mods.md | How an .asi loads
+script-vm.md | The script VM
+cpp-scripts-and-natives.md | Scripts and natives
+cpp-input.md | Input
+cpp-drawing.md | Drawing
+cpp-menu-pages.md | Menu pages
+cpp-world.md | World and player
+cpp-vehicles.md | Vehicles
+cpp-phone-and-hud.md | Phone and HUD
+cpp-events-and-storage.md | Events and storage
+cpp-engine.md | Engine and memory
+cpp-game-files.md | Game files
+cpp-compatibility.md | Compatibility
+made all-exports | All exports
+
+## Natives and spawning
+natives.md | Natives
+../NATIVE-NAMES.md | Native names
+../SPAWNING.md | Spawning
+../PAINT.md | Paint
+
+## Other languages
+../rust.md | Rust
+../csharp.md | C#
+../javascript.md | JavaScript
+../luau.md | Luau
+porting.md | Porting
+../porting/from-scripthook-vi.md | From ScriptHook VI
+../porting/from-gta6-mod-sdk.md | From gta6-mod-sdk
+../porting/from-gta6master.md | From gta6master
+../porting/from-menyoo.md | From Menyoo
+../porting/from-viper.md | From VIper
+../porting/from-vise.md | From VISE
+
+## Tools
+console.md | Console
+console-flow.md | Console: story flow
+call-tracer.md | Call tracer
+control-pipe.md | Control pipe
+mcp.md | MCP server
+../vh.md | The vh command
+vscode.md | VS Code
+what-runs-on-it.md | What runs on it

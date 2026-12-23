@@ -1,10 +1,12 @@
 # Paint
 
-How to colour a car from a plugin or a Lua mod: the nearest colour the game has, and a colour of your own.
+This page shows how to colour a car from a plugin or a Lua mod: with the nearest colour the game has, or with a colour of
+your own. The calls are since ViceHook 0.27.0. Every other vehicle call is in [vehicles in C++](wiki/cpp-vehicles.md) and
+[vehicles in Lua](wiki/lua-vehicles.md).
 
 The game has no custom RGB. A car's paint is a part (a 32-bit id), and each paint part stands for one colour of the game's
 palette. A write into the game's memory does not change it: the colour that reaches the screen is not read from any copy
-of it that ViceHook can see (W22, six runs, 2026-12-19). So a plugin has two ways to a colour.
+of it that ViceHook can see (six runs in the game, 2026-12-19). So a plugin has two ways to a colour.
 
 ## The nearest colour the game has
 
@@ -14,8 +16,11 @@ of it that ViceHook can see (W22, six runs, 2026-12-19). So a plugin has two way
 ```cpp
 uint32_t part, colour;
 float distance;
-if (vehiclePaintNearest(car, 1, 0x00B020, &part, &colour, &distance))
-    vhLog("painted %08X, colour %06X, %.1f off", part, colour, distance);
+if (vehiclePaintNearest(car, 1, 0x00B020, &part, &colour, &distance)) {
+    char line[96];
+    snprintf(line, sizeof(line), "painted %08X, colour %06X, %.1f off", part, colour, distance);
+    logLine(line);
+}
 ```
 
 In Lua, the same:
@@ -41,7 +46,7 @@ Worked example: make ViceMenu's Paint 1 "Pink" (#b31b37) pure green.
 
 1. Convert the palette to text. In the game folder, with vicerpf 0.8.0 or newer:
 
-   ```
+   ```bat
    vicerpf convert "packs.rpf/packs/base/data/vehicles/vehicle_metadata.rpf/_common/albedopalettes.zmt" -o mymod
    ```
 
@@ -55,7 +60,7 @@ Worked example: make ViceMenu's Paint 1 "Pink" (#b31b37) pure green.
 
 3. Write the mod's manifest and check it:
 
-   ```
+   ```bat
    vicerpf mod init mymod
    vicerpf mod check "<game folder>" mymod
    ```
@@ -64,13 +69,13 @@ Worked example: make ViceMenu's Paint 1 "Pink" (#b31b37) pure green.
 
 4. Install it:
 
-   ```
+   ```bat
    vicerpf mod install "<game folder>" mymod
    ```
 
    A normal install rebuilds the archive the file goes into, which writes a few gigabytes. A mod that ships only
    `albedopalettes.zmt` can go as a loose file instead: `vicerpf mod pack --loose --out loose "<game folder>" mymod` writes
-   `stream/albedopalettes.zmt` (200 KB), and in a mod package (docs/PACKAGE.md) it goes in `data/stream/`.
+   `stream/albedopalettes.zmt` (200 KB), and in a [mod package](PACKAGE.md) it goes in `data/stream/`.
 
 5. Start the game, put Paint 1 "Pink" on a car, and the body is green.
 
@@ -84,6 +89,6 @@ the palette entry). That is more work than the example, and not written up yet.
 - The offline steps above are checked: `vicerpf mod check` passes and `mod pack` writes the new colour once. Putting the
   mod in the game and looking at the car has not been done yet (2026-12-19), so treat step 5 as the thing to confirm.
 - A colour changed at run time (a slider, a colour wheel) needs the renderer's side: the palette is uploaded to the GPU
-  when the game loads. That is W22 in the roadmap and is not done.
+  when the game loads. ViceHook can't do that.
 - ViceHook carries its own table of the game's paint parts for `paintNearest` (build 1.0.2.1). A new game build needs it made
-  again (`tools/gen_paintcolours.py`).
+  again (`tools/gen_paintcolours.py` in the source repository).
