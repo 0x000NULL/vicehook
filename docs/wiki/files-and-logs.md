@@ -16,7 +16,7 @@ These lines come in this order. The dots stand for the parts that differ:
 
 ```text
 ViceHook 0.29.2 (release ...) in <your mods folder>
-game image at ..., build 1794606036 (Xbox Series 1.0.2.1)
+game image at ..., build 1794606036 (Xbox Series 1.0.2.1), size 0xB06D000
 natives bound: ...
 plugin ViceMenu.asi loaded
 ready: console key `, plugin reload key Insert ...

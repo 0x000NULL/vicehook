@@ -1884,8 +1884,8 @@ DWORD WINAPI start(void*) {
         g_build = pretend;
     }
     const BuildInfo* known = knownBuild();
-    vhLog("game image at %p (%ls, found by %s), build %u (%s)", g_base, g_imageName, g_imageRule, g_build,
-          known ? known->name : "UNKNOWN build: natives bind by id, may still work");
+    vhLog("game image at %p (%ls, found by %s), build %u (%s), size 0x%lX", g_base, g_imageName, g_imageRule, g_build,
+          known ? known->name : "UNKNOWN build: natives bind by id, may still work", ntOf(g_base)->OptionalHeader.SizeOfImage);
     if (GetPrivateProfileIntW(L"debug", L"detour_drill", 0, hookIniPath().c_str())) {
         const int placed = detourDrill();
         g_natives.clear();

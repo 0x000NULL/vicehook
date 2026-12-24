@@ -19,7 +19,7 @@ isn't one yet. The PC parts below are what the code is ready for. None of that h
 ## 1. Does ViceHook find the game?
 
 Look for this line in `ViceHook.log`:
-`game image at ... (<module>, found by <rule>), build <timestamp> (<name or UNKNOWN>)`. The rules are in
+`game image at ... (<module>, found by <rule>), build <timestamp> (<name or UNKNOWN>), size <hex>`. The rules are in
 `findGameImage` (src/core.cpp):
 
 - Its PDB name. The CodeView record names `game_<platform>_master.pdb`. On Xbox that's `game_scarlett_master.pdb`.
