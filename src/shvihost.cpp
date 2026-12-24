@@ -29,6 +29,7 @@ struct Script {
     HMODULE module = nullptr;
     shvi_script_fn fn = nullptr;
     void* user = nullptr;
+    uint32_t id = 0;
 };
 struct Key {
     HMODULE module;
@@ -41,6 +42,7 @@ shvi_api g_api;
 HMODULE g_tickModules[kMaxModules];  // the module each tick script runs the ticks of
 std::vector<Tick> g_ticks;
 Script g_scripts[kMaxScripts];
+uint32_t g_nextScript = 1;
 std::vector<Key> g_keys;
 struct Hook {
     void* target;
@@ -154,7 +156,7 @@ void runScript(int slot) {
     }
     if (s.fn) s.fn(s.user);
     std::lock_guard<std::recursive_mutex> lock(g_lock);
-    g_scripts[slot] = Script{};
+    if (g_scripts[slot].id == s.id) g_scripts[slot] = Script{};  // done: the slot is free again
 }
 template <int N> void scriptMain() { runScript(N); }
 template <int... N> constexpr auto scriptMains(std::integer_sequence<int, N...>) {
@@ -190,13 +192,13 @@ int aScriptRegister(void* module, shvi_script_fn fn, void* user) {
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     for (int i = 0; i < kMaxScripts; i++)
         if (!g_scripts[i].fn) {
-            g_scripts[i] = {m, fn, user};
+            g_scripts[i] = {m, fn, user, g_nextScript++};
             scriptRegisterAdditionalThread(m, kScriptMains[i]);
             return SHVI_OK;
         }
     return SHVI_E_FAILED;
 }
-void forget(HMODULE m);
+void forget(HMODULE m, bool failed = false);
 void aModuleUnregister(void* module) {
     if (const HMODULE m = moduleAt(module)) scriptUnregister(m), forget(m);
 }
@@ -310,18 +312,30 @@ int aGameUnhook(void* target) {
 }
 
 std::vector<HMODULE> g_started;  // the plugins this host started: only they get shvi_plugin_unload
+std::vector<HMODULE> g_ending;   // those in endPlugin now
 
-void forget(HMODULE m) {
+// Drops what a plugin registered through this host. After a failed load its DLL stays, and so does what it registered
+// itself: then the scripts and hooks of this host are ended here one by one. At an unload they go with the module's.
+void forget(HMODULE m, bool failed) {
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     g_started.erase(std::remove(g_started.begin(), g_started.end(), m), g_started.end());
     g_ticks.erase(std::remove_if(g_ticks.begin(), g_ticks.end(), [&](const Tick& t) { return t.module == m; }), g_ticks.end());
     g_keys.erase(std::remove_if(g_keys.begin(), g_keys.end(), [&](const Key& k) { return k.module == m; }), g_keys.end());
-    for (HMODULE& t : g_tickModules)
-        if (t == m) t = nullptr;
-    for (Script& s : g_scripts)
-        if (s.module == m) s = Script{};
-    g_hooks.erase(std::remove_if(g_hooks.begin(), g_hooks.end(), [&](const Hook& h) { return h.module == m; }),
-                  g_hooks.end());  // the hooks themselves go with the module (hooksDrop)
+    for (int i = 0; i < kMaxModules; i++)
+        if (g_tickModules[i] == m) {
+            if (failed) scriptKill(kTickMains[i]);
+            g_tickModules[i] = nullptr;
+        }
+    for (int i = 0; i < kMaxScripts; i++)
+        if (g_scripts[i].module == m) {
+            if (failed) scriptKill(kScriptMains[i]);
+            g_scripts[i] = Script{};
+        }
+    g_hooks.erase(std::remove_if(g_hooks.begin(), g_hooks.end(), [&](const Hook& h) {
+        if (h.module != m) return false;
+        if (failed) hookRemove(h.id);
+        return true;
+    }), g_hooks.end());
 }
 
 void fill() {
@@ -335,6 +349,27 @@ void fill() {
              aGameHook, aGameUnhook};
 }
 
+}  // namespace
+
+namespace {
+void endPlugin(HMODULE module, bool failed) {
+    bool started;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        if (std::find(g_ending.begin(), g_ending.end(), module) != g_ending.end()) return;  // whoever is ending it cleans up
+        g_ending.push_back(module);
+        const auto it = std::find(g_started.begin(), g_started.end(), module);
+        started = it != g_started.end();
+        if (started) g_started.erase(it);  // before the call, so it runs once
+    }
+    if (started) {
+        auto unload = reinterpret_cast<shvi_plugin_unload_fn>(GetProcAddress(module, "shvi_plugin_unload"));
+        if (unload && !guardUnload(unload)) vhLog("ScriptHook VI plugin of module %p: shvi_plugin_unload faulted", module);
+    }
+    forget(module, failed);  // one whose load failed can still have registered something later
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    g_ending.erase(std::remove(g_ending.begin(), g_ending.end(), module), g_ending.end());
+}
 }  // namespace
 
 bool shviLoad(HMODULE module, const char* name) {
@@ -351,7 +386,7 @@ bool shviLoad(HMODULE module, const char* name) {
     if (fault) vhLog("ScriptHook VI plugin %s: shvi_plugin_load faulted (0x%08lX)", name, fault);
     if (r != SHVI_OK) {
         vhLog("ScriptHook VI plugin %s: shvi_plugin_load returned %d", name, r);
-        shviUnload(module);
+        endPlugin(module, true);
         return false;
     }
     vhLog("ScriptHook VI plugin %s: loaded on ViceHook's ScriptHook VI host (ABI %d.%d)", name, SHVI_ABI_MAJOR,
@@ -359,12 +394,4 @@ bool shviLoad(HMODULE module, const char* name) {
     return true;
 }
 
-void shviUnload(HMODULE module) {
-    {
-        std::lock_guard<std::recursive_mutex> lock(g_lock);
-        if (std::find(g_started.begin(), g_started.end(), module) == g_started.end()) return;  // not started here
-    }
-    auto unload = reinterpret_cast<shvi_plugin_unload_fn>(GetProcAddress(module, "shvi_plugin_unload"));
-    if (unload && !guardUnload(unload)) vhLog("ScriptHook VI plugin of module %p: shvi_plugin_unload faulted", module);
-    forget(module);
-}
+void shviUnload(HMODULE module) { endPlugin(module, false); }

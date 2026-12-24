@@ -49,6 +49,8 @@ WAIT(0);
 
 Without it the game crashes with 0xC0000005 on some builds of your plugin and not on others. It depends on where the compiler happened to put the buffer.
 
+`GET_SHAPE_TEST_RESULT` writes its end point and normal the same way. [`raycast`](cpp-world.md#what-is-between-two-points) calls it for you, and your `VhRayHit` can be anywhere.
+
 ## Headings
 
 `ENTITY::GET_ENTITY_HEADING` gives radians and `SET_ENTITY_HEADING` takes them. To use degrees, multiply by 3.14159 / 180 on the way in and by 180 / 3.14159 on the way out.
@@ -73,7 +75,7 @@ if (spawnPed(0x6B13B6B43F959856ull, ENTITY::GET_ENTITY_COORDS(me, FALSE), 0.0f, 
 WAIT(0);
 ```
 
-The old ped stays in the world, so hide it and keep it to go back to. Keep the game from saving meanwhile, with [`holdGameSaves`](cpp-scripts-and-natives.md#saves). It doesn't hold a save from the pause menu, so tell your players not to save there until they're back to their own character. That save can load with the other lead as the player. [Changing the player model](../research/player-model.md) has the whole story.
+The old ped stays in the world, so hide it and keep it to go back to. Keep the game from saving meanwhile, with [`holdGameSaves`](cpp-scripts-and-natives.md#saves). It doesn't hold a save from the pause menu, and that save can load with the other lead as the player. So refuse it with [`holdPauseSave`](cpp-scripts-and-natives.md#refuse-a-save-from-the-pause-menu) (since 0.32.0). On an older ViceHook, tell your players not to save there until they're back to their own character. [Changing the player model](../research/player-model.md) has the whole story.
 
 ## Driving styles
 

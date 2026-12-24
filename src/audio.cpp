@@ -161,13 +161,15 @@ void decodeThread(std::shared_ptr<Sound> s) {
     startVoice(*s);
 }
 
+float volumeOf(float v) { return v > 0 ? std::min(v, 1.0f) : 0.0f; }  // 0 to 1; a NaN is 0
+
 int start(const wchar_t* path, float volume, BOOL loop, const Vector3* at, float range) {
     t_error.clear();
     if (!path || !*path) return t_error = "no file named", 0;
     if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return t_error = "no such file", 0;
     if (at && !(range > 0)) return t_error = "the range must be above 0", 0;
     auto s = std::make_shared<Sound>();
-    s->path = path, s->vol = std::clamp(volume, 0.0f, 1.0f), s->loop = loop != FALSE;
+    s->path = path, s->vol = volumeOf(volume), s->loop = loop != FALSE;
     s->at = at != nullptr, s->pos = at ? *at : Vector3{}, s->range = range;
     s->heard = s->at ? 0.0f : s->vol;  // one at a place stays silent until audioTick has placed it
     std::lock_guard<std::mutex> lock(g_mu);
@@ -190,7 +192,8 @@ std::shared_ptr<Sound> find(int id) {
 
 }  // namespace
 
-float audioGain(float d, float range) { return d >= range ? 0.0f : 1.0f - d / range; }  // straight down to silence
+// Straight down to silence. A distance that is NaN (a place that is) is silent too.
+float audioGain(float d, float range) { return d < range ? 1.0f - d / range : 0.0f; }
 
 void audioTick() {
     {
@@ -250,7 +253,7 @@ VH_API BOOL audioVolume(int id, float volume) {
     std::lock_guard<std::mutex> lock(g_mu);
     auto s = find(id);
     if (!s) return FALSE;
-    s->vol = std::clamp(volume, 0.0f, 1.0f);
+    s->vol = volumeOf(volume);
     if (!s->at) {  // one at a place: audioTick sets what plays, in this frame
         s->heard = s->vol;
         if (s->voice) s->voice->SetVolume(s->heard);

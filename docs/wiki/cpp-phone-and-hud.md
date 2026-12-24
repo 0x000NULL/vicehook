@@ -70,7 +70,7 @@ Any joaat of a `BLIP_STYLE_*` name works as a style, but some make a marker that
 |---|---|
 | `mapMarkerSprite(id, sprite)` | Its icon. `sprite` is the joaat of one of the game's `blip_` names, or a sprite from `mapSpriteAdd`. The map then names the marker after the sprite. Script only. Since 0.14.0. |
 | `mapMarkerColour(id, colour)` | Its colour: one of the `VH_MARKER_COLOUR_` values, any other blip modifier of the game, or 0 for the style's own. Script only. Since 0.14.0, and it works since 0.17.0. |
-| `mapMarkerScale(id, scale)` | Its size, above 0 and up to 10. Script only. Since 0.14.0. This doesn't work yet as far as we can tell: it returns TRUE, but `mapMarkerInfo` still read 1.0 afterwards in our tests. |
+| `mapMarkerScale(id, scale)` | Its size, as a multiple of the sprite's own, above 0 and up to 10. It stays when the sprite changes. Script only. Since 0.14.0, and it works since 0.32.0. Before that it returned TRUE and changed nothing. |
 
 The colours are `RED`, `GREEN`, `LIGHT_BLUE`, `YELLOW`, `GOLD`, `ORANGE`, `PURPLE`, `PINK`, `WHITE` and `GREY`. Use the safehouse style for a marker with an icon: a friendly marker is only a dot on the minimap, whatever its sprite is.
 
@@ -128,10 +128,14 @@ WAIT(0);
 |---|---|
 | `pictureDictionaryLoad(dictionary)` | Asks the game for a dictionary: 1 loaded, 0 still loading (ask again on a later frame), -1 none of that name. It stays loaded until a reload. Script only. Since 0.20.0. |
 | `mapSpriteAdd(dictionary, texture)` | Makes a map sprite from one picture of a loaded dictionary, for `mapMarkerSprite`. 0 when it can't, and ViceHook.log says why. Script only. Since 0.20.0. |
-| `mapSpriteSwap(sprite, dictionary, texture)` | Shows your picture in place of one of the game's own sprites, everywhere the game uses it. The `~BLIP_...~` icons in texts change too. `sprite` is the joaat of its `blip_` name. Script only. Since 0.20.0. |
+| `mapSpriteSwap(sprite, dictionary, texture)` | Shows your picture in place of one of the game's own sprites, everywhere the game uses it. The `~BLIP_...~` icons in texts change too. `sprite` is the joaat of its `blip_` name. Script only. Since 0.20.0. FALSE for a sprite the game doesn't have, and for the 44 without a picture of their own, such as `blip_emoji_halo`. Before, about one sprite in four didn't change. Since 0.32.0, it is meant to cover the rest. We checked 3 of them in the game. |
 | `mapSpriteRestore(sprite)` | Gives the game's sprite back. 0 takes back every sprite, the added ones too. Script only. Since 0.20.0. |
 | `uiPictureSwap(key, dictionary, texture)` | Shows your picture in place of one in the game's UI, such as a stock phone icon or a radio tile. `key` is the picture's name64. Script only. Since 0.20.0. |
 | `uiPictureRestore(key)` | Gives the UI picture back. 0 gives all of them back. Script only. Since 0.20.0. |
+
+Some of the game's sprites draw the same picture. `blip_store_food_burgershot` and `blip_store_food_peewees` both draw `blip_store_food_takeaway`. A swap changes all of those, and the last swap of a picture shows. Since 0.32.0 a swap takes the picture from the sprite's own record. Before, about one sprite in four didn't change.
+
+For 347 sprites, such as `blip_location_bank`, the pause map draws another sprite in its place. For all but 3 of them that one has the same picture, so a swap covers both. The game's files and code say so. We haven't seen it in the game yet.
 
 Before 0.28.1 the pause map drew a bank icon for an added sprite. The minimap was right.
 
@@ -189,9 +193,11 @@ WAIT(5000);
 
 | Export | |
 |---|---|
-| `textLabelSet(label, text)` | Gives a text label your words wherever the game shows it, its own labels too. `label` is the joaat of the label's key. Up to 511 bytes and 256 labels. It can change while it shows. Any thread. Since 0.16.0. |
+| `textLabelSet(label, text)` | Gives a text label your words wherever the game shows it, its own labels too. `label` is the joaat of the label's key. Up to 511 bytes. Up to 896 labels for all plugins together since 0.32.0, and 256 before. It can change while it shows. Any thread. Since 0.16.0. |
 | `textLabelClear(label)` | Gives the game's own text back. Any thread. Since 0.16.0. |
 | `textLabelGet(label, out, cap)` | Copies the text the game would show for a label now. Returns its length, or 0 for a label the game doesn't have. Any thread. Since 0.16.0. |
+
+One label more than fits is refused, and `ViceHook.log` says so once. Your labels go when your plugin reloads. `[text] labels=0` in `ViceHook.ini` refuses every label (since 0.32.0).
 
 ## A phone app with its own screen
 
@@ -274,6 +280,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 - You get up to 14 tiles, all plugins and mods together. The home screen holds 24 with the game's own, which are 10 or more, and shows four rows of four and scrolls to the rest. More than that can crash the game.
 - The 15th is refused. `phoneAppAdd` returns FALSE and nothing is logged.
 - `[phone] scroll=0` in `ViceHook.ini` keeps the game's own home screen. It doesn't scroll, so the lowest rows can be cut off.
+- `[phone] tiles=0` in `ViceHook.ini` turns tiles off. Every `phoneAppAdd` returns FALSE then, and `ViceHook.log` says so once. Since 0.32.0.
 - When `phoneAppShown` is still 0 after the phone was opened, the tile is not there. That happens when the game's list isn't as ViceHook expects, and `ViceHook.log` says so once.
 - For your own picture on the tile, use a stock icon's key and answer that key with [`uiPictureSwap`](#your-own-map-icons). Every tile with that icon changes.
 
@@ -303,6 +310,7 @@ ViceHook doesn't handle Back for your app. Take the drawing away yourself, as th
 | `phoneSims(out, cap)` | The SIMs, as `VhPhoneSim`. Each lead's phone has its own. Script only. Since 0.29.2. |
 | `phoneSimThreads(sim, out, cap)` | The threads on one SIM's phone, newest first. Script only. Since 0.29.2. |
 | `phoneReminders(out, cap)` | The reminders on the home screen, as `VhPhoneReminder`, as the phone last showed them. 0 until the phone was opened. Script only for the first call. Since 0.30.0. |
+| `phoneCall(out)` | The call on the phone: 1 while there is one, 0 when there isn't, -1 when it can't be read. Fills a `VhPhoneCall`, which may be null. [More](#the-call-on-the-phone). Script only. Since 0.32.0. |
 
 - Call these with `cap` 0 to count first.
 - `phoneThreads` has the threads of both leads. The Messages app shows only those of the lead you play.
@@ -341,6 +349,31 @@ if (phoneThreads(&newest, 1) > 0 && newest.newest && textLabelGet(newest.newest,
 }
 WAIT(10000);
 ```
+
+### The call on the phone
+
+`phoneCall` tells you about the call. It only reads: it doesn't start, answer or end one. Since 0.32.0, on game build 1.0.2.1.
+
+```cpp part
+VhPhoneCall call{};
+if (phoneCall(&call) == 1 && call.state == VH_CALL_TALKING) drawText("On the phone", 0.02f, 0.95f, 0.025f, 0xFFFFFFFF, 0);
+```
+
+| Field | What it holds |
+|---|---|
+| `state` | `VH_CALL_NONE`, `VH_CALL_RINGING`, `VH_CALL_DIALING`, `VH_CALL_TALKING` or `VH_CALL_ENDED` |
+| `contact` | Who, as in `phoneContacts` |
+| `direction` | `VH_CALL_INCOMING` or `VH_CALL_OUTGOING` |
+| `end` | How it ended: `VH_CALL_HEARD` (to the end), `VH_CALL_NOT_ANSWERED` (declined, or nobody answered) or `VH_CALL_HUNG_UP`. 0 until then |
+| `set`, `conversation` | What is said |
+| `handle`, `phase`, `flags` | The game's own values |
+
+- An ended call stays there until the next one starts.
+- The first answer starts the watching, which then follows every tick. So an end between two of your reads is usually still told. When the game moves its call data in between, an end can be missed.
+- When one call replaces another, the old one is ended for one tick and the new one shows on the next.
+- A call the game has queued reads as no call until it starts.
+- While the phone dials and the game has no call yet, `handle`, `set` and `conversation` are 0. The game can still make a call for a contact who had none waiting. It did after about 11 seconds in both of our tests.
+- We have seen dialing, talking and `VH_CALL_HEARD` in the game. Ringing, incoming calls and the other two ends come from the game's scripts, and we haven't seen them yet.
 
 ## Next
 

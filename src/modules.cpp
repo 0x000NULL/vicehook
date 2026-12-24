@@ -13,6 +13,8 @@
 //   5. The old copy is never unloaded: a thread may still be on its last instructions.
 #include "../sdk/inc/main.h"
 #include "core.h"
+#include "gate.h"
+#include "modguard.h"
 #include "module.h"
 
 #include <MinHook.h>
@@ -51,14 +53,10 @@ std::wstring g_copies;  // the plugin copies' folder; empty: files are loaded wh
 int g_copyCount;
 
 // ---- Hooks of modules -----------------------------------------------------------------------------------------------
-// A hooked function keeps its MinHook entry for good, because MH_RemoveHook frees the way to the original, and a thread
-// that was on its way into the detour may still need it. MinHook ties an entry to one detour and two copies of a module
-// have two, so the entry leads to a gate: a jump of ViceHook's own that is turned to the copy that has the hook now, and
-// to the game's code when none has. Taking a hook out turns the gate and disables the entry; nothing is ever freed.
+// Every hook leads through a gate (gate.h), which is turned to the copy of the module that has the hook now, and to the
+// game's code when none has. Taking a hook out turns the gate and switches the hook off; nothing is ever freed.
 struct Hooked {
     std::string bytes;         // its first bytes, read before the first hook on it
-    uint8_t* gate;             // jmp [gate + 8]
-    void* original;            // MinHook's way to the game's code; null: no entry yet
     const ModuleInfo* owner;   // null: the hook is out
     volatile LONG* inside;
 };
@@ -74,17 +72,6 @@ bool drained(volatile LONG* inside, DWORD ms) {
     return true;
 }
 
-void turn(const Hooked& h, void* to) { InterlockedExchangePointer(reinterpret_cast<void* volatile*>(h.gate + 8), to); }
-
-uint8_t* makeGate() {
-    const uint8_t jump[8] = {0xFF, 0x25, 0x02, 0, 0, 0, 0xCC, 0xCC};  // jmp [rip + 2]: the address in the 8 bytes after these
-    auto* gate = static_cast<uint8_t*>(VirtualAlloc(nullptr, 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
-    if (!gate) return nullptr;
-    memcpy(gate, jump, sizeof(jump));
-    FlushInstructionCache(GetCurrentProcess(), gate, sizeof(jump));
-    return gate;
-}
-
 BOOL hostHook(const ModuleInfo* self, void* target, void* detour, void** original, volatile LONG* inside) {
     if (!self || !target || !detour || !original || !inside || stoodDown()) return FALSE;
     std::lock_guard<std::mutex> lock(g_hookLock);
@@ -95,19 +82,8 @@ BOOL hostHook(const ModuleInfo* self, void* target, void* detour, void** origina
     }
     Hooked& h = g_hooks[target];
     if (h.owner) return vhLog("module %s: the function is hooked already", self->name), FALSE;
-    if (!h.gate && !(h.gate = makeGate())) return vhLog("module %s: no memory for the hook", self->name), FALSE;
-    MH_STATUS s = MH_OK;
-    if (!h.original) {
-        void* way = nullptr;
-        if ((s = MH_CreateHook(target, h.gate, &way)) == MH_OK) h.original = way;
-    }
-    if (s == MH_OK) {
-        *original = h.original;
-        turn(h, detour);
-        s = MH_EnableHook(target);
-        if (s == MH_ERROR_ENABLED) s = MH_OK;  // it could not be disabled the last time
-        if (s != MH_OK) turn(h, h.original);
-    }
+    const MH_STATUS s = gateOpen(target, detour, original);
+    if (s == MH_ERROR_MEMORY_ALLOC) return vhLog("module %s: no memory for the hook", self->name), FALSE;
     if (s != MH_OK) return vhLog("module %s: the hook failed (%s)", self->name, MH_StatusToString(s)), FALSE;
     h.owner = self;
     h.inside = inside;
@@ -117,8 +93,7 @@ BOOL hostHook(const ModuleInfo* self, void* target, void* detour, void** origina
 // Takes the hook on TARGET out of the game and gives the threads in the detour a second to come out. One that stays longer,
 // or gets to the detour late, still ends well: the detour and its way to the original are never freed. The caller holds g_hookLock.
 void takeOut(void* target, Hooked& h) {
-    turn(h, h.original);
-    const MH_STATUS s = MH_DisableHook(target);
+    const MH_STATUS s = gateClose(target);
     if (s != MH_OK) vhLog("module %s: the hook could not be taken out (%s); it leads to the game's own code", h.owner->name, MH_StatusToString(s));
     Sleep(20);  // a thread on the detour's first instructions gets to its counter
     if (!drained(h.inside, kDrainMs)) vhLog("module %s: a thread is still in its hook after 1 second; the hook is off", h.owner->name);
@@ -169,8 +144,8 @@ BOOL hostRead(const void* address, void* out, size_t size) { return memRead(addr
 const ModuleHost kHost = {sizeof(ModuleHost), vhLog, hostPattern, hostRead, hostStoodDown, hostHook, hostUnhook, vehiclePointer, hostAsScript};
 
 // ---- Files ----------------------------------------------------------------------------------------------------------
-// Safe mode (B67) has to wire this: true while it is on, so no module file is loaded, at the start or at a swap.
-bool modulesHeldBack() { return false; }
+// Safe mode: no module file is loaded, at the start or at a swap, so the built-in ones serve.
+bool modulesHeldBack() { return modGuardSafeMode(); }
 
 std::wstring moduleFile(const Slot& s) { return vhDir() + L"\\ViceHookModules\\" + std::wstring(s.name, s.name + strlen(s.name)) + L".asi"; }
 

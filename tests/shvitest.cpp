@@ -74,9 +74,10 @@ int wmain(int argc, wchar_t** argv) {
            "the functions ViceHook has no part for yet answer SHVI_E_UNSUPPORTED or null");
     expect(r.find("key=83/1\n") != std::string::npos, "a key reaches the plugin");
     reloadPlugins();
-    char down[4] = "";
+    char down[8] = "";
     GetEnvironmentVariableA("SHVI_STUB_UNLOAD", down, sizeof(down));
-    expect(!strcmp(down, "1") && call(1) == 11, "a reload calls shvi_plugin_unload and the plugin's hook goes");
+    expect(down[0] && call(1) == 11, "a reload calls shvi_plugin_unload and the plugin's hook goes");
+    expect(!strcmp(down, "native"), "shvi_plugin_unload can call natives");
     for (auto& p : g_plugins) FreeLibrary(p.module);
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;

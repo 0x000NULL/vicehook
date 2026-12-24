@@ -239,6 +239,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 - Check that a pattern matches once. Two matches mean it isn't exact enough.
 - `hookInstall` gives 0 when the bytes differ, something is null, the code can't be hooked, ViceHook has stood down, or another plugin already hooked that function through ViceHook. There is one hook per function.
 - It always gives 0 for the native `PLAYER_PED_ID`, because ViceHook runs your scripts from inside it. Since 0.31.0 the log says so. To do something every frame, use a script with `WAIT(0)`.
+- A reload takes your hooks out before your DLL goes. Since 0.32.0, a game thread that is in your detour at that moment can go on: `original` still works, and the old DLL stays in memory. [Hot reload](hot-reload.md#a-thread-in-your-hook) says what that costs and when ViceHook can't see it.
 - Your detour has to have the function's own parameters and return type.
 - ViceHook takes your hooks out before it unloads your plugin. So a [reload](hot-reload.md) is safe.
 - To see the game's calls of one native, you don't need a hook. Use [nativeWatch](cpp-scripts-and-natives.md#watch-the-games-own-calls).

@@ -52,10 +52,12 @@ check 'again: already this version' '[ $code -eq 0 ] && echo "$out" | grep -q "a
 printf 'another mod s ViceHook.dll' > "$lutris/ViceHook.dll"
 : > "$heroic/mods/ViceMenu.asi.off" && rm "$heroic/mods/ViceMenu.asi"
 printf '[menu]\ngod=1\n' > "$lutris/ViceMenu.ini"
+mkdir -p "$lutris/scripts/demo"; echo mine=1 > "$lutris/scripts/demo/config.ini"
 run
 check 'a different ViceHook.dll is backed up, then replaced' '[ "$(cat "$lutris/ViceHook.dll")" = "stand-in ViceHook.dll 1" ] && ls "$(dirname "$lutris")/ViceHook-backup"/ViceHook.dll.* >/dev/null 2>&1'
 check 'a file turned off stays off' '[ ! -e "$heroic/mods/ViceMenu.asi" ] && echo "$out" | grep -q "turned off here"'
 check 'ViceMenu.ini is kept' 'grep -q god=1 "$lutris/ViceMenu.ini" && echo "$out" | grep -q "kept (your settings)"'
+check "a Lua mod's config.ini is kept" 'grep -q mine=1 "$lutris/scripts/demo/config.ini"'
 
 # One menu on: ViceMenu.asi stays out of a folder with Kerosene.asi
 km="$umu/mods"

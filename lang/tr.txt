@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	Para hilesi çalışmadı (ne
 The clipboard could not be opened	Pano açılamadı
 The flow did not answer (ViceHook.log says why)	Akış yanıt vermedi (nedeni ViceHook.log içinde)
 The game is saving: try again in a moment	Oyun kaydediyor: biraz sonra tekrar dene
+Not saved: you are another model. Change back first	Kaydedilmedi: başka bir modelsin. Önce kendine dön
 The game is saving: you are your own character until it's done	Oyun kaydediyor: bitene kadar kendi karakterinsin
 The game refused %s (ViceHook.log says why)	Oyun %s isteğini reddetti (nedeni ViceHook.log içinde)
 The game would not let you be %s	Oyun %s olmana izin vermedi
@@ -540,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	Zaman modu çalışmıy
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s denetlenecek bir GitHub deposu belirtmiyor (manifest.ini repo = owner/name)
 %s off: plugins reload	%s kapalı: eklentiler yeniden yüklenir
+%s on for this run only: ViceHook-setaside.txt can't be written	%s yalnızca bu oturumda açık: ViceHook-setaside.txt yazılamıyor
 %s on: plugins reload	%s açık: eklentiler yeniden yüklenir
 %s removed (it is in the Recycle Bin)	%s kaldırıldı (Geri Dönüşüm Kutusu'nda)
 %s: not removed (a file in use?)	%s: kaldırılmadı (dosya kullanımda mı?)
@@ -569,9 +571,16 @@ Remove (to the Recycle Bin)	Kaldır (Geri Dönüşüm Kutusu'na)
 Time per frame: %.2f ms, at most %.2f ms	Kare başına süre: %.2f ms, en çok %.2f ms
 Version %s	Sürüm %s
 ViceHook switched it off after its code faulted three times	ViceHook, kodu üç kez hata verince kapattı
+set aside	kenara alındı
+Set aside by ViceHook: %s	ViceHook kenara aldı: %s
+off for this start	bu açılışta kapalı
+Safe mode is on	Güvenli mod açık
+The culprit search has it off for this start	Sorunlu mod araması bunu bu açılışta kapalı tutuyor
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu'nün kendisi: durdurmak için ViceMenu.asi'yi kaldır
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	İndirilenler'deki ve ViceMenu.asi'nin yanındaki zipler. Bir Lua modu ya da oyun verisi olmayan paket burada kurulur.
-not loaded	yüklenmedi
+refused	reddedildi
+Run install.bat to update ViceHook and ViceMenu	ViceHook ve ViceMenu güncellemek için install.bat çalıştırın
+Look for a newer version of this mod, or tell its author	Bu modun daha yeni bir sürümünü arayın veya yapımcısına bildirin
 off	kapalı
 on	açık
 switched off by ViceHook	ViceHook tarafından kapatıldı
@@ -749,3 +758,40 @@ Updates	Güncellemeler
 Warn when a save starts with mods on	Mod açıkken kayıt başladığında uyar
 Saving with mods on: %s. The save may not load without them.	Modlar açıkken kaydediliyor: %s. Kayıt onlar olmadan yüklenmeyebilir.
 and %d more	ve %d tane daha
+Save backups	Kayıt yedekleri
+Put these saves back?	Bu kayıtlar geri yüklensin mi?
+Put these saves back at the next start? Saves made since then are kept as a backup.	Bu kayıtlar bir sonraki başlangıçta geri yüklensin mi? O zamandan beri yapılan kayıtlar yedek olarak saklanır.
+No, keep my saves	Hayır, kayıtlarım kalsın
+Yes, put them back	Evet, geri yükle
+Reading the backups...	Yedekler okunuyor...
+No backups yet	Henüz yedek yok
+Last backup: %s, 1 save	Son yedek: %s, 1 kayıt
+Last backup: %s, %d saves	Son yedek: %s, %d kayıt
+today %s	bugün %s
+yesterday %s	dün %s
+Back up now	Şimdi yedekle
+Off: ViceHook doesn't know the save folder	Kapalı: ViceHook kayıt klasörünü bilmiyor
+Working on the backups...	Yedekler üzerinde çalışılıyor...
+Restart the game to finish	Bitirmek için oyunu yeniden başlat
+The record of the restore can't be read. Cancel the restore to delete it.	Geri yükleme bilgisi okunamıyor. Silmek için geri yüklemeyi iptal et.
+The next start finishes the restore. It is too late to cancel it.	Geri yüklemeyi bir sonraki başlangıç bitirecek. İptal etmek için çok geç.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Henüz geri yüklenmedi: kayıtların seçiminden daha yeni ya da bilgisayarın saati geri alınmış. Yine de geri yüklensin mi?
+Chosen backup: %s	Seçilen yedek: %s
+Put the chosen backup back	Seçilen yedeği geri yükle
+Cancel the restore	Geri yüklemeyi iptal et
+A new backup is made	Yeni bir yedek alındı
+Nothing is new since the last backup	Son yedekten beri yeni bir şey yok
+No backup made: ViceHook.log says why	Yedek alınmadı: nedeni ViceHook.log içinde
+The restore is cancelled	Geri yükleme iptal edildi
+Your saves are back in place	Kayıtların geri yüklendi
+Close the game without saving! See Save backups	Kaydetmeden oyunu kapat! Bkz. Kayıt yedekleri
+Restoring your saves: %s	Kayıtların geri yüklenmesi: %s
+%s (before a restore)	%s (geri yükleme öncesi)
+Choose one to put it back:	Geri yüklemek için birini seç:
+Backups	Yedekler
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHook'un kayıtlarından aldığı yedekler. Yeni bir tane al ya da birini bir sonraki başlangıçta geri yükle.
+Copies your saves now, if anything in them is new since the last backup.	Son yedekten beri yeni bir şey varsa kayıtlarını şimdi kopyalar.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	Bir kez daha sorar. Evet, kayıtların daha yeni olsa da bir sonraki başlangıçta onu geri yükler.
+Your saves stay as they are. The backup stays in the list.	Kayıtların olduğu gibi kalır. Yedek listede kalır.
+The ground did not load: back where you were	Zemin yüklenmedi: önceki yerine geri konuldu
+The teleport waits for the game to finish loading	Işınlanma, oyunun yüklenmesinin bitmesini bekliyor

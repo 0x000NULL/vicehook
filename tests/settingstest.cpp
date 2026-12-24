@@ -19,6 +19,7 @@
 #include "../menu/scenariolist.h"
 #include "../menu/cliplist.h"
 #include "../menu/interiorlabels.h"
+#include "../menu/savespage.h"
 
 #include <set>
 
@@ -93,6 +94,11 @@ int main() {
     for (int vk = 1; vk < 255; vk++)
         if (vkFromName(vkName(vk)) != vk) round = false, printf("  vk 0x%02X -> %s\n", vk, vkName(vk).c_str());
     check(round, "every key name reads back as its key");
+    check(vkFromName("shift") == VK_SHIFT && vkFromName("CTRL") == VK_CONTROL && vkFromName("Alt") == VK_MENU &&
+              vkFromName("LBUTTON") == VK_LBUTTON && vkFromName("RBUTTON") == VK_RBUTTON && vkFromName("MBUTTON") == VK_MBUTTON,
+          "Shift, Ctrl, Alt and the mouse buttons have names");
+    check(vkName(VK_SHIFT) == "0x10" && vkName(VK_CONTROL) == "0x11" && vkName(VK_MENU) == "0x12" && vkName(VK_LBUTTON) == "0x01",
+          "those keys are still written as hex, as before they had names");
     check(vkLabel(VK_NUMPAD5) == "Num 5" && vkLabel(VK_MULTIPLY) == "Num *" && vkLabel(VK_F4) == "F4", "screen labels");
 
     // 0.7: menu keys with a second key each, routing, hotkeys and their conflicts, the update answer.
@@ -309,7 +315,7 @@ int main() {
                   "zip writer: a zip it makes reads back");
         }
 
-        // An update keeps the player's saved values (vh.store's store.json), and a first install takes the zip's.
+        // An update keeps the player's saved values (vh.store's store.json) and config.ini, and a first install takes the zip's.
         {
             wchar_t base[MAX_PATH];
             GetTempPathW(MAX_PATH, base);
@@ -330,20 +336,24 @@ int main() {
             };
             auto unpack = [&] {
                 for (auto& p : {t, from, from + L"\\lib"}) CreateDirectoryW(p.c_str(), nullptr);
-                put(from + L"\\main.lua", "new"), put(from + L"\\Store.json", "zip"), put(from + L"\\lib\\store.json", "zip");
+                put(from + L"\\main.lua", "new"), put(from + L"\\Store.json", "zip"), put(from + L"\\lib\\store.json", "zip"),
+                    put(from + L"\\Config.ini", "zip"), put(from + L"\\lib\\config.ini", "zip");
             };
             unpack();
             check(vm::moveTree(from, fresh) && get(fresh + L"\\main.lua") == "new" && get(fresh + L"\\store.json") == "zip" &&
-                      get(fresh + L"\\lib\\store.json") == "zip",
-                  "mod files: a first install takes the zip's store.json");
+                      get(fresh + L"\\config.ini") == "zip" && get(fresh + L"\\lib\\store.json") == "zip",
+                  "mod files: a first install takes the zip's store.json and config.ini");
             unpack();
             for (auto& p : {to, to + L"\\lib"}) CreateDirectoryW(p.c_str(), nullptr);
-            put(to + L"\\main.lua", "old"), put(to + L"\\store.json", "player"), put(to + L"\\lib\\store.json", "old");
-            check(vm::moveTree(from, to) && get(to + L"\\main.lua") == "new" && get(to + L"\\store.json") == "player",
-                  "mod files: an update keeps the player's store.json and replaces the rest");
-            check(get(to + L"\\lib\\store.json") == "zip", "mod files: a store.json in a folder of the mod is the mod's own");
+            put(to + L"\\main.lua", "old"), put(to + L"\\store.json", "player"), put(to + L"\\lib\\store.json", "old"),
+                put(to + L"\\config.ini", "player"), put(to + L"\\lib\\config.ini", "old");
+            check(vm::moveTree(from, to) && get(to + L"\\main.lua") == "new" && get(to + L"\\store.json") == "player" &&
+                      get(to + L"\\config.ini") == "player",
+                  "mod files: an update keeps the player's store.json and config.ini and replaces the rest");
+            check(get(to + L"\\lib\\store.json") == "zip" && get(to + L"\\lib\\config.ini") == "zip",
+                  "mod files: a store.json or config.ini in a folder of the mod is the mod's own");
             for (auto& p : {from, to, fresh}) {
-                for (auto f : {L"\\lib\\store.json", L"\\store.json", L"\\main.lua"}) DeleteFileW((p + f).c_str());
+                for (auto f : {L"\\lib\\store.json", L"\\lib\\config.ini", L"\\store.json", L"\\config.ini", L"\\main.lua"}) DeleteFileW((p + f).c_str());
                 RemoveDirectoryW((p + L"\\lib").c_str()), RemoveDirectoryW(p.c_str());
             }
             // Only plain files and folders are moved, and removing the folder leaves everything outside it.
@@ -387,6 +397,24 @@ int main() {
             check(get(to + L"\\Mine.asi") == "changed" && get(to + L"\\Same.asi") == "dd", "a package's update: a changed plugin and one it still has stay");
             check(get(to + L"\\ViceMenu.asi") == "ff" && get(t + L"\\Up.asi") == "gg", "a package's update: only a mod's own plugins");
             check(stuck.size() == 1 && stuck[0].first == "Busy.dll" && get(to + L"\\Busy.dll") == "ee", "a package's update: a plugin in use is kept track of");
+            // Two packages with the same plugin: an update of one keeps what the other has.
+            CreateDirectoryW((to + L"\\ViceHook-mods").c_str(), nullptr);
+            put(to + L"\\ViceHook-mods\\demo.json", R"({"version":"1","asi":[{"file":"Mine.asi","sha256":"CC"}]})");
+            put(to + L"\\ViceHook-mods\\two.json", R"({"version":"1","asi":[{"file":"Both.asi","sha256":"JJ"}]})");
+            put(to + L"\\Both.asi", "jj");
+            was.asi = {{"both.asi", "JJ"}};
+            const auto others = vm::othersPlugins(to, "Demo", was.asi, get, get);
+            check(others == std::vector<std::string>{"Both.asi"} && vm::removeOldPlugins(to, was, others, get, &any).empty() &&
+                      get(to + L"\\Both.asi") == "jj",
+                  "a package's update: a plugin another package has too stays");
+            // With another build in it, the other package's record gets the hash of the one that is there.
+            put(to + L"\\ViceHook-mods\\two.json", R"({"version":"1","asi":[{"file":"Mine.asi","sha256":"OLD"},{"file":"Both.asi","sha256":"OLD"}]})");
+            vm::othersPlugins(to, "demo", was.asi, get, get);
+            check(get(to + L"\\ViceHook-mods\\two.json") == R"({"version":"1","asi":[{"file":"Mine.asi","sha256":"OLD"},{"file":"Both.asi","sha256":"JJ"}]})",
+                  "a package's update: the other package's record follows the plugin that is there");
+            put(to + L"\\Both.asi", "changed"), was.asi = {{"Both.asi", "KK"}};
+            vm::othersPlugins(to, "demo", was.asi, get, get);
+            check(get(to + L"\\ViceHook-mods\\two.json").find("KK") == std::string::npos, "a package's update: not for a plugin the player changed");
             check(vm::removeTree(t) && GetFileAttributesW(t.c_str()) == INVALID_FILE_ATTRIBUTES, "mod files: the test's folder is removed");
         }
 
@@ -889,6 +917,191 @@ int main() {
         check(saved("[menu]\nlanguage = en\n", &mb, &bad) == "(none)" && mb == 64 && !bad, "lua memory: not in the file is 64 MB, and no line is added");
         check(saved("[lua]\nmemory_mb = 4096\n", &mb, &bad) == "4096" && mb == 64 && bad == 1,
               "lua memory: a value out of range counts as bad, is 64 MB, and stays in the file to be put right");
+    }
+    {   // B87: a mod's own .ini, changed one line at a time
+        const std::string t = "\xEF\xBB\xBF; mine\r\n\r\ntop=1\r\n[Car]\r\n speed = 60 ; km/h\r\njunk line\r\nnote=a;b\r\n[Two]\r\nx=1\r\n[car]\r\nSPEED=70\r\n";
+        const std::string v80 = "80";
+        auto swapped = [&](const std::string& a, const std::string& b) { std::string s = t; return s.replace(s.find(a), a.size(), b); };
+        std::string got;
+        const Ini ini = Ini::parse(t.substr(3));
+        check(iniFind(ini, "CAR", "Speed", &got) && got == "70" && iniFind(ini, "car", "note", &got) && got == "a;b" &&
+                  iniFind(ini, "", "top", &got) && got == "1" && !iniFind(ini, "car", "x", &got),
+              "own ini: names ignore case, the last of a doubled key counts, a ; inside a word is text");
+        check(iniSet(t, "car", "speed", &v80) == swapped("SPEED=70", "SPEED=80"), "own ini: a set changes the last one's value, every other byte stays");
+        check(iniSet(t, "TWO", "x", &v80) == swapped("x=1", "x=80") && iniSet(t, "", "top", &v80) == swapped("top=1", "top=80") &&
+                  iniSet(t, "two", "y", &v80) == swapped("x=1\r\n", "x=1\r\ny=80\r\n") && iniSet(t, "", "new", &v80) == swapped("top=1\r\n", "top=1\r\nnew=80\r\n"),
+              "own ini: a new key goes under its section's last one");
+        std::string out = swapped(" speed = 60 ; km/h\r\n", "");
+        out.erase(out.find("SPEED=70\r\n"), 10);
+        check(iniSet(t, "car", "speed", nullptr) == out && iniSet(t, "car", "none", nullptr) == t, "own ini: a key taken out goes each time it is there");
+        check(iniSet("a = 1 ; why\n", "", "a", &v80) == "a = 80 ; why\n" && iniSet("a = ; why\n", "", "a", &v80) == "a = 80 ; why\n" &&
+                  iniSet("[s]\na=1", "s", "b", &v80) == "[s]\na=1\nb=80\n" && iniSet("", "s", "b", &v80) == "[s]\r\nb=80\r\n" &&
+                  iniSet("a=1\n", "s", "b", &v80) == "a=1\n\n[s]\nb=80\n",
+              "own ini: comments stay behind a value, new lines end as the file's do");
+        check(iniNameOk("", "a b") && iniNameOk("a.b", "k") && !iniNameOk("a]", "k") && !iniNameOk("a", "") && !iniNameOk("a", "k=") &&
+                  !iniNameOk("a", ";k") && !iniNameOk("a", "[k") && !iniNameOk("a", " k") && !iniNameOk("a\n", "k") && !iniNameOk("?", "k") &&
+                  !iniNameOk("a", std::string("k\0k", 3)),
+              "own ini: names a line can't hold are refused");
+        check(iniValueOk("") && iniValueOk("a;b") && iniValueOk("#1") && !iniValueOk("a ;b") && !iniValueOk(";b") && !iniValueOk("a\nb") &&
+                  !iniValueOk(" a") && !iniValueOk(std::string("a\0", 2)),
+              "own ini: values that would read back as something else are refused");
+        double d = 0;
+        check(parseFloat("0.5", &d) && d == 0.5 && parseFloat("+2", &d) && d == 2 && parseFloat("-1e3", &d) && d == -1000 && !parseFloat("", &d) &&
+                  !parseFloat("0,5", &d) && !parseFloat("1x", &d) && !parseFloat("inf", &d) && !parseFloat("nan", &d) && !parseFloat("1e999", &d),
+              "own ini: a decimal number has a point, nothing after it, and an end");
+    }
+
+    // B69: the Save backups page. SavesDesk stands between the page and the thread that calls ViceHook.
+    {
+        const std::string text =
+            "{\"id\": \"20261222-211400\", \"before\": false, \"time\": \"20261222-211400\", \"runner\": \"larp\", \"bytes\": 12, \"saves\": [\"Player\", \"SARC0001\"]}\n"
+            "{\"id\": \"20261221-090000-before\", \"before\": true, \"time\": \"20261221-090000\", \"runner\": \"larp\", \"bytes\": 9, \"saves\": [\"a \\\"b\\\"\"]}\n"
+            "{\"time\": \"20261220-090000\", \"saves\": []}\n";
+        const auto two = parseSavesList(text);
+        check(two.size() == 2 && two[0].id == "20261222-211400" && !two[0].before && two[0].saves.size() == 2 && two[0].saves[1] == "SARC0001",
+              "saves: the list is read, and a line with no id is left out");
+        check(two.size() == 2 && two[1].before && two[1].saves.size() == 1 && two[1].saves[0] == "a \"b\"", "saves: a copy from before a restore");
+        check(parseSavesList("").empty(), "saves: an empty list");
+        std::string many;
+        for (int i = 0; i < 500; i++) many += text.substr(0, text.find('\n') + 1);
+        check(parseSavesList(many).size() == 500, "saves: a long list");
+        const SavesInfo three = parseSavesInfo("C:\\saves\nID\nthe restore waits: another game");
+        check(three.saves == "C:\\saves" && three.queued == "ID" && three.last == "the restore waits: another game", "saves: savesInfo's three lines");
+        check(parseSavesInfo("").last.empty() && parseSavesInfo("x").saves == "x", "saves: a short savesInfo");
+        check(saveState(-7) == SaveState::Busy && saveState(9) == SaveState::Busy && saveState(-1) == SaveState::Off, "saves: an unknown state is Busy");
+
+        // Each state's line and buttons
+        const SavesInfo none, queued{"s", "ID", ""};
+        auto is = [](const SavesView& v, SavesLine line, bool backUp, bool cancel, bool putIn, bool choose) {
+            return v.line == line && v.backUp == backUp && v.cancel == cancel && v.putIn == putIn && v.choose == choose;
+        };
+        check(is(savesView(false, false, SaveState::Idle, none), SavesLine::Reading, 0, 0, 0, 0), "saves page: nothing known yet");
+        check(is(savesView(true, false, SaveState::Off, none), SavesLine::Off, 0, 0, 0, 0), "saves page: OFF has no button");
+        check(is(savesView(true, false, SaveState::Idle, none), SavesLine::Idle, 1, 0, 0, 1), "saves page: IDLE backs up and lets you choose");
+        check(is(savesView(true, false, SaveState::Busy, none), SavesLine::Busy, 0, 0, 0, 0), "saves page: BUSY has no button");
+        check(is(savesView(true, true, SaveState::Idle, none), SavesLine::Busy, 0, 0, 0, 0), "saves page: BUSY while a call is on its way");
+        check(is(savesView(true, false, SaveState::Pending, queued), SavesLine::Pending, 1, 1, 0, 0), "saves page: PENDING can be cancelled, and no other copy chosen");
+        check(is(savesView(true, false, SaveState::Pending, none), SavesLine::Unreadable, 0, 1, 0, 0), "saves page: a record that can't be read");
+        check(is(savesView(true, false, SaveState::Finishing, queued), SavesLine::Finishing, 0, 0, 0, 0), "saves page: FINISHING can't be cancelled");
+        check(is(savesView(true, false, SaveState::Asking, queued), SavesLine::Asking, 1, 1, 1, 0), "saves page: ASKING puts in or cancels");
+
+        // What ViceHook said last
+        check(savesSaid("") == SavesSaid::Nothing && savesSaid("a new copy is made") == SavesSaid::Made &&
+                  savesSaid("nothing is new since the last copy") == SavesSaid::Same &&
+                  savesSaid("no copy made, ViceHook.log says why") == SavesSaid::NotMade &&
+                  savesSaid("the restore is cancelled") == SavesSaid::Cancelled &&
+                  savesSaid("the copy ID is put in at the next start") == SavesSaid::Queued &&
+                  savesSaid("the copy ID is back in place") == SavesSaid::BackInPlace,
+              "saves: each known result has its own text");
+        check(savesSaid("the restore can't start, SARC0001 is half written") == SavesSaid::Text &&
+                  savesSaid("the copy ID is put in at the next start, but not while this is so: a game is open") == SavesSaid::Text,
+              "saves: a refusal is shown as ViceHook wrote it");
+
+        // The desk: a worker thread that answers what it is told
+        SavesGot answer;
+        answer.state = SaveState::Idle;
+        answer.info.saves = "s";
+        answer.copies = two;
+        SavesJob job;
+        auto serve = [&](SavesDesk& d, uint64_t now, bool open) {  // one job, answered; false: nothing was due
+            job = {};
+            if (!d.next(now, open, job)) return false;
+            SavesGot g = answer;
+            g.listed = job.list;
+            if (!g.listed) g.copies.clear();
+            d.got(g);
+            return true;
+        };
+        SavesDesk d;
+        check(!serve(d, 1000, false), "saves: nothing is asked while the page is closed");
+        d.opened();
+        check(serve(d, 1000, true) && job.call == SavesJob::None && job.list && d.haveList && d.copies.size() == 2 && d.dirty, "saves: opening the page reads the list");
+        d.dirty = false;
+        int looks = 0, lists = 0;
+        for (uint64_t t = 1001; t <= 11000; t++)
+            if (serve(d, t, true)) looks++, lists += job.list;
+        check(looks == 20 && lists == 0 && !d.dirty, "saves: two looks a second, the list only when something changed");
+        check(d.next(12000, true, job) && !d.next(13000, true, job), "saves: one job at a time");
+        d.got(answer);
+
+        // The question
+        d.choose(two[0].id);
+        check(d.ask == two[0].id && !d.working(), "saves: choosing a copy only asks");
+        check(serve(d, 20000, true) && job.call == SavesJob::None, "saves: nothing is queued while the question is open");
+        d.no();
+        check(serve(d, 21000, true) && job.call == SavesJob::None && !d.yes(), "saves: no queues nothing, and a yes after it neither");
+        d.choose(two[1].id);
+        d.dirty = false;
+        check(d.yes() && d.working() && d.dirty && d.view().line == SavesLine::Busy && d.ask.empty(), "saves: yes shows the page at work");
+        check(!d.yes() && !d.backUp() && !d.cancel(), "saves: no second call while one is on its way");
+        answer.state = SaveState::Pending, answer.info.queued = two[1].id, answer.info.last = "the copy X is put in at the next start";
+        check(serve(d, 21001, true) && job.call == SavesJob::Restore && job.id == two[1].id, "saves: yes queues the chosen copy, at once");
+        check(d.view().line == SavesLine::Pending && !d.working(), "saves: the page then waits for the restart");
+        check(serve(d, 21501, true) && job.call == SavesJob::None && job.list, "saves: the list is read again after a call");
+        d.choose(two[0].id);
+        check(d.ask.empty(), "saves: no other copy can be chosen while one is queued");
+        d.choose(two[1].id);
+        check(d.ask.empty(), "saves: nor the queued one again");
+        answer.state = SaveState::Asking;
+        serve(d, 21501 + kSavesEvery, true);
+        d.choose(two[0].id);
+        const bool other = d.ask.empty();
+        d.choose(two[1].id);
+        check(other && d.ask == two[1].id, "saves: ASKING asks about the queued copy only");
+        check(d.yes() && serve(d, 21501 + kSavesEvery, true) && job.call == SavesJob::Restore && job.id == two[1].id, "saves: and a yes puts that one in");
+        answer.state = SaveState::Pending;
+        serve(d, 21501 + 2 * kSavesEvery, true);
+        check(d.cancel() && serve(d, 21502 + 2 * kSavesEvery, true) && job.call == SavesJob::Cancel, "saves: a queued copy can be cancelled");
+        answer.state = SaveState::Idle, answer.info.queued.clear(), answer.info.last = "the restore can't start, SARC0001 is half written";
+        check(serve(d, 23100, true) && d.info.last == answer.info.last && d.view().choose, "saves: a refusal reaches the page, and you can choose again");
+        check(d.backUp() && serve(d, 23101, true) && job.call == SavesJob::BackUp && job.id.empty(), "saves: back up now");
+        answer.state = SaveState::Finishing;
+        serve(d, 23700, true);
+        d.choose(two[0].id);
+        check(d.ask.empty() && !d.cancel() && !d.backUp(), "saves: nothing can be chosen or cancelled while a start finishes");
+        SavesDesk lost;
+        lost.opened();
+        check(lost.next(1000, true, job), "saves: a job with no thread");
+        lost.failed();
+        check(!lost.known && lost.next(1500, true, job) && job.list, "saves: is asked again");
+        SavesDesk start;
+        start.starting = true;
+        answer.state = SaveState::Busy;
+        check(serve(start, 1000, false) && !job.list && serve(start, 1500, false), "saves: the start's result is waited for with the menu closed");
+
+        // The notice, once per restore
+        std::string told;
+        const SavesInfo back{"s", "", "the copy ID is back in place"}, waits{"s", "ID", "the restore waits: another game is open"};
+        check(savesNotice(SaveState::Idle, back, told) && told.empty(), "saves: a restore that worked is told");
+        check(!savesNotice(SaveState::Idle, none, told), "saves: the next start says nothing");
+        check(!savesNotice(SaveState::Idle, {"s", "", "a new copy is made"}, told), "saves: a copy is no restore");
+        check(!savesNotice(SaveState::Busy, back, told), "saves: nothing is told before the start is done");
+        check(!savesNotice(SaveState::Off, {"", "", "ViceHook doesn't know this runner"}, told), "saves: off says nothing");
+        check(savesNotice(SaveState::Pending, waits, told) && !savesNotice(SaveState::Pending, waits, told), "saves: one that waits is told once");
+        check(savesNotice(SaveState::Asking, {"s", "ID", "the restore waits: the saves are newer"}, told), "saves: and again when it asks");
+        check(savesNotice(SaveState::Idle, {"s", "", "the restore was called off: a link"}, told) && told.empty(), "saves: one that failed is told");
+        const SavesInfo stuck{"s", "ID", "the saves are still in vicehook-before-1: locked"};
+        check(savesNotice(SaveState::Finishing, stuck, told) && savesNotice(SaveState::Finishing, stuck, told) && savesNotice(SaveState::Idle, stuck, told) && told.empty(),
+              "saves: saves that are set aside are told at every start");
+        check(savesStuck(stuck) && !savesStuck(waits) && !savesStuck(back) && !savesStuck(none), "saves: and only they ask to close the game without saving");
+
+        // Words
+        const SaveTime now = saveTime("20270101-080000");
+        check(saveDay(saveTime("20270101-000000"), now) == SaveDay::Today && saveDay(saveTime("20261231-235959"), now) == SaveDay::Yesterday &&
+                  saveDay(saveTime("20261230-235959"), now) == SaveDay::Other && saveDay(saveTime("20270102-000000"), now) == SaveDay::Other,
+              "saves: today and yesterday, over a new year too");
+        check(saveClock(saveTime("20261222-211400"), true) == "9:14 PM" && saveClock(saveTime("20261222-000500"), true) == "12:05 AM" &&
+                  saveClock(saveTime("20261222-211400"), false) == "21:14" && saveDate(saveTime("20261222-211400")) == "2026-12-22",
+              "saves: a copy's time");
+        check(!saveTime("").ok && !saveTime("20261322-211400").ok && !saveTime("2026122x-211400").ok, "saves: a time that is none");
+        check(fitNames({"Player", "SARC0001", "SARC0002", "SARC0003"}, 20) == "Player, SARC0001 +2" && fitNames({"a", "b"}, 20) == "a, b" &&
+                  fitNames({"SARC0001", "b"}, 1) == "SARC0001 +1" && fitNames({}, 9).empty(),
+              "saves: as many names as fit");
+        const auto lines = wrapText("one two three", 7);
+        check(lines.size() == 2 && lines[0] == "one two" && lines[1] == "three", "saves: a long line is cut at a space");
+        check(wrapText("abcdefgh", 3).size() == 3 && wrapText("", 3).empty(), "saves: a word too long for a line");
+        check(wrapText("\xE4\xBD\xA0\xE5\xA5\xBD\xE4\xBD\xA0", 4) == std::vector<std::string>({"\xE4\xBD\xA0\xE5\xA5\xBD", "\xE4\xBD\xA0"}),
+              "saves: Chinese is cut between characters");
     }
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);
     return g_fail ? 1 : 0;

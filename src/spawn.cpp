@@ -9,12 +9,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <mutex>
 #include <utility>
 #include <vector>
 
 #include "core.h"
+#include "shoplist.h"
 #include "../sdk/inc/main.h"
 
 namespace {
@@ -30,7 +32,7 @@ bool readable(uint64_t p, size_t n) {
     MEMORY_BASIC_INFORMATION mi;
     if (p < 0x10000 || p + n < p) return false;
     for (uint64_t q = p & ~0xFFFull; q < p + n; q += 0x1000)
-        if (!VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
+        if (!regionQuery(reinterpret_cast<void*>(q), &mi) || mi.State != MEM_COMMIT ||
             (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & 0xEE))
             return false;
     return true;
@@ -52,7 +54,7 @@ bool rd(uint64_t p, void* out, size_t n) {
 // which is whatever index Windows gave the mapped image: VIctory often gets 16 (+0x80), but 33 was seen too,
 // and darner gets its own. So the slot is found: the one whose block has a script context at +0x1478 whose
 // vtable and fn[4] lie in the game image and whose fn[4] returns a program with type ranges. Cached; checked
-// again whenever the cached slot stops answering.
+// again whenever the cached slot stops answering: no program for vhScriptProgram, no script context for vhGameBlock.
 namespace {
 int g_slot = -1;
 
@@ -101,10 +103,37 @@ uint64_t vhScriptProgram() {
     return 0;
 }
 
-uint8_t* vhGameBlock() {
+namespace {
+ULONGLONG g_searched;  // when vhGameBlock's last search found no context; 0 when it found one
+
+// The block has the game's script context. Plain reads: the block is a module's own, and this runs on every call.
+bool hasContext(uint8_t* blk) {
+    __try {
+        const uint64_t ctx = *reinterpret_cast<uint64_t*>(blk + 0x1478);
+        return ctx && inGame(*reinterpret_cast<uint64_t*>(ctx));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+}  // namespace
+
+uint8_t* vhThreadBlock() {
     if (g_slot < 0) vhScriptProgram();
     return g_slot >= 0 ? blockAt(g_slot) : nullptr;
 }
+
+uint8_t* vhGameBlock() {
+    if (g_slot < 0) return vhScriptProgram() ? blockAt(g_slot) : nullptr;  // none found yet: every call looks
+    uint8_t* blk = blockAt(g_slot);
+    if (blk && hasContext(blk)) return blk;
+    if (!onScriptThread()) return nullptr;  // another thread may have no script context: that doesn't make the slot wrong
+    const ULONGLONG now = GetTickCount64();  // a search asks about 250 times for memory: at most one a second
+    if (g_searched && now - g_searched < 1000) return nullptr;
+    g_searched = vhScriptProgram() ? 0 : now;
+    return g_searched ? nullptr : blockAt(g_slot);
+}
+
+int gameSlotForTest(int slot) { return g_searched = 0, std::exchange(g_slot, slot); }
 
 namespace {
 uint64_t currentProgram() { return vhScriptProgram(); }
@@ -280,9 +309,11 @@ const char* const kPoolName[] = {"peds", "vehicles", "objects"};
 bool poolHeader(int kind, PoolHeader* h) {
     static const EnginePattern kPool[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
     if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || !pattern(kPool[kind]).at) return false;
+    constexpr uint64_t kUserEnd = 1ull << 47;  // a program's memory ends there, so an address and a pool's size never wrap
     uint64_t at = 0;
     return memRead(pattern(kPool[kind]).at, &at, 8) && at && memRead(reinterpret_cast<void*>(at), h, sizeof(*h)) &&
-           h->storage >= 0x10000 && h->slots >= 0x10000 && h->stride >= 0x40 && h->stride <= 0x4000 && h->capacity &&
+           h->storage >= 0x10000 && h->storage < kUserEnd && h->slots >= 0x10000 && h->slots < kUserEnd &&
+           h->stride >= 0x40 && h->stride <= 0x4000 && h->capacity &&
            h->capacity <= 65536 && h->mask && h->used <= h->capacity;
 }
 }  // namespace
@@ -331,7 +362,7 @@ uint64_t vhTypeRecord(uint32_t token) {
 
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
     const char* what = "spawnObject";
-    if (!out || !ready(what)) return FALSE;
+    if (!out || !finiteFor(what, {pos.x, pos.y, pos.z}) || !ready(what)) return FALSE;
     uint32_t token = tokenFor(kObjectTask);
     if (!token) return vhLog("%s: no object task type in this script program", what), FALSE;
     // the game's own calls: model, position, false, true, (unread), false, false, 0, cancel token, type token
@@ -344,7 +375,7 @@ VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
 
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
     const char* what = "spawnPed";
-    if (!out || !ready(what) || atScriptLimit(VH_WORLD_PEDS, what)) return FALSE;
+    if (!out || !finiteFor(what, {pos.x, pos.y, pos.z, heading}) || !ready(what) || atScriptLimit(VH_WORLD_PEDS, what)) return FALSE;
     uint32_t token = tokenFor(kPedTask);
     if (!token) return vhLog("%s: no ped task type in this script program", what), FALSE;
     // The game's own calls: model, position, heading, true, false, true, (unread), a per-call u64 (0 works),
@@ -365,7 +396,7 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
 
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) {
     const char* what = "spawnVehicle";
-    if (!out || !ready(what) || atScriptLimit(VH_WORLD_VEHICLES, what)) return FALSE;
+    if (!out || !finiteFor(what, {pos.x, pos.y, pos.z, heading}) || !ready(what) || atScriptLimit(VH_WORLD_VEHICLES, what)) return FALSE;
     uint32_t token = tokenFor(kVehicleTask);
     if (!token) return vhLog("%s: no vehicle task type in this script program", what), FALSE;
     // The 96-byte block as the game's own calls fill it: model at +0x00, -1 at +0x1C, position at +0x20,
@@ -515,6 +546,7 @@ VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32
 }
 
 VH_API BOOL timecycleSet(uint32_t modifier, float strength) {
+    if (!finiteFor("timecycleSet", {strength})) return FALSE;
     nativeInit(kTransitionTimecycle), nativePush64(modifier), nativePush64(f32(0.0f)), nativeCall();
     nativeInit(kTimecycleStrength), nativePush64(f32(strength)), nativeCall();
     if (!scriptCanWait()) return TRUE;  // can't see yet: the game takes it on in a frame or two
@@ -568,6 +600,7 @@ VH_API BOOL timecycleVarGet(uint32_t var, float* value) {
 }
 
 VH_API BOOL timecycleVarSet(uint32_t var, float value) {
+    if (!finiteFor("timecycleVarSet", {value})) return FALSE;
     if (std::string off = patternNeed({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH}); !off.empty()) return vhLog("timecycleVarSet: %s", off.c_str()), FALSE;
     if (tcPlace(var) < 0) return vhLog("timecycleVarSet: no time-cycle variable 0x%08X in this game", var), FALSE;
     std::lock_guard<std::mutex> lock(g_tcLock);
@@ -886,6 +919,102 @@ static int pickupsGuarded(uint8_t* resolve, Entity* out, int cap) {
     }
 }
 
+namespace {
+const EnginePattern kPoolPattern[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
+
+constexpr size_t kPage = 4096;
+
+// One pool: its header and flags as they were at one moment, and which pages of its entities can be read. The entities
+// are read where they are, a few bytes of each used slot. A copy of the whole storage (7.5 MB for the objects) took
+// longer, and one VirtualQuery for it longer still: it goes through the whole region the pool is in, 10 ms for 1 GB in use.
+struct PoolView {
+    PoolHeader h{};
+    std::vector<uint32_t> flags;
+    std::vector<uint32_t> slots;            // the used ones, in order
+    std::vector<uint8_t> pages, flagPages;  // one for each page the storage (the flags) touches: 1 can be read
+    bool quick = true, faulted = false;     // how the pages are checked; a read of the storage faulted since then
+
+    size_t page(uint64_t at) const { return static_cast<size_t>(at / kPage - h.storage / kPage); }
+    // Should the storage go away while it is walked, a read faults: its page isn't read again, and the first
+    // time all the other pages are checked once more. So storage that is gone costs one fault, not one for each used slot.
+    // What goes away after that check costs one fault for each page
+    bool read(uint64_t at, void* to, size_t n) {
+        auto* o = static_cast<uint8_t*>(to);
+        for (size_t k; n; at += k, o += k, n -= k) {
+            k = std::min<size_t>(n, kPage - at % kPage);
+            const size_t p = page(at);
+            if (!pages[p]) return false;
+            if (memCopyGuarded(o, reinterpret_cast<void*>(at), k)) continue;
+            pages[p] = 0;
+            if (!std::exchange(faulted, true)) memPagesCheck(static_cast<uintptr_t>(h.storage / kPage * kPage), pages.data(), pages.size(), quick);
+            return false;
+        }
+        return true;
+    }
+    // a full mask is a used slot in all three pools: the counts agree with the pool's own count of used slots (seen in game
+    // 2026-12-17)
+    bool used(uint32_t i) const { return (flags[i] & h.mask) == h.mask; }
+    uint64_t entity(uint32_t i) const { return h.storage + static_cast<uint64_t>(i) * h.stride; }
+    // peds and objects carry their type at +0x30; vehicles carry several (cars, bikes, boats...): not checked
+    bool ofKind(int kind, uint32_t i) {
+        static const uint8_t kType[] = {3, 2, 4};
+        uint8_t type = 0;
+        return kind == VH_WORLD_VEHICLES || (read(entity(i) + 0x30, &type, 1) && type == kType[kind]);
+    }
+    // Where slot I's entity is; false when that part of it can't be read. x and y are a float and a number of 32 m cells
+    bool position(uint32_t i, double out[3]) {
+        struct { float f[3]; int16_t cell[2]; } at;
+        static_assert(sizeof(at) == 0x10);
+        if (!read(entity(i) + 0x70, &at, sizeof(at))) return false;
+        out[0] = at.f[0] + 32.0 * at.cell[0], out[1] = at.f[1] + 32.0 * at.cell[1], out[2] = at.f[2];
+        return true;
+    }
+};
+
+// KIND's pool into V, with the pages checked that ofKind needs, and position when PLACES. Empty when it worked, else why
+// not. V can be one that was used before.
+std::string poolView(const char* what, int kind, bool places, PoolView* v) {
+    std::string off = patternNeed({kPoolPattern[kind], P_ENTITY_HANDLE});
+    if (!off.empty()) return off;
+    const std::string pool = std::string("the ") + kPoolName[kind] + " pool";
+    PoolHeader& h = v->h;
+    if (!poolHeader(kind, &h)) return pool + " can't be read";
+    // Which pages can be read is asked for all of them at once, and VirtualQuery only about a page the quick check doesn't
+    // know. Under VODKA 0.8.1 part of the objects' storage can't be read (vicehook #83): the slots there are left out.
+    // ViceHook.ini [debug] pool_bulk_fail=1 makes the quick check fail on purpose, so VirtualQuery's answers are used in a test
+    static const bool drill = GetPrivateProfileIntW(L"debug", L"pool_bulk_fail", 0, (vhDir() + L"\\ViceHook.ini").c_str()) != 0;
+    static bool saidDrill;
+    if (drill && !saidDrill)
+        saidDrill = true, vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] pool_bulk_fail=1): %s's quick check of a pool's pages fails on purpose. For ViceHook's own tests only: take that line out of ViceHook.ini", what);
+    const size_t bytes = static_cast<size_t>(h.capacity) * 4;
+    v->flags.resize(h.capacity);
+    v->flagPages.assign(static_cast<size_t>((h.slots + bytes - 1) / kPage - h.slots / kPage + 1), 1);
+    memPagesCheck(static_cast<uintptr_t>(h.slots / kPage * kPage), v->flagPages.data(), v->flagPages.size(), !drill);
+    if (std::count(v->flagPages.begin(), v->flagPages.end(), 0) || !memCopyGuarded(v->flags.data(), reinterpret_cast<void*>(h.slots), bytes))
+        return pool + "'s slots can't be read";
+    if (places && h.stride < 0x80) return pool + "'s entities are too small to hold a place";
+    v->pages.assign(v->page(v->entity(h.capacity) - 1) + 1, 0);
+    v->slots.clear();
+    v->quick = !drill, v->faulted = false;
+    for (uint32_t i = 0; i < h.capacity; i++) {
+        if (!v->used(i)) continue;
+        v->slots.push_back(i);
+        // The prefetches bring what is read next into the cache: they can't fault, and leave a guard page as it is
+        const uint64_t e = v->entity(i);
+        if (kind != VH_WORLD_VEHICLES) v->pages[v->page(e + 0x30)] = 1, _mm_prefetch(reinterpret_cast<const char*>(e + 0x30), _MM_HINT_T0);
+        if (places) v->pages[v->page(e + 0x70)] = v->pages[v->page(e + 0x7F)] = 1, _mm_prefetch(reinterpret_cast<const char*>(e + 0x70), _MM_HINT_T0);
+    }
+    const auto wanted = std::count(v->pages.begin(), v->pages.end(), 1);
+    memPagesCheck(static_cast<uintptr_t>(h.storage / kPage * kPage), v->pages.data(), v->pages.size(), !drill);
+    const auto can = std::count(v->pages.begin(), v->pages.end(), 1);
+    static bool said[3];
+    if (can != wanted && !said[kind])
+        said[kind] = true, vhLog("%s: %s's storage isn't readable in one piece: %d of the %d pages in use can be read, what is in the others is left out",
+                                 what, pool.c_str(), static_cast<int>(can), static_cast<int>(wanted));
+    return {};
+}
+}  // namespace
+
 VH_API int worldGetAll(int kind, Entity* out, int cap) {
     const char* what = "worldGetAll";
     if (kind == VH_WORLD_PICKUPS) {
@@ -896,71 +1025,96 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
         if (n < 0) vhLog("%s: the pickups' list can't be read", what);
         return n;
     }
-    static const EnginePattern kPool[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
-    static const uint8_t kType[] = {3, 2, 4};
-    const char* const* kName = kPoolName;
     if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || cap < 0 || (cap && !out)) return -1;
-    std::string off = patternNeed({kPool[kind], P_ENTITY_HANDLE});
-    if (!off.empty()) return vhLog("%s: %s", what, off.c_str()), -1;
-    PoolHeader h{};
-    if (!poolHeader(kind, &h)) return vhLog("%s: the %s pool can't be read", what, kName[kind]), -1;
-    std::vector<uint32_t> flags(h.capacity);
-    if (!memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4)) return vhLog("%s: the %s pool's slots can't be read", what, kName[kind]), -1;
-    std::vector<uint8_t> items(static_cast<size_t>(h.capacity) * h.stride);  // one read, not one per slot
-    // Under VODKA 0.8.1 part of the storage block isn't readable in one piece (vicehook #83): then it's read region by
-    // region, each readable region in one go, and slots in a region that can't be read are left out. Not slot by slot:
-    // each read asks Windows about its pages, which took about 0.7 ms a read under larp (3.4 s for the objects pool).
-    // ViceHook.ini [debug] pool_bulk_fail=1 makes that read fail on purpose, so the slot-by-slot path runs in a test
-    static const bool drill = GetPrivateProfileIntW(L"debug", L"pool_bulk_fail", 0, (vhDir() + L"\\ViceHook.ini").c_str()) != 0;
-    static bool saidDrill;
-    if (drill && !saidDrill)
-        saidDrill = true, vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] pool_bulk_fail=1): worldGetAll's one read of a pool fails on purpose. For ViceHook's own tests only: take that line out of ViceHook.ini");
-    const bool bulk = !drill && memRead(reinterpret_cast<void*>(h.storage), items.data(), items.size()) != FALSE;
-    std::vector<std::pair<size_t, size_t>> readable;  // [from, to) offsets into items, when not read in one piece
-    if (!bulk) {
-        const uintptr_t start = static_cast<uintptr_t>(h.storage), end = start + items.size();
-        for (uintptr_t a = start; a < end;) {
-            MEMORY_BASIC_INFORMATION mi{};
-            if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi))) break;
-            const uintptr_t to = std::min<uintptr_t>(end, reinterpret_cast<uintptr_t>(mi.BaseAddress) + mi.RegionSize);
-            if (to <= a) break;
-            if (mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
-                memRead(reinterpret_cast<void*>(a), items.data() + (a - start), to - a))
-                readable.push_back({a - start, to - start});
-            a = to;
-        }
-    }
-    static bool saidRegions[3];
-    if (!bulk && !saidRegions[kind])
-        saidRegions[kind] = true, vhLog("%s: the %s pool's storage isn't readable in one piece: read region by region, %zu readable", what, kName[kind], readable.size());
-    auto inReadable = [&](size_t off) {
-        for (const auto& r : readable)
-            if (off >= r.first && off < r.second) return true;
-        return false;
-    };
-    int n = 0, typed = 0, full = 0;
-    for (uint32_t i = 0; i < h.capacity; i++) {
-        // a full mask is a used slot in all three pools: in the vehicle pool too, where VISE's vehicle code read it as
-        // free (the counts agree with the pool's own count of used slots, seen in game 2026-12-17)
-        if ((flags[i] & h.mask) != h.mask) continue;
-        full++;
-        const uint64_t e = h.storage + static_cast<uint64_t>(i) * h.stride;
-        // peds and objects carry their type at +0x30; vehicles carry several (cars, bikes, boats...): not checked
-        if (kind != VH_WORLD_VEHICLES) {
-            const size_t at = static_cast<size_t>(i) * h.stride + 0x30;
-            if (!bulk && !inReadable(at)) continue;
-            if (items[at] != kType[kind]) continue;
-        }
+    PoolView c;
+    const std::string why = poolView(what, kind, false, &c);
+    if (!why.empty()) return vhLog("%s: %s", what, why.c_str()), -1;
+    int n = 0, typed = 0;
+    for (uint32_t i : c.slots) {
+        if (!c.ofKind(kind, i)) continue;
         typed++;
         Entity ent;
-        if (!handleGuarded(pattern(P_ENTITY_HANDLE).at, e, &ent)) continue;
+        if (!handleGuarded(pattern(P_ENTITY_HANDLE).at, c.entity(i), &ent)) continue;
         if (n < cap) out[n] = ent;
         n++;
     }
     static bool said[3];
     if (!said[kind]) said[kind] = true, vhLog("%s: %s pool: capacity %u, %u used, mask 0x%X: %d slots used, %d of the kind, %d with a handle",
-                                       what, kName[kind], h.capacity, h.used, h.mask, full, typed, n);
+                                       what, kPoolName[kind], c.h.capacity, c.h.used, c.h.mask, static_cast<int>(c.slots.size()), typed, n);
     return n;
+}
+
+namespace {
+// Does the place read from the pool (+0x70) agree with the game's own GET_ENTITY_COORDS? The offsets are fixed numbers,
+// so a new game build could move them. 1: an entity is where the pool says. 0: none could be asked. -1: all that were
+// asked are over 1 m off. One call looks up at most 256 handles and the next goes on from there: few objects have one.
+int poolPlacesAgree(int kind, PoolView& c) {
+    static uint32_t next[3];
+    int wrong = 0, asked = 0, lookups = 0;
+    for (uint32_t k = 0; k < c.h.capacity && wrong < 8 && asked < 64 && lookups < 256; k++) {
+        const uint32_t i = next[kind] % c.h.capacity;
+        next[kind] = i + 1;
+        double p[3];
+        Entity e;
+        if (!c.used(i) || !c.ofKind(kind, i) || !c.position(i, p)) continue;
+        lookups++;
+        if (!handleGuarded(pattern(P_ENTITY_HANDLE).at, c.entity(i), &e)) continue;
+        asked++;
+        nativeInit(0x6C660BB25792A0F9ull);  // GET_ENTITY_COORDS; true: its own place, not what it rides
+        nativePush64(e.a), nativePush64(e.b), nativePush64(1);
+        Vector3 at;
+        memcpy(&at, nativeCall(), 16);
+        if (at.x == 0 && at.y == 0 && at.z == 0) continue;  // the answer for an entity it doesn't find
+        const double x = p[0] - at.x, y = p[1] - at.y, z = p[2] - at.z;
+        if (x * x + y * y + z * z <= 1) return 1;
+        wrong++;
+    }
+    return wrong ? -1 : 0;
+}
+}  // namespace
+
+// B85
+VH_API int worldGetNear(int kind, const Vector3* pos, float radius, Entity* out, int cap) {
+    const char* what = "worldGetNear";
+    if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || cap < 0 || (cap && !out) || !pos || !std::isfinite(pos->x) ||
+        !std::isfinite(pos->y) || !std::isfinite(pos->z) || !std::isfinite(radius) || !(radius > 0) || !scriptCanCall())
+        return -1;
+    static PoolView views[3];  // kept from call to call for their memory only
+    static bool agreed[3], checking;
+    static std::string said[3];  // mods call this every frame: a reason is logged once
+    if (checking) return -1;     // a plugin's hook on GET_ENTITY_COORDS called this from inside the check below
+    PoolView& c = views[kind];
+    std::string why = poolView(what, kind, true, &c);
+    if (why.empty() && !agreed[kind]) {
+        checking = true;
+        const int r = poolPlacesAgree(kind, c);
+        checking = false;
+        if (r > 0) agreed[kind] = true;
+        // Not turned off for good: a fast entity can move between the read and the question
+        if (r < 0) why = std::string("the places read from the ") + kPoolName[kind] + " pool don't agree with GET_ENTITY_COORDS";
+    }
+    if (!why.empty()) {
+        if (said[kind] != why) said[kind] = why, vhLog("%s: %s", what, why.c_str());
+        return -1;
+    }
+    struct Hit {
+        double d2;
+        uint32_t slot;
+        Entity e;
+    };
+    std::vector<Hit> hits;
+    const double r2 = static_cast<double>(radius) * radius;
+    for (uint32_t i : c.slots) {
+        double p[3];
+        if (!c.ofKind(kind, i) || !c.position(i, p)) continue;
+        const double x = p[0] - pos->x, y = p[1] - pos->y, z = p[2] - pos->z, d2 = x * x + y * y + z * z;
+        Hit hit{d2, i, {}};
+        if (!(d2 <= r2) || !handleGuarded(pattern(P_ENTITY_HANDLE).at, c.entity(i), &hit.e)) continue;
+        hits.push_back(hit);
+    }
+    std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.d2 != b.d2 ? a.d2 < b.d2 : a.slot < b.slot; });
+    for (size_t i = 0; i < hits.size() && i < static_cast<size_t>(cap); i++) out[i] = hits[i].e;
+    return static_cast<int>(hits.size());
 }
 
 // B27: how full a pool is, from its own header (the counts worldGetAll logs once)
@@ -1627,6 +1781,8 @@ struct Marker {
     int id;
     Entity on;          // valid: the marker follows this entity
     uint32_t modifier;  // the colour's blip modifier mapMarkerColour put on, 0 for none
+    float size = 0;     // mapMarkerScale's, 0 for none
+    float own[2] = {}, put[2] = {};  // the sprite's own two sizes, and what markerSize wrote over them
 };
 std::vector<Marker> g_markers;  // script thread: the markers mapMarkerAdd* made and the game still has
 
@@ -1660,6 +1816,42 @@ bool markerGone(int id) {  // the game zeroes the id when it removed the marker
     return static_cast<uint32_t>(cell) == 0;
 }
 
+// A blip's record in the game's blip pool (see mapMarkerSprite), copied to B. Null when ID isn't in it any more.
+uint8_t* blipRecord(int id, uint8_t (&b)[0x150]) {
+    if (!id || !pattern(P_BLIP_POOL).at) return nullptr;
+    uint64_t poolAt = 0;
+    struct { uint64_t entries; uint32_t stride, count; } pool{};
+    if (!memRead(pattern(P_BLIP_POOL).at, &poolAt, 8) || !poolAt || !memRead(reinterpret_cast<void*>(poolAt), &pool, sizeof(pool)) ||
+        pool.stride != sizeof(b) || !pool.entries)
+        return nullptr;
+    const uint32_t slot = static_cast<uint32_t>(id) >> 8;
+    if (slot >= pool.count) return nullptr;
+    uint8_t* const at = reinterpret_cast<uint8_t*>(pool.entries + static_cast<uint64_t>(slot) * sizeof(b));
+    if (!memRead(at, b, sizeof(b))) return nullptr;
+    int32_t handle;
+    memcpy(&handle, b + 0x140, 4);
+    return handle == id && !b[0x14A] ? at : nullptr;  // another blip in the slot now, or removed
+}
+
+// The map draws a blip at the size at +0xE8 (+0xEC beside it is written with it). SET_BLIP_SCALE leaves both alone: it
+// asks the object at the blip's +0xB0, and a coords blip's object takes no size. The game writes the sprite's own size
+// there with every sprite, so a value that isn't ours is a new sprite's own.
+bool markerSize(Marker& m) {
+    uint8_t b[0x150];
+    uint8_t* const at = knownBuild() ? blipRecord(m.id, b) : nullptr;
+    if (!at) return false;
+    float now[2], own[2], want[2];
+    memcpy(now, b + 0xE8, 8);
+    for (int i = 0; i < 2; i++) {  // each by itself: the game may have written only one of them yet
+        own[i] = now[i] == m.put[i] ? m.own[i] : now[i];
+        if (!(own[i] > 0) || own[i] > 100) return false;  // not a size: nothing is written or kept
+        want[i] = own[i] * m.size;
+    }
+    if (memcmp(now, want, 8) && !memWrite(at + 0xE8, want, 8)) return false;
+    memcpy(m.own, own, 8), memcpy(m.put, want, 8);
+    return true;
+}
+
 int markerAdd(const char* what, Vector3 pos, uint32_t style, Entity on) {
     if (!style) style = kStyleWaypoint;
     uint64_t cells[3] = {style, 0, 0};
@@ -1675,7 +1867,7 @@ int markerAdd(const char* what, Vector3 pos, uint32_t style, Entity on) {
 
 // Off the script thread they return 0/FALSE: the natives would be refused, and g_markers is the script thread's.
 VH_API int mapMarkerAdd(Vector3 pos, uint32_t style) {
-    if (!scriptCanCall()) return 0;
+    if (!finiteFor("mapMarkerAdd", {pos.x, pos.y, pos.z}) || !scriptCanCall()) return 0;
     return markerAdd("mapMarkerAdd", pos, style, Entity{});
 }
 
@@ -1686,7 +1878,7 @@ VH_API int mapMarkerAddForEntity(Entity entity, uint32_t style) {
 }
 
 VH_API BOOL mapMarkerMove(int id, Vector3 pos) {
-    if (!scriptCanCall()) return FALSE;
+    if (!finiteFor("mapMarkerMove", {pos.x, pos.y, pos.z}) || !scriptCanCall()) return FALSE;
     auto it = markerFind(id);
     if (it == g_markers.end()) return FALSE;
     it->on = Entity{};  // it stays where the caller puts it
@@ -1704,15 +1896,17 @@ VH_API BOOL mapMarkerName(int id, uint32_t label) {
     return TRUE;
 }
 
-// B15: a marker's sprite, colour and size with the game's natives, and what the game holds for it read from its blip
-// pool (entries at +0x00, stride +0x08, count +0x0C; slot = id >> 8; a blip's +0x140 is its id, +0x88 its style,
-// +0x110 the pause map's filter row it shows under, +0x128 its sprite record with the hash at +0x08, +0xE8 its
-// size), as VISE read them (MIT).
+// B15: a marker's sprite and colour with the game's natives, its size in its record (markerSize), and what the game
+// holds for it read from its blip pool (entries at +0x00, stride +0x08, count +0x0C; slot = id >> 8; a blip's +0x140
+// is its id, +0x88 its style, +0x110 the pause map's filter row it shows under, +0x128 its sprite record with the hash
+// at +0x08, +0xE8 its size), as VISE read them (MIT).
 VH_API BOOL mapMarkerSprite(int id, uint32_t sprite) {
-    if (!scriptCanCall() || !sprite || markerFind(id) == g_markers.end()) return FALSE;
+    if (!scriptCanCall() || !sprite) return FALSE;
+    auto it = markerFind(id);
+    if (it == g_markers.end()) return FALSE;
     nativeInit(0xF812ADA38B08B2CDull);  // SET_BLIP_SPRITE: id, sprite, the name from the sprite
     nativePush64(static_cast<uint32_t>(id)), nativePush64(sprite), nativePush64(1);
-    nativeCall();
+    nativeCall();  // the game sets the sprite and its own size a little later, and mapMarkersTick sees that
     return TRUE;
 }
 // The colour goes on as one of the game's blip modifiers (blip_data.zmt: each VH_MARKER_COLOUR_* only sets a colour
@@ -1735,28 +1929,17 @@ VH_API BOOL mapMarkerColour(int id, uint32_t colour) {
     return TRUE;
 }
 VH_API BOOL mapMarkerScale(int id, float scale) {
-    if (!scriptCanCall() || !(scale > 0) || scale > 10 || markerFind(id) == g_markers.end()) return FALSE;
-    uint32_t u;
-    memcpy(&u, &scale, 4);
-    nativeInit(0x84D05DA82C78BBE9ull);  // SET_BLIP_SCALE
-    nativePush64(static_cast<uint32_t>(id)), nativePush64(u);
-    nativeCall();
-    return TRUE;
+    if (!scriptCanCall() || !(scale > 0) || scale > 10) return FALSE;
+    auto it = markerFind(id);
+    if (it == g_markers.end()) return FALSE;
+    const float before = std::exchange(it->size, scale);
+    if (markerSize(*it)) return TRUE;
+    it->size = before;
+    return FALSE;
 }
 VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out) {
-    if (!out || !id || !pattern(P_BLIP_POOL).at) return FALSE;
-    uint64_t poolAt = 0;
-    struct { uint64_t entries; uint32_t stride, count; } pool{};
-    if (!memRead(pattern(P_BLIP_POOL).at, &poolAt, 8) || !poolAt || !memRead(reinterpret_cast<void*>(poolAt), &pool, sizeof(pool)) ||
-        pool.stride != 0x150 || !pool.entries)
-        return FALSE;
-    const uint32_t slot = static_cast<uint32_t>(id) >> 8;
-    if (slot >= pool.count) return FALSE;
     uint8_t b[0x150];
-    if (!memRead(reinterpret_cast<void*>(pool.entries + static_cast<uint64_t>(slot) * 0x150), b, sizeof(b))) return FALSE;
-    int32_t handle;
-    memcpy(&handle, b + 0x140, 4);
-    if (handle != id || b[0x14A]) return FALSE;  // another blip in the slot now, or removed
+    if (!out || !blipRecord(id, b)) return FALSE;
     uint64_t spriteRec;
     memcpy(&out->style, b + 0x88, 4), memcpy(&out->category, b + 0x110, 4), memcpy(&out->scale, b + 0xE8, 4), memcpy(&spriteRec, b + 0x128, 8);
     out->sprite = 0;
@@ -1775,6 +1958,7 @@ VH_API BOOL mapMarkerRemove(int id) {
 void mapMarkersTick() {  // a marker whose entity is gone stays at its last place, for its owner to remove
     Vector3 pos;
     for (Marker& m : g_markers) {
+        if (m.size) markerSize(m);  // a style or a modifier can have set another sprite
         if (!m.on.valid()) continue;
         if (entityAt(m.on, &pos)) markerTo(m.id, pos);
         else m.on = Entity{};  // gone: not asked again, and a handle the game reuses is not followed
@@ -1790,92 +1974,79 @@ void mapMarkersDrop() {
 
 // Shops' item lists (docs/PLUGINS.md). The item database keeps catalog_shop_sp loaded behind P_SHOP_CATALOG: at +0x20 a
 // sorted array of 24-byte records, one per shop (u32 shop key at +0, a list of 8-byte (item, category) pairs at +8, its
-// u16 count at +0x10), the count of records a u16 at +0x28; whether a shop offers an item is read from that list
+// u16 count at +0x10, its u16 capacity at +0x12), the count of records a u16 at +0x28; whether a shop offers an item is read from that list
 // (_0xD790C2F4B1F419C5). A changed shop gets a list of ViceHook's own; the game's own stays untouched, and goes back on
-// reload.
+// reload. src/shoplist.h has the order of the writes and why no list is freed. The game clears
+// and loads the catalogue on a thread of its own, so the memory can go between a check and a read: every read is a copy
+// and a fault there is a refusal. When it clears, it frees each list whose capacity isn't 0 (build 1.0.2.1 game+0x14A5010, P_SHOP_CAPACITY).
 namespace {
-// committed, readable memory for N bytes at P (the catalogue is the game's heap; a wrong pointer is not followed)
-bool shopReadable(const void* p, size_t n) {
-    MEMORY_BASIC_INFORMATION mi;
-    for (const uint8_t* q = static_cast<const uint8_t*>(p); p && q < static_cast<const uint8_t*>(p) + n; q = static_cast<const uint8_t*>(mi.BaseAddress) + mi.RegionSize)
-        if (!VirtualQuery(q, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
-    return p != nullptr;
+// Whether the game's item catalogue is loaded, by its own answer. Its root is the one swapBegin (src/iteminfo.cpp) has.
+bool shopReady() {
+    return pattern(P_CATALOG_READY).at && pattern(P_ITEM_INFO_MGR).at && catalogReadyAt(reinterpret_cast<CatalogReadyFn>(pattern(P_CATALOG_READY).at), pattern(P_ITEM_INFO_MGR).at - 0xC80);
 }
-struct ShopList { uint8_t* record; uint32_t* gameList; uint16_t gameCount; std::vector<uint32_t> pairs; };
-std::vector<ShopList> g_shops;
+// SHOP's record. Null while the catalogue is still loading, so nothing is written to one that is half there.
 uint8_t* shopRecord(uint32_t shop) {
-    if (!pattern(P_SHOP_CATALOG).at) return nullptr;
-    uint8_t* mgr = *reinterpret_cast<uint8_t**>(pattern(P_SHOP_CATALOG).at);
-    if (!mgr || !shopReadable(mgr + 0x20, 0x10)) return nullptr;
-    uint8_t* recs = *reinterpret_cast<uint8_t**>(mgr + 0x20);
-    const int n = *reinterpret_cast<uint16_t*>(mgr + 0x28);
-    if (!recs || !shopReadable(recs, n * 24ull)) return nullptr;
+    uint64_t mgr = 0, recs = 0;
+    uint16_t n = 0;
+    if (!shopReady() || !pattern(P_SHOP_CATALOG).at || !rd(reinterpret_cast<uint64_t>(pattern(P_SHOP_CATALOG).at), &mgr, 8) || !mgr) return nullptr;
+    if (!rd(mgr + 0x20, &recs, 8) || !rd(mgr + 0x28, &n, 2) || !recs || !n) return nullptr;
+    std::vector<uint8_t> all(n * 24ull);
+    if (!rd(recs, all.data(), all.size())) return nullptr;
     for (int i = 0; i < n; i++)
-        if (*reinterpret_cast<uint32_t*>(recs + i * 24) == shop) return recs + i * 24;
+        if (!memcmp(all.data() + i * 24, &shop, 4)) return reinterpret_cast<uint8_t*>(recs + i * 24);
     return nullptr;
 }
-// The shop's list as ViceHook keeps it: made from the game's on the first change.
-ShopList* shopList(uint32_t shop, const char* what) {
-    uint8_t* rec = shopRecord(shop);
-    if (!rec) return vhLog("%s: no shop 0x%08X in the item database (%s)", what, shop, pattern(P_SHOP_CATALOG).at ? "not loaded yet, or another key" : patternNeed({P_SHOP_CATALOG}).c_str()), nullptr;
-    for (ShopList& s : g_shops)
-        if (s.record == rec) return &s;
-    uint32_t* list = *reinterpret_cast<uint32_t**>(rec + 8);
-    const uint16_t count = *reinterpret_cast<uint16_t*>(rec + 0x10);
-    if (count && !shopReadable(list, count * 8ull)) return vhLog("%s: shop 0x%08X's list is not readable", what, shop), nullptr;
-    g_shops.push_back({rec, list, count, std::vector<uint32_t>(list, list + count * 2)});
-    return &g_shops.back();
-}
-void shopPublish(ShopList& s) {
-    *reinterpret_cast<uint32_t**>(s.record + 8) = s.pairs.data();
-    *reinterpret_cast<uint16_t*>(s.record + 0x10) = static_cast<uint16_t>(s.pairs.size() / 2);
+shoplist::ShopLists g_shops(shopRecord);
+// Whether SHOP is there for a change; the reason is in the log when it isn't.
+bool shopFor(uint32_t shop, const char* what) {
+    if (const std::string why = patternNeed({P_SHOP_CATALOG, P_CATALOG_READY, P_ITEM_INFO_MGR, P_SHOP_CAPACITY}); !why.empty()) return vhLog("%s: unavailable on this build: %s", what, why.c_str()), false;
+    if (!shopCapacityKnown()) return vhLog("%s: unavailable on this build: the game doesn't read a list's capacity where ViceHook writes it", what), false;
+    if (!shopReady()) return vhLog("%s: refused: the game's item catalogue is still loading; try again once the game is loaded", what), false;
+    if (!shopRecord(shop)) return vhLog("%s: no shop 0x%08X in the item database (another key?)", what, shop), false;
+    return true;
 }
 }  // namespace
+
+// P_SHOP_CAPACITY is the function that frees the shops' lists: cmp word [rsi + rbx + 0x12], 0 at its +0x16, RSI the records and RBX one record's offset.
+bool shopCapacityKnown() {
+    static const uint8_t kTest[6] = {0x66, 0x83, 0x7C, 0x1E, 0x12, 0x00};
+    uint8_t is[6];
+    return pattern(P_SHOP_CAPACITY).at && rd(reinterpret_cast<uint64_t>(pattern(P_SHOP_CAPACITY).at) + 0x16, is, sizeof(is)) && !memcmp(is, kTest, sizeof(is));
+}
 
 VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category) {
     if (!onScriptThread()) return vhLog("shopItemAdd: refused off the script thread"), FALSE;
     if (!item || !category) return vhLog("shopItemAdd: no item or category"), FALSE;
-    ShopList* s = shopList(shop, "shopItemAdd");
-    if (!s) return FALSE;
-    for (size_t i = 0; i < s->pairs.size(); i += 2)
-        if (s->pairs[i] == item && s->pairs[i + 1] == category) return TRUE;
-    if (s->pairs.size() / 2 >= 0xFFFF) return vhLog("shopItemAdd: shop 0x%08X is full", shop), FALSE;
-    s->pairs.push_back(item), s->pairs.push_back(category);
-    shopPublish(*s);
+    if (!shopFor(shop, "shopItemAdd")) return FALSE;
+    if (const std::string why = g_shops.add(shop, {item, category}); !why.empty()) return vhLog("shopItemAdd: item 0x%08X not added to shop 0x%08X: %s", item, shop, why.c_str()), FALSE;
+    static bool said = false;  // once a session: what the game's own capacity was before it became 0
+    uint32_t count = 0, capacity = 0;
+    if (!said && g_shops.own(shop, &count, &capacity)) said = true, vhLog("shopItemAdd: the game's own list of shop 0x%08X had %u items and a capacity of %u", shop, count, capacity);
     return TRUE;
 }
 
 VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category) {
     if (!onScriptThread()) return vhLog("shopItemRemove: refused off the script thread"), FALSE;
-    ShopList* s = shopList(shop, "shopItemRemove");
-    if (!s) return FALSE;
+    if (!shopFor(shop, "shopItemRemove")) return FALSE;
     bool found = false;
-    for (size_t i = 0; i < s->pairs.size();)
-        if (s->pairs[i] == item && (!category || s->pairs[i + 1] == category))
-            s->pairs.erase(s->pairs.begin() + i, s->pairs.begin() + i + 2), found = true;
-        else
-            i += 2;
-    if (found) shopPublish(*s);
+    if (const std::string why = g_shops.remove(shop, item, category, &found); !why.empty()) return vhLog("shopItemRemove: item 0x%08X not taken out of shop 0x%08X: %s", item, shop, why.c_str()), FALSE;
     return found ? TRUE : FALSE;
 }
 
 VH_API int shopItems(uint32_t shop, uint32_t* out, int cap) {
     if (!onScriptThread()) return vhLog("shopItems: refused off the script thread"), -1;
     const uint8_t* rec = shopRecord(shop);
-    if (!rec) return -1;
-    const uint32_t* list = *reinterpret_cast<uint32_t* const*>(rec + 8);
-    const int n = *reinterpret_cast<const uint16_t*>(rec + 0x10);
-    if (n && !shopReadable(list, n * 8ull)) return -1;
-    for (int i = 0; out && i < n && i < cap; i++) out[i * 2] = list[i * 2], out[i * 2 + 1] = list[i * 2 + 1];
+    uint64_t list = 0;
+    uint16_t n = 0;
+    if (!rec || !rd(reinterpret_cast<uint64_t>(rec + 8), &list, 8) || !rd(reinterpret_cast<uint64_t>(rec + 0x10), &n, 2)) return -1;
+    std::vector<uint32_t> pairs(n * 2);
+    if (n && !rd(list, pairs.data(), n * 8ull)) return -1;
+    if (out && cap > 0) std::copy_n(pairs.begin(), (std::min)(static_cast<int>(n), cap) * 2, out);
     return n;
 }
 
 void shopItemsDrop() {
-    for (ShopList& s : g_shops) {
-        *reinterpret_cast<uint32_t**>(s.record + 8) = s.gameList;
-        *reinterpret_cast<uint16_t*>(s.record + 0x10) = s.gameCount;
-    }
-    g_shops.clear();
+    if (const int left = g_shops.drop()) vhLog("shop lists: %d left as they are on the reload (the game has loaded its lists again or is loading them, or they could not be written)", left);
 }
 
 // The loose streamed files the game registered through vicerpf_mods.dll (vicerpf-modloader 0.2.2 or newer: its export

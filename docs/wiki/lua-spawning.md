@@ -30,7 +30,7 @@ page:action("Spawn an ambulance", function() spawn("ambulance") end)
 | `vh.spawn_ped(model, at, heading) -> entity or nil` | Since 0.9.0. The same for a person or an animal. |
 | `vh.spawn_object(model, at, heading) -> entity or nil` | Since 0.9.0. The same for an object, but it ignores `heading`. Turn it after it's made. |
 
-`model` is the 64-bit key [`vh.find_model`](#find-a-models-name) gives, not a name. You get nil when the game refused the model, and `ViceHook.log` says why.
+`model` is the 64-bit key [`vh.find_model`](#find-a-models-name) gives, not a name. You get nil for a place or a heading that is nan or infinite, and when the game refused the model, and `ViceHook.log` says why.
 
 What you spawn stays in the world when your mod closes or reloads. To take it away again, [delete it](#delete-what-you-spawned).
 
@@ -89,6 +89,62 @@ vh.on_unload(clear)
 
 In 0.30.0 and older, Lua has no function for this. `ENTITY::DELETE_ENTITY` wants a pointer to the entity, and a mod that passes it an entity stops with an error.
 
+## Find what is near you
+
+Since 0.32.0. `vh.nearby` lists the people, vehicles or objects around a place, nearest first. This tells you the nearest car:
+
+```lua
+vh.hotkey("F13", function()
+  local at = vh.native("ENTITY::GET_ENTITY_COORDS", vh.native("PLAYER::PLAYER_PED_ID"), true)
+  local cars, why = vh.nearby("vehicle", at, 30)
+  if not cars then return vh.notify("Can't tell: " .. why) end
+  if #cars == 0 then return vh.notify("No car within 30 m") end
+  vh.notify("The nearest is a " .. (vh.model_name(vh.model_key(cars[1])) or "car no list has"))
+end)
+```
+
+| Function | What it does |
+|---|---|
+| `vh.nearby(kind, pos, radius) -> list, or nil and why` | Since 0.32.0. The entities of a kind, `"ped"`, `"vehicle"` or `"object"`, within `radius` metres of `pos`. The list is empty when there are none. Another kind, or a radius that isn't above 0, is an error. |
+| `vh.world(kind) -> list, or nil and why` | Since 0.32.0. All of that kind, in no order. |
+
+- The distance is in 3D. The player's own ped is in the `"ped"` list too.
+- **They only list what the game has given a script handle.** What a mod spawns has one. Some traffic and nearly all of the world's own objects don't, so "cars near me" can miss some.
+- Objects have the most to go through, up to 27,500. Call it once a frame at most and keep the list.
+
+## Find what is between two points
+
+Since 0.32.0. `vh.raycast` sends a ray through the world and gives what it hits first. `vh.world_to_screen` says where a place is on the screen. This puts a dot on what is up to 50 m in front of the player:
+
+```lua
+vh.on_frame(function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local from = vh.native("ENTITY::GET_ENTITY_COORDS", me, true)
+  local to = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 50, z = 0})
+  if not from or not to then return end
+  local hit = vh.raycast(from, to)
+  if not hit then return end
+  local x, y = vh.world_to_screen(hit.pos)
+  if x then vh.draw.rect(x - 0.003, y - 0.005, 0.006, 0.01, hit.entity and 0xFF4040FF or 0xFFFFFFFF) end
+end)
+```
+
+| Function | What it does |
+|---|---|
+| `vh.raycast(from, to, opts) -> hit, or nil and why` | Since 0.32.0. `hit.pos` is the point it hit, `hit.normal` the direction the surface faces, and `hit.entity` the vehicle, ped or object. That one is nil for the ground or a building. nil alone when nothing is in the way, and nil and a reason when the ray couldn't run. |
+| `vh.world_to_screen(pos) -> x, y` | Since 0.32.0. Where a point of the world is on the screen, 0 to 1 from the top left, as `vh.draw` takes it. nil when it's off the screen or behind the camera. |
+
+You can leave `opts` out, or any part of it:
+
+| Option | Default | |
+|---|---|---|
+| `ignore` | the player's ped | An entity the ray goes through. `false` for none. |
+| `options` | 4 | 4: glass stops the ray. 7: it goes through glass. |
+| `flags` | -1 | -1 is everything. We haven't measured what each single bit picks in this game yet. |
+
+- A far ray can miss a building you see. The game has the world's collision only near the player.
+- A point behind a wall still has a place on the screen. Send a ray from the camera to it to know if it can be seen.
+
 ## Find a model's name
 
 The names are the ones in ViceMenu's [spawn lists](menu-spawn.md).
@@ -143,7 +199,7 @@ end)
 Both need ViceMenu. Without it you get false and no message. With it, a notification says why a change isn't possible, but not when the key isn't a ped from the spawn lists.
 
 - **Save your game first.** Missions expect the player's own character.
-- **Don't save from the pause menu until the player is back.** Nothing holds that save, and it can load with the other lead as the player. Tell your players too.
+- **Don't save from the pause menu until the player is back.** Since 0.32.0, ViceMenu refuses that Save while a model is on. Older versions don't, and then it can load with the other lead as the player. Tell your players too.
 - Their own character waits, hidden, where they changed.
 - The game's autosave waits while a model is on. ViceMenu goes back to the player's own character, lets the game save, then puts the model back on.
 - That only covers `vh.change_model`. If you call the native `_UNNAMED::VI_CHANGE_PLAYER_PED` yourself, nothing guards the save, and it may load as the other lead.

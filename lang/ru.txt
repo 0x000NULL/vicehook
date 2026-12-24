@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	Чит денег не сра
 The clipboard could not be opened	Не удалось открыть буфер обмена
 The flow did not answer (ViceHook.log says why)	Поток не ответил (причина в ViceHook.log)
 The game is saving: try again in a moment	Игра сохраняется: повтори чуть позже
+Not saved: you are another model. Change back first	Не сохранено: ты другая модель. Сначала вернись к себе
 The game is saving: you are your own character until it's done	Игра сохраняется: до конца ты свой герой
 The game refused %s (ViceHook.log says why)	Игра отказала: %s (причина в ViceHook.log)
 The game would not let you be %s	Игра не дала стать: %s
@@ -540,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	Мод «Время» �
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s не указывает репозиторий GitHub для проверки (manifest.ini repo = owner/name)
 %s off: plugins reload	%s выкл: плагины перезагрузятся
+%s on for this run only: ViceHook-setaside.txt can't be written	%s вкл только до выхода из игры: не удаётся записать ViceHook-setaside.txt
 %s on: plugins reload	%s вкл: плагины перезагрузятся
 %s removed (it is in the Recycle Bin)	%s убрано (оно в Корзине)
 %s: not removed (a file in use?)	%s: не убрано (файл занят?)
@@ -569,9 +571,16 @@ Remove (to the Recycle Bin)	Убрать (в Корзину)
 Time per frame: %.2f ms, at most %.2f ms	Время на кадр: %.2f ms, не больше %.2f ms
 Version %s	Версия %s
 ViceHook switched it off after its code faulted three times	ViceHook выключил его после трёх сбоев его кода
+set aside	отложен
+Set aside by ViceHook: %s	Отложен ViceHook: %s
+off for this start	выключен для этого запуска
+Safe mode is on	Безопасный режим включён
+The culprit search has it off for this start	Поиск виновного мода выключил его для этого запуска
 ViceMenu itself: remove ViceMenu.asi to stop it	Сам ViceMenu: убери ViceMenu.asi, чтобы остановить его
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zip-файлы в Загрузках и рядом с ViceMenu.asi. Мод Lua или пакет без данных игры устанавливается здесь.
-not loaded	не загружен
+refused	отклонён
+Run install.bat to update ViceHook and ViceMenu	Запустите install.bat, чтобы обновить ViceHook и ViceMenu
+Look for a newer version of this mod, or tell its author	Поищите более новую версию мода или сообщите автору
 off	выкл
 on	вкл
 switched off by ViceHook	выключен ViceHook
@@ -749,3 +758,40 @@ Updates	Обновления
 Warn when a save starts with mods on	Предупреждать, когда сохранение начинается с активными модами
 Saving with mods on: %s. The save may not load without them.	Сохранение с активными модами: %s. Сохранение может не загрузиться без них.
 and %d more	и ещё %d
+Save backups	Копии сохранений
+Put these saves back?	Вернуть эти сохранения?
+Put these saves back at the next start? Saves made since then are kept as a backup.	Вернуть эти сохранения при следующем запуске? Сохранения, сделанные с тех пор, останутся как копия.
+No, keep my saves	Нет, оставить мои сохранения
+Yes, put them back	Да, вернуть их
+Reading the backups...	Чтение копий...
+No backups yet	Копий пока нет
+Last backup: %s, 1 save	Последняя копия: %s, сохранений: 1
+Last backup: %s, %d saves	Последняя копия: %s, сохранений: %d
+today %s	сегодня %s
+yesterday %s	вчера %s
+Back up now	Сделать копию сейчас
+Off: ViceHook doesn't know the save folder	Выключено: ViceHook не знает папку сохранений
+Working on the backups...	Работа с копиями...
+Restart the game to finish	Перезапусти игру, чтобы закончить
+The record of the restore can't be read. Cancel the restore to delete it.	Запись о восстановлении не читается. Отмени восстановление, чтобы удалить её.
+The next start finishes the restore. It is too late to cancel it.	Следующий запуск закончит восстановление. Отменять уже поздно.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Ещё не возвращено: твои сохранения новее твоего выбора, или часы ПК перевели назад. Всё равно вернуть?
+Chosen backup: %s	Выбранная копия: %s
+Put the chosen backup back	Вернуть выбранную копию
+Cancel the restore	Отменить восстановление
+A new backup is made	Новая копия сделана
+Nothing is new since the last backup	С последней копии ничего нового нет
+No backup made: ViceHook.log says why	Копия не сделана: причина в ViceHook.log
+The restore is cancelled	Восстановление отменено
+Your saves are back in place	Твои сохранения возвращены
+Close the game without saving! See Save backups	Закрой игру без сохранения! См. «Копии сохранений»
+Restoring your saves: %s	Восстановление сохранений: %s
+%s (before a restore)	%s (перед восстановлением)
+Choose one to put it back:	Выбери копию, чтобы вернуть её:
+Backups	Копии
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	Копии твоих сохранений от ViceHook. Сделай новую или верни одну при следующем запуске.
+Copies your saves now, if anything in them is new since the last backup.	Копирует сохранения сейчас, если в них есть новое с последней копии.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	Спрашивает ещё раз. «Да» вернёт её при следующем запуске, хотя твои сохранения новее.
+Your saves stay as they are. The backup stays in the list.	Твои сохранения останутся как есть. Копия останется в списке.
+The ground did not load: back where you were	Земля не загрузилась: возврат на прежнее место
+The teleport waits for the game to finish loading	Телепорт ждёт, пока игра закончит загрузку

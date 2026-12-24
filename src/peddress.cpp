@@ -16,6 +16,7 @@
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
+#include "gate.h"
 
 #include <MinHook.h>
 #include <windows.h>
@@ -95,14 +96,11 @@ bool ready() {
     const char* why = "";
     uint8_t* lists[4] = {};
     bool ok = patternNeed({P_ENTITY_HANDLE}).empty() ? decode(lists, &why) : (why = "the entity handle function is not found", false);
-    int hooked = 0;
-    for (int i = 0; ok && i < 4; i++, hooked++) {
-        MH_STATUS s = MH_CreateHook(lists[i], kHooks[i], reinterpret_cast<void**>(&g_list[i]));
-        if (s == MH_OK) s = MH_EnableHook(lists[i]);
-        if (s != MH_OK) MH_RemoveHook(lists[i]), why = MH_StatusToString(s), ok = false;
+    if (ok) {
+        OwnHook all[4];
+        for (int i = 0; i < 4; i++) all[i] = {lists[i], kHooks[i], reinterpret_cast<void**>(&g_list[i])};
+        if (const MH_STATUS s = hookAll(all, 4); s != MH_OK) why = MH_StatusToString(s), ok = false;
     }
-    if (!ok)  // all four or none
-        for (int i = 0; i < hooked; i++) MH_DisableHook(lists[i]), MH_RemoveHook(lists[i]);
     g_state = ok ? 1 : -1;
     vhLog(g_state > 0 ? "pedsDressed: watching the game's appearance requests" : "pedsDressed: unavailable: %s", why);
     return g_state > 0;

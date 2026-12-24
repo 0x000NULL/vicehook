@@ -105,7 +105,27 @@ The handler runs on the script thread, so natives work in it. It can't wait: `WA
 | Anything you changed with a native | Put it back in an unload handler |
 | Memory you wrote yourself | Write the old value back in an unload handler |
 | Threads you started | Stop them in `DLL_PROCESS_DETACH`. A thread that still runs when the DLL is gone crashes the game |
-| Your plugin's own variables | They start from zero. Save what you need to a file |
+| Your plugin's own variables | They start from zero. Save what you need with [`configSet`](cpp-events-and-storage.md#settings) |
+
+## A thread in your hook
+
+A reload can come while a game thread is still in one of your hooks. Since 0.32.0, your plugin's old copy then stays in memory until the game closes. The new copy loads and its hooks run.
+
+The old copy gets no `DLL_PROCESS_DETACH`, because the thread may still need what that would free. `ViceHook.log` names it. So stop your own threads in a handler you give to `unloadHandlerRegister()` too.
+
+- **A hook on a game function that calls `PLAYER_PED_ID`** can have ViceHook's tick inside it, and the reload runs in that tick. Then every reload keeps one more old copy of your plugin.
+- **A VISE plugin** has one of 16 places, and a kept copy keeps its place. With a hook like that one, the plugin stops loading at the 16th reload and needs a game restart. The log says there's no room.
+- **A plugin loaded from the mods folder itself**, because ViceHook could not make its copies in `%TEMP%`, isn't loaded again. A message says it needs a game restart, and `getPluginInfo` gives `VH_PLUGIN_NEEDS` for it.
+- **The look at the threads stops the game for a moment.** On larp it was up to 2.8 ms with 180 threads.
+
+ViceHook can't see these, so a reload can still crash the game:
+
+- a hook you set with a library of your own
+- a thread the game has parked in a detour, on a stack that no thread is running on
+- a detour called from a thread that has no code of the game further up its stack
+- a caller that got there without a plain call instruction
+- a detour more than 2 MB down a stack
+- a copy that stayed in memory, whose hook then calls into another plugin that is gone
 
 ## Reload from code
 

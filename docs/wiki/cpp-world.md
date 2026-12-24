@@ -102,6 +102,7 @@ How this was worked out is in the [spawning notes](../SPAWNING.md).
 | Export | |
 |---|---|
 | `worldGetAll(kind, out, cap)` | The peds, vehicles or objects that have a script handle now, or the pickups. Returns how many it found, which can be more than `cap`. With `cap` 0 it only counts. -1 when this game build isn't supported. Script only. Since 0.14.0. |
+| `worldGetNear(kind, &pos, radius, out, cap)` | The peds, vehicles or objects within `radius` metres of `pos`, nearest first. Returns how many there are, which can be more than `cap`. 0 is none, -1 a bad argument or a game build without it. Script only. Since 0.32.0. |
 | `poolCapacity(kind, &used, &max)` | How full the game's own list of peds, vehicles or objects is. FALSE for pickups. Any thread. Since 0.21.0. |
 
 The kinds are `VH_WORLD_PEDS`, `VH_WORLD_VEHICLES`, `VH_WORLD_OBJECTS` and `VH_WORLD_PICKUPS`. Pickups are only the ones scripts made with `CREATE_PICKUP`.
@@ -116,6 +117,35 @@ for (int i = 0; i < count; i++) {
     if (ENTITY::GET_ENTITY_SPEED(cars[i]) > 40.0f) showNotification("Somebody is in a hurry");
 }
 ```
+
+For the things near a point, use `worldGetNear`. With `cap` 1 it gives the nearest one:
+
+```cpp part
+const Vector3 me = ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), TRUE);
+Entity close[16];
+int found = worldGetNear(VH_WORLD_VEHICLES, &me, 30.0f, close, 16);
+if (found > 0) drawText("A car is close", 0.02f, 0.95f, 0.025f, 0xFFFFFFFF, 0);
+```
+
+- The distance is in 3D, and the player is in the ped list.
+- It has the same gaps as `worldGetAll`, so it can miss some traffic.
+- The game can have up to 27,500 objects. Call it for objects at most once a frame, and keep the list.
+
+### What is between two points
+
+| Export | |
+|---|---|
+| `raycast(from, to, flags, ignore, options, hit)` | Casts a ray and answers at once: 1 for a hit, 0 for nothing in the way, -1 when the ray could not run. The log says why. Script only. Since 0.32.0. |
+| `worldToScreen(at, x, y)` | Where a point of the world is on the screen, from 0 to 1, as the [drawing functions](cpp-drawing.md) take it. FALSE, and -1 in both, when the point is off the screen or behind the camera. Script only. Since 0.32.0. |
+
+- `hit` is a `VhRayHit` with `pos`, `normal` and `entity`. `entity` is the vehicle, ped or object the ray hit. It's 0 for the ground, a building or anything else of the map. All of it is zeros unless the answer is 1.
+- `flags` is `VH_RAY_ALL` for everything. We haven't measured what each single bit picks in this game.
+- `ignore` is an entity the ray goes through, usually the player's ped. Use `Entity{}` for none.
+- `options` is `VH_RAY_GLASS_STOPS` or `VH_RAY_THROUGH_GLASS`.
+- A far ray can miss a building you see. The world's collision is only loaded near the player.
+- The game has 10 ray results, and its own scripts share them. When all are in use you get -1.
+- `getHookFeature("raycast")` is 0 when the game doesn't have the natives.
+- A point behind a wall still has a place on the screen. Use `raycast` to know if it can be seen.
 
 ### Say which entities are yours
 
@@ -175,14 +205,16 @@ A change is for the weapon type. Everyone who holds that weapon gets it, not onl
 | Export | |
 |---|---|
 | `moneyGet(which)` | How much is in one place, or -1 when it can't be read. Script only. Since 0.14.0. |
-| `moneyAdd(which, amount)` | Pays money in, as the game does it. FALSE with the reason in the log. Script only, and own script for the checking account. Since 0.14.0. |
+| `moneyAdd(which, amount)` | Pays money in, as the game does it. FALSE with the reason in the log. Script only, and own script for the checking account. Since 0.14.0. TRUE means that the game took it. The balance changes a moment later. |
 
 | Place | Pay in | Take out |
 |---|---|---|
-| `VH_MONEY_WALLET`, the current character's cash | Up to $999,999,999 at once | Yes, with a negative amount. FALSE when there isn't enough. |
+| `VH_MONEY_WALLET`, the current character's cash | Up to $999,999,999 at once. The wallet holds $20,000 at most: a pay-in over that stops there and still returns TRUE. | Yes, with a negative amount. FALSE when there isn't enough. |
 | `VH_MONEY_STASH`, Jason's stash | Yes | No |
 | `VH_MONEY_CHECKING`, BuckMe checking | Up to $16,777,216 at once, since 0.19.0. The save needs the account, which the game opens in chapter 1. | No |
 | `VH_MONEY_SAVINGS`, Family Savings | No | No |
+
+In some frames the game's story can't be read, and `moneyAdd` is FALSE then too. Try again the next frame.
 
 This works on build 1.0.2.1. `addStoryCash` is the older way: see [the story](cpp-scripts-and-natives.md#the-story).
 
@@ -228,9 +260,9 @@ These make an item the game doesn't have, from one it does. They are all since 0
 | `itemPriceAdd(item, like)` | Gives an item the same price as `like`. FALSE when it has a price already. |
 | `itemPriceRemove(item)` | Takes out a price you added. |
 | `itemPriceHas(item)` | Whether the game finds a price for an item. |
-| `shopItemAdd(shop, item, category)` | Puts an item in a shop's list, under a category key. `shop` is the shop's joaat key: the gun counter is `0x15812A9B`. Since 0.19.0. |
+| `shopItemAdd(shop, item, category)` | Puts an item in a shop's list, under a category key. `shop` is the shop's joaat key: the gun counter is `0x15812A9B`. Since 0.19.0. FALSE while the game still loads its items, or when there's no room for a new list. |
 | `shopItemRemove(shop, item, category)` | Takes an item out of a shop's list. Category 0 is any. Since 0.19.0. |
-| `shopItems(shop, out, cap)` | Copies a shop's list as pairs of item and category. `cap` counts pairs. Returns how many, or -1 for no such shop. Since 0.19.0. |
+| `shopItems(shop, out, cap)` | Copies a shop's list as pairs of item and category. `cap` counts pairs. Returns how many, or -1 for no such shop. Since 0.19.0. It's -1 too while the game still loads its items. |
 
 `giveItem` does not work for an item you made. Give it with an award:
 
@@ -247,7 +279,17 @@ if (itemInfoAdd(kJacket, kStockJacket) && awardAdd(kJacketAward, kJacket, kStock
 - Each change to one of these tables makes a new copy that stays in memory until the game closes. It's about 2.8 MB for the item table. A session allows 40 for each table, so add your items once, not every frame.
 - Since 0.31.0, `itemInfoAdd`, `awardAdd` and `itemPriceAdd` give FALSE while the game still loads its items, and `ViceHook.log` says so. Try again a second later.
 - If the game loads its items again later, what you added is gone. The `Has` calls tell you. Add it again.
+- A made item stays when the item it was copied from is taken out.
+- Something else may change how many records the item table has. ViceHook then leaves the table alone until a plugin reload: the call gives FALSE and the log says why.
+- The first item, award or price you add waits about 2 ms. After the last one is taken out, the next add doesn't wait again, unless the game loaded its items again.
+- Shop lists have the same limits: when the game loads its items again, your changes are gone, and `shopItems` shows that. Each new list stays in memory until the game closes, and a session has room for 4,096 over all shops. After that `shopItemAdd` gives FALSE when it needs a new one. Taking out still works, and the same item in and out again uses the same lists.
 - A plugin reload puts the game's own tables and shop lists back.
+
+This puts a gun of another shop on the gun counter:
+
+```cpp part
+shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA);
+```
 
 ## Bodies and bones
 
@@ -259,8 +301,11 @@ if (itemInfoAdd(kJacket, kStockJacket) && awardAdd(kJacketAward, kJacket, kStock
 | `pedBoneRotationClear(ped, boneTag)` | Takes the turn off. Bone 0 is all of that ped's. Script only. Since 0.20.0. |
 | `pedBoneTransformSet(ped, boneTag, tx, ty, tz, sx, sy, sz)` | Moves a bone by up to 1 m each way and scales it 0.1 to 4 times. Script only. Since 0.28.1. |
 | `pedBoneTransformClear(ped, boneTag)` | Takes the move and scale off. It leaves the turn. Script only. Since 0.28.1. |
+| `pedBonesSet(ped, bones, n, stride)` | Many bones of one ped in one call, which all change in the same frame. Returns how many were done, or -1 when nothing could be changed. Script only. Since 0.32.0. |
 
-A bone stays changed every frame until you clear it or the plugins reload. The bones under it follow, so a turned elbow carries the hand. Up to 64 bones can be changed at once.
+A bone stays changed every frame until you clear it or the plugins reload. The bones under it follow, so a turned elbow carries the hand. Up to 512 bones can be changed at once since 0.32.0, and 64 before. A ped that is gone gives its places back.
+
+Bone 0 in the two clears is all of that ped's changes, also those of other plugins. For the root bone alone, use `pedBonesSet` with `VH_BONE_CLEAR`.
 
 A bone tag is what `GET_PED_BONE_INDEX` takes: the ElfHash of the uppercase name, modulo `0xFE8F`, plus `0x170`. Some to start with:
 
@@ -278,6 +323,27 @@ This makes your head twice as big:
 ```cpp part
 pedBoneTransformSet(PLAYER::PLAYER_PED_ID(), 21030, 0.0f, 0.0f, 0.0f, 2.0f, 2.0f, 2.0f);
 ```
+
+To pose a whole body, fill a list of `VhBonePose` and call `pedBonesSet` once. The ped is looked up once for all of them:
+
+```cpp part
+VhBonePose pose[2] = {};
+pose[0].tag = 21030;  // the head
+pose[0].flags = VH_BONE_ROTATION;
+pose[0].rot[0] = 20.0f;
+pose[1].tag = 0xD3AB;  // the right forearm
+pose[1].flags = VH_BONE_ROTATION;
+pose[1].rot[2] = 45.0f;
+pedBonesSet(PLAYER::PLAYER_PED_ID(), pose, 2, sizeof(VhBonePose));
+```
+
+- `flags` says what an entry does: `VH_BONE_ROTATION` takes `rot`, `VH_BONE_TRANSFORM` takes `pos` and `scale`, and `VH_BONE_CLEAR` gives the bone back.
+- Each entry gets a `result`: 1 done, 0 refused. A refused one doesn't stop the others. A clear always counts as done.
+- Some bones can't be bent yet. In a game test one call did 18 of 20.
+- The room a clear gives back is there from the next call, not for a later entry of the same one.
+- At most 1,024 entries in a call. With more it returns 0 and changes nothing.
+- It gives -1 outside a script, and on a game build where ViceHook can't bend bones. `getHookFeature("pedBonesSet")` is 0 there.
+- When your plugin is turned off after faults, its bones go back.
 
 To use another model for the player, see [Change the player's model](script-vm.md#change-the-players-model).
 

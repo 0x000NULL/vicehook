@@ -123,7 +123,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_lua.h "// Made by CMakeLists
 add_library(gamepictures STATIC src/ttpf.cpp)
 
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/tickcall.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/plate.cpp src/platemod.cpp src/modules.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp src/thumbs.cpp src/handling.cpp src/animscene.cpp src/savebackup.cpp
+add_library(ViceHook SHARED src/core.cpp src/loadreport.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/modfiles.cpp src/crash.cpp src/modguard.cpp src/culprit.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/tickcall.cpp src/camview.cpp src/raycast.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/plate.cpp src/platemod.cpp src/modules.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp src/thumbs.cpp src/handling.cpp src/animscene.cpp src/savebackup.cpp src/gamestate.cpp
   src/version.rc)
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures delayimp)
@@ -330,7 +330,7 @@ install(CODE [[
 
 # ViceHook's sources without core.cpp, which each of these tests includes itself: compiled once for selftest, reloadtest,
 # visetest and shvitest. A new src/*.cpp goes here and in ViceHook above, which compiles its own with the shipped flags.
-add_library(vhsrc OBJECT src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/tickcall.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/platemod.cpp src/modules.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp src/savebackup.cpp)
+add_library(vhsrc OBJECT src/loadreport.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/modfiles.cpp src/crash.cpp src/modguard.cpp src/culprit.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/tickcall.cpp src/camview.cpp src/raycast.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/handling.cpp src/animscene.cpp src/plate.cpp src/platemod.cpp src/modules.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp src/savebackup.cpp src/gamestate.cpp)
 target_link_libraries(vhsrc PUBLIC minhook psapi gamepictures)
 target_compile_options(vhsrc PUBLIC /EHa)
 target_include_directories(vhsrc PUBLIC ${CMAKE_CURRENT_BINARY_DIR}/generated)
@@ -371,10 +371,17 @@ set_target_properties(PhoneAppExample PROPERTIES OUTPUT_NAME PhoneApp SUFFIX ".a
 target_compile_definitions(PhoneAppExample PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(PhoneAppExample PRIVATE /W4 /WX /utf-8)
 # The crash report in a child process that dies: build/Release/crashtest.exe build/Release/testplugin.asi
-add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
+add_executable(crashtest tests/crashtest.cpp src/crash.cpp src/modguard.cpp src/culprit.cpp)
+# The culprit search's halving (B67), no game and no Windows in it
+add_executable(culprittest tests/culprittest.cpp src/culprit.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
 add_executable(reloadtest tests/reloadtest.cpp)
 target_link_libraries(reloadtest PRIVATE vhsrc)
+add_library(failstub SHARED tests/failstub.cpp)
+set_target_properties(failstub PROPERTIES SUFFIX ".asi")
+add_library(hookstub SHARED tests/hookstub.cpp)
+set_target_properties(hookstub PROPERTIES SUFFIX ".asi")
+add_dependencies(reloadtest failstub hookstub)
 
 # Module swaps (src/modules.cpp): build/Release/moduletest.exe build/extra-modules/ViceHookModuleTest. The same files are for
 # the in-game part modplates (rt.ps1 -Extra build/extra-modules). Never in the zip.
@@ -396,6 +403,32 @@ module_file(testmodule tests/testmodule.cpp)
 add_executable(moduletest tests/moduletest.cpp)
 target_link_libraries(moduletest PRIVATE vhsrc)
 add_dependencies(moduletest module-first module-second module-oldversion module-othertable module-faults module-testmodule)
+
+# DLLs for its load report cases (tests/loadfix.cpp): fixchain needs fixneed, fixneed needs fixdep. fixhook is only there
+# to link fixnew, as a newer ViceHook would be. The links below are in the order the files name their DLLs.
+foreach(kind dep need chain hook new use task sys two)
+  add_library(fix${kind} SHARED tests/loadfix.cpp)
+  string(TOUPPER ${kind} KIND)
+  target_compile_definitions(fix${kind} PRIVATE FIX_${KIND})
+  # Not beside the test: Windows looks there too, and the DLL a case leaves out would be found
+  set_target_properties(fix${kind} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/loadfix")
+  add_dependencies(reloadtest fix${kind})
+endforeach()
+target_link_libraries(fixneed PRIVATE fixdep)
+target_link_libraries(fixchain PRIVATE fixneed)
+set_target_properties(fixhook PROPERTIES OUTPUT_NAME ViceHook ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/loadfix")
+target_link_libraries(fixnew PRIVATE fixhook fixdep)
+target_link_libraries(fixuse PRIVATE fixnew)
+# By its name, as the reason needs one to show: the SDK's comctl32.lib asks for the function by its number
+file(WRITE "${CMAKE_BINARY_DIR}/taskname.def" "LIBRARY COMCTL32.dll\nEXPORTS\n  TaskDialogIndirect\n")
+add_custom_command(OUTPUT taskname.lib COMMAND "${CMAKE_AR}" /nologo /machine:x64 /def:taskname.def /out:taskname.lib)
+add_custom_target(taskname DEPENDS taskname.lib)
+add_dependencies(fixtask taskname)
+target_link_libraries(fixtask PRIVATE "${CMAKE_BINARY_DIR}/taskname.lib" fixdep)
+target_link_libraries(fixsys PRIVATE cabinet fixdep)
+# By its path: by its name, CMake puts fixneed in front of it
+target_link_libraries(fixtwo PRIVATE $<TARGET_LINKER_FILE:fixdep> fixneed)
+add_dependencies(fixtwo fixdep)
 
 # The C example plugin (examples/c/spawn-car.c): main.h alone, in C11
 add_library(spawn-car-c SHARED examples/c/spawn-car.c)
@@ -441,7 +474,7 @@ target_compile_options(overlaytest PRIVATE /EHa)
 
 # The overlay's changed-part logic on its own (src/overlay_dirty.h), on random draw lists: build/Release/dirtytest.exe
 add_executable(dirtytest tests/dirtytest.cpp)
-# The table of changed bones and the counter of its free slots (src/boneslots.h, tests/bonecount.h): build/Release/bonetest.exe
+# The table of changed bones and the counter of its free slots (src/bonetable.h, tests/bonecount.h): build/Release/bonetest.exe
 add_executable(bonetest tests/bonetest.cpp)
 target_compile_options(bonetest PRIVATE /W4 /EHsc /utf-8)
 
@@ -450,8 +483,10 @@ target_compile_options(bonetest PRIVATE /W4 /EHsc /utf-8)
 add_executable(animtest tests/animtest.cpp)
 
 # The game's glyphs and button icons drawn into one picture (src/gameatlas.h) from a movie made in the test; with the
-# two game movies given, the real one to atlastest.png: build/Release/atlastest.exe [fonts.gfx icons.gfx]
+# two game movies given, the real one to atlastest.png: build/Release/atlastest.exe [[game folder] fonts.gfx icons.gfx]
+# It also checks the reader that gets those movies out of the game's archives (src/rpfread.h), on archives made in the test.
 add_executable(atlastest tests/atlastest.cpp)
+target_link_libraries(atlastest PRIVATE gamepictures)
 
 # Native preview lookup and both overlay backends. An optional game folder enables the full catalog check.
 # The vicerpf mod exports (src/rpfmods.cpp) against a stand-in vicerpf.exe: rpfmodtest build\Release\fakevicerpf.exe
@@ -544,7 +579,7 @@ add_dependencies(loadertest loaderhost ViceHookLoader fakehook_lean proxyhost pr
 # build/Release/ViceHook.dll [vise_core.dll]. CI also runs it on 0.26.0's ViceHook.dll, which must fail (#87).
 add_executable(earlyhost tests/earlyhost.cpp)
 target_compile_options(earlyhost PRIVATE /W4)
-add_dependencies(earlyhost ViceHook)
+add_dependencies(earlyhost ViceHook testplugin)
 
 # The site's native database page, build/natives.html: made again whenever the NativeDB or the script changes.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

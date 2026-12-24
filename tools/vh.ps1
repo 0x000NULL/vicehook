@@ -36,7 +36,7 @@ function Template([string]$kind) {
 }
 
 function IdOf([string]$name) {
-    $id = ($name.Trim().ToLower() -replace '[^a-z0-9]+', '-').Trim('-')
+    $id = ($name.Trim().ToLowerInvariant() -replace '[^a-z0-9]+', '-').Trim('-')
     if (-not $id) { Fail "'$name' can't be a mod's name: it needs a letter from a to z or a digit. Try: $vh new lua `"My Mod`"" }
     $id
 }
@@ -168,7 +168,7 @@ function Package-Mod([string]$dir) {
             $from = Join-Path $dir 'mod'
             foreach ($f in Get-ChildItem -LiteralPath $from -Recurse -File) {
                 $rel = $f.FullName.Substring($from.Length + 1).Replace('\', '/')
-                if ($rel -in 'store.json', 'store.json.bad') { continue }  # vh.store's file: your own values, not the mod's
+                if ($rel -in 'store.json', 'store.json.bad', 'mod.log', 'mod.old.log') { continue }  # vh.store's file and the logs: yours, not the mod's
                 $files["scripts/$($m.id)/$rel"] = $f.FullName
             }
         }
@@ -311,7 +311,7 @@ function Deploy-Mod([string]$what) {
         $files = @(Get-PackageFiles $z $m.id $what)  # all of them checked before the first is written
         try { Test-Unpack $z } catch { Fail "$what is damaged, so nothing was deployed. Download it again, or make it again with $vh package." }
         foreach ($f in $files) {
-            if ($f.entry.FullName -eq "scripts/$($m.id)/store.json" -and (Test-Path -LiteralPath $f.out)) { continue }  # the mod's saved values
+            if ($f.entry.FullName -in "scripts/$($m.id)/store.json", "scripts/$($m.id)/config.ini" -and (Test-Path -LiteralPath $f.out)) { Write-Host "kept the $($f.entry.Name) that is there"; continue }  # the mod's saved values and settings
             New-Item -ItemType Directory -Force (Split-Path $f.out) | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($f.entry, $f.out, $true)
         }

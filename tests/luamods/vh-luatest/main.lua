@@ -109,14 +109,17 @@ vh.on("vhlua.start", function()
   report("lua: vh.audio.play_at, move and playing", s ~= nil and moved and vh.audio.playing(s), tostring(s))
   if s then vh.audio.stop(s) end
   vh.after(0, function()
-    -- B15's exports from Lua: the game's blip pool reads back the sprite; size doesn't read back in 1.0.2.1 (B15's run)
+    -- B15's exports from Lua: the game's blip pool reads back the sprite, and the size as 1.5 times the sprite's own
     local mk = vh.marker_add({x = at.x + 60, y = at.y, z = at.z})
-    local set = mk and vh.marker_sprite(mk, 0x8A7166BC) and vh.marker_colour(mk, "purple") and vh.marker_scale(mk, 1.5)
+    local set = mk and vh.marker_sprite(mk, 0x8A7166BC) and vh.marker_colour(mk, "purple")
+    vh.wait(200)
+    local own = mk and vh.marker_info(mk)
+    set = set and vh.marker_scale(mk, 1.5)
     vh.wait(200)
     local i = mk and vh.marker_info(mk)
-    report("lua: vh.marker_sprite, colour and scale take, and vh.marker_info reads the sprite back from the game",
-      set and i and i.sprite == 0x8A7166BC and i.style == 0x85C4987B and i.category ~= 0 and not vh.marker_sprite(123456789, 1),
-      i and string.format("id %s; style 0x%08X sprite 0x%08X row 0x%08X size %.2f", mk, i.style, i.sprite, i.category, i.scale) or tostring(mk))
+    report("lua: vh.marker_sprite, colour and scale take, and vh.marker_info reads the sprite and the size back from the game",
+      set and own and i and math.abs(i.scale - own.scale * 1.5) < 0.01 and i.sprite == 0x8A7166BC and i.style == 0x85C4987B and i.category ~= 0 and not vh.marker_sprite(123456789, 1),
+      i and string.format("id %s; style 0x%08X sprite 0x%08X row 0x%08X size %.2f, was %.2f", mk, i.style, i.sprite, i.category, i.scale, own and own.scale or -1) or tostring(mk))
     if mk then vh.marker_remove(mk) end
     -- W13 from Lua: the game atlas is made the first time it's asked for, a few seconds
     local why

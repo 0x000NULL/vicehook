@@ -94,11 +94,11 @@ function Set-BadCrc([string]$path) {  # the zip's CRC-32 of its first file, chan
     [IO.File]::WriteAllBytes($path, $b)
     $path
 }
-# vicerpf and the game, for the mod packages: stand-ins. This vicerpf always has a warning on its error output, as the real
-# one does when two mods change the same file
+# vicerpf and the game, for the mod packages: stand-ins. This vicerpf always has an empty line and a warning on its error
+# output, as the real one does when two mods change the same file
 $fake = "$t\vicerpf\vicerpf.cmd"
 New-Item -ItemType Directory -Force -Path (Split-Path $fake) | Out-Null
-[IO.File]::WriteAllText($fake, "@echo off`r`necho %* >> `"%~dp0calls.txt`"`r`necho vicerpf stand-in: %1 %2`r`necho warning: %2 by the stand-in 1>&2`r`nexit /b %FAKE_VICERPF_EXIT%`r`n")
+[IO.File]::WriteAllText($fake, "@echo off`r`necho %* >> `"%~dp0calls.txt`"`r`necho vicerpf stand-in: %1 %2`r`n(echo.) 1>&2`r`necho warning: %2 by the stand-in 1>&2`r`nexit /b %FAKE_VICERPF_EXIT%`r`n")
 [IO.File]::WriteAllText("$t\vicerpf\vicerpf_mods.dll", 'the loader stand-in')
 $game = "$t\game"
 New-Item -ItemType Directory -Force -Path $game | Out-Null
@@ -470,10 +470,30 @@ Assert-Run 'package with all three parts: the .asi with its SHA-256, the Lua mod
     ((Test-Path "$r\$mods\Demo.asi") -and (Test-Path "$r\$mods\scripts\demo\main.lua") -and
      $calls -match "^mod install $([regex]::Escape($game)) .*vicemod-demo-\d+ --mods $([regex]::Escape("$r\$mods"))" -and
      (Test-Path "$r\$mods\vicerpf_mods.dll") -and (Test-Path "$r\$mods\ViceHook-mods\demo.json") -and
-     -not (Test-Path "$r\$mods\ViceHook.dll"))
+     -not (Test-Path "$r\$mods\ViceHook.dll") -and -not ($script:out -match 'RemoteException'))
 $installed = $r
 Assert-Run 'package with data: a warning vicerpf gives is shown, and the install goes on' 0 '^    warning: install by the stand-in' `
     (([IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json).data -eq 'demo-data')
+
+# As pasted into the question: in quotes, with a \ at the end. vicerpf would read that \ and its own closing quote as a quote
+$r = New-Tree
+$spaced = "$t\game two"
+New-Item -ItemType Directory -Force -Path $spaced, "$r\LocalAppData\ViceHook" | Out-Null
+Copy-Item -Path "$game\*" -Destination $spaced
+[IO.File]::WriteAllText("$r\LocalAppData\ViceHook\installer.json", (@{ gameDir = "`"$spaced\`"" } | ConvertTo-Json))
+Remove-Item -LiteralPath "$t\vicerpf\calls.txt" -ErrorAction SilentlyContinue
+Invoke-Install $r @('-Mod', $full, '-MinFreeGB', '0', '-Vicerpf', $fake, '-NoPrompt', '-GameProcess', 'no-such-game')
+$calls = if (Test-Path "$t\vicerpf\calls.txt") { [IO.File]::ReadAllText("$t\vicerpf\calls.txt") } else { '' }
+Assert-Run 'package with data: a game folder in quotes with a \ at the end reaches vicerpf without them' 0 '^  data +installed by vicerpf' `
+    ($calls -match "^mod install `"$([regex]::Escape($spaced))`" ")
+Remove-Item -LiteralPath $r -Recurse -Force
+$r = New-Tree
+New-Item -ItemType Directory -Force -Path "$r\LocalAppData\ViceHook" | Out-Null
+[IO.File]::WriteAllText("$r\LocalAppData\ViceHook\installer.json", '{"gameDir": "\"\""}')
+Invoke-Install $r @('-Mod', $full, '-MinFreeGB', '0', '-Vicerpf', $fake, '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'package with data: only quotes for a game folder is no game folder' 1 "^A package's data\\ needs the game folder" `
+    (-not (Test-Path "$r\$mods\Demo.asi"))
+Remove-Item -LiteralPath $r -Recurse -Force
 
 # data/a can't be a file and a folder: unpacking stops there, as it does on a full disk
 $r = New-Tree
@@ -505,7 +525,7 @@ $once = "$t\once\vicerpf.cmd"
 New-Item -ItemType Directory -Force -Path (Split-Path $once) | Out-Null
 [IO.File]::WriteAllText($once, "@del `"%~f0`" & exit 0`r`n")
 Invoke-Install $r (@('-RemoveMod', 'demo,two') + @($pkg | ForEach-Object { if ($_ -eq $fake) { $once } else { $_ } }))
-Assert-Run "-RemoveMod: a vicerpf that can't start is not taken for one that worked, and the record stays" 1 '^  data +NOT removed: vicerpf mod uninstall failed \(exit -1\)$' `
+Assert-Run "-RemoveMod: a vicerpf that can't start is not taken for one that worked, and the record stays" 1 '^  data +NOT removed: vicerpf couldn''t start$' `
     (@($script:out -match '^  data +removed by vicerpf \(demo-data\)$').Count -and -not (Test-Path "$r\$mods\ViceHook-mods\demo.json") -and
      (Test-Path "$r\$mods\ViceHook-mods\two.json"))
 Remove-Item -LiteralPath $r -Recurse -Force
@@ -630,31 +650,37 @@ Invoke-Install $r (@('-Mod', $packed, '-MinFreeGB', '0') + $pkg)
 Assert-Run 'a package made by tools\vicemod.ps1 installs' 0 '^  scripts\\demo +added$' `
     ((Test-Path "$r\$mods\Demo.asi") -and (Test-Path "$r\$mods\scripts\demo\lib\util.lua"))
 
-# A mod's saved values (vh.store's store.json): an update keeps the player's, a first install takes the zip's
+# A mod's saved values and settings (store.json, config.ini): an update keeps the player's, a first install takes the zip's
 [IO.File]::WriteAllText("$src\lua\store.json", '{"from":"zip"}')
 [IO.File]::WriteAllText("$src\lua\store.json.bad", '{broken')
+foreach ($f in 'mod.log', 'mod.old.log') { [IO.File]::WriteAllText("$src\lua\$f", 'my own play') }
 [IO.File]::WriteAllText("$src\lua\lib\store.json", '{"from":"zip"}')
 $null = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repo\tools\vicemod.ps1" -Manifest "$src\vicemod.json" -Scripts "$src\lua" -Out $packed
 $z = [IO.Compression.ZipFile]::OpenRead($packed)
 $inside = @($z.Entries | ForEach-Object { $_.FullName } | Sort-Object) -join ' '
 $z.Dispose()
 $script:code = 0; $script:text = $inside
-Assert-Run 'tools\vicemod.ps1 leaves the store.json at the top of the Lua folder out' 0 '.' `
+Assert-Run 'tools\vicemod.ps1 leaves the store.json and the logs at the top of the Lua folder out' 0 '.' `
     ($inside -eq 'scripts/demo/lib/store.json scripts/demo/lib/util.lua scripts/demo/main.lua vicemod.json')
 foreach ($kind in 'package', 'Lua mod zip') {
-    $in = @{ 'scripts/demo/main.lua' = 'new'; 'scripts/demo/Store.json' = '{"from":"zip"}'; 'scripts/demo/lib/store.json' = 'new' }
+    $in = @{ 'scripts/demo/main.lua' = 'new'; 'scripts/demo/Store.json' = '{"from":"zip"}'; 'scripts/demo/lib/store.json' = 'new'
+        'scripts/demo/Config.ini' = 'zip'; 'scripts/demo/lib/config.ini' = 'new' }
     if ($kind -eq 'package') { $in['vicemod.json'] = $manifest }
     $stored = New-Zip "$t\stored-$($kind.Length).zip" $in
     $r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
     Invoke-Install $r @('-Mod', $stored, '-NoPrompt', '-GameProcess', 'no-such-game')
-    Assert-Run "a $kind with a store.json, first install: it is installed" 0 '^  scripts\\demo +added' `
-        ([IO.File]::ReadAllText("$r\$mods\scripts\demo\store.json") -eq '{"from":"zip"}')
+    Assert-Run "a $kind with a store.json and a config.ini, first install: they are installed" 0 '^  scripts\\demo +added' `
+        ([IO.File]::ReadAllText("$r\$mods\scripts\demo\store.json") -eq '{"from":"zip"}' -and
+         [IO.File]::ReadAllText("$r\$mods\scripts\demo\config.ini") -eq 'zip')
     [IO.File]::WriteAllText("$r\$mods\scripts\demo\store.json", '{"from":"player"}')
-    foreach ($f in 'main.lua', 'lib\store.json') { [IO.File]::WriteAllText("$r\$mods\scripts\demo\$f", 'old') }
+    [IO.File]::WriteAllText("$r\$mods\scripts\demo\config.ini", 'player')
+    foreach ($f in 'main.lua', 'lib\store.json', 'lib\config.ini') { [IO.File]::WriteAllText("$r\$mods\scripts\demo\$f", 'old') }
     Invoke-Install $r @('-Mod', $stored, '-NoPrompt', '-GameProcess', 'no-such-game')
-    Assert-Run "a $kind with a store.json, update: the player's is kept, the other files are the new ones" 0 '^  scripts\\demo +updated' `
+    Assert-Run "a $kind with a store.json and a config.ini, update: the player's are kept, the other files are the new ones" 0 '^  scripts\\demo +updated' `
         ([IO.File]::ReadAllText("$r\$mods\scripts\demo\store.json") -eq '{"from":"player"}' -and
          [IO.File]::ReadAllText("$r\$mods\scripts\demo\main.lua") -eq 'new' -and
+         [IO.File]::ReadAllText("$r\$mods\scripts\demo\config.ini") -eq 'player' -and
+         [IO.File]::ReadAllText("$r\$mods\scripts\demo\lib\config.ini") -eq 'new' -and
          [IO.File]::ReadAllText("$r\$mods\scripts\demo\lib\store.json") -eq 'new')
 }
 
@@ -897,6 +923,39 @@ Invoke-Install $r (@('-Mod', $renamed) + $pkg)
 Assert-Run "a package's update: an old plugin that is turned off goes, a changed one stays" 0 "^  Other\.asi +kept: the new version doesn't have it, but it changed since the package put it there$" `
     (-not (Test-Path "$r\$mods\Demo.asi.off") -and [IO.File]::ReadAllText("$r\$mods\Other.asi") -eq 'changed by the player')
 
+# A file two packages have stays until the last of them goes
+$r = New-Tree
+$both1 = New-Zip "$t\both1.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin'; 'asi/Both.dll' = 'the same library' }
+$both2 = New-Zip "$t\both2.zip" @{ 'vicemod.json' = $manifest.Replace('"demo"', '"two"'); 'asi/Two.asi' = 'the second plugin'; 'asi/Both.dll' = 'the same library' }
+Invoke-Install $r (@('-Mod', $both1) + $pkg)
+Invoke-Install $r (@('-Mod', $both2) + $pkg)
+Assert-Run 'two packages with the same file: both are listed' 0 '.' ((Test-Path "$r\$mods\ViceHook-mods\demo.json") -and (Test-Path "$r\$mods\ViceHook-mods\two.json"))
+Invoke-Install $r (@('-Mod', $renamed) + $pkg)
+Assert-Run 'two packages with the same file: an update of one that drops it keeps it' 0 '^  Both\.dll +kept: two has it too$' `
+    ((Test-Path "$r\$mods\Both.dll") -and -not (Test-Path "$r\$mods\Demo.asi"))
+Invoke-Install $r (@('-Mod', $both1) + $pkg)
+Invoke-Install $r (@('-RemoveMod', 'demo') + $pkg)
+Assert-Run 'two packages with the same file: -RemoveMod of one keeps it' 0 '^  Both\.dll +kept: two has it too$' `
+    ((Test-Path "$r\$mods\Both.dll") -and -not (Test-Path "$r\$mods\Demo.asi"))
+Invoke-Install $r (@('-RemoveMod', 'two') + $pkg)
+Assert-Run 'two packages with the same file: it goes with the last one' 0 '^  Both\.dll +removed$' (-not (Test-Path "$r\$mods\Both.dll"))
+# Each with its own build of it: the one that is there goes with the last package, whichever that is
+$both3 = New-Zip "$t\both3.zip" @{ 'vicemod.json' = $manifest.Replace('"demo"', '"two"'); 'asi/Two.asi' = 'the second plugin'; 'asi/Both.dll' = 'a newer library' }
+foreach ($order in @('two', 'demo'), @('demo', 'two')) {
+    $r = New-Tree
+    Invoke-Install $r (@('-Mod', $both1) + $pkg)
+    Invoke-Install $r (@('-Mod', $both3) + $pkg)
+    Invoke-Install $r (@('-RemoveMod', $order[0]) + $pkg)
+    Assert-Run "two builds of the same file: -RemoveMod $($order[0]) keeps it" 0 "^  Both\.dll +kept: $($order[1]) has it too$" (Test-Path "$r\$mods\Both.dll")
+    Invoke-Install $r (@('-RemoveMod', $order[1]) + $pkg)
+    Assert-Run "two builds of the same file: it goes with $($order[1])" 0 '^  Both\.dll +removed$' (-not (Test-Path "$r\$mods\Both.dll"))
+}
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $both1) + $pkg)
+Invoke-Install $r (@('-Mod', $both2) + $pkg)
+Invoke-Install $r (@('-RemoveMod', 'demo,two', '-DryRun') + $pkg)
+Assert-Run 'two packages with the same file: -DryRun of both says it goes' 0 '^  Both\.dll +would be removed$' (Test-Path "$r\$mods\Both.dll")
+
 $r = New-Tree
 Invoke-Install $r @('-Mod', $looseZip, '-NoPrompt', '-GameProcess', 'no-such-game')
 Invoke-Install $r (@('-Mod', $renamed) + $pkg)
@@ -913,6 +972,42 @@ Assert-Run "a package's plugin turned off: an update keeps it off and in the rec
     ((Test-Path "$r\$mods\Demo.asi.off") -and -not (Test-Path "$r\$mods\Demo.asi") -and "$($rec.asi.file)" -eq 'Demo.asi')
 Invoke-Install $r (@('-RemoveMod', 'demo') + $pkg)
 Assert-Run '-RemoveMod takes out a plugin that is turned off' 0 '^  Demo\.asi\.off +removed$' (-not (Test-Path "$r\$mods\Demo.asi.off"))
+
+# The vicerpf a package's data\ goes through: -Update puts the new one in %LOCALAPPDATA%\ViceHook\vicerpf and leaves the
+# folder of the player's install.bat alone, so the newer of the two is used. Stand-ins with a version that log their calls.
+$csc = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+function New-Vicerpf([string]$version, [string]$to) {
+    New-Item -ItemType Directory -Force -Path $to | Out-Null
+    [IO.File]::WriteAllText("$t\vicerpf.cs", "[assembly: System.Reflection.AssemblyFileVersion(`"$version`")] class P { static void Main(string[] a) {
+        System.IO.File.AppendAllText(System.AppDomain.CurrentDomain.BaseDirectory + `"ran.txt`", string.Join(`" `", a)); } }")
+    & $csc /nologo "/out:$to\vicerpf.exe" "$t\vicerpf.cs" | Out-Host
+    [IO.File]::WriteAllText("$to\vicerpf_mods.dll", "the loader of $version")
+}
+$ps1 = "$t\player\install.ps1"
+Put "$repo\installer\install.ps1" $ps1
+$beside = "$t\player\vicerpf"
+$given = "$t\given"
+New-Vicerpf '0.9.10' $given
+$path = $env:PATH
+$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"  # no vicerpf on it
+try {
+    foreach ($c in @(
+        @{ what = 'after an update: the new one, not the old one beside install.bat'; old = '0.9.9'; new = '0.9.10'; used = 'home' }
+        @{ what = 'a newer one beside install.bat is used'; old = '0.9.10'; new = '0.9.9'; used = 'beside' }
+        @{ what = 'the same version in both: the one beside install.bat'; old = '0.9.9'; new = '0.9.9'; used = 'beside' }
+        @{ what = '-Vicerpf wins over both'; old = '0.9.9'; new = '0.9.10'; used = 'given'; more = @('-Vicerpf', "$given\vicerpf.exe") })) {
+        $r = New-Tree
+        $at = @{ home = "$r\LocalAppData\ViceHook\vicerpf"; beside = $beside; given = $given }
+        Remove-Item -LiteralPath "$beside\ran.txt", "$given\ran.txt" -ErrorAction SilentlyContinue
+        New-Vicerpf $c.old $beside
+        New-Vicerpf $c.new "$t\vicerpf"  # beside bin\, as in the release zip: the install copies it
+        Invoke-Install $r @() $ps1
+        Invoke-Install $r (@('-Mod', $full, '-GameDir', $game, '-MinFreeGB', '0', '-NoPrompt', '-GameProcess', 'no-such-game') + @($c.more | Where-Object { $_ })) $ps1
+        $ran = @($at.Keys | Where-Object { Test-Path "$($at[$_])\ran.txt" })
+        Assert-Run "vicerpf: $($c.what)" 0 '^  data +installed by vicerpf ' ("$ran" -eq $c.used -and
+            [IO.File]::ReadAllText("$r\$mods\vicerpf_mods.dll") -eq [IO.File]::ReadAllText("$($at[$c.used])\vicerpf_mods.dll"))
+    }
+} finally { $env:PATH = $path }
 }
 
 if ($Part -eq 'others') {
@@ -952,6 +1047,15 @@ Assert-Run 'VISE mods.json: -RemoveMod takes the Luau mod out' 0 '.' (-not (Test
 $r = New-Tree
 Invoke-Install $r (@('-Mod', (New-Zip "$t\vise-luau-out.zip" @{ 'mods.json' = $luauJson.Replace('scripts/shop.luau', 'shop.luau'); 'shop.luau' = 'x'; 'scripts/lib/shop_math.luau' = 'y' })) + $pkg)
 Assert-Run 'VISE mods.json: a .luau file outside scripts/ is refused' 1 'shop\.luau is not a scripts/<name>\.luau or scripts/lib/<name>\.luau' (-not (Test-Path "$r\$mods\scripts"))
+
+# Two Luau mods with their own builds of the same lib file
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Zip "$t\luau-a.zip" @{ 'mods.json' = $luauJson; 'scripts/shop.luau' = 'a'; 'scripts/lib/shop_math.luau' = 'return 1' })) + $pkg)
+Invoke-Install $r (@('-Mod', (New-Zip "$t\luau-b.zip" @{ 'mods.json' = $luauJson.Replace('"car-shop"', '"boat-shop"').Replace('shop.luau', 'boats.luau'); 'scripts/boats.luau' = 'b'; 'scripts/lib/shop_math.luau' = 'return 2' })) + $pkg)
+Invoke-Install $r (@('-RemoveMod', 'boat-shop') + $pkg)
+Assert-Run 'two Luau mods with the same lib file: -RemoveMod of one keeps it' 0 '^  scripts +1 file removed, 1 kept \(another mod has them too\)$' (Test-Path "$r\$mods\scripts\lib\shop_math.luau")
+Invoke-Install $r (@('-RemoveMod', 'car-shop') + $pkg)
+Assert-Run 'two Luau mods with the same lib file: it goes with the last one' 0 '^  scripts +2 files removed$' (-not (Test-Path "$r\$mods\scripts\lib\shop_math.luau"))
 
 # VISE's one-folder package (vise.mod.json, docs/modding-guide.md): a made-up one. The folder goes to packages\<id>\
 # for ViceLuau, its listed .asi into the mods folder, its .so stays out; -RemoveMod takes it all out. An id that isn't

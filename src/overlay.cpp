@@ -90,7 +90,7 @@ namespace {
 // BLUR_ (drawBlur: its strength in pts[0]) never reach painting: overlayEndFrame puts a layer's items in its place and
 // takes the blurs out for the present hook. GRAD_ (drawGradient): the second colour in align, across in font, the corner
 // radius and line width (fractions of the window's height) in pts[0] and pts[1]. CLIP_ON_ (clipBegin) keeps what is
-// drawn after it inside its rectangle until its CLIP_OFF_ (clipEnd).
+// drawn after it inside its rectangle until its CLIP_OFF_ (clipEnd); align 1: a refused one, a marker that clips nothing.
 enum Kind { RECT_, TEXT_, IMAGE_, POLY_, LINE_, MASK_ON_, MASK_OFF_, ADD_, LAYER_, BLUR_, GRAD_, CLIP_ON_, CLIP_OFF_ };
 struct Item {
     Kind kind;
@@ -124,6 +124,24 @@ void build(Item&& it) {
 std::vector<Item> g_published;  // read by the overlay thread
 bool g_dirty;
 HANDLE g_wake;
+// overlayNotifyHeld's line, under g_lock. The overlay thread adds it to the list itself: no script tick draws it.
+std::wstring g_heldLine;
+ULONGLONG g_heldLineUntil;  // 0: none
+constexpr ULONGLONG kHeldLineMs = 8000;
+// The published list when it changed since the last call, with that line in it while its time runs.
+bool takeList(std::vector<Item>& items, ULONGLONG now) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (g_heldLineUntil && now >= g_heldLineUntil) g_heldLineUntil = 0, g_dirty = true;
+    if (!g_dirty) return false;
+    g_dirty = false;
+    items = g_published;
+    if (!g_heldLineUntil) return true;
+    constexpr float y = 0.906f;  // below the lowest notification (overlayToasts)
+    items.push_back({RECT_, 0.015f, y, 0.30f, 0.040f, 0x0E1118E8, 0, {}});
+    items.push_back({RECT_, 0.015f, y, 0.004f, 0.040f, 0xFF3E9AFF, 0, {}});
+    items.push_back({TEXT_, 0.026f, y + 0.009f, 0, 0.019f, 0xF2F2F7FF, 0, g_heldLine});
+    return true;
+}
 
 // Textures: paths from createTexture (any thread), decoded on the overlay thread or the preload worker.
 struct Texture {
@@ -196,6 +214,9 @@ struct Toast {
     std::wstring text;
     ULONGLONG until;  // 0 until it can first be seen: plugins load, and may toast, about 45 s before the game's first
                       // frame, and the player may be in another window
+    std::vector<std::wstring> lines;  // the text as it fits the box, for a window of this size
+    float forW, forH;
+    bool forSoft = false;  // and the text style
 };
 std::mutex g_toastLock;
 std::vector<Toast> g_toasts;
@@ -1307,16 +1328,18 @@ HRESULT paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory*
     HRESULT result = S_OK;
     rt->SetTransform(D2D1::Matrix3x2F::Translation(-area.l, -area.t));
     // One stack for masks and clips, as Direct2D pops them in reverse order: an endMask or clipEnd first closes what
-    // was opened inside it and is still open. A refused beginMask's marker has no layer.
+    // was opened inside it and is still open. A refused beginMask's marker has no layer, a refused clipBegin's no clip.
     struct Open {
         bool clip;
         MaskLayer m;
+        bool refused = false;  // a clip's
     };
     std::vector<Open> masks;
     int open = 0;  // the masks with a layer, and the clips
     auto pop = [&] {
         Open o = masks.back();
         masks.pop_back();
+        if (o.refused) return;
         if (o.clip) {
             rt->PopAxisAlignedClip();
             --open;
@@ -1343,9 +1366,10 @@ HRESULT paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory*
         } else if (it.kind == MASK_OFF_) {
             close(false);
         } else if (it.kind == CLIP_ON_) {
+            masks.push_back({true, {}, it.align != 0});
+            if (it.align) continue;
             rt->PushAxisAlignedClip(D2D1::RectF(it.x * w, it.y * h, (it.x + it.w) * w, (it.y + it.h) * h),
                                     D2D1_ANTIALIAS_MODE_ALIASED);  // whole pixels, as the software path clips
-            masks.push_back({true, {}});
             ++open;
         } else if (it.kind == CLIP_OFF_) {
             close(true);
@@ -1485,23 +1509,26 @@ bool softTextBox(Soft& s, const Item& it, int* x, int* y, SIZE* ext) {
     return ext->cx > 0 && ext->cy > 0;
 }
 
-// A text's width in pixels at SIZE in a window H pixels high, as the software path (GDI) or Direct2D's
-// (DirectWrite) lays it out. Any thread: its own DC, fonts and factory, under a lock.
-float textWidthPx(const std::wstring& str, float size, int h, bool soft, int font = 0) {
+// A text's size in pixels at SIZE in a window H pixels high, as the software path (GDI, one line) or Direct2D's
+// (DirectWrite, "\n" starts a line) lays it out. The height is the lines' own, with the room above and below the
+// letters: drawText puts its top at the text's y. Any thread: its own DC, fonts and factory, under a lock.
+struct TextSize { float w = 0, h = 0; };
+TextSize textSizePx(const std::wstring& str, float size, int h, bool soft, int font = 0) {
     static std::mutex lock;
     static Soft gdi;
     static IDWriteFactory* dw;
-    if (str.empty()) return 0;
+    if (str.empty()) return {};
     std::lock_guard<std::mutex> hold(lock);
     if (soft) {
         if (!gdi.dc) gdi.dc = CreateCompatibleDC(nullptr);
         SIZE ext{};
         SelectObject(gdi.dc, softFont(gdi, static_cast<int>(textPx(size, h) + 0.5f), font));
-        return GetTextExtentPoint32W(gdi.dc, str.c_str(), static_cast<int>(str.size()), &ext) ? static_cast<float>(ext.cx) : 0;
+        if (!GetTextExtentPoint32W(gdi.dc, str.c_str(), static_cast<int>(str.size()), &ext)) return {};
+        return {static_cast<float>(ext.cx), static_cast<float>(ext.cy)};
     }
     if (!dw && FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
                                           reinterpret_cast<IUnknown**>(&dw))))
-        return 0;
+        return {};
     IDWriteTextFormat* fmt = textFormat(dw, textPx(size, h), font);
     IDWriteTextLayout* layout = nullptr;
     DWRITE_TEXT_METRICS tm{};
@@ -1510,8 +1537,9 @@ float textWidthPx(const std::wstring& str, float size, int h, bool soft, int fon
         layout->Release();
     }
     if (fmt) fmt->Release();
-    return tm.widthIncludingTrailingWhitespace;
+    return {tm.widthIncludingTrailingWhitespace, tm.height};
 }
+float textWidthPx(const std::wstring& str, float size, int h, bool soft, int font = 0) { return textSizePx(str, size, h, soft, font).w; }
 
 void softText(Soft& s, const Item& it) {
     int tx, ty;
@@ -1775,6 +1803,7 @@ void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items)
     // A mask paints what is inside it onto a cleared picture, kept here with the picture from before it; its endMask
     // scales that by the grid and puts it over the picture from before. A refused beginMask's marker keeps nothing.
     // A clip keeps a copy of the picture at its clipBegin; its clipEnd puts back every pixel outside its rectangle.
+    // A refused clipBegin's marker keeps nothing either.
     struct Open {
         const Item* mask;
         std::vector<uint32_t> under;
@@ -1786,6 +1815,7 @@ void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items)
         Open o = std::move(masks.back());
         masks.pop_back();
         if (o.clip) {
+            if (o.clip->align) return;
             --open;
             const Item& c = *o.clip;
             const int l = static_cast<int>(c.x * s.fw + 0.5f) - s.ox, t = static_cast<int>(c.y * s.fh + 0.5f) - s.oy;
@@ -1827,8 +1857,10 @@ void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items)
             if (o == masks.rend()) continue;  // an end without its begin does nothing
             for (size_t k = static_cast<size_t>(o - masks.rbegin()) + 1; k; --k) pop();
         } else if (it.kind == CLIP_ON_) {
-            masks.push_back({nullptr, std::vector<uint32_t>(s.px, s.px + n), &it});
+            masks.push_back({nullptr, {}, &it});
+            if (it.align) continue;
             ++open;
+            masks.back().under.assign(s.px, s.px + n);
         } else if (it.kind == GRAD_) {
             softGradient(s, it);
         } else if (it.kind == ADD_) {
@@ -2354,13 +2386,7 @@ DWORD WINAPI overlayThread(void*) {
         openGamePictures();
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
-        bool newList;
-        {
-            std::lock_guard<std::mutex> lock(g_lock);
-            newList = g_dirty;
-            g_dirty = false;
-            if (newList) items = g_published;
-        }
+        const bool newList = takeList(items, GetTickCount64());
         tendTextures(soft ? &sw : nullptr);
         if (!soft && rt) phonePaintTick(rt, dw, wic, phonePaint);  // B14
         const ULONGLONG now = GetTickCount64();
@@ -2711,7 +2737,47 @@ void overlayBeginFrame() {
     g_building.clear();
 }
 
+// TEXT in lines no wider than ROOM, as WIDTH measures them: split at spaces, and inside a word only when it is wider than a
+// line by itself. A text that fits is given back as it is. At most MOST lines, and the last one then ends in "...".
+template <class Width>
+static std::vector<std::wstring> wrapLines(const std::wstring& text, float room, size_t most, Width width) {
+    if (text.find(L'\n') == std::wstring::npos && width(text) <= room) return {text};
+    std::vector<std::wstring> lines;
+    std::wstring line;
+    for (size_t at = 0; at <= text.size() && lines.size() <= most;) {
+        const size_t end = std::min(text.find_first_of(L" \n", at), text.size());
+        const std::wstring word = text.substr(at, end - at), with = line.empty() ? word : line + L' ' + word;
+        if (width(with) <= room) {
+            line = with;
+        } else {
+            if (!line.empty()) lines.push_back(line);
+            line = word;
+            while (line.size() > 1 && lines.size() <= most && width(line) > room) {
+                size_t fits = 1, over = line.size();
+                while (over - fits > 1) {
+                    const size_t mid = (fits + over) / 2;
+                    (width(line.substr(0, mid)) <= room ? fits : over) = mid;
+                }
+                if (IS_HIGH_SURROGATE(line[fits - 1])) fits = fits > 1 ? fits - 1 : 2;  // two halves of one character
+                lines.push_back(line.substr(0, fits));
+                line.erase(0, fits);
+            }
+        }
+        if (end < text.size() && text[end] == L'\n') lines.push_back(line), line.clear();
+        at = end + 1;
+    }
+    if (!line.empty() || lines.empty()) lines.push_back(line);
+    if (lines.size() > most) {
+        lines.resize(most);
+        std::wstring& last = lines.back();
+        for (last += L"..."; last.size() > 3 && width(last) > room;) last.erase(last.size() - 4, 1);
+        if (last.size() > 3 && IS_HIGH_SURROGATE(last[last.size() - 4])) last.erase(last.size() - 4, 1);
+    }
+    return lines;
+}
+
 // Bottom left, newest at the bottom; each fades out at the end. The 5 oldest are drawn, and the rest wait their turn.
+// A long one gets a line more for what doesn't fit, and its box grows upwards.
 // A toast's time starts when it can first be seen: not while the player is in another window, where the overlay hides.
 void overlayToasts() {
     const bool seen = g_toastsSeen();
@@ -2723,14 +2789,29 @@ void overlayToasts() {
     const size_t shown = std::min(g_toasts.size(), kToastsShown);
     for (size_t i = 0; seen && i < shown; i++)
         if (!g_toasts[i].until) g_toasts[i].until = now + kToastMs;
-    float y = 0.86f;
-    for (auto it = g_toasts.rend() - shown; it != g_toasts.rend(); ++it, y -= 0.046f) {
+    constexpr float kText = 0.019f, kLine = 0.024f, kRoom = 0.281f;  // the text's size, a line's height, the box's room for it
+    constexpr size_t kMostLines = 6;
+    float winW = 0, winH = 0, bottom = 0.90f;
+    const bool sized = overlayClientSize(&winW, &winH), soft = g_softText.load();
+    for (auto it = g_toasts.rend() - shown; it != g_toasts.rend(); ++it) {
+        if (it->lines.empty() || (sized && (it->forW != winW || it->forH != winH || it->forSoft != soft))) {
+            it->forW = winW, it->forH = winH, it->forSoft = soft;
+            if (sized)
+                it->lines = wrapLines(it->text, kRoom * winW, kMostLines, [&](const std::wstring& s) {
+                    return textWidthPx(s, kText, static_cast<int>(winH), soft);
+                });
+            else
+                it->lines = {it->text};
+        }
+        const float tall = 0.040f + kLine * static_cast<float>(it->lines.size() - 1), y = bottom - tall;
+        bottom = y - 0.006f;
         ULONGLONG left = it->until - now;
         float fade = left < kFadeMs ? static_cast<float>(left) / kFadeMs : 1.f;
         auto alpha = [&](uint32_t rgba) { return (rgba & 0xFFFFFF00) | static_cast<uint32_t>((rgba & 0xFF) * fade); };
-        build({RECT_, 0.015f, y, 0.30f, 0.040f, alpha(0x0E1118E8), 0, {}});
-        build({RECT_, 0.015f, y, 0.004f, 0.040f, alpha(0xFF3E9AFF), 0, {}});
-        build({TEXT_, 0.026f, y + 0.009f, 0, 0.019f, alpha(0xF2F2F7FF), 0, it->text});
+        build({RECT_, 0.015f, y, 0.30f, tall, alpha(0x0E1118E8), 0, {}});
+        build({RECT_, 0.015f, y, 0.004f, tall, alpha(0xFF3E9AFF), 0, {}});
+        for (size_t i = 0; i < it->lines.size(); i++)
+            build({TEXT_, 0.026f, y + 0.009f + kLine * static_cast<float>(i), 0, kText, alpha(0xF2F2F7FF), 0, it->lines[i]});
     }
 }
 
@@ -2933,13 +3014,18 @@ VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_
     if (tint & 0xFF) build({RECT_, x, y, w, h, tint, 0, {}});
 }
 
+// The three oldest calls (drawRect, drawText, drawImage) refuse a NaN only: a NaN never equals itself, so the list would
+// look changed every frame.
+static bool noNan(std::initializer_list<float> v) { return std::none_of(v.begin(), v.end(), [](float f) { return std::isnan(f); }); }
+static uint32_t opacityByte(float o) { return o > 0 ? static_cast<uint32_t>(std::min(o, 1.f) * 255.f + 0.5f) : 0; }  // a NaN is 0
+
 VH_API void drawRect(float x, float y, float w, float h, uint32_t rgba) {
-    if ((rgba & 0xFF) == 0) return;
+    if ((rgba & 0xFF) == 0 || !noNan({x, y, w, h})) return;
     build({RECT_, x, y, w, h, rgba, 0, {}});
 }
 
 VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rgba, int align) {
-    if (!utf8 || (rgba & 0xFF) == 0) return;
+    if (!utf8 || (rgba & 0xFF) == 0 || !noNan({x, y, size})) return;
     build({TEXT_, x, y, 0, size, rgba, align, wide(utf8)});
 }
 
@@ -3090,6 +3176,13 @@ VH_API float getTextWidthFont(const char* utf8, float size, int font) {
     return textWidthPx(wide(utf8), size, cr.bottom, g_softText.load(), fontKnown(font) ? font : 0) / cr.right;
 }
 
+VH_API float getTextHeight(const char* utf8, float size, int font) {
+    HWND owner = g_owner.load();
+    RECT cr;
+    if (!utf8 || !owner || !GetClientRect(owner, &cr) || cr.right <= 0 || cr.bottom <= 0) return 0;
+    return textSizePx(wide(utf8), size, cr.bottom, g_softText.load(), fontKnown(font) ? font : 0).h / cr.bottom;
+}
+
 VH_API void drawPoly(const float* xy, int n, uint32_t rgba) {
     if (!xy || n < 3 || n > 64 || (rgba & 0xFF) == 0) return;
     if (!std::all_of(xy, xy + 2 * n, usable)) return;
@@ -3127,7 +3220,8 @@ VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint
 }
 
 VH_API void clipBegin(float x, float y, float w, float h) {
-    if (!allFinite({x, y, w, h})) return;
+    // else a marker that clips nothing, so its clipEnd doesn't close the clip around it
+    if (!allFinite({x, y, w, h})) return build({CLIP_ON_, 0, 0, 0, 0, 0, 1, {}});
     build({CLIP_ON_, x, y, std::max(0.f, w), std::max(0.f, h), 0, 0, {}});
 }
 VH_API void clipEnd() { build({CLIP_OFF_, 0, 0, 0, 0, 0, 0, {}}); }
@@ -3163,7 +3257,7 @@ VH_API void preloadTextures(const int* ids, int n) {
         const int id = ids[i];
         if (id < 0 || id >= static_cast<int>(g_textures.size())) continue;
         Texture& t = g_textures[id];
-        if (t.bitmap || t.cpu || t.failed || t.loading) continue;
+        if (t.bitmap || t.cpu || t.pixels || t.failed || t.loading) continue;
         t.loading = true;
         g_preloadQueue.push_back(id);
         queued = true;
@@ -3258,15 +3352,15 @@ VH_API BOOL setTexturePixels(int texture, const uint32_t* bgra, int width, int h
 }
 
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity) {
-    auto a = static_cast<uint32_t>(std::clamp(opacity, 0.f, 1.f) * 255.f + 0.5f);
-    if (texture < 0 || a == 0) return;
+    const uint32_t a = opacityByte(opacity);
+    if (texture < 0 || a == 0 || !noNan({x, y, w, h})) return;
     Item it{IMAGE_, x, y, w, h, a, texture, {}};
     it.font = playingFrame(texture);
     build(std::move(it));
 }
 
 VH_API void drawImagePart(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, float opacity) {
-    auto a = static_cast<uint32_t>(std::clamp(opacity, 0.f, 1.f) * 255.f + 0.5f);
+    const uint32_t a = opacityByte(opacity);
     if (texture < 0 || a == 0 || !allFinite({sx, sy, sw, sh, x, y, w, h}) || !(sw > 0 && sh > 0) || sx < 0 || sy < 0) return;
     Item it{IMAGE_, x, y, w, h, a, texture, {}};
     it.font = playingFrame(texture);
@@ -3367,7 +3461,7 @@ VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh
 }
 
 VH_API void drawImageFrame(int texture, int frame, float x, float y, float w, float h, float opacity) {
-    auto a = static_cast<uint32_t>(std::clamp(opacity, 0.f, 1.f) * 255.f + 0.5f);
+    const uint32_t a = opacityByte(opacity);
     if (texture < 0 || a == 0 || frame < 0 || !allFinite({x, y, w, h})) return;
     Item it{IMAGE_, x, y, w, h, a, texture, {}};
     it.font = frame;  // past the last frame: counted round from the first (painting takes it modulo the frames)
@@ -3430,6 +3524,21 @@ VH_API BOOL getImageInfo(int texture, int* width, int* height, int* frames, int*
     return TRUE;
 }
 
+void overlayNotifyHeld(const char* utf8) {
+    const bool on = utf8 && *utf8;
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (!on && !g_heldLineUntil) return;
+    g_heldLine = on ? wide(utf8) : L"";
+    g_heldLineUntil = on ? GetTickCount64() + kHeldLineMs : 0;
+    g_dirty = true;
+    if (g_wake) SetEvent(g_wake);
+}
+
+std::wstring overlayHeldLineForTest() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    return g_heldLineUntil ? g_heldLine : L"";
+}
+
 VH_API void showNotification(const char* utf8) {
     if (!utf8 || !*utf8) return;
     std::lock_guard<std::mutex> lock(g_toastLock);
@@ -3438,7 +3547,7 @@ VH_API void showNotification(const char* utf8) {
     // (up to 16).
     if (g_toasts.size() >= kToastsQueued || (g_toasts.size() >= kToastsShown && g_toasts.back().until))
         g_toasts.erase(g_toasts.begin());
-    g_toasts.push_back({wide(utf8), 0});
+    g_toasts.push_back({wide(utf8), 0, {}, 0, 0});
 }
 
 // A window of the game's process is in front, or the game is in plain view with another program in front (Discord on

@@ -1,0 +1,71 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "one line in font 0, over its box",
+   "box": [
+    0.055,
+    0.155,
+    0.1,
+    0.04
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  },
+  {
+   "name": "two lines in font 0, over its box",
+   "box": [
+    0.055,
+    0.355,
+    0.1,
+    0.04
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  },
+  {
+   "name": "the second line in font 0, over its box",
+   "box": [
+    0.055,
+    0.415,
+    0.1,
+    0.03
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  },
+  {
+   "name": "one line in font 4, over its box",
+   "box": [
+    0.555,
+    0.155,
+    0.1,
+    0.04
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  },
+  {
+   "name": "two lines in font 4, over its box",
+   "box": [
+    0.555,
+    0.355,
+    0.1,
+    0.04
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  },
+  {
+   "name": "the second line in font 4, over its box",
+   "box": [
+    0.555,
+    0.41,
+    0.1,
+    0.02
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  }
+ ]
+}

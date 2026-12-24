@@ -37,7 +37,7 @@ The steps run in the order you give them. The plugin's scripts run 3 ticks (33 m
 
 - `--ticks N` runs the scripts N more ticks. A `WAIT(1000)` takes about 30 ticks.
 - `--select "PAGE/ITEM"` uses a menu item, as the player would. A toggle flips first. Then 1 tick runs.
-- `--key F7` presses a key for the keyboard handlers: down, 1 tick, up. It also takes a letter or a VK number like `0x76`.
+- `--key F7` presses a key for the keyboard handlers: down, 1 tick, up. `keyIsDown` says held for that tick. It also takes a letter or a VK number like `0x76`.
 - `--result NATIVE=V[,V...]` sets what a native gives back, up to 8 cells. NATIVE is `NS::NAME`, `NAME` or a `0x` hash. A value with a dot is a float. These apply from the start, wherever they are on the line.
 - `--expect TEXT` passes when some line holds TEXT. `--expect-not TEXT` passes when none does.
 - `--quiet` leaves out the transcript and prints only the checks.

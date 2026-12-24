@@ -884,6 +884,9 @@ int storageGet(lua_State* L) {
     const char* k = storeKey(L);
     pushStore(L);
     lua_getfield(L, -1, k);
+    if (!lua_istable(L, -1)) return 1;
+    std::string json, why;  // a copy: changing it does not change the store
+    if (!encode(L, -1, json, 0, &why) || !decode(L, json)) return LERR(L, "vise.storage.get: %s", why.c_str());
     return 1;
 }
 int storageSet(lua_State* L) {
@@ -2257,12 +2260,15 @@ void Host::frame() {
         }
     for (auto& sp : scripts_) {
         Script& s = *sp;
+        const int newer = s.nextId;  // a timer one of these starts is for the next frame
         for (size_t k = 0; s.on && k < s.timers.size(); k++) {
-            if (s.timers[k].due > now) continue;
+            if (s.timers[k].due > now || s.timers[k].id >= newer) continue;
             const int fn = s.timers[k].fn;
-            if (s.timers[k].every) s.timers[k].due = now + s.timers[k].every;
+            const bool once = !s.timers[k].every;
+            if (!once) s.timers[k].due = now + s.timers[k].every;
             else s.timers.erase(s.timers.begin() + static_cast<long>(k--));
             lua_getref(s.L, fn);
+            if (once) lua_unref(s.L, fn);
             run(s, s.L, 0);
         }
         for (size_t k = 0; s.on && k < s.ticks.size(); k++)

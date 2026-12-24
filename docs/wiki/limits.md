@@ -21,6 +21,7 @@ If the game gets an update, wait for a ViceHook release that names it.
 - A mission you pass from the **Story** page can't be undone.
 - Cars and people you spawned are gone when you close the game. A switch you left on in ViceMenu, like god mode, is on again the next time you start.
 - ViceMenu can warn you when a save starts with mods on. It doesn't see a save you make from the pause menu.
+- Since 0.32.0, the pause menu's **Save** is refused while you're another model. We tested that offline only, so change back before you save.
 
 ## One of each
 
@@ -55,12 +56,12 @@ If the game gets an update, wait for a ViceHook release that names it.
 - **Garage** keeps a car with its parts and paint. It can't keep damage, dirt or fuel.
 - **VISE scripts:** each one gets 16 MB of memory, and not every VISE function is there. [This page](../luau.md) has the list.
 
-## Known problems in 0.31.0
+## Known problems
 
-- After a teleport to your waypoint you can stand about 4 m above the ground at some spots. In our tests it was one street, on one PC. A car you spawn in the first seconds after a teleport can sink into the ground or disappear. Wait until the street has loaded.
+- Up to 0.31.0, after a teleport to your waypoint you can stand about 4 m above the ground at some spots. In our tests it was one street, on one PC. A car you spawn in the first seconds after a teleport can sink into the ground or disappear. Wait until the street has loaded.
 - In one of 10 test starts the screen stayed black for about 34 seconds. It's usually 3 to 7. Give it a minute before you close the game.
+- The game can lose the graphics device and close. We saw it with the map or another pause menu page open, during the menu's self-test and while playing. It has also happened in the game without ViceHook. We don't know the cause yet. The [release notes](https://github.com/0x000NULL/vicehook/releases) say more.
 - With `install.bat -Menu Kerosene`, two menus can stay on if copying Kerosene fails part way. Run `install.bat -Menu Kerosene` again.
-- In a Luau script, change a copy of the table `vise.storage.get` gives you. If you change the table itself and it gets too big, later saves fail until you make it smaller or the script reloads.
 
 We don't know the cause of the first two yet. If you see one of those, [tell us](report-a-bug.md) where you were and what you did.
 

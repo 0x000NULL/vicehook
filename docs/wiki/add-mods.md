@@ -60,7 +60,7 @@ The installer takes Lua mod zips, ViceHook packages, Keystone packages that only
 
 ## From the mod list
 
-The [mod list](https://projects.ethanaldrich.net/vicehook/mods/) links to mods made for ViceHook. Each one is the author's own release on GitHub.
+The [mod list](https://vicehook.com/mods/) links to mods made for ViceHook. Each one is the author's own release on GitHub.
 
 ```bat
 install.bat -ListMods
@@ -150,6 +150,37 @@ ViceLuau: Luau scripts: 3 of 3 running
 
 The **Mods** page also shows how long each mod takes per frame. If your game got slow, look there first.
 
+## Safe mode
+
+Since 0.32.0. Hold F8 while the game starts, and no plugin and no Lua mod is loaded for that start. ViceMenu is a plugin, so it's off too. ViceHook and its console stay on.
+
+- **Another key:** set `safe_key` under [`[keys]` in ViceHook.ini](vicehook-ini.md#keys), or `none` for no key. The key counts in whichever window is in front, because the game has no window yet when ViceHook looks. So if another program uses F8, pick another key.
+- **Every start:** set `mode=1` under `[safe]` in that file, until you set it to 0. [`mods safe on` and `mods safe off`](console.md#mods) in the console write that line for you.
+
+No mod file is changed. ViceHook can't stop a plugin that another ASI loader has loaded. It tells you which one, and `ViceHook.log` names it. Safe mode doesn't turn off mods that change game files either.
+
+## Find the mod behind a problem
+
+Since 0.32.0, the console can find it for you:
+
+1. Open [the console](console.md) and type `culprit start`. If the game doesn't get that far with your mods on, hold F8 while it starts, then type it there.
+2. Close the game and start it again, without F8. Each start leaves out about half of the mods that could be the cause, plugins and Lua mods alike.
+3. Look for the problem. Type `culprit bad` if it happened, or `culprit good` if it didn't.
+4. Do steps 2 and 3 again until it names a mod.
+
+At the end ViceHook sets that mod aside, and every other mod is back on. Turn it on again on ViceMenu's Mods page, or with `mods on Name.asi`. `culprit` alone says how far it is, and `culprit stop` ends it.
+
+**When the game crashes,** a crash that ViceHook writes a crash report for counts as bad by itself. If the game hangs, or closes with no crash report, ViceHook can't count it, and the next start runs the same mods again. Then hold F8 while the game starts, type `culprit bad`, and start the game again without F8. If safe mode is on in `ViceHook.ini`, type `mods safe off` first.
+
+One crash or hang can be chance. If that's all that points at the last mod, ViceHook runs that mod once more before it names it. If that start goes well, the search ends and names no mod.
+
+- A half that was off in a bad start stays off until the end. So does a mod you add during the search.
+- Leave the mods it looks through in place. If you remove one or switch it off, the search stops and names that mod. It also stops if ViceHook sets one of them aside after a crash or a fault. Type `culprit start` again if the problem is still there.
+- When two mods each cause the problem, it names one of them. Type `culprit start` again for the other one.
+- When two mods only fail together, it names one of the two.
+- It can't leave out ViceMenu, a plugin that another ASI loader has loaded, or mods that change game files.
+- The search is kept in `ViceHook-culprit.txt` in the mods folder.
+
 ## Update a mod
 
 Install the new zip the same way you did the first time. A Lua mod's files are replaced, and what it saved stays.
@@ -180,7 +211,7 @@ A package's ID is the name of its file in `ViceHook-mods`, in the mods folder. `
 
 1. Open **Mods**. A mod that didn't start says `error` or `not loaded`. Pick it to see why.
 2. Open `ViceHook.log` in your mods folder and search for the mod's name.
-3. Turn off your other mods and try again, in case two of them get in each other's way.
+3. Turn off your other mods and try again, in case two of them get in each other's way. Since 0.32.0, ViceHook can [look for the bad one](#find-the-mod-behind-a-problem).
 
 What the installer can say:
 

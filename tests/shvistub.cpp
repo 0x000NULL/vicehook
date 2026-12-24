@@ -100,7 +100,12 @@ extern "C" SHVI_PLUGIN_EXPORT int shvi_plugin_load(const shvi_api* api) {
     note("game_unhook_unknown", api->game_unhook(reinterpret_cast<void*>(&detour)));
     return SHVI_OK;
 }
-extern "C" SHVI_PLUGIN_EXPORT void shvi_plugin_unload(void) { SetEnvironmentVariableA("SHVI_STUB_UNLOAD", "1"); }
+extern "C" SHVI_PLUGIN_EXPORT void shvi_plugin_unload(void) {
+    A->native_init(0x1234);
+    A->native_push64(20), A->native_push64(3);
+    const uint64_t* r = A->native_call();
+    SetEnvironmentVariableA("SHVI_STUB_UNLOAD", r && r[0] == 23 ? "native" : "1");
+}
 extern "C" __declspec(dllexport) const char* shvi_stub_report(int* ticks, int* script) {
     *ticks = g_ticks, *script = g_script;
     return R.c_str();

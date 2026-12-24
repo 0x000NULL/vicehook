@@ -40,7 +40,7 @@ To test the Lua mod, run `lua test.lua` in `examples\ports` with any Lua 5.4. If
 | VISE | ViceHook |
 |---|---|
 | `vise_plugin_init(host, info)`, check `vise_host_compatible` | `DllMain`: `scriptRegister(module, scriptMain)` |
-| `vise_plugin_shutdown` | `DLL_PROCESS_DETACH`: `scriptUnregister(module)` |
+| `vise_plugin_shutdown` | `DLL_PROCESS_DETACH`: `scriptUnregister(module)`. `unloadHandlerRegister(module, fn)` for cleanup that calls natives |
 | `register_tick(ctx, fn, user, &handle)` | `scriptMain` loops and calls `WAIT(0)` once a frame |
 | `register_script`, `script_wait(ms)` | `scriptRegisterAdditionalThread(module, fn)`, `WAIT(ms)` |
 | `register_key` | `keyboardHandlerRegister(handler)` |

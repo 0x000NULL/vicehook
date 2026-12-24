@@ -325,7 +325,7 @@ uint8_t* stubNear(uint8_t* f) {
     const uintptr_t gran = si.dwAllocationGranularity, at = reinterpret_cast<uintptr_t>(f);
     for (uintptr_t a = (at > 0x7FF00000 ? at - 0x7FF00000 : gran) / gran * gran; a < at + 0x7FF00000;) {
         MEMORY_BASIC_INFORMATION mi{};
-        if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi))) break;
+        if (!regionQuery(reinterpret_cast<void*>(a), &mi)) break;
         if (mi.State == MEM_FREE)
             if (void* p = VirtualAlloc(reinterpret_cast<void*>((a + gran - 1) / gran * gran), 64, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE))
                 return static_cast<uint8_t*>(p);

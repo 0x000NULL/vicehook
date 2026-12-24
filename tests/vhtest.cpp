@@ -17,24 +17,32 @@
 // mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under
 // ViceLuau.asi (L3; needs the run's files), "nofilter" the nofilter script under ViceLuau.asi holding its time-cycle
 // values (L3 on W6; needs the run's files), "fields" game fields by name (B25; with ViceLua.asi and scripts\vh-fields
-// for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "textstyle" styled text (B28;
+// for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys),
+// "padhold" pad buttons, sticks and triggers kept from the game (B77), "padholdlua" the same by a Lua mod (B77; with
+// ViceLua.asi and scripts\vh-padhold), "textstyle" styled text (B28;
 // with ViceLua.asi and scripts\vh-textstyle for the Lua half), "layers" cached layers and blur (B29; the blur with
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "luadelete" a Lua mod deleting what it spawned (B79; with
-// ViceLua.asi and scripts\vh-delete), "manifest" plugin manifests (B33; with Needs.asi and
+// ViceLua.asi and scripts\vh-delete), "near" the entities near a point (B85; with ViceLua.asi and scripts\vh-near for the
+// Lua half; once more with ViceHook.ini [debug] pool_bulk_fail=1), "raycast" raycast and worldToScreen (B86; with
+// ViceLua.asi and scripts\vh-luatest for the Lua half), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
-// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
+// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "pausesave" the pause menu's Save refused as another model and "pausesave2" the same with real saves (B92; only on a copied save, through tests/pausesave.py), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
-// own (B13), "luakept" what a Lua mod set over good and bad saves of its files (with ViceLua.asi and
-// scripts\vh-kept), "radiooff" it stops when the radio is switched off (B13; the run script presses A),
-// "luaradio" a Lua mod's own station (L2; with ViceLua.asi and scripts\vh-radio), "stall" a script that
-// doesn't wait for 20 s and the game runs on (B50), "tickcall" the tick beside another mod's hook on
-// PLAYER_PED_ID's first bytes, and the ticks and frames a second (B82; also with ViceHook.ini [debug] tick_call_drill=1, and with
-// tick_entry=1 for the rates of the old hook), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
-// test plugins (B3, B6, B9) and the story flow.
+// own (B13), "luakept" what a Lua mod set over good and bad saves of its files (with ViceLua.asi and scripts\vh-kept),
+// "radiooff" it stops when the radio is switched off (B13; the run script presses A), "luaradio" a Lua mod's own station
+// (L2; with ViceLua.asi and scripts\vh-radio), "stall" a script that doesn't wait for 20 s and the game runs on (B50),
+// "tickcall" the tick beside another mod's hook on PLAYER_PED_ID's first bytes, and the ticks and frames a second (B82; also
+// with ViceHook.ini [debug] tick_call_drill=1, and with tick_entry=1 for the rates of the old hook), "playerfree" gameState
+// in the load, free play, the phone, the pause menu and the map (B83; needs the run script, and the Lua mod "garage" for the
+// Lua half), "weaponlist" the weapon list and a text's height, from C++ and Lua (B93; with ViceLua.asi and
+// scripts\vh-fields, needs vicerpf and a copied save: it gives a weapon), "limits" many bones and
+// labels, and the tile and label switches (B91; without ViceMenu.asi and ViceLua.asi; it writes ViceHook.ini and reloads the plugins),
+// "hold" no checks (for the console and the pipe).
+// With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <psapi.h>
 #include <xinput.h>  // the XINPUT_GAMEPAD_* bits only
@@ -50,6 +58,7 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <mutex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -58,6 +67,7 @@
 
 #include "../src/callpatch.h"
 #include "../sdk/inc/natives.h"
+#include "callorder.h"
 #include "../menu/weaponlist.h"
 #include "bonecount.h"
 
@@ -192,6 +202,12 @@ void stInfo(const char* what, const char* detail) {
     snprintf(b, sizeof(b), "selftest INFO: %s (%s)", what, detail);
     logLine(b);
 }
+// A run that could not test the thing: no PASS and no FAIL, and WHY it could not. live.py keeps the line, it does not count it.
+void stSetup(const char* what, const char* why) {
+    char b[1400];
+    snprintf(b, sizeof(b), "selftest SETUP: %s (%s)", what, why);
+    logLine(b);
+}
 void checkAccepted(const char* what, bool ok, const char* detail, const char* why) {
     char b[1400];
     snprintf(b, sizeof(b), "selftest %s [%s%s]: %s (%s)", ok ? "PASS" : "FAIL", why ? "accepted: " : "strict", why ? why : "",
@@ -294,11 +310,12 @@ void phonePeek(uint64_t, const uint64_t* args, int argc, const uint64_t* ret) {
 // the game's own controls (INPUT_* names from its UI files), and the phone script's events say what happened. The
 // id is no app's and the icon is the game's placeholder (APP_ICON_DEFAULT). Selecting the tile opens nothing without
 // a UI mod (examples/phone-app); what is checked is that the game reports the select on our id and carries on.
-// Set by selftest(): the plugin was loaded into a running world (a reload in a live game, tools/live.py)
+// Set by selftest(): the ped was there at the first tick. It is after a reload in a live game, and it can be at a
+// game start
 bool g_live;
 
 void selftestPhone() {
-    const int fpsMs = g_live ? 5000 : 20000;  // the frame rate over 20 s on a fresh start, 5 s in a live game
+    const int fpsMs = g_live ? 5000 : 20000;  // the frame rate over 5 s when the ped was there at the first tick, else 20 s
     const uint32_t id = 0x56485401;  // "VHT" 1
     const uint32_t launch = 0xE15DE0A1;  // the home screen's select parameter, LaunchFocusedApp
     const Hash phone = joaat("INPUT_PHONE");
@@ -459,6 +476,24 @@ void selftestMarker() {
         const BOOL coloured = mapMarkerColour(pin, VH_MARKER_COLOUR_ORANGE);
         WAIT(500);
         const bool after = shot("marker-colour-orange", "frame");
+        // Its size, the same way: a picture with nothing changed (the control), one at three times the size, one back at its own
+        {
+            VhMarkerInfo own{}, big{}, again{};
+            WAIT(2500);  // a new marker pulses at first
+            const bool same = shot("marker-size-before", "frame");
+            const BOOL read = mapMarkerInfo(pin, &own), sized = mapMarkerScale(pin, 3);
+            WAIT(500);
+            const bool shown = shot("marker-size-big", "frame");
+            const BOOL readBig = mapMarkerInfo(pin, &big), undone = mapMarkerScale(pin, 1);
+            WAIT(500);
+            const bool shrunk = shot("marker-size-back", "frame");
+            const BOOL readBack = mapMarkerInfo(pin, &again);
+            snprintf(d, sizeof(d), "pin %d; set %d %d, an id not given %d; size %.2f -> %.2f -> %.2f; pictures %d %d %d", pin, sized, undone,
+                     mapMarkerScale(123456789, 2), own.scale, big.scale, again.scale, same, shown, shrunk);
+            check("B15: mapMarkerScale makes a marker three times as big (still so 500 ms later) and gives its own size back",
+                  pin && read && readBig && readBack && sized && undone && !mapMarkerScale(123456789, 2) && own.scale > 0 &&
+                      fabsf(big.scale - own.scale * 3) < 0.01f && fabsf(again.scale - own.scale) < 0.01f && same && shown && shrunk, d);
+        }
         const BOOL back = mapMarkerColour(pin, 0), unknown = mapMarkerColour(123456789, VH_MARKER_COLOUR_RED);
         snprintf(d, sizeof(d), "pin %d; orange %d, back to its own %d, an id not given %d; pictures %d %d", pin, coloured, back, unknown,
                  before, after);
@@ -1336,6 +1371,13 @@ void selftestPlates();
 void selftestModPlates();
 void selftestPaintNearest();
 void selftestPhoneScreen();
+void selftestPlayerFree();
+void freeWatchStart();
+void freeWatchStop();
+extern bool g_freeLoadSeen, g_freeFirst;
+uint32_t freeSeenBits(ULONGLONG from, ULONGLONG to);
+void freeFirstLoad();
+void freeLoadSave(uint32_t bits);
 void selftestTexSwap();
 void selftestTexSwapBack();
 void selftestTexSwapRemove();
@@ -1346,6 +1388,8 @@ void selftestPhoneMany();
 void selftestPhonePill();
 void selftestPhoneApp();
 void selftestPhoneReminders();
+void selftestPhoneCall();
+void selftestPhoneObjects();
 void selftestB48Off();
 void selftestTickFallback();
 void selftestTickCall();
@@ -1359,6 +1403,8 @@ void selftestCube();
 void selftestTcVar();
 void selftestMap();
 void selftestWardrobe();
+void selftestPauseSave();
+void selftestPauseSave2();
 void selftestShop();
 void selftestStreamList();
 void selftestStreamGone();
@@ -1370,14 +1416,19 @@ void selftestBlackboard();
 void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
+void selftestSaveRestore();
+void selftestSaveRestored();
 void selftestSprite();
+void selftestSpriteSwap();
 void selftestSpriteDbg();
 void selftestCatalog();
+void selftestWeaponList();
 void selftestDressed();
 void selftestThumbs();
 void selftestHandling();
 void selftestPadHold();
 void selftestPipeSpawn();
+void selftestPadHoldLua();
 void selftestCursor();
 void selftestIntroSkip();
 void selftestMassReload();
@@ -1395,6 +1446,8 @@ void selftestLuaRadio();
 void selftestRadioFreshOff();
 void selftestBoneGone();
 void selftestBoneXform();
+void selftestBonePerf();
+void selftestLimits();
 void selftestAmmo();
 void selftestWStats();
 void selftestCamView();
@@ -1421,6 +1474,7 @@ void selftestWheels();
 void selftestWorn();
 void selftestItemInfo();
 void selftestItemReload();
+void selftestItemReloadAfter();
 void selftestItemInfoAfter();
 void selftestItemInfoLua();
 void selftestItemInfoGive();
@@ -1431,6 +1485,7 @@ void selftestHeatFieldsAfter();
 void selftestHeatFieldsLua();
 void selftestHeatFieldsTier();
 void selftestRootLift();
+void selftestStoreWatch();
 void selftestFitCheck();
 void selftestWardrobeList();
 void selftestWardrobeListAfter();
@@ -1455,6 +1510,8 @@ void selftestFramegen();
 void selftestOwners();
 void selftestEntityOwner();
 void selftestLuaDelete();
+void selftestNear();
+void selftestRaycast();
 void selftestManifest();
 void selftestMission();
 void selftestDebugDraw();
@@ -1469,7 +1526,7 @@ void selftestPicture();
 // L1 and L2: Lua mods under ViceLua.asi, with no ViceMenu. Run with -NoMenu, ViceLua.asi beside (-Asi), and in the
 // mods folder (-Extra) scripts\vh-luatest (tests/luamods), scripts\clock-hud and Kerosene's Kerosene folder and
 // Kerosene.asi, plus W15's loose clip dictionary in loose\w7\stream\vh_w7_dance.zcd and a mod loader with its list
-// (-ModLoader, vicerpf_mods.dll 0.2.2 or newer), and vicerpf.exe with the game folder for the game atlas (W13).
+// (-ModLoader, vicerpf_mods.dll 0.2.2 or newer), and the game folder for the game atlas (W13).
 // The mod reports each check as a "vhlua.check" event, and draws for one
 // overlay picture.
 std::vector<std::pair<std::string, std::string>> g_luaEvents;  // name, the payload as text
@@ -2113,6 +2170,7 @@ void selftestAlertPress() {
 void selftest() {
     // Checked when the plugins are reloaded (Insert) after the self-test: natives work in an unload handler.
     unloadHandlerRegister(g_module, [] {
+        freeWatchStop();
         char d[96];
         Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
         snprintf(d, sizeof(d), "player ped valid %d at %.1f %.1f %.1f", me().valid(), at.x, at.y, at.z);
@@ -2138,28 +2196,43 @@ void selftest() {
             logLine(b);
         }
     }
+    freeFirstLoad();
+    if (g_freeFirst && (selftestOnly("playerfree") || selftestOnly("hold"))) freeWatchStart();  // sees the load
     logLine("selftest: waiting for the player ped");
-    // The world settles 15 s after loading. A reload into a running world (tools/live.py) needs 1 s, but hud's toast and
-    // phone's open failed after 1 s in a game that had run other parts, so those two keep 15 s. "settle N" in the word
-    // file asks for N seconds.
+    // The world settles 15 s after loading. "settle N" in the word file asks for N seconds; tools/live.py asks for 1
+    // after a reload in a live game. A ped at the first tick doesn't tell the two apart: it can be there at a game
+    // start too.
     const bool reload = me().valid();
     g_live = reload;
     for (int i = 0; !me().valid(); i++) {
         if (i % 20 == 0) logLine("selftest: no player ped yet");
         WAIT(500);
     }
-    int settle = reload && !selftestOnly("hud") && !selftestOnly("phone") ? 1 : 15;
+    int settle = 15;
+    bool asked = false;
     {
         bool ok = false;
         const std::string word = readFileText(besideMe(kWordFile), &ok);
         const size_t at = word.find("settle ");
-        if (at != std::string::npos) settle = std::clamp(atoi(word.c_str() + at + 7), 0, 120);
+        asked = at != std::string::npos;
+        if (asked) settle = std::clamp(atoi(word.c_str() + at + 7), 0, 120);
     }
     char said[160];
-    snprintf(said, sizeof(said), "selftest: player ped found, checking in %d s (%s)", settle,
-             reload ? "loaded into a running world" : "a fresh start");
+    snprintf(said, sizeof(said), "selftest: player ped found, checking in %d s (%s, the ped was %s)", settle,
+             asked ? "settle in the word file" : "the default", reload ? "there at the first tick" : "waited for");
     logLine(said);
-    if (selftestOnly("hold")) return logLine("selftest: hold: in the world, no checks (for the console and the pipe)");
+    if (selftestOnly("hold")) {
+        if (g_freeFirst && g_freeLoadSeen) {  // the ped can be there before the load is over
+            const bool over = waitUntil([] { return CAM::IS_SCREEN_FADED_IN() && !DLC::GET_IS_LOADING_SCREEN_ACTIVE(); }, 60000);
+            if (over) freeLoadSave(freeSeenBits(0, GetTickCount64()));  // a load seen in part only doesn't count
+            logLine(over ? "selftest: hold: watched the load to its end, for playerfree"
+                         : "selftest: hold: the load didn't end in 60 s, so playerfree can't test it in this game");
+        } else if (g_freeFirst && !lacks("gameState")) {
+            logLine("selftest: hold: no loading screen or fade at the first tick, so playerfree can't test the load in this game");
+        }
+        freeWatchStop();
+        return logLine("selftest: hold: in the world, no checks (for the console and the pipe)");
+    }
     // T1: every run starts the same: noon and sunny weather, whatever the save left
     CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE);
     MISC::SET_WEATHER_TYPE(joaat("sunny"), TRUE, TRUE, TRUE, 0.0f, TRUE, FALSE);
@@ -2169,20 +2242,21 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers}, {"modmeekeys", selftestModmeeKeys},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", [] { selftestPipe(); selftestPipeSpawn(); }},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"animscene", selftestAnimScene}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
+                                  {"pipe", [] { selftestPipe(); selftestPipeSpawn(); }},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"pausesave", selftestPauseSave}, {"pausesave2", selftestPauseSave2}, {"animscene", selftestAnimScene}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
+                                  {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}};
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"limits", selftestLimits}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"spriteswap", selftestSpriteSwap}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"itemreloadafter", selftestItemReloadAfter}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"padholdlua", selftestPadHoldLua}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"storewatch", selftestStoreWatch}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -4110,6 +4184,76 @@ void selftestWardrobeAfter() {
     check("W5: the granted piece is still in the wardrobe after a save and a fresh boot", count >= 1 && unlocked, d);
 }
 
+// ---- parts "saverestore" and "saverestored": B69, a copy of the saves put back, over two boots. Boot 1 grants the W5
+// piece, has the game write its autosave, and queues the copy ViceHook made at that boot's start, which is from before the
+// grant. Boot 2 starts on the same save folder and reads the piece: without the restore the count is 1 (part wardrobeafter),
+// with it 0. Both parts touch only a runner's test home: a save folder anywhere else is SETUP and nothing is done.
+constexpr uint32_t kRestorePiece = 0xE3C07CEB;
+void restoreSetup(const char* part, const std::string& why) { logLine((std::string("SETUP ") + part + ": " + why + "; nothing was tested").c_str()); }
+
+// Waits until ViceHook is done with the saves. Gives the state, and savesInfo's three lines.
+int savesSettled(std::string (&line)[3]) {
+    int state = savesState();
+    for (const ULONGLONG end = GetTickCount64() + 120000; state == VH_SAVES_BUSY && GetTickCount64() < end; state = savesState()) pump(1000);
+    char info[2048] = {};
+    savesInfo(info, sizeof(info));
+    std::string* at = line;
+    for (std::string& l : line) l.clear();
+    for (const char* c = info; *c; c++) {
+        if (*c != '\n') *at += *c;
+        else if (++at == line + 3) break;
+    }
+    return state;
+}
+bool inTestHome(std::string folder) {
+    for (char& c : folder) c = c == '/' ? '\\' : static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    return folder.find("\\layers\\larp\\home\\") != std::string::npos;
+}
+// The newest copy that is, or isn't, one from before a restore. The list has one JSON object a line, the newest first.
+std::string newestCopy(bool before) {
+    std::string list(256 << 10, '\0');
+    savesList(list.data(), static_cast<int>(list.size()));
+    list.resize(strlen(list.c_str()));
+    const std::string mark = before ? "\"before\": true" : "\"before\": false", id = "\"id\": \"";
+    for (size_t from = 0; from < list.size();) {
+        const size_t end = std::min(list.find('\n', from), list.size());
+        const std::string l = list.substr(from, end - from);
+        const size_t a = l.find(id);
+        if (a != std::string::npos && l.find(mark) != std::string::npos) return l.substr(a + id.size(), l.find('"', a + id.size()) - a - id.size());
+        from = end + 1;
+    }
+    return "";
+}
+
+void selftestSaveRestore() {
+    std::string line[3];
+    int state = savesSettled(line);
+    if (!inTestHome(line[0])) return restoreSetup("saverestore", "the save folder is '" + line[0] + "', not one in the larp test home");
+    if (state != VH_SAVES_IDLE) return restoreSetup("saverestore", "the saves are in state " + std::to_string(state) + ", not idle: " + line[2]);
+    const std::string id = newestCopy(false);
+    if (id.empty()) return restoreSetup("saverestore", "there is no copy of the saves: " + line[2]);
+    if (itemCount(me(), kRestorePiece) != 0) return restoreSetup("saverestore", "the save already has the piece the test grants");
+    selftestWardrobeSave();
+    if (itemCount(me(), kRestorePiece) < 1) return restoreSetup("saverestore", "the piece was not granted");
+    const int asked = savesRestore(id.c_str());
+    state = savesSettled(line);
+    char d[900];
+    snprintf(d, sizeof(d), "copy %s of %s; savesRestore %d, state %d; %s", id.c_str(), line[0].c_str(), asked, state, line[2].c_str());
+    check("B69: the copy from before the grant is queued for the next start", asked == 1 && state == VH_SAVES_PENDING && line[1] == id, d);
+}
+
+void selftestSaveRestored() {
+    std::string line[3];
+    const int state = savesSettled(line);
+    if (!inTestHome(line[0])) return restoreSetup("saverestored", "the save folder is '" + line[0] + "', not one in the larp test home");
+    char d[900];
+    snprintf(d, sizeof(d), "state %d; %s; the copy from before the restore: %s", state, line[2].c_str(), newestCopy(true).c_str());
+    check("B69: the queued copy was put in at this start", state == VH_SAVES_IDLE && line[2].find("is back in place") != std::string::npos && !newestCopy(true).empty(), d);
+    const int count = itemCount(me(), kRestorePiece);
+    snprintf(d, sizeof(d), "%08X count %d (the last boot saved the game with 1)", kRestorePiece, count);
+    check("B69: the game loaded the saves of the copy, from before the grant", count == 0, d);
+}
+
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod
 // (the live game's garage mod), the menu tree with ViceMenu's own pages, the log's tail and a picture of the game's
 // frame. Each line goes out through the run script's pipe (selftest: pipeask) and its JSON answer comes back in a file. FRAME runs
@@ -4672,7 +4816,7 @@ std::string moduleSwap(const wchar_t* file) {
 }
 void selftestModPlates() {
     const char* const back = "last stop: 0 hooks left by it, the game's own bytes are back at 1 of 1";
-    const auto setup = [](const std::string& why) { logLine(("SETUP modplates: " + why + "; nothing was tested").c_str()); };
+    const auto setup = [](const std::string& why) { logLine(("selftest SETUP: modplates: " + why + "; nothing was tested").c_str()); };
     if (!getHookFeature("vehiclePlateSet")) return setup("this build has no plate calls, so there is nothing to swap");
     for (const wchar_t* f : {L"first", L"second", L"oldversion", L"othertable", L"faults"})
         if (GetFileAttributesW(besideMe((std::wstring(L"ViceHookModuleTest\\") + f + L".asi").c_str()).c_str()) == INVALID_FILE_ATTRIBUTES)
@@ -4686,7 +4830,7 @@ void selftestModPlates() {
     const auto noCar = [](int step) {
         moduleSwap(nullptr);
         RemoveDirectoryW(besideMe(L"ViceHookModules").c_str());
-        logLine(("SETUP modplates: no test car could be made at step " + std::to_string(step) + "; that step and the ones after it were not tested").c_str());
+        logLine(("selftest SETUP: modplates: no test car could be made at step " + std::to_string(step) + "; that step and the ones after it were not tested").c_str());
     };
 
     logLine("modplates: 1, the built-in one");
@@ -4735,7 +4879,7 @@ void selftestModPlates() {
     check("modules 4: 20 swaps one after the other: each taken, the setup's own bytes back in each", swapped == 20 && bytes == 20, d);
     // A made car with a wrong count or plate is a FAIL however many there are; too few right ones prove nothing
     const bool enough = made >= 15;
-    if (!enough) logLine((std::string("SETUP modplates 4: fewer than 15 of 20 cars were made, so the hooks and plates were not tested enough: ") + d).c_str());
+    if (!enough) logLine((std::string("selftest SETUP: modplates: 4, fewer than 15 of 20 cars were made, so the hooks and plates were not tested enough: ") + d).c_str());
     if (enough || oneHook != made) check("modules 4: one hook after each swap a car was made for", oneHook == made, d);
     if (enough || kept != made) check("modules 4: each car made keeps the plate it was given over its swap", kept == made, d);
 
@@ -4750,7 +4894,7 @@ void selftestModPlates() {
         char t[16] = {};
         const bool ok = car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &v) && v.valid();
         const bool plates = ok && vehiclePlateSet(v, "STILL") && vehiclePlateGet(v, t, sizeof(t)) && !strcmp(t, "STILL   ");
-        if (!ok) logLine("SETUP modplates 5: no car was made, so the plate was not read");
+        if (!ok) logLine("selftest SETUP: modplates: 5, no car was made, so the plate was not read");
         check(b.what, has(m, b.why) && has(m, "build second") && (plates || !ok), (m + " plate '" + t + "'").c_str());
         if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
     }
@@ -5141,6 +5285,420 @@ void selftestPhoneScreen() {
     layerFree(layer);
 }
 
+// ---- part "playerfree": B83, gameState and vh.game_state. A thread of this part reads the state every 20 ms from the
+// start of the game's load on and keeps each change, so the log has the load, the pause menu and the map, where no script
+// may run. The steps: free play with no press, a menu of this plugin's, the phone, the pause menu (START, B) and the map
+// (BACK, B). Needs the run script for the pad; the Lua half needs the Lua mod "garage". What the setup can't do says SETUP.
+// The control for the map and the pause menu is a walk of our own over the game's list of screens (build 1.0.2.1 only).
+struct FreeSeen { ULONGLONG at; uint32_t on, known; };
+std::mutex g_freeLock;
+std::vector<FreeSeen> g_freeSeen;  // each change, at most 400
+std::atomic<bool> g_freeStop{false};
+std::thread& g_freeThread = *new std::thread;  // never freed: destroying a running thread at the game's exit would crash it
+std::atomic<ULONGLONG> g_freeScriptAt{0};  // when this script last ran: the drive's thread sees the game hold the scripts
+ULONGLONG g_freeGap = 0;                   // the longest time between two frames of this script since freeGapStart
+void freeGapStart() { g_freeGap = 0, g_freeScriptAt = GetTickCount64(); }
+void freeFrame() {  // one frame, for the drive's thread and the gap
+    WAIT(0);
+    const ULONGLONG now = GetTickCount64();
+    g_freeGap = std::max(g_freeGap, now - g_freeScriptAt);
+    g_freeScriptAt = now;
+}
+std::string freeNames(uint32_t on) {
+    static const char* const kNames[] = {"loading", "faded_out", "fading", "map", "pause_menu", "paused",
+                                         "switching", "cutscene", "dead", "shop_menu", "phone", "menu"};
+    std::string s;
+    for (int i = 0; i < 12; i++)
+        if (on & (1u << i)) s += (s.empty() ? "" : "+") + std::string(kNames[i]);
+    if (on & VH_STATE_NOT_READY) s += s.empty() ? "not_ready" : "+not_ready";
+    return s.empty() ? "free" : s;
+}
+std::string freeKnown(uint32_t known) { return (known &= ~VH_STATE_NOT_READY) ? freeNames(known) : "nothing"; }
+bool g_freeLoadSeen = false;  // the game was loading or not faded in when the watching began
+void freeWatchStart() {
+    if (g_freeThread.joinable() || lacks("gameState")) return;
+    const BOOL loading = DLC::GET_IS_LOADING_SCREEN_ACTIVE(), faded = CAM::IS_SCREEN_FADED_IN();
+    g_freeLoadSeen = loading || !faded;
+    char said[120];
+    snprintf(said, sizeof(said), "selftest: playerfree: the watching begins: loading screen %d, faded in %d", loading, faded);
+    logLine(said);
+    g_freeStop = false;
+    g_freeThread = std::thread([] {
+        uint32_t lastOn = 0, lastKnown = 0;
+        for (bool first = true; !g_freeStop; Sleep(20)) {
+            uint32_t known = 0;
+            const uint32_t on = gameState(&known);
+            if (!first && on == lastOn && known == lastKnown) continue;
+            first = false, lastOn = on, lastKnown = known;
+            std::lock_guard<std::mutex> lock(g_freeLock);
+            if (g_freeSeen.size() < 400) g_freeSeen.push_back({GetTickCount64(), on, known});
+        }
+    });
+}
+void freeWatchStop() {
+    g_freeStop = true;
+    if (g_freeThread.joinable()) g_freeThread.join();
+}
+// A game started on "hold" is the one tools/live.py runs parts in. It watches the load too and leaves what it saw in a file, for a
+// playerfree run in the same game: the first line says which game, by its process id and start time. The second is what it saw, or
+// "-" for nothing. The plugin's first load in a game writes the "-", whatever its part, so a later reload isn't taken for the start.
+std::wstring freeLoadPath() { return besideMe(L"vh-playerfree-load.txt"); }
+std::string freeThisGame() {
+    FILETIME start{}, end, kernel, user;
+    GetProcessTimes(GetCurrentProcess(), &start, &end, &kernel, &user);
+    char b[64];
+    snprintf(b, sizeof(b), "%lu %08lX%08lX", GetCurrentProcessId(), start.dwHighDateTime, start.dwLowDateTime);
+    return b;
+}
+void freeLoadSave(uint32_t bits) {
+    if (FILE* f = _wfopen(freeLoadPath().c_str(), L"wb")) {
+        fprintf(f, "%s\n%u\n", freeThisGame().c_str(), bits);
+        fclose(f);
+    }
+}
+std::string freeLoadText() {  // the second line on; empty: no file, or another game's
+    bool ok = false;
+    const std::string text = readFileText(freeLoadPath(), &ok), game = freeThisGame() + "\n";
+    return ok && text.rfind(game, 0) == 0 ? text.substr(game.size()) : "";
+}
+bool freeLoadRead(uint32_t* bits) {  // false: nothing was seen of this game's load
+    const std::string text = freeLoadText();
+    if (text.empty() || text[0] == '-') return false;
+    *bits = strtoul(text.c_str(), nullptr, 10);
+    return true;
+}
+bool g_freeFirst = false;  // the plugin's first load in this game. The ped can't tell: it can be there at a game start too
+void freeFirstLoad() {
+    if (!freeLoadText().empty()) return;
+    // The game can have started without the word file or this plugin: then its log has a reload already
+    g_freeFirst = logSinceLoad(true).find("plugins unloaded") == std::string::npos;
+    if (FILE* f = _wfopen(freeLoadPath().c_str(), L"wb")) {
+        fprintf(f, "%s\n-\n", freeThisGame().c_str());
+        fclose(f);
+    }
+}
+// Every bit the thread saw from FROM to TO, the state it started in included.
+uint32_t freeSeenBits(ULONGLONG from, ULONGLONG to) {
+    std::lock_guard<std::mutex> lock(g_freeLock);
+    uint32_t bits = 0;
+    for (size_t i = 0; i < g_freeSeen.size(); i++) {
+        const ULONGLONG end = i + 1 < g_freeSeen.size() ? g_freeSeen[i + 1].at : ~0ull;
+        if (g_freeSeen[i].at > to || end <= from) continue;
+        bits |= g_freeSeen[i].on;
+    }
+    return bits;
+}
+// What the thread sees in MS of frames. A gap of a quarter second between frames reads as not_ready, as it should, so a window
+// with nothing but that and such a gap is watched once more. HITCH: the second one had it too.
+uint32_t freeWindow(int ms, bool* hitch) {
+    uint32_t seen = 0;
+    for (int n = 0; n < 2; n++) {
+        freeGapStart();
+        const ULONGLONG from = GetTickCount64();
+        while (GetTickCount64() < from + ms) freeFrame();
+        seen = freeSeenBits(from, GetTickCount64());
+        *hitch = seen == VH_STATE_NOT_READY && g_freeGap >= 200;
+        if (!*hitch) break;
+    }
+    return seen;
+}
+bool freeListFull() {
+    std::lock_guard<std::mutex> lock(g_freeLock);
+    return g_freeSeen.size() >= 400;
+}
+void freeSetup(const char* why) { logLine((std::string("selftest SETUP: playerfree: ") + why).c_str()); }
+void freeLogChanges() {  // every change, for a FAIL to be read from
+    std::lock_guard<std::mutex> lock(g_freeLock);
+    char d[700];
+    for (const FreeSeen& s : g_freeSeen) {
+        snprintf(d, sizeof(d), "selftest: playerfree: +%llu ms %s (can be told: %s)", s.at - g_freeSeen.front().at, freeNames(s.on).c_str(),
+                 freeKnown(s.known).c_str());
+        logLine(d);
+    }
+}
+// The control: a screen's app in the game's own list, walked by hand on the game's thread. The list is sorted by hash, an entry is
+// 16 bytes (the hash, the app at +8), and the app's byte at +0x3A is 0 closed, 2 open, 3 opening. 0: not found.
+bool freeBuild() { return getGameVersion() == 1794606036; }
+uint8_t* freeApp(uint32_t hash) {
+    const uint8_t* const base = static_cast<const uint8_t*>(getGameBase());
+    uint8_t *manager = nullptr, *entries = nullptr, *app = nullptr;
+    uint16_t count = 0;
+    if (!freeBuild() || !base || !memRead(base + 0x9E24E10, &manager, 8) || !manager || !memRead(manager + 0x20, &entries, 8) || !entries ||
+        !memRead(manager + 0x28, &count, 2))
+        return nullptr;
+    for (int i = 0; i < count; i++) {
+        uint32_t h = 0;
+        if (!memRead(entries + i * 16, &h, 4)) return nullptr;
+        if (h == hash) return memRead(entries + i * 16 + 8, &app, 8) ? app : nullptr;
+    }
+    return nullptr;
+}
+int freeAppState(const uint8_t* app) {  // -1: can't tell
+    uint8_t s = 0;
+    return app && memRead(app + 0x3A, &s, 1) ? s : -1;
+}
+int freePaused() {  // one of the game's three pause bytes is set: any thread. -1: can't tell
+    const uint8_t* const base = static_cast<const uint8_t*>(getGameBase());
+    uint8_t a = 0, b = 0, c = 0;
+    if (!freeBuild() || !base || !memRead(base + 0xABBE2E0, &a, 1) || !memRead(base + 0xABBE2E1, &b, 1) || !memRead(base + 0x7446278, &c, 1)) return -1;
+    return a || b || c;
+}
+std::string freePauseBytes() {  // the game's three pause bytes and the loading dword, raw: any thread
+    const uint8_t* const base = static_cast<const uint8_t*>(getGameBase());
+    uint8_t a = 0, b = 0, c = 0;
+    uint32_t load = 0;
+    if (!freeBuild() || !base || !memRead(base + 0xABBE2E0, &a, 1) || !memRead(base + 0xABBE2E1, &b, 1) || !memRead(base + 0x7446278, &c, 1) ||
+        !memRead(base + 0x7453ED0, &load, 4))
+        return "not read";
+    char d[80];
+    snprintf(d, sizeof(d), "script %02X screen %02X request %02X loading %u", a, b, c, load);
+    return d;
+}
+bool freeHeld() {
+    const ULONGLONG at = g_freeScriptAt;  // before the clock, or a frame in between lies ahead of it
+    return GetTickCount64() - at > 1500;
+}
+void freePicture(const char* name) {  // from the drive's thread: Sleep, never WAIT
+    logLine((std::string("selftest: picture ") + name + " window").c_str());
+    const std::wstring base = besideMe(L"shots\\") + std::wstring(name, name + strlen(name));
+    for (ULONGLONG end = GetTickCount64() + 15000; GetTickCount64() < end; Sleep(100))
+        if (DeleteFileW((base + L".done").c_str()) || DeleteFileW((base + L".none").c_str())) return;
+}
+struct FreeDrive {
+    bool held = false, read = false, closed = false;  // the pause menu held the scripts, still did after it was read, and let them go again
+    bool shut = false;                           // at the end neither screen is open and scripts run
+    uint32_t pauseOn = 0, pauseKnown = 0;        // what the thread was told with the pause menu up
+    int pauseApp = -1;                           // the pause menu's app then, by our own walk
+    std::string pauseBytes;
+    bool mapHeld = false, mapClosed = false;
+    uint32_t mapOn = 0, mapKnown = 0;
+    int mapApp = -1;
+    std::string mapBytes;
+    int mapBefore = -1, pauseBefore = -1;        // the two apps before START
+    std::atomic<uint8_t*> pauseAt{nullptr}, mapAt{nullptr};  // the two apps, found by the script each frame
+    std::atomic<bool> finished{false};
+};
+FreeDrive g_freeDrive;
+// Neither screen is up: scripts run, the game isn't paused and neither app is open or opening, for half a second. An app need not be
+// at 0: in one run at least one of the two was at neither 0 nor 2 for a minute after the pause menu had closed. 3 counts as opening
+// unless the app was at 3 before START already. From the drive's thread.
+bool freeShut() {
+    const FreeDrive& r = g_freeDrive;
+    auto up = [](int now, int before) { return now == 2 || (now == 3 && before != 3); };
+    for (int i = 0; i < 6; i++) {
+        if (i) Sleep(100);
+        if (freeHeld() || freePaused() == 1 || up(freeAppState(r.mapAt), r.mapBefore) || up(freeAppState(r.pauseAt), r.pauseBefore)) return false;
+    }
+    return true;
+}
+void freeLogApps(const char* when) {
+    char d[200];
+    snprintf(d, sizeof(d), "selftest: playerfree: %s: the map's app %d, the pause menu's app %d (2 is open, -1 can't tell); %s", when, freeAppState(g_freeDrive.mapAt),
+             freeAppState(g_freeDrive.pauseAt), freePauseBytes().c_str());
+    logLine(d);
+}
+// B until both are shut, every 2 s, at most a minute.
+bool freeBack() {
+    for (int n = 0; n < 30; n++) {
+        if (freeShut()) return true;
+        askFrom("pad B");
+        Sleep(2000);
+    }
+    return freeShut();
+}
+void freeDriveThread() {
+    FreeDrive& d = g_freeDrive;
+    for (int i = 0; i < 20 && !(d.mapAt && d.pauseAt); i++) Sleep(100);  // the script finds both in its first frame
+    d.mapBefore = freeAppState(d.mapAt), d.pauseBefore = freeAppState(d.pauseAt);
+    freeLogApps("before START");
+    for (int n = 0; n < 3 && !d.held; n++) {  // the first press can come before the game polls the pad
+        askFrom("pad START");
+        for (int i = 0; i < 40 && !(d.held = freeHeld()); i++) Sleep(100);
+    }
+    if (!d.held) Sleep(2000), d.held = freeHeld();  // it can open late, after the last press
+    if (d.held) {
+        Sleep(1000);
+        freePicture("playerfree-pause");
+        d.pauseOn = gameState(&d.pauseKnown);
+        d.pauseApp = freeAppState(d.pauseAt), d.pauseBytes = freePauseBytes();
+        d.read = freeHeld();  // still up after the picture, so the reading is of the menu
+        d.closed = freeBack();
+        freeLogApps(d.closed ? "the pause menu closed" : "the pause menu did not close");
+        if (d.closed) {
+            Sleep(3000);
+            askFrom("pad BACK");
+            Sleep(3000);
+            freePicture("playerfree-map");
+            for (int i = 0; i < 20; i++, Sleep(100)) {  // a hitch in the picture is not the map's answer
+                d.mapOn = gameState(&d.mapKnown);
+                if (d.mapKnown & VH_STATE_MAP || freeHeld()) break;
+            }
+            d.mapApp = freeAppState(d.mapAt), d.mapBytes = freePauseBytes();
+            d.mapHeld = freeHeld();
+            askFrom("pad B");
+            Sleep(1500);
+            d.mapClosed = freeBack();
+            freeLogApps(d.mapClosed ? "the map closed" : "the map did not close");
+        }
+    }
+    d.shut = d.held ? d.closed && d.mapClosed : freeBack();  // not held, but a screen can be open all the same
+    if (freeHeld()) {  // the script may never run again, so what it would have said is said here
+        char s[400];
+        snprintf(s, sizeof(s), "the %s did not close in a minute, so nothing after it was tested; with the pause menu up: %s; can be told: %s; %s",
+                 d.closed ? "map" : "pause menu", freeNames(d.pauseOn).c_str(), freeKnown(d.pauseKnown).c_str(), d.pauseBytes.c_str());
+        freeSetup(s);
+        freeLogChanges();
+    }
+    d.finished = true;
+}
+void selftestPlayerFree() {
+    char d[700];
+    if (lacks("gameState")) return check("B83: this ViceHook has gameState", false, "an older ViceHook.dll");
+    const auto setup = freeSetup;
+    freeWatchStart();  // a reload into a running world: no load to see
+    // After a while without a press the idle camera is on, and that may not count as the gameplay camera. A pad press ends it. Not in the load.
+    const bool shown = waitUntil([] { return CAM::IS_SCREEN_FADED_IN() && !DLC::GET_IS_LOADING_SCREEN_ACTIVE(); }, 60000);
+    if (shown) {
+        const BOOL idle = CAM::IS_CINEMATIC_IDLE_CAM_RENDERING(), game = CAM::IS_GAMEPLAY_CAM_RENDERING();
+        pipeAsk("playerfree-connect", "pad CONNECT");  // a press on an empty pad slot can be missed
+        pump(500);
+        const std::string lb = pipeAsk("playerfree-lb", "pad LB 100");
+        pump(1500);
+        snprintf(d, sizeof(d), "idle camera %d, gameplay camera %d before it; %.120s", idle, game, lb.c_str());
+        stInfo("B83: LB, to end the idle camera", d);
+    }
+    const bool inPlay = shown && waitUntil([] { return CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN() &&
+                                                       !DLC::GET_IS_LOADING_SCREEN_ACTIVE(); }, 60000);
+    if (!inPlay) {
+        freeWatchStop();
+        freeLogChanges();
+        return setup("no free play in time: no gameplay camera, or a fade or loading screen; nothing was tested");
+    }
+    pump(2000);
+    ULONGLONG began = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_freeLock);
+        if (!g_freeSeen.empty()) began = g_freeSeen.front().at;
+    }
+    // The load: seen by this run when the game was started for it, or left in the file by a start on "hold"
+    uint32_t load = 0;
+    if (!g_freeFirst && !freeLoadRead(&load)) setup("a reload, and this game's start left no reading of its load, so the loading screen and the fades were not tested");
+    else if (g_freeFirst && !g_freeLoadSeen) setup("no loading screen or fade at the first tick, so the loading screen and the fades were not tested");
+    else {
+        if (g_freeFirst) load = freeSeenBits(began, GetTickCount64());
+        check("B83: the game's load reads as loading, faded out or fading", load & (VH_STATE_LOADING | VH_STATE_FADED_OUT | VH_STATE_FADING), freeNames(load).c_str());
+    }
+
+    // Free play and no press
+    uint32_t known = 0;
+    bool hitch = false;
+    const uint32_t now = gameState(&known);
+    uint32_t seen = freeWindow(3000, &hitch);
+    snprintf(d, sizeof(d), "the script: %s; the thread, for 3 s: %s; can be told: %s", freeNames(now).c_str(), freeNames(seen).c_str(),
+             freeKnown(known).c_str());
+    if (freeListFull()) setup("400 changes in the load, no room for more, so free play was not tested for a thread");
+    else if (hitch) setup("a quarter second and more between frames, twice, so free play was not tested for a thread");
+    else check("B83: the player is free in free play, for a script and for a thread", !now && !seen, d);
+    const uint32_t kAll = VH_STATE_MENU * 2 - 1 - VH_STATE_PHONE;
+    check("B83: every state but the phone can be told in free play", (known & kAll) == kAll, d);
+    if (now || seen) stInfo("B83: a phone card or a cutscene here is SETUP, not a fault", "see the pictures and the changes below");
+
+    // A menu of this plugin's
+    const int owner = inputOwnerPush(g_module, "Free test", 0);
+    const uint32_t with = gameState(nullptr);
+    inputOwnerPop(owner);
+    const uint32_t after = gameState(nullptr);
+    snprintf(d, sizeof(d), "open: %s; closed: %s", freeNames(with).c_str(), freeNames(after).c_str());
+    check("B83: a mod's menu that holds the input reads as menu, and no longer when it closes", with == (now | VH_STATE_MENU) && after == now, d);
+
+    // Lua, in the same frames of free play
+    const std::string lua = pipeAsk("playerfree-lua", "lua @garage local s, why = vh.game_state() return s and tostring(s.free) .. ' ' .. tostring(s.reason) .. ' cutscene=' .. tostring(s.cutscene) or why");
+    if (lua.rfind("{\"ok\":true", 0) != 0) setup(("the Lua mod garage gave no answer, so Lua was not tested: " + lua.substr(0, 200)).c_str());
+    else check("B83: vh.game_state says free in free play", lua.find("true nil cutscene=false") != std::string::npos, lua.substr(0, 300).c_str());
+
+    // The phone
+    pipeAsk("playerfree-pad", "pad CONNECT");
+    phoneScreenOpen();  // starts the watching
+    pump(1500);
+    gameState(&known);
+    bool open = false;
+    for (int n = 0; n < 6 && !open; n++) {  // pads 0, 1, 2, twice, as the phone part does
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(n % 3, joaat("INPUT_PHONE"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    if (!open) setup("the phone did not open in 6 tries, so its state was not tested");
+    else {
+        pump(200);
+        const uint32_t on = gameState(nullptr);
+        const std::string luaOn = pipeAsk("playerfree-lua-phone", "lua @garage local s = vh.game_state() return tostring(s.free) .. ' ' .. tostring(s.reason)");
+        bool closed = false;
+        for (int n = 0; n < 6 && !closed; n++) {
+            for (int pad = 0; pad < 3; pad++)
+                for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+            for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 2000 && !(closed = phoneScreenOpen() == FALSE);) WAIT(100);
+        }
+        pump(1000);
+        const uint32_t off = gameState(nullptr);
+        snprintf(d, sizeof(d), "open: %s; closed (%d): %s; could be told before: %d; Lua, open: %s", freeNames(on).c_str(), closed, freeNames(off).c_str(),
+                 (known & VH_STATE_PHONE) != 0, luaOn.substr(0, 200).c_str());
+        check("B83: the phone reads as phone while it is open", on == VH_STATE_PHONE, d);
+        if (closed) check("B83: the player is free again with the phone away", !off, d);
+        else setup("the phone did not close in 6 tries, so the way back was not tested");
+        if (luaOn.rfind("{\"ok\":true", 0) == 0) check("B83: vh.game_state gives phone as the reason", luaOn.find("false phone") != std::string::npos, d);
+    }
+
+    // The pause menu and the map: a thread drives them, as the pause menu holds this script
+    FreeDrive& r = g_freeDrive;
+    freeGapStart();
+    std::thread drive(freeDriveThread);
+    // Each frame a script gets, the map and pause menu bits against our own walk. The bits are of the frame's start, so one frame of
+    // difference is a change in between; two in a row are not.
+    int frames = 0, differ = 0, worst = 0, mapFrames = 0, pauseFrames = 0, both = 0;
+    while (!r.finished) {
+        freeFrame();
+        uint8_t* const pauseApp = freeApp(0x01C46AD2), * const mapApp = freeApp(0x8646B488);
+        r.pauseAt = pauseApp, r.mapAt = mapApp;
+        uint32_t k = 0;
+        const uint32_t on = gameState(&k);
+        if (!freeBuild() || !(k & VH_STATE_MAP) || !(k & VH_STATE_PAUSE_MENU)) continue;
+        const bool mapOpen = freeAppState(mapApp) == 2, pauseOpen = freeAppState(pauseApp) == 2;
+        frames++, mapFrames += mapOpen, pauseFrames += pauseOpen;
+        both += (mapOpen && on & VH_STATE_MAP) || (pauseOpen && on & VH_STATE_PAUSE_MENU);
+        differ = mapOpen != ((on & VH_STATE_MAP) != 0) || pauseOpen != ((on & VH_STATE_PAUSE_MENU) != 0) ? differ + 1 : 0;
+        worst = std::max(worst, differ);
+    }
+    drive.join();
+    snprintf(d, sizeof(d), "%d frames, the map open in %d, the pause menu in %d; gameState said so too in %d; at most %d in a row differed", frames, mapFrames,
+             pauseFrames, both, worst);
+    if (worst >= 2 || both) check("B83: map and pause_menu say what the game's own list of screens says", worst < 2 && both, d);
+    else setup((std::string("no script ran for two frames with the map or the pause menu open, so those two bits were not seen on: ") + d).c_str());
+    if (!r.read) setup("START did not open the pause menu, or it closed before it was read; it and the map were not tested");
+    else {
+        snprintf(d, sizeof(d), "%s; can be told: %s; %s; the menu's app %d (2 is open); picture playerfree-pause", freeNames(r.pauseOn).c_str(),
+                 freeKnown(r.pauseKnown).c_str(), r.pauseBytes.c_str(), r.pauseApp);
+        check("B83: with the pause menu up a thread is told paused, and not loading", r.pauseOn & VH_STATE_PAUSED && !(r.pauseOn & VH_STATE_LOADING), d);
+        snprintf(d, sizeof(d), "%s; can be told: %s; %s; the map's app %d (2 is open); scripts held %d; closed %d; picture playerfree-map",
+                 freeNames(r.mapOn).c_str(), freeKnown(r.mapKnown).c_str(), r.mapBytes.c_str(), r.mapApp, r.mapHeld, r.mapClosed);
+        if (!freeBuild()) setup("another game build, so whether the map was open can't be told, and it was not tested");
+        else if (r.closed && r.mapApp != 2) setup((std::string("BACK did not open the map, so it was not tested: ") + d).c_str());
+        else if (r.closed && !r.mapHeld && !(r.mapKnown & VH_STATE_MAP)) setup((std::string("frames too far apart for 2 s with the map open, so it was not tested: ") + d).c_str());
+        else if (r.closed && !r.mapHeld) check("B83: the open map reads as map", r.mapOn & VH_STATE_MAP, d);
+        else if (r.closed) stInfo("B83: the map holds the scripts, so a thread can't tell it", d);
+    }
+
+    if (!r.shut) setup("the pause menu or the map did not close in time, so free play after them was not tested");
+    else {
+        pump(3000);
+        seen = freeWindow(2000, &hitch);
+        if (freeListFull()) setup("400 changes, no room for more, so free play at the end was not tested");
+        else if (hitch) setup("a quarter second and more between frames, twice, so free play at the end was not tested");
+        else if (phoneScreenOpen()) setup("the phone is still open, so free play at the end was not tested");
+        else check("B83: the player is free again at the end", !seen, freeNames(seen).c_str());
+    }
+    freeWatchStop();
+    freeLogChanges();
+}
+
 // ---- part "phonemany": B14, more than six tiles. The list's array has room for 16 and the game puts 10 of its own in it,
 // so more than six tiles of ours need a bigger one (ViceHook.log says when it made it). The game's home screen shows 24 tiles
 // (4 a row, 6 rows) and does not scroll; ViceHook edits its layout to show 4 rows and scroll, and says so in ViceHook.log. The
@@ -5396,6 +5954,544 @@ void selftestPhoneReminders() {
     const std::string after = reminderDigest(again, n2 > 0 ? std::min(n2, 32) : 0);
     snprintf(d, sizeof(d), "phone closed %d; 5 s later %d reminders, %s", closed, n2, after == want ? "the same copy" : "different");
     check("B41: with the phone put away, phoneReminders gives the same copy (nothing read from the closed phone)", closed && n2 == n && after == want, d);
+}
+
+// ---- part "phonecall": B41, the call on the phone. Boot with live.ps1 -NoPresses, on a copied save, stop with -Fresh. The
+// game's saves are held for the whole part and the held ones forgotten, and it is SETUP when they can't be held.
+// phoneCall must answer 0 before the phone opens. "flow phonecalls" says where Contacts is: state 2 is its front page (All
+// Contacts, then the suggested ones), 3 the full list, open 1 a contact's page over either. An accept can only dial with open
+// 1, so each accept on the way there is pressed right after a read that says open 0, and the state and a picture are logged:
+//   1. accept on the Contacts tile: state 2, open 0
+//   2. accept on All Contacts, the row with focus: state 3, open 0
+//   3. accept on a row of the full list: state 3, open 1 and the contact. Open 0 is a letter's header, so it goes a row down
+//   4. accept on the contact's page: the dial
+// It dials only a contact with no call waiting, right after a second read says the same, and tries up to 10 rows. When none
+// can be shown to have none it doesn't dial, and that is SETUP. phoneCall is read every frame and each change is logged beside the game's own
+// natives. From the dial on every change is kept and nothing is pressed until the call is over. Two ways are right, and
+// tests/callorder.h has the rule for both:
+//   no call object: the phone gives up after about 20 s. Dialing, then ended, not answered
+//   a call object, since the game can have one for a contact with nothing waiting: dialing, talking, ended after an answer
+// Every step has the dialed contact and says outgoing. Any other order is a FAIL. It is SETUP when no call starts, when the
+// hold on the saves is lost, or when the call is still talking after 90 s.
+// The pictures go through the pipe as frameshot, since the run script's own picture line presses LB on the pad first.
+void selftestPhoneCall() {
+    char d[600];
+    if (lacks("phoneCall")) return check("B41: phoneCall", false, "this ViceHook.dll has no phoneCall");
+    static const char* const kState[] = {"none", "ringing", "dialing", "talking", "ended"};
+    // Contacts that other scripts listen for when they are dialed, beside the calls waiting by contact
+    static const uint32_t kOthers[] = {0xD7BC1572, 0xD93815D1, 0x072B3DF4, 0xD058819F, 0x909572CC, 0xFDAE3C8A, 0x6953FE3C, 0x72835A4A};
+    VhPhoneCall now = {}, last = {};
+    int answer = -2, conversation = -1;
+    bool held = true, dialed = false;
+    std::vector<CallStep> steps;  // each change of the call since the dial
+    const ULONGLONG t0 = GetTickCount64();
+    const Entity ped = PLAYER::PLAYER_PED_ID();
+    auto look = [&] {  // one frame's look, a line for each change; the saves stay held
+        if (holdGameSaves(2000) == 0xFFFFFFFF) held = false;
+        VhPhoneCall c = {};
+        const int a = phoneCall(&c);
+        if (a == answer && !memcmp(&c, &last, sizeof(c))) return;
+        answer = a, last = now = c;
+        if (dialed && (!steps.empty() || c.state != VH_CALL_NONE || c.handle)) steps.push_back({a, c});
+        char s[400];
+        snprintf(s, sizeof(s), "%llu ms: %d %s, contact %08X, direction %d, end %d, set %08X, conversation %08X, handle %d, phase %d, flags %X; phone task %d, loaded conversation %d playing %d",
+                 GetTickCount64() - t0, a, c.state >= 0 && c.state < 5 ? kState[c.state] : "?", c.contact, c.direction, c.end, c.set, c.conversation,
+                 c.handle, c.phase, c.flags, PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(ped, FALSE), conversation,
+                 conversation > 0 ? AUDIO::IS_SCRIPTED_CONVERSATION_PLAYING(conversation) : 0);
+        stInfo("B41 call", s);
+    };
+    auto wait = [&](int ms, const std::function<bool()>& until) {
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + ms; WAIT(0)) {
+            look();
+            if (until && until()) return true;
+        }
+        return false;
+    };
+    int pad = 0;
+    auto press = [&](const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f), look();
+        wait(500, nullptr);
+    };
+    auto finish = [&] {  // cancel on each pad until the phone is away, then forget the held saves and let go
+        for (int k = 0; k < 8 && phoneScreenOpen(); k++) {
+            for (int p = 0; p < 3; p++)
+                for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f), look();
+            wait(1500, nullptr);
+        }
+        if (const uint32_t waiting = holdGameSaves(2000); waiting != 0xFFFFFFFF && waiting) dropHeldSaves(waiting);
+        holdGameSaves(0);
+    };
+    auto setup = [&](const std::string& why) {
+        logLine(("selftest SETUP: B41 call (" + why + ")").c_str());
+        finish();
+    };
+    // The game's frame as shots\NAME.png. It never blocks the game: every frame of the wait is a look, and STOP ends it early.
+    auto picture = [&](const char* name, const std::function<bool()>& stop) {
+        const std::wstring dir = besideMe(L"shots\\"), base(name, name + strlen(name)), frame = besideMe(L"ViceFrame.png");
+        const bool script = GetFileAttributesW((dir + L".on").c_str()) != INVALID_FILE_ATTRIBUTES;
+        if (script) DeleteFileW(frame.c_str()), DeleteFileW((dir + base + L".done").c_str());
+        logLine((std::string("selftest: pipeask ") + name + " frameshot").c_str());
+        if (!script) return;
+        auto stopped = [&] { return stop && stop(); };
+        wait(15000, [&] { return stopped() || DeleteFileW((dir + base + L".done").c_str()) != 0; });
+        if (!stopped()) wait(5000, [&] { return stopped() || GetFileAttributesW(frame.c_str()) != INVALID_FILE_ATTRIBUTES; });
+        if (!stopped()) wait(300, stop);  // the file is written whole
+        const bool moved = !stopped() && MoveFileExW(frame.c_str(), (dir + base + L".png").c_str(), MOVEFILE_REPLACE_EXISTING);
+        stInfo("B41 picture", (std::string(name) + (moved ? ".png is in the mods folder's shots" : " wasn't taken")).c_str());
+    };
+    struct Page { int pairs = 0, pages = 0, state = -1, open = 0, registered = -1; uint32_t contact = 0; };
+    auto readPage = [&] {  // the open contact page and whether that contact has a call waiting
+        Page p;
+        bool ok = false;
+        const std::string s = flowText("phonecalls", &ok);
+        stInfo("B41 page", s.c_str());
+        if (!ok || sscanf(s.c_str(), "phonecalls pairs %d pages %d state %d open %d contact %X registered %d conversation %d", &p.pairs, &p.pages,
+                          &p.state, &p.open, &p.contact, &p.registered, &conversation) != 7) p = Page{};
+        return p;
+    };
+    if (lacks("holdGameSaves")) return setup("this ViceHook.dll has no holdGameSaves, so nothing was dialed");
+    if (holdGameSaves(40000) == 0xFFFFFFFF) held = false;  // the pad's answer can take 30 s
+    phoneFocusedApp();  // starts the looking
+    phoneScreenOpen();
+    pipeAsk("phonecall-pad", "pad CONNECT");
+    wait(500, nullptr);
+    if (!held) return setup("the game's saves can't be held, so nothing was dialed");
+    if (logSinceLoad(true).find("those saves can't be held") != std::string::npos)
+        return setup("one of the two kinds of saves can't be held, so nothing was dialed");
+    wait(15000, [&] { return answer >= 0; });
+    if (answer == 1) return setup("there was a call before the part began");
+    snprintf(d, sizeof(d), "answer %d, state %d, after %llu ms", answer, now.state, GetTickCount64() - t0);
+    check("B41: phoneCall answers 0 before the phone opens", answer == 0, d);
+    if (answer != 0) return finish();
+    if (now.state != VH_CALL_NONE) return setup("there was a call before the part began");
+    static VhPhoneContact contacts[200];
+    int n = 0;
+    wait(15000, [&] { return (n = phoneContacts(contacts, 200)) > 0; });
+    if (n <= 0) return setup("phoneContacts gave " + std::to_string(n) + ", so no contact can be checked");
+    auto known = [&](uint32_t contact) {
+        for (int i = 0; i < n && i < 200; i++)
+            if (contacts[i].contact == contact) return true;
+        return false;
+    };
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {
+        pad = tryN % 3;
+        press("INPUT_PHONE");
+        open = wait(3500, [] { return phoneScreenOpen() != FALSE; });
+    }
+    if (!open) return setup("the phone never opened");
+    wait(2500, nullptr);
+    for (int k = 0; k < 3 && !phoneFocusedApp(); k++) press("INPUT_GAME_MENU_CANCEL");  // back to the home screen
+    static const char* const kSnake[] = {"INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_DOWN",
+                                         "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_DOWN"};
+    const uint32_t app = joaat("contacts");
+    for (int k = 0; phoneFocusedApp() != app && k < 40; k++) press(kSnake[k % std::size(kSnake)]);
+    if (phoneFocusedApp() != app) return setup("the Contacts tile never had focus");
+    const auto up = [&] { return now.state != VH_CALL_NONE || now.handle != 0; };
+    // Reads until Contacts shows STATE with no contact's page open, for 6 s at most. The last read is what it returns.
+    const auto at = [](const Page& p, int state, int open) { return p.pages == 1 && p.state == state && p.open == open && (p.contact != 0) == (open == 1); };
+    auto reach = [&](int state) {
+        Page p = readPage();
+        for (int k = 0; k < 12 && !at(p, state, 0) && !up(); k++) wait(500, nullptr), p = readPage();
+        return p;
+    };
+    auto saw = [&](const Page& p) {
+        char s[120];
+        snprintf(s, sizeof(s), " (pages %d, state %d, open %d, contact %08X), so nothing was dialed", p.pages, p.state, p.open, p.contact);
+        return std::string(s);
+    };
+    if (up()) return setup("a call showed up on the home screen, so the part backed out");
+    press("INPUT_GAME_MENU_ACCEPT");  // the Contacts tile
+    wait(1000, nullptr);
+    Page p = reach(2);
+    picture("phonecall-front", nullptr);
+    if (!at(p, 2, 0)) return setup("Contacts didn't come up on its front page" + saw(p));
+    p = readPage();  // again, the picture took a while
+    if (up() || !at(p, 2, 0)) return setup("the front page changed before All Contacts was opened" + saw(p));
+    press("INPUT_GAME_MENU_ACCEPT");  // All Contacts: no contact's page is open, so this can't dial
+    p = reach(3);
+    picture("phonecall-list", nullptr);
+    if (!at(p, 3, 0)) return setup("All Contacts didn't open the full list" + saw(p));
+
+    uint32_t pick = 0, before = 0;
+    std::string why = "every row tried was a letter's header";
+    for (int row = 0; row < 10 && !pick; row++) {
+        p = readPage();
+        if (up() || !at(p, 3, 0)) { why = "the full list isn't what is on the screen"; break; }
+        press("INPUT_GAME_MENU_ACCEPT");  // the row with focus: no contact's page is open, so this can't dial
+        wait(1500, nullptr);
+        if (up()) return setup("a call showed up when the contact's page was opened, so the part backed out");
+        p = readPage();
+        if (at(p, 3, 0)) {
+            stInfo("B41 call", ("row " + std::to_string(row) + " opened nothing: a letter's header").c_str());
+            press("INPUT_GAME_MENU_DOWN");
+            continue;
+        }
+        if (!at(p, 3, 1)) { why = "the accept didn't open a contact's page that can be read"; break; }
+        if (p.contact == before) { why = "moving down the list gave the same contact"; break; }
+        before = p.contact;
+        const bool other = std::find(std::begin(kOthers), std::end(kOthers), p.contact) != std::end(kOthers);
+        if (p.registered == 0 && !other && known(p.contact)) { pick = p.contact; break; }
+        snprintf(d, sizeof(d), "row %d, contact %08X isn't dialed: call waiting %d, other scripts listen for it %d, in phoneContacts %d", row, p.contact,
+                 p.registered, other, known(p.contact));
+        stInfo("B41 call", d);
+        why = "none of the rows tried could be shown to have no call waiting";
+        press("INPUT_GAME_MENU_CANCEL");
+        if (p = reach(3); !at(p, 3, 0)) { why = "cancel didn't go back to the full list"; break; }
+        press("INPUT_GAME_MENU_DOWN");
+    }
+    picture("phonecall-page", nullptr);
+    if (!pick) return setup(why + ", so nothing was dialed");
+    p = readPage();  // again, right before the dial
+    look();
+    if (!held || answer != 0 || up() || !at(p, 3, 1) || p.contact != pick || p.registered != 0)
+        return setup("the page, its waiting calls, the phone or the held saves changed before the dial, so nothing was dialed");
+    dialed = true;
+    press("INPUT_GAME_MENU_ACCEPT");  // the first thing on the contact's page: call
+    if (steps.empty() && !wait(4000, [&] { return !steps.empty(); })) {
+        picture("phonecall-dial", nullptr);
+        snprintf(d, sizeof(d), "phoneCall answered %d and saw no call after the accept on %08X's page. If phonecall-dial shows Dialing this is a FAIL", answer, pick);
+        return setup(d);
+    }
+    // Nothing is pressed from here to the end of the call. A lost hold ends the part at once, also while a picture is waited for.
+    const ULONGLONG dialAt = GetTickCount64();
+    const auto lost = [&] { return !held; };
+    const auto over = [&] { return !held || now.state == VH_CALL_ENDED || now.state == VH_CALL_NONE; };
+    picture("phonecall-dial", lost);
+    if (!over()) wait(45000, [&] { return over() || now.handle != 0; });
+    if (!over() && now.handle) wait(90000, over);
+    const ULONGLONG callMs = GetTickCount64() - dialAt;
+    if (held) wait(3000, lost);  // nothing may follow the end
+    if (held && answer < 0) wait(5000, [&] { return answer >= 0 || !held; });
+    if (!held) return setup("the hold on the game's saves was lost, so the part backed out");
+    std::string way;
+    const CallOrder order = judgeCall(steps, pick, way);
+    if (order == CallOrder::Unclear) return setup(way + ", so this run can't say how the call goes");
+    const VhPhoneCall first = steps.front().call, end = steps.back().call;
+    if (order == CallOrder::StillTalking) picture("phonecall-end", lost);
+    snprintf(d, sizeof(d), "%s, contact %08X, its page said %08X, one of the %d contacts %d, direction %d, handle %d, phase %d",
+             first.state >= 0 && first.state < 5 ? kState[first.state] : "?", first.contact, pick, n, known(first.contact), first.direction, first.handle, first.phase);
+    check("B41: phoneCall says the phone is dialing, out, to one of the player's contacts",
+          first.state == VH_CALL_DIALING && first.direction == VH_CALL_OUTGOING && first.contact == pick && known(first.contact), d);
+    if (order == CallOrder::StillTalking)
+        return setup("the call was still talking " + std::to_string(callMs) + " ms after the dial. If phonecall-end shows no call this is a FAIL");
+    snprintf(d, sizeof(d), "%s; %zu steps, %s after %llu ms, contact %08X, end %d, handle %d, answer %d", way.c_str(), steps.size(),
+             end.state >= 0 && end.state < 5 ? kState[end.state] : "?", callMs, end.contact, end.end, end.handle, answer);
+    check("B41: the call goes one of the two right ways from the dial to its end, with the same contact",
+          order == CallOrder::Right && answer == 0, d);
+    finish();
+}
+
+// ---- part "phoneobjects": B41, our reading of the phone's own objects. Boot with live.ps1 -NoPresses, on a copied save, stop
+// with -Fresh. It writes nothing to the game and dials nobody: it opens the phone on the pad, looks with "flow phoneobjects"
+// at the home screen, in Contacts, in its full list, with the phone closed and once more after opening it again, and logs every value. The saves
+// are held as in the phonecall part. What is open comes from the app manager's list: made (state 2) with an object that names
+// the manager back is open; gone, or state 4 with no object, is closed. How many objects the heap has is only logged. The controls are
+// phoneHomeApps, phoneContacts and the closed phone. A look that found nothing, a heap that was collected during it, two app
+// managers that fit and a screen that didn't open are SETUP. A read that worked and says something else FAILS.
+void selftestPhoneObjects() {
+    using Lines = std::vector<std::string>;
+    bool held = true;
+    int pad = 0;
+    auto wait = [&](int ms, const std::function<bool()>& until) {
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + ms; WAIT(0)) {
+            if (holdGameSaves(2000) == 0xFFFFFFFF) held = false;
+            if (until && until()) return true;
+        }
+        return false;
+    };
+    auto press = [&](const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        wait(500, nullptr);
+    };
+    auto setup = [](const std::string& name, const std::string& why) { logLine(("selftest SETUP: B41 objects, " + name + " (" + why + ")").c_str()); };
+    auto closePhone = [&] {
+        for (int k = 0; k < 8 && phoneScreenOpen(); k++) {
+            for (int p = 0; p < 3; p++)
+                for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+            wait(1500, nullptr);
+        }
+        return !phoneScreenOpen();
+    };
+    auto finish = [&] {  // put the phone away, forget the held saves and let go
+        closePhone();
+        if (const uint32_t waiting = holdGameSaves(2000); waiting != 0xFFFFFFFF && waiting) dropHeldSaves(waiting);
+        holdGameSaves(0);
+    };
+    auto picture = [&](const char* name) {  // the game's own frame, to see which screen was open
+        const std::wstring dir = besideMe(L"shots\\"), base(name, name + strlen(name)), frame = besideMe(L"ViceFrame.png");
+        const bool script = GetFileAttributesW((dir + L".on").c_str()) != INVALID_FILE_ATTRIBUTES;
+        if (script) DeleteFileW(frame.c_str()), DeleteFileW((dir + base + L".done").c_str());
+        logLine((std::string("selftest: pipeask ") + name + " frameshot").c_str());
+        if (!script) return;
+        wait(15000, [&] { return DeleteFileW((dir + base + L".done").c_str()) != 0; });
+        wait(5000, [&] { return GetFileAttributesW(frame.c_str()) != INVALID_FILE_ATTRIBUTES; });
+        wait(300, nullptr);
+        const bool moved = MoveFileExW(frame.c_str(), (dir + base + L".png").c_str(), MOVEFILE_REPLACE_EXISTING);
+        stInfo("B41 picture", (std::string(name) + (moved ? ".png is in the mods folder's shots" : " wasn't taken")).c_str());
+    };
+
+    // ---- the lines: NAME KEY=VALUE ...
+    auto all = [](const Lines& l, const std::string& name, const std::vector<std::string>& with = {}) {
+        Lines v;
+        for (const std::string& s : l)
+            if (s.rfind(name + " ", 0) == 0 && std::all_of(with.begin(), with.end(), [&](const std::string& w) { return (s + " ").find(" " + w + " ") != std::string::npos; }))
+                v.push_back(s + " ");
+        return v;
+    };
+    auto line = [&](const Lines& l, const std::string& name, const std::vector<std::string>& with = {}) {
+        const Lines v = all(l, name, with);
+        return v.empty() ? std::string() : v[0];
+    };
+    auto text = [](const std::string& s, const std::string& key) -> std::string {
+        const size_t at = s.find(" " + key + "=");
+        if (at == std::string::npos) return "";
+        const size_t from = at + key.size() + 2;
+        return s.substr(from, s.find(' ', from) - from);
+    };
+    auto hex = [&](const std::string& s, const std::string& key) { return strtoull(text(s, key).c_str(), nullptr, 16); };
+    auto num = [&](const std::string& s, const std::string& key) { const std::string v = text(s, key); return v.empty() ? -1 : atoi(v.c_str()); };
+    auto ids = [&](const std::string& s) {
+        std::vector<uint32_t> v;
+        const std::string t = text(s, "ids");
+        for (size_t at = 0; at + 8 <= t.size(); at += 9) v.push_back(static_cast<uint32_t>(strtoul(t.substr(at, 8).c_str(), nullptr, 16)));
+        std::sort(v.begin(), v.end());
+        return v;
+    };
+    auto joined = [](const Lines& v) {
+        std::string s;
+        for (const std::string& one : v) s += (s.empty() ? "" : "| ") + one;
+        return s;
+    };
+    auto idText = [](const std::vector<uint32_t>& v) {
+        std::string s;
+        for (const uint32_t id : v) {
+            char t[12];
+            snprintf(t, sizeof(t), " %08X", id);
+            s += t;
+        }
+        return s;
+    };
+    auto look = [] {
+        Lines l;
+        std::istringstream in(flowText("phoneobjects"));
+        for (std::string s; std::getline(in, s);) l.push_back(s);
+        return l;
+    };
+    // The heap wasn't collected while it was looked at: the count is there and the same at both ends
+    auto steady = [&](const Lines& l) {
+        const std::string n = text(line(l, "scan"), "collections");
+        return !n.empty() && n != "0" && n == text(line(l, "end"), "collections");
+    };
+    auto collections = [&](const Lines& l) { return text(line(l, "scan"), "collections"); };
+    // One look, every line logged, again when it wasn't steady. Empty and SETUP when it never was.
+    auto take = [&](const char* name) {
+        for (int tryN = 0; tryN < 4; tryN++) {
+            if (tryN) wait(700, nullptr);
+            const Lines l = look();
+            for (const std::string& s : l) stInfo((std::string("B41 objects, ") + name).c_str(), s.c_str());
+            if (steady(l)) return l;
+            if (tryN == 3) setup(name, l.empty() ? "no answer" : line(l, "scan").empty() ? l[0] : "the heap was collected during each look, or its count can't be read");
+        }
+        return Lines();
+    };
+    auto picked = [&](const Lines& l) { return text(line(l, "managers"), "picked"); };  // "0": none, or it can't be told which
+    const std::string kHome = "id=0B4A69C4", kContacts = "id=DAAF4950", kMade = "state=2";
+    // Opens the phone on its home screen: "" or why not. The game's list of tiles is new, or the app list has the home app made, and
+    // no other app is made. Cancel only goes back from another app: on the home screen it would put the phone away.
+    auto openHome = [&]() -> std::string {
+        const int before = phoneHomeGeneration();
+        std::string why;
+        Lines l;
+        for (int tryN = 0; tryN < 6; tryN++) {
+            bool open = phoneScreenOpen() != FALSE;
+            for (int k = 0; k < 6 && !open; k++) pad = k % 3, press("INPUT_PHONE"), open = wait(3500, [] { return phoneScreenOpen() != FALSE; });
+            if (!open) return "the phone never opened";
+            wait(2500, nullptr);
+            l = look();
+            const Lines made = all(l, "app", {"in=" + picked(l), kMade}), home = all(l, "app", {"in=" + picked(l), kMade, kHome});
+            const bool fresh = phoneHomeGeneration() != before;
+            why = "tiles " + std::string(fresh ? "new" : "not new") + ", made: " + joined(made) + line(l, "managers");
+            if (phoneScreenOpen() && steady(l) && made.size() == home.size() && (fresh || !home.empty())) return "";
+            if (made.size() > home.size()) press("INPUT_GAME_MENU_CANCEL");
+        }
+        for (const std::string& s : l) stInfo("B41 objects, no home screen", s.c_str());
+        return "the phone isn't on its home screen: " + why;
+    };
+    const std::vector<uint32_t> kUnavailable = {0xAC967F6F, 0xE64B7E34};
+    // A line that isn't there, or a read that didn't work, says nothing about our reading: SETUP
+    auto judge = [&](const std::string& what, const std::string& s, bool ok, const std::string& detail) {
+        if (s.empty() || text(s, "read").find("unreadable") != std::string::npos) setup(what, "nothing to read: " + detail);
+        else check(("B41: " + what).c_str(), ok, detail.c_str());
+    };
+    // Our reading against the game's tiles. A mismatch after a collection can be our last known place: SETUP
+    std::string opened;  // the collections when the phone was opened
+    auto tiles = [&] {
+        uint32_t t[64] = {};
+        const int n = phoneHomeApps(t, 64);
+        std::vector<uint32_t> v(t, t + std::clamp(n, 0, 64));
+        std::sort(v.begin(), v.end());
+        return v;
+    };
+    auto homeChecks = [&](const Lines& l, const std::string& when) {
+        const std::string in = "in=" + picked(l), list = line(l, "applist", {in}), home = line(l, "home"), un = line(l, "unavailable"), screen = line(l, "screenids");
+        const Lines entries = all(l, "app", {in, kHome});
+        // The list keeps the closed entry when the phone is opened again: one is open and names the manager, any other is closed
+        const auto open = std::count_if(entries.begin(), entries.end(), [&](const std::string& s) {
+            return num(s, "state") == 2 && text(s, "objecttype") == "17CA1D94:T1161" && text(s, "names") == picked(l);
+        });
+        const auto closed = std::count_if(entries.begin(), entries.end(), [&](const std::string& s) { return num(s, "state") == 4 && text(s, "object") == "0"; });
+        judge(when + ", the app manager's list holds one open home app, made", list,
+              text(list, "read") == "ok" && open == 1 && open + closed == static_cast<ptrdiff_t>(entries.size()), list + "| " + joined(entries));
+        judge(when + ", the home app names that app manager", home, hex(home, "m50") && text(home, "m50") == picked(l), home);
+        const std::vector<uint32_t> want = tiles();
+        const bool field = hex(home, "m70") && hex(home, "m70") == hex(home, "field"), same = text(screen, "read") == "ok" && !want.empty() && ids(screen) == want;
+        const std::string what = when + ", the home app holds the screen phoneHomeApps reads", said = home + "| " + screen + "| phoneHomeApps" + idText(want);
+        if (!field && !same && (want.empty() || collections(l) != opened)) setup(what, "no tiles, or the heap was collected since the phone opened: " + said);
+        else judge(what, home, field || same, said);
+        judge(when + ", the unavailable set holds the two ids the game puts in it", un,
+              text(un, "read") == "ok" && num(un, "count") == 2 && num(un, "length") == 4 && num(un, "size") == 4 && ids(un) == kUnavailable, un);
+    };
+    auto noManager = [&](const Lines& l) { return "no app manager, or more than one that could be it: " + line(l, "managers"); };
+
+    // ---- the run
+    if (lacks("holdGameSaves")) return setup("the saves", "this ViceHook.dll has no holdGameSaves");
+    if (holdGameSaves(40000) == 0xFFFFFFFF) held = false;  // the pad's answer can take 30 s
+    phoneFocusedApp(), phoneScreenOpen(), phoneHomeGeneration();  // starts the looking
+    pipeAsk("phoneobjects-pad", "pad CONNECT");
+    wait(500, nullptr);
+    if (!held) return setup("the saves", "they can't be held"), finish();
+    if (logSinceLoad(true).find("those saves can't be held") != std::string::npos) return setup("the saves", "one of the two kinds can't be held"), finish();
+    if (phoneScreenOpen()) return setup("home open", "the phone was open already"), finish();
+
+    opened = collections(look());
+    if (const std::string why = openHome(); !why.empty()) return setup("home open", why), finish();
+    const Lines first = take("home open");
+    if (first.empty()) return finish();
+    if (picked(first) == "0") return setup("home open", noManager(first)), finish();
+    homeChecks(first, "home open");
+    {
+        const std::vector<uint32_t> want = tiles();
+        const std::string on = line(first, "onhome"), stock = line(first, "stock"), calls = line(first, "calls"), said = on + "| phoneHomeApps" + idText(want);
+        const bool same = text(on, "read") == "ok" && ids(on) == want;
+        if (want.empty() || (!same && collections(first) != opened)) setup("home tiles", "no tiles, or the heap was collected since the phone opened: " + said);
+        else judge("the home app's set of ids on the home screen is the home screen's tiles", on, same, said);
+        judge("the manager's set of stock home apps has a count of 10", stock, text(stock, "read") == "ok" && num(stock, "count") == 10, line(first, "manager") + "| " + stock);
+        judge("the home app names the call manager, and it has nobody dialed", calls, text(calls, "read") == "ok" && text(calls, "m2C") == "00000000", calls);
+    }
+    picture("phoneobjects-home");
+
+    static const char* const kSnake[] = {"INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_DOWN",
+                                         "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_DOWN"};
+    const uint32_t app = joaat("contacts");
+    Lines last = first;  // the last look with the phone open and its manager known
+    bool contactsSeen = false;
+    for (int k = 0; phoneFocusedApp() != app && k < 40; k++) press(kSnake[k % std::size(kSnake)]);
+    if (phoneFocusedApp() != app) {
+        setup("Contacts open", "the Contacts tile never had focus");
+    } else {
+        press("INPUT_GAME_MENU_ACCEPT");  // its front page
+        wait(3000, nullptr);
+        const Lines l = take("Contacts open");
+        picture("phoneobjects-contacts");
+        const std::string entry = line(l, "app", {"in=" + picked(l), kContacts, kMade});
+        contactsSeen = !l.empty() && picked(l) != "0" && text(entry, "objecttype") == "17CA1D94:T1994" && text(entry, "names") == picked(l);
+        if (l.empty()) {
+            // take said why
+        } else if (!contactsSeen) {
+            setup("Contacts open", "the app list doesn't have it open: " + line(l, "managers") + "| " + joined(all(l, "app", {kContacts})));
+        } else {
+            last = l;
+            check("B41: Contacts open, the app manager's list holds the Contacts app, made, and it names that manager", true, entry.c_str());
+            static VhPhoneContact known[200];
+            int n = 0;
+            wait(15000, [&] { return (n = phoneContacts(known, 200)) > 0; });
+            // Contacts opens on its front page (2): All Contacts, then the suggested ones. The rows of the full list are only made
+            // when All Contacts is opened (3), so on the front page only the app's own list of contacts can be compared.
+            const std::string source = line(l, "source"), front = line(l, "contacts");
+            const std::vector<uint32_t> own = ids(source);
+            std::vector<uint32_t> strange;
+            for (const uint32_t id : own)
+                if (std::none_of(known, known + std::clamp(n, 0, 200), [&](const VhPhoneContact& c) { return c.contact == id; })) strange.push_back(id);
+            const std::string said = source + "| phoneContacts gave " + std::to_string(n) + ", not in it:" + idText(strange);
+            if (n < 1) setup("Contacts open, its contacts", said);
+            else judge("Contacts open, its list of contacts holds only phoneContacts' contacts", source, text(source, "read") == "ok" && !own.empty() && strange.empty(), said);
+            auto page = [&](const std::string& s, uint64_t want) { return hex(s, "mA0") == want && text(s, "mA0") != "" && !(hex(s, "mB0") & 0xFF); };
+            // Read again right before the press: the picture and the wait above can take 35 s
+            const Lines now = look();
+            const std::string fresh = line(now, "contacts");
+            if (!page(front, 2) || !steady(now) || !page(fresh, 2)) {
+                setup("All Contacts open", "Contacts isn't on its front page, so nothing was pressed: " + front + "| right before the press: " + fresh);
+            } else {
+                press("INPUT_GAME_MENU_ACCEPT");  // All Contacts, or a suggested contact's page. No contact's page is open, so it can't dial
+                for (int k = 0; k < 6 && !page(line(look(), "contacts"), 3); k++) wait(700, nullptr);
+                const Lines full = take("All Contacts open");
+                picture("phoneobjects-all");
+                const std::string rows = line(full, "rows"), its = line(full, "contacts");
+                if (full.empty()) {
+                    // take said why
+                } else if (!page(its, 3)) {
+                    setup("All Contacts open", "the full list isn't what is open: " + its);
+                } else {
+                    const std::vector<uint32_t> r = ids(rows), all3 = ids(line(full, "source"));
+                    std::vector<uint32_t> odd;
+                    for (const uint32_t id : r)
+                        if (id && std::find(all3.begin(), all3.end(), id) == all3.end()) odd.push_back(id);
+                    const size_t headers = std::count(r.begin(), r.end(), 0u);
+                    judge("All Contacts open, its rows are the app's contacts with a 0 for each header", rows,
+                          text(rows, "read") == "ok" && headers && headers < r.size() && odd.empty(), rows + "| not in its contacts:" + idText(odd) + "| " + line(full, "source"));
+                }
+            }
+            // Back to the home screen: only logged, whether going back keeps the same home app
+            for (int k = 0; k < 4 && phoneScreenOpen(); k++) {
+                const Lines b = look();
+                if (steady(b) && all(b, "app", {"in=" + picked(b), kContacts, kMade}).empty()) break;
+                press("INPUT_GAME_MENU_CANCEL");
+                wait(1500, nullptr);
+            }
+            if (phoneScreenOpen()) {
+                const Lines back = look();
+                for (const std::string& s : back) stInfo("B41 objects, back from Contacts", s.c_str());
+                if (steady(back) && picked(back) != "0") last = back;
+            }
+        }
+    }
+
+    if (!closePhone()) return setup("phone closed", "the phone didn't go away"), finish();
+    wait(1500, nullptr);
+    if (const Lines closed = take("phone closed"); !closed.empty()) {
+        // The same manager as before. After a collection it can be somewhere else, and then it has to be the only one.
+        const bool only = num(line(closed, "managers"), "found") == 1;
+        const std::string at = collections(closed) == collections(last) ? picked(last) : only ? text(line(closed, "apps"), "at") : "0";
+        const std::string list = line(closed, "applist", {"in=" + at});
+        auto gone = [&](const std::string& what, const std::string& id) {
+            const Lines e = all(closed, "app", {"in=" + at, id});
+            const bool ok = std::all_of(e.begin(), e.end(), [&](const std::string& s) { return num(s, "state") == 4 && text(s, "object") == "0"; });
+            check(("B41: phone closed, " + what + " is closed in the app manager's list").c_str(), ok, (list + "| " + (e.empty() ? "no entry" : joined(e))).c_str());
+        };
+        const bool homeSeen = !all(first, "app", {"in=" + picked(first), kHome, kMade}).empty();
+        if (at == "0" || text(list, "read") != "ok") {
+            setup("phone closed", "the app manager from before can't be told or read: " + line(closed, "managers") + "| " + list);
+        } else {
+            if (homeSeen) gone("the home app", kHome);
+            else setup("phone closed", "the home app was never seen open, so closed says nothing");
+            if (contactsSeen) gone("the Contacts app", kContacts);
+            else setup("phone closed", "Contacts was never seen open, so closed says nothing");
+        }
+    }
+
+    opened = collections(look());
+    if (const std::string why = openHome(); !why.empty()) return setup("open again", why), finish();
+    const Lines again = take("open again");
+    if (again.empty()) return finish();
+    if (picked(again) == "0") return setup("open again", noManager(again)), finish();
+    homeChecks(again, "open again");
+    auto same = [&](const char* name) { return hex(line(first, name), "at") == hex(line(again, name), "at") ? "the same" : "another"; };
+    stInfo("B41 objects, open again beside the first", (std::string("app manager at ") + (picked(first) == picked(again) ? "the same" : "another") + " address, home app at " +
+                                                      same("home") + ", unavailable set at " + same("unavailable") + "; collections " + collections(first) + " then " +
+                                                      collections(again)).c_str());
+    if (!held) setup("the saves", "they stopped being held");
+    finish();
 }
 
 // ---- part "stall": B50, a script that doesn't wait for 20 s. The game's hang watchdog ends the game 30 s after its
@@ -5900,6 +6996,589 @@ void selftestPhoneReload() {
     check("B41: after the load, a spoiled cache scans again and reads the same threads", phoneScans() == s1 + 1 && d2 == d1, d);
 }
 
+// ---- parts "pausesave" and "pausesave2": B92, the pause menu's Save held while the player is another model (holdPauseSave).
+// Only on a copied save in a test home, through tests/pausesave.py, which writes vh-pausesave.txt beside the plugin. Both
+// stop with a SETUP line, before a key is pressed, when the saves the game uses are not inside that home.
+// "pausesave" makes no save: Save is picked twice as a model and must be refused, Load must still open, no story save changes.
+// "pausesave2" makes three real saves: as the own character, as a model with no hold (the control), and as the own
+// character again. One more with the hold on must be refused. Each written save is copied to vh-pausesave\ beside the
+// plugin, because the game keeps only the newest version of a slot.
+// The pause menu holds the scripts, so a thread of the part presses the pad through the run script. It finds the Game row
+// from our own row, which is always the one under Settings: 5 up from there. A picture comes before every A.
+namespace pausesave {
+constexpr const char* kWhy = "Not saved: the test holds saves now";
+constexpr int kJason = 0x072B3FF4, kLucia = static_cast<int>(0xD058819Fu);
+// The fade of 1.0.2.1's save screen (docs/research/player-model.md), used only when the code there is that build's.
+constexpr uintptr_t kFlowCode = 0x28BBCF0, kFade = 0x7458418, kFadePtr = 0x78AEF20, kFadeClock = 0xAB73138;
+constexpr uintptr_t kFadeIn = 0x22FD790, kFadeInCall = 0x27E81F3;  // the game's fade in, and one place that calls it
+struct Fade {
+    uint32_t start, ms, color;  // start: on the game's clock, 0 when no fade runs
+    float alpha;                // 1 is black
+    uint8_t target, above;      // target 1: to black
+};
+Fade fadeNow() {
+    const volatile Fade* f = reinterpret_cast<const volatile Fade*>(static_cast<const char*>(getGameBase()) + kFade);
+    return {f->start, f->ms, f->color, f->alpha, f->target, f->above};
+}
+uint32_t fadeClock() { return *reinterpret_cast<const volatile uint32_t*>(static_cast<const char*>(getGameBase()) + kFadeClock); }
+
+struct FileRec {
+    unsigned long long size, time;
+    uint64_t hash;
+    bool operator==(const FileRec& o) const { return size == o.size && time == o.time && hash == o.hash; }
+};
+using Files = std::map<std::wstring, FileRec>;  // the path below the save folder
+
+bool hashFile(const std::wstring& path, uint64_t* out) {
+    HANDLE f = CreateFileW((L"\\\\?\\" + path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                           OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    uint64_t h = 1469598103934665603ull;  // FNV-1a
+    std::vector<unsigned char> b(1 << 16);
+    DWORD n = 0;
+    BOOL ok = TRUE;
+    while ((ok = ReadFile(f, b.data(), static_cast<DWORD>(b.size()), &n, nullptr)) && n)
+        for (DWORD i = 0; i < n; i++) h = (h ^ b[i]) * 1099511628211ull;
+    CloseHandle(f);
+    *out = h;
+    return ok != FALSE;
+}
+// Every file below DIR. False when one could not be read, as while the game writes there.
+bool listFiles(const std::wstring& dir, const std::wstring& rel, Files& out) {
+    WIN32_FIND_DATAW f;
+    HANDLE h = FindFirstFileW((L"\\\\?\\" + dir + L"\\*").c_str(), &f);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    bool ok = true;
+    do {
+        const std::wstring name = f.cFileName;
+        if (name == L"." || name == L"..") continue;
+        const std::wstring r = rel.empty() ? name : rel + L"\\" + name;
+        if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            ok &= listFiles(dir + L"\\" + name, r, out);
+            continue;
+        }
+        FileRec rec{(static_cast<unsigned long long>(f.nFileSizeHigh) << 32) | f.nFileSizeLow,
+                    (static_cast<unsigned long long>(f.ftLastWriteTime.dwHighDateTime) << 32) | f.ftLastWriteTime.dwLowDateTime, 0};
+        ok &= hashFile(dir + L"\\" + name, &rec.hash);
+        out[r] = rec;
+    } while (FindNextFileW(h, &f));
+    ok &= GetLastError() == ERROR_NO_MORE_FILES;
+    FindClose(h);
+    return ok;
+}
+// Where the story save's folder name (SARC0015~...) starts in REL; npos for the player's and the settings' folders.
+size_t storyAt(const std::wstring& rel) {
+    if (rel.rfind(L"SARC", 0) == 0) return 0;
+    const size_t at = rel.find(L"\\SARC");
+    return at == std::wstring::npos ? at : at + 1;
+}
+struct Diff {
+    std::set<std::wstring> written;  // the version folders with a new or changed story file
+    std::string story, other;        // what changed, for the log
+};
+Diff compare(const Files& a, const Files& b) {
+    Diff d;
+    auto note = [&](const std::wstring& rel, const char* what) {
+        const size_t at = storyAt(rel);
+        std::string& to = at == std::wstring::npos ? d.other : d.story;
+        if (to.size() < 400) to += (to.empty() ? "" : ", ") + narrow(at == std::wstring::npos ? rel : rel.substr(at)) + " " + what;
+        else if (to.back() != '.') to += " ...";
+    };
+    for (const auto& [rel, rec] : b) {
+        const auto was = a.find(rel);
+        if (was != a.end() && was->second == rec) continue;
+        note(rel, was == a.end() ? "new" : "changed");
+        if (storyAt(rel) != std::wstring::npos) d.written.insert(rel.substr(0, rel.find_last_of(L'\\')));
+    }
+    for (const auto& [rel, rec] : a)
+        if (!b.count(rel)) note(rel, "gone");
+    return d;
+}
+std::wstring wide(const std::string& s) {
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
+    return w;
+}
+std::wstring fullPath(const std::wstring& p) {
+    wchar_t b[1024] = L"";
+    const DWORD n = GetFullPathNameW(p.c_str(), 1024, b, nullptr);
+    std::wstring s = n && n < 1024 ? b : L"";
+    while (!s.empty() && s.back() == L'\\') s.pop_back();
+    return s;
+}
+std::string lineValue(const std::string& text, const char* key) {
+    std::istringstream in(text);
+    for (std::string l; std::getline(in, l);) {
+        while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
+        if (l.rfind(key, 0) == 0) return l.substr(strlen(key));
+    }
+    return "";
+}
+int countInLog(const char* what) {
+    const std::string log = logSinceLoad();
+    int n = 0;
+    for (size_t at = log.find(what); at != std::string::npos; at = log.find(what, at + 1)) n++;
+    return n;
+}
+int leadNow() { return vh::invoke<int>(0x6BB683FC651CCE47ull, PLAYER::GET_PLAYER_INDEX()); }  // 0 for a ped that is no lead
+void park(Ped p, bool on) {  // hidden, not solid, held where it is, unhurt
+    ENTITY::SET_ENTITY_VISIBLE(p, !on);
+    ENTITY::SET_ENTITY_COLLISION(p, !on, !on, FALSE);
+    ENTITY::FREEZE_ENTITY_POSITION(p, on);
+    ENTITY::SET_ENTITY_INVINCIBLE(p, on);
+}
+void removePed(Ped p) {
+    if (ENTITY::DOES_ENTITY_EXIST(p)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&p));
+}
+bool switchTo(Ped p) {
+    _UNNAMED::_0x0AB768C90340657C(PLAYER::GET_PLAYER_INDEX(), p, FALSE, TRUE, FALSE);
+    for (int i = 0; i < 10 && !(me() == p); i++) WAIT(0);
+    return me() == p;
+}
+
+enum Pick { NOT_PICKED, REFUSED, PASSED_ON };
+
+struct SaveRun {
+    const char* part;
+    std::wstring saves;
+    Files atStart;
+    int row = 0, lead = 0, pics = 0;
+    Ped own{}, model{};
+    bool connected = false;           // the drive's thread only
+    std::string lost;                 // why the drive could not go on; its thread writes it, read after the join
+    float lastAlpha = -1.f, maxAlpha = -1.f;  // the fade at the end of the watch, and its highest
+    bool fadeSwitch = false;          // fadeBack may call the game's fade in: only after a whole watch that ended black
+    std::atomic<ULONGLONG> beat{0};   // the last script frame: old while the pause menu holds the scripts
+    std::atomic<bool> finished{false};
+    explicit SaveRun(const char* p) : part(p) {}
+
+    void info(const std::string& what) { stInfo(part, what.c_str()); }
+    void setup(const std::string& why) { logLine((std::string("selftest SETUP: ") + part + ": " + why).c_str()); }
+    bool no(const std::string& why) { return setup(why), false; }
+
+    // ---- the script thread
+    bool begin() {
+        for (const char* f : {"holdPauseSave", "pauseSavesRefused", "holdGameSaves", "pauseRowAdd", "getGameBase"})
+            if (lacks(f)) return no(std::string("this ViceHook.dll has no ") + f);
+        if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return no("the run script is not there to press the pad");
+        bool ok = false;
+        const std::string text = readFileText(besideMe(L"vh-pausesave.txt"), &ok);
+        if (!ok) return no("no vh-pausesave.txt beside the plugin: tests/pausesave.py writes it");
+        const std::string said = lineValue(text, "saves=");
+        const std::wstring home = fullPath(wide(lineValue(text, "home=")));
+        saves = fullPath(wide(said));
+        if (home.size() < 4 || saves.size() <= home.size() + 1 || _wcsnicmp(saves.c_str(), (home + L"\\").c_str(), home.size() + 1))
+            return no("the save folder " + said + " is not inside the test home " + narrow(home));
+        std::istringstream log(logSinceLoad(true));
+        bool named = false;
+        for (std::string l; !named && std::getline(log, l);) named = l.find("save backup: ") != std::string::npos && l.find(said) != std::string::npos;
+        if (!named) return no("ViceHook.log's save backup lines don't name " + said);
+
+        // As in "playerfree": the idle camera may not count as the gameplay camera, and a pad press ends it. Not in the load.
+        auto shown = [] { return CAM::IS_SCREEN_FADED_IN() && !DLC::GET_IS_LOADING_SCREEN_ACTIVE(); };
+        auto inPlay = [&] { return shown() && CAM::IS_GAMEPLAY_CAM_RENDERING(); };
+        auto now = [] {
+            char v[160];
+            snprintf(v, sizeof(v), "faded in %d, loading screen %d, idle camera %d, gameplay camera %d", CAM::IS_SCREEN_FADED_IN(),
+                     DLC::GET_IS_LOADING_SCREEN_ACTIVE(), CAM::IS_CINEMATIC_IDLE_CAM_RENDERING(), CAM::IS_GAMEPLAY_CAM_RENDERING());
+            return std::string(v);
+        };
+        if (!waitUntil(shown, 60000)) return no("the world did not show within 60 s: " + now());
+        info("before the first press: " + now());
+        for (int i = 0; i < 3 && !inPlay(); i++) {
+            if (!i) pipeAsk("pausesave-connect", "pad CONNECT"), pump(500);  // a press on an empty pad slot can be missed
+            const std::string lb = pipeAsk("pausesave-lb", "pad LB 100");
+            waitUntil(inPlay, 15000);
+            info("after LB: " + now() + "; " + lb.substr(0, 120));
+        }
+        if (!inPlay()) return no("no gameplay camera after 3 presses of LB: " + now());
+        WAIT(2000);
+        lead = leadNow();
+        if (lead != kJason && lead != kLucia) return no("the player is no lead character at the start");
+        if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return no("the player sits in a vehicle");
+        if (holdGameSaves(600000) == 0xFFFFFFFF) return no("the game's own saves can't be held");
+        if (!holdPauseSave(60000, kWhy)) return no("the pause menu's Save can't be held (ViceHook.log says why)");
+        if (!waitUntil([] { return autosaveRunning() != 1; }, 30000)) return no("the game was still saving after 30 s");
+        WAIT(2000);  // from here on only the pause menu's Save can write a story save
+        if (!listFiles(saves, L"", atStart)) return no("a file in the save folder could not be read");
+        int stories = 0;
+        for (const auto& [rel, rec] : atStart) stories += storyAt(rel) != std::wstring::npos;
+        if (!stories) return no("there is no story save in the save folder");
+        row = pauseRowAdd("ViceHook pass row", "The test finds its way from this row.", pausePassCb, nullptr);
+        VhPauseRowInfo in{};
+        if (row) pauseRowInfo(row, &in);
+        if (!row || !in.ready) return no("the pause menu takes no row of ours, so the way to Game is not known");
+        char d[200];
+        snprintf(d, sizeof(d), "%zu files in the save folder, %d of them story saves; the lead is %s", atStart.size(), stories, lead == kJason ? "Jason" : "Lucia");
+        info(d);
+        return true;
+    }
+    bool beModel() {
+        const Ped cur = me();
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(cur, FALSE);
+        const float h = ENTITY::GET_ENTITY_HEADING(cur);
+        const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+        Entity e{};
+        park(cur, true);
+        if (!m || !spawnPed(m->key, at, h, &e)) return park(cur, false), false;
+        if (!switchTo(e)) return removePed(e), park(cur, false), false;
+        own = cur, model = e;
+        pump(1000);
+        return me() == model && leadNow() == 0;
+    }
+    bool beOwn() {
+        if (!own.valid()) return true;
+        const Ped cur = me();
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(own, ENTITY::GET_ENTITY_COORDS(cur, FALSE), FALSE, FALSE, FALSE, 0.f);
+        ENTITY::SET_ENTITY_HEADING(own, ENTITY::GET_ENTITY_HEADING(cur));
+        park(model, true);
+        park(own, false);
+        if (!switchTo(own)) return park(own, true), park(model, false), false;
+        removePed(model);
+        own = model = Ped{};
+        pump(1000);
+        return leadNow() == lead;
+    }
+    // The drive on its own thread, while this one keeps the holds up. Every wait of the thread has an end, so the join comes.
+    template <class F>
+    void drive(bool hold, F steps) {
+        lost.clear();
+        finished = false;
+        for (int i = 0; i < 5; i++) renew(hold), WAIT(0);
+        beat = GetTickCount64();
+        std::thread t([&] {
+            steps();
+            finished = true;
+        });
+        while (!finished) {
+            renew(hold);
+            beat = GetTickCount64();
+            WAIT(0);
+        }
+        t.join();
+    }
+    void renew(bool hold) {
+        holdPauseSave(hold ? 60000 : 0, hold ? kWhy : nullptr);
+        holdGameSaves(600000);
+    }
+    // The own character first, then the autosaves that waited are forgotten, and only then the holds end. Still a model: the
+    // holds stay, or the next autosave would store it.
+    bool end() {
+        const bool back = beOwn() && (!lead || leadNow() == lead);
+        if (!back) {
+            holdPauseSave(600000, kWhy);
+            holdGameSaves(600000);
+            info("the player is not their own character again: both holds stay on for 10 minutes");
+        } else if (!lacks("holdPauseSave")) {
+            const uint32_t waiting = holdGameSaves(600000);
+            if (waiting && waiting != 0xFFFFFFFF) dropHeldSaves(waiting);
+            holdGameSaves(0);
+            holdPauseSave(0, nullptr);
+        }
+        if (row) pauseRowRemove(row), row = 0;
+        return back;
+    }
+
+    // ---- the drive's thread: Sleep, never WAIT, and no natives
+    bool stop(const std::string& why) {
+        if (lost.empty()) lost = why;
+        info("the drive stops: " + why);
+        return false;
+    }
+    bool held() const { return static_cast<long long>(GetTickCount64() - beat.load()) > 1500; }  // the pause menu is open
+    void press(const char* button, DWORD after) {
+        askFrom(std::string("pad ") + button);
+        Sleep(after);
+    }
+    std::string pictureName(const char* what) {
+        char n[32];
+        snprintf(n, sizeof(n), "pausesave-%02d", pics++);
+        info(std::string(n) + ".png: " + what);
+        return n;
+    }
+    void picture(const char* what) {
+        const std::string n = pictureName(what);
+        if (!askOffThread(n, "window", "picture")) info(n + ": no picture came within 20 s");
+    }
+    bool openMenu() {
+        if (!connected) press("CONNECT", 2500), connected = true;
+        for (int t = 0; t < 3 && !held(); t++) press("START", 3000);
+        return held() || stop("the pause menu did not open: the scripts ran on after 3 presses of Start");
+    }
+    std::string rowLine() { return askFrom("pauserow " + std::to_string(row)); }
+    // The focus on the pause list's Game row, from wherever the menu is.
+    bool toGame() {
+        if (!openMenu()) return false;
+        std::string a = rowLine();
+        if (a.find("list 1") == std::string::npos) return stop("our row is not in the pause list: " + a);
+        int last = numAfter(a, "rowgains", -1), stuck = 0, backs = 0;
+        for (int i = 0; i < 30 && !focusOnRow(a); i++) {  // Down moves no row on another page: B goes back to the list
+            press("DOWN", 500);
+            a = rowLine();
+            const int now = numAfter(a, "rowgains", -1);
+            stuck = now == last ? stuck + 1 : 0, last = now;
+            if (stuck < 2 || backs == 3) continue;
+            press("B", 2000);
+            backs++, stuck = 0;
+            if (!openMenu()) return false;
+            last = numAfter(rowLine(), "rowgains", -1);
+        }
+        if (!focusOnRow(a)) return stop("Down never reached our row: " + a);
+        for (int up = 0, missed = 0; up < 5;) {  // Settings, Photo Studio, Help, Store, Game
+            press("UP", 600);
+            a = rowLine();
+            const int now = numAfter(a, "rowgains", -1);
+            if (now == last + 1) up++, missed = 0;
+            else if (now != last || ++missed == 3) return stop("Up did not go one row at a time: " + a);
+            last = now;
+        }
+        return true;
+    }
+    Pick pickSave() {
+        if (!toGame()) return NOT_PICKED;
+        const int refused = pauseSavesRefused(), picked = countInLog("the pause menu's Save was picked");
+        picture("before A on the Game row");
+        press("A", 2000);
+        picture("before A on Save Game");
+        press("A", 0);
+        for (ULONGLONG end = GetTickCount64() + 5000; GetTickCount64() < end; Sleep(200)) {
+            if (pauseSavesRefused() > refused) return REFUSED;
+            if (countInLog("the pause menu's Save was picked") == picked) continue;
+            Sleep(500);
+            return pauseSavesRefused() > refused ? REFUSED : PASSED_ON;
+        }
+        stop("no Save was picked within 5 s: the row is grey, or the way there is another one");
+        return NOT_PICKED;
+    }
+    // What the game's fade does by itself for 10 s after a refusal. No picture here: the run script presses LB before each
+    // one, and that alone could bring the screen back.
+    void watchFade() {
+        const ULONGLONG t0 = GetTickCount64();
+        const uint32_t clock0 = fadeClock();
+        std::string line;
+        Fade last{0, 0, 0, -1.f, 0, 0};
+        int changes = 0;
+        for (ULONGLONG t = 0; t <= 10000; Sleep(100), t = GetTickCount64() - t0) {
+            const Fade f = fadeNow();
+            if ((f.alpha != last.alpha || f.start != last.start || f.target != last.target) && ++changes <= 40) {
+                char c[80];
+                snprintf(c, sizeof(c), "%s%llu ms %.2f (start %u, to %s)", line.empty() ? "" : ", ", t, f.alpha, f.start, f.target ? "black" : "clear");
+                line += c;
+            }
+            last = f;
+            if (f.alpha > maxAlpha) maxAlpha = f.alpha;
+        }
+        lastAlpha = last.alpha;
+        info("the fade in the 10 s after the refusal, " + std::to_string(changes) + " changes: " + line + "; the game's fade clock went on by " +
+             std::to_string(fadeClock() - clock0) + " ms");
+        info(held() ? "10 s after the refusal the pause menu is still open" : "10 s after the refusal the scripts run: the pause menu has closed");
+    }
+    // The game's own fade in, to learn if it brings the picture back. This plugin alone can call it, and only with fadeSwitch on.
+    // Not before the fade to black is done: the game does nothing then, and the black still comes.
+    void fadeBack() {
+        if (!fadeSwitch) return;
+        const char* base = static_cast<const char*>(getGameBase());
+        const char* call = base + kFadeInCall;
+        void* fade = *reinterpret_cast<void* const*>(base + kFadePtr);
+        int32_t rel = 0;
+        if (!IsBadReadPtr(call, 5)) memcpy(&rel, call + 1, 4);
+        if (!rel || static_cast<unsigned char>(*call) != 0xE8 || call + 5 + rel != base + kFadeIn || fade != base + kFade)
+            return info("the switch is on, but the game's fade in is not where it should be: not called");
+        Fade f = fadeNow();
+        for (const ULONGLONG end = GetTickCount64() + 2000; !(f.target == 1 && f.start == 0) && GetTickCount64() < end; f = fadeNow()) Sleep(20);
+        char c[200];
+        if (f.target != 1 || f.start) {
+            snprintf(c, sizeof(c), "the switch is on, but no finished fade to black came in 2 s: %.2f, start %u, to %s: not called", f.alpha, f.start, f.target ? "black" : "clear");
+            return info(c);
+        }
+        reinterpret_cast<void (*)(void*, int, uint32_t, bool)>(const_cast<char*>(base) + kFadeIn)(fade, 300, f.color, f.above != 0);
+        const Fade at = fadeNow();
+        Sleep(2000);
+        const Fade now = fadeNow();
+        snprintf(c, sizeof(c), "the switch is on, the game's fade in was called: %.2f to %s at once, %.2f to %s with start %u after 2 s (color %08X, above %d)", at.alpha,
+                 at.target ? "black" : "clear", now.alpha, now.target ? "black" : "clear", now.start, f.color, f.above);
+        info(c);
+        picture("2 s after the game's fade in was called");
+    }
+    bool close() {
+        for (int i = 0; i < 10 && held(); i++) press("B", 3000);
+        return !held() || stop("the pause menu did not close: the scripts are still held after 10 presses of B");
+    }
+    bool snap(Files& out) {
+        for (int i = 0; i < 10; i++, Sleep(1000)) {
+            out.clear();
+            if (listFiles(saves, L"", out)) return true;
+        }
+        return stop("the save folder could not be read for 10 s");
+    }
+    // Waits up to MS for a story save to be written, then until the folder stands still.
+    bool waitWritten(const Files& before, Files& after, DWORD ms) {
+        for (const ULONGLONG end = GetTickCount64() + ms;; Sleep(500)) {
+            if (!snap(after)) return false;
+            if (!compare(before, after).written.empty()) break;
+            if (GetTickCount64() >= end) return false;
+        }
+        for (int i = 0; i < 10; i++) {
+            Files again;
+            Sleep(2000);
+            if (!snap(again)) return false;
+            if (again == after) return true;
+            after = again;
+        }
+        return stop("the save folder did not stand still for 20 s");
+    }
+    // The written versions, copied to vh-pausesave\NAME beside the plugin.
+    bool keep(const Diff& d, const Files& files, const wchar_t* name) {
+        int copied = 0, failed = 0;
+        for (const auto& [rel, rec] : files) {
+            if (!d.written.count(rel.substr(0, rel.find_last_of(L'\\')))) continue;
+            const std::wstring to = besideMe(L"vh-pausesave\\") + name + L"\\" + rel.substr(storyAt(rel));
+            for (size_t at = besideMe(L"").size(); (at = to.find(L'\\', at)) != std::wstring::npos; at++)
+                CreateDirectoryW((L"\\\\?\\" + to.substr(0, at)).c_str(), nullptr);
+            uint64_t h = 0;
+            const bool ok = CopyFileW((L"\\\\?\\" + saves + L"\\" + rel).c_str(), (L"\\\\?\\" + to).c_str(), FALSE) && hashFile(to, &h) && h == rec.hash;
+            (ok ? copied : failed)++;
+        }
+        info("copied to vh-pausesave\\" + narrow(name) + ": " + std::to_string(copied) + " files, " + std::to_string(failed) + " failed; " + d.story);
+        return copied && !failed;
+    }
+};
+bool fadeKnown() {
+    const unsigned char* c = static_cast<const unsigned char*>(getGameBase()) + kFlowCode;
+    if (IsBadReadPtr(c, 8)) return false;
+    static const unsigned char kStock[] = {0x48, 0x83, 0xEC, 0x28, 0x85, 0xC9, 0x74, 0x29};
+    return !memcmp(c + 5, kStock + 5, 3) && (!memcmp(c, kStock, 5) || c[0] == 0xE9);  // E9: holdPauseSave's own hook is on it
+}
+}  // namespace pausesave
+
+void selftestPauseSave() {
+    using namespace pausesave;
+    SaveRun r("pausesave");
+    if (!r.begin()) return (void)r.end();
+    if (!fadeKnown()) return r.setup("this build's fade is at another place, so it can't be watched"), (void)r.end();
+    if (!r.beModel()) return r.setup("the player could not become the model"), (void)r.end();
+    const int answered = countInLog("the game answered");
+    Pick first = NOT_PICKED, second = NOT_PICKED;
+    int atLoad = -1, afterLoad = -2, loads = 0;
+    bool closed = false;
+    auto touched = [] { return pauseSavesRefused() + countInLog("the pause menu's Save was picked"); };
+    r.drive(true, [&] {
+        first = r.pickSave();
+        if (first == REFUSED) {
+            r.watchFade();
+            r.fadeSwitch = r.lastAlpha != 0.f;
+            r.info(r.fadeSwitch ? "the screen stayed black by itself: the fade switch goes on" : "the picture came back by itself: the fade switch stays off");
+            r.fadeBack();
+            second = r.pickSave();
+            if (second == REFUSED) {
+                r.picture("about 3 s after the second refusal (LB was pressed for it), ViceHook's line at the bottom left");
+                r.picture("a few seconds later");
+                r.fadeBack();
+            }
+            if (second == REFUSED && r.toGame()) {
+                r.press("A", 2000);
+                r.press("DOWN", 700);
+                r.picture("before A on Load Game");
+                atLoad = touched(), loads = countInLog("the pause menu's Load was picked");
+                r.press("A", 3000);
+                r.picture("Load Game's list");
+                afterLoad = touched(), loads = countInLog("the pause menu's Load was picked") - loads;
+                r.press("B", 1500);
+            }
+        }
+        closed = r.close();
+    });
+    if (first == NOT_PICKED) return r.setup("Save was not picked: " + r.lost), (void)r.end();
+    pump(5000);  // the autosaves are still held: only the pause menu's Save could write now
+    Files now;
+    const bool readable = waitUntil([&] { now.clear(); return listFiles(r.saves, L"", now); }, 10000);
+    const Diff d = compare(r.atStart, now);
+    if (!d.other.empty()) r.info("other save folders, not judged: " + d.other);
+    const int answers = countInLog("the game answered") - answered;
+    const bool line = logSinceLoad().find(std::string("so far): ") + kWhy) != std::string::npos;
+    const bool back = r.end();
+    const std::string lost = r.lost.empty() ? "the drive went to its end" : r.lost;
+    char t[160];
+    check("B92: as a model with the hold on, the pause menu's Save is refused", first == REFUSED, first == REFUSED ? "refused" : "the game got the pick");
+    check("B92: the refusal is logged with the holder's reason", line, kWhy);
+    snprintf(t, sizeof(t), "the fade reads %.2f after 10 s, 0 is a clear picture; its highest was %.2f", r.lastAlpha, r.maxAlpha);
+    if (first == REFUSED && r.maxAlpha <= 0.f) r.setup("the fade never left 0, so the watch says nothing: look at the pictures after the second refusal");
+    else check("B92: the picture comes back by itself within 10 s of a refusal", r.lastAlpha == 0.f, t);
+    check("B92: Save picked a second time is refused too", second == REFUSED, lost.c_str());
+    snprintf(t, sizeof(t), "picks and refusals of Save %d before, %d after; Load was picked %d times", atLoad, afterLoad, loads);
+    if (atLoad >= 0 && afterLoad == atLoad && !loads) r.setup("ViceHook saw no pick of Load Game: the way there is another one, or Load takes another path");
+    else check("B92: Load Game is not refused and counts as no save (a person looks at its picture)", atLoad >= 0 && afterLoad == atLoad, t);
+    check("B92: the game never answered a pick itself", answers == 0, (std::to_string(answers) + " answers").c_str());
+    check("B92: the pause menu closes and the scripts run again", closed, lost.c_str());
+    check("B92: no story save changed", readable && d.story.empty(), !readable ? "the save folder could not be read" : d.story.empty() ? "all the same" : d.story.c_str());
+    check("B92: the player is their own character again", back, back ? "yes" : "no");
+}
+
+void selftestPauseSave2() {
+    using namespace pausesave;
+    SaveRun r("pausesave2");
+    if (!r.begin()) return (void)r.end();
+    bool closedAll = true;
+    Files before = r.atStart;
+    // One Save from the pause menu. Its slot is the first one of the list the game shows.
+    struct Saved { Pick pick; bool written, kept; Diff diff; };
+    auto save = [&](bool hold, const wchar_t* name) {
+        Saved s{NOT_PICKED, false, false, {}};
+        Files after;
+        char c[120];
+        snprintf(c, sizeof(c), "%ls: hold %s, the player reads as lead 0x%08X", name, hold ? "on" : "off", static_cast<unsigned>(leadNow()));
+        r.info(c);
+        r.drive(hold, [&] {
+            const int yes = countInLog("the game answered 1 to");
+            s.pick = r.pickSave();
+            if (s.pick == PASSED_ON) {
+                Sleep(2000);
+                if (countInLog("the game answered 1 to") == yes) r.stop("the game itself said no to this save");
+                else {
+                    r.picture("the save list, before A on its first slot");
+                    r.press("A", 2500);
+                    r.picture("after A on the slot");
+                    s.written = r.waitWritten(before, after, 4000);
+                    if (!s.written && r.lost.empty()) {  // it asks first
+                        r.press("A", 1500);
+                        r.picture("after a second A, for the question");
+                        s.written = r.waitWritten(before, after, 20000);
+                    }
+                }
+            } else if (s.pick == REFUSED) Sleep(5000);
+            closedAll &= r.close();
+            if (!r.snap(after)) return;
+            s.diff = compare(before, after);
+            s.written = !s.diff.written.empty();
+            if (s.written) s.kept = r.keep(s.diff, after, name);
+            before = after;
+        });
+        if (!s.diff.other.empty()) r.info("other save folders, not judged: " + s.diff.other);
+        return s;
+    };
+    auto say = [&](const Saved& s) {
+        return std::string(s.pick == REFUSED ? "refused" : s.pick == PASSED_ON ? "the game got the pick" : "not picked") + "; " +
+               (s.diff.story.empty() ? "no story save changed" : std::to_string(s.diff.written.size()) + " written: " + s.diff.story) + (r.lost.empty() ? "" : "; " + r.lost);
+    };
+    const Saved own = save(false, L"own");
+    if (own.pick == NOT_PICKED) return r.setup("Save was not picked: " + r.lost), (void)r.end();
+    check("B92: with no hold a save from the pause menu is written", own.pick == PASSED_ON && own.written && own.kept, say(own).c_str());
+    if (!own.written) return (void)r.end();  // the way through the list is wrong, or saving is broken: the rest would say nothing
+    if (!r.beModel()) return r.setup("the player could not become the model"), (void)r.end();
+    const Saved asModel = save(false, L"model");
+    if (asModel.pick != PASSED_ON || !asModel.kept) return r.setup("the control, a save as the model with no hold, was not written: " + say(asModel)), (void)r.end();
+    const Saved refused = save(true, L"refused");
+    check("B92: as a model with the hold on, Save is refused and no story save changes", refused.pick == REFUSED && refused.diff.story.empty() && r.lost.empty(), say(refused).c_str());
+    const bool backNow = r.beOwn();
+    check("B92: the player is their own character again", backNow, backNow ? "yes" : "no");
+    if (!backNow) return (void)r.end();
+    const Saved again = save(false, L"back");
+    check("B92: as the own character again, a save from the pause menu is written", again.pick == PASSED_ON && again.written && again.kept, say(again).c_str());
+    check("B92: the pause menu closed each time and the scripts ran again", closedAll, closedAll ? "4 of 4" : "not each time");
+    r.end();
+}
+
 // ---- part "phonetexts": B41 slice 1, the phone's text messages from the game's store. phoneThreads and phoneMessages on
 // the test save: threads there, each thread's newest key the last of its messages, every key a text label with text,
 // and Joey's text from Coastal Auto Care among the newest (the Messages app's rows on this save, test run b41d). With
@@ -6197,8 +7876,8 @@ void scriptMain() {
 }
 
 
-// ---- part "atlas": W13, the game's glyphs and button icons as one picture. gameAtlas is waited for (vicerpf copies the
-// two movies out, a few seconds), the places of a glyph and an icon are read, and then the overlay draws the word
+// ---- part "atlas": W13, the game's glyphs and button icons as one picture. gameAtlas is waited for (ViceHook reads
+// the two movies from data.rpf and draws them, a few seconds), the places of a glyph and an icon are read, and then the overlay draws the word
 // VICEHOOK in pricedown and the icon Main_Button_23 from the picture with drawImagePart (tests/shots/atlas-*.json).
 void selftestAtlas() {
     int tex = -1, w = 0, h = 0, state = 0;
@@ -6263,17 +7942,22 @@ float elbowAngle() {
     const float n = sqrtf((ux * ux + uy * uy + uz * uz) * (vx * vx + vy * vy + vz * vz));
     return n > 0 ? acosf(std::clamp((ux * vx + uy * vy + uz * vz) / n, -1.f, 1.f)) * 57.29578f : -1.f;
 }
-// Eight pairs: given back then turned (Z degrees), three frames apart each; the middle difference, and the readings.
+// At least 3 frames and 100 ms, until a changed bone can be read back: at a high frame rate 3 frames are too few.
+void poseShown() {
+    const ULONGLONG from = GetTickCount64();
+    for (int f = 0; f < 3 || GetTickCount64() < from + 100; f++) WAIT(0);
+}
+// Eight pairs: given back then turned (Z degrees), a poseShown apart each; the middle difference, and the readings.
 float turnPairs(float z, std::string* said) {
     Ped p = me();
     std::vector<float> diffs;
     char b[64];
     for (int i = 0; i < 8; i++) {
         pedBoneRotationClear(p, kForearm);
-        for (int f = 0; f < 3; f++) WAIT(0);
+        poseShown();
         const float back = elbowAngle();
         pedBoneRotationSet(p, kForearm, 0.f, 0.f, z);
-        for (int f = 0; f < 3; f++) WAIT(0);
+        poseShown();
         const float turned = elbowAngle();
         diffs.push_back(fabsf(turned - back));
         snprintf(b, sizeof(b), "%s%.0f>%.0f", i ? " " : "", back, turned);
@@ -6861,6 +8545,598 @@ void selftestFitCheck() {
     takeOut();
 }
 
+// ---- part "storewatch": B54 S4 step 2 (research only; nothing is hooked: ViceHook's own nativeWatch logs what the game's scripts pass to a native after the call). A clothing store has no counter prompt: each rack opens the
+// menu. The part puts the player in front of a rack (the floor point and the heading come from the game's own map and script files), turns the camera to it with short right-stick pulses, waits up to 30 s for a shown prompt on
+// this rack's own point, then 6 s more (the control: no button, so nothing may open). Then one press. The store script ties this prompt to the input 0xF2BB78BB (read in the script and its data), so the part sends that input by its
+// hash with SET_CONTROL_VALUE_NEXT_FRAME for 3 frames, at rack 1 and then at rack 2. If neither starts the menu, it taps Y at each as the last try: that Y is this input's button is a guess, and a tap at home first says
+// whether it was proven (no tap with a car near or a start place indoors). The first press that starts it is the last one. A and X are never pressed: A did nothing and X made the player jump off the spot in the run before this.
+// Angles: the game's entity headings and camera rotation are radians, and SET_ENTITY_HEADING does nothing with a value past 25.13 (8 pi). The racks' headings here are degrees, so the runs before this never turned the player to a
+// rack. They go to the game in radians now, and every angle is logged in degrees with the raw value beside it. A raw camera value outside -3.2 to 3.2 means the unit is not what this part thinks: it stops (SETUP).
+// Every press goes through one function: not within 1 m of the spot, camera over 10 degrees off, within 3 m of the till, wanted, fighting, or the session's key already set means no press. Its picture before the press taps LB, a
+// real input, so the checks come 2 s after it. The menu session sets one yes/no key on the player, and before it a hash that says which kind of store point started it. A press counts when the key goes from unset to set after it,
+// is still set 3 s later and the hash is the racks'. The key says the session is on; only the picture after the press shows the menu itself. That hash is why other prompts near the rack no longer matter. Out of the menu with B, and only while the key is on. The game's saves are held meanwhile.
+// PASS when a press started the menu session, and the line says which: the input by its hash proves the menu's session, not the button. Each press that started nothing is its own SETUP line with what was seen, never a FAIL. A wanted
+// level, a fight, money that changed or a player drawn to the till stops the part (SETUP). Only money that changed is a FAIL.
+struct WatchRec { uint64_t id; uint64_t a[6]; uint64_t ret; uint32_t ms; };
+static WatchRec g_wrec[2048];
+static std::atomic<int> g_wn{0};
+static std::atomic<int> g_wcnt[24];
+static uint64_t g_wids[24];
+static int g_wnids = 0;
+static std::atomic<bool> g_wOn{false};  // there is no unwatch: off, the watcher returns at once
+constexpr uint64_t kPromptMake = 0x4C941FA2C85614FEull, kPromptHide = 0xE8BB5A4A12A329E1ull, kPromptShow = 0xD3A9B7AF2AB611C6ull, kPromptRemove = 0xD00BBC05BA38C563ull;
+constexpr uint64_t kBoardSet = 0xE734F08A346BFE06ull, kBoardRemove = 0xACC865CD59098413ull, kBoardHash = 0x30E9A1F2589D3629ull, kTargetAsk = 0x3CD0DB1EC11E0857ull;
+constexpr uint32_t kRackPrompt = static_cast<uint32_t>(-1350806105), kMenuKey = 1721729530u;
+constexpr uint32_t kKindKey = 1865616709u, kRackKind = 695318621u;  // set just before the menu key: which kind of store point started the session, and the racks' value
+constexpr Hash kRackInput = 0xF2BB78BBu, kOtherInput = 0x26A18F47u, kRackAction = 0x86466347u;  // the prompt's two inputs, and the action of the first
+struct PromptRec {
+    uint64_t c[8];
+    int argc, handle;
+    uint32_t ms;
+    std::atomic<int> ready, hides, shows;
+    std::atomic<bool> shown, removed;  // shown: the last hide or show. The scripts make a blocked rack's prompt too and hide it at once
+};
+static PromptRec g_prec[4096];
+static std::atomic<int> g_pn{0}, g_pOther{0};  // calls with the racks' first argument; with any other
+static uint64_t g_wPed[2];                    // the player's entity, set before the watch goes on
+static std::atomic<bool> g_keyOn{false};
+static std::atomic<int> g_keySets{0}, g_keyClears{0}, g_keyOthers{0};
+static std::atomic<uint32_t> g_kind{0};    // the last kind set on the player
+static std::atomic<uint64_t> g_target{0};  // what the interaction target native last gave a script
+static void storeWatcher(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret) {
+    if (!g_wOn.load()) return;
+    if (id == kPromptMake) {
+        if (!args || argc < 3 || static_cast<uint32_t>(args[0]) != kRackPrompt) {
+            g_pOther++;
+            return;
+        }
+        const int k = g_pn.fetch_add(1);
+        if (k >= static_cast<int>(std::size(g_prec))) return;
+        PromptRec& r = g_prec[k];
+        for (int i = 0; i < 8; i++) r.c[i] = i < argc ? args[i] : 0;
+        r.argc = argc, r.handle = ret ? static_cast<int>(ret[0]) : -1, r.ms = static_cast<uint32_t>(GetTickCount64());
+        r.hides = 0, r.shows = 0, r.shown = true, r.removed = false;
+        for (int i = 0; i < k; i++)  // a handle given out again: the old prompt is gone
+            if (g_prec[i].ready.load() && g_prec[i].handle == r.handle) g_prec[i].removed = true;
+        r.ready.store(1);
+        return;
+    }
+    if (id == kPromptHide || id == kPromptShow || id == kPromptRemove) {
+        if (!args || argc < 1) return;
+        const int h = static_cast<int>(args[0]);
+        for (int i = std::min(g_pn.load(), static_cast<int>(std::size(g_prec))) - 1; i >= 0; i--) {
+            if (!g_prec[i].ready.load() || g_prec[i].handle != h) continue;
+            if (id == kPromptHide) g_prec[i].hides++, g_prec[i].shown = false;
+            else if (id == kPromptShow) g_prec[i].shows++, g_prec[i].shown = true;
+            else g_prec[i].removed = true;
+            return;  // the newest with this handle: a handle may be used again
+        }
+        return;
+    }
+    if (id == kBoardHash) {
+        if (args && argc >= 4 && static_cast<uint32_t>(args[2]) == kKindKey && args[0] == g_wPed[0] && args[1] == g_wPed[1]) g_kind = static_cast<uint32_t>(args[3]);
+        return;
+    }
+    if (id == kTargetAsk && ret) g_target = ret[0];
+    if (id == kBoardSet || id == kBoardRemove) {
+        if (!args || argc < 3 || static_cast<uint32_t>(args[2]) != kMenuKey) return;
+        if (args[0] != g_wPed[0] || args[1] != g_wPed[1]) {
+            g_keyOthers++;
+            return;
+        }
+        const bool on = id == kBoardSet && argc >= 4 && static_cast<uint32_t>(args[3]) != 0;
+        g_keyOn = on;
+        (on ? g_keySets : g_keyClears)++;
+        return;
+    }
+    int slot = -1;
+    for (int i = 0; i < g_wnids; i++)
+        if (g_wids[i] == id) { slot = i; break; }
+    if (slot < 0) return;
+    const int c = g_wcnt[slot].fetch_add(1);
+    if (c >= 40) return;
+    const int k = g_wn.fetch_add(1);
+    if (k >= 2048) return;
+    WatchRec& r = g_wrec[k];
+    r.id = id, r.ms = static_cast<uint32_t>(GetTickCount64());
+    for (int i = 0; i < 6; i++) r.a[i] = args && i < argc ? args[i] : 0;
+    r.ret = ret ? ret[0] : 0;
+}
+void selftestStoreWatch() {
+    char d[1300];
+    static const struct { uint64_t id; const char* name; } kNat[] = {
+        {0x09D93418D2E643B2ull, "CAN_START_ITEM_INTERACTION"}, {0x390A1492955C235Dull, "GET_ITEM_INTERACTION_STATE"}, {0xCAC66A344CAC8F2Aull, "_SET_ITEM_INTERACTION_STATE"},
+        {0x442FF77C7FBBDA3Bull, "GET_ITEM_INTERACTION_ITEM_ID"}, {0x010C80883550D433ull, "_SET_OBJECT_INTERACTION_PRESET"}, {0x3CD0DB1EC11E0857ull, "GET_PLAYER_INTERACTION_TARGET_ENTITY"},
+        {0x0742F4121381B7F0ull, "IS_PED_RUNNING_TASK_ITEM_INTERACTION"}, {0x58EB2497FA5FEFF1ull, "_GET_ITEM_INTERACTION_ENTITY_FROM_PED"}, {0xC05BDDEBB318ACDFull, "ITEMDATABASE_IS_BUYABLE_AWARD_VALID"},
+        {0x8985F65D4AD1DF09ull, "_ITEMDATABASE_FILLOUT_BUY_AWARD_ACQUIRE_COSTS"}, {0x319E2840072F6107ull, "_ITEMDATABASE_FILLOUT_BUY_AWARD_UI_DATA"}, {0xD790C2F4B1F419C5ull, "VI_DOES_SHOP_OFFER_ITEM"},
+        {0x2398539F4790833Dull, "_ITEMDATABASE_FILLOUT_UI_DATA"}, {0x6D2FBEBBFE02252Cull, "_ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT"}, {0x985DA88A988D57C3ull, "_ITEMDATABASE_GET_ACQUIRE_COST"},
+        {0xBE0F39BFDF49C015ull, "unnamed 0xBE0F39BFDF49C015 (world shops)"}, {0x8CABC09D884F1D98ull, "unnamed 0x8CABC09D884F1D98 (world shops)"}};
+    constexpr int kN = static_cast<int>(std::size(kNat));
+    constexpr int kOffer = 11, kCostCount = 13, kCost = 14;
+    // The floor in front of a rack, the heading to its own point in DEGREES, and that point (where its prompt should be)
+    struct Rack { const char* name; float x, y, z, deg, lx, ly, lz; };
+    constexpr float kDeg = 57.29578f;  // the game's angles are radians
+    static const Rack kRacks[] = {{"rack 1", 1747.170654f, 575.888855f, 2.282562f, 232.2f, 1747.963623f, 575.274841f, 3.282562f},
+                                  {"rack 2", 1748.685791f, 573.458252f, 2.282562f, 44.4f, 1747.900269f, 574.261353f, 3.082562f}};
+    constexpr float kFeet = 1.0f;  // a ped's position is about 1 m above its feet; the points above are the floor
+    constexpr float kPromptOff = 0.6f;  // a prompt this near the rack's own point is the rack's: other points of the store are within 4.5 m
+    constexpr int kStartInterior = 395777;  // the start place's, seen in an earlier run
+    const char* const kSetup = "B54 store watch";
+
+    g_wOn = false;
+    g_wnids = 0;
+    int watching = 0;
+    bool offerOn = false;
+    for (int i = 0; i < kN; i++) {
+        g_wids[g_wnids++] = kNat[i].id;
+        const bool on = nativeWatch(kNat[i].id, &storeWatcher) != FALSE;
+        watching += on;
+        if (i == kOffer) offerOn = on;
+    }
+    const bool make = nativeWatch(kPromptMake, &storeWatcher) != FALSE, hide = nativeWatch(kPromptHide, &storeWatcher) != FALSE, show = nativeWatch(kPromptShow, &storeWatcher) != FALSE, gone = nativeWatch(kPromptRemove, &storeWatcher) != FALSE;
+    const bool set = nativeWatch(kBoardSet, &storeWatcher) != FALSE, clear = nativeWatch(kBoardRemove, &storeWatcher) != FALSE, kindOn = nativeWatch(kBoardHash, &storeWatcher) != FALSE;
+    const bool pad = pipeAsk("pad CONNECT");
+    snprintf(d, sizeof(d), "prompt made %d, hidden %d, shown %d, removed %d; blackboard set %d, removed %d, kind %d; shop offer %d; %d of %d item and shop natives; pad %d", make, hide, show, gone, set, clear, kindOn, offerOn, watching, kN, pad);
+    stInfo("B54 store watch watches", d);
+    if (!(make && hide && show && gone && set && clear && kindOn && offerOn && pad)) {
+        stSetup(kSetup, (std::string("a watch or the pad is missing, nothing was tried: ") + d).c_str());
+        return;
+    }
+
+    auto keep = [] { holdGameSaves(120000); };  // no save while the part runs; it lapses by itself
+    auto wait = [&](int ms) { keep(), pump(ms); };
+    auto dist = [](const Vector3& a, float x, float y, float z) { return std::hypot(a.x - x, a.y - y, a.z - z); };
+    auto pos = [] { return ENTITY::GET_ENTITY_COORDS(me(), FALSE); };
+    auto dropSaves = [] {  // what the game asked for meanwhile is dropped, and the hold ends
+        const uint32_t bits = holdGameSaves(1);
+        if (bits != 0xFFFFFFFFu) dropHeldSaves(bits);
+        holdGameSaves(0);
+        return bits;
+    };
+    if (holdGameSaves(120000) == 0xFFFFFFFFu) {
+        stSetup(kSetup, "the game's saves can't be held, nothing was tried");
+        return;
+    }
+
+    // 1: the game may still be placing the player after the load (an earlier run was moved back to the start place 4 s after its teleport): wait for 10 s without a move, a fade or a switch
+    Vector3 home = pos();
+    int still = 0, settle = 0;
+    for (; settle < 90000 && still < 10000; settle += 500) {
+        wait(500);
+        const Vector3 now = pos();
+        const bool ok = CAM::IS_SCREEN_FADED_IN() && !STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS() && dist(now, home.x, home.y, home.z) < 0.5f;
+        still = ok ? still + 500 : 0;
+        home = now;
+    }
+    const float homeH = ENTITY::GET_ENTITY_HEADING(me());
+    const int homeIn = INTERIOR::GET_INTERIOR_FROM_ENTITY(me());
+    snprintf(d, sizeof(d), "still for %.1f s after %.1f s, at %.2f %.2f %.2f heading %.3f raw (radians), interior %d; saves held", still / 1000.0, settle / 1000.0, home.x, home.y, home.z, homeH, homeIn);
+    stInfo("B54 store watch start", d);
+    if (still < 10000) {
+        dropSaves();
+        stSetup(kSetup, (std::string("the start place did not settle, nothing was tried: ") + d).c_str());
+        return;
+    }
+    // The store's interior is neither none nor the start place's
+    auto inStore = [&](int in) { return in != 0 && in != homeIn && (homeIn != 0 || in != kStartInterior); };
+
+    auto money = [] { return moneyGet(VH_MONEY_WALLET) + moneyGet(VH_MONEY_STASH) + moneyGet(VH_MONEY_CHECKING) + moneyGet(VH_MONEY_SAVINGS); };
+    const int64_t cash = money();
+
+    // Puts the player at a floor point with heading H in radians, frozen until collision (and the store's interior, if asked) is there or CAP ms are over. For the store it ends early when the game takes the player away again. Milliseconds taken.
+    auto put = [&](float x, float y, float z, float h, bool interior, int cap, bool* loaded) {
+        const Ped ped = me();
+        ENTITY::FREEZE_ENTITY_POSITION(ped, TRUE);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, Vector3{x, y, z}, FALSE, FALSE, FALSE, 0.f);
+        ENTITY::SET_ENTITY_HEADING(ped, h);
+        const ULONGLONG from = GetTickCount64();
+        *loaded = false;
+        while (!*loaded && GetTickCount64() < from + cap) {
+            STREAMING::REQUEST_COLLISION_AT_COORD(Vector3{x, y, z});
+            wait(250);
+            *loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(ped) && (!interior || (inStore(INTERIOR::GET_INTERIOR_FROM_ENTITY(ped)) && dist(pos(), x, y, z) <= 1.f));
+            if (interior && dist(pos(), x, y, z) > 5.f) break;  // thrown back
+        }
+        return static_cast<int>(GetTickCount64() - from);
+    };
+
+    auto dump = [&](const char* when, bool calls) {  // calls: each one, not only the counts
+        const int n = calls ? std::min(g_wn.load(), 2048) : 0;
+        for (int i = 0; i < n; i++) {
+            const WatchRec& r = g_wrec[i];
+            const char* nm = "?";
+            int slot = -1;
+            for (int k = 0; k < kN; k++) if (kNat[k].id == r.id) nm = kNat[k].name, slot = k;
+            if (slot == 5) continue;  // the interaction target is asked every frame: its count is enough
+            snprintf(d, sizeof(d), "%s, %d ms before the dump: %s(%llX %llX %llX %llX %llX %llX) -> %llX", when, static_cast<int32_t>(static_cast<uint32_t>(GetTickCount64()) - r.ms), nm, (unsigned long long)r.a[0], (unsigned long long)r.a[1], (unsigned long long)r.a[2],
+                     (unsigned long long)r.a[3], (unsigned long long)r.a[4], (unsigned long long)r.a[5], (unsigned long long)r.ret);
+            stInfo("B54 store watch call", d);
+        }
+        std::string counts;
+        for (int k = 0; k < kN; k++) if (g_wcnt[k].load()) counts += std::string(kNat[k].name) + " " + std::to_string(g_wcnt[k].load()) + "; ";
+        snprintf(d, sizeof(d), "%s: %s", when, counts.empty() ? "none" : counts.c_str());
+        stInfo("B54 store watch counts", d);
+    };
+    auto window = [&] {  // the 40-call cap is per window
+        for (auto& c : g_wcnt) c = 0;
+        g_wn = 0;
+    };
+    auto offers = [&] { return g_wcnt[kOffer].load(); };
+
+    // This rack's own prompts. The position is taken as three packed floats after the first argument; the other two ways the cells could lie are tried too, and the line says which one came nearest to the rack's point.
+    // A prompt is this rack's within 0.6 m of its look point (rack 1: or of its standing point; rack 2's standing point is shared by other entries). Shown and hidden are by the last call for the handle.
+    struct Near { int handle = 0, shown = 0, hidden = 0, others = 0, made = 0, hides = 0, shows = 0, gone = 0; };  // others: other points' prompts, only the shown ones. The last four: every prompt this rack ever had. handle: its newest shown one
+    int promptLogged = 0;
+    auto promptNear = [&](const Rack& rk) {
+        Near found;
+        const int n = std::min(g_pn.load(), static_cast<int>(std::size(g_prec)));
+        for (int i = 0; i < n; i++) {
+            PromptRec& r = g_prec[i];
+            if (!r.ready.load()) continue;
+            float best = 1e9f, p[3] = {};
+            int way = 0;
+            for (int w = 0; w < 3; w++) {
+                float q[3];
+                if (w < 2) memcpy(q, &r.c[1 + w], sizeof(q));
+                else for (int k = 0; k < 3; k++) memcpy(&q[k], &r.c[1 + k], 4);
+                float m = std::hypot(q[0] - rk.lx, q[1] - rk.ly, q[2] - rk.lz);
+                if (&rk == &kRacks[0]) m = std::min(m, std::hypot(q[0] - rk.x, q[1] - rk.y, q[2] - rk.z));
+                if (std::isfinite(m) && m < best) best = m, way = w, memcpy(p, q, sizeof(p));
+            }
+            const bool own = best <= kPromptOff, by = best <= 4.5f, live = !r.removed.load(), usable = r.handle != 0 && r.handle != -1;
+            if (i >= promptLogged && (by || i < 60)) {
+                snprintf(d, sizeof(d), "number %d, handle %d at %.2f %.2f %.2f (cells read way %d), %.2f m from %s's point, %s; %s, hidden %d and shown %d times; %d args: %llX %llX %llX %llX %llX %llX %llX %llX", i, r.handle, p[0], p[1], p[2], way, best, rk.name,
+                         own ? "this rack's" : "another point's", !live ? "removed" : r.shown.load() ? "shown" : "hidden", r.hides.load(), r.shows.load(), r.argc, (unsigned long long)r.c[0], (unsigned long long)r.c[1], (unsigned long long)r.c[2], (unsigned long long)r.c[3],
+                         (unsigned long long)r.c[4], (unsigned long long)r.c[5], (unsigned long long)r.c[6], (unsigned long long)r.c[7]);
+                stInfo("B54 store watch prompt", d);
+            }
+            const bool up = live && usable && r.shown.load();
+            if (own) found.made++, found.hides += r.hides.load(), found.shows += r.shows.load(), found.gone += !live;
+            if (own && up) found.handle = r.handle;
+            if (own && live) (up ? found.shown : found.hidden)++;
+            else if (!own && by && up) found.others++;
+        }
+        promptLogged = std::max(promptLogged, n);
+        return found;
+    };
+    auto promptTotals = [&](const Rack& rk, const char* when) {  // a prompt's own line is logged when it is first seen, so the counts at the end need this one
+        const Near all = promptNear(rk);
+        snprintf(d, sizeof(d), "%s, %s: this rack's prompts were made %d times, hidden %d, shown %d, removed %d; now %d shown, %d hidden; %d other shown prompts within 4.5 m", rk.name, when, all.made, all.hides, all.shows, all.gone, all.shown, all.hidden, all.others);
+        stInfo("B54 store watch prompt totals", d);
+    };
+
+    // Still in the store, still at the rack, not wanted and not fighting. WHY says what is wrong.
+    char why[300] = "";
+    auto wantedNow = [] { return PLAYER::GET_PLAYER_WANTED_LEVEL(me()); };
+    auto fighting = [] { return PED::IS_PED_IN_COMBAT(me(), Entity{}) || PED::IS_PED_IN_MELEE_COMBAT(me()); };
+    auto ready = [&](const Rack& rk) {
+        const Vector3 now = pos();
+        const float off = dist(now, rk.x, rk.y, rk.z + kFeet);
+        const int in = INTERIOR::GET_INTERIOR_FROM_ENTITY(me()), wanted = wantedNow();
+        const bool fight = fighting();
+        snprintf(why, sizeof(why), "%s: at %.2f %.2f %.2f, %.2f m from the spot, interior %d, wanted %d, fighting %d", rk.name, now.x, now.y, now.z, off, in, wanted, fight);
+        return inStore(in) && off <= 1.f && wanted == 0 && !fight;
+    };
+
+    int lbTaps = 0;
+    auto picture = [&](const std::string& name) {
+        keep();
+        lbTaps++;
+        const bool ok = shot(name.c_str(), "frame");
+        snprintf(d, sizeof(d), "%s taken %d; the picture step tapped LB, %d so far", name.c_str(), ok, lbTaps);
+        stInfo("B54 store watch picture", d);
+    };
+
+    constexpr float kTillX = 1748.3711f, kTillY = 580.4108f, kTillFar = 3.f, kCamOff = 10.f, kFaceOff = 20.f;
+    auto tillDist = [&] {
+        const Vector3 now = pos();
+        return std::hypot(now.x - kTillX, now.y - kTillY);
+    };
+    auto wrap = [](float a) {  // -180 to 180
+        a = std::fmod(a + 180.f, 360.f);
+        return (a < 0 ? a + 360.f : a) - 180.f;
+    };
+    // The one place that reads the camera's heading: radians from the game, degrees from here on. A raw value no angle in radians can have is kept, and nothing is pressed after it
+    float camRaw = 0.f, camBad = 0.f;
+    auto camDeg = [&] {
+        camRaw = CAM::GET_GAMEPLAY_CAM_ROT(2).z;
+        if (!(std::fabs(camRaw) <= 3.2f) && camBad == 0.f) {
+            camBad = std::isfinite(camRaw) ? camRaw : 1e9f;
+            snprintf(d, sizeof(d), "the camera's raw heading is %.3f, outside -3.2 to 3.2: not radians", camRaw);
+            stInfo("B54 store watch camera unit", d);
+        }
+        return camRaw * kDeg;
+    };
+    auto camOff = [&](const Rack& rk) { return wrap(rk.deg - camDeg()); };
+    auto faceOff = [&](const Rack& rk) { return wrap(rk.deg - ENTITY::GET_ENTITY_HEADING(me()) * kDeg); };
+    auto face = [&](const Rack& rk) { ENTITY::SET_ENTITY_HEADING(me(), wrap(rk.deg) / kDeg); };
+    // The way from the camera to the player on the ground, worked out from the two places: near the camera's heading, whatever unit the game gives that in
+    auto camWay = [&] {
+        const Vector3 c = CAM::GET_GAMEPLAY_CAM_COORD(), now = pos();
+        return std::atan2(-(now.x - c.x), now.y - c.y) * kDeg;
+    };
+
+    // The camera to the rack's heading with short right-stick pulses, as no camera setter is known. Which way the stick turns it, and how fast, comes from the pulses themselves. 40 at most.
+    float rate = 0.f;  // degrees of heading per ms of a stick at +0.6; 0: not known yet
+    auto turnCamera = [&](const Rack& rk) {
+        const float from = camOff(rk), rawFrom = camRaw, wayFrom = camWay();
+        float off = from;
+        int n = 0, probe = 150, last = 0;
+        bool said = true;
+        for (; std::fabs(off) > kCamOff - 3.f && n < 40 && said && camBad == 0.f; n++) {
+            // at most 2 s, and at most three times the last pulse, as the stick may turn faster the longer it is held
+            const int ms = rate == 0.f ? probe : std::min(static_cast<int>(std::clamp(std::fabs(off / rate), 50.f, 2000.f)), std::max(last, 150) * 3);
+            const float push = rate == 0.f || off / rate > 0 ? 0.6f : -0.6f;
+            char cmd[40];
+            snprintf(cmd, sizeof(cmd), "pad RX=%.1f %d", push, ms);
+            said = pipeAsk(cmd);
+            wait(ms + 400);
+            const float now = camOff(rk), went = wrap(off - now);
+            if (n < 3) {
+                snprintf(d, sizeof(d), "%s, pulse %d: RX %.1f for %d ms turned it %.1f degrees; raw now %.4f", rk.name, n + 1, push, ms, went, camRaw);
+                stInfo("B54 store watch pulse", d);
+            }
+            if (std::fabs(went) > 1.f) rate = went / (push > 0 ? ms : -ms);
+            else if (rate != 0.f) rate *= 0.6f;  // too short to move it: the next is longer
+            else probe = std::min(probe + 100, 500);
+            off = now, last = ms;
+        }
+        snprintf(d, sizeof(d), "%s: camera %.1f degrees off at first (raw %.4f), %.1f after %d pulses (raw %.4f; %.4f degrees per ms), pad line answered %d; the way from the camera to the player went from %.1f to %.1f, the rack is at %.1f", rk.name, from, rawFrom, off, n, camRaw, rate, said, wayFrom,
+                 camWay(), wrap(rk.deg));
+        stInfo("B54 store watch camera", d);
+        return std::fabs(off) <= kCamOff;
+    };
+
+    // The session's key: the watch decides, as it sees every script's set and remove from before the store on. The game's own getter is only logged beside it, as its name is not proven
+    auto keyRead = [] { return PED::_GET_PED_BLACKBOARD_BOOL(me(), static_cast<int>(kMenuKey)) != FALSE; };
+    auto keySet = [] { return g_keyOn.load(); };
+    auto hashRead = [] { return static_cast<uint32_t>(PED::_GET_PED_BLACKBOARD_HASH(me(), static_cast<int>(kKindKey))); };
+    auto state = [&](const Rack& rk) {
+        const Near seen = promptNear(rk);
+        ready(rk);
+        const float facing = ENTITY::GET_ENTITY_HEADING(me()), pitch = CAM::GET_GAMEPLAY_CAM_RELATIVE_PITCH(), cam = camDeg();
+        char b[1200];
+        snprintf(b, sizeof(b), "%s; heading %.1f (raw %.3f), %.1f degrees off; camera %.1f (raw %.3f), %.1f degrees off, pitch %.1f (raw %.3f), idle camera %d; %.2f m from the till; key %s (by the watch, set %d times; the getter says %d), kind watch %u getter %u; this rack's prompts %d shown, %d hidden, handle %d, option for the rack's action %d; %d other shown prompts; interaction target asked last: %llX",
+                 why, facing * kDeg, facing, faceOff(rk), cam, camRaw, wrap(rk.deg - cam), pitch * kDeg, pitch, CAM::IS_CINEMATIC_IDLE_CAM_RENDERING(), tillDist(), keySet() ? "SET" : "not set", g_keySets.load(), keyRead(),
+                 g_kind.load(), hashRead(), seen.shown, seen.hidden, seen.handle, seen.handle ? _UNNAMED::_0xE6BEECFBD2FD1986(seen.handle, kRackAction) : 0, seen.others, (unsigned long long)g_target.load());
+        return std::string(b);
+    };
+
+    std::string stop;  // why nothing more is pressed
+    // A wanted level, a fight or money that changed: the till or the staff reacted. Or the camera's unit is not radians, so where it looks is not known
+    auto trouble = [&] {
+        if (camBad != 0.f) {
+            snprintf(d, sizeof(d), "the camera's raw heading read %.3f, outside -3.2 to 3.2, so it is not radians", camBad);
+            stop = d;
+            return true;
+        }
+        const int wanted = wantedNow();
+        const bool fight = fighting();
+        const int64_t now = money();
+        if (wanted == 0 && !fight && now == cash) return false;
+        snprintf(d, sizeof(d), "the store reacted: wanted %d, fighting %d, money %lld (%lld at the start), %.2f m from the till", wanted, fight, static_cast<long long>(now), static_cast<long long>(cash), tillDist());
+        stop = d;
+        return true;
+    };
+
+    int baseOffers = 0;
+    // Player and camera to the rack, a shown prompt, and the control: 6 s with no button. False: no press here (its SETUP line is written) or STOP is set
+    auto stand = [&](const Rack& rk) {
+        bool in = false;
+        for (int go = 0; go < 2 && !in; go++) {  // once more after a throw-back
+            const int took = put(rk.x, rk.y, rk.z + kFeet, wrap(rk.deg) / kDeg, true, 60000, &in);
+            ready(rk);
+            snprintf(d, sizeof(d), "%s, try %d: collision, place and interior %s after %.1f s; %s", rk.name, go + 1, in ? "there" : "NOT there", took / 1000.0, why);
+            stInfo("B54 store watch store", d);
+        }
+        if (!in) {  // stays frozen: the next rack or the way home unfreezes
+            stSetup(kSetup, (std::string("not pressed, the store was not there twice: ") + why).c_str());
+            return false;
+        }
+        ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE);
+        wait(500);
+        if (trouble()) return false;
+        if (std::fabs(faceOff(rk)) > kFaceOff) face(rk), wait(500);
+        const float facing = ENTITY::GET_ENTITY_HEADING(me());
+        snprintf(d, sizeof(d), "%s: the player's heading reads %.1f degrees (raw %.3f), %.1f off the rack", rk.name, facing * kDeg, facing, faceOff(rk));
+        stInfo("B54 store watch facing", d);
+        const bool cam = turnCamera(rk);
+        if (trouble()) return false;
+        window();
+        Near seen;
+        bool ok = ready(rk);
+        int waited = 0;
+        for (; waited < 30000 && ok && !(seen = promptNear(rk)).shown; waited += 500) wait(500), ok = ready(rk);
+        snprintf(d, sizeof(d), "%s: this rack's prompts after %.1f s: %d shown, %d hidden; %d other shown prompts within 4.5 m", rk.name, waited / 1000.0, seen.shown, seen.hidden, seen.others);
+        stInfo("B54 store watch wait", d);
+        if (ok && seen.shown) {
+            window();
+            for (int t = 0; t < 6000 && ok; t += 500) wait(500), ok = ready(rk);
+        }
+        baseOffers = offers();
+        dump((std::string(rk.name) + ", no button").c_str(), false);
+        promptTotals(rk, "before the press");
+        stInfo("B54 store watch control", state(rk).c_str());
+        if (trouble()) return false;
+        if (keySet()) {
+            stop = std::string("the menu key was set before any button at ") + rk.name;
+            return false;
+        }
+        if (ok && seen.shown && cam) return true;
+        stSetup(kSetup, (std::string("not pressed, ") + (!ok ? "the player did not stay at the rack: " : !seen.shown ? "no shown prompt: " : "the camera did not turn to the rack: ") + state(rk)).c_str());
+        return false;
+    };
+
+    auto optionOf = [](int handle) { return handle ? static_cast<int>(_UNNAMED::_0xE6BEECFBD2FD1986(handle, kRackAction)) : 0; };
+
+    // The one place that presses: Y, or the prompt's input by its hash. It checks the spot, the camera, the till, the wanted level and the key first, and logs the state before and after. True: this press started the racks' menu session, and it was still on 3 s later
+    std::string pressed;  // every press so far
+    bool yProven = false;
+    auto press = [&](const Rack& rk, bool y) {
+        const std::string how = std::string(rk.name) + (y ? " by Y (tapped 300 ms)" : " by input 0xF2BB78BB (the native, 3 frames)"), file = std::string("storewatch-") + (&rk == &kRacks[0] ? "rack1" : "rack2") + (y ? "-y" : "-input");
+        picture(file + "-before");
+        wait(2000);  // its LB is over by now
+        auto may = [&] { return ready(rk) && std::fabs(camOff(rk)) <= kCamOff && tillDist() > kTillFar && !keySet() && promptNear(rk).shown; };
+        if (std::fabs(faceOff(rk)) > kFaceOff) face(rk), wait(300);  // no check: it only logs what it became, as no facing rule was seen in the script
+        bool ok = may();
+        for (int t = 0; t < 8000 && !ok && wantedNow() == 0; t += 500) {  // LB may have taken the prompt away for a moment, or turned the camera
+            if (t == 4000) turnCamera(rk);
+            wait(500), ok = may();
+        }
+        const std::string before = state(rk);
+        stInfo("B54 store watch before", (how + ": " + before).c_str());
+        const Near was = promptNear(rk);
+        const Rack& next = &rk == &kRacks[0] ? kRacks[1] : kRacks[0];  // the two look points are 1.03 m apart: which rack's prompt is really offered?
+        const Near nextWas = promptNear(next);
+        snprintf(d, sizeof(d), "%s: %s's prompts %d shown, %d hidden, handle %d, option for the rack's action %d", how.c_str(), next.name, nextWas.shown, nextWas.hidden, nextWas.handle, optionOf(nextWas.handle));
+        stInfo("B54 store watch other rack", d);
+        if (trouble()) return false;
+        if (!ok) {
+            stSetup(kSetup, ("not pressed, " + how + ", a check before it did not hold: " + before).c_str());
+            return false;
+        }
+        window();
+        keep();
+        const int sets = g_keySets.load();
+        g_kind = 0, g_target = 0;
+        int down = 0, downNeg = 0, frames = 0, took = 0, just = 0;
+        float most = 0.f;
+        std::string later = "nothing was read 700 ms after it";
+        bool looked = false;
+        const ULONGLONG from = GetTickCount64();
+        auto look = [&] {  // once, 700 ms after the press: what the prompt and the interaction became
+            const int ms = static_cast<int>(GetTickCount64() - from);
+            if (looked || ms < 700) return;
+            looked = true;
+            const Near at = promptNear(rk);
+            snprintf(d, sizeof(d), "%d ms after it: key %s, prompts %d shown, %d hidden, handle %d, option %d, interaction target asked since the press %llX", ms, keySet() ? "SET" : "not set", at.shown, at.hidden, at.handle, optionOf(at.handle), (unsigned long long)g_target.load());
+            later = d;
+        };
+        const bool sent = !y || pipeAsk("pad Y 300");
+        while (sent && GetTickCount64() < from + 5000 && g_keySets.load() <= sets && wantedNow() == 0) {
+            if (!y && frames < 3)
+                for (int p = 0; p < 3; p++) took += PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, kRackInput, 1.0f) != FALSE;  // the same input in each of the three control groups
+            WAIT(0);
+            frames++;
+            down += PAD::IS_CONTROL_PRESSED(0, kRackInput) != FALSE;
+            downNeg += PAD::IS_CONTROL_PRESSED(0, kOtherInput) != FALSE;
+            just += PAD::IS_CONTROL_JUST_PRESSED(0, kRackInput) != FALSE;
+            most = std::max(most, PAD::GET_CONTROL_NORMAL(0, kRackInput));
+            look();
+        }
+        const bool key = g_keySets.load() > sets;
+        const int keyMs = static_cast<int>(GetTickCount64() - from);
+        // "pad" is answered at once, so Y may still be down: a press of nothing replaces it, or it could pick something in the menu
+        const bool cut = y && key && pipeAsk("pad LX=0 1");
+        int offMs = 0;  // when the key was first seen off again
+        if (key)
+            for (const ULONGLONG set = GetTickCount64(); GetTickCount64() < set + 3000;) {  // the menu fills. A session that ends in this time showed no menu to use
+                wait(50), look();
+                if (!offMs && !keySet()) offMs = static_cast<int>(GetTickCount64() - from);
+            }
+        const bool open = key && !offMs && keySet();
+        const uint32_t kind = g_kind.load() ? g_kind.load() : hashRead();
+        const bool started = open && kind == kRackKind;
+        pressed += (pressed.empty() ? "" : ", ") + how;
+        snprintf(d, sizeof(d), "%s: sent %d, taken %d times; input 0xF2BB78BB down in %d and 0x26A18F47 in %d of %d frames; menu key %s after %d ms, kind %u (a rack is %u)%s; shop offers %d (%d with no button), cost counts %d, costs %d", how.c_str(), sent, took, down, downNeg, frames, key ? "went from unset to SET" : "not set", keyMs, kind,
+                 kRackKind, !y || !key ? "" : cut ? ", Y was cut" : ", cutting Y was NOT answered", offers(), baseOffers, g_wcnt[kCostCount].load(), g_wcnt[kCost].load());
+        const std::string result = d;
+        stInfo("B54 store watch press", result.c_str());
+        const Near is = promptNear(rk);
+        snprintf(d, sizeof(d), "%s: input 0xF2BB78BB's highest value %.2f, just pressed in %d frames; since the press this rack's prompts were made %d times, hidden %d, shown %d, removed %d; %s", how.c_str(), most, just, is.made - was.made, is.hides - was.hides, is.shows - was.shows, is.gone - was.gone, later.c_str());
+        stInfo("B54 store watch input", d);
+        const std::string stay = !key ? "" : open ? "the key was still set 3 s after it went on" : "the key went off again, first seen off " + std::to_string(offMs) + " ms after the press";
+        if (key) stInfo("B54 store watch session", (how + ": " + stay).c_str());
+        const std::string after = state(rk);
+        stInfo("B54 store watch after", (how + ": " + after).c_str());
+        dump(how.c_str(), true);
+        const bool reacted = trouble();
+        if (!reacted && !key && tillDist() <= kTillFar) stop = "the player was drawn to the till after " + how;
+        picture(file + "-after");
+        if (key) stInfo("B54 store watch picture", (file + "-after: the menu key is " + (keySet() ? "still set, so this picture shows if the menu is up" : "OFF, so this picture can't show the menu")).c_str());
+        if (!started) stSetup(kSetup, ((!key ? "started nothing: " : !open ? "session started and ended at once, " + stay + ": " : "another kind of menu, not a rack's: ") + result + (y && !yProven ? "; Y was unproven for this input" : "") + "; then " + after).c_str());
+        // Out with B, only while the menu is open: B is a punch outside it
+        if (keySet()) {
+            int n = 0;
+            for (; n < 6 && keySet(); n++) keep(), pipeAsk("pad B 300"), wait(2500);
+            snprintf(d, sizeof(d), "%s: B tapped %d times; menu key %s", how.c_str(), n, keySet() ? "STILL SET" : "off");
+            stInfo("B54 store watch out", d);
+            if (keySet() && stop.empty()) stop = "the menu did not close with B after " + how;
+        }
+        return started;
+    };
+
+    // 2: is Y this input's button? Tapped once at the start place, outdoors, on foot, with no car near. Down proves it. Not down proves nothing: the input may be off with no prompt near
+    if (homeIn != 0) {
+        snprintf(d, sizeof(d), "not tapped at home, the start place is indoors (interior %d) and Y could use something there: Y is unproven for input 0xF2BB78BB", homeIn);
+        stInfo("B54 store watch y", d);
+    } else if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE) || VEHICLE::GET_CLOSEST_VEHICLE(home, 15.f, 0, 70).valid()) {
+        stInfo("B54 store watch y", "not tapped at home, a car is near: Y is unproven for input 0xF2BB78BB");
+    } else {
+        int down[3] = {}, early = 0, frames = 0;
+        for (int f = 0; f < 5; f++, WAIT(0)) early += PAD::IS_CONTROL_PRESSED(0, kRackInput) != FALSE;
+        const bool sent = pipeAsk("pad Y 300");
+        for (const ULONGLONG from = GetTickCount64(); GetTickCount64() < from + 1500; frames++) {
+            WAIT(0);
+            for (int p = 0; p < 3; p++) down[p] += PAD::IS_CONTROL_PRESSED(p, kRackInput) != FALSE;
+        }
+        yProven = sent && !early && down[0] + down[1] + down[2] > 0;
+        const Vector3 now = pos();
+        snprintf(d, sizeof(d), "Y tapped at home (sent %d): input 0xF2BB78BB down in %d, %d and %d of %d frames in control groups 0 to 2 (%d of 5 before the tap): Y is %s for it; the player moved %.2f m; the menu key's getter says %d here", sent, down[0], down[1], down[2], frames, early, yProven ? "proven" : "unproven", dist(now, home.x, home.y, home.z), keyRead());
+        stInfo("B54 store watch y", d);
+    }
+
+    // The watch goes on before the player is put there: a prompt is made as the player comes near
+    const Ped self = me();
+    g_wPed[0] = self.a, g_wPed[1] = self.b;
+    for (auto& r : g_prec) r.ready = 0;
+    g_pn = 0, g_pOther = 0, g_keyOn = false, g_keySets = 0, g_keyClears = 0, g_keyOthers = 0, g_kind = 0, g_target = 0;
+    promptLogged = 0;
+    window();
+    g_wOn = true;
+
+    // 3: the input by its hash at both racks. If neither starts the menu, Y at both, with the player and the camera put back first. The first start ends it: nothing more is pressed
+    std::string byInput, byY;
+    trouble();
+    for (int y = 0; y < 2 && stop.empty() && byInput.empty(); y++) {
+        if (y) stInfo("B54 store watch last try", yProven ? "Y at the racks; the tap at home proved it for this input" : "Y at the racks; Y is unproven for this input");
+        for (const Rack& rk : kRacks) {
+            std::string& by = y ? byY : byInput;
+            if (stand(rk) && press(rk, y != 0)) by = rk.name;
+            if (!by.empty() || !stop.empty()) break;
+        }
+    }
+
+    // 4: the verdict. No FAIL: a press that starts nothing does not say the menu is broken
+    if (!stop.empty()) stSetup(kSetup, ("stopped: " + stop + "; pressed: " + (pressed.empty() ? "nothing" : pressed)).c_str());
+    if (!byInput.empty()) {
+        snprintf(d, sizeof(d), "started by the native's input 0xF2BB78BB at %s, key unset before, set after with the racks' kind and still set 3 s later. This proves the menu's session, not the button. The menu itself is only seen in the picture storewatch-%s-input-after; pressed: %s", byInput.c_str(), byInput == kRacks[0].name ? "rack1" : "rack2", pressed.c_str());
+        check("B54 store watch: a press at the rack's prompt starts the store menu session", true, d);
+    } else if (!byY.empty()) {
+        snprintf(d, sizeof(d), "started by the button Y at %s, key unset before, set after with the racks' kind and still set 3 s later (home had Y %s). The menu itself is only seen in the picture storewatch-%s-y-after; pressed: %s", byY.c_str(), yProven ? "proven" : "unproven", byY == kRacks[0].name ? "rack1" : "rack2", pressed.c_str());
+        check("B54 store watch: a press at the rack's prompt starts the store menu session", true, d);
+    } else {
+        stSetup(kSetup, ("nothing started the store menu; pressed: " + (pressed.empty() ? "nothing" : pressed)).c_str());
+    }
+
+    // 5: home, and the held saves are dropped
+    for (const Rack& rk : kRacks) promptTotals(rk, "at the end");
+    snprintf(d, sizeof(d), "%d prompts with the racks' first argument (%d kept at most), %d with another; menu key set %d, removed %d, on other peds %d", g_pn.load(), static_cast<int>(std::size(g_prec)), g_pOther.load(), g_keySets.load(), g_keyClears.load(), g_keyOthers.load());
+    stInfo("B54 store watch totals", d);
+    g_wOn = false;
+    const int64_t cashNow = money();
+    snprintf(d, sizeof(d), "%lld before, %lld after", static_cast<long long>(cash), static_cast<long long>(cashNow));
+    check("B54 store watch: nothing was bought (all the player's money is the same)", cash == cashNow, d);
+    bool back = false;
+    put(home.x, home.y, home.z, homeH, false, 30000, &back);
+    ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE);
+    wait(1000);
+    const Vector3 end = pos();
+    const uint32_t bits = dropSaves();
+    snprintf(d, sizeof(d), "the player is %.2f m from where the part started, collision there %d; held saves dropped: %X; %d LB taps", dist(end, home.x, home.y, home.z), back, bits, lbTaps);
+    stInfo("B54 store watch end", d);
+}
+
 // ---- part "rootlift": B38, lifting a whole ped with pedBoneTransformSet. Runs b38rl1 and b38rl2 found that on this game the offset on SKEL_PELVIS (0xDB88) lifts the legs (a foot read rose 0.410 m for 0.4 m) and the
 // offset on SKEL_SPINE_ROOT (0x2D31) lifts the upper body (the head read rose 0.412 m), each only its own half, and SKEL_ROOT (0xF936) is refused. So a lift takes both: the part sets +0.4 m on both, and the head
 // and a foot must both rise by about that, the player's own coordinates must not move, and clearing gives it all back. Bone tags are by main.h's formula (SKEL_HEAD 0x5226, SKEL_L_FOOT 0xB18E to read).
@@ -7038,6 +9314,427 @@ void selftestBoneXform() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod set and gave back a bone's transform under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
+}
+
+// ---- part "boneperf": N22, what bones that stay turned cost. The perf log's line for 10 s with no bone set, then for 10 s with four bones of
+// the player held turned: ViceHook's VirtualQuery calls a frame may not grow by one. Before N22 each bone took at least two a frame,
+// so four took eight. Since B91 a ped's skeleton is looked up once a frame, whatever the number of bones. Five reads of fresh memory must show in the line between the two, or the counter counts nothing here.
+// Takes about 45 s. Nothing else may run in the game's mods folder that turns bones.
+struct PerfLine { double calls = -1, most = -1; long frames = 0, with = 0; std::string text; };
+static PerfLine nextPerfLine() {  // the next whole "perf: game thread" line, up to 25 s away
+    const char* key = "perf: game thread";
+    auto count = [&](const std::string& log, size_t* last) {
+        int n = 0;
+        for (size_t at = log.find(key); at != std::string::npos; at = log.find(key, at + 1))
+            if (log.find('\n', at) != std::string::npos) n++, *last = at;
+        return n;
+    };
+    size_t at = 0;
+    const int had = count(logSinceLoad(), &at);
+    PerfLine p;
+    for (int i = 0; i < 50; i++) {
+        pump(500);
+        const std::string log = logSinceLoad();
+        if (count(log, &at) <= had) continue;
+        p.text = log.substr(at, log.find('\n', at) - at);
+        const size_t f = p.text.find(" s, "), q = p.text.find("VirtualQuery ");
+        if (f != std::string::npos) p.frames = atol(p.text.c_str() + f + 4);
+        if (q != std::string::npos) sscanf_s(p.text.c_str() + q, "VirtualQuery %lf calls, in %ld frames, most %lf", &p.calls, &p.with, &p.most);
+        break;
+    }
+    return p;
+}
+void selftestBonePerf() {
+    char d[900];
+    Ped p = me();
+    const bool iniOn = logSinceLoad(true).find("perf: on (ViceHook.ini") != std::string::npos;  // then it stays on after the part
+    pedBoneTransformClear(p, 0), pedBoneRotationClear(p, 0);
+    setPerfLog(TRUE);
+    nextPerfLine();  // may have started before the bones were given back
+    const PerfLine idle = nextPerfLine();
+    auto turn = [&] {
+        int n = 0;
+        for (int bone : {kUpperArm, kForearm, kHand}) n += pedBoneRotationSet(p, bone, 0.f, 0.f, 10.f) == TRUE;
+        return n + (pedBoneRotationSet(p, 0xDB88, 0.f, 0.f, 5.f) == TRUE);  // SKEL_PELVIS
+    };
+    const int set = turn();
+    int fresh = 0;  // pages nothing has touched: a read of each takes one VirtualQuery call
+    if (uint8_t* mem = static_cast<uint8_t*>(VirtualAlloc(nullptr, 5 * 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE))) {
+        uint64_t v = 0;
+        for (int i = 0; i < 5; i++) fresh += memRead(mem + i * 4096, &v, sizeof(v)) == TRUE;
+        VirtualFree(mem, 0, MEM_RELEASE);
+    }
+    const PerfLine between = nextPerfLine();  // partly from before the bones were set: only the five reads are looked for
+    const PerfLine held = nextPerfLine();
+    const bool same = me() == p;
+    const int still = same ? turn() : 0;  // the bones could be turned to the end
+    pedBoneRotationClear(p, 0);
+    if (!iniOn) setPerfLog(FALSE);
+    snprintf(d, sizeof(d), "%d of 4 bones set, %d at the end, the player's ped is %s; %ld frames with no bone, %ld with four; with no bone: %.400s", set, still,
+             same ? "the same" : "another one", idle.frames, held.frames, idle.text.c_str());
+    if (set != 4 || still != 4 || idle.frames < 100 || held.frames < 100)
+        return setupMiss("boneperf: it needs four bones held on the same ped and two perf lines with 100 frames or more", d);
+    snprintf(d, sizeof(d), "%d of 5 pages read, %.0f calls in that line: %.400s", fresh, between.calls, between.text.c_str());
+    check("N22: the perf line counts VirtualQuery calls (five reads of fresh memory)", fresh == 5 && between.calls >= 5, d);
+    stInfo("N22 idle", idle.text.c_str());
+    stInfo("N22 four bones held", held.text.c_str());
+    const double a = idle.calls / static_cast<double>(idle.frames), b = held.calls / static_cast<double>(held.frames);
+    snprintf(d, sizeof(d), "no bone: %.0f calls in %ld frames (%.3f a frame, in %ld of them, most %.0f); four bones: %.0f in %ld (%.3f a frame, in %ld, most %.0f)",
+             idle.calls, idle.frames, a, idle.with, idle.most, held.calls, held.frames, b, held.with, held.most);
+    check("N22: four bones held turned add less than one VirtualQuery call a frame", idle.calls >= 0 && held.calls >= 0 && b < a + 1, d);
+}
+
+// ---- part "limits": B91, many bones in one call, the label table's size, and the switches [phone] tiles and [text] labels.
+// On foot, with no ViceMenu.asi and no ViceLua.asi (their labels would count too). First with both keys on, which is the control:
+// 20 of the player's bones and one that doesn't exist in one pedBonesSet call (the left elbow turns and the upper arm doubles, eight
+// pairs as in parts bone and bonexform), the bone table filled with changes that change nothing until it refuses, and labels until the
+// 897th is refused, the last one read back with textLabelGet. Times go to the log as INFO: a look-up with no, one and all labels, a pose
+// pass with none and all bones. Then the part writes tiles=0 to ViceHook.ini and reloads the plugins, then labels=0 in its place, then
+// neither, and asks for a tile and a label each time. ViceHookTest.limits beside the plugin says where it is and what the keys were
+// (with the game's process id: one left by an earlier game only gives the keys back). It reloads by itself, no run script is needed.
+namespace limitspart {
+constexpr int kBonesMost = 512, kLabelsMost = 896;  // 1,024 labels, 128 of them kept for ViceHook's own
+constexpr uint32_t kTile = 0x56485401, kFirstLabel = 0x56480000;
+const char kOurs[] = "VICEHOOK LAST LABEL";
+struct Keep {
+    int phase = 0;
+    std::string tiles, labels;  // the keys as they were, empty: not in the file
+    std::string stock;          // the game's own text of the pause list's Settings row
+};
+void setup(const std::string& why) { logLine(("selftest SETUP: limits: " + why).c_str()); }
+std::wstring markerPath() { return besideMe(L"ViceHookTest.limits"); }
+std::string keyText(const wchar_t* section, const wchar_t* name) {
+    wchar_t w[64] = L"";
+    GetPrivateProfileStringW(section, name, L"", w, 64, besideMe(L"ViceHook.ini").c_str());
+    return narrow(w);
+}
+bool keySet(const wchar_t* section, const wchar_t* name, const std::string& value) {  // empty: the key is taken out
+    const std::wstring ini = besideMe(L"ViceHook.ini"), w(value.begin(), value.end());
+    WritePrivateProfileStringW(section, name, value.empty() ? nullptr : w.c_str(), ini.c_str());
+    WritePrivateProfileStringW(nullptr, nullptr, nullptr, ini.c_str());
+    return keyText(section, name) == value;
+}
+bool keysSet(const std::string& tiles, const std::string& labels) {
+    const bool a = keySet(L"phone", L"tiles", tiles), b = keySet(L"text", L"labels", labels);
+    return a && b;
+}
+bool keepRead(Keep* k, bool* thisGame) {
+    bool ok = false;
+    std::istringstream in(readFileText(markerPath(), &ok));
+    std::string pid, phase;
+    if (!ok || !std::getline(in, pid) || !std::getline(in, phase) || !std::getline(in, k->tiles) || !std::getline(in, k->labels)) return false;
+    std::getline(in, k->stock);
+    k->phase = atoi(phase.c_str());
+    *thisGame = pid == std::to_string(GetCurrentProcessId());
+    return true;
+}
+// The keys written, then the plugins reloaded into PHASE. It only comes back when that didn't work: the keys are as they were then.
+void reloadInto(Keep k, int phase, const std::string& tiles, const std::string& labels) {
+    k.phase = phase;
+    std::string why = "ViceHookTest.limits can't be written";
+    if (FILE* f = _wfopen(markerPath().c_str(), L"wb")) {
+        fprintf(f, "%lu\n%d\n%s\n%s\n%s\n", GetCurrentProcessId(), k.phase, k.tiles.c_str(), k.labels.c_str(), k.stock.c_str());
+        fclose(f);
+        why = "ViceHook.ini can't be written";
+        if (keysSet(tiles, labels)) {
+            char d[200];
+            snprintf(d, sizeof(d), "selftest: limits: reloading the plugins for step %d ([phone] tiles=%s, [text] labels=%s)", phase,
+                     tiles.empty() ? "(none)" : tiles.c_str(), labels.empty() ? "(none)" : labels.c_str());
+            logLine(d);
+            carryOverReload();
+            requestPluginReload();  // this instance goes; the next one goes on in selftestLimits
+            pump(60000);
+            g_stCarry = false;
+            why = "the plugins didn't reload within 60 s";
+        }
+    }
+    keysSet(k.tiles, k.labels);
+    DeleteFileW(markerPath().c_str());
+    setup(why + "; the switches were not tested further");
+}
+std::string logFrom(const char* mark) {  // the log after the last line with MARK
+    const std::string log = logSinceLoad(true);
+    const size_t at = log.rfind(mark);
+    return at == std::string::npos ? std::string() : log.substr(at);
+}
+std::string labelText(uint32_t label) {
+    char t[600] = "";
+    textLabelGet(label, t, sizeof(t));
+    return t;
+}
+
+// A tile and a label asked for, and what getHookFeature says of each.
+struct Answers {
+    bool tile, label;
+    int tileFeature, labelFeature;
+    std::string text;
+};
+Answers ask(std::string* said) {
+    Answers a{};
+    a.tile = phoneAppAdd(kTile, 0x7F76BAFA77B67264ull) != FALSE;  // the game's placeholder icon
+    a.label = textLabelSet(kSettingsLabel, kOurs) != FALSE;
+    a.text = labelText(kSettingsLabel);
+    a.tileFeature = getHookFeature("phoneAppAdd"), a.labelFeature = getHookFeature("textLabelSet");
+    char d[900];
+    snprintf(d, sizeof(d), "phoneAppAdd %d (getHookFeature %d), textLabelSet %d (getHookFeature %d), the Settings row reads '%s'", a.tile, a.tileFeature,
+             a.label, a.labelFeature, a.text.c_str());
+    *said = d;
+    return a;
+}
+
+// The tags PED has a bone for, 1 to 0xFFFF, and in NONE one it hasn't.
+std::vector<int> tagsOf(Ped ped, int* none = nullptr) {
+    std::vector<int> tags;
+    for (int tag = 1; tag <= 0xFFFF; tag++) {
+        if (PED::GET_PED_BONE_INDEX(ped, tag) >= 0) tags.push_back(tag);
+        else if (none) *none = tag;
+        if (tag % 4096 == 0) WAIT(0);
+    }
+    return tags;
+}
+VhBonePose entry(int tag, int flags) {  // a transform that changes nothing, unless the caller writes another one
+    VhBonePose b{};
+    b.tag = tag, b.flags = flags;
+    b.scale[0] = b.scale[1] = b.scale[2] = 1.f;
+    b.result = -1;
+    return b;
+}
+int setAll(Ped ped, std::vector<VhBonePose>& list) { return pedBonesSet(ped, list.data(), static_cast<int>(list.size()), sizeof(VhBonePose)); }
+// ViceHook's own line on the pose pass, the second one with COUNT bones set: the first can hold passes from before.
+std::string passLine(int count) {
+    char mark[80], want[80];
+    snprintf(mark, sizeof(mark), "selftest: limits: timing the pose pass with %d bones", count);
+    snprintf(want, sizeof(want), "bone poses: %d bones set;", count);
+    logLine(mark);
+    for (ULONGLONG end = GetTickCount64() + 35000; GetTickCount64() < end;) {
+        pump(1000);
+        const std::string log = logFrom(mark);
+        const size_t one = log.find(want), two = one == std::string::npos ? one : log.find(want, one + 1);
+        if (two != std::string::npos) return log.substr(two, log.find_first_of("\r\n", two) - two);
+    }
+    return "no line within 35 s";
+}
+
+void bones() {
+    char d[900];
+    Ped p = me();
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+    pump(1000);
+    int none = 0;
+    const std::vector<int> tags = tagsOf(p, &none);
+    auto has = [&](int tag) { return std::find(tags.begin(), tags.end(), tag) != tags.end(); };
+    if (tags.size() < 20 || !none || !has(kUpperArm) || !has(kForearm) || !has(kHand)) {
+        snprintf(d, sizeof(d), "the player's ped answers for %zu bones, and 20 with the left arm's are needed; the bones were not tested", tags.size());
+        return setup(d);
+    }
+
+    // 20 bones and one that doesn't exist, in one call
+    std::string said;
+    const float plus = turnPairs(80.f, &said), minus = turnPairs(-80.f, &said);
+    pedBoneRotationClear(p, 0);
+    std::vector<VhBonePose> list{entry(kForearm, VH_BONE_ROTATION), entry(none, VH_BONE_TRANSFORM), entry(kUpperArm, VH_BONE_TRANSFORM)};
+    list[0].rot[2] = plus >= minus ? 80.f : -80.f;
+    for (float& s : list[2].scale) s = 2.f;
+    for (size_t i = 0; i < tags.size() && list.size() < 21; i++)
+        if (tags[i] != kForearm && tags[i] != kUpperArm && tags[i] != kHand) list.push_back(entry(tags[i], VH_BONE_TRANSFORM));
+    std::vector<float> turned, longer;
+    bool counts = list.size() == 21;
+    int got = 0;
+    double ms = 0;
+    float angle0 = 0, long0 = 0;
+    for (int i = 0; i < 8; i++) {
+        pedBoneRotationClear(p, 0), pedBoneTransformClear(p, 0);
+        poseShown();
+        angle0 = elbowAngle(), long0 = dist3(boneAt(kUpperArm), boneAt(kForearm));
+        LARGE_INTEGER t;
+        QueryPerformanceCounter(&t);
+        got = setAll(p, list);
+        ms = msSince(t);
+        for (size_t k = 0; k < list.size(); k++) counts = counts && list[k].result == (k == 1 ? 0 : 1);
+        counts = counts && got == 20;
+        poseShown();
+        turned.push_back(fabsf(elbowAngle() - angle0));
+        longer.push_back(long0 > 0 ? dist3(boneAt(kUpperArm), boneAt(kForearm)) / long0 : 0.f);
+    }
+    snprintf(d, sizeof(d), "%zu entries, the last call gave %d in %.3f ms; the entry for tag 0x%X, which the ped hasn't, got %d", list.size(), got, ms, none, list[1].result);
+    check("B91: pedBonesSet does 20 bones in one call and marks the one that doesn't exist", counts, d);
+    const float mt = middleOf(turned), ml = middleOf(longer);
+    snprintf(d, sizeof(d), "the elbow turned %.0f degrees, the shoulder-to-elbow distance times %.2f (middle of eight pairs)", mt, ml);
+    check("B91: the bones of one call show in the game (the elbow over 30 degrees, the upper arm 1.5 to 2.6 times as long)", mt > 30.f && ml > 1.5f && ml < 2.6f, d);
+
+    std::vector<VhBonePose> off = list;
+    off.erase(off.begin() + 1);
+    for (VhBonePose& b : off) b.flags = VH_BONE_CLEAR;
+    const int cleared = setAll(p, off);
+    poseShown();
+    const float angle1 = elbowAngle(), long1 = dist3(boneAt(kUpperArm), boneAt(kForearm));
+    snprintf(d, sizeof(d), "%d cleared; elbow angle %.0f before and %.0f after, shoulder to elbow %.3f m and %.3f m", cleared, angle0, angle1, long0, long1);
+    check("B91: VH_BONE_CLEAR in a list gives the bones back", cleared == 20 && fabsf(angle1 - angle0) < 15.f && fabsf(long1 - long0) < 0.2f * long0, d);
+
+    setPerfLog(TRUE);
+    stInfo("B91 pose pass, no bone set", passLine(0).c_str());
+
+    // the table filled, on the player and as many peds as it takes, then one bone more
+    const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    std::vector<Entity> peds;
+    auto another = [&] {
+        Entity e = m ? spawnModel(SPAWN_PED, *m) : Entity{};
+        if (e.valid()) peds.push_back(e), pump(2500);
+        return e;
+    };
+    auto fill = [](Ped ped, const std::vector<int>& of) {
+        std::vector<VhBonePose> all;
+        for (int tag : of) all.push_back(entry(tag, VH_BONE_TRANSFORM));
+        return all.empty() ? 0 : setAll(ped, all);
+    };
+    int made = fill(p, tags), onPlayer = made;
+    while (made < kBonesMost && peds.size() < 8) {
+        const Entity e = another();
+        if (!e.valid()) break;
+        made += std::max(0, fill(e, tagsOf(e)));
+    }
+    const size_t filled = peds.size();
+    const Entity last = made == kBonesMost ? another() : Entity{};
+    if (made < kBonesMost || !last.valid()) {
+        snprintf(d, sizeof(d), "%d bones set, %d of them the player's, with %zu peds made; the full table was not tested", made, onPlayer, peds.size());
+        setup(d);
+    } else {
+        std::vector<VhBonePose> one{entry(kForearm, VH_BONE_TRANSFORM)};
+        const bool lastHas = PED::GET_PED_BONE_INDEX(last, kForearm) >= 0;
+        const int more = setAll(last, one);
+        const bool logged = logSinceLoad().find("pedBonesSet: 512 bones are changed already") != std::string::npos;
+        snprintf(d, sizeof(d), "%d set, %d of them the player's and the rest on %zu peds; one more on another ped gave %d (it has that bone: %d), ViceHook.log says so: %d", made,
+                 onPlayer, filled, more, lastHas, logged);
+        check("B91: 512 bones fit and the next one is refused, with a line in the log", made == kBonesMost && lastHas && more == 0 && one[0].result == 0 && logged, d);
+        stInfo("B91 pose pass, all bones set", passLine(kBonesMost).c_str());
+        if (filled) {  // peds deleted with their bones still set: the places are free again
+            for (size_t i = 0; i < filled; i++) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&peds[i]));
+            pump(1000);
+            const int again = setAll(last, one);
+            snprintf(d, sizeof(d), "%zu peds deleted, the bone that was refused before gave %d", filled, again);
+            check("B91: the bones of a ped that is gone make room for others", again == 1, d);
+        } else {
+            setup("the player's bones filled the table alone; the bones of a ped that is gone were not tested");
+        }
+    }
+    setPerfLog(GetPrivateProfileIntW(L"debug", L"perf_log", 0, besideMe(L"ViceHook.ini").c_str()) != 0);  // as the ini has it
+    pedBoneTransformClear(p, 0);
+    for (Entity& e : peds)
+        if (e.valid()) pedBoneTransformClear(e, 0), ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
+    pump(500);
+}
+
+// One textLabelGet in microseconds: the best of five rounds of 2,000.
+double lookUp(uint32_t label) {
+    char t[600];
+    double best = 1e9;
+    for (int round = 0; round < 5; round++) {
+        LARGE_INTEGER a;
+        QueryPerformanceCounter(&a);
+        for (int i = 0; i < 2000; i++) textLabelGet(label, t, sizeof(t));
+        best = std::min(best, msSince(a) / 2.0);
+        WAIT(0);
+    }
+    return best;
+}
+void labels(const std::string& stock) {
+    char d[900], t[64];
+    const double before = lookUp(kSettingsLabel);
+    textLabelSet(kFirstLabel, "one");
+    const double one = lookUp(kSettingsLabel);
+    textLabelClear(kFirstLabel);
+    const double empty = lookUp(kSettingsLabel);
+    int n = 0;
+    for (; n <= 1024; n++) {
+        snprintf(t, sizeof(t), "label %d", n);
+        if (!textLabelSet(kFirstLabel + n, t)) break;
+    }
+    // the first one gives its place to the Settings row, so that is the last one in
+    textLabelClear(kFirstLabel);
+    const bool last = textLabelSet(kSettingsLabel, kOurs) != FALSE;
+    const std::string read = labelText(kSettingsLabel), other = labelText(kFirstLabel + 1);
+    const bool more = textLabelSet(kFirstLabel, "one more") != FALSE;
+    const bool logged = logSinceLoad().find("text labels: full, label") != std::string::npos;
+    snprintf(d, sizeof(d), "%d taken; the last one, on the Settings row, %d and reads '%s'; the second one reads '%s'; one more %d; ViceHook.log says so: %d", n, last, read.c_str(),
+             other.c_str(), more, logged);
+    check("B91: a plugin gets 896 labels, the last one shows, and the next is refused with a line in the log",
+          n == kLabelsMost && last && read == kOurs && other == "label 1" && !more && logged, d);
+    const double found = lookUp(kSettingsLabel);
+    textLabelClear(kSettingsLabel);
+    const std::string back = labelText(kSettingsLabel);
+    check("B91: clearing it gives the game's own text back", back == stock, back.c_str());
+    const double full = lookUp(kSettingsLabel);
+    // a label whose low 12 bits are the row's own: the short way out doesn't work then, and every look-up of the row goes through the table
+    const uint32_t alike = kFirstLabel | (kSettingsLabel & 0xFFF);
+    textLabelSet(alike, "alike");
+    const double walk = lookUp(kSettingsLabel);
+    textLabelClear(alike);
+    snprintf(d, sizeof(d), "microseconds a textLabelGet of the Settings row: %.3f before the first label, %.3f with none, %.3f with 1, %.3f with %d, %.3f with one alike among them, %.3f when the row has "
+             "a label", before, empty, one, full, n - 1, walk, found);
+    stInfo("B91 label look-ups", d);
+}
+}  // namespace limitspart
+
+int spriteOutdoors();
+void selftestLimits() {
+    using namespace limitspart;
+    if (lacks("pedBonesSet")) return check("B91: this ViceHook has pedBonesSet", false, "an older ViceHook.dll");
+    Keep k;
+    bool thisGame = false;
+    std::string said;
+    if (keepRead(&k, &thisGame) && !thisGame) {
+        logLine("selftest: limits: an earlier game ended in this part; its keys go back in ViceHook.ini");
+        const bool back = keysSet(k.tiles, k.labels);
+        DeleteFileW(markerPath().c_str());
+        return setup(back ? "ViceHook.ini is as it was before that game; start the part again in a new one" : "ViceHook.ini can't be written");
+    }
+    if (!k.phase) {
+        k.tiles = keyText(L"phone", L"tiles"), k.labels = keyText(L"text", L"labels");
+        if (GetPrivateProfileIntW(L"phone", L"tiles", 1, besideMe(L"ViceHook.ini").c_str()) == 0 || GetPrivateProfileIntW(L"text", L"labels", 1, besideMe(L"ViceHook.ini").c_str()) == 0)
+            return setup("[phone] tiles or [text] labels is 0 in ViceHook.ini already; nothing was tested");
+        if (GetModuleHandleW(L"ViceMenu.asi") || GetModuleHandleW(L"ViceLua.asi")) return setup("ViceMenu.asi or ViceLua.asi is loaded, and its labels count too; nothing was tested");
+        if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) {  // a save can start in one: to the spot outdoors, on foot
+            const int moves = spriteOutdoors();
+            if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE), pump(1000);  // it was near that spot already
+            const BOOL still = PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE);
+            char d[100];
+            snprintf(d, sizeof(d), "%d moves, in a vehicle after it: %d", moves, (int)still);
+            stInfo("B91: the player was in a vehicle", d);
+            if (still) return setup("the player did not get out of the vehicle; nothing was tested");
+        }
+        for (const char* call : {"pedBonesSet", "textLabelSet", "phoneAppAdd"})
+            if (getHookFeature(call) != 1) return setup(std::string("getHookFeature(\"") + call + "\") isn't 1 on this build; nothing was tested");
+        k.stock = labelText(kSettingsLabel);
+        if (k.stock.empty()) return setup("the pause list's Settings row has no text; nothing was tested");
+        bones();
+        labels(k.stock);
+        const Answers a = ask(&said);
+        check("B91: with both switches on a tile and a label are taken (the control)", a.tile && a.tileFeature == 1 && a.label && a.labelFeature == 1 && a.text == kOurs, said.c_str());
+        if (!a.tile || !a.label) return setup("the switches were not tested, as the control failed");
+        return reloadInto(k, 1, "0", k.labels);
+    }
+    const std::string log = logFrom("selftest: limits: reloading the plugins for step");
+    if (k.phase == 1) {
+        const std::string text = labelText(kSettingsLabel);
+        check("B91: a plugin reload takes all its labels out (the Settings row has the game's text)", text == k.stock, text.c_str());
+        const Answers a = ask(&said);
+        const bool logged = logFrom("selftest: limits: reloading the plugins for step").find("phone: tiles from plugins are off") != std::string::npos;
+        said += logged ? "; ViceHook.log says tiles are off" : "; ViceHook.log doesn't say tiles are off";
+        check("B91: [phone] tiles=0 refuses a tile, and a label still works", !a.tile && a.tileFeature == 0 && a.label && a.labelFeature == 1 && a.text == kOurs && logged, said.c_str());
+        return reloadInto(k, 2, k.tiles, "0");
+    }
+    if (k.phase == 2) {
+        const Answers a = ask(&said);
+        const bool logged = log.find("text labels: off") != std::string::npos;
+        said += logged ? "; ViceHook.log says labels are off" : "; ViceHook.log doesn't say labels are off";
+        check("B91: [text] labels=0 refuses a label, and a tile still works", !a.label && a.labelFeature == 0 && a.text == k.stock && a.tile && a.tileFeature == 1 && logged, said.c_str());
+        return reloadInto(k, 3, k.tiles, k.labels);
+    }
+    DeleteFileW(markerPath().c_str());
+    const Answers a = ask(&said);
+    check("B91: with the keys as they were a reload brings both back", a.tile && a.tileFeature == 1 && a.label && a.labelFeature == 1 && a.text == kOurs, said.c_str());
+    textLabelClear(kSettingsLabel);
+    phoneAppRemove(kTile);
 }
 
 // ---- part "camview": B38, the on-foot camera's view mode (cameraViewMode, cameraViewModeSet). B45 first: nothing has touched the game's
@@ -7847,8 +10544,8 @@ void selftestNames3() {
 }
 
 // ---- part "iteminfo" (B54 S1): an item the game knows. itemInfoAdd copies another item's info under a new key; the game's own lookup (itemInfoHas) finds it, a
-// second add of the same key and an add of a key with no source are refused, itemInfoRemove takes one back and leaves the other, and the last remove gives the game's
-// table back. One key is left added when the part ends: part "iteminfoafter", run after the reload, must find it gone.
+// second add of the same key and an add of a key with no source are refused, itemInfoRemove takes one back and leaves the other, and after the last remove a copy of the
+// game's own rows is in. One key is left added when the part ends: part "iteminfoafter", run after the reload, must find it gone.
 static const uint32_t kInfoKeyA = 0xB54A0001u, kInfoKeyB = 0xB54A0002u;
 // The item catalogue as it is now: the root, the game's own ready answer, the item table's object, and its array, count and capacity (+0x58, +0x60, +0x62). Read only.
 struct ItemCatalog {
@@ -7861,6 +10558,11 @@ struct ItemCatalog {
         return found ? d : "code not found";
     }
 };
+// Whether two of a table's arrays have the same COUNT rows of ROW bytes. Both stay allocated: the game frees none while the table's capacity is 0, and ViceHook frees none of its own.
+static bool sameRows(const uint8_t* a, const uint8_t* b, unsigned count, unsigned row) {
+    std::vector<uint8_t> x(static_cast<size_t>(count) * row), y(x.size());
+    return !x.empty() && memRead(a, x.data(), x.size()) && memRead(b, y.data(), y.size()) && x == y;
+}
 static ItemCatalog itemCatalogNow() {
     ItemCatalog c;
     int n = 0, m = 0;
@@ -7882,7 +10584,7 @@ void selftestItemInfo() {
     const bool known = getHookFeature("itemInfoAdd") != 0;
     check("B54: the item info calls are known on this build", known, "");
     if (!known) return;
-    // What has to be true first: the game's catalogue is loaded, and no other mod's item is in it (then +0x62 is 0 already and says nothing)
+    // What has to be true first: the game's catalogue is loaded, and no item was added since the last plugin reload (then +0x62 is 0 already and says nothing: a copy stays in after the last one is taken out)
     const ItemCatalog cat0 = itemCatalogNow();
     if (!cat0.found || !cat0.ready || !cat0.table || !cat0.cap)
         return logLine(("selftest SETUP: B54 the item catalogue isn't loaded, or an item was added already; nothing was tested: " + cat0.text()).c_str());
@@ -7907,13 +10609,14 @@ void selftestItemInfo() {
     check("B54: a key itemInfoAdd didn't make can't be removed", !itemInfoRemove(clone) && itemInfoHas(clone), "");
     check("B54: the first is taken out and the second stays", itemInfoRemove(kInfoKeyA) && !itemInfoHas(kInfoKeyA) && itemInfoHas(kInfoKeyB), "");
     check("B54: removing it twice is refused", !itemInfoRemove(kInfoKeyA), "");
-    // every worn item the game had is still found, after the table was published twice and swapped back once
+    // every worn item the game had is still found, after the table was published twice and one item taken out
     int had = 0;
     for (int i = 0; i < n; i++) had += itemInfoHas(worn[i].item);
     snprintf(d, sizeof(d), "%d of %d worn items found by the game's lookup, %d before the first add", had, n, had0);
     check("B54: the game's own items are still all found (as many as before the first add)", had == had0 && had0 >= 1 && itemInfoHas(clone), d);
-    check("B54: the last item is taken out, the table is the game's again", itemInfoRemove(kInfoKeyB) && !itemInfoHas(kInfoKeyB) && itemInfoHas(clone), "");
+    check("B54: the last item is taken out and the game's own is still found", itemInfoRemove(kInfoKeyB) && !itemInfoHas(kInfoKeyB) && itemInfoHas(clone), "");
     const ItemCatalog cat2 = itemCatalogNow();
+    const bool rows = cat2.base != cat0.base && cat2.count == cat0.count && sameRows(cat2.base, cat0.base, cat0.count, 0x68);
     stInfo("B54: the item catalogue", ("before the first add: " + cat0.text() + "; an item in: " + cat1.text() + "; all taken out: " + cat2.text()).c_str());
     // a load of the catalogue keeps the table's object and gives it a new array with a capacity; ours have capacity 0
     if (cat1.table != cat0.table || cat2.table != cat0.table || (cat2.base != cat0.base && cat2.cap))
@@ -7921,8 +10624,8 @@ void selftestItemInfo() {
     else {
         snprintf(d, sizeof(d), "capacity %u, count %u to %u", cat1.cap, cat0.count, cat1.count);
         check("B54: with an item in, the catalogue is ready and the table's capacity is 0", cat1.ready && cat1.cap == 0 && cat1.count == cat0.count + 1, d);
-        snprintf(d, sizeof(d), "capacity %u and count %u, %u and %u before the first add", cat2.cap, cat2.count, cat0.cap, cat0.count);
-        check("B54: with all taken out, the table has its first array, capacity and count again", cat2.ready && cat2.base == cat0.base && cat2.cap == cat0.cap && cat2.count == cat0.count, d);
+        snprintf(d, sizeof(d), "array %p, capacity %u and count %u; %p, %u and %u before the first add; array %p with an item in; the game's rows in it: %s", cat2.base, cat2.cap, cat2.count, cat0.base, cat0.cap, cat0.count, cat1.base, rows ? "yes" : "no");
+        check("B54: with all taken out, a copy of the game's rows is in, with the game's count and capacity 0", cat2.ready && cat2.base && cat2.base != cat0.base && cat2.base != cat1.base && !cat2.cap && cat2.count == cat0.count && rows, d);
     }
     check("B54: one is added again and left for the reload", itemInfoAdd(kInfoKeyA, clone) && itemInfoHas(kInfoKeyA), "");
 }
@@ -8069,12 +10772,12 @@ void missionRun() {
     auto ahead = [&](float m) { return ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, m, 0)); };
     float best = 1e9f, facing = 0, z1 = 0, z2 = 0;
     for (int i = 0; i < 8; i++) {  // the way with the most level ground
-        ENTITY::SET_ENTITY_HEADING(p, i * 0.7853982f);
+        ENTITY::SET_ENTITY_HEADING(p, i * 0.78539816f);  // 45 degrees: headings are radians
         pump(300);
         at = ENTITY::GET_ENTITY_COORDS(p, TRUE);
         if (!missionGround(ahead(15), &z1) || !missionGround(ahead(40), &z2)) continue;
         const float off = std::max(fabsf(z1 - (at.z - 1.f)), fabsf(z2 - (at.z - 1.f)));
-        if (off < best) best = off, facing = i * 0.7853982f;
+        if (off < best) best = off, facing = i * 0.78539816f;
     }
     if (best > 1e8f) return stInfo("mission SETUP", "no ground 15 m and 40 m ahead in any of 8 directions: nothing was tested");
     ENTITY::SET_ENTITY_HEADING(p, facing);
@@ -8096,7 +10799,7 @@ void missionRun() {
     Vector3 parcel = ahead(15), drop = ahead(40);
     if (!missionGround(parcel, &z1) || !missionGround(drop, &z2))
         return stInfo("mission SETUP", "no ground at the parcel or the drop: nothing was tested");
-    snprintf(d, sizeof(d), "heading %.2f, player at %.1f %.1f %.1f, parcel %.1f %.1f ground %.1f, drop %.1f %.1f ground %.1f", facing, at.x, at.y, at.z,
+    snprintf(d, sizeof(d), "heading %.0f, player at %.1f %.1f %.1f, parcel %.1f %.1f ground %.1f, drop %.1f %.1f ground %.1f", facing * 57.29578f, at.x, at.y, at.z,
              parcel.x, parcel.y, z1, drop.x, drop.y, z2);
     stInfo("mission: places", d);
     const int on = missionF15("first", "1", &s);
@@ -9266,12 +11969,14 @@ void selftestAwardGrantAfter() {
     check("B54 S2c: the made award and item are gone from the game's tables", !awardHas(kAwardKey) && !itemInfoHas(kAwardItem), "");
 }
 // ---- part "itemreload": the game loads its item catalogue again while a made item, award and price are in its tables (itemInfoAdd, awardAdd, itemPriceAdd). What we added has to be gone, removing it refused with
-// nothing written, a new add has to work, and its removal has to give the new table's own array, count and capacity back.
+// nothing written, a new add has to work, and its removal has to leave a copy of the new table's own rows in, with its count and capacity 0.
 // THE TEST MAKES THE RELOAD HAPPEN: a story load asks the catalogue for its ready answer (game+0x333A1B0) and keeps a ready one, so a second story load alone doesn't load it again. The part loads the 4th save by the
 // pause menu (kLoadDrive) and hooks that function. On its next call, on the game's own thread, the hook sets the catalogue's state word (root+4) from 3 (loaded) to 0, and the game's own code then clears the
 // catalogue and loads it. That the state was 0 is our own doing and proves nothing: the proof is that all three tables have a new array after it. Our array and the game's first one both stay allocated (the clear
 // frees an array only when its capacity isn't 0, and it is 0 while ours is in), so a new array can't have the address of either. No save is written: the game's saves are held, then dropped.
-// Boot with live.ps1 start -NoPresses -HookIni '[ui]|skip_intro=1'.
+// Two shops' item lists are changed too (shopItemAdd, shopItemRemove) and left in through the reload. The gun counter's is changed again after it, the other shop's is not. The parts are then "itemreload" and
+// "itemreloadafter": the plugins reload in between (live.ps1 run does that), and the second one checks that both records still hold the lists the game loaded.
+// Boot with live.ps1 start -NoPresses -HookIni '[ui]|skip_intro=1'. No pictures: the steps' "pic:" words are skipped here.
 namespace reload {
 struct Tables {
     struct One {
@@ -9347,6 +12052,47 @@ struct Guard {  // every way out: the hooks go, and the saves the game asked for
         holdGameSaves(0);
     }
 };
+// One shop's record as it is in memory: root+0x2530 has the shop catalogue, its +0x20 the 24-byte records and +0x28 their count (src/spawn.cpp).
+constexpr uint32_t kGunShop = 0x15812A9Bu, kOtherShop = 0xE7D23526u, kNew = 0xF591E1D5u, kNewCat = 0x11A918CAu, kOld = 0x01B42DD9u, kOldCat = 0x5E35092Au;
+struct Shop {
+    uint64_t list = 0;
+    uint16_t count = 0, cap = 0;
+    bool read = false;
+    bool operator==(const Shop& o) const { return read && o.read && list == o.list && count == o.count && cap == o.cap; }
+    std::string text() const {
+        char d[100];
+        snprintf(d, sizeof(d), "list %016llX count %u capacity %u", static_cast<unsigned long long>(list), count, cap);
+        return read ? d : "no record";
+    }
+};
+Shop shopNow(uint8_t* root, uint32_t shop) {
+    Shop s;
+    uint64_t mgr = 0, recs = 0;
+    uint16_t n = 0;
+    if (!root || !memRead(root + 0x2530, &mgr, 8) || !mgr || !memRead(reinterpret_cast<void*>(mgr + 0x20), &recs, 8) || !recs || !memRead(reinterpret_cast<void*>(mgr + 0x28), &n, 2)) return s;
+    for (int i = 0; i < n && !s.read; i++) {
+        uint8_t r[24];
+        if (!memRead(reinterpret_cast<void*>(recs + i * 24ull), r, sizeof(r))) return s;
+        if (memcmp(r, &shop, 4)) continue;
+        memcpy(&s.list, r + 8, 8), memcpy(&s.count, r + 0x10, 2), memcpy(&s.cap, r + 0x12, 2);
+        s.read = true;
+    }
+    return s;
+}
+// whether TEXT comes in ViceHook.log after its first FROM bytes. The log's own thread writes the lines, so it looks for up to 3 s
+bool loggedSince(size_t from, const char* text) {
+    for (const ULONGLONG end = GetTickCount64() + 3000;; WAIT(50)) {
+        bool ok = false;
+        const std::string log = readFileText(besideMe(L"ViceHook.log"), &ok);
+        if (ok && log.size() >= from && log.find(text, from) != std::string::npos) return true;
+        if (GetTickCount64() >= end) return false;
+    }
+}
+size_t logSize() {
+    bool ok = false;
+    return readFileText(besideMe(L"ViceHook.log"), &ok).size();
+}
+void shopSetup(const std::string& why) { logLine(("selftest SETUP: shop list reload: " + why).c_str()); }
 }  // namespace reload
 void selftestItemReload() {
     using namespace reload;
@@ -9359,6 +12105,9 @@ void selftestItemReload() {
     if (!known) return;
     const ItemCatalog cat0 = itemCatalogNow();
     const Tables t0 = tablesNow(cat0.found ? cat0.root : nullptr);
+    if (t0.read) snprintf(d, sizeof(d), "item array capacity %u, count %u, read before this part adds anything. A mod or an earlier part in this boot could have added an item before that", t0.t[0].cap, t0.t[0].count);
+    else snprintf(d, sizeof(d), "item array capacity not readable");
+    stInfo("itemreload", d);
     if (!cat0.ready || !t0.read || !t0.t[0].cap || !t0.t[1].cap || !t0.t[2].cap)
         return setup("the catalogue isn't loaded, or something was added to a table already; nothing was tested: " + cat0.text() + "; " + t0.text());
     const uint32_t clone = awardClone(), like = priceLike();
@@ -9399,6 +12148,51 @@ void selftestItemReload() {
         return;  // the FAIL above is the verdict; no save is loaded
     }
 
+    // two shops' lists are changed as well and stay changed through the reload
+    const std::wstring rawFile = besideMe(L"vh-shopraw.txt");
+    DeleteFileW(rawFile.c_str());  // one from an earlier run must not count
+    const Shop gun0 = shopNow(g_root, kGunShop), other0 = shopNow(g_root, kOtherShop);
+    const auto shopText = [](const Shop& gun, const Shop& other) { return "gun counter " + gun.text() + ", 0xE7D23526 " + other.text(); };
+    const auto offers = [] { return (counterOffers(kNew, kNewCat) ? 1 : 0) | (counterOffers(kOld, kOldCat) ? 2 : 0); };  // 1 the added item, 2 the removed one
+    // the other shop gets the counter's first pair it doesn't list itself: adding one it has changes nothing (0xF591E1D5 is from its own list)
+    const auto pairsOf = [](uint32_t shop) {
+        std::vector<uint32_t> p(static_cast<size_t>((std::max)(shopItems(shop, nullptr, 0), 0)) * 2);
+        if (!p.empty()) shopItems(shop, p.data(), static_cast<int>(p.size() / 2));
+        return p;
+    };
+    const auto lists = [](const std::vector<uint32_t>& p, uint32_t item, uint32_t cat) {
+        for (size_t i = 0; i < p.size(); i += 2)
+            if (p[i] == item && p[i + 1] == cat) return true;
+        return false;
+    };
+    const std::vector<uint32_t> gunPairs = pairsOf(kGunShop), otherPairs = pairsOf(kOtherShop);
+    uint32_t extra = 0, extraCat = 0;
+    for (size_t i = 0; i < gunPairs.size() && !extra && !otherPairs.empty(); i += 2)
+        if (gunPairs[i] && gunPairs[i + 1] && !lists(otherPairs, gunPairs[i], gunPairs[i + 1])) extra = gunPairs[i], extraCat = gunPairs[i + 1];
+    const auto shopsUndo = [&] { shopItemRemove(kGunShop, kNew, kNewCat), shopItemAdd(kGunShop, kOld, kOldCat), shopItemRemove(kOtherShop, extra, extraCat); };
+    const bool shopCalls = getHookFeature("shopItemAdd") == 1 && getHookFeature("shopItemRemove") == 1 && getHookFeature("shopItems") == 1;
+    check("shop list reload: the shop calls are known on this build", shopCalls, "");
+    const bool shops = shopCalls && gun0.read && other0.read && gun0.cap && other0.cap && extra && !lists(gunPairs, kNew, kNewCat) && lists(gunPairs, kOld, kOldCat) && offers() == 2;
+    if (!shops) {
+        snprintf(d, sizeof(d), "; the counter offers %d (2 wanted: 1 the item to add, 2 the one to remove); for the other shop %08X in %08X (0: none it doesn't list)", offers(), extra, extraCat);
+        shopSetup("a shop has no record, its list was changed already (capacity 0), there is no item to add to the other shop, or the gun counter doesn't offer what it should; the shops are not tested: " + shopText(gun0, other0) + d);
+    }
+    Shop gun1, other1;
+    if (shops) {
+        const bool gunAdd = shopItemAdd(kGunShop, kNew, kNewCat), gunRemove = shopItemRemove(kGunShop, kOld, kOldCat), otherAdd = shopItemAdd(kOtherShop, extra, extraCat);
+        gun1 = shopNow(g_root, kGunShop), other1 = shopNow(g_root, kOtherShop);
+        const int now = offers();
+        const bool changed = gunAdd && gunRemove && otherAdd && now == 1 && gun1.read && gun1.list != gun0.list && !gun1.cap && gun1.count == gun0.count &&
+                             other1.read && other1.list != other0.list && !other1.cap && other1.count == other0.count + 1;
+        snprintf(d, sizeof(d), "gun counter add %d, remove %d, other shop add %d (%08X in %08X); the counter offers %d; before: ", gunAdd, gunRemove, otherAdd, extra, extraCat, now);
+        check("shop list reload: before it, both shops have a list of ours with capacity 0, and the counter offers the added item and not the removed one", changed,
+              (d + shopText(gun0, other0) + "; with ours: " + shopText(gun1, other1)).c_str());
+        if (!changed) {
+            shopsUndo(), removeAll();
+            return;  // the FAIL above is the verdict; no save is loaded
+        }
+    }
+
     g_arm = true;
     bool ok = false;
     std::string steps = readFileText(besideMe(L"vh-loaddrive.txt"), &ok);
@@ -9408,7 +12202,7 @@ void selftestItemReload() {
         int n = 0;
         std::istringstream words(steps);
         for (std::string w; words >> w;) {
-            if (w.rfind("pic:", 0) == 0) askOffThread(w.substr(4), "window", "picture");
+            if (w.rfind("pic:", 0) == 0) Sleep(2300);  // no picture, live.py fails a run for one without a spec. The pause is what one took, the menu needs it
             else if (w.rfind("wait:", 0) == 0) Sleep(static_cast<DWORD>(atoi(w.c_str() + 5)));
             else askOffThread("itemreload-pad-" + std::to_string(++n), "pad " + w, "pipeask"), Sleep(700);
         }
@@ -9438,14 +12232,45 @@ void selftestItemReload() {
              g_taskThread.load(), g_taskOther.load(), g_taskOtherThread.load(), GetCurrentThreadId());
     stInfo("item table reload: threads", d);
     if (!loaded) {
+        if (shops) shopsUndo();
         const int left = removeAll();
         return setup("the game did not load its catalogue again (" + std::string(!g_ran ? "the story load never asked for it" : !back ? "the game was not back in play, or the catalogue not ready" : "the catalogue is not ready, or a table can't be read") +
                      "), so nothing was tested; removed again: " + std::to_string(left));
     }
     check("item table reload: the game cleared and loaded its catalogue again: all three tables have a new array", fresh, t2.text().c_str());
     if (!fresh) {
+        if (shops) shopsUndo();
         removeAll();
         return;
+    }
+
+    if (shops) {  // before any shop call: what the game loaded
+        const Shop gun2 = shopNow(g_root, kGunShop), other2 = shopNow(g_root, kOtherShop);
+        const int now = offers();
+        const auto games = [](const Shop& s, const Shop& ours, const Shop& game) { return s.read && s.list && s.list != ours.list && s.count == game.count && s.cap == game.cap; };
+        snprintf(d, sizeof(d), "the counter offers %d (2 wanted); ", now);
+        check("shop list reload: after it both shops have the game's own list again, and the counter offers what it did at first", games(gun2, gun1, gun0) && games(other2, other1, other0) && now == 2,
+              (d + shopText(gun2, other2)).c_str());
+        const size_t from = logSize();
+        const BOOL removed = shopItemRemove(kGunShop, kNew, kNewCat);
+        const Shop gun3 = shopNow(g_root, kGunShop);
+        const bool said = loggedSince(from, "shop 0x15812A9B: the game has loaded its item catalogue again");
+        snprintf(d, sizeof(d), "remove %d, logged %d; ", removed, said);
+        check("shop list reload: removing the added item is refused, the record is left as it is, and the log says why", !removed && gun3 == gun2 && said, (d + gun3.text()).c_str());
+        const BOOL again = shopItemAdd(kGunShop, kNew, kNewCat);
+        const Shop gun4 = shopNow(g_root, kGunShop);
+        const int then = offers();
+        snprintf(d, sizeof(d), "add %d; the counter offers %d (3 wanted); ", again, then);
+        check("shop list reload: the item can be added again, in a list one longer with capacity 0", again && gun4.read && gun4.list != gun2.list && gun4.count == gun2.count + 1 && !gun4.cap && then == 3,
+              (d + gun4.text()).c_str());
+        // the other shop is not touched. Part "itemreloadafter" compares both with this, after the plugins reloaded
+        bool wrote = false;
+        if (FILE* f = _wfopen(rawFile.c_str(), L"wb")) {
+            wrote = fprintf(f, "%lu %zu %llu %u %u %llu %u %u\n", GetCurrentProcessId(), logSize(), static_cast<unsigned long long>(gun2.list), gun2.count, gun2.cap,
+                            static_cast<unsigned long long>(other2.list), other2.count, other2.cap) > 0;
+            wrote = !fclose(f) && wrote && gun2.read && other2.read;
+        }
+        if (!wrote) DeleteFileW(rawFile.c_str()), shopSetup("vh-shopraw.txt could not be written, so part itemreloadafter has nothing to compare with");
     }
 
     const int found = oursFound();
@@ -9460,8 +12285,38 @@ void selftestItemReload() {
     check("item table reload: a new item, award and price can be added", again && oursFound() == 7 && gamesOwn() && oursIn(t4, t2), t4.text().c_str());
     const int out = removeAll();
     const Tables t5 = tablesNow(g_root);
-    snprintf(d, sizeof(d), "removed %d, ready %d; ", out, itemCatalogNow().ready);
-    check("item table reload: the last remove gives each new table its own array, count and capacity back", out == 7 && t5 == t2 && !oursFound() && gamesOwn() && itemCatalogNow().ready, (d + t5.text()).c_str());
+    static const unsigned kRowBytes[3] = {0x68, 0x70, 0x28};
+    bool copies = t5.read;
+    int rows = 0;
+    for (int i = 0; i < 3 && t5.read; i++) rows |= t5.t[i].count == t2.t[i].count && sameRows(t5.t[i].base, t2.t[i].base, t2.t[i].count, kRowBytes[i]) ? 1 << i : 0;
+    for (int i = 0; i < 3; i++) copies = copies && t5.t[i].base && t5.t[i].base != t2.t[i].base && t5.t[i].base != t4.t[i].base && t5.t[i].count == t2.t[i].count && !t5.t[i].cap;
+    snprintf(d, sizeof(d), "removed %d, ready %d, the game's rows in it (1 items, 2 awards, 4 prices): %d; ", out, itemCatalogNow().ready, rows);
+    check("item table reload: after the last remove each table has a copy of its own rows, its own count and capacity 0", out == 7 && copies && rows == 7 && !oursFound() && gamesOwn() && itemCatalogNow().ready, (d + t5.text()).c_str());
+}
+// ---- part "itemreloadafter": right after "itemreload" in the same boot. The plugins reloaded in between, so ViceHook gave the gun counter the game's new list back and left the other shop's record alone.
+void selftestItemReloadAfter() {
+    using namespace reload;
+    bool ok = false;
+    const std::string raw = readFileText(besideMe(L"vh-shopraw.txt"), &ok);
+    DeleteFileW(besideMe(L"vh-shopraw.txt").c_str());
+    unsigned long pid = 0;
+    size_t from = 0;
+    unsigned long long list[2] = {};
+    unsigned count[2] = {}, cap[2] = {};
+    if (!ok || sscanf_s(raw.c_str(), "%lu %zu %llu %u %u %llu %u %u", &pid, &from, &list[0], &count[0], &cap[0], &list[1], &count[1], &cap[1]) != 8) return shopSetup("no vh-shopraw.txt: part itemreload has to run first");
+    if (pid != GetCurrentProcessId()) return shopSetup("vh-shopraw.txt is from another boot: part itemreload has to run first in this one");
+    if (logSize() < from) return shopSetup("ViceHook.log is shorter than it was, so the reload's lines can't be found");
+    const ItemCatalog cat = itemCatalogNow();
+    if (!cat.found || !cat.ready) return shopSetup("the catalogue isn't loaded: " + cat.text());
+    const auto is = [&](const Shop& s, int i) { return s.read && s.list == list[i] && s.count == count[i] && s.cap == cap[i]; };
+    char d[400];
+    const Shop gun = shopNow(cat.root, kGunShop), other = shopNow(cat.root, kOtherShop);
+    snprintf(d, sizeof(d), "list %016llX count %u capacity %u wanted; ", list[0], count[0], cap[0]);
+    const bool offered = counterOffers(kOld, kOldCat) && !counterOffers(kNew, kNewCat);
+    check("shop list reload: after the plugins reloaded, the gun counter has the list the game loaded, and offers what it did at first", is(gun, 0) && offered, (d + gun.text() + (offered ? "; offers right" : "; offers wrong")).c_str());
+    snprintf(d, sizeof(d), "list %016llX count %u capacity %u wanted; ", list[1], count[1], cap[1]);
+    check("shop list reload: after the plugins reloaded, the shop that was not changed again still has the list the game loaded", is(other, 1), (d + other.text()).c_str());
+    check("shop list reload: the log says that shop's old change is gone", loggedSince(from, "shop 0xE7D23526: the game has loaded its item catalogue again"), "");
 }
 
 // ---- parts "awardsave", "awardsaveafter" and "awardsavemod": B54, the copied-save check (three boots on the second PC's own copy of the game's data, never a real save). Boot 1 (awardsave) makes the item and the
@@ -9835,6 +12690,128 @@ void selftestSprite() {
     phoneAppRemove(tile);
 }
 
+// ---- part "spriteswap": mapSpriteSwap on the game's own map sprites, with the picture taken from the sprite's record. Run
+// with loose\w12\stream\vh_w12.ztd in the mods folder before the game starts, as part sprite. One marker at a time, all on the
+// same spot and in purple, each made new and pictured on the minimap: the game's pictures first, then with the mod's
+// plain white square swapped in, then restored. blip_store_food_burgershot and blip_store_food_peewees both draw
+// blip_store_food_takeaway, and only the first is swapped. blip_store_food_pollodiablo_drivethru is swapped before this part
+// shows it: if only that one changes, the map keeps a picture it has made. blip_location_bank's picture has its own name.
+// Then the ~BLIP_...~ icons in the hint box, before and after a swap to the magenta disc: no check, the pictures answer it.
+// Last the pause map, no check either: it draws another sprite for some of them, with a picture of the same name.
+// What a picture shows is read from the pictures (tests/shots/spriteswap-*.json only ask that the marker is there): the
+// square fills its own box in the marker's flat purple. The game's house icon doesn't, the food and bank icons weren't measured.
+void selftestSpriteSwap() {
+    char d[500];
+    constexpr uint32_t kBurger = 0x90C51895, kPeewees = 0xA10E0F45, kDrive = 0x11FA6853, kBank = 0x8A7166BC, kHalo = 0xEFC64107;
+    constexpr uint32_t kSwapped[] = {kBurger, kDrive, kBank};
+    if (lacks("mapSpriteSwap")) return setupMiss("spriteswap: this ViceHook has mapSpriteSwap", "an older ViceHook.dll");
+    int state = 0;
+    for (ULONGLONG end = GetTickCount64() + 20000; GetTickCount64() < end && (state = pictureDictionaryLoad("vh_w12")) == 0;) WAIT(200);
+    if (state != 1) {
+        snprintf(d, sizeof(d), "pictureDictionaryLoad(vh_w12) %d: loose\\w12\\stream\\vh_w12.ztd goes in the mods folder before the game starts", state);
+        return setupMiss("spriteswap: the test's pictures", d);
+    }
+    // one swap that worked before too (by the code), so a FALSE further down is a refusal and not a build where ViceHook can't swap at all
+    if (getHookFeature("mapSpriteAdd") != 1 || !mapSpriteSwap(kBank, "vh_w12", "player_status_cash_bag"))
+        return setupMiss("spriteswap: ViceHook can swap a map sprite in this game", "it can't: see the pictures: and mapSpriteSwap: lines in ViceHook.log");
+    mapSpriteRestore(kBank);
+    // a name the game doesn't have, and a sprite whose record names no picture: refused, with a line each
+    const uint32_t none = joaat("vh_no_such_sprite");
+    const BOOL noneOn = mapSpriteSwap(none, "vh_w12", "player_status_cash_bag"), haloOn = mapSpriteSwap(kHalo, "vh_w12", "player_status_cash_bag");
+    WAIT(500);  // ViceHook writes its log from a thread of its own
+    const std::string log = logSinceLoad();
+    auto refused = [&](uint32_t sprite) {
+        char line[80];
+        snprintf(line, sizeof(line), "mapSpriteSwap: the game has no map sprite 0x%08X", sprite);
+        return log.find(line) != std::string::npos;
+    };
+    snprintf(d, sizeof(d), "0x%08X: %d, a log line %d; blip_emoji_halo: %d, a log line %d", none, noneOn, refused(none), haloOn, refused(kHalo));
+    check("spriteswap: a sprite the game doesn't have and one without a picture are refused, and ViceHook.log says so",
+          !noneOn && !haloOn && refused(none) && refused(kHalo), d);
+    if (noneOn) mapSpriteRestore(none);
+    if (haloOn) mapSpriteRestore(kHalo);
+
+    const int moves = spriteOutdoors();
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    const float yaw = CAM::GET_GAMEPLAY_CAM_ROT(2).z, fx = -sinf(yaw), fy = cosf(yaw);  // radians; the minimap turns with the camera
+    const Vector3 spot = vec(p.x + fx * 8.f + fy * 4.f, p.y + fy * 8.f - fx * 4.f, p.z);  // 8 m ahead, 4 m right: clear of the player's arrow
+    int pictures = 0, wanted = 0;
+    std::string missed;
+    auto picture = [&](const char* name, uint32_t sprite) {
+        wanted++;
+        const int marker = mapMarkerAdd(spot, VH_MARKER_SAFEHOUSE);
+        const BOOL on = marker && mapMarkerSprite(marker, sprite) && mapMarkerColour(marker, VH_MARKER_COLOUR_PURPLE);
+        pump(2500);  // a new marker pulses at first
+        spriteEndIdleCam();
+        VhMarkerInfo info{};
+        const bool held = on && mapMarkerInfo(marker, &info) && info.sprite == sprite;
+        const bool taken = shot(name);
+        if (marker) mapMarkerRemove(marker);
+        pump(500);
+        if (held && taken) pictures++;
+        else missed += std::string(missed.empty() ? "" : ", ") + name + (held ? " (no picture)" : " (the marker didn't take the sprite)");
+    };
+    picture("spriteswap-burger-game", kBurger);
+    picture("spriteswap-bank-game", kBank);
+    int swapped = 0;
+    for (uint32_t sprite : kSwapped) swapped += mapSpriteSwap(sprite, "vh_w12", "player_status_cash_bag") != FALSE;
+    picture("spriteswap-burger-mod", kBurger);
+    picture("spriteswap-peewees-mod", kPeewees);
+    picture("spriteswap-drive-mod", kDrive);
+    picture("spriteswap-bank-mod", kBank);
+    for (uint32_t sprite : kSwapped) mapSpriteRestore(sprite);
+    picture("spriteswap-burger-back", kBurger);
+    picture("spriteswap-peewees-back", kPeewees);
+    picture("spriteswap-bank-back", kBank);
+    snprintf(d, sizeof(d), "%d of 3 swaps taken; %d of %d pictures; moved outdoors %d time(s)", swapped, pictures, wanted, moves);
+    check("spriteswap: blip_store_food_burgershot, blip_store_food_pollodiablo_drivethru and blip_location_bank take a swap", swapped == 3, d);
+    if (pictures != wanted) setupMiss("spriteswap: a picture of each marker", missed.c_str());
+
+    // the icons in a text: the burger sprite's own name is also a texture of the game's, which its marker doesn't show. An
+    // icon found by the sprite's record changes with the swap, one found by its name doesn't. The bank's has to change either way
+    std::string said;
+    auto hint = [&](const char* name, const char* body) {
+        const int id = hudHint("ViceHook test", body, 20.f);
+        WAIT(1500);
+        const int up = id ? hudMessageStatus(id) : -1;
+        const bool taken = shot(name, "window", [] { WAIT(0); });
+        const int after = id ? hudMessageStatus(id) : -1;
+        if (id) hudHintClear(id);
+        WAIT(1500);
+        char one[120];
+        snprintf(one, sizeof(one), "%s%s: id %d, status 0x%X, 0x%X after the picture (%d)", said.empty() ? "" : "; ", name, id, up, after, taken);
+        said += one;
+    };
+    const char *burger = "Icon: ~BLIP_STORE_FOOD_BURGERSHOT~", *bank = "Icon: ~BLIP_LOCATION_BANK~";
+    hint("spriteswap-text-burger-game", burger);
+    hint("spriteswap-text-bank-game", bank);
+    const BOOL burgerOn = mapSpriteSwap(kBurger, "vh_w12", "player_status_danger"), bankOn = mapSpriteSwap(kBank, "vh_w12", "player_status_danger");
+    hint("spriteswap-text-burger-mod", burger);
+    hint("spriteswap-text-bank-mod", bank);
+    mapSpriteRestore(kBurger);
+    mapSpriteRestore(kBank);
+    char on[40];
+    snprintf(on, sizeof(on), "; swaps %d %d", burgerOn, bankOn);
+    stInfo("spriteswap: icons in a text", (said + on).c_str());
+
+    // the pause map, last, as its menu holds this script: 8 m east the bank's sprite with the square swapped in, 8 m west
+    // the gun range's, which nobody swapped. For both the pause map draws another sprite (blip_location_bank_tail)
+    const Vector3 q = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    const BOOL square = mapSpriteSwap(kBank, "vh_w12", "player_status_cash_bag");
+    int markers[2] = {}, placed = 0;
+    for (int i = 0; i < 2; i++) {
+        markers[i] = mapMarkerAdd(vec(q.x + (i ? -8.f : 8.f), q.y, q.z), VH_MARKER_SAFEHOUSE);
+        placed += markers[i] && mapMarkerSprite(markers[i], i ? joaat("blip_store_gun_range") : kBank) && mapMarkerColour(markers[i], VH_MARKER_COLOUR_PURPLE);
+    }
+    pump(1500);
+    const bool pm = pauseMapPicture("spriteswap-pm");
+    for (int marker : markers)
+        if (marker) mapMarkerRemove(marker);
+    mapSpriteRestore(kBank);
+    snprintf(d, sizeof(d), "swap %d, markers with their sprites %d of 2, pictured %d (spriteswap-pm-map)", square, placed, pm);
+    stInfo("spriteswap: the pause map", d);
+}
+
 // ---- part "thumbs": W19, catalogue thumbnails. thumbGet for a vehicle (the banshee) and a weapon (the Kozlov Hind, the
 // W18 sample's first) at 256 px: -2 at first, then a texture (try 1: 0 is a texture id, so -2 means not yet) once vicerpf has written the model and ViceHook has drawn it;
 // both drawn side by side on the overlay for the picture; a kind it doesn't take is refused. Needs a vicerpf with
@@ -10047,6 +13024,85 @@ void selftestCatalog() {
     check("W18: a weapon's name is the game's own text for its label", named, d);
 }
 
+// ---- part "weaponlist": B93, vh.weapons, vh.find_weapon and getTextHeight. The control is this part's own reading: catalogGet's JSON gives
+// the count and a weapon's name, and HAS_PED_GOT_WEAPON says the player hasn't that weapon before Lua finds it by name and gives it, and
+// has it after. The height is drawn: a box of the measured size under one line and under two, in fonts 0 and 4.
+void selftestWeaponList() {
+    char d[900];
+    const auto setup = [](const std::string& why) { logLine(("selftest SETUP: weaponlist: " + why + "; what comes after it was not tested").c_str()); };
+    if (lacks("getTextHeight")) return check("B93: getTextHeight", false, "this ViceHook.dll has no getTextHeight");
+
+    const char *one = "One line: \xC3\x85gjy", *two = "Two lines: \xC3\x85gjy\nand the second: \xC3\x85gjy";
+    const float size = 0.05f, h1 = getTextHeight(one, size, 0), h2 = getTextHeight(two, size, 0), f1 = getTextHeight(one, size, 4), f2 = getTextHeight(two, size, 4);
+    snprintf(d, sizeof(d), "size %.3f: font 0 one line %.4f, two %.4f; font 4 one line %.4f, two %.4f; empty %.4f", size, h1, h2, f1, f2, getTextHeight("", size, 0));
+    check("B93: getTextHeight gives a line more than its size, two lines twice that, and 0 for no text",
+          h1 > size && h1 < 2 * size && std::abs(h2 - 2 * h1) < 0.003f && f1 > 0 && std::abs(f2 - 2 * f1) < 0.003f && getTextHeight("", size, 0) == 0, d);
+    const auto boxes = [&] {
+        const struct { const char* text; float x, y, h; int font; } at[] = {{one, 0.05f, 0.15f, h1, 0}, {two, 0.05f, 0.35f, h2, 0}, {one, 0.55f, 0.15f, f1, 4}, {two, 0.55f, 0.35f, f2, 4}};
+        for (const auto& b : at) {
+            const char* wider = strchr(b.text, '\n') ? strchr(b.text, '\n') + 1 : b.text;
+            drawRect(b.x, b.y, getTextWidthFont(wider, size, b.font), b.h, 0x0E1118E8);
+            drawTextFont(b.text, b.x, b.y, size, 0xFFFFFFFF, 0, b.font);
+        }
+        WAIT(0);
+    };
+    for (ULONGLONG until = GetTickCount64() + 1000; GetTickCount64() < until;) boxes();
+    check("B93: a picture of four texts, each over a box of its measured size", shot("text-height", "overlay", boxes), "text-height");
+
+    int n = 0;
+    for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end && (n = catalogGet("weapon", nullptr, 0)) == 0; WAIT(100)) {}
+    if (n <= 0) {
+        char why[400] = "";
+        catalogGetError(why, sizeof(why));
+        return setup("catalogGet gave no weapons: " + std::to_string(n) + " " + why);
+    }
+    std::string json(static_cast<size_t>(n) + 1, 0);
+    catalogGet("weapon", json.data(), n + 1);
+    json.resize(n);
+    // one the player hasn't, whose name is plain and only its own
+    std::string name;
+    uint32_t key = 0;
+    for (const uint32_t k : {0x796A1F2Au, 0x9FCAD864u, 0x58A6DAA2u, 0x40C2BFB8u, 0x63900E61u, 0x362C337Eu}) {
+        char mark[32];
+        snprintf(mark, sizeof(mark), "\"key\":\"%08x\"", k);
+        const size_t entry = json.find(mark), text = entry == std::string::npos ? entry : json.find("\"name\":\"", entry);
+        if (text == std::string::npos || json.find('}', entry) < text || WEAPON::HAS_PED_GOT_WEAPON(me(), k, 0, FALSE)) continue;
+        const std::string is = json.substr(text + 8, json.find('"', text + 8) - text - 8);
+        const std::string whole = "\"name\":\"" + is + "\"";
+        if (is.empty() || is.find('\\') != std::string::npos || json.find(whole) != json.rfind(whole)) continue;
+        name = is, key = k;
+        break;
+    }
+    if (!key) return setup("the player has every weapon this part would give, or their names are not plain");
+    if (!GetModuleHandleW(L"ViceLua.asi")) return setup("no ViceLua.asi");
+    for (const char* ev : {"vhfields.check", "vhfields.weaponsready"})
+        eventSubscribe(g_module, ev, [](const char* event, const char* value, void*) { g_luaEvents.push_back({event, jsonText(value)}); }, nullptr);
+    const size_t from = g_luaEvents.size();
+    size_t cursor = from;
+    snprintf(d, sizeof(d), "{\"name\":\"%s\",\"hash\":%u,\"count\":%d}", name.c_str(), key, catalogcheck::count(json));
+    stInfo("B93: asked of the Lua mod", d);
+    eventEmit("vhfields.weapons", d);
+    std::string text;
+    if (!luaEvent("vhfields.weaponsready", &cursor, 30000, &text)) return check("B93: the Lua mod answered (scripts\\vh-fields)", false, "nothing within 30 s");
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [event, line] = g_luaEvents[i];
+        const size_t x = line.find('\t'), y = line.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (event != "vhfields.check" || x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(line.substr(x + 1, y - x - 1).c_str(), line.substr(0, x) == "1", line.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B93: the Lua mod reported its three checks", checks == 3, d);
+    const BOOL has = WEAPON::HAS_PED_GOT_WEAPON(me(), key, 0, FALSE);
+    snprintf(d, sizeof(d), "%s %08X: had 0, has %d", name.c_str(), key, has);
+    check("B93: the player has the weapon Lua found by name, and hadn't before", has, d);
+    float h = 0, w = 0;
+    const float wantH = getTextHeight("Agj\nAgj", size, 4), wantW = getTextWidthFont("Agj", size, 4);
+    const bool read = sscanf_s(text.c_str(), "%f %f", &h, &w) == 2;
+    snprintf(d, sizeof(d), "Lua '%s', C++ %.6f %.6f", text.c_str(), wantH, wantW);
+    check("B93: vh.text_height and vh.text_width in font 4 give what getTextHeight and getTextWidthFont give", read && std::abs(h - wantH) < 1e-5f && std::abs(w - wantW) < 1e-5f, d);
+}
 
 // ---- part "massreload": W21, a held mass across a plugin reload. The game's mass setter stays patched for the game's
 // life (ViceHook.dll pinned); a reload lets every hold go (handlingDrop). Before: a driven banshee's mass held at 4
@@ -11819,7 +14875,7 @@ void selftestEntityOwner() {
     snprintf(d, sizeof(d), "spawned %d, tagged %d, read \"%s\" (%d), %d listed", spawned, tagged, owner, len, n);
     check("B32: a spawned car tagged as this plugin's reads back, and is listed", spawned && tagged && !strcmp(owner, "ViceHookTest") && n == 1, d);
     for (ULONGLONG end = GetTickCount64() + 2500; GetTickCount64() < end;) WAIT(0);  // ViceHook looks at the tags each second
-    if (tagged && !ENTITY::DOES_ENTITY_EXIST(car)) return logLine("SETUP B32: the game took the test car away; its tag was not tested");
+    if (tagged && !ENTITY::DOES_ENTITY_EXIST(car)) return logLine("selftest SETUP: B32: the game took the test car away; its tag was not tested");
     entityOwnerGet(car, owner, sizeof(owner));
     check("B32: the tag is still there 2.5 s later", tagged && !strcmp(owner, "ViceHookTest"), owner);
     const Entity nothing{};
@@ -11872,6 +14928,326 @@ void selftestLuaDelete() {
     check("B79: vh.delete_entity says false for the car that is gone", is("again", false), got.c_str());
     check("B79: vh.delete_entity refuses the player's own ped, and it is still there", is("own_deleted", false) && is("own_after", true), got.c_str());
     check("B79: vh.buffer takes the ground's height and its normal under the player", is("ground_found", true) && is("ground_near", true) && is("normal_up", true), got.c_str());
+}
+
+// ---- part "near": B85. For peds, vehicles and objects in turn: A, B and C are put 4, 8 and 12 m from a fixed point, D
+// 30 m from it and E 2 m from it but 30 m up, made in the order B, C, A so the pool's own order is not the answer, and
+// frozen. worldGetNear with a radius of 20 has to list A, B, C in that order and neither D nor E. Controls: worldGetAll
+// lists all five, a radius of 40 has D and E, and with B deleted the list is A, C. Everything else it lists is checked
+// against GET_ENTITY_COORDS in the same frame. Then 60 calls, one a frame: the middle one has to take under 1 ms. SETUP
+// when one didn't spawn or isn't where it was put. The cars go 40 m up: near the ground they were pushed up to 1.9 m off
+// their spots (2026-12-22). Then the Lua mod scripts\vh-near does a smaller round of the same
+// with vh.nearby, vh.world and vh.delete_entity.
+void selftestNear() {
+    static Entity list[4096], all[70000];
+    const int cap = static_cast<int>(std::size(list)), capAll = static_cast<int>(std::size(all));
+    char d[900];
+    const Vector3 mine = ENTITY::GET_ENTITY_COORDS(me(), TRUE);
+    Vector3 p = vec(mine.x + 15, mine.y, mine.z + 3);
+    snprintf(d, sizeof(d), "the point is %.2f %.2f %.2f, for vehicles 37 m higher", p.x, p.y, p.z);
+    stInfo("B85: point", d);
+    if (p.x >= 0 && p.y >= 0) return logLine("selftest SETUP: near: x and y are both above 0 here, so a wrong sign would pass: start from a place where one is negative");
+    auto ms = [] {
+        LARGE_INTEGER t, f;
+        QueryPerformanceCounter(&t), QueryPerformanceFrequency(&f);
+        return 1000.0 * t.QuadPart / f.QuadPart;
+    };
+    auto distance = [&](Entity e, const Vector3& from) {
+        const Vector3 v = ENTITY::GET_ENTITY_COORDS(e, TRUE);
+        return std::sqrt((v.x - from.x) * (v.x - from.x) + (v.y - from.y) * (v.y - from.y) + (v.z - from.z) * (v.z - from.z));
+    };
+    auto place = [](const Entity* in, int n, Entity e) {
+        for (int i = 0; i < n; i++)
+            if (in[i] == e) return i;
+        return -1;
+    };
+    static const char* const kNames[] = {"peds", "vehicles", "objects"};
+    static const uint64_t kModels[] = {0x11CE72690BB236BCull, 0x4892BE1F9E76DE37ull, 0x8F8AD1211E7CA63Bull};  // the last a cone
+    for (int kind = VH_WORLD_PEDS; kind <= VH_WORLD_OBJECTS; kind++) {
+        p.z = mine.z + (kind == VH_WORLD_VEHICLES ? 40 : 3);
+        const Vector3 spots[5] = {vec(p.x + 4, p.y, p.z), vec(p.x, p.y + 8, p.z), vec(p.x, p.y - 12, p.z), vec(p.x + 30, p.y, p.z), vec(p.x, p.y + 2, p.z + 30)};
+        auto name = [&](const char* what) { return std::string("B85: ") + kNames[kind] + ": " + what; };
+        auto setup = [&](const char* why) { logLine((std::string("selftest SETUP: near: ") + kNames[kind] + ": " + why).c_str()); };
+        Entity e[5];
+        for (int i : {1, 2, 0, 3, 4}) {
+            if (kind == VH_WORLD_PEDS) spawnPed(kModels[kind], spots[i], 0.f, &e[i]);
+            else if (kind == VH_WORLD_VEHICLES) spawnVehicle(kModels[kind], spots[i], 0.f, &e[i]);
+            else spawnObject(kModels[kind], spots[i], &e[i]);
+            if (!e[i].valid()) continue;
+            ENTITY::FREEZE_ENTITY_POSITION(e[i], TRUE);
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(e[i], spots[i], FALSE, FALSE, FALSE, 0.f);
+        }
+        WAIT(500);
+        // One frame from here to the next WAIT
+        double by[5] = {}, off[5] = {};
+        bool there = true;
+        for (int i = 0; i < 5; i++) {
+            const bool exists = e[i].valid() && ENTITY::DOES_ENTITY_EXIST(e[i]);
+            by[i] = exists ? distance(e[i], p) : -1, off[i] = exists ? distance(e[i], spots[i]) : -1;
+            there = there && exists && off[i] <= 1;
+        }
+        const double t0 = ms();
+        const int n = worldGetNear(kind, &p, 20, list, cap);
+        const double t1 = ms();
+        const int nAll = worldGetAll(kind, all, capAll);
+        const double t2 = ms();
+        int at[5], inAll[5];
+        for (int i = 0; i < 5; i++) at[i] = place(list, std::min(n, cap), e[i]), inAll[i] = place(all, std::min(nAll, capAll), e[i]);
+        snprintf(d, sizeof(d), "A B C D E: metres by the native %.2f %.2f %.2f %.2f %.2f (off by %.2f %.2f %.2f %.2f %.2f), place in the list %d %d %d %d %d of %d, "
+                 "in worldGetAll %d %d %d %d %d of %d; worldGetNear took %.3f ms, worldGetAll %.3f ms; A %llX %llX",
+                 by[0], by[1], by[2], by[3], by[4], off[0], off[1], off[2], off[3], off[4], at[0], at[1], at[2], at[3], at[4], n, inAll[0], inAll[1],
+                 inAll[2], inAll[3], inAll[4], nAll, t1 - t0, t2 - t1, e[0].a, e[0].b);
+        stInfo(name("numbers").c_str(), d);
+        if (!there) setup("one didn't spawn or isn't within 1 m of its spot, so nothing was tested");
+        else {
+            check(name("control: worldGetAll lists all five").c_str(), inAll[0] >= 0 && inAll[1] >= 0 && inAll[2] >= 0 && inAll[3] >= 0 && inAll[4] >= 0, d);
+            check(name("worldGetNear lists A, B, C nearest first, and not the one 30 m away or the one 30 m up").c_str(),
+                  at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[3] < 0 && at[4] < 0, d);
+            int wrongOrder = 0, outside = 0, missing = 0;
+            double last = 0;
+            for (int i = 0; i < std::min(n, cap); i++) {
+                const double m = distance(list[i], p);
+                wrongOrder += m + 0.1 < last, outside += m > 20.1, last = std::max(last, m);
+            }
+            for (int i = 0; i < std::min(nAll, capAll); i++) missing += distance(all[i], p) < 19.9 && place(list, std::min(n, cap), all[i]) < 0;
+            snprintf(d, sizeof(d), "%d listed: %d out of order, %d outside the radius; %d of worldGetAll's %d are inside and not listed", n, wrongOrder, outside, missing, nAll);
+            check(name("everything listed agrees with GET_ENTITY_COORDS, and nothing is missing").c_str(), !wrongOrder && !outside && !missing, d);
+            Entity one[2];
+            const int count = worldGetNear(kind, &p, 20, one, 1), wide = worldGetNear(kind, &p, 40, list, cap);
+            const int atD = place(list, std::min(wide, cap), e[3]), atE = place(list, std::min(wide, cap), e[4]);
+            const bool nearest = n > 0 && worldGetNear(kind, &p, 20, list, cap) == n && list[0] == one[0];
+            snprintf(d, sizeof(d), "cap 1: count %d (%d before), the nearest %d, wrote past it %d; radius 40: D at %d, E at %d of %d", count, n, nearest, one[1].valid(), atD, atE, wide);
+            check(name("cap 1 gives the nearest and the whole count").c_str(), count == n && n > 1 && nearest && !one[1].valid(), d);
+            check(name("control: a radius of 40 has D and E").c_str(), atD >= 0 && atE >= 0, d);
+            Entity b = e[1];
+            ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&b));
+            for (const ULONGLONG until = GetTickCount64() + 5000; ENTITY::DOES_ENTITY_EXIST(e[1]) && GetTickCount64() < until;) WAIT(0);
+            if (ENTITY::DOES_ENTITY_EXIST(e[1])) setup("B is still there 5 s after DELETE_ENTITY, so the list without it wasn't tested");
+            else {
+                const int after = worldGetNear(kind, &p, 20, list, cap), m = std::min(after, cap);
+                const int a = place(list, m, e[0]), gone = place(list, m, e[1]), c = place(list, m, e[2]);
+                snprintf(d, sizeof(d), "A at %d, B at %d, C at %d of %d", a, gone, c, after);
+                check(name("with B deleted the list has A, then C").c_str(), a >= 0 && c > a && gone < 0, d);
+            }
+            // One call a frame for 60 frames, as a mod would make them. The middle one counts: the game can hold up any one of them
+            std::vector<double> took, tookAll;
+            int failed = 0;
+            for (int i = 0; i < 60; i++) {
+                WAIT(0);
+                const double from = ms();
+                const int listed = worldGetNear(kind, &p, 20, list, cap);
+                const double to = ms();
+                failed += listed < 0 || worldGetAll(kind, nullptr, 0) < 0;
+                took.push_back(to - from), tookAll.push_back(ms() - to);
+            }
+            std::sort(took.begin(), took.end()), std::sort(tookAll.begin(), tookAll.end());
+            snprintf(d, sizeof(d), "60 calls, one a frame: worldGetNear %.3f ms (%.3f to %.3f), worldGetAll %.3f ms (%.3f to %.3f); the first call before them %.3f ms",
+                     took[30], took[0], took[59], tookAll[30], tookAll[0], tookAll[59], t1 - t0);
+            if (failed) snprintf(d, sizeof(d), "in %d of the 60 frames a call gave -1, so the time says nothing", failed);
+            // The drill's slower check of the pages may take longer: the time is only written down there
+            const bool drill = GetPrivateProfileIntW(L"debug", L"pool_bulk_fail", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
+            if (drill && !failed) stInfo(name("the time with pool_bulk_fail=1").c_str(), d);
+            else check(name("worldGetNear takes under 1 ms").c_str(), !failed && took[30] < 1, d);
+        }
+        for (Entity& x : e)
+            if (x.valid() && ENTITY::DOES_ENTITY_EXIST(x)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&x));
+        WAIT(500);
+    }
+    const Vector3 bad = vec(NAN, 0, 0);
+    const int k = VH_WORLD_PEDS;
+    check("B85: worldGetNear is -1 for a bad argument",
+          worldGetNear(k, &p, 0, list, 1) == -1 && worldGetNear(k, &p, -1, list, 1) == -1 && worldGetNear(k, &p, NAN, list, 1) == -1 &&
+              worldGetNear(VH_WORLD_PICKUPS, &p, 20, list, 1) == -1 && worldGetNear(9, &p, 20, list, 1) == -1 && worldGetNear(k, &p, 20, list, -1) == -1 &&
+              worldGetNear(k, &p, 20, nullptr, 1) == -1 && worldGetNear(k, nullptr, 20, list, 1) == -1 && worldGetNear(k, &bad, 20, list, 1) == -1,
+          "radius 0, -1 and nan; pickups and kind 9; cap -1; no list; no position; a nan position");
+    const int self = worldGetNear(k, &mine, 50, list, cap);
+    snprintf(d, sizeof(d), "the player at %d of %d", place(list, std::min(self, cap), me()), self);
+    check("B85: the player is in the ped list", place(list, std::min(self, cap), me()) >= 0, d);
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return logLine("selftest SETUP: near: Lua: no ViceLua.asi, so the Lua calls weren't tested");
+    eventSubscribe(g_module, "vhnear.result", [](const char* ev, const char* json, void*) { g_luaEvents.push_back({ev, jsonText(json)}); }, nullptr);
+    size_t from = g_luaEvents.size();
+    eventEmit("vhnear.start", "{}");
+    std::string got;
+    if (!luaEvent("vhnear.result", &from, 90000, &got)) return logLine("selftest SETUP: near: Lua: no answer from scripts\\vh-near in 90 s, so the Lua calls weren't tested");
+    auto is = [&](const std::string& key, bool want) { return got.find("\"" + key + (want ? "\":true" : "\":false")) != std::string::npos; };
+    for (const char* kindName : {"ped", "vehicle", "object"}) {
+        const std::string s = kindName;
+        if (!is(s + "_there", true)) {
+            logLine(("selftest SETUP: near: Lua: " + s + ": one didn't spawn or isn't where it was put: " + got).c_str());
+            continue;
+        }
+        check(("B85: vh.nearby lists the three nearest first (" + s + ")").c_str(), is(s + "_order", true), got.c_str());
+        check(("B85: control: vh.world lists them (" + s + ")").c_str(), is(s + "_world", true), got.c_str());
+        check(("B85: a listed one goes into vh.delete_entity and leaves the list (" + s + ")").c_str(), is(s + "_deleted", true) && is(s + "_after", true), got.c_str());
+    }
+    check("B85: vh.nearby: a radius of 0 and an unknown kind are errors", is("errors", true), got.c_str());
+}
+
+// ---- part "raycast": B86, raycast and worldToScreen. On the road on foot, with a car 6 m ahead: a ray to the car names it, and the control,
+// the same ray with the car ignored, doesn't. A ray up misses and a ray down finds the ground. The point the camera looks at is in the middle of
+// the screen, and the control, the point behind the camera, isn't on it. Both refuse a thread of the plugin. Every ray is logged. No car, no ground,
+// something else in the way or no still camera is SETUP and not FAIL.
+int logCount(const char* text);
+int g_rayFailed;  // rays that gave -1
+void raySetup(const std::string& why) { logLine(("selftest SETUP: raycast: " + why).c_str()); }
+int rayLogged(const char* what, Vector3 from, Vector3 to, Entity ignore, VhRayHit* h) {
+    LARGE_INTEGER t0, t1, f;
+    QueryPerformanceCounter(&t0);
+    const int got = raycast(&from, &to, VH_RAY_ALL, ignore, VH_RAY_GLASS_STOPS, h);
+    QueryPerformanceCounter(&t1), QueryPerformanceFrequency(&f);
+    if (got < 0) g_rayFailed++;
+    char d[500];
+    snprintf(d, sizeof(d), "from %.2f %.2f %.2f to %.2f %.2f %.2f: %d, pos %.2f %.2f %.2f, normal %.2f %.2f %.2f, entity %llX %llX, %.0f us",
+             from.x, from.y, from.z, to.x, to.y, to.z, got, h->pos.x, h->pos.y, h->pos.z, h->normal.x, h->normal.y, h->normal.z,
+             static_cast<unsigned long long>(h->entity.a), static_cast<unsigned long long>(h->entity.b),
+             double(t1.QuadPart - t0.QuadPart) * 1e6 / double(f.QuadPart));
+    stInfo((std::string("B86: ray ") + what).c_str(), d);
+    return got;
+}
+// The game's own natives for the same ray, with the last argument of GET_SHAPE_TEST_RESULT as given: what they answer, for the log
+void rayRaw(const char* what, Vector3 from, Vector3 to, Entity ignore, BOOL last) {
+    alignas(16) uint64_t struck[2] = {}, end[2] = {}, normal[2] = {}, ent[2] = {};
+    const int handle = SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(from, to, VH_RAY_ALL, ignore, VH_RAY_GLASS_STOPS);
+    const uint32_t r = SHAPETEST::GET_SHAPE_TEST_RESULT(handle, reinterpret_cast<Any>(struck), reinterpret_cast<Any>(end), reinterpret_cast<Any>(normal),
+                                                        reinterpret_cast<Any>(ent), last);
+    const float *e = reinterpret_cast<const float*>(end), *n = reinterpret_cast<const float*>(normal);
+    char d[300];
+    snprintf(d, sizeof(d), "last argument %d: handle %d, result %u, hit %u, end %.2f %.2f %.2f, normal %.2f %.2f %.2f, entity %llX %llX", last, handle, r,
+             static_cast<uint32_t>(struck[0]), e[0], e[1], e[2], n[0], n[1], n[2], static_cast<unsigned long long>(ent[0]), static_cast<unsigned long long>(ent[1]));
+    stInfo((std::string("B86: the game's natives, ") + what).c_str(), d);
+}
+void rayCar() {
+    Vehicle car{};
+    if (!spawnVehicle(0x4892BE1F9E76DE37ull /* banshee */, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)), 0.f, &car))
+        return raySetup("the car did not spawn, so the rays to it were not tested");
+    pump(2000);
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), TRUE), c = ENTITY::GET_ENTITY_COORDS(car, TRUE), eye = vec(p.x, p.y, p.z + 1.8f);  // 1 m over the head
+    auto away = [&](Vector3 v) { return sqrtf((v.x - eye.x) * (v.x - eye.x) + (v.y - eye.y) * (v.y - eye.y) + (v.z - eye.z) * (v.z - eye.z)); };
+    char d[300];
+    if (!ENTITY::DOES_ENTITY_EXIST(car) || away(c) > 10.f) {
+        raySetup("the car is not within 10 m, so the rays to it were not tested");
+    } else {
+        VhRayHit h, control;
+        const int got = rayLogged("to the car, the player ignored", eye, c, me(), &h);
+        rayRaw("to the car", eye, c, me(), FALSE), rayRaw("to the car", eye, c, me(), TRUE);
+        const int without = rayLogged("to the car, the car ignored (control)", eye, c, car, &control);
+        snprintf(d, sizeof(d), "ray %d, entity %llX %llX, the car %llX %llX, %.1f m of %.1f m; control %d, entity %llX %llX", got,
+                 static_cast<unsigned long long>(h.entity.a), static_cast<unsigned long long>(h.entity.b), static_cast<unsigned long long>(car.a),
+                 static_cast<unsigned long long>(car.b), got == 1 ? away(h.pos) : 0.f, away(c), without,
+                 static_cast<unsigned long long>(control.entity.a), static_cast<unsigned long long>(control.entity.b));
+        if (got == 1 && h.entity != car && away(h.pos) < away(c) - 4.f) {
+            raySetup((std::string("something else stood before the car, so the rays to it were not tested: ") + d).c_str());
+        } else {
+            check("B86: a ray to a car hits it and names it", got == 1 && h.entity == car, d);
+            check("B86: control, the same ray with the car ignored does not name the car", without >= 0 && control.entity != car, d);
+        }
+    }
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    pump(500);
+}
+void rayUpDown() {
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), TRUE);
+    char d[300];
+    VhRayHit h;
+    const Vector3 low = vec(p.x, p.y, p.z - 20.f);
+    const int down = rayLogged("straight down, the player ignored", p, low, me(), &h);
+    rayRaw("straight down", p, low, me(), FALSE), rayRaw("straight down", p, low, me(), TRUE);
+    if (!down) return raySetup("no ground under the player, so its collision is not loaded: the rays up and down were not tested");
+    if (h.entity.a || h.entity.b) return raySetup("the player stands over a car or a prop, not the ground: the rays up and down were not tested");
+    snprintf(d, sizeof(d), "ray %d, %.2f m down, normal z %.2f, entity %llX %llX", down, p.z - h.pos.z, h.normal.z,
+             static_cast<unsigned long long>(h.entity.a), static_cast<unsigned long long>(h.entity.b));
+    check("B86: a ray down finds the ground, its normal up", down == 1 && h.normal.z > 0.5f, d);
+    // A palm or a lamp can be over one spot, so up to five spots are tried
+    if (INTERIOR::GET_INTERIOR_FROM_ENTITY(me())) return raySetup("the player is indoors: the ray up was not tested");
+    const float kSpots[][2] = {{0, 0}, {5, 0}, {-5, 0}, {0, 5}, {0, -5}};
+    int up = 1, tried = 0;
+    for (const auto& s : kSpots) {
+        const Vector3 from = vec(p.x + s[0], p.y + s[1], p.z + 3.f);
+        tried++;
+        if ((up = rayLogged("straight up 50 m (control)", from, vec(from.x, from.y, from.z + 50.f), Entity{}, &h)) != 1) break;
+    }
+    snprintf(d, sizeof(d), "ray %d after %d spots", up, tried);
+    check("B86: control, a ray into the sky misses", up == 0, d);
+}
+void rayScreen() {
+    // The camera has to be the same for 10 frames. The idle camera moves all the time, so a pad press ends it first.
+    stInfo("B86: LB, to end the idle camera", pipeAsk("raycast-lb", "pad LB 100").c_str());
+    pump(1500);
+    Vector3 at{}, turn{};
+    int still = 0;
+    for (const ULONGLONG end = GetTickCount64() + 20000; still < 10 && GetTickCount64() < end; WAIT(0)) {
+        const Vector3 a = CAM::GET_FINAL_RENDERED_CAM_COORD(), t = CAM::GET_FINAL_RENDERED_CAM_ROT(2);
+        const float moved = fabsf(a.x - at.x) + fabsf(a.y - at.y) + fabsf(a.z - at.z), turned = fabsf(t.x - turn.x) + fabsf(t.z - turn.z);
+        still = moved < 0.02f && turned < 0.002f ? still + 1 : 0;
+        at = a, turn = t;
+    }
+    if (!at.x && !at.y && !at.z) return raySetup("the camera reads all zeros, so worldToScreen was not tested");
+    if (still < 10) return raySetup("the camera did not stand still in 20 s, so worldToScreen was not tested");
+    at = CAM::GET_FINAL_RENDERED_CAM_COORD(), turn = CAM::GET_FINAL_RENDERED_CAM_ROT(2);
+    // UNIT 1: the turn is in radians, as the debugdraw library has it. The same in degrees is only logged.
+    auto ahead = [&](float m, float unit) {
+        const float pitch = turn.x * unit, yaw = turn.z * unit;
+        return vec(at.x - sinf(yaw) * cosf(pitch) * m, at.y + cosf(yaw) * cosf(pitch) * m, at.z + sinf(pitch) * m);
+    };
+    const Vector3 front = ahead(10.f, 1.f), back = ahead(-10.f, 1.f), degrees = ahead(10.f, 0.0174533f);
+    float x = 0, y = 0, bx = 0, by = 0, gx = 0, gy = 0;
+    const BOOL on = worldToScreen(&front, &x, &y), behind = worldToScreen(&back, &bx, &by), deg = worldToScreen(&degrees, &gx, &gy);
+    char d[400];
+    snprintf(d, sizeof(d), "camera %.2f %.2f %.2f turn %.4f %.4f %.4f; ahead %d at %.4f %.4f, behind %d at %.4f %.4f; ahead if the turn was in degrees %d at %.4f %.4f",
+             at.x, at.y, at.z, turn.x, turn.y, turn.z, on, x, y, behind, bx, by, deg, gx, gy);
+    check("B86: the point the camera looks at is in the middle of the screen", on && fabsf(x - 0.5f) < 0.02f && fabsf(y - 0.5f) < 0.02f, d);
+    check("B86: control, the point behind the camera is not on the screen", !behind && bx == -1.f && by == -1.f, d);
+}
+void rayLua() {
+    if (!GetModuleHandleW(L"ViceLua.asi") || GetFileAttributesW(besideMe(L"scripts\\vh-luatest\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return raySetup("no ViceLua.asi with scripts\\vh-luatest, so the Lua half was not tested");
+    eventSubscribe(g_module, "vicehook.lua.result", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    const std::string got = modLua("vh-luatest",
+        "local p = vh.native('ENTITY::GET_ENTITY_COORDS', vh.native('PLAYER::PLAYER_PED_ID'), true) "
+        "local down, why = vh.raycast(p, {x = p.x, y = p.y, z = p.z - 20}) "
+        "local own = vh.raycast({x = p.x, y = p.y, z = p.z + 3}, {x = p.x, y = p.y, z = p.z - 0.5}, {ignore = false}) "
+        "local at, turn = vh.native('CAM::GET_FINAL_RENDERED_CAM_COORD'), vh.native('CAM::GET_FINAL_RENDERED_CAM_ROT', 2) "
+        "local flat = math.cos(turn.x) * 10 "
+        "local x, y = vh.world_to_screen({x = at.x - math.sin(turn.z) * flat, y = at.y + math.cos(turn.z) * flat, z = at.z + math.sin(turn.x) * 10}) "
+        "local mid = x and math.abs(x - 0.5) < 0.1 and math.abs(y - 0.5) < 0.1 and 'middle' or 'no' "
+        "return string.format('down %s own %s screen %s why %s at %s %s', down and (down.entity and 'entity' or down.normal.z > 0.5 and 'ground') or 'no', "
+        "own and own.entity == vh.native('PLAYER::PLAYER_PED_ID') and 'player' or 'no', mid, tostring(why), tostring(x), tostring(y))");
+    if (got == "error: no answer") return raySetup("the Lua mod did not answer, so the Lua half was not tested");
+    if (got.rfind("down entity", 0) == 0) return raySetup(("the player stands over a car or a prop, so the Lua half was not tested: " + got).c_str());
+    check("B86: vh.raycast finds the ground, and the player's own ped with ignore = false", got.rfind("down ground own player", 0) == 0, got.c_str());
+    const Vector3 cam = CAM::GET_FINAL_RENDERED_CAM_COORD();
+    if (!cam.x && !cam.y && !cam.z) return raySetup("the camera reads all zeros, so vh.world_to_screen was not tested");
+    check("B86: vh.world_to_screen has the point the camera looks at in the middle", got.find(" screen middle ") != std::string::npos, got.c_str());
+}
+void selftestRaycast() {
+    const int moves = spriteOutdoors();
+    char d[300];
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), TRUE);
+    snprintf(d, sizeof(d), "%d moves, at %.1f %.1f %.1f, raycast %d, worldToScreen %d", moves, p.x, p.y, p.z, getHookFeature("raycast"), getHookFeature("worldToScreen"));
+    stInfo("B86: outdoors", d);
+    if (drive::flat(p, kRoad) > 50.f || PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE))
+        return raySetup("the player is not outdoors on foot: nothing was tested");
+    check("B86: getHookFeature says both can run", getHookFeature("raycast") == 1 && getHookFeature("worldToScreen") == 1, d);
+    g_rayFailed = 0;
+    rayCar();
+    rayUpDown();
+    // More than the game's 10 result slots in one tick: each one has to be given back
+    int failed = 0;
+    const Vector3 q = ENTITY::GET_ENTITY_COORDS(me(), TRUE), low = vec(q.x, q.y, q.z - 20.f);
+    VhRayHit h;
+    for (int i = 0; i < 20; i++) failed += raycast(&q, &low, VH_RAY_ALL, me(), VH_RAY_GLASS_STOPS, &h) < 0;
+    snprintf(d, sizeof(d), "%d of 20 gave -1, and %d of the rays before", failed, g_rayFailed);
+    check("B86: 20 rays in one tick all run", !failed && !g_rayFailed, d);
+    rayScreen();
+    int ray = 1;
+    BOOL seen = TRUE;
+    float x = 0, y = 0;
+    std::thread([&] { ray = raycast(&q, &low, VH_RAY_ALL, Entity{}, VH_RAY_GLASS_STOPS, &h), seen = worldToScreen(&q, &x, &y); }).join();
+    const int said = logCount("raycast: called outside a script's tick"), said2 = logCount("worldToScreen: called outside a script's tick");
+    snprintf(d, sizeof(d), "raycast %d, worldToScreen %d, in ViceHook.log %d and %d", ray, seen, said, said2);
+    check("B86: a thread of the plugin gets -1 and FALSE, and the log says why", ray == -1 && !seen && said > 0 && said2 > 0, d);
+    rayLua();
 }
 
 // ---- part "manifest": B33, a plugin's manifest. The run puts two copies of a stand-in plugin in the mods folder:
@@ -12260,18 +15636,20 @@ void selftestRadioTune2() {
 // and scripts\vh-kept (tests/luamods) in -Extra. The part writes scripts\vh-kept\stage.lua and the host reloads the mod. Stage 1: the first load that sets the eight
 // things (a label, a weapon stat, a wheel item, the camera view, a bone, an item key, its price, a shop item). Stages 2 and 3: good saves. Stage 4 sets all eight and then
 // fails, so stage 3's must be back. With no stage.lua the mod sets nothing, and all eight must read as the game's own again: the control. Every reading asks the
-// game. The bone is read by counting ViceHook's 64 bone slots (tests/bonecount.h): 63 free is one turn on, 64 free is none. How the arm
+// game. The bone is read by counting ViceHook's bone slots (tests/bonecount.h): spare peds take 448 of the 512 first, then 63 free is one turn on, 64 free is none. How the arm
 // looks is not judged. Anything that isn't as it must be before the first good save, a counter that doesn't show the part's own turn, a save that
 // never reached the mod or that the mod says was refused, and a bone the player no longer has are SETUP, not FAIL. 33 checks, and only
 // 33 PASS with no SETUP line is a pass.
 namespace kept {
 constexpr uint32_t kStat = 0x298D4E30u, kItem = 0xB54F0001u, kShop = 0x15812A9Bu, kShopItem = 0xF591E1D5u, kShopCat = 0x11A918CAu;
 constexpr const char* kNames[8] = {"label", "weapon stat", "wheel item", "camera view", "bone", "item key", "price", "shop item"};
-// is: as the stage set it (or, for stage 0, as the game has it). boneRead: the counter's bones are all still there; if not, is[4] means nothing.
+// is: as the stage set it (or, for stage 0, as the game has it). boneRead: the counter's bones and the spare peds' are all still there; if not, is[4] means nothing.
 struct Now { bool is[8]; std::string said[8]; bool boneRead; };
 std::string g_label;           // the game's own text
 float g_stat = 0;              // the game's own stat
 std::vector<int> g_boneTags;   // the 64 bones the counter uses, without the forearm
+struct Spare { Entity ped; std::vector<VhBonePose> bones; };
+std::vector<Spare> g_spares;   // the peds that take the other slots, with a move of 0, 0, 0 on each bone
 size_t g_at = 0;
 std::wstring file(const wchar_t* name) { return besideMe(L"scripts\\vh-kept\\") + name; }
 std::string label() {
@@ -12291,6 +15669,31 @@ std::vector<int> freeBones(const Tags& tags) {
                             [](int tag) { pedBoneRotationClear(me(), tag); });
 }
 int freeSlots() { return static_cast<int>(freeBones(g_boneTags).size()); }
+// Sets the spare peds' bones, once more for the ones that have them: how many slots they hold. Fewer than before when one of the peds is gone.
+int sparesHold() {
+    int n = 0;
+    for (Spare& s : g_spares) n += std::max(0, pedBonesSet(s.ped, s.bones.data(), static_cast<int>(s.bones.size()), sizeof(VhBonePose)));
+    return n;
+}
+// Makes the spare peds and takes kFill slots with their bones. How many were taken.
+int sparesMake() {
+    const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    int left = bonecount::kFill;
+    for (int i = 0; m && left > 0 && i < 8; i++) {
+        Spare s;
+        s.ped = spawnModel(SPAWN_PED, *m);
+        if (!s.ped.valid()) break;
+        pump(2500);
+        for (const int tag : limitspart::tagsOf(s.ped))
+            if (tag && left > 0) s.bones.push_back(limitspart::entry(tag, VH_BONE_TRANSFORM)), left--;
+        g_spares.push_back(std::move(s));
+    }
+    return sparesHold();
+}
+void sparesGone() {
+    for (Spare& s : g_spares) pedBoneTransformClear(s.ped, 0), ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&s.ped));
+    g_spares.clear();
+}
 // The counter's bones the player no longer has: a turn on one is refused as well, and that is no slot left on.
 int bonesGone() {
     int n = 0;
@@ -12312,9 +15715,9 @@ Now read(int stage) {
     for (int i = 0; i < 50 && (bat != FALSE) != (stage != 0); i++) pump(100), bat = wheelItemHas(kWheelBat);
     n.is[2] = (bat != FALSE) == (stage != 0), n.said[2] = "the bat in the wheel " + std::to_string(bat);
     n.is[3] = viewIs(stage ? 2 : 0), n.said[3] = "the view reads " + std::to_string(cameraViewMode());
-    const int gone = bonesGone(), slots = freeSlots(), wantSlots = bonecount::kSlots - (stage ? 1 : 0);
-    snprintf(d, sizeof(d), "%d bone slots free, want %d; %d of the counter's bones gone; the elbow at %.1f (not judged)", slots, wantSlots, gone, elbowAngle());
-    n.boneRead = gone == 0, n.is[4] = slots == wantSlots, n.said[4] = d;
+    const int gone = bonesGone(), spare = sparesHold(), slots = freeSlots(), wantSlots = bonecount::kSlots - (stage ? 1 : 0);
+    snprintf(d, sizeof(d), "%d bone slots free, want %d; %d of the counter's bones gone; the spare peds hold %d; the elbow at %.1f (not judged)", slots, wantSlots, gone, spare, elbowAngle());
+    n.boneRead = gone == 0 && spare == bonecount::kFill, n.is[4] = slots == wantSlots, n.said[4] = d;
     const BOOL item = itemInfoHas(kItem), price = itemPriceHas(kItem);
     n.is[5] = (item != FALSE) == (stage != 0), n.said[5] = "the game finds the item " + std::to_string(item);
     n.is[6] = (price != FALSE) == (stage != 0), n.said[6] = "the game finds its price " + std::to_string(price);
@@ -12365,7 +15768,7 @@ bool save(int stage, uint32_t clone) {
 void checks(const char* when, const Now& n) {
     for (int i = 0; i < 8; i++) {
         if (i == 4 && !n.boneRead)
-            stInfo("luakept SETUP", (std::string("the bone ") + when + " was not tested, the player has lost bones the counter uses: " + n.said[i]).c_str());
+            stInfo("luakept SETUP", (std::string("the bone ") + when + " was not tested, bones the counter needs are gone: " + n.said[i]).c_str());
         else
             check((std::string("lua kept: ") + when + ": the " + kNames[i]).c_str(), n.is[i], n.said[i].c_str());
     }
@@ -12380,7 +15783,7 @@ void run() {
     const auto setup = [](const std::string& why) { stInfo("luakept SETUP", (why + ": nothing was tested").c_str()); };
     if (!GetModuleHandleW(L"ViceLua.asi") || GetModuleHandleW(L"ViceMenu.asi")) return setup("it needs ViceLua.asi and no ViceMenu.asi");
     if (GetFileAttributesW(file(L"main.lua").c_str()) == INVALID_FILE_ATTRIBUTES) return setup("scripts\\vh-kept isn't in the mods folder");
-    for (const char* f : {"textLabelSet", "weaponStatSet", "wheelItemAdd", "cameraViewMode", "pedBoneRotationSet", "itemInfoAdd", "itemPriceAdd", "shopItemAdd"})
+    for (const char* f : {"textLabelSet", "weaponStatSet", "wheelItemAdd", "cameraViewMode", "pedBoneRotationSet", "itemInfoAdd", "itemPriceAdd", "shopItemAdd", "pedBonesSet"})
         if (getHookFeature(f) != 1) return setup(std::string(f) + " isn't known on this build");
     TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
     pump(1000);
@@ -12396,10 +15799,12 @@ void run() {
     const bool third = viewIs(0);
     if (!first || !third) return setup("the camera view didn't go to 2 and back to 0 for the part itself");
     // the bone counter: 64 slots free, one fewer with the part's own turn on, 64 again when it is given back
+    if (const int spare = sparesMake(); spare != bonecount::kFill)
+        return setup("the spare peds took " + std::to_string(spare) + " of " + std::to_string(bonecount::kFill) + " bone slots, so the counter can't be used");
     g_boneTags = freeBones(bonecount::kTags);
     const int empty = static_cast<int>(g_boneTags.size());
     if (empty != bonecount::kSlots)
-        return setup("only " + std::to_string(empty) + " of 64 bone slots could be taken, so another turn is on or the player lacks bones");
+        return setup("only " + std::to_string(empty) + " of the last 64 bone slots could be taken, so another turn is on or the player lacks bones");
     const BOOL own = pedBoneRotationSet(me(), kForearm, 0.f, 0.f, 80.f);
     const int with = freeSlots();
     pedBoneRotationClear(me(), kForearm);
@@ -12436,6 +15841,7 @@ void selftestLuaKept() {
     pump(2000);
     kept::g_at = g_luaEvents.size();
     kept::run();
+    kept::sparesGone();
     DeleteFileW(kept::file(L"stage.lua").c_str());
     DeleteFileW(kept::file(L"stage.tmp").c_str());
 }
@@ -12563,18 +15969,23 @@ void selftestLuaRadio() {
 // could not test it says SETUP and not FAIL: no answer on the pipe within a second, the layer never read it, the pad was in
 // use before it, the game did not move in A or C, or B's car does not drive with nothing held either. Each gets one more
 // try. B that moves the game twice, or once with nothing else wrong, is a FAIL. So is a hold that is still on before C.
+// Part "padholdlua" is the same with the Lua mod vh-padhold holding through vh.block_pad, and vh.pad seeing the press. It
+// also reloads the mod while it holds, and then the stick has to turn the camera again.
 namespace padhold {
-uint32_t g_hold;  // what is held each frame now
+uint32_t g_hold;    // what is held each frame now
+const char* g_mod;  // the Lua mod that holds (null: this plugin does)
+size_t g_modAt;     // the mod's events read so far
 struct Step {
     float got;         // what the game did
-    bool seen;         // getPadState showed the press
+    bool seen;         // getPadState showed the press (held by the Lua mod: vh.pad did)
     bool answered;     // the pipe said it pressed
+    bool late;         // ... over a second after it was asked, so the press may have been over
     bool clash;        // the pad was in use before the press
     int reads;         // how often the layer read the pad during it (-1: the log has no count for it)
     std::string miss;  // why this press could not test anything (empty: it could)
 };
 struct Press {
-    const char* tag;                       // its pipe answers' file names start with this
+    std::string tag;                       // its pipe answers' file names start with this
     const char* line;                      // the pipe line
     uint32_t mask;                         // what it presses, and what B holds
     int ms;                                // how long it is down
@@ -12586,8 +15997,20 @@ struct Press {
     // after a B that stood still: the same press again with nothing held, and why B proves nothing (empty: it does)
     std::function<std::string(const std::string&)> prove;
 };
+// Holds MASK each frame from now on (0: nothing), here or in the Lua mod.
+void hold(uint32_t mask) {
+    if (mask == g_hold) return;
+    g_hold = mask;
+    if (!g_mod) return;
+    std::string names;
+    if (mask & VH_PADMASK_RIGHT_STICK) names += "rstick ";
+    if (mask & VH_PADMASK_RT) names += "rt ";
+    if (mask & XINPUT_GAMEPAD_LEFT_SHOULDER) names += "lb ";
+    if (mask & XINPUT_GAMEPAD_RIGHT_THUMB) names += "rs ";
+    eventEmit("vhpadhold.start", ("\"" + names + "\"").c_str());
+}
 void tick() {
-    if (g_hold) holdGamePad(g_module, "vhtest", g_hold);
+    if (g_hold && !g_mod) holdGamePad(g_module, "vhtest", g_hold);
     WAIT(0);
 }
 void idle(int ms) {
@@ -12652,7 +16075,8 @@ Step press(const Press& p, const std::string& name, uint32_t held) {
         stInfo(name.c_str(), s.miss.c_str());
         return s;
     }
-    g_hold = held;
+    if (g_mod) g_modAt = g_luaEvents.size();
+    hold(held);
     idle(500);
     s.clash = touched(p.mask);
     const long long from = logSize();
@@ -12661,6 +16085,7 @@ Step press(const Press& p, const std::string& name, uint32_t held) {
     s.answered = r.find("pad: pressed for") != std::string::npos;
     const ULONGLONG t0 = GetTickCount64();
     const int took = static_cast<int>(t0 - asked);
+    s.late = took > 1000;
     // the answer comes some 100 ms after the press starts, so the last 400 ms are left out
     while (s.answered && GetTickCount64() - t0 < static_cast<ULONGLONG>(p.ms - 400)) {
         s.seen |= down(p.mask);
@@ -12668,17 +16093,24 @@ Step press(const Press& p, const std::string& name, uint32_t held) {
         tick();
     }
     idle(1500);  // held until the press is over, as a menu would
-    g_hold = 0;
+    hold(0);
+    std::string saw, mod;
+    if (g_mod && held) {
+        const bool said = luaEvent("vhpadhold.saw", &g_modAt, 3000, &saw);
+        mod = "; the mod says " + (said ? saw : "nothing");
+        s.seen = said && saw.compare(0, 2, "1\t") == 0;
+        if (!said) s.miss = "the Lua mod did not answer after its hold";
+    }
     s.reads = readsAfter(from);
     if (s.clash) s.miss = "the pad was in use before the press";
     else if (!s.answered) s.miss = "no answer from the pipe that it pressed";
-    else if (took > 1000) s.miss = "the answer came late, so the press may have been over";
+    else if (s.late) s.miss = "the answer came late, so the press may have been over";
     else if (s.reads < 0) s.miss = "the log has no read count for the press";
     else if (!s.reads) s.miss = "the layer never read the press";
     else if (!held && s.got <= p.moves) s.miss = "the press did not move the game with nothing held";
     char d[600];
-    snprintf(d, sizeof(d), "\"%s\" with mask %05X held: the game %.2f %s, getPadState saw it %d, the layer read it %d times, answer after %d ms %s%s%s",
-             p.line, held, s.got, p.unit, s.seen, s.reads, took, r.substr(0, 120).c_str(), s.miss.empty() ? "" : "; ", s.miss.c_str());
+    snprintf(d, sizeof(d), "\"%s\" with mask %05X held: the game %.2f %s, getPadState saw it %d, the layer read it %d times, answer after %d ms %s%s%s%s",
+             p.line, held, s.got, p.unit, s.seen, s.reads, took, r.substr(0, 120).c_str(), mod.c_str(), s.miss.empty() ? "" : "; ", s.miss.c_str());
     stInfo(name.c_str(), d);
     idle(700);
     if (held && p.prove && s.miss.empty() && s.got < p.still) s.miss = p.prove(name + "-same");
@@ -12692,7 +16124,7 @@ bool triple(const char* what, const Press& p) {
     std::string holds;
     int leaks = 0;  // the presses in B that moved the game
     for (int i = 0; i < 3; i++) {
-        const std::string name = std::string(p.tag) + "-" + "abc"[i];
+        const std::string name = p.tag + "-" + "abc"[i];
         if (i == 2) {
             holds = pipeAsk((name + "-holds").c_str(), "pad HOLDS");
             stInfo((name + ": holds before it").c_str(), holds.c_str());
@@ -12710,7 +16142,7 @@ bool triple(const char* what, const Press& p) {
              "before C %s%s%s", s[0].got, s[1].got, s[2].got, p.unit, p.moves, p.still, s[0].seen, s[1].seen, s[2].seen, s[0].reads, s[1].reads,
              s[2].reads, holds.substr(0, 200).c_str(), s[1].miss.empty() ? "" : "; B's miss: ", s[1].miss.c_str());
     if (holds.find("pad holds are off") != std::string::npos) return setup(what, (std::string("the pad holds are turned off (pad FREE or [input] pad_holds=0): ") + d).c_str()), false;
-    const bool stuck = holds.find("vhtest keeps") != std::string::npos;  // this part's own hold outlived its last call
+    const bool stuck = holds.find(std::string(g_mod ? g_mod : "vhtest") + " keeps") != std::string::npos;  // this part's own hold outlived its last call
     const bool held = s[1].got < p.still && s[1].seen;
     // B is judged first: when it could test the hold and the hold failed, a miss in C can't turn that into SETUP
     const bool leaked = leaks == 2 || (leaks && s[1].got >= p.still && s[1].miss.empty());
@@ -12722,12 +16154,54 @@ bool triple(const char* what, const Press& p) {
     return ok;
 }
 }  // namespace padhold
-void selftestPadHold() {
+// The Lua mod reloads while it holds the right stick: the hold has to end with it, and the same press turn the camera again.
+// STICKHELD: the stick's three presses passed, which are this check's controls (the press turns the camera with nothing
+// held, and doesn't while the mod holds).
+void padHoldReload(const padhold::Press& stick, bool stickHeld) {
+    namespace ph = padhold;
+    const char* const what = "B77 lua: the mod reloads while it holds the right stick: the hold is gone, and the stick turns the camera again";
+    if (!stickHeld) return ph::setup(what, "not run: the right stick's own check has to pass first");
+    const std::string keeps = std::string(ph::g_mod) + " keeps";
+    std::string before, after, why, hello;
+    ph::hold(stick.mask);
+    ph::idle(1000);
+    before = pipeAsk((stick.tag + "-reload-before").c_str(), "pad HOLDS", ph::tick);
+    size_t at = g_luaEvents.size();
+    const size_t from = at;
+    eventEmit("vhpadhold.reload", "{}");
+    const bool unloaded = luaEvent("vhpadhold.unloaded", &at, 10000, &why);
+    const bool again = unloaded && luaEvent("vhpadhold.hello", &at, 10000, &hello);
+    if (!again || why != "reload" || before.find(keeps) == std::string::npos) {
+        ph::hold(0);
+        char d[600];
+        snprintf(d, sizeof(d), "%d events; unloaded %s, then %s; holds before it %s", static_cast<int>(g_luaEvents.size() - from),
+                 unloaded ? why.c_str() : "never", again ? hello.c_str() : "no load", before.substr(0, 300).c_str());
+        return ph::setup(what, d);
+    }
+    ph::g_hold = 0;  // the new copy was never told to hold, so it gets no word to stop either
+    ph::idle(1000);
+    after = pipeAsk((stick.tag + "-reload-after").c_str(), "pad HOLDS", ph::tick);
+    ph::Step s = ph::press(stick, stick.tag + "-reload", 0);
+    if (!s.miss.empty()) s = ph::press(stick, stick.tag + "-reload2", 0);
+    char d[900];
+    snprintf(d, sizeof(d), "unloaded %s, then %s; the camera %.2f %s (moved is over %.1f); the layer read it %d times; holds before %s, after %s%s%s",
+             why.c_str(), hello.c_str(), s.got, stick.unit, stick.moves, s.reads, before.substr(0, 200).c_str(), after.substr(0, 200).c_str(),
+             s.miss.empty() ? "" : "; ", s.miss.c_str());
+    const bool gone = after.find("pad: ") != std::string::npos && after.find(keeps) == std::string::npos;
+    // a press the layer read that turns nothing, twice, is the stuck hold this looks for; any other miss is the setup's
+    const bool pressed = !s.clash && s.answered && !s.late && s.reads > 0;
+    if (after.find("pad: ") == std::string::npos || (gone && !pressed)) return ph::setup(what, d);
+    check(what, gone && s.got > stick.moves, d);
+}
+// The five checks, with this plugin holding or with the Lua mod MOD.
+void padHoldRun(const char* mod) {
     using namespace drive;
     namespace ph = padhold;
-    if (lacks("holdGamePad")) return check("B77: holdGamePad", false, "this ViceHook.dll has no holdGamePad");
     char d[600], owner[64] = "";
-    ph::g_hold = 0;
+    ph::g_hold = 0, ph::g_mod = mod;
+    const std::string tag = mod ? "b77l-" : "b77-";  // the Lua run's pipe answers get file names of their own
+    const auto named = [&](const char* plugin, const char* lua) { return mod ? lua : plugin; };
+    const char* const place0 = named("B77: the place", "B77 lua: the place");
     pump(5000);
     std::string why;
     const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
@@ -12740,13 +16214,13 @@ void selftestPadHold() {
     const bool foot = PED::IS_PED_ON_FOOT(p);
     snprintf(d, sizeof(d), "fixture onfoot %s; at %.1f %.1f %.1f, on foot %d, road node %d, a menu open %d %s", ready ? "took" : why.c_str(),
              at.x, at.y, at.z, foot, found, menuOpen, owner);
-    if (!found || !foot || menuOpen || flat(at, spot) >= 50.f) return ph::setup("B77: the place", d);
-    stInfo("B77: the place", d);
+    if (!found || !foot || menuOpen || flat(at, spot) >= 50.f) return ph::setup(place0, d);
+    stInfo(place0, d);
     g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
     const Vector3 back = vec(node.x + 6.f, node.y + 6.f, node.z + 1.f);
     ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, back, FALSE, FALSE, FALSE, 0.f);
     pump(1500);
-    pipeAsk("b77-connect", "pad CONNECT");
+    pipeAsk((tag + "connect").c_str(), "pad CONNECT");
     pump(2000);
 
     // the right stick: how far the camera turns from where it was. GET_GAMEPLAY_CAM_ROT gives radians. The second measure
@@ -12755,7 +16229,7 @@ void selftestPadHold() {
     float turned = 0, pitched = 0, orbit = 0, look = 0, lastOrbit = 0;
     Vector3 first{}, last{};
     int ticks = 0, idleCam = 0, gameCam = 0;
-    ph::Press stick{"b77-stick", "pad RX=1 3000", VH_PADMASK_RIGHT_STICK, 3000, 20.f, 2.f, "degrees"};
+    ph::Press stick{tag + "stick", "pad RX=1 3000", VH_PADMASK_RIGHT_STICK, 3000, 20.f, 2.f, "degrees"};
     stick.before = [&] { return turned = pitched = orbit = look = 0, ticks = idleCam = gameCam = 0, std::string(); };
     stick.measure = [&](int) {
         const Vector3 now = CAM::GET_GAMEPLAY_CAM_ROT(2), c = CAM::GET_GAMEPLAY_CAM_COORD();
@@ -12778,9 +16252,11 @@ void selftestPadHold() {
         snprintf(s, sizeof(s), "raw z %.4f to %.4f, raw x %.4f to %.4f; turned %.1f degrees, pitch %.1f, camera round the player %.1f; "
                  "INPUT_LOOK_LR at most %.2f; %d ticks, gameplay camera in %d, idle camera in %d", first.z, last.z, first.x, last.x,
                  turned * kDeg, pitched * kDeg, orbit * kDeg, look, ticks, gameCam, idleCam);
-        stInfo("b77-stick: camera", s);
+        stInfo((tag + "stick: camera").c_str(), s);
     };
-    ph::triple("B77: the right stick held from the game: the camera stands still, and getPadState sees the stick", stick);
+    const bool stickHeld = ph::triple(named("B77: the right stick held from the game: the camera stands still, and getPadState sees the stick",
+                                            "B77 lua: the right stick held by a mod: the camera stands still, and vh.pad sees the stick"), stick);
+    if (mod) padHoldReload(stick, stickHeld);
 
     // LB, RS and both: the controls the game has down with them that it hasn't without. INPUT_SCRIPT_LB and
     // INPUT_SCRIPT_RS are the ones the game's scripts ask for these two buttons.
@@ -12793,28 +16269,31 @@ void selftestPadHold() {
         return bits;
     };
     int before = 0, during = 0, closes = 0;
-    const auto buttons = [&](const char* tag, const char* line, uint32_t mask) {
-        ph::Press b{tag, line, mask, 1500, 0.5f, 0.5f, "controls"};
+    const auto buttons = [&](const std::string& name, const char* line, uint32_t mask) {
+        ph::Press b{name, line, mask, 1500, 0.5f, 0.5f, "controls"};
         b.before = [&] { return ph::idle(500), before = controls(), during = 0, std::string(); };
         b.measure = [&](int) {
             during |= controls() & ~before;
             return static_cast<float>(__popcnt(during));
         };
-        b.after = [&, tag] {
+        b.after = [&, name] {
             std::string names;
             for (int c = 0; c < 6; c++)
                 if (during >> c & 1) names += std::string(names.empty() ? "" : ", ") + kControls[c];
-            stInfo((std::string(tag) + ": controls down").c_str(), names.empty() ? "none" : names.c_str());
-            if (during) pipeAsk(("b77-close-" + std::to_string(++closes)).c_str(), "pad B 200"), pump(2000);  // closes the phone if it came up
+            stInfo((name + ": controls down").c_str(), names.empty() ? "none" : names.c_str());
+            if (during) pipeAsk((tag + "close-" + std::to_string(++closes)).c_str(), "pad B 200"), pump(2000);  // closes the phone if it came up
         };
         return b;
     };
     const uint32_t lb = XINPUT_GAMEPAD_LEFT_SHOULDER, rs = XINPUT_GAMEPAD_RIGHT_THUMB;
-    const bool lbHeld = ph::triple("B77: LB held from the game: none of its controls is down, and getPadState sees it", buttons("b77-lb", "pad LB 1500", lb));
-    const bool rsHeld = ph::triple("B77: RS held from the game: none of its controls is down, and getPadState sees it", buttons("b77-rs", "pad RS 1500", rs));
-    const char* const pair = "B77: LB and RS held from the game together: none of their controls is down, and getPadState sees both";
+    const bool lbHeld = ph::triple(named("B77: LB held from the game: none of its controls is down, and getPadState sees it",
+                                         "B77 lua: LB held by a mod: none of its controls is down, and vh.pad sees it"), buttons(tag + "lb", "pad LB 1500", lb));
+    const bool rsHeld = ph::triple(named("B77: RS held from the game: none of its controls is down, and getPadState sees it",
+                                         "B77 lua: RS held by a mod: none of its controls is down, and vh.pad sees it"), buttons(tag + "rs", "pad RS 1500", rs));
+    const char* const pair = named("B77: LB and RS held from the game together: none of their controls is down, and getPadState sees both",
+                                   "B77 lua: LB and RS held by a mod together: none of their controls is down, and vh.pad sees both");
     // a control the two share can't tell which of them leaked, so the pair counts only once each is shown held alone
-    if (lbHeld && rsHeld) ph::triple(pair, buttons("b77-pair", "pad LB RS 1500", lb | rs));
+    if (lbHeld && rsHeld) ph::triple(pair, buttons(tag + "pair", "pad LB RS 1500", lb | rs));
     else ph::setup(pair, "not pressed: LB alone and RS alone have to pass first");
 
     // the right trigger: a car's speed 3 s after the press, in a new car each time (a used one drove slower, and a seated
@@ -12828,7 +16307,7 @@ void selftestPadHold() {
         car = Entity{};
         pump(500);
     };
-    ph::Press gas{"b77-gas", "pad RT 4000", VH_PADMASK_RT, 4000, 12.f, 1.f, "m/s at 3 s"};
+    ph::Press gas{tag + "gas", "pad RT 4000", VH_PADMASK_RT, 4000, 12.f, 1.f, "m/s at 3 s"};
     gas.before = [&]() -> std::string {
         dropCar();
         speed = 0;
@@ -12857,8 +16336,32 @@ void selftestPadHold() {
         stInfo(name.c_str(), d);
         return drove > gas.moves ? "" : "the same car did not drive with nothing held either";
     };
-    ph::triple("B77: the right trigger held from the game: the car stands still, and getPadState sees the trigger", gas);
+    ph::triple(named("B77: the right trigger held from the game: the car stands still, and getPadState sees the trigger",
+                     "B77 lua: the right trigger held by a mod: the car stands still, and vh.pad sees the trigger"), gas);
     dropCar();
+}
+void selftestPadHold() {
+    if (lacks("holdGamePad")) return check("B77: holdGamePad", false, "this ViceHook.dll has no holdGamePad");
+    padHoldRun(nullptr);
+}
+void selftestPadHoldLua() {
+    namespace ph = padhold;
+    const char* const mod = "B77 lua: the test mod";
+    if (lacks("holdGamePad")) return ph::setup(mod, "this ViceHook.dll has no holdGamePad");
+    if (!GetModuleHandleW(L"ViceLua.asi")) return ph::setup(mod, "ViceLua.asi is not loaded");
+    for (const char* ev : {"vhpadhold.hello", "vhpadhold.unloaded", "vhpadhold.saw"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    std::string hello;
+    bool answered = false;
+    for (int i = 0; i < 30 && !answered; i++) {
+        size_t at = g_luaEvents.size();
+        eventEmit("vhpadhold.ask", "{}");
+        answered = luaEvent("vhpadhold.hello", &at, 1000, &hello);
+    }
+    if (!answered) return ph::setup(mod, "scripts\\vh-padhold did not answer in 30 s");
+    stInfo(mod, hello.c_str());
+    padHoldRun("ViceHookTest pad hold");
 }
 }  // namespace
 

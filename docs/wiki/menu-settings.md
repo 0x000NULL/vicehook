@@ -110,7 +110,7 @@ These go under `[keys]`. The [Keys page](vicemenu.md#change-the-menu-keys) in th
 | `favourite` | MULTIPLY | `favourite2` | END |
 | `hotkey` | DIVIDE | `hotkey2` | HOME |
 
-Key names you can use: `F1` to `F24`, `NUMPAD0` to `NUMPAD9`, `A` to `Z`, `0` to `9`, `RETURN` or `ENTER`, `ESCAPE`, `SPACE`, `TAB`, `BACK`, `INSERT`, `DELETE`, `HOME`, `END`, `PRIOR` or `PAGEUP`, `NEXT` or `PAGEDOWN`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `MULTIPLY`, `ADD`, `SUBTRACT`, `DIVIDE`, `DECIMAL`. For any other key, use its Windows key code, like `0xBA`.
+Key names you can use: `F1` to `F24`, `NUMPAD0` to `NUMPAD9`, `A` to `Z`, `0` to `9`, `RETURN` or `ENTER`, `ESCAPE`, `SPACE`, `TAB`, `BACK`, `INSERT`, `DELETE`, `HOME`, `END`, `PRIOR` or `PAGEUP`, `NEXT` or `PAGEDOWN`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `MULTIPLY`, `ADD`, `SUBTRACT`, `DIVIDE`, `DECIMAL`. Since 0.32.0 also `SHIFT`, `CTRL` and `ALT`. For any other key, use its Windows key code, like `0xBA`.
 
 ## Hotkeys
 

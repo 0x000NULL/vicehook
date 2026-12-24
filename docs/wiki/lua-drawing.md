@@ -42,10 +42,13 @@ It's the same layer the menu is drawn on.
 | `vh.draw.line(x1, y1, x2, y2, width, color)` | Since 0.12.0. A line. A width of 0 is the thinnest line. |
 | `vh.draw.poly(points, color)` | Since 0.12.0. A filled shape. `points` is a list `{x1, y1, x2, y2, ...}` of 3 to 64 points. |
 | `vh.draw.text(text, x, y, size, color [, align [, font]])` | Since 0.12.0. Text. `align` puts `x` at its left (0, the default), its middle (1) or its right (2). |
-| `vh.text_width(text, size) -> w` | Since 0.12.0. How wide that text is in font 0, as a fraction of the window's width. 0 until ViceHook has found the game's window. |
+| `vh.text_width(text, size, font) -> w` | Since 0.12.0. How wide `vh.draw.text` draws that text, as a fraction of the window's width. 0 until ViceHook has found the game's window. `font` is 0 when left out. It counts since 0.32.0: before, you always get the width in font 0. |
+| `vh.text_height(text, size, font) -> h, or nil and why` | Since 0.32.0. How high it draws that text, as a fraction of the window's height, from `y` to the end of the last line. That's more than `size`, since a line has room above and below its letters. `"\n"` starts a new line. 0 for an empty text, and until ViceHook has found the game's window. |
 | `vh.draw.clip(x, y, w, h)` | Since 0.16.0. What you draw after it shows only inside this box. `vh.draw.clip()` ends it. |
 | `vh.draw.blur(x, y, w, h, strength [, tint])` | Since 0.21.0. Blurs the game behind a panel, then puts the colour `tint` over it. `strength` is 0 to 1 of the window's height, so try 0.01. |
 | `vh.screen() -> w, h` | Since 0.16.0. The size of the game's window in pixels. nil when ViceHook can't find it. |
+
+Measure a text again after the window changes size. Where ViceHook draws in software, as on Wine, a text is always one line and is measured as one.
 
 Clip boxes can go inside each other. One you forget to end is ended when your function returns, so it can't cut off another mod. Before 0.24.0 its edges are a little soft.
 
@@ -280,7 +283,7 @@ You can record one layer at a time. One you don't end is ended when the function
 
 ## The game's fonts and button icons
 
-ViceHook can make a picture, an atlas, with the letters of the game's own fonts and its button icons. It makes it from the player's game files, so it needs vicerpf and the game's folder in ViceHook.ini. The first call starts it and gives nil and `"making"`. It's ready a few seconds later.
+ViceHook can make a picture, an atlas, with the letters of the game's own fonts and its button icons. It makes it from the player's game files, so it has to find the game's folder. If it doesn't, set `game` under `[vicerpf]` in ViceHook.ini. Since 0.32.0, that's all it needs. ViceHook 0.31.0 and older also need vicerpf. The first call starts it and gives nil and `"making"`. It's ready a few seconds later.
 
 ```lua
 local style = vh.text_style{size = 0.09, align = 1, color = 0xFFFFFFFF, outline = 0.003, outline_color = 0x000000FF}

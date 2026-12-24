@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	Kod na gotówkę nie zadział
 The clipboard could not be opened	Nie można otworzyć schowka
 The flow did not answer (ViceHook.log says why)	Flow nie odpowiedział (powód w ViceHook.log)
 The game is saving: try again in a moment	Gra zapisuje: spróbuj za chwilę
+Not saved: you are another model. Change back first	Nie zapisano: inny model. Najpierw wróć do siebie
 The game is saving: you are your own character until it's done	Gra zapisuje: do końca zapisu jesteś swoją postacią
 The game refused %s (ViceHook.log says why)	Gra odrzuciła %s (powód w ViceHook.log)
 The game would not let you be %s	Gra nie pozwoliła ci być: %s
@@ -540,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	Mod Czas nie działa: V
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s nie podaje repo GitHub do sprawdzenia (manifest.ini repo = owner/name)
 %s off: plugins reload	%s wył.: pluginy się przeładują
+%s on for this run only: ViceHook-setaside.txt can't be written	%s wł. tylko do końca tej sesji: nie można zapisać ViceHook-setaside.txt
 %s on: plugins reload	%s wł.: pluginy się przeładują
 %s removed (it is in the Recycle Bin)	Usunięto %s (jest w Koszu)
 %s: not removed (a file in use?)	%s: nie usunięto (plik w użyciu?)
@@ -569,9 +571,16 @@ Remove (to the Recycle Bin)	Usuń (do Kosza)
 Time per frame: %.2f ms, at most %.2f ms	Czas na klatkę: %.2f ms, maks. %.2f ms
 Version %s	Wersja %s
 ViceHook switched it off after its code faulted three times	ViceHook wyłączył go po trzech awariach jego kodu
+set aside	odłożona
+Set aside by ViceHook: %s	Odłożona przez ViceHook: %s
+off for this start	wyłączona w tym uruchomieniu
+Safe mode is on	Tryb bezpieczny jest włączony
+The culprit search has it off for this start	Szukanie winnej modyfikacji wyłącza ją w tym uruchomieniu
 ViceMenu itself: remove ViceMenu.asi to stop it	Sam ViceMenu: usuń ViceMenu.asi, aby go zatrzymać
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zipy w Pobranych i obok ViceMenu.asi. Mod Lua lub pakiet bez danych gry instaluje się tutaj.
-not loaded	nie załadowano
+refused	odrzucono
+Run install.bat to update ViceHook and ViceMenu	Uruchom install.bat, aby zaktualizować ViceHook i ViceMenu
+Look for a newer version of this mod, or tell its author	Poszukaj nowszej wersji tego moda albo powiadom autora
 off	wył.
 on	wł.
 switched off by ViceHook	wyłączony przez ViceHook
@@ -749,3 +758,40 @@ Updates	Aktualizacje
 Warn when a save starts with mods on	Ostrzegaj, gdy zapis zaczyna się z aktywnymi modami
 Saving with mods on: %s. The save may not load without them.	Zapis z aktywnymi modami: %s. Zapis może się nie wczytać bez nich.
 and %d more	i %d więcej
+Save backups	Kopie zapisów gry
+Put these saves back?	Przywrócić te zapisy?
+Put these saves back at the next start? Saves made since then are kept as a backup.	Przywrócić te zapisy przy następnym starcie? Zapisy zrobione od tamtej pory zostaną jako kopia.
+No, keep my saves	Nie, zostaw moje zapisy
+Yes, put them back	Tak, przywróć je
+Reading the backups...	Odczytywanie kopii...
+No backups yet	Nie ma jeszcze kopii
+Last backup: %s, 1 save	Ostatnia kopia: %s, zapisy: 1
+Last backup: %s, %d saves	Ostatnia kopia: %s, zapisy: %d
+today %s	dzisiaj %s
+yesterday %s	wczoraj %s
+Back up now	Zrób kopię teraz
+Off: ViceHook doesn't know the save folder	Wyłączone: ViceHook nie zna folderu zapisów
+Working on the backups...	Praca nad kopiami...
+Restart the game to finish	Uruchom grę ponownie, by dokończyć
+The record of the restore can't be read. Cancel the restore to delete it.	Nie da się odczytać wpisu o przywracaniu. Anuluj przywracanie, by go usunąć.
+The next start finishes the restore. It is too late to cancel it.	Następny start dokończy przywracanie. Jest za późno, by je anulować.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Jeszcze nie przywrócono: twoje zapisy są nowsze niż twój wybór albo cofnięto zegar komputera. Przywrócić mimo to?
+Chosen backup: %s	Wybrana kopia: %s
+Put the chosen backup back	Przywróć wybraną kopię
+Cancel the restore	Anuluj przywracanie
+A new backup is made	Zrobiono nową kopię
+Nothing is new since the last backup	Od ostatniej kopii nie ma nic nowego
+No backup made: ViceHook.log says why	Nie zrobiono kopii: powód jest w ViceHook.log
+The restore is cancelled	Przywracanie anulowano
+Your saves are back in place	Twoje zapisy są przywrócone
+Close the game without saving! See Save backups	Zamknij grę bez zapisywania! Zobacz: Kopie zapisów gry
+Restoring your saves: %s	Przywracanie zapisów: %s
+%s (before a restore)	%s (przed przywróceniem)
+Choose one to put it back:	Wybierz jedną, by ją przywrócić:
+Backups	Kopie
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	Kopie twoich zapisów zrobione przez ViceHook. Zrób nową albo przywróć jedną przy następnym starcie.
+Copies your saves now, if anything in them is new since the last backup.	Kopiuje teraz twoje zapisy, jeśli jest w nich coś nowego od ostatniej kopii.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	Pyta jeszcze raz. Tak przywraca ją przy następnym starcie, choć twoje zapisy są nowsze.
+Your saves stay as they are. The backup stays in the list.	Twoje zapisy zostają takie, jakie są. Kopia zostaje na liście.
+The ground did not load: back where you were	Podłoże się nie wczytało: powrót na poprzednie miejsce
+The teleport waits for the game to finish loading	Teleport czeka, aż gra skończy się wczytywać

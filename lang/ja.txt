@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	お金のチートが実行�
 The clipboard could not be opened	クリップボードを開けませんでした
 The flow did not answer (ViceHook.log says why)	フローが応答しませんでした（理由は ViceHook.log）
 The game is saving: try again in a moment	ゲームはセーブ中です：少し待ってからもう一度
+Not saved: you are another model. Change back first	セーブしていません：別のモデルです。先に元に戻ってください
 The game is saving: you are your own character until it's done	ゲームはセーブ中です：終わるまで自分のキャラクターです
 The game refused %s (ViceHook.log says why)	ゲームが %s を拒否しました（理由は ViceHook.log）
 The game would not let you be %s	ゲームが %s になることを許可しませんでした
@@ -540,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	時間モッドが動�
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s には確認する GitHub リポジトリの指定がありません（manifest.ini repo = owner/name）
 %s off: plugins reload	%s オフ：プラグインを再読み込みします
+%s on for this run only: ViceHook-setaside.txt can't be written	%s は今回の起動中のみオン：ViceHook-setaside.txt に書き込めません
 %s on: plugins reload	%s オン：プラグインを再読み込みします
 %s removed (it is in the Recycle Bin)	%s を削除しました（ごみ箱に入っています）
 %s: not removed (a file in use?)	%s：削除できませんでした（ファイルが使用中？）
@@ -569,9 +571,16 @@ Remove (to the Recycle Bin)	削除（ごみ箱へ）
 Time per frame: %.2f ms, at most %.2f ms	フレームあたりの時間：%.2f ms、最大 %.2f ms
 Version %s	バージョン %s
 ViceHook switched it off after its code faulted three times	コードが 3 回エラーを起こしたため、ViceHook がオフにしました
+set aside	保留中
+Set aside by ViceHook: %s	ViceHookが保留にしました: %s
+off for this start	今回の起動ではオフ
+Safe mode is on	セーフモードがオンです
+The culprit search has it off for this start	原因のModを探しているため、今回の起動ではオフです
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本体：止めるには ViceMenu.asi を削除してください
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	ダウンロードと ViceMenu.asi の横にある zip。Lua モッドとゲームデータなしのパッケージはここでインストールします。
-not loaded	未読み込み
+refused	読み込み拒否
+Run install.bat to update ViceHook and ViceMenu	install.bat を実行して ViceHook と ViceMenu を更新してください
+Look for a newer version of this mod, or tell its author	このModの新しいバージョンを探すか、作者に知らせてください
 off	オフ
 on	オン
 switched off by ViceHook	ViceHook がオフにしました
@@ -749,3 +758,40 @@ Updates	更新
 Warn when a save starts with mods on	Modが有効な状態でセーブが始まるときに警告する
 Saving with mods on: %s. The save may not load without them.	Modが有効な状態でセーブ中: %s。Modなしではセーブを読み込めない場合があります。
 and %d more	ほか%d件
+Save backups	セーブのバックアップ
+Put these saves back?	このセーブに戻しますか？
+Put these saves back at the next start? Saves made since then are kept as a backup.	次の起動時にこのセーブに戻しますか？その後に作ったセーブはバックアップとして残ります。
+No, keep my saves	いいえ、今のセーブを残す
+Yes, put them back	はい、戻す
+Reading the backups...	バックアップを読み込み中...
+No backups yet	バックアップはまだありません
+Last backup: %s, 1 save	最後のバックアップ：%s、セーブ 1 個
+Last backup: %s, %d saves	最後のバックアップ：%s、セーブ %d 個
+today %s	今日 %s
+yesterday %s	昨日 %s
+Back up now	今すぐバックアップ
+Off: ViceHook doesn't know the save folder	オフ：ViceHook がセーブのフォルダーを特定できません
+Working on the backups...	バックアップを処理中...
+Restart the game to finish	完了するにはゲームを再起動してください
+The record of the restore can't be read. Cancel the restore to delete it.	復元の記録を読み取れません。復元を取り消すと削除されます。
+The next start finishes the restore. It is too late to cancel it.	次の起動で復元が完了します。もう取り消せません。
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	まだ戻していません：今のセーブが選んだ時点より新しいか、PC の時計が戻されました。それでも戻しますか？
+Chosen backup: %s	選んだバックアップ：%s
+Put the chosen backup back	選んだバックアップに戻す
+Cancel the restore	復元を取り消す
+A new backup is made	新しいバックアップを作りました
+Nothing is new since the last backup	最後のバックアップから変更はありません
+No backup made: ViceHook.log says why	バックアップを作れませんでした：理由は ViceHook.log にあります
+The restore is cancelled	復元を取り消しました
+Your saves are back in place	セーブを元に戻しました
+Close the game without saving! See Save backups	セーブせずにゲームを終了！「セーブのバックアップ」を参照
+Restoring your saves: %s	セーブの復元：%s
+%s (before a restore)	%s（復元前）
+Choose one to put it back:	選ぶと戻せます：
+Backups	バックアップ
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHook が作ったセーブのコピーです。新しく作るか、次の起動時に戻せます。
+Copies your saves now, if anything in them is new since the last backup.	最後のバックアップから変更があれば、今すぐセーブをコピーします。
+Asks once more. Yes puts it in at the next start, although your saves are newer.	もう一度確認します。「はい」を選ぶと、今のセーブのほうが新しくても次の起動時に戻します。
+Your saves stay as they are. The backup stays in the list.	セーブは今のまま残ります。バックアップも一覧に残ります。
+The ground did not load: back where you were	地面が読み込まれませんでした：元の場所に戻しました
+The teleport waits for the game to finish loading	ゲームの読み込みが終わるまでテレポートを待ちます

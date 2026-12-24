@@ -12,10 +12,11 @@ Since 0.12.0. Open **Mods** from the main page.
 |---|---|
 | Install from a zip | Opens [the list of zips](#install-from-a-zip) you can install. |
 | Check for newer versions | Asks GitHub about every Lua mod that names its GitHub repo. |
+| Save backups | Opens [the copies of your saves](#save-backups). Since 0.32.0. |
 | Lua mods | A heading. Your Lua mods are under it. |
 | A Lua mod, like "Speedo 1.0.0: 0.04 ms" | Opens [that mod's page](#a-lua-mods-page). It ends in its time per frame, "off" or "error". |
 | Plugins (.asi) | A heading. Your plugins are under it. |
-| A plugin, like "MyMod.asi: 0.02 ms" | Opens [that plugin's page](#a-plugins-page). It ends in its time per frame, "on", "off", "not loaded" or "switched off by ViceHook". |
+| A plugin, like "MyMod.asi: 0.02 ms" | Opens [that plugin's page](#a-plugins-page). It ends in its time per frame, "on", "off", "not loaded" or "switched off by ViceHook". Since 0.32.0 also "set aside" and "off for this start". |
 | Data mods (they change with the game closed) | A heading. It's only there if you have a mod that changes the game's files. |
 | "... : install.bat -RemoveMod ..." | One line per data mod. Close the game and run that command to remove it. |
 
@@ -42,9 +43,31 @@ Time is built into ViceMenu. You can switch it off, but not remove it.
 | Time per frame | The average, and the most it took. |
 | ViceHook switched it off after its code faulted three times | The plugin kept crashing, so ViceHook stopped it. |
 | Not loaded: Windows error | Windows couldn't load the file. `ViceHook.log` has more. |
+| Set aside | The plugin crashed the game or kept faulting, so ViceHook leaves it out. **On** loads it again. See [set aside after a crash](asi-mods.md#set-aside-after-a-crash). Since 0.32.0. |
+| Off for this start | [Safe mode](add-mods.md#safe-mode) or the [search for a bad mod](add-mods.md#find-the-mod-behind-a-problem) left it out. Since 0.32.0. |
 | Remove (to the Recycle Bin) | Moves the `.asi` to the Recycle Bin. |
 
 Switching or removing a plugin loads all plugins again, ViceMenu too, so the menu closes for a moment. ViceMenu's own page has no switch. To stop it, close the game and remove `ViceMenu.asi`.
+
+## Save backups
+
+Since 0.32.0. This page shows the [copies ViceHook makes of your saves](files-and-logs.md#copies-of-your-saves), the newest first, and says when the last one was made.
+
+| Row | What it does |
+|---|---|
+| Back up now | Makes a copy now, if anything is new since the last one. |
+| A copy | Puts that copy back. The menu asks first, and it opens on No. |
+| Cancel the restore | Drops it, until the start that puts it in. |
+| Put the chosen backup back | It's there when your saves are newer than your choice, so the page asks again. |
+
+After a yes, the copy goes in at the next start. Your saves from before that are kept as a copy too, marked `before a restore`. A notice then says once if it worked, or why not.
+
+- While a copy is queued, you can't choose another one. Cancel the restore first.
+- If the page tells you to close the game without saving, do that. Your saves are set aside then. The next start puts them back first, finishes the restore and keeps them as a copy.
+- A restore that still waits is told once. ViceMenu keeps that in `ViceMenu.ini`, as `told` under `[saves]`.
+- The row isn't there when your `ViceHook.dll` is too old for it.
+
+[Put a copy back](files-and-logs.md#put-a-copy-back) says when a restore waits.
 
 ## Install from a zip
 

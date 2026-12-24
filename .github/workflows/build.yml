@@ -111,6 +111,8 @@ jobs:
         run: python tools/mcp.py selftest
       - name: jobcheck selftest
         run: python tools/jobcheck.py selftest
+      - name: pausesave selftest
+        run: python tests/pausesave.py selftest
       - name: results selftest
         run: python tools/results.py selftest
       - name: status selftest
@@ -143,6 +145,8 @@ jobs:
       # The crash report: a child process dies in testplugin.asi and ViceHook-crash.txt names it.
       - name: crashtest
         run: build\Release\crashtest.exe build\Release\testplugin.asi
+      - name: culprittest
+        run: build\Release\culprittest.exe
       - name: dirtytest
         run: build\Release\dirtytest.exe
       - name: bonetest

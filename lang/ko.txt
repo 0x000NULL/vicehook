@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	현금 치트가 실행되지
 The clipboard could not be opened	클립보드를 열 수 없습니다
 The flow did not answer (ViceHook.log says why)	플로우가 응답하지 않았습니다 (이유는 ViceHook.log)
 The game is saving: try again in a moment	게임이 저장 중입니다: 잠시 후 다시 시도하세요
+Not saved: you are another model. Change back first	저장 안 됨: 다른 모델입니다. 먼저 내 캐릭터로 돌아가세요
 The game is saving: you are your own character until it's done	게임이 저장 중입니다: 끝날 때까지 내 캐릭터입니다
 The game refused %s (ViceHook.log says why)	게임이 %s을(를) 거부했습니다 (이유는 ViceHook.log)
 The game would not let you be %s	게임이 %s이(가) 되는 것을 허용하지 않았습니다
@@ -540,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	시간 모드가 실행
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s에 확인할 GitHub 저장소가 적혀 있지 않습니다 (manifest.ini repo = owner/name)
 %s off: plugins reload	%s 꺼짐: 플러그인을 다시 로드합니다
+%s on for this run only: ViceHook-setaside.txt can't be written	%s 이번 실행에서만 켜짐: ViceHook-setaside.txt에 쓸 수 없습니다
 %s on: plugins reload	%s 켜짐: 플러그인을 다시 로드합니다
 %s removed (it is in the Recycle Bin)	%s을(를) 제거했습니다 (휴지통에 있습니다)
 %s: not removed (a file in use?)	%s: 제거하지 못했습니다 (파일이 사용 중?)
@@ -569,9 +571,16 @@ Remove (to the Recycle Bin)	제거 (휴지통으로)
 Time per frame: %.2f ms, at most %.2f ms	프레임당 시간: %.2f ms, 최대 %.2f ms
 Version %s	버전 %s
 ViceHook switched it off after its code faulted three times	코드가 세 번 오류를 일으켜 ViceHook이 껐습니다
+set aside	보류됨
+Set aside by ViceHook: %s	ViceHook이 보류함: %s
+off for this start	이번 실행에서 꺼짐
+Safe mode is on	안전 모드가 켜져 있음
+The culprit search has it off for this start	원인 모드를 찾는 중이라 이번 실행에서 꺼짐
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 자체: 멈추려면 ViceMenu.asi를 제거하세요
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	다운로드와 ViceMenu.asi 옆의 zip. Lua 모드와 게임 데이터가 없는 패키지는 여기서 설치합니다.
-not loaded	로드 안 됨
+refused	거부됨
+Run install.bat to update ViceHook and ViceMenu	install.bat을 실행해 ViceHook과 ViceMenu를 업데이트하세요
+Look for a newer version of this mod, or tell its author	이 모드의 새 버전을 찾거나 제작자에게 알려 주세요
 off	꺼짐
 on	켜짐
 switched off by ViceHook	ViceHook이 껐음
@@ -749,3 +758,40 @@ Updates	업데이트
 Warn when a save starts with mods on	모드가 켜진 상태에서 저장이 시작될 때 경고
 Saving with mods on: %s. The save may not load without them.	모드가 켜진 상태로 저장 중: %s. 모드 없이는 저장 파일을 불러오지 못할 수 있습니다.
 and %d more	외 %d개
+Save backups	세이브 백업
+Put these saves back?	이 세이브로 되돌릴까요?
+Put these saves back at the next start? Saves made since then are kept as a backup.	다음 시작 때 이 세이브로 되돌릴까요? 그 뒤에 만든 세이브는 백업으로 보관됩니다.
+No, keep my saves	아니요, 지금 세이브 유지
+Yes, put them back	예, 되돌리기
+Reading the backups...	백업을 읽는 중...
+No backups yet	아직 백업이 없습니다
+Last backup: %s, 1 save	마지막 백업: %s, 세이브 1개
+Last backup: %s, %d saves	마지막 백업: %s, 세이브 %d개
+today %s	오늘 %s
+yesterday %s	어제 %s
+Back up now	지금 백업
+Off: ViceHook doesn't know the save folder	꺼짐: ViceHook가 세이브 폴더를 모릅니다
+Working on the backups...	백업 작업 중...
+Restart the game to finish	완료하려면 게임을 다시 시작하세요
+The record of the restore can't be read. Cancel the restore to delete it.	복원 기록을 읽을 수 없습니다. 복원을 취소하면 삭제됩니다.
+The next start finishes the restore. It is too late to cancel it.	다음 시작 때 복원이 끝납니다. 이제 취소할 수 없습니다.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	아직 되돌리지 않음: 세이브가 선택한 때보다 새것이거나 PC 시계가 뒤로 돌려졌습니다. 그래도 되돌릴까요?
+Chosen backup: %s	선택한 백업: %s
+Put the chosen backup back	선택한 백업으로 되돌리기
+Cancel the restore	복원 취소
+A new backup is made	새 백업을 만들었습니다
+Nothing is new since the last backup	마지막 백업 이후 새로운 것이 없습니다
+No backup made: ViceHook.log says why	백업을 만들지 못함: 이유는 ViceHook.log에 있습니다
+The restore is cancelled	복원을 취소했습니다
+Your saves are back in place	세이브를 되돌렸습니다
+Close the game without saving! See Save backups	저장하지 말고 게임을 종료하세요! 세이브 백업 참고
+Restoring your saves: %s	세이브 복원: %s
+%s (before a restore)	%s (복원 전)
+Choose one to put it back:	되돌릴 백업을 선택하세요:
+Backups	백업
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHook가 만든 세이브 사본입니다. 새로 만들거나 다음 시작 때 하나로 되돌리세요.
+Copies your saves now, if anything in them is new since the last backup.	마지막 백업 이후 새로운 것이 있으면 지금 세이브를 복사합니다.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	한 번 더 묻습니다. 예를 고르면 세이브가 더 새것이어도 다음 시작 때 되돌립니다.
+Your saves stay as they are. The backup stays in the list.	세이브는 지금 그대로 남습니다. 백업도 목록에 남습니다.
+The ground did not load: back where you were	지면이 로드되지 않음: 원래 있던 곳으로 돌아왔습니다
+The teleport waits for the game to finish loading	게임 로딩이 끝날 때까지 순간이동을 기다립니다

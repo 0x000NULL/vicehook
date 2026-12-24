@@ -494,6 +494,11 @@ s.set("name", "a")
 local big = s.set("runs", string.rep("x", 70000))
 vise.log("after " .. tostring(big) .. " " .. tostring(s.get("runs")) .. " " .. tostring(s.set("name", "b")) .. " " ..
   tostring(s.remove("runs")) .. " " .. tostring(s.set("runs", 2)))
+s.set("t", {a = 1})
+local t = s.get("t")
+t.big = string.rep("x", 70000)
+big = s.set("t", t)
+vise.log("table " .. tostring(big) .. " " .. tostring(s.set("name", "c")) .. " " .. s.get("t").a .. " " .. tostring(s.get("t").big))
 )");
     {
         FakeGame rg;
@@ -501,6 +506,7 @@ vise.log("after " .. tostring(big) .. " " .. tostring(s.get("runs")) .. " " .. t
         rh.loadAll(g_root + L"\\refused");
         check("storage: a value that is too big leaves the old one, and the next save works", rg.logged("after false 1 true true true"),
               rg.logs.empty() ? "no log" : rg.logs.front());
+        check("storage: the same for a table from get that grew too big", rg.logged("table false true 1 nil"), last(rg));
         // The file can't be written: each call says so and nothing changes.
         put(L"refused\\held.luau", R"(
 local s = vise.storage
@@ -1043,6 +1049,83 @@ end))x"));
         clickText(g, h, "Top");
         check("ui: a clipped row leaves the ones above it their clicks", g.count("hit top") == 1);
     }
+    {  // a timer that starts itself again runs once a frame, and what is done with is let go
+        put(L"tm\\tm.luau", R"(
+local n, m = 0, 0
+local function again() n += 1 if n < 50 then vise.timer.after(0, again) end end
+vise.timer.after(0, again)
+vise.events.on("t.count", function() vise.log("ran " .. n .. " freed " .. m) end)
+local gone = setmetatable({}, {__mode = "k"})
+vise.timer.after(0, (function() local t = {} gone[t] = true return function() t.x = 1 end end)())
+vise.on_tick(function()
+  local junk = {}
+  for i = 1, 20000 do junk[i % 100] = {i} end
+  m = next(gone) == nil and 1 or 0
+end)
+vise.storage.set("t", {a = 1, b = {c = 2}})
+local t = vise.storage.get("t")
+t.a, t.b.c = 9, 9
+vise.log("kept " .. vise.storage.get("t").a .. " " .. vise.storage.get("t").b.c)
+)");
+        FakeGame tg;
+        lu::Host th(tg);
+        th.loadAll(g_root + L"\\tm");
+        check("storage: changing what vise.storage.get gave does not change the store", tg.logged("kept 1 2"), last(tg));
+        for (int i = 0; i < 3; i++) tg.now += 16, th.frame();
+        th.event("t.count", "{}"), th.frame();
+        check("timers: one that starts itself again with 0 ms runs once a frame", tg.logged("ran 3 "), last(tg));
+        for (int i = 0; i < 30; i++) tg.now += 16, th.frame();
+        th.event("t.count", "{}"), th.frame();
+        check("timers: the function of a timer that has run is let go", tg.logged("freed 1"), last(tg));
+    }
+    {  // cancel and clear from inside a timer: the list changes under the loop that runs it
+        put(L"tc\\tc.luau", R"(
+local ran = ""
+local function add(ms, name) return vise.timer.after(ms, function() ran ..= name end) end
+local early = vise.timer.every(5000, function() ran ..= "early " end)
+local never, own
+vise.timer.after(0, function()
+  vise.log("cancel " .. tostring(vise.timer.cancel(early)) .. " " .. tostring(vise.timer.cancel(early)) .. " " ..
+    tostring(vise.timer.cancel(never)))
+end)
+never = add(0, "never ")
+add(0, "next ")
+own = vise.timer.every(0, function() ran ..= "own " .. tostring(vise.timer.cancel(own)) .. " " end)
+add(0, "last ")
+vise.timer.after(100, function() vise.log("clear " .. vise.timer.clear()) end)
+add(100, "cleared ")
+vise.timer.every(100, function() ran ..= "cleared " end)
+vise.events.on("t.go", function() vise.log("ran " .. ran) end)
+)");
+        FakeGame cg;
+        lu::Host ch(cg);
+        ch.loadAll(g_root + L"\\tc");
+        for (int i = 0; i < 3; i++) cg.now += 16, ch.frame();
+        check("timers: cancel inside a timer is true once, also for one that is due", cg.logged("cancel true false true"), last(cg));
+        // "next" runs a frame late: the cancel moved it to a place the loop had passed
+        goes(cg, ch);
+        check("timers: the others still run, and one that cancels itself runs once", said(cg) == "ran own true next last ", last(cg));
+        cg.now += 200, ch.frame();
+        check("timers: clear inside a timer takes the two left", cg.logged("clear 2"), last(cg));
+        cg.now += 200, ch.frame(), goes(cg, ch);
+        check("timers: nothing runs after clear", said(cg) == "ran own true next last ", last(cg));
+    }
+    {  // a store file over 8 MB isn't read at all: an error in the script, and the file stays
+        const std::wstring file = g_root + L"\\huge\\.data\\huge.json";
+        put(L"huge\\.data\\huge.json", ("{\"a\":\"" + std::string(8u << 20, 'x') + "\"}").c_str());
+        put(L"huge\\huge.luau", R"(
+vise.log("huge " .. tostring(pcall(vise.storage.get, "a")) .. " " .. tostring((pcall(vise.storage.set, "n", 1))))
+)");
+        WIN32_FILE_ATTRIBUTE_DATA was{}, is{};
+        GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &was);
+        FakeGame hg;
+        lu::Host hh(hg);
+        hh.loadAll(g_root + L"\\huge");
+        GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &is);
+        check("storage: a file over 8 MB is an error and stays as it was",
+              hg.logged("huge false false") && was.nFileSizeLow > (8u << 20) && is.nFileSizeLow == was.nFileSizeLow &&
+                  !CompareFileTime(&was.ftLastWriteTime, &is.ftLastWriteTime), last(hg));
+    }
     // A script at its memory cap: what the host makes in its state fails too, and that turns the script off. Outside a
     // protected call it would end the game.
     {
@@ -1052,7 +1135,8 @@ end))x"));
                              "  repeat local ok, co = pcall(coroutine.create, print) n += 1 held[n] = co until not ok or n == 9999\nend)\n"
                              "vise.on_tick(function() end)"},  // takes the last places a thread fits in
             {"reason in vise.on_unload", "vise.on_unload(function() end)"},
-            {"vise.hot.keep", "vise.hot.keep(function() return {1, 2} end)"}};
+            // big, as a small one can fit in memory the script already has
+            {"vise.hot.keep", "vise.hot.keep(function() return {string.rep('x', 50000)} end)"}};
         int n = 0;
         for (auto& [what, code] : cases) {
             const std::wstring dir = L"full" + std::to_wstring(n);
@@ -1069,7 +1153,12 @@ end))x"));
             } else {
                 fg.logs.clear();
                 fh.close(n == 2 ? "a reason it has never seen" : "reload");
-                why = n == 3 ? "not enough memory" : last(fg);
+                why = last(fg);
+                if (n == 3) {  // nothing was kept, so the next load takes nil
+                    put(dir + L"\\full.luau", "vise.log('took ' .. tostring(vise.hot.take()))\n");
+                    fh.loadAll(g_root + L"\\" + dir);
+                    why = fg.logged("took nil") ? "not enough memory" : fg.logged("took table") ? "the value was kept" : last(fg);
+                }
             }
             check((std::string("full: a script with no memory left does no harm, for a ") + what).c_str(),
                   on && why.find("not enough memory") != std::string::npos, why);

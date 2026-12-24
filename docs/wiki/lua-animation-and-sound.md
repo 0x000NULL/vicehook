@@ -42,8 +42,8 @@ Since 0.16.0. A clip is a name inside one of the game's animation dictionaries. 
 
 | Function | What it does |
 |---|---|
-| `vh.anim.play(ped, dict, clip, opts) -> ok, why` | Since 0.16.0. Clears what the ped is doing, then plays the clip. Until the dictionary is loaded it asks for it and gives false and `"loading"`. Call it again in a later frame. |
-| `vh.anim.stop(ped, dict, clip, blend_out) -> bool` | Since 0.16.0. Stops that clip. `blend_out` is 1 when left out. With no dictionary it stops everything the ped is doing. |
+| `vh.anim.play(ped, dict, clip, opts) -> ok, why` | Since 0.16.0. Clears what the ped is doing, then plays the clip. Until the dictionary is loaded it asks for it and gives false and `"loading"`. Call it again in a later frame. A blend that is nan or infinite gives false and a reason. |
+| `vh.anim.stop(ped, dict, clip, blend_out) -> bool` | Since 0.16.0. Stops that clip. `blend_out` is 1 when left out. With no dictionary it stops everything the ped is doing. false for a `blend_out` that is nan or infinite. |
 | `vh.anim.playing(ped, dict, clip) -> bool` | Since 0.16.0. The ped is playing that clip. |
 | `vh.anim.exists(dict) -> bool` | Since 0.16.0. The game has a dictionary of that name. |
 | `vh.anim.request(dict) -> loaded` | Since 0.16.0. Asks the game to load a dictionary. True once it has. |
@@ -92,13 +92,42 @@ end)
 | `vh.bone_rotation_clear(ped, bone) -> bool` | Since 0.20.0. Takes your turn off. With no bone it takes all of yours off that ped. False when there was none. |
 | `vh.bone_transform(ped, bone, tx, ty, tz, sx, sy, sz) -> bool` | Since 0.28.1. Moves a bone by up to 1 m each way and scales it 0.1 to 4 times. False for a bone the ped doesn't have or a number outside that. |
 | `vh.bone_transform_clear(ped, bone) -> bool` | Since 0.28.1. Takes your move and scale off, the same way. |
+| `vh.bones(ped, list) -> done, refused, or nil and why` | Since 0.32.0. Changes many bones of one ped in one call, all in the same frame. |
 
 - `bone` is the bone's name, like `"SKEL_L_FOREARM"`, or its tag, a number from 0 to 0xFFFF.
 - The bones under it follow. A turned forearm carries the hand.
-- 64 bones can be changed at a time, for all mods and plugins together. One more gives false.
+- 512 bones can be changed at a time since 0.32.0, and 64 before, for all mods and plugins together. One more gives false.
 - A turn and a move are separate. Clearing one leaves the other.
 - **To lift a whole ped**, give the same offset to `SKEL_PELVIS` (the legs) and `SKEL_SPINE_ROOT` (the upper body). `SKEL_ROOT` is refused. The ped's own coordinates stay where they were.
 - Your changes are taken off when the mod closes or reloads.
+
+Since 0.32.0, `vh.bones` takes a list, with one table for each bone. This nods the head and lifts a forearm at once, and F14 gives both back:
+
+```lua
+vh.hotkey("F13", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local done, refused = vh.bones(me, {
+    {bone = "SKEL_HEAD", rot = {20, 0, 0}},
+    {bone = "SKEL_L_FOREARM", rot = {0, 0, 45}, scale = {1.2, 1.2, 1.2}},
+  })
+  if not done then return vh.notify("Can't: " .. refused) end
+  vh.notify(done .. " bones changed, " .. #refused .. " refused")
+end)
+
+vh.hotkey("F14", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  vh.bones(me, {{bone = "SKEL_HEAD", clear = true}, {bone = "SKEL_L_FOREARM", clear = true}})
+end)
+```
+
+| In each table | What the bone gets |
+|---|---|
+| `bone` | Which one, by name or tag. A bone is in the list once, and the list has at most 1,024. |
+| `rot = {x, y, z}` | A turn, as `vh.bone_rotation` does it. |
+| `pos = {x, y, z}`, `scale = {x, y, z}` | A move and a scale, as `vh.bone_transform` does it. With only one of the two, `pos` is 0 and `scale` is 1. |
+| `clear = true` | Alone. Gives back what your mod set on that bone. |
+
+`done` is how many were done. `refused` lists the bones that weren't, as you named them: one the ped doesn't have, a number out of range, or no room. The others are still set. Some bones can't be bent yet: in a game test one call did 18 of 20. You get nil and `"not on this game build"` when ViceHook can't bend bones there, and then nothing changed. The room a clear gives back is there from the next call.
 
 ## Play a sound at a place
 

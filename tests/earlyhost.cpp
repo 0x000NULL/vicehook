@@ -5,12 +5,17 @@
 // past the end of this exe's file. 0.25.0 to 0.27.0 read them in this exe's file and crashed (#87).
 // Each case runs in a child process in a folder of its own under %TEMP%\vh-earlyhost:
 //   empty   mods\ViceHook.dll and nothing else
+//   guard   testplugin.asi in mods, in two runs of the program. In the first its crashNow is called and it crashes the
+//           process, in the second it has to be left out. Only for a ViceHook.dll with the crash guard, and only without
+//           vise_core.dll. This is the one test of the guard as the DLL itself starts it: crashtest and reloadtest call
+//           modGuardStart on their own. The image has three real handler shapes in it here, so start-up gets to the plugins
 //   vise    vise_core.dll beside the exe, loaded first, as VISE's loader does (only when it's given)
-// A case passes when the child is still running 5 seconds after the image was handed over, ViceHook.log has its
+// An empty or vise case passes when the child is still running 5 seconds after the image was handed over, ViceHook.log has its
 // start line and the image's, there's no ViceHook-crash.txt, and ViceHook brought in none of kProxyNames.
 // Beside each case's exe is a version.dll that can't load; the support bundle, which reads file versions, must still work.
 // One pass/FAIL line per check; the exit code is the number that failed.
 #include <windows.h>
+#include <psapi.h>
 
 #include <cstdio>
 #include <fstream>
@@ -72,10 +77,10 @@ std::string lastLines(const std::string& s, int n) {
 // there that aren't native handlers. 900 MB is far past this exe's 72 MB, and whatever lies there is unmapped or this
 // image's uncommitted space, so a read of these functions in this exe's file always faults.
 constexpr DWORD kImageSize = 1024u << 20, kTextAt = 900u << 20, kTextSize = 1u << 20, kFunctions = 64;
-uint8_t* makeImage() {
+uint8_t* makeImage(bool natives = false) {
     auto b = static_cast<uint8_t*>(VirtualAlloc(nullptr, kImageSize, MEM_RESERVE, PAGE_NOACCESS));
     if (!b || !VirtualAlloc(b, 0x10000, MEM_COMMIT, PAGE_READWRITE) ||
-        !VirtualAlloc(b + kTextAt, kTextSize, MEM_COMMIT, PAGE_READWRITE))
+        !VirtualAlloc(b + kTextAt, kTextSize, MEM_COMMIT, natives ? PAGE_EXECUTE_READWRITE : PAGE_READWRITE))
         return nullptr;
     auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(b);
     dos->e_magic = IMAGE_DOS_SIGNATURE;
@@ -103,6 +108,15 @@ uint8_t* makeImage() {
         funcs[i].BeginAddress = kTextAt + i * 0x100;
         funcs[i].EndAddress = funcs[i].BeginAddress + 0x40;
         memset(b + funcs[i].BeginAddress, 0xCC, 0x40);  // int3: not a handler's shape
+    }
+    // PLAYER_PED_ID, GET_FRAME_COUNT and GET_ID_OF_THIS_THREAD, as handlers: what start-up needs before it loads plugins
+    const uint64_t ids[] = {0x6471F11FF69D8A77, 0x030EFF3E882056A7, 0x9410969FAAADA3CB};
+    for (int i = 0; natives && i < 3; i++) {
+        uint8_t* f = b + funcs[i].BeginAddress;
+        memcpy(f, "\x83\x79\x10\x00\x78\x1A\x31\xC0\xC3", 9);  // cmp [rcx+10],0; js; xor eax,eax; ret
+        memcpy(f + 0x20, "\x48\xB8", 2);                          // mov rax, its id
+        memcpy(f + 0x22, &ids[i], 8);
+        f[0x2A] = 0xC3;
     }
     return b;
 }
@@ -160,6 +174,38 @@ int child(const std::wstring& dir, bool vise) {
     std::ofstream(dir + L"\\bundled.txt") << "ok";
     Sleep(INFINITE);
     return 0;
+}
+
+// The loaded copy of testplugin.asi, or null
+FARPROC crashNow() {
+    HMODULE mods[512];
+    DWORD bytes = 0;
+    if (!K32EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods), &bytes)) return nullptr;
+    for (DWORD i = 0; i < bytes / sizeof(HMODULE) && i < ARRAYSIZE(mods); i++)
+        if (FARPROC f = GetProcAddress(mods[i], "crashNow")) return f;
+    return nullptr;
+}
+
+// The guard case, in the child. Run 1 crashes in the plugin; run 2 returns 0 when the plugin was left out.
+int guardChild(const std::wstring& dir, bool first) {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    g_big[0] = 1;
+    g_big[sizeof(g_big) - 1] = 1;
+    const std::wstring log = dir + L"\\mods\\ViceHook.log";
+    HMODULE vh = LoadLibraryExW((dir + L"\\mods\\ViceHook.dll").c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    if (!vh) return 11;
+    if (!waitFor(log, "is not the game", 30000)) return 12;
+    auto gameImageSet = reinterpret_cast<BOOL (*)(void*, uint64_t)>(GetProcAddress(vh, "gameImageSet"));
+    uint8_t* image = makeImage(true);
+    if (!gameImageSet || !image || !gameImageSet(image, kImageSize)) return 14;
+    if (!first) return !waitFor(log, "is set aside", 30000) ? 32 : crashNow() ? 33 : 0;
+    for (int i = 0; i < 300; i++, Sleep(100))
+        if (FARPROC f = crashNow()) {
+            Sleep(1000);  // past the plugin's own start
+            f();
+            return 31;
+        }
+    return 30;
 }
 
 std::wstring here() {
@@ -221,12 +267,54 @@ void runCase(const char* name, const std::wstring& hook, const std::wstring& vis
     expect(!crashFile, "no ViceHook-crash.txt", crashFile ? firstLines(readAll(dir + L"\\mods\\ViceHook-crash.txt"), 4) : "");
 }
 
+void runGuard(const std::wstring& hook) {
+    // an older ViceHook.dll has no crash guard (tests/earlyold.ps1 runs one)
+    if (readAll(hook).find("turnPluginOn") == std::string::npos) return;
+    printf("guard\n");
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    const std::wstring root = std::wstring(tmp) + L"vh-earlyhost", dir = root + L"\\guard", mods = dir + L"\\mods\\";
+    for (const std::wstring& d : {root, dir, dir + L"\\mods"}) CreateDirectoryW(d.c_str(), nullptr);
+    for (const wchar_t* f : {L"ViceHook.log", L"ViceHook-crash.txt", L"ViceHook-setaside.txt", L"ViceHook.ini"}) DeleteFileW((mods + f).c_str());
+    const std::wstring exe = dir + L"\\earlyhost.exe", self = here();
+    const bool copied = CopyFileW(self.c_str(), exe.c_str(), FALSE) && CopyFileW(hook.c_str(), (mods + L"ViceHook.dll").c_str(), FALSE) &&
+                        CopyFileW((self.substr(0, self.find_last_of(L'\\') + 1) + L"testplugin.asi").c_str(), (mods + L"testplugin.asi").c_str(), FALSE);
+    expect(copied, "the case's folder is set up, with testplugin.asi in it");
+    if (!copied) return;
+    auto run = [&](const wchar_t* mode) -> DWORD {
+        DeleteFileW((mods + L"ViceHook.log").c_str());
+        std::wstring cmd = L"\"" + exe + L"\" --child " + mode;
+        STARTUPINFOW si{sizeof(si)};
+        PROCESS_INFORMATION pi{};
+        if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi)) return 1;
+        if (WaitForSingleObject(pi.hProcess, 90000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 2), WaitForSingleObject(pi.hProcess, 5000);
+        DWORD code = 0;
+        GetExitCodeProcess(pi.hProcess, &code);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        return code;
+    };
+    auto detail = [&](DWORD code) {
+        char s[32];
+        snprintf(s, sizeof(s), "exit code 0x%08lX", code);
+        return s + lastLines(readAll(mods + L"ViceHook.log"), 8);
+    };
+    DWORD code = run(L"guard1");
+    expect(code == EXCEPTION_ACCESS_VIOLATION, "run 1: the plugin loads, and its crash ends the process", code == EXCEPTION_ACCESS_VIOLATION ? "" : detail(code));
+    const std::string report = readAll(mods + L"ViceHook-crash.txt"), list = readAll(mods + L"ViceHook-setaside.txt");
+    expect(list.find("testplugin.asi|") != std::string::npos, "run 1: the crash put the plugin in ViceHook-setaside.txt", list);
+    expect(report.find("sets testplugin.asi aside") != std::string::npos, "run 1: ViceHook-crash.txt says the plugin is set aside", firstLines(report, 4));
+    code = run(L"guard2");
+    expect(!code, "run 2: the plugin is left out, and ViceHook.log says so", code ? detail(code) : "");
+}
+
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && !wcscmp(argv[1], L"--child")) {
         std::wstring dir = here();
         dir.resize(dir.find_last_of(L'\\'));
+        if (!wcsncmp(argv[2], L"guard", 5)) return guardChild(dir, argv[2][5] == L'1');
         return child(dir, !wcscmp(argv[2], L"vise"));
     }
     if (argc < 2) {
@@ -238,6 +326,7 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 3) GetFullPathNameW(argv[2], MAX_PATH, vise, nullptr);
     runCase("empty", hook, L"");
     if (*vise) runCase("vise", hook, vise);
+    else runGuard(hook);
     printf("%d failed\n", g_failed);
     return g_failed;
 }

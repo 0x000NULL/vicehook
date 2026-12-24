@@ -22,7 +22,9 @@ What it checks, each from a run lost on 2026-12-18:
   start's lines only with live.ps1 from 2026-12-18 17:00 on (w13b-5ed6eb1 lost its [vicerpf] lines that way)
 - a part that needs vicerpf (atlas) gets ViceHook.ini [vicerpf] exe= and game=, and those paths are on the second PC
   (w13-5ed6eb1 had none: "vicerpf.exe not found")
-- every E:\\GTA6\\... path the job names is on the second PC (its own build output aside), and no path is on this PC (H:)
+- every E:\\GTA6\\... path the job names is on the second PC (its own build output aside), and no path is on this PC (H:).
+  A Test-Path on layers\\live\\state.json is fine without the file: it is there only while a game is up, and a job asks for
+  it after its stop. So is a --state with it for a script, when live.ps1 start comes earlier in the same command
 - a -Loose folder holds one folder per mod: loose\\<mod>\\stream\\..., never loose\\stream\\... (w12-3ff6abb: the loader
   skipped loose\\stream\\vh_w12.ztd, so "pictureDictionaryLoad(vh_w12) -1")
 - vicerpf's `mod loader` gets --from a loader file: without it, it downloads from GitHub, and the second PC holds a
@@ -46,6 +48,9 @@ NEEDS_VICERPF = {"atlas": "gameAtlas copies the game's font files out with vicer
 LOOSE_KINDS = ("common", "platform", "audio", "g", "stream")  # what goes inside loose\<mod>\ (vicerpf mod pack --loose)
 GAME_PATH = re.compile(r"[A-Za-z]:\\GTA6(?=[\\'\"|\s]|$)(?:\\[^'\"|\s]+)*")  # GTA6 itself, not GTA6-PS5
 RUN_LIMIT, LIMIT_FROM = 6, 1797912000  # runs a row gets, counted from 2026-12-21 20:00 Pacific
+STATE_ASKED = re.compile(r"Test-Path\s+(?:-(?:Literal)?Path\s+)?(['\"]?)E:\\GTA6\\layers\\live\\state\.json\1(?=[\s;,|)}]|$)", re.I)
+STATE_GIVEN = re.compile(r"--state[\s=]\s*(['\"]?)E:\\GTA6\\layers\\live\\state\.json\1(?=[\s;,|)}]|$)", re.I)
+LIVE_START = re.compile(r"live\.ps1'?\s+start\b", re.I)
 ROW = re.compile(r"[a-z]\d+", re.I)
 PLUGIN_FILE = {"ViceHookTest": "tests/vhtest.cpp", "ViceMenu": "menu/menu.cpp"}
 
@@ -53,6 +58,13 @@ PLUGIN_FILE = {"ViceHookTest": "tests/vhtest.cpp", "ViceMenu": "menu/menu.cpp"}
 def made(st):
     """When a folder was made: its other time moves whenever a file in it does. Windows has it as st_ctime before Python 3.12."""
     return getattr(st, "st_birthtime", st.st_ctime)
+
+
+def without_live_state(line):
+    """The line without the uses of live's state.json that are fine while no game is up."""
+    line = STATE_ASKED.sub("", line)
+    start = LIVE_START.search(line)
+    return line[:start.end()] + STATE_GIVEN.sub("", line[start.end():]) if start else line
 
 
 def run_lines(job):
@@ -188,7 +200,7 @@ def check(job_path, home=HOME, repo=None, git=git):
             for i, w in enumerate(ws):
                 if i and ws[i - 1] in TAKES_ARG:
                     continue  # "others KEY", "settle N": the word after is the part's own, not a part
-                if w and w not in ("default", "hold") and '"%s"' % w not in code:
+                if w and w not in ("default", "hold") and '"%s"' % w not in code and not (w in TAKES_ARG and '"%s ' % w in code):
                     err("part %r isn't in %s's %s at %s: the plugin would run another part or none"
                         % (w, plugin, PLUGIN_FILE.get(plugin, "?"), src))
         if live and git(repo, "merge-base", "--is-ancestor", SPECS_COMMIT, src)[0] != 0:
@@ -215,7 +227,7 @@ def check(job_path, home=HOME, repo=None, git=git):
                         % (w.strip(), NEEDS_VICERPF[w.strip()]))
 
     # paths
-    for p in sorted(set(GAME_PATH.findall(text))):
+    for p in sorted(set(GAME_PATH.findall("\n".join(map(without_live_state, text.split("\n")))))):
         if p[0].upper() != "E":
             err("%s is a path on this PC: the second PC's files are under E:\\GTA6" % p)
             continue
@@ -256,7 +268,7 @@ def selftest():
             fails.append(what)
 
     # a stand-in clone: commit "new" holds parts sprite, atlas, lua, luau and live.py --specs; "old" lacks them
-    code = {"new": 'kParts = {{"sprite", a}, {"atlas", b}, {"lua", c}, {"luau", d}, {"pipe", e}};',
+    code = {"new": 'kParts = {{"sprite", a}, {"atlas", b}, {"lua", c}, {"luau", d}, {"pipe", e}}; word.find("settle ");',
             "old": 'kParts = {{"sprite", a}, {"lua", c}, {"pipe", e}};'}
     pushed = {"new", "old"}
 
@@ -315,6 +327,10 @@ def selftest():
         expect("a part word the build doesn't have", has(f, "ERROR: part 'luau' isn't in ViceHookTest"), "; ".join(f))
         f = job("others-f5", "old", [r"& 'E:\GTA6\layers\rt.ps1' -Layer larp -NoMenu -Word 'others F5' -Minutes 30"])
         expect("others KEY: the key after others isn't read as a part", not has(f, "part 'F5'"), "; ".join(f))
+        f = job("settle-1", "new", [r"& 'E:\GTA6\layers\rt.ps1' -Layer larp -NoMenu -Word 'sprite settle 1' -Minutes 30"])
+        g = job("settle-old", "old", [r"& 'E:\GTA6\layers\rt.ps1' -Layer larp -NoMenu -Word 'sprite settle 1' -Minutes 30"])
+        expect("settle N: found as \"settle \" with a space, and an error on a build without it",
+               not has(f, "part 'settle'") and has(g, "part 'settle'"), "; ".join(f + g))
         f = job("w12-3ff6abb", "new", [c2 % r"E:\GTA6\research-scratch\w12\loose"])
         expect("w12-3ff6abb: a loose file not under a mod folder", has(f, "has stream at its top"), "; ".join(f))
         f = job("w12-7686a99", "new", [c2 % r"E:\GTA6\research-scratch\w12ok\loose"])
@@ -337,6 +353,23 @@ def selftest():
         g = job("own", "new", [start + r" -Out 'E:\GTA6\runner\results\own' -Ps5 'G:\GTA6-PS5\extracted (2)'"])
         expect("the job's own results folder and a GTA6-PS5 folder aren't faults (v30-9b238e7)", g == [], "; ".join(g))
         expect("a path that isn't on the second PC, and one on this PC", has(f, "nothere isn't on the second PC") and has(f, "a path on this PC"), "; ".join(f))
+        state = r"E:\GTA6\layers\live\state.json"
+        f = job("askstate", "new", [start, "if (Test-Path '%s') { 'the game is still up' }" % state])
+        expect("a Test-Path on live's state.json is fine while no game is up", f == [], "; ".join(f))
+        f = job("readstate", "new", [start, "if (Test-Path '%s') { 'up' }; Get-Content '%s'" % (state, state)])
+        g = job("askother", "new", [start, r"if (Test-Path 'E:\GTA6\layers\live\state.json.old') { 1 }; if (Test-Path 'E:\GTA6\layers\nothere') { 1 }",
+                                     r"Test-Path E:\GTA6\layers\live\state.json-old"])
+        expect("reading it is still an error, and so is a Test-Path on another missing file",
+               has(f, "state.json isn't on") and has(g, "state.json.old isn't on") and has(g, "state.json-old isn't on") and has(g, "nothere isn't on"), "; ".join(f + g))
+        judge = "python 'E:\\GTA6\\layers\\live.ps1' first --state '%s' --out x"
+        f = job("givestate", "new", [start + "; " + judge % state])
+        expect("live's state.json as a script's --state is fine after a start in the same command", f == [], "; ".join(f))
+        f = job("givefirst", "new", [judge % state + "; " + start])
+        g = job("giveother", "new", [start, judge % state])
+        h = job("givewrong", "new", [start + "; " + judge % (state + ".old") + "; python x --log '%s'" % state])
+        expect("before the start, in another command, another file or another option: still an error",
+               has(f, "state.json isn't on") and has(g, "state.json isn't on") and has(h, "state.json.old isn't on")
+               and has(h, "state.json isn't on"), "; ".join(f + g + h))
         vr = r"& 'E:\GTA6\src\vicerpf\target\release\vicerpf.exe' mod loader --mods 'E:\GTA6\layers'"
         f = job("rel083-943d66f", "new", [vr + " --yes"])
         expect("rel083-943d66f: mod loader without --from downloads", has(f, "ERROR: 'mod loader' without --from"), "; ".join(f))

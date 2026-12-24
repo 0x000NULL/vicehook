@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	El truco de dinero no funcion
 The clipboard could not be opened	No se pudo abrir el portapapeles
 The flow did not answer (ViceHook.log says why)	El flujo no respondió (ViceHook.log dice por qué)
 The game is saving: try again in a moment	El juego está guardando: prueba en un momento
+Not saved: you are another model. Change back first	No se guardó: eres otro modelo. Vuelve antes al tuyo
 The game is saving: you are your own character until it's done	El juego está guardando: eres tu propio personaje hasta que termine
 The game refused %s (ViceHook.log says why)	El juego rechazó %s (ViceHook.log dice por qué)
 The game would not let you be %s	El juego no te dejó ser %s
@@ -540,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	El mod Hora no está en
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s no indica ningún repo de GitHub para comprobar (manifest.ini repo = owner/name)
 %s off: plugins reload	%s off: los plugins se recargan
+%s on for this run only: ViceHook-setaside.txt can't be written	%s on solo en esta partida: no se puede escribir en ViceHook-setaside.txt
 %s on: plugins reload	%s on: los plugins se recargan
 %s removed (it is in the Recycle Bin)	%s quitado (está en la Papelera de reciclaje)
 %s: not removed (a file in use?)	%s: no se quitó (¿archivo en uso?)
@@ -569,9 +571,16 @@ Remove (to the Recycle Bin)	Quitar (a la Papelera de reciclaje)
 Time per frame: %.2f ms, at most %.2f ms	Tiempo por fotograma: %.2f ms, máximo %.2f ms
 Version %s	Versión %s
 ViceHook switched it off after its code faulted three times	ViceHook lo desactivó tras fallar su código tres veces
+set aside	apartado
+Set aside by ViceHook: %s	Apartado por ViceHook: %s
+off for this start	desactivado en este inicio
+Safe mode is on	El modo seguro está activado
+The culprit search has it off for this start	La búsqueda del mod culpable lo desactiva en este inicio
 ViceMenu itself: remove ViceMenu.asi to stop it	El propio ViceMenu: quita ViceMenu.asi para detenerlo
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zips en Descargas y junto a ViceMenu.asi. Aquí se instala un mod de Lua o un paquete sin datos del juego.
-not loaded	no cargado
+refused	rechazado
+Run install.bat to update ViceHook and ViceMenu	Ejecuta install.bat para actualizar ViceHook y ViceMenu
+Look for a newer version of this mod, or tell its author	Busca una versión más nueva de este mod o avisa a su autor
 off	off
 on	on
 switched off by ViceHook	desactivado por ViceHook
@@ -749,3 +758,40 @@ Updates	Actualizaciones
 Warn when a save starts with mods on	Avisar cuando se guarda con mods activos
 Saving with mods on: %s. The save may not load without them.	Guardando con mods activos: %s. Puede que la partida no cargue sin ellos.
 and %d more	y %d más
+Save backups	Copias de las partidas
+Put these saves back?	¿Restaurar estas partidas?
+Put these saves back at the next start? Saves made since then are kept as a backup.	¿Restaurar estas partidas en el próximo inicio? Las partidas guardadas desde entonces se conservan como copia.
+No, keep my saves	No, conservar mis partidas
+Yes, put them back	Sí, restaurarlas
+Reading the backups...	Leyendo las copias...
+No backups yet	Aún no hay copias
+Last backup: %s, 1 save	Última copia: %s, 1 partida
+Last backup: %s, %d saves	Última copia: %s, %d partidas
+today %s	hoy %s
+yesterday %s	ayer %s
+Back up now	Hacer una copia ahora
+Off: ViceHook doesn't know the save folder	Desactivado: ViceHook no conoce la carpeta de las partidas
+Working on the backups...	Trabajando con las copias...
+Restart the game to finish	Reinicia el juego para terminar
+The record of the restore can't be read. Cancel the restore to delete it.	No se puede leer el registro de la restauración. Cancela la restauración para borrarlo.
+The next start finishes the restore. It is too late to cancel it.	El próximo inicio termina la restauración. Ya es tarde para cancelarla.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Aún sin restaurar: tus partidas son más nuevas que tu elección, o se atrasó el reloj del PC. ¿Restaurarlas de todos modos?
+Chosen backup: %s	Copia elegida: %s
+Put the chosen backup back	Restaurar la copia elegida
+Cancel the restore	Cancelar la restauración
+A new backup is made	Se ha hecho una copia nueva
+Nothing is new since the last backup	No hay nada nuevo desde la última copia
+No backup made: ViceHook.log says why	No se hizo la copia: ViceHook.log dice por qué
+The restore is cancelled	La restauración está cancelada
+Your saves are back in place	Tus partidas están restauradas
+Close the game without saving! See Save backups	¡Cierra el juego sin guardar! Mira Copias de las partidas
+Restoring your saves: %s	Restauración de tus partidas: %s
+%s (before a restore)	%s (antes de una restauración)
+Choose one to put it back:	Elige una para restaurarla:
+Backups	Copias
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	Las copias que ViceHook hace de tus partidas. Haz una nueva o restaura una en el próximo inicio.
+Copies your saves now, if anything in them is new since the last backup.	Copia tus partidas ahora, si hay algo nuevo en ellas desde la última copia.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	Pregunta otra vez. Con Sí se restaura en el próximo inicio, aunque tus partidas sean más nuevas.
+Your saves stay as they are. The backup stays in the list.	Tus partidas se quedan como están. La copia sigue en la lista.
+The ground did not load: back where you were	El suelo no cargó: de vuelta donde estabas
+The teleport waits for the game to finish loading	El teletransporte espera a que el juego termine de cargar

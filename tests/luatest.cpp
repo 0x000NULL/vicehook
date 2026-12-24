@@ -14,6 +14,7 @@
 #include "../menu/hash64.h"
 #include "../menu/luahost.h"
 #include "../menu/luanatives.h"
+#include "../menu/settings.h"
 #include "../lua/runner.h"
 #include "lua.h"
 
@@ -32,6 +33,19 @@ struct FakeGame : lh::Game {
     std::vector<uint64_t> spawned;
     std::vector<std::pair<uint64_t, uint64_t>> deleted;  // the handles DELETE_ENTITY's pointer led to
     bool deletedAligned = true;
+    int ray = -2, onScreen = -2;  // what raycast and worldToScreen answer (-2: a ViceHook without them)
+    VhRayHit rayHit{};
+    struct Ray { Vector3 from, to; int flags; Entity ignore; int options; };
+    std::vector<Ray> rays;
+    int raycast(const Vector3& from, const Vector3& to, int flags, Entity ignore, int options, VhRayHit* hit) override {
+        rays.push_back({from, to, flags, ignore, options});
+        if (ray == 1) *hit = rayHit;
+        return ray;
+    }
+    int worldToScreen(const Vector3& at, float* x, float* y) override {
+        if (onScreen == 1) *x = at.x / 4, *y = at.y / 4;
+        return onScreen;
+    }
     uint64_t now = 1000;
     // Every native call comes through here. One with the wrong number of cells for the native's arguments fails the
     // test and names it: the game itself reads whatever is there. An Entity or a Vector3 is two cells.
@@ -127,6 +141,12 @@ struct FakeGame : lh::Game {
     }
     std::vector<std::pair<uint32_t, int>> blocks;
     void block(uint32_t what, int vk) override { blocks.push_back({what, vk}); }
+    std::vector<std::pair<std::string, uint32_t>> padBlocks;  // vh.block_pad: the owner and the mask
+    int padBlockAnswer = 1;                                   // -2: a ViceHook without holdGamePad
+    int blockPad(const std::string& owner, uint32_t mask) override {
+        if (padBlockAnswer == 1) padBlocks.push_back({owner, mask});
+        return padBlockAnswer;
+    }
     std::vector<std::string> emitted;  // with bus: what went onto it
     bool bus = false;
     int emit(const std::string& name, const std::string& json) override {
@@ -279,6 +299,26 @@ vh.notify("sandbox " .. table.concat(r, " "))
     check("load: alpha made 2 pages with its items", alpha && alpha->pages.size() == 2 && alpha->pages[0].items.size() == 11);
     check("load: a mod that needs a newer ViceHook is not run", !find(h, "newer")->on && !g.noted("newer ran") &&
                                                                  find(h, "newer")->error.find("needs ViceHook 9.0.0") != std::string::npos);
+    check("load report: a mod that runs", g.logged("  Loaded  alpha"));
+    check("load report: a mod that needs a newer ViceHook, and what to do",
+          g.logged("  Refused  newer: it needs ViceHook 9.0.0") && g.logged("Get the newest ViceHook and run its install.bat"));
+    check("load report: a mod with a mistake in its script, and what to do",
+          g.logged("  Refused  delta: it has a mistake in its script (") && g.logged("send its author this line"));
+    {
+        CreateDirectoryW((g_root + L"\\unread").c_str(), nullptr);
+        put(L"unread\\locked\\main.lua", "vh.notify('ran')\n");
+        const HANDLE hold = CreateFileW((g_root + L"\\unread\\locked\\main.lua").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        FakeGame ug, mg;
+        lh::Host uh(ug), mh(mg);
+        uh.loadAll(g_root + L"\\unread");
+        CloseHandle(hold);
+        check("load report: a main.lua another program holds can't be read, not a mistake in it",
+              ug.logged("  Refused  locked: it can't be read (locked/main.lua") && !ug.logged("a mistake in its script"));
+        mh.setMemoryCap(64);
+        mh.loadAll(g_root + L"\\unread");
+        check("load report: a mod that gets no memory says so, not a mistake in it",
+              mg.logged("  Refused  locked: it got no memory to run in") && !mg.logged("a mistake in its script"));
+    }
     check("load: the log counts the mods", g.logged("Lua mods: ") && running == 7, std::to_string(running));
     check("load: the menu is told to build the pages", h.takeDirty());
 
@@ -455,6 +495,20 @@ keys:action("Block", function()
   vh.block_input("keyboard") vh.block_input("pad") vh.block_input("W")
   vh.notify("unknown key " .. tostring(pcall(vh.block_input, "NOPE")) .. " " .. tostring(pcall(vh.key_down, "NOPE")))
 end)
+keys:action("Hold", function()
+  local one = vh.block_pad("rs", "lb")
+  local p = vh.pad()
+  vh.notify("held " .. tostring(one) .. ", pad rs " .. tostring(p.rs) .. " lb " .. tostring(p.lb) .. " a " .. tostring(p.a))
+  vh.block_pad("lt", "rt", "lstick", "rstick")
+  vh.block_pad("up", "down", "left", "right", "back", "ls", "rb", "a", "b", "x", "y")
+end)
+keys:action("Hold wrong", function()
+  for _, names in ipairs({{"nope"}, {"start"}, {"rs", "start"}, {"RS"}, {}}) do
+    local ok, why = pcall(vh.block_pad, table.unpack(names))
+    vh.notify("wrong " .. (names[2] or names[1] or "none") .. ": " .. tostring(ok) .. " " .. tostring(why))
+  end
+end)
+keys:action("Hold old", function() vh.notify("old " .. table.concat({tostring(vh.block_pad("rs")), tostring(select(2, vh.block_pad("rs")))}, " ")) end)
 )");
     {
         FakeGame ig;
@@ -495,6 +549,31 @@ end)
               ig.blocks.size() == 3 && ig.blocks[0] == std::make_pair(1u, 0) && ig.blocks[1] == std::make_pair(2u, 0) &&
                   ig.blocks[2] == std::make_pair(0u, static_cast<int>('W')));
         check("input: an unknown key name is an error", last("unknown key") == "unknown key false false", last("unknown key"));
+        // vh.block_pad. The control: neither the calls above nor block_input("pad") held a button
+        const size_t others = ig.blocks.size();
+        check("input: nothing is held with vh.block_pad before a mod calls it", ig.padBlocks.empty());
+        ig.padState.buttons = 0x0080 | 0x0100;  // RS and LB
+        ih.select(ih.generation(), 0, 0, 3);
+        const lh::Mod* km = ih.find("keys");
+        const std::string owner = km ? km->name : "?";
+        check("input: block_pad holds RS and LB under the mod's name, the triggers and sticks, and every other button",
+              ig.padBlocks.size() == 3 && ig.padBlocks[0] == std::make_pair(owner, 0x0180u) &&
+                  ig.padBlocks[1] == std::make_pair(owner, 0xF0000u) && ig.padBlocks[2] == std::make_pair(owner, 0xF26Fu),
+              ig.padBlocks.empty() ? "nothing held" : ig.padBlocks[0].first.c_str());
+        check("input: vh.pad still sees the buttons block_pad holds", last("held") == "held true, pad rs true lb true a false", last("held"));
+        check("input: block_pad doesn't touch block_input", ig.blocks.size() == others);
+        ig.padBlocks.clear();
+        ih.select(ih.generation(), 0, 0, 4);
+        check("input: block_pad's error names an unknown name",
+              last("wrong nope").find("wrong nope: false") == 0 && last("wrong nope").find("unknown pad name \"nope\"") != std::string::npos &&
+                  last("wrong RS").find("unknown pad name \"RS\"") != std::string::npos, last("wrong nope"));
+        check("input: block_pad's error names start, alone or after a good name, and nothing is held",
+              ig.padBlocks.empty() && last("wrong start").find("wrong start: false") == 0 && last("wrong start").find("\"start\"") != std::string::npos,
+              last("wrong start"));
+        check("input: block_pad with no name is an error", last("wrong none").find("wrong none: false") == 0, last("wrong none"));
+        ig.padBlockAnswer = -2;
+        ih.select(ih.generation(), 0, 0, 5);
+        check("input: block_pad on a ViceHook without it gives nil and why", last("old") == "old nil needs a newer ViceHook", last("old"));
     }
 
     // ---- built-in mods (addBuiltin): loaded from memory, a folder of the same name replaces one, vh.store makes its folder
@@ -524,6 +603,15 @@ end)
         bh.setOff({});
         bh.loadAll(bDir);
         check("off: switched on again, it runs", bh.find("clock") && bh.find("clock")->on);
+        bh.setAside([](const std::string& f) { return std::string(f == "clock" ? "safe mode is on" : ""); });
+        bh.loadAll(bDir);
+        const auto* held = bh.find("clock");
+        check("aside: a mod ViceHook leaves out is listed with the reason and not run, the others run",
+              held && !held->on && held->switchedOff && held->aside && held->error == "safe mode is on" && bh.find("other") &&
+                  bh.find("other")->on);
+        bh.setAside(nullptr);
+        bh.loadAll(bDir);
+        check("aside: let back in, it runs", bh.find("clock") && bh.find("clock")->on && !bh.find("clock")->aside);
     }
 
     // ---- time: vh.after, vh.every, vh.cancel, vh.wait, vh.game_time
@@ -893,6 +981,99 @@ vh.settings({{key = "b", label = "B", default = false}}, told)
         check("settings: two settings pages of a mod both keep their values", bg.noted("two pages true true"), bg.notes.back());
         del = pick(0), clear = pick(1);
         check("store: a delete and a clear that are written still work", del == "delete true nil" && clear == "clear true 0", del + " / " + clear);
+    }
+
+    // ---- vh.config and vh.log_file (B87): each mod its own config.ini and mod.log; the default's type picks the reading
+    struct ConfigGame : FakeGame {
+        std::map<std::string, std::string> inis;
+        std::vector<std::pair<std::string, std::string>> lines;
+        bool has = true, takes = true;
+        int configGet(const std::string& path, const char* section, const char* key, std::string* out) override {
+            return has ? vm::iniFind(vm::Ini::parse(inis[path]), section, key, out) : -1;
+        }
+        int configSet(const std::string& path, const char* section, const char* key, const char* value) override {
+            if (!has || !takes) return has ? 0 : -1;
+            const std::string v = value ? value : "";
+            return inis[path] = vm::iniSet(inis[path], section, key, value ? &v : nullptr), 1;
+        }
+        int modLog(const std::string& path, const std::string& text) override {
+            if (has && takes) lines.push_back({path, text});
+            return has ? takes : -1;
+        }
+        std::string ini(const char* folder) const {
+            for (auto& i : inis)
+                if (i.first.find(std::string("\\") + folder + "\\config.ini") != std::string::npos) return i.second;
+            return "none";
+        }
+    };
+    CreateDirectoryW((g_root + L"\\config").c_str(), nullptr);
+    put(L"config\\one\\manifest.ini", "name = One\nversion = 1.0.0\n");
+    put(L"config\\one\\main.lua", R"(
+local c = vh.config
+local function show(...)
+  local t = table.pack(...)
+  for i = 1, t.n do t[i] = math.type(t[i]) == "float" and string.format("%.17g f", t[i]) or tostring(t[i]) end
+  return table.concat(t, "|")
+end
+vh.notify("read " .. show(c.get("car", "speed", 5), c.get("CAR", "Speed"), c.get("car", "speed", 0.5), c.get("car", "grip", 1),
+  c.get("car", "colour", 1), c.get("car", "flags", 0.5), c.get("car", "on", false), c.get("car", "colour", true)))
+vh.notify("none " .. show(c.get("car", "none"), c.get("car", "none", 7), c.get(nil, "none", "x"), c.get("no", "speed", false),
+  c.get("a]b", "speed", 3), c.get(nil, "top", 0)))
+vh.notify("set " .. show(c.set("car", "speed", 80), c.set("car", "grip", 0.1), c.set("car", "on", false), c.set("car", "colour", nil),
+  c.set("new", "name", "Vinny's")))
+vh.notify("back " .. show(c.get("car", "speed", 5), c.get("car", "grip", 1), c.get("car", "on", true), c.get("car", "colour", "gone")))
+vh.notify("bad " .. show(c.set("car", "a=b", 1)) .. " " .. show(c.set("car", "a", "x\ny")) .. " " .. show(c.set("car", "a", "x ; y")) ..
+  " " .. show(c.set("car", "a", 0 / 0)) .. " " .. show(c.set("car", "a", "x\0y")))
+vh.notify("errors " .. show(pcall(c.set, "car", "a") == false, pcall(c.set, "car", "a", {}) == false, pcall(c.get, "car") == false,
+  pcall(c.get, "car", "a", {}) == false))
+vh.notify("log " .. show(vh.log_file("hello", 1, true)))
+)");
+    put(L"config\\three\\main.lua", "for i, v in ipairs({100000.0, 0.00001, -2.5, 1e20, 0.0}) do vh.config.set('', 'n' .. i, v) end\n");
+    put(L"config\\two\\main.lua", "vh.config.set('car', 'speed', 1)\nvh.log_file('from two')\n");
+    {
+        auto last = [](const FakeGame& g, const char* head) {
+            for (auto it = g.notes.rbegin(); it != g.notes.rend(); ++it)
+                if (it->rfind(head, 0) == 0) return *it;
+            return std::string("none");
+        };
+        const std::string kIni = "top = 4\r\n; mine\r\n[car]\r\nspeed = 60 ; km/h\r\ngrip = 1.25\r\ncolour = red\r\nflags = 0x10\r\non = yes\r\nON = true\r\n";
+        const std::string kNoValue = "nil|not a value an .ini can hold: no line breaks, no space at either end, no ; at the start or after a space";
+        ConfigGame g;
+        lh::Host h(g);
+        const std::wstring cfgDir = g_root + L"\\config";
+        char dir[MAX_PATH * 3];
+        WideCharToMultiByte(CP_UTF8, 0, cfgDir.c_str(), -1, dir, sizeof(dir), nullptr, nullptr);
+        const std::string one = std::string(dir) + "\\one\\", two = std::string(dir) + "\\two\\";
+        g.inis[one + "config.ini"] = kIni;
+        h.loadAll(cfgDir);
+        check("config: a number for a number default, text for none, a wrong kind of text gives the default",
+              last(g, "read ") == "read 60|60|60 f|1.25 f|1|16 f|true|true", last(g, "read "));
+        check("config: a key or section that isn't there gives the default, a key before the first section reads",
+              last(g, "none ") == "none nil|7|x|false|3|4", last(g, "none "));
+        check("config: set gives true for a number, a boolean, text and nil", last(g, "set ") == "set true|true|true|true|true", last(g, "set "));
+        check("config: what was set reads back", last(g, "back ") == "back 80|0.10000000000000001 f|false|gone", last(g, "back "));
+        check("config: set changes its keys only, comments and order stay",
+              g.ini("one") == "top = 4\r\n; mine\r\n[car]\r\nspeed = 80 ; km/h\r\ngrip = 0.1\r\nflags = 0x10\r\non = yes\r\nON = 0\r\n\r\n[new]\r\nname=Vinny's\r\n",
+              g.ini("one"));
+        check("config: names and values an .ini can't hold give nil and why",
+              last(g, "bad ") == "bad nil|not a section and key an .ini can hold " + kNoValue + " " + kNoValue + " nil|the number is not finite " + kNoValue,
+              last(g, "bad "));
+        check("config: no value, a table, no key, a table default are errors", last(g, "errors ") == "errors true|true|true|true", last(g, "errors "));
+        check("config: two mods have a config.ini and a mod.log each, manifest.ini isn't one",
+              g.ini("two") == "[car]\r\nspeed=1\r\n" && g.inis.size() == 3 && g.lines.size() == 2 && g.lines[0].first == one + "mod.log" &&
+                  g.lines[0].second == "hello\t1\ttrue" && g.lines[1].first == two + "mod.log" && g.lines[1].second == "from two" &&
+                  last(g, "log ") == "log true", last(g, "log "));
+        check("config: a decimal number is written without an exponent, unless it is very large or small",
+              g.ini("three") == "n1=100000\r\nn2=0.00001\r\nn3=-2.5\r\nn4=1e+20\r\nn5=0\r\n", g.ini("three"));
+        g.takes = false;
+        h.loadAll(cfgDir);
+        check("config: a refused save and a refused line give nil and why",
+              last(g, "set ") == "set nil|nil|nil|nil|nil|config.ini is not UTF-8 text, or over 4 MB" &&
+                  last(g, "log ") == "log nil|too many lines wait to be written, or this one is over 1 MB", last(g, "set ") + " / " + last(g, "log "));
+        g.takes = true, g.has = false;
+        h.loadAll(cfgDir);
+        check("config: a ViceHook without the exports gives the defaults, and nil and \"needs a newer ViceHook\"",
+              last(g, "back ") == "back 5|1|true|gone" && last(g, "log ") == "log nil|needs a newer ViceHook", last(g, "back ") + " / " + last(g, "log "));
     }
 
     // ---- require (the mod's folder, then scripts\lib) and vh.exports / vh.import between mods
@@ -1462,6 +1643,71 @@ vh.notify("deleted player " .. tostring(vh.delete_entity(vh.native("PLAYER::PLAY
         check("hash: vh.joaat lowercases (banshee 0xC1E908D2), vh.model_hash the same", ag.noted("joaat 3253274834 3253274834 225514697"));
     }
 
+    // ---- B86: vh.raycast and vh.world_to_screen
+    const std::wstring rayDir = g_root + L"\\ray";
+    CreateDirectoryW(rayDir.c_str(), nullptr);
+    put(L"ray\\ray\\main.lua", R"(
+local a, b = {x = 1, y = 2, z = 3}, {x = 1, y = 2, z = -3}
+local function say(what, hit, why)
+  if not hit then return vh.notify(what .. " nil " .. tostring(why)) end
+  vh.notify(string.format("%s pos %.1f %.1f %.1f normal %.1f %.1f %.1f entity %s", what, hit.pos.x, hit.pos.y, hit.pos.z,
+    hit.normal.x, hit.normal.y, hit.normal.z, tostring(hit.entity ~= nil and hit.entity == vh.native("PLAYER::PLAYER_PED_ID"))))
+end
+say("plain", vh.raycast(a, b))
+say("given", vh.raycast(a, b, {flags = 2, options = 7, ignore = vh.native("PLAYER::PLAYER_PED_ID")}))
+say("none", vh.raycast(a, b, {ignore = false}))
+vh.notify("results " .. select("#", vh.raycast(a, b)))
+vh.notify("bad " .. tostring(pcall(vh.raycast, a)) .. " " .. tostring(pcall(vh.raycast, a, {x = 1})) .. " " ..
+  tostring(pcall(vh.raycast, a, b, {flags = 1.5})) .. " " .. tostring(pcall(vh.raycast, a, b, {ignore = true})) .. " " ..
+  tostring(pcall(vh.raycast, a, b, {ignore = 5})) .. " " .. tostring(pcall(vh.raycast, a, b, 5)) .. " " .. tostring(pcall(vh.world_to_screen)))
+local x, y = vh.world_to_screen({x = 1, y = 2, z = 3})
+vh.notify("screen " .. tostring(x) .. " " .. tostring(y))
+)");
+    auto rayRun = [&](FakeGame& g) {
+        g.results[0x6471F11FF69D8A77ull] = {5, 6};  // PLAYER_PED_ID
+        lh::Host h(g);
+        h.loadAll(rayDir);
+    };
+    {
+        FakeGame hit;
+        hit.ray = hit.onScreen = 1;
+        hit.rayHit.pos.x = 1, hit.rayHit.pos.y = 2, hit.rayHit.pos.z = 0.5f, hit.rayHit.normal.z = 1;
+        hit.rayHit.entity.a = 5, hit.rayHit.entity.b = 6;
+        rayRun(hit);
+        check("vh.raycast: a hit is its point, its normal and the entity", hit.noted("plain pos 1.0 2.0 0.5 normal 0.0 0.0 1.0 entity true"));
+        check("vh.raycast: a bad vector, option or ignore is an error, and no ray is sent for it",
+              hit.noted("bad false false false false false false false") && hit.rays.size() == 4);
+        const bool four = hit.rays.size() == 4;
+        check("vh.raycast: by default it sees everything, glass stops it and the player's ped is ignored",
+              four && hit.rays[0].flags == -1 && hit.rays[0].options == 4 && hit.rays[0].ignore.a == 5 && hit.rays[0].ignore.b == 6 &&
+                  hit.rays[0].from.x == 1 && hit.rays[0].from.y == 2 && hit.rays[0].from.z == 3 && hit.rays[0].to.z == -3);
+        check("vh.raycast: flags, options and ignore are passed on; ignore = false ignores nothing",
+              four && hit.rays[1].flags == 2 && hit.rays[1].options == 7 && hit.rays[1].ignore.a == 5 && hit.rays[2].flags == -1 &&
+                  hit.rays[2].ignore.a == 0 && hit.rays[2].ignore.b == 0);
+        check("vh.world_to_screen: x and y of a point on the screen", hit.noted("screen 0.25 0.5"));
+
+        FakeGame world;
+        world.ray = 1, world.onScreen = 0;
+        rayRun(world);
+        check("vh.raycast: a hit on the map has no entity", world.noted("plain pos 0.0 0.0 0.0 normal 0.0 0.0 0.0 entity false"));
+        check("vh.world_to_screen: nil for a point off the screen", world.noted("screen nil nil"));
+
+        FakeGame miss;
+        miss.ray = 0;
+        rayRun(miss);
+        check("vh.raycast: a miss is one nil", miss.noted("plain nil nil") && miss.noted("results 1"));
+
+        FakeGame failed;
+        failed.ray = -1;
+        rayRun(failed);
+        check("vh.raycast: a ray that could not run is nil and why", failed.noted("plain nil the ray could not run") && failed.noted("results 2"));
+
+        FakeGame old;
+        rayRun(old);
+        check("vh.raycast, vh.world_to_screen: an older ViceHook is nil and why",
+              old.noted("plain nil needs a newer ViceHook") && old.noted("screen nil needs a newer ViceHook"));
+    }
+
     // ---- reload on edit: only that mod, the last good version kept when the edit fails, vh.keep
     std::wstring hotDir = g_root + L"\\hot";
     CreateDirectoryW(hotDir.c_str(), nullptr);
@@ -1556,6 +1802,38 @@ vh.notify("feature errors " .. tostring(pcall(vh.marker_add, {x = 0, y = 0, z = 
         bool dropped = fg.did.size() >= 2 && fg.did[0] == "remove 11";
         check("features: a mod's markers and tiles go when it reloads (marker 11 was still there)", dropped,
               fg.did.empty() ? "" : fg.did[0]);
+    }
+
+    // ---- vh.give_weapon says in the log which name gave nothing, once each; a name of the list, a hash and a give that worked say nothing
+    struct NoWeaponGame : FakeGame {
+        bool giveWeapon(Entity, uint32_t key) override { return key == 7 || key == 0x1B06D571; }  // 0x1B06D571: "weapon_pistol"
+    };
+    CreateDirectoryW((g_root + L"\\noweapon").c_str(), nullptr);
+    put(L"noweapon\\n\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local got = {}
+for _, w in ipairs({"weapon_smg", "weapon_smg", "WEAPON_SMG", "weapon_rpg", "WEAPONSPEC_PISTOL_SERVICE_DEFAULT", 0x1234, 7, "weapon_pistol", ("x"):rep(500), ("x"):rep(79) .. "\u{e9}", "two\nlines"}) do
+  got[#got + 1] = tostring(vh.give_weapon(me, w))
+end
+vh.notify("gave " .. table.concat(got, " "))
+for i = 1, 40 do vh.give_weapon(me, "many" .. i) end
+)");
+    {
+        NoWeaponGame ng;
+        ng.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host nh(ng);
+        nh.loadAll(g_root + L"\\noweapon");
+        std::vector<std::string> said;
+        for (auto& l : ng.logs)
+            if (l.find("vh.give_weapon") != std::string::npos) said.push_back(l);
+        const auto has = [&](size_t i, const std::string& s) { return i < said.size() && said[i].find(s) != std::string::npos; };
+        check("give weapon: the answers are the game's", ng.noted("gave false false false false false false true true false false false"), ng.notes.empty() ? "" : ng.notes[0]);
+        check("give weapon: the log names each unknown name once, with the mod, and no known name, hash or weapon that was given",
+              has(0, "Lua n: ") && has(0, "\"weapon_smg\" (0x") && has(1, "\"weapon_rpg\"") && has(2, "\"" + std::string(80, 'x') + "\"") &&
+                  has(5, "\"many1\""), said.empty() ? "nothing" : said[0]);
+        check("give weapon: a long name is not cut inside a character, and a name stays on one line",
+              has(3, "\"" + std::string(79, 'x') + "\"") && has(4, "\"two lines\""), said.size() > 4 ? said[3] + " | " + said[4] : "");
+        check("give weapon: at most 32 names for each mod", said.size() == 32 && has(31, "\"many27\""), std::to_string(said.size()));
     }
 
     // ---- marker sprite, colour, size and what the game holds (B15's exports): false for an id the game doesn't know
@@ -2422,6 +2700,151 @@ vh.bone_transform(me, "SKEL_L_FOREARM", 0.1, 0, 0, 1, 1, 1)
               xg.did.empty() ? "" : xg.did.back());
     }
 
+    // ---- many bones in one call (B91): vh.bones reads the whole list first, sends it as one call, says which bones were refused, clears
+    // only the mod's own, and what is still set when the mod closes is given back
+    struct BonesGame : XformGame {
+        int answer = 0;  // -1: not in this ViceHook, -2: this game build isn't known
+        int bonesSet(Entity e, VhBonePose* b, int n) override {
+            if (answer) return answer;
+            std::string line = "bones " + std::to_string(e.a);
+            int done = 0;
+            for (int i = 0; i < n; i++) {
+                line += " " + std::to_string(b[i].tag) + ":" + std::to_string(b[i].flags) + ":" + std::to_string(int(b[i].rot[2])) + ":" +
+                        std::to_string(int(b[i].pos[0] * 100)) + ":" + std::to_string(int(b[i].scale[2] * 100));
+                b[i].result = b[i].tag == 0xD1AB || b[i].tag == 0x93F1 || b[i].tag == 0x872E;
+                done += b[i].result != 0;
+            }
+            did.push_back(line);
+            return done;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\bonesx").c_str(), nullptr);
+    put(L"bonesx\\b\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local n, no = vh.bones(me, {
+  {bone = "SKEL_L_FOREARM", rot = {0, 0, 80}},
+  {bone = 0x93F1, pos = {0.5, 0, 0}},
+  {bone = 0x1234, rot = {1, 2, 3}, scale = {1, 1, 2}},
+  {bone = 0x1235, clear = true},
+  {bone = "NO_SUCH_BONE", rot = {0, 0, 1}},
+})
+vh.notify(string.format("bones %s %d %s %s", tostring(n), #no, tostring(no[1]), tostring(no[2])))
+n, no = vh.bones(me, {{bone = 0xD1AB, clear = true}, {bone = 0x872E, rot = {0, 0, 7}}})
+vh.notify(string.format("then %s %d", tostring(n), #no))
+n, no = vh.bones(me, {})
+vh.notify(string.format("none %s %d", tostring(n), #no))
+local many = {}
+for i = 1, 1025 do many[i] = {bone = i, rot = {0, 0, 0}} end
+local good = {bone = 1, rot = {0, 0, 0}}
+local wrong = {
+  {{good, 5}, "bone 2 is not a table"},
+  {{good, {rot = {0, 0, 0}}}, "bone 2 has no bone tag or name"},
+  {{good, {bone = "SKEL_HEAD", rot = {0, 0, 0}}, {bone = 1, rot = {0, 0, 0}}}, "bone 3 is the same bone as bone 1"},
+  {{good, {bone = 2, rot = {0, 0}}}, "bone 2: rot is a table of three numbers"},
+  {{good, {bone = 2, pos = 5}}, "bone 2: pos is a table of three numbers"},
+  {{good, {bone = 2, scale = {1, 1, 1}, clear = true}}, "bone 2 has clear and also rot, pos or scale"},
+  {{good, {bone = 2}}, "bone 2 needs rot, pos, scale or clear"},
+  {{good, {bone = 70000, rot = {0, 0, 0}}}, "bone 2: not a bone tag"},
+  {{good, {bone = 1.5, rot = {0, 0, 0}}}, "bone 2: not a bone tag"},
+  {many, "at most 1024 bones"},
+}
+local said = 0
+for _, w in ipairs(wrong) do
+  local ok, err = pcall(vh.bones, me, w[1])
+  if not ok and tostring(err):find(w[2], 1, true) then said = said + 1 else vh.notify("wrong: " .. w[2] .. " / " .. tostring(err)) end
+end
+vh.notify("errors " .. said .. " of " .. #wrong)
+)");
+    CreateDirectoryW((g_root + L"\\bonesx2").c_str(), nullptr);
+    put(L"bonesx2\\b\\main.lua", R"(
+local n, why = vh.bones(vh.native("PLAYER::PLAYER_PED_ID"), {{bone = 1, rot = {0, 0, 0}}})
+vh.notify(string.format("%s|%s", tostring(n), tostring(why)))
+)");
+    {
+        BonesGame bg;
+        bg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host bh(bg);
+        bh.loadAll(g_root + L"\\bonesx");
+        auto line = [](const std::vector<std::string>& v, size_t i) { return i < v.size() ? v[i] : std::string(); };
+        check("bones: vh.bones returns how many were done and the refused ones as the list names them; a clear of a bone the mod never set is done",
+              line(bg.notes, 0) == "bones 3 2 4660 NO_SUCH_BONE" && line(bg.notes, 1) == "then 2 0" && line(bg.notes, 2) == "none 0 0",
+              line(bg.notes, 0) + " / " + line(bg.notes, 1) + " / " + line(bg.notes, 2));
+        check("bones: a list with a mistake in it is an error that names the entry", line(bg.notes, 3) == "errors 10 of 10", line(bg.notes, 3));
+        const std::string all = "bones 5 53675:1:80:0:100 37873:2:0:50:100 4660:3:3:0:200 ";
+        check("bones: the list reaches the game in one call, a pos without a scale has scale 1, and a list with a mistake doesn't reach it",
+              bg.did.size() == 2 && bg.did[0].rfind(all, 0) == 0 && bg.did[1] == "bones 5 53675:5:0:0:100 34606:1:7:0:100",
+              line(bg.did, 0) + " / " + line(bg.did, 1) + " / " + line(bg.did, 2));
+        bg.did.clear();
+        bh.close();
+        std::sort(bg.did.begin(), bg.did.end());
+        check("bones: what is still set when the mod closes is given back, and nothing else", bg.did == std::vector<std::string>{"unturn 5 34606", "unxform 5 37873"},
+              line(bg.did, 0) + " / " + line(bg.did, 1) + " / " + line(bg.did, 2));
+    }
+    // Two mods on one ped, one of them on the root bone, whose tag is 0: the plain clears take 0 as every bone, whoever set it
+    struct RootGame : FakeGame {
+        std::set<std::string> set;
+        bool lists = true;  // false: a ViceHook without pedBonesSet
+        static std::string key(const char* what, int tag) { return what + std::to_string(tag); }
+        void drop(const std::string& what, int tag) {
+            for (auto it = set.begin(); it != set.end();) it = !it->rfind(what, 0) && (!tag || *it == what + std::to_string(tag)) ? set.erase(it) : std::next(it);
+        }
+        int boneSet(Entity, int tag, float, float, float) override { return set.insert(key("turn", tag)), 1; }
+        int boneTransformSet(Entity, int tag, const float*, const float*) override { return set.insert(key("move", tag)), 1; }
+        void boneClear(Entity, int tag) override { drop("turn", tag); }
+        void boneTransformClear(Entity, int tag) override { drop("move", tag); }
+        int bonesSet(Entity, VhBonePose* b, int n) override {
+            if (!lists) return -1;
+            for (int i = 0; i < n; i++) {
+                if (b[i].flags & VH_BONE_CLEAR && b[i].flags & VH_BONE_ROTATION) set.erase(key("turn", b[i].tag));
+                if (b[i].flags & VH_BONE_CLEAR && b[i].flags & VH_BONE_TRANSFORM) set.erase(key("move", b[i].tag));
+                b[i].result = 1;
+            }
+            return n;
+        }
+        std::string all() const {
+            std::string t;
+            for (const auto& s : set) t += s + " ";
+            return t;
+        }
+    };
+    {
+        RootGame rg;
+        rg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        rg.results[0xD1F0E9882BD42914ull] = {1};  // DOES_ENTITY_EXIST
+        const std::string bend = "local ped = vh.native('PLAYER::PLAYER_PED_ID')\nvh.bone_rotation(ped, TAG, 1, 0, 0)\nvh.bone_transform(ped, TAG, 0.1, 0, 0, 1, 1, 1)\n";
+        CreateDirectoryW((g_root + L"\\bonesroot").c_str(), nullptr);
+        put(L"bonesroot\\a\\main.lua", "TAG = 0\n" + bend);
+        put(L"bonesroot\\b\\main.lua", "TAG = 5\n" + bend);
+        lh::Host rh(rg);
+        rh.loadAll(g_root + L"\\bonesroot");
+        const std::string both = rg.all();
+        put(L"bonesroot\\a\\main.lua", "-- nothing\n");
+        rh.reloadMod(0);
+        check("bones: a mod that bent the root bone (tag 0) and stops leaves another mod's bones on that ped", both == "move0 move5 turn0 turn5 " && rg.all() == "move5 turn5 ",
+              both + "/ " + rg.all());
+        put(L"bonesroot\\a\\main.lua", "TAG = 0\n" + bend + "vh.notify(tostring(vh.bone_rotation_clear(ped, 0)))\n");
+        rh.reloadMod(0);
+        const std::string turned = rg.all();
+        put(L"bonesroot\\a\\main.lua", "TAG = 0\n" + bend + "vh.notify(tostring(vh.bone_transform_clear(ped)))\n");
+        rh.reloadMod(0);
+        check("bones: the clears of the root bone, by its tag and by no bone, leave them too",
+              turned == "move0 move5 turn5 " && rg.all() == "move5 turn0 turn5 " && rg.noted("true") && !rg.noted("false"), turned + "/ " + rg.all());
+        rg.lists = false;
+        put(L"bonesroot\\a\\main.lua", "-- nothing\n");
+        rh.reloadMod(0);
+        check("bones: a ViceHook without the list call still takes the root bone's turn back", !rg.set.count("turn0"), rg.all());
+    }
+    const std::pair<int, const char*> no[] = {{-1, "nil|needs a newer ViceHook"}, {-2, "nil|not on this game build"}};
+    for (const auto& [answer, want] : no) {
+        BonesGame bg;
+        bg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        bg.answer = answer;
+        lh::Host bh(bg);
+        bh.loadAll(g_root + L"\\bonesx2");
+        const std::string told = bg.notes.empty() ? "" : bg.notes[0];
+        check("bones: nil and the reason when this ViceHook or this game build can't do it", told == want, told);
+    }
+
     // ---- a ped's pieces with their keys (B38): {item, category, key}, the key a 12-byte string and absent for a piece with none; nil and
     // the reason when ViceHook can't tell (-1) or has no export (-2)
     struct WornKeyGame : FakeGame {
@@ -2680,6 +3103,92 @@ vh.notify(string.format("thumb %s %s|%s %s|%s %s|%s %s", tostring(a), tostring(a
         check("thumbs: a ViceHook without thumbGet gives nil and \"needs a newer ViceHook\"",
               tg.noted("thumb nil needs a newer ViceHook|nil needs a newer ViceHook|nil needs a newer ViceHook|nil needs a newer ViceHook"),
               tg.notes.empty() ? "" : tg.notes[0]);
+    }
+
+    // ---- is the player free (B83): a field for each state that can be told, the first one on as the reason
+    struct StateGame : FakeGame {
+        uint32_t on = 0, known = 0;
+        bool old = false;
+        int gameState(uint32_t* o, uint32_t* k) override { return old ? -1 : (*o = on, *k = known, 1); }
+    };
+    CreateDirectoryW((g_root + L"\\gamestate").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\gamestate\\p").c_str(), nullptr);
+    put(L"gamestate\\p\\main.lua", R"(
+local s, why = vh.game_state()
+if not s then vh.notify("state nil " .. why) return end
+vh.notify(string.format("state %s %s|%s %s %s %s", tostring(s.free), tostring(s.reason), tostring(s.cutscene), tostring(s.phone), tostring(s.map), tostring(s.not_ready)))
+)");
+    auto stateSays = [&](uint32_t on, uint32_t known, bool old, const char* want) {
+        StateGame sg;
+        sg.on = on, sg.known = known, sg.old = old;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\gamestate");
+        check((std::string("game_state: ") + want).c_str(), sg.noted(want), sg.notes.empty() ? "" : sg.notes[0]);
+        sh.close();
+    };
+    const uint32_t kTold = VH_STATE_CUTSCENE | VH_STATE_PHONE | VH_STATE_NOT_READY;
+    stateSays(0, kTold, false, "state true nil|false false nil false");
+    stateSays(VH_STATE_PHONE | VH_STATE_CUTSCENE, kTold, false, "state false cutscene|true true nil false");
+    stateSays(VH_STATE_NOT_READY, VH_STATE_NOT_READY, false, "state false not_ready|nil nil nil true");
+    stateSays(0, 0, true, "state nil needs a newer ViceHook");
+
+    // ---- the weapons and a text's height (B93)
+    struct WeaponGame : FakeGame {
+        int state = 1;
+        std::string asked, sized;
+        int catalog(const std::string& kind, std::string* json, std::string* why) override {
+            asked += kind + " ";
+            if (state == -1) *why = "vicerpf was not found";
+            if (state == 1)
+                *json = R"([{"kind":"weapon","key":"00000001","id":"Weapon_B","label":"00000001","name":""},)"
+                        R"({"kind":"weapon","key":"f2345678","id":"","label":"f2345678","name":"weapon_b"},)"
+                        R"({"kind":"weapon","key":"298d4e30","id":"","label":"298d4e30","name":"\u00c9pe \"X\""}])";
+            return state;
+        }
+        float textWidthFont(const std::string& s, float size, int font) override { return sized += "w" + std::to_string(font) + " ", static_cast<float>(s.size()) * size * 2; }
+        float textHeight(const std::string& s, float size, int font) override {
+            sized += "h" + std::to_string(font) + " ";
+            return state == -3 ? -1 : s.empty() ? 0 : size * 1.5f;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\weapons").c_str(), nullptr);
+    put(L"weapons\\w\\main.lua", R"(
+local list, why = vh.weapons()
+local function show(w, y) return w and string.format("%08x", w.hash) or tostring(y) end
+if list then
+  local e = list[2]
+  vh.notify(string.format("list %d: %s %d [%s] %s %s", #list, e.key, e.hash, e.id, e.label, e.name))
+  vh.notify(table.concat({show(vh.find_weapon("WEAPON_B")), show(vh.find_weapon("\xC3\xA9PE \"x\"")), show(vh.find_weapon(0x298D4E30)),
+    show(vh.find_weapon(1)), show(vh.find_weapon("")), show(vh.find_weapon("none"))}, " "))
+else
+  vh.notify("list " .. tostring(why) .. "|" .. show(vh.find_weapon("weapon_b")))
+end
+local h, hw = vh.text_height("Ag", 0.5)
+vh.notify(string.format("height %s %s, empty %s, widths %.1f %.1f", tostring(h), tostring(hw), tostring(vh.text_height("", 0.5, 3)),
+  vh.text_width("ab", 0.5), vh.text_width("ab", 0.5, 64)))
+vh.notify("refused " .. tostring(pcall(vh.text_height, "a", 0.5, 6)) .. " " .. tostring(pcall(vh.text_width, "a", 0.5, -1)) .. " " ..
+  tostring(pcall(vh.find_weapon)) .. " " .. tostring(pcall(vh.find_weapon, 1.5)))
+)");
+    {
+        WeaponGame wg;
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\weapons");
+        const std::string all = [&] { std::string s; for (auto& n : wg.notes) s += n + " / "; return s; }();
+        check("weapons: vh.weapons gives the catalogue's weapons, each with its key as a number", wg.noted("list 3: f2345678 4063516280 [] f2345678 weapon_b") && wg.asked.rfind("weapon ", 0) == 0,
+              all);
+        check("weapons: vh.find_weapon takes a name first, then an id, then a hash, whatever the case; none is nil and a reason",
+              wg.noted("f2345678 298d4e30 298d4e30 00000001 no such weapon no such weapon"), all);
+        check("text height: vh.text_height and vh.text_width with a font ask for that font, without one for font 0",
+              wg.noted("height 0.75 nil, empty 0.0, widths 1.0 2.0") && wg.sized == "h0 h3 w64 ", all + wg.sized);
+        check("text height: a font that isn't one is an error, as are no name and half a hash", wg.noted("refused false false false false"), all);
+    }
+    for (const auto& [state, want] : {std::pair<int, const char*>{-2, "list pending|pending"}, {-1, "list vicerpf was not found|vicerpf was not found"},
+                                      {-3, "list needs a newer ViceHook|needs a newer ViceHook"}}) {
+        WeaponGame wg;
+        wg.state = state;
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\weapons");
+        check("weapons: no list is nil and why", wg.noted(want) && (state != -3 || wg.noted("height nil needs a newer ViceHook")), wg.notes.empty() ? "" : wg.notes[0]);
     }
 
     // ---- the phone's screen (B14): show takes only a layer of the mod's own (a foreign one is nil and a reason, not an error),
@@ -3778,6 +4287,25 @@ vh.notify("wall b sets " .. tostring(vh.phone.wallpaper_set("vh", "cyan")))
     CreateDirectoryW((g_root + L"\\pics\\a").c_str(), nullptr);
     CreateDirectoryW((g_root + L"\\pics\\b").c_str(), nullptr);
     CreateDirectoryW((g_root + L"\\pics\\c").c_str(), nullptr);
+    {   // map sprites can draw one picture, where the last swap shows: a failed edit leaves the running version's swaps in their order
+        const auto edit = [](const std::string& text) { put(L"sharedpic\\m\\main.lua", text.c_str()); };
+        CreateDirectoryW((g_root + L"\\sharedpic").c_str(), nullptr);
+        CreateDirectoryW((g_root + L"\\sharedpic\\m").c_str(), nullptr);
+        edit("vh.map_sprite_swap(5001, 'vh', 'one')\nvh.map_sprite_swap(5002, 'vh', 'two')\nvh.map_sprite_swap(5001, 'vh', 'three')\n");
+        PicGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\sharedpic");
+        sg.did.clear();
+        edit("vh.map_sprite_swap(5002, 'vh', 'bad')\nerror('x')\n");
+        const bool loaded = sh.reloadMod(0);
+        check("pictures: after an edit that fails the running version's swaps are made again in their order, the last one last",
+              !loaded && sg.did == std::vector<std::string>{"swap 5002 vh bad", "restore 5002", "swap 5002 vh two", "swap 5001 vh three"},
+              [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
+        sg.did.clear();
+        sh.close();
+        check("pictures: and each goes back once when the mod closes", sg.did == std::vector<std::string>{"restore 5002", "restore 5001"},
+              [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
+    }
     put(L"pics\\a\\main.lua", R"(
 local d1, d2, w2 = vh.picture_dictionary("vh"), vh.picture_dictionary("slow")
 local d3, w3 = vh.picture_dictionary("gone")
@@ -4006,6 +4534,17 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
                 if (owner.empty() || t.second == owner) out.push_back(Entity{t.first, 0});
             return out;
         }
+        // B85: what was asked; entities 5 and 6 of the peds, none of the vehicles, WORLD_FAIL for the objects
+        int worldFail = -3;
+        int world(int kind, const Vector3* pos, float radius, std::vector<Entity>* out) override {
+            char b[100];
+            if (pos) snprintf(b, sizeof(b), "near %d %g %g %g %g", kind, pos->x, pos->y, pos->z, radius);
+            else snprintf(b, sizeof(b), "world %d", kind);
+            parts.push_back(b);
+            if (kind == VH_WORLD_OBJECTS) return worldFail;
+            if (kind == VH_WORLD_PEDS) *out = {Entity{5, 0}, Entity{6, 0}};
+            return 0;
+        }
         // B30: input owners, the last pushed on top
         std::vector<int> owners;
         int nextOwner = 1;
@@ -4075,6 +4614,24 @@ vh.notify(string.format("tags %s %s %s %s %s %s", tostring(s1), tostring(s2), to
 vh.notify(string.format("owned %d %d %d", #vh.entities_owned("Patrol"), #vh.entities_owned(), #vh.entities_owned("nobody")))
 vh.entity_owner(car, "")
 vh.notify("untagged " .. tostring(vh.entity_owner(car)) .. " " .. #vh.entities_owned())
+)");
+    CreateDirectoryW((g_root + L"\\world").c_str(), nullptr);
+    put(L"world\\a\\main.lua", R"(
+local at = {x = -1, y = 2, z = 3}
+local function ent(n) local b = vh.buffer(16) b:set_i64(0, n) return b:entity(0) end
+local n, w = vh.nearby("ped", at, 7.5), vh.world("ped")
+vh.notify(string.format("near %d %s %s", #n, tostring(n[1] == ent(5)), tostring(n[2] == ent(6))))
+vh.notify(string.format("world %d none %d %d", #w, #vh.nearby("vehicle", at, 1), #vh.world("vehicle")))
+vh.notify(string.format("off %s %s", tostring((vh.nearby("object", at, 1))), select(2, vh.world("object"))))
+local errors = 0
+for _, f in ipairs({
+  function() vh.world("pickup") end, function() vh.world() end, function() vh.nearby("car", at, 1) end,
+  function() vh.nearby("ped", nil, 1) end, function() vh.nearby("ped", {x = 1, y = 2}, 1) end,
+  function() vh.nearby("ped", {x = 0/0, y = 2, z = 3}, 1) end, function() vh.nearby("ped", at) end,
+  function() vh.nearby("ped", at, 0) end, function() vh.nearby("ped", at, -1) end,
+  function() vh.nearby("ped", at, 0/0) end, function() vh.nearby("ped", at, math.huge) end,
+}) do if not pcall(f) then errors = errors + 1 end end
+vh.notify("world errors " .. errors)
 )");
     CreateDirectoryW((g_root + L"\\owners").c_str(), nullptr);
     put(L"owners\\a\\main.lua", R"(
@@ -4218,6 +4775,19 @@ end)
               "error; vh.entities_owned by owner or all; \"\" takes a tag off",
               tg.noted("tags true true false Patrol nil false") && tg.noted("owned 1 2 0") && tg.noted("untagged nil 1"),
               [&] { std::string t; for (auto& x : tg.notes) t += x + "; "; return t; }());
+    }
+    for (int fail : {-1, -2, -3}) {
+        AtlasGame wg;
+        wg.worldFail = fail;
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\world");
+        const char* why = fail == -1 ? "off nil the game's list can't be read now (ViceHook.log says why)" : fail == -2 ? "off nil needs a newer ViceHook" : "off nil not in this game build";
+        auto asked = [&](const char* s) { return std::find(wg.parts.begin(), wg.parts.end(), s) != wg.parts.end(); };
+        check("vh.nearby and vh.world: lists of entities in the game's order, an empty one for none, nil and why when it can't; an "
+              "unknown kind, a bad position and a radius not above 0 are errors",
+              wg.noted("near 2 true true") && wg.noted("world 2 none 0 0") && wg.noted(why) && wg.noted("world errors 11") &&
+                  asked("near 0 -1 2 3 7.5") && asked("world 0") && asked("world 1"),
+              [&] { std::string t; for (auto& x : wg.notes) t += x + "; "; return t; }());
     }
     {
         AtlasGame og;
@@ -4376,6 +4946,47 @@ end)
               std::to_string(ag.stopped.size()));
     }
 
+    // vh.spawn_ped and vh.spawn_object: the kind, place and heading the game is asked for, and what comes back
+    {
+        struct SpawnGame : FakeGame {
+            std::vector<std::string> asked;
+            bool spawn(lh::ModelKind kind, uint64_t model, Vector3 at, float heading, Entity* out) override {
+                char b[96];
+                snprintf(b, sizeof(b), "%s %llX %g %g %g %g", kind == lh::PED ? "ped" : kind == lh::OBJECT ? "object" : "vehicle",
+                         static_cast<unsigned long long>(model), at.x, at.y, at.z, heading);
+                asked.push_back(b);
+                if (model == 5) return false;
+                return out->a = 20 + kind, out->b = 9, true;
+            }
+        } sg;
+        CreateDirectoryW((g_root + L"\\spawns").c_str(), nullptr);
+        put(L"spawns\\s\\main.lua", R"(
+local at = {x = 1, y = -2, z = 3.5}
+local key = 0xABCDEF0123456789  -- all 64 bits: the high one is set
+local ped, thing = vh.spawn_ped(key, at, 0.5), vh.spawn_object(key, at)
+vh.notify("spawned " .. tostring(ped ~= nil) .. " " .. tostring(thing ~= nil) .. " " .. tostring(ped == thing))
+vh.native("ENTITY::GET_ENTITY_MODEL", ped)
+vh.native("ENTITY::GET_ENTITY_MODEL", thing)
+vh.notify("refused " .. tostring(vh.spawn_ped(5, at, 0)) .. " " .. tostring(vh.spawn_object(5, at)))
+vh.notify("errors " .. tostring(pcall(vh.spawn_ped, "ped", at)) .. " " .. tostring(pcall(vh.spawn_ped, key)) .. " " ..
+  tostring(pcall(vh.spawn_object, nil, at)) .. " " .. tostring(pcall(vh.spawn_object, key, 7)))
+)");
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\spawns");
+        const auto last = [&] { return sg.notes.empty() ? sg.logs.empty() ? "" : sg.logs.back() : sg.notes.back(); };
+        check("spawn_ped and spawn_object: the kind, the whole key, the place and the heading (0 when left out) reach the game",
+              sg.asked == std::vector<std::string>{"ped ABCDEF0123456789 1 -2 3.5 0.5", "object ABCDEF0123456789 1 -2 3.5 0", "ped 5 1 -2 3.5 0", "object 5 1 -2 3.5 0"},
+              sg.asked.empty() ? last() : sg.asked[0] + " / " + sg.asked.back());
+        std::vector<uint64_t> handles;
+        for (const auto& c : sg.calls)
+            if (c.second.size() == 2 && c.second[1] == 9) handles.push_back(c.second[0]);
+        check("spawn_ped and spawn_object: each gives the entity the game made, which a native takes",
+              sg.noted("spawned true true false") && handles == std::vector<uint64_t>{uint64_t{20} + lh::PED, uint64_t{20} + lh::OBJECT}, last());
+        check("spawn_ped and spawn_object: nil when the game makes none", sg.noted("refused nil nil"), last());
+        check("spawn_ped and spawn_object: a key that isn't a number and a place that isn't a vector are errors",
+              sg.noted("errors false false false false") && sg.asked.size() == 4, last());
+    }
+
     // ---- vh.hud (B11): the game's own HUD through ViceHook's hud* exports
     struct HudGame : FakeGame {
         std::vector<std::string> shown;
@@ -4413,6 +5024,99 @@ vh.notify("hud errors " .. tostring(pcall(vh.hud.tip, "")) .. " " .. tostring(pc
         hg2.cleared.clear();
         hh2.loadAll(hudDir);
         check("hud: a mod's prompts are deleted when it reloads", !hg2.cleared.empty() && hg2.cleared[0] == std::make_pair(200, 3));
+    }
+
+    {   // vh.hud.tip and vh.hud.toast: their kinds, the default times, a time of the mod's, and nil when the game takes none
+        struct TipGame : HudGame {
+            int hudShow(int kind, const std::string& title, const std::string& text, float s) override {
+                const int id = HudGame::hudShow(kind, title, text, s);
+                return text == "None" ? 0 : id;
+            }
+        } tg;
+        CreateDirectoryW((g_root + L"\\hudtip").c_str(), nullptr);
+        put(L"hudtip\\h\\main.lua", R"(
+local a, b = vh.hud.tip("A tip"), vh.hud.toast("A toast")
+local c, d = vh.hud.tip("Short tip", 2), vh.hud.toast("Long toast", 60)
+vh.notify(string.format("tips %s %s %s %s", a, b, c, d))
+vh.notify("none " .. tostring(vh.hud.tip("None")) .. " " .. tostring(vh.hud.toast("None")))
+vh.notify("times " .. tostring(pcall(vh.hud.tip, "x", 0)) .. " " .. tostring(pcall(vh.hud.toast, "x", 60.5)))
+)");
+        lh::Host th(tg);
+        th.loadAll(g_root + L"\\hudtip");
+        check("hud: tip and toast reach ViceHook with their texts, 7.5 and 5 s when no time is given, and the mod's own times",
+              tg.shown == std::vector<std::string>{"4||A tip|75", "11||A toast|50", "4||Short tip|20", "11||Long toast|600", "4||None|75", "11||None|50"},
+              tg.shown.empty() ? "" : tg.shown[0] + " / " + tg.shown.back());
+        check("hud: tip and toast give their ids, nil when the game takes none, and a time of 0 or over 60 s is an error",
+              tg.noted("tips 1 2 3 4") && tg.noted("none nil nil") && tg.noted("times false false"));
+    }
+
+    {   // vh.hud.objective_clear: takes the objective away (kind 0), and nothing else of the mod's
+        HudGame hc;
+        CreateDirectoryW((g_root + L"\\hudclear").c_str(), nullptr);
+        put(L"hudclear\\h\\main.lua", R"(
+vh.hud.objective("Go to the marker")
+vh.hud.hint("Body")
+vh.hud.objective_clear()
+vh.notify("cleared")
+)");
+        lh::Host hch(hc);
+        hch.loadAll(g_root + L"\\hudclear");
+        check("hud: objective_clear takes the objective away and leaves the mod's hint",
+              hc.noted("cleared") && hc.shown.size() == 2 && hc.cleared == std::vector<std::pair<int, int>>{{0, 0}});
+    }
+
+    // vh.anim.exists: a name or its joaat, and the game's answer to it
+    {
+        struct DictGame : FakeGame {
+            std::vector<uint64_t> asked;
+            bool call(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
+                if (id != 0xF280EAF2AC80BB34ull) return FakeGame::call(id, cells, n, ret, why);
+                asked.push_back(cells[0]);
+                return ret[0] = cells[0] == 0x00BC1543, true;  // joaat("dict@a")
+            }
+        } dg;
+        CreateDirectoryW((g_root + L"\\dicts").c_str(), nullptr);
+        put(L"dicts\\d\\main.lua", R"(
+vh.notify("dict " .. tostring(vh.anim.exists("dict@a")) .. " " .. tostring(vh.anim.exists(vh.joaat("dict@a"))) .. " " ..
+  tostring(vh.anim.exists("dict@b")) .. " " .. tostring(pcall(vh.anim.exists)))
+)");
+        lh::Host dh(dg);
+        dh.loadAll(g_root + L"\\dicts");
+        constexpr uint64_t a = 0x00BC1543, b = 0x2E1AF000;  // joaat("dict@a"), joaat("dict@b")
+        check("anim.exists: true for a dictionary the game has, by name or by joaat, false for another; no name is an error",
+              dg.noted("dict true true false false") && dg.asked == std::vector<uint64_t>{a, a, b}, dg.notes.empty() ? "" : dg.notes[0]);
+    }
+
+    // vh.anim's blends: nan and infinity ask the game nothing
+    {
+        FakeGame bg;
+        bg.results[0x6471F11FF69D8A77ull] = {5, 6};  // PLAYER_PED_ID
+        bg.results[0xFF64BF35D8009017ull] = {1};     // HAS_ANIM_DICT_LOADED
+        CreateDirectoryW((g_root + L"\\blends").c_str(), nullptr);
+        put(L"blends\\b\\main.lua", R"(
+local ped = vh.native("PLAYER::PLAYER_PED_ID")
+local refused, why = 0
+for _, bad in ipairs({0/0, 1/0, -1/0, 1e300}) do
+  for _, name in ipairs({"blend_in", "blend_out"}) do
+    local ok, reason = vh.anim.play(ped, "dict@a", "clip", {[name] = bad})
+    if ok == false then refused, why = refused + 1, reason end
+  end
+  if vh.anim.stop(ped, "dict@a", "clip", bad) == false then refused = refused + 1 end
+end
+vh.notify("refused " .. refused .. " " .. tostring(why))
+)");
+        put(L"blends\\c\\main.lua", R"(
+local ped = vh.native("PLAYER::PLAYER_PED_ID")
+vh.notify("good " .. tostring(vh.anim.play(ped, "dict@a", "clip", {blend_in = 0.5, blend_out = 0})) .. " " ..
+  tostring(vh.anim.stop(ped, "dict@a", "clip", 2)))
+)");
+        lh::Host bh(bg);
+        bh.loadAll(g_root + L"\\blends");
+        auto count = [&](uint64_t id) { return std::count_if(bg.calls.begin(), bg.calls.end(), [id](const auto& c) { return c.first == id; }); };
+        // REQUEST_ANIM_DICT, CLEAR_PED_TASKS, PLAY_ENTITY_SCRIPTED_ANIM, STOP_ANIM_TASK: once each, for the good calls
+        check("anim: a blend that is nan or infinite is false and why, and the game isn't asked; a good one plays and stops",
+              bg.noted("refused 12 blend_in and blend_out need finite numbers") && bg.noted("good true true") && count(0xCDE06B4B579D5D52ull) == 1 &&
+                  count(0xE9500D321E10C3EDull) == 1 && count(0xB818030E885E113Aull) == 1 && count(0x2BF15FF56800C95Eull) == 1);
     }
 
     // vh.hud.choices: up to 4 prompts on A, B, X and Y (hudPromptFor), the one pressed, and clear
@@ -4453,7 +5157,7 @@ vh.notify("after clear " .. tostring(vh.hud.chosen(id)))
 local names = {}
 for k, v in pairs(vh) do
   if type(v) == "function" then names[#names + 1] = k
-  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim" or k == "phone" or k == "pause" or k == "alert" or k == "anim_scene" or k == "radio") then
+  elseif type(v) == "table" and (k == "config" or k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim" or k == "phone" or k == "pause" or k == "alert" or k == "anim_scene" or k == "radio") then
     for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
   end
 end
@@ -5301,6 +6005,8 @@ vh.notify("ask " .. tostring(ok) .. " " .. tostring(why))
         check("vicelua: frames, hotkeys and vh.on_key run with no menu, and a settings page doesn't stop the mod",
               vg.noted("one frame true") && vg.noted("one hotkey") && vg.noted("one key A"));
         check("vicelua: vh.ask_text says there is no menu to ask with", !vg.noted("asked") && vg.noted("ask false there is no menu to ask with"));
+        check("load report: a mod switched off on the Mods page is skipped",
+              vg.logged("load report, Lua mods: 1 loaded, 0 refused, 1 skipped") && vg.logged("  Skipped  two: it is switched off"));
         const size_t logs = vg.logs.size();
         r.check(true);
         r.check(true);
@@ -5356,6 +6062,15 @@ vh.notify("ask " .. tostring(ok) .. " " .. tostring(why))
                 return put("move" + num(t), num(o[0]) + num(o[1]) + num(o[2]) + num(s[0]) + num(s[1]) + num(s[2]));
             }
             void boneTransformClear(Entity, int t) override { take("move" + num(t)); }
+            int bonesSet(Entity, VhBonePose* b, int n) override {
+                for (int i = 0; i < n; i++) {
+                    if (b[i].flags & VH_BONE_ROTATION) put("rot" + num(b[i].tag), num(b[i].rot[0]) + num(b[i].rot[1]) + num(b[i].rot[2]));
+                    if (b[i].flags & VH_BONE_TRANSFORM)
+                        put("move" + num(b[i].tag), num(b[i].pos[0]) + num(b[i].pos[1]) + num(b[i].pos[2]) + num(b[i].scale[0]) + num(b[i].scale[1]) + num(b[i].scale[2]));
+                    b[i].result = 1;
+                }
+                return n;
+            }
             int64_t mapSpriteAdd(const std::string& d, const std::string& t) override { return put("sprite900", d + "/" + t), 900; }
             int mapSpriteSwap(uint32_t s, const std::string& d, const std::string& t) override { return put("sprite" + num(s), d + "/" + t); }
             void mapSpriteRestore(uint32_t s) override { take("sprite" + num(s)); }
@@ -5387,6 +6102,7 @@ vh.weapon_stat_set(81, "recoil", V)
 vh.camera_view_mode_set(V == 1 and 2 or 0)
 vh.bone_rotation(ped, 5, V, 0, 0)
 vh.bone_transform(ped, 5, V, 0, 0, 1, 1, 1)
+vh.bones(ped, {{bone = 6, rot = {V, 0, 0}}, {bone = 7, pos = {V, 0, 0}}})
 vh.map_sprite("dict", "new" .. V)
 vh.map_sprite_swap(91, "dict", "tex" .. V)
 vh.ui_picture_swap(92, "dict", "pic" .. V)
@@ -5399,7 +6115,7 @@ vh.weapon_stat_set(81, "recoil", V + 10)
         nh.loadAll(g_root + L"\\named");
         const std::string first = ng.all();
         check("named things: a name set twice has the second value", ng.set["label31"] == "text 1 again" && ng.set["stat81recoil"] == "11", first);
-        check("named things: the first version sets them all", nh.mods()[0]->on && ng.set.size() == 14 && ng.shop == std::vector<uint32_t>{51, 8},
+        check("named things: the first version sets them all", nh.mods()[0]->on && ng.set.size() == 16 && ng.shop == std::vector<uint32_t>{51, 8},
               nh.mods()[0]->error + " " + first);
         put(L"named\\w\\main.lua", ("V = 2\n" + sets + "error('late mistake')\n").c_str());
         const bool bad = nh.reloadMod(0);
@@ -5411,7 +6127,7 @@ vh.weapon_stat_set(81, "recoil", V + 10)
         std::string want = first;
         const std::pair<const char*, const char*> now[] = {{"text 1", "text 2"}, {"time41=1", "time41=2"}, {"=501", "=502"}, {"/601", "/602"},
             {"=701", "=702"}, {"=101", "=102"}, {"recoil=11", "recoil=12"}, {"camera=2", "camera=0"}, {"rot5=100", "rot5=200"},
-            {"move5=100111", "move5=200111"}, {"new1", "new2"}, {"tex1", "tex2"}, {"pic1", "pic2"}};
+            {"move5=100111", "move5=200111"}, {"rot6=100", "rot6=200"}, {"move7=100111", "move7=200111"}, {"new1", "new2"}, {"tex1", "tex2"}, {"pic1", "pic2"}};
         for (const auto& [a, b] : now)
             if (const size_t at = want.find(a); at != std::string::npos) want.replace(at, strlen(a), b);
         check("named things: after a good edit the game has what the new version set", good && want != first && ng.all() == want, ng.all());
@@ -5442,6 +6158,12 @@ vh.weapon_stat_set(81, "recoil", V + 10)
             std::map<uint32_t, uint32_t> awards;  // award, item
             int awardAdd(uint32_t k, uint32_t item, uint32_t) override { return !awards.count(k) && known(item) ? (awards[k] = item, 1) : 0; }
             int awardRemove(uint32_t k) override { return awards.erase(k) ? 1 : 0; }
+            int awardHas(uint32_t k) override { return awards.count(k) ? 1 : 0; }
+            std::map<uint32_t, uint32_t> prices;
+            int itemPriceAdd(uint32_t k, uint32_t like) override { return !prices.count(k) && known(k) ? (prices[k] = like, 1) : 0; }
+            int itemPriceRemove(uint32_t k) override { return prices.erase(k) ? 1 : 0; }
+            int itemPriceHas(uint32_t k) override { return prices.count(k) ? 1 : 0; }
+            void catalogAgain() { items.clear(), awards.clear(), prices.clear(); }  // the game loads its own tables again
         } ig;
         const std::wstring dir = g_root + L"\\keptitems";
         CreateDirectoryW(dir.c_str(), nullptr);
@@ -5496,6 +6218,36 @@ vh.weapon_stat_set(81, "recoil", V + 10)
         check("item keys: an award for an item the edit doesn't add is refused, as on a fresh start",
               ok && ig.noted("award false") && ig.awards.count(900) == 0, last());
         check("item keys: and one for an item it added works", ig.noted("award true") && ig.awards == Items{{901, 102}} && ig.items == Items{{102, 5}}, last());
+        // the game loads its item catalogue again: what the mod added is gone, and the mod's lists must not say it's there
+        const std::string three = "vh.item_info_add(101, 5)\nvh.item_info_add(102, 101)\nvh.award_add(900, 102, 1)\nvh.item_price_add(102, 1)\n";
+        const auto whole = [&] {
+            const auto& m = *ih.mods()[0];
+            return ig.items == Items{{101, 5}, {102, 101}} && ig.awards == Items{{900, 102}} && ig.prices == Items{{102, 1}} &&
+                   m.itemInfos.size() == 2 && m.awards.size() == 1 && m.prices.size() == 1;
+        };
+        ig.changes = 0, ig.logs.clear();
+        edit(three);
+        ok = ih.reloadMod(0) && whole();
+        ig.catalogAgain();
+        edit(three);
+        check("item keys: after the game loaded its catalogue again, an edit adds them anew", ok && ih.reloadMod(0) && whole(), last());
+        ig.catalogAgain();
+        edit("error('x')\n");
+        ih.reloadMod(0);
+        check("item keys: and so does an edit that fails", whole() && !ig.logged("could not be set again"), last());
+        const std::string later = "vh.on_frame(function()\n  if vh.item_info_has(101) then return end\n" + three + "end)\n";
+        edit(three + later);
+        ok = ih.reloadMod(0) && whole();
+        ig.catalogAgain();
+        ih.frame();
+        check("item keys: a mod that adds them again itself has each one once", ok && whole(), last());
+        edit(three + "vh.on_frame(function()\n  if vh.item_info_has(101) then return end\n  vh.notify('lost ' .. tostring(vh.item_info_remove(101)) .. ' ' .. "
+             "tostring(vh.award_remove(900)) .. ' ' .. tostring(vh.item_price_remove(102)))\n  vh.item_info_add(101, 5)\nend)\n");
+        ok = ih.reloadMod(0) && whole();
+        ig.catalogAgain();
+        ih.frame();
+        check("item keys: taking out a lost one gives false, and it can be made again", ok && ig.noted("lost false false false") && ig.items == Items{{101, 5}} &&
+              ih.mods()[0]->itemInfos.size() == 1 && ih.mods()[0]->awards.empty() && ih.mods()[0]->prices.empty(), last());
         edit("vh.item_info_add(101, 5)\nvh.item_info_add(102, 6)\n");
         ih.reloadMod(0);
         ig.changes = 39;

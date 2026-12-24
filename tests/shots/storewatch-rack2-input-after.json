@@ -1,0 +1,16 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "rack 2, after the press by the input (a scene is drawn)",
+   "box": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "expect": "drawn",
+   "accepted": "it only shows that the picture isn't blank. Open it to see if the store menu is up"
+  }
+ ]
+}
