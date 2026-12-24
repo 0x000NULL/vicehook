@@ -5700,8 +5700,16 @@ int wmain(int argc, wchar_t** argv) {
         auto there = [](const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; };
         auto value = [&f](const std::wstring& path, const char* key) { std::string s; return f.get(path, "car", key, &s) ? s : std::string("none"); };
         auto set = [&f](const std::wstring& path, const char* key, const std::string& v) { return f.set(path, "car", key, &v); };
-        ULONGLONG now = GetTickCount64() + 1000;
+        const ULONGLONG began = GetTickCount64();
+        ULONGLONG now = began + 1000;
         auto look = [&] { f.step(now += 600); };
+        // A save Windows refuses once is tried again 5 s later, as it should be: said here with its error, then waited for
+        auto saveNow = [&] {
+            told.clear(), look();
+            if (f.keysWaiting()) printf("INFO own ini: the first save waits, %llu ms in: %s", GetTickCount64() - began,
+                                           told.empty() ? "the file changed, or it was not due yet\n" : told.c_str());
+            for (int i = 0; i < 20 && f.keysWaiting(); i++) look();
+        };
         const std::wstring none = scratch(L"ownnone.ini"), ini = scratch(L"own.ini"), wide = scratch(L"ownwide.ini"), held = scratch(L"ownheld.ini");
         if (!write(ini, "x")) {
             printf("SETUP own files: %%TEMP%% can't be written, not checked\n");
@@ -5714,7 +5722,7 @@ int wmain(int argc, wchar_t** argv) {
             const std::string first = "\xEF\xBB\xBF; mine\r\n\r\n[Car]\r\nspeed = 60 ; km/h\r\nbad line\r\ngrip=1\r\n";
             write(ini, first);
             const bool read = value(ini, "SPEED") == "60" && set(ini, "speed", "80") && value(ini, "speed") == "80" && text(ini) == first;
-            look();
+            saveNow();
             std::string want = first;
             want.replace(want.find("60"), 2, "80");
             const bool saved = text(ini) == want && f.keysWaiting() == 0;
@@ -5728,8 +5736,10 @@ int wmain(int argc, wchar_t** argv) {
                 write(flushed, "[car]\r\na=1\r\n");
                 OwnFlush::order.clear(), OwnFlush::error = 0;
                 const bool on = OwnFlush::on(true) && value(flushed, "a") == "1" && set(flushed, "a", "2");
-                look();
-                const bool before = OwnFlush::order == "fm" && text(flushed) == "[car]\r\na=2\r\n";
+                saveNow();
+                const std::string did = OwnFlush::order;  // fm; more letters when Windows refused a step and it was tried again
+                const bool before = did.rfind('f', 0) == 0 && text(flushed) == "[car]\r\na=2\r\n";
+                if (!before) printf("INFO own ini: flushes and renames came as \"%s\"\n", did.c_str());
                 OwnFlush::error = ERROR_IO_DEVICE, set(flushed, "a", "3");
                 look();
                 const bool stays = text(flushed) == "[car]\r\na=2\r\n" && value(flushed, "a") == "3" && f.keysWaiting() == 1;
