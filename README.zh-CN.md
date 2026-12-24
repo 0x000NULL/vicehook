@@ -13,7 +13,7 @@
 <img src="assets/console.png" width="49%" alt="ViceHook 控制台">
 </p>
 
-[English](README.md)
+[English](README.md) | [Türkçe](README.tr.md) | **中文说明**
 
 > 本文对应 **0.32.0** 版的[英文 README](README.md)。这是机器翻译，欢迎母语者指正。如两者不一致，请以英文版为准。
 > 除 `.zh-CN.md` 文件外，本文链接的文档都是英文的。
