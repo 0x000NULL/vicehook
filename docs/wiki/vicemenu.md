@@ -169,13 +169,13 @@ Some rows are only there to tell you something. Selecting them does nothing.
 | No hotkeys yet: on any option, ... sets one | Keys > Hotkeys | You have no hotkeys. |
 | No plugin or Lua mod has claimed a key | Keys > Keys in use | Your mods use no keys, or don't say which. |
 | "... of them share keys with something else" | Keys > Keys in use | That many mods use a key that's already taken. |
-| ViceHook and this runner | Keys > Keys in use | A heading. Their keys are under it. |
-| No saved positions, The garage is empty, No saved loadouts, No saved looks, No sets yet | Those pages | You haven't saved one yet. |
+| ViceHook and this runner, Other runners and VISE mods | Keys > Keys in use | Headings. Their keys are under them. |
+| No saved positions, The garage is empty, No saved loadouts, No saved looks, No sets yet: save one from the prop editor | Those pages | You haven't saved one yet. |
 | This page is gone (the mod was reloaded or turned off), or (the plugin was reloaded) | A mod's page | Go back and open it again. |
 | The Time mod isn't running: ViceMenu > Lua mods says why | Time | Time is switched off, or it stopped. |
 | The story tools know game build 1.0.2.1 only | Story | Your game version isn't one the Story page knows. |
 | Open it from the Story page | A mission's page | Pick the mission on Story again. |
-| This ViceHook has no ..., or is older than ... | Plugins, Updates, Keys in use | Your ViceHook is older than your ViceMenu. [Update both](install.md). |
+| This ViceHook has no ..., or This ViceHook is older than the list of keys in use | Plugins, Updates, Keys in use | Your ViceHook is older than your ViceMenu. [Update both](install.md). |
 
 ## Main page
 
@@ -208,7 +208,7 @@ Some rows are only there to tell you something. Selecting them does nothing.
 | Copy the troubleshooting link | Since 0.31.0. Puts the address of [Troubleshooting](../TROUBLESHOOTING.md) on the clipboard. |
 | Copy for bug report | Puts those lines on the clipboard, ready to paste in a [bug report](report-a-bug.md). |
 
-It also says where to star ViceHook on GitHub, and shows the Discord address for help.
+Two more lines are only there to read: "Like ViceMenu? Star ViceHook on GitHub" and "Help and chat:" with the Discord address.
 
 Patterns are how ViceHook finds parts of the game's code that have no native. If one isn't found, the features that need it are off, and `ViceHook.log` says which one. The rest keeps working.
 

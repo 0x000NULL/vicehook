@@ -69,7 +69,8 @@ fn main() {
 ```
 
 `main` runs on the game's script fiber, so natives work there. It must not return: loop with `vicehook::wait`. A panic
-in it is caught and logged as `Rust plugin: its script panicked and stopped`, and that script stops.
+in it is caught and logged as `Rust plugin: its script panicked and stopped`, and that script stops. `plugin!` does that
+through `vicehook::run_script`. You don't call that one yourself.
 
 `vicehook::log` writes to `ViceHook.log`. If F7 does nothing, look there first: it names every plugin it loads, and
 says why when one doesn't load.

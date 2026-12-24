@@ -30,6 +30,13 @@ You should see one line for each test, and then `PASS: ... passed, 0 failed` and
 
 Keep the mod on a drive with a letter, like `C:\my mods`. `vh test` doesn't work from a `\\server` path. When something is wrong, `vh` says what to do next and ends with exit code 1.
 
+Two more commands help when you're stuck:
+
+| Command | What it does |
+|---|---|
+| `vh help` | Lists every `vh` command and its options. |
+| `vh doctor` | Checks each mods folder on your PC and says what's wrong, the same as [`install.bat -Doctor`](install.md#check-your-install). It changes nothing. `-Mods <folder>` adds a folder. It only works on Windows. On Linux, read `ViceHook.log` in the mods folder. |
+
 What's in the folder:
 
 | Path | What it is |

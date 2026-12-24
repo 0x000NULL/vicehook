@@ -220,6 +220,8 @@ Run these from a command prompt in the ViceHook folder. Put a path with spaces i
 | `-Vicerpf <file>`, `-GetVicerpf` | Uses the `vicerpf.exe` you name, or downloads one without asking |
 | `-Loader <folder>`, `-LoaderFrom <folder>`, `-RemoveLoader <folder>` | Adds or removes the [ViceHook loader](launchers.md#gimzzys-larp-build) |
 
+The script takes a few more, like `-UpdateUrl` and `-LocalAppData`. Those are for our tests, and you don't need them.
+
 You can only use one of `-Mod` (or `-FromList`), `-RemoveMod`, `-Update`, `-Uninstall`, `-Doctor` and `-Toggle` at a time.
 
 ## Next

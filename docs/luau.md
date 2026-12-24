@@ -369,7 +369,8 @@ and calls, the wardrobe, the gun shop, spawn rules, AnimGraphs, bone poses, cust
 `VISE::_...` natives.
 
 Most of them answer false or nil and `"not in ViceHook yet"`. Some give no reason: they answer only false, nil, 0 or an
-empty list, as `vise.menu` and AnimGraphs do. A script that checks the answer keeps working.
+empty list, as `vise.menu` and AnimGraphs do. `vise.menu.sync` always answers false and `vise.menu.poll_cmd` always
+answers nil. A script that checks the answer keeps working.
 
 `vise.native.interface_call` isn't in ViceHook on purpose, because a wrong slot crashes the game. Plugins can do that in C.
 
