@@ -43,6 +43,7 @@
 // labels, and the tile and label switches (B91; without ViceMenu.asi and ViceLua.asi; it writes ViceHook.ini and reloads the plugins),
 // "phonebadge" the red dot on a tile of the test's own (B41; needs the run script),
 // "phonetileid" a tile of the test's own with the id of the game's camera app (B41; needs the run script),
+// "enginefixes" flowRun's answer, holdPauseSave's hook and the pause rows of an unloaded plugin (run it twice in one game),
 // "textcard" the game's card for a text message, and a page of ours on the phone (B41; without ViceMenu.asi and ViceLua.asi),
 // "hold" no checks (for the console and the pipe).
 // With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
@@ -1376,6 +1377,7 @@ void selftestModPlates();
 void selftestPaintNearest();
 void selftestPhoneScreen();
 void selftestTextCard();
+void selftestEngineFixes();
 void selftestPlayerFree();
 void freeWatchStart();
 void freeWatchStop();
@@ -2256,7 +2258,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"blackboard", selftestBlackboard}, {"pools", selftestPools}, {"plates", selftestPlates}, {"modplates", selftestModPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"playerfree", selftestPlayerFree}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"tickcall", selftestTickCall}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"texswapremove", selftestTexSwapRemove}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonebadge", selftestPhoneBadge}, {"phonecall", selftestPhoneCall}, {"phoneobjects", selftestPhoneObjects}, {"phonetileid", selftestPhoneTileId}, {"textcard", selftestTextCard}, {"enginefixes", selftestEngineFixes},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
@@ -5984,6 +5986,23 @@ void selftestPhoneApp() {
     check("B14: the phone is open and the example plugin's tile is in its list", open && shown >= 1, d);
     if (!open || shown < 1) return;
     WAIT(2000);
+    // `phone` counts the pictures ViceHook put on the phone's screen: it goes up while a layer is shown and stands still
+    // without one. That says whose phoneScreenShow(0) took a layer away: this plugin and the example are two owners.
+    auto drawn = [](const char* name) {
+        const std::string r = pipeAsk(name, "phone");
+        const size_t end = r.find(" pictures drawn"), at = end == std::string::npos ? end : r.rfind(' ', end - 1);
+        return at == std::string::npos ? -1 : atoi(r.c_str() + at);
+    };
+    auto counts = [&](const char* what, const char* name, bool up) {
+        const int a = drawn((std::string(name) + "-1").c_str());
+        WAIT(1000);
+        const int b = drawn((std::string(name) + "-2").c_str());
+        const bool still = phoneScreenOpen() != FALSE;  // a closed phone counts nothing, whoever's layer it is
+        snprintf(d, sizeof(d), "pictures drawn %d -> %d in a second", a, b);
+        if (a < 0 || b < 0 || !still) setupMiss(what, (std::string("the phone closed or the console gave no count: ") + d).c_str());
+        else check(what, up ? b > a : b == a, d);
+    };
+    counts("B14: no picture goes on the phone while no plugin has a layer there", "phoneapp-none", false);
     shot("phoneapp-home", "frame");
     static const char* const kSnake[] = {"INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_DOWN",
                                          "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_DOWN"};
@@ -5991,20 +6010,80 @@ void selftestPhoneApp() {
     for (; phoneFocusedApp() != app && presses < 40; presses++) press(kSnake[presses % std::size(kSnake)]);
     snprintf(d, sizeof(d), "focus %08X after %d presses", phoneFocusedApp(), presses);
     check("B14: the example's tile takes focus", phoneFocusedApp() == app, d);
-    WAIT(2000);
+    WAIT(1000);
+    phoneScreenShow(0);  // not our layer: the example's name stays, in the count and in the picture
+    WAIT(1000);
+    counts("B14: this plugin's phoneScreenShow(0) leaves the example plugin's layer on the phone", "phoneapp-theirs", true);
     shot("phoneapp-focus", "frame");
     press("INPUT_GAME_MENU_ACCEPT");
     WAIT(1500);
     shot("phoneapp-screen", "frame");
+    const int mine = layerBegin(0);
+    drawRect(0.f, 0.f, 1.f, 0.16f, 0x2040C0FF);
+    layerEnd();
+    const BOOL over = phoneScreenShow(mine);  // ours over the example's, which calls phoneScreenShow(0) as the focus leaves
     press("INPUT_GAME_MENU_LEFT");  // one move of the focus: the plugin's screen goes
     WAIT(2000);
+    const uint32_t left = phoneFocusedApp();
+    snprintf(d, sizeof(d), "focus %08X after a move left", left);
+    check("B14: moving the focus leaves the example's tile", left != app && left != 0, d);
+    static const char kOurs[] = "B14: the example plugin's phoneScreenShow(0) leaves this plugin's layer on the phone";
+    if (left == app || !left) setupMiss(kOurs, "the focus is still on the example's tile, so it had no reason to call it");
+    else if (!over) check(kOurs, false, "phoneScreenShow did not take this plugin's layer");
+    else counts(kOurs, "phoneapp-ours", true);
+    phoneScreenShow(0);
+    WAIT(1000);
+    counts("B14: this plugin's own phoneScreenShow(0) takes its layer off", "phoneapp-own", false);
+    layerFree(mine);
     shot("phoneapp-back", "frame");
-    snprintf(d, sizeof(d), "focus %08X after a move left", phoneFocusedApp());
-    check("B14: moving the focus leaves the example's tile", phoneFocusedApp() != app && phoneFocusedApp() != 0, d);
     for (int n = 0; n < 6 && phoneScreenOpen(); n++) {  // the phone away: cancel on each pad
         for (int p = 0; p < 3; p++)
             for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
         WAIT(1500);
+    }
+}
+
+// ---- part "enginefixes": three small engine calls that no other part reaches. Run it twice in one game, one run right after the
+// other: each run is a new load of this plugin. The first run fills the pause menu's four places with rows that have no
+// function and leaves them in. The second can add four again only if they went with the unloaded plugin. An environment
+// variable of the game's process, which outlives the reload, tells the second run which rows those were.
+// Nothing is pressed or saved, and the pause menu stays closed. Save itself is part "pausesave".
+void selftestEngineFixes() {
+    char d[400];
+    if (lacks("flowRun") || lacks("holdPauseSave") || lacks("pauseRowInfo"))
+        return check("enginefixes: this ViceHook has the calls", false, "an older ViceHook.dll");
+    bool known = false, unknown = true;
+    flowText("", &known);
+    const std::string answer = flowText("nosuchcommand", &unknown);
+    snprintf(d, sizeof(d), "the status answers %d, the unknown command %d: %.200s", known, unknown, answer.c_str());
+    check("enginefixes: flowRun is 1 for the status and 0 for a command it doesn't know, and names that command",
+          known && !unknown && answer.find("no such command: nosuchcommand") != std::string::npos, d);
+
+    const int refused = pauseSavesRefused();
+    const BOOL on = holdPauseSave(5000, "Not saved: the test holds saves now"), off = holdPauseSave(0, nullptr);
+    snprintf(d, sizeof(d), "on %d, off %d, saves refused %d -> %d", on, off, refused, pauseSavesRefused());
+    check("enginefixes: holdPauseSave puts its hook in and takes the hold off again", on && off && pauseSavesRefused() == refused, d);
+
+    static const char kLeft[] = "VH_TEST_LEFT_ROWS";
+    char was[64] = "";
+    const bool second = GetEnvironmentVariableA(kLeft, was, sizeof(was)) != 0;
+    int old[4] = {}, id[5] = {}, stay = 0, added = 0;
+    if (second) {
+        sscanf_s(was, "%d,%d,%d,%d", &old[0], &old[1], &old[2], &old[3]);
+        VhPauseRowInfo in{};
+        for (int o : old) stay += pauseRowInfo(o, &in) ? 1 : 0;
+    }
+    for (int& i : id) i = pauseRowAdd("ViceHook left row", nullptr, nullptr, nullptr), added += i ? 1 : 0;
+    snprintf(d, sizeof(d), "%d added of 5 (%d %d %d %d %d); left by the run before: %s, still there: %d", added, id[0], id[1], id[2], id[3], id[4],
+             second ? was : "no run before", stay);
+    if (second) {
+        for (int i : id) if (i) pauseRowRemove(i);
+        SetEnvironmentVariableA(kLeft, nullptr);
+        check("enginefixes: after a reload the unloaded plugin's rows without a function are gone, and four fit again", !stay && added == 4 && !id[4], d);
+    } else {
+        check("enginefixes: four rows without a function go in, and there is no room for a fifth", added == 4 && !id[4], d);
+        snprintf(was, sizeof(was), "%d,%d,%d,%d", id[0], id[1], id[2], id[3]);
+        SetEnvironmentVariableA(kLeft, was);
     }
 }
 
