@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.32.0 (2026-12-23)
+## 0.32.0 (2026-12-24)
 
 - **The other anim scene calls are refused off the script thread too.** `animSceneStart`, `animSceneEnter`,
   `animSceneSet`, `animSceneGet` and `animSceneRelease` give FALSE there and `animSceneState` gives -1. ViceHook.log
