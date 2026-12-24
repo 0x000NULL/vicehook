@@ -1,0 +1,1 @@
+- **The wiki page on GTA V mods shows the easy way first.** That's vicerpf's window, from vicerpf 0.12.0 on.
