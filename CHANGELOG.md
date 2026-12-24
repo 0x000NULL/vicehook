@@ -182,11 +182,9 @@
 
 - **The installer says when vicerpf could not start.** It said "exit -1" before. A game folder with quotes around it or a `\` at the end also works for mods that change game files.
 
-- **Known issue: the game can lose the graphics device and close.** On one of our PCs (RTX 5060 Ti, driver 616.92, larp) this happened in 2 of 6
-  runs of the menu's self-test with this version. We also saw it once with the map open in a test build, and once in the pause menu on 0.29.2.
-  It has happened in other test games too, with builds made from 0.31.0, and once on a second PC (RTX 4090, driver 621.47) with 0.25.0.
-  We haven't found the cause, and we don't know yet if ViceHook has a part in it. If it happens to you, please send us `ViceHook.log`, your
-  graphics card and your driver version.
+- **Known issue: the game can lose the graphics device and close.** This isn't new in this version. We have also seen it with 0.25.0, 0.27.1, 0.29.2
+  and 0.31.0, on two PCs. It has happened in the game without ViceHook too, but we don't know yet if ViceHook makes it more likely. We haven't found
+  the cause. If it happens to you, please send us `ViceHook.log`, your graphics card and your driver version.
 
 - **Fixed Luau timers that start themselves again.** A timer with 0 ms that started itself again could run many times in one frame and slow the game. It now runs once a frame. Also, a script that used `vise.timer.after` a lot kept using more memory, because a timer that had run was never let go.
 - **`vise.storage.get` gives a copy.** Before, changing a table it gave you also changed the store, and the file only got it with the next `set` or `remove`. Now the change stays out of the store until you call `vise.storage.set`.
