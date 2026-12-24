@@ -73,6 +73,7 @@ bool eventsWantMission();          // someone subscribes to mission_started or m
 void frameInFrameSetting(bool on);
 bool frameInFrameNow();
 void winmacStart();  // present.cpp: WinMac's Metal-mode overlay calls, when the game's executable has them
+void fdsStart();     // present.cpp: Florida Driving Sim's calls for a mod's overlay, when it is what runs the game
 void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch);
 // overlay.cpp: this frame's drawBlur rectangles (0..1 of the window; strength a fraction of its height), which
 // present.cpp blurs in the game's frame under the overlay's picture

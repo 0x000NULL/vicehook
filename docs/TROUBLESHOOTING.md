@@ -132,7 +132,8 @@ minimized. If that doesn't help, set `in_frame=1` under `[overlay]` in `ViceHook
 game's own picture instead of a window over it.
 
 On a Mac, look for `this WinMac has no winmac_overlay_* exports`. With `WINMAC_GPU=metal` that WinMac can't show the
-menu. The [Mac steps](INSTALL.md#mac-winmac-preview) say what to use instead.
+menu. The [Mac steps](INSTALL.md#mac-winmac-preview) say what to use instead. In Florida Driving Sim, look for the lines
+that start with `Florida Driving Sim:`. They say if it took ViceHook's picture.
 
 ## A mod doesn't load
 

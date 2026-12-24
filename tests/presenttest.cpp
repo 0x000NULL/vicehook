@@ -178,6 +178,35 @@ extern "C" __declspec(dllexport) void winmac_overlay_submit(float, float, const 
     if (n) g_wmV0 = v[0], g_wmV2 = v[2], g_wmLastTex = c[0].texture;
 }
 
+// Florida Driving Sim's table of calls for mods, version 1, laid out by its offsets. The test's executable has the
+// export as the game's has there; it gives no table until a check wants one.
+typedef void (*FdsPresentFn)(uint64_t, uint32_t, uint32_t, void*);
+alignas(8) uint8_t g_fdsTable[200];
+const void* g_fdsExport;
+FdsPresentFn g_fdsPresent;
+bool g_fdsRefuse;  // no room for another present call
+int g_fdsAsked, g_fdsSubmits, g_fdsClears, g_fdsTakes = 1;
+uint32_t g_fdsW, g_fdsH, g_fdsStride, g_fdsFlags;
+std::vector<uint32_t> g_fdsPx;
+extern "C" __declspec(dllexport) const void* FdsGetModHostApi() { return g_fdsExport; }
+int32_t fdsSubmit(const uint8_t* px, uint32_t w, uint32_t h, uint32_t stride, uint32_t flags) {
+    g_fdsSubmits++, g_fdsW = w, g_fdsH = h, g_fdsStride = stride, g_fdsFlags = flags;
+    g_fdsPx.assign(reinterpret_cast<const uint32_t*>(px), reinterpret_cast<const uint32_t*>(px) + static_cast<size_t>(w) * h);
+    return g_fdsTakes;
+}
+int32_t fdsClear() { return g_fdsClears++, 1; }
+uint64_t fdsOnPresent(FdsPresentFn fn, void*) {
+    g_fdsAsked++;
+    if (g_fdsRefuse) return 0;
+    g_fdsPresent = fn;
+    return 7;
+}
+void fdsTable(uint32_t version, uint32_t size) {
+    auto put = [](size_t at, auto v) { memcpy(g_fdsTable + at, &v, sizeof(v)); };
+    put(0, version), put(4, size);
+    put(80, &fdsSubmit), put(104, &fdsClear), put(136, &fdsOnPresent);
+}
+
 // A plugin's hook on Present
 HRESULT(STDMETHODCALLTYPE* g_pluginPresent)(IDXGISwapChain*, UINT, UINT);
 int g_pluginCalls;
@@ -322,6 +351,77 @@ int main() {
 
     sc->Release(), sc1->Release(), g_fence->Release(), g_queue->Release(), g_dev->Release(), warp->Release(), f->Release();
     DestroyWindow(w);
+
+    // Florida Driving Sim: the window's whole picture goes to its overlay_submit. Before WinMac, whose call of the last
+    // 2 s would count for frameInFrameNow too.
+    frameInFrameSetting(false);
+    fdsStart();
+    expect(!g_fdsAsked, "FDS: no table, nothing asked of it");
+    g_fdsExport = g_fdsTable;
+    fdsTable(2, 200);
+    fdsStart();
+    fdsTable(1, 136);
+    fdsStart();
+    g_fdsExport = reinterpret_cast<const void*>(8);
+    fdsStart();
+    expect(!g_fdsAsked, "FDS: another version, a table too short or a bad address is left alone");
+    g_fdsExport = nullptr;
+    fdsTable(1, 200);
+    char at[32];
+    snprintf(at, sizeof(at), "0x%llx", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(g_fdsTable)));
+    SetEnvironmentVariableA("FDS_MOD_HOST_API", at);
+    g_fdsRefuse = true;
+    fdsStart();
+    SetEnvironmentVariableA("FDS_MOD_HOST_API", nullptr);
+    expect(g_fdsAsked == 1 && !frameInFrameNow(), "FDS: the table is found by the address in FDS_MOD_HOST_API; refused, the overlay keeps its window");
+    g_fdsRefuse = false;
+    g_fdsExport = g_fdsTable;
+    fdsStart();
+    expect(g_fdsPresent != nullptr && !frameInFrameNow(), "FDS: the table is found by the export, the call before each present is in");
+    if (g_fdsPresent) {
+        auto tick = [] { g_fdsPresent(1, 128, 128, nullptr); };
+        auto pixel = [](int x, int y) { return g_fdsPx[static_cast<size_t>(y) * 64 + x]; };
+        framePicture(nullptr, 0, 0, RECT{}, 0, 0);
+        tick();
+        expect(!g_fdsSubmits && !g_fdsClears && frameInFrameNow(),
+               "FDS: with nothing drawn, another mod's picture is left alone, and the overlay counts as in the game's frame");
+        std::vector<uint32_t> pic(16 * 16, 0x80008000);
+        pic[15 * 16 + 8] = 0xFF123456;
+        framePicture(pic.data(), 16, 16, RECT{8, 8, 24, 24}, 64, 64);
+        tick();
+        expect(g_fdsSubmits == 1 && g_fdsW == 64 && g_fdsH == 64 && g_fdsStride == 256 && g_fdsFlags == 3,
+               "FDS: the window's whole picture goes up, 64x64, premultiplied BGRA");
+        expect(g_fdsPx.size() == 64 * 64 && pixel(8, 8) == 0x80008000 && pixel(23, 23) == 0x80008000 &&
+                   pixel(16, 23) == 0xFF123456 && !pixel(7, 8) && !pixel(24, 23) && !pixel(8, 24),
+               "FDS: what is drawn lies where it belongs, the rest is clear");
+        tick();
+        expect(g_fdsSubmits == 1, "FDS: an unchanged picture isn't sent again");
+        framePicture(pic.data(), 16, 16, RECT{-8, 40, 8, 56}, 64, 64);
+        tick();
+        expect(g_fdsSubmits == 2 && pixel(0, 55) == 0xFF123456 && pixel(7, 40) == 0x80008000 && !pixel(8, 40) && !pixel(63, 40),
+               "FDS: a picture that sticks out of the window is cut off");
+        framePicture(nullptr, 0, 0, RECT{}, 0, 0);
+        tick();
+        tick();
+        expect(g_fdsSubmits == 2 && g_fdsClears == 1, "FDS: with nothing drawn any more, ours is taken away once");
+        g_fdsTakes = 0;
+        framePicture(pic.data(), 16, 16, RECT{8, 8, 24, 24}, 64, 64);
+        tick();
+        tick();
+        const bool tries = frameInFrameNow();
+        tick();
+        expect(tries && g_fdsSubmits == 5 && !frameInFrameNow(), "FDS: a picture refused three times: the overlay goes back to its window");
+        tick();
+        expect(g_fdsSubmits == 5 && !frameInFrameNow(), "FDS: and it isn't asked again at once");
+        g_fdsTakes = 1;
+        Sleep(5100);
+        tick();
+        expect(g_fdsSubmits == 6 && frameInFrameNow(), "FDS: after 5 s it's asked again, and takes the picture");
+        g_fdsTakes = 0;
+        framePicture(pic.data(), 16, 16, RECT{8, 8, 24, 24}, 64, 64);
+        for (int more = 4; more; more--) tick();
+        expect(g_fdsSubmits == 9 && g_fdsClears == 2 && !frameInFrameNow(), "FDS: refused again: ours is taken away, back to the window");
+    }
 
     // WinMac's Metal mode: the picture goes to WinMac as one straight-alpha RGBA texture under one rectangle
     winmacStart();

@@ -1850,6 +1850,7 @@ DWORD WINAPI start(void*) {
         frameInFrameSetting(true);
     }
     winmacStart();
+    fdsStart();
     if (GetPrivateProfileIntW(L"pipe", L"on", 0, hookIniPath().c_str())) pipeStart(pipeNameSetting(hookIniPath()));
     size_t natives = 0;
     for (int i = 0;; i++) {

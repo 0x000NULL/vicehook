@@ -2502,7 +2502,8 @@ DWORD WINAPI overlayThread(void*) {
         lastOrg = org;
         lastW = w;
         lastH = h;
-        if (!newList && shown && !moved && !again && !snap && !repaintAll) {
+        // Also when the picture goes from the game's frame to the window or back, or a menu that doesn't change is lost.
+        if (!newList && shown && !moved && !again && !snap && !repaintAll && inFrame == inFrameShown) {
             // Kept above the game: a window made topmost after this one (a scaler's picture) would cover it. Raised
             // only then: raising it every half second moved it in the z-order for nothing.
             if (overlay && !inFrameShown && now - raisedAt >= 500) {
@@ -2512,7 +2513,8 @@ DWORD WINAPI overlayThread(void*) {
             }
             continue;
         }
-        const bool fresh = !shown || moved || again || snap || repaintAll;  // the whole picture, not the part changed
+        // the whole picture, not the part changed
+        const bool fresh = !shown || moved || again || snap || repaintAll || inFrame != inFrameShown;
         again = false;
         const bool perf = g_perfLog.load(std::memory_order_relaxed);
         if (perf && ovPerf.since == 0) ovPerf.since = perfMs();

@@ -909,6 +909,19 @@ std::mutex g_hookLock;
 ULONGLONG g_hookTried;
 int g_hookFails;
 
+// The step of a try that failed, for the log (under g_hookLock): what it was and Windows' answer, 0 for a hook of ours
+const char* g_hookStep = "";
+HRESULT g_hookHr;
+bool did(HRESULT hr, const char* step) {
+    if (SUCCEEDED(hr)) return true;
+    g_hookStep = step, g_hookHr = hr;
+    return false;
+}
+bool didHook(bool ok, const char* step) {
+    if (!ok) g_hookStep = step, g_hookHr = S_OK;
+    return ok;
+}
+
 // Ours from an earlier try that failed later on still counts. Another mod's hook on the function doesn't: ours wouldn't
 // run, so the try fails, and one after that hook is gone works.
 bool hookAt(void* target, void* detour, void** orig) {
@@ -927,11 +940,12 @@ bool hookExecute() {
     ID3D12Device* d = nullptr;
     ID3D12CommandQueue* q = nullptr;
     const D3D12_COMMAND_QUEUE_DESC qd{D3D12_COMMAND_LIST_TYPE_DIRECT};
-    bool ok = SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&f))) && SUCCEEDED(f->EnumWarpAdapter(IID_PPV_ARGS(&warp))) &&
-              SUCCEEDED(D3D12CreateDevice(warp, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&d))) &&
-              SUCCEEDED(d->CreateCommandQueue(&qd, IID_PPV_ARGS(&q)));
-    if (ok) ok = hookAt((*reinterpret_cast<void***>(q))[10], reinterpret_cast<void*>(&hkExecute),
-                        reinterpret_cast<void**>(&g_execute));
+    bool ok = did(CreateDXGIFactory1(IID_PPV_ARGS(&f)), "CreateDXGIFactory1 (D3D12)") &&
+              did(f->EnumWarpAdapter(IID_PPV_ARGS(&warp)), "EnumWarpAdapter") &&
+              did(D3D12CreateDevice(warp, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&d)), "D3D12CreateDevice") &&
+              did(d->CreateCommandQueue(&qd, IID_PPV_ARGS(&q)), "CreateCommandQueue");
+    if (ok) ok = didHook(hookAt((*reinterpret_cast<void***>(q))[10], reinterpret_cast<void*>(&hkExecute),
+                                reinterpret_cast<void**>(&g_execute)), "the hook on ExecuteCommandLists");
     drop(q);
     drop(d);
     drop(warp);
@@ -981,27 +995,34 @@ bool hookPhoneScreen() {
 // dxgi.dll's swap chain functions, from a WARP swap chain on a hidden window of our own
 void installHooks() {
     HWND w = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 8, 8, nullptr, nullptr, nullptr, nullptr);
+    const DWORD noWindow = w ? 0 : GetLastError();
     IDXGIFactory2* f = nullptr;
     ID3D11Device* d = nullptr;
     IDXGISwapChain1* sc = nullptr;
     void** vt = nullptr;
-    if (w && SUCCEEDED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &d,
-                                         nullptr, nullptr)) &&
-        SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&f)))) {
+    if (did(w ? S_OK : noWindow ? HRESULT_FROM_WIN32(noWindow) : E_FAIL, "CreateWindowEx") &&
+        did(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &d, nullptr, nullptr),
+            "D3D11CreateDevice (WARP)") &&
+        did(CreateDXGIFactory1(IID_PPV_ARGS(&f)), "CreateDXGIFactory1")) {
         DXGI_SWAP_CHAIN_DESC1 sd{};
         sd.Width = 8, sd.Height = 8, sd.Format = DXGI_FORMAT_B8G8R8A8_UNORM, sd.SampleDesc.Count = 1;
         sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT, sd.BufferCount = 2;
         sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-        if (SUCCEEDED(f->CreateSwapChainForHwnd(d, w, &sd, nullptr, nullptr, &sc))) vt = *reinterpret_cast<void***>(sc);
+        if (did(f->CreateSwapChainForHwnd(d, w, &sd, nullptr, nullptr, &sc), "CreateSwapChainForHwnd"))
+            vt = *reinterpret_cast<void***>(sc);
     }
     IDXGISwapChain3* sc3 = nullptr;
-    bool ok = vt && SUCCEEDED(sc->QueryInterface(IID_PPV_ARGS(&sc3)));
+    bool ok = vt && did(sc->QueryInterface(IID_PPV_ARGS(&sc3)), "IDXGISwapChain3");
     if (ok) {
         void** vt3 = *reinterpret_cast<void***>(sc3);
-        ok = hookAt(vt[13], reinterpret_cast<void*>(&hkResize), reinterpret_cast<void**>(&g_resize)) &&
-             hookAt(vt3[39], reinterpret_cast<void*>(&hkResize1), reinterpret_cast<void**>(&g_resize1)) &&
-             hookAt(vt[8], reinterpret_cast<void*>(&hkPresent), reinterpret_cast<void**>(&g_present)) &&
-             hookAt(vt[22], reinterpret_cast<void*>(&hkPresent1), reinterpret_cast<void**>(&g_present1));
+        ok = didHook(hookAt(vt[13], reinterpret_cast<void*>(&hkResize), reinterpret_cast<void**>(&g_resize)),
+                     "the hook on ResizeBuffers") &&
+             didHook(hookAt(vt3[39], reinterpret_cast<void*>(&hkResize1), reinterpret_cast<void**>(&g_resize1)),
+                     "the hook on ResizeBuffers1") &&
+             didHook(hookAt(vt[8], reinterpret_cast<void*>(&hkPresent), reinterpret_cast<void**>(&g_present)),
+                     "the hook on Present") &&
+             didHook(hookAt(vt[22], reinterpret_cast<void*>(&hkPresent1), reinterpret_cast<void**>(&g_present1)),
+                     "the hook on Present1");
     }
     if (sc3) sc3->Release();
     if (sc) sc->Release();
@@ -1011,7 +1032,9 @@ void installHooks() {
     ok = ok && hookExecute();
     g_hooked = ok;
     if (ok) vhLog("frame: the swap chain's Present is hooked");
-    else if (g_hookFails++ < 3) vhLog("frame: could not hook the swap chain's Present (tried again in 5 s)");
+    else if (g_hookFails++ < 3)
+        vhLog("frame: could not hook the swap chain's Present: %s failed (0x%08lX) (tried again in 5 s)", g_hookStep,
+              static_cast<unsigned long>(g_hookHr));
 }
 
 // Hooks once MinHook runs: not from ViceHook's start, which reads the setting before it (a try that fails is made
@@ -1146,6 +1169,107 @@ void winmacStart() {
     }
 }
 
+// ---- Florida Driving Sim's Metal mode
+// Florida Driving Sim (another way to play on a Mac) draws the game with Metal too. It hands mods a table of C calls
+// (docs/mod-bridge.md there, version 1), from an export on the game's executable or by address in an environment
+// variable. Two of them do here: a call on the presenting thread before each present, and a picture that is stretched
+// over the whole frame. So it gets the window's whole picture, and only when that changed. All mods share the one
+// picture: ours is taken away only when we had put one there.
+namespace {
+typedef void (*FdsPresentFn)(uint64_t frame, uint32_t w, uint32_t h, void* user);
+struct FdsHost {
+    uint32_t version, size;
+    uint64_t image, imageSize;
+    const char* names[4];
+    void* windowSizeLog[3];
+    int32_t (*submit)(const uint8_t* px, uint32_t w, uint32_t h, uint32_t stride, uint32_t flags);  // 1: taken
+    void* rectVisible[2];
+    int32_t (*clear)();
+    void* input[3];
+    uint64_t (*onPresent)(FdsPresentFn, void*);  // 0: refused
+};
+static_assert(offsetof(FdsHost, submit) == 80 && offsetof(FdsHost, clear) == 104 && offsetof(FdsHost, onPresent) == 136 &&
+                  sizeof(FdsHost) == 144, "Florida Driving Sim's layout, up to the last call used");
+constexpr uint32_t kFdsPremultiplied = 1, kFdsBgra = 2;
+FdsHost g_fds;
+std::atomic<ULONGLONG> g_fdsTick{0};  // 0: it doesn't take the picture
+// the presenting thread's
+bool g_fdsShown, g_fdsSaid, g_fdsRefusedSaid;
+int g_fdsFails;
+ULONGLONG g_fdsRetry, g_fdsWait = 5000;  // refused: not asked again before this; twice the wait each time
+uint64_t g_fdsSerial = ~0ull;
+std::vector<uint32_t> g_fdsPx;
+
+void fdsTick(uint64_t, uint32_t, uint32_t, void*) {
+    const ULONGLONG now = GetTickCount64();
+    if (now < g_fdsRetry) return;
+    g_fdsTick = now;
+    uint64_t serial = 0;
+    int cw = 0, ch = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_picLock);
+        if (g_picSerial == g_fdsSerial) return;
+        serial = g_picSerial;
+        const int bw = g_picBox.right - g_picBox.left, bh = g_picBox.bottom - g_picBox.top;
+        if (g_picCW > 0 && g_picCH > 0 && !g_pic.empty() && static_cast<size_t>(bw) * bh == g_pic.size()) {
+            cw = g_picCW, ch = g_picCH;
+            g_fdsPx.assign(static_cast<size_t>(cw) * ch, 0);
+            const int x0 = (std::max)(0L, g_picBox.left), x1 = (std::min)(static_cast<LONG>(cw), g_picBox.right);
+            const int y0 = (std::max)(0L, g_picBox.top), y1 = (std::min)(static_cast<LONG>(ch), g_picBox.bottom);
+            for (int y = y0; y < y1 && x0 < x1; y++)
+                memcpy(&g_fdsPx[static_cast<size_t>(y) * cw + x0],
+                       &g_pic[static_cast<size_t>(y - g_picBox.top) * bw + (x0 - g_picBox.left)], (x1 - x0) * sizeof(uint32_t));
+        }
+    }
+    if (!cw) {  // nothing drawn
+        if (g_fdsShown) g_fds.clear();
+        g_fdsShown = false;
+        g_fdsSerial = serial;
+        return;
+    }
+    if (g_fds.submit(reinterpret_cast<const uint8_t*>(g_fdsPx.data()), cw, ch, cw * 4, kFdsPremultiplied | kFdsBgra) == 1) {
+        g_fdsShown = true, g_fdsFails = 0, g_fdsWait = 5000, g_fdsSerial = serial;
+        if (!g_fdsSaid) vhLog("Florida Driving Sim: it took the overlay's first picture (%dx%d)", cw, ch);
+        g_fdsSaid = true;
+        return;
+    }
+    if (++g_fdsFails < 3) return;  // tried again on the next frame
+    if (g_fdsShown) g_fds.clear();
+    g_fdsShown = false, g_fdsFails = 0;
+    // It also refuses when it couldn't make a texture, which can pass. Each try hides the window for a few frames,
+    // so the wait gets longer.
+    g_fdsRetry = now + g_fdsWait;
+    g_fdsWait = (std::min)(g_fdsWait * 2, 300000ull);
+    g_fdsTick = 0;
+    if (g_fdsRefusedSaid) return;
+    g_fdsRefusedSaid = true;
+    vhLog("Florida Driving Sim: it didn't take the overlay's picture (%dx%d), so it may not be drawing with Metal: the "
+          "overlay uses its window (or the game's frame with in_frame=1), and it's asked again later (said once)", cw, ch);
+}
+}  // namespace
+
+void fdsStart() {
+    typedef const void* (*HostFn)();
+    const void* at = nullptr;
+    if (auto get = reinterpret_cast<HostFn>(GetProcAddress(GetModuleHandleW(nullptr), "FdsGetModHostApi"))) at = get();
+    char env[32] = {};
+    const DWORD n = GetEnvironmentVariableA("FDS_MOD_HOST_API", env, sizeof(env));
+    if (!at && n && n < sizeof(env)) at = reinterpret_cast<const void*>(strtoull(env, nullptr, 16));
+    if (!at) return;  // not Florida Driving Sim
+    uint32_t head[2] = {};
+    if (!memRead(at, head, sizeof(head)) || head[0] != 1 || head[1] < sizeof(FdsHost) || !memRead(at, &g_fds, sizeof(g_fds)) ||
+        !g_fds.submit || !g_fds.clear || !g_fds.onPresent) {
+        vhLog("Florida Driving Sim: its calls for mods are version %u (%u bytes), ViceHook knows version 1: the overlay uses "
+              "its window (or the game's frame with in_frame=1)", head[0], head[1]);
+        return;
+    }
+    if (g_fds.onPresent(fdsTick, nullptr))
+        vhLog("Florida Driving Sim: the overlay is drawn through its overlay_submit call, not in a window");
+    else
+        vhLog("Florida Driving Sim: it refused a call before each present: the overlay uses its window (or the game's frame "
+              "with in_frame=1)");
+}
+
 // ---- for overlay.cpp
 void frameInFrameSetting(bool on) { g_inFrame = on; }  // the hook goes in from the overlay's thread (frameInFrameNow)
 void phonePictureSet(const uint32_t* px, int w, int h) {  // overlay.cpp: the picture of the phone's layer, or none (px null)
@@ -1203,6 +1327,8 @@ VH_API BOOL phoneScreenOpen() {
 }
 bool frameInFrameNow() {
     if (g_wmOn && GetTickCount64() - g_wmTick.load() < 2000) return true;  // WinMac's Metal mode takes the picture
+    const ULONGLONG fds = g_fdsTick.load();
+    if (fds && GetTickCount64() - fds < 2000) return true;  // Florida Driving Sim does
     if (g_inFrame && !g_hooked) ensureHooks();
     return g_inFrame && g_hooked && GetTickCount64() - g_lastPresent.load() < 2000 && !g_chain.overlayBroken;
 }

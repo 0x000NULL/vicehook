@@ -64,6 +64,10 @@ We test ViceHook in the game on Windows only. People who play on Linux sent some
 
 ## Mac
 
+There are two launchers for Macs with Apple Silicon: WinMac and [Florida Driving Sim](#florida-driving-sim).
+
+### WinMac
+
 This is a preview. We don't have a Mac, and these steps come from WinMac's own docs. One person tried it and the game froze on a black screen when the save loaded. 0.28.1 has a fix for that. One player has shown ViceMenu working on a Mac since then, but we haven't tested it ourselves. It opened with the controller there, and F4 on the keyboard did nothing. We don't know which ViceHook version that was.
 
 [WinMac](https://github.com/sahib453/WinMac) runs the game on Macs with Apple Silicon.
@@ -86,7 +90,7 @@ We haven't checked how to turn mods on when you start WinMac.app instead.
 
 ViceHook is in the `mods` folder beside `winmac.exe`, under WinMac's `target` folder. `ViceHook.log` is there too. Its line with `WinMac` in it says if the menu can be drawn.
 
-### If there's no menu on a Mac
+### If there's no menu in WinMac
 
 It depends on how WinMac draws the game:
 
@@ -95,4 +99,17 @@ It depends on how WinMac draws the game:
 | `WINMAC_GPU=metal`, the default | The menu only shows if your WinMac can draw it. The WinMac-flash fork can, WinMac itself can't yet. Without it mods still run, but you see no menu |
 | `WINMAC_GPU=d3d12` | The menu is drawn like on Windows. If you don't see it, set [`in_frame=1`](vicehook-ini.md#overlay) in `ViceHook.ini` |
 
-If you try it, please send a [compatibility report](report-a-bug.md#tell-us-it-works), also when it works.
+### Florida Driving Sim
+
+We haven't tested this on a Mac. These steps come from Florida Driving Sim's own docs.
+
+1. In the app, open **Mods**, then **Add mod**, and pick the ViceHook release zip. You don't need to unzip it.
+2. Start the game. Mods only load on game version 1.0.2.1.
+
+Florida Driving Sim draws the game with Metal, so ViceHook can't put its window or `in_frame=1` over it like on Windows. ViceHook gives its picture to Florida Driving Sim instead, which draws it over the game. Since next. Older versions show no menu there.
+
+If there's no menu, look in `ViceHook.log` for the lines that start with `Florida Driving Sim:`. They say if it took ViceHook's picture. If there are none, ViceHook didn't find Florida Driving Sim's calls for mods. Please send us the log.
+
+Florida Driving Sim loads the plugins (`.asi` files) next to `ViceHook.dll` itself. So reloading a plugin with Insert probably doesn't work there. Restart the game instead.
+
+If you try either one, please send a [compatibility report](report-a-bug.md#tell-us-it-works), also when it works.

@@ -14,7 +14,8 @@ In most of them there's nothing to turn on. [Install ViceHook](install.md), then
 | [darner](#darner) | `%LOCALAPPDATA%\darner\mods` | No |
 | [Kelvaroq](#kelvaroq) | Any folder you pick | Yes, add a script hook |
 | [ReVIctory](#more-launchers-that-load-mods) | `mods` in the game's folder, or `%LOCALAPPDATA%\revictory\mods` | Yes, `VICTORY_MODS=1` |
-| WinMac (Mac) | See [Linux and Mac](linux-mac.md) | Yes |
+| WinMac (Mac) | See [Linux and Mac](linux-mac.md#winmac) | Yes |
+| Florida Driving Sim (Mac) | See [Linux and Mac](linux-mac.md#florida-driving-sim) | Yes, **Mods**, then **Add mod** |
 
 Yours isn't in the table? [Other launchers](#other-launchers) has more of them, also the ones that load no mods.
 
