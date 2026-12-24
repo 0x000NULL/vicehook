@@ -35,7 +35,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 ## What you need
 
-Most of this page needs `vicerpf.exe`. [vicerpf](https://projects.ethanaldrich.net/vicerpf/) is a separate tool that reads and builds the game's archives. ViceHook's zip has a copy of it, and `install.bat` puts that in `%LOCALAPPDATA%\ViceHook\vicerpf`.
+Most of this page needs `vicerpf.exe`. [vicerpf](https://vicehook.com/vicerpf/) is a separate tool that reads and builds the game's archives. ViceHook's zip has a copy of it, and `install.bat` puts that in `%LOCALAPPDATA%\ViceHook\vicerpf`.
 
 ViceHook looks for `vicerpf.exe` in three places:
 

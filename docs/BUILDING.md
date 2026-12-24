@@ -103,15 +103,15 @@ The originals live here, so change the templates in ViceHook and never in their 
 - `python tools/luanatives.py` regenerates `menu/luanatives.h` from `sdk/inc/natives.h`. It also regenerates the
   `natives.lua` lists that the Lua template and Garage carry.
 - `python tools/nativedb_page.py [OUT]` builds the site's
-  [natives page](https://projects.ethanaldrich.net/vicehook/natives.html) from `data/natives-1794606036.json`. The
+  [natives page](https://vicehook.com/natives.html) from `data/natives-1794606036.json`. The
   build runs it. The `nativedb_page` target writes `build/natives.html`. It writes it again whenever the data or the
   script changes.
 - `python tools/apidocs.py [OUT]` builds the site's
-  [API reference](https://projects.ethanaldrich.net/vicehook/api.html): `api.html` and the pages in `api/`, under
+  [API reference](https://vicehook.com/api.html): `api.html` and the pages in `api/`, under
   `build/site` by default. There is a page for each export, made from `sdk/abi/exports.txt` and the comments in
   `sdk/inc/main.h`, a page for each Lua `vh` function, from `tools/vh.d.lua` and the wiki's `docs/wiki/lua-*.md`, and the cookbook.
   `apidocs.py check` fails when an export or a `vh` function has no page or nothing says what it does. CI runs it.
-- `python tools/wiki.py site OUT` builds the site's [wiki](https://projects.ethanaldrich.net/vicehook/wiki/) from
+- `python tools/wiki.py site OUT` builds the site's [wiki](https://vicehook.com/wiki/) from
   `docs/wiki`, and `python tools/wiki.py github OUT` builds the same pages for the GitHub wiki. `docs/wiki/pages.txt` has
   the pages in the order of the side menu. A page that isn't in it fails the check. `wiki.py check` also fails on a link
   that goes nowhere, and on an export or a `vh` function no page mentions. CI runs it.

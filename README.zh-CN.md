@@ -40,7 +40,7 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
 **仅限离线故事模式；这里没有任何东西会触及在线游戏。**
 
 **官方下载**只有本仓库的 [Releases](https://github.com/0x000NULL/vicehook/releases) 和镜像
-[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)，每个 zip 都附有 `.sha256` 校验文件（见[校验下载的文件](#校验下载的文件)）。
+[vicehook.com](https://vicehook.com/)，每个 zip 都附有 `.sha256` 校验文件（见[校验下载的文件](#校验下载的文件)）。
 其他地方转发的副本，以及基于 ViceHook 制作的菜单，都不是本项目制作或检查的：遇到问题请联系其发布者。模组作者请看
 [Shipping ViceHook with your mod](docs/SHIPPING.md)（英文；摘要见下文“开发者部分”）。
 
@@ -48,10 +48,10 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
 
 | | |
 |---|---|
-| 项目页面、更新日志、带校验和的镜像 | [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/) |
-| 全部 6,829 个原生函数，可按名称或哈希搜索 | [natives.html](https://projects.ethanaldrich.net/vicehook/natives.html)（英文） |
-| 每个插件导出函数和 Lua 函数各一页，另有 Lua 示例集 | [API 参考](https://projects.ethanaldrich.net/vicehook/api.html)（英文） |
-| GTA VI 脚本虚拟机的工作原理 | [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)（英文） |
+| 项目页面、更新日志、带校验和的镜像 | [vicehook.com](https://vicehook.com/) |
+| 全部 6,829 个原生函数，可按名称或哈希搜索 | [natives.html](https://vicehook.com/natives.html)（英文） |
+| 每个插件导出函数和 Lua 函数各一页，另有 Lua 示例集 | [API 参考](https://vicehook.com/api.html)（英文） |
+| GTA VI 脚本虚拟机的工作原理 | [NATIVES.txt](https://vicehook.com/NATIVES.txt.html)（英文） |
 | 带 `vicehook` 主题的模组和工具 | [github.com/topics/vicehook](https://github.com/topics/vicehook)（本项目不做检查；其中有些自带 `ViceHook.dll`） |
 | 基于 ViceHook SDK 制作 | [Kerosene](https://github.com/ACDevkit/Kerosene)（[kerosene.gg](https://kerosene.gg)），故事模式的模组菜单和修改器 |
 | 提问、建议、展示你的模组 | [Discussions](https://github.com/0x000NULL/vicehook/discussions) |
@@ -414,7 +414,7 @@ GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何�
 - **VS Code：**每个发布页都有 `vicehook-<版本>.vsix` 扩展（[vscode/README.md](vscode/README.md)，英文），可补全原生函数名、在代码旁显示游戏日志，并在游戏里运行 Lua。
 
 安装模组：运行 `install.bat -Mod <模组.zip>`，或者直接把 zip 解压到 mods 文件夹（zip 里已经带有 `scripts\<模组>\` 文件夹）。
-`install.bat -ListMods` 显示[模组列表](https://projects.ethanaldrich.net/vicehook/mods/)，`install.bat -FromList <id>`
+`install.bat -ListMods` 显示[模组列表](https://vicehook.com/mods/)，`install.bat -FromList <id>`
 从作者自己的发布下载并安装其中一个模组，先核对 SHA-256。
 同时带有插件或修改过的游戏数据的模组可以打成一个包（zip），`install.bat -Mod` 同样可以安装，`install.bat -RemoveMod <id>`
 可以移除。修改过的游戏数据也可以是散装文件，由 vicerpf 的模组加载器代替游戏自带的文件读取，无需重建归档。
@@ -459,7 +459,7 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
 那样给任务内容一个结果（`flow pass`），提前“武装”会自动开始的任务、让它们在出现的那一帧就被通过（`flow arm`），
 以及运行游戏自己的流程跳转（`flow jump`）。每个命令会拒绝什么、在什么条件下安全使用，以及 2026-12-02 和
 2026-12-10 的游戏内测试结果，请看英文版的 [Native console](docs/CONSOLE.md) 一节。跳过故事请使用
-[存档编辑器](https://projects.ethanaldrich.net/gta6-save-editor/) 的离线跳过，它会保留 `flow jump` 会丢失的记录。
+[存档编辑器](https://vicehook.com/save-editor/) 的离线跳过，它会保留 `flow jump` 会丢失的记录。
 
 用于脚本化测试时，把控制台命令写进 `ViceHook.dll` 旁边的 `ViceConsole.run`：每次文件改变时它们都会运行，即使控制台
 是关闭的；`wait MS` 在命令之间暂停。输出写入 `ViceConsole.log`。
@@ -596,10 +596,10 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
 
 同一作者：
 
-- [GTA 6 模组工具总览](https://projects.ethanaldrich.net/gta6-modding/)（英文）：每个工具做什么，以及各兼容层的安装指南。
-- [vicerpf](https://github.com/0x000NULL/vicerpf)：类似 OpenIV 的 GTA VI RPF9 归档工具：列出、提取、搜索、挂载、转换和重新打包。[项目页面](https://projects.ethanaldrich.net/vicerpf/)
-- [GTA VI 存档编辑器](https://projects.ethanaldrich.net/gta6-save-editor/)：在浏览器中编辑 GTA VI 故事模式存档，无需安装。
-- 格式解析（英文）：[NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)（GTA VI 的原生函数和脚本虚拟机）、[RPF9 归档](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html)、[存档文件](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
+- [GTA 6 模组工具总览](https://vicehook.com/start/)（英文）：每个工具做什么，以及各兼容层的安装指南。
+- [vicerpf](https://github.com/0x000NULL/vicerpf)：类似 OpenIV 的 GTA VI RPF9 归档工具：列出、提取、搜索、挂载、转换和重新打包。[项目页面](https://vicehook.com/vicerpf/)
+- [GTA VI 存档编辑器](https://vicehook.com/save-editor/)：在浏览器中编辑 GTA VI 故事模式存档，无需安装。
+- 格式解析（英文）：[NATIVES.txt](https://vicehook.com/NATIVES.txt.html)（GTA VI 的原生函数和脚本虚拟机）、[RPF9 归档](https://vicehook.com/vicerpf/FORMAT.txt.html)、[存档文件](https://vicehook.com/save-editor/FORMAT.txt.html)
 
 如果 ViceHook 对你有用，在 GitHub 上[点个星](https://github.com/0x000NULL/vicehook/stargazers)能帮助其他玩家找到它。
 

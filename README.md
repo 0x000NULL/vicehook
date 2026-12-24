@@ -27,7 +27,7 @@ It works on offline story mode only. The game build is Xbox Series v1.0.2.1 (`ga
 `1794606036`). You run that build on a PC under an Xbox compatibility layer. Nothing in it touches online play.
 
 Only download it from this repo's [Releases](https://github.com/0x000NULL/vicehook/releases) or the mirror at
-[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/). Every zip has a `.sha256` next to
+[vicehook.com](https://vicehook.com/). Every zip has a `.sha256` next to
 it ([how to check a download](docs/wiki/check-your-download.md)). I don't make or check copies posted anywhere
 else. I also don't check menus built on ViceHook. Problems with those go to whoever published them.
 
@@ -129,7 +129,7 @@ only that mod gets turned off. Its file and line are in `ViceHook.log`.
 
 To install one, drop its zip on `install.bat` (since 0.30.0), run `install.bat -Mod <mod.zip>`, or unzip it into the mods
 folder. ViceMenu > Lua mods lists them.
-`install.bat -ListMods` shows the [mod list](https://projects.ethanaldrich.net/vicehook/mods/), and
+`install.bat -ListMods` shows the [mod list](https://vicehook.com/mods/), and
 `install.bat -FromList <id>` installs one of its mods from its author's own release, after checking its SHA-256.
 A mod with a plugin or changed game data too can come as one package zip, which `install.bat -Mod` also takes and
 `install.bat -RemoveMod <id>` removes. The changed game data can also be loose files, which vicerpf's mod loader reads in
@@ -298,13 +298,13 @@ my blog: [How a GTA VI script hook works](https://ethanaldrich.org/blog/vicehook
 ## Links
 
 - Project page, changelog and a mirror with checksums:
-  [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)
+  [vicehook.com](https://vicehook.com/)
 - Where it's going: [ROADMAP.md](ROADMAP.md)
 - All 6,829 natives, searchable by name or hash:
-  [natives page](https://projects.ethanaldrich.net/vicehook/natives.html)
+  [natives page](https://vicehook.com/natives.html)
 - Every plugin export and Lua function, one page each, and the Lua cookbook:
-  [API reference](https://projects.ethanaldrich.net/vicehook/api.html)
-- How the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)
+  [API reference](https://vicehook.com/api.html)
+- How the GTA VI script VM works: [NATIVES.txt](https://vicehook.com/NATIVES.txt.html)
 - Mods and tools tagged `vicehook`: [github.com/topics/vicehook](https://github.com/topics/vicehook). I don't check
   these. Some of them ship their own `ViceHook.dll`.
 - [Kerosene](https://github.com/ACDevkit/Kerosene) ([kerosene.gg](https://kerosene.gg)), a story-mode mod menu and
@@ -317,15 +317,15 @@ my blog: [How a GTA VI script hook works](https://ethanaldrich.org/blog/vicehook
 
 ## Also for GTA VI
 
-- [GTA 6 modding tools](https://projects.ethanaldrich.net/gta6-modding/) says which tool does what. It has an
+- [GTA 6 modding tools](https://vicehook.com/start/) says which tool does what. It has an
   install guide for each layer.
 - [vicerpf](https://github.com/0x000NULL/vicerpf) is an OpenIV-style tool for GTA VI's RPF9 archives. It can list,
-  extract, search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
-- The [GTA VI save editor](https://projects.ethanaldrich.net/gta6-save-editor/) edits GTA VI story saves in your
+  extract, search, mount, convert and repack. [Project page](https://vicehook.com/vicerpf/)
+- The [GTA VI save editor](https://vicehook.com/save-editor/) edits GTA VI story saves in your
   browser. There's nothing to install.
-- Format write-ups: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) (GTA VI's natives and
-  script VM), [RPF9 archives](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html) and
-  [save files](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
+- Format write-ups: [NATIVES.txt](https://vicehook.com/NATIVES.txt.html) (GTA VI's natives and
+  script VM), [RPF9 archives](https://vicehook.com/vicerpf/FORMAT.txt.html) and
+  [save files](https://vicehook.com/save-editor/FORMAT.txt.html)
 
 If ViceHook is useful to you, a [star](https://github.com/0x000NULL/vicehook/stargazers) helps other players find it.
 
