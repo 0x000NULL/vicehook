@@ -69,13 +69,21 @@ kopyalayın. VIctory için bu klasör `%LOCALAPPDATA%\victory\mods` yoludur. Kla
 
 Linux'ta 3. adım yerine `sh install.sh` komutunu çalıştırın. Wine ve Proton prefix'lerini bulur.
 
-Mac'te ViceHook, [WinMac](https://github.com/sahib453/WinMac) altında çalışır (önizleme, Mac üzerinde denenmedi). Yine
+Mac'te ViceHook, [WinMac](https://github.com/sahib453/WinMac) altında çalışır (önizleme, Mac üzerinde denemedik). Yine
 `sh install.sh` komutunu çalıştırın, ardından oyunu `WINMAC_MODS=1` ile başlatın. Adımlar
 [Linux ve Mac](docs/wiki/linux-mac.md) sayfasındadır.
 
 Kaldırmak için `install.bat -Uninstall` komutunu çalıştırın. Bir şey çalışmazsa önce aynı klasördeki `ViceHook.log`
 dosyasına bakın, sonra sorunu [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) belgesinde arayın. Çökme sonrasında
 oradaki `ViceHook-crash.txt` dosyası, çökmenin hangi modda olduğunu belirtir.
+
+Bir mod sorun çıkarırsa:
+
+- Oyun açılırken F8 tuşunu basılı tutun. Menü dahil tüm eklentiler ve Lua modları kapalı kalır. Oyun dosyalarını değiştiren modlar açık kalır. 0.32.0 sürümünden beri.
+- Bir eklentinin kendi kodu oyunu çökertirse sonraki başlangıçta o eklenti yüklenmez. Bir mesaj hangisi olduğunu söyler; yeniden açabilirsiniz. 0.32.0 sürümünden beri.
+- Soruna yol açan modu bulmak için konsola `culprit start` yazın. Her başlangıçta modların yaklaşık yarısı yüklenmez; siz de `culprit good` veya `culprit bad` yazarsınız. Çökme raporu bırakan bir çökme kendiliğinden sayılır. 0.32.0 sürümünden beri. [Adımlar](docs/wiki/add-mods.md#find-the-mod-behind-a-problem) wiki'dedir.
+- F8, çökme sonrasındaki mesaj ve `culprit` henüz oyunda denenmedi.
+- ViceHook her başlangıçta kayıtlarınızı yedekler ve son 10 yedeği tutar. 0.31.0 sürümünden beri. Bir yedeği ViceMenu'den veya konsoldan geri yükleyebilirsiniz. 0.32.0 sürümünden beri. Bu, oyunda yalnızca larp üzerinde denendi; darner ve GIMZZY'nin derlemesinde geri yüklemeyi elle yaparsınız. Hangi başlatıcıları tanıdığı [kayıt yedekleri](docs/wiki/files-and-logs.md#copies-of-your-saves) bölümünde yazar.
 
 [Başlatıcılar](docs/wiki/launchers.md) sayfasında her katmanın mods klasörü yazar. [Kurulum](docs/wiki/install.md)
 sayfasında yükleyicinin seçenekleri ve başka bir mod zaten bir `ViceHook.dll` koymuşsa ne yaptığı anlatılır.
@@ -111,6 +119,7 @@ görüntü dilini izler.
   mağazalar, benzin istasyonları ...) ve ışınlanabileceğiniz yaklaşık 2.590 iç mekân
 - Hikâye: sunulan bir görevi geçme
 - Zaman, hava (167 tür, 4.591 zaman döngüsü ön ayarı, termal ve gece görüşü) ve dünya ayarları
+- Modlar: her mod için bir açma/kapama seçeneği, yüklenemeyen modun nedeni ve kayıtlarınızın yedekleri
 - Her açma/kapama seçeneği veya eylem için kısayol; tüm menü tuşları değiştirilebilir
 - Her nesne ve aracın, `tools/previews.py` ile (Blender kullanarak) kendi oyun dosyalarınızdan çizilen resimleri
 
@@ -133,7 +142,9 @@ Bir mod şunları yapabilir:
 - oyun olaylarına tepki verme (oyuncu öldü, araca bindi, aranma seviyesi, görev başladı); olaylar aracılığıyla diğer
   modlar ve eklentilerle konuşma (0.12.0)
 - kendi klasöründe dosya tutma ve oturumlar arasında kalıcı bir depoda ayar saklama (0.12.0)
+- oyuncunun düzenleyebileceği bir `config.ini` dosyasına ve kendine ait bir günlüğe sahip olma. 0.32.0 sürümünden beri.
 - nesne oluşturma
+- bir noktanın yakınındaki araçları, insanları veya nesneleri ve iki nokta arasında ne olduğunu bulma. Trafiğin bir kısmını ve dünyanın kendi nesnelerinin çoğunu kaçırır. 0.32.0 sürümünden beri.
 - araç parçalarını okuma ve değiştirme
 - ekrana çizim yapma: kutular, çizgiler, şekiller, metin ve kendi klasöründen resimler (0.12.0)
 - kendi klasöründen ses dosyası çalma; dünyada belirli bir noktada da çalabilir, uzaklaştıkça ses azalır (0.14.0)
