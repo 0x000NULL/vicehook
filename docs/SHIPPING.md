@@ -32,7 +32,7 @@ Since 0.9.1, any other copy of 0.9.1 or newer stays off, and the plugins next to
 A 0.9.1 that runs warns about any other copy. An older build or another project's build still runs in full, and then
 plugins can run twice. If a build like that loaded first, the 0.9.1 copy is the one that stays off. Both logs say to
 remove or move the first one. They also say to rename the 0.9.1 copy if it has another name. If `ZombieMode.asi` is
-next to the first one, they say that ZombieMode needs that one.
+next to the first one, they say that an older Leonida Undead needs that one.
 
 To count the ViceHooks that are running, leave out the ones that are off. An off one is a module that exports
 `getHookBuild` and isn't the one `GetModuleHandleW(L"ViceHook.dll")` returns.
@@ -52,8 +52,8 @@ On uninstall, leave `ViceHook.dll` there, because other mods use it.
 
 Since 0.9.1, ViceHook's own `install.bat` reads and hashes the file this way. It's the player's own ViceHook
 install, so it keeps a ViceHook that reports a newer version. It leaves a file that isn't ViceHook alone. It replaces
-another project's build only after copying it to `ViceHook-backup`. VISE's own `ViceHook.dll` and the one Leonida
-Undead needs stay as they are. It names the mod that probably put it there
+another project's build only after copying it to `ViceHook-backup`. VISE's own `ViceHook.dll` and the one an older
+Leonida Undead needs stay as they are. It names the mod that probably put it there
 ([INSTALL.md](INSTALL.md#when-theres-already-a-vicehookdll)). ViceMenu says in game when the `ViceHook.dll` next to
 it can't run it. So if your installer put a copy over a newer one, the player sees it right away.
 

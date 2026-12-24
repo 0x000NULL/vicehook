@@ -12,8 +12,8 @@
 #                                mod that probably put it there
 #   a newer ViceHook             kept, and the ViceMenu.asi beside it too
 #   not ViceHook at all          the folder is left as it is (another mod with the same file name)
-#   another project's build,     the folder is left as it is: Leonida Undead needs that ViceHook.dll
-#   beside ZombieMode.asi
+#   another project's build,     the folder is left as it is: Leonida Undead needs that ViceHook.dll. A ZombieMode.asi
+#   beside ZombieMode.asi        that knows getTextWidthFont runs on this one, so it is replaced there
 #   VISE's own ViceHook.dll      the folder is left as it is: VISE runs its plugins (and its Kerosene) on it
 # -Replace replaces those last four too. VISE installed beside a layer's program (vise_core.dll) brings its own
 # ViceHook.dll, and two hooks in one layer crash the game: install.bat asks whether to skip that layer (Enter) or
@@ -414,6 +414,10 @@ function Update-ModLoaders([string]$zipped) {
 
 # The ViceHook loader, by the name of the log it writes (UTF-16): ours, an older one, and the one Kerosene ships
 function Test-Loader([byte[]]$b) { $null -ne $b -and [Text.Encoding]::Unicode.GetString($b).Contains('ViceHookLoader.log') }
+
+# A Leonida Undead (ZombieMode.asi) that runs on this ViceHook, by the name of the call it looks up. One that can't be
+# read counts as an older one, which needs its own ViceHook.dll.
+function Test-NewUndead([byte[]]$b) { $null -ne $b -and [Text.Encoding]::ASCII.GetString($b).Contains('getTextWidthFont') }
 
 $unknown = @($Zips | Where-Object { $_ -like '-*' })
 if ($unknown) { Write-Host "$($unknown[0]) is not an option of install.bat. docs\INSTALL.md lists them. Nothing was changed."; exit 1 }
@@ -2104,7 +2108,7 @@ foreach ($dir in @($targets.Keys)) {
             if ($who) { $guess = "probably $who" }
             elseif ($asi) { $guess = "probably from the mod with $($asi -join ', ')"; $who = "that mod's" }
             else { $guess = 'left by a mod you removed?'; $who = "a mod's" }
-            if ($asi -contains 'ZombieMode.asi') {
+            if ($asi -contains 'ZombieMode.asi' -and -not (Test-NewUndead (Read-Bytes (Join-Path $dir 'ZombieMode.asi')))) {
                 $hold = "Kept as it is: ZombieMode.asi (Leonida Undead) needs its own ViceHook.dll, which ViceMenu can't run on. install.bat -Replace installs ViceHook here anyway, and ZombieMode then stops loading."
                 $held = $here.Count
             }

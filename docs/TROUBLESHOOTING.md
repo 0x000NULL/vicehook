@@ -64,7 +64,8 @@ There are two copies of ViceHook, and only one runs. Another mod may have brough
 if the log also has the `ready:` line. Do what the line says, but move the file to another folder instead of deleting
 it. Two mods need the ViceHook they came with:
 
-- Leonida Undead: if `ZombieMode.asi` is beside a copy, keep that copy.
+- Leonida Undead: if `ZombieMode.asi` is beside a copy, keep that copy. If your Leonida Undead already runs on the newest
+  ViceHook, the installer updates that copy for you.
 - VISE runs its plugins on its own `ViceHook.dll`. Only one ViceHook runs in a layer, so
   [keep one of the two](INSTALL.md#when-theres-already-a-vicehookdll).
 

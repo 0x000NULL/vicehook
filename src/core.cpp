@@ -1806,14 +1806,14 @@ void tellRunningCopy() {
     WideCharToMultiByte(CP_UTF8, 0, path, -1, self, sizeof(self), nullptr, nullptr);
     getHookBuild(build, sizeof(build));
     if (removeFirst) {
-        // Leonida Undead's ZombieMode.asi needs its own ViceHook.dll, which the installer keeps for it too
+        // An older Leonida Undead (ZombieMode.asi) needs its own ViceHook.dll, which the installer keeps for it too
         const bool zombie = GetFileAttributesW((usedDir + L"\\ZombieMode.asi").c_str()) != INVALID_FILE_ATTRIBUTES;
         snprintf(line, sizeof(line),
                  "%s (ViceHook %u.%u.%u) loaded first, so plugins use it, and %s (%s) stays off: remove or move the "
                  "first%s%s", firstPath.c_str(), v >> 16, (v >> 8) & 0xFF, v & 0xFF, self, build,
                  g_renamed ? ", and rename the second ViceHook.dll" : ", and the second runs",
-                 zombie ? ". But ZombieMode.asi beside the first needs that one: to keep Leonida Undead, remove the "
-                          "second instead"
+                 zombie ? ". But an older Leonida Undead (ZombieMode.asi beside the first) needs that one: update it, "
+                          "or remove the second instead"
                         : "");
         vhLog("%s", line);
     } else {

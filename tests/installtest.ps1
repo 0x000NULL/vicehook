@@ -273,6 +273,13 @@ $r = New-Tree @{ $vh = $lean; "$mods\ZombieMode.asi" = $dummy }
 Invoke-Install $r
 Assert-Run 'ZombieMode.asi: kept as it is' 1 '^  Kept as it is: ZombieMode\.asi \(Leonida Undead\) needs its own ViceHook\.dll' `
     ((Get-Hash "$r\$vh") -eq (Get-Hash $lean) -and -not (Test-Path "$r\$vm"))
+$undead = "$t\undead.asi"  # stands for a Leonida Undead that runs on this ViceHook, found by a call it looks up
+[IO.File]::WriteAllBytes($undead, [byte[]](0, 200) + [Text.Encoding]::ASCII.GetBytes('getTextWidthFont') + [byte[]](0, 255))
+$r = New-Tree @{ $vh = $lean; "$mods\ZombieMode.asi" = $undead }
+Invoke-Install $r
+Assert-Run 'ZombieMode.asi that knows getTextWidthFont: updated' 0 "^  ViceHook\.dll +replaced: .*, probably Leonida Undead's; backup: " `
+    ((Get-Hash "$r\$vh") -eq (Get-Hash "$bin\ViceHook.dll") -and (Test-Path "$r\$vm") -and
+     (Get-Hash "$r\$mods\ZombieMode.asi") -eq (Get-Hash $undead))
 
 $r = New-Tree @{ "$vh.disabled" = $fork }
 New-Item -ItemType Directory -Path "$r\LocalAppData\larp" | Out-Null

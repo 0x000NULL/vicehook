@@ -158,7 +158,7 @@ Some mods ship their own copy of `ViceHook.dll`, and a game can only run one. Th
 | Another project's build of ViceHook | Backs it up, replaces it, and says which mod it likely came from |
 | A newer ViceHook | Keeps it, and its `ViceMenu.asi` too |
 | A file with that name that isn't ViceHook | Keeps it, and installs nothing in that folder |
-| The one next to Leonida Undead's `ZombieMode.asi` | Keeps it, and installs nothing in that folder. That mod needs its own copy |
+| The one next to Leonida Undead's `ZombieMode.asi` | Looks in `ZombieMode.asi` for `getTextWidthFont`. If it's there, that version runs on this ViceHook, so the installer backs the old one up and replaces it. If not, it keeps the old one and installs nothing in that folder |
 | VISE's own | Keeps it, and installs nothing in that folder |
 | Any of the files, turned off (`.off` or `.disabled`) | Leaves it off |
 
