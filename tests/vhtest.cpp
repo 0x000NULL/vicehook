@@ -13359,6 +13359,19 @@ void selftestDressed() {
 // add-on peds are spawned, before any other ped of the test, with a picture each. With no ped mod on, it checks that the list
 // is empty and that all of the game's own peds are in, and says SETUP for the rest.
 namespace catalogcheck { bool readable(const void* p, size_t n); }
+// The whole ped from the front, with a camera of our own: the game's own camera shows the player instead.
+static void addonPedPicture(Entity ped, const std::string& picture) {
+    ENTITY::FREEZE_ENTITY_POSITION(ped, TRUE);
+    const int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(ped, vec(0, 2.5f, 0.3f)), vec(0, 0, 0), 50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, ENTITY::GET_ENTITY_COORDS(ped, FALSE));
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    WAIT(4000);  // the first scripted camera of a session shows black for a while
+    if (!ENTITY::DOES_ENTITY_EXIST(ped)) setupMiss("B73: a picture of the add-on ped", (picture + ": the ped was gone before it").c_str());
+    else if (!ENTITY::IS_ENTITY_ON_SCREEN(ped)) setupMiss("B73: a picture of the add-on ped", (picture + ": the ped is not on screen").c_str());
+    else shot(picture.c_str());
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
+}
 void selftestAddonPeds() {
     char d[900];
     auto list = [](const char* kind) {
@@ -13449,13 +13462,13 @@ void selftestAddonPeds() {
         const bool made = stand(key, -1, &ped);
         WAIT(3000);
         const bool there = made && ped.valid() && ENTITY::DOES_ENTITY_EXIST(ped), same = there && modelOf(ped) == key;
+        if (there) addonPedPicture(ped, "addonped-" + std::to_string(n));  // before the control is there
         const bool other = stand(stockPed, there ? 1.f : -1.f, &control);
         WAIT(3000);
         const bool otherThere = other && control.valid() && ENTITY::DOES_ENTITY_EXIST(control);
         snprintf(d, sizeof(d), "0x%016llX: spawned %d, there after 3 s %d, its model %d; the stock ped after it: %d", static_cast<unsigned long long>(key), made, there, same, otherThere);
         if (!there && !otherThere) setupMiss("B73: an add-on ped spawns by its key and stays", (std::string("a stock ped doesn't spawn here either: ") + d).c_str());
         else check("B73: an add-on ped spawns by its key and stays", same, d);
-        shot(("addonped-" + std::to_string(n)).c_str());
         remove(ped), remove(control);
         WAIT(500);
     }
