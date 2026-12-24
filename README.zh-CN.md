@@ -61,7 +61,7 @@ Lua 模组配合 Kerosene 也能运行，由 `ViceLua.asi` 负责，但它们的
 
 在 Linux 上，第 3 步改为运行 `sh install.sh`。它会找到 Wine 和 Proton 的前缀。
 
-在 Mac 上，ViceHook 通过 [WinMac](https://github.com/sahib453/WinMac) 运行（预览，没有在 Mac 上测试过）。同样运行
+在 Mac 上，ViceHook 通过 [WinMac](https://github.com/sahib453/WinMac) 运行（预览，我们没有在 Mac 上测试过）。同样运行
 `sh install.sh`，然后用 `WINMAC_MODS=1` 启动游戏。步骤见 [Linux 和 Mac](docs/wiki/linux-mac.md)。
 
 要卸载，运行 `install.bat -Uninstall`。如果有什么不正常，先看同一文件夹里的 `ViceHook.log`，再到

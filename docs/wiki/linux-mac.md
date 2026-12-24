@@ -64,7 +64,7 @@ We test ViceHook in the game on Windows only. People who play on Linux sent some
 
 ## Mac
 
-This is a preview. We don't have a Mac, and these steps come from WinMac's own docs. One person tried it and the game froze on a black screen when the save loaded. That's fixed since 0.28.1, but nobody has told us yet that it works now.
+This is a preview. We don't have a Mac, and these steps come from WinMac's own docs. One person tried it and the game froze on a black screen when the save loaded. 0.28.1 has a fix for that. One player has shown ViceMenu working on a Mac since then, but we haven't tested it ourselves. It opened with the controller there, and F4 on the keyboard did nothing. We don't know which ViceHook version that was.
 
 [WinMac](https://github.com/sahib453/WinMac) runs the game on Macs with Apple Silicon.
 

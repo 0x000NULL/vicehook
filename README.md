@@ -61,7 +61,7 @@ VIctory that's `%LOCALAPPDATA%\victory\mods`. Make the folder if it isn't there.
 
 On Linux, run `sh install.sh` in place of step 3. It finds the Wine and Proton prefixes.
 
-On a Mac, ViceHook runs under [WinMac](https://github.com/sahib453/WinMac) (preview, untested on a Mac). Run `sh install.sh`
+On a Mac, ViceHook runs under [WinMac](https://github.com/sahib453/WinMac) (preview, we haven't tested it on a Mac). Run `sh install.sh`
 too, then start the game with `WINMAC_MODS=1`. [Linux and Mac](docs/wiki/linux-mac.md) has the steps.
 
 To uninstall, run `install.bat -Uninstall`. If something doesn't work, look at `ViceHook.log` in the same folder first, then find the problem in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md). After a crash, `ViceHook-crash.txt` there names the mod it happened in.
