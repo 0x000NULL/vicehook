@@ -73,12 +73,15 @@ Lines you may see on this page:
 | Nothing is new since the last backup | Your saves haven't changed, so there's no new copy. |
 | No backup made: ViceHook.log says why | It didn't work. The reason is in [the log](files-and-logs.md). |
 | Choose one to put it back: | A heading. Your copies are under it. |
+| Backups | The same heading, when you can't choose one right now. |
+| Chosen backup: ... | The copy that waits to be put back. |
 | Restart the game to finish | A copy is waiting for the next start. |
 | Not put back yet: your saves are newer than your choice, or the PC's clock was set back | It asks again before it goes over newer saves. |
 | The next start finishes the restore. It is too late to cancel it. | Restart the game. |
 | The record of the restore can't be read | Pick **Cancel the restore** to delete it. |
 | The restore is cancelled, Your saves are back in place | The restore is dropped, or it's done. |
 | Off: ViceHook doesn't know the save folder | ViceHook can't tell where your launcher keeps the saves, so it makes no copies. |
+| Any other line | ViceHook's own words about the last restore, the same as in [the log](files-and-logs.md). |
 
 - While a copy is queued, you can't choose another one. Cancel the restore first.
 - If the page tells you to close the game without saving, do that. Your saves are set aside then. The next start puts them back first, finishes the restore and keeps them as a copy.
@@ -133,7 +136,7 @@ If you have none, it says where to put one: `No Lua mods: each goes in scripts\<
 
 ## Plugins
 
-Since 0.12.0. **Plugins** on the main page lists the pages your `.asi` plugins added to the menu. If no plugin added one, it says "No plugin has added a page". A page goes away when its plugin does, and comes back when the plugin loads again. A page that says "(empty)" is there, but its mod put nothing on it.
+Since 0.12.0. **Plugins** on the main page lists the pages your `.asi` plugins added to the menu. If no plugin added one, it says so: `No plugin has added a page (menuPageAdd in docs/PLUGINS.md)`. A page goes away when its plugin does, and comes back when the plugin loads again. A page that says "(empty)" is there, but its mod put nothing on it.
 
 If it says "This ViceHook has no menu pages for plugins (0.12.0 and newer)", your `ViceHook.dll` is older than your ViceMenu. [Update both](install.md).
 

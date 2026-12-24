@@ -222,7 +222,7 @@ Run these from a command prompt in the ViceHook folder. Put a path with spaces i
 
 The script takes a few more, like `-UpdateUrl` and `-LocalAppData`. Those are for our tests, and you don't need them.
 
-You can only use one of `-Mod` (or `-FromList`), `-RemoveMod`, `-Update`, `-Uninstall`, `-Doctor` and `-Toggle` at a time.
+You can only use one of `-Mod` (or `-FromList`), `-RemoveMod`, `-Update`, `-Uninstall`, `-Doctor`, `-Toggle` and `-ListFolders` at a time.
 
 ## Next
 

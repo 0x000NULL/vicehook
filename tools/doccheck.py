@@ -141,7 +141,7 @@ def options(root):
 
 def vh_commands(root):
     m = re.search(r"(?ms)^( *)switch \(\$command\) \{(.*?)^\1\}", read(root, "tools/vh.ps1"))
-    return set(re.findall(r"(?m)^%s    '(\w+)' \{" % m.group(1), m.group(2))) | {"help"} if m else set()
+    return set(re.findall(r"(?m)^%s    '(\w+)' \{" % m.group(1), m.group(2))) if m else set()
 
 
 def mcp_tools(root):
