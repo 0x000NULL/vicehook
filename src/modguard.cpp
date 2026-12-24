@@ -27,6 +27,7 @@ std::vector<std::string> g_guardRun;   // files whose code faulted in this run: 
 std::vector<std::string> g_guardOn;    // turned back on, but their line couldn't be taken out of the file: on for this run
 bool g_safe = false;                   // safe mode, for this whole run
 Culprit g_round;                       // the search as this start runs it: an answer changes the file, not this
+bool g_replaceStuck = false;           // the last replaceFile waited in vain: the next ones don't, so a start waits once
 std::atomic<int> g_roundLive{0};       // its round while a crash still counts for it, else 0
 bool g_reran = false;                  // this start runs the same mods as the last one, which got no answer
 bool g_roundLost = false;              // a search was there but this start doesn't run its round: it answers nothing
@@ -69,13 +70,36 @@ std::string slurp(const std::wstring& path, bool* ok = nullptr) {  // OK: read, 
     return text;
 }
 
-bool replaceFile(const std::wstring& path, const std::string& text) {  // a game that dies in here leaves the old file whole
+// A game that dies in here leaves the old file whole. Another program can have the old file open for a few ms after it was
+// written, and Windows refuses to replace it then: that is tried again for up to kReplaceWaitMs. Call it with g_guardLock.
+constexpr ULONGLONG kReplaceWaitMs = 500;
+bool replaceFile(const std::wstring& path, const std::string& text) {
     const std::wstring fresh = path + L".new";
-    FILE* f = _wfopen(fresh.c_str(), L"wb");
-    if (!f) return false;
-    const bool ok = fputs(text.c_str(), f) >= 0;
-    if (fclose(f) == 0 && ok && MoveFileExW(fresh.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
-    DeleteFileW(fresh.c_str());
+    const ULONGLONG from = GetTickCount64();
+    DWORD error;
+    if (FILE* f = _wfopen(fresh.c_str(), L"wb")) {
+        bool ok = fputs(text.c_str(), f) >= 0;
+        ok = fclose(f) == 0 && ok;
+        error = ok ? 0 : GetLastError();
+        while (ok) {
+            if (MoveFileExW(fresh.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+                g_replaceStuck = false;
+                return true;
+            }
+            error = GetLastError();
+            if ((error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION) || g_replaceStuck) break;
+            if (GetTickCount64() - from >= kReplaceWaitMs) {
+                g_replaceStuck = true;
+                break;
+            }
+            Sleep(20);
+        }
+        DeleteFileW(fresh.c_str());
+    } else {
+        error = GetLastError();
+    }
+    vhLog("%s can't be written: is it read-only, or open in another program? (Windows error %lu, tried for %llu ms)",
+          narrow(path.substr(path.find_last_of(L"\\/") + 1)).c_str(), error, GetTickCount64() - from);
     return false;
 }
 
@@ -124,14 +148,12 @@ std::vector<Line> readLines(bool* ok = nullptr) {
 }
 
 bool writeLines(const std::vector<Line>& lines) {
-    bool ok = true;
-    if (lines.empty()) {
-        ok = DeleteFileW(listPath().c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND;
-    } else {
+    if (!lines.empty()) {
         std::string text;
         for (const Line& l : lines) text += textOf(l);
-        ok = replaceFile(listPath(), text);
+        return replaceFile(listPath(), text);
     }
+    const bool ok = DeleteFileW(listPath().c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND;
     if (!ok) vhLog("ViceHook-setaside.txt can't be written: is it read-only, or open in another program?");
     return ok;
 }

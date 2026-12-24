@@ -4,14 +4,22 @@
 //   crashtest.exe <testplugin.asi>
 #include <windows.h>
 
+#include <cstdarg>
 #include <cstdio>
 #include <string>
+#include <thread>
 
 #include "../src/crash.h"
 #include "../src/culprit.h"
 #include "../src/modguard.h"
 
-void vhLog(const char*, ...) {}  // core.cpp has the real one
+char g_logged[512];
+void vhLog(const char* fmt, ...) {  // core.cpp has the real one: this one keeps the last line
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(g_logged, sizeof(g_logged), fmt, args);
+    va_end(args);
+}
 
 int g_failed;
 void expect(bool ok, const char* what) {
@@ -439,6 +447,44 @@ int wmain(int argc, wchar_t** argv) {
         expect(in(start(), "stands still") && !off(L"C.asi"), "a search stands still with every mod on while that list can't be read");
         CloseHandle(held);
         expect(in(start(), "Culprit search, start 1") && off(L"C.asi"), "and goes on at the next start");
+
+        // Another program has the file open, as a virus scanner does for a few ms after a write: it can be read, not replaced
+        auto hold = [](const std::wstring& path) {
+            return CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+        };
+        auto letGoSoon = [](HANDLE h) { return std::thread([h] { Sleep(60), CloseHandle(h); }); };
+        search(4);
+        held = hold(state);
+        std::thread soon = letGoSoon(held);
+        const bool noted = in(type("good"), "noted: ");
+        soon.join();
+        expect(held != INVALID_HANDLE_VALUE && noted, "an answer is written once a program that had the file open for a moment lets go");
+
+        start();
+        const std::string before = slurp(state);
+        held = hold(state);
+        g_logged[0] = 0;
+        ULONGLONG from = GetTickCount64();
+        const std::string refused = type("good");
+        const ULONGLONG waited = GetTickCount64() - from;
+        printf("  %llu ms, log: %s\n", waited, g_logged);
+        expect(in(refused, "couldn't be written") && waited >= 450 && waited < 3000, "a file that stays open is given up on after half a second");
+        expect(!before.empty() && slurp(state) == before && !exists(state + L".new"), "the old file is whole then, with nothing left beside it");
+        expect(in(g_logged, "ViceHook-culprit.txt can't be written") && in(g_logged, "Windows error 5"), "and the log says so");
+        from = GetTickCount64();
+        type("good");
+        expect(GetTickCount64() - from < 400, "the next try doesn't wait again");
+        CloseHandle(held);
+        expect(in(type("good"), "noted: "), "and the answer is written once the file is free");
+
+        clear();
+        put(list, "G.asi|-|crash|then|G.asi+0x1\nH.asi|-|crash|then|H.asi+0x1\n");
+        start();
+        held = hold(list);
+        soon = letGoSoon(held);
+        const int on = modGuardTurnOn("H.asi");
+        soon.join();
+        expect(on == 1 && in(slurp(list), "G.asi|") && !in(slurp(list), "H.asi|"), "the set-aside list waits for that moment too");
         if (old) FreeLibrary(old);
         DeleteFileW(copy.c_str());
         RemoveDirectoryW(copies.c_str());
