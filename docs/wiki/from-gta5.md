@@ -13,7 +13,7 @@ vicerpf's window does it with one button, for cars, vans, motorbikes, peds and h
 1. Download the [newest vicerpf](https://github.com/0x000NULL/vicerpf/releases/latest). You need 0.12.0 or newer. The copy ViceHook comes with can be older.
 2. Close the game, open `vicerpf.exe` and click **Add a GTA V mod**.
 3. Drop the mod on the window and press **Add to GTA VI**.
-4. Start the game. The window tells you the name to spawn it by, or the spot to go to.
+4. Start the game. The window tells you the name to spawn it by, or the spot to go to. For a handling file, drive the car it changed.
 
 [The guide](https://vicehook.com/vicerpf/wiki/gta5-window.html) has pictures, how to take it out again, and what isn't the same as in GTA V.
 
