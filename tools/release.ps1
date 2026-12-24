@@ -39,7 +39,7 @@
 # makes the draft dryrun-v0.6.0, titled DRY RUN, to delete after a look.
 #
 # Needs: Visual Studio 2022 (C++), CMake, Python, git, and gh signed in (a plain run reads the published releases). The
-# site mirror is not done here: the steps for projects.ethanaldrich.net are printed at the end.
+# site is not updated here: the steps for vicehook.com are printed at the end.
 param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish, [string]$Pass, [string]$PassWaived, [switch]$Prebuilt, [string]$Commit, [string]$KnownIssues)
 $ErrorActionPreference = 'Stop'
 # -Pass as given, from the folder this was started in: the line after moves to the repository
@@ -567,14 +567,18 @@ if ($Finish) {
 
 Write-Host @"
 
-Site mirror (projects.ethanaldrich.net, from that repo; see its README). Only vicehook/ and the root pages go up, with
-no feedgen and no minisign: the signed Fruit Basket feeds stay as they are.
-  PYTHON=python ./fetch-release.sh vicehook 0x000NULL/vicehook v$Version
-  edit site/vicehook/CHANGELOG.txt (the new line's summary) and site/vicehook/README (status, download)
-  copy build\natives.html (any build of this commit makes it) to site/vicehook/natives.html, and update the "Latest"
-  line in site/DESCRIPTIONS and the vicehook line in site/README
-  python indexgen.py site https://projects.ethanaldrich.net ; python -m pytest -q tests ; commit and push
-  tar -C site -cf - vicehook README README.html DESCRIPTIONS index.html sitemap.xml robots.txt llms.txt, to the
-  deploy target in that repo's README
-  PYTHON=python ./indexnow.sh, then compare the live sha256 of the new zip and of each edited page
+Site (vicehook.com, from the site repo; see its README). SITE is that repo's site folder. OUT is a new folder outside it,
+and its last part has to be named vicehook. Nothing goes to the old address: it forwards here, and its mods/list.json
+stays for older installers.
+  In the site repo:  PYTHON=python ./fetch-release.sh vicehook 0x000NULL/vicehook v$Version
+                     python tools/official_downloads.py update
+  Edit SITE/vicehook/CHANGELOG.txt (the new line's summary) and SITE/vicehook/README (status, download).
+  Here, on this release's commit:  python tools/wiki.py site SITE/vicehook ; python tools/apidocs.py SITE/vicehook
+                                   copy build\natives.html (any build of this commit makes it) to SITE/vicehook
+                                   git show v${Version}:menu/spawnlist.h > SPAWNLIST.h, a file outside both repos
+  In the site repo:  python tools/carnames.py SPAWNLIST.h
+                     python sites.py OUT --live --dates
+                     python seo.py OUT ; python tools/linkcheck.py OUT ; python -m pytest -q tests ; commit
+  Keep the live copies of the files that change, upload only those and the new release folder, and compare each one's
+  live sha256. Then:  PYTHON=python ./indexnow.sh OUT
 "@
