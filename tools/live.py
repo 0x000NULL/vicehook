@@ -8,7 +8,8 @@
 
 The game runs with ViceHook.ini [pipe] on = 1 and a test plugin (ViceHookTest.asi, or ViceMenu.asi) whose word file
 says "hold": it waits in the world and checks nothing. `run` copies each --asi into MODS (plugins load from copies,
-so the files are free to overwrite), writes PART to the plugin's word file (MODS/<plugin>.selftest), sends "reload"
+so the files are free to overwrite), writes PART to the plugin's word file (MODS/<plugin>.selftest), with "settle 1" in
+front for most parts (word_text), sends "reload"
 through the pipe, and reads the part's lines from MODS/ViceHook.log until "selftest: done". On the way it answers what
 the part asks of a run script, as the boot-per-run script does:
 
@@ -762,6 +763,22 @@ def folder_check(mods, pipe=PIPE, any_folder=False):
     return cant + ", so it can't be compared with %s (--any-folder goes on without the check)" % os.path.abspath(mods), ""
 
 
+# Parts that keep the 15 s wait after a reload too: hud's toast and phone's open failed after 1 s in a game that had run
+# other parts, Garage may bring the last car back in that time, and guard and edge watch the game's own autosave
+KEEP_WAIT = {"ViceHookTest": {"hud", "phone"}, "ViceMenu": {"garage", "guard", "edge"}}
+
+
+def word_text(plugin, part):
+    """What goes in the plugin's word file for PART: "settle 1" and the part, as the world is running already. The plugin
+    can't tell a reload from a game start, so without it the wait is 15 s. The part alone when it says "settle N" itself,
+    is in KEEP_WAIT, runs the whole self-test or no checks, or when the plugin isn't one of ViceHook's two. "settle 1"
+    comes first, as "drive" and "others" read the words after them as their own."""
+    words = set(part.split())
+    if plugin not in KEEP_WAIT or not words or words & ({"settle", "default", "hold"} | KEEP_WAIT[plugin]):
+        return part
+    return "settle 1 " + part
+
+
 def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, pid=0, pipe=PIPE, say=print,
              specs=SPECS, any_folder=False):
     """Reloads the plugins with PART in the plugin's word file and answers its asks, then checks the pictures against
@@ -791,7 +808,7 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
     word = os.path.join(mods, plugin + ".selftest")
     camera, paused = FixedCamera(pipe), False
     with open(word, "w") as f:
-        f.write(part)
+        f.write(word_text(plugin, part))
     try:
         # Whether a player's pad reaches the game, said at each part's start (and if it changes during the part). Only
         # said: the pad presses of this script reach the game whatever covers it (2026-12-19: a terminal in front of the
@@ -1106,6 +1123,14 @@ def selftest():
         print("%s: %s%s" % ("PASS" if ok else "FAIL", what, " (%s)" % detail if detail else ""))
         if not ok:
             fails.append(what)
+
+    for plugin, part, want in (("ViceHookTest", "drive", "settle 1 drive"), ("ViceMenu", "weather1", "settle 1 weather1"),
+                               ("ViceHookTest", "others F4", "settle 1 others F4"), ("ViceMenu", "garage", "garage"),
+                               ("ViceHookTest", "raycast hud", "raycast hud"), ("ViceMenu", "settle 5 peds", "settle 5 peds"),
+                               ("ViceHookTest", "", ""), ("ViceHookTest", "hold", "hold"), ("ViceMenu", "default", "default"),
+                               ("MyTest", "box", "box")):
+        got = word_text(plugin, part)
+        expect("the word file of %s for part %r says %r" % (plugin, part, want), got == want, repr(got))
 
     with tempfile.TemporaryDirectory() as tmp:
         # pausepic tells the pause menu by its list's panel: a picture with it, and a scene without it

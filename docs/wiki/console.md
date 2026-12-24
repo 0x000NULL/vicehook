@@ -12,7 +12,7 @@ ViceHook has a console you can open in the game. This page lists every command i
 
 Press the same key or Esc to close it. On some keyboards [it's another key](vicehook-ini.md#the-console-key-on-other-keyboards). In 0.30.0 and older that was more of them, like `ù` on a French one. You can pick your own with `console_key` in [ViceHook.ini](vicehook-ini.md#keys).
 
-While the console is open, the keyboard doesn't reach the game or any plugin.
+While the console is open, the keyboard doesn't reach the game or any plugin. Since 0.32.0, a key you hold as it opens counts as let go for plugins and Lua mods.
 
 | Key | What it does |
 |---|---|
@@ -115,6 +115,9 @@ ViceHook can't catch every bad call. A wrong argument can still crash the game o
 | [`pools`](#pools) | How full the game's object lists are | 0.21.0 |
 | [`reload`](#reload) | Loads the plugins again | 0.2.0 |
 | [`where`](#where-and-log), [`log`](#where-and-log) | The folder in use, and the log's last lines | 0.16.0 |
+| [`mods`](#mods) | The plugins set aside after a crash, and safe mode | Since 0.32.0 |
+| [`culprit`](#culprit) | Finds the mod behind a problem | Since 0.32.0 |
+| [`saves`](#saves) | Copies of your saves: list, make one, put one back | Since 0.32.0 |
 | [`bundle`](#bundle) | Zips the logs for a bug report | 0.21.0 |
 | [`updates`](#updates) | The update check | 0.21.0 |
 | [`lua`](#lua) | Runs a line of Lua | 0.16.0 |
@@ -285,6 +288,45 @@ When a list is full, the game can't make more of that kind.
 ### reload
 
 `reload` loads all plugins again, the same as the reload key (Insert). It prints `reloading the plugins`. See [reload a plugin](hot-reload.md) for what a plugin has to do for that to work.
+
+### mods
+
+`mods` lists the plugins that were [set aside after a crash](asi-mods.md#set-aside-after-a-crash), and what each one did.
+
+| Line | What it does |
+|---|---|
+| `mods on Foo.asi` | Turns that plugin back on and reloads the plugins. Type the name as it is, with or without quotes |
+| `mods safe on` | Starts with no plugin and no Lua mod, from the next start. See [safe mode](add-mods.md#safe-mode) |
+| `mods safe off` | Back to normal, from the next start |
+
+Since 0.32.0.
+
+### culprit
+
+Looks for [the mod behind a problem](add-mods.md#find-the-mod-behind-a-problem) by leaving out about half of them in each start.
+
+| Line | What it does |
+|---|---|
+| `culprit start` | Starts the search |
+| `culprit bad` | The problem happened in this start |
+| `culprit good` | It didn't |
+| `culprit` | Says how far it is |
+| `culprit stop` | Ends the search |
+
+Since 0.32.0.
+
+### saves
+
+`saves` lists the [copies of your saves](files-and-logs.md#copies-of-your-saves) with a number, the newest first.
+
+| Line | What it does |
+|---|---|
+| `saves backup` | Makes a copy now |
+| `saves restore 2` | Checks copy 2 and puts it in at the next start |
+| `saves restore NAME` | The same by the copy's name. ViceHook gives you the name when it asks again |
+| `saves cancel` | Takes that back |
+
+Your saves don't change while the game runs. Since 0.32.0.
 
 ### where and log
 

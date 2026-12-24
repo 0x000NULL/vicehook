@@ -27,15 +27,15 @@ Open the page, pick **Mark this place**, then look at the minimap. The marker go
 
 <!-- picture: lua-game | the minimap with the marker of the first mod on this page, and its menu page open beside it -->
 
-Natives do the rest: health, money, the clock, the weather. See [Natives](lua-natives.md).
+Natives do the rest: health, the clock, the weather. See [Natives](lua-natives.md).
 
 ## Map markers
 
 | Function | What it does |
 |---|---|
-| `vh.marker_add(pos, style) -> id or nil` | Since 0.12.0. A marker on the map and minimap. `style` is `"waypoint"` (the default), `"friendly"`, `"objective"`, `"safehouse"` or a style hash. |
+| `vh.marker_add(pos, style) -> id or nil` | Since 0.12.0. A marker on the map and minimap. `style` is `"waypoint"` (the default), `"friendly"`, `"objective"`, `"safehouse"` or a style hash. nil for a place that is nan or infinite. |
 | `vh.marker_add_for(entity, style) -> id or nil` | Since 0.12.0. One that follows an entity. |
-| `vh.marker_move(id, pos) -> bool` | Since 0.12.0. Moves it. |
+| `vh.marker_move(id, pos) -> bool` | Since 0.12.0. Moves it. false for a place that is nan or infinite, and nothing changes. |
 | `vh.marker_remove(id) -> bool` | Since 0.12.0. Takes it off the map. |
 | `vh.marker_name(id, label) -> bool` | Since 0.12.0. Names it with one of the game's text labels, by its key (`"CT_CONTACTS"` shows "Contacts") or its hash. |
 | `vh.marker_info(id) -> table or nil` | Since 0.18.0. What the game holds for it now: `style`, `sprite`, `category` (the pause map filter row it shows under) and `scale`. nil when it can't be read. |
@@ -48,7 +48,7 @@ A function that takes an id gives `false` for one it doesn't know. It knows ever
 |---|---|
 | `vh.marker_sprite(id, sprite) -> bool` | Since 0.18.0. Its icon: one of the game's `blip_` names, such as `"blip_location_bank"`, a sprite hash, or a sprite of your own from `vh.map_sprite`. |
 | `vh.marker_colour(id, colour) -> bool` | Since 0.18.0. Its colour: `"red"`, `"green"`, `"light_blue"`, `"yellow"`, `"gold"`, `"orange"`, `"purple"`, `"pink"`, `"white"`, `"grey"`, a blip modifier hash, or `nil` for the style's own. |
-| `vh.marker_scale(id, scale) -> bool` | Since 0.18.0. Its size, above 0 and up to 10. This doesn't work yet as far as we can tell: it gives true, but `vh.marker_info` still read 1.0 afterwards in our tests. |
+| `vh.marker_scale(id, scale) -> bool` | Since 0.18.0. Its size as a multiple of the icon's own, above 0 and up to 10. It works since 0.32.0, and stays when the icon changes. In older versions it gives true and changes nothing. false for an id it doesn't know, or a game version ViceHook doesn't know. |
 
 This puts a yellow bank icon where you stand:
 
@@ -71,7 +71,7 @@ end)
 |---|---|
 | `vh.picture_dictionary(dictionary) -> true, or nil and why` | Since 0.21.0. Loads a texture dictionary your mod streams as a loose file, `loose\<mod>\stream\<dictionary>.ztd` in the mods folder. nil and `"loading"` while the game loads it, nil and `"no such dictionary"` when there is none by that name. |
 | `vh.map_sprite(dictionary, texture) -> sprite, or nil and why` | Since 0.21.0. A map sprite from one picture of a loaded dictionary, for `vh.marker_sprite`. |
-| `vh.map_sprite_swap(sprite, dictionary, texture) -> bool` | Since 0.21.0. Shows your picture in place of one of the game's map sprites, everywhere the game uses it. `sprite` is its blip name (`"blip_location_bank"`) or its hash. |
+| `vh.map_sprite_swap(sprite, dictionary, texture) -> bool` | Since 0.21.0. Shows your picture in place of one of the game's map sprites, everywhere the game uses it. `sprite` is its blip name (`"blip_location_bank"`) or its hash. Before, about one sprite in four didn't change. Since 0.32.0, it is meant to cover every sprite with a picture of its own. We checked 3 of them in the game. |
 | `vh.map_sprite_restore(sprite) -> bool` | Since 0.21.0. Gives back one you swapped. With no sprite it gives back all of your mod's. `false` for one you didn't swap, or that another mod swapped after you. |
 
 A PNG in your mod's folder doesn't work here. The picture has to be in a dictionary, and the dictionary needs vicerpf's mod loader. [How to package a mod](../PACKAGE.md) says how to make one. Call `vh.picture_dictionary` until it gives `true`, then stop:
@@ -92,13 +92,17 @@ end
 place()
 ```
 
+Some of the game's sprites draw the same picture. A swap changes all of those, and the last swap of a picture shows. 44 sprites have no picture of their own, and a swap of one gives false since 0.32.0. For 347 sprites, such as `blip_location_bank`, the pause map draws another sprite in its place. All but 3 of those have the same picture, so one swap covers both. That comes from the game's files and code. No game test has shown it yet.
+
 The map tints a sprite with its marker's colour, so use a white picture. The dictionary stays loaded until the plugins reload. The sprites and swaps are given back when the mod closes or reloads.
 
 ## Weapons and ammo
 
 | Function | What it does |
 |---|---|
-| `vh.give_weapon(ped, weapon) -> bool` | Since 0.12.0. Gives a ped a weapon, by name or hash. `true` when the ped has it afterwards. |
+| `vh.give_weapon(ped, weapon) -> bool` | Since 0.12.0. Gives a ped a weapon, by name or hash. `true` when the ped has it afterwards. `vh.weapons()` has the hash of each. Since 0.32.0, `ViceHook.log` says it once for each name that gave nothing and isn't in ViceHook's own list, up to 32 names a mod. |
+| `vh.weapons() -> list, or nil and why` | Since 0.32.0. Every weapon of the game. nil and `"pending"` until the list has been read. |
+| `vh.find_weapon(name) -> weapon, or nil and why` | Since 0.32.0. One weapon of that list, by its `name`, its `id`, its hash or the name `vh.give_weapon` takes. Capitals don't matter. nil and `"no such weapon"` when the game has none. |
 | `vh.ped_ammo(ped) -> list, or nil and why` | Since 0.29.2. The weapons a ped has out on it. Each has `weapon` (its hash), `magazine_size`, `rounds` (in the magazine) and `total` (the magazine and the spare rounds). |
 | `vh.ped_ammo_set(ped, weapon, rounds, total) -> bool` | Since 0.29.2. Sets one weapon's rounds and total, `0 <= rounds <= total <= 100000`. Anything else is an error. `false` for a weapon that isn't in the list of `vh.ped_ammo`. |
 | `vh.weapon_stat(weapon, stat) -> number, or nil and why` | Since 0.29.2. One of a weapon type's aim numbers. |
@@ -122,6 +126,8 @@ vh.hotkey("F13", function()
 end)
 ```
 
+- Each weapon in `vh.weapons()` has `name` (what the game calls it, in the player's language), `hash` (what `vh.give_weapon` takes), `key` (the same as 8 hex digits, for `vh.thumb`), `id` (its name in the game's files), `label` and `kind`, which is always `"weapon"`. `name` and `id` are `""` when there is none. Ammo isn't in the list.
+- vicerpf 0.7.0 or newer reads that list from the player's own game files. The first time takes a few seconds, and until then you get `"pending"`. Every call of `vh.weapons` and `vh.find_weapon` reads the list again, so call it once and keep what you got.
 - `vh.ped_ammo` lists only a weapon the game has an object for. One the ped carries but doesn't have out on the body isn't in it.
 - The ammo you set stays when the mod closes.
 - The stats are `"accuracy_spread"` (how far bullets scatter), `"recoil_accuracy_max"` (how wide the aim circle can open), `"recoil_error_time"` and `"recoil_recovery_rate"`.
@@ -170,8 +176,8 @@ end)
 | `vh.item_count(ped, item) -> count or nil` | Since 0.19.0. How many of an item a ped has, by the item's name or hash. A piece of clothing the player owns counts 1 or more. |
 | `vh.wardrobe(ped) -> list, or nil and why` | Since 0.30.0. The keys of the items in the player's wardrobe, in the game's order. Items a mod granted are in it too. Read it once and use the list. nil for a ped that isn't the player's, or before the game has filled it. |
 | `vh.item_award(award) -> id or nil` | Since 0.19.0. Gives the player one of the game's awards, by name or hash: its items go to the inventory and its unlocks open. nil when the game refuses, for example because it was given before. **It stays with the save.** |
-| `vh.shop_items(shop) -> list or nil` | Since 0.19.0. What a shop offers, each `{item, category}`. `shop` is its name in the game's shop catalogue (`"catalog_shop_sp"`) or its hash. The gun counter is `0x15812A9B`. |
-| `vh.shop_item_add(shop, item, category) -> bool` | Since 0.19.0. Puts an item in a shop's list. `false` when the shop or the item isn't there. |
+| `vh.shop_items(shop) -> list or nil` | Since 0.19.0. What a shop offers, each `{item, category}`. `shop` is its name in the game's shop catalogue (`"catalog_shop_sp"`) or its hash. The gun counter is `0x15812A9B`. nil too while the game's item catalogue is still loading. |
+| `vh.shop_item_add(shop, item, category) -> bool` | Since 0.19.0. Puts an item in a shop's list. `false` when the shop or the item isn't there. Or while the game's item catalogue is still loading. |
 | `vh.shop_item_remove(shop, item, category) -> bool` | Since 0.19.0. Takes one out. With no category, from all of them. |
 | `vh.shop_clear() -> bool` | Since 0.19.0. Undoes your mod's shop changes now. |
 
@@ -184,7 +190,9 @@ vh.page("Gun counter"):action("How many items?", function()
 end)
 ```
 
-Your shop changes are undone when the mod closes or reloads. A pair another mod changed after you is left alone.
+Your shop changes are undone when the mod closes or reloads. A pair another mod changed after you is left alone. When the game loads its item catalogue again, your changes are gone and you have to make them again.
+
+A session has room for 4096 different lists, over all mods and shops. After that, an add that needs a new one gives false and `ViceHook.log` says why. Taking out still works. But an item of the game's that a mod took out can then stay out until every plugin reloads.
 
 ### Make an item
 
@@ -192,7 +200,7 @@ An item of your own is a copy of one the game has. Three things can be made, eac
 
 | Function | What it does |
 |---|---|
-| `vh.item_info_add(new_key, clone_key) -> bool, or nil and why` | Since 0.29.2. Makes an item: `new_key` is its name or hash, `clone_key` the game's item it copies. All mods together can make 40 changes to items in one run of the game. Since 0.31.0, an edit of your mod uses none for an item that `main.lua` adds again from the same `clone_key` while it loads. |
+| `vh.item_info_add(new_key, clone_key) -> bool, or nil and why` | Since 0.29.2. Makes an item: `new_key` is its name or hash, `clone_key` the game's item it copies. All mods together can make 40 changes to items in one run of the game. Since 0.31.0, an edit of your mod uses none for an item that `main.lua` adds again from the same `clone_key` while it loads. false too while the game's item catalogue is still loading: try again a second later. |
 | `vh.item_info_remove(key) -> bool, or nil and why` | Since 0.29.2. Takes out one this mod made. Since 0.31.0 it's false while another item of your mod is a copy of it. |
 | `vh.item_info_has(key) -> bool, or nil and why` | Since 0.29.2. Whether the game finds the item, its own ones included. |
 | `vh.award_add(new_key, item, like) -> bool, or nil and why` | Since 0.29.2. Makes an award that puts `item` in the wardrobe. `like` is a piece of clothing that one of the game's awards gives, of the same kind. When the game's data refuses it, you get false without a reason, and `ViceHook.log` says why. All mods together can make 40 changes to awards in one run. |
@@ -261,7 +269,7 @@ To know when the game saves, or to hold a save back, see [Know when the game sav
 | `vh.camera_view_mode() -> 0 or 2, or nil and why` | Since 0.29.2. The view on foot: 0 third person, 2 first person. At first you get nil and a reason that starts with `not yet`. Ask again a few frames later. |
 | `vh.camera_view_mode_set(mode) -> bool` | Since 0.29.2. Asks for a view every frame until you give it back with -1. Anything but 0, 2 and -1 is an error. Since 0.31.0, -1 only ends your own mod's request, and is false when it has none. |
 | `vh.timecycle_var(var) -> number or nil` | Since 0.19.0. One of the game's time-cycle values this frame, by name (`"postfx_exposure"`) or hash. nil for a name the game doesn't have. |
-| `vh.timecycle_var_set(var, value) -> bool` | Since 0.19.0. Holds it every frame, over the weather and the game's own changes. |
+| `vh.timecycle_var_set(var, value) -> bool` | Since 0.19.0. Holds it every frame, over the weather and the game's own changes. false for a value that is nan or infinite. |
 | `vh.timecycle_var_clear(var) -> bool` | Since 0.19.0. Gives it back. With no name, all of the mod's. |
 
 This holds the picture's exposure while a switch is on:
@@ -286,7 +294,7 @@ ViceHook knows some numbers inside the game by name, such as a car's engine spee
 | Function | What it does |
 |---|---|
 | `vh.game_field(entity, name) -> value, or nil and why` | Since 0.20.0. Reads a field. A field of the world, such as `weather.snow_level`, belongs to no entity: give nil. |
-| `vh.game_field_set(entity, name, value) -> bool` | Since 0.20.0. Writes it. |
+| `vh.game_field_set(entity, name, value) -> bool` | Since 0.20.0. Writes it. false for a value that is nan or infinite. |
 | `vh.game_field_info(name) -> known, text` | Since 0.20.0. `true` and what the field is, or `false` and why this game build hasn't got it. |
 
 This shows the engine's speed while you drive. The game keeps it in radians a second, and times 9.549 makes it rpm:

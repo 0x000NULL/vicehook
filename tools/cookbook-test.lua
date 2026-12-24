@@ -93,10 +93,13 @@ local function run(r)
   fake.frame(400)  -- about 6 seconds: timers, waits and every handler
   -- Again in a car, with a pad and a mouse button down, after a reload (vh.keep) and with the menu's answers
   fake.reload()
+  fake.vehicle(0x4892BE1F9E76DE37, {x = 5, y = 0, z = 0})  -- one near the player
   local car = fake.vehicle(0x4892BE1F9E76DE37, {x = 10, y = 20, z = 30})
   fake.enter(car)
   fake.pad_state = {a = true, lx = 0.5, ly = -0.25}
   fake.mouse_state = {x = 0.4, y = 0.6, left = true}
+  fake.ray = function(_, to) return {pos = to, normal = {x = 0, y = 0, z = 1}, entity = car} end
+  fake.to_screen = function() return 0.5, 0.5 end
   fake.key("NUMPAD9", true)
   fake.natives["HUD::IS_WAYPOINT_ACTIVE"] = function() return true end
   fake.natives["MAP::_GET_WAYPOINT_COORDS"] = function() return {x = 100, y = 200, z = 0} end

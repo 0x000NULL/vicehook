@@ -38,3 +38,21 @@ lua-characters.md#send-a-ped-or-a-car-somewhere | nav waypoint path taxi drive w
 lua-hudkit.md | timer countdown health bar progress checklist toast hud
 lua-hudkit.md#ask-yes-or-no | confirm prompt dialog question
 lua-animation-and-sound.md#your-own-radio-station | radio station music fm custom
+add-mods.md#safe-mode | start without mods turn off all mods f8 won't start
+add-mods.md#find-the-mod-behind-a-problem | culprit which mod broke broken bad mod bisect
+asi-mods.md#the-load-report | didn't load not loading why plugin missing
+asi-mods.md#set-aside-after-a-crash | crashed plugin off disabled left out next start
+menu-mods.md#save-backups | restore save backup undo lost progress
+files-and-logs.md#put-a-copy-back | restore save backup undo old save lost progress
+lua-settings-and-files.md#a-settings-file-the-player-can-edit | ini config vh.config mod.log log file
+cpp-events-and-storage.md#settings | ini config configuration settings file
+lua-timers-and-events.md#is-the-player-free | busy cutscene loading paused dead game_state
+cpp-scripts-and-natives.md#is-the-player-free | busy cutscene loading paused dead gameState
+lua-spawning.md#find-what-is-near-you | nearby nearest closest car ped around
+lua-spawning.md#find-what-is-between-two-points | raycast line of sight trace aim look at
+cpp-world.md#what-is-between-two-points | raycast line of sight trace aim look at
+cpp-world.md#find-what-is-in-the-world | nearby nearest closest car ped around
+cpp-world.md#money | bank cash dollars wallet take money
+lua-game.md#weapons-and-ammo | gun guns weapon list names
+lua-keys-and-frames.md#keep-one-button-or-stick-from-the-game | block_pad controller button gamepad
+cpp-input.md#is-a-key-held | shift ctrl alt modifier key down hold

@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	لم يعمل غش المال
 The clipboard could not be opened	تعذر فتح الحافظة
 The flow did not answer (ViceHook.log says why)	لم يردّ مسار القصة (ViceHook.log يبيّن السبب)
 The game is saving: try again in a moment	اللعبة تحفظ: حاول مرة أخرى بعد قليل
+Not saved: you are another model. Change back first	لم يُحفظ: أنت شخصية أخرى. عد إلى شخصيتك أولاً
 The game is saving: you are your own character until it's done	اللعبة تحفظ: أنت شخصيتك الأصلية حتى ينتهي الحفظ
 The game refused %s (ViceHook.log says why)	رفضت اللعبة %s (ViceHook.log يبيّن السبب)
 The game would not let you be %s	لم تسمح لك اللعبة بأن تكون %s
@@ -540,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	حزمة الوقت ل�
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s لا يحدد مستودع GitHub للتحقق منه (manifest.ini repo = owner/name)
 %s off: plugins reload	%s إيقاف: إعادة تحميل الإضافات
+%s on for this run only: ViceHook-setaside.txt can't be written	%s تشغيل لهذه الجلسة فقط: تتعذر الكتابة في ViceHook-setaside.txt
 %s on: plugins reload	%s تشغيل: إعادة تحميل الإضافات
 %s removed (it is in the Recycle Bin)	أُزيل %s (هو في سلة المحذوفات)
 %s: not removed (a file in use?)	%s: لم يُزل (ملف قيد الاستخدام؟)
@@ -569,9 +571,16 @@ Remove (to the Recycle Bin)	إزالة (إلى سلة المحذوفات)
 Time per frame: %.2f ms, at most %.2f ms	الوقت لكل إطار: %.2f ms، بحد أقصى %.2f ms
 Version %s	الإصدار %s
 ViceHook switched it off after its code faulted three times	أوقفها ViceHook بعد أن تعطّل كودها ثلاث مرات
+set aside	موضوع جانبًا
+Set aside by ViceHook: %s	وضعه ViceHook جانبًا: %s
+off for this start	متوقف في هذا التشغيل
+Safe mode is on	الوضع الآمن مفعّل
+The culprit search has it off for this start	أوقفه البحث عن المود المسبب في هذا التشغيل
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu نفسه: أزل ViceMenu.asi لإيقافه
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	ملفات zip في التنزيلات وبجانب ViceMenu.asi. تُثبَّت هنا حزمة Lua أو حزمة بلا بيانات اللعبة.
-not loaded	غير محمّلة
+refused	مرفوضة
+Run install.bat to update ViceHook and ViceMenu	شغّل install.bat لتحديث ViceHook و ViceMenu
+Look for a newer version of this mod, or tell its author	ابحث عن إصدار أحدث من هذا المود، أو أخبر صاحبه
 off	إيقاف
 on	تشغيل
 switched off by ViceHook	أوقفها ViceHook
@@ -749,3 +758,40 @@ Updates	التحديثات
 Warn when a save starts with mods on	تنبيه عند بدء الحفظ مع تفعيل المودات
 Saving with mods on: %s. The save may not load without them.	الحفظ مع المودات المفعّلة: %s. قد لا يتم تحميل الحفظ بدونها.
 and %d more	و%d أخرى
+Save backups	نسخ الحفظ الاحتياطية
+Put these saves back?	استعادة ملفات الحفظ هذه؟
+Put these saves back at the next start? Saves made since then are kept as a backup.	استعادة ملفات الحفظ هذه عند البدء التالي؟ ملفات الحفظ التي أُنشئت بعدها تبقى كنسخة احتياطية.
+No, keep my saves	لا، أبقِ ملفات حفظي
+Yes, put them back	نعم، استعدها
+Reading the backups...	جارٍ قراءة النسخ الاحتياطية...
+No backups yet	لا توجد نسخ احتياطية بعد
+Last backup: %s, 1 save	آخر نسخة احتياطية: %s، ملف حفظ واحد
+Last backup: %s, %d saves	آخر نسخة احتياطية: %s، ملفات الحفظ: %d
+today %s	اليوم %s
+yesterday %s	أمس %s
+Back up now	انسخ احتياطيًا الآن
+Off: ViceHook doesn't know the save folder	متوقف: لا يعرف ViceHook مجلد ملفات الحفظ
+Working on the backups...	جارٍ العمل على النسخ الاحتياطية...
+Restart the game to finish	أعد تشغيل اللعبة للإنهاء
+The record of the restore can't be read. Cancel the restore to delete it.	تعذرت قراءة سجل الاستعادة. ألغِ الاستعادة لحذفه.
+The next start finishes the restore. It is too late to cancel it.	البدء التالي ينهي الاستعادة. فات أوان إلغائها.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	لم تتم الاستعادة بعد: ملفات حفظك أحدث من اختيارك، أو أُرجعت ساعة الكمبيوتر إلى الوراء. هل تستعيدها رغم ذلك؟
+Chosen backup: %s	النسخة المختارة: %s
+Put the chosen backup back	استعد النسخة المختارة
+Cancel the restore	ألغِ الاستعادة
+A new backup is made	تم إنشاء نسخة احتياطية جديدة
+Nothing is new since the last backup	لا جديد منذ آخر نسخة احتياطية
+No backup made: ViceHook.log says why	لم تُنشأ نسخة احتياطية: السبب في ViceHook.log
+The restore is cancelled	أُلغيت الاستعادة
+Your saves are back in place	عادت ملفات حفظك إلى مكانها
+Close the game without saving! See Save backups	أغلق اللعبة دون حفظ! راجع نسخ الحفظ الاحتياطية
+Restoring your saves: %s	استعادة ملفات حفظك: %s
+%s (before a restore)	%s (قبل استعادة)
+Choose one to put it back:	اختر واحدة لاستعادتها:
+Backups	النسخ الاحتياطية
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	نسخ ViceHook من ملفات حفظك. أنشئ نسخة جديدة أو استعد واحدة عند البدء التالي.
+Copies your saves now, if anything in them is new since the last backup.	ينسخ ملفات حفظك الآن إذا كان فيها جديد منذ آخر نسخة احتياطية.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	يسأل مرة أخرى. نعم تستعيدها عند البدء التالي، رغم أن ملفات حفظك أحدث.
+Your saves stay as they are. The backup stays in the list.	تبقى ملفات حفظك كما هي. وتبقى النسخة في القائمة.
+The ground did not load: back where you were	لم تُحمَّل الأرض: عدت إلى حيث كنت
+The teleport waits for the game to finish loading	ينتظر الانتقال حتى ينتهي تحميل اللعبة

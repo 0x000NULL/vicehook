@@ -71,7 +71,7 @@ Port it when you want something the other loader's functions don't give you here
 
 Two more moves have no guide of their own:
 
-- **A Script Hook V plugin from GTA V.** ViceHook's `main.h` has the same function names (`scriptRegister`, `WAIT`, `keyboardHandlerRegister`), so the frame of the plugin moves over. The natives don't: GTA VI has its own list, and handles and vectors are 16 bytes. Start with [your first plugin](first-plugin.md) and look each native up in the [native list](https://projects.ethanaldrich.net/vicehook/natives.html).
+- **A Script Hook V plugin from GTA V.** ViceHook's `main.h` has the same function names (`scriptRegister`, `WAIT`, `keyboardHandlerRegister`), so the frame of the plugin moves over. The natives don't: GTA VI has its own list, and handles and vectors are 16 bytes. Start with [your first plugin](first-plugin.md) and look each native up in the [native list](https://vicehook.com/natives.html).
 - **A GTA V .NET script.** Start with [C# scripts](../csharp.md).
 
 ## Build the worked ports

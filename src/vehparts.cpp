@@ -211,7 +211,7 @@ struct Marked {
 void mark(Marked& m, uint8_t* rec) {
     if (!rec || rec[0x19] == 1 || m.n >= kMaxList) return;
     MEMORY_BASIC_INFORMATION mi;
-    if (!VirtualQuery(rec + 0x19, &mi, sizeof(mi)) || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) return;
+    if (!regionQuery(rec + 0x19, &mi) || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) return;
     m.rec[m.n] = rec, m.was[m.n] = rec[0x19], m.n++;
     rec[0x19] = 1;
 }
@@ -295,7 +295,7 @@ const NativeLock& nativeLock() {
     return l;
 }
 uint32_t myGameId(const NativeLock& l) {
-    uint8_t* block = vhGameBlock();
+    uint8_t* block = vhThreadBlock();  // it needs no script context: a lock is given back after a fault too
     return block ? *reinterpret_cast<uint32_t*>(block + l.ownerOff) : 0xFFFFFFFFu;
 }
 }  // namespace

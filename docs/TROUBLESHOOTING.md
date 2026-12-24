@@ -285,8 +285,15 @@ ViceMenu: the game asked to save while the player is another model: back to the 
 ViceMenu: the save is done: the model again
 ```
 
-In a vehicle, or while you're dead, it waits. A save from the pause menu doesn't wait for this, so change back to your own
-character before you save there.
+In a vehicle, or while you're dead, it waits.
+
+A save from the pause menu doesn't wait. Change back to your own character before you save there. Since 0.32.0, Save is
+refused while you're a model, and the game leaves the save screen. The line "Not saved: you are another model. Change back
+first" shows at the bottom left, and `ViceHook.log` has:
+
+```
+saves: the pause menu's Save was refused (1 so far): Not saved: you are another model. Change back first
+```
 
 If the first line is there and the second one never comes, and you didn't pick another model or start a mission, open an
 issue with the log.
@@ -302,6 +309,9 @@ If the game runs, open ViceHook's console with the key left of 1 (<kbd>`</kbd> o
 `ViceHook-support-<date>-<time>.zip` beside `ViceHook.dll` and prints where it is. The zip has the logs and `.ini` files
 from your mods folder, any crash file, and a list of your mods. It isn't sent anywhere. Look through it before you post
 it, because other mods' logs and settings are in there too.
+
+A Lua mod's own log, `mod.log` in the mod's folder, is not in the zip. If the mod's author asks for it, send it separately
+and read it first.
 
 If the game doesn't get that far, attach these by hand:
 

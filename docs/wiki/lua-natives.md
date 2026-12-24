@@ -162,6 +162,8 @@ vh.page("Weather now"):action("What is the weather?", function()
 end)
 ```
 
+For a ray or a point on the screen you need no buffer. Since 0.32.0, use [`vh.raycast` and `vh.world_to_screen`](lua-spawning.md#find-what-is-between-two-points).
+
 Make the buffer as big as the native needs, and bigger when you aren't sure. A native that writes past its end overwrites other memory and can crash the game.
 
 The [stand-in game](test-a-mod.md) for tests takes a buffer only in a call by id, so the first mod on this page uses `vh.native_id`. In the game a call by name takes one too.

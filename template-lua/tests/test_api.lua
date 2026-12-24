@@ -31,6 +31,31 @@ test("bones: names hash to the game's tags, a mod's turn is cleared by tag or fo
   fails(function() vh.bone_rotation(me, 1.5, 0, 0, 0) end, "not a bone tag")
   fails(function() vh.bone_rotation(me, "SKEL_HEAD", 0, 0) end, "x, y and z")
 end)
+test("many bones: one call sets and clears a list, says which were refused, and a list with a mistake changes nothing", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local me = fake.player
+  fake.bones = {[0xD1AB] = true, [0x93F1] = true}
+  local done, refused = vh.bones(me, {
+    {bone = "SKEL_L_FOREARM", rot = {0, 0, 80}},
+    {bone = 0x93F1, rot = {10, 0, 0}, pos = {0, 0.1, 0}},
+    {bone = "SKEL_HEAD", scale = {2, 2, 2}},
+  })
+  eq(done, 2, "two of three")
+  eq(#refused, 1, "one refused")
+  eq(refused[1], "SKEL_HEAD", "as the list names it")
+  eq(fake.bone_set[me][0xD1AB][3], 80, "the turn")
+  eq(fake.bone_xform[me][0x93F1][2], 0.1, "the offset")
+  eq(fake.bone_xform[me][0x93F1][6], 1, "a scale left out is 1")
+  done, refused = vh.bones(me, {{bone = "SKEL_L_FOREARM", clear = true}, {bone = 0x93F1, scale = {1, 1, 5}}})
+  eq(done, 1, "the clear")
+  eq(refused[1], 0x93F1, "a scale is at most 4")
+  eq(fake.bone_set[me][0xD1AB], nil, "cleared")
+  fails(function() vh.bones(me, {{bone = 0xD1AB, rot = {0, 0, 1}}, {bone = "SKEL_L_FOREARM", rot = {0, 0, 2}}}) end, "the same bone as bone 1")
+  fails(function() vh.bones(me, {{bone = 0xD1AB, rot = {0, 0, 1}}, {bone = 0x93F1}}) end, "needs rot, pos, scale or clear")
+  fails(function() vh.bones(me, {{bone = 0xD1AB, rot = {0, 0, 1}}, {bone = 70000, rot = {0, 0, 1}}}) end, "bone 2: not a bone tag")
+  eq(fake.bone_set[me][0xD1AB], nil, "nothing set by a list with a mistake")
+end)
 test("atlas sizes: a table says its font and size, the glyph is looked up in it, a table from elsewhere is an error", function()
   fake.load("mod")
   local vh = fake.mod_vh
@@ -84,6 +109,22 @@ test("phone: a layer of the mod's own goes on the phone's screen, hide gives it 
   eq(vh.layer_free(layer), true, "freed")
   eq(fake.phone_layer, nil, "a layer that is freed comes off the phone first")
   fails(function() vh.phone.show(1.5) end, "a layer number")
+end)
+test("game_state: free at first, then the first state that is on is the reason", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local s = vh.game_state()
+  eq(s.free, true, "free")
+  eq(s.reason, nil, "no reason")
+  eq(s.cutscene, false, "no cutscene")
+  eq(s.pause_menu, false, "no pause menu")
+  fake.phone_open = true
+  eq(vh.game_state().reason, "phone", "the phone")
+  fake.game_states = {cutscene = true}
+  s = vh.game_state()
+  eq(s.free, false, "not free")
+  eq(s.reason, "cutscene", "the cutscene comes before the phone")
+  eq(s.phone, true, "and the phone is still open")
 end)
 test("phone: home_apps is {} until the phone has been seen, selected_app is nil until a tile has focus", function()
   fake.load("mod")
@@ -316,6 +357,34 @@ test("phone: reminders is the home screen's card as last seen; {} before the pho
   eq(r[1].title .. "|" .. tostring(r[1].action) .. "|" .. r[1].kind, "Vinny, Jason, Lucia|nil|text", "a thread's reminder has no action")
   eq(r[2].action .. "|" .. r[2].kind, "View recent posts|social", "an account's reminder")
 end)
+test("weapons: the list, one by name, id or hash, and the reasons for nil", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local list = vh.weapons()
+  eq(#list, 2, "the stand-in's two")
+  eq(list[1].name .. " " .. list[1].key .. " " .. list[1].hash, "Duke 1922 Pistol 63701876 " .. 0x63701876, "an entry")
+  eq(vh.find_weapon("duke 1922 PISTOL").hash, 0x63701876, "by name, upper and lower case the same")
+  eq(vh.find_weapon(0x796A1F2A).name, "Hawk & Little Morgan", "by hash")
+  fake.weapon_list = {{key = "00000001", name = "weapon_b"}, {key = "00000002", id = "weapon_b"}, {key = "00000003", id = "weapon_c"}}
+  eq(vh.find_weapon("weapon_b").hash, 1, "a name comes before an id")
+  eq(vh.find_weapon("WEAPON_C").hash, 3, "by id")
+  local none, why = vh.find_weapon("Rubber duck")
+  eq(tostring(none) .. " " .. why, "nil no such weapon", "one the game hasn't")
+  fake.weapon_list = "pending"
+  eq(select(2, vh.weapons()) .. " " .. select(2, vh.find_weapon("Pistol")), "pending pending", "while the files are read")
+  fails(function() vh.find_weapon({}) end, "a name or a hash")
+end)
+test("text size: a font is checked, a line more is as much higher, no text is 0", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local one = vh.text_height("Ag", 0.03)
+  ok(one > 0.03, "a line is higher than its size")
+  ok(math.abs(vh.text_height("Ag\nAg", 0.03, 4) - 2 * one) < 1e-9, "two lines are twice as high")
+  eq(vh.text_height("", 0.03), 0.0, "no text")
+  eq(vh.text_width("ab", 0.03, 1), vh.text_width("ab", 0.03), "a width in a font")
+  fails(function() vh.text_height("a", 0.03, 6) end, "font is 0 to 5")
+  fails(function() vh.text_width("a", 0.03, 63) end, "font is 0 to 5")
+end)
 test("thumbs: a picture is pending once, then an id (0 is one); a kind, key or size the game refuses is a reason", function()
   fake.load("mod")
   local vh = fake.mod_vh
@@ -459,4 +528,63 @@ test("vh.store.set past 4 MB is an error, and the old value stays", function()
   t.more = nil
   vh.store.set("t", t)
   eq(vh.store.get("t").n, 2, "the set that works")
+end)
+
+test("the world's lists: nearest first, gone after a delete, nil and why when they can't be read", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  fake.models[77] = {name = "car", kind = "vehicle"}
+  local at = {x = 100, y = 0, z = 0}
+  local far = vh.spawn_vehicle(77, {x = 112, y = 0, z = 0}, 0)
+  local close = vh.spawn_vehicle(77, {x = 96, y = 0, z = 0}, 0)
+  local high = vh.spawn_vehicle(77, {x = 100, y = 0, z = 30}, 0)
+  local list = vh.nearby("vehicle", at, 12)
+  eq(#list, 2, "two in the radius, the edge in")
+  ok(list[1] == close and list[2] == far, "nearest first")
+  eq(vh.nearby("vehicle", at, 30)[3], high, "3D distance")
+  eq(#vh.world("vehicle"), 3, "all of them")
+  eq(vh.delete_entity(list[1]), true, "a listed one can be deleted")
+  eq(vh.nearby("vehicle", at, 12)[1], far, "and is out of the list")
+  eq(vh.nearby("ped", fake.player.pos, 1)[1], fake.player, "the player is a ped")
+  eq(#vh.world("object"), 0, "none")
+  fails(function() vh.world("car") end, "kind")
+  fails(function() vh.nearby("ped", at, 0) end, "radius")
+  fails(function() vh.nearby("ped", {x = 0 / 0, y = 0, z = 0}, 5) end, "finite")
+  fake.world_off = "not in this game build"
+  eq(select(2, vh.nearby("ped", at, 5)), "not in this game build", "why")
+end)
+
+test("config: the default's type picks the reading, a set changes its key only, what an .ini can't hold is refused", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local c = vh.config
+  eq(c.get("car", "speed", 5), 5, "no file")
+  eq(fake.files["config.ini"], nil, "a read makes no file")
+  fake.files["config.ini"] = "; mine\r\n[Car]\r\nspeed = 60 ; km/h\r\ngrip=1.25\r\ncolour=red\r\nON=true\r\n"
+  eq(c.get("car", "SPEED", 5), 60, "a number, names ignore case")
+  eq(c.get("car", "speed"), "60", "text, without the comment")
+  eq(c.get("car", "grip", 1), 1.25, "a decimal number")
+  eq(c.get("car", "colour", 1), 1, "not a number: the default")
+  eq(c.get("car", "on", false), true, "a boolean")
+  eq(c.set("car", "speed", 80), true, "set")
+  eq(c.set("car", "colour", nil), true, "nil takes the key out")
+  eq(c.set("car", "doors", 0.1), true, "a new key")
+  eq(c.set("menu", "open", true), true, "a new section")
+  eq(fake.files["config.ini"], "; mine\r\n[Car]\r\nspeed = 80 ; km/h\r\ngrip=1.25\r\nON=true\r\ndoors=0.1\r\n\r\n[menu]\r\nopen=1\r\n", "the file")
+  eq(c.set("car", "a=b", 1), nil, "a bad key")
+  eq(c.set("car", "a", "x ; y"), nil, "a value with a comment in it")
+  eq(select(2, c.set("car", "a", 0 / 0)), "the number is not finite", "nan")
+  fails(function() c.set("car", "a", {}) end, "a string, a number")
+  fails(function() c.set("car", "a") end, "takes a value")
+  eq(vh.log_file("one", 2), true, "a line for mod.log")
+  eq(fake.file_logs[1], "one\t2", "the line")
+  fake.files["config.ini"] = "\xEF\xBB\xBF[car]\r\nbig=1e999\r\n"
+  eq(c.get("car", "big", 5), 5, "a number that is too large: the default")
+  for i, v in ipairs({100000.0, 0.00001, -2.5, 1e20, 0.0}) do c.set("num", "n" .. i, v) end
+  eq(c.set("", "top", 1), true, "a key before the first section")
+  eq(fake.files["config.ini"], "\xEF\xBB\xBFtop=1\r\n[car]\r\nbig=1e999\r\n\r\n[num]\r\nn1=100000\r\nn2=0.00001\r\nn3=-2.5\r\nn4=1e+20\r\nn5=0\r\n",
+    "numbers without an exponent, and the byte order mark stays first")
+  fake.files["config.ini"] = "\xEF\xBB\xBF"
+  c.set("car", "speed", 2)
+  eq(fake.files["config.ini"], "\xEF\xBB\xBF[car]\r\nspeed=2\r\n", "a file with only a byte order mark")
 end)

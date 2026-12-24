@@ -28,7 +28,7 @@ ViceHook 的 SDK 和 ScriptHook V 的形状相同，所以 ScriptHook VI 插件�
 | ScriptHook VI | ViceHook |
 |---|---|
 | `shvi_plugin_load(api)`，检查 `abi_major` | `DllMain`：`scriptRegister(module, scriptMain)` |
-| `shvi_plugin_unload`：`module_unregister` | `DLL_PROCESS_DETACH`：`scriptUnregister(module)` |
+| `shvi_plugin_unload`：`module_unregister` | `DLL_PROCESS_DETACH`：`scriptUnregister(module)`；`unloadHandlerRegister(module, fn)` |
 | `script_register(module, fn, user)` | `scriptRegister(module, fn)`，更多脚本用 `scriptRegisterAdditionalThread` |
 | `script_wait(ms)` | `WAIT(ms)` |
 | `tick_register` | 一个用 `WAIT(0)` 循环的脚本 |
@@ -63,5 +63,5 @@ Vector3 at = ENTITY::GET_ENTITY_COORDS(me, TRUE);
 `nativePush64` 仍然可以工作。
 
 ScriptHook VI 插件用 `0x5649 << 48 | joaat(name)` 命名原生函数。ViceHook 用真正的 64 位 id，`natives.h` 中都有。
-如果只有名称，可以在控制台中用 `find` 查，或在[原生函数列表](https://projects.ethanaldrich.net/vicehook/natives.html)
+如果只有名称，可以在控制台中用 `find` 查，或在[原生函数列表](https://vicehook.com/natives.html)
 （英文）中查。

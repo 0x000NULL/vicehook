@@ -588,14 +588,6 @@ void hkSend(void* widget, void* message) {
     }
     g_send(widget, message);
 }
-void callGuarded(VhPauseRowFn fn, int id, void* ctx, HMODULE module) {
-    __try {
-        fn(id, ctx);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        vhLog("pause rows: the callback of row %d faulted", id);
-        pluginFaultLater(module);
-    }
-}
 uint64_t pushGuarded(void* mgr, uint32_t heading, const char* body) {
     struct Buttons {
         uint32_t labels[5];
@@ -648,7 +640,7 @@ int hkRoute(void* router, void* event) {
             }
             if (id) {
                 // The function runs first, so that it can call pauseRowPass for this press; then the page opens, or the press goes on
-                if (fn) callGuarded(fn, id, ctx, module);
+                if (fn) pauseRowCall(fn, id, ctx, module);
                 bool pass = false;
                 {
                     std::lock_guard<std::recursive_mutex> lock(g_lock);
@@ -784,13 +776,14 @@ bool installAlertHooks() {
     g_alertManager = reinterpret_cast<void* (*)()>(pattern(P_ALERT_MANAGER).at);
     g_alertPush = reinterpret_cast<uint64_t (*)(void*, uint32_t, const char*, const void*, uint8_t, uint32_t)>(pattern(P_ALERT_PUSH).at);
     g_alertRemove = reinterpret_cast<void (*)(void*, uint64_t)>(pattern(P_ALERT_REMOVE).at);
-    textLabelSetFor(nullptr, kBackText, "Back");  // the pause row's page button, and the button of a page given none
+    textLabelSetFor(nullptr, kBackText, "Back", true);  // the pause row's page button, and the button of a page given none
     g_alertHooked = true;
     vhLog("alert pages: ready");
     return true;
 }
 bool ensureAlertHooks() {
-    if (g_alertHooked) return true;
+    // "Back" again: it was refused, or taken off, while [text] labels=0 (the same text a second time changes nothing)
+    if (g_alertHooked) return textLabelSetFor(nullptr, kBackText, "Back", true), true;
     std::lock_guard<std::mutex> lock(g_hookLock);
     if (g_alertHooked) return true;
     const ULONGLONG now = GetTickCount64();
@@ -891,10 +884,10 @@ uint64_t pushPage(int i) {  // g_lock held: the page's labels, then the page; it
     const Page& p = g_pages[i];
     const uint32_t base = kAlertBase + static_cast<uint32_t>(i) * 8;
     uint32_t labels[kButtons] = {};
-    textLabelSetFor(nullptr, base, p.heading.c_str());
+    textLabelSetFor(nullptr, base, p.heading.c_str(), true);
     for (int k = 0; k < kButtons; k++) {
         if (k < p.count)
-            textLabelSetFor(nullptr, base + 1 + k, p.button[k].c_str()), labels[k] = base + 1 + k;
+            textLabelSetFor(nullptr, base + 1 + k, p.button[k].c_str(), true), labels[k] = base + 1 + k;
         else
             textLabelClearFor(base + 1 + k);
     }
@@ -1085,7 +1078,7 @@ void hkSelect(void* screen) {
         std::lock_guard<std::recursive_mutex> lock(g_lock);
         if (v < kSetRows) r = g_setRows[v];
     }
-    if (r.id && r.fn) callGuarded(r.fn, r.id, r.ctx, r.module);
+    if (r.id && r.fn) pauseRowCall(r.fn, r.id, r.ctx, r.module);
 }
 void selectHook() {
     const std::string need = patternNeed({P_SETTINGS_SELECT, P_SETTINGS_ROW_AT});
@@ -1143,6 +1136,18 @@ void sectionsDrop(HMODULE module) {  // g_lock held
 }
 }  // namespace
 
+void pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE module) {  // no C++ objects here (__try)
+    const HMODULE was = t_rowModule;
+    t_rowModule = module;
+    __try {
+        fn(id, ctx);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        vhLog("pause rows: the callback of row %d faulted", id);
+        pluginFaultLater(module);
+    }
+    t_rowModule = was;
+}
+
 std::string pauseRowLine(int id) {
     VhPauseRowInfo in{};
     if (!pauseRowInfo(id, &in)) return "pauserow " + std::to_string(id) + ": no such row";
@@ -1192,7 +1197,7 @@ VH_API int settingsSectionAdd(const char* label) {
     for (int i = 0; i < kSections; i++) {
         if (g_sections[i].id) continue;
         g_sections[i] = Section{g_nextSection++, m};
-        textLabelSetFor(nullptr, kSectionText + i, label);
+        textLabelSetFor(nullptr, kSectionText + i, label, true);
         return g_sections[i].id;
     }
     return vhLog("settingsSectionAdd: the Settings screen takes %d tabs of plugins, all in use", kSections), 0;
@@ -1218,7 +1223,7 @@ VH_API int settingsRowAdd(int section, const char* label, VhSettingsRowFn fn, vo
     for (int r = 0; r < kSetRows; r++) {
         if (g_setRows[r].id) continue;
         g_setRows[r] = SetRow{g_nextSetRow++, s, m, fn, ctx};
-        textLabelSetFor(nullptr, kRowText + r, label);
+        textLabelSetFor(nullptr, kRowText + r, label, true);
         return g_setRows[r].id;
     }
     return vhLog("settingsRowAdd: the Settings screen takes %d rows of plugins, all in use", kSetRows), 0;
@@ -1245,7 +1250,8 @@ VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, voi
         r.id = g_nextId++, r.module = m, r.fn = fn, r.ctx = ctx;
         snprintf(r.label, sizeof(r.label), "%s", label);
         snprintf(r.body, sizeof(r.body), "%s", text ? text : "");
-        textLabelSetFor(nullptr, kTextBase + static_cast<uint32_t>(&r - g_rows) + 1, r.label);  // the row's label (textlabel.cpp)
+        textLabelSetFor(nullptr, kTextBase + static_cast<uint32_t>(&r - g_rows) + 1, r.label, true);  // the row's label (textlabel.cpp)
+        textLabelSetFor(nullptr, kBackText, "Back", true);  // its page's button, again: [text] labels=0 may have taken it off since the hooks went in
         g_active++;
         ensureHooks();
         return r.id;

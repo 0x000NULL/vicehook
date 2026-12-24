@@ -4,7 +4,7 @@ This is where ViceHook is going, in rough order. There are no dates. A release s
 offline tests and the in-game self-test under VIctory and larp. The [CHANGELOG](CHANGELOG.md) says what each
 release has, and [STABILITY.md](STABILITY.md) says what stays the same for plugin and Lua mod authors.
 
-## Now (0.31)
+## Now (0.32)
 
 - Loads plugins and `.asi` files into the game, binds the game's natives by id and calls them.
 - Lua mods, an SDK for C and C++ plugins, events, hooks, memory reads and writes, and fault isolation, so one bad
@@ -17,6 +17,7 @@ release has, and [STABILITY.md](STABILITY.md) says what stays the same for plugi
   own, from plugins and Lua.
 - A setting that draws the menu and mod overlays inside the game's frame, so a recording picks them up.
 - `vh`, a command that makes, tests and packages a mod, and a VS Code extension.
+- Copies of your saves that you can put back, a start with every mod off, and a search for the mod behind a problem.
 
 ## 1.0
 

@@ -7,7 +7,7 @@ How to make sure your ViceHook files are the real ones, and why an antivirus can
 There are two official places:
 
 - <https://github.com/0x000NULL/vicehook/releases>
-- <https://projects.ethanaldrich.net/vicehook/>
+- <https://vicehook.com/>
 
 A copy from anywhere else can be old or changed. The checks below work on those copies too.
 

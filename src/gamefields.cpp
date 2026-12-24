@@ -599,6 +599,8 @@ uint8_t* vehicleStoreOf(Entity vehicle) {
 VH_API BOOL gameFieldSet(Entity e, const char* name, double value) {
     const int i = fieldIndex(name);
     if (i < 0) return FALSE;
+    // a float field: also not a number that is too large for a float
+    if (!finiteFor("gameFieldSet", {value, g_fields[i].type == F_FLOAT ? static_cast<float>(value) : 0.0})) return FALSE;
     decodeAll();
     if (!g_ok[i]) return FALSE;
     if (g_fields[i].inv && !(value >= 0 && value <= kCarryMost))

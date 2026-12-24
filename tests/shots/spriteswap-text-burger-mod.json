@@ -1,0 +1,19 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the hint box is up",
+   "box": [
+    0.05,
+    0.75,
+    0.9,
+    0.2
+   ],
+   "expect": "colour",
+   "colour": "#20202C",
+   "tol": 12,
+   "min": 0.5,
+   "accepted": "the icon in it is read by a person"
+  }
+ ]
+}

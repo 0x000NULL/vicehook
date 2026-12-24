@@ -125,6 +125,24 @@ plugin MyPlugin.asi not loaded: it needs ViceHook 0.22.0 or newer (this is 0.21.
 | `did not load (Windows error 1114)` | Its own `DllMain` returned FALSE or failed |
 | `not loaded: it needs ...` | Its manifest asks for something that's missing |
 
+### The load report
+
+Since 0.32.0, `ViceHook.log` lists every plugin after each load, and every Lua mod after them. A refused one has its reason and what to do about it:
+
+```text
+load report, plugins: 1 loaded, 2 refused, 1 skipped
+  Loaded  Garage.asi
+  Refused  Radio.asi: it needs bass.dll, which isn't on this PC. Put bass.dll in the mods folder. It usually comes in the mod's own download.
+  Refused  Old.asi: it is a 32-bit file, and the game only takes 64-bit ones. Get the 64-bit version of the mod.
+  Skipped  Trainer.asi: it is switched off. Switch it on again on the Mods page.
+load report, Lua mods: 1 loaded, 0 refused, 0 skipped
+  Loaded  hud
+```
+
+- Skipped means it was left out on purpose: it is switched off, set aside, off for this start, or waits for a game restart.
+- ViceHook reads the plugin's file to find the missing DLL or function. It doesn't run the plugin for that.
+- A script under `scripts` for ViceLuau or ViceJS isn't in the report.
+
 The other plugins load as usual. In the game, ViceMenu's [Mods page](menu-mods.md) lists each plugin and its error.
 
 ## When a plugin crashes
@@ -150,6 +168,19 @@ ViceHook doesn't catch these:
 - a fault on a thread your plugin started
 - a fault in the game's own code after your plugin changed something, for example a hook or a memory write
 - a script that never calls `WAIT`. The game hangs.
+
+### Set aside after a crash
+
+Since 0.32.0, a plugin is set aside when its own code crashed the game, stopped its script or got it switched off after three faults. The next start leaves it out. `ViceHook.log`, a message and ViceMenu's Mods page say which one, where in it and when.
+
+- **Turn it back on** with the switch on the [Mods page](menu-mods.md), `mods on MyPlugin.asi` in the [console](console.md#mods), or `turnPluginOn` from code. The old crash doesn't count again after that.
+- **A new version of the file** loads again by itself, so a rebuild needs nothing.
+- **What counts:** for a crash or a stopped script, only an address in the plugin's own `.asi`. One in the game, in ViceHook or in another DLL doesn't. The three faults count wherever they happen, because ViceHook knows whose handler it called.
+- **After a stopped script or three faults** the game still runs. A reload then tries the plugin again and clears its line. So the next start loads it too, unless it faults again.
+- **The list** is `ViceHook-setaside.txt` in the mods folder. No mod file is touched.
+- **Never left out:** ViceMenu, ViceLua, ViceLuau, ViceJS and ViceHook.NET, because the cause is usually a mod they run. A crash of the game in one of them is named once at the next start. A stopped script or three faults in one is only in `ViceHook.log`.
+
+[Safe mode](add-mods.md#safe-mode) loads no plugin at all, and the [search for a bad mod](add-mods.md#find-the-mod-behind-a-problem) leaves out half of them in each start.
 
 ### The crash file
 

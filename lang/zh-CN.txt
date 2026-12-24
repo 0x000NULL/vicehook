@@ -61,6 +61,7 @@ The game would not switch you back	游戏无法把你换回原角色
 You are your own character again	你已变回自己的角色
 The game is saving: you are your own character until it's done	游戏正在存档：存完之前你是自己的角色
 The game is saving: try again in a moment	游戏正在存档：请稍后再试
+Not saved: you are another model. Change back first	未存档：你现在是别的模型。请先变回自己
 Show cash	显示现金
 Cash: $%lld	现金：$%lld
 Add cash (story cheat, +$250,000)	增加现金（剧情秘籍，+$250,000）
@@ -540,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	时间模组没有运�
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s 没有写明要检查的 GitHub 仓库（manifest.ini repo = owner/name）
 %s off: plugins reload	%s 关：插件会重新加载
+%s on for this run only: ViceHook-setaside.txt can't be written	%s 仅在本次运行中开启：无法写入 ViceHook-setaside.txt
 %s on: plugins reload	%s 开：插件会重新加载
 %s removed (it is in the Recycle Bin)	已移除 %s（在回收站里）
 %s: not removed (a file in use?)	%s：未移除（文件正在使用？）
@@ -569,9 +571,16 @@ Remove (to the Recycle Bin)	移除（到回收站）
 Time per frame: %.2f ms, at most %.2f ms	每帧耗时：%.2f ms，最多 %.2f ms
 Version %s	版本 %s
 ViceHook switched it off after its code faulted three times	其代码出错三次后，ViceHook 已将其关闭
+set aside	已搁置
+Set aside by ViceHook: %s	已被 ViceHook 搁置：%s
+off for this start	本次启动已关闭
+Safe mode is on	安全模式已开启
+The culprit search has it off for this start	正在查找有问题的模组，本次启动将其关闭
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本身：移除 ViceMenu.asi 即可停止
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	“下载”文件夹和 ViceMenu.asi 旁的 zip。Lua 模组或不含游戏数据的包在这里安装。
-not loaded	未加载
+refused	已拒绝
+Run install.bat to update ViceHook and ViceMenu	运行 install.bat 更新 ViceHook 和 ViceMenu
+Look for a newer version of this mod, or tell its author	查找此模组的新版本，或告诉作者
 off	关
 on	开
 switched off by ViceHook	已被 ViceHook 关闭
@@ -749,3 +758,40 @@ Updates	更新
 Warn when a save starts with mods on	存档开始时若有模组启用则提醒
 Saving with mods on: %s. The save may not load without them.	正在带模组存档：%s。没有这些模组时，存档可能无法读取。
 and %d more	另有 %d 个
+Save backups	存档备份
+Put these saves back?	恢复这些存档？
+Put these saves back at the next start? Saves made since then are kept as a backup.	下次启动时恢复这些存档？此后产生的存档会作为备份保留。
+No, keep my saves	否，保留我的存档
+Yes, put them back	是，恢复
+Reading the backups...	正在读取备份...
+No backups yet	还没有备份
+Last backup: %s, 1 save	上次备份：%s，1 个存档
+Last backup: %s, %d saves	上次备份：%s，%d 个存档
+today %s	今天 %s
+yesterday %s	昨天 %s
+Back up now	立即备份
+Off: ViceHook doesn't know the save folder	已关闭：ViceHook 不知道存档文件夹在哪里
+Working on the backups...	正在处理备份...
+Restart the game to finish	重新启动游戏即可完成
+The record of the restore can't be read. Cancel the restore to delete it.	无法读取恢复记录。取消恢复即可删除它。
+The next start finishes the restore. It is too late to cancel it.	下次启动会完成恢复。现在取消已经太晚了。
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	尚未恢复：你的存档比你选择时更新，或者电脑时钟被调回过。仍要恢复吗？
+Chosen backup: %s	已选备份：%s
+Put the chosen backup back	恢复所选备份
+Cancel the restore	取消恢复
+A new backup is made	已创建新备份
+Nothing is new since the last backup	自上次备份以来没有新内容
+No backup made: ViceHook.log says why	未创建备份：原因见 ViceHook.log
+The restore is cancelled	恢复已取消
+Your saves are back in place	你的存档已恢复
+Close the game without saving! See Save backups	请不要存档，直接关闭游戏！详见“存档备份”
+Restoring your saves: %s	恢复存档：%s
+%s (before a restore)	%s（恢复之前）
+Choose one to put it back:	选择一个来恢复：
+Backups	备份
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHook 为你的存档做的备份。可以新建一个，或在下次启动时恢复一个。
+Copies your saves now, if anything in them is new since the last backup.	如果自上次备份以来有新内容，立即复制你的存档。
+Asks once more. Yes puts it in at the next start, although your saves are newer.	会再问一次。选“是”后，即使你的存档更新，也会在下次启动时恢复。
+Your saves stay as they are. The backup stays in the list.	你的存档保持不变。备份仍留在列表中。
+The ground did not load: back where you were	地面未加载：已回到原来的位置
+The teleport waits for the game to finish loading	传送将等待游戏加载完成

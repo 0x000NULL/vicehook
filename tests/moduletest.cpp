@@ -2,6 +2,7 @@
 //   moduletest.exe <folder with first, second, oldversion, othertable, faults and testmodule .asi>
 #include "../src/core.cpp"
 
+#include "../src/modguard.h"
 #include "../src/module.h"
 #include "hold.h"
 
@@ -192,8 +193,19 @@ bool begin(Held& h) {  // back once the thread is where it is held
     return h.hold.entered();
 }
 
-// The checks of a game that starts with a file in ViceHookModules already, each in a process of its own: NAME is the file
+// The checks of a game that starts with a file in ViceHookModules already, each in a process of its own: NAME is the
+// file, or "safe" for the file "first" in safe mode
 void bootChecks(const std::wstring& name, const std::function<bool()>& bytesBack) {
+    if (name == L"safe") {
+        expect(modGuardSafeLook(g_dir + L"\\ViceHook.ini", 'Q', [](int) { return true; }), "safe mode is on by its key");
+        modulesStart(g_shadowRoot);
+        expect(says("safe mode is on") && says("plates: built in") && says("hooks 0, swaps 0"),
+               "safe mode: a file there at the start isn't loaded, and the built-in one runs");
+        swap();
+        expect(says("last: refused: safe mode is on") && says("plates: built in") && platesWork() && says("hooks 1, swaps 0"),
+               "safe mode: a swap to the file is refused too, and plates work");
+        return;
+    }
     modulesStart(g_shadowRoot);
     if (name == L"first") {
         expect(saysHash("took the built-in one's place: ViceHookModules\\plates.asi, build first, ") && saysHash("plates: ViceHookModules\\plates.asi, build first, ") && says("hooks 0, swaps 0"),
@@ -261,7 +273,7 @@ int wmain(int argc, wchar_t** argv) {
     const auto bytesBack = [&] { memcpy(now, g_page, sizeof(now)); return !memcmp(before, now, sizeof(now)); };
 
     if (!boot.empty()) {
-        if (!file(boot.c_str())) { printf("FAIL the file to start with is missing\n"); return 1; }
+        if (!file(boot == L"safe" ? L"first" : boot.c_str())) { printf("FAIL the file to start with is missing\n"); return 1; }
         bootChecks(boot, bytesBack);
         return ended();
     }
@@ -401,6 +413,7 @@ int wmain(int argc, wchar_t** argv) {
 
     // As the game starts, with the file there already
     expect(bootWith(L"first"), "started with a file: it serves");
+    expect(bootWith(L"safe"), "started in safe mode with a file there: the built-in one serves");
     expect(bootWith(L"faults"), "started with a file whose start hooks and then faults: the built-in one serves");
     SetEnvironmentVariableA("VH_TESTMOD", "no");
     expect(bootWith(L"testmodule"), "started with a file whose start says no: the built-in one serves");

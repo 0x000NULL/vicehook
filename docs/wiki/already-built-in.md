@@ -48,7 +48,7 @@ if (gameInView()) drawText("The game is in view", 0.05f, 0.60f, 0.03f, 0xFFFFFFF
 
 **This isn't quite "has focus".** It is also TRUE while another program is in front, as long as nothing covers the game's picture. That's what you want for drawing, sounds and the pad.
 
-For keys you don't need a check at all. A handler from `keyboardHandlerRegister` only gets keys while the game is in front. To know if a key is held, keep what the handler tells you:
+For keys you don't need a check at all. A handler from `keyboardHandlerRegister` only gets keys while the game is in front. To know if a key is held, call [`keyIsDown`](cpp-input.md#is-a-key-held) (since 0.32.0). On an older ViceHook, keep what the handler tells you:
 
 ```cpp
 #include <atomic>
@@ -82,7 +82,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 Your handler doesn't hear a key that comes up while ViceHook's console is open.
 
-C++ has no call that asks for one key. Lua does: `vh.key_down("K")`. More: [keys in C++](cpp-input.md#keyboard), [keys in Lua](lua-keys-and-frames.md).
+To ask for one key in C++, call [`keyIsDown`](cpp-input.md#is-a-key-held) (since 0.32.0). In Lua it's `vh.key_down("K")`. More: [keys in C++](cpp-input.md#keyboard), [keys in Lua](lua-keys-and-frames.md).
 
 ## Read the pad
 
@@ -93,7 +93,7 @@ if (getPadState(&pad) && pad.rightTrigger > 128) drawText("Right trigger", 0.05f
 
 All pads come as one, with the button bits of XInput. It reads a DualSense, a DualSense Edge and a DualShock 4 too. Call it from a script or a key handler.
 
-**It only reads.** It can't keep the pad from the game. `blockGameInput(VH_BLOCK_PAD_NAV)` keeps the d-pad, A and B away for one frame, so call it every frame you need it. ViceHook has no call that keeps the sticks, the triggers or the other buttons away.
+**It only reads.** It can't keep the pad from the game. `blockGameInput(VH_BLOCK_PAD_NAV)` keeps the d-pad, A and B away for one frame, so call it every frame you need it. For the sticks, the triggers and the other buttons except START, use [`holdGamePad`](cpp-input.md#keep-input-from-the-game), since 0.31.0. Call it every frame too. It doesn't work on every pad, and that page says which.
 
 ```lua
 vh.on_frame(function()
@@ -146,8 +146,9 @@ if (!moneyAdd(VH_MONEY_WALLET, 500)) logLine("the game didn't take the money");
 
 - Call both from your script.
 - One call moves up to $999,999,999, or up to $16,777,216 into checking.
-- Only the wallet can go down, with a negative amount.
-- Nothing pays into savings, and nothing takes money out of the bank or the stash.
+- The wallet can go down with a negative amount.
+- The wallet holds $20,000 at most. A pay-in over that stops there and still returns TRUE.
+- Nothing pays into savings, and nothing takes money out of the stash or checking.
 - Checking needs the account, which the story opens in chapter 1.
 - It works on game build 1.0.2.1.
 - **There is no money call in Lua.**
@@ -156,7 +157,7 @@ More: [money](cpp-world.md#money).
 
 ## List what is in the world
 
-`worldGetAll` gives you the peds, vehicles or objects that have a script handle right now, or the pickups the game's scripts made. **It has no radius**, so measure the distance yourself:
+`worldGetAll` gives you the peds, vehicles or objects that have a script handle right now, or the pickups the game's scripts made. It has no radius. For the ones near a point, [`worldGetNear`](cpp-world.md#find-what-is-in-the-world) gives them nearest first (since 0.32.0). On an older ViceHook, measure the distance yourself:
 
 ```cpp part
 static Entity cars[1024];
@@ -249,10 +250,12 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 Don't hook a native such as `PLAYER_PED_ID` to get a tick. In a script you can call natives, and you can wait as long as you like. More: [scripts and natives](cpp-scripts-and-natives.md).
 
+## Settings and a log file of your own
+
+`configGetInt` and its sisters read `MyPlugin.ini` beside your `.asi`, `configSet` saves a value there, and `modLog` writes a line to `MyPlugin.log`. All since 0.32.0. More: [settings](cpp-events-and-storage.md#settings). Lua has [settings and a store](lua-settings-and-files.md).
+
 ## What you still write yourself
 
-- **A settings file in C++.** `settingsRowAdd` puts a row in the game's Settings, but it saves nothing. [Two Windows functions](cpp-events-and-storage.md#settings) do it. Lua has [settings and a store](lua-settings-and-files.md).
-- **A log file of your own.** `logLine` writes to `ViceHook.log`, which every mod shares.
 - **A check of the game build**, when your plugin has addresses of its own. `getGameVersion` gives you the build, and `getHookFeature` says if one of our calls works in it. See [compatibility](cpp-compatibility.md).
 
 ## Next

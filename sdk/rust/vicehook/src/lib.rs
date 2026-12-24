@@ -134,6 +134,7 @@ pub fn model_key(name: &str) -> u64 {
 }
 
 /// A new vehicle, or None when the game refused it (ViceHook.log says why). It waits a few frames: from a script only.
+/// The heading is in radians.
 pub fn spawn_vehicle(model: &str, at: Vector3, heading: f32) -> Option<Entity> {
     let mut out = Entity::default();
     (unsafe { sys::spawnVehicle(model_key(model), at, heading, &mut out) } != 0).then_some(out)

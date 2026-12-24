@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	Der Geld-Cheat lief nicht (Vi
 The clipboard could not be opened	Die Zwischenablage ließ sich nicht öffnen
 The flow did not answer (ViceHook.log says why)	Der Flow hat nicht geantwortet (ViceHook.log nennt den Grund)
 The game is saving: try again in a moment	Das Spiel speichert: gleich nochmal versuchen
+Not saved: you are another model. Change back first	Nicht gespeichert: anderes Modell. Erst zurückwechseln
 The game is saving: you are your own character until it's done	Das Spiel speichert: du bist deine eigene Figur, bis es fertig ist
 The game refused %s (ViceHook.log says why)	Das Spiel hat %s abgelehnt (ViceHook.log nennt den Grund)
 The game would not let you be %s	Das Spiel ließ dich nicht %s sein
@@ -540,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	Die Zeit-Mod läuft nic
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s nennt kein GitHub-Repo zum Prüfen (manifest.ini repo = owner/name)
 %s off: plugins reload	%s aus: Plugins werden neu geladen
+%s on for this run only: ViceHook-setaside.txt can't be written	%s nur für diesen Lauf an: ViceHook-setaside.txt lässt sich nicht schreiben
 %s on: plugins reload	%s an: Plugins werden neu geladen
 %s removed (it is in the Recycle Bin)	%s entfernt (liegt im Papierkorb)
 %s: not removed (a file in use?)	%s: nicht entfernt (Datei in Benutzung?)
@@ -569,9 +571,16 @@ Remove (to the Recycle Bin)	Entfernen (in den Papierkorb)
 Time per frame: %.2f ms, at most %.2f ms	Zeit pro Frame: %.2f ms, höchstens %.2f ms
 Version %s	Version %s
 ViceHook switched it off after its code faulted three times	ViceHook hat es abgeschaltet, nachdem sein Code dreimal abgestürzt ist
+set aside	beiseitegelegt
+Set aside by ViceHook: %s	Von ViceHook beiseitegelegt: %s
+off for this start	für diesen Start aus
+Safe mode is on	Der abgesicherte Modus ist an
+The culprit search has it off for this start	Die Suche nach der schuldigen Mod lässt sie bei diesem Start aus
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu selbst: ViceMenu.asi entfernen, um es zu stoppen
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zips in Downloads und neben ViceMenu.asi. Ein Lua-Mod oder ein Paket ohne Spieldaten wird hier installiert.
-not loaded	nicht geladen
+refused	abgelehnt
+Run install.bat to update ViceHook and ViceMenu	install.bat ausführen, um ViceHook und ViceMenu zu aktualisieren
+Look for a newer version of this mod, or tell its author	Nach einer neueren Version dieser Mod suchen oder ihrem Autor Bescheid geben
 off	aus
 on	an
 switched off by ViceHook	von ViceHook abgeschaltet
@@ -749,3 +758,40 @@ Updates	Updates
 Warn when a save starts with mods on	Warnen, wenn ein Speichern mit aktiven Mods beginnt
 Saving with mods on: %s. The save may not load without them.	Speichern mit aktiven Mods: %s. Der Spielstand lässt sich ohne sie womöglich nicht laden.
 and %d more	und %d weitere
+Save backups	Spielstand-Sicherungen
+Put these saves back?	Diese Spielstände zurückholen?
+Put these saves back at the next start? Saves made since then are kept as a backup.	Diese Spielstände beim nächsten Start zurückholen? Seitdem erstellte Spielstände bleiben als Sicherung erhalten.
+No, keep my saves	Nein, meine Spielstände behalten
+Yes, put them back	Ja, zurückholen
+Reading the backups...	Sicherungen werden gelesen...
+No backups yet	Noch keine Sicherungen
+Last backup: %s, 1 save	Letzte Sicherung: %s, 1 Spielstand
+Last backup: %s, %d saves	Letzte Sicherung: %s, %d Spielstände
+today %s	heute %s
+yesterday %s	gestern %s
+Back up now	Jetzt sichern
+Off: ViceHook doesn't know the save folder	Aus: ViceHook kennt den Ordner der Spielstände nicht
+Working on the backups...	Sicherungen werden bearbeitet...
+Restart the game to finish	Starte das Spiel neu, um es abzuschließen
+The record of the restore can't be read. Cancel the restore to delete it.	Der Eintrag zur Wiederherstellung ist nicht lesbar. Brich die Wiederherstellung ab, um ihn zu löschen.
+The next start finishes the restore. It is too late to cancel it.	Der nächste Start schließt die Wiederherstellung ab. Zum Abbrechen ist es zu spät.
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	Noch nicht zurückgeholt: Deine Spielstände sind neuer als deine Auswahl, oder die PC-Uhr wurde zurückgestellt. Trotzdem zurückholen?
+Chosen backup: %s	Gewählte Sicherung: %s
+Put the chosen backup back	Gewählte Sicherung zurückholen
+Cancel the restore	Wiederherstellung abbrechen
+A new backup is made	Neue Sicherung erstellt
+Nothing is new since the last backup	Seit der letzten Sicherung ist nichts neu
+No backup made: ViceHook.log says why	Keine Sicherung erstellt: Der Grund steht in ViceHook.log
+The restore is cancelled	Die Wiederherstellung ist abgebrochen
+Your saves are back in place	Deine Spielstände sind wieder da
+Close the game without saving! See Save backups	Beende das Spiel ohne Speichern! Siehe Spielstand-Sicherungen
+Restoring your saves: %s	Wiederherstellung deiner Spielstände: %s
+%s (before a restore)	%s (vor einer Wiederherstellung)
+Choose one to put it back:	Wähle eine, um sie zurückzuholen:
+Backups	Sicherungen
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHooks Kopien deiner Spielstände. Erstelle eine neue oder hole eine beim nächsten Start zurück.
+Copies your saves now, if anything in them is new since the last backup.	Kopiert deine Spielstände jetzt, wenn darin seit der letzten Sicherung etwas neu ist.
+Asks once more. Yes puts it in at the next start, although your saves are newer.	Fragt noch einmal. Ja holt sie beim nächsten Start zurück, obwohl deine Spielstände neuer sind.
+Your saves stay as they are. The backup stays in the list.	Deine Spielstände bleiben, wie sie sind. Die Sicherung bleibt in der Liste.
+The ground did not load: back where you were	Der Boden wurde nicht geladen: zurück an deinem vorigen Ort
+The teleport waits for the game to finish loading	Der Teleport wartet, bis das Spiel fertig geladen ist

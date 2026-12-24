@@ -29,11 +29,13 @@ struct Callback {
     void* user;
 };
 struct Plugin {
-    HMODULE module = nullptr;
+    HMODULE module = nullptr;   // null as well once its init failed: every register function refuses then
+    HMODULE failed = nullptr;   // the module whose init failed: it may have kept `host`, so the slot is its own until it is unloaded
     std::string name;
     vise_host_api_v1 host{};
     std::vector<Callback> ticks, huds;
     ULONGLONG last = 0;
+    bool ending = false;  // its shutdown was called
 };
 struct Script {
     HMODULE module = nullptr;
@@ -74,7 +76,7 @@ Plugin* pluginOf(void* ctx) { return static_cast<Plugin*>(ctx); }
 vise_handle_t handle(uint32_t id) { return {id, 1}; }
 std::string text(vise_str_view_t v) { return v.data && v.len ? std::string(v.data, v.len) : std::string(); }
 uint32_t rgba(float r, float g, float b, float a) {
-    auto c = [](float f) { return static_cast<uint32_t>(std::clamp(f, 0.0f, 1.0f) * 255.0f + 0.5f); };
+    auto c = [](float f) { return f > 0 ? static_cast<uint32_t>(std::min(f, 1.0f) * 255.0f + 0.5f) : 0u; };  // a NaN is 0
     return c(r) << 24 | c(g) << 16 | c(b) << 8 | c(a);
 }
 bool callbackGone(std::vector<Callback>& list, uint32_t id) {
@@ -244,6 +246,7 @@ void VISE_CALL hLog(void* ctx, vise_log_level_t level, vise_str_view_t message) 
 vise_status_t addCallback(void* ctx, std::vector<Callback> Plugin::*list, void* fn, void* user, vise_handle_t* out) {
     if (!fn || !out) return VISE_ERR_INVALID_ARG;
     std::lock_guard<std::recursive_mutex> lock(g_lock);
+    if (!pluginOf(ctx)->module) return VISE_ERR_UNAVAILABLE;
     const uint32_t id = g_nextId++;
     (pluginOf(ctx)->*list).push_back({id, fn, user});
     *out = handle(id);
@@ -318,10 +321,17 @@ vise_status_t VISE_CALL hTargetImage(void*, vise_target_image_info_v1* out) {
 
 void viseEvent(const char* name, const char* json, void* ctx) {
     const Sub* s = static_cast<Sub*>(ctx);
+    vise_event_fn fn;
+    void* user;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        fn = s->fn, user = s->user;
+    }
+    if (!fn) return;  // unsubscribed while this was on its way
     const vise_str_view_t n{name, strlen(name)};
     vise_str_view_t j{json, json ? strlen(json) : 0};
     if (j.len == 4 && !memcmp(json, "null", 4)) j = {json, 0};  // VISE: no payload is an empty view
-    if (!guardEvent(s->fn, s->user, n, j)) {
+    if (!guardEvent(fn, user, n, j)) {
         vhLog("VISE event handler of module %p faulted on \"%s\": unsubscribed", s->module, name);
         eventUnsubscribe(s->vh);
         pluginFault(s->module, "a VISE event handler");
@@ -330,6 +340,7 @@ void viseEvent(const char* name, const char* json, void* ctx) {
 vise_status_t VISE_CALL hSubscribe(void* ctx, vise_str_view_t name, vise_event_fn fn, void* user, vise_handle_t* out) {
     if (!fn || !out || !name.data || !name.len || name.len > VISE_EVENT_MAX_NAME_BYTES) return VISE_ERR_INVALID_ARG;
     std::lock_guard<std::recursive_mutex> lock(g_lock);
+    if (!pluginOf(ctx)->module) return VISE_ERR_UNAVAILABLE;
     auto* s = new Sub{g_nextId++, pluginOf(ctx)->module, fn, user, 0};
     s->vh = eventSubscribe(s->module, text(name).c_str(), viseEvent, s);
     if (!s->vh) {
@@ -365,6 +376,7 @@ vise_status_t VISE_CALL hEmit(void* ctx, vise_str_view_t name, vise_str_view_t j
 vise_status_t VISE_CALL hRegisterScript(void* ctx, vise_script_fn fn, void* user, vise_handle_t* out) {
     if (!fn || !out) return VISE_ERR_INVALID_ARG;
     std::lock_guard<std::recursive_mutex> lock(g_lock);
+    if (!pluginOf(ctx)->module) return VISE_ERR_UNAVAILABLE;
     for (int i = 0; i < kMaxScripts; i++)
         if (!g_scripts[i].fn) {
             g_scripts[i] = {pluginOf(ctx)->module, fn, user, g_nextId++};
@@ -418,6 +430,7 @@ void onKey(DWORD key, WORD, BYTE, BOOL, BOOL alt, BOOL wasDown, BOOL up) {
 vise_status_t VISE_CALL hRegisterKey(void* ctx, vise_key_fn fn, void* user, vise_handle_t* out) {
     if (!fn || !out) return VISE_ERR_INVALID_ARG;
     std::lock_guard<std::recursive_mutex> lock(g_lock);
+    if (!pluginOf(ctx)->module) return VISE_ERR_UNAVAILABLE;
     if (!g_keyHandler) keyboardHandlerRegister(onKey), g_keyHandler = true;
     g_keys.push_back({g_nextId++, pluginOf(ctx)->module, fn, user});
     *out = handle(g_keys.back().id);
@@ -444,11 +457,18 @@ vise_status_t VISE_CALL hRegisterHook(void* ctx, const vise_hook_desc_v1* d, vis
     if (d->target_rva >= size) return VISE_ERR_INVALID_ARG;
     uint8_t* target = base + d->target_rva;
     if (d->expected_len && memcmp(target, d->expected, d->expected_len)) return VISE_ERR_NOT_FOUND;
-    const int id = hookInstall(pluginOf(ctx)->module, target, d->detour, d->original, d->expected,
+    HMODULE module;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        module = pluginOf(ctx)->module;
+    }
+    if (!module) return VISE_ERR_UNAVAILABLE;
+    const int id = hookInstall(module, target, d->detour, d->original, d->expected,
                                static_cast<int>(d->expected_len));
     if (!id) return VISE_ERR_NOT_SUPPORTED;  // ViceHook.log says why (hooked already, or code MinHook can't move)
     std::lock_guard<std::recursive_mutex> lock(g_lock);
-    g_hooks.push_back({g_nextId++, pluginOf(ctx)->module, id});
+    if (pluginOf(ctx)->module != module) return hookRemove(id), VISE_ERR_UNAVAILABLE;  // its init failed meanwhile
+    g_hooks.push_back({g_nextId++, module, id});
     *out = handle(g_hooks.back().id);
     return VISE_OK;
 }
@@ -498,6 +518,47 @@ struct MenuExtV1 {
 };
 struct MenuCall { void* fn; void* user; bool toggle; };
 std::map<std::pair<HMODULE, std::string>, int> g_menuPages;  // a plugin's page_id -> ViceHook page
+
+// Takes back what a plugin registered through this host, one by one: its init failed, but its DLL stays loaded and what
+// it registered itself, or what it registers with the next host, goes on. With g_lock held. Another thread may be in
+// one of the handlers: the code stays, so that call ends as usual.
+void undo(HMODULE module) {
+    for (int i = 0; i < kMaxScripts; i++)
+        if (g_scripts[i].module == module) scriptKill(kScriptMains[i]), g_scripts[i] = Script{};
+    g_keys.erase(std::remove_if(g_keys.begin(), g_keys.end(), [&](const Key& k) { return k.module == module; }), g_keys.end());
+    for (Sub* s : g_subs)
+        if (s->module == module) eventUnsubscribe(s->vh), s->fn = nullptr;  // freed when the plugin is unloaded, as in hUnsubscribe
+    g_hooks.erase(std::remove_if(g_hooks.begin(), g_hooks.end(), [&](const Hook& h) {
+        if (h.module != module) return false;
+        hookRemove(h.vh);
+        return true;
+    }), g_hooks.end());
+    for (auto it = g_menuPages.begin(); it != g_menuPages.end();) {
+        if (it->first.first != module) {
+            ++it;
+            continue;
+        }
+        menuPageDrop(it->second);
+        it = g_menuPages.erase(it);
+    }
+}
+// Its vise_plugin_shutdown, once. Without g_lock: it may wait for a thread of its own that is calling the host. False
+// when it is already on its way out: whoever called it cleans up.
+bool shutDown(HMODULE module) {
+    Plugin* p = nullptr;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        for (Plugin& q : g_plugins)
+            if (q.module == module) p = &q;
+        if (!p) return true;  // not one of ours, or its init failed and it had its shutdown then
+        if (p->ending) return false;
+        p->ending = true;
+    }
+    auto down = reinterpret_cast<vise_plugin_shutdown_fn>(GetProcAddress(module, "vise_plugin_shutdown"));
+    if (down && !guardShutdown(down, &p->host)) vhLog("VISE plugin %s: vise_plugin_shutdown faulted", p->name.c_str());
+    return true;
+}
+
 HMODULE callerOf(void* ret) {
     HMODULE m = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCWSTR>(ret), &m);
@@ -660,7 +721,7 @@ bool viseLoad(HMODULE module, const char* name) {
     {
         std::lock_guard<std::recursive_mutex> lock(g_lock);
         for (int i = 0; i < kMaxPlugins && slot < 0; i++)
-            if (!g_plugins[i].module) slot = i;
+            if (!g_plugins[i].module && !g_plugins[i].failed) slot = i;
         if (slot < 0) return vhLog("VISE plugin %s: no room (%d VISE plugins at most)", name, kMaxPlugins), false;
         Plugin& p = g_plugins[slot];
         p = Plugin{};
@@ -681,7 +742,12 @@ bool viseLoad(HMODULE module, const char* name) {
     if (fault) vhLog("VISE plugin %s: vise_plugin_init faulted (0x%08lX)", name, fault);
     if (st != VISE_OK) {
         vhLog("VISE plugin %s: vise_plugin_init returned %s: its callbacks are not run", name, vise_status_name(st));
-        viseUnload(module);
+        shutDown(module);
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        undo(module);
+        g_pluginModules[slot].store(nullptr);
+        p.module = nullptr, p.failed = module;
+        p.ticks.clear(), p.huds.clear();
         return false;
     }
     vhLog("VISE plugin %s: %.*s %.*s by %.*s, ABI %u.%u, on ViceHook's VISE host (ABI %d.%d)", name,
@@ -692,16 +758,24 @@ bool viseLoad(HMODULE module, const char* name) {
     return true;
 }
 
+// The module is out of memory: its slot is free for another one.
+void viseFreed(HMODULE module) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    for (Plugin& p : g_plugins)
+        if (p.module == module || p.failed == module) p = Plugin{};
+}
+
 // Before the module goes (a reload): its shutdown, then everything it registered. Its ViceHook scripts, event
-// subscriptions and hooks go with the module's (core.cpp's reload).
+// subscriptions and hooks go with the module's (core.cpp's reload). The slot keeps the host table until viseFreed: the
+// plugin may still call it, from its DllMain as it goes or from a thread that is still in one of its hooks.
 void viseUnload(HMODULE module) {
+    if (!shutDown(module)) return;
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     for (Plugin& p : g_plugins) {
-        if (p.module != module) continue;
-        auto down = reinterpret_cast<vise_plugin_shutdown_fn>(GetProcAddress(module, "vise_plugin_shutdown"));
-        if (down && !guardShutdown(down, &p.host)) vhLog("VISE plugin %s: vise_plugin_shutdown faulted", p.name.c_str());
+        if (p.module != module && p.failed != module) continue;
         g_pluginModules[&p - g_plugins].store(nullptr);
-        p = Plugin{};
+        p.module = nullptr, p.failed = module;
+        p.ticks.clear(), p.huds.clear();
     }
     for (auto it = g_menuPages.begin(); it != g_menuPages.end();)  // menuDrop takes the pages themselves
         it = it->first.first == module ? g_menuPages.erase(it) : std::next(it);

@@ -64,7 +64,8 @@ powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.jso
 3. `scripts/<id>/`: as for a Lua mod. Files the mod saved there stay.
 4. `data/`: `vicerpf mod install <game folder> <data> --mods <mods folder>`, with `vicerpf_mods.dll` put in the mods
    folder when it isn't there. It needs:
-   - vicerpf: `-Vicerpf <vicerpf.exe>`, else on PATH, else beside install.bat. With none, it offers to download
+   - vicerpf: `-Vicerpf <vicerpf.exe>`, else on PATH, else the newer of the one beside install.bat and the one
+     your last install or update put in `%LOCALAPPDATA%\ViceHook\vicerpf`. With none, it offers to download
      the vicerpf release the installer is pinned to from GitHub and checks the zip's SHA-256 before using it (`-GetVicerpf` downloads without asking).
    - the game folder: `-GameDir <folder>`, asked once and remembered in `%LOCALAPPDATA%\ViceHook\installer.json`.
    - 40 GB free on the mods folder's drive (`-MinFreeGB`), since a rebuild of a big archive can write tens of GB.
@@ -77,7 +78,8 @@ powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.jso
 
 An update takes out what the last version had and the new one doesn't: plugins, loose files, and data through
 `vicerpf mod uninstall`. The mod's `scripts\<id>` folder goes to `ViceHook-backup` beside the mods folder, with what the
-mod saved in it. A file you changed since stays, and a plugin you turned off stays off.
+mod saved in it. A file you changed since stays, and a plugin you turned off stays off. A plugin or file another package has too
+stays, with `-RemoveMod` as well, until the last package that has it goes.
 
 ### Loose files
 
@@ -103,7 +105,7 @@ dictionaries.
 
 ## From the mod list
 
-The mod list at [projects.ethanaldrich.net/vicehook/mods/](https://projects.ethanaldrich.net/vicehook/mods/) links to
+The mod list at [vicehook.com/mods/](https://vicehook.com/mods/) links to
 mods made for ViceHook. It holds no files: each entry is its author's own GitHub release, with the size and SHA-256 of
 the file when the entry was approved. Every entry is looked at by hand before it goes on the list, but the mods
 themselves are not checked by ViceHook.

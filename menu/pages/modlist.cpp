@@ -195,7 +195,14 @@ bool installZip(const std::wstring& zip) {
     bool lua = plan.scripts, plugins = !plan.asi.empty(), left = false;
     if (plan.package) {
         // What the last version had and this one doesn't goes, as install.ps1 does it. What can't go stays in the record.
-        for (const auto& x : vm::removeOldPlugins(dir, was, plan.asi, sha256Of, &plugins))
+        std::vector<std::pair<std::string, std::string>> gone;
+        for (const auto& x : was.asi)
+            if (std::none_of(plan.asi.begin(), plan.asi.end(), [&](const std::string& a) { return _wcsicmp(vm::wideName(a).c_str(), vm::wideName(x.first).c_str()) == 0; }))
+                gone.push_back(x);
+        std::vector<std::string> keep =
+            vm::othersPlugins(dir, plan.id, gone, [](const std::wstring& p) { bool read = false; return readFileText(p, &read); }, sha256Of);
+        keep.insert(keep.end(), plan.asi.begin(), plan.asi.end());
+        for (const auto& x : vm::removeOldPlugins(dir, was, keep, sha256Of, &plugins))
             record += std::string(record.empty() ? "" : ",") + "{\"file\":" + jsonText(x.first) + ",\"sha256\":" + jsonText(x.second) + "}", left = true;
         bool scripts = plan.scripts;
         const std::wstring id = vm::wideName(plan.id), had = dir + L"\\scripts\\" + id;
@@ -305,6 +312,23 @@ std::vector<AsiEntry> asiList() {
     return out;
 }
 
+// Why the plugin at INDEX of the last load isn't running, a sentence for the player ("Needs X.dll, ..."). Empty when it
+// is, or under a ViceHook too old to say.
+std::string pluginWhy(int index) {
+    static auto needs = hookProc<decltype(::getPluginNeeds)>("getPluginNeeds");
+    char b[1024] = "";
+    if (needs && index >= 0) needs(index, b, sizeof(b));
+    b[0] = static_cast<char>(toupper(static_cast<unsigned char>(b[0])));
+    return b;
+}
+
+std::vector<std::string> rowLines(const std::string& text);  // menu.cpp, beside fitLines
+
+// TEXT as rows that fit the menu's width, for a reason or an error too long for one.
+void addWrapped(Page& p, const std::string& text) {
+    for (auto& line : rowLines(text)) p.items.push_back(info(line));
+}
+
 // The zips the player can install: in Downloads and beside ViceMenu.asi, newest first, at most 15.
 std::vector<std::wstring> zipsToInstall() {
     std::vector<std::pair<uint64_t, std::wstring>> found;
@@ -331,6 +355,8 @@ std::vector<std::wstring> zipsToInstall() {
 void switchLuaMod(const std::string& folder, bool on) {
     g_luaOff.erase(std::remove(g_luaOff.begin(), g_luaOff.end(), folder), g_luaOff.end());
     if (!on) g_luaOff.push_back(folder);
+    static auto back = hookProc<decltype(::turnPluginOn)>("turnPluginOn");  // set aside by the culprit search (B67)
+    if (on && back) back(("scripts\\" + folder).c_str());
     g_lua.setOff(g_luaOff);
     g_luaReload = g_keepModsPage = true;
     saveSettings(true);
@@ -341,7 +367,13 @@ int modListSlot(size_t i) {
     return g_modListSlots[i];
 }
 
+// Why a mod is off for this start only, in the menu's language (WHY is src/modguard.cpp's)
+const char* heldText(const char* why) {
+    return strstr(why, "safe mode") ? tr("Safe mode is on") : tr("The culprit search has it off for this start");
+}
+
 void buildModList() {
+    static auto asideOf = hookProc<decltype(::getModAside)>("getModAside");
     static auto ptime = hookProc<decltype(::getPluginTime)>("getPluginTime");
     static auto reload = hookProc<decltype(::pluginsReload)>("pluginsReload");
     Page& top = g_pages[MODLIST_P];
@@ -353,6 +385,7 @@ void buildModList() {
             if (plainRepo(m->repo)) checkVersion(*m), asked++;
         if (!asked) notify("No mod here names a GitHub repo (manifest.ini repo = owner/name)");
     }));
+    if (savesThere()) top.items.push_back(link("Save backups", SAVES_P));
     size_t slot = 0;
     top.items.push_back(info("Lua mods"));
     auto& mods = g_lua.mods();
@@ -360,20 +393,27 @@ void buildModList() {
         const lh::Mod& m = *mods[mi];
         const std::string folder = m.folder, label = m.version.empty() ? m.name : m.name + " " + m.version;
         char state[64];
+        char heldWhy[256] = "";
+        const bool held = m.aside && asideOf && asideOf(("scripts\\" + folder).c_str(), heldWhy, sizeof(heldWhy)) == 2;
         if (m.on) snprintf(state, sizeof(state), "%.2f ms", m.avgMs);
-        else snprintf(state, sizeof(state), "%s", tr(m.switchedOff ? "off" : "error"));
+        else if (held) snprintf(state, sizeof(state), "%s", tr("off for this start"));
+        else snprintf(state, sizeof(state), "%s", tr(m.aside ? "set aside" : m.switchedOff ? "off" : "error"));
         Page p{label, {}};
         bool& flag = g_modListFlags["lua:" + folder];
         flag = m.on || !m.switchedOff;
-        p.items.push_back(toggle("On", &flag, [folder](bool v) { switchLuaMod(folder, v); }));
+        if (!held) p.items.push_back(toggle("On", &flag, [folder](bool v) { switchLuaMod(folder, v); }));
         if (m.on && !m.pages.empty() && m.pages[0].menu >= 0) p.items.push_back(link("Open its page", m.pages[0].menu));
         for (auto& pg : m.pages)
             if (pg.settings && pg.menu >= 0) p.items.push_back(link("Its settings", pg.menu));
         if (!m.version.empty()) p.items.push_back(info(trf("Version %s", m.version.c_str())));
         if (m.on) p.items.push_back(info(trf("Time per frame: %.2f ms, at most %.2f ms", m.avgMs, m.maxMs)));
-        if (!m.on && !m.switchedOff) {
+        if (held) p.items.push_back(info(heldText(heldWhy)));
+        else if (m.aside) addWrapped(p, trf("Set aside by ViceHook: %s", m.error.c_str()));
+        else if (!m.on && !m.switchedOff) {
             std::string why = m.error.substr(0, m.error.find('\n'));
-            p.items.push_back(info(why.size() > 80 ? why.substr(0, 77) + "..." : why));
+            addWrapped(p, why);
+            addWrapped(p, m.needsUpdate ? tr("Run install.bat to update ViceHook and ViceMenu")
+                                        : tr("Look for a newer version of this mod, or tell its author"));
         }
         if (!m.repo.empty()) {
             const size_t at = mi;
@@ -408,17 +448,26 @@ void buildModList() {
         char state[64];
         if (a.off) snprintf(state, sizeof(state), "%s", tr("off"));
         else if (a.error == VH_PLUGIN_SWITCHED_OFF) snprintf(state, sizeof(state), "%s", tr("switched off by ViceHook"));
-        else if (a.error) snprintf(state, sizeof(state), "%s", tr("not loaded"));
+        else if (a.error == VH_PLUGIN_SET_ASIDE) snprintf(state, sizeof(state), "%s", tr("set aside"));
+        else if (a.error == VH_PLUGIN_HELD) snprintf(state, sizeof(state), "%s", tr("off for this start"));
+        else if (a.error) snprintf(state, sizeof(state), "%s", tr("refused"));
         else if (avg >= 0) snprintf(state, sizeof(state), "%.2f ms", avg);
         else snprintf(state, sizeof(state), "%s", tr("on"));
         if (self) {
             p.items.push_back(info("ViceMenu itself: remove ViceMenu.asi to stop it"));
-        } else if (reload) {
+        } else if (reload && a.error != VH_PLUGIN_HELD) {
             bool& flag = g_modListFlags["asi:" + a.file];
-            flag = !a.off;
+            flag = !a.off && a.error != VH_PLUGIN_SET_ASIDE;
             const std::string file = a.file;
             p.items.push_back(toggle("On", &flag, [file](bool v) {
+                static auto turnOn = hookProc<decltype(::turnPluginOn)>("turnPluginOn");
                 const std::wstring w = besideMe(vm::wideName(file).c_str()), off = w + L".off";
+                const int back = v && turnOn ? turnOn(file.c_str()) : 0;
+                if (back && GetFileAttributesW(w.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                    if (back == 2) notifyf("%s on for this run only: ViceHook-setaside.txt can't be written", file.c_str());
+                    else notifyf("%s on: plugins reload", file.c_str());
+                    return modNote("", false, true);
+                }
                 if (!MoveFileExW(v ? off.c_str() : w.c_str(), v ? w.c_str() : off.c_str(), 0))
                     return notifyf("%s: not switched (a file in use?)", file.c_str());
                 notifyf(v ? "%s on: plugins reload" : "%s off: plugins reload", file.c_str());
@@ -426,6 +475,13 @@ void buildModList() {
             }));
         }
         if (a.error == VH_PLUGIN_SWITCHED_OFF) p.items.push_back(info("ViceHook switched it off after its code faulted three times"));
+        else if (a.error == VH_PLUGIN_SET_ASIDE || a.error == VH_PLUGIN_HELD) {
+            static auto needs = hookProc<decltype(::getPluginNeeds)>("getPluginNeeds");
+            char why[400] = "";
+            if (needs) needs(a.index, why, sizeof(why));
+            if (a.error == VH_PLUGIN_HELD) p.items.push_back(info(heldText(why)));
+            else addWrapped(p, trf("Set aside by ViceHook: %s", why));
+        } else if (const std::string why = a.error ? pluginWhy(a.index) : ""; !why.empty()) addWrapped(p, why);
         else if (a.error) p.items.push_back(info(trf("Not loaded: Windows error %u (ViceHook.log)", a.error)));
         else if (avg >= 0) p.items.push_back(info(trf("Time per frame: %.2f ms, at most %.2f ms", avg, most)));
         if (!self && reload) {
@@ -464,7 +520,7 @@ void buildModList() {
     }
     if (h != INVALID_HANDLE_VALUE) FindClose(h);
     for (auto& it : top.items)
-        if (it.page >= 0 && it.page != MODZIP_P) it.id.clear();
+        if (it.page >= 0 && it.page != MODZIP_P && it.page != SAVES_P) it.id.clear();
 
     Page& zips = g_pages[MODZIP_P];
     zips = {tr("Install from a zip"), {}};

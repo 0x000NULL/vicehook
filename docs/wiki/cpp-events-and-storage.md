@@ -158,14 +158,84 @@ To play one of the game's own sounds, call the natives under `AUDIO::`. To repla
 
 ## Settings
 
-ViceHook has no storage call for C++. A small `.ini` file beside your `.asi` does the job, with two functions of Windows:
+ViceHook reads and saves `MyPlugin.ini` and writes `MyPlugin.log`, both beside `MyPlugin.asi`. You don't build a path, read text or open a file. All of these work from any thread, but not from `DllMain`.
 
-- `GetPrivateProfileIntW` and `GetPrivateProfileStringW` read a value, and give your default when there is none.
-- `WritePrivateProfileStringW` writes one. It makes the file when it isn't there.
+| Export | |
+|---|---|
+| `configGetInt(section, key, def)` | A whole number, or `def` when there is none. Since 0.32.0. |
+| `configGetFloat(section, key, def)` | A decimal number. It has a point on every PC. Since 0.32.0. |
+| `configGetBool(section, key, def)` | A yes or no. Since 0.32.0. |
+| `configGetString(section, key, def, out, cap)` | A text. Returns its whole length, or -1 with no key and no default. Since 0.32.0. |
+| `configSet(section, key, value)` | Saves a value, given as text. A null `value` takes the key out. FALSE for a name or value an `.ini` can't hold. Since 0.32.0. |
+| `configVersion()` | Goes up when the file was changed outside the game. Since 0.32.0. |
 
-`GetModuleFileNameW` with your module gives the plugin's path in the mods folder, though ViceHook runs a copy. So `MyPlugin.ini` ends up beside `MyPlugin.asi`, where the player finds it. The plugin at the top does this.
+This reads a speed the player can change, and reads it again when they edit the file:
 
-This reads a key the player can change:
+```cpp
+#include "main.h"
+
+static float g_speed;
+static int g_version;
+
+static void readSettings() {
+    g_speed = configGetFloat("car", "speed", 60.0f);
+    modLog("settings read");
+}
+
+static void scriptMain() {
+    g_version = configVersion();
+    readSettings();
+    for (;;) {
+        if (configVersion() != g_version) {  // the player edited the file
+            g_version = configVersion();
+            readSettings();
+        }
+        if (GetAsyncKeyState(VK_F7) & 1) {
+            configSet("car", "speed", "80");
+            g_speed = 80.0f;
+        }
+        WAIT(0);
+    }
+}
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) scriptRegister(module, scriptMain);
+    if (reason == DLL_PROCESS_DETACH) scriptUnregister(module);
+    return TRUE;
+}
+```
+
+```ini
+[car]
+speed=60
+```
+
+- **The file:** UTF-8 text with `[section]` and `key=value` lines, up to 4 MB. Upper and lower case count as the same, and the last of a doubled key counts. A `;` after a space starts a comment. A `#` does that only at the start of a line.
+- **No file or no key:** you get your default. You also get it for text that isn't what you asked for. Reading never makes a file.
+- **What `configSet` changes:** that key only. Comments, order and the other lines stay.
+- **When it's saved:** the new value counts at once. The file is written within about half a second, so a key set just before the game closes can be lost. A power cut should not leave an empty file.
+- **An edit from outside** is read about a second later, and `configVersion` goes up by one. Read your values again then, not in every frame. An edit saved in the very instant ViceHook replaces the file is lost.
+- **A reload** saves what waits first. So it can take a moment longer when another program holds a file. A file that was changed just before the reload is saved about a second later.
+- **Names:** the files are named after the DLL the call comes from. `MyPlugin.asi` and `MyPlugin.dll` in one folder share them.
+- Don't use the name `MyPlugin.manifest.ini`. That is the [manifest](asi-mods.md#the-manifest).
+- To show the settings in ViceMenu, add a [menu page](cpp-menu-pages.md) and call `configSet` when an item changes.
+
+**Don't make one of these calls the last statement** of a thread's main function, a present callback, a native watcher or a function you put in with `hookInstall`. The compiler can turn it into a jump, and then ViceHook can't tell whose call it is. Put another statement after it. Scripts, events, menu callbacks, key handlers, and pause and settings rows are fine.
+
+### A file by its path
+
+For a plugin that runs other mods' scripts, these take the file's full path. ViceHook's, ViceMenu's and manifest files are refused.
+
+| Export | |
+|---|---|
+| `configGetStringIn(ini, section, key, def, out, cap)` | `configGetString` for that file. Since 0.32.0. |
+| `configSetIn(ini, section, key, value)` | `configSet` for that file. Since 0.32.0. |
+| `configVersionIn(ini)` | `configVersion` for that file. Since 0.32.0. |
+| `modLogIn(log, text)` | `modLog` for that file. Since 0.32.0. |
+
+### On an older ViceHook
+
+Two functions of Windows do it. `GetPrivateProfileIntW` and `GetPrivateProfileStringW` read a value, and `WritePrivateProfileStringW` writes one. `GetModuleFileNameW` with your module gives the plugin's path in the mods folder, though ViceHook runs a copy. The plugin at the top does this. Read the file once when `scriptMain` starts:
 
 ```cpp part
 wchar_t ini[MAX_PATH];
@@ -178,23 +248,19 @@ logLine(line);
 WAIT(60000);
 ```
 
-```ini
-[keys]
-open=121
-```
-
-- Read the file once when `scriptMain` starts, not in every frame.
-- Write only when a value changes.
-- Don't use the name `MyPlugin.manifest.ini`. That is the [manifest](asi-mods.md#the-manifest).
-- To show the settings in ViceMenu, add a [menu page](cpp-menu-pages.md) and write the file when an item changes.
-
 ## Write to the log
 
 | Export | |
 |---|---|
+| `modLog(text)` | Writes a line with the date and time to `MyPlugin.log` beside your `.asi`. FALSE when too many lines wait. Any thread. Since 0.32.0. |
 | `logLine(text)` | Writes a line to `ViceHook.log`. Any thread. Since 0.1.0. |
 
-Start the line with your plugin's name, so a player can find it. [Files and logs](files-and-logs.md) says where the log is.
+- `ViceHook.log` is shared by every mod. Start the line with your plugin's name there, so a player can find it.
+- `modLog` never waits for the disk. At 1 MB the file becomes `MyPlugin.old.log`. Up to 1 MB of lines wait in memory. More than that is left out, and the file says how many lines. A single line over 1 MB is refused.
+- The support zip takes every `.log` (its last 1 MB) and `.ini` that lies directly in the mods folder. Players post that zip in public, so write nothing private in the log.
+- A plugin that already writes its own `MyPlugin.log` writes to the same file as `modLog`.
+
+[Files and logs](files-and-logs.md) says where the logs are.
 
 ## Next
 

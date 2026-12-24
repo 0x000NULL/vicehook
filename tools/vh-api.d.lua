@@ -16,6 +16,23 @@
 ---@field clear fun(self: vh.Page)
 ---@field title fun(self: vh.Page, text: string)
 ---@field open fun(self: vh.Page)
+---@class vh.GameState
+---@field free boolean no state that can be told is on
+---@field reason? string the first one that is on, by its field name; nil when free
+---@field loading? boolean
+---@field faded_out? boolean
+---@field fading? boolean
+---@field map? boolean
+---@field pause_menu? boolean
+---@field paused? boolean
+---@field switching? boolean
+---@field cutscene? boolean
+---@field dead? boolean
+---@field shop_menu? boolean
+---@field phone? boolean
+---@field menu? boolean
+---@field not_ready boolean
+
 ---@class vh.Buffer
 ---@field i32 fun(self: vh.Buffer, offset: integer): integer
 ---@field u32 fun(self: vh.Buffer, offset: integer): integer
@@ -42,6 +59,7 @@ vh.draw = {}
 vh.ui = {}
 vh.json = {}
 vh.store = {}
+vh.config = {}
 vh.audio = {}
 vh.hud = {}
 vh.anim = {}
@@ -78,6 +96,9 @@ function vh.on_frame(fn) end
 ---@param text string
 function vh.notify(text) end
 function vh.log(...) end
+---Adds a line with the date and time to mod.log in the mod's folder. nil and why when it can't.
+---@return true?, string?
+function vh.log_file(...) end
 ---@return integer
 function vh.ticks() end
 ---@return string
@@ -97,6 +118,28 @@ function vh.spawn_object(model, at) end
 ---@param entity vh.Entity?
 ---@return boolean
 function vh.delete_entity(entity) end
+---The entities within RADIUS metres of POS, nearest first. Only what the game has given a script handle.
+---@param kind "ped"|"vehicle"|"object"
+---@param pos vh.Vector
+---@param radius number
+---@return vh.Entity[]? entities, string? why
+function vh.nearby(kind, pos, radius) end
+---All the entities with a script handle, in no order.
+---@param kind "ped"|"vehicle"|"object"
+---@return vh.Entity[]? entities, string? why
+function vh.world(kind) end
+---@class vh.RayHit
+---@field pos vh.Vector
+---@field normal vh.Vector
+---@field entity vh.Entity? the vehicle, ped or object it hit
+---@param from vh.Vector
+---@param to vh.Vector
+---@param opt? {flags: integer?, ignore: (vh.Entity|false)?, options: integer?}
+---@return vh.RayHit?, string?
+function vh.raycast(from, to, opt) end
+---@param pos vh.Vector
+---@return number?, number|string?
+function vh.world_to_screen(pos) end
 ---@return integer
 function vh.model_key(entity) end
 ---@return string?, string?
@@ -115,8 +158,19 @@ function vh.add_part(vehicle, id) end
 function vh.remove_part(vehicle, id) end
 ---@return integer
 function vh.session() end
+---How wide vh.draw.text draws that text in that font (0 if left out), as a fraction of the window's width.
+---@param text string
+---@param size number
+---@param font? integer
 ---@return number
-function vh.text_width(text, size) end
+function vh.text_width(text, size, font) end
+---How high vh.draw.text draws that text, as a fraction of the window's height: from the text's y to the end of its last line. A line
+---keeps room above and below its letters, so it is more than size. nil and "needs a newer ViceHook" on an older one.
+---@param text string
+---@param size number
+---@param font? integer
+---@return number?, string?
+function vh.text_height(text, size, font) end
 ---@return integer?
 function vh.texture(name) end
 ---A small square picture of a vehicle, a weapon or an animal, from the game's own files (kind "vehicle", "weapon" or "ped", key as
@@ -264,6 +318,12 @@ function vh.pad() end
 function vh.mouse() end
 ---@param what "keyboard"|"pad"|string
 function vh.block_input(what) end
+---Since 0.32.0. Keeps these parts of the pad from the game for this frame: the button and trigger names in vh.pad, plus "lstick" and
+---"rstick".
+---"start" and unknown names are errors. nil and why on a ViceHook without it.
+---@param ... string
+---@return boolean?, string?
+function vh.block_pad(...) end
 ---The mod's window or menu takes input over whatever is open under it, until vh.input_owner_close. Only the owner on
 ---top gets input; block is what the game loses meanwhile ("keyboard", "pad" and "mouse" with commas between).
 ---@param name string
@@ -284,6 +344,10 @@ function vh.cancel(id) end
 function vh.wait(ms) end
 ---@return integer
 function vh.game_time() end
+---Whether the player is free, and what is in the way. A state that can't be told has no field. nil and why in an older ViceHook.
+---@return vh.GameState? state
+---@return string? why
+function vh.game_state() end
 ---@param fn fun(name: string, value: any)
 ---@return integer
 function vh.on(name, fn) end
@@ -325,6 +389,7 @@ function vh.marker_colour(id, colour) end
 function vh.marker_scale(id, scale) end
 ---@return {style: integer, sprite: integer, category: integer, scale: number}?
 function vh.marker_info(id) end
+---Puts a tile on the phone's home screen. false when it was not added, also with `[phone] tiles=0` in ViceHook.ini.
 ---@return boolean
 function vh.phone_app_add(id, icon) end
 ---Takes out a tile this mod added. false for any other.
@@ -342,6 +407,23 @@ function vh.flow(line) end
 function vh.hold_saves(ms) end
 ---@return boolean?
 function vh.autosave_running() end
+---@class vh.Weapon
+---@field kind string "weapon"
+---@field key string 8 hex digits, for vh.thumb
+---@field hash integer the same as a number, for vh.give_weapon
+---@field id string the name in the game's files, "" when it isn't known
+---@field label string
+---@field name string what the game calls it, in the language it shows now, "" for none
+
+---The game's weapons. nil and "pending" while they are read from the game's files the first time (ask again later), or nil and the
+---reason. The list is read again on each call: call it once and keep it. Needs vicerpf 0.7.0 or newer.
+---@return vh.Weapon[]?, string?
+function vh.weapons() end
+---One weapon by its name, else its id, else its hash or the name vh.give_weapon takes; upper and lower case are the same. nil and
+---"no such weapon", or vh.weapons' own reason.
+---@param name string|integer
+---@return vh.Weapon?, string?
+function vh.find_weapon(name) end
 ---@return boolean
 function vh.give_weapon(ped, weapon) end
 ---Puts an item of the mod's own in the player's weapon wheel, by name or hash (a weapon copy the mod's catalogue adds). From then on ViceHook gives it again whenever
@@ -471,6 +553,19 @@ function vh.json.decode(text) end
 function vh.store.get(key, default) end
 function vh.store.set(key, value) end
 function vh.store.delete(key) end
+---A key of config.ini in the mod's folder. The default's type picks the reading: a number, a boolean, else text.
+---@generic T
+---@param section string?
+---@param key string
+---@param default? T
+---@return T
+function vh.config.get(section, key, default) end
+---Changes that key only, the file keeps its comments and order. nil takes the key out.
+---@param section string?
+---@param key string
+---@param value string|number|boolean|nil
+---@return true?, string?
+function vh.config.set(section, key, value) end
 ---Plays a sound file from the mod's folder (WAV, MP3, AAC, FLAC, WMA). opts: {volume = 0..1, loop = bool}.
 ---@param name string
 ---@param opts? {volume?: number, loop?: boolean}
@@ -551,7 +646,8 @@ function vh.pixels(data, w, h, texture) end
 ---The game window's size in pixels.
 ---@return integer? w, integer? h
 function vh.screen() end
----The text the game shows for a label (a hash or its name), up to 511 bytes, until vh.text_label_clear or the mod closes.
+---The text the game shows for a label (a hash or its name), up to 511 bytes, until vh.text_label_clear or the mod closes. false when it
+---was not set: all mods and plugins together have room for 896 labels, and `[text] labels=0` in ViceHook.ini turns them off.
 ---@return boolean
 function vh.text_label(label, text) end
 ---Gives the game's text back, when this mod set the label last.
@@ -612,7 +708,7 @@ function vh.bone_rotation(ped, bone, x, y, z) end
 function vh.bone_rotation_clear(ped, bone) end
 ---Moves and scales a bone on top of its animation, every frame, until cleared: `(tx, ty, tz)` metres are added to its place in its parent's
 ---frame and its scale is multiplied by `(sx, sy, sz)`; the bones under it follow. An offset is at most 1 m each way and a scale 0.1 to 4:
----false for more, for a bone the ped hasn't, or for 64 bones changed already. A bone is its tag or its name ("SKEL_HEAD"). A bone's turn
+---false for more, for a bone the ped hasn't, or for 512 bones changed already. A bone is its tag or its name ("SKEL_HEAD"). A bone's turn
 ---(`vh.bone_rotation`) and its transform are separate. nil and a reason without that in this ViceHook (since 0.28.1).
 ---@param bone string|integer
 ---@return boolean?, string?
@@ -621,6 +717,15 @@ function vh.bone_transform(ped, bone, tx, ty, tz, sx, sy, sz) end
 ---@param bone? string|integer
 ---@return boolean
 function vh.bone_transform_clear(ped, bone) end
+---Changes many bones of one ped in one call: all of them change in the same frame. An entry names its `bone` and has a turn (`rot`, as
+---`vh.bone_rotation`), a transform (`pos` and `scale`, as `vh.bone_transform`; one left out is 0 or 1) or both. `clear = true` gives back
+---what this mod set on that bone. Each bone is in the list once, and the list has at most 1024. Returns how many were done and the bones
+---that were refused, as the list names them: no such bone, a number that is not allowed, or 512 bones changed already. nil and a reason
+---without that in this ViceHook. Since 0.32.0.
+---@param ped userdata
+---@param list {bone: string|integer, rot?: number[], pos?: number[], scale?: number[], clear?: boolean}[]
+---@return integer? done, (string|integer)[]|string refused
+function vh.bones(ped, list) end
 ---The on-foot camera's view: 0 third person, 2 first person. nil and a reason when the game's camera isn't caught yet (the first call starts
 ---catching it: ask again in a few frames), when this game build isn't known or another mod has changed the game's camera call, or without
 ---that in this ViceHook (since 0.29.2).

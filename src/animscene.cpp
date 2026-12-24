@@ -15,6 +15,7 @@
 #include <windows.h>
 #include <intrin.h>
 
+#include <algorithm>
 #include <cstring>
 #include <mutex>
 
@@ -183,6 +184,21 @@ bool callMethod(uint64_t obj, Method m, const uint64_t* args, int n, uint64_t* r
     return true;
 }
 
+// The calls below run on the script thread only. A call from another one is refused, and the log says it once for each name:
+// animSceneState is asked every frame.
+bool onThread(const char* what) {
+    if (onScriptThread()) return true;
+    static std::mutex m;
+    static std::vector<std::string> said;
+    {
+        std::lock_guard<std::mutex> lock(m);
+        if (std::find(said.begin(), said.end(), what) != said.end()) return false;
+        said.push_back(what);
+    }
+    vhLog("%s: refused off the script thread", what);
+    return false;
+}
+
 Scene* sceneById(int id) {  // g_lock held
     for (auto& s : g_scenes)
         if (id && s.id == id) return &s;
@@ -204,16 +220,18 @@ void releaseLocked(Scene& s) {
 }
 }  // namespace
 
-void animScenesDrop(HMODULE module) {
+void animScenesDrop(HMODULE module) {  // no thread test here: a refusal would keep the scenes of a plugin that is gone
     std::lock_guard<std::mutex> lock(g_lock);
     for (auto& s : g_scenes)
         if (s.id && s.module == module) releaseLocked(s);
 }
 
 VH_API int animSceneMake(uint32_t scene, const float* origin) {
+    if (!onThread("animSceneMake")) return 0;
+    if (origin && !finiteFor("animSceneMake", {origin[0], origin[1], origin[2], origin[3]})) return 0;
     if (!pattern(P_PIN).at || !pattern(P_UNPIN).at || !pattern(P_SCENE_METHODS).at)
         return vhLog("animSceneMake: anim scenes are not known on this game build"), 0;
-    if (!vhGameBlock()) return vhLog("animSceneMake: call it from the script thread"), 0;
+    if (!vhGameBlock()) return vhLog("animSceneMake: the game's script context was not found"), 0;
     HMODULE m = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(_ReturnAddress()), &m);
     std::lock_guard<std::mutex> lock(g_lock);
@@ -243,6 +261,7 @@ VH_API int animSceneMake(uint32_t scene, const float* origin) {
 }
 
 VH_API BOOL animSceneRelease(int id) {
+    if (!onThread("animSceneRelease")) return FALSE;
     std::lock_guard<std::mutex> lock(g_lock);
     Scene* s = sceneById(id);
     if (!s) return FALSE;
@@ -251,6 +270,7 @@ VH_API BOOL animSceneRelease(int id) {
 }
 
 VH_API BOOL animSceneBind(int id, uint32_t entry, Entity entity) {
+    if (!onThread("animSceneBind")) return FALSE;
     std::lock_guard<std::mutex> lock(g_lock);
     const uint64_t obj = ready(id, "animSceneBind");
     uint64_t r[2] = {};
@@ -259,12 +279,14 @@ VH_API BOOL animSceneBind(int id, uint32_t entry, Entity entity) {
 }
 
 VH_API BOOL animSceneStart(int id) {
+    if (!onThread("animSceneStart")) return FALSE;
     std::lock_guard<std::mutex> lock(g_lock);
     const uint64_t obj = ready(id, "animSceneStart");
     return obj && callMethod(obj, M_START, nullptr, 0) ? TRUE : FALSE;
 }
 
 VH_API BOOL animSceneEnter(int id, Entity ped, uint32_t entry) {
+    if (!onThread("animSceneEnter")) return FALSE;
     std::lock_guard<std::mutex> lock(g_lock);
     Scene* s = sceneById(id);
     const uint64_t obj = ready(id, "animSceneEnter");
@@ -285,8 +307,9 @@ VH_API BOOL animSceneEnter(int id, Entity ped, uint32_t entry) {
 }
 
 VH_API int animSceneState(int id, uint32_t* state) {
-    std::lock_guard<std::mutex> lock(g_lock);
     if (state) *state = 0;
+    if (!onThread("animSceneState")) return -1;
+    std::lock_guard<std::mutex> lock(g_lock);
     const uint64_t obj = ready(id, "animSceneState");
     if (!obj) return -1;
     uint64_t loaded[2] = {}, started[2] = {}, playing[2] = {}, now[2] = {};
@@ -299,6 +322,8 @@ VH_API int animSceneState(int id, uint32_t* state) {
 }
 
 VH_API BOOL animSceneSet(int id, uint32_t var, int kind, double value) {
+    if (!onThread("animSceneSet")) return FALSE;
+    if (!finiteFor("animSceneSet", {value, kind == VH_SCENE_FLOAT ? static_cast<float>(value) : 0.0})) return FALSE;
     std::lock_guard<std::mutex> lock(g_lock);
     const uint64_t obj = ready(id, "animSceneSet");
     if (!obj) return FALSE;
@@ -319,6 +344,7 @@ VH_API BOOL animSceneSet(int id, uint32_t var, int kind, double value) {
 VH_API BOOL animSceneGet(int id, uint32_t var, int kind, double* out) {
     if (!out) return FALSE;
     *out = 0;
+    if (!onThread("animSceneGet")) return FALSE;
     std::lock_guard<std::mutex> lock(g_lock);
     const uint64_t obj = ready(id, "animSceneGet");
     if (!obj) return FALSE;

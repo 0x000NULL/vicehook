@@ -10,12 +10,16 @@
 #include <xinput.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <mutex>
 #include <string>
 #include <vector>
 
 #include "core.h"
+#include "modguard.h"
+#include "savebackup.h"
 #include "../sdk/inc/nativecaller.h"
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
@@ -33,7 +37,7 @@ struct Result {
 
 constexpr uint32_t kText = 0xE8EAF2FF, kDim = 0x9AA0B4FF, kAccent = 0xFF3E9AFF, kOk = 0x2EE6D6FF, kErr = 0xFF6B6BFF;
 
-bool g_open;
+std::atomic<bool> g_open;  // keyIsDown asks from any thread; only the script thread changes it
 std::string g_input;
 size_t g_cursor;
 std::vector<Line> g_lines;
@@ -145,7 +149,7 @@ uint64_t floatCell(float f) {
 bool readable(uint64_t p) {
     if (p < 0x10000 || p > 0x7FFFFFFEFFFFull) return false;
     MEMORY_BASIC_INFORMATION mi;
-    return VirtualQuery(reinterpret_cast<void*>(p), &mi, sizeof(mi)) && mi.State == MEM_COMMIT &&
+    return regionQuery(reinterpret_cast<void*>(p), &mi) && mi.State == MEM_COMMIT &&
            !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) && (mi.Protect & 0xEE);  // any readable protection
 }
 
@@ -253,6 +257,46 @@ void copyUtf8(char* out, int cap, const char* s) {
     memcpy(out, s, n);
     out[n] = 0;
 }
+
+// The saves exports (sdk/inc/main.h). A call that could not start leaves its reason for savesInfo until the next one.
+static std::mutex g_savesLock;
+static std::string g_savesWhy;
+
+static int savesCall(const std::string& why) {
+    std::lock_guard<std::mutex> hold(g_savesLock);
+    g_savesWhy = why;
+    return why.empty();
+}
+
+VH_API int savesState() { return savebackup::status().state; }
+
+VH_API int savesInfo(char* out, int cap) {
+    const savebackup::Status s = savebackup::status();
+    std::lock_guard<std::mutex> hold(g_savesLock);
+    const std::string text = s.saves + "\n" + s.queued + "\n" + (g_savesWhy.empty() ? s.last : g_savesWhy) + "\n";
+    copyUtf8(out, cap, text.c_str());
+    return static_cast<int>(text.size());
+}
+
+VH_API int savesList(char* out, int cap) {
+    std::string all;
+    for (const savebackup::Backup& b : savebackup::listNow()) {
+        std::string runner, names;
+        for (const char c : b.runner) {
+            if (c == '"' || c == '\\') runner += '\\';
+            if (static_cast<unsigned char>(c) >= 32) runner += c;
+        }
+        for (const std::string& n : b.saves) names += (names.empty() ? "\"" : ", \"") + n + "\"";
+        all += "{\"id\": \"" + b.id + "\", \"before\": " + (b.before ? "true" : "false") + ", \"time\": \"" + b.stamp +
+               "\", \"runner\": \"" + runner + "\", \"bytes\": " + std::to_string(b.bytes) + ", \"saves\": [" + names + "]}\n";
+    }
+    copyUtf8(out, cap, all.c_str());
+    return static_cast<int>(all.size());
+}
+
+VH_API int savesBackup() { return savesCall(savebackup::backUpNow()); }
+VH_API int savesRestore(const char* id) { return savesCall(id ? savebackup::restoreNext(id) : "no copy is named"); }
+VH_API int savesCancel() { return savesCall(savebackup::cancelNow()); }
 
 VH_API int keyToText(DWORD vk, char* out, int cap) {
     if (out && cap > 0) *out = 0;
@@ -564,6 +608,51 @@ void rpfmodCommand(const std::vector<std::string>& t) {
     print("rpfmod info | list | install PATH | uninstall NAME | job N", kErr);
 }
 
+// saves | saves backup | saves restore N | saves cancel: the copies of the saves (src/savebackup.cpp). N counts from the newest.
+// A copy's name works too. With neither it is the copy that is queued already, which may not be in the list any more.
+void savesCommand(const std::vector<std::string>& t) {
+    const std::string sub = t.size() > 1 ? upper(t[1]) : "";
+    const std::vector<savebackup::Backup> all = savebackup::listNow();
+    if (sub.empty()) {
+        const savebackup::Status s = savebackup::status();
+        print(s.saves.empty() ? "the save folder is not known" : "saves: " + s.saves, s.saves.empty() ? kErr : kOk);
+        if (!s.last.empty()) print(s.last, kText);
+        for (size_t i = 0; i < all.size(); ++i) {
+            const savebackup::Backup& b = all[i];
+            std::string line = std::to_string(i + 1) + "  " + b.stamp + (b.before ? "  before a restore" : "") + "  " + b.runner + " ";
+            for (const std::string& name : b.saves) line += " " + name;
+            print(line, kText);
+        }
+        if (s.state == savebackup::Status::Busy) print("busy, saves shows more in a moment", kText);
+        if (s.state == savebackup::Status::Finishing) print("the restore of " + s.queued + " has begun. The next start finishes it", kOk);
+        else if (s.state == savebackup::Status::Asking) {
+            if (s.last.find(s.asks) == std::string::npos) print("the restore waits: " + s.asks, kErr);
+        } else if (!s.queued.empty()) print("queued for the next start: " + s.queued + ". saves cancel takes it back", kOk);
+        else if (s.state == savebackup::Status::Pending) print("a restore is queued, but its record can't be read. saves cancel deletes it", kErr);
+        else if (all.empty()) print("no copies yet", kText);
+        return;
+    }
+    std::string why;
+    if (sub == "BACKUP") {
+        why = savebackup::backUpNow();
+    } else if (sub == "CANCEL") {
+        why = savebackup::cancelNow();
+    } else if (sub == "RESTORE") {
+        const int n = t.size() > 2 ? atoi(t[2].c_str()) : 0;
+        std::string id = savebackup::status().queued;
+        if (t.size() > 2 && t[2] != id) {  // the queued copy's name stays valid when it has left the list
+            id = n >= 1 && n <= static_cast<int>(all.size()) ? all[n - 1].id : "";
+            for (const savebackup::Backup& b : all)
+                if (b.id == t[2]) id = b.id;
+        }
+        if (id.empty()) return print("restore which copy? saves lists them with a number", kErr);
+        why = savebackup::restoreNext(id);
+    } else {
+        return print("saves | saves backup | saves restore N | saves restore NAME | saves cancel", kErr);
+    }
+    print(why.empty() ? "started: saves shows how it went" : why, why.empty() ? kOk : kErr);
+}
+
 void help() {
     const std::string reload = "reload                reload the plugins (reload key: " + hookKeyText(VH_KEY_RELOAD) + ")";
     for (const char* s : {
@@ -583,8 +672,13 @@ void help() {
              "tasktypes [token]     this script program's task type ranges, or the record a token selects",
              "spawn object|vehicle|ped KEY [plate TEXT]  create one 3 m in front of you (KEY: a 64-bit model key or $n; a vehicle can take a plate text, _ for a space)",
              "find TEXT             natives whose name contains TEXT",
+             "saves | saves backup | saves restore N | saves cancel   the copies of your saves, and one back at the next start",
+             "saves restore NAME   the copy with that name. ViceHook gives the name when it asks about a queued copy again",
              "rpfmod info | list | install PATH | uninstall NAME | job N   vicerpf mods: each starts a job (job N:",
              "   its state and vicerpf's last lines); what a job builds is used from the next start",
+             "mods [on FILE]        the plugins set aside after a crash, and what they did; on turns one back on",
+             "mods safe on|off      start with no plugin and no Lua mod, from the next start",
+             "culprit [start|good|bad|stop]  finds the mod that causes a problem, by halving over a few starts",
              "perf                  each plugin's time per frame (one over 5 ms is named in ViceHook.log)",
              "pools                 how full the ped, vehicle and object pools are (in use / room)",
              "info NAME             a native's parameters, id, address and confidence",
@@ -595,6 +689,8 @@ void help() {
              "   (only while that mission has not been started; refused while a mission holds the runner)",
              "flow arm NODE... [code=N] | flow arm [clear]   pass each node on the first frame it can be passed",
              "flow phonecache [spoil]   where the phone's message store was found; spoil (for tests) makes the next read scan again",
+             "flow phonecalls   the phone's call manager, the open contact page and whether that contact has a call waiting (for tests)",
+             "flow phoneobjects   the phone's app list, its home and Contacts objects and their id lists (for tests)",
              "cash              run the story cheat playercash (+$250,000, as far as the carried cash has room)",
              "flow ctl | stop | start | jump NODE... [flags=30] [restart=1] [timeout=18000]   flow controller:",
              "   status, StopFlow / StartFlow, the game's flow jump (triggers real autosaves: back up saves first;",
@@ -1013,6 +1109,37 @@ void run(const std::string& line) {
         if (!moduleSwapAsk(t[2])) return print("no module named " + t[2] + " (module lists them)", kErr);
         return print("swapping " + t[2] + " at the end of this tick; module shows how it went", kOk);
     }
+    if (cmd == "MODS") {  // mods [on FILE]: the plugins the crash guard set aside
+        if (t.size() == 1) {
+            if (modGuardSafeMode()) print("safe mode: ViceHook loads no plugin and no Lua mod in this run", kOk);
+            const std::vector<std::string> aside = modGuardList();
+            for (const std::string& s : aside) print(s, kOk);
+            return print(aside.empty() ? "no plugin is set aside" : "mods on FILE turns one back on", kOk);
+        }
+        if (upper(t[1]) == "SAFE") {
+            const std::string to = t.size() == 3 ? upper(t[2]) : "";
+            if (to != "ON" && to != "OFF") return print("mods safe on, or mods safe off", kErr);
+            return print(modGuardSafeSet(to == "ON"), kOk);
+        }
+        // the name as typed, with or without quotes: the words in T have lost brackets, commas and double spaces
+        std::string file = line.substr(line.find(t[1], line.find(t[0]) + t[0].size()) + t[1].size());
+        file.erase(0, file.find_first_not_of(" \t"));
+        file.resize(file.find_last_not_of(" \t\r\n") + 1);
+        if (file.size() > 1 && file.front() == '"' && file.back() == '"') file = file.substr(1, file.size() - 2);
+        if (upper(t[1]) != "ON" || file.empty()) return print("mods, mods on FILE (e.g. mods on Foo.asi), or mods safe on|off", kErr);
+        const int on = modGuardTurnOn(file);
+        if (!on) return print(file + " isn't set aside", kErr);
+        requestReload();
+        if (on == 2)
+            return print(file + " is on for this run only: ViceHook-setaside.txt in the mods folder can't be written", kErr);
+        return print(file + " is back on: reloading the plugins", kOk);
+    }
+    if (cmd == "CULPRIT") {  // which mod is behind a problem (B67)
+        if (t.size() == 1) return print(modGuardCulprit(""), kOk);
+        for (const char* word : {"start", "good", "bad", "stop"})
+            if (t.size() == 2 && upper(t[1]) == upper(word)) return print(modGuardCulprit(word), kOk);
+        return print("culprit, culprit start, culprit good, culprit bad, or culprit stop", kErr);
+    }
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
     if (cmd == "VIEW") return print(overlayViewText(), kOk);  // pads reach the game, or held and by what (test scripts)
     if (cmd == "CURSOR") return print(cursorCommand(t), kOk);
@@ -1024,6 +1151,7 @@ void run(const std::string& line) {
     if (cmd == "LUA") return luaRun(line);
     if (cmd == "MENU") return menuRun();
     if (cmd == "RPFMOD") return rpfmodCommand(t);
+    if (cmd == "SAVES") return savesCommand(t);
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
     if (cmd == "PHONE") {  // the phone's screen (phoneScreenShow): `phone`, `phone show LAYER`, `phone hide`
         if (t.size() > 2 && t[1] == "show") return print(phoneScreenShow(atoi(t[2].c_str())) ? "that layer is the phone's screen" : "no hooks, or no such layer", kOk);

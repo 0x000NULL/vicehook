@@ -43,6 +43,7 @@
 #include "placelist.h"
 #include "interiornames.h"
 #include "interiorlabels.h"
+#include "savespage.h"
 #include "weatherlist.h"
 #include "scenariolist.h"
 #include "cliplist.h"
@@ -194,9 +195,12 @@ Entity mover() {
     return v.valid() ? v : me();
 }
 
+ULONGLONG g_watchUntil;  // a teleport's landing is watched until then (watchLanding), 0 when it isn't
+
 // A teleport that left E where it was is tried once more, unfrozen (an M29 run, 2026-12-17: after one interior every
 // teleport left the player in place), and the log says so.
 void teleport(Entity e, Vector3 p) {
+    if (e == mover()) g_watchUntil = 0;  // the menu moves the player itself: that is no fall
     ENTITY::SET_ENTITY_COORDS(e, p, FALSE, FALSE, FALSE, FALSE, -1.0f);
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
     if ((at.x - p.x) * (at.x - p.x) + (at.y - p.y) * (at.y - p.y) < 25.f) return;
@@ -457,14 +461,46 @@ void step(float fwd, float up) {
 // it loaded in about 3 s. Under larp the ground native faults while it isn't loaded (issue #9), so it is only asked
 // once HAS_COLLISION_LOADED_AROUND_ENTITY says so (in game it answered false, then true, exactly as the ground native).
 struct {
-    int phase;  // 0 idle, 1 waiting for ground, 2 on the ground, held until its collision loads
+    int phase;  // 0 idle, 3 not begun: waits for the game's scene, 1 waiting for ground, 2 placed, held until the ground there is steady
     bool landed;  // the last one found the ground
     const char* label;  // a landmark's name, or nullptr for the waypoint
     Vector3 dest;
     ULONGLONG until;
     ULONGLONG loadedAt;  // when collision first read as loaded around the player, 0 while it doesn't
     int faults;          // ground probes of this teleport that faulted
+    Vector3 from;        // where the player was before it
+    Vector3 at;          // phase 2: where the player was put, and since when
+    ULONGLONG since;
+    bool back;                 // phase 2: put back at FROM, as the ground never loaded
+    std::vector<Entity> held;  // phase 2: all it froze (the car too, when the player gets out of it meanwhile)
+    float ground;              // phase 2: the ground's height under the player, NaN before it is read
+    bool again;                // phase 2: the watch holds them once more, maybe under a bridge or a roof by now
+    float street;              // the ground's height at the first let-go, NaN when it wasn't read: no bridge or roof
+    ULONGLONG steadyAt;        // phase 2: since when it is loaded with the ground at that height, 0 while it isn't
+    ULONGLONG look;            // phase 2: the next log line; after it, the next look at the landing
+    std::vector<Entity> watched;  // after phase 2: what it let go
+    DWORD wait;                // phase 1: how long it looks for the ground
+    ULONGLONG sceneMax;        // phase 3: from then on it goes during a scene of the game too
+    ULONGLONG say;             // phase 3: the next notice, so the wait never looks stuck
 } g_tp;
+
+// How long the ground must stay loaded and at one height before the player is let go, and how long the landing is
+// watched after that. "Loaded" alone isn't enough: in a game run it was yes right after the hop, no 2.6 s later, then
+// yes again while the car sank (2026-12-22).
+constexpr ULONGLONG kSteadyMs = 2000, kWatchMs = 10000;
+
+// The game plays a scene of its own after a save loads, 8 to 25 s long, and near its end it puts the player on the
+// save's spot: a trip that landed before that was undone (2026-12-22). So a trip asked for during a scene, or up to
+// kAfterSceneMs after it, waits where the player is, kSceneMaxMs at most. The scene came 1.7 to 3.4 s after the start,
+// so for the first kSceneComesMs a trip waits for it to come too.
+constexpr ULONGLONG kSceneComesMs = 5000, kAfterSceneMs = 3000, kSceneMaxMs = 35000;
+bool sceneHolds() {
+    static ULONGLONG first = 0, seen = 0;  // the first time with a player, the last time in a scene; 0 for never
+    const ULONGLONG now = GetTickCount64();
+    if (!first && me().valid()) first = now;
+    if (AUDIO::_0x5729033625EDA6F2()) seen = now;
+    return seen ? now - seen < kAfterSceneMs : now - first < kSceneComesMs;
+}
 
 float holdZ(Vector3 d) { return std::max(150.f, d.z + 50.f); }  // above most ground; inside a hill is fine, held
 
@@ -475,20 +511,71 @@ void rememberSpot() {
     if (g_undo.size() > 20) g_undo.erase(g_undo.begin());
 }
 
-void teleportToward(Vector3 dest, const char* label = nullptr, DWORD waitMs = 8000) {
-    rememberSpot();
-    g_tp.label = label;
-    g_tp.dest = dest;
+// Lets go of all that phase 2 froze, but not the own character, parked frozen while the player is another model
+void letGo() {
+    for (Entity h : g_tp.held)
+        if (!(h == g_ownPedFwd()) && ENTITY::DOES_ENTITY_EXIST(h)) ENTITY::FREEZE_ENTITY_POSITION(h, FALSE);
+    g_tp.held.clear();
+}
+
+// The ground under AT, for a teleport: no answer after two faults (see groundZ).
+bool probeGround(Vector3 at, float* z) {
+    bool faulted = false;
+    if (g_tp.faults >= 2 || groundZ(at, z, &faulted)) return g_tp.faults < 2;
+    if (faulted) {
+        char l[128];
+        snprintf(l, sizeof(l), "ViceMenu: the ground probe faulted at %.0f %.0f (%d for this teleport)", at.x, at.y, ++g_tp.faults);
+        logLine(l);
+    }
+    return false;
+}
+
+// Phase 2 and the watch after it: something else has moved the player since (Back to where I was, a respawn)
+bool movedSince(Vector3 at) {
+    const float dx = at.x - g_tp.at.x, dy = at.y - g_tp.at.y;
+    return dx * dx + dy * dy >= 625.f;
+}
+
+// Up above the spot, or put at its height with no ground found: g_tp.from is where the player belongs then.
+bool upInAir() {
+    return g_tp.phase == 1 ||
+           (g_tp.phase == 2 && !g_tp.landed && !g_tp.back && !movedSince(ENTITY::GET_ENTITY_COORDS(mover(), FALSE)));
+}
+
+// Another move of the menu's own ends a trip that hasn't landed: it would take the player away again.
+void endTrip() {
+    if (g_tp.phase != 2) g_tp.phase = 0;
+}
+
+// Phase 1 from here: up above the spot. FRESH: not on top of another trip.
+void hop(bool fresh) {
+    if (fresh) rememberSpot(), g_tp.from = g_undo.back();
     g_tp.phase = 1;
-    g_tp.landed = false;
-    g_tp.until = GetTickCount64() + waitMs;
-    g_tp.loadedAt = 0;
-    g_tp.faults = 0;
+    g_tp.until = GetTickCount64() + g_tp.wait;
     // One probe where the player stands, on loaded ground: a probe that returns ends any run of faults ViceHook counts
     float here;
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     if (ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover())) groundZ(at, &here);
-    teleport(mover(), vec(g_tp.dest.x, g_tp.dest.y, holdZ(dest)));
+    teleport(mover(), vec(g_tp.dest.x, g_tp.dest.y, holdZ(g_tp.dest)));
+}
+
+void teleportToward(Vector3 dest, const char* label = nullptr, DWORD waitMs = 8000) {
+    // One on top of another that still waits for its ground goes back to where the first began, not to a spot with no
+    // ground yet. It goes at once, during a scene too: the player can't stay up there.
+    const bool fresh = !g_tp.phase || g_tp.phase == 3 || (g_tp.phase == 2 && movedSince(ENTITY::GET_ENTITY_COORDS(mover(), FALSE)));
+    letGo();
+    g_watchUntil = 0;
+    g_tp.back = false;
+    g_tp.label = label;
+    g_tp.dest = dest;
+    g_tp.landed = false;
+    g_tp.wait = waitMs;
+    g_tp.sceneMax = GetTickCount64() + kSceneMaxMs;
+    g_tp.look = g_tp.say = 0;
+    g_tp.loadedAt = 0;
+    g_tp.faults = 0;
+    if (!sceneHolds() || !fresh) return hop(fresh);
+    g_tp.phase = 3;
 }
 
 void startWaypointTeleport() {
@@ -496,20 +583,182 @@ void startWaypointTeleport() {
     teleportToward(MAP::_GET_WAYPOINT_COORDS());
 }
 
+void holdStill(Entity e) {
+    ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
+    if (std::find(g_tp.held.begin(), g_tp.held.end(), e) == g_tp.held.end()) g_tp.held.push_back(e);
+}
+
+// Phase 2 from here: E stays where it is now until the ground there is steady, MS at most.
+void holdForGround(Entity e, ULONGLONG ms, bool again = false) {
+    holdStill(e);
+    g_tp.again = again;
+    g_tp.phase = 2;
+    g_tp.at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+    g_tp.since = GetTickCount64();
+    g_tp.until = g_tp.since + ms;
+    g_tp.loadedAt = g_tp.steadyAt = g_tp.look = g_watchUntil = 0;
+    g_tp.ground = std::numeric_limits<float>::quiet_NaN();
+}
+
+// What is left of the hold's time, for a hold that goes on somewhere else
+ULONGLONG holdLeft() {
+    const ULONGLONG now = GetTickCount64();
+    return g_tp.until > now ? g_tp.until - now : 0;
+}
+
+// The ground never got steady: back where the player was, held there too, 10 s at most.
+void putBack(Entity e) {
+    g_tp.back = true;
+    g_tp.landed = false;
+    ENTITY::FREEZE_ENTITY_POSITION(e, FALSE);
+    teleport(e, g_tp.from);
+    holdForGround(e, 10000);
+    notify("The ground did not load: back where you were");
+}
+
+// For a while after the player was let go: the ground there can still unload. Then the player, and the car they came
+// in, are held again, and put back on the landing spot if they sank.
+void watchLanding() {
+    const ULONGLONG now = GetTickCount64();
+    if (now < g_tp.look) return;
+    g_tp.look = now + 100;
+    const Entity e = mover();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE), spot = g_tp.at;
+    if (now > g_watchUntil || movedSince(at)) {
+        g_watchUntil = 0;
+        return;
+    }
+    if (std::find(g_tp.watched.begin(), g_tp.watched.end(), e) == g_tp.watched.end()) g_tp.watched.push_back(e);
+    const bool loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) != FALSE;
+    float z = std::numeric_limits<float>::quiet_NaN();
+    const int faults = g_tp.faults;
+    const bool got = loaded && probeGround(spot, &z);
+    // A probe that faulted says nothing about the ground: then loaded has to do
+    const bool same = loaded && (got ? std::fabs(z - g_tp.ground) < 0.5f : faults >= 2 || g_tp.faults > faults);
+    // Gone, the own character parked while the player is another model, or the player in the car: not on its own
+    auto skip = [&](Entity h) {
+        return !ENTITY::DOES_ENTITY_EXIST(h) || h == g_ownPedFwd() || (h == me() && !(h == e));
+    };
+    // Under the landing spot and under the ground there. The spot is 1 m above the ground and a car comes to rest at
+    // about ground height, so 1.5 m. Down a step or a slope is no fall, and neither is walking under a roof. With no
+    // answer about the ground it takes 2.5 m.
+    auto close = [&](const Vector3& p) {
+        const float dx = p.x - spot.x, dy = p.y - spot.y;
+        return dx * dx + dy * dy < 9.f;
+    };
+    auto sunk = [&](Entity h) {
+        const Vector3 p = ENTITY::GET_ENTITY_COORDS(h, FALSE);
+        if (!close(p) || p.z >= spot.z - 1.5f) return false;
+        float under = 0;
+        if (!loaded || !probeGround(p, &under)) return p.z < spot.z - 2.5f;
+        return p.z < under - 0.5f && under < spot.z + 1.f;
+    };
+    std::vector<Entity> sank;
+    for (Entity h : g_tp.watched)
+        if (!skip(h) && sunk(h)) sank.push_back(h);
+    // With the hold's time used up, only a real fall counts
+    if (sank.empty() && (same || now > g_tp.until)) return;
+    char l[160];
+    snprintf(l, sizeof(l), "ViceMenu: teleport: the landing gave way %llu ms after it: loaded %d, ground %.1f (was %.1f), z %.1f (was %.1f), sank %d",
+             now - (g_watchUntil - kWatchMs), loaded, z, g_tp.ground, at.z, spot.z, static_cast<int>(sank.size()));
+    logLine(l);
+    if (now > g_tp.until) return putBack(e);
+    // Only what sank goes back up, and the player on foot who stands where the car goes: on top of it, not into it.
+    if (!sank.empty() && e == me() && close(at) && std::find(sank.begin(), sank.end(), e) == sank.end()) sank.push_back(e);
+    for (Entity h : sank) teleport(h, vec(spot.x, spot.y, spot.z + (h == me() && g_tp.watched.size() > 1 ? 2.f : 0.f)));
+    for (Entity h : g_tp.watched)
+        if (!skip(h)) holdStill(h);
+    holdForGround(e, holdLeft(), true);
+    if (close(at)) g_tp.at = spot;  // the next watch goes by the landing too, not by a spot 1 m down or 2 m up
+}
+
 void tickWaypointTeleport() {
-    if (!g_tp.phase) return;
+    const bool holds = sceneHolds();  // with no trip on too: one can start just after a scene
+    if (!g_tp.phase) {
+        if (g_watchUntil) watchLanding();
+        return;
+    }
     Entity e = mover();
     Vector3 d = g_tp.dest;
+    if (g_tp.phase == 3) {
+        const ULONGLONG now = GetTickCount64();
+        const bool go = !holds || now >= g_tp.sceneMax;
+        if (go || now >= g_tp.look) {
+            g_tp.look = now + 500;
+            const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+            char l[160];
+            snprintf(l, sizeof(l), "ViceMenu: teleport: %s the game's scene, scene %d, gameplay camera %d, at %.1f %.1f %.1f",
+                     go ? "goes after" : "waits for", AUDIO::_0x5729033625EDA6F2() != FALSE, CAM::IS_GAMEPLAY_CAM_RENDERING() != FALSE,
+                     at.x, at.y, at.z);
+            logLine(l);
+        }
+        if (go) return hop(true);
+        // Only with the game in view: out of it notices don't time out, and they'd all show at once later.
+        if (now >= g_tp.say && (lacks("gameInView") || gameInView())) {
+            g_tp.say = now + 5000;  // a notice stays 4.5 s
+            notify("The teleport waits for the game to finish loading");
+        }
+        return;
+    }
     if (g_tp.phase == 2) {
         // Collision that loaded around the held spot 150 m up can stop short of the ground: in an M29 run the player was
-        // put on ground at z 4 and fell through to -134. Held still until it reads as loaded here for half a second.
-        STREAMING::REQUEST_COLLISION_AT_COORD(ENTITY::GET_ENTITY_COORDS(e, FALSE));
+        // put on ground at z 4 and fell through to -134. Held still until it reads as loaded here and the ground stays at
+        // one height, both for kSteadyMs without a break.
+        // Time running out is no reason to let go: a test car went through a street that took over 5 s (2026-12-22).
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+        STREAMING::REQUEST_COLLISION_AT_COORD(at);
+        holdStill(e);
         const ULONGLONG now = GetTickCount64();
         g_tp.loadedAt = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) ? (g_tp.loadedAt ? g_tp.loadedAt : now) : 0;
-        if ((g_tp.loadedAt && now - g_tp.loadedAt >= 500) || now > g_tp.until) {
-            ENTITY::FREEZE_ENTITY_POSITION(e, FALSE);
-            g_tp.phase = 0;
+        // The ground is asked after half a second of loaded, as in phase 1. Loaded alone has to do back where the player
+        // was, or where something else has put them (it can be indoors or on water), and after two faults.
+        float z = std::numeric_limits<float>::quiet_NaN();
+        const bool ask = g_tp.loadedAt && now - g_tp.loadedAt >= 500;
+        const bool blind = g_tp.back || g_tp.faults >= 2 || movedSince(at);
+        const bool got = ask && !blind && probeGround(at, &z);
+        if (blind ? ask : got && std::fabs(z - g_tp.ground) < 0.2f) {
+            if (!g_tp.steadyAt) g_tp.steadyAt = now;
+        } else {
+            g_tp.ground = got ? z : std::numeric_limits<float>::quiet_NaN();
+            g_tp.steadyAt = 0;
         }
+        const bool steady = g_tp.steadyAt && now - g_tp.steadyAt >= kSteadyMs;
+        char l[160];
+        if (now >= g_tp.look) {
+            g_tp.look = now + 500;
+            snprintf(l, sizeof(l), "ViceMenu: teleport: held %llu ms, scene %d, loaded %d, at the spot %d, ground %.2f, z %.2f", now - g_tp.since,
+                     AUDIO::_0x5729033625EDA6F2() != FALSE, g_tp.loadedAt != 0, ENTITY::HAS_COLLISION_LOADED_AROUND_POSITION(g_tp.at) != FALSE, z, at.z);
+            logLine(l);
+        }
+        // Loaded just now, at the end of the time or after a pause: it gets its second too
+        if (!steady && (now <= g_tp.until || g_tp.steadyAt || (g_tp.loadedAt && now - g_tp.loadedAt < 1000))) return;
+        // Under the ground (a ped's own height is about 1 m above its feet). Held once more by the watch, only the street
+        // of the landing counts, not a bridge or a roof over the player.
+        const bool under = steady && !blind && at.z < g_tp.ground + (e == me() ? 0.5f : -0.5f) &&
+                           (!g_tp.again || std::fabs(g_tp.ground - g_tp.street) < 1.f);
+        const bool lift = under || (steady && !blind && !g_tp.landed && at.z > g_tp.ground + 3.f);
+        const bool goBack = (!steady && !g_tp.back && !movedSince(at)) || (under && now > g_tp.until);
+        snprintf(l, sizeof(l), "ViceMenu: teleport: %s after %llu ms, steady %d, ground %.1f, z %.1f",
+                 goBack ? "put back" : lift ? "put on the ground" : "let go", now - g_tp.since, steady, g_tp.ground, at.z);
+        logLine(l);
+        if (goBack) return putBack(e);
+        if (lift) {
+            // Left up high as no ground was found, and now there is some, or the ground came up over the player as it
+            // loaded: onto it (onto the water over it, if there is any), held there too
+            float w = 0;
+            const bool wet = water::calmWater(vec(at.x, at.y, 500.f), &w) && w > g_tp.ground + 0.5f;
+            teleport(e, vec(at.x, at.y, (wet ? w : g_tp.ground) + 1.0f));
+            g_tp.landed = true;
+            return holdForGround(e, holdLeft(), g_tp.again);
+        }
+        if (!g_tp.again) g_tp.street = g_tp.ground;
+        // The watch asks at the landing spot, so what it goes by comes from there too: the player can have walked up a step
+        float spotGround;
+        if (!blind && probeGround(g_tp.at, &spotGround)) g_tp.ground = spotGround;
+        g_tp.watched = g_tp.held;
+        letGo();
+        g_tp.phase = 0;
+        g_watchUntil = steady && !g_tp.back && !movedSince(at) ? now + kWatchMs : 0;
         return;
     }
     STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, holdZ(d)));
@@ -519,14 +768,7 @@ void tickWaypointTeleport() {
     const bool loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) != FALSE;
     const ULONGLONG now = GetTickCount64();
     g_tp.loadedAt = loaded ? (g_tp.loadedAt ? g_tp.loadedAt : now) : 0;
-    bool faulted = false;
-    const bool got = loaded && now - g_tp.loadedAt >= 500 && g_tp.faults < 2 && groundZ(d, &z, &faulted);
-    if (faulted) {
-        char l[128];
-        snprintf(l, sizeof(l), "ViceMenu: the ground probe faulted at %.0f %.0f (%d for this teleport)", d.x, d.y, ++g_tp.faults);
-        logLine(l);
-    }
-    if (got) {
+    if (loaded && now - g_tp.loadedAt >= 500 && probeGround(d, &z)) {
         // Ground under water (a region's point off a key's shore, Corsair Key, area 10, in M29 runs): the nearest dry
         // ground within 150 m instead, if there is any. A probe that faults ends the search (ViceHook stops the native
         // after three in a row).
@@ -542,20 +784,20 @@ void tickWaypointTeleport() {
                     if (groundZ(p, &gz, &fault) && gz > w + 0.2f) d.x = p.x, d.y = p.y, z = gz, dry = true;
                 }
             }
+            if (fault) g_tp.faults++;
         }
         teleport(e, vec(d.x, d.y, z + 1.0f));
-        ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
-        g_tp.phase = 2;
-        g_tp.until = GetTickCount64() + 5000;
-        g_tp.loadedAt = 0;
+        holdForGround(e, 30000);
         g_tp.landed = true;
         if (g_tp.label) notifyf("At %s", g_tp.label);
         else notify("Teleported to the waypoint");
     } else if (GetTickCount64() > g_tp.until) {
-        // No ground found: the waypoint's own height, if it has one, else stay up high.
+        // No ground found: the waypoint's own height, if it has one, else stay up high. Both held like ground above;
+        // water needs no hold.
         g_tp.phase = 0;
         if (d.z > 1.f) {
             teleport(e, vec(d.x, d.y, d.z + 1.0f));
+            holdForGround(e, 30000);
             if (g_tp.label) notifyf("At %s (its ground did not load: placed at its height)", g_tp.label);
             else notify("Ground did not load: placed at the waypoint height");
         } else if (float w; water::calmWater(vec(d.x, d.y, holdZ(d)), &w)) {
@@ -563,6 +805,7 @@ void tickWaypointTeleport() {
             if (g_tp.label) notifyf("At %s (no ground found: on the water)", g_tp.label);
             else notify("No ground found: on the water");
         } else {
+            holdForGround(e, 30000);
             notify("Ground did not load: left above the waypoint");
         }
     } else {
@@ -742,10 +985,18 @@ constexpr DWORD kSaveHoldMs = 600000;
 // ViceMenu holds the game's saves: from changeModel until guardSaves lets them go. Idle, it leaves the hold alone, so a
 // plugin can hold saves itself (holdGameSaves has one holder).
 bool g_holdingSaves;
+// The pause menu's Save too (B92): refused, not made later, with a line that says why. Its time runs only while scripts
+// run, so a minute covers the frames spawnPed waits. A ViceHook older than that leaves those saves alone.
+constexpr DWORD kPauseSaveHoldMs = 60000;
+void holdPause(DWORD ms) {
+    static auto hold = hookProc<decltype(::holdPauseSave)>("holdPauseSave");
+    if (hold) hold(ms, tr("Not saved: you are another model. Change back first"));
+}
 
 bool changeModel(const SpawnModel& m) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     holdGameSaves(kSaveHoldMs);  // from now on the game's saves wait (guardSaves)
+    holdPause(kPauseSaveHoldMs);
     g_holdingSaves = true;
     if (gameSaving()) return notify("The game is saving: try again in a moment"), false;
     forgetIfReplaced();
@@ -786,10 +1037,8 @@ bool backToOwn() {
     g_modelAgain = 0;  // Back by hand: they stay themselves (guardSaves sets it again after its own Back)
     if (!g_ownPed.valid() || forgetIfReplaced()) return notify("You are already your own character"), false;
     Ped own = g_ownPed, cur = me();
-    if (!ENTITY::DOES_ENTITY_EXIST(own)) {
-        g_ownPed = Ped{};
-        return notify("Your own character is gone: load a save"), false;
-    }
+    // g_ownPed stays set: the player is still the model, so guardSaves must go on holding the saves
+    if (!ENTITY::DOES_ENTITY_EXIST(own)) return notify("Your own character is gone: load a save"), false;
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     teleport(own, ENTITY::GET_ENTITY_COORDS(cur, FALSE));
     ENTITY::SET_ENTITY_HEADING(own, ENTITY::GET_ENTITY_HEADING(cur));
@@ -832,6 +1081,7 @@ bool playAs(Ped t) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     if (!t.valid()) return notify("No one near you: aim at someone or go closer"), false;
     holdGameSaves(kSaveHoldMs);
+    holdPause(kPauseSaveHoldMs);
     g_holdingSaves = true;
     if (gameSaving()) return notify("The game is saving: try again in a moment"), false;
     forgetIfReplaced();
@@ -902,8 +1152,18 @@ uint32_t guardSaves() {
     if (!g_ownPed.valid() && !g_holdingSaves) return 0;
     g_holdingSaves = g_ownPed.valid();
     uint32_t waiting = holdGameSaves(g_holdingSaves ? kSaveHoldMs : 0);
+    holdPause(g_holdingSaves ? kPauseSaveHoldMs : 0);
     if (!changed || !waiting || waiting == 0xFFFFFFFFu || myVehicle().valid()) return waiting;
     if (gameSaving()) return waiting;  // not while a save is being written, as the game's own lead switch checks
+    if (!ENTITY::DOES_ENTITY_EXIST(g_ownPed)) {  // no one to go back to: the save waits until the game gives the player another ped
+        static Ped said;
+        if (said != g_ownPed) {
+            said = g_ownPed;
+            logLine("ViceMenu: the game asked to save, but the own character is gone: the save waits until a save is loaded");
+            notify("Your own character is gone: load a save");
+        }
+        return waiting;
+    }
     logLine("ViceMenu: the game asked to save while the player is another model: back to the own character first");
     uint64_t key = modelKey(g_modelPed);
     if (backToOwn()) {
@@ -1550,7 +1810,8 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
        LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P,
-       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, LOADOUTS_P, LOADOUTS_FORGET_P, KEYSINUSE_P, UPDATES_P, kFixedPages };
+       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, LOADOUTS_P, LOADOUTS_FORGET_P, KEYSINUSE_P, UPDATES_P,
+       SAVES_P, SAVES_ASK_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1617,6 +1878,7 @@ void buildDynamic() {
 }
 
 #include "pages/mods.cpp"
+#include "pages/saves.cpp"
 #include "pages/modlist.cpp"
 
 void reloadLua() {
@@ -1668,6 +1930,8 @@ void build() {
     for (auto& m : g_lua.mods())
         for (auto& p : m->pages) p.menu = -1;
     buildMods();
+    buildSavesAsk();
+    buildSaves();
     buildModList();
     g_pluginSlot.clear(), g_pluginSlotsFree.clear();
     buildPlugins();
@@ -1778,6 +2042,7 @@ std::string settingsText() {
     if (!g_savedLooks.empty()) ini.set("looks", "saved", joinKeys(g_savedLooks));
     vm::writeProfiles(ini, g_profiles);
     if (!g_luaOff.empty()) ini.set("mods", "off", vm::joinNames(g_luaOff));
+    if (!g_savesTold.empty()) ini.set("saves", "told", g_savesTold);
     g_luaMemory.write(ini);
     for (size_t i = 0; i < g_garage.size(); i++) {
         std::string v = vm::hex64(g_garage[i].key);
@@ -1842,7 +2107,10 @@ void applySettings(const std::string& text) {
     g_recent = vm::keyList(ini.get("spawn", "recent"), kMaxRecent);
     g_profiles = vm::readProfiles(ini, &bad);
     g_luaOff = vm::splitNames(ini.get("mods", "off"), 64);
+    const std::string* told = ini.get("saves", "told");
+    g_savesTold = told ? *told : "";
     g_lua.setOff(g_luaOff);
+    g_lua.setAside(modAsideWhy);
     // Up to 0.11 the Time page's three settings were [menu] lines; the time mod keeps them in its store.json now.
     // Moved once, while that file doesn't exist yet: the next save leaves the old lines out.
     const std::string *frozen = ini.get("menu", "clockFrozen"), *sync = ini.get("menu", "clockSync"),
@@ -2325,6 +2593,7 @@ void refreshPages() {
         buildUpdates();
         clampCursors();
     }
+    refreshSaves();
     if (g_dirtyPages) {
         g_dirtyPages = false;
         buildDynamic();
@@ -2659,8 +2928,8 @@ int markOf(const Item& it) {
     return f == table.end() ? 0 : f->second;
 }
 // TEXT in lines no wider than WIDTH (a fraction of the window) at SIZE, broken after a space, or between two
-// characters for a language without spaces; at most three lines. Whole when the window's width isn't known yet.
-std::vector<std::string> fitLines(const std::string& text, float width, float size) {
+// characters for a language without spaces; at most MOST lines. Whole when the window's width isn't known yet.
+std::vector<std::string> fitLines(const std::string& text, float width, float size, size_t most = 3) {
     std::vector<std::string> lines;
     std::string line;
     size_t space = std::string::npos;  // in LINE: where it can break
@@ -2668,7 +2937,7 @@ std::vector<std::string> fitLines(const std::string& text, float width, float si
         size_t n = 1;
         while (i + n < text.size() && (static_cast<unsigned char>(text[i + n]) & 0xC0) == 0x80) n++;  // one character
         std::string next = line + text.substr(i, n);
-        if (!line.empty() && getTextWidth(next.c_str(), size) > width && lines.size() < 2) {
+        if (!line.empty() && getTextWidth(next.c_str(), size) > width && lines.size() + 1 < most) {
             if (space != std::string::npos && text[i] != ' ') {
                 lines.push_back(line.substr(0, space));
                 line = line.substr(space + 1) + text.substr(i, n);
@@ -2685,6 +2954,11 @@ std::vector<std::string> fitLines(const std::string& text, float width, float si
     }
     if (!line.empty()) lines.push_back(line);
     return lines;
+}
+// TEXT in rows that fit the layout in use, at most eight.
+std::vector<std::string> rowLines(const std::string& text) {
+    if (W <= 0) applyTheme();  // a page made before the menu was first drawn
+    return fitLines(text, W - 0.016f, TS, 8);
 }
 
 void draw() {
@@ -2779,6 +3053,9 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // update check through ViceMenu (B34; with ViceHookTest.asi loaded, Fine.asi and its manifest, and updates-fixture\
 // 0x000NULL-vicehook.json in the mods folder: ViceHook answers from that file and goes nowhere online). "camangles" gun
 // mode Push and Fly against the way the camera really looks (needs the run script when the camera starts out north).
+// "loadreport" the load report on the Mods page (B68; with nodll.asi, old32.asi, broken.asi, newer.asi, off.asi.off and
+// the Lua mod badscript in the mods folder).
+// "savespage" the Save backups page (B69): its list and its question, answered No. It never queues or cancels a restore.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -2889,6 +3166,38 @@ void stShowPage(const char* name, int page) {
     g_stack = stack;
     WAIT(0);
 }
+// The load report on the Mods page (B68): each bad mod the run put in the mods folder has its row, its state and its
+// reason. Every row and reason is written to the log. A mod that isn't there is the run's setup, and its line says so.
+void selftestLoadReport() {
+    struct Want { const char *row, *state, *why; };
+    static const Want wants[] = {
+        {"nodll.asi", "refused", "Needs fixdep.dll"},
+        {"old32.asi", "refused", "Is a 32-bit file"},
+        {"broken.asi", "refused", "Isn't a complete plugin file"},
+        {"newer.asi", "refused", "Needs ViceHook 99.0.0"},
+        {"off.asi", "off", ""},
+        {"badscript", "error", "main.lua"},
+        {"ViceMenu.asi", "ms", ""},  // the control: a plugin that did load
+    };
+    buildModList();
+    int nodll = -1;
+    for (const Want& w : wants) {
+        std::string label, page;
+        int at = -1;
+        for (auto& it : g_pages[MODLIST_P].items)
+            if (it.page >= 0 && it.label.rfind(w.row, 0) == 0) label = it.label, at = it.page;
+        if (at >= 0)
+            for (auto& it : g_pages[at].items) page += (page.empty() ? "" : " ") + it.label;
+        if (!strcmp(w.row, "nodll.asi")) nodll = at;
+        const std::string end = std::string(strcmp(w.state, "ms") ? tr(w.state) : "ms");
+        const bool state = label.size() > end.size() && label.compare(label.size() - end.size(), end.size(), end) == 0;
+        const std::string what = std::string("load report: ") + w.row + " on the Mods page";
+        const std::string d = at < 0 ? "SETUP: it isn't in the mods folder" : label + " | " + page;
+        check(what.c_str(), at >= 0 && state && page.find(w.why) != std::string::npos, d.c_str());
+    }
+    stShowPage("loadreport-mods", MODLIST_P);
+    if (nodll >= 0) stShowPage("loadreport-reason", nodll);
+}
 // The last line: what a compatibility report quotes (docs/COMPAT.md). PART names a partial run.
 void selftestDone(const char* part = "") {
     char layer[512] = "", build[128] = "", b[1024];
@@ -2938,9 +3247,29 @@ std::vector<uint32_t> minus(const std::vector<uint32_t>& a, const std::vector<ui
     std::set_difference(a.begin(), a.end(), b.begin(), b.end(), std::back_inserter(d));
     return d;
 }
+// The garage part's first car, from its spawn to its first paint: a line every 500 ms, and one as soon as it is there or
+// gone. In one of four boots it was gone before the paint and nothing said why (0.30.0 pass, 2026-12-22): fallen through
+// the street, left behind by a player who moved, or taken away by the game.
+struct { Vehicle car; ULONGLONG from, next; bool there; } g_watch;
+void watchCar() {
+    const ULONGLONG now = GetTickCount64();
+    if (!g_watch.from) return;
+    const bool there = ENTITY::DOES_ENTITY_EXIST(g_watch.car);
+    if (now < g_watch.next && there == g_watch.there) return;
+    g_watch.next = now + 500, g_watch.there = there;
+    const Vector3 c = there ? ENTITY::GET_ENTITY_COORDS(g_watch.car, FALSE) : Vector3{};
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    char l[300];
+    snprintf(l, sizeof(l), "selftest: garage car at %llu ms: there %d, at %.1f %.1f %.1f; player at %.1f %.1f %.1f, in it %d, dead %d, "
+             "loaded %d, wanted %d", now - g_watch.from, there, c.x, c.y, c.z, p.x, p.y, p.z, there && sameEntity(myVehicle(), g_watch.car),
+             ENTITY::IS_ENTITY_DEAD(me()), ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(me()), PLAYER::GET_PLAYER_WANTED_LEVEL(me()));
+    logLine(l);
+}
 // MS of game frames, with the Lua mods' frame functions running; what a mod asks of the menu is dropped.
 void pump(int ms) {
     for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
+        watchCar();
+        tickWaypointTeleport();
         g_lua.frame();
         std::string t, st;
         size_t a, b;
@@ -3080,6 +3409,29 @@ void picture(const char* name, Entity e, Vector3 off, int ms, const std::functio
     CAM::DESTROY_CAM(cam, FALSE);
 }
 
+// These checks can't be tested in this run. tools/runsummary.py takes them out of the count only by their name, or by the
+// part before a ":", and only when another run of the game did test them. No "(" in a name: tools/live.py stops there.
+void notTested(std::initializer_list<const char*> checks, const char* why) {
+    for (const char* c : checks) stInfo((std::string(c) + " SETUP").c_str(), why);
+}
+
+// A picture of a car at the landmark. Its check only asks for a scene, so a night sky or a wall passed when the player
+// was somewhere else (0.31.0's first menu boot, 2026-12-22): then SETUP, no picture. The same when the ground around the
+// player isn't loaded now, after 5 s at most. "Ground did not load" in the log isn't enough: it often loads a bit later.
+void pictureAtLandmark(const char* name, Entity e, Vector3 off, int ms) {
+    bool loaded = false;
+    for (ULONGLONG end = GetTickCount64() + 5000;
+         !(loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) != FALSE) && GetTickCount64() < end;)
+        STREAMING::REQUEST_COLLISION_AT_COORD(ENTITY::GET_ENTITY_COORDS(mover(), FALSE)), pump(100);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    const float away = dist(at, vec(kLandmarks[0].x, kLandmarks[0].y, kLandmarks[0].z));
+    if (away <= 50.f && loaded) return picture(name, e, off, ms);
+    char d[200];
+    snprintf(d, sizeof(d), "the player is at %.1f %.1f %.1f, %.0f m from the landmark, ground %s: no picture was taken", at.x, at.y, at.z,
+             away, loaded ? "loaded" : "not loaded");
+    notTested({(std::string("picture ") + name).c_str()}, d);
+}
+
 // At the start, before the world has settled: what the last run of the game left Garage to bring back.
 Last g_waiting;
 std::vector<Entity> g_spawnedBefore;
@@ -3119,7 +3471,7 @@ void run() {
             snprintf(d, sizeof(d), "the game loaded the player %.0f m from it; %zu Lua spawns", away, g_luaSpawned.size());
             check("garage after a game restart: far from the last car, it waits", !back.valid(), d);
             teleportToward(g_waiting.at);
-            for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !(back = backNow()).valid();) {
+            for (ULONGLONG end = GetTickCount64() + 95000; GetTickCount64() < end && !(back = backNow()).valid();) {
                 if (g_tp.phase) tickWaypointTeleport();
                 pump(50);
             }
@@ -3147,8 +3499,31 @@ void run() {
     Vector3 home = vec(kLandmarks[0].x, kLandmarks[0].y, kLandmarks[0].z);
     if (dist(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), home) > 20.f) {
         teleportToward(home);
-        for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; pump(16)) tickWaypointTeleport();
+        // A trip can wait for the ground up to 30 s, go back and hold 10 s more: every self-test wait below allows for it.
+        for (ULONGLONG end = GetTickCount64() + 95000; g_tp.phase && GetTickCount64() < end; pump(16)) tickWaypointTeleport();
         pump(1000);
+    }
+    // Only on ground that reads loaded for 3 s in a row, 30 s at most: on a street still loading the car can fall through
+    // or go away, and right after a teleport it read loaded, then not, up to 5.4 s after the landing (2 logs of
+    // 2026-12-22). A game that never got the player there on loaded ground says nothing about Garage.
+    {
+        const ULONGLONG t0 = GetTickCount64();
+        bool loaded = false;
+        int reads = 0;  // and 10 of them: one long frame isn't 3 s of loaded ground
+        for (ULONGLONG since = t0; !loaded && GetTickCount64() - t0 < 30000;) {
+            STREAMING::REQUEST_COLLISION_AT_COORD(ENTITY::GET_ENTITY_COORDS(mover(), FALSE)), pump(100);
+            if (ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover())) reads++;
+            else reads = 0, since = GetTickCount64();
+            loaded = reads >= 10 && GetTickCount64() - since >= 3000;
+        }
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+        const float off = dist(at, home);  // with the height: the player can have fallen through the street
+        snprintf(d, sizeof(d), "at %.1f %.1f %.1f, %.0f m from the landmark, loaded %d after %llu ms", at.x, at.y, at.z, off, loaded,
+                 GetTickCount64() - t0);
+        if (!loaded || off > 25.f)
+            return notTested({"vehicle parts", "garage", "picture trim-made-same", "picture saved-and-copy", "picture last-car-at-night"},
+                             (std::string(d) + ": no car was made").c_str());
+        logLine((std::string("selftest: garage ground: ") + d).c_str());
     }
     home = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     // 2. Read-back: a fresh banshee's parts, then the parts ViceMenu adds: paint, tint, neon, rims, engine.
@@ -3159,6 +3534,7 @@ void run() {
     Vehicle car = spawnModel(SPAWN_VEHICLE, *banshee);
     // Just after a teleport the area may still be streaming in and the car's parts come later: wait for them, up to 5 s
     const ULONGLONG made = GetTickCount64();
+    g_watch = {car, made, made, car.valid()};
     auto own = partsOf(car);
     for (pump(100); own.size() <= 3 && GetTickCount64() - made < 5000; pump(16)) own = partsOf(car);
     snprintf(d, sizeof(d), "%zu parts after %llu ms: %s", own.size(), GetTickCount64() - made, hexList(own).c_str());
@@ -3185,10 +3561,14 @@ void run() {
             auto after = partsOf(other);
             snprintf(d, sizeof(d), "of %zu spawned, one differed in %zu parts; after: missing %s; extra %s", tried.size(),
                      minus(own, before).size(), hexList(minus(own, after)).c_str(), hexList(minus(after, own)).c_str());
-            check("vehicle parts: a banshee of another trim is made exactly another (remove + add)", after == own, d);
-            picture("trim-made-same", other, vec(5, 5, 2), 4000);
+            check("vehicle parts: a banshee of another trim is made exactly another by remove and add", after == own, d);
+            pictureAtLandmark("trim-made-same", other, vec(5, 5, 2), 4000);
         } else {
-            logLine("selftest: 5 banshees spawned, all of car's trim: the trim check was not run");
+            const auto spawned = std::count_if(tried.begin(), tried.end(), [](Vehicle t) { return t.valid(); });
+            snprintf(d, sizeof(d), "%d of 5 banshees spawned, none of another trim than the first one's", static_cast<int>(spawned));
+            const char* const kTrim = "vehicle parts: a banshee of another trim is made exactly another by remove and add";
+            if (spawned == 5) notTested({kTrim, "picture trim-made-same"}, d);
+            else check(kTrim, false, d);
         }
         for (Vehicle t : tried)
             if (ENTITY::DOES_ENTITY_EXIST(t) && !sameEntity(t, other)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&t));
@@ -3204,6 +3584,7 @@ void run() {
         l.perf ? (void)applyPerf(l.slot, l.option) : (void)applyLook(l.slot, l.option);
         uint32_t id = l.perf ? kPerf[l.slot].ids[l.option] : kLooks[l.slot].ids[l.option];
         pump(500);
+        g_watch.from = 0;  // followed up to the first paint
         auto after = partsOf(car);
         auto added = minus(after, looked);
         bool listed = std::binary_search(after.begin(), after.end(), id);
@@ -3265,7 +3646,7 @@ void run() {
         ENTITY::SET_ENTITY_HEADING(copy, ENTITY::GET_ENTITY_HEADING(car));
         pump(500);
         (void)c;
-        picture("saved-and-copy", car, vec(6.f, 7.f, 2.5f), 5000);
+        pictureAtLandmark("saved-and-copy", car, vec(6.f, 7.f, 2.5f), 5000);
     }
     // 5. The favourite on F11 (F9 is the layers' key).
     use(g, 1, "Favourite");
@@ -3317,41 +3698,69 @@ void run() {
     size_t r = t2.find("\nrestored=");
     if (r != std::string::npos) t2.erase(r, t2.find('\n', r + 1) - r);
     writeGarage(t2);
+    // Left for the next run of the game: this last car (restored= this run), so the next run checks 1.
+    auto finish = [&] {
+        S.enterSpawned = keepIn;
+        logLine(("selftest: garage.txt now: " + garageText().substr(0, 600)).c_str());
+    };
+    const char* const kComesBack = "garage: far away, the last car waits; near, it comes back on the ground";
+    auto fromCar = [&] { return dist(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), l.at); };
     teleportToward(vec(home.x + 1500.f, home.y + 1500.f, 0.f));
-    for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    for (ULONGLONG end = GetTickCount64() + 95000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     spawns = g_luaSpawned.size();
     g_lua.loadAll(besideMe(L"scripts"));
     g = modIndex("garage");
-    pump(5000);
+    // 5 s, or up to the car if it comes: where the player is then says whether it came too early or they were near it
+    float away = fromCar();
+    for (ULONGLONG end = GetTickCount64() + 5000; GetTickCount64() < end && g_luaSpawned.size() == spawns;) pump(50);
+    away = std::min(away, fromCar());
     size_t whileFar = g_luaSpawned.size() - spawns;
+    const Vector3 there = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    snprintf(d, sizeof(d), "%zu spawns, the player at %.1f %.1f %.1f, %.0f m from the car", whileFar, there.x, there.y, there.z, away);
+    logLine((std::string("selftest: garage far away: ") + d).c_str());
+    const char* const kTripBack = "garage: the trip back to the car lands";
+    const char* const kItsParts = "garage: it has exactly its saved parts";
+    check("garage: the trip away from the car lands", !g_tp.phase && away >= 100.f, d);
+    if (away < 100.f) {
+        notTested({kTripBack, kComesBack, kItsParts, "picture last-car-at-night"}, d);
+        return finish();
+    }
     teleportToward(home);
     Entity arrived{};
+    bool homeLoaded = false;  // Garage waits for loaded ground near the car
     // Until the car is back AND the trip has landed: nothing else ticks the teleport, and the car can spawn first.
-    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && (g_tp.phase || g_luaSpawned.size() == spawns);) {
+    for (ULONGLONG end = GetTickCount64() + 95000; GetTickCount64() < end && (g_tp.phase || g_luaSpawned.size() == spawns);) {
         if (g_tp.phase) tickWaypointTeleport();
+        else if (ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) && dist(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), home) <= 50.f)
+            homeLoaded = true;
         pump(50);
     }
-    check("garage: the trip back to the car lands", !g_tp.phase, "");
+    const Vector3 landed = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    snprintf(d, sizeof(d), "%zu spawns, the player at %.1f %.1f %.1f, %.0f m from where they left, loaded there %d",
+             g_luaSpawned.size() - spawns, landed.x, landed.y, landed.z, dist(landed, home), homeLoaded);
+    check(kTripBack, !g_tp.phase && dist(landed, home) <= 50.f, d);
+    if (g_luaSpawned.size() == spawns && !homeLoaded) {  // no car, but the ground was never there for it either
+        notTested({kComesBack, kItsParts, "picture last-car-at-night"}, d);
+        return finish();
+    }
     if (g_luaSpawned.size() > spawns) arrived = g_luaSpawned.back();
     pump(1000);
     Vector3 a0 = arrived.valid() ? ENTITY::GET_ENTITY_COORDS(arrived, FALSE) : Vector3{};
     pump(12000);  // Garage's watch: a car that fell through a floor is put back
     Vector3 a1 = arrived.valid() ? ENTITY::GET_ENTITY_COORDS(arrived, FALSE) : Vector3{};
-    snprintf(d, sizeof(d), "%zu spawns while 2 km away; then at %.2f %.2f %.2f, 12 s later %.2f %.2f %.2f; left at %.2f %.2f %.2f",
-             whileFar, a0.x, a0.y, a0.z, a1.x, a1.y, a1.z, l.at.x, l.at.y, l.at.z);
-    check("garage: far away, the last car waits; near, it comes back on the ground",
+    snprintf(d, sizeof(d), "%zu spawns while %.0f m away; then at %.2f %.2f %.2f, 12 s later %.2f %.2f %.2f; left at %.2f %.2f %.2f",
+             whileFar, away, a0.x, a0.y, a0.z, a1.x, a1.y, a1.z, l.at.x, l.at.y, l.at.z);
+    check(kComesBack,
           whileFar == 0 && arrived.valid() && std::fabs(a1.z - l.at.z) < 1.5f, d);
     auto arrivedParts = partsOf(arrived);
-    check("garage: it has exactly its saved parts", arrivedParts == mine, hexList(minus(mine, arrivedParts)).c_str());
+    check(kItsParts, arrivedParts == mine, hexList(minus(mine, arrivedParts)).c_str());
     if (arrived.valid()) {
         int h0 = CLOCK::GET_CLOCK_HOURS();
         CLOCK::SET_CLOCK_TIME(23, 0, 0, FALSE);
-        picture("last-car-at-night", arrived, vec(5, 5, 2), 5000);
+        pictureAtLandmark("last-car-at-night", arrived, vec(5, 5, 2), 5000);
         CLOCK::SET_CLOCK_TIME(h0, 0, 0, FALSE);
     }
-    // Left for the next run of the game: this last car (restored= this run), so the next run checks 1.
-    S.enterSpawned = keepIn;
-    logLine(("selftest: garage.txt now: " + garageText().substr(0, 600)).c_str());
+    finish();
 }
 
 }  // namespace gt
@@ -3645,7 +4054,7 @@ vh.on("lua2.features", function()
   r.hold = okh and bits ~= nil
   local oka, auto = pcall(vh.autosave_running)
   r.autosave = oka and auto ~= nil
-  r.weapon = pcall(vh.give_weapon, me, "weapon_pistol")
+  r.weapon = pcall(vh.give_weapon, me, vh.joaat("weapon_pistol"))  -- no such weapon: the player keeps what they have
   local okm, bytes = pcall(vh.mem_read, vh.game_base(), 2)
   r.mem = okm and bytes == "MZ"
   vh.emit("lua2.featured", r)
@@ -4131,8 +4540,10 @@ void keepVehiclesAway() {
 bool standsOnGround(char* why, size_t n, void (*each)() = nullptr) {
     const Entity e = mover();
     auto wait = [&] {
-        if (!each) return WAIT(1000);
-        for (ULONGLONG end = GetTickCount64() + 1000; GetTickCount64() < end; WAIT(0)) each();
+        for (ULONGLONG end = GetTickCount64() + 1000; GetTickCount64() < end; WAIT(0)) {
+            if (each) each();
+            tickWaypointTeleport();
+        }
     };
     wait();
     float z0 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z;
@@ -4773,7 +5184,7 @@ void selftestPlaces() {
         if (p.water || !p.in || n++ % (land / 50) != 0) continue;
         tried++;
         teleportToward(vec(p.x, p.y, 0.f), p.name, 30000);  // a far spot's ground can take more than 20 s to stream in
-        for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+        for (ULONGLONG end = GetTickCount64() + 117000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
         char stand[160];
         const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
         if (stands) {
@@ -4798,7 +5209,7 @@ void selftestPlaces() {
     WAIT(500);
     const Vector3 from = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     teleportToward(vec(kPlaces[0].x, kPlaces[0].y, 0.f), kPlaces[0].name, 20000);
-    for (ULONGLONG end = GetTickCount64() + 22000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    for (ULONGLONG end = GetTickCount64() + 107000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     Item* back = findItem("Back to where I was");
     if (back) back->action();
     WAIT(500);
@@ -4809,7 +5220,7 @@ void selftestPlaces() {
     startNaming(NAME_COORDS, "");
     g_name = std::to_string(static_cast<int>(start.x) + 40) + " " + std::to_string(static_cast<int>(start.y));
     commitName();
-    for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    for (ULONGLONG end = GetTickCount64() + 95000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     const Vector3 typed = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     char stand[160] = "";
     const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
@@ -5119,8 +5530,8 @@ void goToTestStart() {
     // (M29 larp run, 2026-12-17)
     const size_t undo = g_undo.size();
     teleportToward(vec(-2376.f, -5621.f, 0.f), "the self-test's start", 30000);
-    g_undo.resize(undo);
-    for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    for (ULONGLONG end = GetTickCount64() + 117000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    g_undo.resize(undo);  // after the trip: one that waits for the game's scene remembers the spot only when it goes
     WAIT(2000);
 }
 
@@ -5314,26 +5725,92 @@ void selftestUpdates() {
     setUpdateAnswer(false);  // the run's ViceHook.ini keeps a no, not the yes
 }
 
+// part "savespage": B69. Mods links to Save backups, the page lists ViceHook's copies, and choosing one asks first, on No.
+// Nothing here says yes, backs up or cancels, so the saves and the queue stay as they are.
+void selftestSaves() {
+    char d[900];
+    // the job runs with [updates] check=0 in ViceHook.ini and no ViceMenu.ini: 0 here, -1 would ask the player again
+    stInfo("the update answer at the start", std::to_string(g_updateAnswer).c_str());
+    const std::vector<Item>& mods = g_pages[MODLIST_P].items;
+    const bool link = std::any_of(mods.begin(), mods.end(), [](const Item& it) { return it.page == SAVES_P; });
+    snprintf(d, sizeof(d), "calls %d, link %d", savesThere(), link);
+    check("B69: this ViceHook has the saves calls, and Mods links to Save backups", savesThere() && link, d);
+    if (!savesThere()) return;
+    const bool wasOpen = g_open;
+    const std::vector<int> stack = g_stack;
+    g_open = true;
+    g_stack = {MAIN, MODLIST_P, SAVES_P};
+    auto settled = [] {
+        const vm::SavesLine l = g_saves.view().line;
+        return !g_saves.dirty && (l == vm::SavesLine::Off || (g_saves.haveList && l != vm::SavesLine::Busy && l != vm::SavesLine::Reading));
+    };
+    for (const ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !settled(); WAIT(0)) menuFrame(false);
+    const vm::SaveState state = g_saves.state;
+    const std::string queued = g_saves.info.queued;
+    std::string rows;
+    const std::vector<Item>& items = g_pages[SAVES_P].items;
+    for (auto& it : items) rows += it.label + " | ";
+    // The copies are the page's last rows, one each, in the order of their times
+    const std::vector<vm::SaveCopy>& copies = g_saves.copies;
+    const int row = static_cast<int>(items.size()) - static_cast<int>(copies.size());
+    bool listed = row > 0 && !items[row - 1].action;
+    for (size_t i = 0; listed && i < copies.size(); i++)
+        listed = items[row + i].action && items[row + i].label.find(savesWhen(copies[i].time)) != std::string::npos &&
+                 (!i || copies[i].time <= copies[i - 1].time);
+    snprintf(d, sizeof(d), "state %d, %d copies; page: %.700s", static_cast<int>(state), static_cast<int>(g_saves.copies.size()), rows.c_str());
+    if (state == vm::SaveState::Off || g_saves.copies.empty() || !g_saves.view().choose) {
+        stInfo("savespage SETUP", (std::string("no copy to choose in this run: the list and the question were not tested. ") + d).c_str());
+    } else {
+        check("B69: the Save backups page lists the copies, the newest first", listed, d);
+        if (copies.size() < 2) stInfo("savespage: the order", "one copy in this run, so the order was not tested");
+        stShowPage("saves-page", SAVES_P);
+        g_open = true;
+        g_stack = {MAIN, MODLIST_P, SAVES_P};
+        if (listed) {
+            const auto pick = items[row].action;  // copies: the pages are built again meanwhile
+            pick();
+            const bool asked = g_stack.back() == SAVES_ASK_P;
+            const Page& ask = g_pages[SAVES_ASK_P];
+            const Item on = asked ? ask.items[g_cursor[SAVES_ASK_P]] : Item{};
+            for (int i = 0; i < 30; i++) menuFrame(false), WAIT(0);
+            const bool waits = g_saves.info.queued == queued && g_saves.state == state;
+            if (on.action) on.action();
+            const bool back = g_stack.back() == SAVES_P;
+            g_saves.opened();  // look again now
+            for (const ULONGLONG end = GetTickCount64() + 2000; GetTickCount64() < end; WAIT(0)) menuFrame(false);
+            snprintf(d, sizeof(d), "asked %d, on \"%s\", back %d; state %d, was %d; queued \"%s\", was \"%s\"", asked, on.en.c_str(), back,
+                     static_cast<int>(g_saves.state), static_cast<int>(state), g_saves.info.queued.c_str(), queued.c_str());
+            check("B69: choosing a copy asks first, on No, and No queues nothing",
+                  asked && waits && on.en == "No, keep my saves" && back && g_saves.state == state && g_saves.info.queued == queued, d);
+        }
+    }
+    g_open = wasOpen;
+    g_stack = stack;
+}
+
 void selftest() {
     logLine("selftest: waiting for the player ped");
-    const bool reload = me().valid();  // loaded into a running world: a reload in a live game
+    const bool there = me().valid();
     for (int i = 0; !me().valid(); i++) {
         if (i % 20 == 0) logLine("selftest: no player ped yet");
         WAIT(500);
     }
-    // The world settles 15 s after loading. A reload into a running world (tools/live.py) needs 1 s, but garage
-    // (Garage may bring the last car back meanwhile), guard and edge (the game's own autosave) keep 15 s. "settle N" in
-    // the word file asks for N seconds.
-    int settle = reload && !selftestOnly("garage") && !selftestOnly("guard") && !selftestOnly("edge") ? 1 : 15;
+    // The world settles 15 s after loading, and the game's scene below begins 1 to 4 s after it. "settle N" in the word file
+    // asks for N seconds, and for no wait on that scene; tools/live.py asks for 1 after a reload in a live game. A ped at the
+    // first tick doesn't tell the two apart: it was there at game starts too, and with 1 s the first teleport could let the
+    // player go on ground that hadn't loaded.
+    int settle = 15;
+    bool asked = false;
     {
         bool ok = false;
         const std::string word = readFileText(besideMe(L"ViceMenu.selftest"), &ok);
         const size_t at = word.find("settle ");
-        if (at != std::string::npos) settle = std::clamp(atoi(word.c_str() + at + 7), 0, 120);
+        asked = at != std::string::npos;
+        if (asked) settle = std::clamp(atoi(word.c_str() + at + 7), 0, 120);
     }
     char said[160];
-    snprintf(said, sizeof(said), "selftest: player ped found, checking in %d s (%s)", settle,
-             reload ? "loaded into a running world" : "a fresh start");
+    snprintf(said, sizeof(said), "selftest: player ped found, checking in %d s (%s, the ped was %s)", settle,
+             asked ? "settle in the word file" : "the default", there ? "there at the first tick" : "waited for");
     logLine(said);
     if (selftestOnly("hold")) return logLine("selftest: hold: in the world, no checks (for the console and the pipe)");
     gt::start();
@@ -5342,8 +5819,24 @@ void selftest() {
     CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE);
     setWeather(0);  // sunny
     logLine("selftest: the start: 12:00, weather sunny");
-    gt::pump(settle * 1000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
+    // Let the world settle after loading (Garage may bring the last car back meanwhile). The game plays a scene of its
+    // own then, 8 to 25 s and once 61 s, and near its end it puts the player on the save's spot, wherever a trip has
+    // taken them by then (2026-12-22). So the checks start 3 s after it, 90 s later at most.
+    const ULONGLONG began = GetTickCount64(), planned = began + settle * 1000ull;
+    ULONGLONG scene = 0;  // when it was last seen
+    for (ULONGLONG now = began; now < planned || (!asked && scene && now - scene < 3000 && now < planned + 90000); now = GetTickCount64()) {
+        if (AUDIO::_0x5729033625EDA6F2()) scene = now;
+        gt::pump(now < planned ? static_cast<int>(std::min<ULONGLONG>(planned - now, 100)) : 100);
+    }
+    snprintf(said, sizeof(said), "selftest: the checks start after %llu ms, the game's scene last seen at %lld ms", GetTickCount64() - began,
+             scene ? static_cast<long long>(scene - began) : -1LL);
+    logLine(said);
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
+    if (selftestOnly("savespage")) {
+        selftestSaves();
+        selftestDone("(part)");
+        return;
+    }
     if (selftestOnly("updates")) {
         selftestUpdates();
         selftestDone("(part)");
@@ -5371,6 +5864,11 @@ void selftest() {
     if (selftestOnly("gamepic")) {
         selftestPreview();
         selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("loadreport")) {
+        selftestLoadReport();
+        selftestDone("(loadreport)");
         return;
     }
     if (selftestOnly("noplay")) {
@@ -5440,7 +5938,7 @@ void selftest() {
     Vector3 from = ENTITY::GET_ENTITY_COORDS(m, FALSE);
     // No vehicles near the player until the landing is judged: in a 0.29.2 run they stood 2.3 m higher than where they landed.
     teleportToward(vec(from.x + 300.f, from.y + 300.f, 0.f));
-    for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0))
+    for (ULONGLONG end = GetTickCount64() + 95000; g_tp.phase && GetTickCount64() < end; WAIT(0))
         keepVehiclesAway(), tickWaypointTeleport();
     Vector3 to = ENTITY::GET_ENTITY_COORDS(m, FALSE);
     float dx = to.x - g_tp.dest.x, dy = to.y - g_tp.dest.y;
@@ -5738,7 +6236,7 @@ void selftest() {
         g_places.resize(places);
         const Landmark& lm = kLandmarks[0];
         teleportToward(vec(lm.x, lm.y, lm.z), lm.name);
-        for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+        for (ULONGLONG end = GetTickCount64() + 95000; g_tp.phase && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
         Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
         snprintf(d, sizeof(d), "%s: at %.1f %.1f %.1f, landmark %.1f %.1f %.1f, ground %d", lm.name, at.x, at.y, at.z, lm.x, lm.y, lm.z,
                  g_tp.landed);
@@ -6156,6 +6654,7 @@ void menuFrame(bool restored) {
     tickMissionEvents();
     tickHeld();
     tickModJobs();
+    tickSaves();
     if (g_open) {
         draw();
     }
@@ -6228,6 +6727,7 @@ std::string menuTreeJson(double id) {
 }
 
 void scriptMain() {
+    startSaves();
     g_numLock = (GetKeyState(VK_NUMLOCK) & 1) != 0;
     recallPeds();
     loadSettings();
@@ -6259,7 +6759,10 @@ void scriptMain() {
     if (g_iniBad) notifyf("ViceMenu.ini: %d values not understood, left at their defaults", g_iniBad);
     // Insert unloads the plugins: the Lua mods put the game back first (vh.on_unload), as on Reload Lua mods
     if (auto atUnload = hookProc<decltype(::unloadHandlerRegister)>("unloadHandlerRegister"))
-        atUnload(g_module, [] { g_lua.close("reload"); });
+        atUnload(g_module, [] {
+            if (upInAir()) teleport(mover(), g_tp.from);
+            letGo(), g_lua.close("reload");  // a held teleport ends here, or the player stays frozen
+        });
     g_lua.loadAll(besideMe(L"scripts"));
     bool restored = false;
     for (;;) {

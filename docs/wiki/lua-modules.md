@@ -171,6 +171,7 @@ end)
 - The function runs in the other mod's own Lua. Tables go over as copies, and a function can't be passed. That is an error.
 - An error in the other mod's function comes to you as an error, with its message. Use `pcall`, as above. The other mod stays on.
 - Calling a mod that is turned off, or a name it doesn't offer, is an error too.
+- The name of an export is a string, and a number counts as its text. Anything else is an error since 0.31.0.
 - Since 0.31.0, nil goes over as well. So a function can `return nil, "why"`, and you can pass nil before another argument. In older versions that is an error.
 - Since 0.31.0, a call uses up what is left of the caller's [50 million instructions](lua-basics.md#limits).
 - Since 0.31.0, at most 32 calls can be inside each other, over all mods. One more is an error.

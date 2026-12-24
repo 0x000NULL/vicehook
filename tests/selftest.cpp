@@ -3,8 +3,15 @@
 //   selftest.exe <path>\game_scarlett_master.exe   also the native scan against a game dump (maps
 //                                                  the exe as an image, binds natives by id as in game)
 #include "../src/core.cpp"
+#include "../src/shoplist.h"
+#include "../src/modfiles.h"
+#include "../src/bonetable.h"
+#include "../src/labeltable.h"
+#include "../src/ttpf.h"
+#include "callorder.h"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <map>
 #include <thread>
@@ -37,6 +44,13 @@ void expect(bool ok, const char* what) {
     if (!ok) g_failed++;
 }
 
+// Makes a piece of the mapped exe writable, as a private copy. That needs memory, so it can fail: say so, don't write to it.
+bool writableCopy(void* at, size_t n, DWORD* old) {
+    if (VirtualProtect(at, n, PAGE_WRITECOPY, old)) return true;
+    printf("  can't make %zu bytes at %p writable: error %lu\n", n, at, GetLastError());
+    return false;
+}
+
 uint64_t f32(float f) {
     uint32_t b;
     memcpy(&b, &f, 4);
@@ -50,7 +64,272 @@ struct OnScriptThread {
     ~OnScriptThread() { g_tickThread = was; }
 };
 
+// f(), or -99 when it faults: a missing guard is then a FAIL and not the end of the selftest.
+template <class F> int guarded(F f) {
+    __try {
+        return f();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -99;
+    }
+}
+
 void fakeWatcher(uint64_t, const uint64_t* args, int argc, const uint64_t* ret);
+
+// The lists behind shopItemAdd (src/shoplist.h) on made-up shop records.
+void shopListTests() {
+    using namespace shoplist;
+    struct Record {
+        uint32_t key = 7, before = 0x1111;
+        const Pair* list = nullptr;
+        uint16_t count = 0, capacity = 9;
+        uint32_t after = 0x2222;
+    };
+    static_assert(offsetof(Record, list) == kListAt && offsetof(Record, count) == kCountAt && offsetof(Record, capacity) == 0x12 && kCapacityAt == 0x12 && sizeof(Record) == 24, "a shop's record");
+    auto is = [](const Pair* at, std::initializer_list<uint32_t> items) {  // the items at AT, each under category item + 1000
+        size_t i = 0;
+        bool ok = true;
+        for (uint32_t k : items) ok = ok && at[i].item == k && at[i].category == k + 1000, i++;
+        return ok;
+    };
+    auto pair = [](uint32_t k) { return Pair{k, k + 1000}; };
+    auto out = [](ShopLists& l, uint32_t shop, uint32_t item, uint32_t category) {  // remove, with "absent" for an item that isn't there
+        bool found = false;
+        const std::string why = l.remove(shop, item, category, &found);
+        return why.empty() && !found ? std::string("absent") : why;
+    };
+    auto says = [](const std::string& why, const char* part) { return why.find(part) != std::string::npos; };
+    const char *lost = "loaded its shop lists again", *unwritable = "could not be swapped in", *odd = "capacity is smaller", *unreadable = "could not be read";
+    const std::vector<Pair> own = {pair(1), pair(2)};
+    Record r;
+    r.list = own.data(), r.count = 2;
+    auto* at = reinterpret_cast<uint8_t*>(&r);
+    auto here = [&](uint32_t k) { return k == 7 ? at : nullptr; };
+    // SAFE: what the first change shows a reader during its wait, and the capacity in every wait
+    int waits = 0;
+    bool safe = false;
+    ShopLists t(here, 500, [&] {
+        if (!waits++) safe = r.count == 2 && r.list != own.data() && is(r.list, {1, 2});
+        safe = safe && !r.capacity;
+    });
+
+    expect(t.add(7, pair(3)).empty() && r.count == 3 && is(r.list, {1, 2, 3}) && r.list != own.data() && waits == 1 && safe,
+           "B90: a shop's first change: the new list is in before its count, with a wait between, as the game's own has no spare room");
+    // The fault: the list grew in place, so the old one was freed while a reader could still hold it
+    const Pair* held = r.list;
+    std::vector<const Pair*> seen = {held};
+    bool added = true, fresh = true, room = true;
+    for (uint32_t k = 4; k < 204; k++) {
+        added = added && t.add(7, pair(k)).empty() && r.count == k;
+        fresh = fresh && std::find(seen.begin(), seen.end(), r.list) == seen.end();
+        room = room && !r.list[r.count].item && !r.list[r.count + kSpare - 1].item;
+        seen.push_back(r.list);
+    }
+    bool kept = true;
+    for (size_t i = 0; i < seen.size(); i++) kept = kept && is(seen[i], {1, 2, 3}) && seen[i][i + 2].item == i + 3 && !seen[i][i + 3].item;
+    expect(added && fresh && kept && is(held, {1, 2, 3}), "B90: a reader that holds a shop's old list over 200 more adds still reads its pairs");
+    // The first list has room for 67, so the 68th item waits, and then every 65th
+    expect(room && waits == 4, "B90: every list has 64 spare pairs after its end, so only one add in 65 needs a wait");
+    uint32_t ownCount = 0, ownCapacity = 0;
+    expect(!r.capacity && t.own(7, &ownCount, &ownCapacity) && ownCount == 2 && ownCapacity == 9 && !t.own(8, &ownCount, &ownCapacity), "B90: a shop's capacity is 0 while a list made here is in, so a clear doesn't free it");
+    const unsigned made = t.made();
+    expect(made == 201 && t.add(7, pair(50)).empty() && t.made() == made && r.count == 203, "B90: a pair that is in the list already makes no new list");
+    expect(out(t, 7, 999, 0) == "absent" && out(t, 7, 50, 1) == "absent" && t.made() == made, "B90: nor does one that isn't there to take out");
+    expect(out(t, 7, 1, 1001).empty() && r.count == 202 && is(r.list, {2, 3}) && is(held, {1, 2, 3}), "B90: one of the game's own items out, the old lists as they were");
+    expect(t.drop() == 0 && r.list == own.data() && r.count == 2 && waits == 5 && safe && !t.changed(7), "B90: a drop gives the shop the game's own list back, its capacity after the wait");
+    expect(is(own.data(), {1, 2}) && r.before == 0x1111 && r.after == 0x2222 && r.capacity == 9, "B90: with its capacity, and the game's own list and the rest of the record are never written");
+
+    // Fewer items than the game's own list, and the cap
+    waits = 0;
+    ShopLists u(here, 2, [&] { waits++; });
+    expect(out(u, 7, 1, 0).empty() && r.count == 1 && is(r.list, {2}) && u.add(7, pair(1)).empty() && is(r.list, {2, 1}) && r.list != own.data(), "B90: a shorter list");
+    const Pair* two = r.list;
+    expect(out(u, 7, 1, 0).empty() && u.made() == 2 && says(u.add(7, pair(8)), "as many changes") && is(r.list, {2}) && r.count == 1, "B90: at the cap an add is refused and the list stays");
+    expect(u.add(7, pair(1)).empty() && r.list == two && r.count == 2 && out(u, 7, 1, 0).empty() && u.made() == 2, "B90: the same item in and out again uses the lists made before, also at the cap");
+    expect(out(u, 7, 2, 0).empty() && r.count == 0 && u.made() == 3, "B90: at the cap an item can still be taken out");
+    expect(u.drop() == 0 && r.list == own.data() && r.count == 2 && waits == 0, "B90: a drop works at the cap, and lists with room enough need no wait");
+    ShopLists v(here, 1, [] {});
+    expect(v.add(7, pair(3)).empty() && out(v, 7, 3, 0).empty() && r.list == own.data() && r.count == 2 && r.capacity == 9 && !v.changed(7) && v.made() == 1,
+           "B90: what was added can be taken out at the cap: the game's own list goes back");
+
+    // A reader between its two reads while several changes go by. HELD has every list with its room and every count that were in since the last wait: the
+    // largest count must fit the smallest room.
+    {
+        const std::vector<Pair> three = {pair(1), pair(2), pair(3)};
+        Record q;
+        q.list = three.data(), q.count = 3;
+        uint32_t room = 3, most = 3;
+        int n = 0;
+        auto roomNow = [&] {  // of the list that is in, not from the count: in an add's wait that is still the old one
+            uint32_t k = 0;
+            while (q.list != three.data() && q.list[k].item) k++;
+            return q.list == three.data() ? 3u : k + kSpare;
+        };
+        bool fits = true;
+        auto see = [&] {
+            room = std::min(room, roomNow()), most = std::max<uint32_t>(most, q.count);
+            fits = fits && most <= room;
+        };
+        ShopLists z([&](uint32_t) { return reinterpret_cast<uint8_t*>(&q); }, 999, [&] {
+            n++, see();
+            room = roomNow(), most = q.count;
+        });
+        // One of the game's out, two in: the last add makes the count larger than the game's own list
+        fits = fits && out(z, 7, 1, 0).empty(), see();
+        fits = fits && z.add(7, pair(4)).empty(), see();
+        const int before = n;
+        fits = fits && z.add(7, pair(5)).empty(), see();
+        expect(fits && before == 0 && n == 1 && q.count == 4, "B90: one item out and two in: a wait before the count is larger than the game's own list");
+        // The count was 4 a moment ago when the game's own list of 3 goes back
+        fits = fits && out(z, 7, 5, 0).empty(), see();
+        fits = fits && out(z, 7, 4, 0).empty(), see();
+        const int then = n;
+        fits = fits && z.drop() == 0, see();
+        expect(fits && then == 1 && n == 2 && q.list == three.data() && q.count == 3, "B90: a drop after a longer list waits, also when the count now is small enough");
+        // Many in a row, up and down
+        for (uint32_t k = 10; k < 160; k++) fits = fits && z.add(7, pair(k)).empty(), see();
+        for (uint32_t k = 10; k < 160; k++) fits = fits && out(z, 7, k, 0).empty(), see();
+        expect(fits && q.list == three.data() && q.count == 3 && !z.changed(7), "B90: 150 items in and out again: no count ever larger than a list a reader may hold");
+
+        // A count something else wrote: a reader may hold that one too
+        int sleeps = 0;
+        bool write = false;
+        ShopLists f([&](uint32_t) { return reinterpret_cast<uint8_t*>(&q); }, 99, [&] {
+            sleeps++;
+            if (write) q.count = 9, write = false;
+        });
+        out(f, 7, 3, 0), q.count = 9;
+        expect(!sleeps && f.add(7, pair(3)).empty() && sleeps == 1 && q.list == three.data() && q.count == 3, "B90: after a count from something else there is a wait before the game's own list goes back");
+        f.add(7, pair(4)), sleeps = 0, write = true;
+        expect(f.drop() == 0 && sleeps == 1 && q.list == three.data() && q.count == 3, "B90: a count something else writes in a drop's wait is put right");
+    }
+
+    // A write that fails: the list's pointer is at the end of a page that can only be read for a while, the count at the start of the next one
+    {
+        const std::vector<Pair> three = {pair(1), pair(2), pair(3)};
+        auto* pages = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+        uint8_t* rec = pages + 0x1000 - kCountAt;
+        auto list = [&] { return *reinterpret_cast<const Pair**>(rec + kListAt); };
+        auto count = [&] { return *reinterpret_cast<uint16_t*>(rec + kCountAt); };
+        auto lock = [&](bool on) { DWORD old = 0; VirtualProtect(pages, 0x1000, on ? PAGE_READONLY : PAGE_READWRITE, &old); };
+        *reinterpret_cast<const Pair**>(rec + kListAt) = three.data(), *reinterpret_cast<uint16_t*>(rec + kCountAt) = 3;
+        int sleeps = 0;
+        ShopLists f([&](uint32_t) { return rec; }, 99, [&] { sleeps++; });
+        bool ok = f.add(7, pair(4)).empty() && sleeps == 1;
+        const Pair* four = list();
+        lock(true);
+        ok = ok && says(out(f, 7, 4, 0), unwritable) && list() == four && count() == 4 && sleeps == 1;
+        const bool left = f.drop() == 1 && f.changed(7) && list() == four && count() == 4;
+        lock(false), sleeps = 0;
+        expect(ok && left, "B90: a list that can't be written: the old one stays with its count, and a drop still knows the shop");
+        expect(out(f, 7, 4, 0).empty() && sleeps == 1 && list() == three.data() && count() == 3, "B90: the next try waits again: a reader may hold the count that was put back");
+        // The first change of a shop: its capacity is 0 for a moment and has to come back
+        auto capacity = [&] { return *reinterpret_cast<uint16_t*>(rec + kCapacityAt); };
+        *reinterpret_cast<uint16_t*>(rec + kCapacityAt) = 5;
+        lock(true);
+        expect(says(f.add(7, pair(6)), unwritable) && !f.changed(7) && list() == three.data() && count() == 3 && capacity() == 5, "B90: a first change that can't be written leaves the game's list, count and capacity");
+        lock(false);
+        expect(f.add(7, pair(6)).empty() && !capacity() && out(f, 7, 6, 0).empty() && list() == three.data() && capacity() == 5, "B90: and the next try works");
+        *reinterpret_cast<uint16_t*>(rec + kCapacityAt) = 2;
+        expect(says(f.add(7, pair(6)), odd) && says(out(f, 7, 1, 0), odd) && list() == three.data() && count() == 3 && capacity() == 2, "B90: a capacity smaller than the count: not the known layout, so nothing is written");
+        // The first swap of a change works and the second one doesn't
+        *reinterpret_cast<uint16_t*>(rec + kCapacityAt) = 5;
+        ShopLists h([&](uint32_t) { return rec; }, 99, [&] { lock(true); });
+        expect(says(h.add(7, pair(6)), unwritable) && list() != three.data() && is(list(), {1, 2, 3}) && count() == 3 && !capacity() && h.changed(7),
+               "B90: a change that stops halfway and can't be put back: our list with the old count, and the shop stays known");
+        lock(false);
+        expect(h.drop() == 0 && list() == three.data() && count() == 3 && capacity() == 5 && !h.changed(7), "B90: so a drop gives the game's own list back");
+        lock(false);
+        VirtualFree(pages, 0, MEM_RELEASE);
+    }
+
+    // The game's own list in with a smaller count: the record goes away in the wait of a drop, and comes back as it was
+    {
+        std::vector<Pair> many;
+        for (uint32_t k = 1; k <= 200; k++) many.push_back(pair(k));
+        Record q;
+        q.list = many.data(), q.count = 200, q.capacity = 210;
+        bool away = false, leaves = false;
+        ShopLists b([&](uint32_t) { return away ? nullptr : reinterpret_cast<uint8_t*>(&q); }, 999, [&] { away = away || leaves; });
+        bool ok = true;
+        for (uint32_t k = 11; k <= 200; k++) ok = ok && out(b, 7, k, 0).empty();
+        ok = ok && q.count == 10 && q.list != many.data();
+        leaves = true;
+        ok = ok && b.drop() == 1 && b.changed(7) && q.list == many.data() && q.count == 10;
+        away = leaves = false;
+        expect(ok && b.drop() == 0 && !b.changed(7) && q.list == many.data() && q.count == 200 && q.capacity == 210, "B90: a drop that stops halfway is finished by the next one, with the game's own count");
+        // The same, but the game loads its lists again meanwhile and the new one is in the old one's place
+        ok = true;
+        for (uint32_t k = 200; k > 100; k--) ok = ok && out(b, 7, k, 0).empty();
+        leaves = true;
+        ok = ok && b.drop() == 1 && q.list == many.data() && q.count == 100;
+        away = leaves = false, q.count = 200;
+        expect(ok && b.add(7, pair(300)).empty() && q.count == 201 && q.list[200].item == 300 && b.drop() == 0 && q.list == many.data() && q.count == 200,
+               "B90: a new list in the place of the old one, with its count, is taken as the game made it");
+
+        // A count something else wrote, seen by a call that changes nothing: the wait still comes
+        int sleeps = 0;
+        const std::vector<Pair> three = {pair(1), pair(2), pair(3)};
+        q.list = three.data(), q.count = 3, q.capacity = 3;
+        ShopLists c([&](uint32_t) { return reinterpret_cast<uint8_t*>(&q); }, 99, [&] { sleeps++; });
+        ok = out(c, 7, 3, 0).empty();
+        q.count = 9;
+        ok = ok && c.add(7, pair(1)).empty() && q.count == 2 && !sleeps;
+        expect(ok && c.drop() == 0 && sleeps == 1 && q.list == three.data() && q.count == 3, "B90: a count from something else is remembered, also by an add with nothing to do");
+
+        // The largest list there can be
+        std::vector<Pair> most;
+        for (uint32_t k = 1; k < 0xFFFF; k++) most.push_back(pair(k));
+        q.list = most.data(), q.count = 0xFFFE, q.capacity = 0xFFFE;
+        ShopLists e([&](uint32_t) { return reinterpret_cast<uint8_t*>(&q); }, 99, [] {});
+        ok = e.add(7, pair(0xFFFF)).empty() && q.count == 0xFFFF && q.list[0xFFFE].item == 0xFFFF && says(e.add(7, pair(0x10000)), "full") && q.count == 0xFFFF;
+        expect(ok && e.drop() == 0 && q.list == most.data() && q.count == 0xFFFE && q.capacity == 0xFFFE, "B90: 65535 pairs fit and one more is refused");
+    }
+
+    // The game loaded its lists again
+    const std::vector<Pair> other = {pair(5)};
+    ShopLists w(here, 9, [] {});
+    w.add(7, pair(3));
+    r.list = other.data(), r.count = 1;
+    expect(w.add(7, pair(6)).empty() && is(r.list, {5, 6}), "B90: the game's new list is taken as it is, and the next change goes in it");
+    r.list = own.data(), r.count = 2;
+    expect(w.drop() == 1 && r.list == own.data() && r.count == 2, "B90: a drop leaves a list that isn't ours alone");
+    bool gone = false;
+    ShopLists g([&](uint32_t) { return gone ? nullptr : at; }, 9, [] {});
+    g.add(7, pair(3)), gone = true;
+    const bool stays = g.drop() == 1 && g.changed(7) && says(g.add(7, pair(4)), unreadable);
+    gone = false;
+    expect(stays && g.drop() == 0 && !g.changed(7) && r.list == own.data() && r.count == 2, "B90: a shop that is gone stays known, and gets its own list back when it is there again");
+    // In a wait: of an add, of a drop, and with the whole catalogue in another place, the old record still holding our list
+    r.list = own.data(), r.count = 2;
+    ShopLists x(here, 9, [&] { r.list = other.data(), r.count = 1; });
+    expect(says(x.add(7, pair(3)), lost) && r.list == other.data() && r.count == 1 && !x.changed(7), "B90: a list the game loads during the wait is left alone");
+    r.list = own.data(), r.count = 2;
+    bool loads = false;
+    r.capacity = 9;
+    ShopLists d(here, 9, [&] { if (loads) r.list = other.data(), r.count = 1, r.capacity = 4; });
+    d.add(7, pair(3)), loads = true;
+    expect(d.drop() == 1 && r.list == other.data() && r.count == 1 && r.capacity == 4 && !d.changed(7), "B90: also in a drop's wait, with the capacity the game gave it");
+    r.list = own.data(), r.count = 2;
+    Record moved;
+    moved.list = other.data(), moved.count = 1;
+    bool elsewhere = false;
+    ShopLists m([&](uint32_t) { return reinterpret_cast<uint8_t*>(elsewhere ? &moved : &r); }, 9, [&] { elsewhere = true; });
+    expect(says(m.add(7, pair(3)), lost) && r.count == 2 && moved.list == other.data() && moved.count == 1 && !m.changed(7), "B90: a record that moved during the wait: nothing more is written to the old one");
+
+    // A shop with no list, one whose list can't be read, and a count something else changed
+    Record none;
+    auto* noneAt = reinterpret_cast<uint8_t*>(&none);
+    ShopLists full([&](uint32_t) { return noneAt; }, 0, [] {});
+    expect(says(full.add(8, pair(1)), "as many changes") && !none.list && !none.count && none.capacity == 9 && !full.made(), "B90: a shop with no list at the cap: refused, and nothing is written");
+    ShopLists y([&](uint32_t k) { return k == 8 ? noneAt : nullptr; }, 9, [] {});
+    expect(y.add(8, pair(1)).empty() && none.count == 1 && is(none.list, {1}) && out(y, 8, 1, 0).empty() && !y.changed(8) && !none.count && !none.capacity && none.list && !none.list[0].item,
+           "B90: a shop with no list at all: it has an empty one of ours afterwards, which a clear doesn't free");
+    none.list = nullptr, none.count = 4;
+    expect(says(y.add(8, pair(1)), unreadable) && says(y.add(9, pair(1)), unreadable) && !none.list && none.count == 4, "B90: a list that can't be read is refused");
+    none.count = 0;
+    y.add(8, pair(1)), none.count = 9;
+    expect(y.add(8, pair(2)).empty() && none.count == 2 && is(none.list, {1, 2}) && y.drop() == 0 && !none.count, "B90: a count something else changed: the next change puts it right");
+}
 
 // The exports for the script thread only refuse a call from any other: they change state the tick owns.
 void offThreadTests() {
@@ -145,6 +424,35 @@ __declspec(noinline) void fakeFill(NativeContext* c) {
     c->ret[0] = 1;
 }
 
+// Windows' flush and rename, seen for the files of the test of a mod's own .ini (B87)
+struct OwnFlush {
+    static inline std::string order;  // f a flush, m a rename
+    static inline DWORD error = 0;    // the flush fails with it
+    static inline decltype(&FlushFileBuffers) flush = nullptr;
+    static inline decltype(&MoveFileExW) move = nullptr;
+    static BOOL WINAPI onFlush(HANDLE h) {
+        wchar_t path[1024] = L"";
+        const DWORD n = GetFinalPathNameByHandleW(h, path, 1024, 0);
+        if (!n || n >= 1024 || !wcsstr(path, L"ownflush.ini.")) return flush(h);
+        order += 'f';
+        if (error) return SetLastError(error), FALSE;
+        return flush(h);
+    }
+    static BOOL WINAPI onMove(const wchar_t* from, const wchar_t* to, DWORD flags) {
+        if (from && wcsstr(from, L"ownflush.ini.")) order += 'm';
+        return move(from, to, flags);
+    }
+    static bool on(bool yes) {
+        void* const f = reinterpret_cast<void*>(&FlushFileBuffers);
+        void* const m = reinterpret_cast<void*>(&MoveFileExW);
+        if (!yes) return MH_RemoveHook(f) == MH_OK && MH_RemoveHook(m) == MH_OK;
+        MH_Initialize();
+        return MH_CreateHook(f, reinterpret_cast<void*>(&onFlush), reinterpret_cast<void**>(&flush)) == MH_OK &&
+               MH_CreateHook(m, reinterpret_cast<void*>(&onMove), reinterpret_cast<void**>(&move)) == MH_OK &&
+               MH_EnableHook(f) == MH_OK && MH_EnableHook(m) == MH_OK;
+    }
+};
+
 void tracerTests() {
     OnScriptThread here;
     g_dir = scratch(L"vh-tracetest");
@@ -210,10 +518,11 @@ void tracerTests() {
     }
     // phoneScreenShow(0) is for the caller's own layer
     {
-        const HMODULE a = GetModuleHandleW(nullptr), b = GetModuleHandleW(L"kernel32.dll");
-        expect(phoneClears(0, a, nullptr) && phoneClears(0, a, a) && phoneClears(3, a, b), "phone screen: a plugin takes its own layer away, and shows one over another's");
-        expect(!phoneClears(0, a, b), "phone screen: a plugin does not take another's layer away");
-        expect(phoneClears(0, a, reinterpret_cast<HMODULE>(0x10000000000ull)), "phone screen: an unloaded plugin's layer can be taken away");
+        const HMODULE a = GetModuleHandleW(nullptr), b = GetModuleHandleW(L"kernel32.dll"), vh = GetModuleHandleW(L"ntdll.dll");
+        expect(phoneClears(0, a, nullptr, vh) && phoneClears(0, a, a, vh) && phoneClears(3, a, b, vh), "phone screen: a plugin takes its own layer away, and shows one over another's");
+        expect(!phoneClears(0, a, b, vh), "phone screen: a plugin does not take another's layer away");
+        expect(phoneClears(0, vh, b, vh), "phone screen: ViceHook itself (the console's phone hide) takes any plugin's layer away");
+        expect(phoneClears(0, a, reinterpret_cast<HMODULE>(0x10000000000ull), vh), "phone screen: an unloaded plugin's layer can be taken away");
     }
     watchersDrop();
     expect(run(2) == 3 && g_watchCalls == 3, "nativeWatch: a reload forgets the watcher, and the handler still works");
@@ -306,6 +615,14 @@ void saveHoldTests() {
     expect(holdGameSaves(0) == 1, "dropped: only op 0 still waits");
     traceTick();
     expect(g_autoCalls == 2 && g_saveCalls == 7 && holdGameSaves(0) == 0, "the dropped autosave isn't made; op 0 is");
+    holdGameSaves(10000);
+    game(0), game(1), autosave();
+    dropHeldSaves(0), dropHeldSaves(~7u);
+    const bool allKept = holdGameSaves(10000) == 7;
+    dropHeldSaves(~0u);
+    const bool noneLeft = holdGameSaves(0) == 0;
+    traceTick();
+    expect(allKept && noneLeft && g_autoCalls == 2 && g_saveCalls == 7, "dropHeldSaves: 0 and unknown bits drop nothing; every bit drops all three");
     // Refused again and again: retried each tick, then dropped (the give-up time shortened for the test).
     saveGiveUpForTest(300);
     holdGameSaves(10000);
@@ -326,7 +643,93 @@ void saveHoldTests() {
     expect(autosave() == 1 && g_autoCalls == 5 && holdGameSaves(0) == 4, "untracing keeps the autosave's hook");
     traceTick();
     expect(g_autoCalls == 6, "and it is made at release");
+    // Dropped while the game refuses it: not tried again, and the next refused save gets the whole give-up time.
+    saveGiveUpForTest(300);
+    g_autoAnswer = 0;
+    holdGameSaves(10000);
+    autosave();
+    holdGameSaves(0);
+    traceTick();
+    dropHeldSaves(4);
+    traceTick();
+    const bool dropped = g_autoCalls == 7 && holdGameSaves(0) == 0;
+    Sleep(350);
+    holdGameSaves(10000);
+    autosave();
+    holdGameSaves(0);
+    traceTick();
+    expect(dropped && g_autoCalls == 8 && holdGameSaves(0) == 4, "dropHeldSaves: a refused save isn't tried again, and the next one starts its own give-up time");
+    dropHeldSaves(4);
+    g_autoAnswer = 1;
+    saveGiveUpForTest(10000);
     expect(autosaveRunning() == -1, "autosaveRunning: -1 before the engine pattern is found");
+}
+
+int g_pauseSaves, g_pauseLoads;
+__declspec(noinline) uint8_t fakePauseSave(uint32_t kind) { return (kind ? g_pauseLoads : g_pauseSaves)++, static_cast<uint8_t>(kind + 1); }
+
+// holdPauseSave on a stand-in for the game's function: Save (kind 0) is refused while held, Load (kind 1) never is, and the
+// hold's time stands still while no tick runs, as in the pause menu.
+void pauseSaveTests() {
+    OnScriptThread here;
+    uint8_t (*volatile pick)(uint32_t) = &fakePauseSave;
+    static int job = 0;
+    expect(holdPauseSave(0, nullptr) && pauseSavesRefused() == 0, "B92: letting go with no hold is fine");
+    expect(!holdPauseSave(1000, "no"), "B92: no hold when the engine pattern is not found");
+    expect(pauseSaveHookForTest(reinterpret_cast<void*>(&fakePauseSave), &job), "B92: the stand-in is hooked");
+    expect(pick(0) == 1 && g_pauseSaves == 1, "B92: no hold: Save goes to the game");
+    traceTick();
+    expect(holdPauseSave(100, "Not saved: a test"), "B92: the hold goes on");
+    expect(pick(0) == 0 && g_pauseSaves == 1 && pauseSavesRefused() == 1, "B92: held: Save is refused and the game doesn't see it");
+    Sleep(150);
+    expect(pick(0) == 0 && pauseSavesRefused() == 2, "B92: no tick ran, as in the pause menu: held past its time");
+    expect(pick(1) == 2 && g_pauseLoads == 1 && pauseSavesRefused() == 2, "B92: Load goes to the game while held");
+    traceTick();
+    expect(pick(0) == 1 && g_pauseSaves == 2, "B92: a tick past its time: the hold has lapsed");
+    holdPauseSave(60000, nullptr);
+    watchersDrop();  // a reload shortens the hold, it doesn't end it
+    expect(pick(0) == 0 && pauseSavesRefused() == 3, "B92: a reload keeps the hold for the holder to renew");
+    expect(holdPauseSave(0, nullptr) && pick(0) == 1 && g_pauseSaves == 3 && pauseSavesRefused() == 3, "B92: let go: Save goes to the game");
+
+    // The line that says why: our own copy, cut at a whole character, and gone with the hold
+    const std::wstring plain = L"Not saved: a mod holds saves now";
+    {
+        std::string mine = "Not saved: mine";
+        holdPauseSave(60000, mine.c_str());
+        mine.assign(mine.size(), 'x');  // the plugin's string changed or freed
+    }
+    pick(0);
+    expect(overlayHeldLineForTest() == L"Not saved: mine", "B92: the line is a copy of the holder's text");
+    holdPauseSave(0, nullptr);
+    expect(overlayHeldLineForTest().empty(), "B92: let go: the line goes away");
+    for (const char* none : {static_cast<const char*>(nullptr), ""}) {
+        holdPauseSave(60000, none);
+        pick(0);
+        expect(overlayHeldLineForTest() == plain, "B92: null or empty text gives the plain line");
+        holdPauseSave(0, nullptr);
+    }
+    std::string longText = "a";
+    for (int i = 0; i < 200; i++) longText += "\xC3\xA9";  // two bytes each, from an odd place: 191 bytes end inside or after one
+    for (int shift = 0; shift < 2; shift++) {
+        holdPauseSave(60000, longText.c_str() + shift);
+        pick(0);
+        const std::wstring line = overlayHeldLineForTest();
+        expect(line.size() == (shift ? 95u : 96u) && line.back() == L'\u00E9', "B92: long text is cut at a whole character");
+    }
+    holdPauseSave(50, "Not saved: short");
+    traceTick();
+    pick(0);
+    expect(overlayHeldLineForTest() == L"Not saved: short", "B92: the line shows while the hold runs");
+    Sleep(80);
+    traceTick();
+    expect(overlayHeldLineForTest().empty(), "B92: the hold ran out: the line goes away");
+    holdPauseSave(60000, "Not saved: a plugin's");
+    pick(0);
+    watchersDrop();
+    expect(overlayHeldLineForTest().empty(), "B92: the plugin is unloaded: its line goes away");
+    pick(0);
+    expect(overlayHeldLineForTest() == plain, "B92: a save refused after that shows the plain line, not the old plugin's");
+    holdPauseSave(0, nullptr);
 }
 
 bool g_faultNow;
@@ -358,6 +761,675 @@ void markerThreadTests() {
     expect(mapMarkerName(id, 1) && mapMarkerRemove(id), "map markers: the marker is still there on the script thread");
     g_natives.erase(0x09692FFDAAB262ACull);
     g_natives.erase(0xB8555AB50D3C3625ull);
+    g_current = nullptr;
+    g_tickThread = 0;
+}
+
+// B15: a marker's size is written to the blip's record, times the sprite's own, and again when the game writes a sprite's own size there.
+uint8_t g_blips[3][0x150];
+float g_spriteOwn = 1.5f;  // the size the made-up game gives the next sprite
+bool g_spriteQueued;
+void markerSizeTests() {
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    Script* const wasScript = std::exchange(g_current, &standIn);
+    const uint32_t wasBuild = std::exchange(g_build, 1794606036u);
+    static constexpr int kId = 0x105;  // slot 1
+    static struct { uint64_t entries; uint32_t stride, count; } pool;
+    static void* poolAt = &pool;
+    pool = {reinterpret_cast<uint64_t>(&g_blips[0]), 0x150, 3};
+    void* const wasPool = std::exchange(const_cast<PatternResult&>(pattern(P_BLIP_POOL)).at, reinterpret_cast<uint8_t*>(&poolAt));
+    memset(g_blips, 0, sizeof(g_blips));
+    const auto put = [](float x, float y) { memcpy(g_blips[1] + 0xE8, &x, 4), memcpy(g_blips[1] + 0xEC, &y, 4); };
+    const auto is = [](float x, float y) {
+        float f[2];
+        memcpy(f, g_blips[1] + 0xE8, 8);
+        return fabsf(f[0] - x) < 1e-5f && fabsf(f[1] - y) < 1e-5f;
+    };
+    memcpy(g_blips[1] + 0x140, &kId, 4);
+    put(0.8f, 0.5f);
+    g_natives[0x09692FFDAAB262ACull] = reinterpret_cast<void*>(static_cast<Handler>([](NativeContext* c) { c->ret[0] = kId; }));  // BLIP_ADD_FOR_COORDS
+    g_natives[0xB8555AB50D3C3625ull] = reinterpret_cast<void*>(&fakeRemoveBlip);                                                 // REMOVE_BLIP
+    g_natives[0xF812ADA38B08B2CDull] = reinterpret_cast<void*>(static_cast<Handler>([](NativeContext*) {                          // SET_BLIP_SPRITE
+        g_spriteQueued = true;  // the game does it later, on its own
+    }));
+    const auto gameSetsSprite = [&] {
+        if (std::exchange(g_spriteQueued, false)) put(g_spriteOwn, g_spriteOwn);
+    };
+    const int id = mapMarkerAdd(Vector3{}, 0);
+    put(0, 0);
+    expect(!mapMarkerScale(id, 2) && is(0, 0), "marker size: FALSE for a marker the game has given no size yet");
+    put(0.8f, 0.5f), mapMarkersTick();
+    expect(id == kId && is(0.8f, 0.5f), "marker size: a marker without one keeps the sprite's own");
+    expect(getHookFeature("mapMarkerScale") == 1 && mapMarkerScale(id, 1.5f) && is(1.2f, 0.75f), "marker size: 1.5 times the sprite's own is written");
+    VhMarkerInfo info{};
+    expect(mapMarkerInfo(id, &info) && fabsf(info.scale - 1.2f) < 1e-5f, "marker size: mapMarkerInfo reads the size the game draws with");
+    mapMarkersTick(), mapMarkersTick();
+    expect(is(1.2f, 0.75f) && mapMarkerScale(id, 2) && is(1.6f, 1.0f), "marker size: it doesn't grow by itself, and a second size counts from the sprite's own");
+    const bool sprite = mapMarkerSprite(id, 7) != FALSE;
+    mapMarkersTick();
+    expect(sprite && is(1.6f, 1.0f), "marker size: it stays while the game hasn't set the new sprite yet");
+    gameSetsSprite(), mapMarkersTick();
+    expect(is(3, 3), "marker size: another sprite gets the same multiple of its own size");
+    put(0.5f, 0.5f), mapMarkersTick();
+    expect(is(1, 1), "marker size: written again after the game sets a sprite of a style or a modifier");
+    expect(mapMarkerScale(id, 1) && is(0.5f, 0.5f), "marker size: 1 is the sprite's own size");
+    expect(!mapMarkerScale(id, 0) && !mapMarkerScale(id, 10.5f) && !mapMarkerScale(id, NAN) && !mapMarkerScale(id + 1, 2) && is(0.5f, 0.5f),
+           "marker size: FALSE for a size out of range or a marker that isn't ours, and nothing is written");
+    put(1, 1), mapMarkersTick();  // a new marker has 1.0 until the game sets its sprite
+    expect(mapMarkerScale(id, 2) && is(2, 2), "marker size: taken before the game has set the first sprite");
+    put(0.8f, 0.5f), mapMarkersTick();
+    expect(is(1.6f, 1.0f), "marker size: then counted from the first sprite's own size");
+    g_spriteOwn = 0.5f;
+    expect(mapMarkerSprite(id, 8) && mapMarkerScale(id, 3) && is(2.4f, 1.5f), "marker size: another size while a new sprite waits");
+    gameSetsSprite(), mapMarkersTick();
+    expect(is(1.5f, 1.5f), "marker size: the new sprite gets the last size asked for");
+    const auto refused = [&](const char* what) { expect(!mapMarkerScale(id, 2) && !memcmp(g_blips[1] + 0xE8, g_blips[0], 8), what); };
+    put(0, 0);
+    refused("marker size: FALSE when what stands there isn't a size");
+    put(101, 101);
+    expect(!mapMarkerScale(id, 2) && is(101, 101), "marker size: FALSE when what stands there is too big for a size");
+    put(0.5f, 0.5f), mapMarkersTick();
+    expect(mapMarkerScale(id, 2) && is(1, 1), "marker size: a refused value is not kept as the sprite's own size");
+    put(1, 2), mapMarkersTick();  // the first is still what was written, the second is new
+    expect(is(1, 4), "marker size: when the game wrote only one of the two numbers, the other isn't made bigger again");
+    put(3, 3);
+    const auto kept = [&](const char* what) { expect(!mapMarkerScale(id, 2) && is(3, 3), what); };
+    g_blips[1][0x14A] = 1;
+    kept("marker size: FALSE for a marker the game removed");
+    g_blips[1][0x14A] = 0;
+    g_blips[1][0x141] = 9;
+    kept("marker size: FALSE when another blip has the place");
+    memcpy(g_blips[1] + 0x140, &kId, 4), pool.stride = 0x158;
+    kept("marker size: FALSE when the pool's records have another length");
+    pool.stride = 0x150, pool.count = 1;
+    kept("marker size: FALSE when the pool has no such place");
+    pool.count = 3, g_build = 1;
+    kept("marker size: FALSE on a game build ViceHook doesn't know");
+    expect(getHookFeature("mapMarkerScale") == 0, "marker size: getHookFeature says 0 there");
+    g_build = 1794606036u;
+    expect(mapMarkerScale(id, 2) && is(6, 6) && mapMarkerRemove(id), "marker size: it works again after a refusal");
+    put(1, 1), mapMarkersTick();
+    expect(is(1, 1), "marker size: nothing is written for a marker that was removed");
+    for (uint64_t n : {0x09692FFDAAB262ACull, 0xB8555AB50D3C3625ull, 0xF812ADA38B08B2CDull}) g_natives.erase(n);
+    const_cast<PatternResult&>(pattern(P_BLIP_POOL)).at = static_cast<uint8_t*>(wasPool);
+    g_build = wasBuild, g_current = wasScript;
+}
+
+int g_finiteCalls;     // natives that finiteTests' calls reached
+Vector3 g_finiteMoved;  // where the marker was put last
+
+// NaN and infinity: each call that hands a number to the game refuses them in every place, asks the game nothing and logs it once.
+// WORKS: with good numbers the call succeeds here; the others need the game, so for them the log line is what tells.
+void finiteTests() {
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    Script* const before = std::exchange(g_current, &standIn);
+    const std::pair<uint64_t, Handler> fakes[] = {
+        {0x09692FFDAAB262ACull, [](NativeContext* c) { g_finiteCalls++, c->ret[0] = 5; }},                                        // BLIP_ADD_FOR_COORDS
+        {0x1DC2B631B0098B0Aull, [](NativeContext* c) { g_finiteCalls++, memcpy(&g_finiteMoved, c->args + 1, 12), c->ret[0] = 1; }},  // SET_BLIP_COORDS
+        {0xD1F0E9882BD42914ull, [](NativeContext* c) { c->ret[0] = 1; }},                                                          // DOES_ENTITY_EXIST
+        {0x6C660BB25792A0F9ull, [](NativeContext* c) { const float at[4] = {7, 8, 9}; memcpy(c->ret, at, 16); }},                  // GET_ENTITY_COORDS
+        {0x0B7E27F3006D85F6ull, [](NativeContext*) { g_finiteCalls++; }},  // the two that timecycleSet calls
+        {0x3AB3C0C80248B363ull, [](NativeContext*) { g_finiteCalls++; }},
+        {0xB8555AB50D3C3625ull, &fakeRemoveBlip}};
+    for (auto& [id, fn] : fakes) g_natives[id] = reinterpret_cast<void*>(fn);
+    const int marker = mapMarkerAddForEntity(Entity{1, 1}, 0);
+
+    static Entity made;
+    static int marked;
+    marked = marker;
+    struct Row { const char* name; int numbers; bool works; bool (*call)(const float*); };
+    const Row rows[] = {
+        {"spawnObject", 3, false, [](const float* v) { return spawnObject(1, Vector3{v[0], v[1], v[2]}, &made) != FALSE; }},
+        {"spawnPed", 4, false, [](const float* v) { return spawnPed(1, Vector3{v[0], v[1], v[2]}, v[3], &made) != FALSE; }},
+        {"spawnVehicle", 4, false, [](const float* v) { return spawnVehicle(1, Vector3{v[0], v[1], v[2]}, v[3], &made) != FALSE; }},
+        {"timecycleSet", 1, true, [](const float* v) { return timecycleSet(1, v[0]) != FALSE; }},
+        {"timecycleVarSet", 1, false, [](const float* v) { return timecycleVarSet(1, v[0]) != FALSE; }},
+        {"mapMarkerAdd", 3, true, [](const float* v) { return mapMarkerAdd(Vector3{v[0], v[1], v[2]}, 0) != 0; }},
+        {"mapMarkerMove", 3, true, [](const float* v) { return mapMarkerMove(marked, Vector3{v[0], v[1], v[2]}) != FALSE; }},
+        {"gameFieldSet", 1, false, [](const float* v) { return gameFieldSet(Entity{}, "weather.snow_level", v[0]) != FALSE; }},
+        {"animSceneMake", 4, false, [](const float* v) { return animSceneMake(1, v) != 0; }},
+        {"animSceneSet", 1, false, [](const float* v) { return animSceneSet(1, 1, VH_SCENE_FLOAT, v[0]) != FALSE; }},
+        {"animSceneSet", 1, false, [](const float* v) { return animSceneSet(1, 1, VH_SCENE_INT, v[0]) != FALSE; }},
+    };
+    auto said = [](const char* name) {
+        const std::string line = std::string(name) + ": a number is NaN or infinite, refused";
+        std::lock_guard<std::mutex> lock(g_logLock);
+        return std::count_if(g_logHistory.begin(), g_logHistory.end(), [&](const auto& l) { return l.second.find(line) != std::string::npos; });
+    };
+    // The marker follows an entity until a move that is taken: a refused one leaves it following
+    auto follows = [] { return g_finiteMoved = Vector3{}, mapMarkersTick(), g_finiteMoved.x == 7 && g_finiteMoved.z == 9; };
+    const bool before1 = marker == 5 && follows();
+    bool after1 = false;
+    for (const Row& r : rows) {
+        auto forget = [] { std::lock_guard<std::mutex> lock(g_notFiniteLock); g_notFinite.clear(); };
+        const int calls = g_finiteCalls;
+        bool refused = true, once = true;  // each number alone: refused, one line, and none for the same again
+        for (float bad : {NAN, INFINITY, -INFINITY})
+            for (int i = 0; i < r.numbers; i++) {
+                float v[4] = {1, 1, 1, 1};
+                v[i] = bad;
+                forget();
+                const auto lines = said(r.name);
+                refused = refused && !r.call(v) && said(r.name) == lines + 1;
+                once = once && !r.call(v) && said(r.name) == lines + 1;
+            }
+        const bool quiet = g_finiteCalls == calls;
+        if (!strcmp(r.name, "mapMarkerMove")) after1 = follows();
+        forget();
+        const auto lines = said(r.name);
+        const float good[4] = {1, 1, 1, 1};
+        const bool taken = r.call(good) == r.works && said(r.name) == lines && (!r.works || g_finiteCalls > calls);
+        expect(refused && quiet && once && taken, (std::string(r.name) + ": NaN and infinity are refused in every place, the game isn't asked, and the log says it once").c_str());
+    }
+    expect(before1 && after1 && !follows(), "mapMarkerMove: a refused place leaves the marker following its entity; a good one ends that");
+    { std::lock_guard<std::mutex> lock(g_notFiniteLock); g_notFinite.clear(); }
+    const auto big = said("gameFieldSet"), bigScene = said("animSceneSet");
+    expect(!gameFieldSet(Entity{}, "weather.snow_level", 1e300) && !animSceneSet(1, 1, VH_SCENE_FLOAT, 1e300) && said("gameFieldSet") == big + 1 &&
+               said("animSceneSet") == bigScene + 1,
+           "gameFieldSet, animSceneSet: a number too large for a float is refused, as it would become infinity");
+    mapMarkerRemove(marker);
+    for (auto& [id, fn] : fakes) g_natives.erase(id);
+    g_current = before;
+}
+
+// B85: a made-up entity pool, 64 slots of 0x110 bytes. It starts 0xC8 into a page, so slot 14 has its type in page 0 and
+// its place in page 1, slot 20 is all in page 1, and slot 44's place starts in page 2 and ends in page 3.
+struct FakePool {  // the game's header
+    uint64_t storage;
+    uint32_t stride, capacity, used, reserved;
+    uint64_t pages, freeHead, slots;
+    uint32_t mask, pad;
+};
+constexpr uint32_t kPoolStride = 0x110, kPoolSlots = 64;
+uint64_t g_poolStorage;
+Vector3 g_poolAt[kPoolSlots];
+int g_poolLookups, g_poolBadMode;
+float g_coordsOff;    // what GET_ENTITY_COORDS adds to x
+bool g_coordsNone;    // it answers 0,0,0
+bool g_coordsAsks;    // it calls worldGetNear itself, as a plugin's hook on it can
+int g_coordsGot;      // what that gave
+void fakeEntityHandle(uint64_t entity, uint64_t* out, int mode) {
+    g_poolLookups++;
+    if (mode != 0) g_poolBadMode++;
+    const uint64_t slot = (entity - g_poolStorage) / kPoolStride;
+    if (slot != 7) out[0] = 0x1000 + slot, out[1] = 0x55;  // slot 7 has no handle
+}
+void fakeEntityCoords(NativeContext* c) {
+    Vector3 v = g_poolAt[(c->args[0] - 0x1000) % kPoolSlots];
+    v.x += g_coordsOff;
+    Entity e;
+    if (g_coordsAsks) g_coordsGot = worldGetNear(VH_WORLD_PEDS, &v, 20, &e, 1);
+    if (g_coordsNone || static_cast<uint32_t>(c->args[2]) != 1) v = Vector3{};
+    memcpy(c->ret, &v, 16);
+}
+
+void worldNearTests() {
+    uint8_t* pages = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x5000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    uint8_t* items = pages + 0xC8;
+    g_poolStorage = reinterpret_cast<uint64_t>(items);
+    static uint32_t flags[kPoolSlots];
+    static FakePool pool;
+    static FakePool* global = &pool;
+    pool = FakePool{g_poolStorage, kPoolStride, kPoolSlots, 14, 0, 0, 0, reinterpret_cast<uint64_t>(flags), 0x1FFFF, 0};
+    const Vector3 p{-1000, -2000, 30};
+    auto put = [&](int slot, float dx, float dy, float dz) {
+        const Vector3 v{p.x + dx, p.y + dy, p.z + dz};
+        const int16_t cell[2] = {static_cast<int16_t>(std::floor(v.x / 32)), static_cast<int16_t>(std::floor(v.y / 32))};
+        const float f[3] = {v.x - 32.f * cell[0], v.y - 32.f * cell[1], v.z};
+        memcpy(items + slot * kPoolStride + 0x70, f, 12), memcpy(items + slot * kPoolStride + 0x7C, cell, 4);
+        g_poolAt[slot] = v, flags[slot] = 0x1FFFF;
+    };
+    auto types = [&](uint8_t t) {
+        for (uint32_t i = 0; i < kPoolSlots; i++) items[i * kPoolStride + 0x30] = i == 6 ? 9 : t;
+    };
+    put(2, 1, 0, 0), put(3, 8, 0, 0), put(5, 0, -12, 0), put(6, 1, 0, 0), put(7, 1, 0, 0), put(8, 1, 0, 0), put(9, -4, 0, 0);
+    put(10, 30, 0, 0), put(11, 2, 0, 30), put(12, 0, 8, 0), put(13, 0, 20, 0), put(14, 16, 0, 0), put(20, 1, 0, 0), put(44, -10, 0, 0);
+    flags[8] = 0x1FFFE;  // a free slot
+    const float nan = NAN;
+    memcpy(items + 2 * kPoolStride + 0x70, &nan, 4);
+
+    auto set = [](EnginePattern e, void* at) { const_cast<PatternResult&>(pattern(e)).at = static_cast<uint8_t*>(at); };
+    for (EnginePattern e : {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL}) set(e, &global);
+    set(P_ENTITY_HANDLE, reinterpret_cast<void*>(&fakeEntityHandle));
+    g_natives[0x6C660BB25792A0F9ull] = reinterpret_cast<void*>(&fakeEntityCoords);
+    g_tickThread = GetCurrentThreadId();
+    static Script standIn{nullptr, nullptr};
+    g_current = &standIn;
+
+    Entity out[kPoolSlots];
+    auto ask = [&](int kind, float radius) {  // the slots listed, in order; "-1" for a refusal
+        const int n = worldGetNear(kind, &p, radius, out, kPoolSlots);
+        std::string s = n < 0 ? "-1" : "";
+        for (int i = 0; i < n; i++) s += (i ? " " : "") + std::to_string(out[i].a - 0x1000);
+        return s;
+    };
+    types(4);
+    expect(ask(VH_WORLD_OBJECTS, 20) == "20 9 3 12 44 5 14 13",
+           "worldGetNear: nearest first, a tie by slot, the edge in; not what is too far, high above, free, of another type, without a handle or at nan");
+    g_poolLookups = 0;
+    ask(VH_WORLD_OBJECTS, 20);
+    expect(g_poolLookups == 9 && g_poolBadMode == 0, "worldGetNear: handles are looked up (mode 0) for what is in the radius only");
+    expect(ask(VH_WORLD_OBJECTS, 40) == "20 9 3 12 44 5 14 13 10 11", "worldGetNear: a wider radius has the far and the high one");
+    expect(ask(VH_WORLD_OBJECTS, 0.5f).empty(), "worldGetNear: 0 when nothing is near");
+    out[1] = Entity{1, 2};
+    expect(worldGetNear(VH_WORLD_OBJECTS, &p, 20, out, 1) == 8 && out[0].a == 0x1000 + 20 && out[1].a == 1 && out[1].b == 2,
+           "worldGetNear: cap 1 gives the nearest and the whole count");
+    expect(worldGetNear(VH_WORLD_OBJECTS, &p, 20, nullptr, 0) == 8, "worldGetNear: cap 0 counts");
+
+    // The check against GET_ENTITY_COORDS, until it agreed once
+    g_coordsNone = true;
+    expect(ask(VH_WORLD_VEHICLES, 20) == "6 20 9 3 12 44 5 14 13", "worldGetNear: goes on while the native has no answer");
+    g_coordsNone = false, g_coordsOff = 5;
+    expect(ask(VH_WORLD_VEHICLES, 20) == "-1", "worldGetNear: -1 when the places don't agree with the native");
+    g_coordsOff = 0;
+    expect(ask(VH_WORLD_VEHICLES, 20) == "6 20 9 3 12 44 5 14 13", "worldGetNear: lists again once they agree");
+    g_coordsOff = 5;
+    expect(ask(VH_WORLD_VEHICLES, 20) == "6 20 9 3 12 44 5 14 13", "worldGetNear: and doesn't ask after that");
+    g_coordsOff = 0;
+
+    types(3), g_coordsAsks = true;
+    expect(ask(VH_WORLD_PEDS, 20) == "20 9 3 12 44 5 14 13" && g_coordsGot == -1, "worldGetNear: peds; -1 for a call from inside the check");
+    types(4), g_coordsAsks = false;
+    expect(ask(VH_WORLD_PEDS, 20).empty(), "worldGetNear: no peds when none has a ped's type");
+
+    // Part of the storage can't be read: what the calls above listed there must not be listed again
+    DWORD old;
+    VirtualProtect(pages + 0x1000, 0x1000, PAGE_NOACCESS, &old), VirtualProtect(pages + 0x3000, 0x1000, PAGE_READONLY, &old);
+    expect(ask(VH_WORLD_OBJECTS, 20) == "9 3 12 44 5 13", "worldGetNear: leaves out an object whose place can't be read, not one read in two pieces");
+    expect(ask(VH_WORLD_VEHICLES, 20) == "6 9 3 12 44 5 13", "worldGetNear: the same for vehicles");
+    expect(worldGetAll(VH_WORLD_OBJECTS, out, kPoolSlots) == 10 && worldGetAll(VH_WORLD_VEHICLES, out, kPoolSlots) == 12,
+           "worldGetAll: lists what it did: objects whose type can be read, and every vehicle");
+    VirtualProtect(pages + 0x1000, 0x1000, PAGE_READWRITE, &old), VirtualProtect(pages + 0x3000, 0x1000, PAGE_READWRITE, &old);
+    expect(ask(VH_WORLD_OBJECTS, 20) == "20 9 3 12 44 5 14 13", "worldGetNear: lists them again when it can be read");
+
+    const Vector3 bad{NAN, 0, 0};
+    const int k = VH_WORLD_OBJECTS;
+    expect(worldGetNear(-1, &p, 20, out, 1) == -1 && worldGetNear(VH_WORLD_PICKUPS, &p, 20, out, 1) == -1 && worldGetNear(9, &p, 20, out, 1) == -1 &&
+               worldGetNear(k, &p, 20, out, -1) == -1 && worldGetNear(k, &p, 20, nullptr, 1) == -1 && worldGetNear(k, nullptr, 20, out, 1) == -1 &&
+               worldGetNear(k, &bad, 20, out, 1) == -1 && worldGetNear(k, &p, 0, out, 1) == -1 && worldGetNear(k, &p, -1, out, 1) == -1 &&
+               worldGetNear(k, &p, NAN, out, 1) == -1 && worldGetNear(k, &p, INFINITY, out, 1) == -1,
+           "worldGetNear: -1 for a bad argument");
+    int other = 0;
+    std::thread([&] { other = worldGetNear(k, &p, 20, out, 1); }).join();
+    expect(other == -1, "worldGetNear: -1 off the script thread");
+    pool.stride = 0x70;
+    expect(ask(k, 20) == "-1", "worldGetNear: -1 when an entity is too small to hold a place");
+    pool.stride = kPoolStride;
+    const bool on = getHookFeature("worldGetNear") == 1;
+    set(P_ENTITY_HANDLE, nullptr);
+    expect(on && getHookFeature("worldGetNear") == 0 && ask(k, 20) == "-1", "worldGetNear: off when a pattern isn't found");
+
+    for (EnginePattern e : {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL}) set(e, nullptr);
+    g_natives.erase(0x6C660BB25792A0F9ull);
+    g_current = nullptr;
+    g_tickThread = 0;
+    VirtualFree(pages, 0, MEM_RELEASE);
+}
+
+// How worldGetNear and worldGetAll used to read a pool: a copy of the whole storage, in one read or region by region.
+// Kept here to compare: the new way has to list the same.
+struct OldPool {
+    FakePool h{};
+    std::vector<uint32_t> flags;
+    std::vector<uint8_t> items;
+    std::vector<std::pair<size_t, size_t>> readable;  // [from, to) offsets into items
+    double copied = 0;                                // ms the copy took
+
+    bool take(const FakePool& pool) {
+        h = pool;
+        flags.resize(h.capacity), items.resize(static_cast<size_t>(h.capacity) * h.stride), readable.clear();
+        if (!memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4)) return false;
+        if (memRead(reinterpret_cast<void*>(h.storage), items.data(), items.size())) return readable.push_back({0, items.size()}), true;
+        for (uint64_t a = h.storage, end = a + items.size(); a < end;) {
+            MEMORY_BASIC_INFORMATION mi{};
+            if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi))) break;
+            const uint64_t to = std::min<uint64_t>(end, reinterpret_cast<uint64_t>(mi.BaseAddress) + mi.RegionSize);
+            if (mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
+                memRead(reinterpret_cast<void*>(a), items.data() + (a - h.storage), to - a))
+                readable.push_back({a - h.storage, to - h.storage});
+            a = to;
+        }
+        return true;
+    }
+    bool has(size_t off, size_t n) const {
+        const size_t end = off + n;
+        for (const auto& r : readable)
+            if (off >= r.first && off < r.second && (off = r.second) >= end) return true;
+        return false;
+    }
+    bool listed(int kind, uint32_t i) const {
+        const size_t at = static_cast<size_t>(i) * h.stride + 0x30;
+        return (flags[i] & h.mask) == h.mask && (kind == VH_WORLD_VEHICLES || (has(at, 1) && items[at] == (kind == VH_WORLD_PEDS ? 3 : 4)));
+    }
+};
+FakePool g_bigPool;
+void bigPoolHandle(uint64_t entity, uint64_t* out, int) {  // two slots of eleven have no handle
+    const uint64_t slot = (entity - g_bigPool.storage) / g_bigPool.stride;
+    if (slot % 11 > 1) out[0] = 0x1000 + slot, out[1] = 0x55;
+}
+std::vector<uint64_t> oldAll(const OldPool& c, int kind) {
+    std::vector<uint64_t> out;
+    for (uint32_t i = 0; i < c.h.capacity; i++) {
+        uint64_t e[2] = {};
+        if (c.listed(kind, i)) bigPoolHandle(c.h.storage + static_cast<uint64_t>(i) * c.h.stride, e, 0);
+        if (e[0]) out.push_back(e[0]);
+    }
+    return out;
+}
+std::vector<uint64_t> oldNear(const OldPool& c, int kind, const Vector3& p, float radius) {
+    std::vector<std::pair<double, uint64_t>> hits;  // the handle has the slot in it, so a tie is by slot
+    for (uint32_t i = 0; i < c.h.capacity; i++) {
+        const size_t at = static_cast<size_t>(i) * c.h.stride + 0x70;
+        if (!c.listed(kind, i) || !c.has(at, 0x10)) continue;
+        float f[3];
+        int16_t cell[2];
+        memcpy(f, &c.items[at], 12), memcpy(cell, &c.items[at + 0xC], 4);
+        const double x = f[0] + 32.0 * cell[0] - p.x, y = f[1] + 32.0 * cell[1] - p.y, z = static_cast<double>(f[2]) - p.z, d2 = x * x + y * y + z * z;
+        uint64_t e[2] = {};
+        if (d2 <= static_cast<double>(radius) * radius) bigPoolHandle(c.h.storage + static_cast<uint64_t>(i) * c.h.stride, e, 0);
+        if (e[0]) hits.push_back({d2, e[0]});
+    }
+    std::sort(hits.begin(), hits.end());
+    std::vector<uint64_t> out;
+    for (const auto& hit : hits) out.push_back(hit.second);
+    return out;
+}
+
+// Pools made up at random, with pages that can't be read: the lists are the old way's. Then the time both take for a pool
+// of the objects' size. Runs after worldNearTests: the places have agreed with GET_ENTITY_COORDS there.
+void poolReadTests() {
+    constexpr size_t kPageSize = 0x1000, kRoom = 28000 * 0x110;
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    Script* const wasScript = std::exchange(g_current, &standIn);
+    static FakePool* global = &g_bigPool;
+    auto set = [](EnginePattern e, void* at) { const_cast<PatternResult&>(pattern(e)).at = static_cast<uint8_t*>(at); };
+    for (EnginePattern e : {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL}) set(e, &global);
+    set(P_ENTITY_HANDLE, reinterpret_cast<void*>(&bigPoolHandle));
+    uint32_t seed = 85;
+    auto random = [&](uint32_t below) { return seed = seed * 1664525 + 1013904223, (seed >> 8) % below; };
+    const Vector3 p{-1000, -2000, 30};
+    static Entity out[28000];
+    std::vector<uint32_t> flags;
+    // a pool of CAPACITY at START, USED of 100 slots in use, the places within about REACH cells of P
+    auto fill = [&](uint8_t* start, uint32_t stride, uint32_t capacity, uint32_t used, int reach) {
+        flags.assign(capacity, 0);
+        uint32_t count = 0;
+        for (uint32_t i = 0; i < capacity; i++) {
+            uint8_t* e = start + static_cast<size_t>(i) * stride;
+            const bool in = random(100) < used;
+            flags[i] = in ? 0x1FFFF | random(4) << 20 : random(3) ? 0 : 0x1FFFE;
+            count += in;
+            e[0x30] = static_cast<uint8_t>(random(10) ? random(3) + 2 : random(256));
+            float f[3] = {random(3200) / 100.f, random(3200) / 100.f, random(6000) / 100.f};
+            if (!random(20)) f[random(3)] = random(2) ? NAN : INFINITY;
+            const int16_t cell[2] = {static_cast<int16_t>(-32 + static_cast<int>(random(2 * reach + 1)) - reach),
+                                     static_cast<int16_t>(-63 + static_cast<int>(random(2 * reach + 1)) - reach)};
+            memcpy(e + 0x70, f, 12), memcpy(e + 0x7C, cell, 4);
+        }
+        g_bigPool = FakePool{reinterpret_cast<uint64_t>(start), stride, capacity, count, 0, 0, 0, reinterpret_cast<uint64_t>(flags.data()), 0x1FFFF, 0};
+    };
+    auto same = [&](const std::vector<uint64_t>& want, int n) {
+        bool ok = n == static_cast<int>(want.size());
+        for (int i = 0; ok && i < n; i++) ok = out[i].a == want[i] && out[i].b == 0x55;
+        return ok;
+    };
+    int wrongNear = 0, wrongAll = 0, wrongPages = 0, outOfSet = 0, outRead = 0, outAsked = 0, listed = 0, whole = 0, parts = 0, guards = 0, guardsLeft = 0;
+    for (int round = 0; round < 120; round++) {
+        auto* m = static_cast<uint8_t*>(VirtualAlloc(nullptr, kRoom, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+        if (!m) return expect(false, "pool read: no memory for the test");
+        static const uint32_t kStride[] = {0x80, 0x110, 0x2A8, 0xFF0, 0x1A30};
+        const uint32_t stride = kStride[random(5)], capacity = 1 + random(600);
+        fill(m + random(0x1000) / 8 * 8, stride, capacity, 10 + random(90), 2);
+        std::vector<uint8_t*> guarded;
+        if (round % 4) {  // some pages no one can read, some that can only be read, some given back, some guard pages
+            for (uint8_t* at = m; at < m + static_cast<size_t>(capacity + 1) * stride + kPageSize; at += kPageSize) {
+                DWORD old;
+                const uint32_t what = random(24);
+                if (what == 0) VirtualProtect(at, kPageSize, PAGE_NOACCESS, &old);
+                if (what == 1) VirtualProtect(at, kPageSize, PAGE_READONLY, &old);
+                if (what == 2) VirtualFree(at, kPageSize, MEM_DECOMMIT);
+                if (what == 3 && VirtualProtect(at, kPageSize, PAGE_READWRITE | PAGE_GUARD, &old)) guarded.push_back(at);
+            }
+        }
+        if (round % 3 == 0) SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1));  // then the quick check knows none
+        if (round % 12 == 0) {  // no page was changed here, so only the trim can make it ask VirtualQuery
+            uint8_t one = 1;
+            const uint32_t before = g_regionQueries;
+            memPagesCheck((static_cast<uintptr_t>(g_bigPool.storage) + 0x30) / kPageSize * kPageSize, &one, 1, true);
+            outOfSet++, outRead += one, outAsked += g_regionQueries != before;
+        }
+        std::vector<uint8_t> quick((static_cast<size_t>(capacity) * stride) / kPageSize + 1, 1), slow = quick;
+        memPagesCheck(reinterpret_cast<uintptr_t>(m), quick.data(), quick.size(), true);
+        memPagesCheck(reinterpret_cast<uintptr_t>(m), slow.data(), slow.size(), false);
+        wrongPages += quick != slow;
+        for (int kind = VH_WORLD_PEDS; kind <= VH_WORLD_OBJECTS; kind++) {
+            const float radius = 5.f + random(80);
+            const int near_ = worldGetNear(kind, &p, radius, out, 28000);
+            OldPool was;
+            was.take(g_bigPool);
+            const auto want = oldNear(was, kind, p, radius);
+            wrongNear += !same(want, near_), listed += static_cast<int>(want.size());
+            wrongAll += !same(oldAll(was, kind), worldGetAll(kind, out, 28000));
+            (was.readable.size() == 1 && was.readable[0].second == was.items.size() ? whole : parts)++;
+        }
+        for (uint8_t* at : guarded) {
+            MEMORY_BASIC_INFORMATION mi{};
+            guards++, guardsLeft += VirtualQuery(at, &mi, sizeof(mi)) && (mi.Protect & PAGE_GUARD);
+        }
+        VirtualFree(m, 0, MEM_RELEASE);
+    }
+    char line[300];
+    snprintf(line, sizeof(line), " (%d lists: %d of a pool read whole, %d of one with pages missing, %d entities listed)", whole + parts, whole, parts, listed);
+    expect(!wrongNear && whole > 30 && parts > 100 && listed > 1000, (std::string("worldGetNear: the same list as a copy of the whole pool gives") + line).c_str());
+    expect(!wrongAll, "worldGetAll: the same list too");
+    expect(!wrongPages, "memPagesCheck: the quick way and VirtualQuery alone say the same of each page");
+    expect(outRead == outOfSet && outAsked > 0, "memPagesCheck: a page out of the working set is asked about with VirtualQuery, and can be read");
+    expect(guards > 20 && guardsLeft == guards, "worldGetNear, worldGetAll: a guard page in the pool is still one after");
+
+    // The objects' pool as it was in the game: 27,500 slots of 0x110 bytes, about 4,700 in use, a few within 20 m. It is in a
+    // region of 256 MB, all of it in use, as the game's heaps are big: VirtualQuery goes through all of it
+    constexpr size_t kRegion = 256u << 20;
+    auto* m = static_cast<uint8_t*>(VirtualAlloc(nullptr, kRegion, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!m) return expect(false, "pool read: no memory for the timing");
+    for (size_t i = 0; i < kRegion; i += kPageSize) m[i] = 1;
+    fill(m + 0xC8, 0x110, 27500, 17, 12);
+    LARGE_INTEGER hz;
+    QueryPerformanceFrequency(&hz);
+    auto ms = [&] {
+        LARGE_INTEGER t;
+        QueryPerformanceCounter(&t);
+        return 1000.0 * t.QuadPart / hz.QuadPart;
+    };
+    std::vector<uint8_t> other(96 << 20);
+    std::vector<double> oldMs, newMs, allMs;
+    int differ = 0, unasked = 0;
+    OldPool kept;
+    for (int i = 0; i < 21; i++) {
+        // Other memory is written before each call, so the pool isn't in the processor's cache, as in a frame of the game
+        auto cool = [&] { for (size_t k = 0; k < other.size(); k += 64) other[k]++; };
+        cool();
+        double t = ms();
+        kept.take(g_bigPool);
+        const auto want = oldNear(kept, VH_WORLD_OBJECTS, p, 20);
+        oldMs.push_back(ms() - t);
+        cool();
+        const uint32_t asked = g_regionQueries;
+        t = ms();
+        const int n = worldGetNear(VH_WORLD_OBJECTS, &p, 20, out, 28000);
+        newMs.push_back(ms() - t);
+        differ += !same(want, n), unasked += g_regionQueries == asked;
+        cool();
+        t = ms();
+        worldGetAll(VH_WORLD_OBJECTS, nullptr, 0);
+        allMs.push_back(ms() - t);
+    }
+    for (auto* v : {&oldMs, &newMs, &allMs}) std::sort(v->begin(), v->end());
+    snprintf(line, sizeof(line), "worldGetNear: 27,500 objects, %u used: %.3f ms (%.3f to %.3f), the old way %.3f ms (%.3f to %.3f); worldGetAll %.3f ms",
+             g_bigPool.used, newMs[10], newMs[0], newMs[20], oldMs[10], oldMs[0], oldMs[20], allMs[10]);
+    // The quickest of each: another program can slow any one call. The time itself is only printed: a slow PC isn't a bug
+    expect(!differ && newMs[0] < oldMs[0], line);
+    expect(unasked > 0, "worldGetNear: a pool in use is read with no VirtualQuery");
+    VirtualFree(m, 0, MEM_RELEASE);
+    for (EnginePattern e : {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE}) set(e, nullptr);
+    g_current = wasScript;
+}
+
+// The pool's storage goes away while a call walks it. The stand-in for the game's handle function takes the pages: it runs
+// in the middle of the walk, as the game's own threads can.
+uint8_t* g_goingPool;
+int g_goingFaults;
+LONG CALLBACK goingFault(EXCEPTION_POINTERS* e) {
+    const EXCEPTION_RECORD& r = *e->ExceptionRecord;
+    const auto from = reinterpret_cast<uintptr_t>(g_goingPool);
+    if (r.ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r.ExceptionInformation[1] >= from && r.ExceptionInformation[1] < from + 0x9000) g_goingFaults++;
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+void goingHandle(uint64_t entity, uint64_t* out, int) {
+    const uint64_t slot = (entity - g_bigPool.storage) / g_bigPool.stride, page = (entity + 0x30 - reinterpret_cast<uint64_t>(g_goingPool)) / 0x1000;
+    DWORD old;
+    if (slot == 0) VirtualProtect(g_goingPool + 0x2000, 0x2000, PAGE_NOACCESS, &old);
+    if (page == 5) VirtualProtect(g_goingPool + 0x6000, 0x2000, PAGE_NOACCESS, &old);
+    out[0] = 0x1000 + slot, out[1] = 0x55;
+}
+void poolGoesTests() {
+    constexpr uint32_t kSlots = 128;  // 0x110 bytes each, from 0xC8 on: pages 0 to 8, about 15 slots a page
+    auto* m = g_goingPool = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x9000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!m) return expect(false, "pool goes: no memory for the test");
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    Script* const wasScript = std::exchange(g_current, &standIn);
+    static FakePool* global = &g_bigPool;
+    auto set = [](EnginePattern e, void* at) { const_cast<PatternResult&>(pattern(e)).at = static_cast<uint8_t*>(at); };
+    for (EnginePattern e : {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL}) set(e, &global);
+    set(P_ENTITY_HANDLE, reinterpret_cast<void*>(&goingHandle));
+    static uint32_t flags[kSlots];
+    std::fill(flags, flags + kSlots, 0x1FFFFu);
+    for (uint32_t i = 0; i < kSlots; i++) m[0xC8 + i * kPoolStride + 0x30] = 4;  // all are objects at 0,0,0, so a tie is by slot
+    g_bigPool = FakePool{reinterpret_cast<uint64_t>(m + 0xC8), kPoolStride, kSlots, kSlots, 0, 0, 0, reinterpret_cast<uint64_t>(flags), 0x1FFFF, 0};
+    const Vector3 p{0, 0, 0};
+    Entity out[kSlots];
+    void* const handler = AddVectoredExceptionHandler(1, &goingFault);
+    auto walk = [&](bool near_, int kind) { return near_ ? worldGetNear(kind, &p, 20, out, kSlots) : worldGetAll(kind, out, kSlots); };
+    // The slots that have none of the bytes the call reads in pages 2, 3, 6 and 7, in order. Pages 2 and 3 go together, and
+    // the check after the first fault finds both. Pages 6 and 7 go later: a fault for each
+    auto right = [&](bool near_, int kind) {
+        std::vector<uint64_t> want;
+        for (uint32_t i = 0; i < kSlots; i++) {
+            const uint32_t e = 0xC8 + i * kPoolStride;
+            auto gone = [&](uint32_t at) { const uint32_t page = (e + at) / 0x1000; return page == 2 || page == 3 || page == 6 || page == 7; };
+            if (!(kind != VH_WORLD_VEHICLES && gone(0x30)) && !(near_ && (gone(0x70) || gone(0x7F)))) want.push_back(0x1000 + i);
+        }
+        g_goingFaults = 0;
+        const int n = walk(near_, kind), faults = g_goingFaults;
+        bool ok = n == static_cast<int>(want.size()) && n > 50 && n < 80 && faults == 3;
+        for (int i = 0; ok && i < n; i++) ok = out[i].a == want[i];
+        if (!ok) printf("  pool goes: near %d, kind %d: %d listed, %d wanted, %d faults\n", near_, kind, n, static_cast<int>(want.size()), faults);
+        DWORD old;
+        VirtualProtect(m, 0x9000, PAGE_READWRITE, &old);
+        return ok;
+    };
+    expect(right(false, VH_WORLD_OBJECTS), "worldGetAll: pages that go away during the walk are left out, with 3 faults, not one for each slot");
+    expect(right(true, VH_WORLD_OBJECTS), "worldGetNear: the same");
+    expect(right(true, VH_WORLD_VEHICLES), "worldGetNear: the same for vehicles");
+    set(P_ENTITY_HANDLE, reinterpret_cast<void*>(&bigPoolHandle));
+    g_goingFaults = 0;
+    const int all = walk(false, VH_WORLD_OBJECTS), near_ = walk(true, VH_WORLD_OBJECTS);
+    expect(all == near_ && all > 100 && g_goingFaults == 0, "worldGetAll, worldGetNear: the next call has the pages again");
+    if (handler) RemoveVectoredExceptionHandler(handler);
+    VirtualFree(m, 0, MEM_RELEASE);
+    for (EnginePattern e : {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE}) set(e, nullptr);
+    g_current = wasScript;
+}
+
+// B86: raycast and worldToScreen over fake natives
+std::vector<uint64_t> g_probeCells;
+uint32_t g_rayHandle = 3, g_rayState = 2, g_rayStruck = 1;
+bool g_rayRead, g_rayArgsRight;
+void fakeProbe(NativeContext* c) {
+    g_probeCells.assign(c->args, c->args + c->argc);
+    c->ret[0] = g_rayHandle;
+}
+void fakeRayResult(NativeContext* c) {
+    g_rayRead = true;
+    g_rayArgsRight = c->argc == 6 && c->args[0] == 3 && c->args[2] % 16 == 0 && c->args[3] % 16 == 0 && c->args[4] % 16 == 0 && c->args[5] == 1;
+    c->ret[0] = g_rayState;
+    if (!g_rayArgsRight || g_rayState != 2) return;  // as the game: nothing is written unless it is done
+    *reinterpret_cast<uint32_t*>(c->args[1]) = g_rayStruck;
+    if (!g_rayStruck) return;
+    const float end[4] = {1, 2, 3, 9}, normal[4] = {0, 0, 1, 9};
+    const uint64_t entity[2] = {7, 8};
+    memcpy(reinterpret_cast<void*>(c->args[2]), end, 16);
+    memcpy(reinterpret_cast<void*>(c->args[3]), normal, 16);
+    memcpy(reinterpret_cast<void*>(c->args[4]), entity, 16);
+}
+bool g_onScreen = true;
+void fakeToScreen(NativeContext* c) {
+    *reinterpret_cast<float*>(c->args[2]) = g_onScreen ? 0.25f : -1.f;
+    *reinterpret_cast<float*>(c->args[3]) = g_onScreen ? 0.75f : -1.f;
+    c->ret[0] = g_onScreen;
+}
+void raycastTests() {
+    HMODULE self = g_self;
+    g_self = GetModuleHandleW(nullptr);  // this exe exports ViceHook's functions as well
+    expect(getHookFeature("raycast") == 0 && getHookFeature("worldToScreen") == 0, "raycast: feature 0 without the natives");
+    g_tickThread = GetCurrentThreadId();
+    static Script standIn{nullptr, nullptr};
+    g_current = &standIn;
+    g_natives[0x5CE1AA79C886F927ull] = reinterpret_cast<void*>(&fakeProbe);      // START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE
+    g_natives[0xAEF704E212175383ull] = reinterpret_cast<void*>(&fakeRayResult);  // GET_SHAPE_TEST_RESULT
+    g_natives[0x3374F13934AF2850ull] = reinterpret_cast<void*>(&fakeToScreen);   // GET_SCREEN_COORD_FROM_WORLD_COORD
+    expect(getHookFeature("raycast") == 1 && getHookFeature("worldToScreen") == 1, "raycast: feature 1 with the natives");
+    const Vector3 from{1, 2, 3, 0}, to{4, 5, 6, 0};
+    const Entity ped{11, 12};
+    auto zero = [](const VhRayHit& h) { const VhRayHit none{}; return !memcmp(&h, &none, sizeof h); };
+    VhRayHit h;
+    memset(&h, 0x55, sizeof h);
+    expect(raycast(&from, &to, VH_RAY_ALL, ped, VH_RAY_THROUGH_GLASS, &h) == 1 && h.pos.x == 1 && h.pos.y == 2 && h.pos.z == 3 &&
+               h.normal.x == 0 && h.normal.z == 1 && h.entity.a == 7 && h.entity.b == 8, "raycast: a hit fills the point, normal and entity");
+    expect(g_rayArgsRight, "raycast: the result is read by its handle, into 16-byte aligned memory, entities only");
+    float a[4] = {}, b[4] = {};
+    if (g_probeCells.size() == 8) memcpy(a, &g_probeCells[0], 16), memcpy(b, &g_probeCells[2], 16);
+    expect(g_probeCells.size() == 8 && a[0] == 1 && a[1] == 2 && a[2] == 3 && b[0] == 4 && b[1] == 5 && b[2] == 6 &&
+               static_cast<uint32_t>(g_probeCells[4]) == 0xFFFFFFFFu && g_probeCells[5] == 11 && g_probeCells[6] == 12 && g_probeCells[7] == 7,
+           "raycast: the ray gets from, to, flags, the ignored entity and options");
+    expect(raycast(&from, &to, VH_RAY_ALL, Entity{}, VH_RAY_GLASS_STOPS, nullptr) == 1, "raycast: a null hit gives only the answer");
+    g_rayStruck = 0;
+    memset(&h, 0x55, sizeof h);
+    expect(raycast(&from, &to, VH_RAY_ALL, ped, 4, &h) == 0 && zero(h), "raycast: 0 and all zeros for a miss");
+    g_rayStruck = 1;
+    for (uint32_t state : {0u, 1u}) {
+        g_rayState = state;
+        memset(&h, 0x55, sizeof h);
+        expect(raycast(&from, &to, VH_RAY_ALL, ped, 4, &h) == -1 && zero(h), "raycast: -1, not a miss, when the game gives no result");
+    }
+    g_rayState = 2, g_rayHandle = 0, g_rayRead = false;
+    expect(raycast(&from, &to, VH_RAY_ALL, ped, 4, &h) == -1 && !g_rayRead, "raycast: -1 when no result slot is free, and nothing is read");
+    g_rayHandle = 3;
+    expect(raycast(nullptr, &to, VH_RAY_ALL, ped, 4, &h) == -1 && raycast(&from, nullptr, VH_RAY_ALL, ped, 4, &h) == -1, "raycast: -1 for a null point");
+    const Vector3 bad{0, NAN, 0, 0}, endless{0, 0, INFINITY, 0};
+    g_probeCells.clear();
+    expect(raycast(&bad, &to, VH_RAY_ALL, ped, 4, &h) == -1 && raycast(&from, &endless, VH_RAY_ALL, ped, 4, &h) == -1 && g_probeCells.empty(),
+           "raycast: -1 for a point that isn't finite, and the game isn't asked");
+
+    float x = 0, y = 0;
+    expect(worldToScreen(&from, &x, &y) && x == 0.25f && y == 0.75f, "worldToScreen: x and y of a point on the screen");
+    g_onScreen = false;
+    expect(!worldToScreen(&from, &x, &y) && x == -1 && y == -1, "worldToScreen: FALSE and -1, -1 off the screen");
+    g_onScreen = true;
+    expect(!worldToScreen(nullptr, &x, &y) && worldToScreen(&from, nullptr, nullptr), "worldToScreen: a null point is FALSE, null outputs are fine");
+    expect(!worldToScreen(&bad, &x, &y) && x == -1 && y == -1, "worldToScreen: FALSE for a point that isn't finite");
+
+    int ray = 1;
+    BOOL seen = TRUE;
+    g_rayRead = false;
+    memset(&h, 0x55, sizeof h), x = y = 0;
+    std::thread([&] { ray = raycast(&from, &to, VH_RAY_ALL, ped, 4, &h), seen = worldToScreen(&from, &x, &y); }).join();
+    expect(ray == -1 && !seen && x == -1 && y == -1 && zero(h) && !g_rayRead, "raycast, worldToScreen: -1 and FALSE off the script thread");
+    for (uint64_t id : {0x5CE1AA79C886F927ull, 0xAEF704E212175383ull, 0x3374F13934AF2850ull}) g_natives.erase(id);
+    g_self = self;
     g_current = nullptr;
     g_tickThread = 0;
 }
@@ -460,6 +1532,19 @@ void cutoffTests() {
     int before = g_flakyCalls;
     expect(call(true) == 0 && g_flakyCalls == before, "after 3 faults in a row it is not called again");
     expect(call(false) == 7, "the console still reaches it");
+    // Whose file a call is for: inside a native it can be another plugin's hook or watcher, so nobody's; after it, faulted or not, the script's
+    static HMODULE inside;
+    Script plugin{reinterpret_cast<HMODULE>(0x10000), nullptr};
+    g_current = &plugin;
+    g_natives[0x3333] = reinterpret_cast<void*>(+[](NativeContext*) { inside = callbackModule(); });
+    inside = plugin.module;
+    nativeInit(0x3333), nativeCall();
+    const bool nobody = !inside && callbackModule() == plugin.module;
+    g_faultNow = true;
+    call(false);
+    g_faultNow = false;
+    expect(nobody && callbackModule() == plugin.module, "own ini: a call from inside a native is no plugin's, and the script's own are again after it");
+    g_natives.erase(0x3333);
     g_natives.erase(0x2222);
     g_current = nullptr;
     g_tickThread = 0;
@@ -552,6 +1637,22 @@ void inputTests() {
                "mouse: VH_BLOCK_MOUSE eats clicks and the wheel over the game, not a release the game saw pressed; getMouseState sees them all");
         inputEndFrame(), inputEndFrame();
         expect(mouseHookForTest(WM_LBUTTONDOWN, &m, over) == 0, "mouse: the block lapses the next frame");
+        {   // B30: an owner under another one gets no buttons and no wheel, and has them back once it is on top
+            const int mine = inputOwnerPush(GetModuleHandleW(nullptr), "selftest", 0);
+            getMouseState(&ms);
+            const bool top = ms.buttons == 1 && ms.wheel == wheel0 + WHEEL_DELTA;
+            const int above = inputOwnerPush(GetModuleHandleW(L"user32.dll"), "a menu", 0);
+            getMouseState(&ms);
+            const bool under = ms.buttons == 0 && ms.wheel == 0;
+            inputOwnerPop(above);
+            getMouseState(&ms);
+            expect(top && under && ms.buttons == 1 && ms.wheel == wheel0 + WHEEL_DELTA, "getMouseState: no buttons and no wheel for an input owner under another one");
+            inputOwnerPop(mine);
+            VhMouse small{sizeof(VhMouse) - 1};
+            small.x = 0.5f, small.y = 0.25f, small.buttons = 77, small.wheel = 88, small.inside = 99;
+            expect(!getMouseState(&small) && small.x == 0.5f && small.y == 0.25f && small.buttons == 77 && small.wheel == 88 && small.inside == 99,
+                   "getMouseState: a struct that is too small is refused and not written");
+        }
         mouseHookForTest(WM_LBUTTONUP, &m, over);
         // VH_BLOCK_MOUSE_POINTER: under a layer holding the cursor at 640 360, a move to 650 355 is kept from the game and
         // moves getMouseState's own pointer 10 right and 5 up from the centre; not held, moves reach the game
@@ -632,6 +1733,134 @@ void padSpreadTests() {
     expect(all && g_padGap <= 3500 + frame, "pads: each empty slot is asked again within 3.5 s");
 }
 
+int g_upDowns, g_upUps, g_otherKeys;  // what the handler got: Up's presses, its releases, any other key
+void countKeys(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) { ++(key != VK_UP ? g_otherKeys : isUpNow ? g_upUps : g_upDowns); }
+SHORT WINAPI noneHeld(int) { return 0; }
+SHORT WINAPI allHeld(int) { return static_cast<SHORT>(0x8000); }
+
+// B84: keyIsDown, and the releases the key poll sends when the console opens. The keys, the pads and the game's focus are
+// stand-ins, so neither the keyboard nor the window in front matters.
+void keyIsDownTests() {
+    printf("\n## Is a key held (B84)\n\n");
+    const auto oldPad = inputPadSourceForTest(+[](DWORD, _XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; });
+    const HKL oldLayout = g_consoleKeyLayout;
+    const bool oldAuto = g_consoleKeyAuto.exchange(false);  // the console's key stays put, whatever window is in front
+    const int oldConsole = g_hookKeys[VH_KEY_CONSOLE].exchange(VK_OEM_3), oldReload = g_hookKeys[VH_KEY_RELOAD];
+    auto press = [](int vk) { keyPress(vk, 0), pollKeyboard(), pollKeyboard(); };  // down in one poll, up in the next
+    inputEndFrame(), inputEndFrame();
+    inputFocusForTest(1);
+    inputKeySourceForTest(&upHeld);
+    expect(keyDownRaw(VK_UP), "keyIsDown: setup: the stand-in keyboard holds Up");
+    expect(keyIsDown(VK_UP) && !keyIsDown(VK_DOWN), "keyIsDown: Up is held and Down isn't");
+    BOOL there = FALSE;
+    std::thread([&there] { there = keyIsDown(VK_UP); }).join();
+    expect(there, "keyIsDown: the same from another thread");
+    inputKeySourceForTest(&noneHeld);
+    expect(!keyIsDown(VK_UP), "keyIsDown: FALSE once Up is let go");
+    inputKeySourceForTest(&upHeld);
+
+    inputFocusForTest(0);
+    expect(!keyIsDown(VK_UP) && keyDownRaw(VK_UP), "keyIsDown: FALSE while another program is in front, with Up held");
+    keyPress(VK_F6, 5000);
+    const bool line = keyIsDown(VK_F6) && keyIsDown(VK_F6);
+    keyPress(VK_F6, 0);
+    pollKeyboard(), pollKeyboard();
+    expect(line && !keyIsDown(VK_F6), "keyIsDown: a key line's press reads as held for its time, with no focus");
+    inputFocusForTest(1);
+
+    blockGameKey(VK_UP);
+    inputEndFrame();
+    expect(keyIsDown(VK_UP) && GetAsyncKeyState(VK_UP) >= 0, "keyIsDown: a key kept from the game still reads as held, where GetAsyncKeyState says up");
+    inputEndFrame();
+    blockGameInput(VH_BLOCK_KEYBOARD);
+    inputEndFrame();
+    expect(keyIsDown(VK_UP) && GetAsyncKeyState(VK_UP) >= 0, "keyIsDown: the same with the whole keyboard kept from the game");
+    inputEndFrame();
+
+    inputKeySourceForTest(&allHeld);
+    keyPress(255, 5000);
+    expect(keyIsDown(1) && keyIsDown(VK_OEM_CLEAR) && !keyIsDown(0) && !keyIsDown(-1) && !keyIsDown(255) && !keyIsDown(256) && !keyIsDown(9999),
+           "keyIsDown: codes 1 to 254 only, with every key held");
+    keyPress(255, 0);
+    expect(!keyIsDown(VK_GAMEPAD_A), "keyIsDown: a pad button never comes from the keyboard");
+    inputKeySourceForTest(&upHeld);
+
+    HMODULE self = GetModuleHandleW(nullptr), menu = GetModuleHandleW(L"user32.dll");
+    const int mine = inputOwnerPush(self, "selftest", 0);
+    const bool top = keyIsDown(VK_UP);
+    const int over = inputOwnerPush(menu, "a menu", 0);
+    const bool under = keyIsDown(VK_UP);
+    inputOwnerPop(over);
+    expect(mine > 0 && over > 0 && top && !under && keyIsDown(VK_UP), "keyIsDown: FALSE for a plugin whose input owner is under another one");
+    inputOwnerPop(mine);
+
+    g_stoodDown = true;
+    const bool off = !keyIsDown(VK_UP);
+    g_stoodDown = false;
+    expect(off, "keyIsDown: FALSE once ViceHook has stood down");
+
+    Sleep(20);  // the pads are read once per step of the clock (up to 16 ms)
+    padPress(XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_DPAD_UP | kPadRT, 5000);
+    pollKeyboard();
+    const bool held = keyIsDown(VK_GAMEPAD_A) && keyIsDown(VK_GAMEPAD_DPAD_UP) && keyIsDown(VK_GAMEPAD_RIGHT_TRIGGER) && !keyIsDown(VK_GAMEPAD_B) && !keyIsDown(VK_GAMEPAD_LEFT_TRIGGER);
+    padPress(0, 0);
+    Sleep(20);
+    pollKeyboard();
+    expect(held && !keyIsDown(VK_GAMEPAD_RIGHT_TRIGGER) && !keyIsDown(VK_GAMEPAD_A) && !keyIsDown(VK_GAMEPAD_DPAD_UP), "keyIsDown: pad buttons and a trigger, held and let go");
+    inputPadHeldUpdate(1u << (VK_GAMEPAD_RIGHT_TRIGGER - VK_GAMEPAD_A));
+    const bool trigger = keyIsDown(VK_GAMEPAD_RIGHT_TRIGGER);
+    Sleep(520);
+    expect(trigger && !keyIsDown(VK_GAMEPAD_RIGHT_TRIGGER), "keyIsDown: a pad button is not held once no frame runs (the pause menu)");
+
+    // The console. Up goes down for the handler, the console opens over it, Up is let go or stays held in there.
+    inputKeySourceForTest(&noneHeld);
+    pollKeyboard();
+    keyboardHandlerRegister(&countKeys);
+    g_upDowns = g_upUps = g_otherKeys = 0;
+    auto got = [](int downs, int ups) {
+        const bool ok = g_upDowns == downs && g_upUps == ups && !g_otherKeys;
+        if (!ok) printf("  Up: %d press(es), %d release(s); other keys: %d\n", g_upDowns, g_upUps, g_otherKeys);
+        return ok;
+    };
+    inputKeySourceForTest(&upHeld);
+    pollKeyboard();
+    expect(got(1, 0), "key handlers: Up's press");
+    keyPress(VK_OEM_3, 0);
+    pollKeyboard();
+    expect(consoleOpen() && got(1, 1), "key handlers: a held key gets its release in the poll that opens the console");
+    expect(!keyIsDown(VK_UP) && keyDownRaw(VK_UP), "keyIsDown: FALSE while the console is open, with Up held");
+    pollKeyboard();
+    inputKeySourceForTest(&noneHeld);
+    pollKeyboard();
+    press('A'), press(VK_BACK);
+    expect(got(1, 1), "key handlers: Up let go in the console sends no second release, and a key typed there sends nothing");
+    press(VK_OEM_3);
+    expect(!consoleOpen() && got(1, 1), "key handlers: nothing when the console closes");
+
+    inputKeySourceForTest(&upHeld);
+    pollKeyboard();
+    press(VK_OEM_3), press(VK_OEM_3);
+    expect(!consoleOpen() && got(2, 2) && keyIsDown(VK_UP),
+           "key handlers: a key still held when the console closes gets no new press, and keyIsDown says held at once");
+    inputKeySourceForTest(&noneHeld);
+    pollKeyboard();
+    expect(got(2, 2), "key handlers: that key's release isn't sent twice");
+
+    inputKeySourceForTest(&upHeld);
+    pollKeyboard();
+    g_hookKeys[VH_KEY_RELOAD] = VK_UP;  // setHookKey while it is held
+    inputKeySourceForTest(&noneHeld);
+    pollKeyboard();
+    expect(got(3, 3), "key handlers: a key that becomes ViceHook's own while held still gets its release");
+
+    keyboardHandlerUnregister(&countKeys);
+    g_hookKeys[VH_KEY_CONSOLE] = oldConsole, g_hookKeys[VH_KEY_RELOAD] = oldReload;
+    g_consoleKeyAuto = oldAuto, g_consoleKeyLayout = oldLayout;
+    inputPadSourceForTest(oldPad);
+    inputFocusForTest(-1);
+    inputKeySourceForTest(&upHeld);  // as inputTests leaves it
+}
+
 // ViceHook.ini with [keys] console_key and reload_key by key name and [debug] perf_log,
 // read as start() reads it, from a folder of its own; then what setHookKey writes, read back.
 void hookIniTests() {
@@ -677,6 +1906,25 @@ void hookIniTests() {
     start("\xEF\xBB\xBF; ViceHook.ini\r\n[keys]\r\nreload_key=F7\r\n");
     expect(getHookKey(VH_KEY_RELOAD) == VK_F7,
            "ViceHook.ini: saved with a UTF-8 BOM, its keys are read when a comment line comes first");
+    {   // setHookKey changes its own line and nothing else of the player's file; a refused key writes nothing
+        auto file = [] {
+            std::string s;
+            if (FILE* f = _wfopen(hookIniPath().c_str(), L"rb")) {
+                char b[1024];
+                s.assign(b, fread(b, 1, sizeof(b), f));
+                fclose(f);
+            }
+            return s;
+        };
+        const std::string head = "; my notes\r\n[keys]\r\nconsole_key=", tail = "\r\nreload_key=F7\r\nmine=1\r\n\r\n[pipe]\r\nname=game2\r\n[debug]\r\nperf_log=1\r\n";
+        start(head + "F12" + tail);
+        const bool refused = !setHookKey(VH_KEY_CONSOLE, VK_F7) && !setHookKey(VH_KEY_CONSOLE, VK_LBUTTON) && !setHookKey(-1, VK_F5) &&
+                             file() == head + "F12" + tail && getHookKey(VH_KEY_CONSOLE) == VK_F12;
+        const bool set = setHookKey(VH_KEY_CONSOLE, VK_F9);
+        const std::string now = file();
+        if (now != head + "F9" + tail) printf("  ViceHook.ini holds: %s\n", now.c_str());
+        expect(refused && set && now == head + "F9" + tail, "setHookKey: only its own line of ViceHook.ini changes, and a refused key writes nothing");
+    }
     start("");
     expect(setHookKey(VH_KEY_RELOAD, '0') && !setHookKey(VH_KEY_CONSOLE, '0') && !setHookKey(VH_KEY_RELOAD, VK_LBUTTON) &&
                !setHookKey(VH_KEY_RELOAD, VK_GAMEPAD_A) && !setHookKey(2, VK_F5) && setHookKey(VH_KEY_CONSOLE, 0),
@@ -878,6 +2126,14 @@ void buildTests() {
         put(recs + 24, 0x15812A9Bu), put(recs + 32, gunList), put(recs + 40, uint16_t{2});
         put(mgr + 0x20, recs), put(mgr + 0x28, uint16_t{2});
         const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = reinterpret_cast<uint8_t*>(&mgrPtr);
+        static bool loaded = true;  // what the game's own "is the catalogue loaded" says
+        static uint8_t root[0xC88] = {};
+        const_cast<PatternResult&>(pattern(P_CATALOG_READY)).at = reinterpret_cast<uint8_t*>(static_cast<CatalogReadyFn>([](uint8_t* r) { return r == root && loaded; }));
+        const_cast<PatternResult&>(pattern(P_ITEM_INFO_MGR)).at = root + 0xC80;
+        static uint8_t clear[0x1C] = {};  // the game's clear, of which only its test of the capacity is read
+        const uint8_t test[6] = {0x66, 0x83, 0x7C, 0x1E, 0x12, 0x00};
+        memcpy(clear + 0x16, test, 6);
+        const_cast<PatternResult&>(pattern(P_SHOP_CAPACITY)).at = clear;
         expect(shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA) == FALSE && shopItems(0x15812A9B, nullptr, 0) == -1,
                "shopItemAdd, shopItems: refused off the script thread");
         OnScriptThread on;
@@ -897,7 +2153,162 @@ void buildTests() {
         shopItemsDrop();
         memcpy(&now, recs + 32, 8);
         expect(now == gunList && shopItems(0x15812A9B, got, 4) == 2 && got[0] == 0x01B42DD9, "shopItemsDrop (a reload): the game's list back");
-        const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = nullptr;
+        // the game's clear frees a record's list when the u16 at +0x12 (its room) isn't 0, and a load makes the records again
+        const uint32_t kGun = 0x15812A9B, kItem = 0xF591E1D5, kCat = 0x11A918CA;
+        static uint32_t fresh[2] = {0xAAAA0001, 0xAAAA0002};
+        auto fill = [&](uint8_t* rec, uint32_t key, uint32_t* list, uint16_t count, uint16_t cap) { put(rec, key), put(rec + 8, list), put(rec + 0x10, count), put(rec + 0x12, cap); };
+        auto has = [](const uint8_t* rec, const uint32_t* list, uint16_t count, uint16_t cap) {
+            uint32_t* l;
+            uint16_t n, c;
+            memcpy(&l, rec + 8, 8), memcpy(&n, rec + 0x10, 2), memcpy(&c, rec + 0x12, 2);
+            return l == list && n == count && c == cap;
+        };
+        auto room = [](const uint8_t* rec) {
+            uint16_t c;
+            memcpy(&c, rec + 0x12, 2);
+            return c;
+        };
+        uint8_t* gun = recs + 24;
+        fill(gun, kGun, gunList, 2, 4);
+        expect(shopItemAdd(kGun, kItem, kCat) && room(gun) == 0 && shopItemAdd(kGun, kItem, 0x77) && room(gun) == 0 && shopItems(kGun, got, 4) == 4,
+               "shop lists: the list's room is 0 while ours is in, so the game's clear doesn't free it");
+        shopItemsDrop();
+        expect(has(gun, gunList, 2, 4), "shop lists: the game's list goes back with its count and room");
+        expect(shopItemRemove(kGun, 0x01B42DD9, 0) && shopItemRemove(kGun, 0x3FD1CE52, 0) && shopItems(kGun, got, 4) == 0 && room(gun) == 0, "shop lists: a shop emptied by a mod");
+        shopItemsDrop();
+        expect(has(gun, gunList, 2, 4), "shop lists: an emptied shop gets the game's list back");
+        loaded = false;
+        expect(!shopItemAdd(kGun, kItem, kCat) && !shopItemRemove(kGun, 0x01B42DD9, 0) && has(gun, gunList, 2, 4), "shop lists: a change while the item catalogue loads is refused, nothing written");
+        loaded = true;
+        shopItemsDrop(), fill(gun, kGun, gunList, 2, 4);
+        // loaded again at the same address, with a list of its own
+        expect(shopItemAdd(kGun, kItem, kCat), "shop lists: ours in before the first reload");
+        fill(gun, kGun, fresh, 1, 1);
+        expect(shopItemAdd(kGun, kItem, 0x77) && shopItems(kGun, got, 4) == 2 && got[0] == 0xAAAA0001 && got[2] == kItem && got[3] == 0x77, "shop lists: after a reload the next add starts from the game's new list");
+        shopItemsDrop();
+        expect(has(gun, fresh, 1, 1), "shop lists: after a reload and an add the new list goes back, not the old one");
+        fill(gun, kGun, gunList, 2, 4);
+        expect(shopItemAdd(kGun, kItem, kCat), "shop lists: ours in before the second reload");
+        fill(gun, kGun, fresh, 1, 1);
+        shopItemsDrop();
+        expect(has(gun, fresh, 1, 1), "shop lists: a drop after a reload leaves the game's new list alone");
+        // loaded again somewhere else: the old records are freed memory
+        fill(gun, kGun, gunList, 2, 4);
+        expect(shopItemAdd(kGun, kItem, kCat), "shop lists: ours in before the records move");
+        static uint8_t moved[24] = {}, dead[48];
+        fill(moved, kGun, fresh, 1, 1), put(mgr + 0x20, moved), put(mgr + 0x28, uint16_t{1});
+        memset(recs, 0xDD, sizeof(recs)), memset(dead, 0xDD, sizeof(dead));
+        shopItemsDrop();
+        expect(!memcmp(recs, dead, sizeof(recs)) && has(moved, fresh, 1, 1), "shop lists: a drop writes nothing through a record the game freed");
+        // cleared and not loaded again
+        expect(shopItemAdd(kGun, kItem, kCat), "shop lists: ours in before the clear");
+        mgrPtr = nullptr, memset(moved, 0xDD, sizeof(moved));
+        shopItemsDrop();
+        expect(!memcmp(moved, dead, sizeof(moved)), "shop lists: a drop with no catalogue loaded writes nothing");
+        // what can't be read or written. Memory that goes between the check and the copy needs the game's own thread, so it isn't made here
+        auto reset = [&] {
+            mgrPtr = mgr, loaded = true, put(mgr + 0x20, recs), put(mgr + 0x28, uint16_t{2});
+            fill(recs, 0x10, otherList, 1, 1), fill(gun, kGun, gunList, 2, 4);
+        };
+        auto only = [&](uint8_t* rec) { put(mgr + 0x20, rec), put(mgr + 0x28, uint16_t{1}); };
+        auto add = [&] { return guarded([&] { return shopItemAdd(kGun, kItem, kCat); }); };
+        auto remove = [&] { return guarded([&] { return shopItemRemove(kGun, 0x01B42DD9, 0); }); };
+        auto drop = [&] { return guarded([] { return shopItemsDrop(), 1; }); };
+        std::vector<std::pair<uint64_t, std::string>> lines;
+        uint64_t seen = logHistory(0, &lines);
+        auto said = [&](const char* text) {  // in the log since the last time it was asked
+            lines.clear();
+            seen = logHistory(seen, &lines);
+            return std::any_of(lines.begin(), lines.end(), [&](const auto& l) { return l.second.find(text) != std::string::npos; });
+        };
+        auto* page = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+        DWORD old = 0;
+        reset(), only(page), fill(page, kGun, gunList, 2, 4);
+        VirtualProtect(page, 0x1000, PAGE_READONLY, &old);
+        int a = add(), r = remove();
+        expect(a == 0 && r == 0 && has(page, gunList, 2, 4) && said("the shop's list could not be swapped in"), "shop lists: a record that can't be written refuses an add and a remove, and the log says so");
+        VirtualProtect(page, 0x1000, PAGE_READWRITE, &old);
+        drop(), fill(page, kGun, gunList, 2, 4);
+        a = add();
+        VirtualProtect(page, 0x1000, PAGE_READONLY, &old);
+        r = drop();
+        expect(a == 1 && r == 1 && room(page) == 0 && said("shop lists: 1 left as they are on the reload"), "shop lists: a drop that can't write the record doesn't fault, the room stays 0, and the log says so");
+        VirtualProtect(page, 0x1000, PAGE_READWRITE, &old);
+        fill(page, kGun, fresh, 1, 1);
+        expect(drop() == 1 && has(page, fresh, 1, 1), "shop lists: that shop is forgotten after the failed drop");
+        uint8_t* split = page + 0x1000 - 0x10;  // key and list on the first page, count and room on the second
+        only(split), fill(split, kGun, gunList, 2, 4);
+        VirtualProtect(page, 0x1000, PAGE_READONLY, &old);
+        a = add();
+        expect(a == 0 && has(split, gunList, 2, 4), "shop lists: an add whose list can't be written gives the count and the room back");
+        r = remove();
+        expect(r == 0 && has(split, gunList, 2, 4), "shop lists: a remove whose list can't be written gives the count and the room back");
+        VirtualProtect(page, 0x1000, PAGE_READWRITE, &old);
+        drop(), reset();
+        a = add();
+        VirtualProtect(page, 0x1000, PAGE_NOACCESS, &old);
+        uint8_t held[24];
+        memcpy(held, gun, 24);
+        for (int i = 0; i < 2; i++) {
+            if (i) only(page);
+            else const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = page;
+            const int n = guarded([&] { return shopItems(kGun, got, 4); }), b = add();
+            r = remove();
+            expect(a == 1 && n == -1 && b == 0 && r == 0 && !memcmp(held, gun, 24), i ? "shop lists: records that can't be read: -1, and changes are refused" : "shop lists: a manager that can't be read: -1, and changes are refused");
+            if (i) r = drop();
+            const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = reinterpret_cast<uint8_t*>(&mgrPtr);
+        }
+        expect(r == 1 && !memcmp(held, gun, 24), "shop lists: a drop with records that can't be read writes nothing");
+        VirtualFree(page, 0, MEM_RELEASE);
+        // the catalogue not loaded
+        drop(), reset(), said("");
+        a = add(), memcpy(held, gun, 24), loaded = false;
+        expect(a == 1 && shopItems(kGun, got, 4) == -1, "shopItems: -1 while the item catalogue loads");
+        expect(!shopItemAdd(kGun, kItem, 0x77) && !shopItemRemove(kGun, kItem, kCat) && !memcmp(held, gun, 24), "shop lists: a change refused while ours is in leaves the record as it is");
+        loaded = true;
+        expect(shopItems(kGun, got, 4) == 3 && got[4] == kItem && got[5] == kCat, "shop lists: ours is still in after the refused change");
+        loaded = false;
+        expect(drop() == 1 && !memcmp(held, gun, 24) && said("shop lists: 1 left as they are on the reload"), "shop lists: a drop while the item catalogue loads writes nothing, and the log says so");
+        loaded = true, fill(gun, kGun, fresh, 1, 1);
+        expect(drop() == 1 && has(gun, fresh, 1, 1), "shop lists: that shop is forgotten after the drop");
+        reset();
+        expect(shopItemAdd(0x10, kItem, kCat) && shopItemAdd(kGun, kItem, kCat) && room(recs) == 0 && room(gun) == 0, "shop lists: two shops changed at once");
+        shopItemsDrop();
+        expect(has(recs, otherList, 1, 1) && has(gun, gunList, 2, 4), "shop lists: a drop gives both shops their lists back");
+        a = add(), said(""), fill(gun, kGun, fresh, 1, 1);
+        expect(a == 1 && !shopItemRemove(kGun, kItem, kCat) && has(gun, fresh, 1, 1) && said("shop 0x15812A9B: the game has loaded its item catalogue again"),
+               "shop lists: after a reload the added item isn't there to remove, and the log says why");
+        // a build where the capacity is somewhere else, or something isn't found
+        reset(), clear[0x1A] = 0x10;
+        expect(!shopItemAdd(kGun, kItem, kCat) && !shopItemRemove(kGun, 0x01B42DD9, 0) && has(gun, gunList, 2, 4) && said("where ViceHook writes it") && getHookFeature("shopItemAdd") == 0 && getHookFeature("shopItems") == 1,
+               "shop lists: changes are off when the game's clear doesn't read the room where ViceHook writes it; reading a list still works");
+        clear[0x1A] = 0x12;
+        bool features = getHookFeature("shopItemAdd") == 1 && getHookFeature("shopItemRemove") == 1 && getHookFeature("shopItems") == 1;
+        for (EnginePattern p : {P_SHOP_CATALOG, P_CATALOG_READY, P_ITEM_INFO_MGR, P_SHOP_CAPACITY}) {
+            uint8_t* was = pattern(p).at;
+            const_cast<PatternResult&>(pattern(p)).at = nullptr;
+            features = features && getHookFeature("shopItemAdd") == 0 && getHookFeature("shopItemRemove") == 0 && getHookFeature("shopItems") == (p == P_SHOP_CAPACITY);
+            features = features && !shopItemAdd(kGun, kItem, kCat) && has(gun, gunList, 2, 4);
+            const_cast<PatternResult&>(pattern(p)).at = was;
+        }
+        expect(features, "getHookFeature: the shop calls are off without each pattern they need, and an add is refused");
+        reset();
+        {
+            // Another item in and out each time until the session's lists are used up (0x111 stays in, so the game's own list isn't due back): an add then says why in the log
+            unsigned rounds = 0;
+            shopItemAdd(0x15812A9B, 0x111, 0x222);
+            while (rounds <= shoplist::kMaxLists && shopItemAdd(0x15812A9B, 0x1000 + rounds, 0x222) && shopItemRemove(0x15812A9B, 0x1000 + rounds, 0)) rounds++;
+            const int full = shopItems(0x15812A9B, nullptr, 0);
+            const BOOL more = shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA);
+            std::vector<std::pair<uint64_t, std::string>> all;
+            logHistory(0, &all);
+            expect(!more && rounds > 1000 && rounds < shoplist::kMaxLists && !all.empty() && all.back().second.find("shopItemAdd: item 0xF591E1D5 not added to shop 0x15812A9B: this session has made as many changes") == 0 &&
+                       shopItems(0x15812A9B, nullptr, 0) == full,
+                   "B90: shopItemAdd at the cap: FALSE, the reason in the log, and the list as it was");
+            shopItemsDrop();
+            expect(shopItems(0x15812A9B, got, 4) == 2 && got[0] == 0x01B42DD9, "B90: shopItemsDrop at the cap: the game's list back");
+        }
+        for (EnginePattern p : {P_SHOP_CATALOG, P_CATALOG_READY, P_ITEM_INFO_MGR, P_SHOP_CAPACITY}) const_cast<PatternResult&>(pattern(p)).at = nullptr;
     }
     {
         // single time-cycle variables against a made-up table (3 rows), manager and push function
@@ -925,6 +2336,8 @@ void buildTests() {
         expect(pushed.empty(), "timecycleTick: nothing listed while nothing is set");
         expect(timecycleVarSet(names[1], -3.f) && timecycleVarSet(names[2], 0.5f) && timecycleVarSet(names[1], -2.f) &&
                    !timecycleVarSet(0x12345678u, 1.f), "timecycleVarSet: TRUE for known names, a second set replaces the first");
+        expect(!timecycleVarSet(names[1], NAN) && !timecycleVarSet(names[1], INFINITY) && !timecycleVarSet(names[0], NAN),
+               "timecycleVarSet: FALSE for NaN and infinity (the next check: the value that was set stays, and no row is added)");
         timecycleTick();
         expect(pushed.size() == 1 && pushed[0] == std::vector<float>{1, -2.f, -2.f, 2, 0.5f, 0.5f, 1.f} && prio == -1,
                "timecycleTick: one modifier, a row per set variable (place, the value twice), strength 1");
@@ -942,6 +2355,12 @@ void buildTests() {
     for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE}) set(p, true);
     expect(getHookFeature("itemCount") == 0 && itemCount(Ped{1, 1}, 0x279FB9DF) == -1, "itemCount: 0 and -1 on an unknown build");
     expect(getHookFeature("itemAwardGrant") == 0 && itemAwardGrant(0xA7328FCC) == 0, "itemAwardGrant: off on an unknown build, and 0 off the script thread");
+    expect(sizeof(VhPhoneCall) == 52, "VhPhoneCall is 52 bytes, the reserved fields included");
+    VhPhoneCall call;
+    memset(&call, 0x5A, sizeof(call));
+    const VhPhoneCall callWas = call;
+    expect(getHookFeature("phoneCall") == 0 && phoneCall(&call) == -1 && phoneCall(nullptr) == -1 && !memcmp(&call, &callWas, sizeof(call)),
+           "phoneCall: off and -1 on an unknown build, and OUT left alone");
     expect(streamFiles(0, nullptr, 0) == -1 && streamFiles(VH_STREAM_CLIP_DICTIONARY, nullptr, 0) == -1, "streamFiles: -1 without vicerpf_mods.dll");
     expect(spawn && getHookFeature("getFlowState") == 0,
            "getHookFeature: spawning once pin and unpin are found; the flow not on a build whose programs are unknown");
@@ -1025,6 +2444,21 @@ void buildTests() {
         expect(id > 0 && swapped && otherKept && pageKept && knownFile && otherFileKept && dropped,
                "texture swap: a matching read becomes a memory read of ours into the same place; another size, a page "
                "destination, the same piece of another store file and a dropped plugin's swap leave the read alone");
+
+        // textureSwapRemove: only that swap goes, and only once
+        std::vector<uint8_t> second(8192, 0x3C);
+        const int one = textureSwapAddFor(owner, "ttdb_vehicles_loose_1_1.ttpf", 0x1ff83900, 3108, 8192, ours.data());
+        const int two = textureSwapAddFor(owner, nullptr, 0x20000000, 3108, 8192, second.data());
+        Req next = zlib;
+        next.offset = 0x20000000;
+        const bool bothOn = textureSwapForTest(&zlib, &copy) == &copy && textureSwapForTest(&next, &copy) == &copy;
+        const bool counted = textureSwapReads(one) == 1 && textureSwapReads(two) == 1 && textureSwapReads(0) == -1;
+        const bool wrong = textureSwapRemove(0) || textureSwapRemove(two + 100);
+        const bool gone = textureSwapRemove(one) && textureSwapReads(one) == -1 && textureSwapForTest(&zlib, &copy) == &zlib;
+        const bool stays = textureSwapForTest(&next, &copy) == &copy && static_cast<const uint8_t*>(copy.source)[0] == 0x3C && textureSwapReads(two) == 2;
+        const bool again = textureSwapRemove(one);
+        expect(one > 0 && two > one && bothOn && counted && !wrong && gone && stays && !again && textureSwapRemove(two) && textureSwapReads(two) == -1,
+               "textureSwapRemove: the game reads its own texture again, another swap stays, and a second remove or an unknown id is FALSE");
     }
     {  // padPress: slot 0 reads as a pad with the buttons down for the time given, even with no pad there
         auto none = [](DWORD, XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; };
@@ -1224,7 +2658,7 @@ void tickCallTests() {
         logHistory(before, &lines);
         int said = 0;
         for (auto& l : lines) said += l.second.find("asked for a hook on PLAYER_PED_ID: refused") != std::string::npos;
-        expect(!id && !inside && last && !orig && untouched && standTicks(), "B82: a plugin can't hook PLAYER_PED_ID, at its start or further in: the tick runs inside it, so a reload would crash");
+        expect(!id && !inside && last && !orig && untouched && standTicks(), "B82: a plugin can't hook PLAYER_PED_ID, at its start or further in: the tick runs inside it, so every reload would keep an old copy");
         expect(said == 2, "B82: ViceHook.log says each time that the hook on PLAYER_PED_ID was refused");
     }
     {
@@ -1803,6 +3237,15 @@ void consoleLineTests() {
         for (auto& l : consoleRunCaptured(line)) all += (l.second ? "!" : "") + l.first + "|";
         return all;
     };
+    bool named = true;  // the crash report tells the player to type the file's name, so it has to arrive as typed
+    for (const char* n : {"Foo.asi", "Foo (1).asi", "Foo, Bar.asi", "Two  spaces [x].asi", "on.asi"})
+        for (const std::string& l : {std::string("mods on ") + n, std::string("mods on \"") + n + "\"", std::string(" MODS  On   ") + n + " "})
+            named = named && text(l) == std::string("!") + n + " isn't set aside|";
+    expect(named && text("mods on").find("!mods, mods on FILE") == 0 && text("mods off Foo.asi").find("!mods, mods on FILE") == 0,
+           "console: mods on takes a file name with brackets, commas and double spaces, with or without quotes");
+    expect(text("mods safe") == "!mods safe on, or mods safe off|" && text("mods safe maybe") == "!mods safe on, or mods safe off|" &&
+               text("culprit maybe").find("!culprit, culprit start") == 0,
+           "console: mods safe and culprit print how to use them when a word is wrong");
     const std::string where = text("where");
     expect(where.find("mods folder: ") == 0 && where.find("vh-logtest|log: ") != std::string::npos &&
                where.find("vh-logtest\\ViceHook.log|") != std::string::npos,
@@ -1939,6 +3382,58 @@ void memoryPageTests() {
     if (h) CloseHandle(h);
 }
 
+// N22: the check bone poses use each frame, and the VirtualQuery count in the perf log.
+void regionQueryTests() {
+    constexpr size_t kPage = 4096;
+    uint64_t got = 0;
+    DWORD old;
+    auto* m = static_cast<uint8_t*>(VirtualAlloc(nullptr, 4 * kPage, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!m) return expect(false, "queries: no memory for the test");
+    uint32_t was = g_regionQueries;
+    expect(memRead(m, &got, 8) && g_regionQueries - was == 1, "queries: a page never touched is asked about once, and counted");
+    // Windows may take a page out of the working set at any moment, so one clean try of ten is enough.
+    bool none = false;
+    for (int i = 0; i < 10 && !none; i++) {
+        memset(m, 1, 4 * kPage);
+        was = g_regionQueries;
+        none = memReadable(m, 8) && memReadable(m + 2 * kPage - 4, 0x70) && memRead(m, &got, 8) && g_regionQueries == was;
+    }
+    expect(none, "queries: pages in use are checked with no VirtualQuery");
+    VirtualProtect(m + kPage, kPage, PAGE_READONLY, &old);
+    expect(memReadable(m + kPage - 4, 8), "queries: memory over two regions that can both be read is readable");
+    // the same the long way: more pages than the quick look takes, in three regions
+    auto* wide = static_cast<uint8_t*>(VirtualAlloc(nullptr, 20 * kPage, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (wide) VirtualProtect(wide + 5 * kPage, kPage, PAGE_READONLY, &old);
+    was = g_regionQueries;
+    expect(wide && memReadable(wide, 20 * kPage) && g_regionQueries - was == 3, "queries: 20 pages in three regions take three calls");
+    if (wide) VirtualFree(wide, 0, MEM_RELEASE);
+    VirtualProtect(m + kPage, kPage, PAGE_READWRITE | PAGE_GUARD, &old);
+    MEMORY_BASIC_INFORMATION mi{};
+    expect(!memReadable(m + kPage, 8) && !memReadable(m + kPage - 4, 8) && VirtualQuery(m + kPage, &mi, sizeof(mi)) && (mi.Protect & PAGE_GUARD),
+           "queries: a guard page is not readable, and is still a guard page after");
+    VirtualFree(m, 0, MEM_RELEASE);
+    expect(!memReadable(m, 8) && !memReadable(nullptr, 8), "queries: freed memory and null are not readable");
+
+    // The log line: what was counted before the first timed frame is left out.
+    const TickPerf before = g_tickPerf;
+    g_tickPerf = TickPerf();
+    g_regionQueries = 7;
+    tickPerf(1, 1, 1, 1);
+    g_regionQueries = 3;
+    tickPerf(2, 2, 2, 2);
+    tickPerf(3, 3, 3, 3);
+    g_regionQueries = 5;
+    tickPerf(10001, 10001, 10001, 10002);
+    std::vector<std::pair<uint64_t, std::string>> lines;
+    logHistory(0, &lines);
+    const std::string last = lines.empty() ? "" : lines.back().second;
+    expect(last.find("perf: game thread, 10 s, 4 frames") != std::string::npos &&
+               last.find("; VirtualQuery 8 calls, in 2 frames, most 5 in one") != std::string::npos && g_tickPerf.queries.n == 0 &&
+               g_tickPerf.queryFrames == 0 && g_regionQueries == 0,
+           ("queries: the perf log has the calls, the frames with one and the most in a frame: " + last).c_str());
+    g_tickPerf = before;
+}
+
 // A small read or write in a 64 MB region is at least 10 times faster than VirtualQuery, which was asked every time
 // before. The times are printed, not checked: a slow PC isn't a bug. The best of many short batches, so a busy PC passes.
 void memorySpeedTest() {
@@ -1993,6 +3488,7 @@ void memoryTests() {
     VirtualFree(two, 0, MEM_RELEASE);
     memoryPageTests();
     memorySpeedTest();
+    regionQueryTests();
 }
 
 // What build 1.0.2.1 has, for the exe checks and the report.
@@ -2011,9 +3507,11 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x1A67930, 0xAA00F0, 0x4224439, 0x19E4DD0, 0x7A0E80,
                                           0x81790, 0xC91A15, 0xB1D72C, 0xC918BC, 0xC9182C,
                                           0xABBE940, 0x65FB960, 0x4D9F7C0, 0x4EC2D10, 0x5299A50, 0xB1ED80, 0xABB75A0, 0xC7FF90, 0x2AED210, 0x312600, 0xABB81F8, 0x1907320, 0xABB9AA8,
-                                          0x52D3CD0, 0x57B4581, 0x57A93D2, 0x57B1B5C,
+                                          0x52D3CD0, 0x57B4581, 0x57A93D2, 0x57B1B5C, 0x14A5010,
                                           0x23A5590, 0x23A5790, 0x1943A10, 0x6DC9BC0,
-                                          0x239D470, 0x239E120, 0x239E1F0, 0x239C710, 0x230F020, 0x5A0ECA0, 0x23ACCD0, 0x23ACD20, 0x98C4848};
+                                          0x239D470, 0x239E120, 0x239E1F0, 0x239C710, 0x230F020, 0x5A0ECA0, 0x23ACCD0, 0x23ACD20, 0x98C4848,
+                                          0x5B7D380, 0xABBE2E0, 0xABBE2E1, 0x7446278, 0x7453ED0,
+                                          0x28BBCF0, 0x78CB770};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -2156,6 +3654,8 @@ void audioTests() {
     expect(audioGain(0, 20) == 1 && audioGain(5, 20) == 0.75f && audioGain(10, 20) == 0.5f && audioGain(20, 20) == 0 &&
                audioGain(40, 20) == 0,
            "audio: play_at's volume falls in a straight line to silence at its range");
+    expect(audioGain(NAN, 20) == 0 && audioGain(INFINITY, 20) == 0 && audioGain(INFINITY, INFINITY) == 0 && audioGain(5, INFINITY) == 1,
+           "audio: a distance that is NaN or infinite is silent");
     char why[128] = "";
     const int none = audioPlay(L"C:\\no\\such\\file.wav", 1, FALSE);
     audioError(why, sizeof(why));
@@ -2189,12 +3689,45 @@ void audioTests() {
     expect(played > 0 && vol == 0, "audio: a WAV decodes and plays (samples played)");
     for (int i = 0; i < 100 && audioPlaying(id) == 1; i++) Sleep(20);
     expect(audioPlaying(id) == 0, "audio: a sound played once is done after it");
+    auto volumeSet = [&](int sound, float v) {  // what audioState says after it; the sound is over or silent, so nothing is heard
+        float now = -1;
+        return audioVolume(sound, v) && audioState(sound, nullptr, &now) ? now : -1.f;
+    };
+    expect(volumeSet(id, 0.25f) == 0.25f && volumeSet(id, 7) == 1 && volumeSet(id, -3) == 0, "audio: audioVolume is kept from 0 to 1");
+    expect(volumeSet(id, 0.25f) == 0.25f && volumeSet(id, NAN) == 0 && volumeSet(id, INFINITY) == 1 && volumeSet(id, -INFINITY) == 0,
+           "audio: audioVolume with a NaN is 0, with an infinity it is 1 or 0");
+    const int nanId = audioPlay(wav.c_str(), NAN, FALSE);
+    float nanVol = -1;
+    expect(nanId > 0 && audioState(nanId, nullptr, &nanVol) && nanVol == 0 && audioStop(nanId), "audio: audioPlay with a NaN volume plays at 0");
     const int at = audioPlayAt(wav.c_str(), there, 20, 1, TRUE);
     float atVol = -1;
     audioState(at, nullptr, &atVol);
     expect(at > 0 && atVol == 0, "audio: audioPlayAt is silent until the frame places it");
+    expect(volumeSet(at, 0.5f) == 0, "audio: audioVolume on a sound at a place isn't heard before the frame places it");
     expect(audioMove(at, Vector3{1, 2, 3}) && !audioMove(id, there), "audio: audioMove moves a sound at a place, not another");
+    {   // The frame places it: the camera is at 0 0 0. The volume is too low to hear
+        OnScriptThread on;
+        static Script standIn{nullptr, nullptr};
+        Script* const before = std::exchange(g_current, &standIn);
+        g_natives[0xF467A691A6ACDFDFull] = reinterpret_cast<void*>(+[](NativeContext* c) { memset(c->ret, 0, 16); });  // GET_GAMEPLAY_CAM_COORD
+        auto heardAt = [&](Vector3 pos) {
+            float now = -1;
+            audioMove(at, pos), audioTick();
+            return audioState(at, nullptr, &now) ? now : -1.f;
+        };
+        audioVolume(at, 1e-4f);
+        const float quarter = heardAt(Vector3{0, 5, 0});
+        printf("  heard 5 m away of 20, at volume 0.0001: %g\n", quarter);
+        expect(std::abs(quarter - 0.75e-4f) < 1e-9f, "audio: the frame gives a sound at a place its volume times the distance's part");
+        bool silent = true;
+        for (float bad : {NAN, INFINITY, -INFINITY})
+            for (Vector3 pos : {Vector3{bad, 0, 0}, Vector3{0, bad, 0}, Vector3{0, 0, bad}}) silent = silent && heardAt(pos) == 0 && heardAt(Vector3{}) == 1e-4f;
+        expect(silent, "audio: a place that is NaN or infinite is silent, and a good one after it is heard again");
+        g_natives.erase(0xF467A691A6ACDFDFull);
+        g_current = before;
+    }
     expect(audioStop(at) && audioPlaying(at) == -1 && audioStop(id), "audio: audioStop stops it");
+    expect(!audioVolume(at, 1) && !audioVolume(id, 1), "audio: audioVolume refuses a stopped sound");
     DeleteFileW(wav.c_str());
 }
 
@@ -2425,9 +3958,8 @@ void padHoldTests() {
     inputPadPollForTest(GetTickCount64());
 }
 
-// B26: key claims. Two owners of the same keys conflict, a combo matches in any order, ViceHook's console key is
-// known, the page's text lists the claims, and release and a reload's drop take claims away.
-// A plugin that goes while the car is tuned to one of the game's stations: its unload gives the car its own station back.
+// radioStationTune(0) ends only the caller's own tune, and an unload ends its plugin's. On a made-up radio manager and
+// car radio. The second plugin is ucrtbase.dll: its bsearch calls the function for us, so the call comes from there.
 void radioTuneTests() {
     static uint8_t mgr[0x980], radio[0x400], request[0x18], stock[0x368], own[0x368], stockRec[0x10], ownRec[0x10];
     static uint8_t* mgrPtr = mgr;
@@ -2441,19 +3973,309 @@ void radioTuneTests() {
     auto at = [](EnginePattern p, void* where) { const_cast<PatternResult&>(pattern(p)).at = static_cast<uint8_t*>(where); };
     at(P_RADIO_MANAGER, &mgrPtr), at(P_RADIO_BUILD, mgr), at(P_RADIO_EMITTER, reinterpret_cast<void*>(&Emitter::call));
     OnScriptThread on;
-    static Script standIn{nullptr, nullptr};
+    const HMODULE self = GetModuleHandleW(nullptr), crt = LoadLibraryW(L"ucrtbase.dll"), hook = g_self;
+    static Script standIn{self, nullptr};
     standIn.fiber = &standIn;  // a script that may wait
     g_current = &standIn;
-    const HMODULE self = GetModuleHandleW(nullptr);
-    expect(radioStationTune(0x1234) && asked() == stock && radioStationTune(0) && asked() == own, "radioStationTune: a game station, and 0 gives the car its own back");
+    using Search = void* (*)(const void*, const void*, size_t, size_t, int (*)(const void*, const void*));
+    const auto search = reinterpret_cast<Search>(GetProcAddress(crt, "bsearch"));
+    auto otherTunes = [&](uint32_t station) {
+        search(reinterpret_cast<const void*>(static_cast<uintptr_t>(station)), request, 1, 1,
+               reinterpret_cast<int (*)(const void*, const void*)>(&radioStationTune));
+    };
+    expect(radioStationTune(0x1234) && asked() == stock && radioStationTune(0) && asked() == own,
+           "radioStationTune: 0 ends the caller's own tune");
     expect(!radioStationTune(0x9999) && asked() == own, "radioStationTune: FALSE for no such station");
-    radioStationTune(0x1234);
-    g_current = nullptr;  // an unload runs with no script
-    radioDrop(GetModuleHandleW(L"kernel32.dll"));
-    expect(asked() == stock, "radioDrop: another plugin's unload leaves the tune alone");
+    radioStationTune(0x1234), otherTunes(0x1234);
+    expect(radioStationTune(0) && asked() == stock, "radioStationTune: 0 leaves a newer tune of another plugin alone");
+    otherTunes(0);
+    expect(asked() == own, "radioStationTune: the plugin that tuned last ends it");
+    otherTunes(0x1234);
     radioDrop(self);
+    expect(asked() == stock, "radioDrop: another plugin's unload leaves the tune alone");
+    radioDrop(crt);
     expect(asked() == own, "radioDrop: the unload of the plugin that tuned gives the car its own station back");
+    otherTunes(0x1234);
+    expect(!radioStationTune(0x9999) && asked() == stock && radioStationTune(0) && asked() == stock,
+           "radioStationTune: a failed tune leaves another plugin's tune, and its owner, alone");
+    expect(radioStationTune(0x1234) && (otherTunes(0), asked() == stock) && !radioStationTune(0x9999) && asked() == own,
+           "radioStationTune: a tune over another plugin's takes it over, and a failed one then ends it");
+    g_self = crt;  // now the call from ucrtbase.dll looks like a plugin's tail call: its return address is in ViceHook
+    otherTunes(0x1234);
+    g_self = hook;
+    expect(asked() == stock && radioStationTune(0) && asked() == own,
+           "radioStationTune: a tail call counts as the running script's plugin");
+    otherTunes(0);
+    g_current = nullptr;
     for (EnginePattern p : {P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER}) at(p, nullptr);
+}
+
+// A plugin's station on made-up radio structures: radioStationIcon changes the icon of that station and nothing else.
+void radioIconTests() {
+    constexpr uint32_t kSymphonyFm = 0x52D5C2C4, kGameStation = 0x1234;
+    constexpr uint64_t kSymphonyIcon = 0xAABBCCDD11223344ull, kIcon = 0x8877665544332211ull;
+    static uint8_t mgr[0x980], symphony[0x660], other[0x660], symphonyRec[0x200], otherRec[0x200], made[2][0x660], code[0x20];
+    static uint8_t gameList[2 * 0x18];
+    static uint8_t* mgrPtr = mgr;
+    static int makes;
+    struct Engine {
+        static uint8_t* emitter(uint8_t*) { return nullptr; }
+        static void* alloc(size_t n) { return makes < 2 && n == sizeof(made[0]) ? made[makes++] : nullptr; }
+        static void build(void* object, const void* record) { memcpy(static_cast<uint8_t*>(object) + 0x360, &record, 8); }
+    };
+    auto store = [](uint8_t* to, auto v) { memcpy(to, &v, sizeof(v)); };
+    store(symphonyRec + 8, kSymphonyFm), store(otherRec + 8, kGameStation);
+    store(symphony + 0x360, &symphonyRec[0]), store(other + 0x360, &otherRec[0]);
+    store(gameList, kGameStation), store(gameList + 8, uint64_t{0x77});
+    store(gameList + 0x18, kSymphonyFm), store(gameList + 0x20, kSymphonyIcon);
+    store(mgr + 0x08, &gameList[0]), store(mgr + 0x10, uint16_t{2}), store(mgr + 0x12, uint16_t{2});
+    store(mgr + 0x40, &other[0]), store(mgr + 0x48, &symphony[0]), store(mgr + 0x840, 2);
+    // the two calls P_RADIO_BUILD finds: the distance to the allocator at +6, to the station's maker at +25
+    store(code + 6, static_cast<int32_t>(reinterpret_cast<uint8_t*>(&Engine::alloc) - (code + 10)));
+    store(code + 25, static_cast<int32_t>(reinterpret_cast<uint8_t*>(&Engine::build) - (code + 29)));
+    auto at = [](EnginePattern p, void* where) { const_cast<PatternResult&>(pattern(p)).at = static_cast<uint8_t*>(where); };
+    at(P_RADIO_MANAGER, &mgrPtr), at(P_RADIO_BUILD, code), at(P_RADIO_EMITTER, reinterpret_cast<void*>(&Engine::emitter));
+    static Script standIn{nullptr, nullptr};
+    standIn.fiber = &standIn;  // a script that may wait
+    {
+        OnScriptThread on;
+        g_current = &standIn;
+        const uint32_t a = radioStationAdd("vh_test_a", "A", nullptr), b = radioStationAdd("vh_test_b", "B", nullptr);
+        auto list = [] {  // the wheel's list as it is now: its entries, 0x18 bytes each
+            uint8_t* p = nullptr;
+            uint16_t n = 0;
+            memcpy(&p, mgr + 0x08, 8), memcpy(&n, mgr + 0x10, 2);
+            return std::vector<uint8_t>(p, p + n * 0x18);
+        };
+        auto icon = [&](int i) { uint64_t v = 0; return memcpy(&v, list().data() + i * 0x18 + 8, 8), v; };
+        const std::vector<uint8_t> first = list();
+        expect(a && b && a != b && first.size() == 4 * 0x18 && !memcmp(first.data(), gameList, sizeof(gameList)) && icon(2) == kSymphonyIcon && icon(3) == kSymphonyIcon,
+               "radioStationAdd: two stations after the game's own, each with Symphony FM's icon at first");
+        std::vector<uint8_t> want = first;
+        memcpy(want.data() + 2 * 0x18 + 8, &kIcon, 8);
+        expect(radioStationIcon(a, kIcon) && list() == want, "radioStationIcon: all 64 bits of that station's icon, and no other byte of the wheel's list");
+        expect(!radioStationIcon(kGameStation, 1) && !radioStationIcon(kSymphonyFm, 1) && !radioStationIcon(0x9999, 1) && !radioStationIcon(0, 1) && list() == want,
+               "radioStationIcon: FALSE for the game's stations and for none, with the list as it was");
+        g_current = nullptr;
+        expect(!radioStationIcon(a, 1) && list() == want, "radioStationIcon: FALSE outside a script");
+        g_current = &standIn;
+        expect(radioStationRemove(a) && !radioStationIcon(a, 1) && list().size() == 3 * 0x18 && icon(2) == kSymphonyIcon,
+               "radioStationIcon: FALSE for a station taken out, and the one that moved up keeps its icon");
+        expect(radioStationIcon(b, kIcon) && icon(2) == kIcon && icon(1) == kSymphonyIcon, "radioStationIcon: finds a station that moved up in the list");
+        g_current = nullptr;
+        radioDrop(GetModuleHandleW(L"kernel32.dll"));
+        const bool stays = list().size() == 3 * 0x18;
+        radioDrop(GetModuleHandleW(nullptr));
+        int32_t count = 0;
+        memcpy(&count, mgr + 0x840, 4);
+        expect(stays && count == 2 && list() == std::vector<uint8_t>(gameList, gameList + sizeof(gameList)),
+               "radioDrop: a plugin's unload takes its own stations out, and the game's list reads as at first");
+    }
+    for (EnginePattern p : {P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER}) at(p, nullptr);
+}
+
+// The game's picture lookups made up: what each was asked for last.
+struct PictureAsk {
+    void* provider;
+    uint32_t use;
+    uint64_t dictionary;  // the store's key for the UI store lookup
+    uint32_t texture;
+    const void* rect;
+    bool operator==(const PictureAsk& o) const {
+        return provider == o.provider && use == o.use && dictionary == o.dictionary && texture == o.texture && rect == o.rect;
+    }
+} g_txdAsk, g_storeAsk;
+uint8_t g_bankRecord[0x70], g_shopRecord[0x70], g_foodRecord[0x70], g_garageRecord[0x70], g_emojiRecord[0x70], g_defaultRecord[0x70];
+__declspec(noinline) void* __fastcall fakeTxdImage(void* provider, uint32_t use, uint64_t dictionary, uint32_t texture, const void* rect) {
+    g_txdAsk = {provider, use, dictionary, texture, rect};
+    return &g_txdAsk;
+}
+__declspec(noinline) void* __fastcall fakeStoreImage(void* self, const uint8_t* args, uint64_t key, const void* rect) {
+    g_storeAsk = {self, *reinterpret_cast<const uint32_t*>(args + 0x10), key, 0, rect};
+    return &g_storeAsk;
+}
+__declspec(noinline) void* __fastcall fakeSpriteRecord(uint32_t sprite) {
+    volatile uint32_t asked = sprite;
+    switch (asked) {
+        case 0x8A7166BC: return g_bankRecord;  // joaat("blip_location_bank")
+        case 0xA1B2C3D4: return g_shopRecord;
+        case 0xA1B2C3D5: return g_foodRecord;
+        case 0x0BADF00D: return g_garageRecord;
+        case 0xEFC64107: return g_emojiRecord;
+        default: return g_defaultRecord;
+    }
+}
+bool g_txdSlow;                       // the dictionary "slow" is still loading
+std::vector<uint64_t> g_txdReleased;  // what SET_STREAMED_TEXTURE_DICT_AS_NO_LONGER_NEEDED got
+void fakeTxdExists(NativeContext* c) { c->ret[0] = c->args[0] == ttpf::name64("mine") || c->args[0] == ttpf::name64("slow"); }
+void fakeTxdLoaded(NativeContext* c) { c->ret[0] = c->args[0] == ttpf::name64("mine") || !g_txdSlow; }
+void fakeTxdRelease(NativeContext* c) { g_txdReleased.push_back(c->args[0]); }
+
+// A mod's pictures for the game's own: the swaps change the lookup of that sprite or picture only, and restoring gives it back.
+void pictureSwapTests() {
+    constexpr uint64_t kBlips = 0x6D1CC0F2D54799BBull, kPhoneIcon = 0x1111222233334444ull, kTile = 0x5555666677778888ull;
+    constexpr uint32_t kShop = 0xA1B2C3D4, kGarage = 0x0BADF00D, kBank = 0x8A7166BC;
+    constexpr uint32_t kFood = 0xA1B2C3D5, kEmoji = 0xEFC64107, kUnknown = 0x12345, kTakeaway = 0x849B1D6F, kPlain = 0x5EEDBEEF;
+    const uint64_t mine = ttpf::name64("mine");
+    constexpr uint32_t gold = 0x4D12DEE9, blue = 0x8A5573EA;  // joaat("gold"), joaat("blue")
+    auto at = [](EnginePattern p, void* where) { const_cast<PatternResult&>(pattern(p)).at = static_cast<uint8_t*>(where); };
+    void* (__fastcall *volatile txd)(void*, uint32_t, uint64_t, uint32_t, const void*) = &fakeTxdImage;
+    void* (__fastcall *volatile store)(void*, const uint8_t*, uint64_t, const void*) = &fakeStoreImage;
+    void* (__fastcall *volatile record)(uint32_t) = &fakeSpriteRecord;
+    // the shop and the food sprite draw one picture that has neither's name; the emoji has none
+    auto recordOf = [&](uint8_t* r, uint64_t d, uint32_t t) { memset(r, 0, 0x70), memcpy(r + 0x10, &d, 8), memcpy(r + 0x1C, &t, 4); };
+    recordOf(g_bankRecord, kBlips, kBank), recordOf(g_shopRecord, kBlips, kTakeaway), recordOf(g_foodRecord, kBlips, kTakeaway);
+    recordOf(g_garageRecord, kBlips, kGarage), recordOf(g_emojiRecord, 0, 0), recordOf(g_defaultRecord, kBlips, kPlain);
+    static int provider, rect;
+    alignas(8) uint8_t self[0x20] = {}, args[0x14] = {};
+    void* const itsProvider = &provider;
+    memcpy(self + 0x18, &itsProvider, 8), args[0x10] = 9;
+    // what the game draws for a sprite: the picture its record names
+    auto drawn = [&](uint32_t s) { return s == kShop || s == kFood ? kTakeaway : s; };
+    auto picture = [&](uint64_t d, uint32_t t) { g_txdAsk = {}; txd(&provider, 5, d, t, &rect); return g_txdAsk; };
+    auto own = [&](uint32_t s) { return picture(kBlips, drawn(s)) == PictureAsk{&provider, 5, kBlips, drawn(s), &rect}; };       // the game's own
+    auto swapped = [&](uint32_t s, uint32_t t) { return picture(kBlips, drawn(s)) == PictureAsk{&provider, 5, mine, t, &rect}; };  // the mod's
+    auto uiOwn = [&](uint64_t key) {
+        g_txdAsk = g_storeAsk = {};
+        return store(self, args, key, &rect) == &g_storeAsk && g_storeAsk == PictureAsk{self, 9, key, 0, &rect} && !g_txdAsk.dictionary;
+    };
+    auto uiSwapped = [&](uint64_t key, uint32_t t) {
+        g_txdAsk = g_storeAsk = {};
+        return store(self, args, key, &rect) == &g_txdAsk && g_txdAsk == PictureAsk{&provider, 9, mine, t, &rect} && !g_storeAsk.dictionary;
+    };
+    constexpr uint64_t kNatives[] = {0x883D2D2F45FE9C4Dull, 0x4B9BA7B224E42F80ull, 0xEAF6001B418DA6E2ull, 0x089D534D7DCD0C82ull};
+    void (*const fakes[])(NativeContext*) = {&fakeTxdExists, &fakeNative, &fakeTxdLoaded, &fakeTxdRelease};
+    for (int i = 0; i < 4; i++) g_natives[kNatives[i]] = reinterpret_cast<void*>(fakes[i]);
+    MH_Initialize();
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    g_current = &standIn;
+    expect(!mapSpriteSwap(kShop, "mine", "gold") && !uiPictureSwap(kPhoneIcon, "mine", "gold"), "picture swaps: FALSE while the game's lookups aren't found");
+    at(P_TXD_IMAGE, reinterpret_cast<void*>(&fakeTxdImage)), at(P_UI_STORE_IMAGE, reinterpret_cast<void*>(&fakeStoreImage));
+    at(P_SPRITE_RECORD, reinterpret_cast<void*>(&fakeSpriteRecord));
+    g_txdSlow = true;
+    expect(!mapSpriteSwap(0, "mine", "gold") && !mapSpriteSwap(kShop, "none", "gold") && !mapSpriteSwap(kShop, nullptr, "gold") && !mapSpriteSwap(kShop, "mine", "") &&
+               !mapSpriteSwap(kShop, "slow", "gold") && own(kShop),
+           "mapSpriteSwap: FALSE for sprite 0, a dictionary the game hasn't or is still loading, and no texture");
+    expect(!uiPictureSwap(0, "mine", "gold") && !uiPictureSwap(kTile, "none", "gold") && !uiPictureSwap(kTile, "mine", nullptr) && !uiPictureSwap(kTile, "slow", "gold") && uiOwn(kTile),
+           "uiPictureSwap: FALSE for key 0, a dictionary the game hasn't or is still loading, and no texture");
+    bool off = false;
+    std::thread([&] { off = !mapSpriteSwap(kShop, "mine", "gold") && !uiPictureSwap(kTile, "mine", "gold"); }).join();
+    expect(off && own(kShop) && uiOwn(kTile), "picture swaps: FALSE off the script thread");
+
+    expect(mapSpriteSwap(kShop, "mine", "gold") && swapped(kShop, gold) && own(kGarage), "mapSpriteSwap: that sprite is the mod's texture, another one is still the game's");
+    expect(picture(kBlips, kShop) == PictureAsk{&provider, 5, kBlips, kShop, &rect} && picture(mine, kTakeaway) == PictureAsk{&provider, 5, mine, kTakeaway, &rect},
+           "mapSpriteSwap: a picture with the sprite's own name, and one of the same name in another dictionary, are left alone");
+    expect(!mapSpriteSwap(kUnknown, "mine", "blue") && !mapSpriteSwap(kEmoji, "mine", "blue") && picture(kBlips, kPlain) == PictureAsk{&provider, 5, kBlips, kPlain, &rect} &&
+               picture(0, 0) == PictureAsk{&provider, 5, 0, 0, &rect} && swapped(kShop, gold),
+           "mapSpriteSwap: FALSE for a sprite the game doesn't have and one without a picture, and nothing changes");
+    expect(mapSpriteSwap(kFood, "mine", "blue") && swapped(kShop, blue), "mapSpriteSwap: of two sprites with one picture the last swap shows");
+    expect(mapSpriteSwap(kShop, "mine", "gold") && swapped(kFood, gold), "mapSpriteSwap: the first of the two swapped again is the last swap");
+    mapSpriteSwap(kFood, "mine", "blue");
+    mapSpriteRestore(kFood);
+    expect(swapped(kShop, gold), "mapSpriteRestore: the swap before it of the same picture is back");
+    mapSpriteSwap(kFood, "mine", "blue"), mapSpriteRestore(kShop);
+    expect(swapped(kFood, blue), "mapSpriteRestore: an older swap of the same picture goes and the last one stays");
+    mapSpriteRestore(kFood);
+    expect(own(kShop) && mapSpriteSwap(kShop, "mine", "gold"), "mapSpriteRestore: with both given back the game's own picture is back");
+    expect(mapSpriteSwap(kShop, "mine", "blue") && swapped(kShop, blue), "mapSpriteSwap: a second swap of the sprite takes the first one's place");
+    expect(mapSpriteSwap(kGarage, "mine", "gold") && uiOwn(kPhoneIcon) && uiOwn(kTile), "mapSpriteSwap: the UI store's pictures are left alone");
+    mapSpriteRestore(kShop);
+    expect(own(kShop) && swapped(kGarage, gold), "mapSpriteRestore: gives that sprite back and no other");
+    mapSpriteRestore(0x12345);
+    expect(swapped(kGarage, gold), "mapSpriteRestore: a sprite nobody swapped changes nothing");
+
+    expect(uiPictureSwap(kPhoneIcon, "mine", "gold") && uiSwapped(kPhoneIcon, gold) && uiOwn(kTile),
+           "uiPictureSwap: that key is the mod's texture, with the store's own provider and use; another one is still the game's");
+    expect(uiPictureSwap(kTile, "mine", "blue") && uiSwapped(kTile, blue), "uiPictureSwap: a second key");
+    uiPictureRestore(kPhoneIcon);
+    expect(uiOwn(kPhoneIcon) && uiSwapped(kTile, blue), "uiPictureRestore: gives that key back and no other");
+    mapSpriteRestore(0);
+    expect(own(kGarage) && uiSwapped(kTile, blue), "mapSpriteRestore: 0 gives every sprite back, and no UI picture");
+    mapSpriteSwap(kShop, "mine", "gold"), uiPictureSwap(kPhoneIcon, "mine", "gold");
+    uiPictureRestore(0);
+    expect(uiOwn(kTile) && uiOwn(kPhoneIcon) && swapped(kShop, gold), "uiPictureRestore: 0 gives every UI picture back, and no sprite");
+
+    // a sprite of the mod's own, its record a copy of the bank's
+    const uint32_t added = mapSpriteAdd("mine", "gold");
+    const auto* rec = static_cast<const uint8_t*>(record(added));
+    expect(added && rec && rec != g_bankRecord && !memcmp(rec + 0x10, &mine, 8) && !memcmp(rec + 0x1C, &gold, 4) && swapped(added, gold) && record(kBank) == g_bankRecord &&
+               !memcmp(g_bankRecord + 0x10, &kBlips, 8),
+           "mapSpriteAdd: its record names the mod's texture, and the bank's record is as it was");
+    const auto addedPicture = [&] { return picture(mine, gold); };
+    expect(mapSpriteSwap(added, "mine", "blue") && addedPicture() == PictureAsk{&provider, 5, mine, blue, &rect}, "mapSpriteSwap: a sprite of mapSpriteAdd takes another picture");
+    expect(mapSpriteAdd("mine", "gold") == added && addedPicture() == PictureAsk{&provider, 5, mine, gold, &rect}, "mapSpriteAdd: the same sprite again has its own picture, not the swap's");
+    mapSpriteSwap(added, "mine", "blue");
+    mapSpriteRestore(added);
+    expect(addedPicture() == PictureAsk{&provider, 5, mine, gold, &rect}, "mapSpriteRestore: and has its own again");
+    memcpy(g_bankRecord + 0x24, &kBank, 4);
+    expect(!mapSpriteSwap(kGarage, "mine", "gold") && own(kGarage), "mapSpriteSwap: FALSE when the bank's record isn't laid out as expected");
+    memset(g_bankRecord + 0x24, 0, 4);
+    uiPictureSwap(kTile, "mine", "gold"), g_txdReleased.clear();
+    picturesDrop();
+    std::sort(g_txdReleased.begin(), g_txdReleased.end());
+    std::vector<uint64_t> both{mine, ttpf::name64("slow")};
+    std::sort(both.begin(), both.end());
+    expect(own(kShop) && uiOwn(kTile) && record(added) == g_defaultRecord && g_txdReleased == both, "picturesDrop: gives all back and lets each dictionary go once");
+    picturesDrop();
+    expect(g_txdReleased == both, "picture swaps: a second reload has none to let go");
+
+    g_current = nullptr;
+    for (uint64_t id : kNatives) g_natives.erase(id);
+    for (EnginePattern p : {P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD}) at(p, nullptr);
+}
+
+// gameState: the bits of a made-up reading, what a thread gets from a fresh one and from none, and a menu's bit. The
+// natives themselves need the game.
+void gameStateTests() {
+    printf("\n## Is the player free (B83)\n\n");
+    uint32_t known = 0;
+    GameRead r;
+    expect(gameStateBits(r, &known) == VH_STATE_NOT_READY && known == VH_STATE_NOT_READY,
+           "game state: nothing told is not ready, and no other state is known");
+    r.loading = r.fadedOut = r.fading = r.switching = r.cutscene = r.dead = r.shopMenu = r.menu = 0, r.player = 1;
+    const uint32_t kTold = VH_STATE_LOADING | VH_STATE_FADED_OUT | VH_STATE_FADING | VH_STATE_SWITCHING | VH_STATE_CUTSCENE | VH_STATE_DEAD |
+                           VH_STATE_SHOP_MENU | VH_STATE_MENU | VH_STATE_NOT_READY;
+    expect(gameStateBits(r, &known) == 0 && known == kTold && gameStateBits(r, nullptr) == 0,
+           "game state: free with the pause menu, the map and the phone left out of what is known");
+    GameRead no = r;
+    no.player = 0;
+    expect(gameStateBits(no, nullptr) == VH_STATE_NOT_READY, "game state: no player in the world isn't free");
+    no = r, no.fadedOut = no.fading = -1;
+    expect(gameStateBits(no, &known) == VH_STATE_NOT_READY && !(known & (VH_STATE_FADED_OUT | VH_STATE_FADING)),
+           "game state: fades that can't be told aren't free");
+    no = r, no.loading = -1;
+    expect(gameStateBits(no, nullptr) == VH_STATE_NOT_READY, "game state: loading that can't be told isn't free");
+    static const struct { int GameRead::*field; uint32_t bit; } kEach[] = {
+        {&GameRead::loading, VH_STATE_LOADING},     {&GameRead::fadedOut, VH_STATE_FADED_OUT},    {&GameRead::fading, VH_STATE_FADING},
+        {&GameRead::map, VH_STATE_MAP},             {&GameRead::pauseMenu, VH_STATE_PAUSE_MENU},  {&GameRead::paused, VH_STATE_PAUSED},
+        {&GameRead::switching, VH_STATE_SWITCHING}, {&GameRead::cutscene, VH_STATE_CUTSCENE},     {&GameRead::dead, VH_STATE_DEAD},
+        {&GameRead::shopMenu, VH_STATE_SHOP_MENU},  {&GameRead::phone, VH_STATE_PHONE},           {&GameRead::menu, VH_STATE_MENU}};
+    bool each = true;
+    uint32_t last = 0;
+    for (const auto& e : kEach) {
+        GameRead one = r;
+        one.*e.field = 1;
+        each = each && gameStateBits(one, &known) == e.bit && (known & e.bit) && e.bit > last;
+        last = e.bit;
+    }
+    expect(each && VH_STATE_NOT_READY > last, "game state: each state has its own bit, in the order to show them in");
+
+    // Nobody has ticked here, so there is no reading yet
+    expect(gameState(&known) & VH_STATE_NOT_READY && !(known & VH_STATE_CUTSCENE) && known & VH_STATE_MENU && gameStateWanted(),
+           "game state: with no reading a thread is told not ready, and the tick reads from now on");
+    r.cutscene = 1;
+    gameStateSet(r);
+    expect(gameState(&known) == VH_STATE_CUTSCENE && known == kTold, "game state: any thread gets the frame's reading");
+    const int owner = inputOwnerPush(GetModuleHandleW(L"user32.dll"), "A menu", 0);
+    gameStateSet(r);  // a fresh reading: a busy PC can take over 250 ms to get here
+    expect(gameState(nullptr) == (VH_STATE_CUTSCENE | VH_STATE_MENU), "game state: a menu that holds the input counts at once");
+    inputOwnerPop(owner);
+    gameStateSet(r);
+    expect(gameState(nullptr) == VH_STATE_CUTSCENE, "game state: and stops counting when it closes");
+    Sleep(300);
+    expect(gameState(&known) == VH_STATE_NOT_READY && !(known & VH_STATE_CUTSCENE), "game state: a reading of 300 ms ago says nothing about now");
+    expect(phoneScreenState() == -1, "game state: the phone can't be told before it is watched");
 }
 
 void inputOwnerTests() {
@@ -2479,12 +4301,15 @@ void inputOwnerTests() {
            "input owners: no name, or one over 100 bytes, is refused");
     inputOwnersDrop(menu);
     expect(inputOwnerTop(name, sizeof(name)) == 0, "input owners: an unloaded plugin's owners go");
+    expect(!inputOwnerIsTop(0) && !inputOwnerIsTop(-1) && !inputOwnerIsTop(p) && !inputOwnerIsTop(m2), "input owners: with no owner left no id is on top, 0 and the old ones too");
     int many = 0;
     for (int i = 0; i < 70; i++) many += inputOwnerPush(other, "many", 0) > 0;
     expect(many == 64, "input owners: at most 64");
     inputOwnersDrop(other);
 }
 
+// B26: key claims. Two owners of the same keys conflict, a combo matches in any order, ViceHook's console key is
+// known, the page's text lists the claims, and release and a reload's drop take claims away.
 void keyClaimTests() {
     printf("\n## Key claims (B26)\n\n");
     HMODULE a = GetModuleHandleW(L"kernel32.dll"), b = GetModuleHandleW(L"user32.dll");
@@ -2520,9 +4345,12 @@ void keyClaimTests() {
     expect(strstr(text, "--\n\xC2\xB2: the console (ViceHook)\nInsert: reload") && strstr(text, "\xC2\xB2: whistle (lua:patrol), also ViceHook: the console\n"),
            "key claims: the console's key is named as the keyboard prints it, like \xC2\xB2 on a French one");
     consoleKeyFollow(VK_OEM_3, L'`');
+    inputRelease(0), inputRelease(-1), inputRelease(999999);
+    expect(inputConflicts(two, with, sizeof(with)) == 1 && inputConflicts(c2, nullptr, 0) == 1, "key claims: releasing an id nobody has takes no claim away");
+    inputRelease(one);
     inputRelease(one);
     expect(inputConflicts(two, with, sizeof(with)) == 0 && inputConflicts(one, with, sizeof(with)) == -1,
-           "key claims: a released claim conflicts with nothing and is gone");
+           "key claims: a released claim conflicts with nothing and is gone, and releasing it again takes no other one away");
     inputClaimsDrop(b);
     expect(inputConflicts(two, nullptr, 0) == -1 && inputConflicts(c2, nullptr, 0) == -1 && inputConflicts(c1, nullptr, 0) == 0,
            "key claims: a reload drops the unloaded module's claims only");
@@ -2533,6 +4361,248 @@ void keyClaimTests() {
 
 // A script that doesn't wait: named at 2 s, 15 s and 25 s, once each per run, with the time left before the game's own
 // watchdog ends it 30 s after its last frame (B50)
+// B90: the last removal and the give-back of a catalogue table, and the checks right before a swap, on a made-up catalogue: HOLDER is the game's global, a table object has its array at +0x58, the count at +0x60 and the capacity
+// at +0x62, a row is 8 bytes (key, value).
+struct FakeTable {
+    alignas(8) uint8_t mgr[0x80] = {};
+    void put(uint8_t* base, uint16_t count, uint16_t cap) { memcpy(mgr + 0x58, &base, 8), memcpy(mgr + 0x60, &count, 2), memcpy(mgr + 0x62, &cap, 2); }
+    uint8_t* base() const { uint8_t* b; return memcpy(&b, mgr + 0x58, 8), b; }
+    uint16_t count() const { uint16_t n; return memcpy(&n, mgr + 0x60, 2), n; }
+    uint16_t cap() const { uint16_t n; return memcpy(&n, mgr + 0x62, 2), n; }
+    bool is(const uint8_t* b, uint16_t n, uint16_t c) const { return base() == b && count() == n && cap() == c; }
+};
+FakeTable g_fake, g_fakeNew;
+uint8_t* g_fakeHolder;
+int g_fakeWaits, g_fakeAddWaits;
+bool g_fakeReady = true;
+struct { uint8_t* base; uint16_t count, cap; } g_fakeSeen;  // what was in during the wait
+
+// itemInfoAdd and itemInfoRemove themselves, with a made-up catalogue at the addresses the patterns would have found
+uint8_t* g_catalog[0x1A0];  // the item table's global is at +0xC80
+uint8_t* fakeItemLookup(uint8_t* mgr, uint32_t key) {
+    uint8_t* base;
+    uint16_t n;
+    memcpy(&base, mgr + 0x58, 8), memcpy(&n, mgr + 0x60, 2);
+    for (uint16_t i = 0; i < n; i++)
+        if (uint32_t k; memcpy(&k, base + i * 0x68, 4), k == key) return base + i * 0x68 + 8;
+    return nullptr;
+}
+bool fakeCatalogReady(uint8_t* root) { return g_fakeReady && root == reinterpret_cast<uint8_t*>(g_catalog); }
+void itemCopyTests() {
+    OnScriptThread on;
+    const EnginePattern used[] = {P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_CATALOG_READY, P_ITEM_CAPACITY};
+    void* const at[] = {reinterpret_cast<void*>(&fakeItemLookup), &g_catalog[0xC80 / 8], reinterpret_cast<void*>(&fakeCatalogReady), &g_catalog[0]};
+    PatternResult was[4];
+    for (int i = 0; i < 4; i++) {
+        PatternResult& p = const_cast<PatternResult&>(pattern(used[i]));
+        was[i] = p, p.at = static_cast<uint8_t*>(at[i]);
+    }
+    static uint8_t rows[2 * 0x68];
+    const uint32_t keys[2] = {100, 200};
+    for (int i = 0; i < 2; i++) memset(rows + i * 0x68, 0x11 * (i + 1), 0x68), memcpy(rows + i * 0x68, &keys[i], 4), memcpy(rows + i * 0x68 + 0x10, &keys[i], 4);
+    g_fake.put(rows, 2, 2), g_catalog[0xC80 / 8] = g_fake.mgr;
+    auto is = [](uint32_t key, uint8_t fill) {  // the row of KEY: both hashes are its own, the rest is FILL
+        const uint8_t* info = fakeItemLookup(g_fake.mgr, key);
+        uint32_t k = 0;
+        if (info) memcpy(&k, info + 8, 4);
+        return info && k == key && info[-4] == fill && info[0x5F] == fill;
+    };
+    expect(itemInfoAdd(150, 100) && itemInfoAdd(170, 150) && g_fake.count() == 4 && is(150, 0x11) && is(170, 0x11), "B90: an item copied from an added one is in");
+    expect(itemInfoRemove(150) && !itemInfoHas(150) && is(170, 0x11), "B90: it stays whole when the one it was copied from is taken out");
+    expect(itemInfoAdd(180, 200) && is(170, 0x11) && is(180, 0x22) && g_fake.count() == 4, "B90: and the next add goes through");
+    expect(itemInfoRemove(180) && itemInfoRemove(170) && g_fake.count() == 2 && !g_fake.cap() && g_fake.base() != rows && is(100, 0x11) && is(200, 0x22) && !itemInfoRemove(170),
+           "B90: with the last one out a copy of the game's own rows is in");
+    void (*const realWait)() = std::exchange(g_swapWait, [] { g_fakeWaits++; });
+    g_fakeWaits = 0;
+    expect(itemInfoAdd(150, 100) && !g_fakeWaits && is(150, 0x11) && g_fake.count() == 3, "B90: the next item goes in with no wait");
+    g_swapWait = realWait;
+    itemInfoDrop();
+    expect(g_fake.is(rows, 2, 2) && !itemInfoHas(150), "B90: a plugin reload gives the game's own table back");
+    // the first add stopped after the clean copy went in: the catalogue starts to load during the wait
+    g_swapWait = [] { g_fakeReady = false; };
+    expect(!itemInfoAdd(150, 100) && !itemInfoHas(150) && g_fake.count() == 2 && !g_fake.cap() && g_fake.base() != rows && is(100, 0x11) && is(200, 0x22), "B90: a first item stopped during its wait is not in, and the game's items are");
+    g_swapWait = realWait;
+    expect(!itemInfoAdd(150, 100) && !itemInfoRemove(150), "B90: it can't be added while the catalogue loads, and there is nothing to take out");
+    g_fakeReady = true;
+    expect(itemInfoAdd(150, 100) && is(150, 0x11) && g_fake.count() == 3, "B90: it goes in once the catalogue is loaded");
+    itemInfoDrop();
+    expect(g_fake.is(rows, 2, 2), "B90: and a reload gives the game's own table back after that too");
+    g_swapWait = [] { g_fakeReady = false; };
+    expect(!itemInfoAdd(150, 100) && g_fake.base() != rows, "B90: a first item is stopped again");
+    g_swapWait = realWait, g_fakeReady = true;
+    itemInfoDrop();
+    expect(g_fake.is(rows, 2, 2), "B90: a reload right after a stopped add gives the game's own table back");
+    expect(itemInfoAdd(150, 100) && itemInfoRemove(150) && g_fake.base() != rows, "B90: an item was in and is out");
+    itemInfoDrop();
+    expect(g_fake.is(rows, 2, 2), "B90: a reload with none in gives the game's own table back");
+    for (int i = 0; i < 4; i++) const_cast<PatternResult&>(pattern(used[i])) = was[i];
+}
+
+void tableBackTests() {
+    constexpr uint32_t kRow = 8;
+    const CatalogReadyFn yes = [](uint8_t*) { return true; }, no = [](uint8_t*) { return false; }, yesNow = [](uint8_t*) { return g_fakeReady; };
+    uint8_t root[8] = {};
+    uint32_t game[3][2] = {{10, 1}, {20, 2}, {30, 3}}, fresh[2][2] = {{10, 7}, {40, 8}};
+    uint8_t *own = reinterpret_cast<uint8_t*>(game), *other = reinterpret_cast<uint8_t*>(fresh);
+    auto row = [&](uint32_t key, uint32_t value) {
+        TableRow r{key, std::vector<uint8_t>(kRow)};
+        memcpy(r.bytes.data(), &key, 4), memcpy(r.bytes.data() + 4, &value, 4);
+        return r;
+    };
+    auto holds = [](const uint8_t* arr, std::initializer_list<uint32_t> want) { return arr && !memcmp(arr, want.begin(), want.size() * 4); };
+    void (*const realWait)() = g_swapWait;
+    const auto look = [] { g_fakeWaits++, g_fakeSeen = {g_fake.base(), g_fake.count(), g_fake.cap()}; };
+    TableSwap s;
+    auto start = [&] {
+        g_fake.put(own, 3, 5), g_fakeHolder = g_fake.mgr, g_fakeWaits = 0, g_fakeSeen = {}, g_swapWait = look;
+        s = TableSwap{"item", 0x58, 0x60, 0x62};
+    };
+    const auto addLook = [] { g_fakeAddWaits++, g_fakeSeen = {g_fake.base(), g_fake.count(), g_fake.cap()}; };
+    auto add = [&](std::vector<TableRow> rows, void (*wait)() = nullptr) {  // as itemInfoAdd does it; WAIT is called in place of the first add's wait
+        uint16_t n = 0;
+        uint8_t* mgr = swapManager(&g_fakeHolder);
+        if (!swapBeginAt(s, mgr, yes, root).empty()) return false;
+        uint8_t* arr = tableMerge(s.origBase, s.origCount, kRow, std::move(rows), 8, &n);
+        void (*const was)() = std::exchange(g_swapWait, wait ? wait : +addLook);
+        const bool in = arr && swapPutAt(s, &g_fakeHolder, mgr, arr, n, true, kRow, yesNow, root).empty();
+        g_swapWait = was;
+        return in;
+    };
+    auto out = [&] { return swapOut(s, &g_fakeHolder, g_fake.mgr, kRow); };    // the last one is taken out
+    auto back = [&] { return swapBack(s, &g_fakeHolder, g_fake.mgr, kRow); };  // a plugin reload
+
+    uint16_t n = 0;
+    expect(holds(tableMerge(own, 3, kRow, {row(25, 9), row(5, 4), row(35, 6)}, 2, &n), {5, 4, 10, 1, 20, 2, 25, 9, 30, 3, 35, 6, 35, 6, 35, 6}) && n == 6, "B90: a merged table has the added rows by their keys, and its last row again in the spare ones");
+    // 25 is a copy of 5, an added row. 5 is taken out: 25 keeps its bytes
+    expect(holds(tableMerge(own, 3, kRow, {row(25, 4)}, 1, &n), {10, 1, 20, 2, 25, 4, 30, 3, 30, 3}) && n == 4, "B90: a kept row needs nothing of the row it was copied from");
+    std::vector<uint8_t> big(0xFFFFu * kRow);
+    expect(!tableMerge(big.data(), 0xFFFF, kRow, {row(1, 1)}, 1, &n) && !tableMerge(nullptr, 3, kRow, {}, 1, &n), "B90: no table over 65,535 rows, and none from rows that can't be read");
+
+    // the last one out: a clean copy with spare rows, which stays in, and no wait. A reload gives the game's own array back after a wait
+    start();
+    expect(add({row(15, 9), row(25, 9)}) && g_fake.count() == 5 && g_fake.cap() == 0, "B90: two rows are in");
+    expect(out().empty() && g_fake.is(s.clean, 3, 0) && s.ours == s.clean && s.clean != own && !g_fakeWaits, "B90: the last one out: a clean copy is in with the game's count, and there is no wait");
+    expect(holds(g_fake.base(), {10, 1, 20, 2, 30, 3, 30, 3, 30, 3}), "B90: it has the game's rows, then the last one again, so a reader with the old count finds whole rows");
+    const uint8_t* clean = s.clean;
+    g_fakeAddWaits = 0;
+    expect(add({row(15, 9)}) && !g_fakeAddWaits && g_fake.count() == 4 && g_fake.base() != clean && out().empty() && g_fake.is(clean, 3, 0) && !g_fakeWaits, "B90: the next add grows from it with no wait, and the same copy goes in again");
+    expect(back().empty() && g_fake.is(own, 3, 5) && !s.ours && g_fakeWaits == 1 && g_fakeSeen.base == clean && g_fakeSeen.count == 3 && !g_fakeSeen.cap,
+           "B90: a reload with the clean copy in gives the game's own array, count and capacity back after one wait");
+    expect(add({row(15, 9)}) && back().empty() && g_fake.is(own, 3, 5) && !s.ours && s.clean == clean && g_fakeWaits == 2 && g_fakeSeen.base == clean && g_fakeSeen.count == 3 && !g_fakeSeen.cap,
+           "B90: a reload with a row in puts the clean copy in for the wait, then the game's own array, count and capacity");
+    game[1][1] = 22;
+    expect(add({row(15, 9)}) && out().empty() && s.clean != clean && holds(s.clean, {10, 1, 20, 22, 30, 3}) && g_fake.is(s.clean, 3, 0), "B90: a new clean copy once the game's rows changed");
+    game[1][1] = 2;
+    expect(back().empty() && g_fake.is(own, 3, 5) && g_fakeWaits == 3, "B90: and the game's own array still goes back");
+    expect(!out().empty() && !back().empty() && g_fake.is(own, 3, 5) && g_fakeWaits == 3, "B90: nothing to take out or give back when nothing of ours is in");
+
+    // the first add: the clean copy with the game's count goes in, and the bigger table after the wait
+    start(), g_fakeAddWaits = 0;
+    expect(add({row(15, 9)}) && g_fakeAddWaits == 1 && g_fakeSeen.base == s.clean && g_fakeSeen.base != own && g_fakeSeen.count == 3 && !g_fakeSeen.cap && holds(s.clean, {10, 1, 20, 2, 30, 3, 30, 3, 30, 3}),
+           "B90: a first add waits with a clean copy in: the game's rows and count, and the last row again after them for a reader that takes the new count");
+    expect(g_fake.base() == s.ours && s.ours != s.clean && g_fake.count() == 4 && !g_fake.cap() && holds(g_fake.base(), {10, 1, 15, 9, 20, 2, 30, 3, 30, 3}), "B90: then the bigger table is in");
+    expect(add({row(15, 9), row(25, 9)}) && g_fakeAddWaits == 1 && g_fake.count() == 5, "B90: a second add needs no wait: our table has spare rows");
+    clean = s.clean;
+    expect(back().empty() && add({row(15, 9)}) && g_fakeAddWaits == 2 && s.clean == clean && back().empty() && g_fake.is(own, 3, 5), "B90: a first add after a reload waits again, with the same clean copy");
+    // the game's own item array is full (27,114 records, room for 27,114, seen on 1.0.2.1). Here the memory right after the last row can't be read, so a read past the end fails.
+    start(), g_fakeAddWaits = 0;
+    auto* pages = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    DWORD old = 0;
+    expect(pages && VirtualProtect(pages + 0x1000, 0x1000, PAGE_NOACCESS, &old), "B90: a page that can't be read is behind the full table");
+    if (pages) {
+        uint8_t* full = pages + 0x1000 - 3 * kRow;
+        memcpy(full, own, 3 * kRow), g_fake.put(full, 3, 3);
+        expect(add({row(35, 9)}) && g_fakeAddWaits == 1 && g_fakeSeen.base == s.clean && g_fakeSeen.count == 3 && !g_fakeSeen.cap && holds(s.clean, {10, 1, 20, 2, 30, 3, 30, 3, 30, 3}),
+               "B90: a first add to a full table waits with the clean copy in, and the count is still the game's");
+        expect(g_fake.count() == 4 && !g_fake.cap() && g_fake.base() != full && holds(g_fake.base(), {10, 1, 20, 2, 30, 3, 35, 9, 35, 9}), "B90: then the bigger table is in, with the new row last");
+        clean = s.clean;
+        expect(back().empty() && g_fakeWaits == 1 && s.clean == clean && g_fakeSeen.base == clean && g_fake.is(full, 3, 3), "B90: the full table goes back with its own count and capacity, after the same clean copy");
+        expect(add({row(35, 9)}) && VirtualProtect(pages, 0x1000, PAGE_NOACCESS, &old) && out().empty() && g_fake.is(full, 3, 3) && !s.ours && g_fakeWaits == 1,
+               "B90: when no clean copy can be made, the last one out puts the game's own table back at once");
+        VirtualFree(pages, 0, MEM_RELEASE);
+    }
+    // what can happen during that wait
+    start();
+    expect(!add({row(15, 9)}, [] { g_fakeHolder = g_fakeNew.mgr; }) && g_fake.is(s.clean, 3, 0) && !s.ours && !s.origBase, "B90: a table object replaced during a first add's wait: nothing more is written");
+    start();
+    g_fakeNew.put(other, 2, 2);
+    expect(!add({row(15, 9)}, [] { g_fake.put(g_fakeNew.base(), 2, 2); }) && g_fake.is(other, 2, 2) && !s.ours, "B90: a new array in the same table object during it is left alone");
+    start();
+    expect(!add({row(15, 9)}, [] { g_fakeReady = false; }) && g_fake.is(s.clean, 3, 0) && s.ours == s.clean, "B90: the catalogue starts to load during it: the bigger table stays out");
+    g_fakeReady = true, g_fakeAddWaits = 0;
+    expect(add({row(15, 9)}) && !g_fakeAddWaits && g_fake.count() == 4 && g_fake.base() != s.clean, "B90: the next add grows from the clean copy at once");
+    expect(back().empty() && g_fake.is(own, 3, 5), "B90: and the game's own table still goes back");
+    start();
+    expect(!add({row(15, 9)}, [] { g_fake.put(g_fake.base(), 2, 0); }) && g_fake.is(s.clean, 2, 0) && !add({row(15, 9)}) && g_fake.is(s.clean, 2, 0), "B90: a count changed during it is left as it is, and no later add writes");
+    expect(back().empty() && g_fake.is(own, 3, 5), "B90: and a reload of the plugins gives the game's own table back");
+    // what can happen while the clean copy stays in after the last removal
+    start();
+    expect(add({row(15, 9)}) && out().empty(), "B90: the last one is out");
+    g_fake.put(s.clean, 4, 0);
+    expect(!add({row(15, 9)}) && g_fake.is(s.clean, 4, 0) && back().empty() && g_fake.is(own, 3, 5), "B90: something else adds to the clean copy: no later add writes, and a reload gives the game's own table back");
+    start();
+    expect(add({row(15, 9)}) && out().empty(), "B90: the last one is out again");
+    g_fake.put(other, 2, 2);
+    expect(back().empty() && g_fake.is(other, 2, 2) && !s.ours && !g_fakeWaits, "B90: the game loads a new array over the clean copy: a reload leaves it alone");
+    start(), g_fakeAddWaits = 0;
+    expect(add({row(15, 9)}) && out().empty(), "B90: the last one is out once more");
+    g_fake.put(other, 2, 2);
+    expect(add({row(15, 9)}) && g_fakeAddWaits == 2 && g_fake.count() == 3 && holds(g_fake.base(), {10, 7, 15, 9, 40, 8}) && back().empty() && g_fake.is(other, 2, 2),
+           "B90: and an add starts from the new array, with a wait");
+
+    // something else changed the row count
+    start();
+    expect(add({row(15, 9)}) && g_fake.count() == 4, "B90: one row is in");
+    uint8_t* ours = g_fake.base();
+    g_fake.put(ours, 5, 0);
+    expect(!add({row(15, 9), row(25, 9)}) && g_fake.is(ours, 5, 0), "B90: no add when something else changed the count, and nothing is written");
+    expect(swapPutAt(s, &g_fakeHolder, g_fake.mgr, own, 3, false, kRow, nullptr, nullptr).find("something else changed the item table: it has 5 records, and it had 4") == 0 && g_fake.is(ours, 5, 0),
+           "B90: no smaller table either, and the reason has both counts");
+    expect(out().find("something else changed") == 0 && g_fake.is(ours, 5, 0) && !g_fakeWaits, "B90: the last one stays in too");
+    expect(back().empty() && g_fake.is(own, 3, 5), "B90: a reload still gives the game's own table back");
+    start();
+    expect(swapBeginAt(s, g_fake.mgr, yes, root).empty(), "B90: an add began");
+    g_fake.put(own, 2, 5);
+    expect(!swapPutAt(s, &g_fakeHolder, g_fake.mgr, other, 4, true, kRow, yes, root).empty() && g_fake.is(own, 2, 5), "B90: a first add whose table lost a row meanwhile writes nothing");
+
+    // the game loads its catalogue again: a new table object, and the old one is freed
+    start();
+    expect(swapBeginAt(s, g_fake.mgr, yes, root).empty(), "B90: an add began before the reload");
+    g_fakeNew.put(other, 2, 2), g_fakeHolder = g_fakeNew.mgr;
+    expect(swapPutAt(s, &g_fakeHolder, g_fake.mgr, own, 4, true, kRow, yes, root).find("loaded its item catalogue again") != std::string::npos && g_fake.is(own, 3, 5) && g_fakeNew.is(other, 2, 2),
+           "B90: a table object replaced while the new array was made: neither is written");
+    g_fakeHolder = g_fake.mgr;
+    expect(swapPutAt(s, &g_fakeHolder, g_fake.mgr, other, 4, true, kRow, no, root).find("loading again") != std::string::npos && g_fake.is(own, 3, 5), "B90: an add asks again whether the catalogue is loaded");
+    expect(add({row(15, 9)}), "B90: a row is in before the reload");
+    ours = g_fake.base(), g_fakeHolder = g_fakeNew.mgr;
+    expect(!swapPutAt(s, &g_fakeHolder, g_fake.mgr, own, 3, false, kRow, nullptr, nullptr).empty() && !out().empty() && g_fake.is(ours, 4, 0) && !g_fakeWaits, "B90: no removal writes to the old table object");
+    g_fakeHolder = nullptr;
+    expect(!back().empty() && g_fake.is(ours, 4, 0), "B90: nor does a reload of the plugins, with no table object there");
+    // the same during the wait
+    g_fakeHolder = g_fake.mgr;
+    g_swapWait = [] { g_fakeWaits++, g_fakeHolder = g_fakeNew.mgr; };
+    expect(back().empty() && g_fakeWaits == 1 && g_fake.is(s.clean, 3, 0) && g_fakeNew.is(other, 2, 2) && !s.ours && !s.origBase, "B90: replaced during the wait: nothing more is written, and the saved values are forgotten");
+    start();
+    g_swapWait = [] { g_fake.put(g_fakeNew.base(), 2, 2); };
+    expect(add({row(15, 9)}) && back().empty() && g_fake.is(other, 2, 2) && !s.ours, "B90: a new array in the same table object during the wait is left alone");
+    start();
+    expect(add({row(15, 9)}), "B90: a row is in");
+    g_fake.put(other, 2, 2);
+    expect(back().empty() && g_fake.is(other, 2, 2) && !s.ours && !g_fakeWaits, "B90: a reload leaves a table the game loaded alone");
+
+    start();
+    expect(add({row(15, 9)}) && swapSizes(s) == "the game's own item table has 3 records and room for 5" && swapSizes(s).empty(), "B90: the game's own count and capacity are told once");
+    expect(back().empty() && add({row(15, 9)}) && swapSizes(s).empty(), "B90: and not again after a give-back");
+    g_swapWait = realWait;
+    LARGE_INTEGER hz, from, to;
+    QueryPerformanceFrequency(&hz), QueryPerformanceCounter(&from);
+    const bool gone = back().empty() && g_fake.is(own, 3, 5);
+    QueryPerformanceCounter(&to);
+    const double ms = 1000.0 * static_cast<double>(to.QuadPart - from.QuadPart) / static_cast<double>(hz.QuadPart);
+    expect(gone && ms >= 2 && ms < 1000, "B90: the give-back with the real wait");
+    itemCopyTests();
+}
+
 void stallTests() {
     HMODULE k = GetModuleHandleW(L"kernel32.dll");
     int st = 0;
@@ -2548,24 +4618,577 @@ void stallTests() {
            "a script that doesn't wait is named in the log at 2 s, 15 s and 25 s, once each, with the time left");
 }
 
+// src/bonetable.h with made-up skeletons: what pedBonesSet writes and what the pose hooks read of it.
+static void boneTableTests() {
+    static BoneTable table;
+    struct Made : BoneLookup {
+        std::map<uint64_t, const void*> peds;  // a ped's skeleton, null: none now. A ped that isn't in here is gone
+        uint64_t shape = 1;
+        uint8_t rows[1024] = {};  // a bone's record is the byte at its tag
+        void* entity(const Entity& ped) override {
+            const auto it = peds.find(ped.a);
+            return it == peds.end() ? nullptr : &it->second;
+        }
+        const void* skeleton(void* at, uint64_t* s) override { return *s = shape, *static_cast<const void**>(at); }
+        const void* record(const Entity&, const void*, int tag) override { return tag < 1000 ? rows + tag : nullptr; }
+    };
+    static Made look;
+    static int skelA, skelB, skelC;
+    const HMODULE one = reinterpret_cast<HMODULE>(0x1000ull), two = reinterpret_cast<HMODULE>(0x2000ull);
+    const Ped a{1, 1}, b{2, 1};
+    look.peds[a.a] = &skelA, look.peds[b.a] = &skelB;
+    auto turns = [&](int first, int n, float x) {  // N bones from tag FIRST, each turned by X
+        std::vector<BoneChange> c(n);
+        for (int i = 0; i < n; i++) c[i].tag = first + i, c[i].set = kBoneRot, c[i].q[0] = x, c[i].record = look.rows + first + i;
+        return c;
+    };
+    auto put = [&](Ped ped, const void* skel, std::vector<BoneChange>& c, HMODULE owner) {
+        return table.apply(ped, skel, look.shape, c.data(), static_cast<int>(c.size()), owner);
+    };
+    auto shown = [&](const void* skel) {  // the bones the pose hook would find for SKEL
+        std::vector<BoneView::Bone> out;
+        int view = 0;
+        const BoneView::Group* g = nullptr;
+        if (const BoneView* v = table.acquire(skel, &view, &g)) {
+            out.assign(v->bones + g->first, v->bones + g->first + g->count);
+            table.release(view);
+        }
+        return out;
+    };
+
+    expect(table.used() == 0 && shown(&skelA).empty(), "bone table: empty, no skeleton has an entry");
+    auto many = turns(1, 300, 0.25f), others = turns(1, 212, 0.5f);
+    const int manyDone = put(a, &skelA, many, one), othersDone = put(b, &skelB, others, one);
+    auto seenA = shown(&skelA), seenB = shown(&skelB);
+    const bool sorted = std::is_sorted(seenA.begin(), seenA.end(), [](const auto& x, const auto& y) { return x.record < y.record; });
+    const bool ownA = std::all_of(seenA.begin(), seenA.end(), [](const auto& x) { return x.q[0] == 0.25f && x.parts == kBoneRot; }),
+               ownB = std::all_of(seenB.begin(), seenB.end(), [](const auto& x) { return x.q[0] == 0.5f; });
+    expect(manyDone == 300 && othersDone == 212 && table.used() == kMaxBones && seenA.size() == 300 && seenB.size() == 212 && sorted && ownA && ownB &&
+               shown(&skelC).empty(),
+           "bone table: 512 bones on two skeletons, each skeleton with its own in the order of their records; another skeleton has none");
+    auto mixed = turns(5, 3, 0.75f);
+    mixed[1].tag = 900, mixed[1].record = look.rows + 900;
+    const int mixedDone = put(a, &skelA, mixed, one);
+    seenA = shown(&skelA);
+    const auto at = [&](int tag) {
+        const auto it = std::find_if(seenA.begin(), seenA.end(), [&](const auto& x) { return x.record == look.rows + tag; });
+        return it == seenA.end() ? -1.f : it->q[0];
+    };
+    expect(mixedDone == 2 && mixed[0].done && !mixed[1].done && mixed[2].done && table.used() == kMaxBones && at(5) == 0.75f && at(7) == 0.75f &&
+               at(6) == 0.25f && at(900) == -1.f,
+           "bone table: the 513th bone is refused and marked, and the two of that call that were set already change");
+
+    // the slot of a bone taken off is free in the next call, and a bone set again after a clear in one call stays
+    std::vector<BoneChange> swap(2);
+    swap[0].tag = 5, swap[0].clear = kBoneRot | kBoneXform;
+    swap[1].tag = 7, swap[1].clear = kBoneRot;
+    const int swapDone = put(a, &skelA, swap, one);
+    auto fresh = turns(900, 2, 1.f);
+    const int freshDone = put(a, &skelA, fresh, one);
+    seenA = shown(&skelA);
+    expect(swapDone == 2 && freshDone == 2 && at(5) == -1.f && at(7) == -1.f && at(900) == 1.f && at(901) == 1.f && table.used() == kMaxBones,
+           "bone table: two bones cleared in one call make room for two others");
+
+    // a ped without a skeleton keeps its bones, a new model is looked at again, and a ped that is gone gives its slots back
+    look.peds[a.a] = nullptr;
+    table.tick(look);
+    const bool away = shown(&skelA).empty() && table.used() == kMaxBones && shown(&skelB).size() == 212;
+    look.peds[a.a] = &skelC, look.shape = 2;
+    table.tick(look);
+    const bool back = shown(&skelC).size() == 300 && shown(&skelA).empty();
+    look.peds.erase(a.a);
+    table.tick(look);
+    const bool gone = shown(&skelC).empty() && table.used() == 212;
+    look.peds[a.a] = &skelA;
+    auto room = turns(1, 300, 0.25f);
+    expect(away && back && gone && put(a, &skelA, room, one) == 300,
+           "bone table: bones wait while their ped has no skeleton, go on with its next one, and their slots are free once the ped is gone");
+
+    // a turn and a transform of two plugins on one bone, and what goes when one of them is switched off
+    table.dropAll();
+    auto turn = turns(5, 1, 0.75f);
+    std::vector<BoneChange> move(1);
+    move[0].tag = 5, move[0].set = kBoneXform, move[0].pos[1] = 0.5f, move[0].scale[2] = 2.f, move[0].record = look.rows + 5;
+    put(a, &skelA, turn, one), put(a, &skelA, move, two);
+    seenA = shown(&skelA);
+    const bool both = seenA.size() == 1 && seenA[0].parts == (kBoneRot | kBoneXform) && seenA[0].pos[1] == 0.5f && seenA[0].scale[2] == 2.f && at(5) == 0.75f;
+    table.dropOwner(one);
+    seenA = shown(&skelA);
+    const bool left = seenA.size() == 1 && seenA[0].parts == kBoneXform;
+    table.dropOwner(two);
+    expect(both && left && table.used() == 0 && shown(&skelA).empty(), "bone table: a plugin that is switched off loses its own part of a bone, not another's");
+    auto first = turns(1, 3, 1.f), second = turns(1, 3, 1.f);
+    put(a, &skelA, first, one), put(b, &skelB, second, one);
+    table.clear(a, 2, kBoneXform);
+    const bool kept = shown(&skelA).size() == 3;
+    table.clear(a, 2, kBoneRot);
+    const bool less = shown(&skelA).size() == 2;
+    table.clear(a, 0, kBoneRot);
+    expect(kept && less && shown(&skelA).empty() && shown(&skelB).size() == 3, "bone table: a clear takes that part of that bone, and with tag 0 of all of that ped's");
+
+    // a pose thread that reads while a call is made sees the old bones or the new ones
+    int viewOld = 0, viewNew = 0;
+    const BoneView::Group *gOld = nullptr, *gNew = nullptr;
+    const BoneView* vOld = table.acquire(&skelB, &viewOld, &gOld);
+    auto next = turns(1, 3, 2.f);
+    put(b, &skelB, next, one);
+    const BoneView* vNew = table.acquire(&skelB, &viewNew, &gNew);
+    auto third = turns(1, 3, 3.f), last = turns(1, 3, 4.f);
+    put(b, &skelB, third, one);  // the last view that nothing reads
+    put(b, &skelB, last, one);   // both others are read: the tick shows it
+    const bool held = vOld && vNew && vOld->bones[gOld->first].q[0] == 1.f && vNew->bones[gNew->first].q[0] == 2.f && shown(&skelB)[0].q[0] == 3.f;
+    if (vOld) table.release(viewOld);
+    if (vNew) table.release(viewNew);
+    table.tick(look);
+    expect(held && shown(&skelB).size() == 3 && shown(&skelB)[0].q[0] == 4.f,
+           "bone table: a view that is being read stays as it is, and a change that found none free shows with the next tick");
+    std::atomic<bool> stop{false};
+    std::atomic<int> torn{0}, reads{0};
+    auto reader = [&] {
+        while (!stop) {
+            const auto s = shown(&skelB);
+            reads++;
+            if (s.size() != 40 || std::any_of(s.begin(), s.end(), [&](const auto& x) { return x.q[0] != s[0].q[0]; })) torn++;
+        }
+    };
+    auto start = turns(1, 40, 0.f);
+    put(b, &skelB, start, one);
+    std::thread r1(reader), r2(reader);
+    for (int i = 1; i <= 2000 || (reads < 2000 && i < 2000000); i++) {
+        auto c = turns(1, 40, static_cast<float>(i));
+        put(b, &skelB, c, one);
+    }
+    stop = true;
+    r1.join(), r2.join();
+    printf("  %d reads during the changes\n", reads.load());
+    expect(torn == 0 && reads > 0, "bone table: two threads that read all the time never see half of a call");
+    table.dropAll();
+}
+
+// src/labeltable.h: what textLabelSet writes and what the game's text lookup gets.
+static void labelTableTests() {
+    static LabelTable table;
+    const HMODULE one = reinterpret_cast<HMODULE>(0x1000ull), two = reinterpret_cast<HMODULE>(0x2000ull);
+    constexpr int kTheirs = kLabels - kLabelsKept;
+    auto hash = [](int i) { return 0x10000000u + static_cast<uint32_t>(i) * 7919u; };
+    auto text = [&](uint32_t h) {
+        TextEntry* e = table.find(h);
+        return e ? std::string(e->text.load()) : std::string("-");
+    };
+    auto fill = [&](int from, int n, HMODULE owner, bool own) {  // how many were taken
+        int took = 0;
+        for (int i = from; i < from + n; i++) took += table.set(owner, own, hash(i), ("text " + std::to_string(i)).c_str()) == LabelTable::kSet;
+        return took;
+    };
+    auto right = [&](int from, int n) {
+        for (int i = from; i < from + n; i++)
+            if (text(hash(i)) != "text " + std::to_string(i)) return false;
+        return true;
+    };
+    expect(!table.find(hash(1)) && !table.find(0) && table.asked(hash(1)) == 0, "label table: empty, nothing is found, and label 0 never is");
+    const int halfOne = fill(0, kTheirs / 2, one, false), halfTwo = fill(kTheirs / 2, kTheirs - kTheirs / 2, two, false);
+    const bool refused = table.set(one, false, hash(5000), "x") == LabelTable::kFull && !table.find(hash(5000));
+    const bool changed = table.set(one, false, hash(3), "changed") == LabelTable::kSet && text(hash(3)) == "changed" &&
+                         table.set(one, false, hash(3), "text 3") == LabelTable::kSet;
+    expect(halfOne + halfTwo == kTheirs && refused && changed, "label table: plugins get 896 labels, the next is refused, and one that is set can still change");
+    const int own = fill(kTheirs, kLabelsKept - 1, nullptr, true) + fill(kLabels - 1, 1, two, true);  // the last as a plugin's radio station
+    expect(own == kLabelsKept && right(0, kLabels) && table.set(nullptr, true, hash(5000), "x") == LabelTable::kFull,
+           "label table: ViceHook's own 128 still fit, each of the 1,024 labels has its own text, and the next is refused");
+    expect(!table.find(hash(0) + 4096) && !table.find(hash(0) + 1), "label table: a label that was not set isn't found, also one whose low bits are those of one that was");
+    table.clear(hash(7));
+    const bool reused = !table.find(hash(7)) && fill(5000, 1, one, false) == 1 && right(5000, 1) && table.set(one, false, hash(5001), "x") == LabelTable::kFull;
+    expect(reused, "label table: one cleared makes room for one");
+    table.dropOwner(two);
+    expect(right(0, 7) && right(8, kTheirs / 2 - 8) && right(5000, 1) && !table.find(hash(kTheirs / 2)) && !table.find(hash(kTheirs - 1)) &&
+               !table.find(hash(kLabels - 1)) && right(kTheirs, kLabelsKept - 1),
+           "label table: a plugin that is switched off loses its labels and its radio names, the others stay");
+    table.dropOwner(one);
+    const int again = fill(0, kTheirs + 5, one, false);
+    expect(again == kTheirs, "label table: the count of plugins' labels is right after that, 896 fit again");
+    table.dropAll();
+    expect(!table.find(hash(0)) && !table.find(hash(kTheirs)), "label table: all of them dropped");
+
+    // the text a reader still holds: it stays through two changes and after a clear, until the other free slots were used
+    table.set(one, false, 0x11, "first");
+    TextEntry* entry = table.find(0x11);
+    const char* shown = entry ? entry->text.load() : "";
+    table.set(one, false, 0x11, "second"), table.set(one, false, 0x11, "third");
+    uint8_t record[0x20] = {};
+    const char* handed = nullptr;
+    const bool gave = entry && reinterpret_cast<bool (*)(const TextEntry*, int, void*)>(const_cast<void*>(entry->vtable[1]))(entry, 0, record);
+    memcpy(&handed, record + 0x18, sizeof(handed));
+    expect(gave && !strcmp(shown, "first") && table.find(0x11) == entry && handed && !strcmp(handed, "third"),
+           "label table: two quick changes leave the text that was shown, and the entry hands out the last one at +0x18");
+    table.clear(0x11);
+    const int rest = fill(0, kTheirs, one, false) + fill(kTheirs, kLabelsKept - 1, nullptr, true);
+    const bool untouched = !strcmp(handed ? handed : "", "third");
+    const bool then = table.set(nullptr, true, 0x12, "new") == LabelTable::kSet && table.find(0x12) == entry;
+    expect(rest == kLabels - 1 && untouched && then, "label table: a cleared slot is used after all the others that are free");
+    TextEntry *cleared1 = table.find(hash(20)), *cleared2 = table.find(hash(10));
+    table.clear(hash(20)), table.clear(hash(10));
+    fill(6000, 2, one, false);
+    expect(cleared1 && cleared2 && table.find(hash(6000)) == cleared1 && table.find(hash(6001)) == cleared2, "label table: of two cleared slots the one cleared first goes first");
+
+    uint32_t asked = 0;
+    table.find(hash(6000), &asked), table.find(hash(6000), &asked);
+    const std::string longest(kTextMax - 1, 'a');
+    expect(asked == 2 && table.asked(hash(6000)) == 2 && table.asked(hash(6001)) == 0 && table.set(one, false, hash(6000), longest.c_str()) == LabelTable::kSet &&
+               text(hash(6000)) == longest && table.set(one, false, hash(6000), (longest + "a").c_str()) == LabelTable::kTooLong && text(hash(6000)) == longest,
+           "label table: the game's look-ups are counted, 511 bytes fit, and a longer text changes nothing");
+    table.dropAll();
+}
+
+// ViceHook.ini [text] labels=0 and [phone] tiles=0: each turns off its own call, says so once, and is read again after a reload.
+static void switchTests() {
+    const std::wstring wasDir = g_dir;
+    const HMODULE self = g_self;
+    const auto build = g_build;
+    g_dir = scratch(L"vh-switchtest");
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    g_self = GetModuleHandleW(nullptr), g_build = 1794606036;
+    static uint8_t there;
+    const EnginePattern need[] = {P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_NEWOBJ, P_YOUNG_SPACE};
+    std::vector<uint8_t*> was;
+    for (EnginePattern p : need) was.push_back(pattern(p).at), const_cast<PatternResult&>(pattern(p)).at = &there;
+    auto start = [](const char* text) {  // the file, then a plugin reload
+        if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fputs(text, f), fclose(f);
+        iniSwitchesReload();
+    };
+    auto said = [](const char* line) {
+        std::lock_guard<std::mutex> lock(g_logLock);
+        return std::count_if(g_logHistory.begin(), g_logHistory.end(), [line](const auto& l) { return l.second.rfind(line, 0) == 0; });
+    };
+    const char *noLabels = "text labels: off ([text] labels=0", *noTiles = "phone: tiles from plugins are off ([phone] tiles=0";
+    auto labels = [] { return getHookFeature("textLabelSet"); };
+    auto tiles = [] { return getHookFeature("phoneAppAdd"); };
+    const auto labels0 = said(noLabels), tiles0 = said(noTiles);
+    start("");
+    expect(labels() == 1 && tiles() == 1 && said(noLabels) == labels0 && said(noTiles) == tiles0, "switches: with neither key in ViceHook.ini labels and tiles are on, and the log says nothing");
+    start("[phone]\r\nread=0\r\n[text]\r\nlabels=1\r\n");
+    expect(labels() == 1 && tiles() == 1, "switches: [phone] read=0 leaves tiles on");
+    start("[text]\r\nlabels=0\r\n");
+    const bool noText = !textLabelSet(0x2226FB22, "x") && !textLabelSetFor(nullptr, 0x2226FB23, "x", true) && !textLabelSet(0x2226FB24, "x");
+    const bool textSaid = said(noLabels) == labels0 + 1;  // counted before getHookFeature, which reads the switch too: the refused calls said it
+    expect(noText && textSaid && labels() == 0 && getHookFeature("textLabelGet") == 1 && tiles() == 1 && said(noLabels) == labels0 + 1 && said(noTiles) == tiles0,
+           "switches: [text] labels=0 refuses a plugin's text and ViceHook's own, says so once, and tiles stay on");
+    start("[phone]\r\ntiles=0\r\n");
+    const bool noTile = !phoneAppAdd(0x1234, 1) && !phoneAppAdd(0x1235, 1);
+    const bool tileSaid = said(noTiles) == tiles0 + 1;  // the same
+    expect(noTile && tileSaid && tiles() == 0 && labels() == 1 && said(noTiles) == tiles0 + 1 && said(noLabels) == labels0 + 1,
+           "switches: [phone] tiles=0 refuses a tile, says so once, and labels stay on");
+    if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fputs("[phone]\r\ntiles=1\r\n", f), fclose(f);
+    const bool still = tiles() == 0;
+    iniSwitchesReload();
+    expect(still && tiles() == 1, "switches: a changed key counts after the next plugin reload");
+    DeleteFileW(hookIniPath().c_str());
+    iniSwitchesReload();
+    for (size_t i = 0; i < was.size(); i++) const_cast<PatternResult&>(pattern(need[i])).at = was[i];
+
+    // pedBonesSet without the game: the result of each entry is written, also when nothing can be done
+    VhBonePose pose[2] = {};
+    for (VhBonePose& p : pose) p.tag = 0x5226, p.flags = VH_BONE_ROTATION, p.result = 7;
+    const int off = pedBonesSet(Ped{1, 1}, pose, 2, sizeof(VhBonePose));
+    const bool cleared = !pose[0].result && !pose[1].result;
+    OnScriptThread on;
+    expect(off == -1 && cleared && pedBonesSet(Ped{1, 1}, pose, 2, sizeof(VhBonePose)) == -1 && getHookFeature("pedBonesSet") == 0 &&
+               pedBonesSet(Ped{1, 1}, nullptr, 2, sizeof(VhBonePose)) == 0 && pedBonesSet(Ped{1, 1}, pose, 0, sizeof(VhBonePose)) == 0 &&
+               pedBonesSet(Ped{1, 1}, pose, 2, sizeof(VhBonePose) - 4) == 0 && pedBonesSet(Ped{1, 1}, pose, 2, sizeof(VhBonePose) + 2) == 0,
+           "pedBonesSet: -1 off the script thread and without the pose patterns, 0 for no list, no entries or a wrong stride");
+    std::vector<VhBonePose> many(1025);
+    for (VhBonePose& p : many) p.result = 7;
+    const int over = pedBonesSet(Ped{1, 1}, many.data(), 1025, sizeof(VhBonePose));
+    const bool kept = std::all_of(many.begin(), many.end(), [](const VhBonePose& p) { return p.result == 7; });
+    expect(over == 0 && kept && pedBonesSet(Ped{1, 1}, many.data(), 1024, sizeof(VhBonePose)) == -1 && !many[1023].result && many[1024].result == 7,
+           "pedBonesSet: 1,024 entries are taken, with more it gives 0 and writes to none");
+    g_self = self, g_build = build;
+    RemoveDirectoryW(g_dir.c_str());
+    g_dir = wasDir;
+}
+
+// An anim scene on a made-up script engine: animSceneBind finds the scene's bind method by its name hash and gives it the entry
+// and the ped. The engine is a program with the scene's type, the object's vtable and the table of the game's own methods.
+constexpr uint32_t kSceneHashes[16] = {0x903552FE, 0x152D01D0, 0xC5177966, 0xD1C980A8, 0x5EC0ED81, 0xD54B0BF6, 0x21CAE173, 0xB1F0B127,
+                                       0x2678B63B, 0x44293574, 0x2DED4D7A, 0x990AC877, 0x9F72484A, 0x0267B6DB, 0x10A7CDD7, 0x8CECD385};
+constexpr int kSceneBind = 5;  // 0xD54B0BF6
+struct SceneCall { uint64_t* cells; uint64_t* ret; };
+std::vector<std::pair<int, std::vector<uint64_t>>> g_sceneCalls;  // each method called: its place in kSceneHashes, 5 cells
+uint64_t g_sceneReply;
+bool g_sceneFault;
+template <int M> void sceneMethod(SceneCall* c) {
+    g_sceneCalls.push_back({M, std::vector<uint64_t>(c->cells, c->cells + 5)});
+    int* volatile nowhere = nullptr;
+    if (g_sceneFault) *nowhere = 1;
+    c->ret[0] = g_sceneReply;
+}
+template <int... M> std::vector<uint64_t> sceneMethods(std::integer_sequence<int, M...>) { return {reinterpret_cast<uint64_t>(&sceneMethod<M>)...}; }
+uint64_t g_sceneStrong[4][2];  // the strong handles: where each one's object is, bit 56 set
+int g_scenePins;
+void fakePin(uint64_t* holder, uint64_t object) { holder[0] = 2 << 4 | 1, g_sceneStrong[2][0] = object | 1ull << 56, g_scenePins++; }
+void fakeUnpin(uint64_t* holder, void*) { holder[0] = 0, g_sceneStrong[2][0] = 0, g_scenePins--; }
+uint64_t g_sceneObject[2][8];  // the scene's object, and where it is after it moved
+void fakeMakeScene(NativeContext* c) { c->ret[0] = c->args[0] == 0x1234 ? reinterpret_cast<uint64_t>(g_sceneObject[0]) : 0; }
+
+// vhGameBlock: BLOCK is this thread's made-up game block, in the self-test's own TLS slot
+extern "C" unsigned long _tls_index;     // this program's own TLS slot
+thread_local uint8_t t_gameBlock[0x3000];  // zero but while animSceneTests runs
+
+void gameBlockTests(uint8_t* block) {
+    const int own = static_cast<int>(_tls_index), before = gameSlotForTest(-1);
+    // The lookup reads 128 slots, more than this program has, and what lies past the end of the list can look like a game block.
+    // So this thread gets a list of 128 with only its own slot filled, until the end of this test.
+    static void* only[128];
+    void** const list = reinterpret_cast<void**>(__readgsqword(0x58));
+    only[own] = list[own];
+    __writegsqword(0x58, reinterpret_cast<uint64_t>(only));
+    expect(vhGameBlock() == block && gameSlotForTest(own) == own, "vhGameBlock: finds the slot whose block has the script context");
+    bool found = true;
+    for (int wrong = 0; wrong < 128; wrong += 9)
+        if (wrong != own) gameSlotForTest(wrong), found = vhGameBlock() == block && gameSlotForTest(own) == own && found;
+    expect(found, "vhGameBlock: a slot that doesn't answer is looked for again");
+    uint8_t* other = block;
+    int kept = -1;
+    std::thread([&] { other = vhGameBlock(), kept = gameSlotForTest(own); }).join();
+    expect(!other && kept == own, "vhGameBlock: null on a thread without a script context, and the slot stays");
+    LARGE_INTEGER hz, t0, t1;
+    QueryPerformanceFrequency(&hz);
+    auto lookup = [](void*) { return vhGameBlock(); };
+    auto query = [](void* slots) {  // what the lookup did before it checked: one query, one read
+        MEMORY_BASIC_INFORMATION mi;
+        return regionQuery(slots, &mi) ? static_cast<uint8_t**>(slots)[_tls_index] : nullptr;
+    };
+    void* const slots = reinterpret_cast<void*>(__readgsqword(0x58));
+    auto cost = [&](uint8_t* (*call)(void*), int n, double* us) {  // the memory queries of one call, and the best time of one over 20 batches
+        bool same = true;
+        const uint64_t from = g_regionQueries.load();
+        *us = 1e9;
+        for (int batch = 0; batch < 20; batch++) {
+            QueryPerformanceCounter(&t0);
+            uint8_t* const first = call(slots);
+            for (int i = 1; i < n; i++) same = call(slots) == first && same;
+            QueryPerformanceCounter(&t1);
+            *us = std::min(*us, static_cast<double>(t1.QuadPart - t0.QuadPart) * 1e6 / static_cast<double>(hz.QuadPart) / n);
+        }
+        return same ? static_cast<double>(g_regionQueries.load() - from) / (20.0 * n) : -1.0;
+    };
+    double hit = 0, miss = 0, bare = 0;
+    const double bareAsks = cost(query, 500, &bare), hitAsks = cost(lookup, 500, &hit);
+    uint64_t context = 0;
+    memcpy(&context, block + 0x1478, 8), memset(block + 0x1478, 0, 8);
+    expect(!vhGameBlock(), "vhGameBlock: null while no block has a script context");
+    expect(vhThreadBlock() == block, "vhThreadBlock: the block, also without a script context");
+    const double missAsks = cost(lookup, 5, &miss);  // in the second after that search
+    memcpy(block + 0x1478, &context, 8);
+    char what[260];
+    snprintf(what, sizeof(what), "vhGameBlock: one memory query a call, and one search a second when no block has a context (%.2f, %.2f us; without the check %.2f us; with no context %.2f, %.2f us)", hitAsks, hit, bare, missAsks, miss);
+    expect(bareAsks == 1 && hitAsks == 1 && missAsks < 10 && vhGameBlock() == block, what);
+    gameSlotForTest(own ? 0 : 1);  // the wrong slot, and a search that finds none
+    memset(block + 0x1478, 0, 8);
+    const bool none = !vhGameBlock();
+    memcpy(block + 0x1478, &context, 8);
+    Sleep(1100);
+    expect(none && vhGameBlock() == block, "vhGameBlock: a second after a search that found none it looks again");
+    __writegsqword(0x58, reinterpret_cast<uint64_t>(list));
+    gameSlotForTest(before);
+}
+
+void animSceneTests() {
+    constexpr uint32_t kToken = 101, kFirst = 5, kMethods = 17;
+    static uint8_t program[0x280], module[0x38], types[3 * 136], context[8], heap[0x1620], objectType[0x88], methods[kMethods * 32], own[16][0x28];
+    static uint64_t range[3], vtable[kFirst + kMethods], ownTable[16], contextVtable[5];
+    static uint64_t* ownTablePtr = ownTable;
+    static uint64_t interfaces[2] = {0x7, uint64_t{kFirst} << 32 | kToken};  // {type token, its first vtable slot}
+    struct Engine { static void* programOf(void*) { return program; } };
+    auto store = [](uint8_t* to, auto v) { memcpy(to, &v, sizeof(v)); };
+    const std::vector<uint64_t> code = sceneMethods(std::make_integer_sequence<int, 16>());
+    for (int m = 0; m < 16; m++) {
+        const uint16_t slot = static_cast<uint16_t>(15 - m);  // not in the order of the names
+        uint8_t* e = methods + (m + 1) * 32;
+        store(e, kSceneHashes[m]), store(e + 0x10, uint16_t{0x410}), store(e + 0x12, slot);
+        vtable[kFirst + slot] = 0xFFull << 32 | m;  // 0xFF: one of the game's own methods, by its number
+        store(own[m] + 0x20, code[m]), ownTable[m] = reinterpret_cast<uint64_t>(own[m]);
+    }
+    store(methods, kSceneHashes[kSceneBind]), store(methods + 0x12, uint16_t{15});  // the bind's name without the flags: not the bind
+    store(types + 136 + 0x10, 0x4672013ED3CDCAC8ull), store(types + 136 + 0x28, &methods[0]), store(types + 136 + 0x30, kMethods);
+    store(module + 0x30, &types[0]);
+    range[0] = reinterpret_cast<uint64_t>(module), range[2] = uint64_t{kToken + 2} << 32 | (kToken - 1);
+    store(program + 0x144, 1u), store(program + 0x148, &range[0]);
+    contextVtable[4] = reinterpret_cast<uint64_t>(&Engine::programOf);
+    store(context, &contextVtable[0]);
+    store(heap + 0x1610, &g_sceneStrong[0]), store(heap + 0x161C, static_cast<uint32_t>(sizeof(g_sceneStrong[0])));
+    store(objectType + 0x58, &vtable[0]), store(objectType + 0x60, &interfaces[0]);
+    store(objectType + 0x7E, static_cast<uint16_t>(kFirst + kMethods)), store(objectType + 0x80, uint16_t{2});
+    g_sceneObject[0][0] = g_sceneObject[1][0] = reinterpret_cast<uint64_t>(objectType);
+
+    auto at = [](EnginePattern p, void* where) { return std::exchange(const_cast<PatternResult&>(pattern(p)).at, static_cast<uint8_t*>(where)); };
+    void* const was[3] = {at(P_PIN, reinterpret_cast<void*>(&fakePin)), at(P_UNPIN, reinterpret_cast<void*>(&fakeUnpin)), at(P_SCENE_METHODS, &ownTablePtr)};
+    g_natives[0x6E60C14FB1196778ull] = reinterpret_cast<void*>(&fakeMakeScene);
+    uint8_t* const base = g_base;
+    g_base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));  // the game's image: this program's
+    // The game's block is found through a slot of this thread's TLS: here the self-test's own block, with t_gameBlock where the two pointers are
+    uint8_t* const block = reinterpret_cast<uint8_t**>(__readgsqword(0x58))[_tls_index];
+    const bool room = block + 0x1470 >= t_gameBlock && block + 0x1480 <= t_gameBlock + sizeof(t_gameBlock);
+    expect(room, "anim scenes: the made-up game block is in the self-test's own TLS");
+    if (room) {
+        store(block + 0x1470, &heap[0]), store(block + 0x1478, &context[0]);
+        OnScriptThread on;
+        static Script standIn{nullptr, nullptr};
+        Script* const before = std::exchange(g_current, &standIn);
+        const Entity ped{0x1122334455667788ull, 0x99AABBCCDDEEFF00ull};
+        auto object = [](int i) { return reinterpret_cast<uint64_t>(g_sceneObject[i]); };
+        auto bound = [&](int i) {  // one call since the last look: the bind, on the object at place I
+            const auto calls = std::exchange(g_sceneCalls, {});
+            return calls.size() == 1 && calls[0].first == kSceneBind && calls[0].second == std::vector<uint64_t>{object(i), 0xCAFE0001u, ped.a, ped.b, 0};
+        };
+        const int id = animSceneMake(0x1234, nullptr);
+        expect(id > 0 && g_scenePins == 1 && g_sceneCalls.empty() && !animSceneMake(0x9999, nullptr), "animSceneMake: a scene held by its strong handle, and 0 for one the game doesn't make");
+        const float nowhere[4] = {1, 2, 3, NAN};
+        expect(!animSceneMake(0x1234, nowhere) && g_scenePins == 1 && !animSceneSet(id, 1, VH_SCENE_FLOAT, NAN) && !animSceneSet(id, 1, VH_SCENE_BOOL, NAN) &&
+                   g_sceneCalls.empty() && animSceneSet(id, 1, VH_SCENE_FLOAT, 0.5) && std::exchange(g_sceneCalls, {}).size() == 1,
+               "anim scenes: an origin or a value that is NaN calls nothing of the scene; a good value calls its method");
+        g_sceneReply = 0;
+        expect(animSceneBind(id, 0xCAFE0001, ped) && bound(0), "animSceneBind: the bind method gets the object, the entry and the ped's whole handle");
+        g_sceneReply = 1;
+        expect(!animSceneBind(id, 0xCAFE0001, ped) && bound(0), "animSceneBind: FALSE when the scene doesn't take the ped (the method gives 1)");
+        g_sceneReply = 0, g_sceneFault = true;
+        expect(!animSceneBind(id, 0xCAFE0001, ped) && bound(0), "animSceneBind: FALSE when the game's code faults");
+        g_sceneFault = false;
+        g_sceneStrong[2][0] = object(1) | 1ull << 56;
+        expect(animSceneBind(id, 0xCAFE0001, ped) && bound(1), "animSceneBind: follows the object when the game has moved it");
+        expect(!animSceneBind(id + 1, 0xCAFE0001, ped) && !animSceneBind(0, 0xCAFE0001, ped) && g_sceneCalls.empty(), "animSceneBind: FALSE for no such scene, and nothing is called");
+        const uint64_t held = std::exchange(g_sceneStrong[2][0], 0);
+        expect(!animSceneBind(id, 0xCAFE0001, ped) && g_sceneCalls.empty(), "animSceneBind: FALSE once the game has let the object go");
+        g_sceneStrong[2][0] = held;
+        auto said = [](const char* line) {
+            std::lock_guard<std::mutex> lock(g_logLock);
+            return std::count_if(g_logHistory.begin(), g_logHistory.end(), [line](const auto& l) { return l.second == line; });
+        };
+        const char* const off = "animSceneState: refused off the script thread";
+        const auto lines = said(off);
+        bool refused = false;
+        std::string called;  // the calls that weren't refused, or reached the scene
+        std::thread([&] {  // it has the script context too, as a game thread can: only the thread is wrong
+            t_gameBlock[0] = 0;  // Windows makes the thread's block at the first use
+            memcpy(reinterpret_cast<uint8_t**>(__readgsqword(0x58))[_tls_index] + 0x1470, block + 0x1470, 16);
+            refused = !animSceneMake(0x1234, nullptr) && !animSceneBind(id, 0xCAFE0001, ped) && g_sceneCalls.empty();
+            uint32_t state = 7;
+            double value = 7;
+            auto check = [&](const char* name, bool no) { if (!no || g_scenePins != 1 || !g_sceneCalls.empty()) called += std::string(" ") + name, g_sceneCalls.clear(); };
+            check("Start", !animSceneStart(id));
+            check("Enter", !animSceneEnter(id, ped, 0xCAFE0001));
+            check("State", animSceneState(id, &state) == -1 && state == 0 && animSceneState(id, nullptr) == -1);
+            check("Set", !animSceneSet(id, 1, VH_SCENE_INT, 2));
+            check("Get", !animSceneGet(id, 1, VH_SCENE_INT, &value) && value == 0);
+            check("Release", !animSceneRelease(id));
+        }).join();
+        expect(refused && g_scenePins == 1, "animSceneMake and animSceneBind: 0 and FALSE off the script thread, and nothing is called");
+        expect(called.empty(), ("animSceneStart, Enter, State, Set, Get and Release: refused off the script thread, and the scene stays" + (called.empty() ? called : ":" + called)).c_str());
+        expect(said(off) == lines + 1, "anim scenes: the log says a refused call once");
+        double got = 7;
+        const bool works = animSceneStart(id) && animSceneState(id, nullptr) == 0 && animSceneSet(id, 1, VH_SCENE_INT, 2) && animSceneGet(id, 1, VH_SCENE_INT, &got);
+        expect(works && !got && std::exchange(g_sceneCalls, {}).size() == 6, "anim scenes: on the script thread the same calls reach the scene");
+        gameBlockTests(block);
+        expect(animSceneRelease(id) && !g_scenePins && !animSceneBind(id, 0xCAFE0001, ped) && !animSceneRelease(id) && g_sceneCalls.empty(),
+               "animSceneRelease: lets the object go, and the scene can't be bound after it");
+        const int left = animSceneMake(0x1234, nullptr);
+        g_current = nullptr;  // a plugin's unload: the script thread, with no script running
+        const bool held1 = left > 0 && g_scenePins == 1;
+        animScenesDrop(GetModuleHandleW(nullptr));
+        expect(held1 && !g_scenePins && !animSceneRelease(left) && !g_scenePins, "anim scenes: a plugin's unload lets its scenes go with no script running, and a release after it gives FALSE");
+        g_current = &standIn;
+        const int last = animSceneMake(0x1234, nullptr);
+        g_current = nullptr;
+        expect(last > 0 && g_scenePins == 1 && animSceneRelease(last) && !g_scenePins, "animSceneRelease: works on the script thread with no script running, as in an unload handler");
+        g_current = before;
+        memset(block + 0x1470, 0, 16);
+    }
+    g_base = base;
+    g_natives.erase(0x6E60C14FB1196778ull);
+    at(P_PIN, was[0]), at(P_UNPIN, was[1]), at(P_SCENE_METHODS, was[2]);
+}
+
+// The phonecall part's rule for a dialed call (tests/callorder.h), on made-up calls: the two right ways, and wrong ones
+void callOrderTests() {
+    const auto step = [](int state, int handle, int end = 0) {
+        CallStep s = {state == VH_CALL_ENDED || state == VH_CALL_NONE ? 0 : 1, {}};
+        s.call.state = state, s.call.contact = 0x1234, s.call.direction = VH_CALL_OUTGOING, s.call.end = end;
+        s.call.handle = handle, s.call.phase = handle ? 1 : -1;
+        return s;
+    };
+    const CallStep dial = step(VH_CALL_DIALING, 0), object = step(VH_CALL_DIALING, 1), talk = step(VH_CALL_TALKING, 1);
+    const CallStep heard = step(VH_CALL_ENDED, 1, VH_CALL_HEARD), hungUp = step(VH_CALL_ENDED, 1, VH_CALL_HUNG_UP);
+    const CallStep nobody = step(VH_CALL_ENDED, 0, VH_CALL_NOT_ANSWERED), none = step(VH_CALL_NONE, 0);
+    CallStep unread = none, other = talk, in = talk, early = talk, answered = heard;
+    unread.answer = -1, other.call.contact = 0x5678, in.call.direction = VH_CALL_INCOMING, early.call.end = VH_CALL_HEARD, answered.answer = 1;
+    const CallOrder right = CallOrder::Right, wrong = CallOrder::Wrong, unclear = CallOrder::Unclear;
+    const struct { const char* name; CallOrder want; std::vector<CallStep> steps; } kCalls[] = {
+        {"nobody answers", right, {dial, nobody}},
+        {"nobody answers, unread after the end", right, {dial, nobody, unread, nobody}},
+        {"answered, the object comes late", right, {dial, object, object, talk, talk, heard}},
+        {"answered, the object is there at once", right, {object, talk, heard}},
+        {"answered, then hung up", right, {dial, object, talk, hungUp}},
+        {"still talking", CallOrder::StillTalking, {dial, object, talk}},
+        {"no step", wrong, {}},
+        {"still dialing", wrong, {dial}},
+        {"still dialing with an object", wrong, {dial, object}},
+        {"talking first", wrong, {talk, heard}},
+        {"ended first", wrong, {nobody}},
+        {"talking, then dialing", wrong, {dial, talk, object, heard}},
+        {"a call after the end", wrong, {dial, nobody, dial}},
+        {"an object after the end", wrong, {dial, nobody, step(VH_CALL_ENDED, 1, VH_CALL_NOT_ANSWERED)}},
+        {"gone without an end", wrong, {dial, none}},
+        {"none after the end", wrong, {dial, nobody, none}},
+        {"talking without an object", wrong, {dial, step(VH_CALL_TALKING, 0), heard}},
+        {"the handle goes back to 0", wrong, {dial, object, step(VH_CALL_TALKING, 0), heard}},
+        {"the handle is 0 at the end", wrong, {dial, object, talk, step(VH_CALL_ENDED, 0, VH_CALL_HEARD)}},
+        {"an object, ended before anyone answered", unclear, {dial, object, step(VH_CALL_ENDED, 1, VH_CALL_NOT_ANSWERED)}},
+        {"an object, heard without talking", wrong, {dial, object, heard}},
+        {"answered, but the end says nobody did", wrong, {dial, object, talk, step(VH_CALL_ENDED, 1, VH_CALL_NOT_ANSWERED)}},
+        {"nobody answers, but the end says heard", wrong, {dial, step(VH_CALL_ENDED, 0, VH_CALL_HEARD)}},
+        {"ended, but not how", wrong, {dial, object, talk, step(VH_CALL_ENDED, 1)}},
+        {"an end while talking", wrong, {dial, object, early, heard}},
+        {"another contact", wrong, {dial, object, other, heard}},
+        {"incoming", wrong, {dial, object, in, heard}},
+        {"ringing", wrong, {dial, step(VH_CALL_RINGING, 1), talk, heard}},
+        {"unread in the middle", unclear, {dial, unread, dial, nobody}},
+        {"unread in the middle, then another contact", wrong, {dial, object, unread, other, heard}},
+        {"still on after it ended", wrong, {dial, object, talk, answered}},
+    };
+    std::string bad;
+    for (const auto& c : kCalls) {
+        std::string why;
+        if (judgeCall(c.steps, 0x1234, why) != c.want) bad += (bad.empty() ? "" : "; ") + std::string(c.name) + " (" + why + ")";
+    }
+    expect(bad.empty(), ("the phonecall part's rule takes both right ways, refuses the wrong orders and calls the unclear ones unclear" + (bad.empty() ? std::string() : ": " + bad)).c_str());
+}
+
 int wmain(int argc, wchar_t** argv) {
+    setvbuf(stdout, nullptr, _IONBF, 0);  // a crash keeps every line before it
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
     buildTests();
     hookIniTests();
+    boneTableTests();
+    labelTableTests();
+    switchTests();
     consoleKeyTests();
     parserTests();
     offThreadTests();
     tracerTests();
     saveHoldTests();
-    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    wheelRemoveTests();
+    pauseSaveTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    finiteTests();    worldNearTests();    poolReadTests();    poolGoesTests();    raycastTests();    wheelRemoveTests();
+    keyIsDownTests();
     eventTests();
     memoryTests();
     pipeTests();
     keyClaimTests();
     inputOwnerTests();
     radioTuneTests();
+    radioIconTests();
+    pictureSwapTests();
+    shopListTests();
     padHoldTests();
+    gameStateTests();
     stallTests();
     consoleLineTests();
     audioTests();
@@ -2637,6 +5260,7 @@ int wmain(int argc, wchar_t** argv) {
         put(game, 100, 50);
         expect(!swapBeginAt(u, mgr, yes, root).empty() && !u.origBase, "B54: a capacity below the count is refused: the field is not what it was");
     }
+    tableBackTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",
@@ -2644,7 +5268,12 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 136 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 144 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        char cut[8] = {'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'}, one[2] = {'x', 'x'}, none[1] = {'x'};
+        const int whole = getPatterns(nullptr, 0);
+        expect(whole > 255 && getPatterns(nullptr, 100) == whole && getPatterns(cut, 5) == whole && !strcmp(cut, "0 of") && cut[5] == 'x' &&
+                   getPatterns(one, 1) == whole && !one[0] && one[1] == 'x' && getPatterns(none, 0) == whole && getPatterns(none, -1) == whole && none[0] == 'x',
+               "getPatterns: gives the whole length, cuts to the buffer and writes nothing past it");
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -2667,7 +5296,12 @@ int wmain(int argc, wchar_t** argv) {
         const bool ok = spriteRecordRewrite(rec, sizeof(rec), mine, tex, &d, &t);
         memcpy(&v0, rec, 8), memcpy(&v10, rec + 0x10, 8), memcpy(&v1c, rec + 0x1C, 4), memcpy(&v54, rec + 0x54, 4), memcpy(&v5c, rec + 0x5C, 4);
         expect(ok && d == 1 && t == 1 && v0 == blips && v10 == mine && v1c == tex, "W12: the sprite record's dictionary and texture swapped");
-        expect(v5c == tex && v54 == bg, "B43: the record's tail picture (the pause map's) swapped for the mod's texture too, the background kept");
+        expect(v5c == 0 && v54 == bg, "B43: the record names no other sprite for the pause map (0, as most of the game's), the background kept");
+        // a texture of the mod's named after one of the game's sprites, here the tail itself: its joaat stays out of +0x5C
+        memcpy(rec + 0x10, &blips, 8), memcpy(rec + 0x1C, &bank, 4), memcpy(rec + 0x5C, &tail, 4);
+        const bool named = spriteRecordRewrite(rec, sizeof(rec), mine, tail, &d, &t);
+        memcpy(&v1c, rec + 0x1C, 4), memcpy(&v5c, rec + 0x5C, 4);
+        expect(named && v1c == tail && v5c == 0, "a mod's texture named after a game sprite: the pause map isn't sent to that sprite");
         uint8_t two[0x70] = {};
         memcpy(two + 0x10, &blips, 8), memcpy(two + 0x20, &blips, 8), memcpy(two + 0x2C, &bank, 4);
         expect(!spriteRecordRewrite(two, sizeof(two), mine, tex, &d, &t) && d == 2 && t == 1, "W12: a record with \"blips\" twice is refused");
@@ -3003,6 +5637,269 @@ int wmain(int argc, wchar_t** argv) {
         snprintf(d, sizeof(d), "log writer: 20000 lines handed over in %llu ms, all in the file in order within 2 s", handed);
         expect(inOrder && w.waiting() == 0, d);
     }
+    {   // B87: a mod's own .ini and log. No thread here: step gives the time, a look at the files is 500 ms apart
+        static std::string told;
+        ModFiles f([](const std::string& s) { told += s + "\n"; }, false);
+        auto write = [](const std::wstring& path, const std::string& s) {
+            FILE* o = _wfsopen(path.c_str(), L"wb", _SH_DENYNO);
+            return o && fwrite(s.data(), 1, s.size(), o) == s.size() && fclose(o) == 0;
+        };
+        auto text = [](const std::wstring& path) {
+            std::string s;
+            if (FILE* r = _wfsopen(path.c_str(), L"rb", _SH_DENYNO)) {
+                char b[4096];
+                for (size_t n; (n = fread(b, 1, sizeof(b), r)) > 0;) s.append(b, n);
+                fclose(r);
+            }
+            return s;
+        };
+        auto there = [](const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; };
+        auto value = [&f](const std::wstring& path, const char* key) { std::string s; return f.get(path, "car", key, &s) ? s : std::string("none"); };
+        auto set = [&f](const std::wstring& path, const char* key, const std::string& v) { return f.set(path, "car", key, &v); };
+        ULONGLONG now = GetTickCount64() + 1000;
+        auto look = [&] { f.step(now += 600); };
+        const std::wstring none = scratch(L"ownnone.ini"), ini = scratch(L"own.ini"), wide = scratch(L"ownwide.ini"), held = scratch(L"ownheld.ini");
+        if (!write(ini, "x")) {
+            printf("SETUP own files: %%TEMP%% can't be written, not checked\n");
+        } else {
+            DeleteFileW(none.c_str());
+            const bool missing = value(none, "speed") == "none" && f.version(none) == 0;
+            look(), look(), look();
+            expect(missing && f.version(none) == 0 && !there(none), "own ini: no file gives no value, and reading makes none");
+
+            const std::string first = "\xEF\xBB\xBF; mine\r\n\r\n[Car]\r\nspeed = 60 ; km/h\r\nbad line\r\ngrip=1\r\n";
+            write(ini, first);
+            const bool read = value(ini, "SPEED") == "60" && set(ini, "speed", "80") && value(ini, "speed") == "80" && text(ini) == first;
+            look();
+            std::string want = first;
+            want.replace(want.find("60"), 2, "80");
+            const bool saved = text(ini) == want && f.keysWaiting() == 0;
+            look(), look(), look();
+            expect(read && saved && f.version(ini) == 0,
+                   "own ini: a set counts at once, is saved after, changes that value only, and is no outside change");
+
+            // The new text is on the disk before it takes the old file's place, and a flush that fails leaves the old file
+            {
+                const std::wstring flushed = scratch(L"ownflush.ini");
+                write(flushed, "[car]\r\na=1\r\n");
+                OwnFlush::order.clear(), OwnFlush::error = 0;
+                const bool on = OwnFlush::on(true) && value(flushed, "a") == "1" && set(flushed, "a", "2");
+                look();
+                const bool before = OwnFlush::order == "fm" && text(flushed) == "[car]\r\na=2\r\n";
+                OwnFlush::error = ERROR_IO_DEVICE, set(flushed, "a", "3");
+                look();
+                const bool stays = text(flushed) == "[car]\r\na=2\r\n" && value(flushed, "a") == "3" && f.keysWaiting() == 1;
+                OwnFlush::error = ERROR_INVALID_FUNCTION;
+                for (int i = 0; i < 20 && f.keysWaiting(); i++) look();
+                const bool later = text(flushed) == "[car]\r\na=3\r\n" && !f.keysWaiting();
+                expect(on && before && stays && later && OwnFlush::on(false),
+                       "own ini: a save is flushed before the rename, waits when the flush fails, and goes on where a drive has none");
+                DeleteFileW(flushed.c_str());
+                told.clear();
+            }
+
+            want.replace(want.find("80"), 2, "95.5");
+            write(ini, want);
+            look();
+            const bool early = value(ini, "speed") == "80" && f.version(ini) == 0;
+            look();
+            expect(early && value(ini, "speed") == "95.5" && f.version(ini) == 1, "own ini: a change made outside is read once it has held for two looks");
+
+            set(ini, "speed", "100");
+            write(ini, want + "doors=4\r\n");
+            for (int i = 0; i < 4; i++) look();
+            want.replace(want.find("95.5"), 4, "100");
+            expect(text(ini) == want + "doors=4\r\n" && value(ini, "doors") == "4" && value(ini, "speed") == "100" && f.version(ini) == 2 && !f.keysWaiting(),
+                   "own ini: a key set while the file is changed outside: both are there after");
+
+            write(ini, "");
+            look(), look();
+            const bool kept = value(ini, "speed") == "100";
+            write(ini, "[car]\nspeed=5\n");
+            look(), look();
+            expect(kept && value(ini, "speed") == "5", "own ini: a file emptied to be written again keeps its values until the text is there");
+
+            write(wide, std::string("\xFF\xFE[\0c\0a\0r\0]\0", 12));
+            told.clear();
+            const bool refused = value(wide, "speed") == "none" && !set(wide, "speed", "1") && told.find("not UTF-8") != std::string::npos;
+            look(), look();
+            expect(refused && text(wide).size() == 12, "own ini: a UTF-16 file is refused, said in the log, and left as it is");
+
+            write(held, "[car]\r\nspeed=1\r\n");
+            value(held, "speed");
+            HANDLE h = CreateFileW(held.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            told.clear();
+            const bool taken = h != INVALID_HANDLE_VALUE && set(held, "speed", "2");
+            look();
+            const bool waits = f.keysWaiting() == 1 && value(held, "speed") == "2" && told.find("can't be written") != std::string::npos;
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+            const bool old = text(held) == "[car]\r\nspeed=1\r\n";
+            f.step(now += 6000);
+            expect(taken && waits && old && text(held) == "[car]\r\nspeed=2\r\n" && !f.keysWaiting() &&
+                       !there(held + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp"),
+                   "own ini: a file another program holds is saved once it lets go");
+
+            // Half written: not read until it holds, and a reload that reads it at once doesn't save over it
+            const std::wstring half = scratch(L"ownhalf.ini");
+            const std::string whole = "[car]\r\nspeed=7\r\ndoors=4\r\n";
+            write(half, "[car]\r\nspeed=1\r\n");
+            value(half, "speed");
+            write(half, "[car]\r\nsp"), look();
+            write(half, "[car]\r\nspeed=7\r\ndo"), look();
+            const bool growing = value(half, "speed") == "1" && f.version(half) == 0;
+            write(half, whole), look(), look();
+            expect(growing && value(half, "speed") == "7" && value(half, "doors") == "4" && f.version(half) == 1,
+                   "own ini: a file that is still growing is not read until it holds");
+            set(half, "speed", "9");
+            write(half, "[car]\r\nsp");
+            f.reread();
+            const bool left = text(half) == "[car]\r\nsp" && f.keysWaiting() == 1;
+            write(half, whole);
+            for (int i = 0; i < 4; i++) look();
+            expect(left && text(half) == "[car]\r\nspeed=9\r\ndoors=4\r\n" && !f.keysWaiting(),
+                   "own ini: a reload doesn't save over a file it has only just seen change");
+            DeleteFileW(half.c_str());
+
+            // A mod manager's link: the file it leads to is read and saved, and the link stays
+            const std::wstring real = scratch(L"ownreal.ini"), link = scratch(L"ownlink.ini");
+            DeleteFileW(link.c_str());
+            write(real, "[car]\r\nspeed=1\r\n");
+            if (!CreateSymbolicLinkW(link.c_str(), real.c_str(), SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE)) {
+                printf("SETUP own ini: Windows makes no link here (error %lu), not checked\n", GetLastError());
+            } else {
+                const bool through = value(link, "speed") == "1" && set(link, "speed", "2");
+                look();
+                const bool savedThere = text(real) == "[car]\r\nspeed=2\r\n" && !f.keysWaiting() && (GetFileAttributesW(link.c_str()) & FILE_ATTRIBUTE_REPARSE_POINT);
+                write(real, "[car]\r\nspeed=33\r\n");
+                look(), look();
+                expect(through && savedThere && value(link, "speed") == "33", "own ini: a link's file is read and saved, and the link stays a link");
+            }
+            DeleteFileW(link.c_str()), DeleteFileW(real.c_str());
+
+            // As the game crashes nothing goes to ViceHook.log: the crash may have come inside its lock
+            write(held, "[car]\r\nspeed=1\r\n");
+            look(), look();
+            h = CreateFileW(held.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            set(held, "speed", "3");
+            told.clear();
+            f.flushNow();
+            const bool silent = told.empty() && f.keysWaiting() == 1;
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+            f.flushNow();
+            expect(silent && text(held) == "[car]\r\nspeed=3\r\n" && !f.keysWaiting(), "own ini: a crash writes what waits and says nothing in the log");
+
+            const std::wstring log = scratch(L"own.log"), full = scratch(L"ownfull.log"), old1 = scratch(L"ownfull.old.log"), busy = scratch(L"ownbusy.log");
+            for (auto& p : {log, full, old1, busy}) DeleteFileW(p.c_str());
+            f.log(log, "one"), f.log(log, "two\r\n");
+            const bool notYet = !there(log);
+            look();
+            const std::string lines = text(log);
+            expect(notYet && lines.size() == 2 * (26 + 3 + 2) && lines[0] == '[' && lines.substr(24, 7) == "] one\r\n" && lines.substr(31 + 24) == "] two\r\n",
+                   "own log: each line has the date and time and one line end");
+
+            const std::string pad(1000, 'x');
+            int in = 0, out = 0;
+            for (int round = 0; round < 3; round++) {
+                for (int i = 0; i < 900; i++) (f.log(full, pad + std::to_string(round)) ? in : out)++;
+                look();
+            }
+            f.log(full, "newest");
+            look();
+            const std::string a = text(full), b = text(old1);
+            expect(in == 2700 && !out && a.size() <= ModFiles::kMaxLog && b.size() <= ModFiles::kMaxLog && b.size() > 900000 &&
+                       a.size() > 14 && a.substr(a.size() - 10) == "] newest\r\n",
+                   "own log: at 1 MB the file becomes .old.log, the newest line is in the new one");
+            in = out = 0;
+            for (int i = 0; i < 1100; i++) (f.log(full, pad) ? in : out)++;
+            look();
+            expect(in > 900 && out > 0 && text(full).find("] (" + std::to_string(out) + " line(s) left out)\r\n") != std::string::npos,
+                   "own log: lines over 1 MB in memory are refused, and the file says how many");
+
+            f.log(busy, "1");
+            look();
+            h = CreateFileW(busy.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            f.log(busy, "2");
+            look();
+            f.log(busy, "3");
+            look();
+            const size_t waiting = f.linesWaiting();
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+            look();
+            const std::string all = text(busy);
+            expect(h != INVALID_HANDLE_VALUE && waiting == 2 && all.size() == 3 * 29 && all[26] == '1' && all[29 + 26] == '2' && all[58 + 26] == '3',
+                   "own log: lines for a file another program holds wait and come in order");
+
+            // A line over the limit by itself, as the first one: refused, and the next ones still land
+            const std::wstring big = scratch(L"ownbig.log"), stuck = scratch(L"ownstuck.log"), stuckOld = scratch(L"ownstuck.old.log");
+            for (auto& p : {big, stuck, stuckOld}) DeleteFileW(p.c_str());
+            const bool tooLong = !f.log(big, std::string(ModFiles::kMaxLog, 'x')) && f.log(big, "ok");
+            look();
+            expect(tooLong && text(big).size() == 26 + 2 + 2 && f.log(big, "more"), "own log: a line over 1 MB is refused, and the next one is written");
+            look();
+
+            // A folder has the old log's name, so the full log can't move: it keeps its size, and says what it left out later
+            CreateDirectoryW(stuckOld.c_str(), nullptr);
+            write(stuck, std::string(ModFiles::kMaxLog - 10, 'x'));
+            told.clear();
+            f.log(stuck, "a"), look();
+            f.log(stuck, "b"), look();
+            const bool limit = text(stuck).size() == ModFiles::kMaxLog - 10 && told.find("can't become its .old.log") != std::string::npos;
+            RemoveDirectoryW(stuckOld.c_str());
+            f.log(stuck, "c"), look();
+            const std::string after = text(stuck);
+            expect(limit && after.find("] (2 line(s) left out)\r\n") != std::string::npos && after.size() > 5 && after.substr(after.size() - 5) == "] c\r\n",
+                   "own log: a full file that can't move stays at its size, and the lost lines are counted");
+            for (auto& p : {big, stuck, stuckOld}) DeleteFileW(p.c_str());
+
+            // With its thread: 20,000 lines while it is held, so none of them can have waited for the disk
+            static ModFiles* w = new ModFiles([](const std::string&) {});  // its thread outlives this block
+            const std::wstring many = scratch(L"ownmany.log");
+            DeleteFileW(many.c_str());
+            w->hold(true);
+            int handed = 0;
+            for (int i = 0; i < 20000; i++) handed += w->log(many, "line " + std::to_string(i));
+            const bool all20k = handed == 20000 && w->linesWaiting() == 20000 && !there(many);
+            w->hold(false);
+            std::string got;
+            for (int k = 0; k < 250 && (std::count(got.begin(), got.end(), '\n') < 20000 || !w->writer()); k++) Sleep(20), got = text(many);
+            size_t at = 0;
+            int inOrder = 0;
+            for (; inOrder < 20000; inOrder++) {
+                const std::string line = "] line " + std::to_string(inOrder) + "\r\n";
+                if (at + 24 > got.size() || got.compare(at + 24, line.size(), line) != 0) break;
+                at += 24 + line.size();
+            }
+            expect(all20k && inOrder == 20000 && at == got.size() && w->writer() && w->writer() != GetCurrentThreadId(),
+                   "own log: 20000 lines are taken while the writer is held, then written in order by its own thread");
+            for (auto& p : {log, full, old1, busy, many, ini, wide, held}) DeleteFileW(p.c_str());
+
+            // The exports that take a path
+            char path[1024] = "", buf[8] = "";
+            const std::wstring viaPath = scratch(L"ownvia.ini"), viaLog = scratch(L"ownvia.log");
+            DeleteFileW(viaPath.c_str()), DeleteFileW(viaLog.c_str());
+            WideCharToMultiByte(CP_UTF8, 0, viaPath.c_str(), -1, path, sizeof(path), nullptr, nullptr);
+            std::string slashes = path;
+            std::replace(slashes.begin(), slashes.end(), '\\', '/');
+            const bool wrote = configSetIn(path, "car", "name", "caf\xC3\xA9s") && configGetStringIn(slashes.c_str(), "CAR", "NAME", nullptr, buf, 5) == 6 &&
+                               !strcmp(buf, "caf") && configGetStringIn(path, "car", "none", "def", buf, sizeof(buf)) == 3 && !strcmp(buf, "def") &&
+                               configGetStringIn(path, "car", "none", nullptr, buf, sizeof(buf)) == -1 && configVersionIn(path) == 0;
+            WideCharToMultiByte(CP_UTF8, 0, viaLog.c_str(), -1, path, sizeof(path), nullptr, nullptr);
+            const bool logged = modLogIn(path, "hello") && !configSetIn(path, "car", "a", "1");
+            modFilesReread();
+            expect(wrote && logged && text(viaPath) == "[car]\r\nname=caf\xC3\xA9s\r\n" && text(viaLog).substr(24) == "] hello\r\n",
+                   "own files by path: one file for both slashes, text cut at a whole character, -1 for no key and no default");
+            DeleteFileW(viaPath.c_str()), DeleteFileW(viaLog.c_str());
+        }
+        expect(ModFiles::pathOk(L"C:\\mods\\my.mod.ini", L".ini") && ModFiles::pathOk(L"C:\\a..b\\c..d.ini", L".ini") && !ModFiles::pathOk(L"C:\\mods\\ViceHook.ini", L".ini") &&
+                   !ModFiles::pathOk(L"C:\\mods\\vicemenu.INI", L".ini") && !ModFiles::pathOk(L"C:\\mods\\a.manifest.ini", L".ini") &&
+                   !ModFiles::pathOk(L"C:\\mods\\ViceHook.log", L".log") && !ModFiles::pathOk(L"mods\\a.ini", L".ini") &&
+                   !ModFiles::pathOk(L"C:\\mods\\..\\a.ini", L".ini") && !ModFiles::pathOk(L"C:\\mods\\a.txt", L".ini") &&
+                   !ModFiles::pathOk(L"C:\\mods\\a.ini:b.ini", L".ini") && !ModFiles::pathOk(L"C:\\mods\\.ini", L".ini"),
+               "own files: ViceHook's files, manifests, other endings and paths that aren't full are refused");
+        expect(!configSet("car", "a", "1") && configGetInt("car", "a", 7) == 7 && configGetFloat("car", "a", .5f) == .5f && configGetBool("car", "a", TRUE) == TRUE &&
+                   configVersion() == 0 && !modLog("x") && !configSet("car", nullptr, "1") && !modLog(nullptr),
+               "own files: a call that comes from no plugin gets its defaults");
+    }
     {
         // B25 with no game's natives bound (a stand-in): every field says unavailable with a reason, and get and set
         // fail cleanly; an unknown name is -1
@@ -3044,8 +5941,9 @@ int wmain(int argc, wchar_t** argv) {
         const size_t own = scanNatives();
         printf("  #87: this exe first: %zu natives\n", own);
         g_natives.clear();
-        g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
-        if (reinterpret_cast<uintptr_t>(g_base) < 0x1000) { fprintf(stderr, "cannot map %ls\n", argv[1]); return 2; }
+        const HMODULE mapped = LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+        if (!mapped) return printf("FAIL cannot map %ls: error %lu\n", argv[1], GetLastError()), 2;  // checked before the - 2: null - 2 is no small number
+        g_base = reinterpret_cast<uint8_t*>(mapped) - 2;
         g_imageFile = argv[1];  // the clean copy a patched handler is matched on (an image resource has no module name)
         size_t n = scanNatives();
         auto rva = [](uint64_t id) {
@@ -3066,8 +5964,10 @@ int wmain(int argc, wchar_t** argv) {
             bool patched = true;
             for (int i = 0; i < 4; i++) {
                 at[i] = static_cast<uint8_t*>(g_natives[ids[i]]);
+                patched = patched && at[i] && writableCopy(at[i], 16, &old);  // writing to a page that stays read-only is a crash
+            }
+            for (int i = 0; patched && i < 4; i++) {
                 memcpy(saved[i], at[i], 16);
-                patched = patched && VirtualProtect(at[i], 16, PAGE_WRITECOPY, &old);
                 at[i][0] = 0xE9;  // jmp rel32, as a detour writes it, then filler over what the scan looks at
                 memset(at[i] + 1, 0xCC, 15);
             }
@@ -3080,7 +5980,7 @@ int wmain(int argc, wchar_t** argv) {
             expect(patched && again == n && same && g_nativesThroughDetour == 4,
                    "#75: four handlers with a jump over their first bytes still bind, at their own addresses");
             puts(d);
-            for (int i = 0; i < 4; i++) memcpy(at[i], saved[i], 16);
+            for (int i = 0; patched && i < 4; i++) memcpy(at[i], saved[i], 16);
             g_natives.clear();
             scanNatives();
         }
@@ -3132,8 +6032,29 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "136 of 136 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "144 of 144 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
+        // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both
+        {
+            auto target = [](const char* bytes, int disp) -> uint8_t* {
+                int n = 0;
+                uint8_t* m = static_cast<uint8_t*>(patternFind(bytes, &n));
+                if (n != 1) return nullptr;
+                int32_t to;
+                memcpy(&to, m + disp, 4);
+                return m + disp + 4 + to;
+            };
+            expect(pattern(P_PAUSE_REQUEST).at && target("08 0D ? ? ? ? C3 CC CC CC CC CC CC CC CC CC F6 D1 20 0D ? ? ? ? C3", 20) == pattern(P_PAUSE_REQUEST).at,
+                   "game state: the pause request is set and cleared at one address");
+            expect(pattern(P_LOADING_SCREEN).at &&
+                       target("56 48 83 EC 20 8B 05 ? ? ? ? 39 C8 75 06 48 83 C4 20 5E C3 89 CE 89 C1 89 F2 E8 ? ? ? ? 89 35 ? ? ? ? EB E7", 34) ==
+                           pattern(P_LOADING_SCREEN).at,
+                   "game state: the loading screen's dword is compared and written at one address");
+            uint32_t known = 0;
+            const uint32_t on = gameState(&known), plain = VH_STATE_LOADING | VH_STATE_PAUSED;
+            expect((known & plain) == plain && !(on & plain) && on & VH_STATE_NOT_READY && !(known & (VH_STATE_MAP | VH_STATE_PAUSE_MENU)),
+                   "game state: with no frame a thread still tells loading and paused (both 0 in the exe on disk), not the screens");
+        }
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {
             VehPartsCode d{};
@@ -3263,7 +6184,17 @@ int wmain(int argc, wchar_t** argv) {
     }
     tickCallTests();
     entityOwnerTickTests();
+    {
+        const std::string bad = phoneObjectsSelfTest();
+        expect(bad.empty(), ("the phone's id sets are read with a cap, and bad ones are refused" + (bad.empty() ? std::string() : ": " + bad)).c_str());
+    }
+    {
+        const std::string bad = callStateSelfTest();
+        expect(bad.empty(), ("phoneCall follows made-up calls from start to end and refuses bad pointers" + (bad.empty() ? std::string() : ": " + bad)).c_str());
+    }
+    callOrderTests();
     importTests();
+    animSceneTests();
     twoCopiesTests();  // last: it leaves ViceHook copies loaded
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;

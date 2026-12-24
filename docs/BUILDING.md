@@ -26,7 +26,7 @@ None of these need the game.
   whole repaint. It does that for the kind of changes a menu makes.
 - `build\Release\dirtytest.exe` checks the overlay's changed-part logic (`src/overlay_dirty.h`). It runs random draw
   lists against whole repaints.
-- `build\Release\bonetest.exe` checks the table of changed bones (`src/boneslots.h`). It fills all 64 slots, and it checks the counter that the game part `luakept` uses (`tests/bonecount.h`).
+- `build\Release\bonetest.exe` checks the table of changed bones (`src/bonetable.h`). It fills all 512 slots, and it checks the counter that the game part `luakept` uses (`tests/bonecount.h`).
 - `build\Release\settingstest.exe` tests ViceMenu's ini reading and writing, key names and search matching.
 - `build\Release\luatest.exe` tests Lua mods without the game: loading, reloading, a failing mod getting turned off
   by itself, and the sandbox. `build\Release\lua.exe tools/test.lua` runs those mods' own tests. Run it in
@@ -103,15 +103,15 @@ The originals live here, so change the templates in ViceHook and never in their 
 - `python tools/luanatives.py` regenerates `menu/luanatives.h` from `sdk/inc/natives.h`. It also regenerates the
   `natives.lua` lists that the Lua template and Garage carry.
 - `python tools/nativedb_page.py [OUT]` builds the site's
-  [natives page](https://projects.ethanaldrich.net/vicehook/natives.html) from `data/natives-1794606036.json`. The
+  [natives page](https://vicehook.com/natives.html) from `data/natives-1794606036.json`. The
   build runs it. The `nativedb_page` target writes `build/natives.html`. It writes it again whenever the data or the
   script changes.
 - `python tools/apidocs.py [OUT]` builds the site's
-  [API reference](https://projects.ethanaldrich.net/vicehook/api.html): `api.html` and the pages in `api/`, under
+  [API reference](https://vicehook.com/api.html): `api.html` and the pages in `api/`, under
   `build/site` by default. There is a page for each export, made from `sdk/abi/exports.txt` and the comments in
   `sdk/inc/main.h`, a page for each Lua `vh` function, from `tools/vh.d.lua` and the wiki's `docs/wiki/lua-*.md`, and the cookbook.
   `apidocs.py check` fails when an export or a `vh` function has no page or nothing says what it does. CI runs it.
-- `python tools/wiki.py site OUT` builds the site's [wiki](https://projects.ethanaldrich.net/vicehook/wiki/) from
+- `python tools/wiki.py site OUT` builds the site's [wiki](https://vicehook.com/wiki/) from
   `docs/wiki`, and `python tools/wiki.py github OUT` builds the same pages for the GitHub wiki. `docs/wiki/pages.txt` has
   the pages in the order of the side menu. A page that isn't in it fails the check. `wiki.py check` also fails on a link
   that goes nowhere, and on an export or a `vh` function no page mentions. CI runs it.
@@ -149,6 +149,10 @@ A word in the file runs only part of it:
 - `helpers`: money, giving an item, time-cycle modifiers, outfits and `worldGetAll`
 - `frame`: drawing in the game's own frame (`ViceHook.ini` `[overlay]` `in_frame` on or off)
 - `lock`: a native that faults while it holds the natives' lock
+- `playerfree`: `gameState` in the load, free play, the phone, the pause menu and the map (needs the run script)
+- `raycast`: `raycast` and `worldToScreen` with a car 6 m ahead, the ground, the sky and the camera (needs the run script)
+- `near`: `worldGetNear`, `vh.nearby` and `vh.world` with peds, cars and objects at known places
+- `weaponlist`: the weapon list and a text's height, from C++ and Lua. It gives a weapon, so it needs a copied save
 - `drill`: a build ViceHook doesn't know (see [NEW-BUILD.md](NEW-BUILD.md))
 - `pausemap`: the run script's way into the map's index (`selftest: pausemappic`, see [CONSOLE.md](CONSOLE.md))
 
@@ -157,13 +161,23 @@ counts so far go to the new copy of the plugin and the done line counts the whol
 - `others KEY`: another project's plugin on the VISE or ScriptHook VI host, opened with KEY
 - `pipe`: `GET_ENTITY_COORDS` sent through the control pipe with the console closed (needs the run script)
 - `crash`: `vh-crash.asi` crashes the game, for its crash report
-- `hold`: no checks, only in the world, for the console and the pipe
+- `hold`: no checks, only in the world, for the console and the pipe. At a game start it watches the load to its end, 60 s
+  at most, and leaves what `gameState` said in `vh-playerfree-load.txt` beside the plugin. So `playerfree` can check the
+  load when it is run later in the same game. With no loading screen or fade at the first tick, or no end of the load in
+  60 s, it leaves no reading and the log says so
+- `pausesave`, `pausesave2`: the pause menu's Save refused and let through (B92), only on a copied save, through
+  `tests/pausesave.py`
+- `boneperf`: what four bones held turned cost, from the perf log's own lines (45 s, on foot, no other mod that turns bones)
 
-It waits 15 s after reaching the world before it checks anything. Loaded into a world that is already running, by a
-reload in a live game (`tools/live.py`), it waits 1 s, except `hud` and `phone`, which keep 15 s. `settle N` in the
-file sets the wait to N seconds. The line `selftest: player ped found, checking in N s (...)` says which. Checks that
-look for a line in `ViceHook.log` read only what was logged since the plugins were last loaded, so a line from an
-earlier run in the same game can't pass them. `phone` measures frame rates over 5 s each in a live game, not 20 s.
+It waits 15 s after reaching the world before it checks anything. `settle N` in the file sets the wait to N seconds. Put
+it first, as `drive` and `others` read the words after them as their own: `settle 1 drive`. `tools/live.py` writes
+`settle 1` for you, as its game is running already, except for `hud`, `phone` and the whole self-test, which keep 15 s.
+The line `selftest: player ped found, checking in N s (...)` says how long. A part that reloads the plugins itself
+(`limits`, `massreload`, `textlabel`, `textinput`) waits again after each reload, so `settle 1` saves 14 s each time.
+
+Checks that look for a line in `ViceHook.log` read only what was logged since the plugins were last loaded, so a line
+from an earlier run in the same game can't pass them. `phone` measures frame rates over 5 s each, not 20 s, when the ped
+was there at the first tick.
 
 ## ViceMenu's self-test
 
@@ -198,5 +212,7 @@ A word in the file runs only part of it:
 - `camangles`: only gun mode Push and Fly, against the way the camera looks. A `camangles SETUP` line means the step
   after it was not tested
 
-It waits 15 s after reaching the world. After a reload in a live game it waits 1 s, except `garage`, `guard` and
-`edge`, which keep 15 s; `settle N` in the file sets it, and the "checking in N s" line says which.
+It waits 15 s after reaching the world. `settle N` in the file sets the wait to N seconds, for example
+`settle 1 weather1`. `tools/live.py` writes `settle 1` for you, except for `garage`, `guard`, `edge` and the whole
+self-test, which keep 15 s. The "checking in N s" line says how long. With `settle 1` at a game start, the first
+teleport can land before the ground has loaded.

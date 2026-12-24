@@ -440,6 +440,27 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     });
     expect(refused.empty(), "bad input to drawPoly, drawLine, drawTextFont and drawImageAdd adds nothing (NaN, "
                             "infinity, past 1e6, and the rest)");
+    // The three oldest calls: a NaN in any place draws nothing, a good call and one past 1e6 are listed
+    const auto nans = listOf([&] {
+        for (int i = 0; i < 5; i++) {
+            float v[5] = {0, 0, 1, 1, 1};
+            v[i] = nan;
+            if (i < 4) drawRect(v[0], v[1], v[2], v[3], 0xFFFFFFFF);
+            if (i < 3) drawText("x", v[0], v[1], v[2], 0xFFFFFFFF, 0);
+            drawImage(0, v[0], v[1], v[2], v[3], v[4]);
+        }
+        drawImagePart(0, 0, 0, 1, 1, 0, 0, 1, 1, nan);
+        drawImageFrame(0, 0, 0, 0, 1, 1, nan);
+    });
+    const auto good = listOf([&] {
+        drawRect(0, 0, 2e6f, 1, 0xFFFFFFFF);
+        drawText("x", 0, 0, 1, 0xFFFFFFFF, 0);
+        for (float o : {0.5f, 7.f, INFINITY, -1.f, -INFINITY}) drawImage(0, 0, 0, 1, 1, o);  // the last two: not drawn
+        drawImagePart(0, 0, 0, 1, 1, 0, 0, 1, 1, 0.5f);
+        drawImageFrame(0, 0, 0, 0, 1, 1, 0.5f);
+    });
+    expect(nans.empty() && good.size() == 7 && good[2].rgba == 128 && good[3].rgba == 255 && good[4].rgba == 255 && good[5].rgba == 128 && good[6].rgba == 128,
+           "drawRect, drawText and the pictures with a NaN in any place add nothing; the opacity is kept from 0 to 1");
     const uint8_t one = 255, zero = 0;
     const auto marks = listOf([&] {
         beginMask(&one, 513, 1);
@@ -554,6 +575,15 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
          {{{8, 16}, 0}, {{20, 16}, 0xFFFFFFFF}, {{40, 16}, 0}}, "nested clips: only where both rectangles meet");
     both(listOf([&] {
              clipBegin(0, 0, 0.5f, 1);
+             clipBegin(NAN, 0, 1, 1);  // refused
+             drawRect(0, 0, 0.25f, 1, 0xFFFFFFFF);
+             clipEnd();  // its own
+             drawRect(0.25f, 0, 0.75f, 1, 0xFFFFFFFF);
+             clipEnd();
+         }),
+         {{{8, 16}, 0xFFFFFFFF}, {{24, 16}, 0xFFFFFFFF}, {{40, 16}, 0}}, "a refused clipBegin hides nothing, and its clipEnd leaves the clip around it open");
+    both(listOf([&] {
+             clipBegin(0, 0, 0.5f, 1);
              beginMask(zeros, 2, 2);
              clipEnd();  // closes the mask opened inside it too
              drawRect(0, 0, 1, 1, 0xFFFFFFFF);
@@ -581,6 +611,12 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
          {{{32, 16}, 0xFFFF0000}}, "drawImageAdd: white tinted 0xFF000080 over black is pure red");
     both(listOf([&] { drawImageAdd(tex, 0, 0, 1, 1, 0x00FF0080); }), {{{32, 16}, 0xFF00FF00}},
          "drawImageAdd: light on a transparent picture is opaque");
+    both(listOf([&] {
+             clipBegin(NAN, 0, 1, 1);  // refused
+             drawImageAdd(tex, 0, 0, 1, 1, 0x00FF0080);
+             clipEnd();
+         }),
+         {{{32, 16}, 0xFF00FF00}}, "drawImageAdd draws inside a refused clipBegin");
     both(listOf([&] {
              drawRect(0, 0, 1, 1, 0x000000FF);
              drawImageAdd(tex, 0.25f, 0, 0.5f, 1, 0x40404080);
@@ -724,6 +760,11 @@ int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     const auto glow = texturePixels(wic, idp, &gw, &gh);
     expect(glow && gw == 16 && gh == 8 && blue((*glow)[0]) && !tex(idp).failed,
            "drawImageAdd (a glow) of a texture from pixels uses its pixels, the newest");
+    const int idl = createTextureFromPixels(reds.data(), 64, 32);  // not drawn yet
+    preloadTextures(&idl, 1);
+    waitFor([&] { return !tex(idl).loading; });
+    const auto drawnLoaded = paintImage(idl);
+    expect(!tex(idl).failed && !drawnLoaded.empty() && red(drawnLoaded[16 * 64 + 32]), "preloadTextures leaves a texture from pixels as it is");
     expect(createTextureFromPixels(nullptr, 4, 4) == -1 && createTextureFromPixels(reds.data(), 0, 4) == -1 &&
                createTextureFromPixels(reds.data(), 4, 9000) == -1 && setTexturePixels(ida, reds.data(), 64, 32) == FALSE &&
                setTexturePixels(-1, reds.data(), 64, 32) == FALSE && setTexturePixels(bad, reds.data(), 64, 32) == FALSE,
@@ -1489,6 +1530,62 @@ bool styledTextTests() {
     return all;
 }
 
+// A long notification is split into lines that stay in its box; a short one is drawn as it always was.
+bool noticeTests() {
+    overlaySizeForTest(1280, 720);
+    bool all = true;
+    auto check = [&](bool ok, const char* what) {
+        printf("%s notification: %s\n", ok ? "pass" : "FAIL", what);
+        all = all && ok;
+    };
+    std::vector<Toast> kept;
+    kept.swap(g_toasts);
+    auto drawn = [] {
+        overlayBeginFrame();
+        overlayToasts();
+        return g_building;
+    };
+    auto inBox = [](const std::vector<Item>& list) {
+        Item box{};
+        for (const Item& it : list) {
+            if (it.kind == RECT_ && it.w > 0.1f) box = it;
+            if (it.kind != TEXT_) continue;
+            const float right = it.x + textWidthPx(it.str, it.h, 720, g_softText.load()) / 1280;
+            if (it.y < box.y || it.y + it.h > box.y + box.h || right > box.x + box.w) return false;
+        }
+        return true;
+    };
+    showNotification("Plugins reloaded");
+    std::vector<Item> list = drawn();
+    check(list.size() == 3 && std::abs(list[0].y - 0.86f) < 1e-4f && std::abs(list[0].h - 0.040f) < 1e-4f && list[2].str == L"Plugins reloaded",
+          "a short one is one line in the same box as before");
+    const std::string crash = "example_plugin.asi is set aside: it crashed the game at example_plugin.asi+0x1234 the last 2 times it "
+                              "was loaded, so it stays off until you turn it on again on the Mods page";
+    showNotification(crash.c_str());
+    list = drawn();
+    std::wstring back;
+    int lines = 0;
+    for (const Item& it : list)
+        if (it.kind == TEXT_ && it.str != L"Plugins reloaded") back += (lines++ ? L" " : L"") + it.str;
+    check(lines > 1 && back == wide(crash.c_str()) && inBox(list), "a crash notice has every word, on lines inside its box");
+    const Item *newest = &list[0], *older = nullptr;
+    for (const Item& it : list)
+        if (it.kind == RECT_ && it.w > 0.1f) older = &it;
+    check(std::abs(newest->y + newest->h - 0.90f) < 1e-4f && older != newest && older->y + older->h < newest->y,
+          "the one above it moves up by as much as it grew");
+    g_toasts.clear();
+    showNotification((std::string(300, 'W') + "\nend").c_str());
+    list = drawn();
+    lines = 0;
+    for (const Item& it : list) lines += it.kind == TEXT_;
+    check(lines == 6 && inBox(list) && list.back().str.size() > 3 && list.back().str.substr(list.back().str.size() - 3) == L"...",
+          "a word wider than the box is cut to fit, and a very long text stops after 6 lines");
+    kept.swap(g_toasts);
+    overlayBeginFrame();
+    overlaySizeForTest(0, 0);
+    return all;
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc < 3) { fprintf(stderr, "usage: overlaytest <image> <out.png>\n"); return 2; }
     g_toastsSeen = [] { return g_front; };
@@ -1552,7 +1649,36 @@ int wmain(int argc, wchar_t** argv) {
                 textWidthPx(L"", size, h, false) == 0 && getTextWidth("W", size) == 0;
     printf("%s text width (GDI): W %.0f px, WW %.0f px; nothing for an empty text or without a game window\n",
            soft ? "pass" : "FAIL", gdi1, gdi2);
-    const bool widthOk = drawn && soft && std::abs(wide2 - 2 * wide1) <= slack;
+    // getTextHeight's measure the same way: the ink's first and last rows lie in the box it gives, near both ends, for one line and two.
+    auto inkRows = [&](const std::wstring& str, int* top, int* bottom) {
+        *top = *bottom = -1;
+        rt->BeginDraw();
+        paint(rt, dw, wic, {{TEXT_, at, 0.05f, 0, size, 0xFFFFFFFF, 0, str}}, w, h);
+        IWICBitmapLock* rows = nullptr;
+        if (SUCCEEDED(rt->EndDraw()) && SUCCEEDED(target->Lock(&all, WICBitmapLockRead, &rows)) && SUCCEEDED(rows->GetDataPointer(&len, &px)))
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    if (px[(y * w + x) * 4 + 3]) {
+                        if (*top < 0) *top = y;
+                        *bottom = y;
+                        break;
+                    }
+        if (rows) rows->Release();
+    };
+    const float line1 = textSizePx(L"\u00C5g", size, h, false).h, line2 = textSizePx(L"\u00C5g\n\u00C5g", size, h, false).h, from = 0.05f * h;
+    int top1, bottom1, top2, bottom2;
+    inkRows(L"\u00C5g", &top1, &bottom1), inkRows(L"\u00C5g\n\u00C5g", &top2, &bottom2);
+    const float room = 0.35f * textPx(size, h);  // what a line keeps free above its tallest letter and below its lowest, at most
+    const bool high = top1 >= from - 1 && top1 <= from + room && bottom1 <= from + line1 + 1 && bottom1 >= from + line1 - room && top2 == top1 &&
+                      bottom2 <= from + line2 + 1 && bottom2 >= from + line2 - room && std::abs(line2 - 2 * line1) <= 1;
+    printf("%s text height (DirectWrite): one line %.1f px, drawn in rows %d to %d (from %.1f); two lines %.1f px, rows %d to %d\n", high ? "pass" : "FAIL",
+           line1, top1, bottom1, from, line2, top2, bottom2);
+    const float gdiH = textSizePx(L"W", size, h, true).h, gdiTwo = textSizePx(L"W\ng", size, h, true).h;
+    const bool softHigh = gdiH >= 0.9f * textPx(size, h) && gdiH <= 1.6f * textPx(size, h) && gdiTwo == gdiH && textSizePx(L"", size, h, true).h == 0 &&
+                          textSizePx(L"", size, h, false).h == 0 && getTextHeight("W", size, 0) == 0;
+    printf("%s text height (GDI): %.0f px for one line, a text with \\n %.0f px; nothing for an empty text or without a game window\n",
+           softHigh ? "pass" : "FAIL", gdiH, gdiTwo);
+    const bool widthOk = drawn && soft && high && softHigh && std::abs(wide2 - 2 * wide1) <= slack;
 
     rt->BeginDraw();
     paint(rt, dw, wic, g_building, w, h);
@@ -1669,6 +1795,24 @@ int wmain(int argc, wchar_t** argv) {
     printf("%s a toast's time starts only once the game is in front\n", waits && starts ? "pass" : "FAIL");
     ok = ok && waits && starts;
 
+    // The line for a time when no tick runs (B92, the pause menu): the overlay thread's list gets it at once, with no frame
+    // published, and loses it when its time is up.
+    std::vector<Item> list;
+    const ULONGLONG t0 = GetTickCount64();
+    takeList(list, t0);
+    const size_t plain = g_published.size();
+    const bool still = !takeList(list, t0);
+    overlayNotifyHeld("Not saved: a test");
+    const bool came = takeList(list, GetTickCount64()) && list.size() == plain + 3 && list.back().str == L"Not saved: a test";
+    const bool stays = !takeList(list, GetTickCount64());
+    const bool left = takeList(list, GetTickCount64() + kHeldLineMs + 1) && list.size() == plain && !takeList(list, GetTickCount64());
+    overlayNotifyHeld("Not saved: a test");
+    takeList(list, GetTickCount64());
+    overlayNotifyHeld(nullptr);
+    const bool taken = takeList(list, GetTickCount64()) && list.size() == plain && !takeList(list, GetTickCount64());
+    printf("%s a line sent while no script tick runs shows, then goes by itself or when it is taken away\n", still && came && stays && left && taken ? "pass" : "FAIL");
+    ok = ok && still && came && stays && left && taken;
+
     // The real test behind g_toastsSeen: seen only while the window the overlay thread found and published is in front
     // or in plain view. A window of ours, shown without being activated, is found; minimized, it is not seen. Last: the
     // thread keeps running.
@@ -1689,6 +1833,7 @@ int wmain(int argc, wchar_t** argv) {
            front && none && published && behind ? "pass" : "FAIL");
     ok = ok && front && none && published && behind;
     ok = styledTextTests() && ok;
+    ok = noticeTests() && ok;
     ok = layerTests() && ok;
     printf("%s: %zu items, texture %d\n", ok ? "PASS" : "FAIL", items, tex);
     return ok ? 0 : 1;

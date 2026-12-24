@@ -14,6 +14,7 @@ uint64_t logHistory(uint64_t after, std::vector<std::pair<uint64_t, std::string>
 // visehost.cpp: VISE plugins (an .asi exporting vise_plugin_init). viseLoad is false for any other module.
 bool viseLoad(HMODULE module, const char* name);
 void viseUnload(HMODULE module);    // before the module goes: its vise_plugin_shutdown, then its callbacks
+void viseFreed(HMODULE module);   // after FreeLibrary: its slot can be used again
 const void* viseHostOf(HMODULE module);  // tests: the vise_host_api_v1 that module got
 bool viseIsPlugin(HMODULE module);        // module is a loaded VISE plugin (any thread, takes no lock)
 // shvihost.cpp: ScriptHook VI plugins (an .asi exporting shvi_plugin_load). shviLoad is false for any other module.
@@ -45,8 +46,11 @@ const NativeInfo* nativeByName(const std::string& upper);
 const NativeInfo* nativeTable(size_t* count);
 void* nativeHandler(uint64_t id);  // the bound handler (hooks may sit in front of it), or null
 bool scriptCanWait();               // a script fiber runs on the tick thread (not an unload handler)
+bool finiteFor(const char* what, std::initializer_list<double> v);  // no NaN and no infinity in V; else false, and WHAT's log line once
+HMODULE scriptCaller(void* ret);    // script thread: the module RET is in; the running script's when that is ViceHook or none (a tail call)
 bool scriptCanCall();               // natives run here: the tick thread with a script current (fiber, unload handler, asScript)
 bool onScriptThread();              // the tick thread: a script fiber, a keyboard handler, ViceHook's own tick work
+HMODULE callbackModule();           // the plugin whose row function, or on the tick thread whose script or handler, runs now; null for none, or inside a native
 bool nativeHooked(uint64_t id);    // PLAYER_PED_ID, where ViceHook's own tick comes in
 bool tickTarget(const void* p);    // P is in PLAYER_PED_ID in the game's code, where the tick comes in
 uint8_t* gameBase();
@@ -77,19 +81,53 @@ void overlayBlurRects(std::vector<OverlayBlur>* out);
 void overlayLayerStop();  // ends a layerBegin left open on this thread (a script that waited, a Lua mod that failed)
 void phonePictureSet(const uint32_t* px, int w, int h);  // present.cpp: the picture of the phone's layer (512 x 1024 premultiplied BGRA), px null: none
 std::string phoneScreenStatus();                          // present.cpp: the console's `phone`
-bool phoneClears(int layer, HMODULE caller, HMODULE owner);  // present.cpp: phoneScreenShow(0) is for the caller's own layer
+bool phoneClears(int layer, HMODULE caller, HMODULE owner, HMODULE self);  // present.cpp: phoneScreenShow(0) is for the caller's own layer
 bool phoneScreenLayer(int layer);                         // overlay.cpp: which recorded layer is the phone's screen, 0 none
+int phoneScreenState();  // present.cpp: the phone open (1), closed (0), or its screen not seen yet, so can't tell (-1). Starts nothing.
+// gamestate.cpp: is the player free. One reading of the game, each 1, 0 or -1 for can't tell; its VH_STATE_* bits; and
+// the tick's part, a reading a frame once someone asked.
+struct GameRead {
+    int loading = -1, fadedOut = -1, fading = -1, map = -1, pauseMenu = -1, paused = -1, switching = -1, cutscene = -1, dead = -1,
+        shopMenu = -1, phone = -1, menu = -1;
+    int player = -1;  // the player has a ped
+};
+uint32_t gameStateBits(const GameRead& r, uint32_t* known);
+void gameStateSet(const GameRead& r);  // the reading callers get from now on, for 250 ms
+bool gameStateWanted();
+void gameStateTick();  // as a script
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
 void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
+// Runs the function of a pause or settings row of MODULE, on the thread that the pick came on; a fault in it is caught
+void pauseRowCall(void (*fn)(int id, void* ctx), int id, void* ctx, HMODULE module);
+extern thread_local HMODULE t_rowModule;  // the plugin whose row function runs on this thread now; null inside a native
 void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
 void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1
 std::string settingsTabLine();  // pause.cpp: the console's SETTINGSTAB: the Settings screen's tabs of plugins on one line
 std::string pauseRowLine(int id);  // pause.cpp: the console's PAUSEROW: a row's state on one line
+void menuPageDrop(int id);          // one page
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
-// textlabel.cpp: text labels at run time. OWNER null is ViceHook's own (its labels stay through a reload).
-bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text);
+bool hooksHad(HMODULE module);  // it had a hook since it was loaded; asked once, as it goes
+// A switch of ViceHook.ini that turns one thing off: SECTION KEY=0. It is read at the first use, and again at the first use after
+// each plugin reload. SAID goes to the log each time it is read as off.
+class IniSwitch {
+public:
+    IniSwitch(const wchar_t* section, const wchar_t* key, const char* said) : section_(section), key_(key), said_(said) {}
+    bool off();  // any thread
+private:
+    const wchar_t *section_, *key_;
+    const char* said_;
+    std::atomic<unsigned> read_{0};  // which reading OFF_ is of
+    std::atomic<bool> off_{false};
+};
+void iniSwitchesReload();          // the switches are read again at their next use
+// textlabel.cpp: text labels at run time. OWNER null is ViceHook itself (its labels stay through a reload). OWN: one of ViceHook's own
+// texts, also when it goes with a plugin (a radio station's name): these may use the slots kept for them.
+bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text, bool own);
+bool textLabelsOff();                 // ViceHook.ini [text] labels=0
+void textLabelsReload();              // after iniSwitchesReload
+bool phoneTilesOff();                 // flow.cpp: ViceHook.ini [phone] tiles=0
 void textLabelClearFor(uint32_t hash);
 void textLabelsDrop(HMODULE module);  // a plugin's labels, when it is unloaded
 void texturesDrop(HMODULE module);    // a plugin's texture swaps, when it is unloaded
@@ -156,6 +194,18 @@ struct PerfStat {
     }
     double avg() const { return n ? sum / n : 0; }
 };
+// VirtualQuery, counted for the perf log. It can wait on a lock of the whole process, so none should be asked every frame.
+// ViceHook's own code calls it through here, on any thread. perf_log's line takes the count and starts it again.
+inline std::atomic<uint32_t> g_regionQueries{0};
+inline SIZE_T regionQuery(const void* p, MEMORY_BASIC_INFORMATION* mi) {
+    g_regionQueries.fetch_add(1, std::memory_order_relaxed);
+    return VirtualQuery(p, mi, sizeof(*mi));
+}
+bool memReadable(const void* p, size_t n);  // memRead's own check: N bytes at P can be read, and no guard page is touched
+// The same check for many single pages at once. WANTED has a byte for each of N pages from the address FIRST on (a page's
+// start): 1 to ask about it, and it is 0 after when the page can't be read. QUICK false: VirtualQuery only, for tests.
+void memPagesCheck(uintptr_t first, uint8_t* wanted, size_t n, bool quick = true);
+bool memCopyGuarded(void* to, const void* from, size_t n);  // false when it faulted. Check the pages first: it would clear a guard page
 
 // overlay.cpp
 void overlayStart();
@@ -164,6 +214,8 @@ void overlayPreloadStop(); // ends preloadTextures' worker and waits for it (a p
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
+void overlayNotifyHeld(const char* utf8);  // any thread: one line below the notifications for 8 s, also while the pause menu holds the scripts; null or empty takes it away
+std::wstring overlayHeldLineForTest();     // that line, empty when there is none
 std::string overlayViewText();  // the console's view line: in front, in plain view or held, and by what
 bool overlayGameInView();  // ours in front, or the game in plain view with another program in front (pads count then)
 
@@ -210,6 +262,9 @@ void padConnect();                  // slot 0 reads as a connected pad from now 
 void keyPress(int vk, DWORD ms);
 bool keyPressedNow(int vk);
 bool keyPressedPoll(int vk);        // the key poll's view: also down once more if no poll saw the press yet
+bool gameHasFocus();                // a window of the game is in front. Any thread
+void inputFocusForTest(int focus);  // tests only: 1 in front, 0 not, -1 ask Windows again
+void inputPadHeldUpdate(uint32_t held);  // the pad keys held as the keyboard poll read them, for keyIsDown: bit n is VK_GAMEPAD_A + n
 DWORD inputPadHookForTest(DWORD slot, void* xinputState, void* originalGetState);  // tests: hkPad over ORIGINAL
 void copyUtf8(char* out, int cap, const char* s);  // S into OUT (CAP bytes with the 0), cut at a whole UTF-8 character
 struct _XINPUT_STATE;
@@ -217,8 +272,10 @@ using PadSourceForTest = DWORD(WINAPI*)(DWORD, _XINPUT_STATE*);
 PadSourceForTest inputPadSourceForTest(PadSourceForTest fn);  // tests only: stands in for XInputGetState, returns the old one
 void inputPadPollForTest(ULONGLONG now);                       // tests only: one frame of pad polling at time now
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
+bool pauseSaveHookForTest(void* fn, const int* job);  // tests only: FN stands in for the game's pause-menu save, JOB for its job's state
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned
+bool nativeAnswered();             // the last nativeCall ran and returned: not missing, refused, cut off or faulted
 uint64_t* nativeCallUncounted(); // nativeCall for the console: no fault cutoff, its faults don't count
 
 // console.cpp
@@ -274,9 +331,10 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE, P_ITEM_KEY, P_CAM_SWITCH, P_CAM_SITE, P_ASSET_RESIDENT, P_ASSET_REQUEST,
                      P_ITEM_DEF_BY_HASH, P_WSTAT_SPREAD, P_WSTAT_RMAX, P_WSTAT_RERR, P_WSTAT_RREC,
                      P_AMMO_POOL, P_AMMO_VT, P_MOVER, P_VEH_CONTROL, P_PEDAL_WRITE, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_HEAT_COMP, P_HEAT_CLEAR, P_AWARD_LOOKUP, P_AWARD_MGR, P_COST_LOOKUP, P_COST_MGR,
-                     P_CATALOG_READY, P_ITEM_CAPACITY, P_AWARD_CAPACITY, P_COST_CAPACITY,
+                     P_CATALOG_READY, P_ITEM_CAPACITY, P_AWARD_CAPACITY, P_COST_CAPACITY, P_SHOP_CAPACITY,
                      P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_VEH_STORE, P_CHASSIS_DESC, P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD,
-                     P_SETTINGS_GROUP_SHOWN, P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY, P_SETTINGS_SELECT, P_SETTINGS_ROW_AT, P_SCENE_METHODS, P_COUNT };
+                     P_SETTINGS_GROUP_SHOWN, P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY, P_SETTINGS_SELECT, P_SETTINGS_ROW_AT, P_SCENE_METHODS,
+                     P_UI_APP_OPEN, P_PAUSED_SCRIPT, P_PAUSED_SCREEN, P_PAUSE_REQUEST, P_LOADING_SCREEN, P_PAUSE_SAVE, P_PAUSE_SAVE_JOB, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -286,6 +344,7 @@ bool supportBundleMake(std::string* path, std::string* why);  // bundle.cpp: the
 void timecycleTick();       // spawn.cpp: the set time-cycle variables, listed for the game each frame
 void timecycleVarsDrop();  // on reload
 void shopItemsDrop();      // spawn.cpp: the shops' item lists back as the game had them, on reload
+bool shopCapacityKnown();  // spawn.cpp: the game reads the capacity of a shop's list where ViceHook writes it
 void wheelItemsDrop();     // spawn.cpp, script thread: takes wheelItemAdd's items out of the wheel, on reload
 void wheelItemsMain();     // spawn.cpp: ViceHook's own script that gives them again when the game takes them
 bool wheelChosen(uint32_t& last, uint32_t hand, bool registered, ULONGLONG sinceGive);  // spawn.cpp: wheel_item_chosen
@@ -313,6 +372,14 @@ struct TableSwap {
     uint8_t* origBase = nullptr;
     uint16_t origCount = 0, origCap = 0;
     uint8_t* ours = nullptr;
+    uint16_t oursCount = 0;    // the count written with OURS: another one means that something else changed the table
+    uint8_t* clean = nullptr;  // the game's rows with spare ones after them (cleanReady), never freed. It is OURS after the last removal
+    uint16_t cleanCount = 0;
+    bool told = false;         // swapSizes has said its line
+};
+struct TableRow {
+    uint32_t key;                // the u32 the row starts with, which the table is sorted by
+    std::vector<uint8_t> bytes;  // the whole row
 };
 using CatalogReadyFn = bool (*)(uint8_t* root);
 bool catalogReadyAt(CatalogReadyFn fn, uint8_t* root);
@@ -321,6 +388,14 @@ std::string swapBeginAt(TableSwap& s, uint8_t* mgr, CatalogReadyFn ready, uint8_
 bool swapLost(TableSwap& s, uint8_t* mgr);
 bool swapPublish(TableSwap& s, uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows);
 void swapForget(TableSwap& s);
+uint8_t* tableMerge(const uint8_t* src, uint32_t count, uint32_t record, std::vector<TableRow> extra, uint32_t spare, uint16_t* outCount);
+uint8_t* swapManager(const void* holder);
+std::string swapPut(TableSwap& s, const void* holder, uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows, uint32_t record);
+std::string swapPutAt(TableSwap& s, const void* holder, uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows, uint32_t record, CatalogReadyFn ready, uint8_t* root);
+std::string swapOut(TableSwap& s, const void* holder, uint8_t* mgr, uint32_t record);
+std::string swapBack(TableSwap& s, const void* holder, uint8_t* mgr, uint32_t record);
+std::string swapSizes(TableSwap& s);
+extern void (*g_swapWait)();  // the wait of a first add and of swapBack, about 2 ms; the self-test puts its own in
 void weaponStatsDrop();    // weaponstats.cpp: every weapon stat ViceHook changed given back, on reload
 std::string camViewCrashNote(const void* faultAt);  // camview.cpp: the redirect's state for the crash report
 bool camViewPatchRelForTest(uint8_t* call, int32_t was, int32_t now);  // camview.cpp: the byte rules, for the self-test
@@ -328,6 +403,7 @@ void pedDressTick();       // peddress.cpp, script thread: the peds the game dre
 void pedDressOwn(uint64_t pedA, uint64_t pedB);  // peddress.cpp: around ViceHook's own outfitApply of a ped (its handle), so it isn't counted
 void updatesTick();           // updates.cpp, each frame: the update check, when the player said yes
 void bonePosesDrop();      // pose.cpp: every turned bone back to its animation, on reload
+void bonePosesDropFor(HMODULE module);  // pose.cpp: the bones a plugin set, when it is switched off
 void handlingDrop();       // handling.cpp, script thread: every vehicle back on its model's handling, on reload
 void handlingTick();       // handling.cpp, script thread: set masses written again each frame
 // selftest: stands in for the game's lookup, component and DOES_ENTITY_EXIST (a null lookup undoes it)
@@ -338,7 +414,7 @@ void handlingStandDown();  // handling.cpp: the game's mass setter back as it wa
 const char* handlingPatchForTest(uint8_t* f, uint8_t* stub);  // selftest: the setter patch on test bytes (null: done)
 void handlingUnpatchForTest();
 void radioTick();          // radio.cpp, script thread: the files of the station of ours the player hears
-void radioDrop(HMODULE module);  // radio.cpp: a plugin's stations, when it is unloaded
+void radioDrop(HMODULE module);  // radio.cpp: a plugin's stations and tune, when it is unloaded
 bool handlingDecode(uint8_t* h, uint32_t* objId, uint32_t* data, uint8_t** lookup, uint8_t** has, uint8_t** comp, const char** why);
 bool wheelsDecode(uint8_t* h, uint8_t** wheelComp, uint8_t** wheelOf, const char** why);  // handling.cpp: the tyre-burst native's wheel functions
 void handlingWheelsFakeForTest(uint8_t* wheelComp, uint8_t* wheelOf);
@@ -367,6 +443,8 @@ void entityOwnersTick();  // entityowners.cpp: once a second, the tags of entiti
 uint32_t inputOwnersBlock();
 bool inputOwnerWithheld(HMODULE module);
 void inputOwnersDrop(HMODULE module);
+void modFilesReread();  // modfiles.cpp: on a reload, plugins' .ini files are read again and what waits is written
+void modFilesFlush();   // for a crash: what waits, when no lock is held
 // The module CODE (an address in it) belongs to, or null
 inline HMODULE moduleOf(const void* code) {
     HMODULE m = nullptr;
@@ -378,7 +456,9 @@ bool gameFieldDecode(const char* name, uint32_t* offset, uint8_t** getter, uint8
 
 // spawn.cpp: the game's TLS slot, found rather than assumed (it differs between VIctory runs and darner)
 uint64_t vhScriptProgram();  // the calling script program, or 0
-uint8_t* vhGameBlock();      // the game's TLS block for this thread, or null
+uint8_t* vhGameBlock();      // the game's TLS block for this thread, or null (always null where no script context is)
+uint8_t* vhThreadBlock();    // the same block, also while it has no script context (a native that faulted can leave none)
+int gameSlotForTest(int slot);  // selftest: sets the slot found before (-1: none), forgets the last search and gives the old slot
 uint64_t vhStrongTarget(uint32_t handle);  // where a strong handle (pin) points now, or 0
 uint64_t vhTypeRecord(uint32_t token);     // the calling program's 136-byte script type record for a type token, or 0
 uint64_t vhTypeRecordByHash(uint64_t typeHash, uint32_t* token);  // the same by the type's 64-bit hash (also where the engine's own lookup looks)
@@ -427,6 +507,8 @@ float audioGain(float d, float range);  // audioPlayAt: how loud, of its own vol
 // stop/start, the game's flow jump)
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t);
 std::string flowReaderSelfTest();  // selftest: the guarded reader's region cache ("" when it holds)
+std::string callStateSelfTest();  // selftest: phoneCall's watch on made-up calls; "" or what is wrong
+std::string phoneObjectsSelfTest();  // selftest: the phone's id sets on made-up memory; "" or what is wrong
 std::string storyCash();   // script fiber: runs the "playercash" story cheat; "" or why not
 void phoneAppsDrop();      // script thread, a reload: forgets every plugin's phoneAppAdd tile
 int phoneListCount(uint64_t list, uint32_t* lastId);  // selftest: the app list's shape check

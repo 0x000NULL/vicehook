@@ -29,6 +29,7 @@
 #include <intrin.h>
 
 #include <algorithm>
+#include <cstdarg>
 #include <cstdio>
 #include <atomic>
 #include <cstring>
@@ -163,7 +164,7 @@ bool readable(uint64_t p, size_t n) {
     MEMORY_BASIC_INFORMATION mi;
     for (uint64_t q = p & ~0xFFFull; q < p + n;) {
         g_queries.fetch_add(1, std::memory_order_relaxed);
-        if (!VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
+        if (!regionQuery(reinterpret_cast<void*>(q), &mi) || mi.State != MEM_COMMIT ||
             (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & 0xEE))
             return false;
         const uint64_t base = reinterpret_cast<uint64_t>(mi.BaseAddress), end = base + mi.RegionSize;
@@ -282,14 +283,14 @@ void scanHeaps(F&& fn) {
     for (EnginePattern g : {P_OLD_SPACE, P_YOUNG_SPACE}) {
         uint64_t p = q64(reinterpret_cast<uint64_t>(pattern(g).at));  // 0 when not found: the space is skipped
         MEMORY_BASIC_INFORMATION mi;
-        if (!p || !VirtualQuery(reinterpret_cast<void*>(p), &mi, sizeof(mi))) continue;
+        if (!p || !regionQuery(reinterpret_cast<void*>(p), &mi)) continue;
         if (mi.AllocationBase == walked) {
             if (static bool told; !std::exchange(told, true)) vhLog("scanHeaps: both GC spaces are in one allocation (0x%p), walked once", walked);
             continue;
         }
         void* alloc = walked = mi.AllocationBase;
         for (uint64_t q = reinterpret_cast<uint64_t>(alloc);
-             VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) && mi.AllocationBase == alloc && budget;
+             regionQuery(reinterpret_cast<void*>(q), &mi) && mi.AllocationBase == alloc && budget;
              q += mi.RegionSize) {
             if (mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) continue;
             uint64_t lo = q, n = std::min<uint64_t>(mi.RegionSize, budget);
@@ -1122,8 +1123,11 @@ std::string flowReaderSelfTest() {
     return bad;
 }
 
+static void phoneCallTick();  // below, with phoneCall
+
 void flowTick() {
     g_flowFrame++;
+    phoneCallTick();
     if (g_phoneSelectNew.exchange(false)) {  // an item of the phone was chosen: tell the plugins
         char json[80];
         snprintf(json, sizeof(json), "{\"focused\":%u,\"item\":%u,\"home\":%s}", g_phoneSelectOn.load(), g_phoneSelect.load(),
@@ -1357,10 +1361,19 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
 }
 
 namespace { std::string phoneCacheCommand(const std::string& sub); }  // B41, with the phone's messages below
+namespace { std::string phoneCallsCommand(); std::vector<std::string> phoneObjects(); }  // B41, with the phone's calls below
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
     std::vector<std::pair<std::string, bool>> out;
     std::string sub = t.size() > 1 ? t[1] : "";
     for (auto& c : sub) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (sub == "phoneobjects" && t.size() == 2) {
+        for (const std::string& line : phoneObjects()) out.push_back({line, line.rfind("the phone's", 0) && line.rfind("the story", 0) && line.rfind("a type", 0)});
+        return out;
+    }
+    if (sub == "phonecalls" && t.size() == 2) {
+        const std::string line = phoneCallsCommand();
+        return out.push_back({line, line.rfind("phonecalls ", 0) == 0}), out;
+    }
     if (sub == "phonecache" && t.size() <= 3) {
         const std::string line = phoneCacheCommand(t.size() == 3 ? t[2] : "");
         return out.push_back({line, line.rfind("phonecache", 0) == 0}), out;
@@ -1548,8 +1561,12 @@ std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::str
     return out;
 }
 
+// ViceHook.ini [phone] tiles=0: no tile is added. Reading the home screen is a switch of its own ([phone] read, below).
+static IniSwitch g_tilesSwitch(L"phone", L"tiles", "phone: tiles from plugins are off ([phone] tiles=0 in ViceHook.ini)");
+bool phoneTilesOff() { return g_tilesSwitch.off(); }
+
 VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon) {
-    if (!id || !storyLayoutKnown() || !patternNeed({P_NEWOBJ, P_YOUNG_SPACE}).empty()) return FALSE;  // the phone list's layout
+    if (!id || phoneTilesOff() || !storyLayoutKnown() || !patternNeed({P_NEWOBJ, P_YOUNG_SPACE}).empty()) return FALSE;  // the phone list's layout
     std::lock_guard<std::mutex> lock(g_phoneMx);
     for (int a = 0; a < g_phoneAppN; a++)
         if (g_phoneApps[a].id == id) return g_phoneApps[a].icon = icon, TRUE;
@@ -2048,8 +2065,665 @@ VH_API int phoneSimThreads(uint32_t sim, uint32_t* out, int cap) {
     return -1;
 }
 
+// ---- The phone's calls (phoneCall) ------------------------------------------------------------------------------
+// The story's call manager, 17CA1D94:T2388, holds the call that is on now. Read in the scripts; dialing and
+// talking were seen in game, ringing and an incoming call weren't:
+//   manager  T2388: +8 its T2020 (whose +24 is the current call, null for none), +44 the contact the player is dialling.
+//            By the scripts, dialling a contact with no call to give shows the dial screen for about 20 s and makes no
+//            call object. Not seen: both dials in game got one after about 11 s.
+//   call     T2014: +8 handle, +20 conversation, +24 its set, +40 contact, +48 direction (0 incoming), +64 flags,
+//            +96 state (2 ended), +97 phase (-1 queued, 0 1 dialling, 2 3 ringing, 4 to 6 talking, 7 ended)
+//            A queued call (phase -1) is told of as no call until it starts.
+//   listener T3505: +8 the manager, +32 the calls waiting to be given, by contact. The game calls it when the player dials,
+//            so the manager it points at is the live one, and a copy the collector left behind isn't read.
+//   page     T1994, the Contacts app: +72 the manager, +160 its state (3 the list), +176 a contact's page is open, +180 whose
+// The game drops the call right after phase 7, so the last one is kept and its end is told from the pointer going null
+// or the handle changing. Nothing here writes to the game.
+namespace {
+constexpr uint32_t kCallTypes[3] = {2388, 2020, 2014};
+constexpr uint32_t kCallAnswered = 2, kCallStopped = 4, kCallHungUp = 8, kCallTalk = 64, kCallMainDone = 128, kCallHeard = 256;
+constexpr size_t kCallManagers = 8;
+constexpr uint32_t kCallListener = 3505, kCallPageType = 1994;
+struct CallRaw { int handle; uint32_t conversation, set, contact, flags; int direction, state, phase; };
+struct CallWatch {
+    VhPhoneCall now{0, 0, 0, 0, 0, 0, 0, -1, 0};
+    bool talked = false;
+    bool gone = true;      // the game dropped the call: the next one is new, even with the same handle
+    uint32_t dialled = 0;  // the dialled contact already told of
+    uint64_t at = 0;       // the call object last read
+};
+struct CallPair { uint64_t manager, listener; };
+struct CallFinder {
+    CallWatch watch;
+    uint64_t prog = 0, rec[3] = {}, listenerRec = 0, pageRec = 0;
+    std::vector<CallPair> managers;  // the one read, or none
+    ULONGLONG progAt = 0, nextScan = 0, scanAt = 0;
+    uint64_t frame = ~0ull;  // the tick the watch was last brought up to date
+    uint64_t gc = 0;         // the heap's collection count at the last scan
+    decltype(g_store.scans) storeScan = 0;  // the message store's scan count then: it scans again after a load
+    bool young = false;  // a manager was in the young space, which the next collection empties
+    bool again = false;  // look again on the next ask
+};
+CallFinder g_call;
+std::atomic<bool> g_callDrop{false};
+
+bool callOn(const VhPhoneCall& c) { return c.state >= VH_CALL_RINGING && c.state <= VH_CALL_TALKING; }
+
+void callEnd(CallWatch& w) {
+    const uint32_t f = w.now.flags;
+    w.now.state = VH_CALL_ENDED;
+    if ((f & kCallHeard) || ((f & kCallMainDone) && !(f & (kCallStopped | kCallHungUp)))) w.now.end = VH_CALL_HEARD;
+    else w.now.end = w.talked || (f & (kCallAnswered | kCallTalk)) ? VH_CALL_HUNG_UP : VH_CALL_NOT_ANSWERED;
+}
+
+// One tick of the watch: RAW is the current call, null for none, DIALLED the contact being dialled. A call that another
+// one replaces is ended first, and the new one is told of a tick later.
+void callStep(CallWatch& w, const CallRaw* raw, uint32_t dialled) {
+    if (!raw) {
+        const bool dialOnly = callOn(w.now) && !w.now.handle;
+        if (!dialled) w.dialled = 0;
+        if (dialOnly && dialled == w.now.contact) return;
+        if (callOn(w.now)) return callEnd(w), w.gone = true, void();
+        w.gone = true;
+        if (!dialled || dialled == w.dialled) return;
+        w = CallWatch{};
+        w.now.state = VH_CALL_DIALING, w.now.contact = w.dialled = dialled, w.now.direction = VH_CALL_OUTGOING;
+        w.gone = false;
+        return;
+    }
+    const bool same = !w.gone && w.now.handle == raw->handle;
+    const bool dialOnly = callOn(w.now) && !w.now.handle && w.now.contact == raw->contact && raw->direction;
+    if (!same && !dialOnly && callOn(w.now)) return callEnd(w), w.gone = true, void();
+    if (raw->phase < 0) return;  // queued: it hasn't started
+    w.dialled = dialled;
+    if (!same && !dialOnly) w.now = VhPhoneCall{0, 0, 0, 0, 0, 0, 0, -1, 0}, w.talked = false;
+    w.gone = false;
+    const bool ended = w.now.state == VH_CALL_ENDED || raw->phase == 7 || raw->state == 2;
+    if (raw->phase >= 4 && raw->phase <= 6) w.talked = true;
+    w.now.contact = raw->contact, w.now.direction = raw->direction ? VH_CALL_OUTGOING : VH_CALL_INCOMING;
+    w.now.set = raw->set, w.now.conversation = raw->conversation, w.now.handle = raw->handle;
+    w.now.phase = raw->phase, w.now.flags = raw->flags;
+    if (ended) callEnd(w);
+    else w.now.state = raw->phase <= 1 ? VH_CALL_DIALING : raw->phase <= 3 ? VH_CALL_RINGING : VH_CALL_TALKING;
+}
+
+// The call object at AT, if it is one and its fields are in range.
+bool callObject(uint64_t at, uint64_t rec, CallRaw& r) {
+    uint8_t b[100];
+    uint64_t head;
+    auto i32 = [&](size_t o) { int32_t v; return memcpy(&v, b + o, 4), v; };
+    if (!heapPtr(at) || !rd(at, b, sizeof(b))) return false;
+    memcpy(&head, b, 8);
+    r = {i32(8), static_cast<uint32_t>(i32(20)), static_cast<uint32_t>(i32(24)), static_cast<uint32_t>(i32(40)),
+         static_cast<uint16_t>(i32(64)), b[48], static_cast<int8_t>(b[96]), static_cast<int8_t>(b[97])};
+    return rec && (head & kHeaderMask) == rec && r.direction <= 2 && r.state >= 0 && r.state <= 2 && r.phase >= -1 && r.phase <= 7;
+}
+
+// -1 when MANAGER doesn't read as the call manager, 0 with no current call, 1 with one in R (its address in AT).
+int callRead(uint64_t manager, const uint64_t (&rec)[3], CallRaw& r, uint32_t& dialled, uint64_t& at) {
+    uint64_t m[6], q[4];
+    if (!rec[0] || !rec[1] || !heapPtr(manager) || !rd(manager, m, sizeof(m)) || (m[0] & kHeaderMask) != rec[0]) return -1;
+    if (!heapPtr(m[1]) || !rd(m[1], q, sizeof(q)) || (q[0] & kHeaderMask) != rec[1]) return -1;
+    dialled = static_cast<uint32_t>(m[5] >> 32), at = q[3];
+    return !at ? 0 : callObject(at, rec[2], r) ? 1 : -1;
+}
+
+// Brings the watch up to date from MANAGER; false when it can't be read, and the watch is left as it was.
+bool callSample(CallWatch& w, uint64_t manager, const uint64_t (&rec)[3]) {
+    CallRaw r;
+    uint32_t dialled = 0;
+    uint64_t at = 0;
+    const int got = callRead(manager, rec, r, dialled, at);
+    if (got < 0) return false;
+    // The object the game just dropped is still there for a moment, with the flags that say how the call ended
+    if (w.at && at != w.at && !w.gone && callObject(w.at, rec[2], r) && r.handle == w.now.handle)
+        w.now.flags = r.flags, w.talked |= r.phase >= 4 && r.phase <= 6;
+    if (got && at != w.at) callObject(at, rec[2], r);  // R was used for the old one
+    callStep(w, got ? &r : nullptr, dialled);
+    w.at = at;
+    return true;
+}
+
+void callLog(const std::string& why) {
+    static std::string last;
+    if (why != last) vhLog("phoneCall: %s", why.empty() ? "readable again" : why.c_str()), last = why;
+}
+
+// The story's program, from the current script's imports or another running script's; 0 when none has it.
+uint64_t storyProgram() {
+    const uint64_t thread = scriptThread();
+    if (const uint64_t p = thread ? importOf(q64(thread + 0x20), kStoryProgram) : 0) return p;
+    uint32_t ids[64];
+    const int running = scriptList(ids, nullptr, 64);
+    for (int i = 0; i < running && i < 64; i++)
+        if (const uint64_t w = wrapperOf(ids[i]), p = w ? importOf(q64(w + 0x270), kStoryProgram) : 0; p) return p;
+    return 0;
+}
+
+// Whether LISTENER is the dial listener and points at MANAGER.
+bool callPaired(uint64_t listener, uint64_t manager, uint64_t rec) {
+    uint64_t l[2];
+    return rec && heapPtr(listener) && rd(listener, l, sizeof(l)) && (l[0] & kHeaderMask) == rec && l[1] == manager;
+}
+
+// How many collections the script heap has had, 0 when that can't be read.
+uint64_t callCollections() {
+    const uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), at = block ? q64(block + kTlsHeap) + kHeapCollections : 0;
+    return at && readable(at, 8) ? q64(at) : 0;
+}
+
+// What a manager found AGE ms ago is worth: 0 read it, 1 read it but look again, 2 drop it. A collection moves everything
+// out of the young space, so what was found there is a stale copy. In the old space it may be one, with intact bytes.
+int callAge(bool young, uint64_t gcWas, uint64_t gcNow, ULONGLONG age) {
+    if (young && gcNow != gcWas) return 2;
+    return age >= (young ? 5000u : 60000u) && (gcNow != gcWas || !gcNow) ? 1 : 0;
+}
+
+// Whether REG, the calls waiting to be given (a Dictionary of Lists), has one for CONTACT: 1 yes, 0 no, -1 can't be read.
+int callRegistered(uint64_t reg, uint32_t contact) {
+    uint64_t r[5];
+    if (!heapPtr(reg) || !rd(reg, r, sizeof(r))) return -1;
+    const uint32_t count = static_cast<uint32_t>(r[3]), freed = static_cast<uint32_t>(r[4] >> 32);
+    if (count > 4096 || freed > count) return -1;
+    if (!r[2]) return count ? -1 : 0;
+    uint32_t len = 0, used = 0;
+    if (!heapPtr(r[2]) || !rd(r[2] + 8, &len, 4) || len > 4096 || count > len) return -1;
+    int found = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        struct { int32_t hash, next; uint32_t key, pad; uint64_t value; } e;
+        static_assert(sizeof(e) == 24);
+        if (!rd(r[2] + 0x28 + 24ull * i, &e, sizeof(e))) return -1;
+        if (e.hash < 0) continue;  // a free slot
+        used++;
+        if (e.key != contact) continue;
+        uint64_t l[3];
+        if (!heapPtr(e.value) || !rd(e.value, l, sizeof(l))) return -1;
+        const uint32_t n = static_cast<uint32_t>(l[2]);
+        if (n > 4096 || (n && !heapPtr(l[1]))) return -1;
+        found = n ? 1 : 0;
+    }
+    return used == count - freed ? found : -1;
+}
+
+struct CallPage { int state = -1; bool open = false; uint32_t contact = 0; };
+// The Contacts app at AT, when it is MANAGER's and its fields are in range.
+bool callPage(uint64_t at, uint64_t manager, CallPage& p) {
+    uint8_t b[0xB8];
+    uint64_t m;
+    if (!heapPtr(at) || !rd(at, b, sizeof(b))) return false;
+    memcpy(&m, b + 0x48, 8), memcpy(&p.state, b + 0xA0, 4), memcpy(&p.contact, b + 0xB4, 4);
+    p.open = b[0xB0] == 1;
+    return manager && m == manager && b[0xB0] <= 1;
+}
+
+// One read a tick. A manager that doesn't read any more, or that the dial listener no longer points at, is dropped.
+bool callUpdate() {
+    CallFinder& c = g_call;
+    if (c.frame == g_flowFrame.load()) return !c.managers.empty();
+    if (!c.managers.empty()) {
+        const ULONGLONG age = GetTickCount64() - c.scanAt;
+        const int old = callAge(c.young, c.gc, callCollections(), age);
+        if (old == 2) c.managers.clear();
+        else if (old || (c.storeScan != g_store.scans && age >= 5000)) c.again = true;
+        c.managers.erase(std::remove_if(c.managers.begin(), c.managers.end(),
+                                        [&](const CallPair& p) { return !callPaired(p.listener, p.manager, c.listenerRec); }),
+                         c.managers.end());
+    }
+    while (!c.managers.empty() && !callSample(c.watch, c.managers[0].manager, c.rec)) c.managers.erase(c.managers.begin());
+    if (c.managers.empty()) return false;
+    c.frame = g_flowFrame.load();
+    return true;
+}
+
+// Finds the manager when there is none or it is time to look again, at most once a second, or once in 10 s while the
+// heap has none. A look walks the script heap, about 85 ms.
+bool callReady() {
+    CallFinder& c = g_call;
+    const ULONGLONG now = GetTickCount64();
+    if (!c.progAt || now - c.progAt >= 1000) {
+        const uint64_t p = storyProgram();
+        if (p != c.prog) {  // another story session: what was read before is over
+            c = CallFinder{};
+            c.prog = p;
+            for (int i = 0; i < 3; i++)
+                if (c.rec[i] = p ? typeRecord(p, kCallTypes[i]) : 0; !typeIs(c.rec[i], kStoryProgram, kCallTypes[i])) c.rec[i] = 0;
+            if (c.listenerRec = p ? typeRecord(p, kCallListener) : 0; !typeIs(c.listenerRec, kStoryProgram, kCallListener)) c.listenerRec = 0;
+            if (c.pageRec = p ? typeRecord(p, kCallPageType) : 0; !typeIs(c.pageRec, kStoryProgram, kCallPageType)) c.pageRec = 0;
+        }
+        c.progAt = now;
+    }
+    if (!c.prog) return callLog("no running script has the story's program"), false;
+    if (!c.rec[0] || !c.rec[1] || !c.rec[2] || !c.listenerRec) return callLog("the call types aren't where they should be"), false;
+    if (callUpdate() && (!c.again || now < c.nextScan)) return callLog(""), true;
+    if (now < c.nextScan) return false;
+    std::vector<uint64_t> found;
+    std::vector<CallPair> listeners;
+    c.gc = callCollections(), c.storeScan = g_store.scans;
+    scanHeaps([&](uint64_t obj, uint64_t h) {
+        CallRaw r;
+        uint32_t dialled;
+        uint64_t at, l[2];
+        if (h == c.rec[0] && found.size() < kCallManagers && callRead(obj, c.rec, r, dialled, at) >= 0) found.push_back(obj);
+        if (h == c.listenerRec && listeners.size() < 64 && rd(obj, l, sizeof(l))) listeners.push_back({l[1], obj});
+    });
+    c.managers.clear();
+    const uint64_t young = q64(reinterpret_cast<uint64_t>(pattern(P_YOUNG_SPACE).at));
+    c.young = false;
+    for (uint64_t m : found)
+        for (const CallPair& l : listeners)
+            if (l.manager == m) {
+                c.managers.push_back(l);
+                c.young |= m - young < kYoungSize || l.listener - young < kYoungSize;
+                break;
+            }
+    c.scanAt = GetTickCount64(), c.again = false;
+    c.nextScan = c.scanAt + (c.managers.empty() ? 10000 : 1000);
+    vhLog("phoneCall: looked for the call manager in %llu ms, found %zu managers, %zu listeners, %zu pairs", c.scanAt - now, found.size(),
+          listeners.size(), c.managers.size());
+    if (c.managers.size() > 1) {  // one is an old copy, and nothing says which: no answer is better than its answer
+        c.managers.clear(), c.nextScan = c.scanAt + 10000;
+        return callLog("more than one call manager was found"), false;
+    }
+    if (!callUpdate()) return callLog("the call manager wasn't found"), false;
+    return callLog(""), true;
+}
+}  // namespace
+
+// Once a tick from flowTick, after a plugin has asked, so a call that ends between two of its reads is told of. It never
+// looks for a lost manager: that waits for the next ask, and an end in between can be missed.
+static void phoneCallTick() {
+    if (g_callDrop.exchange(false)) g_call = CallFinder{};
+    if (!g_call.managers.empty()) callUpdate();
+}
+
+VH_API int phoneCall(VhPhoneCall* out) {
+    if (!onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty() || !callReady()) return -1;
+    if (out) *out = g_call.watch.now;
+    return callOn(g_call.watch.now) ? 1 : 0;
+}
+
+// flow phonecalls: the Contacts page that is open and whether its contact has a call waiting. It only reads. Always looks for
+// the manager again.
+namespace {
+std::string phoneCallsCommand() {
+    if (!onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty()) return "the calls can't be read here";
+    g_call.again = true, g_call.nextScan = 0;
+    if (!callReady()) return "the calls can't be read now, ViceHook.log says why";
+    const CallFinder& c = g_call;
+    if (!c.pageRec) return "the Contacts app's type isn't where it should be";
+    const CallPair p = c.managers[0];
+    CallPage page;
+    size_t pages = 0;
+    scanHeaps([&](uint64_t obj, uint64_t h) {
+        CallPage one;
+        if (h == c.pageRec && callPage(obj, p.manager, one)) page = one, pages++;
+    });
+    const int waiting = pages == 1 && page.open ? callRegistered(q64(p.listener + 32), page.contact) : -1;
+    char s[200];
+    snprintf(s, sizeof(s), "phonecalls pairs %zu pages %zu state %d open %d contact %08X registered %d conversation %d", c.managers.size(), pages,
+             page.state, page.open, page.contact, waiting, static_cast<int>(q32(q64(p.manager + 8) + 0x24)));
+    return s;
+}
+}  // namespace
+
+// flow phoneobjects: the phone's app list, its home and Contacts objects and their lists, as they are right now (B41). It only
+// reads, all in one call on the script thread, so the scripts change nothing in between (a collection can: the first and the last
+// line have the count), and it checks the type of each object before the
+// object is read. The self-test's "phoneobjects" part takes the lines apart: NAME KEY=VALUE ..., addresses and ids in hex.
+namespace {
+constexpr uint32_t kHomeAppId = 0x0B4A69C4, kContactsAppId = 0xDAAF4950;
+constexpr uint32_t kIdSetType = 19347;  // a shared set of ids: {type, array, count, version, sync object}
+constexpr uint64_t kAnyType = ~0ull;
+
+struct IdList {
+    uint64_t array = 0;
+    uint32_t count = 0, version = 0, length = 0, size = 0;
+    int n = 0;
+    uint32_t ids[64] = {};
+    const char* why = "ok";
+};
+// The ids in the set or list at AT, whose type record has to be REC (kAnyType: not known, 0: never right), CAP of them at most.
+IdList idList(uint64_t at, uint64_t rec, int cap) {
+    IdList l;
+    uint64_t o[3], a[3];
+    auto no = [&](const char* why) { return l.why = why, l; };
+    if (!at) return no("null");
+    if (!heapPtr(at) || !rd(at, o, sizeof(o))) return no("unreadable");
+    if (rec != kAnyType && (!rec || (o[0] & kHeaderMask) != rec)) return no("other-type");
+    l.array = o[1], l.count = static_cast<uint32_t>(o[2]), l.version = static_cast<uint32_t>(o[2] >> 32);
+    if (!l.array) return no("no-array");
+    if (!heapPtr(l.array) || !rd(l.array, a, sizeof(a))) return no("array-unreadable");
+    l.length = static_cast<uint32_t>(a[1]), l.size = static_cast<uint32_t>(a[2]);
+    if (l.count > l.length) return no("count-over-length");
+    if (l.size != 4) return no("not-ids");
+    const int n = static_cast<int>(std::min<uint32_t>(l.count, std::min(cap, 64)));
+    if (n > 0 && !rd(l.array + 0x28, l.ids, 4 * static_cast<size_t>(n))) return no("ids-unreadable");
+    l.n = n;
+    return l;
+}
+
+std::string lineOf(const char* f, ...) {
+    char s[700];
+    va_list a;
+    va_start(a, f);
+    vsnprintf(s, sizeof(s), f, a);
+    va_end(a);
+    return s;
+}
+std::string idLine(const char* name, uint64_t at, uint64_t rec, int cap) {
+    const IdList l = idList(at, rec, cap);
+    std::string s = lineOf("%s at=%llX type=%s read=%s array=%llX count=%u version=%u length=%u size=%u", name, at,
+                           heapPtr(at) ? typeOf(at).c_str() : "", l.why, l.array, l.count, l.version, l.length, l.size);
+    if (rec != kAnyType && !strcmp(l.why, "ok")) s += lineOf(" sync=%llX", q64(at + 0x18));
+    s += " ids=";
+    for (int i = 0; i < l.n; i++) s += lineOf(i ? ",%08X" : "%08X", l.ids[i]);
+    return s;
+}
+
+std::vector<std::string> phoneObjects() {
+    if (!onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty()) return {"the phone's objects can't be read here"};
+    const uint64_t story = storyProgram(), lib = libProgram(scriptThread(), false);
+    if (!story || !lib) return {"the story's scripts aren't loaded"};
+    const uint64_t appsRec = typeRecord(story, 6100), entryRec = typeRecord(story, 5650), homeRec = typeRecord(story, 1161),
+                   contactsRec = typeRecord(story, 1994), callsRec = typeRecord(story, 2388), setRec = typeRecord(lib, kIdSetType),
+                   managerRec = typeRecord(lib, 8424);
+    if (!typeIsRec(appsRec, kStoryProgram, 6100) || !typeIsRec(entryRec, kStoryProgram, 5650) || !typeIsRec(homeRec, kStoryProgram, 1161) ||
+        !typeIsRec(contactsRec, kStoryProgram, 1994) || !typeIsRec(callsRec, kStoryProgram, 2388) || !typeIsRec(setRec, kLib, kIdSetType) ||
+        !typeIsRec(managerRec, kLib, 8424))
+        return {"a type of the phone's isn't where it should be"};
+
+    // A closed app's object, or an old copy of an open one, can still be in the heap: what is found only says where to look, and
+    // the app manager's own list says what is open. The count goes on past the 64 that are kept.
+    struct Found { size_t n = 0; std::vector<uint64_t> at; } apps, homes, contacts;
+    auto keep = [](Found& f, uint64_t obj) { if (f.n++ < 64) f.at.push_back(obj); };
+    scanHeaps([&](uint64_t obj, uint64_t h) {
+        if (h == appsRec) keep(apps, obj);
+        else if (h == homeRec) keep(homes, obj);
+        else if (h == contactsRec) keep(contacts, obj);
+    });
+    auto live = [](const Found& f) { return std::count_if(f.at.begin(), f.at.end(), [](uint64_t obj) { return q64(obj + 0x70) != 0; }); };
+    std::vector<std::string> out{lineOf("scan apps=%zu home=%zu homelive=%d contacts=%zu contactslive=%d collections=%llu", apps.n, homes.n,
+                                        static_cast<int>(live(homes)), contacts.n, static_cast<int>(live(contacts)), callCollections())};
+    auto screens = [&](const char* name, const std::vector<uint64_t>& v) {
+        for (size_t i = 0; i < v.size() && i < 8; i++) {
+            const uint64_t screen = q64(v[i] + 0x70);
+            out.push_back(lineOf("%s at=%llX m8=%u m30=%llX m50=%llX m70=%llX m70type=%s", name, v[i], q8(v[i] + 8), q64(v[i] + 0x30), q64(v[i] + 0x50), screen,
+                                 heapPtr(screen) ? typeOf(screen).c_str() : ""));
+        }
+    };
+    screens("homefound", homes.at), screens("contactsfound", contacts.at);
+
+    // Every app manager's list. One fits when its list has the home app or Contacts made (state 2) and that object names it back.
+    // The one that fits is picked, or the only one there is; with two that fit, or none of several, none is.
+    struct Manager { uint64_t at = 0, home = 0, contact = 0; int homes = 0; bool fits = false; };
+    std::vector<Manager> managers;
+    for (size_t k = 0; k < apps.at.size() && k < 4; k++) {
+        Manager m;
+        m.at = apps.at[k];
+        if (!is(m.at, appsRec)) continue;
+        const uint64_t list = q64(m.at + 0x1C0);
+        out.push_back(lineOf("apps at=%llX m48=%llX m1C0=%llX", m.at, q64(m.at + 0x48), list));
+        uint64_t o[3] = {}, a[3] = {};
+        const char* why = !list ? "null" : !heapPtr(list) || !rd(list, o, sizeof(o)) ? "unreadable" : !o[1] ? "no-array" :
+                          !heapPtr(o[1]) || !rd(o[1], a, sizeof(a)) ? "array-unreadable" : static_cast<uint32_t>(o[2]) > static_cast<uint32_t>(a[1]) ? "count-over-length" : "ok";
+        const uint32_t count = static_cast<uint32_t>(o[2]);
+        out.push_back(lineOf("applist in=%llX at=%llX type=%s read=%s array=%llX count=%u version=%u length=%u size=%u", m.at, list,
+                             heapPtr(list) ? typeOf(list).c_str() : "", why, o[1], count, static_cast<uint32_t>(o[2] >> 32), static_cast<uint32_t>(a[1]),
+                             static_cast<uint32_t>(a[2])));
+        for (uint32_t i = 0; !strcmp(why, "ok") && i < count && i < 16; i++) {
+            const uint64_t entry = q64(o[1] + 0x28 + 8ull * i);
+            if (!heapPtr(entry) || !is(entry, entryRec)) {
+                out.push_back(lineOf("app in=%llX i=%u at=%llX type=%s read=%s", m.at, i, entry, heapPtr(entry) ? typeOf(entry).c_str() : "", entry ? "other-type" : "null"));
+                continue;
+            }
+            const uint64_t obj = q64(entry + 0x148);
+            const uint32_t id = q32(entry + 0x154), state = q32(entry + 0x150);
+            const bool isHome = id == kHomeAppId && heapPtr(obj) && is(obj, homeRec), isContacts = id == kContactsAppId && heapPtr(obj) && is(obj, contactsRec);
+            const uint64_t names = isHome ? q64(obj + 0x50) : isContacts ? q64(obj + 0x30) : 0;
+            out.push_back(lineOf("app in=%llX i=%u at=%llX type=%s read=ok id=%08X state=%d object=%llX objecttype=%s names=%llX", m.at, i, entry, typeOf(entry).c_str(), id,
+                                 static_cast<int>(state), obj, heapPtr(obj) ? typeOf(obj).c_str() : "", names));
+            if (isHome) m.home = m.homes++ ? 0 : obj;  // a closed entry has no object; with two open ones it can't be told which
+            if (isContacts) m.contact = obj;
+            if (state == 2 && names == m.at && (isContacts || q64(obj + 0x70))) m.fits = true;
+        }
+        managers.push_back(m);
+    }
+    const size_t fits = static_cast<size_t>(std::count_if(managers.begin(), managers.end(), [](const Manager& m) { return m.fits; }));
+    Manager picked;
+    if (apps.n == managers.size())
+        for (const Manager& m : managers)
+            if (fits == 1 ? m.fits : managers.size() == 1) picked = m;
+    out.push_back(lineOf("managers found=%zu fits=%zu picked=%llX homes=%d", apps.n, fits, picked.at, picked.homes));
+    const uint64_t home = picked.home, contact = picked.contact;
+    uint64_t manager = picked.at ? q64(picked.at + 0x48) : 0, field = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_phoneMx);
+        field = g_phoneField;
+        PhoneList tiles{};  // the tiles of the home app's own screen, without the ones a plugin added
+        const uint64_t screen = home ? q64(home + 0x70) : 0, list = heapPtr(screen) ? q64(screen + 0x30) : 0;
+        if (home) {
+            const bool ok = phoneList(list, tiles);
+            std::string s = lineOf("screenids at=%llX read=%s count=%u ids=", list, ok ? "ok" : "not-tiles", tiles.count);
+            const size_t start = s.size();
+            for (uint32_t i = 0; ok && i < tiles.count && i < kHomeMax; i++) {
+                bool ours = false;
+                for (int k = 0; k < g_phoneAppN; k++) ours |= g_phoneApps[k].id == tiles.ids[i];
+                if (!ours) s += lineOf(s.size() > start ? ",%08X" : "%08X", tiles.ids[i]);
+            }
+            out.push_back(s);
+        }
+    }
+    if (is(home, homeRec)) {
+        const uint64_t calls = q64(home + 0x48), screen = q64(home + 0x70);
+        if (!manager) manager = q64(home + 0x38);
+        out.push_back(lineOf("home at=%llX m8=%u m9=%u mC=%u m38=%llX m48=%llX m50=%llX m70=%llX m70type=%s field=%llX m80=%llX mA8=%llX mB0=%llX mB8=%llX", home,
+                             q8(home + 8), q8(home + 9), q32(home + 0xC), q64(home + 0x38), calls, q64(home + 0x50), screen,
+                             heapPtr(screen) ? typeOf(screen).c_str() : "", field ? field - 0x30 : 0, q64(home + 0x80), q64(home + 0xA8), q64(home + 0xB0), q64(home + 0xB8)));
+        out.push_back(idLine("unavailable", q64(home + 0xA8), setRec, 32));
+        out.push_back(idLine("onhome", q64(home + 0xB0), setRec, 32));
+        if (heapPtr(calls) && is(calls, callsRec)) out.push_back(lineOf("calls at=%llX read=ok m8=%llX m28=%08X m2C=%08X", calls, q64(calls + 8), q32(calls + 0x28), q32(calls + 0x2C)));
+        else out.push_back(lineOf("calls at=%llX read=%s", calls, calls ? "other-type" : "null"));
+    }
+    if (heapPtr(manager) && is(manager, managerRec)) {
+        out.push_back(lineOf("manager at=%llX read=ok", manager));
+        out.push_back(idLine("stock", q64(manager + 0x50), setRec, 32));
+        out.push_back(idLine("two", q64(manager + 0xA0), setRec, 32));
+        out.push_back(idLine("disabled", q64(manager + 0xF0), setRec, 32));
+    } else {
+        out.push_back(lineOf("manager at=%llX read=%s", manager, manager ? "other-type" : "null"));
+    }
+    if (is(contact, contactsRec)) {
+        out.push_back(lineOf("contacts at=%llX mC=%u m30=%llX m70=%llX m78=%llX m80=%llX m88=%llX mA0=%08X mA4=%08X mB0=%08X mB4=%08X", contact,
+                             q32(contact + 0xC), q64(contact + 0x30), q64(contact + 0x70), q64(contact + 0x78), q64(contact + 0x80), q64(contact + 0x88),
+                             q32(contact + 0xA0), q32(contact + 0xA4), q32(contact + 0xB0), q32(contact + 0xB4)));
+        out.push_back(idLine("source", q64(contact + 0x78), kAnyType, 64));
+        out.push_back(idLine("second", q64(contact + 0x80), kAnyType, 64));
+        out.push_back(idLine("rows", q64(contact + 0x88), kAnyType, 64));
+    }
+    out.push_back(lineOf("end collections=%llu", callCollections()));  // the same as in the first line, or the heap was collected meanwhile
+    return out;
+}
+}  // namespace
+
+// selftest: idList on made-up sets in memory. "" when all hold, else what didn't.
+std::string phoneObjectsSelfTest() {
+    std::string bad;
+    auto expect = [&](bool ok, const char* what) { if (!ok) bad += std::string(bad.empty() ? "" : "; ") + what; };
+    uint8_t* mem = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!mem) return "VirtualAlloc failed";
+    const uint64_t base = reinterpret_cast<uint64_t>(mem), set = base + 0x100, array = base + 0x200, rec = 0x11110;
+    auto p64 = [&](uint64_t at, uint64_t v) { memcpy(mem + (at - base), &v, 8); };
+    auto p32 = [&](uint64_t at, uint32_t v) { memcpy(mem + (at - base), &v, 4); };
+    auto why = [&](uint64_t at, uint64_t r, const char* w) { const IdList l = idList(at, r, 32); return !strcmp(l.why, w) && !l.n; };
+    p64(set, rec | 0x4000000000000000ull), p64(set + 8, array), p32(set + 0x10, 2), p32(set + 0x14, 5);  // the high byte is the collector's
+    p32(array + 8, 4), p32(array + 0x10, 4), p32(array + 0x28, 0xE64B7E34), p32(array + 0x2C, 0xAC967F6F);
+    const IdList l = idList(set, rec, 32);
+    expect(!strcmp(l.why, "ok") && l.n == 2 && l.count == 2 && l.version == 5 && l.length == 4 && l.size == 4 && l.ids[0] == 0xE64B7E34 && l.ids[1] == 0xAC967F6F,
+           "a set of two reads");
+    expect(idList(set, kAnyType, 1).n == 1 && idList(set, kAnyType, 1).count == 2, "the cap holds and the count stays");
+    expect(why(0, rec, "null") && why(set + 4, rec, "unreadable") && why(0x10, rec, "unreadable"), "null and bad pointers");
+    expect(why(set, 0x22220, "other-type") && why(set, 0, "other-type"), "another type, or none known, is refused");
+    p32(set + 0x10, 5);
+    expect(why(set, rec, "count-over-length"), "more ids than the array holds");
+    p32(set + 0x10, 0xFFFFFFFF);
+    expect(why(set, rec, "count-over-length"), "a negative count");
+    p32(set + 0x10, 2), p32(array + 0x10, 8);
+    expect(why(set, rec, "not-ids"), "an array of something else");
+    p32(array + 0x10, 4), p32(array + 8, 0x7FFFFFFF), p32(set + 0x10, 0x7FFFFFFF);
+    const IdList big = idList(set, rec, 1000);
+    expect(!strcmp(big.why, "ok") && big.n == 64, "a huge count reads 64 and no more");
+    p32(set + 0x10, 0);
+    expect(why(set, rec, "ok"), "an empty set is fine");
+    p64(set + 8, 0);
+    expect(why(set, rec, "no-array"), "no array");
+    const uint64_t end = base + 0x1000 - 0x28;  // its ids are on the next page
+    p64(set + 8, end), p32(set + 0x10, 2), p32(end + 8, 4), p32(end + 0x10, 4);
+    DWORD old = 0;
+    VirtualProtect(mem + 0x1000, 0x1000, PAGE_NOACCESS, &old);
+    expect(why(set, rec, "ids-unreadable"), "ids on a page that can't be read");
+    p64(set + 8, base + 0x1000);
+    expect(why(set, rec, "array-unreadable"), "an array that can't be read");
+    VirtualFree(mem, 0, MEM_RELEASE);
+    expect(why(set, rec, "unreadable"), "a freed page");
+    return bad;
+}
+
+// selftest: the call watch on a made-up manager, holder and two calls in memory. "" when all hold, else what didn't.
+std::string callStateSelfTest() {
+    std::string bad;
+    auto expect = [&](bool ok, const char* what) { if (!ok) bad += std::string(bad.empty() ? "" : "; ") + what; };
+    uint8_t* mem = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!mem) return "VirtualAlloc failed";
+    const uint64_t base = reinterpret_cast<uint64_t>(mem), mgr = base + 0x100, holder = base + 0x200, one = base + 0x300, two = base + 0x400;
+    const uint64_t rec[3] = {0x11110, 0x22220, 0x33330};
+    auto p64 = [&](uint64_t at, uint64_t v) { memcpy(mem + (at - base), &v, 8); };
+    auto p32 = [&](uint64_t at, uint32_t v) { memcpy(mem + (at - base), &v, 4); };
+    auto call = [&](uint64_t at, int handle, uint32_t contact, int direction, int phase, uint16_t flags) {
+        p64(at, rec[2] | 0x4000000000000000ull);  // the high byte is the collector's
+        p32(at + 8, handle), p32(at + 20, 0x5C9364DD), p32(at + 24, 0x2521F1C2), p32(at + 40, contact), p32(at + 64, flags);
+        mem[at - base + 48] = static_cast<uint8_t>(direction), mem[at - base + 97] = static_cast<uint8_t>(phase);
+        mem[at - base + 96] = static_cast<uint8_t>(phase < 0 ? 0 : phase == 7 ? 2 : 1);
+    };
+    auto current = [&](uint64_t at) { p64(holder + 24, at); };
+    auto dial = [&](uint32_t contact) { p32(mgr + 44, contact); };
+    p64(mgr, rec[0]), p64(mgr + 8, holder), p64(holder, rec[1]);
+    CallWatch w;
+    const VhPhoneCall& c = w.now;
+    auto step = [&] { return g_flowFrame++, callSample(w, mgr, rec); };
+    auto ended = [&](int how) { return c.state == VH_CALL_ENDED && c.end == how; };
+    constexpr uint32_t A = 0x2913C629, B = 0xDFA7F6E3;
+
+    expect(step() && c.state == VH_CALL_NONE && c.phase == -1 && !c.contact && !c.handle, "idle is no call");
+    call(one, 7, A, 0, -1, 0), current(one);
+    expect(step() && c.state == VH_CALL_NONE, "a queued call isn't ringing yet");
+    call(one, 7, A, 0, 2, 1), step();
+    call(one, 7, A, 0, 3, 1);
+    expect(step() && c.state == VH_CALL_RINGING && c.contact == A && c.handle == 7 && c.direction == VH_CALL_INCOMING && c.phase == 3 &&
+               c.conversation == 0x5C9364DD && c.set == 0x2521F1C2 && c.flags == 1 && !c.end, "an incoming call rings, with its details");
+    call(one, 7, A, 0, 4, 2 | 64);
+    expect(step() && c.state == VH_CALL_TALKING, "answered is talking");
+    call(one, 7, A, 0, 5, 2 | 64);
+    expect(step() && c.state == VH_CALL_TALKING, "waiting for a reply is still talking");
+    call(one, 7, A, 0, 7, 2 | 64 | 128 | 256);
+    expect(step() && ended(VH_CALL_HEARD), "heard to the end");
+    current(0);
+    expect(step() && step() && ended(VH_CALL_HEARD) && c.contact == A && c.handle == 7, "the last call is kept after the game drops it");
+
+    call(one, 7, B, 0, 3, 1), current(one);
+    expect(step() && c.state == VH_CALL_RINGING && c.contact == B && !c.end, "a new call with the same handle is a new call");
+    call(one, 7, B, 0, 7, 1 | 8);
+    expect(step() && ended(VH_CALL_NOT_ANSWERED), "declined");
+    current(0), step();
+    call(one, 8, B, 0, 3, 1), current(one), step(), current(0);
+    expect(step() && ended(VH_CALL_NOT_ANSWERED) && c.contact == B && c.handle == 8, "never answered, the end not seen");
+
+    call(one, 9, A, 1, 0, 0), current(one);
+    expect(step() && c.state == VH_CALL_DIALING && c.direction == VH_CALL_OUTGOING, "an outgoing call dials");
+    call(one, 9, A, 1, 4, 64), step();
+    call(one, 9, A, 1, 7, 64 | 8);
+    expect(step() && ended(VH_CALL_HUNG_UP), "hung up");
+    current(0), step();
+    call(one, 10, A, 0, 4, 2 | 64), current(one), step();
+    call(one, 10, A, 0, 7, 2 | 64 | 256), current(0);
+    expect(step() && ended(VH_CALL_HEARD), "a call cleared before its end was seen takes the flags left in it");
+    call(one, 11, A, 0, 4, 2 | 64), current(one), step(), p64(one, 0), current(0);
+    expect(step() && ended(VH_CALL_HUNG_UP), "a call cleared and its object gone still ends");
+
+    call(one, 12, A, 0, 4, 2 | 64), current(one), step();
+    call(two, 13, B, 0, 3, 1), current(two);
+    expect(step() && ended(VH_CALL_HUNG_UP) && c.contact == A && c.handle == 12, "a call that another replaces ends first");
+    expect(step() && c.state == VH_CALL_RINGING && c.contact == B && c.handle == 13, "and the other is told of next");
+    current(0), step();
+
+    dial(B);
+    expect(step() && step() && c.state == VH_CALL_DIALING && c.contact == B && !c.handle && c.direction == VH_CALL_OUTGOING && c.phase == -1,
+           "dialling a contact with no call object");
+    dial(0);
+    expect(step() && ended(VH_CALL_NOT_ANSWERED) && c.contact == B, "and nobody answers");
+    dial(A), step(), call(one, 14, A, 1, 1, 0), current(one);
+    expect(step() && c.state == VH_CALL_DIALING && c.handle == 14 && c.contact == A, "a call object made while dialling is the same call");
+    call(one, 14, A, 1, 7, 64 | 256), step(), current(0);
+    expect(step() && step() && ended(VH_CALL_HEARD) && c.handle == 14, "the dialled contact left behind isn't a second call");
+    dial(0), step(), dial(A);
+    expect(step() && c.state == VH_CALL_DIALING && !c.handle, "dialling it again is");
+    dial(0), step();
+
+    call(one, 15, A, 0, 3, 1), current(one), step();
+    const VhPhoneCall was = c;
+    auto refused = [&](const char* what) { expect(!step() && !memcmp(&was, &c, sizeof(was)), what); };
+    current(0x10), refused("a bad call pointer is refused");
+    current(base + 0x100000000000ull), refused("an unmapped call pointer is refused");
+    current(holder), refused("a call pointer to another type is refused");
+    call(one, 15, A, 0, 55, 1), current(one), refused("a phase out of range is refused");
+    call(one, 15, A, 0, 3, 1), p64(mgr, 0x44440), refused("a manager whose header changed is refused");
+    p64(mgr, rec[0]), p64(mgr + 8, 0x123), refused("a bad holder pointer is refused");
+    p64(mgr + 8, holder);
+    expect(step() && c.state == VH_CALL_RINGING && c.handle == 15, "and it reads on when it is right again");
+    expect(!c.reserved[0] && !c.reserved[1] && !c.reserved[2] && !c.reserved[3], "the reserved fields are 0");
+
+    const uint64_t listener = base + 0x500, reg = base + 0x600, slots = base + 0x700, list = base + 0x900, page = base + 0xA00, lrec = 0x55550;
+    p64(listener, lrec | 0x4000000000000000ull), p64(listener + 8, mgr);
+    expect(callPaired(listener, mgr, lrec), "the listener that points at the manager is its pair");
+    expect(!callPaired(listener, mgr + 0x40, lrec) && !callPaired(listener, mgr, 0), "a manager no listener points at is refused");
+    p64(listener, 0x44440);
+    expect(!callPaired(listener, mgr, lrec), "a listener whose header changed is refused");
+    expect(callAge(true, 5, 5, 9000) == 0 && callAge(true, 5, 6, 10) == 2 && callAge(false, 5, 6, 59000) == 0 && callAge(false, 5, 6, 60000) == 1 &&
+               callAge(false, 5, 5, 90000) == 0 && callAge(false, 0, 0, 60000) == 1, "when a found manager is dropped or looked for again");
+
+    expect(callRegistered(reg, A) == 0, "an empty registry has no call");
+    auto slot = [&](int i, int hash, uint32_t key, uint64_t value) {
+        const uint64_t at = slots + 0x28 + 24 * i;
+        p32(at, static_cast<uint32_t>(hash)), p32(at + 8, key), p64(at + 16, value);
+    };
+    p64(reg + 16, slots), p32(reg + 24, 2), p32(reg + 36, 0), p32(slots + 8, 4);
+    slot(0, 5, B, list), slot(1, 6, A, list), p64(list + 8, base + 0x980), p32(list + 16, 1);
+    expect(callRegistered(reg, A) == 1 && callRegistered(reg, 0x1234) == 0, "a contact with a waiting call, and one that isn't there");
+    p32(list + 16, 0);
+    expect(callRegistered(reg, A) == 0, "an empty list is no call");
+    p32(list + 16, 1), slot(1, -1, A, list);
+    expect(callRegistered(reg, A) == -1, "a free slot the count doesn't know of is refused");
+    p32(reg + 36, 1);
+    expect(callRegistered(reg, A) == 0 && callRegistered(reg, B) == 1, "a free slot is skipped");
+    slot(0, 5, B, 0x123);
+    expect(callRegistered(reg, B) == -1, "a bad list pointer is refused");
+    p32(reg + 24, 9);
+    expect(callRegistered(reg, A) == -1, "more entries than the array has is refused");
+    p64(reg + 16, 0x123), p32(reg + 24, 2);
+    expect(callRegistered(reg, A) == -1 && callRegistered(0, A) == -1, "a bad registry pointer is refused");
+
+    CallPage pg;
+    p64(page + 0x48, mgr), p32(page + 0xA0, 3), mem[page - base + 0xB0] = 1, p32(page + 0xB4, A);
+    expect(callPage(page, mgr, pg) && pg.state == 3 && pg.open && pg.contact == A, "the Contacts page and whose it is");
+    expect(!callPage(page, mgr + 0x40, pg), "another manager's page is refused");
+    VirtualFree(mem, 0, MEM_RELEASE);
+    g_flowFrame++;
+    expect(!callSample(w, mgr, rec), "freed memory is refused");
+    return bad;
+}
+
 // reloadPlugins: the plugins that added the tiles are about to be unloaded (watchersDrop takes the watcher).
 void phoneAppsDrop() {
+    g_callDrop = true;
     std::lock_guard<std::mutex> lock(g_phoneMx);
     g_reminderN = 0;
     g_phoneRead = false, g_homeN = 0, g_phoneFocus = 0, g_phoneSelectNew = false, g_homeSig = 0;

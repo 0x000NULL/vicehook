@@ -1,5 +1,281 @@
 # Changelog
 
+## 0.32.0 (2026-12-24)
+
+- **The other anim scene calls are refused off the script thread too.** `animSceneStart`, `animSceneEnter`,
+  `animSceneSet`, `animSceneGet` and `animSceneRelease` give FALSE there and `animSceneState` gives -1. ViceHook.log
+  says it once for each. A plugin's scenes still go when it is unloaded or switched off. Checked offline, not in the game yet.
+
+- **A sound with a bad number is silent.** A volume that was NaN (the result of 0 divided by 0) went on to Windows. It counts as 0 now,
+  and a sound at a place that is NaN isn't heard. This is for `audioPlay`, `audioPlayAt`, `audioVolume` and `audioMove`, and for `vh.audio`.
+  Not checked in the game yet.
+
+- **The game's fonts and button icons no longer need vicerpf.** `gameAtlas`, `gameAtlasAt`, `gameAtlasSdf` and
+  `drawGameText` in C++, and `vh.game_atlas` and `vh.game_atlas_sdf` in Lua, now read them from the player's own game
+  files with ViceHook alone. A mod that draws in Pricedown doesn't have to come with vicerpf any more. The calls are the
+  same. If ViceHook can't read a file, it tries vicerpf when the player has it, and `ViceHook.log` says which one was
+  used. A font also works when only the button icons can't be read.
+
+- **`phoneCall` tells a plugin about the call on the phone.** It gives whether the phone is ringing, dialing or talking, who the
+  other side is, which way the call goes and how the last one ended. It only reads. Ringing and
+  incoming calls haven't been seen in game yet.
+
+- **`flow phoneobjects` shows what the phone holds in memory.** It lists the open apps, the home screen's and Contacts' own
+  lists and the apps marked as unavailable. It is for tests and only reads. Nothing in the phone is changed by it. Only the
+  first 16 apps of the phone's list are shown.
+
+- **A Lua mod's added items, awards and prices can come back after the game loads its item catalogue again.** The mod's
+  own list still had them, so an edit of the mod left the items out, and `vh.item_info_add` said `true` for an item the
+  game no longer had. ViceMenu now asks the game first, and adds the item when the mod asks again or is edited. Tested
+  offline, not seen in game.
+
+- **A plugin that crashes the game, or whose code keeps faulting, is left out of the next start.** One crash in its script, or three
+  faults in its other handlers, are enough. ViceHook sets it aside and tells you which one and why. Turn it back on on the Mods page, or type `mods on Name.asi` in the console. A new version of the plugin loads
+  by itself. No mod file is changed.
+  The notice about it is not checked in the game yet.
+
+- **Safe mode starts the game with every plugin and Lua mod off.** Hold F8 while the game starts, or set `mode=1`
+  under `[safe]` in `ViceHook.ini`. No mod file is changed. `safe_key` picks another key.
+- **`culprit start` in the console finds the mod behind a problem.** Each start leaves out half of the mods that could be
+  at fault. Answer `culprit good` or `culprit bad`. A crash with a crash report counts as bad by itself. After a hang,
+  hold F8 at the next start and type `culprit bad`. At the end it names the mod and leaves it out.
+  If only a crash or a hang points at a mod, that mod runs once more before it is named.
+  If you remove or switch off a mod it is looking at, or ViceHook sets one aside, the search stops and says so.
+  Safe mode from `ViceHook.ini` is tested in the game. F8 and `culprit` are not yet.
+
+- **ViceHook.log and the Mods page now say why a mod didn't load, and what to do about it.** Each launch lists every plugin and Lua mod as
+  Loaded, Refused or Skipped. A refused one names the missing DLL, the missing function, the wrong kind of file or the ViceHook it needs.
+  Not checked in the game yet.
+
+- **ViceMenu has a Save backups page.** Open Main → Mods → Save backups. It lists the copies of your saves, and **Back up now**
+  makes a new one. Choose a copy to put it back at the next start. The menu asks first, and the saves you have by then are kept
+  as a copy too. You can cancel it until you restart, and a notice after the restart says if it worked.
+
+- **You can put a copy of your saves back from the console.** `saves` lists the copies, and `saves restore` with its number or name puts one in at the next
+  start, before the game reads your saves. The saves you had are kept as a copy too, so you can undo it. `saves cancel` takes it
+  back, and `saves backup` makes a copy now. Close every other runner first. If you play on for more than a
+  day before that start, it asks you again and changes nothing. docs/INSTALL.md says when a restore waits, and it has the steps by
+  hand. Tested in the game on larp only.
+- **Plugins can use the copies of the saves.** `savesState`, `savesInfo`, `savesList`, `savesBackup`, `savesRestore` and
+  `savesCancel` are new exports. docs/PLUGINS.md has an example.
+
+- **A file two mods share stays while one of them needs it.** An update or `-RemoveMod` of one mod took it out for both.
+  It goes with the last mod that has it, also when the mods came with different builds of it.
+- An update of Kerosene with a big `ViceHook-backup` folder is faster.
+
+- **A mod package now uses the new vicerpf after an update.** `install.bat -Update` left an old vicerpf beside your old
+  `install.bat`, and a package you dropped there still used it. The installer now takes the newer of the two. One you
+  give with `-Vicerpf` still wins, and so does one on PATH. `-Update` does not replace the `install.bat` you ran, so
+  download this release's zip once and use the `install.bat` in it from then on.
+
+- **Lua mods can keep single pad buttons from the game.** `vh.block_pad("rs", "lb")` holds them for one frame, so call it
+  every frame. It takes the button and trigger names in `vh.pad()`, plus `"lstick"` and `"rstick"`. The rest of the pad
+  still reaches the game, and `vh.pad()` sees all of it. START can't be held.
+
+- **One call says if the player is free.** `gameState(&known)` in C++ and `vh.game_state()` in Lua give the states that are
+  on: loading, faded out, fading, the map, the pause menu, paused, switching character, cutscene, dead, a shop's menu, the
+  phone and a mod's menu. A state that can't be told is never given as "no". Switching, cutscene and shop menu have not
+  been checked in a test run yet. It can't tell that a mission took the controls away.
+
+- **A C++ plugin can ask whether a key is held.** `keyIsDown(VK_SHIFT)` is TRUE while the key is held, from any thread, for keyboard keys,
+  mouse buttons and pad buttons. It still reads a key the plugin keeps from the game.
+- **A key let go while the console is open no longer stays held for mods.** Plugins and Lua mods get the release of every held key when
+  the console opens, so a mod that acts on key-up does so then. A key still held when it closes counts again at its next press.
+  `keyIsDown` reads such a key as held at once.
+- **Lua and ViceMenu.ini know more key names.** `SHIFT`, `CTRL`, `ALT`, `LBUTTON`, `RBUTTON` and `MBUTTON` work as key names,
+  as in `vh.key_down("SHIFT")`. A ViceMenu hotkey still can't be one of them alone.
+  None of this is checked in the game yet.
+
+- **What is near a point.** `worldGetNear` lists the peds, vehicles or objects within a radius, nearest first, and Lua has it as
+  `vh.nearby(kind, pos, radius)`. `vh.world(kind)` lists all of a kind. What they give goes straight into `vh.delete_entity`. They list
+  only what the game has given a script handle: what a mod spawns has one, but some traffic and nearly all of the world's own objects
+  don't, and the docs of `worldGetAll` say so now too. docs/cookbook.md recipe 70 names the nearest car.
+
+- **`worldGetAll` and `worldGetNear` take less time.** A call for the objects took 7 to 21 ms in the game, enough to drop a frame. In an
+  offline test of a pool that size it went from 1.96 ms to 0.25 ms. Most of the time went to one `VirtualQuery` call and a copy of the whole
+  pool. ViceHook now asks Windows about the pages in use only and reads a few bytes of each entity. The lists are the same as before.
+  If part of the pool goes away during a call, the entities in it are left out of that call. ViceHook checks the pages again then, so it
+  doesn't run into a fault for each ped or object in it.
+  `vh.world` and `vh.nearby` gain from it too. In a game test with 72 objects, a call for the objects took about 0.17 ms.
+  In a later one, on larp and on VODKA, a call for the vehicles took about 0.06 ms.
+
+- **Mods can ask what is in the way, and where a point is on the screen.** `raycast` and `worldToScreen` for plugins,
+  `vh.raycast` and `vh.world_to_screen` for Lua. A ray gives the point it hit, the direction of the surface and the vehicle,
+  ped or object. A ray that could not run is told apart from one that hit nothing.
+
+- **A mod has its own .ini and log without writing the code for it.** A plugin calls `configGetInt`, `configGetFloat`,
+  `configGetBool`, `configGetString` and `configSet` for `<plugin>.ini`, and `modLog` for `<plugin>.log`, both beside its
+  .asi. A set changes one key and keeps comments and order. `configVersion` says when the player edited the file. A log
+  over 1 MB becomes `<plugin>.old.log`. No call waits for the disk after the .ini's first read. Lua mods have
+  `vh.config.get`, `vh.config.set` (`config.ini`) and `vh.log_file` (`mod.log`) in their own folder. Checked offline, not
+  in the game yet.
+
+- **Adding the first item, award or price is safer.** The game could look one row past the end of its own table for a moment.
+  ViceHook now puts a copy with spare rows in first, and the bigger table in about 2 ms later. If the game loads its item
+  catalogue again in between, the add stops and ViceHook.log says why. Adding and taking out are
+  checked in game, a catalogue reload in the middle of one is not.
+
+- **`shopItemAdd` and `shopItemRemove` no longer free a list the game may still be reading.** A changed list is now a new one, and the old one stays until the game closes.
+  While a changed list is in, the shop's capacity is 0, so the game doesn't free ViceHook's list when it clears its catalogue.
+  A session has room for 4096 lists over all shops; after that `shopItemAdd` returns FALSE when it needs a new one and ViceHook.log says why. `shopItemRemove` still works.
+  When a shop's list has the game's own pairs in their order again, the game's own goes back and no new list is needed.
+
+- **Taking out added items, awards and prices is safer.** When the last one goes, the game could look past the end of its own
+  table for a moment. ViceHook now leaves a copy of the game's own rows in, with spare rows after them. The next add doesn't
+  wait, unless the game has loaded its item catalogue again. A plugin reload puts that copy in first too, and the game's own
+  table back about 2 ms later. An item copied from another added item stays when the first one is taken out. If something else
+  changes how many records the table has, or the game loads its item catalogue again during a change, the change stops and
+  ViceHook.log says why. The first add of each kind logs how big the game's own table is. Adding and taking out are checked in game.
+  A catalogue reload in the middle of one and the plugin reload are not.
+
+- **Mods can change up to 512 bones at once, and many in one call.** It was 64. The new `pedBonesSet`, and `vh.bones` in Lua, set, clear and
+  check many bones of one ped, and they all change in the same frame. A bent bone also gives its place back when its ped is gone. A ped that has
+  no skeleton for a moment keeps its bends. Some bones can't be bent yet: in a game test it did 18 of 20. Bones a plugin set go back when ViceHook turns that plugin off after faults.
+- **A Lua mod that bent a ped's root bone no longer takes other mods' bones off when it stops.** `vh.bone_rotation_clear` and
+  `vh.bone_transform_clear` with that bone (tag 0) did the same.
+- **Mods can change up to 896 of the game's texts.** It was 256. ViceHook keeps another 128 for its own pause rows and radio names, so a mod that
+  uses many can't take those. When the room is used up, ViceHook.log says so once. Two quick changes of one text no longer write
+  over the text the game is still showing.
+- **Two more switches in ViceHook.ini.** `[text] labels=0` stops all changes of the game's texts, ViceHook's own rows and radio names too.
+  `[phone] tiles=0` stops tiles on the phone's home screen.
+
+- **No broken saves from the pause menu.** While you're another model (Change model, Play as the nearest NPC), the pause
+  menu's Save is refused, and a line at the bottom left says why. Before, that save could load as the other lead. Go back to
+  your own character and save again. Plugins can do the same with `holdPauseSave`. A save screen that was already open when
+  you changed isn't covered. Not checked in game yet.
+
+- **Lua mods can list the game's weapons.** `vh.weapons()` gives each weapon's name, hash and key, and `vh.find_weapon("Pistol")` finds
+  one. `vh.text_height` measures how high a text is drawn, `vh.text_width` takes a font, and C++ plugins get `getTextHeight`.
+  Ammo types are not in the list.
+
+- **A refused `clipBegin` no longer breaks the clip around it.** When a number in the box is not finite, it clips nothing,
+  and its `clipEnd` closes only itself. Before, that `clipEnd` closed the clip around it, which could be another
+  plugin's.
+  Not checked in the game yet.
+
+- **Updating a Lua mod keeps your `config.ini`.** A new version's zip replaced the one in the mod's folder. Now yours stays, from `install.bat`,
+  the in-game Mods page and `vh deploy`. For mod makers: `vh package`, `tools\vicemod.ps1` and the Lua template's `package.ps1` leave
+  `store.json` out of the zip, and `vh deploy` says which file it kept.
+  The Mods page part is not checked in the game yet.
+
+- **Cookbook recipes that clean up after themselves.** God mode, police ignore, never reload, the stopped clock and slow
+  motion go back to normal when the mod reloads. The waypoint teleport puts you back if it fails halfway, so you don't
+  stay frozen in the air. The weather recipe now changes the weather and has a "Back to normal" item.
+  Not checked in the game yet.
+
+- **Play an animation clip from C++.** The example in `docs/research/animation-clips.md` plays a stock clip on
+  the player and shows how to check when it starts (#70).
+
+- **`animSceneMake` and `animSceneBind` are refused off the script thread.** They give 0 and FALSE there, and
+  ViceHook.log says so. ViceHook also looks for the game's thread data again when the place it found before no longer
+  has a script context. Checked offline, not in the game yet.
+
+- **The Lua docs now name a weapon the game has for `vh.give_weapon`.** The old example, `weapon_pistol`, gave nothing.
+
+- **A wrong weapon name shows up in the log.** When `vh.give_weapon` gives nothing for a name that isn't in ViceHook's list, `ViceHook.log`
+  says so with the name as the mod wrote it, once for each name. The docs named `"weapon_pistol"`, which this game doesn't have.
+  They say `"WEAPONSPEC_PISTOL_SERVICE_DEFAULT"` now.
+  Not checked in the game yet.
+
+- **The SDK says headings are in radians.** The .NET API said degrees for `Heading`, and main.h and the Rust crate named no
+  unit. Only the comments changed.
+
+- **The installer says when vicerpf could not start.** It said "exit -1" before. A game folder with quotes around it or a `\` at the end also works for mods that change game files.
+
+- **Known issue: the game can lose the graphics device and close.** This isn't new in this version. We have also seen it with 0.25.0, 0.27.1, 0.29.2
+  and 0.31.0, on two PCs. It has happened in the game without ViceHook too, but we don't know yet if ViceHook makes it more likely. We haven't found
+  the cause. If it happens to you, please send us `ViceHook.log`, your graphics card and your driver version.
+
+- **Fixed Luau timers that start themselves again.** A timer with 0 ms that started itself again could run many times in one frame and slow the game. It now runs once a frame. Also, a script that used `vise.timer.after` a lot kept using more memory, because a timer that had run was never let go.
+- **`vise.storage.get` gives a copy.** Before, changing a table it gave you also changed the store, and the file only got it with the next `set` or `remove`. Now the change stays out of the store until you call `vise.storage.set`.
+  Not checked in the game yet.
+
+- **`mapSpriteAdd` works on the pause map with any texture name.** With a texture named after one of the game's map
+  sprites, such as `blip_store_pawn`, the pause map drew the game's sprite and not the mod's. That comes from the game's
+  code, it was not seen in the game.
+
+- **`mapSpriteSwap` and `vh.map_sprite_swap` are changed to cover all of the game's map sprites that have a picture.** We checked 3 of them
+  in the game. For 433 of 1,565 the swap said it worked and changed nothing. A name the game doesn't have gives `false` now, with a line in
+  ViceHook.log. Sprites that draw the same picture change together.
+
+- **A map marker's size works.** `mapMarkerScale` and `vh.marker_scale` said TRUE and changed nothing: the game's own call
+  takes no size for this kind of marker. The size is now written where the map reads it, as a multiple of the icon's own size,
+  and it stays when the icon changes. FALSE when it can't be written, also on a game version ViceHook doesn't know.
+
+- **Turned bones ask Windows less.** While a mod held a ped's bone turned or moved, ViceHook called `VirtualQuery` at least
+  twice a frame for each bone. It now uses the quick check that `memRead` uses.
+- **`perf_log=1` counts `VirtualQuery` calls.** The `perf: game thread` line in `ViceHook.log` ends with the calls ViceHook made
+  in those 10 s, in how many frames, and the most in one frame.
+
+- **A bad number doesn't reach the game.** A NaN (the result of 0 divided by 0) or an infinity went on to the game from the spawn calls,
+  `timecycleSet`, `timecycleVarSet`, `mapMarkerAdd`, `mapMarkerMove`, `gameFieldSet`, `animSceneMake`, `animSceneSet` and the blends of
+  `vh.anim.play` and `vh.anim.stop`. They give FALSE or 0 now and change nothing. `ViceHook.log` says it once for each function of the hook. A
+  picture, a box or a text with a NaN isn't drawn.
+  Not checked in the game yet.
+
+- **Namespace links on the natives page.** A click on a namespace, `PED` for example, filtered the list but left you far
+  below it. It now takes you to the first native of that namespace, also without JavaScript.
+
+- **A plugin that fails to start leaves nothing behind.** When a VISE or ScriptHook VI plugin's init returned an
+  error, its scripts, keys, events, hooks and menu pages stayed on, and could crash the game later.
+- **Shutting a plugin down no longer hangs the game.** A VISE plugin whose shutdown waited for its own thread could
+  lock up a reload. Shutdown also runs only once now.
+- **Reloading during startup waits its turn.** A reload or a plugin fault while plugins were still loading could
+  crash the game. It is now done right after loading.
+- **Textures made from pixels survive preloading.** `preloadTextures` marked one that was not drawn yet as failed,
+  so it never showed.
+  None of this is checked in the game yet.
+
+- **`radioStationTune(0)` ends only your own tune.** When another plugin has tuned the car radio since, that tune stays,
+  and the call still returns TRUE. A tune that fails leaves another plugin's tune alone too.
+  Not checked in the game yet.
+
+- **Reloading plugins no longer crashes the game when a game thread is still in a plugin's hook.** The hook goes out, and the
+  thread can still call the game's own function. ViceHook looks at the game's threads before it frees a plugin. One that a
+  thread is still in stays in memory until the game closes, and `ViceHook.log` says so. The new copy loads and runs. This
+  also covers a VISE or ScriptHook VI plugin whose start failed, and a hook a module takes out. docs/PLUGINS.md has the
+  cases ViceHook can't see, and when each reload keeps one more copy.
+- **ViceHook's own late hooks leave a plugin's hook on the same function alone.** Bone poses, `pedsDressed` and the pictures
+  took it off when their own hook was refused, and that could crash the game. The overlay counted its hook as on when it
+  wasn't. Now it says so in `ViceHook.log` and tries again.
+- A VISE plugin can use its host's log until its DLL is gone. Before, a call from its DllMain during a reload crashed the
+  game.
+- Drawing on the phone's screen: a set-up that failed is tried again every 5 seconds, not on every call, and
+  `ViceHook.log` gets at most 4 lines about it.
+- **A long notice goes onto more lines in its box, up to 6.** The one after a crash ran past the box on one line.
+
+- **For test runs:** the self-tests of ViceMenu and ViceHookTest wait 15 s at every game start again. They took a game start for a
+  reload and waited 1 s, so the first teleport could let the player go on ground that hadn't loaded. `settle N` in the word file
+  still sets the wait, as in `settle 1 weather1`, and `tools/live.py` writes `settle 1` itself.
+
+- **Shop lists a mod changed are now safe when the game loads its item catalogue again.** ViceHook kept the address of
+  the old list and could write it into the new catalogue on a plugin reload, or write to freed memory. It now looks
+  the shop up again each time and leaves the game's new list alone. The mod has to make its changes again, and
+  ViceHook.log says so at the next change or reload. While the catalogue is still loading, `shopItemAdd` and
+  `shopItemRemove` (`vh.shop_item_add` and `vh.shop_item_remove`) are now refused, and `shopItems` is -1
+  (`vh.shop_items` is nil). The add and the remove are also off on a build where ViceHook can't find how the game
+  reads a list's capacity.
+
+- **A menu teleport now holds you until the ground is really there.** It has to be loaded and stay at one height for 2 s,
+  and it waits 30 s at most. After that you go back to where you were and a notice says so. For 10 s after a landing it
+  holds you and your car again if the ground unloads, and puts you back up if you sank into it. Before, you were let
+  go after 5 s either way and could fall through.
+- **A menu teleport right after a save loads now waits for the game's own scene to end.** The game puts you on the
+  save's spot near the end of that scene, so a teleport before that was undone. You stay where
+  you are until 3 s after the scene, 35 s at most, and a notice says so. If you load a save while the game is already
+  running, a teleport in the few seconds before that scene can still be undone.
+
+- **`vise_plugin_shutdown` and `shvi_plugin_unload` can call natives when plugins reload.** Before, ViceHook refused
+  every native a plugin called there, so a plugin could not delete what it had made. A ViceHook unload handler already
+  could.
+  Not checked in the game yet.
+
+- **ViceHook has a wiki.** It has a path for players and a path for modders: install and update, the first ten minutes,
+  every ViceMenu page, a first Lua mod and a first plugin, each part of the API with an example, and what to do when
+  something doesn't work. It is on the site at /vicehook/wiki/, and the zip has the same pages in `docs\wiki`. A few links
+  in the zip's copy go to files that are only on GitHub. The old
+  docs pages are still there and link to the new ones.
+
 ## 0.31.0 (2026-12-22)
 
 - **Entity tags stay now.** A tag set with `entityOwnerSet` or `vh.entity_owner` was gone after about a second, even with

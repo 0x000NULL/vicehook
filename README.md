@@ -27,7 +27,7 @@ It works on offline story mode only. The game build is Xbox Series v1.0.2.1 (`ga
 `1794606036`). You run that build on a PC under an Xbox compatibility layer. Nothing in it touches online play.
 
 Only download it from this repo's [Releases](https://github.com/0x000NULL/vicehook/releases) or the mirror at
-[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/). Every zip has a `.sha256` next to
+[vicehook.com](https://vicehook.com/). Every zip has a `.sha256` next to
 it ([how to check a download](docs/wiki/check-your-download.md)). I don't make or check copies posted anywhere
 else. I also don't check menus built on ViceHook. Problems with those go to whoever published them.
 
@@ -66,6 +66,13 @@ too, then start the game with `WINMAC_MODS=1`. [Linux and Mac](docs/wiki/linux-m
 
 To uninstall, run `install.bat -Uninstall`. If something doesn't work, look at `ViceHook.log` in the same folder first, then find the problem in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md). After a crash, `ViceHook-crash.txt` there names the mod it happened in.
 
+If a mod gives you trouble:
+
+- Hold F8 while the game starts. Every plugin and Lua mod stays off, the menu too. Mods that change the game's files stay on. Since 0.32.0.
+- When a plugin's own code crashes the game, the next start leaves it out. A message says which one, and you can turn it back on. Since 0.32.0.
+- Type `culprit start` in the console to find the mod behind a problem. Each start leaves out about half of the mods, and you type `culprit good` or `culprit bad`. A crash with a crash report counts by itself. Since 0.32.0. [The steps](docs/wiki/add-mods.md#find-the-mod-behind-a-problem) are in the wiki.
+- ViceHook copies your saves each time it starts, and keeps the last 10 copies. Since 0.31.0. You can put one back from ViceMenu or the console. Since 0.32.0. That's tested in the game on larp only, and on darner and GIMZZY's build you do it by hand. [Copies of your saves](docs/wiki/files-and-logs.md#copies-of-your-saves) says which launchers it knows.
+
 [Launchers](docs/wiki/launchers.md) has the mods folder for every layer. [Install](docs/wiki/install.md) has the installer's
 options, and what it does when another mod already put a `ViceHook.dll` there. [docs/COMPAT.md](docs/COMPAT.md) lists
 what's been run under each layer. For a later game build, see [docs/NEW-BUILD.md](docs/NEW-BUILD.md).
@@ -96,6 +103,7 @@ What's in it:
 - A garage, saved positions, 149 landmarks, the map's 1,086 regions, 2,190 activity spots (stunt jumps, shops, gas stations ...) and about 2,590 interiors to teleport to
 - Story: pass a mission that's on offer
 - Time, weather (167 types, 4,591 time-cycle presets, thermal and night vision) and world settings
+- Mods: a switch for each mod, the reason when one didn't load, and the copies of your saves
 - A hotkey for any toggle or action, and every menu key can be changed
 - Pictures of every prop and vehicle, drawn from your own game files by `tools/previews.py` (with Blender)
 
@@ -117,7 +125,9 @@ A mod can:
 - react to game events (player died, got in a car, wanted level, mission started) and talk to other mods and
   plugins through events (0.12.0)
 - keep files in its own folder, and settings in a store that lasts between sessions (0.12.0)
+- have a `config.ini` the player can edit, and a log of its own. Since 0.32.0.
 - spawn things
+- find the cars, people or objects near a point, and what is between two points. It misses some traffic and most of the world's own objects. Since 0.32.0.
 - read and change vehicle parts
 - draw on the screen: boxes, lines, shapes, text and pictures from its own folder (0.12.0)
 - play sound files from its own folder, also at a place in the world, quieter further away (0.14.0)
@@ -129,7 +139,7 @@ only that mod gets turned off. Its file and line are in `ViceHook.log`.
 
 To install one, drop its zip on `install.bat` (since 0.30.0), run `install.bat -Mod <mod.zip>`, or unzip it into the mods
 folder. ViceMenu > Lua mods lists them.
-`install.bat -ListMods` shows the [mod list](https://projects.ethanaldrich.net/vicehook/mods/), and
+`install.bat -ListMods` shows the [mod list](https://vicehook.com/mods/), and
 `install.bat -FromList <id>` installs one of its mods from its author's own release, after checking its SHA-256.
 A mod with a plugin or changed game data too can come as one package zip, which `install.bat -Mod` also takes and
 `install.bat -RemoveMod <id>` removes. The changed game data can also be loose files, which vicerpf's mod loader reads in
@@ -140,7 +150,7 @@ save one of its `.lua` files, and an edit with a mistake leaves the old version 
 To write one, go through [your first Lua mod](docs/wiki/first-lua-mod.md), then start from [template-lua/](template-lua/). It's also on GitHub as
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). It has offline tests that run against a
 stand-in game. The API is in [docs/lua-api.md](docs/lua-api.md).
-[docs/cookbook.md](docs/cookbook.md) has 68 short mods to copy from. `.\vh.bat` in the release zip makes, tests,
+[docs/cookbook.md](docs/cookbook.md) has 73 short mods to copy from. `.\vh.bat` in the release zip makes, tests,
 packages and deploys a mod from the command line ([docs/vh.md](docs/vh.md)). A Lua mod needs no other
 download. Since 0.31.0. In VS Code, the ViceHook extension
 (`vicehook-<version>.vsix` in each release, [vscode/README.md](vscode/README.md)) completes native names, shows the
@@ -298,13 +308,13 @@ my blog: [How a GTA VI script hook works](https://ethanaldrich.org/blog/vicehook
 ## Links
 
 - Project page, changelog and a mirror with checksums:
-  [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)
+  [vicehook.com](https://vicehook.com/)
 - Where it's going: [ROADMAP.md](ROADMAP.md)
 - All 6,829 natives, searchable by name or hash:
-  [natives page](https://projects.ethanaldrich.net/vicehook/natives.html)
+  [natives page](https://vicehook.com/natives.html)
 - Every plugin export and Lua function, one page each, and the Lua cookbook:
-  [API reference](https://projects.ethanaldrich.net/vicehook/api.html)
-- How the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)
+  [API reference](https://vicehook.com/api.html)
+- How the GTA VI script VM works: [NATIVES.txt](https://vicehook.com/NATIVES.txt.html)
 - Mods and tools tagged `vicehook`: [github.com/topics/vicehook](https://github.com/topics/vicehook). I don't check
   these. Some of them ship their own `ViceHook.dll`.
 - [Kerosene](https://github.com/ACDevkit/Kerosene) ([kerosene.gg](https://kerosene.gg)), a story-mode mod menu and
@@ -317,15 +327,15 @@ my blog: [How a GTA VI script hook works](https://ethanaldrich.org/blog/vicehook
 
 ## Also for GTA VI
 
-- [GTA 6 modding tools](https://projects.ethanaldrich.net/gta6-modding/) says which tool does what. It has an
+- [GTA 6 modding tools](https://vicehook.com/start/) says which tool does what. It has an
   install guide for each layer.
 - [vicerpf](https://github.com/0x000NULL/vicerpf) is an OpenIV-style tool for GTA VI's RPF9 archives. It can list,
-  extract, search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
-- The [GTA VI save editor](https://projects.ethanaldrich.net/gta6-save-editor/) edits GTA VI story saves in your
+  extract, search, mount, convert and repack. [Project page](https://vicehook.com/vicerpf/)
+- The [GTA VI save editor](https://vicehook.com/save-editor/) edits GTA VI story saves in your
   browser. There's nothing to install.
-- Format write-ups: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) (GTA VI's natives and
-  script VM), [RPF9 archives](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html) and
-  [save files](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
+- Format write-ups: [NATIVES.txt](https://vicehook.com/NATIVES.txt.html) (GTA VI's natives and
+  script VM), [RPF9 archives](https://vicehook.com/vicerpf/FORMAT.txt.html) and
+  [save files](https://vicehook.com/save-editor/FORMAT.txt.html)
 
 If ViceHook is useful to you, a [star](https://github.com/0x000NULL/vicehook/stargazers) helps other players find it.
 

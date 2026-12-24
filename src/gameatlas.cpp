@@ -1,14 +1,16 @@
 // The game's font glyphs and button icons as one picture with their places (gameAtlas, docs/PLUGINS.md). The first
-// call starts it on a thread of its own: vicerpf.exe copies the two Scaleform movies out of the player's data.rpf into
-// %LOCALAPPDATA%\ViceHook\cache\gameatlas, gameatlas.h draws them, and the picture becomes a texture
-// (createTextureFromPixels). It stays for the session; plugin reloads keep it, as it changes nothing in the game.
-// gameAtlasAt makes more of them, each at its own size and of all the fonts or one alone (W16): the movies are copied
-// out once, and each atlas is drawn on a thread of its own the first time it is asked for.
+// call starts it on a thread of its own: rpfread.h reads the two Scaleform movies out of the player's data.rpf,
+// gameatlas.h draws them, and the picture becomes a texture (createTextureFromPixels). When a movie can't be read that
+// way, vicerpf.exe copies it out into %LOCALAPPDATA%\ViceHook\cache\gameatlas; the log says which it was. The atlas
+// stays for the session; plugin reloads keep it, as it changes nothing in the game.
+// gameAtlasAt makes more of them, each at its own size and of all the fonts or one alone (W16): each movie is read once,
+// the first time an atlas needs it, and each atlas is drawn on a thread of its own the first time it is asked for.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
 #include "gameatlas.h"
 #include "gamepictures.h"
+#include "rpfread.h"
 
 #include <windows.h>
 #include <atomic>
@@ -18,6 +20,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <string>
 #include <thread>
 #include <vector>
@@ -27,9 +30,15 @@ namespace {
 constexpr float kEm = 32.f;  // the default atlas' glyphs, pixels to the em
 // The two movies by their entries' hashes, so no name list is needed (a plain install has none): data.rpf's
 // data/ui/scaleform/scaleform_fontlib.rpf holds gfxfontlib_efigs.gfx, and scaleform_platform_xbsx.rpf input_icons.gfx.
-const wchar_t* const kMovies[2][2] = {{L"data.rpf/3684a0e01062e673.rpf", L"59491bd4a284bc97.gfx"},
-                                      {L"data.rpf/0da2a1bf8b5ab21e.rpf", L"12b1b22302df9d6f.gfx"}};
-const char* const kMovieNames[2] = {"gfxfontlib_efigs.gfx", "input_icons.gfx"};
+// The icons are only needed for an atlas that has them, so a font works without that movie.
+struct Movie {
+    uint64_t rpf, file;
+    const char* name;
+    bool tried = false;
+    std::string error;
+    std::vector<uint8_t> bytes;
+};
+Movie g_movies[2] = {{0x3684a0e01062e673, 0x59491bd4a284bc97, "gfxfontlib_efigs.gfx"}, {0x0da2a1bf8b5ab21e, 0x12b1b22302df9d6f, "input_icons.gfx"}};
 
 // One atlas: of every font and the icons (font empty) or of one font alone, at EM pixels to the em.
 struct Entry {
@@ -43,10 +52,7 @@ struct Entry {
 };
 std::mutex g_lock;                          // guards the list and each entry's fields once its state is 1 or -1
 std::deque<std::unique_ptr<Entry>> g_entries;
-std::mutex g_movieLock;                     // the movies are copied out and read once
-std::vector<uint8_t> g_movies[2];
-std::string g_movieError;
-bool g_moviesTried = false;
+std::mutex g_movieLock;                     // each movie is read once
 
 bool readFile(const std::wstring& path, std::vector<uint8_t>& out) {
     FILE* f = nullptr;
@@ -58,35 +64,75 @@ bool readFile(const std::wstring& path, std::vector<uint8_t>& out) {
     return !out.empty();
 }
 
-// The two movies, copied out by vicerpf the first time; "" or why they aren't there.
-std::string loadMovies() {
-    std::lock_guard<std::mutex> g(g_movieLock);
-    if (g_moviesTried) return g_movieError;
-    g_moviesTried = true;
+rpfread::Source source(HANDLE f) {
+    LARGE_INTEGER size{};
+    if (f != INVALID_HANDLE_VALUE) GetFileSizeEx(f, &size);
+    return {static_cast<uint64_t>(size.QuadPart), [f](uint64_t at, void* out, size_t n) {
+                OVERLAPPED o{};
+                o.Offset = static_cast<DWORD>(at), o.OffsetHigh = static_cast<DWORD>(at >> 32);
+                DWORD got = 0;
+                return ReadFile(f, out, static_cast<DWORD>(n), &got, &o) && got == n;
+            }};
+}
+
+// Movie M straight from the files in the folder GAME.
+bool readMovie(const std::wstring& game, const Movie& m, std::vector<uint8_t>& out, std::string& why) {
+    auto open = [&](const wchar_t* name) {
+        return CreateFileW((game + name).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    };
+    const HANDLE exe = open(L"\\game_scarlett_master.exe"), rpf = open(L"\\data.rpf");
+    bool ok = false;
+    try {
+        rpfread::Keys keys;
+        ok = rpfread::readKeys(source(exe), keys, &why) && rpfread::readNested(source(rpf), keys, m.rpf, m.file, out, &why);
+        if (ok && !gameatlas::wholeMovie(out)) ok = false, why = "what came out isn't a whole movie";
+    } catch (const std::bad_alloc&) {
+        why = "out of memory";
+    }
+    if (exe != INVALID_HANDLE_VALUE) CloseHandle(exe);
+    if (rpf != INVALID_HANDLE_VALUE) CloseHandle(rpf);
+    if (!ok) out.clear();
+    return ok;
+}
+
+// Movie M copied out of the folder GAME by vicerpf.exe, for a game file readMovie can't read.
+bool copyMovie(const std::wstring& game, const Movie& m, std::vector<uint8_t>& bytes, std::string& out) {
     std::wstring dir = gamepic::env(L"LOCALAPPDATA");
     dir = (dir.empty() ? vhDir() : dir + L"\\ViceHook") + L"\\cache\\gameatlas";
     for (size_t at = dir.find(L'\\', 3); at != std::wstring::npos; at = dir.find(L'\\', at + 1))
         CreateDirectoryW(dir.substr(0, at).c_str(), nullptr);
     CreateDirectoryW(dir.c_str(), nullptr);
-    for (int i = 0; i < 2; i++) {
-        std::string out;
-        std::wstring game;
-        vicerpfRunNow({}, &out, &game);  // only finds the game
-        if (game.empty()) return g_movieError = "the game's folder wasn't found (ViceHook.ini [vicerpf] game=)";
-        const std::wstring noNames = dir + L"\\no-names.txt";  // an empty list: entries keep their hashes as names
-        if (FILE* f = nullptr; !_wfopen_s(&f, noNames.c_str(), L"wb") && f) fclose(f);
-        const int code = vicerpfRunNow({L"extract", game + L"\\" + kMovies[i][0], L"-p", kMovies[i][1], L"-o", dir, L"--names", noNames},
-                                       &out, &game);
-        std::wstring path = dir + L"\\" + kMovies[i][0] + L"\\" + kMovies[i][1];
-        for (wchar_t& c : path)
-            if (c == L'/') c = L'\\';
-        if (code != 0 || !readFile(path, g_movies[i])) {
-            while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
-            return g_movieError = std::string("vicerpf couldn't copy out ") + kMovieNames[i] +
-                                  (out.empty() ? "" : ": " + out.substr(out.size() > 300 ? out.size() - 300 : 0));
-        }
-    }
-    return {};
+    const std::wstring noNames = dir + L"\\no-names.txt";  // an empty list: entries keep their hashes as names
+    if (FILE* f = nullptr; !_wfopen_s(&f, noNames.c_str(), L"wb") && f) fclose(f);
+    wchar_t rpf[40], file[40];
+    swprintf_s(rpf, L"%016llx.rpf", static_cast<unsigned long long>(m.rpf));
+    swprintf_s(file, L"%016llx.gfx", static_cast<unsigned long long>(m.file));
+    std::wstring found;
+    const int code = vicerpfRunNow({L"extract", game + L"\\data.rpf/" + rpf, L"-p", file, L"-o", dir, L"--names", noNames}, &out, &found);
+    if (code == 0 && readFile(dir + L"\\data.rpf\\" + rpf + L"\\" + file, bytes)) return true;
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+    if (out.size() > 300) out.erase(0, out.size() - 300);
+    return false;
+}
+
+// Gets movie I the first time it is needed; "" or why it isn't there.
+std::string loadMovie(int i) {
+    Movie& m = g_movies[i];
+    std::lock_guard<std::mutex> g(g_movieLock);
+    if (m.tried) return m.error;
+    m.tried = true;
+    std::string why, out;
+    std::wstring game;
+    vicerpfRunNow({}, &out, &game);  // only finds the game
+    if (game.empty()) return m.error = "the game's folder wasn't found (ViceHook.ini [vicerpf] game=)";
+    if (readMovie(game, m, m.bytes, why))
+        vhLog("gameAtlas: read %s from the game's files", m.name);
+    else if (copyMovie(game, m, m.bytes, out))
+        vhLog("gameAtlas: vicerpf.exe copied out %s, as ViceHook couldn't read it: %s", m.name, why.c_str());
+    else
+        m.error = std::string("couldn't read ") + m.name + " from the game's files: " + why + "; vicerpf couldn't copy it out" +
+                  (out.empty() ? "" : ": " + out);
+    return m.error;
 }
 
 void make(Entry* e) {
@@ -96,10 +142,11 @@ void make(Entry* e) {
         e->error = why;
         e->state = -1;
     };
-    if (std::string why = loadMovies(); !why.empty()) return fail(why);
+    std::string why = loadMovie(0);
+    if (why.empty() && e->font.empty() && e->spread <= 0) why = loadMovie(1);
+    if (!why.empty()) return fail(why);
     gameatlas::Atlas a;
-    std::string why;
-    if (!gameatlas::build(g_movies[0], g_movies[1], e->em, e->em / kEm, a, &why, e->font.empty() ? nullptr : e->font.c_str(), e->spread))
+    if (!gameatlas::build(g_movies[0].bytes, g_movies[1].bytes, e->em, e->em / kEm, a, &why, e->font.empty() ? nullptr : e->font.c_str(), e->spread))
         return fail(why);
     const int tex = createTextureFromPixels(a.px.data(), a.w, a.h);
     if (tex < 0) return fail("the picture couldn't be made a texture");

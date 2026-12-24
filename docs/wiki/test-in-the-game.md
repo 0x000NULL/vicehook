@@ -110,7 +110,7 @@ Build it like [your first plugin](first-plugin.md).
    python tools\live.py run C:\path\to\mods basics --plugin MyTest --asi C:\path\to\build\Release\MyTest.asi
    ```
 
-It copies the plugin in, writes `basics` to the word file, reloads the plugins and reads the log until the done line. Then it puts `hold` back. It prints each check and one line at the end, such as `live: PASS part basics: 2 PASS, 0 FAIL, ...`. The word after `live:` is the verdict:
+It copies the plugin in, writes `basics` to the word file with `settle 1` in front, for a wait of 1 s, reloads the plugins and reads the log until the done line. Then it puts `hold` back. It prints each check and one line at the end, such as `live: PASS part basics: 2 PASS, 0 FAIL, ...`. The word after `live:` is the verdict:
 
 | Verdict | What it means |
 |---|---|

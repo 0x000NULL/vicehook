@@ -4,7 +4,7 @@ The `flow` command shows where the story is, and can pass, start and skip story 
 
 The flow is the game's own list of story steps. Each step is a node with an id, like `0x531D79BB`. A mission on offer is an active node. When you finish it, the game stores a result on it and turns the next nodes on.
 
-To skip part of the story, use the [save editor](https://projects.ethanaldrich.net/gta6-save-editor/). It changes the save with the game closed and keeps data that a jump in the running game loses. [What a jump loses](#what-a-jump-loses) has the numbers.
+To skip part of the story, use the [save editor](https://vicehook.com/save-editor/). It changes the save with the game closed and keeps data that a jump in the running game loses. [What a jump loses](#what-a-jump-loses) has the numbers.
 
 ## Before you start
 

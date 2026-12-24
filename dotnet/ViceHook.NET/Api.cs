@@ -37,7 +37,7 @@ public class Entity
         get => Function.Call<Vector3>(Hash.GET_ENTITY_COORDS, this, false);
         set => Function.Call(Hash.SET_ENTITY_COORDS, this, value, false, false, false, false, -1.0f);
     }
-    /// <summary>The way it faces, in degrees.</summary>
+    /// <summary>The way it faces, in radians.</summary>
     public float Heading
     {
         get => Function.Call<float>(Hash.GET_ENTITY_HEADING, this);
@@ -121,7 +121,7 @@ public static class Game
 
 public static class World
 {
-    /// <summary>A new vehicle, or null when the game refused it (ViceHook.log says why). It takes a few frames.</summary>
+    /// <summary>A new vehicle, or null when the game refused it (ViceHook.log says why). It takes a few frames. The heading is in radians.</summary>
     public static unsafe Vehicle? CreateVehicle(Model model, Vector3 at, float heading)
     {
         ulong* cells = stackalloc ulong[2];

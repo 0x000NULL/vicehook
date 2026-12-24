@@ -30,7 +30,7 @@ ViceHook's SDK is shaped like ScriptHook V's, so most of a ScriptHook VI plugin 
 | ScriptHook VI | ViceHook |
 |---|---|
 | `shvi_plugin_load(api)`, check `abi_major` | `DllMain`: `scriptRegister(module, scriptMain)` |
-| `shvi_plugin_unload`: `module_unregister` | `DLL_PROCESS_DETACH`: `scriptUnregister(module)` |
+| `shvi_plugin_unload`: `module_unregister` | `DLL_PROCESS_DETACH`: `scriptUnregister(module)`. `unloadHandlerRegister(module, fn)` for cleanup that calls natives |
 | `script_register(module, fn, user)` | `scriptRegister(module, fn)`, `scriptRegisterAdditionalThread` for more |
 | `script_wait(ms)` | `WAIT(ms)` |
 | `tick_register` | a script that loops with `WAIT(0)` |
@@ -66,4 +66,4 @@ Code that pushes cells by hand still works with `nativePush64`.
 
 A ScriptHook VI plugin names natives by `0x5649 << 48 | joaat(name)`. ViceHook names them by their real 64-bit ids,
 which `natives.h` has. If you only have a name, look it up in the console with `find` or on the
-[native list](https://projects.ethanaldrich.net/vicehook/natives.html).
+[native list](https://vicehook.com/natives.html).

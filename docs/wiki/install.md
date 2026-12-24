@@ -112,7 +112,7 @@ Or let the installer you already have do it. Open a command prompt in the ViceHo
 install.bat -Update
 ```
 
-It downloads the latest release and checks its SHA-256 before it installs anything. It doesn't replace `install.bat` itself. To get the new installer too, download the zip.
+It downloads the latest release and checks its SHA-256 before it installs anything. It doesn't replace `install.bat` itself. To get the new installer too, download the zip. Since 0.32.0, a mod that changes game files also uses the new vicerpf after an `-Update`. Your old `install.bat` can't do that, so download the zip once.
 
 ViceMenu can tell you when there's a new version. The first time you open it, it asks **Check for new versions at start?** You can change that answer later in [vicehook.ini](vicehook-ini.md#updates).
 

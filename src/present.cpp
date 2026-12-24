@@ -23,6 +23,7 @@
 
 #include "../sdk/inc/main.h"
 #include "core.h"
+#include "gate.h"
 #include <MinHook.h>
 #include <intrin.h>  // _ReturnAddress: the plugin that shows a layer on the phone
 
@@ -587,6 +588,7 @@ CreateRtvFn g_createRtv;
 Barrier7Fn g_barrier7;
 std::atomic<ID3D12Resource*> g_phoneRt{nullptr};   // the phone's target (held: a reference of ours)
 std::atomic<bool> g_phoneTrack{false};             // phoneScreenShow or phoneScreenOpen was called: the hooks look
+std::atomic<ULONGLONG> g_phoneSince{0};            // when that was
 std::atomic<bool> g_phoneHasPic{false};            // a picture is to be drawn
 std::atomic<ULONGLONG> g_phoneLastEnd{0};          // when the UI's pass was last seen to end
 std::atomic<uint32_t> g_phoneSync{0x1200}, g_phoneAccess{0x880}, g_phoneLayout{1};  // what the game's barrier leaves the target in
@@ -907,12 +909,15 @@ std::mutex g_hookLock;
 ULONGLONG g_hookTried;
 int g_hookFails;
 
-// A hook made by an earlier try that failed later on is enabled again (its trampoline is kept)
+// Ours from an earlier try that failed later on still counts. Another mod's hook on the function doesn't: ours wouldn't
+// run, so the try fails, and one after that hook is gone works.
 bool hookAt(void* target, void* detour, void** orig) {
-    const MH_STATUS made = MH_CreateHook(target, detour, orig);
-    if (made != MH_OK && made != MH_ERROR_ALREADY_CREATED) return false;
-    const MH_STATUS on = MH_EnableHook(target);
-    return on == MH_OK || on == MH_ERROR_ENABLED;
+    const MH_STATUS s = gateOpen(target, detour, orig);
+    if (s == MH_OK || gateLeadsTo(target, detour)) return true;
+    static std::atomic<void*> said{nullptr};  // once, not every 5 s
+    if (s == MH_ERROR_ALREADY_CREATED && said.exchange(target) != target)
+        vhLog("frame: another hook is on the function at %p, so ViceHook's own can't go on it until that one is gone", target);
+    return false;
 }
 
 // The queue's ExecuteCommandLists (d3d12's code, the same for every queue), from a WARP device of our own
@@ -935,11 +940,17 @@ bool hookExecute() {
 }
 
 // The device's CreateRenderTargetView (slot 20) and the enhanced Barrier of a command list (ID3D12GraphicsCommandList7, its last
-// slot, 80), from a WARP device and list of our own (d3d12.dll's code, the same for every device and list); once, when the
-// phone's screen is first asked for
+// slot, 80), from a WARP device and list of our own (d3d12.dll's code, the same for every device and list), when the phone's
+// screen is first asked for. A plugin may ask every tick, so a try that fails is made again 5 s later.
 bool hookPhoneScreen() {
     static bool done = false;
+    static ULONGLONG tried = 0;
+    static int fails = 0;
+    std::lock_guard<std::mutex> lock(g_hookLock);
     if (done) return true;
+    const ULONGLONG now = GetTickCount64();
+    if (tried && now - tried < 5000) return false;
+    tried = now;
     IDXGIFactory4* f = nullptr;
     IDXGIAdapter* warp = nullptr;
     ID3D12Device* d = nullptr;
@@ -951,11 +962,13 @@ bool hookPhoneScreen() {
               SUCCEEDED(d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&a))) &&
               SUCCEEDED(d->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, a, nullptr, IID_PPV_ARGS(&l))) &&
               SUCCEEDED(l->QueryInterface(IID_PPV_ARGS(&l7)));
-    if (!ok) vhLog("phone screen: no ID3D12GraphicsCommandList7 here: the phone's screen can't be drawn on");
+    const bool list7 = ok;
     if (ok)
         ok = hookAt((*reinterpret_cast<void***>(d))[20], reinterpret_cast<void*>(&hkCreateRtv), reinterpret_cast<void**>(&g_createRtv)) &&
              hookAt((*reinterpret_cast<void***>(l7))[80], reinterpret_cast<void*>(&hkBarrier7), reinterpret_cast<void**>(&g_barrier7));
-    if (!ok) vhLog("phone screen: the render target view or the enhanced barrier could not be hooked");
+    if (!ok && fails++ < 3)
+        vhLog(list7 ? "phone screen: the render target view or the enhanced barrier could not be hooked (tried again in 5 s)"
+                    : "phone screen: no ID3D12GraphicsCommandList7 here: the phone's screen can't be drawn on (tried again in 5 s)");
     drop(l7);
     drop(l);
     drop(a);
@@ -1144,9 +1157,10 @@ void phonePictureSet(const uint32_t* px, int w, int h) {  // overlay.cpp: the pi
         g_phoneHasPic = !g_phonePicPx.empty();
     }
 }
-// Whether a phoneScreenShow(LAYER) of CALLER's goes through while OWNER's layer is shown (null: no plugin's)
-bool phoneClears(int layer, HMODULE caller, HMODULE owner) {
-    if (layer || !owner || owner == caller) return true;
+// Whether a phoneScreenShow(LAYER) of CALLER's goes through while OWNER's layer is shown (null: no plugin's). SELF is
+// ViceHook, whose console clears any plugin's (`phone hide`).
+bool phoneClears(int layer, HMODULE caller, HMODULE owner, HMODULE self) {
+    if (layer || !owner || owner == caller || caller == self) return true;
     MEMORY_BASIC_INFORMATION m;  // an owner that was unloaded holds nothing
     return !VirtualQuery(owner, &m, sizeof(m)) || m.State != MEM_COMMIT;
 }
@@ -1157,23 +1171,33 @@ std::string phoneScreenStatus() {  // the console's `phone`
              g_phoneRt.load() ? "found" : "not seen", last && GetTickCount64() - last < 700 ? "open" : "not open", g_phoneInjected.load());
     return b;
 }
+void phoneTrackStart() {
+    if (!g_phoneTrack.exchange(true)) g_phoneSince = GetTickCount64();
+}
+int phoneScreenState() {
+    if (!g_phoneRt.load()) return -1;  // never seen: the phone may have been open since before the watching began
+    const ULONGLONG last = g_phoneLastEnd.load(), since = g_phoneSince.load();
+    const ULONGLONG now = GetTickCount64();  // after the two, or a pass that ends in between lies ahead of it
+    if (last && now - last < 700) return 1;
+    return since && now - since >= 700 ? 0 : -1;
+}
 VH_API BOOL phoneScreenShow(int layer) {
     if (!ensureHooks() || !hookPhoneScreen()) return FALSE;
-    g_phoneTrack = true;
+    phoneTrackStart();
     // Whose layer is on the phone. A plugin that takes its own away (the focus left its tile) must not take away the one
     // another plugin has put there meanwhile: which of the two calls comes last is chance.
     static std::mutex mx;
     static HMODULE owner = nullptr;
     const HMODULE caller = moduleOf(_ReturnAddress());
     std::lock_guard<std::mutex> lock(mx);
-    if (!phoneClears(layer, caller, owner)) return TRUE;
+    if (!phoneClears(layer, caller, owner, moduleOf(reinterpret_cast<void*>(&phoneScreenShow)))) return TRUE;
     if (!phoneScreenLayer(layer)) return FALSE;
     owner = layer ? caller : nullptr;
     return TRUE;
 }
 VH_API BOOL phoneScreenOpen() {
     if (!ensureHooks() || !hookPhoneScreen()) return FALSE;
-    g_phoneTrack = true;  // from now on the phone's UI pass is looked for
+    phoneTrackStart();  // from now on the phone's UI pass is looked for
     const ULONGLONG last = g_phoneLastEnd.load();
     return last && GetTickCount64() - last < 700;
 }

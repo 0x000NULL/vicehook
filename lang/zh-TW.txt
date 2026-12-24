@@ -287,6 +287,7 @@ The cash cheat did not run (ViceHook.log says why)	現金作弊未執行（原�
 The clipboard could not be opened	無法開啟剪貼簿
 The flow did not answer (ViceHook.log says why)	流程沒有回應（原因見 ViceHook.log）
 The game is saving: try again in a moment	遊戲正在存檔：請稍後再試
+Not saved: you are another model. Change back first	未存檔：你現在是別的模型。請先變回自己
 The game is saving: you are your own character until it's done	遊戲正在存檔：存完之前你是自己的角色
 The game refused %s (ViceHook.log says why)	遊戲拒絕了 %s（原因見 ViceHook.log）
 The game would not let you be %s	遊戲不允許你變成 %s
@@ -540,6 +541,7 @@ The Time mod isn't running: ViceMenu > Lua mods says why	時間模組沒有執�
 %s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
 %s names no GitHub repo to check (manifest.ini repo = owner/name)	%s 沒有寫明要檢查的 GitHub 儲存庫（manifest.ini repo = owner/name）
 %s off: plugins reload	%s 關：外掛會重新載入
+%s on for this run only: ViceHook-setaside.txt can't be written	%s 僅在本次執行中開啟：無法寫入 ViceHook-setaside.txt
 %s on: plugins reload	%s 開：外掛會重新載入
 %s removed (it is in the Recycle Bin)	已移除 %s（在資源回收筒裡）
 %s: not removed (a file in use?)	%s：未移除（檔案使用中？）
@@ -569,9 +571,16 @@ Remove (to the Recycle Bin)	移除（至資源回收筒）
 Time per frame: %.2f ms, at most %.2f ms	每幀耗時：%.2f ms，最多 %.2f ms
 Version %s	版本 %s
 ViceHook switched it off after its code faulted three times	其程式碼出錯三次後，ViceHook 已將其關閉
+set aside	已擱置
+Set aside by ViceHook: %s	已被 ViceHook 擱置：%s
+off for this start	本次啟動已關閉
+Safe mode is on	安全模式已開啟
+The culprit search has it off for this start	正在尋找有問題的模組，本次啟動將其關閉
 ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本身：移除 ViceMenu.asi 即可停止
 Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	「下載」資料夾和 ViceMenu.asi 旁的 zip。Lua 模組或不含遊戲資料的套件在這裡安裝。
-not loaded	未載入
+refused	已拒絕
+Run install.bat to update ViceHook and ViceMenu	執行 install.bat 更新 ViceHook 和 ViceMenu
+Look for a newer version of this mod, or tell its author	尋找此模組的新版本，或告訴作者
 off	關
 on	開
 switched off by ViceHook	已被 ViceHook 關閉
@@ -749,3 +758,40 @@ Updates	更新
 Warn when a save starts with mods on	存檔開始時若有模組啟用則提醒
 Saving with mods on: %s. The save may not load without them.	正在帶模組存檔：%s。沒有這些模組時，存檔可能無法讀取。
 and %d more	另有 %d 個
+Save backups	存檔備份
+Put these saves back?	還原這些存檔？
+Put these saves back at the next start? Saves made since then are kept as a backup.	下次啟動時還原這些存檔？此後產生的存檔會保留為備份。
+No, keep my saves	否，保留我的存檔
+Yes, put them back	是，還原
+Reading the backups...	正在讀取備份...
+No backups yet	還沒有備份
+Last backup: %s, 1 save	上次備份：%s，1 個存檔
+Last backup: %s, %d saves	上次備份：%s，%d 個存檔
+today %s	今天 %s
+yesterday %s	昨天 %s
+Back up now	立即備份
+Off: ViceHook doesn't know the save folder	已關閉：ViceHook 不知道存檔資料夾在哪裡
+Working on the backups...	正在處理備份...
+Restart the game to finish	重新啟動遊戲即可完成
+The record of the restore can't be read. Cancel the restore to delete it.	無法讀取還原記錄。取消還原即可刪除它。
+The next start finishes the restore. It is too late to cancel it.	下次啟動會完成還原。現在取消已經太遲了。
+Not put back yet: your saves are newer than your choice, or the PC's clock was set back. Put them back anyway?	尚未還原：你的存檔比你選擇時更新，或者電腦時鐘被調回過。仍要還原嗎？
+Chosen backup: %s	已選備份：%s
+Put the chosen backup back	還原所選備份
+Cancel the restore	取消還原
+A new backup is made	已建立新備份
+Nothing is new since the last backup	自上次備份以來沒有新內容
+No backup made: ViceHook.log says why	未建立備份：原因請見 ViceHook.log
+The restore is cancelled	還原已取消
+Your saves are back in place	你的存檔已還原
+Close the game without saving! See Save backups	請不要存檔，直接關閉遊戲！詳見「存檔備份」
+Restoring your saves: %s	還原存檔：%s
+%s (before a restore)	%s（還原之前）
+Choose one to put it back:	選擇一個來還原：
+Backups	備份
+ViceHook's copies of your saves. Make a new one, or put one back at the next start.	ViceHook 為你的存檔做的備份。可以新建一個，或在下次啟動時還原一個。
+Copies your saves now, if anything in them is new since the last backup.	如果自上次備份以來有新內容，立即複製你的存檔。
+Asks once more. Yes puts it in at the next start, although your saves are newer.	會再問一次。選「是」後，即使你的存檔較新，也會在下次啟動時還原。
+Your saves stay as they are. The backup stays in the list.	你的存檔保持不變。備份仍留在清單中。
+The ground did not load: back where you were	地面未載入：已回到原來的位置
+The teleport waits for the game to finish loading	傳送將等待遊戲載入完成

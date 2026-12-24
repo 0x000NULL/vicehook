@@ -35,6 +35,7 @@ $checks['vhcli'] = 'pwsh -NoProfile -File tests\vhcli.ps1 -Lua build\Release\lua
 $checks['vhzip'] = 'pwsh -NoProfile -File tests\vhzip.ps1'
 $checks['rust'] = 'cargo test --offline --manifest-path sdk\rust\vicehook\Cargo.toml --target-dir build\check\cargo'
 $checks['releasetest'] = 'pwsh -NoProfile -File tests\releasetest.ps1'
+$checks['pausesave'] = 'python tests\pausesave.py selftest'
 foreach ($t in 'doccheck', 'apidocs', 'wiki', 'nativenames', 'abi', 'sync', 'changes') { $checks[$t] = "python tools\$t.py selftest && python tools\$t.py" }
 $checks['apidocs'] += ' check'
 $checks['wiki'] += ' check'
@@ -55,7 +56,7 @@ $checks['generated'] = '(for %d in (tools sdk\inc sdk\abi sdk\rust\vicehook\src 
 $checks['lint'] = 'git grep -nE "GetCurrentFiber[[:space:]]*\(" -- src & if errorlevel 2 (exit 1) else if errorlevel 1 (exit 0)' +
     ' else (echo FAIL read the fiber with currentFiber in src/core.cpp, not GetCurrentFiber, #89& exit 1)'
 foreach ($t in 'selftest', 'luatest', 'luautest', 'modsdktest', 'nettest', 'jstest', 'presenttest', 'hidpadtest', 'dirtytest', 'bonetest', 'atlastest',
-    'settingstest', 'picturetest', 'thumbtest', 'savebackuptest', 'oldhost', 'oldpluginhost') { $checks[$t] = "build\Release\$t.exe" }
+    'settingstest', 'picturetest', 'thumbtest', 'savebackuptest', 'oldhost', 'oldpluginhost', 'culprittest') { $checks[$t] = "build\Release\$t.exe" }
 $checks['animtest'] = 'build\Release\animtest.exe C:\Windows\Fonts\georgia.ttf'
 $checks['reloadtest'] = 'build\Release\reloadtest.exe build\Release\testplugin.asi'
 $checks['moduletest'] = 'build\Release\moduletest.exe build\extra-modules\ViceHookModuleTest'
@@ -83,7 +84,7 @@ foreach ($d in Get-ChildItem examples\*\test.lua | ForEach-Object { $_.Directory
 $breaks = [ordered]@{
     '^docs/vh\.md$'                  = 'apidocs', 'wiki', 'cookbook', 'nativenames', 'vhzip'  # vhzip runs that page's commands
     '^(docs/.*|[^/]*\.md)$'          = 'apidocs', 'wiki', 'cookbook', 'nativenames'
-    '^tests/(\w+)\.(cpp|ps1)$'       = '$1'
+    '^tests/(\w+)\.(cpp|ps1|py)$'    = '$1'
     '^tools/(mcp|jobcheck|previews|cliplist|apidocs|wiki|doccheck|langcheck|loadergen|restamp|simgen)\.py$' = '$1'
     '^tools/sitepage\.py$'          = 'apidocs', 'wiki'
     '^examples/(hud|exports)/.*$'    = '$1', 'luatest', 'overlaytest', 'wiki'
