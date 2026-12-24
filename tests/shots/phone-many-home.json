@@ -15,16 +15,16 @@
    "min": 0.25
   },
   {
-   "name": "our 14th tile, the last one on the screen (row 6)",
+   "name": "the game's red tile is in row 2 before the scroll",
    "box": [
-    0.5,
-    0.752,
+    0.485,
+    0.45,
     0.026,
     0.048
    ],
    "expect": "colour",
-   "colour": "#76736F",
-   "tol": 14,
+   "colour": "#A6052A",
+   "tol": 40,
    "min": 0.25
   }
  ]

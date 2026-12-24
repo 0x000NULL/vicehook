@@ -1327,7 +1327,7 @@ VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* a
 // nothing unless the plugin (or a UI mod) reacts to the focus and select events itself. Adding an id again changes
 // its icon. Each new id gets the next place after the ones added before it, whichever plugin added them, so two plugins only
 // meet when they use the same id: make yours the joaat of your mod's name. Up to 14 tiles. The home screen holds 24 with the
-// game's own (10 or more) and scrolls (since 0.32.0, unless ViceHook.ini has [phone] scroll=0); a tile after the 24th is
+// game's own (10 or more) and scrolls (since next, unless ViceHook.ini has [phone] scroll=0); a tile after the 24th is
 // left out, because more can crash the game, and phoneAppShown stays 0. FALSE when ID is 0, 14 are added, the player turned
 // tiles off (ViceHook.ini [phone] tiles=0; getHookFeature is 0 then), or this game build lacks what it needs. A reload
 // removes every tile: add again from ScriptMain. This

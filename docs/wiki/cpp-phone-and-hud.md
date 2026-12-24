@@ -280,7 +280,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 - You get up to 14 tiles, all plugins and mods together. The home screen holds 24 with the game's own, which are 10 or more, and shows four rows of four and scrolls to the rest. More than that can crash the game.
 - The 15th is refused. `phoneAppAdd` returns FALSE and nothing is logged.
 - `[phone] tiles=0` in `ViceHook.ini` turns tiles off. Every `phoneAppAdd` returns FALSE then, and `ViceHook.log` says so once. Since 0.32.0.
-- `[phone] scroll=0` in `ViceHook.ini` keeps the game's own home screen. It doesn't scroll, so the lowest rows can be cut off.
+- `[phone] scroll=0` in `ViceHook.ini` keeps the game's own home screen. It doesn't scroll, so the lowest rows can be cut off. Since next.
 - When `phoneAppShown` is still 0 after the phone was opened, the tile is not there. That happens when the game's list isn't as ViceHook expects, and `ViceHook.log` says so once.
 - For your own picture on the tile, use a stock icon's key and answer that key with [`uiPictureSwap`](#your-own-map-icons). Every tile with that icon changes.
 

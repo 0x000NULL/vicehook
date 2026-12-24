@@ -2,10 +2,10 @@
  "kind": "window",
  "regions": [
   {
-   "name": "our first tile on the phone's home screen (row 3)",
+   "name": "one of our tiles is in row 2 after the scroll, where the game's red tile was",
    "box": [
-    0.478,
-    0.52,
+    0.485,
+    0.45,
     0.026,
     0.048
    ],
@@ -15,10 +15,10 @@
    "min": 0.25
   },
   {
-   "name": "our 14th tile, the last one on the screen (row 6)",
+   "name": "row 2's first place has one of our tiles too, so it scrolled two rows and not one",
    "box": [
-    0.5,
-    0.752,
+    0.413,
+    0.44,
     0.026,
     0.048
    ],

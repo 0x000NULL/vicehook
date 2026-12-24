@@ -5705,7 +5705,7 @@ void selftestPlayerFree() {
 // part adds 14 tiles and a 15th that must be refused, opens the phone, checks that
 // every tile was put in the list, walks the focus with the game's own controls in a snake over the four-wide grid until each
 // of ours has had focus (phoneFocusedApp follows the tiles of the home list, the plugin's too), and takes a picture of the
-// home screen at the start and where the walk ended; the pictures' specs look for our first and last tile on the screen.
+// home screen at the start and where the walk ended; the second one's spec wants a tile of ours where the game's red one was.
 // Then the tiles go.
 void selftestPhoneMany() {
     char d[400];
@@ -5723,11 +5723,12 @@ void selftestPhoneMany() {
     auto removeAll = [&] {
         for (int i = 0; i <= kN; i++) phoneAppRemove(ids[i]);
     };
-    check("the phone's home screen was made to scroll", logSinceLoad().find("phone: the home screen scrolls") != std::string::npos,
+    check("the phone's home screen was made to scroll", logSinceLoad(true).find("phone: the home screen scrolls (its layout edited") != std::string::npos,
           "ViceHook.log: phone: the home screen scrolls");
     if (added != kN) return removeAll();
     phoneFocusedApp();  // the first call starts the looking
     phoneScreenOpen();  // the same for the phone being open, which the cancels at the end ask
+    const bool watching = nativeWatch(0x0D8086C86FDC8EFCull, &phonePeek);  // the phone script's events, as the phone part does
     pipeAsk("phonemany-pad", "pad CONNECT");  // as the phone part does: the phone key needs a pad
     int pad = 0;
     auto press = [&](const char* control) {
@@ -5770,9 +5771,24 @@ void selftestPhoneMany() {
             if (!seen[i]) missing += (missing.empty() ? "" : ",") + std::to_string(i);
         snprintf(d, sizeof(d), "%d of %d had focus after %d presses, last focus %08X%s%s", count, kN, presses, phoneFocusedApp(),
                  missing.empty() ? "" : ", missing tiles ", missing.c_str());
-        check("B14: every one of the 14 tiles takes focus when the controls walk the home screen", count == kN, d);
+        static const char kWalk[] = "B14: every one of the 14 tiles takes focus when the controls walk the home screen";
+        const bool openThen = phoneScreenOpen() != FALSE;  // a phone that closed on the way says nothing about the tiles
+        if (count < kN && !openThen) setupMiss(kWalk, (std::string("the phone closed: ") + d).c_str());
+        else check(kWalk, count == kN, d);
         WAIT(1000);
-        shot("phone-many-end", "frame");
+        if (openThen) shot("phone-many-end", "frame");
+        // The last tile is started: the walk ends somewhere in the last row, the last tile is at that row's right end.
+        const uint32_t last = ids[kN - 1];
+        for (int n = 0; n < 6 && phoneFocusedApp() != last; n++) press("INPUT_GAME_MENU_RIGHT");
+        const uint32_t at = phoneFocusedApp();
+        const bool openStill = phoneScreenOpen() != FALSE;
+        g_stPhoneSelect = 0, g_stPhoneSelectOn = 0;
+        if (at == last) press("INPUT_GAME_MENU_ACCEPT");
+        snprintf(d, sizeof(d), "watching %d, focus %08X, ITEM_SELECTED %08X while %08X had focus", watching, at,
+                 g_stPhoneSelect.load(), g_stPhoneSelectOn.load());
+        static const char kStart[] = "#97: the last tile, in the last row, can be started";
+        if (!openStill) setupMiss(kStart, (std::string("the phone closed: ") + d).c_str());
+        else check(kStart, watching && g_stPhoneSelect == 0xE15DE0A1 /* LaunchFocusedApp */ && g_stPhoneSelectOn == last, d);
     }
     for (int n = 0; n < 6 && phoneScreenOpen(); n++) {  // the phone away: cancel on each pad
         for (int p = 0; p < 3; p++)
