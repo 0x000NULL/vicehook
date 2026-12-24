@@ -13362,12 +13362,20 @@ namespace catalogcheck { bool readable(const void* p, size_t n); }
 // The whole ped from the front, with a camera of our own: the game's own camera shows the player instead.
 static void addonPedPicture(Entity ped, const std::string& picture) {
     ENTITY::FREEZE_ENTITY_POSITION(ped, TRUE);
-    const int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(ped, vec(0, 2.5f, 0.3f)), vec(0, 0, 0), 50.f, TRUE, 2);
-    CAM::POINT_CAM_AT_COORD(cam, ENTITY::GET_ENTITY_COORDS(ped, FALSE));
+    const Vector3 from = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(ped, vec(0, 2.5f, 0.3f)), to = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
+    const int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), from, vec(0, 0, 0), 50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, to);
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
     WAIT(4000);  // the first scripted camera of a session shows black for a while
-    if (!ENTITY::DOES_ENTITY_EXIST(ped)) setupMiss("B73: a picture of the add-on ped", (picture + ": the ped was gone before it").c_str());
-    else if (!ENTITY::IS_ENTITY_ON_SCREEN(ped)) setupMiss("B73: a picture of the add-on ped", (picture + ": the ped is not on screen").c_str());
+    const char* why = nullptr;
+    if (!ENTITY::DOES_ENTITY_EXIST(ped)) why = ": the ped was gone before it";
+    else if (!ENTITY::IS_ENTITY_ON_SCREEN(ped)) why = ": the ped is not on screen";
+    else {
+        VhRayHit hit{};
+        const int ray = raycast(&from, &to, VH_RAY_ALL, ped, VH_RAY_GLASS_STOPS, &hit);
+        if (ray) why = ray > 0 ? ": something stands between the camera and the ped" : ": the ray from the camera to the ped didn't work";
+    }
+    if (why) setupMiss("B73: a picture of the add-on ped", (picture + why).c_str());
     else shot(picture.c_str());
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
@@ -13448,10 +13456,10 @@ void selftestAddonPeds() {
     snprintf(d, sizeof(d), "%d of %zu are not", bad, addons.size());
     check("B73: IS_MODEL_A_PED is true for every add-on ped", !bad, d);
     // Ours stands to the left and is made first, a stock ped comes after it on the right as the control. Straight ahead the
-    // player's back would hide them. When ours isn't there, a stock ped is tried in its place: if that fails too, it's the place.
+    // player's back would hide them. 4 m away, so the picture's camera has room in between. When ours isn't there, a stock ped is tried in its place: if that fails too, it's the place.
     const uint64_t stockPed = 0x97EB860B08D7BFB4ull;  // cs_lance_the_dancer
     const auto stand = [&](uint64_t key, float x, Entity* ped) {
-        const bool made = spawnPed(key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(x, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 3.14159265f, ped);
+        const bool made = spawnPed(key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(x, 4, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 3.14159265f, ped);
         if (made) TASK::TASK_STAND_STILL(*ped, 20000);
         return made;
     };
