@@ -1060,12 +1060,12 @@ std::string stagedWrong(const Queue& q) {
     return files.size() == q.record.files.size() ? "" : "a file in it is gone";
 }
 
-// Never over something, never to another disk. Both are long paths already: applyRestore must not run out of memory
-// between its two renames. A virus scanner, a sync program or the search index can have a file open for a moment, so it
-// tries for opt.renameMs.
-DWORD renameFolder(const std::wstring& from, const std::wstring& to, const Options& opt) {
+// A folder of saves, or the queue's record. Never over something without a flag for it, never to another disk. Both are
+// long paths already: applyRestore must not run out of memory between its two renames. A virus scanner, a sync program or
+// the search index can have a file open for a moment, so it tries for opt.renameMs.
+DWORD renameFolder(const std::wstring& from, const std::wstring& to, const Options& opt, DWORD flags = 0) {
     for (const ULONGLONG began = GetTickCount64();;) {
-        if (MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_WRITE_THROUGH)) return 0;
+        if (MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_WRITE_THROUGH | flags)) return 0;
         const DWORD e = GetLastError();
         if (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION && e != ERROR_LOCK_VIOLATION) return e;
         if (GetTickCount64() - began >= opt.renameMs) return e;
@@ -1154,8 +1154,8 @@ DWORD replaceRecord(const std::wstring& mods, const Queue& q, const Options& opt
     }
     if (!e) {
         step(opt, "new record written");
-        if (MoveFileExW(from.c_str(), longPath(queuedAt(mods)).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return 0;
-        e = GetLastError();
+        e = renameFolder(from, longPath(queuedAt(mods)), opt, MOVEFILE_REPLACE_EXISTING);
+        if (!e) return 0;
     }
     DeleteFileW(from.c_str());
     return e;
@@ -1200,9 +1200,8 @@ bool clearPlan(const std::wstring& mods, bool forget, const Options& opt) {
 
 // A queued restore becomes one that is being taken away, in one rename. Then the staged copy goes.
 std::string unqueue(const std::wstring& mods, bool forget, const Options& opt) {
-    if (!MoveFileExW(longPath(queuedAt(mods)).c_str(), longPath(planAt(mods)).c_str(),
-                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        return "can't change " + utf8(queuedAt(mods)) + because(GetLastError());
+    if (const DWORD e = renameFolder(longPath(queuedAt(mods)), longPath(planAt(mods)), opt, MOVEFILE_REPLACE_EXISTING))
+        return "can't change " + utf8(queuedAt(mods)) + because(e);
     step(opt, "record taken back");
     clearPlan(mods, forget, opt);
     return {};
@@ -1333,8 +1332,8 @@ void queueOrStop(const std::wstring& mods, const std::wstring& saves, const std:
     Partial stage(q.staged(), opt);
     if (!stage.make()) throw Stop("another restore has this second's name, try again");
     for (const Saved& f : files) stage.file(f.path.substr(6), f.data, f.hash);
-    if (!MoveFileExW(longPath(planAt(mods)).c_str(), longPath(queuedAt(mods)).c_str(), MOVEFILE_WRITE_THROUGH))
-        throw Stop("can't queue it" + because(GetLastError()));
+    if (const DWORD e = renameFolder(longPath(planAt(mods)), longPath(queuedAt(mods)), opt))
+        throw Stop("can't queue it" + because(e));
     stage.done();
     plan.done();
     step(opt, "queued");

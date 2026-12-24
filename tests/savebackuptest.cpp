@@ -1078,6 +1078,63 @@ static void waiting() {
         closes.join();
         check(a.outcome == Applied::Done && contents(r.saves) == r.older && r.somewhere(r.newer) && r.clean(), "it says: " + said(a));
     }
+    // The queue's record in use, for a moment or for longer than the wait
+    for (const bool moment : {true, false}) {
+        const std::string held = moment ? ", its record in use for a moment" : ", its record in use for too long";
+        HANDLE h = INVALID_HANDLE_VALUE;
+        std::thread closes;
+        const auto hold = [&](Restore& r, const wchar_t* name) {
+            h = holdFile(r.mods / name);
+            check(h != INVALID_HANDLE_VALUE, "can't hold the record");
+            if (moment) r.opt.renameMs = 10000, closes = std::thread([&h] { Sleep(200), CloseHandle(h); });
+        };
+        const auto letGo = [&](Restore& r) {
+            if (closes.joinable()) closes.join();
+            else CloseHandle(h);
+            h = INVALID_HANDLE_VALUE;
+            r.opt.step = nullptr;
+            check(contents(r.saves) == r.newer, "the saves changed");
+        };
+        {
+            const std::string name = "queue" + held;
+            Restore r(name.c_str());
+            size_t written = 0;
+            r.opt.step = [&](const char* what) {  // the last staged file is written, the rename is next
+                if (std::string(what) == "file written" && ++written == r.older.size() + 1) hold(r, L"ViceHook-restore.json.partial");
+            };
+            const std::string why = r.queue(r.first);
+            letGo(r);
+            check(written == r.older.size() + 1, "it wrote " + std::to_string(written) + " files");
+            check(moment ? why.empty() : why.find("can't queue it") != std::string::npos, "it says: " + why);
+            check(moment == !queuedRestore(r.m()).empty(), moment ? "not queued" : "queued all the same");
+            if (!moment) check(r.beside().empty() && r.queue(r.first).empty(), "it can't be queued after that");
+            check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.clean(), "not put in after that");
+        }
+        {
+            const std::string name = "queue again" + held;
+            Restore r(name.c_str());
+            check(r.queue(r.first).empty(), "not queued");
+            r.opt.step = [&](const char* what) {
+                if (std::string(what) == "new record written") hold(r, L"ViceHook-restore.json");
+            };
+            const std::string why = r.queue(r.first);
+            letGo(r);
+            check(moment ? why.empty() : why.find("can't change") != std::string::npos, "it says: " + why);
+            check(!queuedRestore(r.m()).empty() && !fs::exists(r.mods / L"ViceHook-restore.json.new"), "not queued, or something is left");
+            check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.clean(), "not put in after that");
+        }
+        {
+            const std::string name = "cancel" + held;
+            Restore r(name.c_str());
+            check(r.queue(r.first).empty(), "not queued");
+            hold(r, L"ViceHook-restore.json");
+            const std::string why = cancelRestore(r.m(), r.opt);
+            letGo(r);
+            check(moment ? why.empty() : why.find("can't change") != std::string::npos, "it says: " + why);
+            check(moment == queuedRestore(r.m()).empty(), moment ? "still queued" : "not queued any more");
+            check(cancelRestore(r.m(), r.opt) == (moment ? "no restore is queued" : "") && r.clean(), "not cancelled, or not clean");
+        }
+    }
     {
         Restore r("a new game after a stuck start");
         check(r.queue(r.first).empty(), "not queued");
