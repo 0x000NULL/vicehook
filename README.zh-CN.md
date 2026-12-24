@@ -75,6 +75,7 @@ Lua 模组配合 Kerosene 也能运行，由 `ViceLua.asi` 负责，但它们的
 - 在控制台输入 `culprit start`，可以找出是哪个模组引起的问题。每次启动会停用大约一半的模组，然后你输入 `culprit good`
   或 `culprit bad`。留下崩溃报告的崩溃会自动计入。0.32.0 起。[步骤](docs/wiki/add-mods.md#find-the-mod-behind-a-problem)在
   wiki 里。
+- 按住 F8、插件崩溃后的消息和 `culprit` 还没有在游戏里检查过。
 - ViceHook 每次启动时都会备份你的存档，保留最近 10 份。0.31.0 起。你可以从 ViceMenu 或控制台恢复其中一份。0.32.0 起。
   恢复功能只在 larp 下的游戏里测试过。在 darner 和 GIMZZY 的版本上需要手动恢复。它认识哪些启动器，见
   [存档备份](docs/wiki/files-and-logs.md#copies-of-your-saves)。
@@ -99,18 +100,18 @@ ViceMenu 是 ViceHook 自带的模组菜单。可以用键盘或 Xbox 手柄操�
 
 里面有：
 
-- 玩家：无敌、治疗、通缉等级、热度、不倒地、隐身、快速奔跑、超级跳、水上行走、加现金、回血、专注、体力、钱包、藏匿现金和
+- 玩家：无敌、治疗、通缉等级、热度、不会摔倒、隐身、快速奔跑、超级跳、水上行走、加现金、回血、专注、体力、钱包、藏匿处和
   银行、切换角色、更换玩家模型，以及 1,212 个动画（游戏的场景动作）和 37,525 个动画片段
 - 武器：按类别排列的 117 种武器、保存的装备和预设、无限弹药、爆炸子弹
 - 载具：喷漆、车窗贴膜、霓虹灯、车轮和 475 种轮毂、修理、引擎功率和性能部件、飞行、自动驾驶、警笛档位
-- 生成：325 辆载具、26,566 个物体和 2,715 个行人（含 260 种动物），带搜索、收藏、物体编辑器和保镖
+- 生成：325 辆载具、26,566 个物体和 2,715 个人物（含 260 种动物），带搜索、收藏、道具编辑器和保镖
 - 车库、保存的位置，还可以传送到 149 个地标、地图的 1,086 个区域、2,190 个活动地点（特技跳跃、商店、加油站……）和
   大约 2,590 个室内场所
-- 故事：让当前可接的任务直接通过
+- 剧情：让当前可接的任务直接通过
 - 时间、天气（167 种类型、4,591 个时间循环预设、热成像和夜视）和世界设置
 - 模组：每个模组一个开关、没有加载时的原因，以及你的存档备份
 - 任何开关或操作都可以设置快捷键，每个菜单按键都可以更改
-- 每个物体和每辆载具的图片，由 `tools/previews.py` 从你自己的游戏文件生成（需要 Blender）
+- 每个道具和每辆载具的图片，由 `tools/previews.py` 从你自己的游戏文件生成（需要 Blender）
 
 全部内容见 [wiki 的 ViceMenu 页面](docs/wiki/vicemenu.md)：每个页面、快捷键、设置文件和可选的预览图片。每个版本在游戏里运行过
 什么，见 [docs/TEST-LOG.md](docs/TEST-LOG.md)。
@@ -159,8 +160,8 @@ GitHub 上也有：[vicehook-lua-template](https://github.com/0x000NULL/vicehook
 `vicehook-<版本>.vsix`，见 [vscode/README.md](vscode/README.md)）可以补全原生函数名，在代码旁边显示游戏日志，并在游戏里
 运行 Lua。
 
-[examples/](examples/) 有 20 个 Lua 模组，每个都带测试。[examples/garage/](examples/garage/) 是一个完整的模组：它保存载具和
-载具的每个部件，用 F11 生成收藏的载具，还有“保留我的上一辆车”。
+[examples/](examples/) 有 24 个 Lua 模组，每个都带测试。[examples/garage/](examples/garage/) 是一个完整的模组：它保存载具和
+载具的每个部件，用 F11 生成收藏的载具，还有 “Keep my last car”（保留上一辆车）选项。
 [examples/position-recorder/](examples/position-recorder/) 是一个小模组，把你的位置记录到文件里。
 
 从 0.17.0 起，`ViceLuau.asi` 还可以原样运行为 VISE 编写的 `.luau` 脚本：同样放进 `scripts\`。哪些能用、哪些还不能，见
@@ -342,7 +343,7 @@ cmake --install build --config Release --prefix dist
 - XandarNull：在 Wine 的 X11 驱动下，让覆盖层显示在无边框全屏的游戏之上（#60，0.10.1）。
 - DeVerino-DVR：找到了菜单打开时游戏变灰、显示“未响应”的原因（Kerosene issue #47）。
 - NicolaiVdS：`getFlowState`、`setFlowRunning`、`getFlowActiveNodes`、`keyToText`、`unloadHandlerRegister`、
-  `getTextWidth`、`nativeWatch`、手机磁贴和 examples/phone-app、地图标记、生成的行人可见、追踪器的指针单元和研究笔记
+  `getTextWidth`、`nativeWatch`、手机磁贴和 examples/phone-app、地图标记、生成的人物可见、追踪器的指针单元和研究笔记
   （#24 至 #30、#45 至 #47、#49、#50；0.10.0）。
 - Kabosune：`flow jump` 的警告（#21）、“给予全部武器”问题的原因和修复（#43）、examples/position-recorder（#44）；0.10.0。
 - afkarxyz：可选的预览图片及其图片包（#19，0.10.0），以及 #18 的报告。

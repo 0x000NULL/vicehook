@@ -71,6 +71,7 @@ If a mod gives you trouble:
 - Hold F8 while the game starts. Every plugin and Lua mod stays off, the menu too. Mods that change the game's files stay on. Since 0.32.0.
 - When a plugin's own code crashes the game, the next start leaves it out. A message says which one, and you can turn it back on. Since 0.32.0.
 - Type `culprit start` in the console to find the mod behind a problem. Each start leaves out about half of the mods, and you type `culprit good` or `culprit bad`. A crash with a crash report counts by itself. Since 0.32.0. [The steps](docs/wiki/add-mods.md#find-the-mod-behind-a-problem) are in the wiki.
+- F8, the message after a crash and `culprit` are not checked in the game yet.
 - ViceHook copies your saves each time it starts, and keeps the last 10 copies. Since 0.31.0. You can put one back from ViceMenu or the console. Since 0.32.0. That's tested in the game on larp only, and on darner and GIMZZY's build you do it by hand. [Copies of your saves](docs/wiki/files-and-logs.md#copies-of-your-saves) says which launchers it knows.
 
 [Launchers](docs/wiki/launchers.md) has the mods folder for every layer. [Install](docs/wiki/install.md) has the installer's
@@ -156,7 +157,7 @@ download. Since 0.31.0. In VS Code, the ViceHook extension
 (`vicehook-<version>.vsix` in each release, [vscode/README.md](vscode/README.md)) completes native names, shows the
 game's log beside your code and runs Lua in the game.
 
-[examples/](examples/) has 20 Lua mods, each with tests. [examples/garage/](examples/garage/) is a full mod. It
+[examples/](examples/) has 24 Lua mods, each with tests. [examples/garage/](examples/garage/) is a full mod. It
 saves vehicles with every part they have. It has a favourite on F11 and "Keep my last car".
 [examples/position-recorder/](examples/position-recorder/) is a small one. It records your position to a file.
 

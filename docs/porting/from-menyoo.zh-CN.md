@@ -21,7 +21,7 @@ Rust：ViceHook 有一个 Rust crate，包含每个原生函数和 `main.h` 的�
 1. `cd examples\ports`
 2. `cmake -S . -B build -G "Visual Studio 17 2022" -A x64`
 3. `cmake --build build --config Release`
-4. 把 `build\Release\menu-demo.asi` 复制到 mods 文件夹。它的页面显示在 ViceMenu 的 Plugins 下。
+4. 把 `build\Release\menu-demo.asi` 复制到 mods 文件夹。它的页面显示在 ViceMenu 的“插件”（Plugins）下。
 
 Menyoo 那边是这样的（这里不构建）：
 
@@ -76,7 +76,7 @@ speed.value = 100, speed.min = 25, speed.max = 100, speed.step = 25;
 菜单回调在插件的脚本中运行，所以可以直接调用原生函数，但不能调用 `WAIT`。需要等待的工作，先设一个标记，再在
 `scriptMain` 中完成。
 
-ViceHook 没有插件描述，也没有自己的菜单标题图。ViceMenu 在 Plugins 下按标题列出页面。读取 ViceHook 页面注册表的其他
+ViceHook 没有插件描述，也没有自己的菜单标题图。ViceMenu 在“插件”（Plugins）下按标题列出页面。读取 ViceHook 页面注册表的其他
 菜单也会显示它。完整的菜单 API 见[菜单页面](../wiki/cpp-menu-pages.md)。
 
 ## Menyoo 的 `.ms` 脚本

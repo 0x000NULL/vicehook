@@ -13,7 +13,7 @@
 
 需要 VISE 函数表在这里给不了的东西时再迁移：ViceMenu 页面、HUD 的目标行和提示框、生成实体、地图标记、服装、手机应用，
 以及 Lua 模组的离线测试。另外，`register_ui`、暂停菜单项和 `invoke_interface` 在这里返回 `VISE_ERR_NOT_SUPPORTED`。插件用 VISE
-的菜单扩展制作的页面可以显示，在 ViceMenu 的 Plugins 下。Luau 脚本还没有
+的菜单扩展制作的页面可以显示，在 ViceMenu 的“插件”（Plugins）下。Luau 脚本还没有
 `vise.menu` 和 VISE 自己的大多数 `VISE::_...` 原生函数。
 
 ## 移植示例

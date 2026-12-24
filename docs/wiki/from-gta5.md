@@ -1,8 +1,8 @@
 # Bring a GTA V mod to GTA VI
 
-What you can move over from a GTA V mod today, step by step, and what you can't yet.
+GTA V mods don't run in GTA VI as they are. Cars, vans, bikes, peds, maps and handling can be converted. Scripts can't, and it's all early.
 
-Today that is one thing: a car's handling. You put the values from a `handling.meta` on a car that GTA VI already has. The GTA V car's model, textures and sounds don't come with it.
+[vicerpf](https://vicehook.com/vicerpf/) does the converting. Its wiki has a guide for each kind of mod. This page shows one job from start to end: a car's handling on a car GTA VI already has.
 
 Only bring over mods you made, or ones whose author says you may.
 
@@ -10,17 +10,25 @@ Only bring over mods you made, or ones whose author says you may.
 
 | Part of the mod | Today |
 |---|---|
-| A car's `handling.meta` | Yes, on one GTA VI car at a time |
-| Textures (`.ytd`) | Not in a release yet |
-| Props and other models (`.ydr`) | Not in a release yet |
-| Car models (`.yft`) | Not yet |
-| Maps (`.ymap`, `.ytyp`) and collision (`.ybn`) | Not yet |
-| Peds, bikes and weapons | Not yet |
+| Add-on car | Yes, as a new car: [Add a GTA 5 car to GTA 6](https://vicehook.com/vicerpf/wiki/gta5-cars.html) |
+| Add-on van or motorbike | Yes, as a new one: [Add a GTA 5 van or motorbike to GTA 6](https://vicehook.com/vicerpf/wiki/gta5-bikes-vans.html) |
+| Add-on ped | Yes, as a new ped: [Add a GTA 5 ped to GTA 6](https://vicehook.com/vicerpf/wiki/gta5-peds.html) |
+| Map mod | Yes, at a spot you pick: [Add a GTA 5 map mod to GTA 6](https://vicehook.com/vicerpf/wiki/gta5-maps.html) |
+| One model that doesn't move (`.ydr`) | Yes, in the place of a prop the game has: [Props](https://vicehook.com/vicerpf/wiki/gta5-props.html) |
+| A car's `handling.meta` | Yes, on a car the game has: the steps below |
+| Textures (`.ytd`) | Yes, one by one onto the game's own: [Textures](https://vicehook.com/vicerpf/wiki/gta5-car-commands.html#gta5-textures) |
+| Trucks, trailers, boats and aircraft | Not yet |
+| Weapons | Not yet |
+| Sounds, liveries and tuning parts | No |
 | Scripts (`.asi`, `.dll`, `.lua`) | Not converted. [Write it again for ViceHook](porting.md) |
 
-No command converts a whole mod at once.
+[What converts, what doesn't](https://vicehook.com/vicerpf/wiki/from-gta5.html) says what each kind loses and what we tried in the game.
+
+All but the handling need vicerpf 0.11.0 or newer. ViceHook 0.32.0 comes with 0.9.9, so [download the newest one](https://github.com/0x000NULL/vicerpf/releases/latest) for those.
 
 ## What you need
+
+These are for the handling steps below.
 
 - vicerpf 0.9.9 or newer. ViceHook's installer, 0.31.0 or newer, puts a copy in `%LOCALAPPDATA%\ViceHook\vicerpf`. You can also [download it](https://github.com/0x000NULL/vicerpf/releases/latest).
 - Your GTA VI folder, the one with `game_scarlett_master.exe` in it.
@@ -44,7 +52,7 @@ If you downloaded vicerpf yourself, use its folder there.
 vicerpf gta5 ls my-car.oiv
 ```
 
-In 0.9.9 an `.oiv` that also edits one of the game's own files stops with `an <add> without a source`. Unzip it and list the folder instead.
+In 0.9.9 an `.oiv` that also edits one of the game's own files stops with `an <add> without a source`. Unzip it and list the folder instead. Since 0.10.0, the `.oiv` works too.
 
 2. Get the `handling.meta` out of the mod. An `.oiv` is a zip, so 7-Zip opens it. If the file is inside an `.rpf`, use the tool you used for GTA V.
 
@@ -113,4 +121,4 @@ The rest stays behind. That includes the grip curve, the engine's force, the gea
 - Every car in the game that uses those handling values changes, not only yours.
 - We ran it under larp only. That run used a loose file from `vicerpf mod pack --loose`, not the `mod install` steps above. We ran those outside the game, and `mod check` found no errors.
 - Only files from GTA V Legacy work, not GTA V Enhanced.
-- vicerpf can't read encrypted archives.
+- vicerpf can't read encrypted GTA V archives.
