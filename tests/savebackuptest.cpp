@@ -43,6 +43,17 @@ static std::string get(const fs::path& p) {
     std::ifstream f(p, std::ios::binary);
     return {std::istreambuf_iterator<char>(f), {}};
 }
+// Renames a file or folder. A virus scanner can have a file of it open for a moment, so it tries for half a second
+static void moveTo(const fs::path& from, const fs::path& to) {
+    for (int i = 0; i < 25; i++) {
+        std::error_code e;
+        fs::rename(from, to, e);
+        if (!e) return;
+        if (e.value() != ERROR_ACCESS_DENIED && e.value() != ERROR_SHARING_VIOLATION) break;
+        Sleep(20);
+    }
+    fs::rename(from, to);  // the last try says why
+}
 static bool junction(const fs::path& link, const fs::path& to) {
     const auto plain = [](const fs::path& p) { return p.wstring().substr(4); };
     return _wsystem((L"mklink /J \"" + plain(link) + L"\" \"" + plain(to) + L"\" >nul").c_str()) == 0;
@@ -421,7 +432,7 @@ static void ownFolder() {
         RemoveDirectoryW(all.c_str());
         check(pc.run() == Result::Made, "no copy");
         const fs::path own = pc.own();
-        fs::rename(own, pc.base / L"moved");
+        moveTo(own, pc.base / L"moved");
         check(junction(own, pc.base / L"moved"), "mklink failed");
         pc.change();
         check(pc.run() == Result::None && hasIn(pc.log, "not a real folder"), "8 hex as a link was used");
@@ -550,7 +561,7 @@ static void pruning() {
              check(junction(c / L"saves" / kAuto / L"v7", pc.base / L"elsewhere"), "mklink failed");
          }},
         {"a link as the copy", "it is a link", [](Pc& pc, const fs::path& c) {
-             fs::rename(c, pc.base / L"elsewhere");
+             moveTo(c, pc.base / L"elsewhere");
              check(junction(c, pc.base / L"elsewhere"), "mklink failed");
          }},
     };
@@ -629,7 +640,7 @@ struct Restore : Pc {  // one copy with the first saves in it, and newer saves i
         if (*deeper) {
             const fs::path to = base / deeper / L"data\\7952987A";
             fs::create_directories(to);
-            fs::rename(saves, to / L"saves");
+            moveTo(saves, to / L"saves");
             saves = to / L"saves";
         }
         folder = saves.parent_path().parent_path().wstring().substr(4);
@@ -848,17 +859,17 @@ static void refusing() {
         Restore r("a link for a folder");
         const fs::path kept = r.base / L"kept";
         check(r.queue(r.first).empty(), "not queued");
-        fs::rename(r.saves, kept);
+        moveTo(r.saves, kept);
         check(junction(r.saves, kept), "no junction");
         untouched(r, Applied::CalledOff, "a link or a file", r.newer);
         check(contents(kept) == r.newer, "the folder behind the link changed");
         check(r.queue(r.first).find("link") != std::string::npos, "queued through a link");
         fs::remove(r.saves);
-        fs::rename(kept, r.saves);
+        moveTo(kept, r.saves);
         check(r.queue(r.first).empty(), "not queued again");
         const fs::path stage = r.saves.parent_path() / r.beside().at(0);
         const fs::path real = r.base / L"real";
-        fs::rename(stage, real);
+        moveTo(stage, real);
         check(junction(stage, real), "no junction for the stage");
         untouched(r, Applied::CalledOff, "a link or a file", r.newer);
         check(contents(real) == r.older, "the folder behind the stage's link was emptied");
@@ -923,7 +934,7 @@ static void refusing() {
         Restore r("new saves after a stop");
         check(r.queue(r.first).empty(), "not queued");
         const fs::path before = r.saves.parent_path() / (L"vicehook-before-" + r.beside().at(0).substr(17));
-        fs::rename(r.saves, before);  // stopped between the renames, then a start without ViceHook made a save
+        moveTo(r.saves, before);  // stopped between the renames, then a start without ViceHook made a save
         r.save(kPlayer, 1, "a new game");
         const Files made = contents(r.saves);
         untouched(r, Applied::CalledOff, "made new saves", made);
@@ -959,7 +970,7 @@ static void refusing() {
 static fs::path halfway(Restore& r) {
     check(r.queue(r.first).empty(), "not queued");
     const fs::path before = r.saves.parent_path() / (L"vicehook-before-" + r.beside().at(0).substr(17));
-    fs::rename(r.saves, before);
+    moveTo(r.saves, before);
     return before;
 }
 
@@ -1137,7 +1148,7 @@ static void waiting() {
         r.use.reset();
         check(fs::exists(snap), "nothing was put back");
         fs::remove_all(r.base);
-        fs::rename(snap, r.base);
+        moveTo(snap, r.base);
         check(contents(r.saves) == r.newer, "the old saves are not in place");
         check(r.start().outcome == Applied::Done && contents(r.saves) == r.older && r.somewhere(r.newer) && r.clean(), "the next start");
     }
@@ -1175,7 +1186,7 @@ static void waiting() {
         const fs::path title = r.saves.parent_path(), away = r.base / L"away";
         const fs::path record = r.mods / L"ViceHook-restore.json", plan = r.mods / L"ViceHook-restore.json.partial";
         check(r.queue(r.first).empty(), "not queued");
-        fs::rename(title, away);
+        moveTo(title, away);
         Applied a = r.apply();
         check(a.outcome == Applied::Kept && a.text.find("is not there") != std::string::npos, "it says: " + said(a));
         for (const auto o : {Applied::Kept, Applied::Done, Applied::CalledOff}) {
@@ -1185,21 +1196,21 @@ static void waiting() {
         }
         check(cancelRestore(r.m(), r.opt).find("Connect its drive") != std::string::npos && fs::exists(record), "it was cancelled");
         check(!restoreBegun(r.m()), "it looks begun");
-        fs::rename(away, title);
+        moveTo(away, title);
         check(r.apply().outcome == Applied::Done && contents(r.saves) == r.older, "not put in once the drive is back");
-        fs::rename(title, away);  // it goes away in the middle of a session
+        moveTo(title, away);  // it goes away in the middle of a session
         a.outcome = Applied::Done;
         finishRestore(r.m(), r.root(), a, r.opt);
         check(fs::exists(record), "the record of a begun one is gone");
-        fs::rename(away, title);
+        moveTo(away, title);
         check(r.start().outcome == Applied::Done && r.somewhere(r.newer) && r.clean(), "not finished once the drive is back");
 
         check(r.queue(r.first).empty(), "not queued again");
-        fs::rename(record, plan);  // a cancel that stopped
-        fs::rename(title, away);
+        moveTo(record, plan);  // a cancel that stopped
+        moveTo(title, away);
         finishRestore(r.m(), r.root(), {}, r.opt);
         check(!cancelRestore(r.m(), r.opt).empty() && fs::exists(plan), "the record of a cancelled one is gone");
-        fs::rename(away, title);
+        moveTo(away, title);
         finishRestore(r.m(), r.root(), {}, r.opt);
         check(r.clean(), "the cancel is not finished");
     }
@@ -1468,7 +1479,7 @@ static void aged() {
     {
         Aged r("stopped halfway, past the limit");
         r.plays(72 * kHour);
-        fs::rename(r.saves, r.saves.parent_path() / L"vicehook-before-20261222-183005");
+        moveTo(r.saves, r.saves.parent_path() / L"vicehook-before-20261222-183005");
         const Applied a = r.apply();
         check(contents(r.saves) == r.newer, "the saves are not put back: " + said(a));
         check(a.outcome == Applied::Kept && a.text.find("the saves are newer") != std::string::npos, "it doesn't wait: " + said(a));
@@ -1505,7 +1516,7 @@ static void stopped() {
         for (size_t cut = 0; cut < steps.size(); cut++) {
             r.use.reset();
             fs::remove_all(r.base);
-            fs::rename(snap(cut), r.base);
+            moveTo(snap(cut), r.base);
 
             const std::string where = "step " + std::to_string(cut) + ", " + steps[cut] + ": ";
             Files now = contents(r.saves);
