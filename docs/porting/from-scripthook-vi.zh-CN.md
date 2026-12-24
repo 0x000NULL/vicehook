@@ -63,5 +63,5 @@ Vector3 at = ENTITY::GET_ENTITY_COORDS(me, TRUE);
 `nativePush64` 仍然可以工作。
 
 ScriptHook VI 插件用 `0x5649 << 48 | joaat(name)` 命名原生函数。ViceHook 用真正的 64 位 id，`natives.h` 中都有。
-如果只有名称，可以在控制台中用 `find` 查，或在[原生函数列表](https://projects.ethanaldrich.net/vicehook/natives.html)
+如果只有名称，可以在控制台中用 `find` 查，或在[原生函数列表](https://vicehook.com/natives.html)
 （英文）中查。

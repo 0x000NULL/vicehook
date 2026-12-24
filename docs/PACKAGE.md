@@ -105,7 +105,7 @@ dictionaries.
 
 ## From the mod list
 
-The mod list at [projects.ethanaldrich.net/vicehook/mods/](https://projects.ethanaldrich.net/vicehook/mods/) links to
+The mod list at [vicehook.com/mods/](https://vicehook.com/mods/) links to
 mods made for ViceHook. It holds no files: each entry is its author's own GitHub release, with the size and SHA-256 of
 the file when the entry was approved. Every entry is looked at by hand before it goes on the list, but the mods
 themselves are not checked by ViceHook.

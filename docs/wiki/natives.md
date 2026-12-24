@@ -4,7 +4,7 @@ Natives are the game's own functions: move a car, make rain, give a ped a job. T
 
 ## Look one up
 
-- **[The natives page](https://projects.ethanaldrich.net/vicehook/natives.html)** has all 6,829. Search by part of a name (`set_entity_health`, `ENTITY::`) or by hash. A link to one native ends in its name: `natives.html#ENTITY::GET_ENTITY_COORDS`.
+- **[The natives page](https://vicehook.com/natives.html)** has all 6,829. Search by part of a name (`set_entity_health`, `ENTITY::`) or by hash. A link to one native ends in its name: `natives.html#ENTITY::GET_ENTITY_COORDS`.
 - **The console** in the game: `find WEATHER` lists names, `info SET_CLOCK_TIME` shows one. You can also [call it right there](console.md#call-a-native), which is the fastest way to see what it does.
 - **`natives.h`** has a C++ function for each, in its namespace. It's in `SDK\inc\` in the release zip and in the plugin template. Your editor completes them.
 - **Lua mods** made from the template have `tools\vh.d.lua` for the same thing.

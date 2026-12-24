@@ -66,4 +66,4 @@ Code that pushes cells by hand still works with `nativePush64`.
 
 A ScriptHook VI plugin names natives by `0x5649 << 48 | joaat(name)`. ViceHook names them by their real 64-bit ids,
 which `natives.h` has. If you only have a name, look it up in the console with `find` or on the
-[native list](https://projects.ethanaldrich.net/vicehook/natives.html).
+[native list](https://vicehook.com/natives.html).

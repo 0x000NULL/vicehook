@@ -60,7 +60,7 @@ The installer takes Lua mod zips, ViceHook packages, Keystone packages that only
 
 ## From the mod list
 
-The [mod list](https://projects.ethanaldrich.net/vicehook/mods/) links to mods made for ViceHook. Each one is the author's own release on GitHub.
+The [mod list](https://vicehook.com/mods/) links to mods made for ViceHook. Each one is the author's own release on GitHub.
 
 ```bat
 install.bat -ListMods
