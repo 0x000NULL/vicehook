@@ -24,7 +24,7 @@ Only bring over mods you made, or ones whose author says you may.
 
 [What converts, what doesn't](https://vicehook.com/vicerpf/wiki/from-gta5.html) says what each kind loses and what we tried in the game.
 
-All but the handling need vicerpf 0.11.0 or newer. ViceHook 0.32.0 comes with 0.9.9, so [download the newest one](https://github.com/0x000NULL/vicerpf/releases/latest) for those.
+The guides for cars, vans, bikes, peds and maps need vicerpf 0.11.0 or newer. Props and textures need 0.10.0 or newer. ViceHook 0.32.0 comes with 0.9.9, so [download the newest one](https://github.com/0x000NULL/vicerpf/releases/latest) for those.
 
 ## What you need
 
