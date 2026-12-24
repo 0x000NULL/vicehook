@@ -81,6 +81,7 @@ void overlayBlurRects(std::vector<OverlayBlur>* out);
 void overlayLayerStop();  // ends a layerBegin left open on this thread (a script that waited, a Lua mod that failed)
 void phonePictureSet(const uint32_t* px, int w, int h);  // present.cpp: the picture of the phone's layer (512 x 1024 premultiplied BGRA), px null: none
 std::string phoneScreenStatus();                          // present.cpp: the console's `phone`
+bool phoneClears(int layer, HMODULE caller, HMODULE owner, HMODULE self);  // present.cpp: phoneScreenShow(0) is for the caller's own layer
 bool phoneScreenLayer(int layer);                         // overlay.cpp: which recorded layer is the phone's screen, 0 none
 int phoneScreenState();  // present.cpp: the phone open (1), closed (0), or its screen not seen yet, so can't tell (-1). Starts nothing.
 // gamestate.cpp: is the player free. One reading of the game, each 1, 0 or -1 for can't tell; its VH_STATE_* bits; and
