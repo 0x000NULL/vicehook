@@ -2,6 +2,8 @@
 
 How to put each kind of mod in your game, turn it off, update it and remove it. You need [ViceHook](install.md) first.
 
+ViceHook works with the Xbox Series build of the game, 1.0.2.1, run on a PC by a [launcher](launchers.md).
+
 Only install mods you trust. An `.asi` or `.dll` mod is a program, and it can do anything a program on your PC can do. ViceHook doesn't check what's in a mod.
 
 ## Which kind do you have

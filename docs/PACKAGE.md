@@ -2,7 +2,8 @@
 
 How to put a mod in one zip that ViceHook's installer can put in and take out. The zip can hold a plugin, a Lua mod and
 changed game data, or any one of them. `install.bat -Mod <zip>` installs it into every mods folder, and
-`install.bat -RemoveMod <id>` takes it out again. Players can also drop the zip on `install.bat` (since 0.30.0).
+`install.bat -RemoveMod <id>` takes it out again. It doesn't take out a plain Lua mod, a zip with only `scripts/<id>/`
+in it. Delete its folder, `scripts\<id>`, for that. Players can also drop the zip on `install.bat` (since 0.30.0).
 
 ## The zip
 
