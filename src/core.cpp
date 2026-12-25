@@ -83,6 +83,10 @@ std::unordered_map<uint64_t, void*> g_natives;
 const NativeInfo kTable[] = {
 #include "native_table.inc"
 };
+// The names a native had before it got a better one. They keep working in the console, like the aliases in natives.h.
+const struct { uint64_t id; const char* name; } kOldNames[] = {
+#include "native_old_names.inc"
+};
 std::unordered_map<uint64_t, const NativeInfo*> g_infoById;
 std::unordered_map<std::string, const NativeInfo*> g_infoByName;
 
@@ -96,6 +100,10 @@ void indexTable() {
         char typed[24];
         snprintf(typed, sizeof(typed), "_0X%016llX", static_cast<unsigned long long>(n.id));
         g_infoByName.emplace(typed, &n);
+    }
+    for (auto& o : kOldNames) {
+        auto it = g_infoById.find(o.id);
+        if (it != g_infoById.end()) g_infoByName.emplace(o.name, it->second);
     }
 }
 

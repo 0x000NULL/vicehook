@@ -5,6 +5,8 @@
 
 The rules, for each entry:
   - the id is a native the NativeDB has no name for (its name is _0x<id>), and the name is new
+  - when the NativeDB's own name is wrong, `was` holds that name and `name` the right one. With both the same, the
+    NativeDB's name stays and the entry only adds the evidence
   - the evidence has two kinds out of layout, code, scripts and game, and one of them is code, scripts or game;
     a `VI_` name can rest on a game run alone
   - the confidence fits the evidence: verified-descriptive needs a game run and a `VI_` name, inferred-descriptive
@@ -39,7 +41,7 @@ def apply(natives, overlay, pe_timestamp=None):
     done = 0
     for e in overlay["names"]:
         old = by_id.get(e["id"].upper().replace("0X", "0x"))
-        if old is None or not old.startswith("_0x"):
+        if old is None or not (old.startswith("_0x") or old == e.get("was")):
             continue  # not in this build's table, or it has a name already
         v = out.pop(old)
         out[e["name"]] = dict(v, confidence=e["confidence"])
@@ -51,7 +53,8 @@ def evidence_line(entry):
     """What the natives page shows beside the confidence: the evidence, in the words of the data file."""
     parts = ["%s: %s" % (e["kind"].capitalize(), e["text"]) for e in entry["evidence"]]
     about = [entry["about"]] if "about" in entry else []  # one plain line on what the native does
-    return " ".join(about + parts + entry.get("notes", []))
+    old = ["The old name %s still works." % entry["was"]] if entry.get("was", entry["name"]) != entry["name"] else []
+    return " ".join(about + parts + entry.get("notes", []) + old)
 
 
 def problems(overlay, natives, root=ROOT):
@@ -67,11 +70,14 @@ def problems(overlay, natives, root=ROOT):
         ident = e.get("id", "").upper().replace("0X", "0x")
         if ident not in by_id:
             out.append("%s: no native has that id in the NativeDB" % where)
+        elif "was" in e:
+            if e["was"].startswith("_0x") or e["was"] != by_id[ident][0]:
+                out.append("%s: was is the NativeDB's own name for it, and that is %s" % (where, by_id[ident][0]))
         elif not by_id[ident][0].startswith("_0x"):
             out.append("%s: the NativeDB names it already (%s)" % (where, by_id[ident][0]))
         if ident in seen_ids:
             out.append("%s: the id is in the file twice" % where)
-        if n in seen_names or n in taken:
+        if n in seen_names or (n in taken and n != e.get("was")):
             out.append("%s: the name is taken" % where)
         seen_ids.add(ident)
         seen_names.add(n)
@@ -159,6 +165,19 @@ def selftest():
     assert evidence_line(vi).startswith("Game: it did that.")
     assert evidence_line(dict(vi, about="Does that.")) == "Does that. " + evidence_line(vi)
     bad({"about": "Sits at 0x4A8C060."}, "an address")
+    fixed = dict(good, id="0x0000000000000003", was="KNOWN")
+    one = {"build": {"pe_timestamp": 1}, "names": [fixed]}
+    assert problems(one, natives) == [], problems(one, natives)
+    new, n = apply(natives, one, 1)
+    assert n == 1 and "KNOWN" not in new and new["DO_A_THING"]["id"] == "0x0000000000000003"
+    assert evidence_line(fixed).endswith("The old name KNOWN still works.")
+    kept = dict(fixed, name="KNOWN")  # the name stays, the entry adds the evidence
+    one = {"build": {"pe_timestamp": 1}, "names": [kept]}
+    assert problems(one, natives) == [] and "KNOWN" in apply(natives, one, 1)[0] and "old name" not in evidence_line(kept)
+    bad({"was": "KNOWN"}, "was is the NativeDB's own name")
+    bad({"was": "_0x0000000000000001"}, "was is the NativeDB's own name")
+    bad({"id": "0x0000000000000003", "was": "OTHER"}, "was is the NativeDB's own name")
+    bad({"name": "KNOWN", "was": "KNOWN"}, "was is the NativeDB's own name")
     print("nativenames selftest: ok")
 
 

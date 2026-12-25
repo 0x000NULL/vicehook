@@ -147,8 +147,8 @@ so in the PR, and test it in the game first.
 - Don't load a system DLL by bare name to probe it on Windows. A game-folder proxy (ReShade, DXVK, Streamline) would
   load early.
 - Generated files are committed. That's `menu/nativepictures.h`, `menu/spawnlist.h`, `menu/storylist.h`, `menu/landmarks.h`,
-  `menu/perflist.h`, `menu/weaponlist.h`, `menu/luanatives.h`, the three `tools/natives.lua`, `src/native_table.inc` and
-  `sdk/inc/natives.h`. Change their generator in `tools/` and say what it was run on. `tools/sync.py` runs the ones that need
+  `menu/perflist.h`, `menu/weaponlist.h`, `menu/luanatives.h`, the three `tools/natives.lua`, `src/native_table.inc`,
+  `src/native_old_names.inc` and `sdk/inc/natives.h`. Change their generator in `tools/` and say what it was run on. `tools/sync.py` runs the ones that need
   nothing but this repository.
   To refresh the picture keys after updating `spawnlist.h` and `weaponlist.h`, run the following from the repo root
   with Python 3.9+ and [ViceRPF](https://github.com/0x000NULL/vicerpf) (tested with 0.3.4).

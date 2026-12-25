@@ -1581,11 +1581,11 @@
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "",
-   "about": "Sets the highest health state a ped can be in, 0 to 6.",
+   "about": "Sets how healthy a ped can be at most, as a health state from 0 (healthy) to 6 (worst). 0 means no limit.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Stores the limit on the health config and lowers the current state when it is above the limit."
+     "text": "Stores the lowest state number the ped's health can have and brings the state up to it. VI_SET_PED_MIN_HEALTH_STATE stores the other end of the same range."
     },
     {
      "kind": "scripts",
@@ -4735,19 +4735,19 @@
   },
   {
    "id": "0xA117AF47CF2C2E11",
-   "name": "VI_CLEAR_WIND_DIRECTION",
+   "name": "VI_CLEAR_WETNESS_OVERRIDE",
    "confidence": "inferred-descriptive",
    "takes": "",
    "gives": "",
-   "about": "Drops the script's wind direction, so the weather picks it again.",
+   "about": "Takes away a fixed wetness of the ground, so the weather decides again.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Writes a small negative number (-0.01) in the global that SET_WIND_DIRECTION writes."
+     "text": "Writes -0.01 to the global that holds the fixed wetness, and the weather code only uses that global from 0 up."
     },
     {
      "kind": "scripts",
-     "text": "5 calls in 4 programs, at mission clean-up."
+     "text": "5 calls in 4 programs, at clean-up. Its place in the game's list fits (after CLEAR_WEATHER_TYPE_PERSIST, before GET_CLOSEST_POINT_ON_LINE)."
     }
    ]
   },
@@ -12107,6 +12107,4934 @@
      "kind": "scripts",
      "text": "10 calls in 6 programs. The hashes are entries of the data file playeractionilopromptmodifiers. Some scripts add several to one entity in a row. Its place in the game's list fits (after _ADD_AMBIENT_AVOIDANCE_RESTRICTION, before _ADD_PROP_SET_FOR_VEHICLE)."
     }
+   ]
+  },
+  {
+   "id": "0x794E332BFAC1C285",
+   "name": "VI_TASK_LOOK_AT",
+   "confidence": "inferred-descriptive",
+   "takes": "eaaibia",
+   "gives": "",
+   "about": "Makes a ped look at an entity or a point for a time. Takes the ped, a record with the target and its settings, and how strongly the look counts.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads a target that is an entity or a point, cuts its angle limit to 90 degrees and hands the look to the ped's own look record. The strength number goes through a small table."
+    },
+    {
+     "kind": "scripts",
+     "text": "219 calls in 86 programs, often beside TASK_CLEAR_LOOK_AT. The records hold two times of 1000 and an angle of 1.5. Its place in the game's list fits (after TASK_LEAVE_VEHICLE, before TASK_MELEE)."
+    }
+   ]
+  },
+  {
+   "id": "0x24E30812CEDC0559",
+   "name": "TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING",
+   "confidence": "inferred-medium",
+   "takes": "eeihiiifbfbifieaifbff",
+   "gives": "",
+   "about": "Makes a ped drive a vehicle along a loaded waypoint recording. Takes the ped, the vehicle, the recording and many settings such as the driving style, the first and last point, the speed and the distances.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the vehicle, finds the recording by its hash as GET_IS_WAYPOINT_RECORDING_LOADED does, checks the first and last point against the number of points, then starts a driving task on the ped."
+    },
+    {
+     "kind": "scripts",
+     "text": "573 calls in 125 programs, beside SET_VEHICLE_FORWARD_SPEED and inside task sequences."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after TASK_FOLLOW_WAYPOINT_RECORDING_ADVANCED, before TEST_VERTICAL_PROBE_AGAINST_ALL_WATER)."
+    }
+   ]
+  },
+  {
+   "id": "0x1F402CF6851761F3",
+   "name": "VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_COORDS_WITH_ANGLES",
+   "confidence": "inferred-descriptive",
+   "takes": "ivhaaveif",
+   "gives": "",
+   "about": "Adds an interactive focus for the player at a point, with its own angle settings. Takes the player, the point, a preset name, the settings and an id that takes it away again.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Makes an entry in the player's list of interactive focuses, the same list that _DISABLE_PLAYER_INTERACTIVE_FOCUS_PRESET takes an entry out of by its id. The settings hold angle ranges that are checked against a full turn."
+    },
+    {
+     "kind": "scripts",
+     "text": "441 calls in 144 programs. The point often comes from GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS or a volume, and the id goes later to _DISABLE_PLAYER_INTERACTIVE_FOCUS_PRESET. The preset names include \"loose\" and \"lite\"."
+    }
+   ]
+  },
+  {
+   "id": "0x1C4C804DE367770C",
+   "name": "VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_ENTITY_WITH_ANGLES",
+   "confidence": "inferred-descriptive",
+   "takes": "iehaabveifv",
+   "gives": "",
+   "about": "Adds an interactive focus for the player on an entity, with its own angle settings. Takes the player, the entity, a preset name, the settings, an offset and an id that takes it away again.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Does the same work as VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_COORDS_WITH_ANGLES, but takes the place from an entity. The entry goes in the player's list that _DISABLE_PLAYER_INTERACTIVE_FOCUS_PRESET clears by id."
+    },
+    {
+     "kind": "scripts",
+     "text": "225 calls in 141 programs, with the same preset names as VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_COORDS_WITH_ANGLES."
+    }
+   ]
+  },
+  {
+   "id": "0xB7A6FCE3C95BF442",
+   "name": "VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_COORDS",
+   "confidence": "inferred-descriptive",
+   "takes": "ivhaaveif",
+   "gives": "",
+   "about": "Adds an interactive focus for the player at a point. Takes the player, the point, a preset name, a few on or off settings and an id that takes it away again.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Makes an entry in the player's list that _DISABLE_PLAYER_INTERACTIVE_FOCUS_PRESET takes an entry out of. Its settings record has only on or off values and two numbers, no angle ranges."
+    },
+    {
+     "kind": "scripts",
+     "text": "261 calls in 95 programs, with the same preset names as VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_COORDS_WITH_ANGLES."
+    }
+   ]
+  },
+  {
+   "id": "0x53B7109E57A7520A",
+   "name": "VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_ENTITY",
+   "confidence": "inferred-descriptive",
+   "takes": "iehaabveifv",
+   "gives": "",
+   "about": "Adds an interactive focus for the player on an entity. Takes the player, the entity, a preset name, a few on or off settings and an id that takes it away again.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Does the same work as VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_COORDS, but takes the place from an entity."
+    },
+    {
+     "kind": "scripts",
+     "text": "12 calls in 8 programs, with the same order of values as VI_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_ENTITY_WITH_ANGLES."
+    }
+   ]
+  },
+  {
+   "id": "0xB4C04754C63F26C5",
+   "name": "VI_UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_TARGET",
+   "confidence": "inferred-descriptive",
+   "takes": "ivei",
+   "gives": "",
+   "about": "Gives an interactive focus of the player a new target. Takes the player, a point or an entity, and the id of the focus.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the entry with that id in the player's list of interactive focuses, with the same stand-in id for 0 as _DISABLE_PLAYER_INTERACTIVE_FOCUS_PRESET, and puts the new target in it."
+    },
+    {
+     "kind": "scripts",
+     "text": "52 calls in 19 programs. Its place in the game's list fits (before UPDATE_PLAYER_TELEPORT)."
+    }
+   ]
+  },
+  {
+   "id": "0x1347937AA833A71A",
+   "name": "VI_UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_HEADING",
+   "confidence": "inferred-descriptive",
+   "takes": "ivebifv",
+   "gives": "",
+   "about": "Gives an interactive focus of the player a new target with a heading. Takes the player, a point or an entity, a bool, the id of the focus and the heading.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the entry by id in the player's list of interactive focuses and puts a new target in it, turned by the angle it gets."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 4 programs, one of them with the heading of an entity. Its place in the game's list fits (before UPDATE_PLAYER_TELEPORT)."
+    }
+   ]
+  },
+  {
+   "id": "0xEAB275276BE6456D",
+   "name": "VI_ADD_ANTI_GRIEF_VOLUME",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "Puts a volume that already exists on the player's list of anti-grief volumes. Takes the volume.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the volume by its handle and adds it with the same function that _CREATE_ANTI_GRIEF_VOLUME ends with."
+    },
+    {
+     "kind": "scripts",
+     "text": "288 calls in 97 programs. Scripts choose by one on or off value between this and the command that takes the volume off the list."
+    }
+   ]
+  },
+  {
+   "id": "0x2EFDEBB5CEDC5AA1",
+   "name": "VI_TASK_USE_MOBILE_PHONE",
+   "confidence": "inferred-descriptive",
+   "takes": "ebifbab",
+   "gives": "",
+   "about": "Makes a ped use a phone. Takes the ped, a bool, the phone state, how long and a few settings.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Gives the ped the phone task. If the ped already runs it, the command only sets the state and the time in the task."
+    },
+    {
+     "kind": "scripts",
+     "text": "279 calls in 92 programs, with states 4, 5, 7 and 16 and times of -1 or 4000."
+    }
+   ]
+  },
+  {
+   "id": "0x36F111084DF563F4",
+   "name": "VI_SET_COMPOUND_FLAG",
+   "confidence": "inferred-descriptive",
+   "takes": "iibi",
+   "gives": "",
+   "about": "Turns one numbered flag of a compound on or off. Takes the compound's name hash, the flag number, on or off, and a yes or no that goes along with the change.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the saved state of the compound by its name and sets or clears one bit of its flags. It sends an event each time a flag really changes. A few of the flags do more work."
+    },
+    {
+     "kind": "scripts",
+     "text": "175 calls in 55 programs. VI_IS_COMPOUND_FLAG_SET is called with the same names and numbers. Its place in the game's list fits (after SET_SCRIPT_GFX_DRAW_ORDER, before SET_TIMECYCLE_MODIFIER_STRENGTH)."
+    }
+   ]
+  },
+  {
+   "id": "0xCF5DB566FA7A2231",
+   "name": "VI_IS_COMPOUND_FLAG_SET",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "True when a numbered flag of a compound is on. Takes the compound's name hash and the flag number.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the saved state of the compound by its name and tests the same bits that VI_SET_COMPOUND_FLAG sets."
+    },
+    {
+     "kind": "scripts",
+     "text": "160 calls in 46 programs, used as a yes or no. Its place in the game's list fits (after IS_SHOCKING_EVENT_IN_SPHERE, before _IS_TEXTURE_IN_DICT)."
+    }
+   ]
+  },
+  {
+   "id": "0xBA025254EF860BBA",
+   "name": "VI_SET_COMPOUND_EXTRA_FLAG",
+   "confidence": "inferred-descriptive",
+   "takes": "iib",
+   "gives": "",
+   "about": "Turns a numbered flag in the second set of flags of a compound on or off. Takes the compound's name hash, the flag number and on or off.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "The same work as VI_SET_COMPOUND_FLAG, but on another set of bits in the same saved state."
+    },
+    {
+     "kind": "scripts",
+     "text": "11 calls in 1 program, and VI_IS_COMPOUND_EXTRA_FLAG_SET reads the set in 26. Its place in the game's list fits (after SET_SCRIPT_GFX_DRAW_ORDER, before SET_TIMECYCLE_MODIFIER_STRENGTH)."
+    }
+   ]
+  },
+  {
+   "id": "0xF526872B6EA7D86B",
+   "name": "VI_IS_COMPOUND_EXTRA_FLAG_SET",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "True when a flag in the second set of flags of a compound is on. Takes the compound's name hash and the flag number.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Tests the bits that VI_SET_COMPOUND_EXTRA_FLAG sets."
+    },
+    {
+     "kind": "scripts",
+     "text": "133 calls in 26 programs, used as a yes or no. Its place in the game's list fits (after IS_MAP_ENTITY_PINNED, before IS_SHOCKING_EVENT_IN_SPHERE)."
+    }
+   ]
+  },
+  {
+   "id": "0x77949F0967B23000",
+   "name": "VI_SET_COMPOUND_STATE",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "",
+   "about": "Puts a compound in one of its named states. Takes the compound's name hash and the state's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Checks that the state is in the compound's own list of states and that its priority allows it, then stores it as the active one."
+    },
+    {
+     "kind": "scripts",
+     "text": "123 calls in 48 programs, often after VI_SET_COMPOUND_FLAG with the same compound. One of the state names is \"inactive\". Its place in the game's list fits (after SET_TIMECYCLE_MODIFIER_STRENGTH, before SET_TRACKED_POINT_INFO)."
+    }
+   ]
+  },
+  {
+   "id": "0xBAE671650F1973DD",
+   "name": "VI_CLEAR_COMPOUND_STATE",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "Takes away the active state of a compound. Takes the compound's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Empties the field that VI_SET_COMPOUND_STATE fills."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program, right after VI_IS_COMPOUND_STATE_ACTIVE gave true. Its place in the game's list fits (after CLEAR_TIMECYCLE_MODIFIER, before CREATE_MODEL_HIDE_EXCLUDING_SCRIPT_OBJECTS)."
+    }
+   ]
+  },
+  {
+   "id": "0x8BAF5C1B28EA8D8D",
+   "name": "VI_IS_COMPOUND_STATE_ACTIVE",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "True when this is the active state of a compound. Takes the compound's name hash and the state's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Compares the state with the field that VI_SET_COMPOUND_STATE fills."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 3 programs, used as a yes or no. Its place in the game's list fits (after _IS_TEXTURE_IN_DICT, before _IS_TRACKED_ENTITY_VISIBLE)."
+    }
+   ]
+  },
+  {
+   "id": "0x7DFC3475D2052D4E",
+   "name": "VI_SET_COMPOUND_VALUE",
+   "confidence": "inferred-descriptive",
+   "takes": "iii",
+   "gives": "",
+   "about": "Stores one number for a compound. Takes the compound's name hash, which number (6 to 10) and the new value.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Picks one of five fields in the compound's saved state by the number it gets and writes the new value there."
+    },
+    {
+     "kind": "scripts",
+     "text": "9 calls in 3 programs. VI_GET_COMPOUND_VALUE reads the same fields. Its place in the game's list fits (after SET_TIMECYCLE_MODIFIER_STRENGTH, before SET_TRACKED_POINT_INFO)."
+    }
+   ]
+  },
+  {
+   "id": "0xE7175C2A1C48FDFE",
+   "name": "VI_GET_COMPOUND_VALUE",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "i",
+   "about": "Gives one stored number of a compound. Takes the compound's name hash and which number (6 to 10). Gives 0 for any other kind.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the fields that VI_SET_COMPOUND_VALUE writes."
+    },
+    {
+     "kind": "scripts",
+     "text": "33 calls in 5 programs, mostly kinds 8 and 9. Its place in the game's list fits (after GET_TIMECYCLE_MODIFIER_INDEX, before GET_USINGNIGHTVISION)."
+    }
+   ]
+  },
+  {
+   "id": "0x9F0DA767C013CCBF",
+   "name": "VI_ADD_COMPOUND_POINT",
+   "confidence": "inferred-descriptive",
+   "takes": "iv",
+   "gives": "",
+   "about": "Adds a point in the world to the list of points kept for a compound. Takes the compound's name hash and the point.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Puts the point at the end of a list in the compound's saved state."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 1 program, with the coordinates of an entity."
+    }
+   ]
+  },
+  {
+   "id": "0x107BB423DDF436EA",
+   "name": "VI_CLEAR_COMPOUND_POINTS",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "Empties the list of points kept for a compound. Takes the compound's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Clears the list that VI_ADD_COMPOUND_POINT fills."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program, the one that also adds the points. Its place in the game's list fits (after CLEAR_ENTITY_LAST_DAMAGE_ENTITY, before CLEAR_TIMECYCLE_MODIFIER)."
+    }
+   ]
+  },
+  {
+   "id": "0x3A0AF4C29C855645",
+   "name": "VI_GET_NUMBER_OF_COMPOUND_POINTS",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "i",
+   "about": "Gives how many points are kept for a compound. Takes the compound's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the length of the list that VI_ADD_COMPOUND_POINT fills."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call, as the end of a loop over VI_GET_COMPOUND_POINT. Its place in the game's list fits (after GET_MATCHING_ENTITIES, before GET_NUMBER_OF_FIRES_IN_RANGE)."
+    }
+   ]
+  },
+  {
+   "id": "0x6D8EA72D59D06D57",
+   "name": "VI_GET_COMPOUND_POINT",
+   "confidence": "inferred-descriptive",
+   "takes": "iia",
+   "gives": "b",
+   "about": "Gives one of the points kept for a compound. Takes the compound's name hash, the index and where to put the point. Gives false when there is no such point.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Copies one entry of the list that VI_ADD_COMPOUND_POINT fills."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call, in a loop that ends at VI_GET_NUMBER_OF_COMPOUND_POINTS."
+    }
+   ]
+  },
+  {
+   "id": "0x581750061E0C2116",
+   "name": "VI_ADD_COMPOUND_OBJECTIVE",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "",
+   "about": "Adds an objective to a compound, if it is not there yet. Takes the compound's name hash and the objective's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks for the objective in the list of the compound's saved state and adds a new entry with a count of 0."
+    },
+    {
+     "kind": "scripts",
+     "text": "26 calls in 4 programs. The other objective commands use the same pairs of names. Its place in the game's list fits (after _ADD_MODEL_TO_EVENT_MONITOR, before ADD_VEG_MODIFIER_SPHERE)."
+    }
+   ]
+  },
+  {
+   "id": "0x2193BF6A96393F03",
+   "name": "VI_ADD_COMPOUND_OBJECTIVE_PROGRESS",
+   "confidence": "inferred-descriptive",
+   "takes": "iii",
+   "gives": "",
+   "about": "Adds to the count of a compound's objective. Takes the compound's name hash, the objective's name hash and how much to add.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the objective as VI_ADD_COMPOUND_OBJECTIVE does and adds the number to its count."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 1 program. Its place in the game's list fits (after _ADD_MODEL_TO_EVENT_MONITOR, before ADD_VEG_MODIFIER_SPHERE)."
+    }
+   ]
+  },
+  {
+   "id": "0xD86239668556F644",
+   "name": "VI_IS_COMPOUND_OBJECTIVE_ADDED",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "True when a compound has this objective in its saved state. Takes the compound's name hash and the objective's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks in the list that VI_ADD_COMPOUND_OBJECTIVE fills and tells if the entry was found."
+    },
+    {
+     "kind": "scripts",
+     "text": "12 calls in 4 programs, used as a yes or no. Its place in the game's list fits (after IS_SHOCKING_EVENT_IN_SPHERE, before _IS_TEXTURE_IN_DICT)."
+    }
+   ]
+  },
+  {
+   "id": "0x1D7FBA4C5BE761AA",
+   "name": "VI_SET_COMPOUND_OBJECTIVE_COMPLETE",
+   "confidence": "inferred-descriptive",
+   "takes": "iib",
+   "gives": "",
+   "about": "Makes a compound's objective complete, or puts it back to the start. Takes the compound's name hash, the objective's name hash and true or false.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Sets the count of the objective to the number that is needed, or to 0."
+    },
+    {
+     "kind": "scripts",
+     "text": "27 calls in 5 programs. Its place in the game's list fits (after SET_SCRIPT_GFX_DRAW_ORDER, before SET_TIMECYCLE_MODIFIER_STRENGTH)."
+    }
+   ]
+  },
+  {
+   "id": "0x2F2C2DDB1F188FC5",
+   "name": "VI_IS_COMPOUND_OBJECTIVE_COMPLETE",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "True when a compound's objective is complete. Takes the compound's name hash and the objective's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Compares the count of the objective with the number that is needed."
+    },
+    {
+     "kind": "scripts",
+     "text": "19 calls in 10 programs, used as a yes or no. Its place in the game's list fits (after IS_SHOCKING_EVENT_IN_SPHERE, before _IS_TEXTURE_IN_DICT)."
+    }
+   ]
+  },
+  {
+   "id": "0x468C4356AD8674E6",
+   "name": "VI_COMMIT_COMPOUND_OBJECTIVE_PROGRESS",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "",
+   "about": "Keeps the present count of a compound's objective as the kept one. Takes the compound's name hash and the objective's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Copies the count of the objective to a second count beside it. It sends an event when the count is high enough to be complete."
+    },
+    {
+     "kind": "scripts",
+     "text": "14 calls in 4 programs. Its place in the game's list fits (after CLEAR_TIMECYCLE_MODIFIER, before CREATE_MODEL_HIDE_EXCLUDING_SCRIPT_OBJECTS)."
+    }
+   ]
+  },
+  {
+   "id": "0xFA642BD906057434",
+   "name": "VI_REVERT_COMPOUND_OBJECTIVE_PROGRESS",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "",
+   "about": "Puts the count of a compound's objective back to the last kept one. Takes the compound's name hash and the objective's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Copies the second count, the one VI_COMMIT_COMPOUND_OBJECTIVE_PROGRESS writes, back to the count."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call. Its place in the game's list fits (after RESET_PARTICLE_FX_OVERRIDE, before SAVE_HIGH_QUALITY_PHOTO)."
+    }
+   ]
+  },
+  {
+   "id": "0x90D0F9EF97816486",
+   "name": "VI_IS_COMPOUND_OBJECTIVE_COMPLETION_COMMITTED",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "True when the kept count of a compound's objective is enough to be complete. Takes the compound's name hash and the objective's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Compares the count that VI_COMMIT_COMPOUND_OBJECTIVE_PROGRESS writes with the number that is needed."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 2 programs, used as a yes or no. Its place in the game's list fits (after IS_SHOCKING_EVENT_IN_SPHERE, before _IS_TEXTURE_IN_DICT)."
+    }
+   ]
+  },
+  {
+   "id": "0x3AD0964A4EA29E71",
+   "name": "VI_GET_NUMBER_OF_ADDED_COMPOUND_OBJECTIVES",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "h",
+   "about": "Gives how many objectives a compound has in its saved state. Takes the compound's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the length of the list that VI_ADD_COMPOUND_OBJECTIVE fills."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call. Its place in the game's list fits (after _GET_CURRENT_NUMBER_OF_LOCAL_PHOTOS, before _GET_OPTIMAL_CARRY_CONFIG)."
+    }
+   ]
+  },
+  {
+   "id": "0xA41BBA6BCF0EC57E",
+   "name": "VI_GET_TOTAL_NUMBER_OF_COMPOUND_OBJECTIVES",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "h",
+   "about": "Gives how many objectives a compound can have. Takes the compound's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the length of the list of objectives in the compound's definition, not in its saved state."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call, where a script stops when the number is not 0. Its place in the game's list fits (after GET_TIMECYCLE_MODIFIER_INDEX, before GET_USINGNIGHTVISION)."
+    }
+   ]
+  },
+  {
+   "id": "0x8FEF5D9811B475D3",
+   "name": "VI_GET_NUMBER_OF_COMPLETED_COMPOUND_OBJECTIVES",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "h",
+   "about": "Gives how many objectives of a compound are complete. Takes the compound's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the objectives of the compound and counts the ones with a count that is high enough."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call, added up with VI_GET_NUMBER_OF_ADDED_COMPOUND_OBJECTIVES to compare compounds. Its place in the game's list fits (after _GET_COLLISION_INTENSITY, before _GET_CURRENT_NUMBER_OF_LOCAL_PHOTOS)."
+    }
+   ]
+  },
+  {
+   "id": "0xB55A9FF9567B7181",
+   "name": "VI_ARE_ALL_COMPOUND_OBJECTIVES_COMPLETE",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "b",
+   "about": "True when every objective of a compound is complete. Takes the compound's name hash. Gives false when it has none.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Counts the objectives of the compound that are complete and compares that with the number of objectives in its definition."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 2 programs, used as a yes or no. Its place in the game's list fits (after APPLY_FORCE_TO_ENTITY, before ATTACH_ENTITY_TO_ENTITY_PHYSICALLY)."
+    }
+   ]
+  },
+  {
+   "id": "0xD80E589A54AFD484",
+   "name": "VI_ARE_ALL_COMPOUND_OBJECTIVES_COMMITTED",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "b",
+   "about": "True when every objective of a compound is complete by its kept count. Takes the compound's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "The same loop as VI_ARE_ALL_COMPOUND_OBJECTIVES_COMPLETE, but on the count that VI_COMMIT_COMPOUND_OBJECTIVE_PROGRESS writes."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 2 programs, used as a yes or no. Its place in the game's list fits (after APPLY_FORCE_TO_ENTITY, before ATTACH_ENTITY_TO_ENTITY_PHYSICALLY)."
+    }
+   ]
+  },
+  {
+   "id": "0xEA6B439C08E995B1",
+   "name": "VI_GET_COMPOUND_OBJECTIVES",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "e",
+   "about": "Gives the list of objectives of a compound. Takes the compound's name hash. The header types the list as an entity, but it isn't one: the first half is the list's address, the second half is the count and the size of one entry, which is 36 bytes.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Gives the list from the compound's definition that VI_GET_TOTAL_NUMBER_OF_COMPOUND_OBJECTIVES gives the length of."
+    },
+    {
+     "kind": "scripts",
+     "text": "9 calls in 4 programs, mostly in a loop over the list. Its place in the game's list fits (before GET_TIMECYCLE_MODIFIER_INDEX)."
+    }
+   ]
+  },
+  {
+   "id": "0xAC82BA573EF4F584",
+   "name": "VI_GET_COMPOUND_STATES",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "e",
+   "about": "Gives the list of states a compound can be in. Takes the compound's name hash. The header types the list as an entity, but it isn't one: the first half is the list's address, the second half is the count and the size of one entry, which is 16 bytes.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Gives the list from the compound's definition that VI_SET_COMPOUND_STATE checks a new state against."
+    },
+    {
+     "kind": "scripts",
+     "text": "10 calls in 3 programs. Its place in the game's list fits (after GET_TIMECYCLE_MODIFIER_INDEX, before GET_USINGNIGHTVISION)."
+    }
+   ]
+  },
+  {
+   "id": "0x05F23D92E3E4FE8D",
+   "name": "VI_GET_COMPOUND_DEFINITION",
+   "confidence": "inferred-descriptive",
+   "takes": "ia",
+   "gives": "b",
+   "about": "Copies the definition of a compound to a struct. Takes the compound's name hash and the struct. Gives false when there is no such compound.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the definition by the name and copies 160 bytes of it. It is the same definition the state and objective lists come from."
+    },
+    {
+     "kind": "scripts",
+     "text": "285 calls in 79 programs, with the same names as VI_SET_COMPOUND_STATE and VI_SET_COMPOUND_FLAG. Its place in the game's list fits (after GET_MATCHING_ENTITIES, before GET_NUMBER_OF_FIRES_IN_RANGE)."
+    }
+   ]
+  },
+  {
+   "id": "0xA95AF82C238B2A71",
+   "name": "VI_CREATE_COMPOUND_SNAPSHOT",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "Keeps a named copy of the saved state of a compound. Takes the compound's name hash and a name for the copy.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Copies the whole state of the compound to a list of copies under the second name."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call. VI_DELETE_COMPOUND_SNAPSHOT is called with the same kind of values. Its place in the game's list fits (after _CREATE_SHOCKING_EVENT, before _CREATE_FOOTPATH_TRAIL)."
+    }
+   ]
+  },
+  {
+   "id": "0x45A95ACAA3489E76",
+   "name": "VI_RESTORE_COMPOUND_SNAPSHOT",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "Puts a compound back to a named copy of its state. Takes the compound's name hash and the name of the copy. Gives false when there is no such copy.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the copy that VI_CREATE_COMPOUND_SNAPSHOT made and writes it over the state."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 2 programs. Its place in the game's list fits (after RESET_PARTICLE_FX_OVERRIDE, before SAVE_HIGH_QUALITY_PHOTO)."
+    }
+   ]
+  },
+  {
+   "id": "0x79A0E2D3F1CB9FAA",
+   "name": "VI_DELETE_COMPOUND_SNAPSHOT",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "Deletes a named copy of the state of a compound. Takes the compound's name hash and the name of the copy.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the copy that VI_CREATE_COMPOUND_SNAPSHOT made and takes it out of the list."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call. Its place in the game's list fits (after DELETE_ENTITY, before DESTROY_TRACKED_POINT)."
+    }
+   ]
+  },
+  {
+   "id": "0x8CC2E8FC66770666",
+   "name": "VI_RESET_ALL_COMPOUNDS",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "",
+   "about": "Puts the saved state of all compounds back to the start. Takes nothing.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the whole table of compound states and clears each one."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call. Its place in the game's list fits (after REQUEST_STREAMED_TEXTURE_DICT, before RESET_ENTITY_ALPHA)."
+    }
+   ]
+  },
+  {
+   "id": "0xC50B713D7C403882",
+   "name": "VI_GET_OWNER_OF_PERSCHAR",
+   "confidence": "inferred-descriptive",
+   "takes": "eaa",
+   "gives": "b",
+   "about": "Gives the script thread that owns a persistent character and the level it owns them at. Takes the character, an address for the thread and an address for the level. Returns true when someone owns the character.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the character's record the way VI_CLAIM_PERSCHAR and VI_IS_PERSCHAR_OWNED_BY_THREAD do, writes the thread and the level, and writes thread 0 and level 255 when nobody owns it."
+    },
+    {
+     "kind": "scripts",
+     "text": "162 calls in 43 programs. If the character is owned at a level under 10 they leave, otherwise they call VI_CLAIM_PERSCHAR for their own thread at level 10. Others read it and then call VI_RELEASE_PERSCHAR_OWNERSHIP. Its place in the game's list fits (after _GET_NUM_RESERVED_AMBIENT_PEDS_READY, before GET_PED_ACCURACY)."
+    }
+   ]
+  },
+  {
+   "id": "0xD3CF049D2B06083D",
+   "name": "VI_CREATE_INTERACT_PROMPT_FROM_SETTINGS",
+   "confidence": "inferred-descriptive",
+   "takes": "aaaaaaaaaaaaaaaaaa",
+   "gives": "i",
+   "about": "Makes an interact prompt from a struct of settings and gives its number. The struct is passed by value and is 18 values long.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Copies the settings and calls the same maker function as VI_CREATE_INTERACT_PROMPT, then adds options with the function VI_ADD_INTERACT_OPTION uses."
+    },
+    {
+     "kind": "scripts",
+     "text": "608 calls in 93 programs. The result is kept in the same variable as the result of VI_CREATE_INTERACT_PROMPT, and goes to VI_DISABLE_INTERACT_PROMPT, VI_REMOVE_INTERACT_PROMPT and VI_GET_INTERACT_OPTION."
+    }
+   ]
+  },
+  {
+   "id": "0x80354D9FD1E3C19F",
+   "name": "VI_CREATE_INTERACT_OPTION",
+   "confidence": "inferred-descriptive",
+   "takes": "ivevbbib",
+   "gives": "i",
+   "about": "Makes one interact option at a spot or on an entity, without a prompt made first, and gives its number. The first argument is the name hash of the option's slot.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Has its own maker function next to the one of VI_CREATE_INTERACT_PROMPT, and gives back an option handle like VI_ADD_INTERACT_OPTION."
+    },
+    {
+     "kind": "scripts",
+     "text": "260 calls in 59 programs. The result goes to VI_DOES_INTERACT_OPTION_EXIST, VI_ADD_INTERACT_OPTION_MODIFIER, VI_ADD_INTERACT_OPTION_CALLBACK and VI_REMOVE_INTERACT_OPTION."
+    }
+   ]
+  },
+  {
+   "id": "0x1DDE51CFFBE2E856",
+   "name": "VI_TASK_TRANSPORT_FOLLOW_WAYPOINT_RECORDING_ADVANCED",
+   "confidence": "inferred-descriptive",
+   "takes": "eiiiiifbfbiffeaffbffi",
+   "gives": "",
+   "about": "Makes a vehicle drive along a loaded waypoint recording by itself, without a ped given for it. Takes the vehicle, the recording and many settings.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Calls the same function as VI_TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING_ADVANCED. It takes only the vehicle, no ped."
+    },
+    {
+     "kind": "scripts",
+     "text": "102 calls in 32 programs, next to VEHICLE_WAYPOINT_PLAYBACK_OVERRIDE_SPEED, SET_VEHICLE_FORWARD_SPEED and IS_WAYPOINT_PLAYBACK_GOING_ON_FOR_VEHICLE. Its place in the game's list fits (after TASK_FOLLOW_WAYPOINT_RECORDING_ADVANCED, before TEST_VERTICAL_PROBE_AGAINST_ALL_WATER)."
+    }
+   ]
+  },
+  {
+   "id": "0x19ABD85B91CEBB7D",
+   "name": "VI_GET_ALL_ENTITIES_IN_GROUP",
+   "confidence": "inferred-descriptive",
+   "takes": "iaia",
+   "gives": "a",
+   "about": "Gives a list of the live entities in a named set. Takes the name hash of the set, a script test or empty, the kinds of entities and an array to fill or empty.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the named set with the same filter for the kinds as VI_GET_NUMBER_OF_ENTITIES_IN_GROUP and puts the entities in an array."
+    },
+    {
+     "kind": "scripts",
+     "text": "57 calls in 21 programs. They check the array for empty and loop over its length. Its place in the game's list fits (after GET_ACTUAL_SCREEN_RESOLUTION, before GET_CARRIABLE_ENTITY_STATE)."
+    }
+   ]
+  },
+  {
+   "id": "0x0A701377E82B5CF3",
+   "name": "VI_GET_VEHICLE_MUD_LEVEL",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "f",
+   "about": "Gives how much mud is on a vehicle.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the number in the vehicle's surface record that _SET_VEHICLE_MUD_LEVEL writes."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call in 1 program, beside the dirt level of the same vehicle. Its place in the game's list fits (after GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS, before GET_NUMBER_OF_VEHICLE_COLOURS)."
+    }
+   ]
+  },
+  {
+   "id": "0x64F3F1110638A77E",
+   "name": "VI_RESET_VEHICLE_DIRT",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "",
+   "about": "Cleans a vehicle: takes off the dirt and the marks on it.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Sets two of the dirt numbers in the vehicle's surface record to 0 with the function SET_VEHICLE_DIRT_LEVEL uses, then clears the rest of the record."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 2 programs. One sets the wet level to 0 right after. Its place in the game's list fits (after REQUEST_WAYPOINT_RECORDING, before RESET_VEHICLE_STUCK_TIMER)."
+    }
+   ]
+  },
+  {
+   "id": "0x103436A0113B31BA",
+   "name": "VI_IS_PED_BRAWLING_FLAG_SET",
+   "confidence": "inferred-descriptive",
+   "takes": "ei",
+   "gives": "b",
+   "about": "Tells whether one numbered fist fight flag is set on a ped. Takes the ped and the flag number.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Tests one bit in the same list of bits that VI_SET_PED_BRAWLING_FLAG sets and VI_CLEAR_PED_BRAWLING_FLAG clears."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call in 1 program. When the answer is true, the script clears the same flag with VI_CLEAR_PED_BRAWLING_FLAG. Its place in the game's list fits (after IS_PED_MALE, before IS_PED_MODEL)."
+    }
+   ]
+  },
+  {
+   "id": "0x28911C5889C05756",
+   "name": "VI_GET_CURRENT_DEFENSE_AGAINST_PLAYERS_MODIFIER",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "f",
+   "about": "Gives the number that scales the damage a ped takes from players. It is 1.0 when nothing set it.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the number that _SET_CURRENT_DEFENSE_AGAINST_PLAYERS_MODIFIER writes, or 1.0 when the ped has no such record."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 1 program. The script checks it against 0.75 and then sets it to 0.75 or 1.0 with _SET_CURRENT_DEFENSE_AGAINST_PLAYERS_MODIFIER."
+    }
+   ]
+  },
+  {
+   "id": "0x33D8038EC5429B60",
+   "name": "VI_GET_VEHICLE_RADIO_STATION_INDEX",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "i",
+   "about": "Gives the number of the radio station a vehicle plays, or 255 when its radio is off.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Calls the same function as GET_PLAYER_RADIO_STATION_INDEX, with the vehicle's radio in place of the player's."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 3 programs, each with the vehicle the player is using. Its place in the game's list fits (after GET_VEHICLE_PED_IS_USING, before IS_AMBIENT_SPEECH_PLAYING)."
+    }
+   ]
+  },
+  {
+   "id": "0x47BC079321F54746",
+   "name": "VI_GET_WORLD_BLIP_COORDS",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "v",
+   "about": "Gives the position of one blip in a named group of world blips. Takes the group name hash and the blip's number in the group.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Ends in the same function as VI_GET_WORLD_BLIP_GROUP_COORDS, with the blip's number added."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 3 programs. The number comes from VI_GET_WORLD_BLIP_INDEX or is 0, and the scripts use the answer to work out a distance. Its place in the game's list fits (after GET_GAMEPLAY_CAM_ROT, before GET_MILLISECONDS_PER_GAME_MINUTE)."
+    }
+   ]
+  },
+  {
+   "id": "0x8E62ADF720093A6E",
+   "name": "VI_GET_ITEM_INTERACTION_ITEM_AMOUNT",
+   "confidence": "inferred-descriptive",
+   "takes": "eb",
+   "gives": "i",
+   "about": "Gives how much is left in the item a ped is using in an item interaction, or -1 when there is no such item. Takes the ped and a yes or no that picks which of the two items.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the item in the ped's item interaction and reads a number from it."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 2 programs. One divides it by the answer of VI_GET_ITEM_INTERACTION_ITEM_MAX_AMOUNT and checks for more than 0.8. Its place in the game's list fits (after GET_IS_TASK_ACTIVE, before GET_ITEM_INTERACTION_ITEM_ID)."
+    }
+   ]
+  },
+  {
+   "id": "0x31226DE2E6DC2476",
+   "name": "VI_GET_ITEM_INTERACTION_ITEM_MAX_AMOUNT",
+   "confidence": "inferred-descriptive",
+   "takes": "eb",
+   "gives": "i",
+   "about": "Gives the most the item in a ped's item interaction can hold. Takes the ped and a yes or no that picks which of the two items.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the item in the ped's item interaction and looks its largest amount up by the kind of item."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 2 programs, both right beside VI_GET_ITEM_INTERACTION_ITEM_AMOUNT, once as the number it is divided by. Its place in the game's list fits (after GET_ITEM_INTERACTION_ITEM_ID, before _GET_ITEM_INTERACTION_ENTITY_FROM_PED)."
+    }
+   ]
+  },
+  {
+   "id": "0x5480F51BCA4DD119",
+   "name": "VI_GET_VEHICLE_NUMBER_OF_GEARS",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "i",
+   "about": "Gives how many gears a vehicle has.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the number VI_SET_VEHICLE_MIN_MAX_GEAR uses as the limit for the two gears it is given."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call in 1 program, and the answer goes straight into VI_SET_VEHICLE_MIN_MAX_GEAR. Its place in the game's list fits (after GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS, before GET_NUMBER_OF_VEHICLE_COLOURS)."
+    }
+   ]
+  },
+  {
+   "id": "0x5F757FE3CEA9DC72",
+   "name": "VI_TURN_ON_PLAYER_RADIO",
+   "confidence": "inferred-descriptive",
+   "takes": "b",
+   "gives": "b",
+   "about": "Turns on the player's own radio and says if that worked. Takes a yes or no that is 0 in all scripts, it picks who the request counts for.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the player's radio and ends in the same function as VI_TURN_ON_ENTITY_RADIO."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 2 programs. Its place in the game's list fits a TURN_ON name (after _TRIGGER_MUSIC_EVENT_WITH_HASH, before UNLOCK_MISSION_NEWS_STORY)."
+    }
+   ]
+  },
+  {
+   "id": "0x62D7F2A8EC299D67",
+   "name": "VI_CREATE_OBJECT_NO_OFFSET_ASYNC",
+   "confidence": "inferred-descriptive",
+   "takes": "avbbabiai",
+   "gives": "a",
+   "about": "Starts to make an object without making the script wait, like VI_CREATE_OBJECT_ASYNC with one switch the other way. Gives a request that the script checks until the object is there.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Calls the same inner function as VI_CREATE_OBJECT_ASYNC. One fixed switch differs, 0 here and 1 there, and one yes or no that VI_CREATE_OBJECT_ASYNC takes is always 0 here."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 2 programs, side by side with VI_CREATE_OBJECT_ASYNC in the shared code. Its place in the game's list fits (after VI_CREATE_OBJECT_ASYNC, before CREATE_PICKUP)."
+    }
+   ]
+  },
+  {
+   "id": "0x62918CED7CBC0752",
+   "name": "VI_BLIP_SET_ENTITY",
+   "confidence": "inferred-descriptive",
+   "takes": "ieiib",
+   "gives": "i",
+   "about": "Ties a blip that is already there to an entity and gives it a style. Takes the blip, the entity, the style hash, a number and a yes or no.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks the blip up by its handle and writes the entity and the style into it."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 2 programs. The hash is a blip style. Its place in the game's list fits (after BLIP_REMOVE_MODIFIER, before _BLIP_SET_STYLE)."
+    }
+   ]
+  },
+  {
+   "id": "0x89DB83537C66BE27",
+   "name": "IS_AREA_OCCUPIED",
+   "confidence": "inferred-medium",
+   "takes": "vvbbbbbeb",
+   "gives": "b",
+   "about": "Tells if something is inside a box. Takes the two corners of the box, five switches for the kinds of things that count, an entity to leave out and one more switch.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Puts the two corners in order, looks for projectiles in the box when that is asked, and then runs the test that IS_POSITION_OCCUPIED also uses, with the entity to leave out."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call in 1 program, used as a condition."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after _INVENTORY_USE_MISSION_INVENTORY, before IS_BULLET_IN_AREA)."
+    }
+   ]
+  },
+  {
+   "id": "0x8CB2BC12796D1755",
+   "name": "GET_MAX_AMMO_BY_TYPE",
+   "confidence": "inferred-medium",
+   "takes": "eai",
+   "gives": "b",
+   "about": "Gives the most ammo a ped can carry of one ammo type. Takes the ped, the address for the number and the hash of the ammo type.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks for the ammo info with this ammo type and writes the number with the function that GET_MAX_AMMO uses."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program. The script passes the player's ped and uses the number in SET_PED_AMMO_BY_TYPE."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after GET_LAST_PED_IN_VEHICLE_SEAT, before GET_MAX_AMMO_IN_CLIP)."
+    }
+   ]
+  },
+  {
+   "id": "0x8110F5FB7875F2D7",
+   "name": "VI_GET_MAX_AMMO_IN_CLIP_BY_INVENTORY_UID",
+   "confidence": "inferred-descriptive",
+   "takes": "ia",
+   "gives": "i",
+   "about": "Gives how many rounds fit in the clip of a weapon in an inventory. Takes the inventory id and the address of the item's id.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the weapon item in the inventory and ends in the same function as GET_MAX_AMMO_IN_CLIP."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 1 program. The script uses GET_MAX_AMMO_IN_CLIP with the player's ped instead when this gives 0."
+    }
+   ]
+  },
+  {
+   "id": "0x8BC6A2173E689D38",
+   "name": "VI_UNLOCK_SET_NEW",
+   "confidence": "inferred-descriptive",
+   "takes": "ibi",
+   "gives": "",
+   "about": "Marks an unlocked item as new or as no longer new. Takes the hash of the item, on or off, and a number that is 0 in scripts.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Changes the same list of new items that _UNLOCK_IS_NEW reads."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 2 programs. Scripts ask _UNLOCK_IS_NEW first and then turn the mark off with this. Its place in the game's list fits (after UNLOCK_MINIMAP_ANGLE, before UPDATE_TASK_HANDS_UP_DURATION)."
+    }
+   ]
+  },
+  {
+   "id": "0xB24186B0315E971B",
+   "name": "IS_SEAT_WARP_ONLY",
+   "confidence": "inferred-medium",
+   "takes": "ei",
+   "gives": "b",
+   "about": "Tells if a ped can only be put straight into a seat of a vehicle, with no way to climb in. Takes the vehicle and the seat.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the seat's data in the vehicle's layout and tests one of its flags. One type of vehicle has its own rule."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 1 program. The script passes the seat a ped is using or trying to enter and stops when this is true."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after IS_POINT_IN_VOLUME, before IS_THIS_MODEL_A_BOAT)."
+    }
+   ]
+  },
+  {
+   "id": "0x8028290CFD9E5C58",
+   "name": "VI_CLONE_PED_ASYNC",
+   "confidence": "inferred-descriptive",
+   "takes": "ebbabai",
+   "gives": "a",
+   "about": "Starts to make a new ped from an existing one without making the script wait. Gives a request that the script checks until the new ped is there.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the ped, builds a ped creation job from it and gives back a request, as VI_CREATE_TRAIN_ASYNC does for trains."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 4 programs. Scripts wait for the request and then use its entity as a new ped. Its place in the game's list fits (after CLEAR_RAGDOLL_BLOCKING_FLAGS, before GET_CONTROL_HOW_LONG_AGO)."
+    }
+   ]
+  },
+  {
+   "id": "0x645D354421E46E97",
+   "name": "VI_REVIVE_DOWNED_PED",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "",
+   "about": "Gets a ped that is down but not dead back up. Takes the ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes on only when the ped is in the state that VI_IS_PED_DOWNED tests for. It stores the time in the ped's data and then brings the ped's health state back to 0, healthy, with the function that VI_SET_PED_MIN_HEALTH_STATE uses."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 3 programs. Scripts call _FAKE_SET_PED_LOCO_INJURED right after it and then give the ped a task. Its place in the game's list fits (after _RETASK_PERSISTENT_CHARACTER, before REVIVE_INJURED_PED)."
+    }
+   ]
+  },
+  {
+   "id": "0x759F299DA10575C2",
+   "name": "VI_CLEAR_PED_MELEE_ACTION",
+   "confidence": "inferred-descriptive",
+   "takes": "eh",
+   "gives": "b",
+   "about": "Stops the melee action a ped is doing if it is the given one. True when it was. Takes the ped and the hash of the action.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Gets the same melee part of the ped as _SET_PED_MELEE_ACTION, compares the running action's hash with the given one and ends it on a match."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program, both in clean-up code. Its place in the game's list fits (after CLEAR_PED_ENV_DIRT, before CLEAR_PED_WETNESS)."
+    }
+   ]
+  },
+  {
+   "id": "0x73E621B80D6D9247",
+   "name": "VI_GET_PED_GROUP_LEADER",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "e",
+   "about": "Gives the leader of the group a ped is in. Gives an empty entity when the ped is in no group. Takes the ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the group in the ped's group part and gives the ped that GET_PED_AS_GROUP_LEADER reads for a group."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program. The script compares the answer with another ped before it calls SET_PED_AS_GROUP_MEMBER."
+    }
+   ]
+  },
+  {
+   "id": "0x6D506409F43F5177",
+   "name": "VI_SET_BLIP_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "ia",
+   "gives": "",
+   "about": "Gives a blip a name from a text the script made. Takes the blip and the text.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the blip, turns the text into a string and stores it with the function that SET_BLIP_NAME_TO_PLAYER_NAME uses."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 2 programs. Scripts test DOES_BLIP_EXIST and make the text with a text label just before."
+    }
+   ]
+  },
+  {
+   "id": "0xD4284D0DB6C62766",
+   "name": "VI_SET_PED_MIN_HEALTH_STATE",
+   "confidence": "inferred-descriptive",
+   "takes": "ei",
+   "gives": "",
+   "about": "Stops a ped from getting hurt worse than a health state, from 0 (healthy) to 6 (worst). 6 means no limit. Takes the ped and the state.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Stores the highest state number the ped's health can reach and brings the state back under it at once. VI_SET_PED_MAX_HEALTH_STATE stores the other end of the same range."
+    },
+    {
+     "kind": "scripts",
+     "text": "258 calls in 71 programs. Scripts give 1 together with SET_ENTITY_PROOFS and 6 when they put the ped back to normal."
+    }
+   ]
+  },
+  {
+   "id": "0x54D7E080B8E64ED9",
+   "name": "VI_RESET_PED_MIN_HEALTH_STATE",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "",
+   "about": "Takes away the limit on how badly a ped can be hurt that VI_SET_PED_MIN_HEALTH_STATE put on it. Takes the ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Does the same steps as VI_SET_PED_MIN_HEALTH_STATE with 6, the worst state, so there is no limit left."
+    },
+    {
+     "kind": "scripts",
+     "text": "113 calls in 23 programs, all with a ped."
+    }
+   ]
+  },
+  {
+   "id": "0xC84DC8F4AF232CC2",
+   "name": "UNFREEZE_RADIO_STATION",
+   "confidence": "inferred-medium",
+   "takes": "i",
+   "gives": "",
+   "about": "Lets a radio station play on after FREEZE_RADIO_STATION. Takes the station's name as a hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the station by its hash. When the frozen mark that FREEZE_RADIO_STATION sets is on, it runs one step on the station and clears the mark."
+    },
+    {
+     "kind": "scripts",
+     "text": "23 calls in 8 programs."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after _TRIGGER_MUSIC_EVENT_WITH_HASH, before UNLOCK_MISSION_NEWS_STORY)."
+    }
+   ]
+  },
+  {
+   "id": "0xA880E58B7A250B3F",
+   "name": "VI_RESET_MINIMAP_ZONE",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "",
+   "about": "Puts the minimap back in its default zone. Takes nothing.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Does the same steps as _SET_MINIMAP_ZONE with the zone \"world\" in place of the argument. It does nothing when that zone is already on."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 4 programs."
+    }
+   ]
+  },
+  {
+   "id": "0x9D082B7562BFD308",
+   "name": "VI_SET_INTERACT_PROMPT_TEXT",
+   "confidence": "inferred-descriptive",
+   "takes": "ia",
+   "gives": "",
+   "about": "Changes the text of an interact prompt. Takes the prompt and the text.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the prompt by its number, copies the text and queues the change for that prompt, the same way as the other prompt setters."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 4 programs. Scripts make the text just before the call."
+    }
+   ]
+  },
+  {
+   "id": "0xAEE011216AFA9AF6",
+   "name": "VI_REMOVE_PED_FROM_CONVERSATION",
+   "confidence": "inferred-descriptive",
+   "takes": "eeb",
+   "gives": "",
+   "about": "Takes a ped out of one scripted conversation. Takes the conversation, the ped and a true or false value.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the conversation in the script's own list and takes the ped out of its speakers with the function that VI_REMOVE_PED_FROM_ALL_CONVERSATIONS uses."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program, both with 1 as the last value. Its place in the game's list fits (after REMOVE_ENTITY_FROM_AUDIO_MIX_GROUP, before RESET_PED_LAST_VEHICLE)."
+    }
+   ]
+  },
+  {
+   "id": "0x9F1FFE9FE0A16300",
+   "name": "VI_REMOVE_PED_FROM_ALL_CONVERSATIONS",
+   "confidence": "inferred-descriptive",
+   "takes": "eb",
+   "gives": "",
+   "about": "Takes a ped out of every scripted conversation. Takes the ped and a true or false value.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through all conversations and takes the ped out of the speakers of each one."
+    },
+    {
+     "kind": "scripts",
+     "text": "11 calls in 2 programs. Its place in the game's list fits (after REMOVE_ENTITY_FROM_AUDIO_MIX_GROUP, before RESET_PED_LAST_VEHICLE)."
+    }
+   ]
+  },
+  {
+   "id": "0xC4BEC4FE44FB40C6",
+   "name": "GET_COLLISION_NORMAL_OF_LAST_HIT_FOR_ENTITY",
+   "confidence": "inferred-medium",
+   "takes": "e",
+   "gives": "v",
+   "about": "Gives the direction of the surface the entity last hit, as a vector. The vector is 0, 0, 0 when it hit nothing.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the same collision record as HAS_ENTITY_COLLIDED_WITH_ANYTHING, takes one direction out of it and turns it around when the entity is the second thing in the record."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 3 programs. One uses it with SET_ENTITY_VELOCITY to change where the entity moves."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after _GET_COLLISION_INTENSITY, before _GET_CURRENT_NUMBER_OF_LOCAL_PHOTOS)."
+    }
+   ]
+  },
+  {
+   "id": "0xC1E9863F280D9A9B",
+   "name": "GET_RATIO_OF_CLOSEST_POINT_ON_LINE",
+   "confidence": "inferred-medium",
+   "takes": "vvvb",
+   "gives": "f",
+   "about": "Gives how far along a line the point closest to a given point lies, 0.0 at the start and 1.0 at the end. Takes the point, the start of the line, the end of the line and true to keep the answer from 0.0 to 1.0.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Does the same steps as GET_CLOSEST_POINT_ON_LINE with both line ends, but gives the ratio itself and not the point."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program. The answer is compared with a number from 0 to 1. Its place in the game's list fits (after GET_CLOSEST_POINT_ON_LINE, before _FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY)."
+    }
+   ]
+  },
+  {
+   "id": "0xC02AB9DC172DC0E7",
+   "name": "VI_IS_PED_PAIN_AUDIO_DISABLED",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "b",
+   "about": "True when the ped's pain sounds are turned off.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the bit in the ped's speech part that DISABLE_PED_PAIN_AUDIO writes."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 3 programs. All call DISABLE_PED_PAIN_AUDIO with 0 on the same ped when it is true. Its place in the game's list fits (after GET_ATTRIBUTE_RANK, before _GET_LAST_PLAYED_SPEECH_FOR_PED)."
+    }
+   ]
+  },
+  {
+   "id": "0xBA26F0546829725B",
+   "name": "VI_IS_ANY_PLANE_WING_BROKEN",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "b",
+   "about": "True when a wing of the plane is broken. Always false for a vehicle that is not a plane.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Calls the same function as ARE_WINGS_OF_PLANE_INTACT, which turns the answer around."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 4 programs, on planes. Its place in the game's list fits (after INSTANTLY_FILL_VEHICLE_POPULATION, before _IS_BOAT_GROUNDED)."
+    }
+   ]
+  },
+  {
+   "id": "0xCC9674C536710C5C",
+   "name": "VI_GET_VEHICLE_COLOR_RGB",
+   "confidence": "inferred-descriptive",
+   "takes": "iaaa",
+   "gives": "b",
+   "about": "Gives the red, green and blue of a vehicle colour, each 0 to 255. Takes the colour's name hash and three outputs. False when there is no such colour.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the colour in the game's vehicle part list by its hash and copies three bytes of it into the outputs."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 1 program, two at a time, to work out how close two colours are."
+    }
+   ]
+  },
+  {
+   "id": "0xAAC8A97B64B0F9E2",
+   "name": "VI_TURN_ON_RADIO_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "b",
+   "about": "Turns on a radio that is part of the world and says if that worked. Takes the name hash of the radio.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the radio by its name hash and sends it the event that VI_TURN_ON_ENTITY_RADIO sends."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program, where the other branch calls VI_TURN_OFF_RADIO_BY_NAME on the same radio. Its place in the game's list fits (after _TRIGGER_MUSIC_EVENT_WITH_HASH, before UNLOCK_MISSION_NEWS_STORY)."
+    }
+   ]
+  },
+  {
+   "id": "0xAAF5D19F69153025",
+   "name": "VI_TURN_OFF_RADIO_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "b",
+   "about": "Turns off a radio that is part of the world and says if that worked. Takes the name hash of the radio.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the radio by its name hash and sends it the event that VI_TURN_OFF_ENTITY_RADIO sends."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 5 programs. Its place in the game's list fits (after _TRIGGER_MUSIC_EVENT_WITH_HASH, before UNLOCK_MISSION_NEWS_STORY)."
+    }
+   ]
+  },
+  {
+   "id": "0xC7AD452EE867FB7E",
+   "name": "VI_SET_RADIO_VOLUME_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "if",
+   "gives": "b",
+   "about": "Sets how loud a radio that is part of the world is and says if that worked. Takes the name hash of the radio and a volume from 0.0 to 1.0.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the radio by its name hash, limits the number to 0 to 1 and sends it with the function VI_SET_ENTITY_RADIO_VOLUME uses."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 2 programs, with 1.0, 0.65 and 0.5."
+    }
+   ]
+  },
+  {
+   "id": "0x0D4C773BA6E9C6E8",
+   "name": "VI_SET_UP_RADIO_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "ia",
+   "gives": "b",
+   "about": "Sets up a radio that is part of the world in one step from a block of settings, such as the station and the song, and says if that worked. Takes the name hash of the radio and the block.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the radio by its name hash and reads the block with the same function as VI_SET_UP_PLAYER_RADIO."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 3 programs. The block is filled just before the call."
+    }
+   ]
+  },
+  {
+   "id": "0x5A9D873E78161EBA",
+   "name": "VI_GET_GPS_ROUTE_POINT_COUNT",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "i",
+   "about": "Gives how many points the route in a GPS route slot has. Takes the slot number.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Gives the same count that VI_GET_GPS_ROUTE_POINT checks its point number against."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call, compared with 451. Its place in the game's list fits (after _GET_PINNED_MAP_ENTITY, before _GET_ASPECT_RATIO)."
+    }
+   ]
+  },
+  {
+   "id": "0xA62271C0366ECBA9",
+   "name": "VI_DOES_GPS_ROUTE_HAVE_POINTS",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "b",
+   "about": "True when the route in a GPS route slot has any points. Takes the slot number.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the same count as VI_GET_GPS_ROUTE_POINT_COUNT and compares it with 0."
+    },
+    {
+     "kind": "scripts",
+     "text": "27 calls in 7 programs. After it is true they read the length with VI_GET_GPS_ROUTE_LENGTH."
+    }
+   ]
+  },
+  {
+   "id": "0x43D5F41AED047FF0",
+   "name": "SET_NEW_WAYPOINT",
+   "confidence": "inferred-medium",
+   "takes": "fffi",
+   "gives": "",
+   "about": "Sets the player's waypoint on the map. Takes x, y, z and a whole number. What the number does is not known. The code keeps 16 bits of it.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Puts the place in a request for the player and calls the function that clears the old waypoint and makes the new waypoint blip."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after _SET_MINIMAP_FOW_SHOULD_UPDATE, before _SET_PAUSEMAP_COORDS_WITH_RADIUS)."
+    }
+   ]
+  },
+  {
+   "id": "0xE92BFD6718D9FDC2",
+   "name": "DOES_VEHICLE_HAVE_SEARCHLIGHT",
+   "confidence": "inferred-medium",
+   "takes": "e",
+   "gives": "b",
+   "about": "True when a vehicle has a searchlight. Takes the vehicle.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the vehicle's list of weapons and is true when one of them is of the searchlight kind. VI_SET_VEHICLE_SEARCHLIGHT uses the same test."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call in 1 program. When it is true, the next line turns the searchlight on with VI_SET_VEHICLE_SEARCHLIGHT. Its place in the game's list fits (after SET_DISABLE_VEHICLE_PETROL_TANK_FIRES, before DOES_VOLUME_EXIST)."
+    }
+   ]
+  },
+  {
+   "id": "0xD336C4798690C1D2",
+   "name": "VI_IS_ENTITY_PART_BROKEN_OFF",
+   "confidence": "inferred-descriptive",
+   "takes": "ei",
+   "gives": "b",
+   "about": "True when the part of an entity at a bone has come off. Takes the entity and the bone index.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the breakable part that belongs to the bone and is true when that part no longer hangs on the entity. It is also true when no breakable part belongs to the bone, and false when the entity has no breakable parts at all. VI_BREAK_OFF_ENTITY_PART uses the same function to find the part."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 5 programs. The bone index comes from GET_ENTITY_BONE_INDEX_BY_NAME."
+    }
+   ]
+  },
+  {
+   "id": "0xCD53FC8437702511",
+   "name": "VI_SET_SCRIPT_GLOBAL_SHAKE_AMPLITUDE",
+   "confidence": "inferred-descriptive",
+   "takes": "f",
+   "gives": "",
+   "about": "Sets how strong the shake is that a script put on all cameras. Takes a number, 0 to 1.5 in the scripts.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes the strength of every shake in the list that IS_SCRIPT_GLOBAL_SHAKING counts. SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE writes the same field for its own shake."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 2 programs, only when IS_SCRIPT_GLOBAL_SHAKING is true. When the number is 0 or less they call STOP_SCRIPT_GLOBAL_SHAKING. Its place in the game's list fits (after SET_PED_TARGET_LOSS_RESPONSE, before SHAKE_CAM)."
+    }
+   ]
+  },
+  {
+   "id": "0xE3EDB5DDBDE4CB12",
+   "name": "VI_GET_LOCAL_ROTATION_OF_ENTITY_BONE",
+   "confidence": "inferred-descriptive",
+   "takes": "eibi",
+   "gives": "v",
+   "about": "Gives the rotation of a bone relative to its entity, in radians. Takes the entity, the bone, a yes or no and the rotation order.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the bone's turn from the entity's skeleton and changes it to angles in the rotation order given. _GET_HEADING_OF_ENTITY_BONE does the same but adds the way the entity itself is turned."
+    },
+    {
+     "kind": "scripts",
+     "text": "1 call in 1 program. GET_PED_BONE_COORDS gives the place of the same bone, and both go to CREATE_CAMERA_WITH_PARAMS as the camera's place and rotation."
+    }
+   ]
+  },
+  {
+   "id": "0xEDC25D1410AB9091",
+   "name": "VI_GET_INTERACT_OPTION_CONTROL_VALUE_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "ih",
+   "gives": "f",
+   "about": "Gives how far one control of an interact option is pressed, as a number. Takes the option and the name hash of the control.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks the control up by its name hash in the option's own list of controls and reads its value from the player's input."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program, for two controls of one option, each compared with 0.4."
+    }
+   ]
+  },
+  {
+   "id": "0xDAF07979EB8FCFB3",
+   "name": "VI_SET_PED_HEALTH_RECHARGE_LIMIT",
+   "confidence": "inferred-descriptive",
+   "takes": "ef",
+   "gives": "",
+   "about": "Sets how far a ped's health recharges by itself, as a part of full health. 0.5 is half. -1.0 goes back to normal.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes another number in the same health recharge settings that _SET_HEALTH_RECHARGE_MULTIPLIER writes."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program. It gets 0.5 when the multiplier is set to 2.0, and -1.0 when the multiplier goes back to 1.0."
+    }
+   ]
+  },
+  {
+   "id": "0x73018455AC002583",
+   "name": "VI_SOUND_VEHICLE_HORN",
+   "confidence": "inferred-descriptive",
+   "takes": "ei",
+   "gives": "",
+   "about": "Sounds the horn of a vehicle for a time. Arguments are the vehicle and the time in ms. -1 means no end time.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Stops the horn that is sounding, then starts the horn part of the vehicle again with the time and no pattern."
+    },
+    {
+     "kind": "scripts",
+     "text": "41 calls in 13 programs, with times from 75 to 5000 ms."
+    }
+   ]
+  },
+  {
+   "id": "0x78E49D9AE5D899D9",
+   "name": "VI_SOUND_VEHICLE_HORN_PATTERN",
+   "confidence": "inferred-descriptive",
+   "takes": "eh",
+   "gives": "",
+   "about": "Sounds the horn of a vehicle in a named pattern. Arguments are the vehicle and the pattern name hash, such as \"blip\", \"urgent\" or \"aggressive\".",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Same inner function as VI_SOUND_VEHICLE_HORN, with a pattern name and no time."
+    },
+    {
+     "kind": "scripts",
+     "text": "44 calls in 25 programs. The hashes in the calls include \"blip\", \"urgent\", \"aggressive\" and \"default\". _TRIGGER_TRAIN_WHISTLE uses the same pattern function."
+    }
+   ]
+  },
+  {
+   "id": "0xF11E7CCD193A47CC",
+   "name": "VI_STOP_VEHICLE_HORN",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "",
+   "about": "Stops the horn of a vehicle that is sounding.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Calls the function that VI_SOUND_VEHICLE_HORN calls first, to stop the horn before it starts it again."
+    },
+    {
+     "kind": "scripts",
+     "text": "36 calls in 13 programs."
+    }
+   ]
+  },
+  {
+   "id": "0x244BE52884A66C63",
+   "name": "UNLOCK_RADIO_STATION_TRACK_LIST",
+   "confidence": "inferred-medium",
+   "takes": "ii",
+   "gives": "",
+   "about": "Unlocks one track list of a radio station, so the station can play its songs. Arguments are the radio station name hash and the track list name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the station by its name hash, sets the lock state of the track list from 1 to 0 and adds the list to those that were unlocked. LOCK_RADIO_STATION_TRACK_LIST does the opposite with the same fields."
+    },
+    {
+     "kind": "scripts",
+     "text": "29 calls in 6 programs."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after UNLOCK_MISSION_NEWS_STORY, before _WARP_PED_OUT_OF_VEHICLE)."
+    }
+   ]
+  },
+  {
+   "id": "0x6A9F030D8D984D25",
+   "name": "VI_SET_SLOW_WETNESS_OVERRIDE",
+   "confidence": "inferred-descriptive",
+   "takes": "f",
+   "gives": "",
+   "about": "Fixes the slower of the two ground wetness levels, from 0.0 to 1.0, whatever the weather is.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes a global that replaces a level which follows the wetness of the ground slowly. Below 0 the weather decides again."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 2 programs. Three of them come right after SET_RAIN with the same value. Its place in the game's list fits (after SET_POLICE_IGNORE_PLAYER, before SET_RAIN)."
+    }
+   ]
+  },
+  {
+   "id": "0x3A56D3FE817FF82F",
+   "name": "VI_CLEAR_SLOW_WETNESS_OVERRIDE",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "",
+   "about": "Takes away the fixed level of VI_SET_SLOW_WETNESS_OVERRIDE, so the weather decides again.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes -0.01 to the global that VI_SET_SLOW_WETNESS_OVERRIDE writes, and the weather code only uses that global from 0 up."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 4 programs, at clean-up. Its place in the game's list fits (after CLEAR_OVERRIDE_WEATHER, before CLEAR_ROOM_FOR_ENTITY)."
+    }
+   ]
+  },
+  {
+   "id": "0x077EC09603F21411",
+   "name": "VI_SET_OCEAN_STATE_OVERRIDE",
+   "confidence": "inferred-descriptive",
+   "takes": "ib",
+   "gives": "",
+   "about": "Fixes how rough the sea is, from 0 to 12, whatever the weather is. Arguments are the number, -1 to let the weather decide again, and a bool that is true to keep the number when the game resets its own settings.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes a global that replaces the number of the weather when the game picks the two wave shapes of the ocean that it mixes. Numbers outside -1 to 12 do nothing."
+    },
+    {
+     "kind": "scripts",
+     "text": "23 calls in 8 programs, with 0, 1, 2 and -1."
+    }
+   ]
+  },
+  {
+   "id": "0x478CCB452B238A2B",
+   "name": "VI_GET_SCRIPT_WEAPON_PICKUP_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "h",
+   "gives": "e",
+   "about": "Gives the weapon pickup that a script keeps under a name. Takes the name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the list of named things that VI_SET_SCRIPT_WEAPON_PICKUP_BY_NAME writes to."
+    },
+    {
+     "kind": "scripts",
+     "text": "387 calls in 66 programs, near VI_SET_SCRIPT_WEAPON_PICKUP_BY_NAME and PREVENT_COLLECTION_OF_PORTABLE_PICKUP."
+    }
+   ]
+  },
+  {
+   "id": "0xF26BBB12D65832CF",
+   "name": "VI_GET_NAMED_COOLDOWN_END_TIME",
+   "confidence": "inferred-descriptive",
+   "takes": "ia",
+   "gives": "b",
+   "about": "Gives the game time at which a named wait ends. Arguments are the name hash and the address for the time. False when there is no such wait.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks the name up in a table of names and game times, the one VI_SET_NAMED_COOLDOWN_END_TIME writes."
+    },
+    {
+     "kind": "scripts",
+     "text": "50 calls in 25 programs. They subtract GET_GAME_TIMER from the time to get the time left."
+    }
+   ]
+  },
+  {
+   "id": "0x558F3B7015323155",
+   "name": "VI_SET_NAMED_COOLDOWN_END_TIME",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "",
+   "about": "Sets the game time at which a named wait ends. Arguments are the name hash and the game time. 0 ends it.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes the time in the table that VI_GET_NAMED_COOLDOWN_END_TIME reads."
+    },
+    {
+     "kind": "scripts",
+     "text": "42 calls in 26 programs, with GET_GAME_TIMER plus a time, often after a check that less is left."
+    }
+   ]
+  },
+  {
+   "id": "0xF99B968CFED35C94",
+   "name": "VI_START_NAMED_COOLDOWN",
+   "confidence": "inferred-descriptive",
+   "takes": "ih",
+   "gives": "b",
+   "about": "Starts a named wait that ends this long from now. Arguments are the name hash and the time in ms. False when the wait that is on already ends later.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Adds the time to the current game time and sets it with the function of VI_SET_NAMED_COOLDOWN_END_TIME, but only when that makes the wait longer."
+    },
+    {
+     "kind": "scripts",
+     "text": "22 calls in 5 programs, with 60000 to 600000."
+    }
+   ]
+  },
+  {
+   "id": "0x5A75DDC1186C4668",
+   "name": "VI_CLEAR_VEHICLE_DRIVING_SPEED_LIMIT",
+   "confidence": "inferred-descriptive",
+   "takes": "ef",
+   "gives": "",
+   "about": "Takes away the speed limit a script gave the driver of one vehicle. Arguments: vehicle, speed. The speed is only checked for being below 0, then nothing happens.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the vehicle out of a table with one speed per vehicle or ped. The code that works out how fast a driver may go looks up the vehicle and its driver there and uses the lower number."
+    },
+    {
+     "kind": "scripts",
+     "text": "44 calls in 17 scripts. Some scripts put the same vehicle and the same speed (21.0, 60.0) in the table first and take it out here later."
+    }
+   ]
+  },
+  {
+   "id": "0xECDECAA4EBA97F19",
+   "name": "VI_GIVE_PARACHUTE_TO_PED",
+   "confidence": "inferred-descriptive",
+   "takes": "ebh",
+   "gives": "",
+   "about": "(ped, bool, look hash or 0) Gives a ped a parachute. With true the ped wears the bag right away. The hash picks how the bag and the canopy look, and 0 leaves the look to the game.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Adds the parachute item to the ped's inventory when it isn't there yet and stores the hash. With true it also makes the bag that the ped wears. The game later looks the hash up in a list that gives a second hash for it."
+    },
+    {
+     "kind": "scripts",
+     "text": "26 calls in 11 programs, nearly all with true and more than half with a look hash. Its place in the game's list fits (after _GET_STAMINA_RECHARGE_MULTIPLIER, before _HAS_PED_EMOTIONAL_PRESET_LOADED)."
+    }
+   ]
+  },
+  {
+   "id": "0x85733301156C236F",
+   "name": "VI_REMOVE_PARACHUTE_FROM_PED",
+   "confidence": "inferred-descriptive",
+   "takes": "ebb",
+   "gives": "",
+   "about": "(ped, bool, bool) Takes the parachute from a ped. The first bool also takes the parachute item out of the inventory, the second takes the bag off the ped's back.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes back what VI_GIVE_PARACHUTE_TO_PED adds: the same item in the same inventory, then the bag the ped wears."
+    },
+    {
+     "kind": "scripts",
+     "text": "47 calls in 23 programs. The second bool is true in all of them, the first in at least 37. Shared code calls this one in one branch and VI_GIVE_PARACHUTE_TO_PED in the other, on the same ped. Its place in the game's list fits (after _REMOVE_NAVMESH_BLOCKING_VOLUME, before _REMOVE_PED_BLACKBOARD_BOOL)."
+    }
+   ]
+  },
+  {
+   "id": "0x0E6AB09603F21411",
+   "name": "VI_SET_GLOBAL_WATER_LEVEL_OFFSET",
+   "confidence": "inferred-descriptive",
+   "takes": "f",
+   "gives": "",
+   "about": "(metres) Moves all water in the world up or down by this much. 0.0 is the normal level.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Stores one number. The functions that work out how high the water is add it to the height of every water area, and it is 0 when the game starts."
+    },
+    {
+     "kind": "scripts",
+     "text": "13 calls in 2 programs. They lower the level at once, with numbers from -0.5 to -10.0, or move it along a smooth curve as time passes, and put it back to 0.0 at the end. Its place in the game's list fits (after SET_FORCE_VEHICLE_ENGINE_DAMAGE_BY_BULLET, before SET_MISSION_TRAIN_AS_NO_LONGER_NEEDED)."
+    }
+   ]
+  },
+  {
+   "id": "0xCE9DC6B2D62696E0",
+   "name": "VI_FORCE_PED_DOWNED",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "b",
+   "about": "(ped) -> bool. Brings a ped's health down until the ped is downed: badly hurt on the ground, but not dead. Gives back false when there is no such ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "When the ped can't be downed, it first allows that. Then it takes health away until the injury state is 3. That is the state VI_IS_PED_DOWNED tests for."
+    },
+    {
+     "kind": "scripts",
+     "text": "22 calls in 14 programs. Some call it when the ped is stunned. A few first check that the ped is not dead, not knocked out and not downed already."
+    }
+   ]
+  },
+  {
+   "id": "0xA0384CDFEE91C91E",
+   "name": "VI_STAT_ACTIVATE_GROUP",
+   "confidence": "inferred-descriptive",
+   "takes": "h",
+   "gives": "",
+   "about": "(name hash) Turns on the stats that belong to one named group.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Passes the hash to the part of the stats manager that keeps groups. VI_STAT_DEACTIVATE_GROUP calls the function next to it in the same table."
+    },
+    {
+     "kind": "scripts",
+     "text": "14 calls in 6 programs. Scripts turn one group off and others on, and later the other way round. The game's stats file gives stats a group name of this kind."
+    }
+   ]
+  },
+  {
+   "id": "0x382F441F14BAC41F",
+   "name": "VI_STAT_DEACTIVATE_GROUP",
+   "confidence": "inferred-descriptive",
+   "takes": "h",
+   "gives": "",
+   "about": "(name hash) Turns off the stats that belong to one named group.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Passes the hash to the part of the stats manager that keeps groups. VI_STAT_ACTIVATE_GROUP calls the function next to it in the same table."
+    },
+    {
+     "kind": "scripts",
+     "text": "14 calls in 6 programs. Scripts turn one group off and others on, and later the other way round. The game's stats file gives stats a group name of this kind."
+    }
+   ]
+  },
+  {
+   "id": "0xE51744387071BD00",
+   "name": "VI_SET_CHARACTER_NAME_DISCOVERY_DISABLED",
+   "confidence": "inferred-descriptive",
+   "takes": "b",
+   "gives": "",
+   "about": "(bool) While true, the player doesn't learn the names of characters on their own. Scripts can still give a name with _SET_PLAYER_HAS_DISCOVERED_CHARACTER_NAME_SP.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Sets one switch. Two functions that let the player learn a name stop early while it is on. The function behind _SET_PLAYER_HAS_DISCOVERED_CHARACTER_NAME_SP doesn't look at it."
+    },
+    {
+     "kind": "scripts",
+     "text": "28 calls in 9 programs, 11 with true and 17 with false. Most programs set it to true before a scene and to false when it is over or is cleaned up. Its place in the game's list fits (after _SET_AI_PLAYER_DEFENSE_MODIFIER_AGAINST_AI, before _SET_PED_SHOULD_IGNORE_AVOIDANCE_VOLUMES)."
+    }
+   ]
+  },
+  {
+   "id": "0xA9E47CBABF8E33DD",
+   "name": "VI_SET_CHARACTER_NAME_MESSAGES_ENABLED",
+   "confidence": "inferred-descriptive",
+   "takes": "b",
+   "gives": "",
+   "about": "(bool) Turns the on-screen message for a newly learned character name on or off. The name is learned either way.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Sets one switch. The function that adds a learned name looks at it after the name is stored and before it builds the message text."
+    },
+    {
+     "kind": "scripts",
+     "text": "14 calls in 6 scripts. Some set it to the opposite of VI_SET_CHARACTER_NAME_DISCOVERY_DISABLED in the same function. Its place in the game's list fits (after _SET_AI_PLAYER_DEFENSE_MODIFIER_AGAINST_AI, before _SET_PED_SHOULD_IGNORE_AVOIDANCE_VOLUMES)."
+    }
+   ]
+  },
+  {
+   "id": "0x900CAA52D9109732",
+   "name": "VI_IS_ANIM_SCENE_WITH_NAME_REGISTERED",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "b",
+   "about": "(name hash) -> bool. Tells you if there is a scripted animation scene under this name.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks the name up in the game's list of scripted animation scenes and gives back whether it found one."
+    },
+    {
+     "kind": "scripts",
+     "text": "13 calls in 3 programs. In nearly all of them, when it is true, they get the scene with the same hash right after. Its place in the game's list fits (after IS_AMBIENT_SPEECH_PLAYING, before _IS_ANY_CONVERSATION_PLAYING)."
+    }
+   ]
+  },
+  {
+   "id": "0x31A680B23ADA811A",
+   "name": "VI_GET_ROBBERY_LOCATION_DATA",
+   "confidence": "inferred-descriptive",
+   "takes": "ha",
+   "gives": "b",
+   "about": "(location name hash, address of a struct) Reads the main state of a robbery location, such as a shop, into the struct. Gives its position, its id and its state number. False when the location is not known.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the location by its hash in the game's list of robbery locations and copies its position, id and state. The state is the same number that the game's own AI test for the robbery location state reads. When the location isn't loaded, it still fills in the position and the id, and the state is 0."
+    },
+    {
+     "kind": "scripts",
+     "text": "82 calls in 26 programs. Many compare the state with 2 and with 7 right after the call."
+    }
+   ]
+  },
+  {
+   "id": "0x28615A54F6695440",
+   "name": "VI_GET_ROBBERY_LOCATION_DATA_BY_INDEX",
+   "confidence": "inferred-descriptive",
+   "takes": "ia",
+   "gives": "b",
+   "about": "(index, address of a struct) Reads the main state of the robbery location at this place in the game's list into the struct. False when the index is past the end.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Same copy of position, id and state as VI_GET_ROBBERY_LOCATION_DATA, but it takes the entry from the loaded list by its index."
+    },
+    {
+     "kind": "scripts",
+     "text": "14 calls in 3 programs. Scripts go through the list and stop at the location whose id is the one they look for."
+    }
+   ]
+  },
+  {
+   "id": "0x3666A6F0D1E16AE4",
+   "name": "VI_HAS_ROBBER_FLAG_SET",
+   "confidence": "inferred-descriptive",
+   "takes": "ehi",
+   "gives": "b",
+   "about": "(ped, location name hash, bit number) True when this ped is in the robbery location's list of robbers and the numbered flag of that entry is on. What each flag means is not known.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the location by its hash, looks the ped up in its list of robbers and tests one bit of the flags in that entry."
+    },
+    {
+     "kind": "scripts",
+     "text": "42 calls in 8 programs, mostly with the player's ped. The bits seen are 0, 2, 3, 9, 15 and 19. Its place in the game's list fits (after HAS_NAMED_PTFX_ASSET_LOADED, before IS_MODEL_IN_CDIMAGE)."
+    }
+   ]
+  },
+  {
+   "id": "0x6A1E5D2F30F2398B",
+   "name": "VI_GET_NUMBER_OF_ROBBERY_ELEMENTS",
+   "confidence": "inferred-descriptive",
+   "takes": "hi",
+   "gives": "i",
+   "about": "(location name hash, element kind) Gives how many elements of one kind a robbery location has. Kind 1 is safes, 2 is tills, 4 is door panels, 7 is alarm panels, 8 is alarm bells and 11 is cabinets.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the location by its hash and gives the length of the list that belongs to the kind. The kinds are the same numbers that VI_GET_ROBBERY_ELEMENT_DATA uses to find one element."
+    },
+    {
+     "kind": "scripts",
+     "text": "43 calls in 10 programs. Scripts use the number as the end of a loop that reads each element with VI_GET_ROBBERY_ELEMENT_DATA."
+    }
+   ]
+  },
+  {
+   "id": "0xE4F7CE1717B715B2",
+   "name": "VI_GET_ROBBERY_ELEMENT_DATA",
+   "confidence": "inferred-descriptive",
+   "takes": "hia",
+   "gives": "b",
+   "about": "(location name hash, index, address of a data object) Reads the state of one element of a robbery location, such as a safe or an alarm panel. The type of the data object picks the kind of element. True when it worked.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Turns the type of the object into an element kind, finds the element with that index in the location and copies its data. For a safe that is the value taken and the full value."
+    },
+    {
+     "kind": "scripts",
+     "text": "105 calls in 17 programs. Scripts loop from 0 to VI_GET_NUMBER_OF_ROBBERY_ELEMENTS and add up the values."
+    }
+   ]
+  },
+  {
+   "id": "0x2E10519A07E5E22B",
+   "name": "VI_SET_ROBBERY_ELEMENT_DATA",
+   "confidence": "inferred-descriptive",
+   "takes": "hia",
+   "gives": "b",
+   "about": "(location name hash, index, address of a data object) Writes the state of one element of a robbery location, such as a safe or an alarm panel. The type of the data object picks the kind of element. True when it worked.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Turns the type of the object into an element kind, finds the element with that index in the location and writes the data into it."
+    },
+    {
+     "kind": "scripts",
+     "text": "71 calls in 19 programs. A few read the element with VI_GET_ROBBERY_ELEMENT_DATA right before it."
+    }
+   ]
+  },
+  {
+   "id": "0xABADDE9E489FCD2A",
+   "name": "VI_SET_ROBBERY_LOCATION_FLAGS",
+   "confidence": "inferred-descriptive",
+   "takes": "ha",
+   "gives": "",
+   "about": "(location name hash, address of settings) Turns flags of a robbery location on or off. Only the switches that are set in the settings change something.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the location by its hash and goes through 28 switches, each of which sets or clears one bit. These are the same bits that the game's own AI test for a robbery location flag reads."
+    },
+    {
+     "kind": "scripts",
+     "text": "129 calls in 50 programs, with a name hash and a small struct in which one or a few switches are on. Its place in the game's list fits (after SET_FOCUS_POS_AND_VEL)."
+    }
+   ]
+  },
+  {
+   "id": "0x7D3B78487CB9A23B",
+   "name": "VI_START_ROBBERY_AT_LOCATION",
+   "confidence": "inferred-descriptive",
+   "takes": "ha",
+   "gives": "",
+   "about": "(location name hash, address of an array of peds or 0) Starts the robbery of a robbery location. The array holds the peds who do it.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Waits its turn in a queue, then sets the state of the location to 2 when no robbery runs there yet, and marks each ped of the array that is set up as a robber. Without an array it takes the first robber the location already has."
+    },
+    {
+     "kind": "scripts",
+     "text": "52 calls in 28 programs, most with the player's ped or with two peds in the array. Its place in the game's list fits (after SET_FOCUS_POS_AND_VEL)."
+    }
+   ]
+  },
+  {
+   "id": "0xB01C41F816321FF0",
+   "name": "VI_STOP_ROBBERY_AT_LOCATION",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "(location name hash) Stops the robbery of a robbery location. The peds there no longer count as taking part, and the state goes back to 1.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the location's list of robbers and clears the robbery flags of each one. A ped with no flag left is taken off the list. Then it sets the state to 1."
+    },
+    {
+     "kind": "scripts",
+     "text": "21 calls in 12 programs, with the name hash of one location. Its place in the game's list fits (after SET_FOCUS_POS_AND_VEL)."
+    }
+   ]
+  },
+  {
+   "id": "0x916768C5DC5526AD",
+   "name": "VI_GET_ROBBERY_LOCATION_OF_PED",
+   "confidence": "inferred-descriptive",
+   "takes": "eb",
+   "gives": "h",
+   "about": "(ped, bool) Gives the name hash of a ped's robbery location, or 0. With true it is the location the ped is in now. With false it is the nearest location that has the ped in its list of robbers.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Needs the robber data of the ped. With true it takes the location kept there as the current one. With false it goes through the locations that have the ped in their list of robbers and takes the nearest."
+    },
+    {
+     "kind": "scripts",
+     "text": "14 calls in 5 programs, most with the player's ped. Scripts compare the result with 0. Its place in the game's list fits (after GET_POSITION_BY_SIDE_OF_ROAD, before HAS_ANIM_DICT_LOADED)."
+    }
+   ]
+  },
+  {
+   "id": "0x9CC1940246AC4957",
+   "name": "VI_GET_ROBBERY_LOCATION_NEAR_COORDS",
+   "confidence": "inferred-descriptive",
+   "takes": "vfbb",
+   "gives": "h",
+   "about": "(position, radius, bool, bool) Gives the name hash of a robbery location within the radius of a point, or 0. The two bools leave more locations out.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the loaded robbery locations and compares the nearest point of each location's volume with the radius. It skips locations in state 7, and with the first bool also those that are not in state 1."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 4 programs, with a radius of 1.0, 2.0 or 50.0. One reads the found location with VI_GET_ROBBERY_LOCATION_DATA."
+    }
+   ]
+  },
+  {
+   "id": "0xBB37C9E0E033A2A5",
+   "name": "VI_IS_ROBBERY_LOCATION_ALARM_ACTIVE",
+   "confidence": "inferred-descriptive",
+   "takes": "h",
+   "gives": "b",
+   "about": "(location name hash) True when an alarm of this robbery location is on.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the location by its hash and tells whether one of its alarms is on. VI_TRIGGER_ROBBERY_LOCATION_ALARM turns the same alarms on."
+    },
+    {
+     "kind": "scripts",
+     "text": "48 calls in 22 programs. Some call VI_TRIGGER_ROBBERY_LOCATION_ALARM only when this is false."
+    }
+   ]
+  },
+  {
+   "id": "0x458EBEB961382E0A",
+   "name": "VI_TRIGGER_ROBBERY_LOCATION_ALARM",
+   "confidence": "inferred-descriptive",
+   "takes": "he",
+   "gives": "",
+   "about": "(location name hash, ped) Sets off the alarm of a robbery location. The ped is the one who set it off.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Keeps the ped and turns on every alarm of the location that still works. When a ped is given, it does the same for other loaded locations that seem to be in the same building."
+    },
+    {
+     "kind": "scripts",
+     "text": "23 calls in 10 programs. Some first check that VI_IS_ROBBERY_LOCATION_ALARM_ACTIVE is false. Its place in the game's list fits (after SET_FOCUS_POS_AND_VEL)."
+    }
+   ]
+  },
+  {
+   "id": "0xEF59D745E01C1081",
+   "name": "VI_RESET_ROBBERY_LOCATION",
+   "confidence": "inferred-descriptive",
+   "takes": "hbbb",
+   "gives": "",
+   "about": "(location name hash or 0, bool, bool, bool) Takes a robbery location down and builds it again. With 0 it does this for all of them. With the first bool true the saved state of its safes, tills and alarms is wiped too. With only the second one true that state is saved first. The third bool also removes the decals there.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Stops the peds in the location, cleans it up, takes it out of the lists and queues it to be built again from the same id and volume. With 0 it goes through all loaded locations."
+    },
+    {
+     "kind": "scripts",
+     "text": "67 calls in 26 programs, with different mixes of the three bools. Several stand where a scene starts or cleans up."
+    }
+   ]
+  },
+  {
+   "id": "0x71F7D7BC499601A7",
+   "name": "VI_CREATE_SCRIPT_PED_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "iii",
+   "gives": "b",
+   "about": "(name hash, section hash, address of options) Makes a ped that a map script section places under a name. True when it worked.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Same work as VI_CREATE_SCRIPT_PROP_BY_NAME, but it only takes an entry whose type hash is the hash of the word ped."
+    },
+    {
+     "kind": "scripts",
+     "text": "238 calls in 22 programs. Some call VI_IS_PED_USABLE on the ped of that name first and make it only when that is false."
+    }
+   ]
+  },
+  {
+   "id": "0x50309267421BFAA2",
+   "name": "VI_CREATE_SCRIPT_VEHICLE_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "hhi",
+   "gives": "b",
+   "about": "(name hash, section hash, address of options) Makes a vehicle that a map script section places under a name. True when it worked.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Same work as VI_CREATE_SCRIPT_PROP_BY_NAME, but it only takes an entry whose type hash is the hash of the word vehicle."
+    },
+    {
+     "kind": "scripts",
+     "text": "52 calls in 14 programs. Several get the vehicle with VI_GET_SCRIPT_VEHICLE_BY_NAME close by."
+    }
+   ]
+  },
+  {
+   "id": "0x1970F7D08DCC69EC",
+   "name": "VI_CREATE_SCRIPT_TRAIN_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "hii",
+   "gives": "b",
+   "about": "(name hash, section hash, address of options) Makes a train that a map script section places under a name. True when it worked.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Same work as VI_CREATE_SCRIPT_PROP_BY_NAME, but it only takes an entry whose type hash is the hash of the word train."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 1 program, which gets some of them with VI_GET_SCRIPT_VEHICLE_BY_NAME close by."
+    }
+   ]
+  },
+  {
+   "id": "0x10EBE15121CAB32A",
+   "name": "VI_CREATE_SCRIPT_PICKUP_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "hhi",
+   "gives": "b",
+   "about": "(name hash, section hash, address of options) Makes a pickup that a map script section places under a name. True when it worked.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Same work as VI_CREATE_SCRIPT_PROP_BY_NAME, but it only takes an entry whose type hash is the hash of the word pickup."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 2 programs. Two of them test the result."
+    }
+   ]
+  },
+  {
+   "id": "0x82C436D9CF2D9600",
+   "name": "VI_CREATE_SCRIPT_WEAPON_PICKUP_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "hhi",
+   "gives": "b",
+   "about": "(name hash, section hash, address of options) Makes a weapon pickup that a map script section places under a name. True when it worked.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Same work as VI_CREATE_SCRIPT_PROP_BY_NAME, but it only takes an entry whose type hash is the hash of the word weaponpickup."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 3 programs, and most of them test the result."
+    }
+   ]
+  },
+  {
+   "id": "0x079CC8ACD422F8FD",
+   "name": "VI_GET_RELATIONSHIP_STAGE",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "i",
+   "about": "() Gives the stage of the relationship between the two lead characters. 0 when there is no relationship data.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the number that VI_SET_RELATIONSHIP_STAGE writes."
+    },
+    {
+     "kind": "scripts",
+     "text": "10 calls in 2 programs. Scripts set a new stage only when this differs from it. Its place in the game's list fits (after GET_PLAYERS_LAST_VEHICLE, before _GET_VEHICLE_PROP_SET)."
+    }
+   ]
+  },
+  {
+   "id": "0x281B084452BF53D8",
+   "name": "VI_UNREGISTER_DOOR_FLAG_CALLBACK",
+   "confidence": "inferred-descriptive",
+   "takes": "a",
+   "gives": "",
+   "about": "Takes a door out of the list that VI_REGISTER_DOOR_FLAG_CALLBACK puts it in. Takes the door id.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Removes the door's entry from the same list VI_REGISTER_DOOR_FLAG_CALLBACK adds to and lowers the same counter on the door."
+    },
+    {
+     "kind": "scripts",
+     "text": "18 calls in 6 programs. Its place in the game's list fits (after _UNLOAD_CAMERA_DATA_DICT, before GET_PED_DEFENSIVE_AREA_POSITION)."
+    }
+   ]
+  },
+  {
+   "id": "0x7A04DDFF3F92707F",
+   "name": "VI_HAS_BULLET_IMPACTED_IN_SCRIPT_AREA",
+   "confidence": "inferred-descriptive",
+   "takes": "ibb",
+   "gives": "b",
+   "about": "True if a bullet just hit something inside a script area. Takes the area, a switch that only counts the player's bullets, and a switch that also looks in a second list of hits.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the same two lists of hits as HAS_BULLET_IMPACTED_IN_AREA and tests each point against the area where that one tests a point and a radius."
+    },
+    {
+     "kind": "scripts",
+     "text": "21 calls in 11 programs, 13 of them near VI_GET_SCRIPT_AREA_BY_NAME. It sits right after HAS_BULLET_IMPACTED_IN_AREA."
+    }
+   ]
+  },
+  {
+   "id": "0x8831E3130CC3E2F3",
+   "name": "VI_GET_GPS_ROUTE_LENGTH",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "f",
+   "about": "Gives the length of the route in one of the GPS route slots. Takes the slot number.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the same field of the slot that GET_GPS_BLIP_ROUTE_LENGTH reads for its own fixed slot."
+    },
+    {
+     "kind": "scripts",
+     "text": "20 calls in 5 programs. Scripts compare the answer with 1.0, 2.0 and 70.0. Its place in the game's list fits (after _GET_PINNED_MAP_ENTITY, before _GET_ASPECT_RATIO)."
+    }
+   ]
+  },
+  {
+   "id": "0xD60E129B40A3CD50",
+   "name": "VI_GET_GPS_ROUTE_POINT",
+   "confidence": "inferred-descriptive",
+   "takes": "iaa",
+   "gives": "b",
+   "about": "Gives one point of the route in a GPS route slot. Takes the slot number, the address of the point number and an output for the point. False when there is no such point.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Checks the point number against the point count of the slot and copies the point."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 2 programs. Its place in the game's list fits (after _GET_PINNED_MAP_ENTITY, before _GET_ASPECT_RATIO)."
+    }
+   ]
+  },
+  {
+   "id": "0x538F38AD956F1774",
+   "name": "VI_IS_WEATHER_FROZEN",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "b",
+   "about": "True while the weather is kept from changing.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Returns the flag that _SET_WEATHER_TYPE_FROZEN writes."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 5 programs, 6 of them near GET_NEXT_WEATHER_TYPE_HASH_NAME. It sits right before GET_CURR_WEATHER_STATE."
+    }
+   ]
+  },
+  {
+   "id": "0xA8DEA12430B4DBDA",
+   "name": "VI_GET_CURRENT_SEASON",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "i",
+   "about": "Gives the hash of the season the game is in, such as \"spring\" or \"summer\".",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Returns the name hash of the current season record."
+    },
+    {
+     "kind": "scripts",
+     "text": "12 calls in 7 programs. Scripts compare the answer with the hashes of \"spring\" and \"summer\". 5 calls are near GET_NEXT_WEATHER_TYPE_HASH_NAME. Its place in the game's list fits (after _GET_FORCED_WEATHER, before GET_CURR_WEATHER_STATE)."
+    }
+   ]
+  },
+  {
+   "id": "0xECCBF9DEA3198DF7",
+   "name": "VI_START_PTFX_NON_LOOPED_ON_ENTITY",
+   "confidence": "inferred-descriptive",
+   "takes": "ievvfbbbbi",
+   "gives": "i",
+   "about": "Plays an effect once on an entity, with an offset, a rotation and a scale. Takes the effect, the entity, the offset, the rotation, the scale, four switches and a number.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Calls the same inner function as VI_START_PTFX_NON_LOOPED_AT_COORD with the entity's frame, and has no bone as VI_START_PTFX_NON_LOOPED_ON_ENTITY_BONE does."
+    },
+    {
+     "kind": "scripts",
+     "text": "11 calls in 5 programs, with scale 1.0 in 10. Its place in the game's list fits (after SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME, before _UNPIN_MAP_ENTITY)."
+    }
+   ]
+  },
+  {
+   "id": "0xE464B64A5E486E31",
+   "name": "VI_SUBTRACT_FROM_EPOCH_SECONDS",
+   "confidence": "inferred-descriptive",
+   "takes": "aiiiiii",
+   "gives": "",
+   "about": "Takes seconds, minutes, hours, days, months and years off a time in epoch seconds. Takes the address of the time and the six numbers in that order.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Runs the same clock functions as VI_ADD_TO_EPOCH_SECONDS with each number made negative."
+    },
+    {
+     "kind": "scripts",
+     "text": "13 calls in 5 programs. A script splits a time with VI_SPLIT_EPOCH_SECONDS_TO_DATE and takes the parts off with this. Its place in the game's list fits (after STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP, before _UNLOAD_CAMERA_DATA_DICT)."
+    }
+   ]
+  },
+  {
+   "id": "0x9A87E367ADB62BA4",
+   "name": "VI_GET_EASED_VALUE",
+   "confidence": "inferred-descriptive",
+   "takes": "if",
+   "gives": "f",
+   "about": "Bends a progress from 0.0 to 1.0 with one of 42 easing curves. Takes the curve number and the progress. Curve 0 is straight, 1 to 12 are powers from 2 to 5, then come exponential, sine, circle and bounce curves, and mixes of them.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Limits the progress to 0.0 to 1.0 and picks a formula by the curve number."
+    },
+    {
+     "kind": "scripts",
+     "text": "16 calls in 5 programs. Scripts use the answer to mix two values. Curve 20 is used twice."
+    }
+   ]
+  },
+  {
+   "id": "0x1D77FD96640D7676",
+   "name": "VI_GET_EASED_VALUE_IN_RANGE",
+   "confidence": "inferred-descriptive",
+   "takes": "ifff",
+   "gives": "f",
+   "about": "Mixes between two values with an easing curve. Takes the curve number, the progress from 0.0 to 1.0, the start value and the end value.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Uses the same curves as VI_GET_EASED_VALUE and mixes the last two values with the result."
+    },
+    {
+     "kind": "scripts",
+     "text": "9 calls in 2 programs. Its place in the game's list fits (after DOOR_SYSTEM_GET_IS_PHYSICS_LOADED, before GET_CAM_COORD)."
+    }
+   ]
+  },
+  {
+   "id": "0x9E8C7CE1C021404F",
+   "name": "LOG10",
+   "confidence": "inferred-medium",
+   "takes": "f",
+   "gives": "f",
+   "about": "Gives the logarithm of a number to base 10.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Runs the base 10 logarithm function on the number."
+    },
+    {
+     "kind": "scripts",
+     "text": "22 calls in 3 programs. Scripts round the answer down and add 1 to count the digits of a number."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after _ITEMDATABASE_RELEASE_ITEM_COLLECTION, before NUM_CRIMES_SUPPRESSED)."
+    }
+   ]
+  },
+  {
+   "id": "0x015459341C6A1F83",
+   "name": "VI_REMOVE_PIECE_FROM_OUTFIT",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "Takes one clothing piece out of an outfit. Takes the outfit id and the piece id. False when the outfit id is -1 or the piece id is 0.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the outfit by its id, looks for the piece in it and removes that entry."
+    },
+    {
+     "kind": "scripts",
+     "text": "92 calls in 20 programs. Its place in the game's list fits (after REMOVE_FROM_ITEMSET, before REMOVE_SCRIPT_FIRE_POSITION)."
+    }
+   ]
+  },
+  {
+   "id": "0xE046A2B252AF148F",
+   "name": "VI_REMOVE_PIECE_WITH_TAG_FROM_OUTFIT",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "Takes a clothing piece that has a given tag out of an outfit. Takes the outfit id and the tag. True when it removed one.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the pieces of the outfit, tests the tags of each and removes the one that has it."
+    },
+    {
+     "kind": "scripts",
+     "text": "14 calls in 4 programs. Its place in the game's list fits (after REMOVE_FROM_ITEMSET, before REMOVE_SCRIPT_FIRE_POSITION)."
+    }
+   ]
+  },
+  {
+   "id": "0xE1E167B6AC1CD34E",
+   "name": "VI_DOES_OUTFIT_PIECE_EXIST",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "True if a clothing piece with this id exists. Takes a number that is mostly 0 and the piece id.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks the id up in the table of clothing pieces and tells if there is an entry."
+    },
+    {
+     "kind": "scripts",
+     "text": "18 calls in 6 programs. Its place in the game's list fits (after _DOES_ITEM_HAVE_VALID_BASE, before SHOOT_SINGLE_BULLET_BETWEEN_COORDS_IGNORE_ENTITY_NEW)."
+    }
+   ]
+  },
+  {
+   "id": "0x28E82D6395957260",
+   "name": "VI_DOES_OUTFIT_EXIST",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "b",
+   "about": "True if an outfit with this id exists. Takes a number that is mostly 0 and the outfit id.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks the id up in the table of outfits and tells if there is an entry."
+    },
+    {
+     "kind": "scripts",
+     "text": "21 calls in 9 programs. Its place in the game's list fits (after _DOES_ITEM_HAVE_VALID_BASE, before SHOOT_SINGLE_BULLET_BETWEEN_COORDS_IGNORE_ENTITY_NEW)."
+    }
+   ]
+  },
+  {
+   "id": "0xD20E6BAF34F4CF18",
+   "name": "VI_RESET_MILLISECONDS_PER_GAME_MINUTE",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "",
+   "about": "Sets the length of a game minute back to 5000 milliseconds.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Calls the same function as _SET_MILLISECONDS_PER_GAME_MINUTE with a fixed 5000."
+    },
+    {
+     "kind": "scripts",
+     "text": "12 calls in 6 programs, 3 of them near PAUSE_CLOCK. Its place in the game's list fits (after RENDER_SCRIPT_CAMS, before SET_CAM_ACTIVE_WITH_INTERP)."
+    }
+   ]
+  },
+  {
+   "id": "0xA738577037841648",
+   "name": "VI_GET_WANTED_INCIDENT_INNER_RADIUS",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "f",
+   "about": "Gives the inner search radius of a wanted incident. Takes the incident id. Gives 0.0 when there is no such incident or it is not running.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the incident and makes the same check as VI_GET_WANTED_INCIDENT_RADIUS, then gives the other number of the same pair in the wanted level table. That one is the smaller in the game's data for every level."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 3 programs. Scripts use it when IS_INCIDENT_VALID is true and take VI_GET_WANTED_INNER_RADIUS_FOR_LEVEL if not. They compare a distance with it."
+    }
+   ]
+  },
+  {
+   "id": "0xCBFBC5628262AF10",
+   "name": "VI_GET_WANTED_INNER_RADIUS_FOR_LEVEL",
+   "confidence": "inferred-descriptive",
+   "takes": "ibbb",
+   "gives": "f",
+   "about": "Gives the inner search radius for a wanted level. Takes the level and three switches that pick which of six stored pairs is used. The first two switches are the other way round than in VI_GET_WANTED_RADIUS_FOR_LEVEL. The last switch is always 0.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the record of the level like VI_GET_WANTED_RADIUS_FOR_LEVEL and gives the other number of the same pair. That one is the smaller in the game's data for every level."
+    },
+    {
+     "kind": "scripts",
+     "text": "12 calls in 3 programs. Scripts take it when there is no valid incident for VI_GET_WANTED_INCIDENT_INNER_RADIUS. Its place in the game's list fits (after _GET_VEHICLE_FROM_INDEXED_ITEM, before GET_WANTED_LEVEL_THRESHOLD)."
+    }
+   ]
+  },
+  {
+   "id": "0xFE4F0AC3A113154B",
+   "name": "VI_IS_DOOR_ID_VALID",
+   "confidence": "inferred-descriptive",
+   "takes": "a",
+   "gives": "b",
+   "about": "True for any door id that is not 0. It does not test if the door is there.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks the door up, but the answer only depends on the id not being 0."
+    },
+    {
+     "kind": "scripts",
+     "text": "14 calls in 4 programs. Scripts test it before VI_CLOSE_DOOR. Its place in the game's list fits (after GET_FINAL_RENDERED_CAM_ROT, before IS_CAM_ACTIVE)."
+    }
+   ]
+  },
+  {
+   "id": "0xCE5A199ACE0F5739",
+   "name": "VI_GET_DOOR_INTERACT_ENTITY",
+   "confidence": "inferred-descriptive",
+   "takes": "a",
+   "gives": "e",
+   "about": "Gives the entity that a door's interactions are set up on. Takes a door id. It is the entity kept in the door's interaction part, or else the first one in the list of its robbery part, or nothing. VI_GET_DOOR_ENTITY gives the door itself.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the door object by its id, then gives the entity kept in the door's interaction part. When there is none it gives the first entity in the list of its robbery part."
+    },
+    {
+     "kind": "scripts",
+     "text": "10 calls in 5 programs. Its place in the game's list fits (after GET_FINAL_RENDERED_CAM_ROT, before IS_CAM_ACTIVE)."
+    }
+   ]
+  },
+  {
+   "id": "0xFA5A25197421F11B",
+   "name": "VI_SET_CITY_DENSITY",
+   "confidence": "inferred-descriptive",
+   "takes": "f",
+   "gives": "",
+   "about": "Sets how busy the city is with people and traffic. Takes a number up to 1.0, anything higher counts as 1.0. GET_CITY_DENSITY gives it back.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the same setting under the same key as GET_CITY_DENSITY and writes the number that GET_CITY_DENSITY returns."
+    },
+    {
+     "kind": "scripts",
+     "text": "9 calls in 4 programs, some move the value a little at a time. Its place in the game's list fits (after SET_CAM_ROT, before SET_CLOCK_DATE)."
+    }
+   ]
+  },
+  {
+   "id": "0x19AE747E17A5C889",
+   "name": "VI_GET_CLOSEST_WORLD_BLIP_GROUP",
+   "confidence": "inferred-descriptive",
+   "takes": "vfi",
+   "gives": "i",
+   "about": "Gives the name hash of the world blip group closest to a point. Takes the point, the radius and a second name hash that narrows the search, 0 for all.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the world blip groups, keeps the one with the smallest distance so far and gives its hash."
+    },
+    {
+     "kind": "scripts",
+     "text": "18 calls in 3 programs, the radius is 20.0 in 13 of them. Scripts pass the answer on to a command that takes a world blip group."
+    }
+   ]
+  },
+  {
+   "id": "0xD55CEF67E43D72EB",
+   "name": "VI_GET_CLOSEST_WORLD_BLIP_GROUP_BY_STATE",
+   "confidence": "inferred-descriptive",
+   "takes": "vfib",
+   "gives": "i",
+   "about": "Gives the name hash of the closest world blip group that is switched on or off. Takes the point, the radius, a second name hash that narrows the search, and yes for on or no for off.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Runs the same search as VI_GET_CLOSEST_WORLD_BLIP_GROUP and also compares the flag that VI_IS_WORLD_BLIP_GROUP_ENABLED reads with the yes or no."
+    },
+    {
+     "kind": "scripts",
+     "text": "16 calls in 6 programs, the last argument is yes in most of them."
+    }
+   ]
+  },
+  {
+   "id": "0xC805F4D4FABB1B87",
+   "name": "VI_GET_CLOSEST_WORLD_BLIP_GROUP_WITH_FLAGS",
+   "confidence": "inferred-descriptive",
+   "takes": "vfiii",
+   "gives": "i",
+   "about": "Gives the name hash of the closest world blip group whose flags match. Takes the point, the radius, a second name hash that narrows the search, which flags to look at, and what they have to be.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Runs the same search as VI_GET_CLOSEST_WORLD_BLIP_GROUP with the flags to look at and the wanted flags filled in."
+    },
+    {
+     "kind": "scripts",
+     "text": "16 calls in 4 programs, near VI_GET_WORLD_BLIP_GROUP_COORDS. The wanted flags are always 0."
+    }
+   ]
+  },
+  {
+   "id": "0x67ECBD982B3D09A5",
+   "name": "VI_SET_VEHICLE_CONTROL_INPUT",
+   "confidence": "inferred-descriptive",
+   "takes": "eafi",
+   "gives": "",
+   "about": "Sets one driving input of a vehicle from a script, such as steering, throttle or brake. Takes the vehicle, the hash of the input's name, the value, and a number that is mostly 0.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the input by its name hash and writes the value with the same function that SET_VEHICLE_STEER_BIAS uses."
+    },
+    {
+     "kind": "scripts",
+     "text": "68 calls in 27 programs. The name hashes are those of the words steering, throttle and brake, the value is often 1.0 or 0.0."
+    }
+   ]
+  },
+  {
+   "id": "0x2FB102F52A8CC950",
+   "name": "VI_GET_VEHICLE_CONTROL_INPUT",
+   "confidence": "inferred-descriptive",
+   "takes": "eaa",
+   "gives": "b",
+   "about": "Reads one driving input of a vehicle, such as steering. Takes the vehicle, the hash of the input's name and where to put the value. True when the vehicle has that input.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the input by its name hash in the same part of the vehicle that VI_IS_VEHICLE_HANDBRAKE_ON reads, and copies the value out."
+    },
+    {
+     "kind": "scripts",
+     "text": "8 calls in 5 programs, with the hashes of the words steering, throttle and brake."
+    }
+   ]
+  },
+  {
+   "id": "0x8B9AAE89F3C6D24C",
+   "name": "VI_GET_PEDS_NEAR_POINT",
+   "confidence": "inferred-descriptive",
+   "takes": "vfi",
+   "gives": "",
+   "about": "Puts the peds around a point in an itemset. Takes the point, the radius and the itemset. It adds up to 32 peds a call and stops when the itemset holds 256.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Searches the game's list of ped positions around the point and adds each ped to the itemset the way _GET_ENTITIES_NEAR_POINT does."
+    },
+    {
+     "kind": "scripts",
+     "text": "102 calls in 56 programs, 88 of them near GET_ITEMSET_SIZE and 74 near CREATE_ITEMSET. The radius is 50.0 in 48 of them."
+    }
+   ]
+  },
+  {
+   "id": "0x70B3CB8CB7AB82B1",
+   "name": "VI_COUNT_PEDS_IN_GROUP_IN_COMBAT_WITH_TARGET",
+   "confidence": "inferred-descriptive",
+   "takes": "eih",
+   "gives": "i",
+   "about": "Counts the peds of one relationship group that fight a ped. Takes the ped, the group's name hash and a number with flags, mostly 0.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Uses the same count function as COUNT_PEDS_IN_COMBAT_WITH_TARGET and hands it the group as a filter."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 4 programs, 4 of them near GET_PLAYER_WANTED_LEVEL. Its place in the game's list fits (after _COLLECTABLE_INCREMENT_NUM_FOUND, before COUNT_PEDS_IN_COMBAT_WITH_TARGET_WITHIN_RADIUS)."
+    }
+   ]
+  },
+  {
+   "id": "0x6C016EBB332ED942",
+   "name": "VI_GET_AREA_BOUNDS",
+   "confidence": "inferred-descriptive",
+   "takes": "iaa",
+   "gives": "b",
+   "about": "Gives the two corner points of the box around a script area. Takes the area and two places for the points. True when the area exists.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the area by its id and copies two points that are stored next to each other in it."
+    },
+    {
+     "kind": "scripts",
+     "text": "21 calls in 9 programs. Scripts hand both points on to IS_EXPLOSION_IN_AREA, IS_EXPLOSION_ACTIVE_IN_AREA and IS_PROJECTILE_IN_AREA, which take two corners."
+    }
+   ]
+  },
+  {
+   "id": "0x6476C36EF626339C",
+   "name": "VI_REMOVE_CARRIABLES_FROM_PED",
+   "confidence": "inferred-descriptive",
+   "takes": "eibi",
+   "gives": "",
+   "about": "Deletes what a ped carries if it is of one type. Takes the ped, the carriable type, yes for all of them or no for the first one, and a number that is always 0.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Lists up to 6 things the ped carries, compares the type of each with the function VI_GET_CARRIABLE_ENTITY_TYPE uses, and deletes the ones that match with the function _DELETE_CARRIABLE uses."
+    },
+    {
+     "kind": "scripts",
+     "text": "16 calls in 7 programs. Its place in the game's list fits (after REMOVE_ALL_SHOCKING_EVENTS, before REMOVE_DECAL)."
+    }
+   ]
+  },
+  {
+   "id": "0x7BF294AA422DDE1A",
+   "name": "VI_GET_COLLECTABLES_IN_CATEGORY",
+   "confidence": "inferred-descriptive",
+   "takes": "iih",
+   "gives": "a",
+   "about": "Gives a list of the collectables in a category. Takes the category, the sub category and the hash of a state, 0 for all.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the category with the same function as _COLLECTABLE_CATEGORY_GET_NUM_COLLECTABLES and fills a new list with its collectables."
+    },
+    {
+     "kind": "scripts",
+     "text": "13 calls in 3 programs. It sits right before _COLLECTABLE_CATEGORY_GET_NUM_COLLECTABLES."
+    }
+   ]
+  },
+  {
+   "id": "0x0328E842CB0780BF",
+   "name": "VI_GET_INVENTORY_TRANSACTION_ITEM",
+   "confidence": "inferred-descriptive",
+   "takes": "iiia",
+   "gives": "b",
+   "about": "Gives one item out of a finished inventory transaction. Takes the inventory id, the transaction id, the item's number from 0 and where to put it. False when the transaction is not finished or there is no such item.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the transaction, checks the same state that VI_GET_INVENTORY_TRANSACTION_STATE gives for one of its two finished values, and copies the item's ids, amounts and yes or no."
+    },
+    {
+     "kind": "scripts",
+     "text": "29 calls in 5 programs, nearly all test the answer first. 10 are near ITEMDATABASE_FILLOUT_ITEM_INFO."
+    }
+   ]
+  },
+  {
+   "id": "0x6F76FDF36D014BBC",
+   "name": "VI_IS_COORD_IN_WANTED_SEARCH_RADIUS",
+   "confidence": "inferred-descriptive",
+   "takes": "evbb",
+   "gives": "b",
+   "about": "Tells if a point is inside the police search circle around a ped. Arguments are the ped, the point, a bool that picks the inner circle, and a bool that skips the check for a wanted level.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the ped's law data. Unless the last bool is true, it gives false when the wanted level is 0. It then compares the distance from the point to a stored centre with a radius. When the first bool is false, the radius comes from the same function VI_GET_WANTED_INCIDENT_RADIUS uses."
+    },
+    {
+     "kind": "scripts",
+     "text": "38 calls in 14 programs. Scripts pass the player's ped, 1 and 0, and use the result as a condition."
+    }
+   ]
+  },
+  {
+   "id": "0xB5AD4707FB5E74A2",
+   "name": "VI_GET_INVENTORY_OWNER_ENTITY",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "e",
+   "about": "Gives the entity that an inventory belongs to. Takes the inventory id.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the inventory with the same function as VI_INVENTORY_IS_INVENTORY_VALID and gives a handle to the entity it keeps, or an empty handle when there is none."
+    },
+    {
+     "kind": "scripts",
+     "text": "13 calls in 2 programs. Scripts first test if the id is one of the temporary item collections."
+    }
+   ]
+  },
+  {
+   "id": "0xA2198AE3A7ABEE4B",
+   "name": "VI_STAT_ID_GET_INT64",
+   "confidence": "inferred-descriptive",
+   "takes": "aa",
+   "gives": "b",
+   "about": "Reads a 64-bit whole number stat. Arguments are the address of the stat id and the address for the value. False and 0 when the stat can't be read.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Checks that the stat is there, gets its value as a 64-bit number from the stats manager and writes it to the address."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 2 programs. Scripts divide the value by 1000. Its place in the game's list fits (after STAT_ID_GET_INT, before _STAT_ID_INCREMENT_FLOAT)."
+    }
+   ]
+  },
+  {
+   "id": "0x8BA6C1B45C849525",
+   "name": "DOES_TEXT_LABEL_EXIST",
+   "confidence": "inferred-medium",
+   "takes": "i",
+   "gives": "b",
+   "about": "Tells if a text label is in the text that is loaded now. Takes the hash of the label.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the lock of the text system, the same one VI_REQUEST_TEXT_BLOCK takes, looks the hash up in the loaded text tables and tells if it was found."
+    },
+    {
+     "kind": "scripts",
+     "text": "12 calls in 2 programs, used as a condition."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after DOES_STREAMED_TXD_EXIST, before GET_ACTIVE_VEHICLE_MISSION_TYPE)."
+    }
+   ]
+  },
+  {
+   "id": "0xF55FE44ED5868091",
+   "name": "VI_SET_MINIMAP_FIXED_HEIGHT",
+   "confidence": "inferred-descriptive",
+   "takes": "f",
+   "gives": "",
+   "about": "Makes the minimap use a fixed height instead of the player's own. Takes the height.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Changes the mode bits of the minimap object and stores the number as its height."
+    },
+    {
+     "kind": "scripts",
+     "text": "13 calls in 3 programs. Scripts pass 120.0, 0, or the height of an entity plus an offset. Its place in the game's list fits (after SET_MINIMAP_FOW_REVEAL_COORDINATE, before SET_BLIP_COORDS)."
+    }
+   ]
+  },
+  {
+   "id": "0x753BCCE42C0D4080",
+   "name": "VI_CLEAR_MINIMAP_FIXED_HEIGHT",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "",
+   "about": "Ends the fixed minimap height that VI_SET_MINIMAP_FIXED_HEIGHT set. No arguments.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Sets the mode bits of the minimap object that VI_SET_MINIMAP_FIXED_HEIGHT changes back to 0."
+    },
+    {
+     "kind": "scripts",
+     "text": "9 calls in 3 programs. Scripts call it when they are done with the fixed height. Its place in the game's list fits (after REQUEST_STREAMED_TXD, before RESET_MINIMAP_FOW)."
+    }
+   ]
+  },
+  {
+   "id": "0x99F1DCCA3222B48B",
+   "name": "VI_CLEAR_PLAYER_HAS_DISCOVERED_CHARACTER_NAME_SP",
+   "confidence": "inferred-descriptive",
+   "takes": "iii",
+   "gives": "",
+   "about": "Makes the player forget a character name again. Arguments are the player index, the kind of name and the hash of the name.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks for the hash in the player's list of known names of this kind, takes it out and lowers the count. When the name has a linked name, that one goes too. It is the same list _SET_PLAYER_HAS_DISCOVERED_CHARACTER_NAME_SP adds to."
+    },
+    {
+     "kind": "scripts",
+     "text": "9 calls in 3 programs. Scripts call it when _GET_HAS_PLAYER_DISCOVERED_CHARACTER_NAME_SP is true for the same arguments."
+    }
+   ]
+  },
+  {
+   "id": "0x379D9C2ABBEBA368",
+   "name": "VI_IS_PLAYER_IN_ANY_ARREST_STATE",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "b",
+   "about": "True while the player is in any of the arrest states that IS_PLAYER_BEING_ARRESTED_C7F3 can test one at a time. No arguments.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Runs the check of IS_PLAYER_BEING_ARRESTED_C7F3 on the player's ped with each number from 0 to 10 and gives true at the first hit. False when there is no player ped."
+    },
+    {
+     "kind": "scripts",
+     "text": "13 calls in 4 programs, all as a condition. Its place in the game's list fits (before IS_PLAYER_BEING_ARRESTED_C7F3)."
+    }
+   ]
+  },
+  {
+   "id": "0x1379A0B8ED06694C",
+   "name": "VI_TASK_PICK_UP_ENTITY",
+   "confidence": "inferred-descriptive",
+   "takes": "eeif",
+   "gives": "",
+   "about": "Makes a ped go to an entity and pick it up. Arguments are the ped, the entity, a number that is 0 or 1 in scripts, and the move speed.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Makes a task of its own kind that keeps the entity. The speed goes through the same function as in the go-to tasks. It shares a function with SET_PICKUP_NOT_LOOTABLE and BLOCK_PICKUP_FROM_PLAYER_COLLECTION."
+    },
+    {
+     "kind": "scripts",
+     "text": "26 calls in 16 programs. Scripts pass a thing they placed or a weapon that lies there. Its place in the game's list fits (after TASK_PERSISTENT_CHARACTER, before TASK_PLANE_MISSION)."
+    }
+   ]
+  },
+  {
+   "id": "0xEBD307C0D2ACD155",
+   "name": "VI_TASK_FOLLOW_ENTITY_WHILE_AIMING_AT_ENTITY",
+   "confidence": "inferred-descriptive",
+   "takes": "eeebiffi",
+   "gives": "",
+   "about": "Makes a ped follow an entity on the nav mesh while a weapon is aimed at a second entity. Arguments are the ped, the entity to follow, the entity to aim at, a bool (0 in all calls), a time in milliseconds or -1, a distance to stop at, the move speed and flags.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Makes a movement task with the first entity as its target, with the same move speed function and route parts as TASK_FOLLOW_NAV_MESH_TO_COORD. With flags 0 it also makes a weapon task on the second entity and runs both together."
+    },
+    {
+     "kind": "scripts",
+     "text": "10 calls in 5 programs, some inside a task sequence. They always give the same entity twice. Its place in the game's list fits (after TASK_FLYING_CIRCLE, before TASK_FOLLOW_NAV_MESH_TO_COORD)."
+    }
+   ]
+  },
+  {
+   "id": "0x7732FA1794976637",
+   "name": "VI_ATTACH_CARRIABLE_TO_ENTITY",
+   "confidence": "inferred-descriptive",
+   "takes": "eehib",
+   "gives": "",
+   "about": "Puts a carriable object into a holding slot of a ped or other entity. Arguments are the carrier, the object, the hash of the slot or 0, a number and a bool.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Gets the carriable part of the object and the holding part of the carrier, looks the slot up by its hash and puts the object there. It does nothing when the object is not in a fitting state."
+    },
+    {
+     "kind": "scripts",
+     "text": "60 calls in 19 programs. Scripts often pass the player's ped with a fixed slot hash."
+    }
+   ]
+  },
+  {
+   "id": "0xBF38FE57EEE3BFBE",
+   "name": "VI_GET_INTERACT_OPTION_PROGRESS",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "f",
+   "about": "Gives how far the input of an interact option has come, for the two kinds of option that have progress. -1.0 for any other option. Takes the option.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the option and looks at its kind. Each of the two kinds that have progress has its own getter, and it calls the right one. It gives -1.0 for the rest."
+    },
+    {
+     "kind": "scripts",
+     "text": "13 calls in 6 programs."
+    }
+   ]
+  },
+  {
+   "id": "0x53D9A003883D029E",
+   "name": "VI_GET_INTERACT_OPTION_CONTROL",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "i",
+   "about": "Gives the name hash of the control that an interact option uses, 0 when there is none. Takes the option.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the option's control in the control system, the way VI_GET_INTERACT_OPTION_CONTROL_VALUE does, and gives its name hash."
+    },
+    {
+     "kind": "scripts",
+     "text": "10 calls in 7 programs. Scripts pass the result to the command that makes an input prompt from a name hash."
+    }
+   ]
+  },
+  {
+   "id": "0xF57E4F527589A7B8",
+   "name": "VI_SET_SCRIPT_CARRIABLE_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "he",
+   "gives": "b",
+   "about": "Stores a carriable object under a name in the running script's data. Arguments are the hash of the name and the entity.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Calls the same function as VI_SET_SCRIPT_ENTITY_BY_NAME, VI_SET_SCRIPT_PROP_BY_NAME and VI_SET_SCRIPT_VEHICLE_BY_NAME, with another fixed kind."
+    },
+    {
+     "kind": "scripts",
+     "text": "19 calls in 12 programs. Scripts use it near VI_GET_SCRIPT_CARRIABLE_BY_NAME and SET_ENTITY_AS_MISSION_ENTITY."
+    }
+   ]
+  },
+  {
+   "id": "0xB9CEA79AAB8FE916",
+   "name": "VI_SET_SCRIPT_WEAPON_PICKUP_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "he",
+   "gives": "b",
+   "about": "Stores a weapon pickup under a name in the running script's data. Arguments are the hash of the name and the entity.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Calls the same function as VI_SET_SCRIPT_ENTITY_BY_NAME, VI_SET_SCRIPT_PROP_BY_NAME and VI_SET_SCRIPT_VEHICLE_BY_NAME, with the hash of the word weaponpickup as the kind."
+    },
+    {
+     "kind": "scripts",
+     "text": "9 calls in 5 programs. Scripts use it near VI_GET_SCRIPT_WEAPON_PICKUP_BY_NAME, which reads the entity back."
+    }
+   ]
+  },
+  {
+   "id": "0xBFF72BC0132D011F",
+   "name": "VI_SET_SCRIPT_SCENARIO_POINT_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "he",
+   "gives": "b",
+   "about": "Stores a scenario point under a name in the running script's data. Arguments are the hash of the name and the scenario point.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Refuses an empty point, looks the point up in the scenario point table, checks its kind and stores it in the running script's data."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 6 programs. Scripts use it with DOES_SCENARIO_POINT_EXIST and VI_GET_SCRIPT_SCENARIO_POINT_BY_NAME."
+    }
+   ]
+  },
+  {
+   "id": "0xF0F51573FDBB2B13",
+   "name": "VI_DOES_SCRIPT_ENTITY_HAVE_TAG_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "ih",
+   "gives": "b",
+   "about": "Tells if the entity that the running script has under a name carries a tag. Arguments are the hash of the name and the hash of the tag.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the entry in the running script's own section with the lookup that VI_GET_SCRIPT_ENTITY_TAGS and VI_DOES_SCRIPT_ENTITY_HAVE_TAG use, and looks for the hash in its list of tags."
+    },
+    {
+     "kind": "scripts",
+     "text": "9 calls in 2 programs, used as a condition."
+    }
+   ]
+  },
+  {
+   "id": "0xBC671A895B9B396C",
+   "name": "VI_SET_NUM_OBJECTIVE_STEPS",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "Sets how many steps the row under the objective has. 0 takes the row away. Takes the number.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Works on the object that holds the objective, the same one as VI_SET_CACHED_OBJECTIVE. A bigger number adds new steps to the row, a smaller one takes steps out, 0 empties it."
+    },
+    {
+     "kind": "scripts",
+     "text": "21 calls in 2 programs. Scripts call it next to the command that sets the state of one step, and next to _UILOG_PRINT_CACHED_OBJECTIVE."
+    }
+   ]
+  },
+  {
+   "id": "0x1E5C6769E414BD3C",
+   "name": "VI_REQUEST_SCENARIO_ASSET",
+   "confidence": "inferred-descriptive",
+   "takes": "ehii",
+   "gives": "i",
+   "about": "Asks the game to load what a ped needs for a scenario type and gives an id for the request, 0 when it can't. Arguments are the ped, the hash of the scenario type, flags and a number.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks the scenario type up with the function TASK_START_SCENARIO_IN_PLACE_HASH uses and makes a script resource of the kind that _REMOVE_SCENARIO_ASSET drops."
+    },
+    {
+     "kind": "scripts",
+     "text": "31 calls in 16 programs. Scripts pass the player's ped and often the type from _GET_SCENARIO_POINT_TYPE. Its place in the game's list fits (after REQUEST_MODEL, before _REQUEST_THREAD_EXIT)."
+    }
+   ]
+  },
+  {
+   "id": "0x041DB127F268CA75",
+   "name": "VI_ADD_AVOIDANCE_RESTRICTION_TO_AREA",
+   "confidence": "inferred-descriptive",
+   "takes": "ihiiiii",
+   "gives": "",
+   "about": "Puts a rule on a script area that says which peds or vehicles keep away from it. Arguments are the script area, two sets of flags, bools and more flags.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Builds the same restriction record as _ADD_AMBIENT_AVOIDANCE_RESTRICTION with the same functions, and adds it to the area as a part. When the area has one already, it uses that one again."
+    },
+    {
+     "kind": "scripts",
+     "text": "98 calls in 60 programs. Scripts call it near VI_GET_SCRIPT_AREA_BY_NAME and two commands that set other rules on an area. Its place in the game's list fits (after ACTIVATE_PHYSICS, before _ADD_AMBIENT_AVOIDANCE_RESTRICTION)."
+    }
+   ]
+  },
+  {
+   "id": "0x71A21D7AE3FF7F6C",
+   "name": "VI_GET_PLAYER_FREE_AIM_BONE",
+   "confidence": "inferred-descriptive",
+   "takes": "ia",
+   "gives": "b",
+   "about": "Gives the bone the player is aiming at with free aim. Arguments are the player index and the address for the number. False when there is no aim target.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Needs the player's ped and the aim target that _GET_PLAYER_FREE_AIM_CLOSEST_ENTITY uses. It turns a stored handle into a number with the function GET_PED_LAST_DAMAGE_BONE uses, and writes it only when it is not 0."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 2 programs. Scripts call it right before _GET_PLAYER_FREE_AIM_CLOSEST_ENTITY and compare the number with -2. Its place in the game's list fits (after GET_PED_MODEL_NAME_IN_POPULATION_SET, before _GET_PLAYER_FREE_AIM_CLOSEST_ENTITY)."
+    }
+   ]
+  },
+  {
+   "id": "0x425D8DB2F85D0FDD",
+   "name": "VI_GET_SCRIPT_SECTION_POSITION_AND_ROTATION_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "iiaa",
+   "gives": "b",
+   "about": "Gives the position and the rotation that are stored under a name in a script section. Arguments are the hash of the name, the hash of the section and the addresses for the two vectors. False when there is none.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Uses the same inner function as VI_GET_SCRIPT_SECTION_POSITION_BY_NAME with the same first arguments, and writes two vectors."
+    },
+    {
+     "kind": "scripts",
+     "text": "22 calls in 5 programs, most as a condition. Scripts give the first vector to _ATTACH_VOLUME_TO_ENTITY as the offset and the second as the rotation."
+    }
+   ]
+  },
+  {
+   "id": "0xBA8D5AFA8221D032",
+   "name": "VI_GET_PED_INFINITE_AMMO_ALL_WEAPONS",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "b",
+   "about": "Tells if a ped has infinite ammo for all weapons. Takes the ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the ped-wide infinite ammo flag that VI_SET_PED_INFINITE_AMMO_ALL_WEAPONS sets, in the part VI_GET_PED_INFINITE_AMMO reads."
+    },
+    {
+     "kind": "scripts",
+     "text": "8 calls in 5 programs, 5 of them beside VI_SET_PED_INFINITE_AMMO_ALL_WEAPONS. Scripts turn infinite ammo off only when this is true. Its place in the game's list fits (after GET_PED_IN_VEHICLE_SEAT, before GET_PED_WAYPOINT_PROGRESS)."
+    }
+   ]
+  },
+  {
+   "id": "0x0EDAF24C4F42011D",
+   "name": "VI_IS_FLASHLIGHT_ON",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "b",
+   "about": "Tells if the flashlight on a weapon is on. Takes the weapon entity, not the ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the flashlight part of the weapon and reads the on bit that VI_SET_FLASHLIGHT_ON writes. False when the weapon has no flashlight."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 4 programs. Scripts pass what GET_CURRENT_PED_WEAPON_ENTITY_INDEX gave, and one turns the light off with VI_SET_FLASHLIGHT_ON when it is true. Its place in the game's list fits (after IS_ENTRY_POINT_FOR_SEAT_CLEAR, before IS_HELI_PART_BROKEN)."
+    }
+   ]
+  },
+  {
+   "id": "0xE0650B81A99AC517",
+   "name": "VI_SET_PARKED_VEHICLE_DENSITY_LIMIT",
+   "confidence": "inferred-descriptive",
+   "takes": "f",
+   "gives": "",
+   "about": "Sets the most that the density of parked vehicles can be, until it is cleared. 1.0 is the normal value, 0 means no parked vehicles.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes one number. The game takes the parked density that SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME sets and keeps it at or below this number."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 5 programs with 0, 0.2 or 0.3, beside SET_AMBIENT_VEHICLE_RANGE_MULTIPLIER_THIS_FRAME and DISABLE_AMBIENT_ROAD_POPULATION. Its place in the game's list fits (after SET_NEXT_DESIRED_MOVE_STATE, before SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME)."
+    }
+   ]
+  },
+  {
+   "id": "0xEDDCDDDD92A5C845",
+   "name": "VI_CLEAR_PARKED_VEHICLE_DENSITY_LIMIT",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "",
+   "about": "Takes off the limit from VI_SET_PARKED_VEHICLE_DENSITY_LIMIT.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Sets the number VI_SET_PARKED_VEHICLE_DENSITY_LIMIT writes back to 1.0."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 5 programs, 6 of them beside VI_CLEAR_VEHICLE_DENSITY_LIMIT. Its place in the game's list fits (after BRING_VEHICLE_TO_HALT, before CLEAR_PED_LAST_WEAPON_DAMAGE)."
+    }
+   ]
+  },
+  {
+   "id": "0x3210EACB106ACAB4",
+   "name": "VI_CLEAR_AMBIENT_VEHICLE_RANGE_MULTIPLIER",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "",
+   "about": "Puts the value from SET_AMBIENT_VEHICLE_RANGE_MULTIPLIER_THIS_FRAME back to normal.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Sets the number SET_AMBIENT_VEHICLE_RANGE_MULTIPLIER_THIS_FRAME writes to 1.0."
+    },
+    {
+     "kind": "scripts",
+     "text": "11 calls in 6 programs, 3 of them beside SET_RANDOM_BOATS and 3 beside ENABLE_AMBIENT_ROAD_POPULATION. Its place in the game's list fits (after BRING_VEHICLE_TO_HALT, before CLEAR_PED_LAST_WEAPON_DAMAGE)."
+    }
+   ]
+  },
+  {
+   "id": "0x5500241FDEFFE663",
+   "name": "VI_SET_VEHICLE_DENSITY_LIMIT",
+   "confidence": "inferred-descriptive",
+   "takes": "f",
+   "gives": "",
+   "about": "Sets the most that the density of both driving and parked vehicles can be, until it is cleared. 1.0 is the normal value, 0 means none.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes the same value to the two numbers that SET_AMBIENT_VEHICLE_RANGE_MULTIPLIER_THIS_FRAME and VI_SET_PARKED_VEHICLE_DENSITY_LIMIT write."
+    },
+    {
+     "kind": "scripts",
+     "text": "8 calls in 5 programs, 6 of them beside VI_SET_PARKED_VEHICLE_DENSITY_LIMIT. Its place in the game's list fits (after SET_VEHICLE_CHEAT_POWER_INCREASE, before SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME)."
+    }
+   ]
+  },
+  {
+   "id": "0xC4AD19D8F7614287",
+   "name": "VI_CLEAR_VEHICLE_DENSITY_LIMIT",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "",
+   "about": "Takes off the limits from VI_SET_VEHICLE_DENSITY_LIMIT.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Sets both numbers VI_SET_VEHICLE_DENSITY_LIMIT writes back to 1.0."
+    },
+    {
+     "kind": "scripts",
+     "text": "10 calls in 6 programs, 7 of them beside VI_CLEAR_AMBIENT_VEHICLE_RANGE_MULTIPLIER. Its place in the game's list fits (after CLEAR_PED_LAST_WEAPON_DAMAGE, before _GET_TRAIN_CARRIAGE_TRAILER_NUMBER)."
+    }
+   ]
+  },
+  {
+   "id": "0xD809B4AB263B9F59",
+   "name": "VI_GET_ALL_PED_WEAPONS",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "a",
+   "about": "Gives a list of the weapons a ped has. Each entry starts with the weapon's own id and also holds its weapon hash. Takes the ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the same weapon list of the ped as HAS_PED_GOT_WEAPON and copies the entries to a script array."
+    },
+    {
+     "kind": "scripts",
+     "text": "49 calls in 16 programs. Scripts go through the array and give the hash of each entry to commands like IS_WEAPON_RIFLE and SET_CURRENT_PED_WEAPON. Its place in the game's list fits (after _GET_TRAIN_MODEL_FROM_TRAIN_CONFIG_BY_CAR_INDEX, before GET_CLOSEST_VEHICLE)."
+    }
+   ]
+  },
+  {
+   "id": "0xD47F7ED518D78418",
+   "name": "GET_HELI_TAIL_ROTOR_HEALTH",
+   "confidence": "inferred-medium",
+   "takes": "e",
+   "gives": "f",
+   "about": "Gives the health that is left in a helicopter's tail rotor. Argument: vehicle. Gives -1.0 when it is no helicopter.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the damage of the tail rotor from its greatest health and never goes below 0. IS_HELI_PART_BROKEN reads the same damage record."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 1 program. Scripts test 6 times if it is 380.0 or less. Its place in the game's list fits (after GET_ENTITY_ATTACHED_TO_TOW_TRUCK, before GET_IS_WAYPOINT_RECORDING_LOADED)."
+    }
+   ]
+  },
+  {
+   "id": "0xEC7A2C2F79854901",
+   "name": "FREEZE_RADIO_STATION",
+   "confidence": "inferred-medium",
+   "takes": "i",
+   "gives": "",
+   "about": "Freezes a radio station so it does not move on in its songs. Argument: name hash of the station.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the station by its hash and sets its frozen mark, which UNFREEZE_RADIO_STATION clears. VI_SKIP_RADIO_STATION_FORWARD does nothing while the mark is set."
+    },
+    {
+     "kind": "scripts",
+     "text": "14 calls in 7 scripts, right before a song is picked for the station."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after ENABLE_STALL_WARNING_SOUNDS, before GET_AMBIENT_VOICE_NAME_HASH)."
+    }
+   ]
+  },
+  {
+   "id": "0x26B0B99597630CA0",
+   "name": "VI_SKIP_RADIO_STATION_FORWARD",
+   "confidence": "inferred-descriptive",
+   "takes": "if",
+   "gives": "b",
+   "about": "Moves one radio station forward in time. Arguments: name hash of the station, time in seconds. Gives true when it was done.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the station by its hash and adds the number to the station's own time. Does nothing when FREEZE_RADIO_STATION has frozen the station."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 2 scripts, 4 times with the station from GET_RADIO_STATION_NAME and 3600.0, which is one hour. Its place in the game's list fits (after SKIP_RADIO_FORWARD, before SKIP_TO_NEXT_SCRIPTED_CONVERSATION_LINE)."
+    }
+   ]
+  },
+  {
+   "id": "0xAB5BBB5919FF09E0",
+   "name": "AUDIO_IS_SCRIPTED_MUSIC_PLAYING",
+   "confidence": "inferred-medium",
+   "takes": "",
+   "gives": "b",
+   "about": "True when music from the game's music system is playing. Takes no arguments.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Runs the same function as AUDIO_IS_MUSIC_PLAYING, so in this build the two give the same answer."
+    },
+    {
+     "kind": "scripts",
+     "text": "13 calls in 4 scripts. Scripts start a music event only when it is false, and ask for GET_MUSIC_PLAYTIME beside it 6 times."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after AUDIO_IS_MUSIC_PLAYING, before IS_PED_ENTERING_ANY_TRANSPORT)."
+    }
+   ]
+  },
+  {
+   "id": "0xD6344483D0CD661B",
+   "name": "ROTATE_OBJECT",
+   "confidence": "inferred-medium",
+   "takes": "effb",
+   "gives": "b",
+   "about": "Turns an object step by step to a heading. Arguments are the object, the target heading in radians, the step in radians and a bool (0 in all calls, the code does not read it). Gives true when it is there.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Turns the object's heading towards the target by the step and tells when the target is reached."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 1 script. The target comes from GET_HEADING_FROM_VECTOR_2D 5 times, the step is 2.0 or 3.14."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after REMOVE_PICKUP, before SET_ACTIVATE_OBJECT_PHYSICS_AS_SOON_AS_IT_IS_UNFROZEN)."
+    }
+   ]
+  },
+  {
+   "id": "0xC5B48E0FBDE625BF",
+   "name": "GET_CURRENT_TRACK_PLAY_TIME",
+   "confidence": "inferred-medium",
+   "takes": "i",
+   "gives": "f",
+   "about": "Gives how far a radio station is in the song it plays now, as a number with decimals. Argument: name hash of the station.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the station by its hash, takes the start of the song from the time now and keeps the result between 0 and the length of the song."
+    },
+    {
+     "kind": "scripts",
+     "text": "18 calls in 2 scripts. Scripts keep the last value and notice when the new one is lower, which means a new song or a loop."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after GET_ATTRIBUTE_RANK, before _GET_LAST_PLAYED_SPEECH_FOR_PED)."
+    }
+   ]
+  },
+  {
+   "id": "0x58ECF63BF0556EC8",
+   "name": "VI_REMOVE_AMBIENT_AVOIDANCE_IN_RANGE",
+   "confidence": "inferred-descriptive",
+   "takes": "ivf",
+   "gives": "",
+   "about": "Takes away the ambient avoidance restrictions of one type around a point. Arguments: type (2 or 3 in scripts), coords, radius.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the same list as _REMOVE_AMBIENT_AVOIDANCE_RESTRICTION, and removes every entry that has this type and lies inside the radius."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 3 scripts, 3 near REMOVE_ALL_SHOCKING_EVENTS and 2 near INSTANTLY_FILL_PED_POPULATION. Two take the point and size of a volume. Its place in the game's list fits (after PLAYER_PED_ID, before _REMOVE_AMBIENT_AVOIDANCE_RESTRICTION)."
+    }
+   ]
+  },
+  {
+   "id": "0x71BFC8A6314BF498",
+   "name": "VI_GET_PERSCHAR_SCHEDULE",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "i",
+   "about": "Gives the name hash of the schedule a persistent character is on. Argument: character hash. Gives 0 when there is none.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the schedule that _SET_PERSCHAR_SCHEDULE writes. Without one it gives the character's own default schedule."
+    },
+    {
+     "kind": "scripts",
+     "text": "9 calls in 5 scripts. Scripts keep the value and later test if it has changed. Its place in the game's list fits (after _GET_PERSCHAR_PED_INDEX, before GET_RELATIONSHIP_BETWEEN_PEDS)."
+    }
+   ]
+  },
+  {
+   "id": "0x948B09AA2AC2853C",
+   "name": "VI_IS_PERSISTENT_CHARACTER_ENABLED",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "b",
+   "about": "True when a persistent character is not switched off. Argument: character hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Tests the mark that VI_DISABLE_PERSISTENT_CHARACTER sets and VI_ENABLE_PERSISTENT_CHARACTER clears, and a second count that also has to be 0. False when the character is not known."
+    },
+    {
+     "kind": "scripts",
+     "text": "9 calls in 3 scripts. Scripts call VI_ENABLE_PERSISTENT_CHARACTER when it is false and VI_DISABLE_PERSISTENT_CHARACTER when it is true. Its place in the game's list fits (after IS_CONVERSATION_PED_DEAD, before IS_INSTANTLY_FILL_PED_POPULATION_FINISHED)."
+    }
+   ]
+  },
+  {
+   "id": "0xB81803F7C1D71069",
+   "name": "VI_RESET_PED_MAX_HEALTH_STATE",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "",
+   "about": "Takes away the limit that VI_SET_PED_MAX_HEALTH_STATE puts on a ped. Argument: ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Runs the same code as VI_SET_PED_MAX_HEALTH_STATE with 0, the healthiest state, so the ped is no longer held at a hurt state."
+    },
+    {
+     "kind": "scripts",
+     "text": "15 calls in 6 scripts, when scripts put a ped back to normal, near SET_PED_CAN_BE_TARGETED_WHEN_INJURED 5 times. Its place in the game's list fits (after _RESERVE_AMBIENT_PEDS_TOTAL, before _RESET_PED_STAMINA)."
+    }
+   ]
+  },
+  {
+   "id": "0x604D19A4CFF22B27",
+   "name": "VI_REMOVE_KNOCKED_OUT_STATE",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "",
+   "about": "Brings a knocked out ped back. Argument: ped. Does nothing when the ped is not knocked out.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Makes the same test as WAS_PED_KNOCKED_OUT first, then clears the ped's down marks in its health data."
+    },
+    {
+     "kind": "scripts",
+     "text": "44 calls in 26 scripts. Scripts call it when WAS_PED_KNOCKED_OUT is true, then give health with SET_ENTITY_HEALTH. RESURRECT_PED stands near it 38 times. Its place in the game's list fits (after REMOVE_GROUP, before _REMOVE_MOTION_TYPE_ASSET)."
+    }
+   ]
+  },
+  {
+   "id": "0xB05553D0CDF5D425",
+   "name": "VI_SET_SOUND_HANDLE_COORDS",
+   "confidence": "inferred-descriptive",
+   "takes": "iv",
+   "gives": "",
+   "about": "Sets the place in the world a sound comes from. Arguments: sound handle, coords.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the same 100 sound records as VI_PLAY_SOUND_HANDLE, writes the point to the sound's place, and moves the live sound there."
+    },
+    {
+     "kind": "scripts",
+     "text": "14 calls in 7 scripts, 10 near GET_ENTITY_COORDS. Scripts call it to keep a sound at a prop or a moving entity."
+    }
+   ]
+  },
+  {
+   "id": "0xEBD41FA0EF27A74F",
+   "name": "VI_SET_SOUND_HANDLE_VARIABLE_INT",
+   "confidence": "inferred-descriptive",
+   "takes": "iii",
+   "gives": "",
+   "about": "Sets a named number on a sound, given as a whole number. Arguments: sound handle, name hash, value.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Runs the same function as VI_SET_SOUND_HANDLE_VARIABLE. That one takes a number with decimals, this one passes a whole number on as it is."
+    },
+    {
+     "kind": "scripts",
+     "text": "12 calls in 6 scripts, with values such as 0 and 5."
+    }
+   ]
+  },
+  {
+   "id": "0xEA8BDD2E7DA931BA",
+   "name": "VI_CREATE_SOUND_HANDLE",
+   "confidence": "inferred-descriptive",
+   "takes": "iia",
+   "gives": "i",
+   "about": "Makes a sound from a loaded sound set and gives a handle for it. Arguments: sound set handle, name hash of the sound, block of settings. Gives -1 when there is no room.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the set from the table VI_LOAD_SOUND_SET fills and looks for a free one of the 100 sound records that VI_PLAY_SOUND_HANDLE plays."
+    },
+    {
+     "kind": "scripts",
+     "text": "19 calls in 2 scripts, 14 of them near VI_PLAY_SOUND_HANDLE, which gets the handle."
+    }
+   ]
+  },
+  {
+   "id": "0xFDA0BC869A81E87B",
+   "name": "VI_ADD_MUSIC_EVENT_CALLBACK",
+   "confidence": "inferred-descriptive",
+   "takes": "ia",
+   "gives": "i",
+   "about": "Has a script function called for a music event. Takes the hash of the music event and the function. Gives an id, or -1 when it fails.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Wraps the script function with the same function VI_ADD_CONVERSATION_CALLBACK uses, and adds it to the music part of the game with the event hash."
+    },
+    {
+     "kind": "scripts",
+     "text": "13 calls in 5 programs, 7 of them near _TRIGGER_MUSIC_EVENT_WITH_HASH. Scripts keep the id."
+    }
+   ]
+  },
+  {
+   "id": "0x82C12348BE8EF532",
+   "name": "VI_GET_RADIO_STATION_CURRENT_TRACK",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "i",
+   "about": "Gives the hash of the song a radio station plays now. Takes the name hash of the station.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the station by its hash and its song now with the same functions GET_CURRENT_TRACK_PLAY_TIME uses, then gives the hash kept in the song."
+    },
+    {
+     "kind": "scripts",
+     "text": "10 calls in 4 programs, 2 of them near GET_PLAYER_RADIO_STATION_GENRE. Its place in the game's list fits (after GET_ATTRIBUTE_RANK, before _GET_LAST_PLAYED_SPEECH_FOR_PED)."
+    }
+   ]
+  },
+  {
+   "id": "0x91753F641F5D1848",
+   "name": "VI_DETACH_ENTITY_FROM_VEHICLE",
+   "confidence": "inferred-descriptive",
+   "takes": "ee",
+   "gives": "",
+   "about": "Makes a vehicle let go of an entity it holds, such as a tow truck or a handler. Arguments are the vehicle and the held entity. Does nothing when the entity is held by something else. When it works, the vehicle lets go of everything it holds.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Checks that the entity is attached to exactly this vehicle, then runs the same function as VI_DETACH_VEHICLE_FROM_VEHICLE, which marks every holding place of the vehicle as let go."
+    },
+    {
+     "kind": "scripts",
+     "text": "8 calls in 4 programs, 3 of them near DETACH_ENTITY and 2 near SET_OBJECT_AS_NO_LONGER_NEEDED. Its place in the game's list fits (after DELETE_VOLUME, before SET_DISABLE_VEHICLE_ENGINE_FIRES)."
+    }
+   ]
+  },
+  {
+   "id": "0xDA932CAEE92F54FB",
+   "name": "VI_SET_INTERACT_OPTION_TEXT",
+   "confidence": "inferred-descriptive",
+   "takes": "ia",
+   "gives": "",
+   "about": "Sets the text of an interact option. Takes the option and a text made by the game, not a hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the option as VI_DISABLE_INTERACT_OPTION does, copies the characters out of the text and queues them as a setting of the option."
+    },
+    {
+     "kind": "scripts",
+     "text": "209 calls in 51 programs. In 114 the text comes straight from the command that builds a text from a label and values. 50 are near VI_ADD_INTERACT_OPTION_MODIFIER."
+    }
+   ]
+  },
+  {
+   "id": "0x60C3ABAF41CD75E1",
+   "name": "VI_GET_SUNRISE_TIME",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "f",
+   "about": "Gives the hour of the day at which the sun rises, as a number of hours with a fraction.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the sunrise share of the day that the sun time code uses for 0.25, and multiplies it by 24. The night check in the code is true before this time and after the sunset time."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 2 scripts. They compare it with GET_CLOCK_HOURS plus the minutes, and call it night before this hour. Its place in the game's list fits (after GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO)."
+    }
+   ]
+  },
+  {
+   "id": "0x0AD4C346F4CD486B",
+   "name": "VI_SET_PARTICLE_FX_NON_LOOPED_EVOLUTION",
+   "confidence": "inferred-descriptive",
+   "takes": "if",
+   "gives": "",
+   "about": "Sets a named strength for the next particle effect that plays once. Arguments: name hash of the strength, its value.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Keeps up to 8 pairs of name and value. The code that starts an effect that plays once puts every pair on the new effect and then empties the list, next to the colour and size kept for the same effect."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 4 scripts, one beside SET_PARTICLE_FX_LOOPED_EVOLUTION. Its place in the game's list fits (after SET_PARTICLE_FX_NON_LOOPED_COLOUR, before SET_WAIT_FOR_COLLISIONS_BEFORE_PROBE)."
+    }
+   ]
+  },
+  {
+   "id": "0x55DF89ED587EA8DF",
+   "name": "ADD_DISPATCH_SPAWN_SPHERE_BLOCKING_AREA",
+   "confidence": "inferred-medium",
+   "takes": "vf",
+   "gives": "i",
+   "about": "(position, radius)->int. Stops police and other services from appearing inside a ball. Gives the number of the place used.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the first free one of the fixed places for blocked areas and writes a position and a radius to it. REMOVE_DISPATCH_SPAWN_BLOCKING_AREA frees the same places by the number."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 5 scripts, with the position of an entity or an area and a radius of 100 to 10000."
+    }
+   ]
+  },
+  {
+   "id": "0xAC6FA54338A21472",
+   "name": "VI_GET_SCRIPT_TIME_SCALE",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "f",
+   "about": "Gives the time scale that SET_TIME_SCALE set. 1.0 is normal speed.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the same global that SET_TIME_SCALE writes, and nothing else."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 5 scripts, compared with 1.0 and 0.9. Its place in the game's list fits (after GET_ROOM_KEY_FROM_ENTITY, before GET_SCRIPT_TIME_WITHIN_FRAME_IN_MICROSECONDS)."
+    }
+   ]
+  },
+  {
+   "id": "0xFAEE8DE190FD4A1A",
+   "name": "VI_GET_ENTITY_LOOT_MONEY",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "i",
+   "about": "(entity)->int. Gives the money kept in the loot data of an entity. -1 when it has no loot data.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the same field of the loot data that VI_SET_LOOT_MONEY_FOR_ENTITY writes. Gives 0 when there is no entity."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 4 scripts. They add to the result and set it again. Its place in the game's list fits (after GET_KEY_FOR_ENTITY_IN_ROOM, before GET_MAX_WANTED_LEVEL)."
+    }
+   ]
+  },
+  {
+   "id": "0x297621194AA4E314",
+   "name": "VI_SET_CURRENT_SEASON",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "(season hash) Changes the season of the game world. The day of the year moves to fit it.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks the hash up in the season table, picks a part of that season and sets the day of the year from it. VI_GET_CURRENT_SEASON reads the same table."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 3 scripts, to put back a season kept earlier with VI_GET_CURRENT_SEASON."
+    }
+   ]
+  },
+  {
+   "id": "0xF0906FD6CFF109C4",
+   "name": "VI_SET_CURRENT_SEASON_PART",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "(part hash) Changes the part of the season that is on now, and moves the day of the year to fit it.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks the hash up in the list of parts of the current season and sets the day of the year from the match."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 4 scripts, right after VI_SET_CURRENT_SEASON, with the value kept from VI_GET_CURRENT_SEASON_PART."
+    }
+   ]
+  },
+  {
+   "id": "0x3F3ACBCC0677FAF4",
+   "name": "VI_GET_CURRENT_SEASON_PART",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "i",
+   "about": "Gives the part of the season that is on now.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the hash of the current part in the season table, the one VI_SET_CURRENT_SEASON_PART looks for."
+    },
+    {
+     "kind": "scripts",
+     "text": "Scripts keep the value and set it again later. Its place in the game's list fits (after _GET_FORCED_WEATHER, before GET_CURR_WEATHER_STATE)."
+    }
+   ]
+  },
+  {
+   "id": "0x9E97248D209BAC99",
+   "name": "VI_IS_WEATHER_OVERRIDDEN",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "b",
+   "about": "True while a weather type is forced with an override, as CLEAR_OVERRIDE_WEATHER takes away.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "True when the override weather is not -1. CLEAR_OVERRIDE_WEATHER sets that same global to -1."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 3 scripts, near GET_PREV_WEATHER_TYPE_HASH_NAME and VI_IS_WEATHER_FROZEN. Its place in the game's list fits (after IS_PLAYER_WANTED_LEVEL_GREATER, before _ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY)."
+    }
+   ]
+  },
+  {
+   "id": "0xDA0E3E5D29E9B856",
+   "name": "VI_GET_SCENARIO_POINT_POPULATION_SET",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "i",
+   "about": "(scenario point)->population set hash. Gives the set of ped models that a scenario point uses.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads a hash that the scenario point holds. Gives another value when the point has a rule of its own."
+    },
+    {
+     "kind": "scripts",
+     "text": "The scripts hand the result to GET_NUM_MODELS_IN_POPULATION_SET and go through the models. Its place in the game's list fits (after GET_RANDOM_VEHICLE_NODE, before _GET_SCENARIO_POINT_HEADING)."
+    }
+   ]
+  },
+  {
+   "id": "0xE94D8ED728CDA515",
+   "name": "VI_SET_HELI_FACE_TARGET_OFFSET",
+   "confidence": "inferred-descriptive",
+   "takes": "ef",
+   "gives": "",
+   "about": "(helicopter, angle) Sets how far to the side of its target a helicopter keeps its nose, in radians.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Works on the same helicopter task as VI_SET_HELI_FACE_TARGET, sets the same flag and writes the same offset. The angle is first brought into the range from minus pi to pi."
+    },
+    {
+     "kind": "scripts",
+     "text": "Scripts call it right after VI_SET_HELI_FACE_TARGET, once with about -0.52."
+    }
+   ]
+  },
+  {
+   "id": "0x22D9B7EEC3D13712",
+   "name": "LOCK_RADIO_STATION_TRACK_LIST",
+   "confidence": "inferred-medium",
+   "takes": "ii",
+   "gives": "",
+   "about": "(radio station name hash, track list name hash) Locks one track list of a radio station, so the station leaves its songs out.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the station by its name hash and sets the lock state of the track list to 1 when it was 0. UNLOCK_RADIO_STATION_TRACK_LIST sets the same state from 1 to 0 and keeps a list of what was unlocked, and this one takes the track list off that list."
+    },
+    {
+     "kind": "scripts",
+     "text": "Scripts pass a station and a track list, and other scripts give the same track list to UNLOCK_RADIO_STATION_TRACK_LIST."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after KNOCK_PED_OFF_VEHICLE, before PAUSE_SCRIPTED_CONVERSATION)."
+    }
+   ]
+  },
+  {
+   "id": "0xF390851D9963DA7B",
+   "name": "VI_SET_PERSCHAR_VEHICLE",
+   "confidence": "inferred-descriptive",
+   "takes": "ee",
+   "gives": "",
+   "about": "(persistent character, vehicle) Makes this vehicle the one that belongs to the persistent character.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Works on the same record and the same vehicle field as VI_GET_PERSCHAR_VEHICLE. When the vehicle is a new one, it also renews the kept model and looks."
+    },
+    {
+     "kind": "scripts",
+     "text": "Scripts pass a persistent character and a vehicle that they made. Its place in the game's list fits (after _SET_PERSCHAR_SCHEDULE, before _SET_PLAYER_GREET_DISABLED_FOR_PED)."
+    }
+   ]
+  },
+  {
+   "id": "0x6EDC1C472F721353",
+   "name": "CLEAR_CUSTOM_RADIO_TRACK_LIST",
+   "confidence": "inferred-medium",
+   "takes": "i",
+   "gives": "",
+   "about": "(radio station name hash) Empties the custom track list of a radio station.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the station by its name hash, frees and empties one list on it, and then sets up the station's tracks again."
+    },
+    {
+     "kind": "scripts",
+     "text": "Scripts call it when the song they want changes, and empty their own queue right after."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after _CLEAR_CONVERSATION_HISTORY_FOR_SCRIPTED_CONVERSATION, before _CREATE_NEW_SCRIPTED_PED_AMBIENT_SPEECH)."
+    }
+   ]
+  },
+  {
+   "id": "0x14C14198DE653C4E",
+   "name": "VI_SUBTRACT_SECONDS_FROM_EPOCH_SECONDS",
+   "confidence": "inferred-descriptive",
+   "takes": "ai",
+   "gives": "",
+   "about": "Takes seconds off a stored game time. Takes a pointer to the time (seconds since 1970) and the number of seconds.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the number behind the pointer, takes the seconds off and writes it back. Nothing else."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 2 programs, beside VI_GET_HOUR_FROM_EPOCH_SECONDS and VI_SET_EPOCH_SECONDS_FROM_DATE. Its place in the game's list fits (after STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP, before _UNLOAD_CAMERA_DATA_DICT)."
+    }
+   ]
+  },
+  {
+   "id": "0x4957A61D1C70F2DF",
+   "name": "VI_EASE_VALUE_BETWEEN_RANGES",
+   "confidence": "inferred-descriptive",
+   "takes": "ifffff",
+   "gives": "f",
+   "about": "Moves a value from one range to another with an easing curve. Takes the curve number, the value, the lowest and highest value of the old range, then the start and end of the new range.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Works out how far the value is in the old range, bends that with the same curves VI_GET_EASED_VALUE_IN_RANGE uses, and puts it into the new range."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 1 program, each with a timer that grows by GET_FRAME_TIME. The old range is 0.0 to 2.8 in two of them, 0.0 to 1.0 in one and 0.0 to a length from a setting in one. The new range is always 0.0 to 1.0. Its place in the game's list fits (after DOOR_SYSTEM_GET_IS_PHYSICS_LOADED, before GET_CAM_COORD)."
+    }
+   ]
+  },
+  {
+   "id": "0x2AD891B27C2BC0F0",
+   "name": "VI_DOES_EVENT_TRACKER_SLOT_EXIST",
+   "confidence": "inferred-descriptive",
+   "takes": "ei",
+   "gives": "b",
+   "about": "True when an event tracker slot of a ped is in use. Takes the ped and the slot number.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks in the event tracker data of the ped and checks that the slot has a tracker."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 1 program, with slot 3. Its place in the game's list fits (after DOES_ENTITY_HAVE_PHYSICS, before DOES_PARTICLE_FX_LOOPED_EXIST)."
+    }
+   ]
+  },
+  {
+   "id": "0xE93AD17DEBD1246F",
+   "name": "VI_DOES_LOCAL_PHOTO_EXIST",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "b",
+   "about": "True when a photo is in the list of local photos. Takes the id of the photo.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the list of photo ids that the local photo commands use and compares each one."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 1 program. Its place in the game's list fits (after DOES_ENTITY_HAVE_PHYSICS, before DOES_PARTICLE_FX_LOOPED_EXIST)."
+    }
+   ]
+  },
+  {
+   "id": "0x052867662CC3A791",
+   "name": "VI_SET_GLOBAL_COMPOUND_FLAGS",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "Turns on flags that count for all compounds at once. Takes the flags as bits, scripts use 1, 2, 4 and 8.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Turns the bits on in one number of the compound system and sends an event when it changed. The number is added to the flags of each compound when those are read, and VI_RESET_ALL_COMPOUNDS sets it to 0."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 1 program, paired with VI_CLEAR_GLOBAL_COMPOUND_FLAGS. Its place in the game's list fits (after _SET_EVENT_TRACKER_FOR_PED, before _SET_LIGHTS_COLOR_FOR_ENTITY)."
+    }
+   ]
+  },
+  {
+   "id": "0xC907A21587638C98",
+   "name": "VI_CLEAR_GLOBAL_COMPOUND_FLAGS",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "Turns off flags that count for all compounds at once. Takes the flags as bits, scripts use 1, 2, 4 and 8.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Turns the bits off in the number that VI_SET_GLOBAL_COMPOUND_FLAGS changes and sends an event when it changed."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 1 program, paired with VI_SET_GLOBAL_COMPOUND_FLAGS. Its place in the game's list fits (after CLEAR_ENTITY_LAST_DAMAGE_ENTITY, before CLEAR_TIMECYCLE_MODIFIER)."
+    }
+   ]
+  },
+  {
+   "id": "0xF137BF05682CC249",
+   "name": "VI_COLLECTABLE_CATEGORY_GET_TEXT_HASH",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "i",
+   "about": "Gives the hash of a text that belongs to a collectable category, or 0. Takes the category and the subcategory.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the category as VI_COLLECTABLE_CATEGORY_GET_DATA_ARRAY_COUNT does and gives one hash from its data. The game puts the text of the same hash in its own message, next to the number found and the total."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 1 program. Its place in the game's list fits (after _COLLECTABLE_CATEGORY_GET_NUM_TURNED_IN, before _COLLECTABLE_GET_CATEGORY)."
+    }
+   ]
+  },
+  {
+   "id": "0x9BFDBBCCD9146AD2",
+   "name": "VI_CLEAR_WORLD_BLIP_GROUP_TAGS",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "Takes all tags off a live world blip group. Takes the group's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the group by name, sets the count of the list that VI_ADD_WORLD_BLIP_GROUP_TAG makes longer to 0 and updates the group."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 2 programs, each with the name hash of a world blip group."
+    }
+   ]
+  },
+  {
+   "id": "0x6740619AD7787698",
+   "name": "VI_IS_ANY_VEHICLE_ON_TRAILER",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "b",
+   "about": "True when at least one vehicle stands on this vehicle, such as a trailer. Takes the vehicle that carries.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through all slots of the vehicle with the same function that gives the vehicle in one slot, and stops at the first slot that holds one."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 3 programs, used as a yes or no test on a vehicle. Two programs also test the same vehicle with IS_VEHICLE_ATTACHED_TO_TRAILER or GET_VEHICLE_TRAILER_VEHICLE."
+    }
+   ]
+  },
+  {
+   "id": "0x9204CFC4E4C4BC4B",
+   "name": "VI_SET_UP_PLAYER_RADIO",
+   "confidence": "inferred-descriptive",
+   "takes": "a",
+   "gives": "b",
+   "about": "Sets up the player's own radio in one step and says if that worked. Takes the address of a block with the station, the names and the switches.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the player's own radio, as VI_TURN_ON_PLAYER_RADIO does, and hands the block to the same set-up function that vehicles and objects use."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 3 programs. Each fills a block and hands over its address."
+    }
+   ]
+  },
+  {
+   "id": "0x83BA93D87006F38E",
+   "name": "VI_QUATERNION_FROM_AXIS_ANGLE",
+   "confidence": "inferred-descriptive",
+   "takes": "vf",
+   "gives": "v",
+   "about": "Makes a rotation (a quaternion) from an axis and an angle. Takes the axis with length 1 and the angle in radians. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Works out sine and cosine of half the angle. The axis times the sine goes in x, y and z, the cosine goes in w."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 2 programs. The scripts bring the axis to length 1 first and use 0, 0, 0, 1 themselves when the axis is empty."
+    }
+   ]
+  },
+  {
+   "id": "0x16DA34BADFD445EB",
+   "name": "VI_TRANSFORM_POINT_BY_QUATERNION",
+   "confidence": "inferred-descriptive",
+   "takes": "vvv",
+   "gives": "v",
+   "about": "Turns a point by a rotation and then moves it. Takes the rotation (a quaternion), the offset and the point, and gives the new point. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Does the usual two cross products of the quaternion with the point, then adds the point and the offset."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 2 programs. One helper function gives it a pair (rotation and offset) and a point."
+    }
+   ]
+  },
+  {
+   "id": "0x344BA8917949F47F",
+   "name": "GET_TIME_SINCE_PLAYER_HIT_VEHICLE",
+   "confidence": "inferred-medium",
+   "takes": "i",
+   "gives": "i",
+   "about": "Gives how long ago the player last hit a vehicle with their car, in milliseconds. Argument: player index.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes one saved time in the player's data away from the game time. The three commands for hitting a ped, driving on the pavement and driving against traffic do the same with the times beside it."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 2 programs. One checks the four commands together for less than 1000."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after GET_PLAYERS_LAST_VEHICLE, before _GET_VEHICLE_PROP_SET), and the four sort in the order of these names."
+    }
+   ]
+  },
+  {
+   "id": "0xA165B007F6008060",
+   "name": "GET_TIME_SINCE_PLAYER_HIT_PED",
+   "confidence": "inferred-medium",
+   "takes": "i",
+   "gives": "i",
+   "about": "Gives how long ago the player last hit a person with their car, in milliseconds. Argument: player index.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes one saved time in the player's data away from the game time. GET_TIME_SINCE_PLAYER_HIT_VEHICLE does the same with the time beside it."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 2 programs. One checks the four commands of this kind together for less than 1000."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after GET_PLAYERS_LAST_VEHICLE, before _GET_VEHICLE_PROP_SET), and the four sort in the order of these names."
+    }
+   ]
+  },
+  {
+   "id": "0x67F00F0822E9711A",
+   "name": "GET_TIME_SINCE_PLAYER_DROVE_ON_PAVEMENT",
+   "confidence": "inferred-medium",
+   "takes": "i",
+   "gives": "i",
+   "about": "Gives how long ago the player last drove on the pavement, in milliseconds. Argument: player index.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes one saved time in the player's data away from the game time. GET_TIME_SINCE_PLAYER_HIT_PED does the same with a time beside it."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 2 programs. One checks the four commands of this kind together for less than 1000."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after GET_PLAYERS_LAST_VEHICLE, before _GET_VEHICLE_PROP_SET), and the four sort in the order of these names."
+    }
+   ]
+  },
+  {
+   "id": "0x7BEA0023BBB4007C",
+   "name": "GET_TIME_SINCE_PLAYER_DROVE_AGAINST_TRAFFIC",
+   "confidence": "inferred-medium",
+   "takes": "i",
+   "gives": "i",
+   "about": "Gives how long ago the player last drove against the traffic, in milliseconds. Argument: player index.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes one saved time in the player's data away from the game time. GET_TIME_SINCE_PLAYER_HIT_PED does the same with a time beside it."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 2 programs. One checks the four commands of this kind together for less than 1000."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after GET_PLAYERS_LAST_VEHICLE, before _GET_VEHICLE_PROP_SET), and the four sort in the order of these names."
+    }
+   ]
+  },
+  {
+   "id": "0xB678156C2721AF31",
+   "name": "VI_LOCK_MISSION_NEWS_STORY",
+   "confidence": "inferred-descriptive",
+   "takes": "h",
+   "gives": "",
+   "about": "Locks a news story again, so it no longer counts as unlocked. Argument: name hash of the story.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the story in the list IS_MISSION_NEWS_STORY_UNLOCKED reads and clears the mark that command returns. A story that waits to be played is taken out of the queue too."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 3 programs. Scripts call it for a story when IS_MISSION_NEWS_STORY_UNLOCKED is true. Its place in the game's list fits (after KNOCK_PED_OFF_VEHICLE, before PAUSE_SCRIPTED_CONVERSATION)."
+    }
+   ]
+  },
+  {
+   "id": "0x998A94AA11CD5714",
+   "name": "VI_FORCE_RADIO_TRACK",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "",
+   "about": "Makes a frozen radio station play one track next. Arguments: name hash of the station, name hash of the track.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the station and the track's sound record by their hashes. When the frozen mark that FREEZE_RADIO_STATION sets is on, it empties the station's row of tracks and puts this one in it with its own start time. It does nothing when the station isn't frozen."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 3 programs. Scripts call it between FREEZE_RADIO_STATION and UNFREEZE_RADIO_STATION for the same station. Its place in the game's list fits (after ENABLE_STALL_WARNING_SOUNDS, before GET_AMBIENT_VOICE_NAME_HASH)."
+    }
+   ]
+  },
+  {
+   "id": "0x363FB0C93D3B5E5D",
+   "name": "VI_ADD_AUDIO_EVENT_CALLBACK",
+   "confidence": "inferred-descriptive",
+   "takes": "ia",
+   "gives": "i",
+   "about": "Has a function of the script called for one kind of sound event. Takes the number of the event and the script function. Gives an id for taking it off again.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Wraps the script function with the same function VI_ADD_CONVERSATION_CALLBACK uses and puts it with the number in a list of the sound system."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 4 programs, with the numbers 9, 13 and 17. Scripts keep the id and give it to VI_REMOVE_AUDIO_EVENT_CALLBACK."
+    }
+   ]
+  },
+  {
+   "id": "0x24CC9013A3AFB4F1",
+   "name": "VI_REMOVE_AUDIO_EVENT_CALLBACK",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "Takes a script function off the sound events again. Takes the id that VI_ADD_AUDIO_EVENT_CALLBACK gave.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the entry with that id out of the list VI_ADD_AUDIO_EVENT_CALLBACK fills. VI_REMOVE_CONVERSATION_CALLBACK does it with the same function on another list."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 3 programs. Scripts pass the id they kept from VI_ADD_AUDIO_EVENT_CALLBACK, and one sets it to 0 after."
+    }
+   ]
+  },
+  {
+   "id": "0x7C2F08A9C0A19B60",
+   "name": "VI_CLEAR_DISABLE_PED_INJURED_ON_GROUND_BEHAVIOUR",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "",
+   "about": "Lets a ped lie injured on the ground again after DISABLE_PED_INJURED_ON_GROUND_BEHAVIOUR. Takes the ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Clears the one bit in the ped's data that DISABLE_PED_INJURED_ON_GROUND_BEHAVIOUR sets, and does nothing else."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 3 programs, once right after SET_PED_CAN_RAGDOLL with 1. Its place in the game's list fits (after _CHANGE_PED_STAMINA, before CLEAR_FACIAL_IDLE_ANIM_OVERRIDE)."
+    }
+   ]
+  },
+  {
+   "id": "0x249A764B1F4692DB",
+   "name": "VI_GET_POINT_ALONG_GPS_ROUTE",
+   "confidence": "inferred-descriptive",
+   "takes": "iaaai",
+   "gives": "",
+   "about": "Gives the point at a distance along the route in a GPS route slot, and the direction of the route there. Takes the slot number, the address of the distance, outputs for the point and the direction, and 0 or 1. A distance below 0 gives the start of the route and one past its length gives the end. What the last value does is not known.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the two route points around the distance and works out the point between them."
+    },
+    {
+     "kind": "scripts",
+     "text": "3 calls in 2 programs. They first check that the route has points with VI_DOES_GPS_ROUTE_HAVE_POINTS and turn the direction into a heading with GET_HEADING_FROM_VECTOR_2D."
+    }
+   ]
+  },
+  {
+   "id": "0x220A0FCDC8825C4C",
+   "name": "VI_HAS_PED_EVENT_HAPPENED_WITHIN_TIME",
+   "confidence": "inferred-descriptive",
+   "takes": "eifi",
+   "gives": "b",
+   "about": "True when an event happened to a ped within a number of milliseconds before now. Takes the ped, the event number, the time and a number. What the last number means is not known.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the time that the ped's record keeps for the event, adds the milliseconds and compares it with the game time. False when no time is kept."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 1 program, with the events 197, 363, 489 and 548 and 1000 milliseconds."
+    }
+   ]
+  },
+  {
+   "id": "0xA830EBBC8EF3BBB2",
+   "name": "VI_GET_WEATHER_DAY_OFFSET",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "i",
+   "about": "Gives the day offset that is set for the weather. The result is a number of days.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Returns the global that the command for setting the weather's day offset writes, and does nothing else."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program. It adds 1, or a number of days from 1 to 4, to the result and passes it to the command that sets the offset."
+    }
+   ]
+  },
+  {
+   "id": "0x1883A66F05E02502",
+   "name": "VI_PARSEDDATA_GET_ENTRY_INT",
+   "confidence": "inferred-descriptive",
+   "takes": "iiai",
+   "gives": "b",
+   "about": "Reads a whole number from a loaded data file. Takes the file, the entry's name hash, the address for the number and the node. Gives true when the entry is there.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the entry in the node by its name and checks its type. A whole number is copied, and a number with a fraction is turned into a whole one."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program, which uses a default when it gives false."
+    }
+   ]
+  },
+  {
+   "id": "0x8FB1D17D678986D9",
+   "name": "VI_PARSEDDATA_GET_ENTRY_FLOAT",
+   "confidence": "inferred-descriptive",
+   "takes": "iiai",
+   "gives": "b",
+   "about": "Reads a number with a fraction from a loaded data file. Takes the file, the entry's name hash, the address for the number and the node. Gives true when the entry is there.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the entry in the node by its name and checks its type. A float is copied, and a whole number is turned into a float."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program, which uses a default when it gives false."
+    }
+   ]
+  },
+  {
+   "id": "0x3D4A679EFA8D90BC",
+   "name": "VI_PARSEDDATA_GET_ENTRY_HASH",
+   "confidence": "inferred-descriptive",
+   "takes": "iiai",
+   "gives": "b",
+   "about": "Reads a name hash from a loaded data file. Takes the file, the entry's name hash, the address for the result and the node. Gives true when the entry is there.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the entry in the node by its name and copies the second 32 bit value of the entry. It does not check the entry's type."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program, which stores the result as a hash and uses a default when it gives false."
+    }
+   ]
+  },
+  {
+   "id": "0x8D855A807AA0B5BB",
+   "name": "VI_PARSEDDATA_GET_ENTRY_TEXT",
+   "confidence": "inferred-descriptive",
+   "takes": "iiai",
+   "gives": "b",
+   "about": "Reads a text from a loaded data file. Takes the file, the entry's name hash, the address for the text and the node. Gives true when the entry is there.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the entry in the node by its name, checks that its type is text and gives the text."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program, which stores the result as a text and uses a default when it gives false."
+    }
+   ]
+  },
+  {
+   "id": "0x33332A5EA41F82F3",
+   "name": "VI_IS_SCENARIO_POINT_IN_USE",
+   "confidence": "inferred-descriptive",
+   "takes": "eb",
+   "gives": "b",
+   "about": "Tells if somebody uses a scenario point. Takes the scenario point and a yes or no setting.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks at the marks the point keeps for its users. With the setting on, or when the point belongs to some kinds of entity, it also goes through the peds and looks for one whose scenario uses this point."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 4 programs, 4 with false and 2 with true. Most of them skip the point when it gives true, one waits until the point is free."
+    }
+   ]
+  },
+  {
+   "id": "0xB2D3D1F420EDAE03",
+   "name": "VI_GET_PROPERTIES_OWNED_BY_CHARACTER",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "a",
+   "about": "Gives a list of the properties a character owns. Takes the character's name hash.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the owner records for the character and puts each property in a new list."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 4 programs, with the player's character. Its place in the game's list fits (after _GET_PED_USING_SCENARIO_POINT, before GET_RANDOM_VEHICLE_NODE)."
+    }
+   ]
+  },
+  {
+   "id": "0x9ED008F5E359FFF8",
+   "name": "VI_CREATE_SCRIPT_PROP_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "hhi",
+   "gives": "b",
+   "about": "Makes a prop that a map script section places under a name. Takes the name hash, the section hash and a few yes or no options. True when it worked.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the entry in the section and only goes on when the entry's type hash is the hash of the word prop, then makes it at once."
+    },
+    {
+     "kind": "scripts",
+     "text": "15 calls in 7 programs. One gets the prop with VI_GET_SCRIPT_PROP_BY_NAME right after it gave true. One program makes seven in a row and only goes on to the next when it gives true. The options are all off in every call but one."
+    }
+   ]
+  },
+  {
+   "id": "0x146B1CD1E0D9C3C3",
+   "name": "VI_CREATE_SCRIPT_CARRIABLE_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "hhi",
+   "gives": "b",
+   "about": "Makes a carriable object that a map script section places under a name. Takes the name hash, the section hash and a few yes or no options. True when it worked.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Same work as VI_CREATE_SCRIPT_PROP_BY_NAME with another type hash for the entry."
+    },
+    {
+     "kind": "scripts",
+     "text": "12 calls in 4 programs. Six of them call VI_GET_SCRIPT_CARRIABLE_BY_NAME with the same name right after it."
+    }
+   ]
+  },
+  {
+   "id": "0xC7A809F88942CC76",
+   "name": "VI_CREATE_SCRIPT_PERSCHAR_BY_NAME",
+   "confidence": "inferred-descriptive",
+   "takes": "hhi",
+   "gives": "b",
+   "about": "Makes a persistent character that a map script section places under a name. Takes the name hash, the section hash and a few yes or no options. True when it worked.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the entry in the section, uses the lookup of VI_GET_SCRIPT_PERSCHAR_PLACEMENT_BY_NAME for its place and brings in the character."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 2 programs, one with VI_GET_SCRIPT_PERSCHAR_BY_NAME close by. One program tries again every 500 ms until it gives true."
+    }
+   ]
+  },
+  {
+   "id": "0x3F29BC097139E9E0",
+   "name": "VI_SET_RELATIONSHIP_STAGE",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "Sets the stage of the relationship between the two lead characters.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes the number in the relationship data that an already described command gives back as the stage, and clears a value beside it. It does nothing when one of two flags is set or the stage is the same."
+    },
+    {
+     "kind": "scripts",
+     "text": "20 calls in 3 programs, with 0, 1 and 3. Most of them first set a number of the relationship that belongs to the stage. Some read the stage first and set a new one only when it differs. Its place in the game's list fits (after SET_PLAYER_TARGETING_MODE, before _SET_SHOW_INFO_CARD)."
+    }
+   ]
+  },
+  {
+   "id": "0xA65DE3A60F3447F0",
+   "name": "VI_SET_PED_BLACKBOARD_SCRIPT_TIME",
+   "confidence": "inferred-descriptive",
+   "takes": "eiib",
+   "gives": "",
+   "about": "Starts a named timer on the ped's blackboard. Takes the ped, the key, the time in milliseconds and a yes or no.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Stores the key, the game time now and the length in a list of the ped's blackboard, with the script mark on the key."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 3 programs. Two programs ask VI_GET_PED_BLACKBOARD_SCRIPT_TIME with the same key first and set it when that gives 0. The times go from 4000 to 31450. Its place in the game's list fits (after _SET_PED_BLACKBOARD_INT, before SET_PED_BOUNDS_ORIENTATION)."
+    }
+   ]
+  },
+  {
+   "id": "0xA0A82DD5D52BBF6E",
+   "was": "SET_WIND_DIRECTION",
+   "name": "VI_SET_WETNESS_OVERRIDE",
+   "confidence": "inferred-descriptive",
+   "takes": "f",
+   "gives": "",
+   "about": "Fixes how wet the ground is, from 0.0 (dry) to 1.0. VI_CLEAR_WETNESS_OVERRIDE hands it back to the weather.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes the global that holds the fixed wetness. The code that slows cars on wet roads reads the value it replaces."
+    },
+    {
+     "kind": "scripts",
+     "text": "Scripts pass 0.2, 0.6 and 0.9 next to SET_RAIN with 0.6 and 1.0."
+    }
+   ]
+  },
+  {
+   "id": "0xCEA3CA9CBC0E6009",
+   "was": "GET_TV_VOLUME",
+   "name": "VI_GET_SUNSET_TIME",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "f",
+   "about": "Gives the hour of sunset.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads the sunset share of the day from the code that works out the sun's times and multiplies it by 24. VI_GET_SUNRISE_TIME does the same with the sunrise share."
+    },
+    {
+     "kind": "scripts",
+     "text": "10 calls in 2 programs. Scripts compare it with the hour of the clock, together with VI_GET_SUNRISE_TIME, to see whether it is night. One sets the clock to this hour when it is still day."
+    }
+   ]
+  },
+  {
+   "id": "0x097595D7B800F25D",
+   "was": "SET_SPECIAL_FLIGHT_MODE_RATIO",
+   "name": "VI_SET_VEHICLE_DRIVING_SPEED_LIMIT",
+   "confidence": "inferred-descriptive",
+   "takes": "ef",
+   "gives": "",
+   "about": "Sets how fast the driver of one vehicle may go, in meters per second. VI_CLEAR_VEHICLE_DRIVING_SPEED_LIMIT takes it away. Takes the vehicle and the speed.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Stores the speed for one vehicle or ped. The code that works out how fast a driver may go takes the lower of that and its own limits."
+    },
+    {
+     "kind": "scripts",
+     "text": "Scripts pass 21.0 and 60.0."
+    }
+   ]
+  },
+  {
+   "id": "0x2D3301DFFC5A2B99",
+   "was": "SUPPRESS_NEONS_ON_VEHICLE",
+   "name": "SUPPRESS_NEONS_ON_VEHICLE",
+   "confidence": "inferred-medium",
+   "takes": "eb",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "It only works on the vehicle's audio part and stops the horn."
+    },
+    {
+     "kind": "scripts",
+     "text": "Called next to SET_VEHICLE_ALARM and SET_VEHICLE_DOORS_LOCKED."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
    ]
   }
  ]

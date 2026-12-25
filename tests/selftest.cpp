@@ -412,6 +412,8 @@ void parserTests() {
     expect(un && un->id == 0xF8D9720AB9633C40ull, "name table: a native that has a name now still answers to its _0x name");
     auto ours = nativeByName("VI_ADD_VEHICLE_PART");
     expect(ours && ours == un && std::string(ours->confidence) == "verified-descriptive", "name table: a name of ours (data/native-names.json) is the same native, with its confidence");
+    auto sunset = nativeByName("VI_GET_SUNSET_TIME");
+    expect(sunset && sunset == nativeByName("GET_TV_VOLUME") && sunset->id == 0xCEA3CA9CBC0E6009ull, "name table: a native whose name was wrong still answers to its old name");
     auto wild = nativeByName("_0X1B9107B9A2DDFF65");
     auto siren = nativeByName("SET_VEHICLE_SIREN");
     expect(wild && siren && wild == siren && std::string(siren->params) == "eb", "name table: SET_VEHICLE_SIREN and its old _0x name are one native");

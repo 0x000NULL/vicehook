@@ -92,7 +92,7 @@ The originals live here, so change the templates in ViceHook and never in their 
 - `python tools/sync.py` runs every generator below that needs only this repository, in the right order, and then makes the
   copies in `template/`, `template-lua/`, `examples/garage/` and `vscode/`. It says which files it wrote.
   `python tools/sync.py check` writes nothing and fails when one is stale.
-- `python tools/gen_natives.py` regenerates `sdk/inc/natives.h` and `src/native_table.inc` from `data/`: the NativeDB, with
+- `python tools/gen_natives.py` regenerates `sdk/inc/natives.h`, `src/native_table.inc` and `src/native_old_names.inc` from `data/`: the NativeDB, with
   the names in `data/native-names.json` over it ([NATIVE-NAMES.md](NATIVE-NAMES.md)). After a change, run `python tools/sync.py`,
   which also makes the lists that come from `natives.h`. `python tools/nativenames.py check` fails on a name that breaks the rules in
   NATIVE-NAMES.md; CI runs it.
