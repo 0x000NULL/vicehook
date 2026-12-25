@@ -1,6 +1,0 @@
-{
- "kind": "window",
- "regions": [
-  {"name": "a scene (not one flat colour, so not a black screen)", "box": [0.3, 0.3, 0.4, 0.4], "expect": "drawn"}
- ]
-}

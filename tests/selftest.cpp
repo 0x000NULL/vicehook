@@ -719,89 +719,6 @@ __declspec(noinline) uint8_t fakePauseSave(uint32_t kind) { return (kind ? g_pau
 
 // holdPauseSave on a stand-in for the game's function: Save (kind 0) is refused while held, Load (kind 1) never is, and the
 // hold's time stands still while no tick runs, as in the pause menu.
-// N48: pauseMenuClose, against stand-ins for the game's list of screens, its close and the fields the refusals read
-uint32_t g_n48Open[8] = {};  // the screens that are open, by hash
-int g_n48Lists = 0, g_n48Closes = 0, g_n48InFn = 0, g_n48Said = 0;
-uint32_t g_n48App = 0;
-uint8_t g_n48Force = 9;
-bool g_n48FaultClose = false;
-bool fakeAppOpen(uint32_t app) {
-    g_n48Lists++;
-    for (uint32_t a : g_n48Open)
-        if (a && a == app) return true;
-    return false;
-}
-void fakeCloseApp(uint32_t app, uint8_t force) {
-    if (g_n48FaultClose) RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
-    g_n48Closes++, g_n48App = app, g_n48Force = force;
-    if (g_n48InFn) g_n48InFn = 2;  // sent while the row's function still ran
-}
-void n48Ask(int, void*) { g_n48InFn = 1, g_n48Said = pauseMenuClose(), g_n48InFn = g_n48InFn == 2 ? 2 : 0; }
-void n48AskFault(int, void*) { g_n48Said = pauseMenuClose(), RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr); }
-void n48Quiet(int, void*) {}
-void pauseCloseTests() {
-    expect(pauseMenuClose() == -1 && g_n48Closes == 0, "N48: refused when the engine patterns are not found");
-    static uint32_t loading = 0;
-    static uint8_t script = 0, screen = 0, request = 0;
-    static int saveJob = 0, loadJob = 0;
-    const struct { EnginePattern p; void* at; } with[] = {
-        {P_UI_APP_OPEN, reinterpret_cast<void*>(&fakeAppOpen)}, {P_UI_CLOSE_APP, reinterpret_cast<void*>(&fakeCloseApp)},
-        {P_LOADING_SCREEN, &loading}, {P_PAUSED_SCRIPT, &script}, {P_PAUSED_SCREEN, &screen}, {P_PAUSE_REQUEST, &request},
-        {P_PAUSE_SAVE_JOB, &saveJob}, {P_PAUSE_LOAD_JOB, &loadJob}};
-    const uint8_t* was[std::size(with)];
-    auto set = [](EnginePattern e, const void* at) { const_cast<PatternResult&>(pattern(e)).at = static_cast<uint8_t*>(const_cast<void*>(at)); };
-    for (size_t i = 0; i < std::size(with); i++) was[i] = pattern(with[i].p).at, set(with[i].p, with[i].at);
-
-    expect(getHookFeature("pauseMenuClose") == 1, "N48: the feature is there with all its patterns");
-    expect(pauseMenuClose() == 0 && g_n48Lists == 0, "N48: nothing pauses the game: the menu is not open, and the list is not searched");
-    request = 1;
-    expect(pauseMenuClose() == 0 && g_n48Lists == 1 && g_n48Closes == 0, "N48: paused, but no pause menu: 0 and no close");
-    g_n48Open[0] = 0x01C46AD2;
-    int got = 0;
-    std::thread([&] { got = pauseMenuClose(); }).join();
-    expect(got == 1 && g_n48Closes == 1 && g_n48App == 0x01C46AD2 && g_n48Force == 0, "N48: from another thread the close goes out at once, without force");
-
-    g_n48Closes = g_n48Lists = 0;
-    loading = 1;
-    expect(pauseMenuClose() == -1 && g_n48Lists == 0, "N48: refused while the game loads, and the list is not searched");
-    loading = 0, saveJob = 1;
-    expect(pauseMenuClose() == -1 && g_n48Lists == 0, "N48: refused while a save runs");
-    saveJob = 0, loadJob = 1;
-    expect(pauseMenuClose() == -1 && g_n48Lists == 0, "N48: refused while a load runs");
-    loadJob = 0;
-    bool all = true;
-    for (uint32_t app : {0xB16658E1u, 0x8646B488u, 0x72417E17u, 0xD18A333Eu, 0x40F57733u}) g_n48Open[1] = app, all &= pauseMenuClose() == -1;
-    expect(all && g_n48Closes == 0, "N48: refused with the save list, map, Settings, Help or Progress on top");
-
-    int focus = 9;
-    expect(!pauseRowPickForTest(&n48Ask, nullptr, &focus) && g_n48Said == -1 && focus == 0 && g_n48Closes == 0, "N48: a refusal in a row's function changes nothing");
-    g_n48Open[1] = 0;
-    expect(pauseRowPickForTest(&n48Ask, nullptr, &focus) && g_n48Said == 1 && g_n48Closes == 1 && g_n48InFn == 0, "N48: from a row's function the close goes out after it returned, once");
-    expect(focus == -1, "N48: no row has the focus after it");
-    expect(!pauseRowPickForTest(&n48Quiet, nullptr, &focus) && g_n48Closes == 1 && focus == 0, "N48: the next pick, which asks for nothing, closes nothing");
-    g_n48Said = 0;
-    expect(!pauseRowPickForTest(&n48AskFault, nullptr, &focus) && g_n48Said == 1 && g_n48Closes == 1, "N48: a function that faults after asking closes nothing");
-    expect(!pauseRowPickForTest(&n48Quiet, nullptr, &focus) && g_n48Closes == 1, "N48: and its request does not reach the next pick");
-    // Asked on another thread while a row's function runs: sent at once, and nothing is noted for the row
-    expect(!pauseRowPickForTest([](int, void*) { std::thread([] { pauseMenuClose(); }).join(); }, nullptr, &focus) && g_n48Closes == 2,
-           "N48: a thread that asks while a row's function runs has its own close");
-    // The menu goes now, and the row still has its focus: an A must not run the function
-    static int runs = 0;
-    const VhPauseRowFn count = [](int, void*) { runs++; };
-    g_n48Open[0] = 0;
-    expect(!pauseRowPickForTest(count, nullptr, &focus) && runs == 0, "N48: an A while the menu closes does not run the row's function");
-    g_n48Open[0] = 0x01C46AD2;
-    expect(!pauseRowPickForTest(count, nullptr, &focus) && runs == 1, "N48: with the menu still open, the close not taken, the pick works");
-
-    set(P_UI_CLOSE_APP, nullptr);
-    expect(pauseMenuClose() == -1 && getHookFeature("pauseMenuClose") == 0, "N48: without the close's pattern it is off");
-    set(P_UI_CLOSE_APP, reinterpret_cast<void*>(&fakeCloseApp));
-    g_n48FaultClose = true;  // last: a fault turns it off for good
-    expect(pauseMenuClose() == -1, "N48: a fault in the game's close is caught");
-    g_n48FaultClose = false;
-    expect(pauseMenuClose() == -1 && g_n48Closes == 2, "N48: and it is not called again");
-    for (size_t i = 0; i < std::size(with); i++) set(with[i].p, was[i]);
-}
 void pauseSaveTests() {
     OnScriptThread here;
     uint8_t (*volatile pick)(uint32_t) = &fakePauseSave;
@@ -3651,7 +3568,7 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x23A5590, 0x23A5790, 0x1943A10, 0x6DC9BC0,
                                           0x239D470, 0x239E120, 0x239E1F0, 0x239C710, 0x230F020, 0x5A0ECA0, 0x23ACCD0, 0x23ACD20, 0x98C4848,
                                           0x5B7D380, 0xABBE2E0, 0xABBE2E1, 0x7446278, 0x7453ED0,
-                                          0x28BBCF0, 0x78CB770, 0x78CB6E0, 0x23555D0};
+                                          0x28BBCF0, 0x78CB770};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -5400,7 +5317,6 @@ int wmain(int argc, wchar_t** argv) {
     tracerTests();
     saveHoldTests();
     pauseSaveTests();
-    pauseCloseTests();
     inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    finiteTests();    worldNearTests();    poolReadTests();    poolGoesTests();    raycastTests();    wheelRemoveTests();
     keyIsDownTests();
     eventTests();
@@ -5494,7 +5410,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 147 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 145 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
         char cut[8] = {'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'}, one[2] = {'x', 'x'}, none[1] = {'x'};
         const int whole = getPatterns(nullptr, 0);
         expect(whole > 255 && getPatterns(nullptr, 100) == whole && getPatterns(cut, 5) == whole && !strcmp(cut, "0 of") && cut[5] == 'x' &&
@@ -6305,7 +6221,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "147 of 147 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "145 of 145 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both
         {
