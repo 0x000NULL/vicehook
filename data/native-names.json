@@ -30549,7 +30549,7 @@
    "confidence": "inferred-descriptive",
    "takes": "i",
    "gives": "f",
-   "about": "Gives how strong a photo mode light of this kind can get at most. The argument is the number of the light preset.",
+   "about": "Gives how strong a photo mode light of this kind can get at most. The argument is the number of the light preset. Call it only in photo mode, with a number that exists. The game doesn't check it.",
    "evidence": [
     {
      "kind": "code",
@@ -30567,7 +30567,7 @@
    "confidence": "inferred-descriptive",
    "takes": "i",
    "gives": "i",
-   "about": "Gives the easing curve that the strength slider of a photo mode light follows. The argument is the number of the light preset.",
+   "about": "Gives the easing curve that the strength slider of a photo mode light follows. The argument is the number of the light preset. Call it only in photo mode, with a number that exists. The game doesn't check it.",
    "evidence": [
     {
      "kind": "code",
@@ -30585,7 +30585,7 @@
    "confidence": "inferred-descriptive",
    "takes": "if",
    "gives": "",
-   "about": "Sets how strong one photo mode light shines. Arguments: number of the light, strength.",
+   "about": "Sets how strong one photo mode light shines. Arguments: number of the light, strength. Call it only in photo mode, with a number that exists. The game doesn't check it.",
    "evidence": [
     {
      "kind": "code",
@@ -30603,7 +30603,7 @@
    "confidence": "inferred-descriptive",
    "takes": "ii",
    "gives": "",
-   "about": "Changes the kind of one photo mode light. Arguments: number of the light, number of the light preset.",
+   "about": "Changes the kind of one photo mode light. Arguments: number of the light, number of the light preset. Call it only in photo mode, with numbers that exist. The game doesn't check them.",
    "evidence": [
     {
      "kind": "code",
@@ -30639,7 +30639,7 @@
    "confidence": "inferred-descriptive",
    "takes": "ib",
    "gives": "",
-   "about": "Switches one photo mode light on or off. Arguments: number of the light, on or off.",
+   "about": "Switches one photo mode light on or off. Arguments: number of the light, on or off. Call it only in photo mode, with a number that exists. The game doesn't check it.",
    "evidence": [
     {
      "kind": "code",
@@ -30657,7 +30657,7 @@
    "confidence": "inferred-descriptive",
    "takes": "i",
    "gives": "b",
-   "about": "Says if the strength of a photo mode light of this kind also depends on the size of the light. The argument is the number of the light preset.",
+   "about": "Says if the strength of a photo mode light of this kind also depends on the size of the light. The argument is the number of the light preset. Call it only in photo mode, with a number that exists. The game doesn't check it.",
    "evidence": [
     {
      "kind": "code",
@@ -30693,7 +30693,7 @@
    "confidence": "inferred-descriptive",
    "takes": "if",
    "gives": "",
-   "about": "Sets how far one photo mode light reaches. Arguments: number of the light, range.",
+   "about": "Sets how far one photo mode light reaches. Arguments: number of the light, range. Call it only in photo mode, with a number that exists. The game doesn't check it.",
    "evidence": [
     {
      "kind": "code",
@@ -30711,7 +30711,7 @@
    "confidence": "inferred-descriptive",
    "takes": "iv",
    "gives": "",
-   "about": "Moves one photo mode light. Arguments: number of the light, position.",
+   "about": "Moves one photo mode light. Arguments: number of the light, position. Call it only in photo mode, with a number that exists. The game doesn't check it.",
    "evidence": [
     {
      "kind": "code",
@@ -30729,7 +30729,7 @@
    "confidence": "inferred-descriptive",
    "takes": "iv",
    "gives": "",
-   "about": "Turns one photo mode light. Arguments: number of the light, direction.",
+   "about": "Turns one photo mode light. Arguments: number of the light, direction. Call it only in photo mode, with a number that exists. The game doesn't check it.",
    "evidence": [
     {
      "kind": "code",
@@ -30747,7 +30747,7 @@
    "confidence": "inferred-descriptive",
    "takes": "i",
    "gives": "i",
-   "about": "Gives the number of the light preset that one photo mode light uses. The argument is the number of the light.",
+   "about": "Gives the number of the light preset that one photo mode light uses. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
    "evidence": [
     {
      "kind": "code",
@@ -30765,7 +30765,7 @@
    "confidence": "inferred-descriptive",
    "takes": "i",
    "gives": "f",
-   "about": "Gives the width of one photo mode light. The argument is the number of the light.",
+   "about": "Gives the width of one photo mode light. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
    "evidence": [
     {
      "kind": "code",
@@ -30783,7 +30783,7 @@
    "confidence": "inferred-descriptive",
    "takes": "i",
    "gives": "f",
-   "about": "Gives the height of one photo mode light. The argument is the number of the light.",
+   "about": "Gives the height of one photo mode light. The argument is the number of the light. Call it only in photo mode, with a number that exists. The game doesn't check it.",
    "evidence": [
     {
      "kind": "code",
@@ -30801,7 +30801,7 @@
    "confidence": "inferred-descriptive",
    "takes": "i",
    "gives": "a",
-   "about": "Gives the icon texture name of a photo mode light preset. The argument is the number of the preset.",
+   "about": "Gives the icon texture name of a photo mode light preset. The argument is the number of the preset. Call it only in photo mode, with a number that exists. The game doesn't check it.",
    "evidence": [
     {
      "kind": "code",
