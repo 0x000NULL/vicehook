@@ -167,6 +167,15 @@ Since 0.33.1. Coroq loads one file that you pick, like Kelvaroq. Here that file 
 
 Coroq uses F9, F10 and F12 itself. Pick other keys for your mods.
 
+ViceHook makes no [copy of your saves](files-and-logs.md#copies-of-your-saves) on Coroq unless you name the save folder. Add these lines to `ViceHook.ini` with your own Windows user name, then start the game again:
+
+```ini
+[saves]
+folder=C:\Users\<your name>\AppData\Local\Coroq\data
+```
+
+It has to be the full path, `%LOCALAPPDATA%` doesn't work there. If you picked another folder in Coroq under **Settings > Shaders and storage**, use that one. `ViceHook.log` says `save backup: complete` when it worked.
+
 If Coroq says ViceHook refused, the number says why:
 
 | Number | What's wrong |
@@ -177,7 +186,7 @@ If Coroq says ViceHook refused, the number says why:
 
 Coroq's own log is `%APPDATA%\Coroq\session.log`.
 
-**Tested:** not in the game yet. This was written from Coroq's public page, and tested with a small program that calls ViceHook the way that page says.
+**Tested:** Coroq 1.5.1, built from its source. ViceHook started, found the game and loaded its plugins. ViceMenu opened, a Lua mod ran, and both came back after a reload. The pause menu opened and the game closed normally. Coroq's own launcher and its Mods tab were not tested. In the test, Coroq's engine was started directly with `ViceHook.dll` set as its script hook. The reload was not done with the Insert key.
 
 ## Other launchers
 

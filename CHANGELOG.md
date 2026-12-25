@@ -1,10 +1,10 @@
 # Changelog
 
-## 0.33.1 (2026-12-24)
+## 0.33.1 (2026-12-25)
 
 - **ViceHook runs on the Coroq launcher.** Put `ViceHook.dll` and your plugins in one folder and pick `ViceHook.dll` with **Add a mod…** on
   Coroq's Mods tab. `ViceHook.dll` has the export Coroq calls, `coroq_on_title_mapped`, so it needs no adapter. When it can't
-  take the game, it gives Coroq a number that says why, and `ViceHook.log` has the reason. Written from Coroq's public page, not tried in the game yet.
+  take the game, it gives Coroq a number that says why, and `ViceHook.log` has the reason. Tested in the game with Coroq 1.5.1, built from its source.
 
 - **Keys in use knows Coroq's keys, F9, F10 and F12.**
 
