@@ -1,6 +1,6 @@
-- **1,717 more natives have names.** They cover peds, players, vehicles, tasks, the camera, weapons, sound, video and more. The
+- **1,719 more natives have names.** They cover peds, players, vehicles, tasks, the camera, weapons, sound, video and more. The
   names come from the game's code and scripts, and none of them was run in the game yet. 109 have the name GTA V gave the
-  same native. The other 1,608 are new names that start with `VI_`, because the real name isn't known, and they are marked
+  same native. The other 1,610 are new names that start with `VI_`, because the real name isn't known, and they are marked
   `inferred-descriptive`. The natives page has a line on what each one does. The old `_0x` names still work.
   `docs/NATIVE-NAMES.md` says how a name is checked.
 - **Sixteen natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,

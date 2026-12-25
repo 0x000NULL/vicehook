@@ -26222,7 +26222,7 @@
    "evidence": [
     {
      "kind": "code",
-     "text": "Adds the set to a list kept with the interior and switches the set off. ACTIVATE_INTERIOR_ENTITY_SET looks in that list first and stops when the set is there. No code that takes a set out of the list was found."
+     "text": "Adds the set to a list kept with the interior and switches the set off. ACTIVATE_INTERIOR_ENTITY_SET looks in that list first and stops when the set is there. VI_UNBLOCK_INTERIOR_ENTITY_SET takes it out again."
     },
     {
      "kind": "scripts",
@@ -32155,11 +32155,11 @@
    "confidence": "inferred-descriptive",
    "takes": "ii",
    "gives": "",
-   "about": "Starts a change of the world's weather, clock and look of the picture (timecycle) for the running script. Takes the name of the change as a hash and a bool, mostly 0. VI_END_WORLD_CHANGE ends it and VI_IS_WORLD_CHANGE_ACTIVE tells if it is still there.",
+   "about": "(name hash of the change, bool). Starts one change of the world's weather, clock and look of the picture (timecycle) out of the running script's set. The bool is mostly 0. It does nothing until the set is loaded, see VI_HAS_WORLD_CHANGE_SET_LOADED.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Looks the name up in the game's data and stores the change under that id for the running script."
+     "text": "Finds the set of the running script, stops when the set isn't loaded, and then starts the change with this name."
     },
     {
      "kind": "scripts",
@@ -32169,37 +32169,37 @@
   },
   {
    "id": "0x53E6F24E5FE3AEE7",
-   "name": "VI_IS_WORLD_CHANGE_ACTIVE",
+   "name": "VI_HAS_WORLD_CHANGE_SET_LOADED",
    "confidence": "inferred-descriptive",
    "takes": "i",
    "gives": "b",
-   "about": "Tells whether a change of weather, clock and look of the picture (timecycle) is still kept under this id. Takes the name hash that the change was started with.",
+   "about": "(name hash of the set). True when a set of world changes that was asked for with VI_REQUEST_WORLD_CHANGE_SET is loaded. It says nothing about whether a change is showing.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Looks the id up in the list of kept changes and gives true when it is there."
+     "text": "Looks the set up in the table of requested sets and gives true when the loaded data is there. VI_START_WORLD_CHANGE tests the same place and does nothing while it is empty."
     },
     {
      "kind": "scripts",
-     "text": "6 calls in 4 programs, together with the commands that start and end a change."
+     "text": "6 calls in 4 programs. Two of them wait until it is true after VI_REQUEST_WORLD_CHANGE_SET."
     }
    ]
   },
   {
    "id": "0x3CFD57A79D6877CE",
-   "name": "VI_END_WORLD_CHANGE",
+   "name": "VI_RELEASE_WORLD_CHANGE_SET",
    "confidence": "inferred-descriptive",
    "takes": "i",
    "gives": "",
-   "about": "Ends the change of weather, clock and look of the picture (timecycle) that the running script started. Takes the name hash of the change.",
+   "about": "(name hash of the set). Lets go of the set of world changes that the running script asked for with VI_REQUEST_WORLD_CHANGE_SET.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Ends the script's own change only when its stored id is the same as the one passed in."
+     "text": "Does nothing unless this is the set of the running script. Then it takes the script off the list of users of the set."
     },
     {
      "kind": "scripts",
-     "text": "7 calls in 6 programs, for the same names that they started before."
+     "text": "7 calls in 6 programs, with the same hash as VI_REQUEST_WORLD_CHANGE_SET."
     }
    ]
   },
@@ -32596,6 +32596,42 @@
     {
      "kind": "scripts",
      "text": "8 calls in 5 programs."
+    }
+   ]
+  },
+  {
+   "id": "0x5F1FCCF0AE7A57DB",
+   "name": "VI_REQUEST_WORLD_CHANGE_SET",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "b",
+   "about": "(name hash of the set). Asks the game to load a set of world changes (weather, clock and look of the picture) for the running script. False when the game has no such set. VI_HAS_WORLD_CHANGE_SET_LOADED tells when it is ready, VI_START_WORLD_CHANGE picks a change out of it and VI_RELEASE_WORLD_CHANGE_SET lets it go.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Checks that a game file with this name exists, makes an entry for it in the table that VI_HAS_WORLD_CHANGE_SET_LOADED looks in and marks it as the set of the running script."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 5 programs. The programs pass the same hash here that they later give to VI_HAS_WORLD_CHANGE_SET_LOADED or VI_RELEASE_WORLD_CHANGE_SET."
+    }
+   ]
+  },
+  {
+   "id": "0x7A3440DE25F038B4",
+   "name": "VI_UNBLOCK_INTERIOR_ENTITY_SET",
+   "confidence": "inferred-descriptive",
+   "takes": "ii",
+   "gives": "",
+   "about": "(interior, entity set hash). Takes back VI_BLOCK_INTERIOR_ENTITY_SET, so ACTIVATE_INTERIOR_ENTITY_SET can turn the set on again. It does not turn the set on by itself.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Takes the set out of the list that VI_BLOCK_INTERIOR_ENTITY_SET adds to and that ACTIVATE_INTERIOR_ENTITY_SET looks in first."
+    },
+    {
+     "kind": "scripts",
+     "text": "15 calls in 4 programs, often shortly before ACTIVATE_INTERIOR_ENTITY_SET for the same set."
     }
    ]
   }

@@ -3104,13 +3104,13 @@ pub mod MISC {
     /// inferred-descriptive
     #[inline] pub fn VI_GET_WEATHER_TYPE_TEMPERATURE(p0: i32, p1: bool) -> f32 { unsafe { invoke::<f32>(0x5071F60BB354A77E, &[&p0, &p1]) } }
     /// inferred-descriptive
+    #[inline] pub fn VI_HAS_WORLD_CHANGE_SET_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0x53E6F24E5FE3AEE7, &[&p0]) } }
+    /// inferred-descriptive
     #[inline] pub fn VI_IS_BULLET_IN_SCRIPT_AREA(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0x765C023CFD68C8C9, &[&p0, &p1]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_IS_PROJECTILE_IN_SCRIPT_AREA(p0: i32, p1: bool) -> bool { unsafe { invoke::<bool>(0x2CCF466CEB1A1080, &[&p0, &p1]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_IS_PROJECTILE_TYPE_IN_SCRIPT_AREA(p0: i32, p1: u32, p2: bool) -> bool { unsafe { invoke::<bool>(0x7753CBBD1F06EB8C, &[&p0, &p1, &p2]) } }
-    /// inferred-descriptive
-    #[inline] pub fn VI_IS_WORLD_CHANGE_ACTIVE(p0: i32) -> bool { unsafe { invoke::<bool>(0x53E6F24E5FE3AEE7, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_SET_CURRENT_SEASON(p0: i32) { unsafe { invoke::<()>(0x297621194AA4E314, &[&p0]) } }
     /// inferred-descriptive
@@ -3195,7 +3195,7 @@ pub mod MISC {
     #[inline] pub fn _0x5071F60BB354A77E(p0: i32, p1: bool) -> f32 { unsafe { invoke::<f32>(0x5071F60BB354A77E, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x51BF6DDF6E7237B1(p0: i32) -> i32 { unsafe { invoke::<i32>(0x51BF6DDF6E7237B1, &[&p0]) } }
-    /// old name, now MISC::VI_IS_WORLD_CHANGE_ACTIVE
+    /// old name, now MISC::VI_HAS_WORLD_CHANGE_SET_LOADED
     #[inline] pub fn _0x53E6F24E5FE3AEE7(p0: i32) -> bool { unsafe { invoke::<bool>(0x53E6F24E5FE3AEE7, &[&p0]) } }
     /// old name, now MISC::VI_GET_RAIN_LEVEL_FORECAST
     #[inline] pub fn _0x549A950E5103428F(p0: f32) -> f32 { unsafe { invoke::<f32>(0x549A950E5103428F, &[&p0]) } }
@@ -6048,6 +6048,8 @@ pub mod PLAYER {
     /// inferred-descriptive
     #[inline] pub fn VI_REQUEST_OUTFIT_FOR_PED(p0: Entity, p1: i32, p2: u64, p3: i32) -> u64 { unsafe { invoke::<u64>(0x0D705C30D6E46F42, &[&p0, &p1, &p2, &p3]) } }
     /// inferred-descriptive
+    #[inline] pub fn VI_REQUEST_WORLD_CHANGE_SET(p0: i32) -> bool { unsafe { invoke::<bool>(0x5F1FCCF0AE7A57DB, &[&p0]) } }
+    /// inferred-descriptive
     #[inline] pub fn VI_RESET_CHARACTER_OUTFIT_SLOT(p0: i32, p1: u32, p2: u64) -> bool { unsafe { invoke::<bool>(0xA70D7ED4A603BE28, &[&p0, &p1, &p2]) } }
     /// inferred-medium
     #[inline] pub fn VI_RESET_PLAYER_SPECIAL_ABILITY(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x5C6F8422C801AE63, &[&p0, &p1]) } }
@@ -6431,7 +6433,7 @@ pub mod PLAYER {
     #[inline] pub fn _0x5E217FC139B197E3(p0: i32, p1: u64) { unsafe { invoke::<()>(0x5E217FC139B197E3, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x5F097CD78E049BE2() { unsafe { invoke::<()>(0x5F097CD78E049BE2, &[]) } }
-    /// unnamed
+    /// old name, now PLAYER::VI_REQUEST_WORLD_CHANGE_SET
     #[inline] pub fn _0x5F1FCCF0AE7A57DB(p0: i32) -> bool { unsafe { invoke::<bool>(0x5F1FCCF0AE7A57DB, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x5FA7F3EA1E9AB816(p0: u64) { unsafe { invoke::<()>(0x5FA7F3EA1E9AB816, &[&p0]) } }
@@ -10288,8 +10290,6 @@ pub mod _UNNAMED {
     /// inferred-descriptive
     #[inline] pub fn VI_ENABLE_SCRIPT_AREA(p0: i32) { unsafe { invoke::<()>(0x6C8431D01F4F5EDA, &[&p0]) } }
     /// inferred-descriptive
-    #[inline] pub fn VI_END_WORLD_CHANGE(p0: i32) { unsafe { invoke::<()>(0x3CFD57A79D6877CE, &[&p0]) } }
-    /// inferred-descriptive
     #[inline] pub fn VI_EVENT_DID_ANY_OCCUR_BETWEEN_PEDS(p0: Entity, p1: Entity, p2: u64, p3: bool) -> bool { unsafe { invoke::<bool>(0x210599E39B0BDC4B, &[&p0, &p1, &p2, &p3]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_EVENT_FIND_ALL_BETWEEN_PEDS(p0: Entity, p1: Entity, p2: u64, p3: u64, p4: bool) -> bool { unsafe { invoke::<bool>(0x700BCB9543335057, &[&p0, &p1, &p2, &p3, &p4]) } }
@@ -11142,6 +11142,8 @@ pub mod _UNNAMED {
     /// inferred-descriptive
     #[inline] pub fn VI_RELEASE_TEXT_BLOCK(p0: i32) { unsafe { invoke::<()>(0xB256518B77DAB261, &[&p0]) } }
     /// inferred-descriptive
+    #[inline] pub fn VI_RELEASE_WORLD_CHANGE_SET(p0: i32) { unsafe { invoke::<()>(0x3CFD57A79D6877CE, &[&p0]) } }
+    /// inferred-descriptive
     #[inline] pub fn VI_REMOVE_ALL_PROJECTILES_FROM_PED(p0: Entity) { unsafe { invoke::<()>(0x3D5E3D9C92683648, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_REMOVE_ALL_WORLD_EVENTS() { unsafe { invoke::<()>(0x8220BB95272A44A8, &[]) } }
@@ -11697,6 +11699,8 @@ pub mod _UNNAMED {
     #[inline] pub fn VI_UI_NOTIFY_LIST_ITEM_REMOVED_WITH_ID(p0: i32, p1: u64, p2: i32) { unsafe { invoke::<()>(0x48F7582B86E94FA9, &[&p0, &p1, &p2]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_UI_PROMPT_SET_HOLD_MODE(p0: i32, p1: i32) { unsafe { invoke::<()>(0x8790E747CED66069, &[&p0, &p1]) } }
+    /// inferred-descriptive
+    #[inline] pub fn VI_UNBLOCK_INTERIOR_ENTITY_SET(p0: i32, p1: i32) { unsafe { invoke::<()>(0x7A3440DE25F038B4, &[&p0, &p1]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_UNBLOCK_PED_AI_BEHAVIOUR(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x14D76F7A8AFEFF04, &[&p0, &p1]) } }
     /// inferred-descriptive
@@ -13091,7 +13095,7 @@ pub mod _UNNAMED {
     #[inline] pub fn _0x3CF3A8C6822394F8(p0: i32, p1: Vector3, p2: i32, p3: i32, p4: i32, p5: i32, p6: f32, p7: u64, p8: i32, p9: i32, p10: i32, p11: i32, p12: i32, p13: i32, p14: i32, p15: i32, p16: u64, p17: i32, p18: u64, p19: bool) -> i32 { unsafe { invoke::<i32>(0x3CF3A8C6822394F8, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14, &p15, &p16, &p17, &p18, &p19]) } }
     /// unnamed
     #[inline] pub fn _0x3CFB9100DA269303() -> bool { unsafe { invoke::<bool>(0x3CFB9100DA269303, &[]) } }
-    /// old name, now _UNNAMED::VI_END_WORLD_CHANGE
+    /// old name, now _UNNAMED::VI_RELEASE_WORLD_CHANGE_SET
     #[inline] pub fn _0x3CFD57A79D6877CE(p0: i32) { unsafe { invoke::<()>(0x3CFD57A79D6877CE, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x3D071693B6654C41(p0: bool) { unsafe { invoke::<()>(0x3D071693B6654C41, &[&p0]) } }
@@ -14375,7 +14379,7 @@ pub mod _UNNAMED {
     #[inline] pub fn _0x7A04DDFF3F92707F(p0: i32, p1: bool, p2: bool) -> bool { unsafe { invoke::<bool>(0x7A04DDFF3F92707F, &[&p0, &p1, &p2]) } }
     /// unnamed
     #[inline] pub fn _0x7A09D1B9D71BABC0(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x7A09D1B9D71BABC0, &[&p0, &p1]) } }
-    /// unnamed
+    /// old name, now _UNNAMED::VI_UNBLOCK_INTERIOR_ENTITY_SET
     #[inline] pub fn _0x7A3440DE25F038B4(p0: i32, p1: i32) { unsafe { invoke::<()>(0x7A3440DE25F038B4, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x7A514E53A338357C(p0: i32, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0x7A514E53A338357C, &[&p0, &p1, &p2]) } }

@@ -1520,10 +1520,10 @@ interface VhNatives {
   "MISC::VI_GET_THREAD_SCRIPT_SECTION": (p0: number) => number;
   "MISC::VI_GET_WEATHER_DAY_OFFSET": () => number;
   "MISC::VI_GET_WEATHER_TYPE_TEMPERATURE": (p0: number, p1: boolean) => number;
+  "MISC::VI_HAS_WORLD_CHANGE_SET_LOADED": (p0: number) => boolean;
   "MISC::VI_IS_BULLET_IN_SCRIPT_AREA": (p0: number, p1: boolean) => boolean;
   "MISC::VI_IS_PROJECTILE_IN_SCRIPT_AREA": (p0: number, p1: boolean) => boolean;
   "MISC::VI_IS_PROJECTILE_TYPE_IN_SCRIPT_AREA": (p0: number, p1: number | string, p2: boolean) => boolean;
-  "MISC::VI_IS_WORLD_CHANGE_ACTIVE": (p0: number) => boolean;
   "MISC::VI_SET_CURRENT_SEASON": (p0: number) => void;
   "MISC::VI_SET_CURRENT_SEASON_PART": (p0: number) => void;
   "MISC::VI_SET_SCRIPT_SHUTDOWN_CALLBACK": (p0: number | bigint) => void;
@@ -2976,6 +2976,7 @@ interface VhNatives {
   "PLAYER::VI_REMOVE_INTERACT_PROMPT_MODIFIER": (p0: number, p1: number | string) => void;
   "PLAYER::VI_REQUEST_OUTFIT_FOR_MODEL": (p0: number | bigint, p1: number, p2: number | bigint, p3: number) => bigint;
   "PLAYER::VI_REQUEST_OUTFIT_FOR_PED": (p0: Entity, p1: number, p2: number | bigint, p3: number) => bigint;
+  "PLAYER::VI_REQUEST_WORLD_CHANGE_SET": (p0: number) => boolean;
   "PLAYER::VI_RESET_CHARACTER_OUTFIT_SLOT": (p0: number, p1: number | string, p2: number | bigint) => boolean;
   "PLAYER::VI_RESET_PLAYER_SPECIAL_ABILITY": (p0: Entity, p1: number) => void;
   "PLAYER::VI_RESET_PLAYER_UI_PROMPT_FOR_PED": (p0: number, p1: Entity) => void;
@@ -5060,7 +5061,6 @@ interface VhNatives {
   "_UNNAMED::VI_ENABLE_PED_WEAPONS": (p0: Entity, p1: boolean) => void;
   "_UNNAMED::VI_ENABLE_PERSISTENT_CHARACTER": (p0: number | string) => void;
   "_UNNAMED::VI_ENABLE_SCRIPT_AREA": (p0: number) => void;
-  "_UNNAMED::VI_END_WORLD_CHANGE": (p0: number) => void;
   "_UNNAMED::VI_EVENT_DID_ANY_OCCUR_BETWEEN_PEDS": (p0: Entity, p1: Entity, p2: number | bigint, p3: boolean) => boolean;
   "_UNNAMED::VI_EVENT_FIND_ALL_BETWEEN_PEDS": (p0: Entity, p1: Entity, p2: number | bigint, p3: number | bigint, p4: boolean) => boolean;
   "_UNNAMED::VI_EVENT_FLUSH_EVENT_TRACKER": (p0: Entity, p1: number) => void;
@@ -5487,6 +5487,7 @@ interface VhNatives {
   "_UNNAMED::VI_RELEASE_OUTFIT": (p0: number | bigint, p1: number) => void;
   "_UNNAMED::VI_RELEASE_POSTFX_BY_STACKHASH": (p0: number) => void;
   "_UNNAMED::VI_RELEASE_TEXT_BLOCK": (p0: number) => void;
+  "_UNNAMED::VI_RELEASE_WORLD_CHANGE_SET": (p0: number) => void;
   "_UNNAMED::VI_REMOVE_ALL_PROJECTILES_FROM_PED": (p0: Entity) => void;
   "_UNNAMED::VI_REMOVE_ALL_WORLD_EVENTS": () => void;
   "_UNNAMED::VI_REMOVE_AMBIENT_VEHICLES_OF_KIND": (p0: number) => void;
@@ -5765,6 +5766,7 @@ interface VhNatives {
   "_UNNAMED::VI_UI_NOTIFY_LIST_ITEM_REMOVED": (p0: number | bigint, p1: number) => void;
   "_UNNAMED::VI_UI_NOTIFY_LIST_ITEM_REMOVED_WITH_ID": (p0: number, p1: number | bigint, p2: number) => void;
   "_UNNAMED::VI_UI_PROMPT_SET_HOLD_MODE": (p0: number, p1: number) => void;
+  "_UNNAMED::VI_UNBLOCK_INTERIOR_ENTITY_SET": (p0: number, p1: number) => void;
   "_UNNAMED::VI_UNBLOCK_PED_AI_BEHAVIOUR": (p0: Entity, p1: number) => void;
   "_UNNAMED::VI_UNBLOCK_PED_AI_BEHAVIOURS_BY_CATEGORY": (p0: Entity, p1: number) => void;
   "_UNNAMED::VI_UNLOAD_ITEM_INTERACTION": (p0: Entity, p1: number) => void;
