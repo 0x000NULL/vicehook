@@ -77,6 +77,21 @@ Kaldırmak için `install.bat -Uninstall` komutunu çalıştırın. Bir şey ça
 dosyasına bakın, sonra sorunu [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) belgesinde arayın. Çökme sonrasında
 oradaki `ViceHook-crash.txt` dosyası, çökmenin hangi modda olduğunu belirtir.
 
+Bir mod sorun çıkarırsa:
+
+- Oyun başlarken F8 tuşunu basılı tutun. Tüm eklentiler ve Lua modları kapalı kalır, menü de açılmaz. Oyunun dosyalarını
+  değiştiren modlar açık kalır. 0.32.0 sürümünden beri.
+- Bir eklentinin kendi kodu oyunu çökertirse bir sonraki başlatmada o eklenti yüklenmez. Bir mesaj hangisi olduğunu
+  söyler, isterseniz yeniden açabilirsiniz. 0.32.0 sürümünden beri.
+- Soruna hangi modun yol açtığını bulmak için konsola `culprit start` yazın. Her başlatmada modların yaklaşık yarısı
+  kapalı kalır, siz de `culprit good` veya `culprit bad` yazarsınız. Çökme raporu bırakan bir çökme kendiliğinden sayılır.
+  0.32.0 sürümünden beri. [Adımlar](docs/wiki/add-mods.md#find-the-mod-behind-a-problem) wiki'dedir.
+- F8, çökmeden sonraki mesaj ve `culprit` henüz oyunda denenmedi.
+- ViceHook her başladığında oyun kayıtlarınızı kopyalar ve son 10 kopyayı saklar. 0.31.0 sürümünden beri. Bir
+  kopyayı ViceMenu'den veya konsoldan geri yükleyebilirsiniz. 0.32.0 sürümünden beri. Bu, oyunda yalnızca larp ile denendi. darner
+  ve GIMZZY'nin sürümünde bunu elle yaparsınız. [Kayıtlarınızın kopyaları](docs/wiki/files-and-logs.md#copies-of-your-saves)
+  bölümünde hangi başlatıcıların tanındığı yazar.
+
 [Başlatıcılar](docs/wiki/launchers.md) sayfasında her katmanın mods klasörü yazar. [Kurulum](docs/wiki/install.md)
 sayfasında yükleyicinin seçenekleri ve başka bir mod zaten bir `ViceHook.dll` koymuşsa ne yaptığı anlatılır.
 [docs/COMPAT.md](docs/COMPAT.md), her katmanda neyin çalıştırıldığını listeler. Daha yeni bir oyun sürümü için
