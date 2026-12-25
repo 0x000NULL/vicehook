@@ -50,7 +50,8 @@ def apply(natives, overlay, pe_timestamp=None):
 def evidence_line(entry):
     """What the natives page shows beside the confidence: the evidence, in the words of the data file."""
     parts = ["%s: %s" % (e["kind"].capitalize(), e["text"]) for e in entry["evidence"]]
-    return " ".join(parts + entry.get("notes", []))
+    about = [entry["about"]] if "about" in entry else []  # one plain line on what the native does
+    return " ".join(about + parts + entry.get("notes", []))
 
 
 def problems(overlay, natives, root=ROOT):
@@ -93,7 +94,7 @@ def problems(overlay, natives, root=ROOT):
                 out.append("%s: inferred-high needs a game run" % where)
             if c in ("inferred-medium", "inferred-descriptive") and "game" in kinds:
                 out.append("%s: %s is for a name nothing ran in the game" % (where, c))
-        texts = [i["text"] for i in e.get("evidence", [])] + list(e.get("notes", []))
+        texts = [i["text"] for i in e.get("evidence", [])] + list(e.get("notes", [])) + [e.get("about", "")]
         for t in texts:
             if ADDRESS.search(t):
                 out.append("%s: an address in the text: %s" % (where, ADDRESS.search(t).group(0)))
@@ -156,6 +157,8 @@ def selftest():
     e["evidence"] = [{"kind": "layout", "text": "fits."}]
     assert "needs a game run" in "\n".join(problems({"build": {"pe_timestamp": 1}, "names": [e]}, natives))
     assert evidence_line(vi).startswith("Game: it did that.")
+    assert evidence_line(dict(vi, about="Does that.")) == "Does that. " + evidence_line(vi)
+    bad({"about": "Sits at 0x4A8C060."}, "an address")
     print("nativenames selftest: ok")
 
 
