@@ -2,7 +2,7 @@
 
 This page is for a plugin that needs more than natives: values inside the game by name, engine functions by name, hooks on game code, and safe reads and writes of memory.
 
-This plugin shows the engine speed and the gear of the car you drive. Press K for deep snow and K again for the game's own weather.
+This plugin shows the engine speed and the gear of the car you drive. Press K to write 1.0 to the game's snow level and K again to give it back to the weather. The number is stored and reads back, but we haven't seen it change the picture in build 1.0.2.1.
 
 ```cpp
 #include <atomic>
@@ -14,7 +14,7 @@ static HMODULE g_module;
 static std::atomic<bool> g_toggle{false};
 static bool g_snow = false;
 
-// Runs before a reload unloads the plugin: the game gets its own snow back.
+// Runs before a reload unloads the plugin: the snow level follows the weather again.
 static void onUnload() {
     if (g_snow) gameFieldSet(Entity{}, "weather.snow_level", -0.01);
 }
@@ -121,7 +121,7 @@ Pass `Entity{}`. A weather type is a number: its place in the game's weather lis
 
 | Field | Since | What it is |
 |---|---|---|
-| `weather.snow_level` | 0.28.1 | A float. The level `GET_SNOW_LEVEL` gives. 0 to 1 sets that much snow. -0.01 lets it follow the weather, as the game does |
+| `weather.snow_level` | 0.28.1 | A float, 0 to 1. The level `GET_SNOW_LEVEL` gives. What you write is stored and reads back, but we haven't seen it change the picture in build 1.0.2.1. -0.01 lets it follow the weather, as the game does |
 | `weather.forced_type` | 0.28.1 | The weather that is forced and kept. While one is, the game doesn't run its weather cycle. After `CLEAR_WEATHER_TYPE_PERSIST` it becomes -1 a little later, not at once |
 | `weather.frozen` | 0.28.1 | 1 when the weather is frozen. The game then skips its weather update |
 | `weather.change_type` | 0.28.1 | The weather a timed change is going to |
