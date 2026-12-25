@@ -16905,7 +16905,8 @@ void selftestPadHoldLua() {
 }
 // ---- part "nearcar" (B100): menu/nearcar.h, which "Into the nearest vehicle" uses, beside a vehicle without a seat part. The
 // game's GET_CLOSEST_VEHICLE faults on such a vehicle and answers nothing, so that call is made here too, as the control: a run in
-// which it does not fault proves nothing. Trailers have no seats in the game's data, so the part spawns one next to the player.
+// which it does not fault proves nothing. The fault needs a vehicle that lacks the seat part. The part spawns
+// trailers, but in the run of 2026-12-25 all four had a seat part with no seats in it, so the fault didn't come (SETUP).
 void selftestNearCar() {
     char d[400];
     const Ped player = me();
