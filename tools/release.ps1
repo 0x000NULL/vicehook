@@ -177,20 +177,25 @@ function Get-BinHash([string]$zipFile) {
     } finally { $archive.Dispose() }
 }
 
-if (-not ($Publish -or $Finish)) {
-    # installer/install.ps1 tells an older official ViceHook from another project's build by SHA-256, so it must know
-    # both files of every published release before this one (-Finish adds them). The pages since 0.9.1 give the two
-    # hashes, which must be the ones in the table; for older pages the version must be there.
+# installer/install.ps1 tells an older official ViceHook from another project's build by SHA-256, so it must know both
+# files of every published release before this one (-Finish adds them). The pages since 0.9.1 give the two hashes, which
+# must be the ones in the table; for older pages the version must be there. TEXT is the installer, WHERE its name.
+function Assert-KnownReleases([string]$text, [string]$where) {
     $releases = Run gh api "repos/0x000NULL/vicehook/releases?per_page=100" | ConvertFrom-Json
+    if (-not $releases) { throw "GitHub gave no releases: $where can't be checked" }
     foreach ($r in $releases | Where-Object { -not $_.draft -and $_.tag_name -ne "v$Version" }) {
         $v = $r.tag_name.TrimStart('v')
         foreach ($f in 'ViceHook.dll', 'ViceMenu.asi') {
             $want = if ($r.body -match "- bin/$([regex]::Escape($f)): ``([0-9a-f]{64})``") { "'$($Matches[1])' = '$f $v'" } else { "= '$f $v'" }
-            if (-not (Select-String -Path installer/install.ps1 -SimpleMatch -Quiet $want)) {
-                throw "installer/install.ps1 lacks $($r.tag_name)'s $f ($want): add it with tools/add-official.ps1"
+            if (-not ($text | Select-String -SimpleMatch -Quiet $want)) {
+                throw "$where lacks $($r.tag_name)'s $f ($want): add it with tools/add-official.ps1"
             }
         }
     }
+}
+
+if (-not ($Publish -or $Finish)) {
+    Assert-KnownReleases (Get-Content installer/install.ps1 -Raw) 'installer/install.ps1'
 
     # -DVICEHOOK_RELEASE=ON defines VH_RELEASE: this build calls itself a release. The Visual Studio projects keep the
     # define until the next configure, so the finally configures again with it OFF: later dev builds must not claim to
@@ -386,6 +391,8 @@ if ($Publish) {
     if (-not $ci) { throw "build.yml has no run on ${sha}: wait for it to start and pass" }
     if ($ci.status -ne 'completed') { throw "build.yml is still running on ${sha}: wait for it to pass" }
     if ($ci.conclusion -ne 'success') { throw "build.yml ended in $($ci.conclusion) on ${sha}: fix main first" }
+    # The release build stops on this too, but by then the tag is out, and a pushed tag can't be moved
+    Assert-KnownReleases ((Run git show "${sha}:installer/install.ps1" 6>$null) -join "`n") "installer/install.ps1 of $sha"
     # On origin already only if an earlier -Publish of this same commit stopped while waiting
     $remote = (Run git ls-remote --tags origin "refs/tags/v$Version" "refs/tags/v$Version^{}" | Select-Object -Last 1) -replace '\s.*'
     if ($remote -and $remote -ne $sha) { throw "origin has v$Version on $remote, not on $(if ($Commit) { '-Commit' } else { 'HEAD' }) ($sha)" }

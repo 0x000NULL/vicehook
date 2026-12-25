@@ -93,7 +93,13 @@ function Test-Release([string]$name, [hashtable]$mode, [object[]]$answers, [stri
 
 $head = 'a' * 40
 $other = 'b' * 40
+# Two releases before, the older one's page without the hashes, and the installer that knows both
+$page = "- bin/ViceHook.dll: ``$('d' * 64)```n- bin/ViceMenu.asi: ``$('e' * 64)``"
+$releases = ConvertTo-Json -Compress @(@{ tag_name = 'v9.9.10'; draft = $true; body = '' }, @{ tag_name = 'v9.9.8'; draft = $false; body = $page }, @{ tag_name = 'v0.1.0'; draft = $false; body = $null })
+$table = "    '$('1' * 64)' = 'ViceHook.dll 0.1.0'", "    '$('2' * 64)' = 'ViceMenu.asi 0.1.0'", "    '$('d' * 64)' = 'ViceHook.dll 9.9.8'", "    '$('e' * 64)' = 'ViceMenu.asi 9.9.8'"
 $publish = @(
+    '^gh api repos/0x000NULL/vicehook/releases\?per_page=100$', $releases
+    '^git show (a{40}|c{40}):installer/install\.ps1$', $table
     '^git rev-parse --abbrev-ref HEAD$', 'main'
     '^git rev-parse (HEAD|origin/main)$', $head
     '^gh run list --workflow build\.yml --commit a{40} --limit 10 --json status,conclusion$', '[{"conclusion":"success","status":"completed"}]'
@@ -124,6 +130,12 @@ Test-Release '-Publish, a cancelled CI run after the one that passed' @{ Publish
     '^gh run list --workflow build\.yml', "[$ended,{`"conclusion`":`"success`",`"status`":`"completed`"}]") + $publish) 'the release workflow failed'
 Stops 'tag on origin elsewhere' @('^git ls-remote', "$other`trefs/tags/v9.9.9") 'origin has v9\.9\.9 on b{40}'
 Stops 'local tag elsewhere' @('^git tag -l', 'v9.9.9', '^git rev-parse refs/tags/v9\.9\.9\^\{commit\}$', $other) 'the tag v9\.9\.9 here is on b{40}'
+$installer = '^git show a{40}:installer/install\.ps1$'
+Stops 'an installer without the release before' @($installer, $table[0..1]) "of a{40} lacks v9\.9\.8's ViceHook\.dll"
+Stops 'an installer without its ViceMenu.asi' @($installer, $table[0..2]) "of a{40} lacks v9\.9\.8's ViceMenu\.asi"
+Stops 'an installer with another hash for it' @($installer, ($table -replace 'd{64}', ('f' * 64))) "lacks v9\.9\.8's ViceHook\.dll \('d{64}'"
+Stops 'an installer without an old release' @($installer, $table[2..3]) "lacks v0\.1\.0's ViceHook\.dll"
+Stops 'no list of releases' @('^gh api repos/0x000NULL/vicehook/releases\?', '[]') 'GitHub gave no releases'
 # -Commit: a fix release of an older line, tagged on a commit of main that isn't HEAD
 $fix = 'c' * 40
 $older = @("^git show c{40}:src/core\.cpp$", 'constexpr uint32_t kHookVersion = 0x090909;'
@@ -140,6 +152,7 @@ StopsFix 'not on main' @('^git merge-base --is-ancestor', { $global:LASTEXITCODE
 StopsFix 'a short SHA' @() 'needs the full SHA' 'ccccccc'
 StopsFix 'another version' @('^git show c{40}', 'constexpr uint32_t kHookVersion = 0x090908;') 'kHookVersion is not 0x090909'
 StopsFix 'no notes' @('^git cat-file -e', { $global:LASTEXITCODE = 1 }) 'write docs/release-notes/9\.9\.9\.md first'
+StopsFix 'an installer without the release before' @('^git show c{40}:installer/install\.ps1$', $table[0..1]) "of c{40} lacks v9\.9\.8's ViceHook\.dll"
 StopsFix 'no CI run' @('^gh run list --workflow build\.yml', '[]') 'build\.yml has no run'
 StopsFix 'CI failed' @('^gh run list --workflow build\.yml', '[{"conclusion":"failure","status":"completed"}]') 'ended in failure'
 # An earlier -Publish pushed the tag and stopped: the run it started is the one to wait for, however old

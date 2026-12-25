@@ -30,6 +30,8 @@ The Lua docs are docs/lua-api.md and the wiki's docs/wiki/lua-*.md. What it look
     it, and its functions say "Since V". A "Since next" on a line added after that commit is new work, and passes. So main
     can take new work between the release commit and its tag. The tag goes on the release commit (release.ps1 -Commit), or
     since-next V is run again first: `release V` still fails on any "Since next".
+  - each release tag before the version in src/core.cpp: installer/install.ps1 has the SHA-256 of its ViceHook.dll and
+    ViceMenu.asi. A branch made from a tag lacks that release's, and its release build would stop after its own tag is out.
 A thing that is meant to stay out of the docs goes in tools/doccheck-allow.txt: `kind name  why`, kind lua, event, ini, command,
 option, vh, mcp, menu or luau. A menu label with spaces is written with _ in place of each space.
 """
@@ -265,6 +267,7 @@ def git(root, *args):
 
 # Tags on main that were never released: their changes came out with the next version, so a note names that one
 NOT_RELEASED = {
+    "v0.14.1": "tagged, never released: its release build stopped on an old version in template/NOTICE.md; its changes came out with 0.14.2",
     "v0.28.0": "tagged, never released: a test was out of date; its changes came out with 0.28.1",
     "v0.29.0": "tagged, never released: the shipped ViceLua.asi wasn't signed; its changes come out with 0.29.2",
     "v0.29.1": "tagged, never released: ViceMenu's self-test failed in its release pass; its changes come out with 0.29.2",
@@ -328,6 +331,19 @@ def pending_release(root):
     if m.group(0) not in git(root, "show", "HEAD:src/core.cpp"):
         return v, None
     return v, git(root, "log", "-1", "--format=%H", "-S" + m.group(0), "HEAD", "--", "src/core.cpp").strip() or None
+
+
+def unknown_releases(root):
+    """Each release before the version in src/core.cpp whose two files installer/install.ps1 doesn't know. -Finish adds them to
+    main after the tag, so a branch made from that tag lacks them, and its own release build would stop."""
+    m = VERSION.search(read(root, "src/core.cpp"))
+    if not m:
+        return []
+    now, table = tuple(int(x, 16) for x in m.groups()), read(root, "installer/install.ps1")
+    return ["installer/install.ps1 doesn't know %s %s: take main's lines for it, or add them with tools/add-official.ps1 "
+            "(a tag that was never released goes in tools/doccheck.py's NOT_RELEASED)" % (f, t[1:])
+            for t in release_tags(root) if tuple(map(int, t[1:].split("."))) < now
+            for f in ("ViceHook.dll", "ViceMenu.asi") if not re.search(r"'[0-9a-f]{64}' = '%s'" % re.escape(f + " " + t[1:]), table)]
 
 
 def release_next(root, commit=None):
@@ -408,7 +424,7 @@ def dry_run(root):
 
 def full(root, release=None):
     """(problems, versions() or None) of the whole check: for the release RELEASE, or for this checkout as it is."""
-    problems, commit = check(root), None
+    problems, commit = check(root) + unknown_releases(root), None
     if not release:
         release, commit = pending_release(root)
     v = versions(root, pending=release, commit=commit)
@@ -426,8 +442,13 @@ def selftest_window():
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         root = pathlib.Path(d)
 
-        def commit(version, functions, rows, header):
+        def known(*versions):
+            return "param(\n  [switch]$DryRun\n)\n$official = @{\n" + "".join("    '%s' = '%s %s'\n" % ("0a" * 32, f, v) for v in versions for f in ("ViceHook.dll", "ViceMenu.asi")) + "}\n"
+
+        def commit(version, functions, rows, header, table=known("0.1.0", "0.2.0", "0.3.0", "0.4.0", "1.0.0")):
             for rel, text in {
+                "installer/install.ps1": table,
+                "docs/wiki/install.md": "`-DryRun`\n",
                 "src/core.cpp": "constexpr uint32_t kHookVersion = 0x%02X%02X%02X;  // a comment\n" % version,
                 "menu/luahost.cpp": "static const luaL_Reg vh[] = {" + "".join('{"%s", f}, ' % f for f in functions) + "{nullptr, nullptr}};\n",
                 "docs/lua-api.md": "| f | d |\n|---|---|\n" + "".join("| `vh.%s()` | Since %s. x |\n" % r for r in rows) + "\n`vh.buffer(`\n",
@@ -474,7 +495,20 @@ def selftest_window():
         # the release cut again with the new work in it
         commit((1, 1, 0), ["old", "two", "new"], two + [("new", "1.1.0")], "")
         assert fails() == "" and full(root, "1.1.0")[0] == [], fails()
-        # a version tagged but never released is not waiting for a tag
+        # the installer has to know every release before this version, and not the version itself: -Finish adds that later
+        old = known("0.1.0", "0.2.0", "0.3.0", "0.4.0")
+        commit((1, 0, 0), ["old"], two[:1], "", old)
+        assert fails() == "", fails()
+        commit((1, 0, 1), ["old"], two[:1], "", old)
+        got = full(root)[0]
+        assert len(got) == 2 and "know ViceHook.dll 1.0.0:" in got[0] and "know ViceMenu.asi 1.0.0:" in got[1], got
+        assert full(root, "1.0.1")[0] == got, "the release's own check misses it"
+        commit((1, 0, 1), ["old"], two[:1], "", old + known("1.0.0").replace("ViceMenu.asi 1.0.0", "ViceMenu.asi 1.0.00"))
+        assert len(full(root)[0]) == 1 and "ViceMenu.asi 1.0.0:" in fails(), fails()
+        # a version tagged but never released is not one it has to know, nor one that waits for a tag
+        git(root, "tag", "v0.29.0")
+        commit((1, 0, 1), ["old"], two[:1], "")
+        assert fails() == "", fails()
         commit((0, 29, 0), ["old"], two[:1], "")
         assert pending_release(root) == (None, None), pending_release(root)
 
