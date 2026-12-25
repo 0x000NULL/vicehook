@@ -8036,6 +8036,7 @@ void luaPicked(const char*, const char*, void*) {
 
 struct Run {
     int row = 0, shots = 0, moveFrom = 0;
+    bool ownDone = false;               // the steps on the test's own row ran to the end
     std::string luaWhy;                 // why there is no Lua row
     std::atomic<bool> saveHeld{false};  // the pause menu's Save writes nothing: a missed Down in question() can't save
     std::atomic<ULONGLONG> beat{0};
@@ -8283,7 +8284,6 @@ struct Run {
         const char* what = "N48 Settings";
         if (openOnRow(what)) {
             press("UP", 700);
-            if (onLuaRow()) press("UP", 700);
             press("A", 1000);
             if (until([&] { return state(kSettings) == ST_OPEN; }, 5000)) return refused(what, kSettings, "Settings is open");
             setupMiss(what, ("Settings did not open, its state " + std::to_string(state(kSettings))).c_str());
@@ -8299,15 +8299,13 @@ struct Run {
         } else setupMiss(what, ("the View button did not open the map, its state " + std::to_string(state(kMap)) + "; " + now()).c_str());
         if (held() && !backToGame()) lost = "the map did not close with B";
     }
-    bool onLuaRow() const { return g_luaRow && focusOnRow(askFrom("pauserow " + std::to_string(g_luaRow))); }
-    // The row of a Lua mod with vh.pause.row_close on: the pick closes the menu, and the mod's function runs once after it
+    // The row of a Lua mod with vh.pause.row_close on: the pick closes the menu, and the mod's function runs once after it.
+    // The test's own row is out by now: this part only ever has one row in the menu.
     void lua() {
         const char* what = "N48 Lua";
         if (!g_luaRow) return setupMiss(what, luaWhy.c_str());
-        const int own = row;
         row = g_luaRow;
         luaSteps(what);
-        row = own;
     }
     void luaSteps(const char* what) {
         if (!openOnRow(what)) {
@@ -8354,7 +8352,7 @@ struct Run {
         for (int up = 0, miss = 0; up < 5;) {
             press("UP", 600);
             const int n = numAfter(rowLine(), "rowgains", -1);
-            if (n == g + 1) up += !onLuaRow();
+            if (n == g + 1) up++;
             else if (n != g || ++miss > 3) return leave("Up did not go one row at a time: " + rowLine());
             g = n;
         }
@@ -8400,10 +8398,17 @@ struct Run {
         timeline();
         if (lost.empty()) otherThread();
         if (lost.empty()) twenty();
-        if (lost.empty()) lua();
         if (lost.empty()) settings();
         if (lost.empty()) map();
         if (lost.empty()) question();
+        finish();
+        ownDone = lost.empty();
+    }
+    void luaWalk() {
+        lua();
+        finish();
+    }
+    void finish() {
         if (held() && !backToGame() && lost.empty()) lost = "the menu did not close with B at the end";
         if (lost.empty()) return;
         if (ourClose) check("N48: the drive could finish", false, lost.c_str());
@@ -8418,7 +8423,7 @@ struct Run {
         ticks++;
         beat = GetTickCount64();
     }
-    // Asks the Lua mod for its row. It has to be there before the pause menu opens for the first time.
+    // Asks the Lua mod for its row. It takes the place in the menu that the test's own row had.
     void luaStart() {
         if (!GetModuleHandleW(L"ViceLua.asi") || GetFileAttributesW(besideMe(L"scripts\\vh-pauseclose\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
             return (void)(luaWhy = "ViceLua.asi or scripts\\vh-pauseclose is not in the mods folder");
@@ -8438,32 +8443,40 @@ struct Run {
         if (state(kPauseMenu) < 0) return setupMiss(what, "the game's list of screens can't be read in this build");
         row = pauseRowAdd("N48 test row", "N48: this page only opens when the row does not close the menu.", rowPicked, nullptr);
         if (!row) return setupMiss(what, "pauseRowAdd gave no row, ViceHook.log says why");
-        luaStart();
         const auto holdSave = [] { return !lacks("holdPauseSave") && holdPauseSave(600000, "The pauseclose part is running."); };
         std::string why;
         if (!waitUntil([] { return CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN(); }, 60000)) setupMiss(what, "the world did not come up in 60 s");
         else if (!drive::fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why)) setupMiss(what, ("the player could not be put on foot: " + why).c_str());
         else {
             WAIT(2000);
-            std::atomic<bool> finished{false};
             saveHeld = holdSave();
             ULONGLONG heldAt = GetTickCount64();
-            publish();
-            std::thread t([&] {
-                steps();
-                finished = true;
-            });
-            while (!finished) {
+            const auto walk = [&](void (Run::*part)()) {
+                std::atomic<bool> finished{false};
                 publish();
-                ENTITY::SET_ENTITY_INVINCIBLE(me(), TRUE);  // the place is by a road
-                if (GetTickCount64() - heldAt > 30000) saveHeld = holdSave(), heldAt = GetTickCount64();
-                WAIT(0);
+                std::thread t([&] {
+                    (this->*part)();
+                    finished = true;
+                });
+                while (!finished) {
+                    publish();
+                    ENTITY::SET_ENTITY_INVINCIBLE(me(), TRUE);  // the place is by a road
+                    if (GetTickCount64() - heldAt > 30000) saveHeld = holdSave(), heldAt = GetTickCount64();
+                    WAIT(0);
+                }
+                t.join();
+            };
+            walk(&Run::steps);
+            if (ownDone) {
+                pauseRowRemove(row);
+                row = 0;
+                luaStart();
+                walk(&Run::luaWalk);
             }
-            t.join();
             if (saveHeld) holdPauseSave(0, nullptr);
             ENTITY::SET_ENTITY_INVINCIBLE(me(), FALSE);
         }
-        pauseRowRemove(row);
+        if (row && row != g_luaRow) pauseRowRemove(row);
     }
 };
 }  // namespace pauseclose
