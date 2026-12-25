@@ -2255,6 +2255,13 @@ void selftest() {
     CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE);
     MISC::SET_WEATHER_TYPE(joaat("sunny"), TRUE, TRUE, TRUE, 0.0f, TRUE, FALSE);
     logLine("selftest: the start: 12:00, weather sunny");
+    {  // Every run, whatever its part: a pattern can match the game's file and not the game in memory. Then a feature is
+       // quietly off, as the add-on ped limit was.
+        char pats[1024];
+        getPatterns(pats, sizeof(pats));
+        check("every engine pattern is found in the running game",
+              strstr(pats, " engine patterns resolved") && !strstr(pats, "not found"), pats);
+    }
     pump(settle * 1000);
     struct Part { const char* word; void (*run)(); };
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
@@ -13456,7 +13463,8 @@ void selftestAddonPeds() {
     snprintf(d, sizeof(d), "%d of %zu are not", bad, addons.size());
     check("B73: IS_MODEL_A_PED is true for every add-on ped", !bad, d);
     // Ours stands to the left and is made first, a stock ped comes after it on the right as the control. Straight ahead the
-    // player's back would hide them. 4 m away, so the picture's camera has room in between. When ours isn't there, a stock ped is tried in its place: if that fails too, it's the place.
+    // player's back would hide them. 4 m away, so the picture's camera has room in between. When ours isn't there, a stock ped
+    // is tried in its place: if that fails too, it's the place.
     const uint64_t stockPed = 0x97EB860B08D7BFB4ull;  // cs_lance_the_dancer
     const auto stand = [&](uint64_t key, float x, Entity* ped) {
         const bool made = spawnPed(key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(x, 4, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 3.14159265f, ped);

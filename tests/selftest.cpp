@@ -12,6 +12,7 @@
 #include "callorder.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <map>
@@ -6199,6 +6200,47 @@ int wmain(int argc, wchar_t** argv) {
         char pats[256];
         getPatterns(pats, sizeof(pats));
         expect(strcmp(pats, "152 of 152 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        {  // The same search in the game as a layer leaves it in memory: its loads from gs:[0x58] are other code there.
+           // ped_register had such a load in its bytes, so it matched here and not in the running game.
+            const char* kOldPedRegister = "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 C5 F8 29 74 24 30 66 83 79 08 00 "
+                                          "0F 84 ? ? ? ? 65 48 8B 04 25 58 00 00 00";
+            int inFile = -1, inMemory = -1;
+            patternFind(kOldPedRegister, &inFile);
+            std::vector<std::pair<uint8_t*, std::array<uint8_t, 9>>> loads;
+            bool written = true;
+            auto nt = ntOf(g_base);
+            auto sec = IMAGE_FIRST_SECTION(nt);
+            for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; i++, sec++) {
+                if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+                uint8_t *p = g_base + sec->VirtualAddress, *hi = p + sec->Misc.VirtualSize;
+                for (; written && p + 9 <= hi; p++) {
+                    if (p[0] != 0x65 || (p[1] != 0x48 && p[1] != 0x4C) || p[2] != 0x8B || (p[3] & 0xC7) != 0x04 || memcmp(p + 4, "\x25\x58\0\0\0", 5)) continue;
+                    std::array<uint8_t, 9> was;
+                    memcpy(was.data(), p, 9);
+                    DWORD old = 0;
+                    if (!(written = writableCopy(p, 9, &old))) break;
+                    memset(p, 0xCC, 9);
+                    loads.push_back({p, was});
+                    p += 8;
+                }
+            }
+            patternFind(kOldPedRegister, &inMemory);
+            patternsResolve(g_base);
+            std::string lost;
+            for (int i = 0; i < P_COUNT; i++) {
+                const PatternResult& r = pattern(static_cast<EnginePattern>(i));
+                if (r.matches != 1 || r.at != g_base + kPatternWas[i]) lost += std::string(lost.empty() ? "" : ", ") + r.name;
+            }
+            for (auto& [at, was] : loads) memcpy(at, was.data(), 9);
+            patternsResolve(g_base);
+            printf("  %zu loads from gs:[0x58] changed; the old ped_register: %d match in the file, %d after; lost: %s\n",
+                   loads.size(), inFile, inMemory, lost.empty() ? "none" : lost.c_str());
+            expect(written && loads.size() > 1000 && inFile == 1 && inMemory == 0,
+                   "gs loads changed as a layer does it: the old ped_register pattern is gone");
+            expect(written && lost.empty(), ("gs loads changed as a layer does it: every pattern still matches once, at its address; lost: " + lost).c_str());
+            getPatterns(pats, sizeof(pats));
+            expect(strcmp(pats, "152 of 152 engine patterns resolved") == 0, "the loads are put back");
+        }
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // gameState's plain fields (B83): a second instruction in the code names the same address, and a thread can tell both
         {

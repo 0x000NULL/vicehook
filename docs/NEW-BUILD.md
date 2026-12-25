@@ -84,7 +84,8 @@ real TEB's. `spawn.cpp` searches for the slot the way it is used either way. The
 is N"). Spawning, pin and the flow commands depend on it. Check that line first if they fail.
 
 A layer can change the code of those loads in memory. So a pattern never has their bytes: end it before the load, or use 9
-wildcards. The build stops if one has them.
+wildcards. The build stops if one has them. `selftest <the game's exe>` also changes those loads in its copy and searches
+again. In the game every self-test run checks that all patterns were found.
 
 ## 7. Generated headers
 
