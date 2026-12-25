@@ -12,7 +12,7 @@ The Teleport page of ViceMenu takes you anywhere on the GTA VI map: your waypoin
 | Saved positions | [Your own spots](#saved-positions). |
 | Landmarks (mission starts) | 149 places by name. They're where the story's missions start. |
 | Places (the map's regions) | [Towns, areas, shops, stunt jumps and more](#places). |
-| Into the nearest vehicle | Puts you in the nearest vehicle within 50 m. |
+| Into the nearest vehicle | Puts you behind the wheel of the nearest vehicle within 50 m that has a free driver's seat. |
 | To the other character | Puts you 2.5 m behind the other lead. It says no if the game has parked them off the map. |
 | Forward 5 m | Moves you 5 m ahead. Good for a locked door. |
 | Up 5 m | Moves you 5 m up. |

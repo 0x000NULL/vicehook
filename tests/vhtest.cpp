@@ -45,6 +45,7 @@
 // "phonetileid" a tile of the test's own with the id of the game's camera app (B41; needs the run script),
 // "enginefixes" flowRun's answer, holdPauseSave's hook and the pause rows of an unloaded plugin (run it twice in one game),
 // "textcard" the game's card for a text message, and a page of ours on the phone (B41; without ViceMenu.asi and ViceLua.asi),
+// "nearcar" the nearest vehicle for "Into the nearest vehicle", where the game's own command faults (B100),
 // "hold" no checks (for the console and the pipe).
 // With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
 #include <array>
@@ -73,6 +74,7 @@
 #include "../src/callpatch.h"
 #include "../sdk/inc/natives.h"
 #include "callorder.h"
+#include "../menu/nearcar.h"
 #include "../menu/weaponlist.h"
 #include "bonecount.h"
 
@@ -1436,6 +1438,7 @@ void selftestDressed();
 void selftestThumbs();
 void selftestHandling();
 void selftestPadHold();
+void selftestNearCar();
 void selftestPipeSpawn();
 void selftestPadHoldLua();
 void selftestCursor();
@@ -2265,7 +2268,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"limits", selftestLimits}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"spriteswap", selftestSpriteSwap}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"itemreloadafter", selftestItemReloadAfter}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"padhold", selftestPadHold}, {"padholdlua", selftestPadHoldLua}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"storewatch", selftestStoreWatch}};
+                                  {"keys", selftestKeys}, {"nearcar", selftestNearCar}, {"padhold", selftestPadHold}, {"padholdlua", selftestPadHoldLua}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"storewatch", selftestStoreWatch}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -9456,7 +9459,7 @@ void selftestStoreWatch() {
     if (homeIn != 0) {
         snprintf(d, sizeof(d), "not tapped at home, the start place is indoors (interior %d) and Y could use something there: Y is unproven for input 0xF2BB78BB", homeIn);
         stInfo("B54 store watch y", d);
-    } else if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE) || VEHICLE::GET_CLOSEST_VEHICLE(home, 15.f, 0, 70).valid()) {
+    } else if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE) || nearestVehicle(home, 15.f, [](Vehicle) { return true; }).valid()) {
         stInfo("B54 store watch y", "not tapped at home, a car is near: Y is unproven for input 0xF2BB78BB");
     } else {
         int down[3] = {}, early = 0, frames = 0;
@@ -16779,5 +16782,63 @@ void selftestPadHoldLua() {
     stInfo(mod, hello.c_str());
     padHoldRun("ViceHookTest pad hold");
 }
-}  // namespace
+// ---- part "nearcar" (B100): menu/nearcar.h, which "Into the nearest vehicle" uses, beside a car without a seat part. The game's
+// GET_CLOSEST_VEHICLE faults on such a car and answers nothing, so that call is made here too, as the control: a run in which
+// it does not fault proves nothing. Which cars lack the part isn't known, so the part looks through the traffic for up to 90 s.
+void selftestNearCar() {
+    char d[400];
+    const Ped player = me();
+    if (!player.valid()) return setupMiss("nearcar", "no player");
+    auto flat = [](Vector3 a, Vector3 b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); };
+    const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);  // the drive part's road
+    std::string why;
+    pump(5000);  // right after a load the penthouse stool doesn't let go
+    const bool ready = drive::fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    pump(2000);
+    const Vector3 start = ENTITY::GET_ENTITY_COORDS(player, FALSE);
+    snprintf(d, sizeof(d), "fixture onfoot %s; the player is at %.1f %.1f %.1f", ready ? "took" : why.c_str(), start.x, start.y, start.z);
+    if (!ready || flat(start, spot) >= 50) return setupMiss("nearcar: the player at the road spot", d);
+    stInfo("nearcar: the start", d);
 
+    int seen = 0;
+    bool proved = false;
+    std::set<std::pair<uint64_t, uint64_t>> tried;  // no seat part, but the command did not fault: another kind of vehicle it leaves out
+    for (const ULONGLONG t0 = GetTickCount64(); !proved && GetTickCount64() - t0 < 90000; pump(250)) {
+        seen = 0;
+        const Vehicle bare = nearestVehicle(ENTITY::GET_ENTITY_COORDS(player, FALSE), 400.f,
+                                            [&](Vehicle v) { return seen++, !vehicleHasSeats(v) && !tried.count({v.a, v.b}); });
+        if (!bare.valid()) continue;
+        // no WAIT from here to the end of the loop: the traffic stands still
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(bare, FALSE);
+        // ViceHook logs a native's first fault only, so the line can be from an earlier part of this game: then no answer counts
+        const bool faulted = !VEHICLE::GET_CLOSEST_VEHICLE(at, 3.f, 0, 70).valid() &&
+                             logSinceLoad(true).find("native 0xC9BAE7E4AD0BA2FC: faulted") != std::string::npos;
+        const Vehicle now = nearestVehicle(at, 3.f, [](Vehicle) { return true; });
+        const Vehicle open = nearestVehicle(at, 3.f, vehicleSeatOpen);
+        snprintf(d, sizeof(d), "a car without a seat part at %.1f %.1f %.1f: the game's command %s, ours %s", at.x, at.y, at.z,
+                 faulted ? "faulted" : "did not fault", now.valid() ? "found a vehicle" : "found nothing");
+        if (!faulted) {
+            tried.insert({bare.a, bare.b});
+            continue;
+        }
+        proved = true;
+        check("nearcar: a vehicle is found where the game's command faults", now.valid(), d);
+        check("nearcar: that car isn't picked to sit in", !(open.a == bare.a && open.b == bare.b), open.valid() ? "another car stands there" : "none picked");
+    }
+    if (!proved) {
+        snprintf(d, sizeof(d), "none the game's command faults on within 400 m in 90 s; %zu without the part, %d vehicles at the last look", tried.size(), seen);
+        setupMiss("nearcar: a car without a seat part", d);
+    }
+
+    // the row's own way, for the nearest car with a free driver's seat
+    const Vehicle car = nearestVehicle(ENTITY::GET_ENTITY_COORDS(player, FALSE), 400.f, vehicleSeatOpen);
+    if (!car.valid()) return setupMiss("nearcar: a car with a free driver's seat", "none within 400 m");
+    const float away = flat(ENTITY::GET_ENTITY_COORDS(player, FALSE), ENTITY::GET_ENTITY_COORDS(car, FALSE));
+    PED::SET_PED_INTO_VEHICLE(player, car, -1);
+    pump(1500);
+    const Vehicle in = PED::GET_VEHICLE_PED_IS_USING(player, FALSE);
+    const bool inCar = in.valid() && in.a == car.a && in.b == car.b;
+    snprintf(d, sizeof(d), "it stood %.1f m away", away);
+    check("nearcar: the player sits in the nearest car with a free driver's seat", inCar, d);
+}
+}  // namespace

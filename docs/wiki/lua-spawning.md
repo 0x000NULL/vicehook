@@ -110,6 +110,9 @@ end)
 | `vh.nearby(kind, pos, radius) -> list, or nil and why` | Since 0.32.0. The entities of a kind, `"ped"`, `"vehicle"` or `"object"`, within `radius` metres of `pos`. The list is empty when there are none. Another kind, or a radius that isn't above 0, is an error. |
 | `vh.world(kind) -> list, or nil and why` | Since 0.32.0. All of that kind, in no order. |
 
+Use it in place of the native `GET_CLOSEST_VEHICLE`. That one faults and finds nothing when a car near the point has no
+seats loaded, and traffic can have such cars.
+
 - The distance is in 3D. The player's own ped is in the `"ped"` list too.
 - **They only list what the game has given a script handle.** What a mod spawns has one. Some traffic and nearly all of the world's own objects don't, so "cars near me" can miss some.
 - Objects have the most to go through, up to 27,500. Call it once a frame at most and keep the list.

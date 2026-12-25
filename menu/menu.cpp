@@ -51,6 +51,7 @@
 #include "hookgame.h"
 #include "modlist.h"
 #include "modfiles.h"
+#include "nearcar.h"
 #include "zipread.h"
 #include "perflist.h"
 #include "places.h"
@@ -376,7 +377,7 @@ void launch(Entity e, float forward, float up) {
 
 void enterNearestVehicle() {
     Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
-    Vehicle v = VEHICLE::GET_CLOSEST_VEHICLE(p, 50.f, 0, 70);
+    Vehicle v = nearestVehicle(p, 50.f, vehicleSeatOpen);
     if (!v.valid()) return notify("No vehicle within 50 m");
     PED::SET_PED_INTO_VEHICLE(me(), v, -1);
 }
@@ -4526,8 +4527,8 @@ void keepVehiclesAway() {
     VEHICLE::SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.f);
     VEHICLE::SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.f);
     VEHICLE::SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.f);
-    Vehicle v = VEHICLE::GET_CLOSEST_VEHICLE(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), 20.f, 0, 70);
-    if (!v.valid() || sameEntity(v, mover())) return;
+    Vehicle v = nearestVehicle(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), 20.f, [](Vehicle c) { return !sameEntity(c, mover()); });
+    if (!v.valid()) return;
     ENTITY::SET_ENTITY_AS_MISSION_ENTITY(v, TRUE, TRUE);
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
@@ -5948,7 +5949,7 @@ void selftest() {
     const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand), keepVehiclesAway);
     if (!stands) {
         const Vector3 at = ENTITY::GET_ENTITY_COORDS(m, FALSE);
-        const Vehicle v = VEHICLE::GET_CLOSEST_VEHICLE(at, 50.f, 0, 70);
+        const Vehicle v = nearestVehicle(at, 50.f, [](Vehicle) { return true; });
         const size_t used = strlen(stand);
         snprintf(stand + used, sizeof(stand) - used, "; x %.1f y %.1f, on a vehicle %d, nearest vehicle %.1f m (-1: none in 50)", at.x,
                  at.y, PED::IS_PED_ON_VEHICLE(me(), FALSE), v.valid() ? gt::dist(at, ENTITY::GET_ENTITY_COORDS(v, FALSE)) : -1.f);

@@ -130,6 +130,8 @@ if (found > 0) drawText("A car is close", 0.02f, 0.95f, 0.025f, 0xFFFFFFFF, 0);
 - The distance is in 3D, and the player is in the ped list.
 - It has the same gaps as `worldGetAll`, so it can miss some traffic.
 - The game can have up to 27,500 objects. Call it for objects at most once a frame, and keep the list.
+- Don't use the native `GET_CLOSEST_VEHICLE` for this. It faults and finds nothing when a car near the point has no seats
+  loaded, and traffic can have such cars.
 
 ### What is between two points
 
