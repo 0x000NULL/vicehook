@@ -16903,9 +16903,9 @@ void selftestPadHoldLua() {
     stInfo(mod, hello.c_str());
     padHoldRun("ViceHookTest pad hold");
 }
-// ---- part "nearcar" (B100): menu/nearcar.h, which "Into the nearest vehicle" uses, beside a car without a seat part. The game's
-// GET_CLOSEST_VEHICLE faults on such a car and answers nothing, so that call is made here too, as the control: a run in which
-// it does not fault proves nothing. Which cars lack the part isn't known, so the part looks through the traffic for up to 90 s.
+// ---- part "nearcar" (B100): menu/nearcar.h, which "Into the nearest vehicle" uses, beside a vehicle without a seat part. The
+// game's GET_CLOSEST_VEHICLE faults on such a vehicle and answers nothing, so that call is made here too, as the control: a run in
+// which it does not fault proves nothing. Trailers have no seats in the game's data, so the part spawns one next to the player.
 void selftestNearCar() {
     char d[400];
     const Ped player = me();
@@ -16921,35 +16921,42 @@ void selftestNearCar() {
     if (!ready || flat(start, spot) >= 50) return setupMiss("nearcar: the player at the road spot", d);
     stInfo("nearcar: the start", d);
 
-    int seen = 0;
+    static const struct { const char* name; uint64_t key; } kTrailers[] = {{"trailersmall", 0x7D26ACDBD3BCB481ull},
+        {"trailerboats1", 0xC6046E50D9AAB079ull}, {"trailercar", 0x1AE7FB9402B19C09ull}, {"trailers", 0xFE29572E616C25ADull}};
+    Vehicle bare{};  // stays next to the player until the end, so the row's own way has to pass it by
     bool proved = false;
-    std::set<std::pair<uint64_t, uint64_t>> tried;  // no seat part, but the command did not fault: another kind of vehicle it leaves out
-    for (const ULONGLONG t0 = GetTickCount64(); !proved && GetTickCount64() - t0 < 90000; pump(250)) {
-        seen = 0;
-        const Vehicle bare = nearestVehicle(ENTITY::GET_ENTITY_COORDS(player, FALSE), 400.f,
-                                            [&](Vehicle v) { return seen++, !vehicleHasSeats(v) && !tried.count({v.a, v.b}); });
-        if (!bare.valid()) continue;
-        // no WAIT from here to the end of the loop: the traffic stands still
+    std::string looked;
+    for (const auto& t : kTrailers) {
+        if (!spawnVehicle(t.key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(player, vec(0, 9, 0)), 0, &bare) || !bare.valid()) {
+            looked += std::string(t.name) + " did not spawn; ";
+            bare = {};
+            continue;
+        }
+        // no WAIT from here to the end of the checks: the traffic stands still
         const Vector3 at = ENTITY::GET_ENTITY_COORDS(bare, FALSE);
+        const bool seats = vehicleHasSeats(bare);
         // ViceHook logs a native's first fault only, so the line can be from an earlier part of this game: then no answer counts
         const bool faulted = !VEHICLE::GET_CLOSEST_VEHICLE(at, 3.f, 0, 70).valid() &&
                              logSinceLoad(true).find("native 0xC9BAE7E4AD0BA2FC: faulted") != std::string::npos;
-        const Vehicle now = nearestVehicle(at, 3.f, [](Vehicle) { return true; });
-        const Vehicle open = nearestVehicle(at, 3.f, vehicleSeatOpen);
-        snprintf(d, sizeof(d), "a car without a seat part at %.1f %.1f %.1f: the game's command %s, ours %s", at.x, at.y, at.z,
-                 faulted ? "faulted" : "did not fault", now.valid() ? "found a vehicle" : "found nothing");
-        if (!faulted) {
-            tried.insert({bare.a, bare.b});
-            continue;
+        if (faulted) {
+            proved = true;
+            const Vehicle now = nearestVehicle(at, 3.f, [](Vehicle) { return true; });
+            const Vehicle open = nearestVehicle(at, 3.f, vehicleSeatOpen);
+            snprintf(d, sizeof(d), "%s at %.1f %.1f %.1f: the game's command faulted, ours found %s", t.name, at.x, at.y, at.z,
+                     !now.valid() ? "nothing" : now == bare ? "the trailer" : "another vehicle");
+            check("nearcar: the trailer is found where the game's command faults", now == bare, d);
+            check("nearcar: the trailer isn't picked to sit in", !seats && open != bare, seats ? "it has seats" : open.valid() ? "another car stands there" : "none picked");
+            break;
         }
-        proved = true;
-        check("nearcar: a vehicle is found where the game's command faults", now.valid(), d);
-        check("nearcar: that car isn't picked to sit in", !(open.a == bare.a && open.b == bare.b), open.valid() ? "another car stands there" : "none picked");
+        looked += std::string(t.name) + (seats ? " has seats" : " has no seats") + ", no fault; ";
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&bare));
+        bare = {};
     }
-    if (!proved) {
-        snprintf(d, sizeof(d), "none the game's command faults on within 400 m in 90 s; %zu without the part, %d vehicles at the last look", tried.size(), seen);
-        setupMiss("nearcar: a car without a seat part", d);
-    }
+    if (!proved) setupMiss("nearcar: a trailer the game's command faults on", looked.c_str());
+    struct Clean {  // on every way out
+        Vehicle& v;
+        ~Clean() { if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v)); }
+    } clean{bare};
 
     // the row's own way, for the nearest car with a free driver's seat
     const Vehicle car = nearestVehicle(ENTITY::GET_ENTITY_COORDS(player, FALSE), 400.f, vehicleSeatOpen);
@@ -16962,11 +16969,12 @@ void selftestNearCar() {
         return setupMiss("nearcar: a car with a free driver's seat", d);
     }
     const float away = flat(ENTITY::GET_ENTITY_COORDS(player, FALSE), ENTITY::GET_ENTITY_COORDS(car, FALSE));
+    const float trailerAway = bare.valid() ? flat(ENTITY::GET_ENTITY_COORDS(player, FALSE), ENTITY::GET_ENTITY_COORDS(bare, FALSE)) : -1.f;
     PED::SET_PED_INTO_VEHICLE(player, car, -1);
     pump(1500);
     const Vehicle in = PED::GET_VEHICLE_PED_IS_USING(player, FALSE);
     const bool inCar = in.valid() && in.a == car.a && in.b == car.b;
-    snprintf(d, sizeof(d), "it stood %.1f m away", away);
+    snprintf(d, sizeof(d), "it stood %.1f m away, the trailer %.1f m", away, trailerAway);
     check("nearcar: the player sits in the nearest car with a free driver's seat", inCar, d);
 }
 // ---- part "spawndraw" (B99): what a mod drew last stays on the screen while its spawn call waits. This script draws a red box for
