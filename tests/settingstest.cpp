@@ -501,7 +501,7 @@ int main() {
     // About's long lines wrap to the panel: every row fits, nothing is lost, rows break after a space, \ or ;.
     {
         std::string layer = "Layer: VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)";
-        std::string log = "Log: C:\\Users\\e.aldrich\\AppData\\Local\\victory\\mods\\ViceHook.log";
+        std::string log = "Log: C:\\Users\\some.user\\AppData\\Local\\victory\\mods\\ViceHook.log";
         bool fits = true, whole = true;
         for (auto* l : {&layer, &log}) {
             auto rows = wrapRows(*l, 40);
