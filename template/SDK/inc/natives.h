@@ -180,7 +180,7 @@ namespace AUDIO {
 	// inferred-descriptive
 	static inline int VI_ADD_MUSIC_EVENT_CALLBACK(int p0, Any p1) { return vh::invoke<int>(0xFDA0BC869A81E87Bull, p0, p1); }
 	// inferred-descriptive
-	static inline void VI_ADD_PED_AS_CONVERSATION_SPEAKER(Entity p0, int p1, Entity p2) { vh::invoke<void>(0x4ADBA08B32C26691ull, p0, p1, p2); }
+	static inline void VI_ADD_PED_TO_PLANNING_GROUP(Entity p0, int p1, Entity p2) { vh::invoke<void>(0x4ADBA08B32C26691ull, p0, p1, p2); }
 	// inferred-descriptive
 	static inline int VI_ADD_PLAYER_RADIO_STATION_CALLBACK(Any p0) { return vh::invoke<int>(0x091882DE52B6EA54ull, p0); }
 	// inferred-descriptive
@@ -188,25 +188,25 @@ namespace AUDIO {
 	// inferred-descriptive
 	static inline void VI_CLEAR_CONVERSATION_HISTORY_FOR_TEXT_BLOCK(int p0) { vh::invoke<void>(0x812D762A67DFAAF8ull, p0); }
 	// inferred-descriptive
-	static inline void VI_CLEAR_CONVERSATION_SPEAKER(Entity p0, int p1) { vh::invoke<void>(0xBD6EFF58FEBCBE8Eull, p0, p1); }
+	static inline void VI_CLEAR_PLANNING_GROUP_OBJECTIVE(Entity p0, int p1) { vh::invoke<void>(0xBD6EFF58FEBCBE8Eull, p0, p1); }
 	// inferred-descriptive
 	static inline Any VI_CREATE_ANIM_SCENE(int p0, Any p1, int p2, BOOL p3, BOOL p4) { return vh::invoke<Any>(0x6E60C14FB1196778ull, p0, p1, p2, p3, p4); }
 	// inferred-descriptive
-	static inline Entity VI_CREATE_EMPTY_CONVERSATION() { return vh::invoke<Entity>(0x9E922CE01563A2C8ull); }
+	static inline Entity VI_CREATE_PLANNING_GROUP() { return vh::invoke<Entity>(0x9E922CE01563A2C8ull); }
 	// inferred-descriptive
 	static inline BOOL VI_CREATE_SCRIPTED_CONVERSATION_WITH_ID(int p0, int p1) { return vh::invoke<BOOL>(0x584C4944E94361AAull, p0, p1); }
 	// inferred-descriptive
 	static inline int VI_CREATE_SOUND_HANDLE(int p0, int p1, Any p2) { return vh::invoke<int>(0xEA8BDD2E7DA931BAull, p0, p1, p2); }
 	// inferred-descriptive
-	static inline void VI_DELETE_ALL_SCRIPTED_CONVERSATIONS(BOOL p0) { vh::invoke<void>(0x5228E1BFB8B1B049ull, p0); }
+	static inline void VI_DELETE_ALL_PLANNING_GROUPS(BOOL p0) { vh::invoke<void>(0x5228E1BFB8B1B049ull, p0); }
 	// inferred-descriptive
-	static inline void VI_DELETE_SCRIPTED_CONVERSATION(Any p0, BOOL p1) { vh::invoke<void>(0xEB9443B72FDDEC28ull, p0, p1); }
+	static inline void VI_DELETE_PLANNING_GROUP(Any p0, BOOL p1) { vh::invoke<void>(0xEB9443B72FDDEC28ull, p0, p1); }
 	// inferred-descriptive
 	static inline int VI_GET_CONVERSATION_LINE_TIME_LEFT(int p0, int p1) { return vh::invoke<int>(0x2B5C25E06CA24269ull, p0, p1); }
 	// inferred-descriptive
 	static inline Hash VI_GET_PED_CURRENT_SPEECH_HASH(Entity p0) { return vh::invoke<Hash>(0x56C92433B5671DD7ull, p0); }
 	// inferred-descriptive
-	static inline Entity VI_GET_PED_SCRIPTED_CONVERSATION(Entity p0) { return vh::invoke<Entity>(0x9272C400555EBD7Dull, p0); }
+	static inline Entity VI_GET_PED_PLANNING_GROUP(Entity p0) { return vh::invoke<Entity>(0x9272C400555EBD7Dull, p0); }
 	// inferred-descriptive
 	static inline int VI_GET_SCRIPTED_CONVERSATION_TIME_LEFT(int p0) { return vh::invoke<int>(0xE70B727DD6A7A614ull, p0); }
 	// inferred-descriptive
@@ -216,9 +216,9 @@ namespace AUDIO {
 	// inferred-descriptive
 	static inline BOOL VI_IS_ANY_CONVERSATION_FOR_THIS_SCRIPT_PLAYING(BOOL p0) { return vh::invoke<BOOL>(0xF9B42C6F01A39E88ull, p0); }
 	// inferred-descriptive
-	static inline BOOL VI_IS_CONVERSATION_TASK_RUNNING(Entity p0, int p1) { return vh::invoke<BOOL>(0x58F42912BE725C5Aull, p0, p1); }
-	// inferred-descriptive
 	static inline BOOL VI_IS_CUTSCENE_ACTIVE() { return vh::invoke<BOOL>(0x5729033625EDA6F2ull); }
+	// inferred-descriptive
+	static inline BOOL VI_IS_PLANNING_GROUP_OBJECTIVE_RUNNING(Entity p0, int p1) { return vh::invoke<BOOL>(0x58F42912BE725C5Aull, p0, p1); }
 	// inferred-descriptive
 	static inline BOOL VI_IS_RADIO_STATION_TRACK_LIST_LOCKED(int p0, int p1) { return vh::invoke<BOOL>(0xF1FD815062F68265ull, p0, p1); }
 	// inferred-descriptive
@@ -276,7 +276,7 @@ namespace AUDIO {
 	// inferred-descriptive
 	static inline BOOL VI_SKIP_RADIO_STATION_FORWARD(int p0, float p1) { return vh::invoke<BOOL>(0x26B0B99597630CA0ull, p0, p1); }
 	// inferred-descriptive
-	static inline void VI_START_CONVERSATION_TASK(Entity p0, int p1, Any p2, int p3, int p4, int p5) { vh::invoke<void>(0xF9A6FCBE6C5EBDECull, p0, p1, p2, p3, p4, p5); }
+	static inline void VI_START_PLANNING_GROUP_OBJECTIVE(Entity p0, int p1, Any p2, int p3, int p4, int p5) { vh::invoke<void>(0xF9A6FCBE6C5EBDECull, p0, p1, p2, p3, p4, p5); }
 	// inferred-descriptive
 	static inline void VI_STOP_SOUND_HANDLE(int p0, int p1) { vh::invoke<void>(0x39C7B1995522E6E6ull, p0, p1); }
 	// old name, now AUDIO::VI_REGISTER_SIGNAL_TRIGGER_CALLBACK
@@ -361,7 +361,7 @@ namespace AUDIO {
 	static inline BOOL _0x49243ABE3D72C715(int p0) { return vh::invoke<BOOL>(0x49243ABE3D72C715ull, p0); }
 	// unnamed
 	static inline BOOL _0x49A52CDA1FAD0F2E(Entity p0, int p1) { return vh::invoke<BOOL>(0x49A52CDA1FAD0F2Eull, p0, p1); }
-	// old name, now AUDIO::VI_ADD_PED_AS_CONVERSATION_SPEAKER
+	// old name, now AUDIO::VI_ADD_PED_TO_PLANNING_GROUP
 	static inline void _0x4ADBA08B32C26691(Entity p0, int p1, Entity p2) { vh::invoke<void>(0x4ADBA08B32C26691ull, p0, p1, p2); }
 	// unnamed
 	static inline void _0x4AE59B3EDA5FC337() { vh::invoke<void>(0x4AE59B3EDA5FC337ull); }
@@ -369,7 +369,7 @@ namespace AUDIO {
 	static inline int _0x4B41572D497CC750(int p0) { return vh::invoke<int>(0x4B41572D497CC750ull, p0); }
 	// unnamed
 	static inline void _0x4FFB01E04EA762C6(int p0) { vh::invoke<void>(0x4FFB01E04EA762C6ull, p0); }
-	// old name, now AUDIO::VI_DELETE_ALL_SCRIPTED_CONVERSATIONS
+	// old name, now AUDIO::VI_DELETE_ALL_PLANNING_GROUPS
 	static inline void _0x5228E1BFB8B1B049(BOOL p0) { vh::invoke<void>(0x5228E1BFB8B1B049ull, p0); }
 	// unnamed
 	static inline BOOL _0x52E7C592801CC7D8(BOOL p0) { return vh::invoke<BOOL>(0x52E7C592801CC7D8ull, p0); }
@@ -389,7 +389,7 @@ namespace AUDIO {
 	static inline BOOL _0x584C4944E94361AA(int p0, int p1) { return vh::invoke<BOOL>(0x584C4944E94361AAull, p0, p1); }
 	// old name, now AUDIO::VI_REGISTER_ANIM_SCENE_WITH_NAME
 	static inline void _0x5856A33AB305C4EB(int p0, Any p1) { vh::invoke<void>(0x5856A33AB305C4EBull, p0, p1); }
-	// old name, now AUDIO::VI_IS_CONVERSATION_TASK_RUNNING
+	// old name, now AUDIO::VI_IS_PLANNING_GROUP_OBJECTIVE_RUNNING
 	static inline BOOL _0x58F42912BE725C5A(Entity p0, int p1) { return vh::invoke<BOOL>(0x58F42912BE725C5Aull, p0, p1); }
 	// old name, now AUDIO::VI_PLAY_SOUND_ITEM_FROM_ENTITY
 	static inline void _0x5B7B50A4B51DBB0F(int p0, Entity p1) { vh::invoke<void>(0x5B7B50A4B51DBB0Full, p0, p1); }
@@ -465,7 +465,7 @@ namespace AUDIO {
 	static inline BOOL _0x9204CFC4E4C4BC4B(Any p0) { return vh::invoke<BOOL>(0x9204CFC4E4C4BC4Bull, p0); }
 	// unnamed
 	static inline void _0x920E2B0799F57078(int p0) { vh::invoke<void>(0x920E2B0799F57078ull, p0); }
-	// old name, now AUDIO::VI_GET_PED_SCRIPTED_CONVERSATION
+	// old name, now AUDIO::VI_GET_PED_PLANNING_GROUP
 	static inline Entity _0x9272C400555EBD7D(Entity p0) { return vh::invoke<Entity>(0x9272C400555EBD7Dull, p0); }
 	// unnamed
 	static inline int _0x94CF96E6CE45C1FD() { return vh::invoke<int>(0x94CF96E6CE45C1FDull); }
@@ -475,7 +475,7 @@ namespace AUDIO {
 	static inline void _0x9AAB62BB8D2F5ADE(int p0) { vh::invoke<void>(0x9AAB62BB8D2F5ADEull, p0); }
 	// unnamed
 	static inline BOOL _0x9D27516D9F8BE4F7(Any p0) { return vh::invoke<BOOL>(0x9D27516D9F8BE4F7ull, p0); }
-	// old name, now AUDIO::VI_CREATE_EMPTY_CONVERSATION
+	// old name, now AUDIO::VI_CREATE_PLANNING_GROUP
 	static inline Entity _0x9E922CE01563A2C8() { return vh::invoke<Entity>(0x9E922CE01563A2C8ull); }
 	// unnamed
 	static inline void _0xA029C510F280295A(int p0, int p1, BOOL p2) { vh::invoke<void>(0xA029C510F280295Aull, p0, p1, p2); }
@@ -499,7 +499,7 @@ namespace AUDIO {
 	static inline void _0xBB80969118514B90(Entity p0, BOOL p1) { vh::invoke<void>(0xBB80969118514B90ull, p0, p1); }
 	// old name, now AUDIO::VI_SET_SIGNAL_VALUE_BOOL
 	static inline void _0xBC148C5D06C16D55(int p0, int p1, int p2) { vh::invoke<void>(0xBC148C5D06C16D55ull, p0, p1, p2); }
-	// old name, now AUDIO::VI_CLEAR_CONVERSATION_SPEAKER
+	// old name, now AUDIO::VI_CLEAR_PLANNING_GROUP_OBJECTIVE
 	static inline void _0xBD6EFF58FEBCBE8E(Entity p0, int p1) { vh::invoke<void>(0xBD6EFF58FEBCBE8Eull, p0, p1); }
 	// old name, now AUDIO::VI_IS_SIGNAL_TRIGGER_GROUP_ACTIVE
 	static inline BOOL _0xBE5C23272279A9D1(int p0) { return vh::invoke<BOOL>(0xBE5C23272279A9D1ull, p0); }
@@ -553,7 +553,7 @@ namespace AUDIO {
 	static inline void _0xEA1371159A8FA03D(int p0) { vh::invoke<void>(0xEA1371159A8FA03Dull, p0); }
 	// old name, now AUDIO::VI_CREATE_SOUND_HANDLE
 	static inline int _0xEA8BDD2E7DA931BA(int p0, int p1, Any p2) { return vh::invoke<int>(0xEA8BDD2E7DA931BAull, p0, p1, p2); }
-	// old name, now AUDIO::VI_DELETE_SCRIPTED_CONVERSATION
+	// old name, now AUDIO::VI_DELETE_PLANNING_GROUP
 	static inline void _0xEB9443B72FDDEC28(Any p0, BOOL p1) { vh::invoke<void>(0xEB9443B72FDDEC28ull, p0, p1); }
 	// old name, now AUDIO::VI_SET_SOUND_HANDLE_VARIABLE_INT
 	static inline void _0xEBD41FA0EF27A74F(int p0, int p1, int p2) { vh::invoke<void>(0xEBD41FA0EF27A74Full, p0, p1, p2); }
@@ -589,7 +589,7 @@ namespace AUDIO {
 	static inline BOOL _0xF705EC66ECA84EBE(int p0) { return vh::invoke<BOOL>(0xF705EC66ECA84EBEull, p0); }
 	// unnamed
 	static inline void _0xF71B58FBDB6F515E(Entity p0) { vh::invoke<void>(0xF71B58FBDB6F515Eull, p0); }
-	// old name, now AUDIO::VI_START_CONVERSATION_TASK
+	// old name, now AUDIO::VI_START_PLANNING_GROUP_OBJECTIVE
 	static inline void _0xF9A6FCBE6C5EBDEC(Entity p0, int p1, Any p2, int p3, int p4, int p5) { vh::invoke<void>(0xF9A6FCBE6C5EBDECull, p0, p1, p2, p3, p4, p5); }
 	// old name, now AUDIO::VI_IS_ANY_CONVERSATION_FOR_THIS_SCRIPT_PLAYING
 	static inline BOOL _0xF9B42C6F01A39E88(BOOL p0) { return vh::invoke<BOOL>(0xF9B42C6F01A39E88ull, p0); }
@@ -9883,7 +9883,7 @@ namespace _UNNAMED {
 	// inferred-descriptive
 	static inline int VI_GET_SCRIPTED_AMBIENT_SPEECH_STATE(int p0) { return vh::invoke<int>(0x9818AC1135F0161Eull, p0); }
 	// inferred-descriptive
-	static inline int VI_GET_SCRIPTED_CONVERSATION_LINE_COUNT(int p0) { return vh::invoke<int>(0x51CEE2CDCBA34CD2ull, p0); }
+	static inline int VI_GET_SCRIPTED_CONVERSATION_DATA_LINE_COUNT(int p0) { return vh::invoke<int>(0x51CEE2CDCBA34CD2ull, p0); }
 	// inferred-descriptive
 	static inline int VI_GET_SCRIPTED_CONVERSATION_STATE(int p0) { return vh::invoke<int>(0x61728345F34C2E6Eull, p0); }
 	// inferred-descriptive
@@ -10009,8 +10009,6 @@ namespace _UNNAMED {
 	// inferred-descriptive
 	static inline BOOL VI_HAS_BULLET_IMPACTED_IN_SCRIPT_AREA(int p0, BOOL p1, BOOL p2) { return vh::invoke<BOOL>(0x7A04DDFF3F92707Full, p0, p1, p2); }
 	// inferred-descriptive
-	static inline BOOL VI_HAS_CONVERSATION_TASK_FINISHED(Entity p0, int p1) { return vh::invoke<BOOL>(0x5CA5CEF4405ADB37ull, p0, p1); }
-	// inferred-descriptive
 	static inline BOOL VI_HAS_LAW_LOST_SIGHT_OF_PLAYER(Entity p0) { return vh::invoke<BOOL>(0x67F550CEA2069617ull, p0); }
 	// inferred-descriptive
 	static inline BOOL VI_HAS_PED_EVENT_HAPPENED_WITHIN_TIME(Entity p0, int p1, float p2, int p3) { return vh::invoke<BOOL>(0x220A0FCDC8825C4Cull, p0, p1, p2, p3); }
@@ -10018,6 +10016,8 @@ namespace _UNNAMED {
 	static inline BOOL VI_HAS_PED_ROOM_FOR_WEAPON(Entity p0, int p1) { return vh::invoke<BOOL>(0xD682BA28A7788719ull, p0, p1); }
 	// inferred-descriptive
 	static inline BOOL VI_HAS_PED_SCRIPT_TASK(Entity p0) { return vh::invoke<BOOL>(0xB178F8B7600A064Dull, p0); }
+	// inferred-descriptive
+	static inline BOOL VI_HAS_PLANNING_GROUP_OBJECTIVE_FINISHED(Entity p0, int p1) { return vh::invoke<BOOL>(0x5CA5CEF4405ADB37ull, p0, p1); }
 	// inferred-descriptive
 	static inline BOOL VI_HAS_SCRIPTED_VEHICLE_ROUTE_LOADED(int p0) { return vh::invoke<BOOL>(0x48218A70BA2B8590ull, p0); }
 	// inferred-descriptive
@@ -10121,6 +10121,8 @@ namespace _UNNAMED {
 	// inferred-descriptive
 	static inline BOOL VI_IS_PERSISTENT_CHARACTER_ENABLED(int p0) { return vh::invoke<BOOL>(0x948B09AA2AC2853Cull, p0); }
 	// inferred-descriptive
+	static inline BOOL VI_IS_PLANNING_GROUP_VALID(Entity p0) { return vh::invoke<BOOL>(0x4209689154932E5Eull, p0); }
+	// inferred-descriptive
 	static inline BOOL VI_IS_PLAYER_SWITCH_WAITING_TO_CONTINUE() { return vh::invoke<BOOL>(0x9BBE0965B5E99A20ull); }
 	// inferred-descriptive
 	static inline BOOL VI_IS_POINT_SEARCH_DONE(int p0) { return vh::invoke<BOOL>(0xC64DAA4BCC4151FAull, p0); }
@@ -10132,8 +10134,6 @@ namespace _UNNAMED {
 	static inline BOOL VI_IS_SCENARIO_FLAG_SET(Entity p0, int p1) { return vh::invoke<BOOL>(0xCAE602E79CABC8C5ull, p0, p1); }
 	// inferred-descriptive
 	static inline BOOL VI_IS_SCENARIO_POINT_IN_USE(Entity p0, BOOL p1) { return vh::invoke<BOOL>(0x33332A5EA41F82F3ull, p0, p1); }
-	// inferred-descriptive
-	static inline BOOL VI_IS_SCRIPTED_CONVERSATION_VALID(Entity p0) { return vh::invoke<BOOL>(0x4209689154932E5Eull, p0); }
 	// inferred-descriptive
 	static inline BOOL VI_IS_SCRIPT_DATA_LOADED(int p0) { return vh::invoke<BOOL>(0x13EDF6655820CE6Full, p0); }
 	// inferred-descriptive
@@ -10261,9 +10261,9 @@ namespace _UNNAMED {
 	// inferred-descriptive
 	static inline void VI_REMOVE_PARACHUTE_FROM_PED(Entity p0, BOOL p1, BOOL p2) { vh::invoke<void>(0x85733301156C236Full, p0, p1, p2); }
 	// inferred-descriptive
-	static inline void VI_REMOVE_PED_FROM_ALL_CONVERSATIONS(Entity p0, BOOL p1) { vh::invoke<void>(0x9F1FFE9FE0A16300ull, p0, p1); }
+	static inline void VI_REMOVE_PED_FROM_ALL_PLANNING_GROUPS(Entity p0, BOOL p1) { vh::invoke<void>(0x9F1FFE9FE0A16300ull, p0, p1); }
 	// inferred-descriptive
-	static inline void VI_REMOVE_PED_FROM_CONVERSATION(Entity p0, Entity p1, BOOL p2) { vh::invoke<void>(0xAEE011216AFA9AF6ull, p0, p1, p2); }
+	static inline void VI_REMOVE_PED_FROM_PLANNING_GROUP(Entity p0, Entity p1, BOOL p2) { vh::invoke<void>(0xAEE011216AFA9AF6ull, p0, p1, p2); }
 	// inferred-descriptive
 	static inline void VI_REMOVE_PED_TRAIT(Entity p0, Hash p1) { vh::invoke<void>(0x8D7996B61B2A921Bull, p0, p1); }
 	// inferred-descriptive
@@ -12080,7 +12080,7 @@ namespace _UNNAMED {
 	static inline void _0x41E264A6206A2CCB(BOOL p0) { vh::invoke<void>(0x41E264A6206A2CCBull, p0); }
 	// unnamed
 	static inline void _0x4206462198644846(Entity p0, BOOL p1) { vh::invoke<void>(0x4206462198644846ull, p0, p1); }
-	// old name, now _UNNAMED::VI_IS_SCRIPTED_CONVERSATION_VALID
+	// old name, now _UNNAMED::VI_IS_PLANNING_GROUP_VALID
 	static inline BOOL _0x4209689154932E5E(Entity p0) { return vh::invoke<BOOL>(0x4209689154932E5Eull, p0); }
 	// unnamed
 	static inline BOOL _0x42123B112A826BCC(int p0) { return vh::invoke<BOOL>(0x42123B112A826BCCull, p0); }
@@ -12412,7 +12412,7 @@ namespace _UNNAMED {
 	static inline Entity _0x516CCA3A3FB37DC3(Entity p0) { return vh::invoke<Entity>(0x516CCA3A3FB37DC3ull, p0); }
 	// old name, now _UNNAMED::VI_ADD_ANIM_EVENT_CALLBACK
 	static inline Entity _0x51ABEE187023A594(Entity p0, int p1, Any p2) { return vh::invoke<Entity>(0x51ABEE187023A594ull, p0, p1, p2); }
-	// old name, now _UNNAMED::VI_GET_SCRIPTED_CONVERSATION_LINE_COUNT
+	// old name, now _UNNAMED::VI_GET_SCRIPTED_CONVERSATION_DATA_LINE_COUNT
 	static inline int _0x51CEE2CDCBA34CD2(int p0) { return vh::invoke<int>(0x51CEE2CDCBA34CD2ull, p0); }
 	// unnamed
 	static inline void _0x51DC189B5D8AEC27(Entity p0, int p1, Hash p2, BOOL p3, Entity p4, int p5) { vh::invoke<void>(0x51DC189B5D8AEC27ull, p0, p1, p2, p3, p4, p5); }
@@ -12664,7 +12664,7 @@ namespace _UNNAMED {
 	static inline void _0x5C92280F8C31EFBB(int p0, int p1, BOOL p2, float p3, int p4) { vh::invoke<void>(0x5C92280F8C31EFBBull, p0, p1, p2, p3, p4); }
 	// unnamed
 	static inline BOOL _0x5C9CF2457D368D8B(int p0, int p1, Any p2) { return vh::invoke<BOOL>(0x5C9CF2457D368D8Bull, p0, p1, p2); }
-	// old name, now _UNNAMED::VI_HAS_CONVERSATION_TASK_FINISHED
+	// old name, now _UNNAMED::VI_HAS_PLANNING_GROUP_OBJECTIVE_FINISHED
 	static inline BOOL _0x5CA5CEF4405ADB37(Entity p0, int p1) { return vh::invoke<BOOL>(0x5CA5CEF4405ADB37ull, p0, p1); }
 	// unnamed
 	static inline void _0x5CA901F4BD03036E(int p0) { vh::invoke<void>(0x5CA901F4BD03036Eull, p0); }
@@ -14088,7 +14088,7 @@ namespace _UNNAMED {
 	static inline void _0x9F0DA767C013CCBF(int p0, Vector3 p1) { vh::invoke<void>(0x9F0DA767C013CCBFull, p0, p1); }
 	// unnamed
 	static inline BOOL _0x9F0E5AAAC37EC2B4(Entity p0, BOOL p1, BOOL p2) { return vh::invoke<BOOL>(0x9F0E5AAAC37EC2B4ull, p0, p1, p2); }
-	// old name, now _UNNAMED::VI_REMOVE_PED_FROM_ALL_CONVERSATIONS
+	// old name, now _UNNAMED::VI_REMOVE_PED_FROM_ALL_PLANNING_GROUPS
 	static inline void _0x9F1FFE9FE0A16300(Entity p0, BOOL p1) { vh::invoke<void>(0x9F1FFE9FE0A16300ull, p0, p1); }
 	// unnamed
 	static inline BOOL _0x9F46BFABE7E1C7B9(Entity p0, Entity p1) { return vh::invoke<BOOL>(0x9F46BFABE7E1C7B9ull, p0, p1); }
@@ -14390,7 +14390,7 @@ namespace _UNNAMED {
 	static inline void _0xAEAA97FF9C8439D2(Entity p0, int p1) { vh::invoke<void>(0xAEAA97FF9C8439D2ull, p0, p1); }
 	// unnamed
 	static inline void _0xAEB8E37D5C576D96() { vh::invoke<void>(0xAEB8E37D5C576D96ull); }
-	// old name, now _UNNAMED::VI_REMOVE_PED_FROM_CONVERSATION
+	// old name, now _UNNAMED::VI_REMOVE_PED_FROM_PLANNING_GROUP
 	static inline void _0xAEE011216AFA9AF6(Entity p0, Entity p1, BOOL p2) { vh::invoke<void>(0xAEE011216AFA9AF6ull, p0, p1, p2); }
 	// old name, now _UNNAMED::VI_START_PTFX_NON_LOOPED_AT_COORD
 	static inline int _0xAEF262DAD70A4BA1(int p0, Vector3 p1, Vector3 p2, float p3, BOOL p4, BOOL p5, BOOL p6, BOOL p7, int p8) { return vh::invoke<int>(0xAEF262DAD70A4BA1ull, p0, p1, p2, p3, p4, p5, p6, p7, p8); }

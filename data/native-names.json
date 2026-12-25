@@ -5145,19 +5145,19 @@
   },
   {
    "id": "0x4ADBA08B32C26691",
-   "name": "VI_ADD_PED_AS_CONVERSATION_SPEAKER",
+   "name": "VI_ADD_PED_TO_PLANNING_GROUP",
    "confidence": "inferred-descriptive",
    "takes": "eie",
    "gives": "",
-   "about": "Makes a ped a speaker of a scripted conversation. Takes: conversation, speaker number or -1, ped. The header types the conversation as an entity, but it isn't one.",
+   "about": "Adds a ped to a planning group. Arguments: planning group, place in the group or -1 for the first free one, ped. The member in place 0 is the leader, and a group has at most eight members. It does nothing when the place is taken.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the conversation and writes its id into the ped's speech data for that speaker place."
+     "text": "Finds the group by its handle, writes the ped into the member list and writes the group's id into the ped's objective data. The game's own AI condition for the leader of a group looks at the first member. A ped that is in another planning group is taken out of that one first."
     },
     {
      "kind": "scripts",
-     "text": "479 calls in 182 programs, the second value mostly 0 and the third value mostly the player, VI_CLEAR_CONVERSATION_SPEAKER(conversation, 0) often follows; its place in the game's list fits (after ADD_ENTITY_TO_AUDIO_MIX_GROUP, before ADD_PED_TO_CONVERSATION)."
+     "text": "479 calls in 182 programs. The place is mostly 0 and the ped is mostly the player."
     }
    ]
   },
@@ -6819,51 +6819,51 @@
   },
   {
    "id": "0x9E922CE01563A2C8",
-   "name": "VI_CREATE_EMPTY_CONVERSATION",
+   "name": "VI_CREATE_PLANNING_GROUP",
    "confidence": "inferred-descriptive",
    "takes": "",
    "gives": "e",
-   "about": "Makes a new scripted conversation without a hash and gives its handle. Takes nothing. The header types the handle it gives as an entity, but it isn't one.",
+   "about": "Makes a new empty planning group and gives its handle. A planning group is up to eight peds that follow an objective together. Takes nothing.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Makes the conversation object and hands it to the running script as something the script owns, the way CREATE_GROUP and CREATE_PICKUP do."
+     "text": "Makes the group object and hands it to the running script as something the script owns, the way CREATE_GROUP and CREATE_PICKUP do. The pool it comes from has the hash of the class name CPlanningGroup as its key."
     },
     {
      "kind": "scripts",
-     "text": "433 calls in 182 programs. VI_ADD_PED_AS_CONVERSATION_SPEAKER follows with the new handle 278 times. Its place in the game's list fits (before _CREATE_NEW_SCRIPTED_PED_AMBIENT_SPEECH)."
+     "text": "433 calls in 182 programs. VI_ADD_PED_TO_PLANNING_GROUP follows with the new handle 278 times."
     }
    ]
   },
   {
    "id": "0xBD6EFF58FEBCBE8E",
-   "name": "VI_CLEAR_CONVERSATION_SPEAKER",
+   "name": "VI_CLEAR_PLANNING_GROUP_OBJECTIVE",
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "",
-   "about": "Empties one speaker place of a scripted conversation. Takes: conversation, place number (nearly always 0). The header types the conversation as an entity, but it isn't one.",
+   "about": "Clears the objective in one of the four places of a planning group. Arguments: planning group, place from 0 to 3 (nearly always 0).",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the conversation and resets the voice hash and the ped of that place, the opposite of VI_ADD_PED_AS_CONVERSATION_SPEAKER."
+     "text": "Finds the group and resets the objective hash and the settings of that place, which VI_START_PLANNING_GROUP_OBJECTIVE fills."
     },
     {
      "kind": "scripts",
-     "text": "1909 calls in 183 programs, near VI_ADD_PED_AS_CONVERSATION_SPEAKER 199 times and near VI_CREATE_EMPTY_CONVERSATION 187 times. Its place in the game's list fits (after the CLEAR_CONVERSATION_HISTORY commands)."
+     "text": "1909 calls in 183 programs, near VI_ADD_PED_TO_PLANNING_GROUP 199 times and near VI_CREATE_PLANNING_GROUP 187 times. Its place in the game's list fits (after _CLEAR_CONVERSATION_HISTORY_FOR_SCRIPTED_CONVERSATION, before _CREATE_NEW_SCRIPTED_PED_AMBIENT_SPEECH)."
     }
    ]
   },
   {
    "id": "0xEB9443B72FDDEC28",
-   "name": "VI_DELETE_SCRIPTED_CONVERSATION",
+   "name": "VI_DELETE_PLANNING_GROUP",
    "confidence": "inferred-descriptive",
    "takes": "ab",
    "gives": "",
-   "about": "Ends a scripted conversation and sets the script's handle to 0. Takes: the handle by address, 1.",
+   "about": "Deletes a planning group and sets the script's handle to 0. Arguments: address of the handle, bool (what it changes is not known).",
    "evidence": [
     {
      "kind": "code",
-     "text": "Clears the conversation, marks it as ended and writes 0 to the handle that the script passed."
+     "text": "Takes all members out of the group, marks it as deleted and writes 0 to the handle that the script passed."
     },
     {
      "kind": "scripts",
@@ -9739,73 +9739,73 @@
   },
   {
    "id": "0x4209689154932E5E",
-   "name": "VI_IS_SCRIPTED_CONVERSATION_VALID",
+   "name": "VI_IS_PLANNING_GROUP_VALID",
    "confidence": "inferred-descriptive",
    "takes": "e",
    "gives": "b",
-   "about": "True when the handle belongs to a scripted conversation that has not been deleted. Argument: conversation. The header types it as an entity, but it isn't one.",
+   "about": "True when the handle belongs to a planning group that has not been deleted. Argument: planning group.",
    "evidence": [
     {
      "kind": "code",
-     "text": "False for a handle of 0 or one that is not found. Otherwise it reads the mark that VI_DELETE_SCRIPTED_CONVERSATION sets and gives the opposite."
+     "text": "False for an empty handle or one that is not found. Otherwise it reads the mark that VI_DELETE_PLANNING_GROUP sets and gives the opposite."
     },
     {
      "kind": "scripts",
-     "text": "46 calls in 5 scripts. When it is false, scripts make a new conversation with VI_CREATE_EMPTY_CONVERSATION and add the player as a speaker."
+     "text": "46 calls in 5 programs. When it is false, scripts make a new group and add the player to it. Its place in the game's list fits (after IS_PED_TRYING_TO_ENTER_A_LOCKED_VEHICLE, before IS_RADIO_RETUNING)."
     }
    ]
   },
   {
    "id": "0xF9A6FCBE6C5EBDEC",
-   "name": "VI_START_CONVERSATION_TASK",
+   "name": "VI_START_PLANNING_GROUP_OBJECTIVE",
    "confidence": "inferred-descriptive",
    "takes": "eiaiii",
    "gives": "",
-   "about": "Starts a prepared piece of behaviour on a scripted conversation, in one of its four places. Arguments: conversation, id of the behaviour, its settings, place from 0 to 3 (mostly 0), number (mostly -1), number (mostly 0). The header types the conversation as an entity, but it isn't one.",
+   "about": "Gives a planning group an objective to follow, in one of its four places. Arguments: planning group, name hash of the objective, settings of the objective, place from 0 to 3 (mostly 0), number (mostly -1), number (mostly 0).",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the conversation, writes the id and the settings into that place, clears the finished mark and sets the running mark."
+     "text": "Finds the group, looks the objective up by its hash, writes the hash and the settings into that place, marks it as running and hands the objective to every member."
     },
     {
      "kind": "scripts",
-     "text": "680 calls in 167 scripts, near VI_ADD_PED_AS_CONVERSATION_SPEAKER. Its place in the game's list fits a START name (after SKIP_TO_NEXT_SCRIPTED_CONVERSATION_LINE, before STOP_CURRENT_PLAYING_SPEECH)."
+     "text": "680 calls in 167 programs. An objective hash that scripts pass is a name in the game's own objective data file. Its place in the game's list fits (after SKIP_TO_NEXT_SCRIPTED_CONVERSATION_LINE, before STOP_CURRENT_PLAYING_SPEECH)."
     }
    ]
   },
   {
    "id": "0x58F42912BE725C5A",
-   "name": "VI_IS_CONVERSATION_TASK_RUNNING",
+   "name": "VI_IS_PLANNING_GROUP_OBJECTIVE_RUNNING",
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "b",
-   "about": "True while a piece of behaviour started with VI_START_CONVERSATION_TASK runs on a scripted conversation. Arguments: conversation, place from 0 to 3 (mostly 0). The header types the conversation as an entity, but it isn't one.",
+   "about": "True while an objective runs in one of the four places of a planning group. Arguments: planning group, place from 0 to 3 (mostly 0).",
    "evidence": [
     {
      "kind": "code",
-     "text": "Reads the running mark of that place. VI_START_CONVERSATION_TASK sets it, and the code that ends the behaviour clears it."
+     "text": "Reads the running mark of that place. VI_START_PLANNING_GROUP_OBJECTIVE sets it, and the code that ends an objective clears it."
     },
     {
      "kind": "scripts",
-     "text": "144 calls in 32 scripts. Scripts test it before they start a new one with VI_START_CONVERSATION_TASK. Its place in the game's list fits (after IS_ANY_SPEECH_PLAYING, before AUDIO_IS_MUSIC_PLAYING)."
+     "text": "144 calls in 32 programs. Some of them clear the objective and delete the group when it is still true."
     }
    ]
   },
   {
    "id": "0x5CA5CEF4405ADB37",
-   "name": "VI_HAS_CONVERSATION_TASK_FINISHED",
+   "name": "VI_HAS_PLANNING_GROUP_OBJECTIVE_FINISHED",
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "b",
-   "about": "True when a piece of behaviour started with VI_START_CONVERSATION_TASK on a scripted conversation is done. Arguments: conversation, place from 0 to 3 (nearly always 0). The header types the conversation as an entity, but it isn't one.",
+   "about": "True when the objective in one of the four places of a planning group was completed. It stays false when the objective failed. Arguments: planning group, place from 0 to 3 (nearly always 0).",
    "evidence": [
     {
      "kind": "code",
-     "text": "Reads a mark in the same record as VI_IS_CONVERSATION_TASK_RUNNING. VI_START_CONVERSATION_TASK clears that mark when it starts a new one."
+     "text": "Reads the done mark of that place. The game sets it and clears the running mark when enough members have done their part. When the objective fails, it sets another mark instead. VI_START_PLANNING_GROUP_OBJECTIVE clears both."
     },
     {
      "kind": "scripts",
-     "text": "378 calls in 94 scripts. Scripts go to their next step when it is true, the same as when they have no conversation. Its place in the game's list fits a HAS name (after GET_VEHICLE_PED_IS_USING, before IS_AMBIENT_SPEECH_PLAYING)."
+     "text": "378 calls in 94 programs. Scripts go on to their next step when it is true. Its place in the game's list fits (after GET_VEHICLE_PED_IS_USING, before IS_AMBIENT_SPEECH_PLAYING)."
     }
    ]
   },
@@ -11479,15 +11479,15 @@
   },
   {
    "id": "0x5228E1BFB8B1B049",
-   "name": "VI_DELETE_ALL_SCRIPTED_CONVERSATIONS",
+   "name": "VI_DELETE_ALL_PLANNING_GROUPS",
    "confidence": "inferred-descriptive",
    "takes": "b",
    "gives": "",
-   "about": "(bool) Ends and removes all scripted conversations. 1 in all calls.",
+   "about": "Deletes all planning groups. Argument: bool, 1 in all calls.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Goes through every scripted conversation, ends it, and removes it with the function VI_DELETE_SCRIPTED_CONVERSATION uses."
+     "text": "Goes through every planning group, takes its members out and marks it as deleted, with the functions VI_DELETE_PLANNING_GROUP uses."
     },
     {
      "kind": "scripts",
@@ -13481,37 +13481,37 @@
   },
   {
    "id": "0xAEE011216AFA9AF6",
-   "name": "VI_REMOVE_PED_FROM_CONVERSATION",
+   "name": "VI_REMOVE_PED_FROM_PLANNING_GROUP",
    "confidence": "inferred-descriptive",
    "takes": "eeb",
    "gives": "",
-   "about": "Takes a ped out of one scripted conversation. Takes the conversation, the ped and a true or false value.",
+   "about": "Takes a ped out of one planning group. Arguments: planning group, ped, bool (what it changes is not known).",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the conversation in the script's own list and takes the ped out of its speakers with the function that VI_REMOVE_PED_FROM_ALL_CONVERSATIONS uses."
+     "text": "Finds the group by its handle and takes the ped out of its member list with the function VI_REMOVE_PED_FROM_ALL_PLANNING_GROUPS uses."
     },
     {
      "kind": "scripts",
-     "text": "2 calls in 1 program, both with 1 as the last value. Its place in the game's list fits (after REMOVE_ENTITY_FROM_AUDIO_MIX_GROUP, before RESET_PED_LAST_VEHICLE)."
+     "text": "2 calls in 1 program, both with 1 for the bool. Its place in the game's list fits (after REMOVE_ENTITY_FROM_AUDIO_MIX_GROUP, before RESET_PED_LAST_VEHICLE)."
     }
    ]
   },
   {
    "id": "0x9F1FFE9FE0A16300",
-   "name": "VI_REMOVE_PED_FROM_ALL_CONVERSATIONS",
+   "name": "VI_REMOVE_PED_FROM_ALL_PLANNING_GROUPS",
    "confidence": "inferred-descriptive",
    "takes": "eb",
    "gives": "",
-   "about": "Takes a ped out of every scripted conversation. Takes the ped and a true or false value.",
+   "about": "Takes a ped out of every planning group. Arguments: ped, bool (what it changes is not known).",
    "evidence": [
     {
      "kind": "code",
-     "text": "Goes through all conversations and takes the ped out of the speakers of each one."
+     "text": "Goes through all planning groups and takes the ped out of the member list of each one."
     },
     {
      "kind": "scripts",
-     "text": "11 calls in 2 programs. Its place in the game's list fits (after REMOVE_ENTITY_FROM_AUDIO_MIX_GROUP, before RESET_PED_LAST_VEHICLE)."
+     "text": "11 calls in 2 programs, all with 1 for the bool. Its place in the game's list fits (after REMOVE_ENTITY_FROM_AUDIO_MIX_GROUP, before RESET_PED_LAST_VEHICLE)."
     }
    ]
   },
@@ -18307,19 +18307,19 @@
   },
   {
    "id": "0x9272C400555EBD7D",
-   "name": "VI_GET_PED_SCRIPTED_CONVERSATION",
+   "name": "VI_GET_PED_PLANNING_GROUP",
    "confidence": "inferred-descriptive",
    "takes": "e",
    "gives": "e",
-   "about": "(ped) -> conversation. Gives the scripted conversation the ped takes part in. It is empty when the ped is in none, which VI_IS_SCRIPTED_CONVERSATION_VALID tells.",
+   "about": "(ped) -> planning group. Gives the planning group the ped is a member of. The handle is empty when the ped is in none, which VI_IS_PLANNING_GROUP_VALID tells.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Goes through all live scripted conversations, looks for the ped among the speakers of each and hands out the id of the first one that has them."
+     "text": "Goes through all planning groups that are not deleted and looks for the ped in the member list of each. The game's own AI conditions for being in a group and for being its leader use the same search."
     },
     {
      "kind": "scripts",
-     "text": "Scripts pass the player's ped, test the result with VI_IS_SCRIPTED_CONVERSATION_VALID and then call VI_CLEAR_CONVERSATION_SPEAKER on it. Its place in the game's list fits (after _GET_PED_IN_TRANSPORT_SEAT, before GET_PLAYER_RADIO_STATION_GENRE)."
+     "text": "2 calls in 2 programs. Scripts test the result with VI_IS_PLANNING_GROUP_VALID and then call VI_CLEAR_PLANNING_GROUP_OBJECTIVE on it. Its place in the game's list fits (after _GET_PED_IN_TRANSPORT_SEAT, before GET_PLAYER_RADIO_STATION_GENRE)."
     }
    ]
   },
@@ -22557,7 +22557,7 @@
   },
   {
    "id": "0x51CEE2CDCBA34CD2",
-   "name": "VI_GET_SCRIPTED_CONVERSATION_LINE_COUNT",
+   "name": "VI_GET_SCRIPTED_CONVERSATION_DATA_LINE_COUNT",
    "confidence": "inferred-descriptive",
    "takes": "i",
    "gives": "i",
