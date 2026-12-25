@@ -4686,6 +4686,35 @@ for _, f in ipairs({
 }) do if not pcall(f) then errors = errors + 1 end end
 vh.notify("world errors " .. errors)
 )");
+    CreateDirectoryW((g_root + L"\\entkeys").c_str(), nullptr);
+    put(L"entkeys\\a\\main.lua", R"(
+local at = {x = -1, y = 2, z = 3}
+local seen = {}
+for _, e in ipairs(vh.nearby("ped", at, 7.5)) do seen[e] = tostring(e) end
+local found, same = 0, 0
+for i, e in ipairs(vh.nearby("ped", at, 7.5)) do
+  if seen[e] == tostring(e) then found = found + 1 end
+  if e == vh.world("ped")[i] then same = same + 1 end
+end
+vh.notify(string.format("keys equal %d found %d", same, found))
+local n = 0
+for _ in pairs(seen) do n = n + 1 end
+vh.notify("keys in the table " .. n)
+-- an entity nobody holds is let go: 2000 different ones don't pile up
+local function ent(id) local b = vh.buffer(16) b:set_i64(0, id) return b:entity(0) end
+collectgarbage() collectgarbage()
+local before = collectgarbage("count")
+for i = 1000, 2999 do ent(i) end
+collectgarbage() collectgarbage()
+vh.notify("keys kept " .. tostring(collectgarbage("count") - before < 40))
+-- both halves count
+local function two(a, b) local m = vh.buffer(16) m:set_i64(0, a) m:set_i64(8, b) return m:entity(0) end
+vh.notify("keys halves " .. tostring(two(5, 1) == two(5, 2)) .. " " .. tostring(rawequal(two(5, 1), two(5, 2))))
+-- a key stays the old entity's: a new one with other bytes never finds it
+local gone = {[ent(7)] = "old"}
+collectgarbage() collectgarbage()
+vh.notify("keys gone " .. tostring(gone[ent(8)]) .. " " .. tostring(gone[ent(7)]))
+)");
     CreateDirectoryW((g_root + L"\\owners").c_str(), nullptr);
     put(L"owners\\a\\main.lua", R"(
 presses = 0
@@ -4828,6 +4857,15 @@ end)
               "error; vh.entities_owned by owner or all; \"\" takes a tag off",
               tg.noted("tags true true false Patrol nil false") && tg.noted("owned 1 2 0") && tg.noted("untagged nil 1"),
               [&] { std::string t; for (auto& x : tg.notes) t += x + "; "; return t; }());
+    }
+    {
+        AtlasGame kg;
+        lh::Host kh(kg);
+        kh.loadAll(g_root + L"\\entkeys");
+        check("an entity as a table key: the same entity from a second call finds it, and one nobody holds is let go",
+              kg.noted("keys equal 2 found 2") && kg.noted("keys in the table 2") && kg.noted("keys kept true") && kg.noted("keys halves false false") &&
+                  kg.noted("keys gone nil old"),
+              [&] { std::string t; for (auto& x : kg.notes) t += x + "; "; return t; }());
     }
     for (int fail : {-1, -2, -3}) {
         AtlasGame wg;

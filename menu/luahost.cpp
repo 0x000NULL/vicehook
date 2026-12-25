@@ -93,10 +93,29 @@ std::wstring fileIn(lua_State* L, int arg) {
 const char* kEntity = "vh.entity";
 const char* kPage = "vh.page";
 
+// One Lua object per entity and mod: a table key goes by the object, so a second object for the same entity would never find
+// what was kept under the first. The table holds its values weakly, so an entity no mod holds is let go.
 void pushEntity(lua_State* L, Entity e) {
     if (!e.valid()) return lua_pushnil(L);
-    *static_cast<Entity*>(lua_newuserdatauv(L, sizeof(Entity), 0)) = e;
-    luaL_setmetatable(L, kEntity);
+    static const char kEntities = 0;
+    if (lua_rawgetp(L, LUA_REGISTRYINDEX, &kEntities) != LUA_TTABLE) {
+        lua_pop(L, 1);
+        lua_newtable(L);
+        lua_createtable(L, 0, 1), lua_pushliteral(L, "v"), lua_setfield(L, -2, "__mode"), lua_setmetatable(L, -2);
+        lua_pushvalue(L, -1), lua_rawsetp(L, LUA_REGISTRYINDEX, &kEntities);
+    }
+    const uint64_t key[2] = {e.a, e.b};
+    lua_pushlstring(L, reinterpret_cast<const char*>(key), sizeof(key));
+    lua_pushvalue(L, -1);
+    if (lua_rawget(L, -3) == LUA_TNIL) {
+        lua_pop(L, 1);
+        *static_cast<Entity*>(lua_newuserdatauv(L, sizeof(Entity), 0)) = e;
+        luaL_setmetatable(L, kEntity);
+        lua_pushvalue(L, -1), lua_insert(L, -3), lua_rawset(L, -4);  // table, object
+    } else {
+        lua_remove(L, -2);  // the key
+    }
+    lua_remove(L, -2);  // the table
 }
 Entity checkEntity(lua_State* L, int i) {
     if (lua_isnoneornil(L, i)) return Entity{};
