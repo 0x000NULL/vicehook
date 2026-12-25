@@ -308,7 +308,7 @@ public:
 // Where the saves are
 // ---------------------------------------------------------------------------
 
-// One rule for each runner, checked against its source on 2026-12-22. Every runner reads an empty variable as not set.
+// One rule for each runner, checked against its source on 2026-12-22 (Coroq 1.5.1 on 2026-12-25). Every runner reads an empty variable as not set.
 // Without LOCALAPPDATA they fall back to Unix variables or a relative folder; we don't follow them there.
 Where findSaves(const Host& host) {
     const auto env = [&](const wchar_t* n) { return host.env(n); };
@@ -374,6 +374,10 @@ Where findSaves(const Host& host) {
     if (exe == L"kelvaroq-engine.exe") {
         if (const auto v = env(L"KELVAROQ_DATA_DIR"); !v.empty()) return at(v, "KELVAROQ_DATA_DIR");
         return inLocal(L"\\kelvaroq\\data", "Kelvaroq's data folder in LOCALAPPDATA");
+    }
+    if (exe == L"coroq-engine.exe") {  // its launcher always sets the variable, also for a folder picked in its settings
+        if (const auto v = env(L"COROQ_DATA_DIR"); !v.empty()) return at(v, "COROQ_DATA_DIR");
+        return inLocal(L"\\Coroq\\data", "Coroq's data folder in LOCALAPPDATA");
     }
     if (exe == L"victory.exe") {
         if (const auto v = env(L"VICTORY_DATA_DIR"); !v.empty()) return at(v, "VICTORY_DATA_DIR");
@@ -1378,7 +1382,8 @@ std::string otherRunner(const std::vector<Program>& all, DWORD self) {
         if (own.count(p.pid)) continue;
         for (const wchar_t* n : {L"larp.exe", L"larp-nerr.exe", L"vodka.exe", L"kovak.exe", L"minixs.exe", L"victory.exe",
                                  L"victory-amd.exe", L"victory-nvidia.exe", L"victory-intel.exe", L"vesper.exe",
-                                 L"kelvaroq-engine.exe", L"leonida.exe", L"darner.exe", L"game_scarlett_master.exe"})
+                                 L"kelvaroq-engine.exe", L"coroq-engine.exe", L"leonida.exe", L"darner.exe",
+                                 L"game_scarlett_master.exe"})
             if (same(p.name, n)) return utf8(p.name);
     }
     return {};
@@ -1658,7 +1663,7 @@ Host hostNow(const std::wstring& iniFolder) {
     h.cwd.resize(std::min<DWORD>(GetCurrentDirectoryW(static_cast<DWORD>(h.cwd.size()), h.cwd.data()), 32767));
     std::map<std::wstring, std::wstring> env;
     for (const wchar_t* n : {L"LOCALAPPDATA", L"APPDATA", L"LARP_DATA_DIR", L"DARNER_DATA_DIR", L"DARNER_HOME",
-                             L"KELVAROQ_DATA_DIR", L"VICTORY_DATA_DIR", L"VICTORY_CONFIG", L"VICTORY_HOME"})
+                             L"KELVAROQ_DATA_DIR", L"COROQ_DATA_DIR", L"VICTORY_DATA_DIR", L"VICTORY_CONFIG", L"VICTORY_HOME"})
         env[n] = environment(n);
     h.env = [env](const wchar_t* n) {
         const auto v = env.find(n);
