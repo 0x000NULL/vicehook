@@ -17655,7 +17655,7 @@
    "confidence": "inferred-descriptive",
    "takes": "iif",
    "gives": "",
-   "about": "(pool game id, ball 0 to 15, x, y). Puts a pool ball at a place on the table. x and y are world coordinates, the height comes from the table.",
+   "about": "(pool game id, ball 0 to 15, x and y). Puts a pool ball at a place on the table. x and y are world coordinates, the height comes from the table. x and y share one 64-bit argument: x is a float in the low 4 bytes, y a float in the high 4. A call by name passes only x, and y is 0. To pass both from C++, call it by its id with one uint64_t.",
    "evidence": [
     {
      "kind": "code",
@@ -17691,7 +17691,7 @@
    "confidence": "inferred-descriptive",
    "takes": "if",
    "gives": "",
-   "about": "(pool game id, x, y). Sets the spot on the cue ball that the player is aiming at. 0 and 0 is the middle of the ball.",
+   "about": "(pool game id, x and y). Sets the spot on the cue ball that the player is aiming at. 0 and 0 is the middle of the ball. x and y share one 64-bit argument: x is a float in the low 4 bytes, y a float in the high 4. A call by name passes only x, and y is 0. To pass both from C++, call it by its id with one uint64_t.",
    "evidence": [
     {
      "kind": "code",
@@ -18095,11 +18095,11 @@
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the character's ped with the same lookup as VI_SET_PERSCHAR_WETNESS, gets the same part of the ped's look and reads a number there."
+     "text": "Finds the character's ped with the same lookup as the native that sets it, gets the same part of the ped's look and reads a number there."
     },
     {
      "kind": "scripts",
-     "text": "2 programs take 0.01 off the result and hand it to VI_SET_PERSCHAR_WETNESS while it is above 0. Its place in the game's list fits (after _GET_PED_FROM_INDEXED_ITEM, before GET_PREV_WEATHER_TYPE_HASH_NAME)."
+     "text": "2 programs take 0.01 off the result and hand it to the native that sets it while it is above 0. Its place in the game's list fits (after _GET_PED_FROM_INDEXED_ITEM, before GET_PREV_WEATHER_TYPE_HASH_NAME)."
     }
    ]
   },
@@ -18653,7 +18653,7 @@
    "confidence": "inferred-descriptive",
    "takes": "ifffe",
    "gives": "",
-   "about": "(pool game id, angle in degrees, strength, two floats for the spot on the ball, ped). Takes a shot in a game of pool and works out how all the balls roll.",
+   "about": "(pool game id, angle in degrees, strength, x and y of the spot on the ball, ped). Takes a shot in a game of pool and works out how all the balls roll. x and y share one 64-bit argument: x is a float in the low 4 bytes, y a float in the high 4. A call by name passes only x, and y is 0. To pass both from C++, call it by its id with one uint64_t.",
    "evidence": [
     {
      "kind": "code",
@@ -18797,7 +18797,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vfi",
    "gives": "",
-   "about": "(point, two floats, number). Opens a small menu of entries at a point in the world. The two floats move it from that point. With all of them 0 it comes up at a fixed place. What the number changes is not settled.",
+   "about": "(point, x and y, number). Opens a small menu of entries at a point in the world. x and y move it from that point. With all of them 0 it comes up at a fixed place. What the number changes is not settled. x and y share one 64-bit argument: x is a float in the low 4 bytes, y a float in the high 4. A call by name passes only x, and y is 0. To pass both from C++, call it by its id with one uint64_t.",
    "evidence": [
     {
      "kind": "code",
@@ -20871,7 +20871,7 @@
    "confidence": "inferred-descriptive",
    "takes": "ai",
    "gives": "",
-   "about": "(address of an outfit handle) Lets go of an outfit that a script holds.",
+   "about": "(outfit handle: its first 8 bytes, then its last 4). Lets go of an outfit that a script holds. The handle is 12 bytes and goes in by value, not as an address.",
    "evidence": [
     {
      "kind": "code",
