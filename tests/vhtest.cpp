@@ -29,7 +29,7 @@
 // ViceLua.asi and scripts\vh-luatest for the Lua half), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "mission" a Lua mission
 // from start to end (B71; needs the run script, ViceLua.asi and examples/delivery/mod in scripts\delivery),
-// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "pausesave" the pause menu's Save refused as another model and "pausesave2" the same with real saves (B92; only on a copied save, through tests/pausesave.py), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
+// "debugdraw" the debugdraw library's screen points against the game's own (B71; needs ViceLua.asi and examples/xray/mod in scripts\xray), "nav" the nav library's trips: a ped and a car that arrive, and a frozen ped and car that give up (B71; needs ViceLua.asi and examples/errand/mod in scripts\errand), "hudkit" the hudkit library's bars, timer and question (B71; needs the run script, ViceLua.asi and examples/getaway/mod in scripts\getaway), "npc" the npc library's orders: go, follow, guard and leave, with a frozen ped and a neutral one as controls (B71; needs ViceLua.asi and examples/lookout/mod in scripts\lookout), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "textinput" the name page of a Lua mod's text field (needs the run script, ViceMenu.asi and scripts\vh-textinput), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "pausesave" the pause menu's Save refused as another model and "pausesave2" the same with real saves (B92; only on a copied save, through tests/pausesave.py), "pauseclose" pauseMenuClose from a row and from another thread (N48; the first part of a boot), "animscene" an anim scene made, driven by its variables and released (W8), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "blackboard" the ped's blackboard natives set, read and removed, from C and
 // from Lua (with ViceLua.asi and scripts\vh-fields for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "luakept" what a Lua mod set over good and bad saves of its files (with ViceLua.asi and scripts\vh-kept),
@@ -1417,6 +1417,7 @@ void selftestMap();
 void selftestWardrobe();
 void selftestPauseSave();
 void selftestPauseSave2();
+void selftestPauseClose();
 void selftestShop();
 void selftestStreamList();
 void selftestStreamGone();
@@ -2258,7 +2259,7 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers}, {"modmeekeys", selftestModmeeKeys},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", [] { selftestPipe(); selftestPipeSpawn(); }},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"pausesave", selftestPauseSave}, {"pausesave2", selftestPauseSave2}, {"animscene", selftestAnimScene}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
+                                  {"pipe", [] { selftestPipe(); selftestPipeSpawn(); }},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"pausesave", selftestPauseSave}, {"pausesave2", selftestPauseSave2}, {"pauseclose", selftestPauseClose}, {"animscene", selftestAnimScene}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
@@ -7970,6 +7971,506 @@ void selftestPauseSave2() {
     check("B92: as the own character again, a save from the pause menu is written", again.pick == PASSED_ON && again.written && again.kept, say(again).c_str());
     check("B92: the pause menu closed each time and the scripts ran again", closedAll, closedAll ? "4 of 4" : "not each time");
     r.end();
+}
+
+// ---- part "pauseclose": N48, pauseMenuClose from a row's own function and from another thread. No script runs while the
+// pause menu is up, so a thread presses the pad (through the run script) and watches, and the script thread only counts its
+// ticks and says where the player is. The part reads each screen's state byte from the game's own list, not through
+// ViceHook: 1 closed, 2 open, 3 closing. It makes no save and answers no question of the game. It has to be the first part
+// of a boot: the game reads the pause menu's rows when the menu first opens.
+namespace pauseclose {
+constexpr uint32_t kPauseMenu = 0x01C46AD2, kSaveLoad = 0xB16658E1, kMap = 0x8646B488, kSettings = 0x72417E17, kHelp = 0xD18A333E, kProgress = 0x40F57733;
+enum { ST_UNREADABLE = -1, ST_NOT_LISTED = -2, ST_OTHER_KIND = -3, ST_CLOSED = 1, ST_OPEN = 2, ST_CLOSING = 3 };
+constexpr uintptr_t kListGetter = 0x1883DB0, kInnerAt18 = 0x4DF8430;  // 1.0.2.1; the bytes are checked first
+
+// The state byte of the screen NAME; QUEUE gets the byte that says whether a close from another thread is taken.
+int screenState(uint32_t name, int* queue) {
+    const uintptr_t base = reinterpret_cast<uintptr_t>(getGameBase());
+    if (queue) *queue = -1;
+    __try {
+        const unsigned char* c = reinterpret_cast<const unsigned char*>(base + kListGetter);
+        if (c[0] != 0x48 || c[1] != 0x8B || c[2] != 0x05 || c[7] != 0xC3) return ST_UNREADABLE;
+        const uintptr_t mgr = *reinterpret_cast<const uintptr_t*>(c + 7 + *reinterpret_cast<const int32_t*>(c + 3));
+        if (!mgr) return ST_UNREADABLE;
+        if (queue) *queue = *reinterpret_cast<const uint8_t*>(mgr + 0x8F8);
+        const uintptr_t list = *reinterpret_cast<const uintptr_t*>(mgr + 0x20);
+        const int n = *reinterpret_cast<const uint16_t*>(mgr + 0x28);
+        for (int i = 0; list && i < n; i++) {
+            if (*reinterpret_cast<const uint32_t*>(list + i * 0x10) != name) continue;
+            const uintptr_t app = *reinterpret_cast<const uintptr_t*>(list + i * 0x10 + 8);
+            if (!app) return ST_NOT_LISTED;
+            const uintptr_t inner = *reinterpret_cast<const uintptr_t*>(*reinterpret_cast<const uintptr_t*>(app) + 0x28);
+            return inner == base + kInnerAt18 ? *reinterpret_cast<const uint8_t*>(app + 0x18 + 0x22) : ST_OTHER_KIND;
+        }
+        return ST_NOT_LISTED;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return ST_UNREADABLE;
+    }
+}
+int state(uint32_t name) { return screenState(name, nullptr); }
+int paused() {  // the game's own pause byte: 1, 0, or -1 when it can't be told
+    uint32_t known = 0;
+    const uint32_t on = gameState(&known);
+    return known & VH_STATE_PAUSED ? (on & VH_STATE_PAUSED ? 1 : 0) : -1;
+}
+
+std::atomic<bool> g_rowCloses{false};
+std::atomic<int> g_picks{0}, g_rowAnswer{-99};
+std::atomic<ULONGLONG> g_pickedAt{0};
+void rowPicked(int, void*) {  // on the game's UI thread
+    if (g_rowCloses) g_rowAnswer = pauseMenuClose();
+    g_pickedAt = GetTickCount64();
+    g_picks++;
+}
+// The Lua mod's row (tests/luamods/vh-pauseclose): its function sends an event each time it runs. Written on the script thread.
+std::atomic<int> g_luaRow{0}, g_luaPicks{0}, g_luaState{-99};
+std::string g_luaSaid;
+void luaReady(const char*, const char* json, void*) {  // "<row id> <what row_close gave>"
+    g_luaSaid = jsonText(json);
+    g_luaRow = atoi(g_luaSaid.c_str());
+}
+void luaPicked(const char*, const char*, void*) {
+    g_luaState = state(kPauseMenu);
+    g_luaPicks++;
+}
+
+struct Run {
+    int row = 0, shots = 0, moveFrom = 0;
+    std::string luaWhy;                 // why there is no Lua row
+    std::atomic<bool> saveHeld{false};  // the pause menu's Save writes nothing: a missed Down in question() can't save
+    std::atomic<ULONGLONG> beat{0};
+    std::atomic<int> ticks{0};
+    std::atomic<float> px{0}, py{0};
+    std::string lost;       // why the drive had to stop
+    bool ourClose = false;  // it stopped after a close of ours: that is a FAIL, all else is SETUP
+
+    // ---- the driver thread's
+    bool held() const { return static_cast<long long>(GetTickCount64() - beat.load()) > 1500; }  // the pause menu is open
+    template <class F> static bool until(F ok, DWORD ms) {
+        for (const ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end; Sleep(50))
+            if (ok()) return true;
+        return ok();
+    }
+    void press(const char* button, DWORD after) {
+        askFrom(std::string("pad ") + button);
+        Sleep(after);
+    }
+    void picture(const char* what, const char* set = "pauseclose") {
+        char name[64];
+        snprintf(name, sizeof(name), "%s-%02d", set, ++shots);
+        stInfo((std::string(name) + ".png").c_str(), what);
+        if (!askOffThread(name, "window", "picture")) stInfo(name, "no picture came within 20 s");
+    }
+    std::string rowLine() const { return askFrom("pauserow " + std::to_string(row)); }
+    std::string now() const {
+        int q = -1;
+        const int s = screenState(kPauseMenu, &q);
+        char d[160];
+        snprintf(d, sizeof(d), "state %d, pause byte %d, queue byte %d, ticks %d%s", s, paused(), q, ticks.load(), held() ? ", no tick runs" : "");
+        return d;
+    }
+    // False with a SETUP line when the run script says nothing on the row: then no press came through either
+    bool answers(const std::string& what) {
+        if (!rowLine().empty()) return true;
+        setupMiss(what.c_str(), ("the run script gave no answer on the row: " + now()).c_str());
+        return false;
+    }
+    bool openMenu() {
+        for (int i = 0; i < 3; i++) {
+            press("START", 500);
+            if (until([&] { return held() && state(kPauseMenu) == ST_OPEN; }, 5000)) {
+                Sleep(1000);  // its slide in
+                return true;
+            }
+        }
+        return false;
+    }
+    bool ticksRun() {  // ten ticks within 5 s
+        const int from = ticks;
+        return until([&] { return ticks - from >= 10; }, 5000);
+    }
+    bool backToGame() {  // with B, as a player does
+        for (int i = 0; i < 10 && held(); i++) press("B", 3000);
+        return !held() && ticksRun();
+    }
+    bool toRow() {
+        for (int backs = 0; backs < 4; backs++) {
+            std::string a = rowLine();
+            int last = numAfter(a, "rowgains", -1), stuck = 0;
+            for (int i = 0; i < 30 && stuck < 2; i++) {
+                if (focusOnRow(a)) return true;
+                press("DOWN", 500);
+                a = rowLine();
+                const int g = numAfter(a, "rowgains", -1);
+                stuck = g == last ? stuck + 1 : 0;
+                last = g;
+            }
+            if (focusOnRow(a)) return true;
+            press("B", 2000);  // a page (the map, say) is up, where Down moves no row
+            if (!held() && !openMenu()) return false;
+        }
+        return false;
+    }
+    bool openOnRow(const char* what) {
+        if (!openMenu()) return setupMiss(what, ("Start did not open the pause menu: " + now()).c_str()), false;
+        if (!toRow()) return setupMiss(what, ("the focus did not get to the row: " + rowLine()).c_str()), false;
+        return true;
+    }
+    bool moves(std::string& say) {  // a push on the stick moves the player: up to four ways, a wall can be in one
+        static const char* const kWay[] = {"LY=1", "LY=-1", "LX=1", "LX=-1"};
+        float best = 0;
+        for (int i = 0; i < 4; i++) {
+            const float x = px, y = py;
+            askFrom(std::string("pad ") + kWay[(moveFrom + i) % 4] + " 1500");
+            until([&] { best = (std::max)(best, hypotf(px - x, py - y)); return best > 0.5f; }, 2500);
+            if (best > 0.5f) break;
+        }
+        moveFrom = (moveFrom + 1) % 4;
+        char d[80];
+        snprintf(d, sizeof(d), "%.2f m on stick input", best);
+        say = d;
+        return best > 0.5f;
+    }
+    // After a close that was sent: the menu goes, and the game is the player's again
+    bool gone(DWORD ms) { return until([&] { return state(kPauseMenu) == ST_CLOSED && paused() == 0 && !held(); }, ms); }
+    bool noAnswer = false;  // after() could not tell
+    bool after(const std::string& what, bool detail) {
+        noAnswer = false;
+        const bool closed = gone(10000);
+        const std::string at = now();
+        if (detail || !closed) check((what + ": the menu closed (state 1, pause byte 0)").c_str(), closed, at.c_str());
+        if (!closed) return false;
+        const bool run = ticksRun();
+        std::string how;
+        const bool moved = moves(how);
+        const std::string a = rowLine();
+        noAnswer = run && a.empty();
+        if (noAnswer) return answers(what), false;
+        const bool clean = !focusOnRow(a) && numAfter(a, "page", -1) == 0;
+        if (detail || !run) check((what + ": script ticks run again").c_str(), run, now().c_str());
+        if (detail || !moved) check((what + ": the player moves on stick input").c_str(), moved, how.c_str());
+        if (detail || !clean) check((what + ": no page of the row is left and the row has no focus").c_str(), clean, a.c_str());
+        return run && moved && clean;
+    }
+    void recover(const std::string& what) {
+        picture(("still up after " + what).c_str());
+        if (!backToGame()) ourClose = answers("N48 after " + what), lost = "after " + what + " B did not lead back to the game: " + now();
+    }
+    // The row picked with A. False with a SETUP line when the press did not reach it.
+    bool pickRow(const char* what, bool closes) {
+        g_rowCloses = closes;
+        g_rowAnswer = -99;
+        const int had = g_picks;
+        askFrom("pad A");
+        if (until([&] { return g_picks != had; }, 5000)) return true;
+        setupMiss(what, ("A did not pick the row: " + rowLine()).c_str());
+        return false;
+    }
+
+    bool control() {
+        const char* what = "N48 control";
+        std::string how;
+        if (!moves(how)) return setupMiss(what, ("the player does not move before any menu: " + how).c_str()), false;
+        if (state(kPauseMenu) != ST_CLOSED) return setupMiss(what, ("the pause menu's state does not read 1 before it opens: " + now()).c_str()), false;
+        check("N48: 0 with no pause menu up", pauseMenuClose() == 0, now().c_str());
+        if (!openOnRow(what)) return false;
+        if (paused() != 1) return setupMiss(what, ("the pause byte does not read 1 with the menu up: " + now()).c_str()), false;
+        picture("the row with the focus");
+        // Without our close a pick opens the row's page: what "no page is left" is measured against
+        if (!pickRow(what, false)) return false;
+        const bool page = until([&] { return numAfter(rowLine(), "page", -1) == 1; }, 5000);
+        if (!page) return setupMiss(what, ("a pick with no close opened no page: " + rowLine()).c_str()), false;
+        if (!backToGame()) return setupMiss(what, ("B did not close the menu: " + now()).c_str()), false;
+        if (!gone(10000)) return setupMiss(what, ("the state does not read closed after B: " + now()).c_str()), false;
+        if (!moves(how)) return setupMiss(what, ("the player does not move after B closed the menu: " + how).c_str()), false;
+        stInfo("N48 control: B closes the menu and the player moves", (now() + "; " + how).c_str());
+        return true;
+    }
+    // Every change of the four numbers from the pick on, and a line each half second, for 5 s
+    void timeline() {
+        std::atomic<bool> stop{false};
+        const int had = g_picks;
+        std::vector<std::string> lines;
+        std::thread t([&] {
+            if (!until([&] { return stop || g_picks != had; }, 25000) || stop) return;
+            int s0 = -9, p0 = -9, q0 = -9;
+            ULONGLONG said = 0;
+            const ULONGLONG from = g_pickedAt;
+            for (ULONGLONG n = GetTickCount64(); n < from + 5000; Sleep(10), n = GetTickCount64()) {
+                int q = -1;
+                const int s = screenState(kPauseMenu, &q), p = paused();
+                if (s == s0 && p == p0 && q == q0 && n - said < 500) continue;
+                s0 = s, p0 = p, q0 = q, said = n;
+                char d[160];
+                snprintf(d, sizeof(d), "+%d ms: state %d, pause byte %d, queue byte %d, ticks %d", static_cast<int>(n - from), s, p, q, ticks.load());
+                lines.push_back(d);
+            }
+        });
+        const bool picked = pickRow("N48 row", true);
+        if (!picked) stop = true;
+        t.join();
+        for (const std::string& l : lines) stInfo("N48 first close", l.c_str());
+        if (!picked) return (void)(lost = "the first close could not be tried");
+        const int a = g_rowAnswer;
+        check("N48 row: 1 from the row's function", a == 1, ("it answered " + std::to_string(a)).c_str());
+        if (!after("N48 row", true) && held()) return recover("the close from the row");
+        picture("the world after the row's close", "pauseclose-closed");
+    }
+    void otherThread() {
+        const char* what = "N48 other thread";
+        if (!openMenu()) return setupMiss(what, ("Start did not open the pause menu: " + now()).c_str());
+        const std::string before = now();
+        const int a = pauseMenuClose();
+        check("N48 other thread: 1 from a plain thread", a == 1, ("it answered " + std::to_string(a) + "; before: " + before).c_str());
+        if (a == 1) {
+            const bool taken = until([&] { return state(kPauseMenu) != ST_OPEN; }, 10000);
+            check("N48 other thread: the close was taken, not DROPPED (when this fails, only the row way can ship)", taken,
+                  (now() + "; before: " + before).c_str());
+            if (taken && (after(what, true) || !held())) return;
+        }
+        recover("the close from another thread");
+    }
+    void twenty() {
+        int good = 0, tried = 0;
+        ULONGLONG slowest = 0;
+        for (int i = 0; i < 20 && lost.empty(); i++) {
+            const std::string what = "N48 close " + std::to_string(i + 1) + " of 20";
+            if (!openOnRow(what.c_str())) {
+                if (held() && !backToGame()) lost = what + ": the menu did not close with B";
+                break;
+            }
+            if (!pickRow(what.c_str(), true)) {
+                if (held() && !backToGame()) lost = what + ": the menu did not close with B";
+                break;
+            }
+            tried++;
+            if (g_rowAnswer != 1) check((what + ": 1 from the row's function").c_str(), false, std::to_string(g_rowAnswer).c_str());
+            if (gone(10000)) slowest = (std::max)(slowest, GetTickCount64() - g_pickedAt);
+            const bool ok = after(what, false) && g_rowAnswer == 1;
+            if (noAnswer && g_rowAnswer == 1) {
+                tried--;
+                break;
+            }
+            good += ok;
+            if (!ok) {
+                if (held()) recover(what);
+                break;
+            }
+        }
+        const std::string d = std::to_string(good) + " good of " + std::to_string(tried) + " tried, the slowest closed within " + std::to_string(slowest) + " ms";
+        if (tried < 20 && good == tried) setupMiss("N48: 20 closes in a row", (d + "; the drive did not get further").c_str());
+        else check("N48: 20 closes in a row, each with ticks, a moving player and a clean row", good == 20, d.c_str());
+    }
+    // With the screen NAME on top: -1, WHY in the log, the screen still open, and B still leads back
+    void refused(const std::string& what, uint32_t name, const char* why) {
+        const std::string line = std::string("pauseMenuClose: refused: ") + why;
+        const int had = pausesave::countInLog(line.c_str());
+        const int a = pauseMenuClose();
+        const bool said = until([&] { return pausesave::countInLog(line.c_str()) > had; }, 3000);
+        Sleep(2000);
+        check((what + " on top: refused, and it stays open").c_str(), a == -1 && state(name) == ST_OPEN,
+              ("it answered " + std::to_string(a) + ", its state " + std::to_string(state(name)) + "; " + now()).c_str());
+        stInfo((what + ": the log says why").c_str(), said ? "yes" : "no line came within 3 s");
+        press("B", 3000);
+        if (state(name) == ST_OPEN && !answers(what)) return (void)(lost = what + ": the run script does not answer");
+        check((what + " on top: B closes it after the refusal").c_str(), until([&] { return state(name) != ST_OPEN; }, 5000),
+              ("its state " + std::to_string(state(name))).c_str());
+        const bool back = !held() || backToGame();
+        check((what + " on top: B leads back to the game").c_str(), back, now().c_str());
+        if (!back) ourClose = true, lost = what + ": B did not lead back to the game";
+    }
+    void settings() {
+        const char* what = "N48 Settings";
+        if (openOnRow(what)) {
+            press("UP", 700);
+            if (onLuaRow()) press("UP", 700);
+            press("A", 1000);
+            if (until([&] { return state(kSettings) == ST_OPEN; }, 5000)) return refused(what, kSettings, "Settings is open");
+            setupMiss(what, ("Settings did not open, its state " + std::to_string(state(kSettings))).c_str());
+        }
+        if (held() && !backToGame()) lost = "Settings: the menu did not close with B";
+    }
+    void map() {
+        const char* what = "N48 map";
+        press("BACK", 500);
+        if (until([&] { return held() && state(kMap) == ST_OPEN; }, 8000)) {
+            if (state(kPauseMenu) == ST_OPEN) return refused(what, kMap, "the map is open");
+            setupMiss(what, ("the pause menu is not open under the map: " + now()).c_str());
+        } else setupMiss(what, ("the View button did not open the map, its state " + std::to_string(state(kMap)) + "; " + now()).c_str());
+        if (held() && !backToGame()) lost = "the map did not close with B";
+    }
+    bool onLuaRow() const { return g_luaRow && focusOnRow(askFrom("pauserow " + std::to_string(g_luaRow))); }
+    // The row of a Lua mod with vh.pause.row_close on: the pick closes the menu, and the mod's function runs once after it
+    void lua() {
+        const char* what = "N48 Lua";
+        if (!g_luaRow) return setupMiss(what, luaWhy.c_str());
+        const int own = row;
+        row = g_luaRow;
+        luaSteps(what);
+        row = own;
+    }
+    void luaSteps(const char* what) {
+        if (!openOnRow(what)) {
+            if (held() && !backToGame()) lost = "Lua: the menu did not close with B";
+            return;
+        }
+        const int had = g_luaPicks, opened = numAfter(rowLine(), "opened", -1);
+        askFrom("pad A");
+        const bool closed = gone(10000);
+        if (!closed && numAfter(rowLine(), "opened", -1) == opened) {
+            setupMiss(what, ("A did not pick the row: " + rowLine()).c_str());
+            if (held() && !backToGame()) lost = "Lua: the menu did not close with B";
+            return;
+        }
+        check("N48 Lua: the pick closed the menu", closed, now().c_str());
+        if (!closed) return recover("the close from the Lua row");
+        until([&] { return g_luaPicks != had; }, 5000);
+        Sleep(3000);  // a second run would come now
+        check("N48 Lua: the mod's function ran once, after the menu had closed", g_luaPicks == had + 1 && g_luaState == ST_CLOSED,
+              ("ran " + std::to_string(g_luaPicks - had) + " times, the menu's state in it " + std::to_string(g_luaState)).c_str());
+        after(what, false);
+    }
+    // The screen that is on top of the Game page, or null
+    const char* onTop() const {
+        static const struct { uint32_t app; const char* name; } kTop[] = {
+            {kSaveLoad, "Save Game or Load Game"}, {kMap, "the map"}, {kSettings, "Settings"}, {kHelp, "Help"}, {kProgress, "Progress"}};
+        for (const auto& t : kTop)
+            if (state(t.app) == ST_OPEN) return t.name;
+        return nullptr;
+    }
+    // The Game page's third row asks Yes or No. No code can tell that the question is up, so only the picture proves it: the
+    // checks here say what the close did. Never A on the question: Yes would leave this game.
+    void question() {
+        const char* what = "N48 question";
+        const char* const kSaveRow = "the pause menu's Save was picked", *const kLoadRow = "the pause menu's Load was picked";
+        const int had = pausesave::countInLog(kSaveRow) + pausesave::countInLog(kLoadRow);
+        const auto leave = [&](const std::string& why) {
+            setupMiss(what, why.c_str());
+            if (held() && !backToGame()) lost = "the question: the menu did not close with B";
+        };
+        if (!saveHeld) return leave("the pause menu's Save could not be held, so a missed press could save");
+        if (!openOnRow(what)) return leave("no row to start from");
+        int g = numAfter(rowLine(), "rowgains", -1);
+        for (int up = 0, miss = 0; up < 5;) {
+            press("UP", 600);
+            const int n = numAfter(rowLine(), "rowgains", -1);
+            if (n == g + 1) up += !onLuaRow();
+            else if (n != g || ++miss > 3) return leave("Up did not go one row at a time: " + rowLine());
+            g = n;
+        }
+        press("A", 2500);
+        picture("the Game page");
+        if (const char* top = onTop()) return leave(std::string("not the Game page: ") + top + " opened");
+        const std::string page = rowLine();
+        press("DOWN", 700);
+        press("DOWN", 700);
+        picture("the Game page's third row, before A");
+        stInfo("N48 question: the row before and after two Downs", (page + "; " + rowLine()).c_str());
+        press("A", 3000);
+        picture("the question (this picture is the only proof that one is up)");
+        if (const char* top = onTop()) return leave(std::string("not a question: ") + top + " opened");
+        if (pausesave::countInLog(kSaveRow) + pausesave::countInLog(kLoadRow) != had)
+            return leave("Save Game or Load Game was picked, not a question");
+        if (!held()) return leave("the game runs again, no question is up");
+        const std::string before = now();
+        const int a = pauseMenuClose();
+        stInfo("N48 question NOT PROVEN", ("no code can tell that a question was up: look at pauseclose-" + std::string(shots < 10 ? "0" : "") + std::to_string(shots) + ".png").c_str());
+        check("N48 question: 1 after A on the Game page's third row", a == 1, ("it answered " + std::to_string(a) + "; before: " + before).c_str());
+        const bool ok = a == 1 && after(what, true);
+        if (!ok && held()) return recover("the close with a question up");
+        picture("the world after the close with a question up: not black", "pauseclose-closed");
+        if (!openMenu()) {
+            if (answers(what)) check("N48 question: the menu opens again", false, now().c_str());
+            return;
+        }
+        check("N48 question: the menu opens again", true, now().c_str());
+        picture("the menu opened again");
+        if (!backToGame()) lost = "the menu did not close with B after the question";
+    }
+    void steps() {
+        press("CONNECT", 2500);
+        if (!control()) {
+            if (held()) backToGame();
+            return;
+        }
+        if (!openOnRow("N48 row")) {
+            if (held()) backToGame();
+            return;
+        }
+        timeline();
+        if (lost.empty()) otherThread();
+        if (lost.empty()) twenty();
+        if (lost.empty()) lua();
+        if (lost.empty()) settings();
+        if (lost.empty()) map();
+        if (lost.empty()) question();
+        if (held() && !backToGame() && lost.empty()) lost = "the menu did not close with B at the end";
+        if (lost.empty()) return;
+        if (ourClose) check("N48: the drive could finish", false, lost.c_str());
+        else setupMiss("N48: the drive could not finish", lost.c_str());
+    }
+
+    // ---- the script thread's
+    void publish() {
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), TRUE);
+        px = at.x;
+        py = at.y;
+        ticks++;
+        beat = GetTickCount64();
+    }
+    // Asks the Lua mod for its row. It has to be there before the pause menu opens for the first time.
+    void luaStart() {
+        if (!GetModuleHandleW(L"ViceLua.asi") || GetFileAttributesW(besideMe(L"scripts\\vh-pauseclose\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES)
+            return (void)(luaWhy = "ViceLua.asi or scripts\\vh-pauseclose is not in the mods folder");
+        eventSubscribe(g_module, "vhpauseclose.ready", luaReady, nullptr);
+        eventSubscribe(g_module, "vhpauseclose.picked", luaPicked, nullptr);
+        for (int i = 0; i < 60 && g_luaSaid.empty(); i++) {
+            eventEmit("vhpauseclose.ask", "{}");
+            WAIT(1000);
+        }
+        stInfo("N48 Lua: the mod's row, and what row_close gave", g_luaSaid.empty() ? "no answer in 60 s" : g_luaSaid.c_str());
+        if (!g_luaRow) luaWhy = "the Lua mod gave no row: " + (g_luaSaid.empty() ? std::string("no answer in 60 s") : g_luaSaid);
+    }
+    void run() {
+        const char* what = "N48 pauseclose";
+        if (lacks("pauseMenuClose")) return check("N48: pauseMenuClose", false, "this ViceHook.dll has no pauseMenuClose");
+        if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return setupMiss(what, "no run script to press the pad");
+        if (state(kPauseMenu) < 0) return setupMiss(what, "the game's list of screens can't be read in this build");
+        row = pauseRowAdd("N48 test row", "N48: this page only opens when the row does not close the menu.", rowPicked, nullptr);
+        if (!row) return setupMiss(what, "pauseRowAdd gave no row, ViceHook.log says why");
+        luaStart();
+        const auto holdSave = [] { return !lacks("holdPauseSave") && holdPauseSave(600000, "The pauseclose part is running."); };
+        std::string why;
+        if (!waitUntil([] { return CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN(); }, 60000)) setupMiss(what, "the world did not come up in 60 s");
+        else if (!drive::fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why)) setupMiss(what, ("the player could not be put on foot: " + why).c_str());
+        else {
+            WAIT(2000);
+            std::atomic<bool> finished{false};
+            saveHeld = holdSave();
+            ULONGLONG heldAt = GetTickCount64();
+            publish();
+            std::thread t([&] {
+                steps();
+                finished = true;
+            });
+            while (!finished) {
+                publish();
+                ENTITY::SET_ENTITY_INVINCIBLE(me(), TRUE);  // the place is by a road
+                if (GetTickCount64() - heldAt > 30000) saveHeld = holdSave(), heldAt = GetTickCount64();
+                WAIT(0);
+            }
+            t.join();
+            if (saveHeld) holdPauseSave(0, nullptr);
+            ENTITY::SET_ENTITY_INVINCIBLE(me(), FALSE);
+        }
+        pauseRowRemove(row);
+    }
+};
+}  // namespace pauseclose
+
+void selftestPauseClose() {
+    pauseclose::Run r;
+    r.run();
 }
 
 // ---- part "phonetexts": B41 slice 1, the phone's text messages from the game's store. phoneThreads and phoneMessages on
