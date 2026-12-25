@@ -580,6 +580,24 @@ test("the world's lists: nearest first, gone after a delete, nil and why when th
   eq(select(2, vh.nearby("ped", at, 5)), "not in this game build", "why")
 end)
 
+test("an entity as a table key: the same one from another call finds its entry, a new one doesn't", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  fake.models[77] = {name = "car", kind = "vehicle"}
+  local at = {x = 100, y = 0, z = 0}
+  local car = vh.spawn_vehicle(77, at, 0)
+  local seen = {[car] = "mine"}
+  eq(seen[vh.nearby("vehicle", at, 5)[1]], "mine", "from vh.nearby")
+  eq(seen[vh.world("vehicle")[1]], "mine", "from vh.world")
+  local b = vh.buffer(16)
+  b:set_entity(0, car)
+  eq(seen[b:entity(0)], "mine", "from a buffer")
+  eq(vh.delete_entity(car), true, "deleted")
+  local new = vh.spawn_vehicle(77, at, 0)
+  eq(seen[new], nil, "a new car in the same place has no entry")
+  eq(seen[car], "mine", "the old one's entry stays until the mod takes it out")
+end)
+
 test("config: the default's type picks the reading, a set changes its key only, what an .ini can't hold is refused", function()
   fake.load("mod")
   local vh = fake.mod_vh

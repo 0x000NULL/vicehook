@@ -25,6 +25,7 @@ end)
 ## How drawing works
 
 - What you draw shows for one frame, so draw in a function you give to `vh.on_frame`.
+- While a call in any Lua mod waits for the game, as `vh.spawn_vehicle` does, no `vh.on_frame` runs. Since next, the last picture stays on the screen until the call is done. It stands still, so don't spawn in the middle of an animation. Before that, the drawing went away until the call was done.
 - Places and sizes run from 0 to 1 of the game's window, from the top left. `0.5, 0.5` is the middle.
 - A colour is `0xRRGGBBAA`: two digits each for red, green, blue and how solid it is. `0xFF0000FF` is solid red, `0xFF000080` half see-through, and an ending of `00` draws nothing.
 - Things drawn later go on top.
