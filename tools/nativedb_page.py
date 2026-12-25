@@ -167,7 +167,7 @@ def build(db, when):
     natives, _ = nativenames.apply(db["natives"], overlay, db["build"]["pe_timestamp"])
     ours = {e["name"]: nativenames.evidence_line(e).replace("`", "") for e in overlay["names"]}  # ViceHook's own names show how they were checked
     data = sorted(((v["namespace"], name, v["id"][2:].upper(), ", ".join(v["params"]), v["ret"] or "void",
-                    nativenames.shown(v["confidence"]) + (" (" + ours[name] + ")" if name in ours and name in natives else "")) for name, v in natives.items()))
+                    nativenames.shown(v) + (" (" + ours[name] + ")" if name in ours and name in natives else "")) for name, v in natives.items()))
     count = len(data)
     named = sum(1 for d in data if not d[1].startswith("_0x"))
     verified = sum(1 for d in data if d[5].startswith("verified"))

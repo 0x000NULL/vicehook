@@ -781,7 +781,7 @@ pub mod CAM {
     #[inline] pub fn POINT_CAM_AT_COORD(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0xE3C5BF3D6B74C6CB, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn POINT_CAM_AT_ENTITY(p0: i32, p1: Entity, p2: Vector3, p3: bool) { unsafe { invoke::<()>(0xF8B2C59E03D79819, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn POINT_CAM_AT_PED_BONE(p0: i32, p1: Entity, p2: i32, p3: Vector3, p4: bool) { unsafe { invoke::<()>(0x631C84D85C0A271F, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// corroborated, not checked in game
     #[inline] pub fn RENDER_SCRIPT_CAMS(p0: bool, p1: bool, p2: i32, p3: bool, p4: bool, p5: i32) { unsafe { invoke::<()>(0x1B6BD1B0CCD7EE98, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
@@ -809,7 +809,7 @@ pub mod CAM {
     #[inline] pub fn SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE(p0: f32) { unsafe { invoke::<()>(0x3B5BB7C7A8F1CA0A, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SHAKE_CAM(p0: i32, p1: i32, p2: f32) { unsafe { invoke::<()>(0x2FAF2B180658430A, &[&p0, &p1, &p2]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SHAKE_CINEMATIC_CAM(p0: i32, p1: f32) { unsafe { invoke::<()>(0x5C4C3EF3514BE106, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SHAKE_GAMEPLAY_CAM(p0: i32, p1: f32) { unsafe { invoke::<()>(0xAFADFAD6264CE4B9, &[&p0, &p1]) } }
@@ -1263,7 +1263,7 @@ pub mod ENTITY {
     #[inline] pub fn GET_ENTITY_ROTATION(p0: Entity, p1: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x3CD34B701F635079, &[&p0, &p1]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn GET_ENTITY_ROTATION_VELOCITY(p0: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x9749C5EA51F1FB46, &[&p0]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn GET_ENTITY_SCRIPT(p0: Entity) -> u32 { unsafe { invoke::<u32>(0x5B4D4934A2E49B9E, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_ENTITY_SPEED(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x5ACC207E04945AEF, &[&p0]) } }
@@ -2081,7 +2081,7 @@ pub mod GRAPHICS {
     #[inline] pub fn DOES_LATEST_BRIEF_STRING_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x9A14672A29C1B934, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn DOES_PARTICLE_FX_LOOPED_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x9E1770D5622A500A, &[&p0]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn DRAW_BINK_MOVIE(p0: i32, p1: f32, p2: f32, p3: f32, p4: f32, p5: f32, p6: i32, p7: i32, p8: i32, p9: i32) { unsafe { invoke::<()>(0xC55C0C33D58CEC75, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
     /// corroborated, not checked in game
     #[inline] pub fn DRAW_LIGHT_WITH_RANGE(p0: Vector3, p1: i32, p2: i32, p3: i32, p4: f32, p5: f32) { unsafe { invoke::<()>(0xF206D80B2D261FB3, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
@@ -2931,7 +2931,7 @@ pub mod MAP {
     #[inline] pub fn BLIP_ADD_FOR_COORDS(p0: u32, p1: Vector3) -> i32 { unsafe { invoke::<i32>(0x09692FFDAAB262AC, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn BLIP_ADD_FOR_ENTITY(p0: u32, p1: Entity, p2: u32, p3: i32, p4: Vector3, p5: bool) -> i32 { unsafe { invoke::<i32>(0x2591839EDC08B3D0, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn BLIP_ADD_FOR_RADIUS(p0: u32, p1: Vector3, p2: f32, p3: bool) -> i32 { unsafe { invoke::<i32>(0x15C345EFBC2ED6F4, &[&p0, &p1, &p2, &p3]) } }
     /// corroborated, not checked in game
     #[inline] pub fn BLIP_ADD_MODIFIER(p0: i32, p1: u32) -> bool { unsafe { invoke::<bool>(0x40E921D099D2C9B5, &[&p0, &p1]) } }
@@ -3889,7 +3889,7 @@ pub mod PATHFIND {
     use super::*;
     /// corroborated, not checked in game
     #[inline] pub fn ADD_NAVMESH_BLOCKING_OBJECT(p0: Vector3, p1: Vector3, p2: f32, p3: bool, p4: i32) -> i32 { unsafe { invoke::<i32>(0x91AFD0A5032A371F, &[&p0, &p1, &p2, &p3, &p4]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn ADD_NAVMESH_REQUIRED_REGION(p0: f32, p1: f32, p2: f32) { unsafe { invoke::<()>(0x3C5403F730DEC5A0, &[&p0, &p1, &p2]) } }
     /// corroborated, not checked in game
     #[inline] pub fn ARE_ALL_NAVMESH_REGIONS_LOADED() -> bool { unsafe { invoke::<bool>(0xE6B5C5157BEA26A4, &[]) } }
@@ -4291,7 +4291,7 @@ pub mod PED {
     #[inline] pub fn IS_PED_MALE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x8B7745B99260A055, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_PED_MODEL(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0xCA75A408362AA4E5, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn IS_PED_ON_ANY_BIKE(p0: Entity) -> bool { unsafe { invoke::<bool>(0x94C74948338D2A83, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_PED_ON_FOOT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4C80A64DFE011982, &[&p0]) } }
@@ -5981,7 +5981,7 @@ pub mod PLAYER {
     #[inline] pub fn SET_PLAYER_SIMULATE_AIMING(p0: i32, p1: bool) { unsafe { invoke::<()>(0x7E33202D1FBB8210, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_PLAYER_TARGETING_MODE(p0: i32, p1: bool) { unsafe { invoke::<()>(0xBFE18CFD29956BE0, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_POLICE_IGNORE_PLAYER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x3CDC5451252F7504, &[&p0, &p1]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn SET_WANTED_LEVEL_DIFFICULTY(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x6A7ECA88BD1256CE, &[&p0, &p1]) } }
@@ -7173,7 +7173,7 @@ pub mod PROPSET {
 
 pub mod SCRIPT {
     use super::*;
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn DOES_SCRIPT_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0xA30F4C78C1697E9D, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn DOES_SCRIPT_WITH_NAME_HASH_EXIST(p0: u32) -> bool { unsafe { invoke::<bool>(0x609D7D7B5CB1768B, &[&p0]) } }
@@ -7225,11 +7225,11 @@ pub mod SCRIPT {
     #[inline] pub fn VI_IS_POINT_IN_AREA(p0: i32, p1: Vector3) -> bool { unsafe { invoke::<bool>(0x0EC7D28323E8FF56, &[&p0, &p1]) } }
     /// inferred-descriptive, not checked in game
     #[inline] pub fn VI_RESET_ROBBERY_LOCATION(p0: u32, p1: bool, p2: bool, p3: bool) { unsafe { invoke::<()>(0xEF59D745E01C1081, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_ENTITY_BY_NAME(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0x9C8B8128C3FA0054, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_PROP_BY_NAME(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0x81A8462CE17BB2C0, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn VI_SET_SCRIPT_VEHICLE_BY_NAME(p0: u32, p1: Entity) -> bool { unsafe { invoke::<bool>(0x926D3FF8C25A2A61, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x03ED278E087DC09F(p0: u32, p1: u64, p2: bool) { unsafe { invoke::<()>(0x03ED278E087DC09F, &[&p0, &p1, &p2]) } }
@@ -7369,9 +7369,9 @@ pub mod STREAMING {
     #[inline] pub fn IS_PLAYER_SWITCH_IN_PROGRESS() -> bool { unsafe { invoke::<bool>(0xAD6886E212DF34E0, &[]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn NEW_LOAD_SCENE_START(p0: Vector3, p1: Vector3, p2: f32, p3: i32) -> bool { unsafe { invoke::<bool>(0x1C49648FC78528B6, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn NEW_LOAD_SCENE_START_SPHERE(p0: Vector3, p1: f32, p2: i32) -> bool { unsafe { invoke::<bool>(0x40D0E830AEC0755A, &[&p0, &p1, &p2]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn NEW_LOAD_SCENE_STOP() { unsafe { invoke::<()>(0x63C1863CA574FEE6, &[]) } }
     /// corroborated, not checked in game
     #[inline] pub fn REMOVE_ANIM_DICT(p0: i32) { unsafe { invoke::<()>(0xAC5CC2B9B89CEBAF, &[&p0]) } }
@@ -7741,7 +7741,7 @@ pub mod TASK {
     #[inline] pub fn TASK_GO_TO_COORD_ANY_MEANS(p0: Entity, p1: Vector3, p2: f32, p3: Entity, p4: bool, p5: u32, p6: f32) { unsafe { invoke::<()>(0x8705C177A43BB734, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
     /// corroborated, not checked in game
     #[inline] pub fn TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS(p0: Entity, p1: Vector3, p2: f32, p3: Entity, p4: bool, p5: u32, p6: f32, p7: f32, p8: f32, p9: i32, p10: f32) { unsafe { invoke::<()>(0x3024E436E22BA061, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS_WITH_CRUISE_SPEED(p0: Entity, p1: Vector3, p2: f32, p3: Entity, p4: bool, p5: u32, p6: f32, p7: f32, p8: f32, p9: i32, p10: f32, p11: f32, p12: u64) { unsafe { invoke::<()>(0xACE584FD471329E0, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12]) } }
     /// corroborated, not checked in game
     #[inline] pub fn TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD(p0: Entity, p1: Vector3, p2: Vector3, p3: f32, p4: f32, p5: i32, p6: i32, p7: u32, p8: Entity) { unsafe { invoke::<()>(0xC7A4753FEECEA54C, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
@@ -8513,9 +8513,9 @@ pub mod VEHICLE {
     #[inline] pub fn ARE_PLANE_CONTROL_PANELS_INTACT(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x5D6E3ED8190FB1A0, &[&p0, &p1]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn ARE_WINGS_OF_PLANE_INTACT(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4563A26F481C4259, &[&p0]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn ATTACH_CONTAINER_TO_HANDLER_FRAME_WHEN_LINED_UP(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0x3834F382E4AF4596, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn ATTACH_VEHICLE_TO_TRAILER(p0: Entity, p1: Entity, p2: f32) { unsafe { invoke::<()>(0x7423906E9A963923, &[&p0, &p1, &p2]) } }
     /// corroborated, not checked in game
     #[inline] pub fn BRING_VEHICLE_TO_HALT(p0: Entity, p1: f32, p2: i32, p3: bool, p4: bool) { unsafe { invoke::<()>(0x61CD95DFD9F4170F, &[&p0, &p1, &p2, &p3, &p4]) } }
@@ -8549,7 +8549,7 @@ pub mod VEHICLE {
     #[inline] pub fn GET_TRAIN_CARRIAGE(p0: Entity, p1: i32) -> Entity { unsafe { invoke::<Entity>(0xB3246CD32F04F6C5, &[&p0, &p1]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn GET_VEHICLE_ACCELERATION(p0: Entity, p1: i32) -> f32 { unsafe { invoke::<f32>(0xD4D958DC886674C1, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn GET_VEHICLE_ATTACHED_TO_CARGOBOB(p0: Entity) -> Entity { unsafe { invoke::<Entity>(0xA6C187F86AE53D5F, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_BODY_HEALTH(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x81CC3E91BDEEC47A, &[&p0]) } }
@@ -8571,7 +8571,7 @@ pub mod VEHICLE {
     #[inline] pub fn GET_VEHICLE_DOOR_LOCK_STATUS(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xB0DB962C379802EB, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_ENGINE_HEALTH(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xBC4DDF7E6F240053, &[&p0]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn GET_VEHICLE_ENVEFF_SCALE(p0: Entity) -> f32 { unsafe { invoke::<f32>(0xC69FD0AC27EBDCDC, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn GET_VEHICLE_ESTIMATED_MAX_SPEED(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x6EAD60F401AD0CBB, &[&p0]) } }
@@ -8633,7 +8633,7 @@ pub mod VEHICLE {
     #[inline] pub fn IS_VEHICLE_ALARM_ACTIVATED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xBADBA0A62170658B, &[&p0]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn IS_VEHICLE_ATTACHED_TO_TRAILER(p0: Entity) -> bool { unsafe { invoke::<bool>(0xC427798F0A4DD78D, &[&p0]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn IS_VEHICLE_A_CONVERTIBLE(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x4393C2F18484220C, &[&p0, &p1]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn IS_VEHICLE_DOOR_DAMAGED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x1CCF9BB8A9653CFA, &[&p0, &p1]) } }
@@ -8665,7 +8665,7 @@ pub mod VEHICLE {
     #[inline] pub fn IS_VEHICLE_STOPPED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x8CECADBE873CCEE5, &[&p0]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS(p0: Entity) -> bool { unsafe { invoke::<bool>(0xA6F8F9EADD35F464, &[&p0]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn IS_VEHICLE_STUCK_ON_ROOF(p0: Entity) -> bool { unsafe { invoke::<bool>(0x7A7FC329F4A12926, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn IS_VEHICLE_STUCK_TIMER_UP(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x6C6AFC3AE54568AC, &[&p0, &p1, &p2]) } }
@@ -8715,7 +8715,7 @@ pub mod VEHICLE {
     #[inline] pub fn SET_AMBIENT_VEHICLE_RANGE_MULTIPLIER_THIS_FRAME(p0: f32) { unsafe { invoke::<()>(0xFA3FF61B2CBDA50C, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_BOAT_ANCHOR(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xFA46D9A65154FBB0, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_BOAT_DISABLE_AVOIDANCE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xC680D1B468E61AB3, &[&p0, &p1]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn SET_BOAT_IGNORE_LAND_PROBES(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x5CFCF7E3AD0088ED, &[&p0, &p1]) } }
@@ -8753,7 +8753,7 @@ pub mod VEHICLE {
     #[inline] pub fn SET_HELI_BLADES_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xA8495F4E84092CC4, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_MISSION_TRAIN_AS_NO_LONGER_NEEDED(p0: u64, p1: bool) { unsafe { invoke::<()>(0xB64B641744189B7C, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_MISSION_TRAIN_COORDS(p0: Entity, p1: Vector3, p2: f32) { unsafe { invoke::<()>(0xADCBB200795B4854, &[&p0, &p1, &p2]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(p0: f32) { unsafe { invoke::<()>(0xC729E2B501205689, &[&p0]) } }
@@ -8801,7 +8801,7 @@ pub mod VEHICLE {
     #[inline] pub fn SET_VEHICLE_BURNOUT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x59D3075D3CDA5945, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_CAN_BE_TARGETTED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x4BB523E9FADAB45F, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_VEHICLE_CAN_BE_USED_BY_FLEEING_PEDS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x1BB2A2C634077DA9, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x17EEABE3B407ECE5, &[&p0, &p1]) } }
@@ -8859,7 +8859,7 @@ pub mod VEHICLE {
     #[inline] pub fn SET_VEHICLE_FIXED(p0: Entity) { unsafe { invoke::<()>(0x562E51A9867EED7D, &[&p0]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_FORWARD_SPEED(p0: Entity, p1: f32, p2: bool) { unsafe { invoke::<()>(0x60ED09180606D50B, &[&p0, &p1, &p2]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_VEHICLE_FRICTION_OVERRIDE(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x080B82B65DBB2DCF, &[&p0, &p1]) } }
     /// inferred-medium, not checked in game
     #[inline] pub fn SET_VEHICLE_FULLBEAM(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x9408EC238C9C66B2, &[&p0, &p1]) } }
@@ -8869,7 +8869,7 @@ pub mod VEHICLE {
     #[inline] pub fn SET_VEHICLE_HANDBRAKE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x3B1668EF6E41AE51, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x12C6863A44A5C057, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_VEHICLE_HAS_MUTED_SIRENS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xA8F21F3C1960BF50, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_HAS_STRONG_AXLES(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x5BA55E03DADDAC37, &[&p0, &p1]) } }
@@ -8881,11 +8881,11 @@ pub mod VEHICLE {
     #[inline] pub fn SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED(p0: Entity, p1: i32, p2: i32) { unsafe { invoke::<()>(0x6A33BF09560E28AE, &[&p0, &p1, &p2]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_INFLUENCES_WANTED_LEVEL(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x02AFE25D3E7BD0BF, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_VEHICLE_INTERIORLIGHT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x0A0EB658A09199B2, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_IS_CONSIDERED_BY_PLAYER(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x93A7DA1AAB7FF2C7, &[&p0, &p1]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_VEHICLE_IS_RACING(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x8B9E8081D61EC556, &[&p0, &p1]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_VEHICLE_IS_STOLEN(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x200DA36593CD037E, &[&p0, &p1]) } }
@@ -9753,7 +9753,7 @@ pub mod WEAPON {
     #[inline] pub fn SET_CURRENT_PED_WEAPON_BY_GUID(p0: Entity, p1: u64, p2: bool, p3: i32, p4: bool, p5: bool, p6: i32) { unsafe { invoke::<()>(0xC2A86DC7ED046A01, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_PED_AMMO_BY_TYPE(p0: Entity, p1: u32, p2: i32, p3: u32) { unsafe { invoke::<()>(0xEE189281A02E1E0F, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-high
+    /// inferred-high, not checked in game
     #[inline] pub fn SET_PED_CHANCE_OF_FIRING_BLANKS(p0: Entity, p1: f32, p2: f32) { unsafe { invoke::<()>(0x6DD4FCE4589628AC, &[&p0, &p1, &p2]) } }
     /// corroborated, not checked in game
     #[inline] pub fn SET_PED_CURRENT_WEAPON_VISIBLE(p0: Entity, p1: bool, p2: bool, p3: bool) { unsafe { invoke::<()>(0x0212658FF8DA5B33, &[&p0, &p1, &p2, &p3]) } }

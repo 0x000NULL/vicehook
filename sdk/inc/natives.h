@@ -780,7 +780,7 @@ namespace CAM {
 	static inline void POINT_CAM_AT_COORD(int p0, Vector3 p1) { vh::invoke<void>(0xE3C5BF3D6B74C6CBull, p0, p1); }
 	// corroborated, not checked in game
 	static inline void POINT_CAM_AT_ENTITY(int p0, Entity p1, Vector3 p2, BOOL p3) { vh::invoke<void>(0xF8B2C59E03D79819ull, p0, p1, p2, p3); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void POINT_CAM_AT_PED_BONE(int p0, Entity p1, int p2, Vector3 p3, BOOL p4) { vh::invoke<void>(0x631C84D85C0A271Full, p0, p1, p2, p3, p4); }
 	// corroborated, not checked in game
 	static inline void RENDER_SCRIPT_CAMS(BOOL p0, BOOL p1, int p2, BOOL p3, BOOL p4, int p5) { vh::invoke<void>(0x1B6BD1B0CCD7EE98ull, p0, p1, p2, p3, p4, p5); }
@@ -808,7 +808,7 @@ namespace CAM {
 	static inline void SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE(float p0) { vh::invoke<void>(0x3B5BB7C7A8F1CA0Aull, p0); }
 	// corroborated, not checked in game
 	static inline void SHAKE_CAM(int p0, int p1, float p2) { vh::invoke<void>(0x2FAF2B180658430Aull, p0, p1, p2); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void SHAKE_CINEMATIC_CAM(int p0, float p1) { vh::invoke<void>(0x5C4C3EF3514BE106ull, p0, p1); }
 	// corroborated, not checked in game
 	static inline void SHAKE_GAMEPLAY_CAM(int p0, float p1) { vh::invoke<void>(0xAFADFAD6264CE4B9ull, p0, p1); }
@@ -1254,7 +1254,7 @@ namespace ENTITY {
 	static inline Vector3 GET_ENTITY_ROTATION(Entity p0, int p1) { return vh::invoke<Vector3>(0x3CD34B701F635079ull, p0, p1); }
 	// inferred-medium, not checked in game
 	static inline Vector3 GET_ENTITY_ROTATION_VELOCITY(Vector3 p0) { return vh::invoke<Vector3>(0x9749C5EA51F1FB46ull, p0); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline Hash GET_ENTITY_SCRIPT(Entity p0) { return vh::invoke<Hash>(0x5B4D4934A2E49B9Eull, p0); }
 	// corroborated, not checked in game
 	static inline float GET_ENTITY_SPEED(Entity p0) { return vh::invoke<float>(0x5ACC207E04945AEFull, p0); }
@@ -2068,7 +2068,7 @@ namespace GRAPHICS {
 	static inline BOOL DOES_LATEST_BRIEF_STRING_EXIST(int p0) { return vh::invoke<BOOL>(0x9A14672A29C1B934ull, p0); }
 	// corroborated, not checked in game
 	static inline BOOL DOES_PARTICLE_FX_LOOPED_EXIST(int p0) { return vh::invoke<BOOL>(0x9E1770D5622A500Aull, p0); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void DRAW_BINK_MOVIE(int p0, float p1, float p2, float p3, float p4, float p5, int p6, int p7, int p8, int p9) { vh::invoke<void>(0xC55C0C33D58CEC75ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9); }
 	// corroborated, not checked in game
 	static inline void DRAW_LIGHT_WITH_RANGE(Vector3 p0, int p1, int p2, int p3, float p4, float p5) { vh::invoke<void>(0xF206D80B2D261FB3ull, p0, p1, p2, p3, p4, p5); }
@@ -2909,7 +2909,7 @@ namespace MAP {
 	static inline int BLIP_ADD_FOR_COORDS(Hash p0, Vector3 p1) { return vh::invoke<int>(0x09692FFDAAB262ACull, p0, p1); }
 	// corroborated, not checked in game
 	static inline int BLIP_ADD_FOR_ENTITY(Hash p0, Entity p1, Hash p2, int p3, Vector3 p4, BOOL p5) { return vh::invoke<int>(0x2591839EDC08B3D0ull, p0, p1, p2, p3, p4, p5); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline int BLIP_ADD_FOR_RADIUS(Hash p0, Vector3 p1, float p2, BOOL p3) { return vh::invoke<int>(0x15C345EFBC2ED6F4ull, p0, p1, p2, p3); }
 	// corroborated, not checked in game
 	static inline BOOL BLIP_ADD_MODIFIER(int p0, Hash p1) { return vh::invoke<BOOL>(0x40E921D099D2C9B5ull, p0, p1); }
@@ -3862,7 +3862,7 @@ namespace PAD {
 namespace PATHFIND {
 	// corroborated, not checked in game
 	static inline int ADD_NAVMESH_BLOCKING_OBJECT(Vector3 p0, Vector3 p1, float p2, BOOL p3, int p4) { return vh::invoke<int>(0x91AFD0A5032A371Full, p0, p1, p2, p3, p4); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void ADD_NAVMESH_REQUIRED_REGION(float p0, float p1, float p2) { vh::invoke<void>(0x3C5403F730DEC5A0ull, p0, p1, p2); }
 	// corroborated, not checked in game
 	static inline BOOL ARE_ALL_NAVMESH_REGIONS_LOADED() { return vh::invoke<BOOL>(0xE6B5C5157BEA26A4ull); }
@@ -4263,7 +4263,7 @@ namespace PED {
 	static inline BOOL IS_PED_MALE(Entity p0) { return vh::invoke<BOOL>(0x8B7745B99260A055ull, p0); }
 	// corroborated, not checked in game
 	static inline BOOL IS_PED_MODEL(Entity p0, Hash p1) { return vh::invoke<BOOL>(0xCA75A408362AA4E5ull, p0, p1); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline BOOL IS_PED_ON_ANY_BIKE(Entity p0) { return vh::invoke<BOOL>(0x94C74948338D2A83ull, p0); }
 	// corroborated, not checked in game
 	static inline BOOL IS_PED_ON_FOOT(Entity p0) { return vh::invoke<BOOL>(0x4C80A64DFE011982ull, p0); }
@@ -5950,7 +5950,7 @@ namespace PLAYER {
 	static inline void SET_PLAYER_SIMULATE_AIMING(int p0, BOOL p1) { vh::invoke<void>(0x7E33202D1FBB8210ull, p0, p1); }
 	// corroborated, not checked in game
 	static inline void SET_PLAYER_TARGETING_MODE(int p0, BOOL p1) { vh::invoke<void>(0xBFE18CFD29956BE0ull, p0, p1); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void SET_POLICE_IGNORE_PLAYER(Entity p0, BOOL p1) { vh::invoke<void>(0x3CDC5451252F7504ull, p0, p1); }
 	// inferred-medium, not checked in game
 	static inline void SET_WANTED_LEVEL_DIFFICULTY(Entity p0, float p1) { vh::invoke<void>(0x6A7ECA88BD1256CEull, p0, p1); }
@@ -7139,7 +7139,7 @@ namespace PROPSET {
 }
 
 namespace SCRIPT {
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline BOOL DOES_SCRIPT_EXIST(int p0) { return vh::invoke<BOOL>(0xA30F4C78C1697E9Dull, p0); }
 	// corroborated, not checked in game
 	static inline BOOL DOES_SCRIPT_WITH_NAME_HASH_EXIST(Hash p0) { return vh::invoke<BOOL>(0x609D7D7B5CB1768Bull, p0); }
@@ -7191,11 +7191,11 @@ namespace SCRIPT {
 	static inline BOOL VI_IS_POINT_IN_AREA(int p0, Vector3 p1) { return vh::invoke<BOOL>(0x0EC7D28323E8FF56ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_RESET_ROBBERY_LOCATION(Hash p0, BOOL p1, BOOL p2, BOOL p3) { vh::invoke<void>(0xEF59D745E01C1081ull, p0, p1, p2, p3); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline BOOL VI_SET_SCRIPT_ENTITY_BY_NAME(Hash p0, Entity p1) { return vh::invoke<BOOL>(0x9C8B8128C3FA0054ull, p0, p1); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline BOOL VI_SET_SCRIPT_PROP_BY_NAME(Hash p0, Entity p1) { return vh::invoke<BOOL>(0x81A8462CE17BB2C0ull, p0, p1); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline BOOL VI_SET_SCRIPT_VEHICLE_BY_NAME(Hash p0, Entity p1) { return vh::invoke<BOOL>(0x926D3FF8C25A2A61ull, p0, p1); }
 	// unnamed
 	static inline void _0x03ED278E087DC09F(Hash p0, Any p1, BOOL p2) { vh::invoke<void>(0x03ED278E087DC09Full, p0, p1, p2); }
@@ -7332,9 +7332,9 @@ namespace STREAMING {
 	static inline BOOL IS_PLAYER_SWITCH_IN_PROGRESS() { return vh::invoke<BOOL>(0xAD6886E212DF34E0ull); }
 	// inferred-medium, not checked in game
 	static inline BOOL NEW_LOAD_SCENE_START(Vector3 p0, Vector3 p1, float p2, int p3) { return vh::invoke<BOOL>(0x1C49648FC78528B6ull, p0, p1, p2, p3); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline BOOL NEW_LOAD_SCENE_START_SPHERE(Vector3 p0, float p1, int p2) { return vh::invoke<BOOL>(0x40D0E830AEC0755Aull, p0, p1, p2); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void NEW_LOAD_SCENE_STOP() { vh::invoke<void>(0x63C1863CA574FEE6ull); }
 	// corroborated, not checked in game
 	static inline void REMOVE_ANIM_DICT(int p0) { vh::invoke<void>(0xAC5CC2B9B89CEBAFull, p0); }
@@ -7702,7 +7702,7 @@ namespace TASK {
 	static inline void TASK_GO_TO_COORD_ANY_MEANS(Entity p0, Vector3 p1, float p2, Entity p3, BOOL p4, Hash p5, float p6) { vh::invoke<void>(0x8705C177A43BB734ull, p0, p1, p2, p3, p4, p5, p6); }
 	// corroborated, not checked in game
 	static inline void TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS(Entity p0, Vector3 p1, float p2, Entity p3, BOOL p4, Hash p5, float p6, float p7, float p8, int p9, float p10) { vh::invoke<void>(0x3024E436E22BA061ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS_WITH_CRUISE_SPEED(Entity p0, Vector3 p1, float p2, Entity p3, BOOL p4, Hash p5, float p6, float p7, float p8, int p9, float p10, float p11, Any p12) { vh::invoke<void>(0xACE584FD471329E0ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12); }
 	// corroborated, not checked in game
 	static inline void TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD(Entity p0, Vector3 p1, Vector3 p2, float p3, float p4, int p5, int p6, Hash p7, Entity p8) { vh::invoke<void>(0xC7A4753FEECEA54Cull, p0, p1, p2, p3, p4, p5, p6, p7, p8); }
@@ -8468,9 +8468,9 @@ namespace VEHICLE {
 	static inline BOOL ARE_PLANE_CONTROL_PANELS_INTACT(Entity p0, BOOL p1) { return vh::invoke<BOOL>(0x5D6E3ED8190FB1A0ull, p0, p1); }
 	// inferred-medium, not checked in game
 	static inline BOOL ARE_WINGS_OF_PLANE_INTACT(Entity p0) { return vh::invoke<BOOL>(0x4563A26F481C4259ull, p0); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void ATTACH_CONTAINER_TO_HANDLER_FRAME_WHEN_LINED_UP(Entity p0, Entity p1) { vh::invoke<void>(0x3834F382E4AF4596ull, p0, p1); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void ATTACH_VEHICLE_TO_TRAILER(Entity p0, Entity p1, float p2) { vh::invoke<void>(0x7423906E9A963923ull, p0, p1, p2); }
 	// corroborated, not checked in game
 	static inline void BRING_VEHICLE_TO_HALT(Entity p0, float p1, int p2, BOOL p3, BOOL p4) { vh::invoke<void>(0x61CD95DFD9F4170Full, p0, p1, p2, p3, p4); }
@@ -8504,7 +8504,7 @@ namespace VEHICLE {
 	static inline Entity GET_TRAIN_CARRIAGE(Entity p0, int p1) { return vh::invoke<Entity>(0xB3246CD32F04F6C5ull, p0, p1); }
 	// inferred-medium, not checked in game
 	static inline float GET_VEHICLE_ACCELERATION(Entity p0, int p1) { return vh::invoke<float>(0xD4D958DC886674C1ull, p0, p1); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline Entity GET_VEHICLE_ATTACHED_TO_CARGOBOB(Entity p0) { return vh::invoke<Entity>(0xA6C187F86AE53D5Full, p0); }
 	// corroborated, not checked in game
 	static inline float GET_VEHICLE_BODY_HEALTH(Entity p0) { return vh::invoke<float>(0x81CC3E91BDEEC47Aull, p0); }
@@ -8526,7 +8526,7 @@ namespace VEHICLE {
 	static inline int GET_VEHICLE_DOOR_LOCK_STATUS(Entity p0) { return vh::invoke<int>(0xB0DB962C379802EBull, p0); }
 	// corroborated, not checked in game
 	static inline float GET_VEHICLE_ENGINE_HEALTH(Entity p0) { return vh::invoke<float>(0xBC4DDF7E6F240053ull, p0); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline float GET_VEHICLE_ENVEFF_SCALE(Entity p0) { return vh::invoke<float>(0xC69FD0AC27EBDCDCull, p0); }
 	// corroborated, not checked in game
 	static inline float GET_VEHICLE_ESTIMATED_MAX_SPEED(Entity p0) { return vh::invoke<float>(0x6EAD60F401AD0CBBull, p0); }
@@ -8588,7 +8588,7 @@ namespace VEHICLE {
 	static inline BOOL IS_VEHICLE_ALARM_ACTIVATED(Entity p0) { return vh::invoke<BOOL>(0xBADBA0A62170658Bull, p0); }
 	// inferred-medium, not checked in game
 	static inline BOOL IS_VEHICLE_ATTACHED_TO_TRAILER(Entity p0) { return vh::invoke<BOOL>(0xC427798F0A4DD78Dull, p0); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline BOOL IS_VEHICLE_A_CONVERTIBLE(Entity p0, BOOL p1) { return vh::invoke<BOOL>(0x4393C2F18484220Cull, p0, p1); }
 	// inferred-medium, not checked in game
 	static inline BOOL IS_VEHICLE_DOOR_DAMAGED(Entity p0, int p1) { return vh::invoke<BOOL>(0x1CCF9BB8A9653CFAull, p0, p1); }
@@ -8620,7 +8620,7 @@ namespace VEHICLE {
 	static inline BOOL IS_VEHICLE_STOPPED(Entity p0) { return vh::invoke<BOOL>(0x8CECADBE873CCEE5ull, p0); }
 	// inferred-medium, not checked in game
 	static inline BOOL IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS(Entity p0) { return vh::invoke<BOOL>(0xA6F8F9EADD35F464ull, p0); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline BOOL IS_VEHICLE_STUCK_ON_ROOF(Entity p0) { return vh::invoke<BOOL>(0x7A7FC329F4A12926ull, p0); }
 	// corroborated, not checked in game
 	static inline BOOL IS_VEHICLE_STUCK_TIMER_UP(Entity p0, int p1, int p2) { return vh::invoke<BOOL>(0x6C6AFC3AE54568ACull, p0, p1, p2); }
@@ -8670,7 +8670,7 @@ namespace VEHICLE {
 	static inline void SET_AMBIENT_VEHICLE_RANGE_MULTIPLIER_THIS_FRAME(float p0) { vh::invoke<void>(0xFA3FF61B2CBDA50Cull, p0); }
 	// corroborated, not checked in game
 	static inline void SET_BOAT_ANCHOR(Entity p0, BOOL p1) { vh::invoke<void>(0xFA46D9A65154FBB0ull, p0, p1); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void SET_BOAT_DISABLE_AVOIDANCE(Entity p0, BOOL p1) { vh::invoke<void>(0xC680D1B468E61AB3ull, p0, p1); }
 	// inferred-medium, not checked in game
 	static inline void SET_BOAT_IGNORE_LAND_PROBES(Entity p0, BOOL p1) { vh::invoke<void>(0x5CFCF7E3AD0088EDull, p0, p1); }
@@ -8708,7 +8708,7 @@ namespace VEHICLE {
 	static inline void SET_HELI_BLADES_SPEED(Entity p0, float p1) { vh::invoke<void>(0xA8495F4E84092CC4ull, p0, p1); }
 	// corroborated, not checked in game
 	static inline void SET_MISSION_TRAIN_AS_NO_LONGER_NEEDED(Any p0, BOOL p1) { vh::invoke<void>(0xB64B641744189B7Cull, p0, p1); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void SET_MISSION_TRAIN_COORDS(Entity p0, Vector3 p1, float p2) { vh::invoke<void>(0xADCBB200795B4854ull, p0, p1, p2); }
 	// corroborated, not checked in game
 	static inline void SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(float p0) { vh::invoke<void>(0xC729E2B501205689ull, p0); }
@@ -8756,7 +8756,7 @@ namespace VEHICLE {
 	static inline void SET_VEHICLE_BURNOUT(Entity p0, BOOL p1) { vh::invoke<void>(0x59D3075D3CDA5945ull, p0, p1); }
 	// corroborated, not checked in game
 	static inline void SET_VEHICLE_CAN_BE_TARGETTED(Entity p0, BOOL p1) { vh::invoke<void>(0x4BB523E9FADAB45Full, p0, p1); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void SET_VEHICLE_CAN_BE_USED_BY_FLEEING_PEDS(Entity p0, BOOL p1) { vh::invoke<void>(0x1BB2A2C634077DA9ull, p0, p1); }
 	// corroborated, not checked in game
 	static inline void SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED(Entity p0, BOOL p1) { vh::invoke<void>(0x17EEABE3B407ECE5ull, p0, p1); }
@@ -8814,7 +8814,7 @@ namespace VEHICLE {
 	static inline void SET_VEHICLE_FIXED(Entity p0) { vh::invoke<void>(0x562E51A9867EED7Dull, p0); }
 	// corroborated, not checked in game
 	static inline void SET_VEHICLE_FORWARD_SPEED(Entity p0, float p1, BOOL p2) { vh::invoke<void>(0x60ED09180606D50Bull, p0, p1, p2); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void SET_VEHICLE_FRICTION_OVERRIDE(Entity p0, float p1) { vh::invoke<void>(0x080B82B65DBB2DCFull, p0, p1); }
 	// inferred-medium, not checked in game
 	static inline void SET_VEHICLE_FULLBEAM(Entity p0, BOOL p1) { vh::invoke<void>(0x9408EC238C9C66B2ull, p0, p1); }
@@ -8824,7 +8824,7 @@ namespace VEHICLE {
 	static inline void SET_VEHICLE_HANDBRAKE(Entity p0, BOOL p1) { vh::invoke<void>(0x3B1668EF6E41AE51ull, p0, p1); }
 	// corroborated, not checked in game
 	static inline void SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER(Entity p0, BOOL p1) { vh::invoke<void>(0x12C6863A44A5C057ull, p0, p1); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void SET_VEHICLE_HAS_MUTED_SIRENS(Entity p0, BOOL p1) { vh::invoke<void>(0xA8F21F3C1960BF50ull, p0, p1); }
 	// corroborated, not checked in game
 	static inline void SET_VEHICLE_HAS_STRONG_AXLES(Entity p0, BOOL p1) { vh::invoke<void>(0x5BA55E03DADDAC37ull, p0, p1); }
@@ -8836,11 +8836,11 @@ namespace VEHICLE {
 	static inline void SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED(Entity p0, int p1, int p2) { vh::invoke<void>(0x6A33BF09560E28AEull, p0, p1, p2); }
 	// corroborated, not checked in game
 	static inline void SET_VEHICLE_INFLUENCES_WANTED_LEVEL(Entity p0, BOOL p1) { vh::invoke<void>(0x02AFE25D3E7BD0BFull, p0, p1); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void SET_VEHICLE_INTERIORLIGHT(Entity p0, BOOL p1) { vh::invoke<void>(0x0A0EB658A09199B2ull, p0, p1); }
 	// corroborated, not checked in game
 	static inline void SET_VEHICLE_IS_CONSIDERED_BY_PLAYER(Entity p0, BOOL p1) { vh::invoke<void>(0x93A7DA1AAB7FF2C7ull, p0, p1); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void SET_VEHICLE_IS_RACING(Entity p0, BOOL p1) { vh::invoke<void>(0x8B9E8081D61EC556ull, p0, p1); }
 	// corroborated, not checked in game
 	static inline void SET_VEHICLE_IS_STOLEN(Entity p0, BOOL p1) { vh::invoke<void>(0x200DA36593CD037Eull, p0, p1); }
@@ -9705,7 +9705,7 @@ namespace WEAPON {
 	static inline void SET_CURRENT_PED_WEAPON_BY_GUID(Entity p0, Any p1, BOOL p2, int p3, BOOL p4, BOOL p5, int p6) { vh::invoke<void>(0xC2A86DC7ED046A01ull, p0, p1, p2, p3, p4, p5, p6); }
 	// corroborated, not checked in game
 	static inline void SET_PED_AMMO_BY_TYPE(Entity p0, Hash p1, int p2, Hash p3) { vh::invoke<void>(0xEE189281A02E1E0Full, p0, p1, p2, p3); }
-	// inferred-high
+	// inferred-high, not checked in game
 	static inline void SET_PED_CHANCE_OF_FIRING_BLANKS(Entity p0, float p1, float p2) { vh::invoke<void>(0x6DD4FCE4589628ACull, p0, p1, p2); }
 	// corroborated, not checked in game
 	static inline void SET_PED_CURRENT_WEAPON_VISIBLE(Entity p0, BOOL p1, BOOL p2, BOOL p3) { vh::invoke<void>(0x0212658FF8DA5B33ull, p0, p1, p2, p3); }
