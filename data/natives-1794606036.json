@@ -4018,7 +4018,7 @@
     "_0x88EA2F09E464074E": {"rva": "0x4A92F30", "id": "0x88EA2F09E464074E", "args": 5, "ret": null, "params": ["entity", "entity", "bool"], "namespace": "VEHICLE", "confidence": "unnamed"},
     "_0x88F0FDBEF5048BA8": {"rva": "0x4A82EE0", "id": "0x88F0FDBEF5048BA8", "args": 2, "ret": "any", "params": ["entity"], "namespace": "VEHICLE", "confidence": "unnamed"},
     "_0x88FE6F8BBBDA6E46": {"rva": "0x44C2120", "id": "0x88FE6F8BBBDA6E46", "args": 1, "ret": null, "params": ["int"], "namespace": "_UNNAMED", "confidence": "unnamed"},
-    "_0x89076BDD80270C41": {"rva": "0x3C04EF0", "id": "0x89076BDD80270C41", "args": 17, "ret": "int", "params": ["int", "vector3", "float", "float", "float", "float", "float", "float", "float", "vector3", "float", "float", "bool", "int", "int"], "namespace": "GRAPHICS", "confidence": "unnamed"},
+    "_0x89076BDD80270C41": {"rva": "0x3C04EF0", "id": "0x89076BDD80270C41", "args": 17, "ret": "int", "params": ["int", "entity", "float", "float", "float", "float", "float", "float", "float", "vector3", "float", "float", "bool", "int", "int"], "namespace": "GRAPHICS", "confidence": "unnamed"},
     "_0x890F22D957C86D4B": {"rva": "0x3212A80", "id": "0x890F22D957C86D4B", "args": 0, "ret": "any", "params": [], "namespace": "_UNNAMED", "confidence": "unnamed"},
     "_0x8935AEE02C9B7EE4": {"rva": "0x4A81730", "id": "0x8935AEE02C9B7EE4", "args": 3, "ret": null, "params": ["vector3", "int"], "namespace": "_UNNAMED", "confidence": "unnamed"},
     "_0x895D8AE7D61C50ED": {"rva": "0x4C13D20", "id": "0x895D8AE7D61C50ED", "args": 0, "ret": "bool", "params": [], "namespace": "_UNNAMED", "confidence": "unnamed"},

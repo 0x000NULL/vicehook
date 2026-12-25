@@ -1701,7 +1701,7 @@ namespace GRAPHICS {
 	// corroborated
 	static inline void ADD_PETROL_TRAIL_DECAL_INFO(Vector3 p0, float p1) { vh::invoke<void>(0x2FC2D1758CCAB049ull, p0, p1); }
 	// inferred-medium
-	static inline int ADD_SHOCKING_EVENT_FOR_ENTITY(int p0, Vector3 p1, float p2, float p3, float p4, float p5, float p6, float p7, float p8, Vector3 p9, float p10, float p11, BOOL p12, int p13, int p14) { return vh::invoke<int>(0x89076BDD80270C41ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14); }
+	static inline int ADD_SHOCKING_EVENT_FOR_ENTITY(int p0, Entity p1, float p2, float p3, float p4, float p5, float p6, float p7, float p8, Vector3 p9, float p10, float p11, BOOL p12, int p13, int p14) { return vh::invoke<int>(0x89076BDD80270C41ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14); }
 	// corroborated
 	static inline int ADD_VEG_MODIFIER_SPHERE(Vector3 p0, float p1, int p2, int p3, Entity p4) { return vh::invoke<int>(0xA88BA18B05AF086Dull, p0, p1, p2, p3, p4); }
 	// guide-order-conflict
@@ -1905,7 +1905,7 @@ namespace GRAPHICS {
 	// unnamed
 	static inline void _0x83CD1CF74C1DBDBA(int p0, int p1) { vh::invoke<void>(0x83CD1CF74C1DBDBAull, p0, p1); }
 	// old name, now GRAPHICS::ADD_SHOCKING_EVENT_FOR_ENTITY
-	static inline int _0x89076BDD80270C41(int p0, Vector3 p1, float p2, float p3, float p4, float p5, float p6, float p7, float p8, Vector3 p9, float p10, float p11, BOOL p12, int p13, int p14) { return vh::invoke<int>(0x89076BDD80270C41ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14); }
+	static inline int _0x89076BDD80270C41(int p0, Entity p1, float p2, float p3, float p4, float p5, float p6, float p7, float p8, Vector3 p9, float p10, float p11, BOOL p12, int p13, int p14) { return vh::invoke<int>(0x89076BDD80270C41ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14); }
 	// unnamed
 	static inline void _0x8B744E64C8395EDC(Hash p0, BOOL p1) { vh::invoke<void>(0x8B744E64C8395EDCull, p0, p1); }
 	// unnamed

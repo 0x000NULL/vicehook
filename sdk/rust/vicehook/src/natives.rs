@@ -1714,7 +1714,7 @@ pub mod GRAPHICS {
     /// corroborated
     #[inline] pub fn ADD_PETROL_TRAIL_DECAL_INFO(p0: Vector3, p1: f32) { unsafe { invoke::<()>(0x2FC2D1758CCAB049, &[&p0, &p1]) } }
     /// inferred-medium
-    #[inline] pub fn ADD_SHOCKING_EVENT_FOR_ENTITY(p0: i32, p1: Vector3, p2: f32, p3: f32, p4: f32, p5: f32, p6: f32, p7: f32, p8: f32, p9: Vector3, p10: f32, p11: f32, p12: bool, p13: i32, p14: i32) -> i32 { unsafe { invoke::<i32>(0x89076BDD80270C41, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14]) } }
+    #[inline] pub fn ADD_SHOCKING_EVENT_FOR_ENTITY(p0: i32, p1: Entity, p2: f32, p3: f32, p4: f32, p5: f32, p6: f32, p7: f32, p8: f32, p9: Vector3, p10: f32, p11: f32, p12: bool, p13: i32, p14: i32) -> i32 { unsafe { invoke::<i32>(0x89076BDD80270C41, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14]) } }
     /// corroborated
     #[inline] pub fn ADD_VEG_MODIFIER_SPHERE(p0: Vector3, p1: f32, p2: i32, p3: i32, p4: Entity) -> i32 { unsafe { invoke::<i32>(0xA88BA18B05AF086D, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// guide-order-conflict
@@ -1918,7 +1918,7 @@ pub mod GRAPHICS {
     /// unnamed
     #[inline] pub fn _0x83CD1CF74C1DBDBA(p0: i32, p1: i32) { unsafe { invoke::<()>(0x83CD1CF74C1DBDBA, &[&p0, &p1]) } }
     /// old name, now GRAPHICS::ADD_SHOCKING_EVENT_FOR_ENTITY
-    #[inline] pub fn _0x89076BDD80270C41(p0: i32, p1: Vector3, p2: f32, p3: f32, p4: f32, p5: f32, p6: f32, p7: f32, p8: f32, p9: Vector3, p10: f32, p11: f32, p12: bool, p13: i32, p14: i32) -> i32 { unsafe { invoke::<i32>(0x89076BDD80270C41, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14]) } }
+    #[inline] pub fn _0x89076BDD80270C41(p0: i32, p1: Entity, p2: f32, p3: f32, p4: f32, p5: f32, p6: f32, p7: f32, p8: f32, p9: Vector3, p10: f32, p11: f32, p12: bool, p13: i32, p14: i32) -> i32 { unsafe { invoke::<i32>(0x89076BDD80270C41, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12, &p13, &p14]) } }
     /// unnamed
     #[inline] pub fn _0x8B744E64C8395EDC(p0: u32, p1: bool) { unsafe { invoke::<()>(0x8B744E64C8395EDC, &[&p0, &p1]) } }
     /// unnamed

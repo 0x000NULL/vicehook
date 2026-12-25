@@ -12,7 +12,7 @@
 {0xBBC6A9186A260B43ull, "ADD_PED_TO_CONVERSATION", "iei", "", "corroborated"},
 {0x2FC2D1758CCAB049ull, "ADD_PETROL_TRAIL_DECAL_INFO", "vf", "", "corroborated"},
 {0xD6A6DBC9C781CF9Aull, "ADD_RELATIONSHIP_GROUP", "ia", "b", "inferred-medium"},
-{0x89076BDD80270C41ull, "ADD_SHOCKING_EVENT_FOR_ENTITY", "ivfffffffvffbii", "i", "inferred-medium"},
+{0x89076BDD80270C41ull, "ADD_SHOCKING_EVENT_FOR_ENTITY", "iefffffffvffbii", "i", "inferred-medium"},
 {0x88FE2CC95483DAE3ull, "ADD_TO_CLOCK_TIME", "iii", "", "corroborated"},
 {0xA88BA18B05AF086Dull, "ADD_VEG_MODIFIER_SPHERE", "vfiie", "i", "corroborated"},
 {0xF68C07BB40B1A8E9ull, "ADD_VEHICLE_STUCK_CHECK_WITH_WARP", "efibbbi", "", "inferred-medium"},

@@ -2475,7 +2475,7 @@
     },
     {
      "kind": "scripts",
-     "text": "111 calls in 29 programs, many of them coastguard and police ones, next to SET_VEHICLE_LIGHTS, _SET_ENTITY_LIGHTS_ENABLED and SET_VEHICLE_ENGINE_ON. It sits between _SET_VEHICLE_ROAD_LINK_FORCED and SET_VEHICLE_SHOOT_AT_TARGET in the list."
+     "text": "111 calls in 29 programs, next to SET_VEHICLE_LIGHTS, _SET_ENTITY_LIGHTS_ENABLED and SET_VEHICLE_ENGINE_ON. It sits between _SET_VEHICLE_ROAD_LINK_FORCED and SET_VEHICLE_SHOOT_AT_TARGET in the list."
     }
    ]
   },
@@ -3421,11 +3421,11 @@
    "confidence": "inferred-descriptive",
    "takes": "vfb",
    "gives": "",
-   "about": "Turns the parking lots inside a sphere on or off, or only the sections that touch it.",
+   "about": "Turns the parking lot sections that touch a sphere on or off.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Collects the lots within the radius. One bool picks between switching each whole lot and only the sections that touch the sphere. Off also empties them."
+     "text": "Collects the lots within the radius and switches the sections that touch the sphere. The bool is on or off."
     },
     {
      "kind": "scripts",
@@ -3519,7 +3519,7 @@
     },
     {
      "kind": "scripts",
-     "text": "5 calls in 3 programs. The bank heist finale sets two lots to 0.1 and 0.05, refills them and then fills the vehicle population."
+     "text": "5 calls in 3 programs. One of them sets two lots to low values, refills them and then fills the vehicle population."
     }
    ]
   },
@@ -3609,7 +3609,7 @@
     },
     {
      "kind": "scripts",
-     "text": "2 calls in 1 program. The game mode script takes it as parked properly, next to an IS_POINT_ON_ROAD check."
+     "text": "2 calls in 1 program. It is taken as parked properly, next to an IS_POINT_ON_ROAD check."
     }
    ]
   },
@@ -3901,7 +3901,7 @@
     },
     {
      "kind": "scripts",
-     "text": "A club script asks it of the player and tests for more than 0.5. It sorts between _GET_PED_DAMAGE_CLEANLINESS and _GET_PED_GRAPPLE_STYLE."
+     "text": "One script program asks it of the player and tests for more than 0.5. It sorts between _GET_PED_DAMAGE_CLEANLINESS and _GET_PED_GRAPPLE_STYLE."
     }
    ]
   },
@@ -4081,7 +4081,7 @@
     },
     {
      "kind": "scripts",
-     "text": "1,052 calls in 202 programs. States used: 2 in 407 calls, 10 in 202, 0 in 186, 3 in 62, 4 in 51, 11 in 44. 102 of the calls stand near SET_PED_RELATIONSHIP_GROUP_HASH. The name does not sort in the gap, which is SET_PED_RELATIONSHIP_GROUP_HASH to SET_PED_SWEAT."
+     "text": "1,052 calls in 202 programs. States used: 2 in 407 calls, 10 in 202, 0 in 186, 3 in 62, 4 in 51, 11 in 44. 102 of the calls stand near SET_PED_RELATIONSHIP_GROUP_HASH. In the game's list it stands between SET_PED_RELATIONSHIP_GROUP_HASH and SET_PED_SWEAT, which is not in name order."
     }
    ]
   },
@@ -4243,7 +4243,7 @@
     },
     {
      "kind": "scripts",
-     "text": "8 calls in 3 programs. Scripts pass the result on as the part number of an unnamed command, an unnamed command and an unnamed command, the same place where they pass a result of GET_ENTITY_BONE_INDEX_BY_NAME. It sits in the GET_ENTITY to GET_IS part of the list, but the name does not sort in the exact gap."
+     "text": "8 calls in 3 programs. Scripts pass the result on as the part number of three commands that have no name yet, the same place where they pass a result of GET_ENTITY_BONE_INDEX_BY_NAME. It sits in the GET_ENTITY to GET_IS part of the list, but not in exact name order."
     }
    ]
   },
@@ -4297,7 +4297,7 @@
     },
     {
      "kind": "scripts",
-     "text": "6 calls in 4 programs, and the result is compared with the player's ped. The name does not sort in the gap, which is GET_ENTITY_MODEL to GET_ENTITY_POPULATION_TYPE."
+     "text": "6 calls in 4 programs, and the result is compared with the player's ped. In the game's list it stands between GET_ENTITY_MODEL and GET_ENTITY_POPULATION_TYPE, which is not in name order."
     }
    ]
   },
@@ -4369,7 +4369,7 @@
     },
     {
      "kind": "scripts",
-     "text": "20 calls in 7 programs, with GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS, _SET_ENTITY_COORDS_AND_HEADING_NO_OFFSET and PLACE_ENTITY_ON_GROUND_PROPERLY near. The name does not sort in the gap, which is SET_PED_GRAVITY to _SET_PED_HEADSHOT_DAMAGE_MULTIPLIER."
+     "text": "20 calls in 7 programs, with GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS, _SET_ENTITY_COORDS_AND_HEADING_NO_OFFSET and PLACE_ENTITY_ON_GROUND_PROPERLY near. In the game's list it stands between SET_PED_GRAVITY and _SET_PED_HEADSHOT_DAMAGE_MULTIPLIER, which is not in name order."
     }
    ]
   },
@@ -4667,15 +4667,15 @@
    "confidence": "inferred-descriptive",
    "takes": "ib",
    "gives": "b",
-   "about": "True when a bullet is inside a script area. Takes: area id, owner by player only",
+   "about": "True when a bullet is inside a script area. Takes: area id, owner by player only.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds a script area by its id, then runs the same bullet test as IS_BULLET_IN_AREA against it"
+     "text": "Finds a script area by its id, then runs the same bullet test as IS_BULLET_IN_AREA against it."
     },
     {
      "kind": "scripts",
-     "text": "Sits in the else branch of IS_BULLET_IN_AREA(coords, 3.0, 1) with the same last value, and gets its area from VI_GET_SCRIPT_AREA_BY_NAME; 22 calls in 8 programs"
+     "text": "Sits in the else branch of IS_BULLET_IN_AREA(coords, 3.0, 1) with the same last value, and gets its area from VI_GET_SCRIPT_AREA_BY_NAME; 22 calls in 8 programs."
     }
    ]
   },
@@ -4685,15 +4685,15 @@
    "confidence": "inferred-descriptive",
    "takes": "ib",
    "gives": "b",
-   "about": "True when a projectile is inside a script area. Takes: area id, owner by player only",
+   "about": "True when a projectile is inside a script area. Takes: area id, owner by player only.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds a script area by its id, then goes through the projectile pool and tests each one against the area's shape"
+     "text": "Finds a script area by its id, then goes through the projectile pool and tests each one against the area's shape."
     },
     {
      "kind": "scripts",
-     "text": "List place is between IS_PROJECTILE_IN_AREA (1 back) and IS_PROJECTILE_TYPE_IN_AREA (1 on); 15 calls in 9 programs, all with a script area first"
+     "text": "In the game's list it stands between IS_PROJECTILE_IN_AREA and IS_PROJECTILE_TYPE_IN_AREA; 15 calls in 9 programs, all with a script area first."
     }
    ]
   },
@@ -4703,15 +4703,15 @@
    "confidence": "inferred-descriptive",
    "takes": "i",
    "gives": "e",
-   "about": "The persistent character held by an item of an itemset. Takes: item",
+   "about": "The persistent character held by an item of an itemset. Takes: item.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Looks up a script item by its handle, checks its type and copies the character reference out of it"
+     "text": "Looks up a script item by its handle, checks its type and copies the character reference out of it."
     },
     {
      "kind": "scripts",
-     "text": "Called only when _GET_ITEM_TYPE of the same item is 13, with items from GET_INDEXED_ITEM_IN_ITEMSET; the result goes to _IS_PERSISTENT_CHARACTER_VALID; 3 calls"
+     "text": "Called only when _GET_ITEM_TYPE of the same item is 13, with items from GET_INDEXED_ITEM_IN_ITEMSET; the result goes to _IS_PERSISTENT_CHARACTER_VALID; 3 calls."
     }
    ]
   },
@@ -4721,15 +4721,15 @@
    "confidence": "inferred-descriptive",
    "takes": "eh",
    "gives": "b",
-   "about": "True when the weapon a ped holds belongs to a weapon group. Takes: ped, group hash",
+   "about": "True when the weapon a ped holds belongs to a weapon group. Takes: ped, group hash.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Takes the ped's current weapon and compares its group hash with the second value"
+     "text": "Takes the ped's current weapon and compares its group hash with the second value."
     },
     {
      "kind": "scripts",
-     "text": "53 calls in 10 programs; the values are the hashes of GROUP_PISTOL, GROUP_UNARMED, GROUP_THROWN, GROUP_REVOLVER, GROUP_SMG and GROUP_SNIPER, plus one unknown"
+     "text": "53 calls in 10 programs; the values are the hashes of GROUP_PISTOL, GROUP_UNARMED, GROUP_THROWN, GROUP_REVOLVER, GROUP_SMG and GROUP_SNIPER, plus one unknown."
     }
    ]
   },
@@ -4739,15 +4739,15 @@
    "confidence": "inferred-descriptive",
    "takes": "",
    "gives": "",
-   "about": "Drops the script's wind direction, so the weather picks it again",
+   "about": "Drops the script's wind direction, so the weather picks it again.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Writes a small negative number (-0.01) in the global that SET_WIND_DIRECTION writes"
+     "text": "Writes a small negative number (-0.01) in the global that SET_WIND_DIRECTION writes."
     },
     {
      "kind": "scripts",
-     "text": "5 calls in 4 programs, at mission clean-up"
+     "text": "5 calls in 4 programs, at mission clean-up."
     }
    ]
   },
@@ -4755,17 +4755,17 @@
    "id": "0x89076BDD80270C41",
    "name": "ADD_SHOCKING_EVENT_FOR_ENTITY",
    "confidence": "inferred-medium",
-   "takes": "ivfffffffvffbii",
+   "takes": "iefffffffvffbii",
    "gives": "i",
-   "about": "Adds an event of a given type around an entity and gives its id. Takes: event type, entity, then ranges and times where -1.0 means the default",
+   "about": "Adds an event of a given type around an entity and gives its id. Takes: event type, entity, then ranges and times where -1.0 means the default.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Builds an event of type the first value around the entity in the second value with the given ranges and returns the event id"
+     "text": "Builds an event of the type in the first value around the entity in the second value with the given ranges and returns the event id."
     },
     {
      "kind": "scripts",
-     "text": "156 calls in 76 programs, with a small set of event types and mostly -1.0 for the ranges"
+     "text": "156 calls in 76 programs, with a small set of event types and mostly -1.0 for the ranges."
     },
     {
      "kind": "layout",
@@ -4779,15 +4779,15 @@
    "confidence": "inferred-descriptive",
    "takes": "eif",
    "gives": "",
-   "about": "Sets where one joint of a vehicle's arm should go. Takes: vehicle, joint 0 to 2, position",
+   "about": "Sets where one joint of a vehicle's arm should go. Takes: vehicle, joint 0 to 2, position.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the vehicle's articulated arm part and sets the target of joint the second value, the same field that VI_SET_VEHICLE_DIGGER_ARM_POSITION sets for joint 1 only"
+     "text": "Finds the vehicle's articulated arm part and sets the target of the joint in the second value, the same field that VI_SET_VEHICLE_DIGGER_ARM_POSITION sets for joint 1 only."
     },
     {
      "kind": "scripts",
-     "text": "16 calls in 3 programs; joints 0, 1 and 2 are set to three values in a row on one vehicle"
+     "text": "16 calls in 3 programs; joints 0, 1 and 2 are set to three values in a row on one vehicle."
     }
    ]
   },
@@ -4797,15 +4797,15 @@
    "confidence": "inferred-medium",
    "takes": "",
    "gives": "f",
-   "about": "Gives the far clip distance of the camera the player really sees; no arguments",
+   "about": "Gives the far clip distance of the camera the player really sees; no arguments.",
    "evidence": [
     {
      "kind": "code",
-     "text": "The final camera frame holds field of view, near and far side by side; this reads the last of the three, and SET_CAM_NEAR_CLIP and SET_CAM_FAR_CLIP write the same two places in a camera's frame"
+     "text": "The final camera frame holds field of view, near and far side by side; this reads the last of the three, and SET_CAM_NEAR_CLIP and SET_CAM_FAR_CLIP write the same two places in a camera's frame."
     },
     {
      "kind": "scripts",
-     "text": "One script program keeps the smaller of its own value and this one, next to the final camera's coords, rotation and field of view; the place in the list fits (after _CAM_COORD, before _CAM_FOV)"
+     "text": "One script program keeps the smaller of its own value and this one, next to the final camera's coords, rotation and field of view."
     },
     {
      "kind": "layout",
@@ -4819,15 +4819,15 @@
    "confidence": "inferred-medium",
    "takes": "",
    "gives": "f",
-   "about": "Gives the near clip distance of the camera the player really sees; no arguments",
+   "about": "Gives the near clip distance of the camera the player really sees; no arguments.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Reads the number between field of view and far clip in the final camera frame"
+     "text": "Reads the number between field of view and far clip in the final camera frame."
     },
     {
      "kind": "scripts",
-     "text": "One script program stores it next to the far clip, field of view, rotation and coords of the final camera; the place fits (after _CAM_FOV, before _CAM_ROT)"
+     "text": "One script program stores it next to the far clip, field of view, rotation and coords of the final camera."
     },
     {
      "kind": "layout",
@@ -4841,15 +4841,15 @@
    "confidence": "inferred-medium",
    "takes": "i",
    "gives": "f",
-   "about": "Gives the far clip distance of a script camera. Takes: camera",
+   "about": "Gives the far clip distance of a script camera. Takes: camera.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the camera like GET_CAM_FOV and reads the field of its frame that SET_CAM_FAR_CLIP writes"
+     "text": "Finds the camera like GET_CAM_FOV and reads the field of its frame that SET_CAM_FAR_CLIP writes."
     },
     {
      "kind": "scripts",
-     "text": "Missingtourist copies coords, rotation, field of view and this from one camera; the place fits (GET_CAM_COORD, this, GET_CAM_FOV)"
+     "text": "One script program copies coords, rotation, field of view and this from one camera."
     },
     {
      "kind": "layout",
@@ -4863,15 +4863,15 @@
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "i",
-   "about": "Gives the text value (as a hash) of a decorator on an entity, 0 when there is none. Takes: entity, decorator name",
+   "about": "Gives the text value (as a hash) of a decorator on an entity, 0 when there is none. Takes: entity, decorator name.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the decorator like DECOR_GET_INT and DECOR_GET_BOOL and gives the value only when its type is the string type"
+     "text": "Finds the decorator like DECOR_GET_INT and DECOR_GET_BOOL and gives the value only when its type is the string type."
     },
     {
      "kind": "scripts",
-     "text": "36 calls in 9 programs, compared with fixed hashes, one time near DECOR_EXIST_ON; the place fits (after DECOR_GET_INT, before DECOR_IS_REGISTERED_AS_TYPE)"
+     "text": "36 calls in 9 programs, compared with fixed hashes, one time near DECOR_EXIST_ON; its place in the game's list fits (after DECOR_GET_INT, before DECOR_IS_REGISTERED_AS_TYPE)."
     }
    ]
   },
@@ -4881,15 +4881,15 @@
    "confidence": "inferred-descriptive",
    "takes": "a",
    "gives": "i",
-   "about": "Gives the interior that has a fixed 64-bit id. Takes: the id, 0 when it is not loaded",
+   "about": "Gives the interior that has a fixed 64-bit id. Takes: the id, 0 when it is not loaded.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Walks all loaded interiors for the one with the same 64-bit id and returns its handle"
+     "text": "Walks all loaded interiors for the one with the same 64-bit id and returns its handle."
     },
     {
      "kind": "scripts",
-     "text": "13 calls in 4 programs with fixed 64-bit ids, followed by IS_VALID_INTERIOR; the place fits a GET_INTERIOR_.. name (after GET_INTERIOR_AT_COORDS, before GET_INTERIOR_FROM_ENTITY)"
+     "text": "13 calls in 4 programs with fixed 64-bit ids, followed by IS_VALID_INTERIOR; its place in the game's list fits a GET_INTERIOR name (after GET_INTERIOR_AT_COORDS, before GET_INTERIOR_FROM_ENTITY)."
     }
    ]
   },
@@ -4899,15 +4899,15 @@
    "confidence": "inferred-descriptive",
    "takes": "ii",
    "gives": "",
-   "about": "Makes a tracked point watch the shape of a script area. Takes: tracked point, script area",
+   "about": "Makes a tracked point watch the shape of a script area. Takes: tracked point, script area.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the tracked point the way SET_TRACKED_POINT_INFO does, finds the area by id and builds the point's shape from the area's shape"
+     "text": "Finds the tracked point the way SET_TRACKED_POINT_INFO does, finds the area by id and builds the point's shape from the area's shape."
     },
     {
      "kind": "scripts",
-     "text": "21 calls in 15 programs, right after CREATE_TRACKED_POINT, with a script area looked up by name; the place fits (before SET_TRACKED_POINT_INFO)"
+     "text": "21 calls in 15 programs, right after CREATE_TRACKED_POINT, with a script area looked up by name; its place in the game's list fits (before SET_TRACKED_POINT_INFO)."
     }
    ]
   },
@@ -4917,15 +4917,15 @@
    "confidence": "inferred-descriptive",
    "takes": "eb",
    "gives": "",
-   "about": "Turns the flashlight on a weapon on or off. Takes: weapon entity, on",
+   "about": "Turns the flashlight on a weapon on or off. Takes: weapon entity, on.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the same flashlight part as SET_CUTSCENES_WEAPON_FLASHLIGHT_ON_THIS_FRAME and changes its on bit"
+     "text": "Finds the same flashlight part as SET_CUTSCENES_WEAPON_FLASHLIGHT_ON_THIS_FRAME and changes its on bit."
     },
     {
      "kind": "scripts",
-     "text": "38 calls in 12 programs, mostly on the result of GET_CURRENT_PED_WEAPON_ENTITY_INDEX, 0 far more often than 1; the place fits (after _SET_FISHING_BAIT, before SET_FORCE_HD_VEHICLE)"
+     "text": "38 calls in 12 programs, mostly on the result of GET_CURRENT_PED_WEAPON_ENTITY_INDEX, 0 far more often than 1; its place in the game's list fits (after _SET_FISHING_BAIT, before SET_FORCE_HD_VEHICLE)."
     }
    ]
   },
@@ -4953,15 +4953,15 @@
    "confidence": "inferred-descriptive",
    "takes": "iiai",
    "gives": "b",
-   "about": "Gives one cost of a bundle. Takes: bundle, cost number, out record, 0",
+   "about": "Gives one cost of a bundle. Takes: bundle, cost number, out record, 0.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Looks the bundle up like _ITEMDATABASE_IS_BUNDLE_VALID, fails when the second value is not below the count, and copies cost the second value to the third value"
+     "text": "Looks the bundle up like _ITEMDATABASE_IS_BUNDLE_VALID, fails when the second value is not below the count, and copies the cost with that number to the record in the third value."
     },
     {
      "kind": "scripts",
-     "text": "1 call, in a loop in a shared script. The place fits, two after _ITEMDATABASE_GET_BUNDLE_ACQUIRE_COSTS_COUNT."
+     "text": "1 call, in a loop in a shared script. In the game's list it stands two after _ITEMDATABASE_GET_BUNDLE_ACQUIRE_COSTS_COUNT."
     }
    ]
   },
@@ -4971,15 +4971,15 @@
    "confidence": "inferred-descriptive",
    "takes": "ib",
    "gives": "f",
-   "about": "Gives the temperature of a weather type. Takes: weather type hash, true for the raw value, false for the unit that the player chose",
+   "about": "Gives the temperature of a weather type. Takes: weather type hash, true for the raw value, false for the unit that the player chose.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Looks the type up the way SET_WEATHER_TYPE does and reads its temperature; without the second value it uses the same setting as _SHOULD_USE_METRIC_TEMPERATURE to turn it into Fahrenheit"
+     "text": "Looks the type up the way SET_WEATHER_TYPE does and reads its temperature; without the second value it uses the same setting as _SHOULD_USE_METRIC_TEMPERATURE to turn it into Fahrenheit."
     },
     {
      "kind": "scripts",
-     "text": "One script program tests it against 22.0; the place fits (after GET_CURR_WEATHER_STATE, before GET_WIND_SPEED)"
+     "text": "One script program tests it against 22.0; its place in the game's list fits (after GET_CURR_WEATHER_STATE, before GET_WIND_SPEED)."
     }
    ]
   },
@@ -4989,15 +4989,15 @@
    "confidence": "inferred-descriptive",
    "takes": "e",
    "gives": "h",
-   "about": "Gives how many prop set places a vehicle has. Takes: vehicle",
+   "about": "Gives how many prop set places a vehicle has. Takes: vehicle.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Gives 8 when the vehicle has the part that _GET_VEHICLE_PROP_SET reads, otherwise 0; _GET_VEHICLE_PROP_SET refuses a number above 7"
+     "text": "Gives 8 when the vehicle has the part that _GET_VEHICLE_PROP_SET reads, otherwise 0; _GET_VEHICLE_PROP_SET refuses a number above 7."
     },
     {
      "kind": "scripts",
-     "text": "16 calls in 9 programs, used as the limit for _GET_VEHICLE_PROP_SET; the place fits (after GET_NUM_MODELS_IN_POPULATION_SET)"
+     "text": "16 calls in 9 programs, used as the limit for _GET_VEHICLE_PROP_SET; its place in the game's list fits (after GET_NUM_MODELS_IN_POPULATION_SET)."
     }
    ]
   },
@@ -5007,15 +5007,15 @@
    "confidence": "inferred-medium",
    "takes": "e",
    "gives": "",
-   "about": "Takes a vehicle off the stuck watch list. Takes: vehicle",
+   "about": "Takes a vehicle off the stuck watch list. Takes: vehicle.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Walks the 16-place stuck table that ADD_VEHICLE_STUCK_CHECK_WITH_WARP fills and empties each place that holds this vehicle; the upside-down list is another table"
+     "text": "Walks the 16-place stuck table that ADD_VEHICLE_STUCK_CHECK_WITH_WARP fills and empties each place that holds this vehicle; the upside-down list is another table."
     },
     {
      "kind": "scripts",
-     "text": "14 calls in 9 programs, `if (DOES_VEHICLE_HAVE_STUCK_VEHICLE_CHECK(veh)) { REMOVE_VEHICLE_STUCK_CHECK(veh); }`; the place fits (after REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA, before REMOVE_VEHICLE_WINDOW)"
+     "text": "14 calls in 9 programs, called on a vehicle when DOES_VEHICLE_HAVE_STUCK_VEHICLE_CHECK is true for it."
     },
     {
      "kind": "layout",
@@ -5029,15 +5029,15 @@
    "confidence": "inferred-medium",
    "takes": "efibbbi",
    "gives": "",
-   "about": "Puts a vehicle on the stuck watch list. Takes: vehicle, distance, time in ms, then three switches and a number",
+   "about": "Puts a vehicle on the stuck watch list. Takes: vehicle, distance, time in ms, then three switches and a number.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Puts the vehicle in a free place of the 16-place stuck table with the distance, the time and the switches"
+     "text": "Puts the vehicle in a free place of the 16-place stuck table with the distance, the time and the switches."
     },
     {
      "kind": "scripts",
-     "text": "45 calls in 26 programs, distances 5.0, 0.2, 4.0 and times such as 1000, 2000, 3000; not in list b; the place fits (before ARE_ANY_VEHICLE_SEATS_FREE)"
+     "text": "45 calls in 26 programs, distances 5.0, 0.2, 4.0 and times such as 1000, 2000, 3000."
     },
     {
      "kind": "layout",
@@ -5051,11 +5051,11 @@
    "confidence": "inferred-medium",
    "takes": "e",
    "gives": "",
-   "about": "Puts a vehicle on the upside-down watch list. Takes: vehicle",
+   "about": "Puts a vehicle on the upside-down watch list. Takes: vehicle.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Puts the vehicle in a free place of the 6-place table that IS_VEHICLE_STUCK_ON_ROOF reads, with the time at 0"
+     "text": "Puts the vehicle in a free place of the 6-place table that IS_VEHICLE_STUCK_ON_ROOF reads, with the time at 0."
     },
     {
      "kind": "scripts",
@@ -5073,15 +5073,15 @@
    "confidence": "inferred-medium",
    "takes": "e",
    "gives": "b",
-   "about": "True when the vehicle is on a stuck watch list. Takes: vehicle",
+   "about": "True when the vehicle is on a stuck watch list. Takes: vehicle.",
    "evidence": [
     {
      "kind": "code",
-     "text": "True when the vehicle is in the 16-place stuck table or in the 6-place upside-down table"
+     "text": "True when the vehicle is in the 16-place stuck table or in the 6-place upside-down table."
     },
     {
      "kind": "scripts",
-     "text": "6 calls in 4 programs, tested before IS_VEHICLE_STUCK_TIMER_UP and before the remove command REMOVE_VEHICLE_STUCK_CHECK; not in list b; the place fits (before DOES_VOLUME_EXIST)"
+     "text": "6 calls in 4 programs, tested before IS_VEHICLE_STUCK_TIMER_UP and before the remove command REMOVE_VEHICLE_STUCK_CHECK; its place in the game's list fits (before DOES_VOLUME_EXIST)."
     }
    ]
   },
@@ -5091,15 +5091,15 @@
    "confidence": "inferred-descriptive",
    "takes": "e",
    "gives": "b",
-   "about": "True when the vehicle drives or rolls backwards. Takes: vehicle",
+   "about": "True when the vehicle drives or rolls backwards. Takes: vehicle.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Uses the state bits of the drive part when there are any; otherwise true when speed squared is at least 0.01 and the velocity points against the same axis that GET_ENTITY_FORWARD_VECTOR gives"
+     "text": "Uses the state bits of the drive part when there are any; otherwise true when speed squared is at least 0.01 and the velocity points against the same axis that GET_ENTITY_FORWARD_VECTOR gives."
     },
     {
      "kind": "scripts",
-     "text": "48 calls in 22 programs, for example speed of 2 or more and not reversing; the VI_ name does not sort (it stands between IS_VEHICLE_EXTRA_TURNED_ON and IS_VEHICLE_IN_BURNOUT)"
+     "text": "48 calls in 22 programs, for example speed of 2 or more and not reversing; in the game's list it stands between IS_VEHICLE_EXTRA_TURNED_ON and IS_VEHICLE_IN_BURNOUT, which is not in name order."
     }
    ]
   },
@@ -5109,15 +5109,15 @@
    "confidence": "inferred-descriptive",
    "takes": "",
    "gives": "b",
-   "about": "True while a cutscene runs",
+   "about": "True while a cutscene runs.",
    "evidence": [
     {
      "kind": "code",
-     "text": "True when the main scene object is alive; the RE map has the function as is_cutscene_active from reading only"
+     "text": "True when the main scene object is alive."
     },
     {
      "kind": "scripts",
-     "text": "36 calls in 12 programs, a wait test beside IS_SCREEN_FADING_OUT and IS_SCREEN_FADED_OUT; the name does not sort (it stands between IS_ANY_SPEECH_PLAYING and AUDIO_IS_MUSIC_PLAYING)"
+     "text": "36 calls in 12 programs, a wait test beside IS_SCREEN_FADING_OUT and IS_SCREEN_FADED_OUT; in the game's list it stands between IS_ANY_SPEECH_PLAYING and AUDIO_IS_MUSIC_PLAYING, which is not in name order."
     }
    ]
   },
@@ -5127,15 +5127,15 @@
    "confidence": "inferred-medium",
    "takes": "eeav",
    "gives": "",
-   "about": "Hangs a vehicle on a tow truck. Takes: truck, vehicle, -1, offset",
+   "about": "Hangs a vehicle on a tow truck. Takes: truck, vehicle, -1, offset.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Takes two vehicles, needs the tow part on the first one and gives the second one to it"
+     "text": "Takes two vehicles, needs the tow part on the first one and gives the second one to it."
     },
     {
      "kind": "scripts",
-     "text": "5 calls in 4 programs, right after the tow arm is set with SET_VEHICLE_TOW_TRUCK_ARM_POSITION on the same truck; not in list b; the place fits (after ATTACH_CONTAINER.., before ATTACH_VEHICLE_TO_TRAILER)"
+     "text": "5 calls in 4 programs, right after the tow arm is set with SET_VEHICLE_TOW_TRUCK_ARM_POSITION on the same truck."
     },
     {
      "kind": "layout",
@@ -5149,15 +5149,15 @@
    "confidence": "inferred-descriptive",
    "takes": "eie",
    "gives": "",
-   "about": "Makes a ped a speaker of a scripted conversation. Takes: conversation, speaker number or -1, ped",
+   "about": "Makes a ped a speaker of a scripted conversation. Takes: conversation, speaker number or -1, ped.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the conversation and writes its id into the ped's speech data for that speaker place"
+     "text": "Finds the conversation and writes its id into the ped's speech data for that speaker place."
     },
     {
      "kind": "scripts",
-     "text": "479 calls in 182 programs, the second value mostly 0 and the third value mostly the player, VI_CLEAR_CONVERSATION_SPEAKER(conversation, 0) often follows; the place fits (after ADD_ENTITY_TO_AUDIO_MIX_GROUP, before ADD_PED_TO_CONVERSATION)"
+     "text": "479 calls in 182 programs, the second value mostly 0 and the third value mostly the player, VI_CLEAR_CONVERSATION_SPEAKER(conversation, 0) often follows; its place in the game's list fits (after ADD_ENTITY_TO_AUDIO_MIX_GROUP, before ADD_PED_TO_CONVERSATION)."
     }
    ]
   },
@@ -5171,11 +5171,11 @@
    "evidence": [
     {
      "kind": "code",
-     "text": "Calls the same function as SET_HELI_BLADES_SPEED with a fixed 1.0; it goes over the rotors and sets each speed to that share of its top speed"
+     "text": "Calls the same function as SET_HELI_BLADES_SPEED with a fixed 1.0; it goes over the rotors and sets each speed to that share of its top speed."
     },
     {
      "kind": "scripts",
-     "text": "155 calls in 39 scripts, most right beside SET_VEHICLE_ENGINE_ON(heli, 1, 1, 0); sorts in the SET_F to SET_M block, right before SET_HELI_BLADES_SPEED"
+     "text": "155 calls in 39 scripts, most right beside SET_VEHICLE_ENGINE_ON(heli, 1, 1, 0); sorts in the SET_F to SET_M block, right before SET_HELI_BLADES_SPEED."
     },
     {
      "kind": "layout",
@@ -5193,11 +5193,11 @@
    "evidence": [
     {
      "kind": "code",
-     "text": "Cuts the number to 0..1 and sets each rotor to that share of its top speed; SET_HELI_BLADES_FULL_SPEED is the same with 1.0"
+     "text": "Cuts the number to 0..1 and sets each rotor to that share of its top speed; SET_HELI_BLADES_FULL_SPEED is the same with 1.0."
     },
     {
      "kind": "scripts",
-     "text": "Scripts give 0, 0.25, 0.5, 0.9 and 1.0, often beside SET_VEHICLE_ENGINE_ON; its list place is right after SET_HELI_BLADES_FULL_SPEED"
+     "text": "Scripts give 0, 0.25, 0.5, 0.9 and 1.0, often beside SET_VEHICLE_ENGINE_ON; its list place is right after SET_HELI_BLADES_FULL_SPEED."
     },
     {
      "kind": "layout",
@@ -5215,7 +5215,7 @@
    "evidence": [
     {
      "kind": "code",
-     "text": "Gives bit 0 of the boat's anchor byte, the bit SET_BOAT_ANCHOR writes"
+     "text": "Gives bit 0 of the boat's anchor byte, the bit SET_BOAT_ANCHOR writes."
     },
     {
      "kind": "scripts",
@@ -5237,11 +5237,11 @@
    "evidence": [
     {
      "kind": "code",
-     "text": "Gives bit 7 of the boat's anchor byte, the bit SET_BOAT_IGNORE_LAND_PROBES writes"
+     "text": "Gives bit 7 of the boat's anchor byte, the bit SET_BOAT_IGNORE_LAND_PROBES writes."
     },
     {
      "kind": "scripts",
-     "text": "Scripts test it, then call SET_BOAT_IGNORE_LAND_PROBES(boat, 0); it sits between IS_BOAT_ANCHORED and _IS_BOAT_GROUNDED, so the real name likely starts with IS_BOAT"
+     "text": "Scripts test it, then call SET_BOAT_IGNORE_LAND_PROBES(boat, 0); it sits between IS_BOAT_ANCHORED and _IS_BOAT_GROUNDED, so the real name likely starts with IS_BOAT."
     }
    ]
   },
@@ -5255,11 +5255,11 @@
    "evidence": [
     {
      "kind": "code",
-     "text": "Runs the same trailer lookup as GET_VEHICLE_TRAILER_VEHICLE and tells if it found one"
+     "text": "Runs the same trailer lookup as GET_VEHICLE_TRAILER_VEHICLE and tells if it found one."
     },
     {
      "kind": "scripts",
-     "text": "Used beside GET_VEHICLE_TRAILER_VEHICLE and ATTACH_VEHICLE_TO_TRAILER; sorts between IS_VEHICLE_ALARM_ACTIVATED and _IS_VEHICLE_BROUGHT_TO_HALT"
+     "text": "Used beside GET_VEHICLE_TRAILER_VEHICLE and ATTACH_VEHICLE_TO_TRAILER; sorts between IS_VEHICLE_ALARM_ACTIVATED and _IS_VEHICLE_BROUGHT_TO_HALT."
     },
     {
      "kind": "layout",
@@ -5479,7 +5479,7 @@
     },
     {
      "kind": "scripts",
-     "text": "1 call, on a script vehicle with a second value of 0, in a coast guard raid program. It sits between _CREATE_ANTI_GRIEF_VOLUME and _CREATE_SPEED_VOLUME, where the GTA V name sorts."
+     "text": "1 call, on a script vehicle with a second value of 0. It sits between _CREATE_ANTI_GRIEF_VOLUME and _CREATE_SPEED_VOLUME, where the GTA V name sorts."
     },
     {
      "kind": "layout",
@@ -5501,7 +5501,7 @@
     },
     {
      "kind": "scripts",
-     "text": "1 call, in a coast guard program. It sits between _REMOVE_ALL_PED_AMMO and REMOVE_VEHICLE_ASSET, where the GTA V name sorts."
+     "text": "1 call. It sits between _REMOVE_ALL_PED_AMMO and REMOVE_VEHICLE_ASSET, where the GTA V name sorts."
     },
     {
      "kind": "layout",
@@ -6283,11 +6283,11 @@
    "confidence": "inferred-descriptive",
    "takes": "iiiia",
    "gives": "b",
-   "about": "Reads one hash out of a list from the data of a collectable category. Takes the category, the subcategory, the hash of the value's name and an output. True when it is there.",
+   "about": "Reads one hash out of a list from the data of a collectable category. Takes the category, the subcategory, the hash of the value's name, the place in the list and an output. True when it is there.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Takes the category, the subcategory, the hash of the value's name, the place in the list and an output."
+     "text": "Looks up the list in the category's data by the hash of its name and copies the hash at the given place to the output."
     },
     {
      "kind": "scripts",

@@ -2043,7 +2043,7 @@ function vh.anim.playing(ped, dict, clip) end
 ---| "FLOCK::SET_ANIMAL_TUNING_FLOAT_PARAM" # vEif
 ---| "FLOCK::_SET_ANIMAL_IS_WILD" # vEi
 ---| "GRAPHICS::ADD_PETROL_TRAIL_DECAL_INFO" # vVf
----| "GRAPHICS::ADD_SHOCKING_EVENT_FOR_ENTITY" # iiVfffffffVffbii
+---| "GRAPHICS::ADD_SHOCKING_EVENT_FOR_ENTITY" # iiEfffffffVffbii
 ---| "GRAPHICS::ADD_VEG_MODIFIER_SPHERE" # iVfiiE
 ---| "GRAPHICS::ANIMPOSTFX_IS_PRELOADING_BY_STACKHASH" # bh
 ---| "GRAPHICS::ANIMPOSTFX_STOP_ALL" # v
@@ -2145,7 +2145,7 @@ function vh.anim.playing(ped, dict, clip) end
 ---| "GRAPHICS::_0x7DFC3475D2052D4E" # viii
 ---| "GRAPHICS::_0x7EA9CE4910A25596" # vaafffffiiiiiffff
 ---| "GRAPHICS::_0x83CD1CF74C1DBDBA" # vii
----| "GRAPHICS::_0x89076BDD80270C41" # iiVfffffffVffbii
+---| "GRAPHICS::_0x89076BDD80270C41" # iiEfffffffVffbii
 ---| "GRAPHICS::_0x8B744E64C8395EDC" # vhb
 ---| "GRAPHICS::_0x8D4DB9B0A2CE7065" # vaafffffiiiiffff
 ---| "GRAPHICS::_0x8D895E22CC55EBB1" # vEa

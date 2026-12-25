@@ -845,7 +845,7 @@ interface VhNatives {
   "FLOCK::SET_ANIMAL_TUNING_FLOAT_PARAM": (p0: Entity, p1: number, p2: number) => void;
   "FLOCK::_SET_ANIMAL_IS_WILD": (p0: Entity, p1: number) => void;
   "GRAPHICS::ADD_PETROL_TRAIL_DECAL_INFO": (p0: Vector3, p1: number) => void;
-  "GRAPHICS::ADD_SHOCKING_EVENT_FOR_ENTITY": (p0: number, p1: Vector3, p2: number, p3: number, p4: number, p5: number, p6: number, p7: number, p8: number, p9: Vector3, p10: number, p11: number, p12: boolean, p13: number, p14: number) => number;
+  "GRAPHICS::ADD_SHOCKING_EVENT_FOR_ENTITY": (p0: number, p1: Entity, p2: number, p3: number, p4: number, p5: number, p6: number, p7: number, p8: number, p9: Vector3, p10: number, p11: number, p12: boolean, p13: number, p14: number) => number;
   "GRAPHICS::ADD_VEG_MODIFIER_SPHERE": (p0: Vector3, p1: number, p2: number, p3: number, p4: Entity) => number;
   "GRAPHICS::ANIMPOSTFX_IS_PRELOADING_BY_STACKHASH": (p0: number | string) => boolean;
   "GRAPHICS::ANIMPOSTFX_STOP_ALL": () => void;
@@ -947,7 +947,7 @@ interface VhNatives {
   "GRAPHICS::_0x7DFC3475D2052D4E": (p0: number, p1: number, p2: number) => void;
   "GRAPHICS::_0x7EA9CE4910A25596": (p0: number | bigint, p1: number | bigint, p2: number, p3: number, p4: number, p5: number, p6: number, p7: number, p8: number, p9: number, p10: number, p11: number, p12: number, p13: number, p14: number, p15: number) => void;
   "GRAPHICS::_0x83CD1CF74C1DBDBA": (p0: number, p1: number) => void;
-  "GRAPHICS::_0x89076BDD80270C41": (p0: number, p1: Vector3, p2: number, p3: number, p4: number, p5: number, p6: number, p7: number, p8: number, p9: Vector3, p10: number, p11: number, p12: boolean, p13: number, p14: number) => number;
+  "GRAPHICS::_0x89076BDD80270C41": (p0: number, p1: Entity, p2: number, p3: number, p4: number, p5: number, p6: number, p7: number, p8: number, p9: Vector3, p10: number, p11: number, p12: boolean, p13: number, p14: number) => number;
   "GRAPHICS::_0x8B744E64C8395EDC": (p0: number | string, p1: boolean) => void;
   "GRAPHICS::_0x8D4DB9B0A2CE7065": (p0: number | bigint, p1: number | bigint, p2: number, p3: number, p4: number, p5: number, p6: number, p7: number, p8: number, p9: number, p10: number, p11: number, p12: number, p13: number, p14: number) => void;
   "GRAPHICS::_0x8D895E22CC55EBB1": (p0: Entity, p1: number | bigint) => void;
