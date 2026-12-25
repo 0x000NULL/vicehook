@@ -385,7 +385,7 @@ VH_API BOOL pedWornEquip(Ped ped, const uint8_t* key) {
         if (r < 0) return vhLog("%s: the game's asset request faulted", what), FALSE;
         if (!r) return vhLog("%s: the game took no request for that key (a piece it has no version of for this body?)", what), FALSE;
         for (int frame = 0; frame < 360 && !resident; frame++) {  // up to 6 s at 60 frames a second
-            scriptWait(0);
+            scriptWaitHeld();
             resident = assetResident(k);
             if (resident < 0) return vhLog("%s: the game's check of the asset faulted", what), FALSE;
         }
@@ -398,7 +398,7 @@ VH_API BOOL pedWornEquip(Ped ped, const uint8_t* key) {
     const bool took = (nativeCall()[0] & 0xFF) != 0;
     for (int frame = 0; frame < 60; frame++) {
         if (wearsItem(ped, item)) return TRUE;
-        scriptWait(0);
+        scriptWaitHeld();
     }
     return vhLog("%s: the game's equip command said %d and the ped does not wear 0x%08X", what, took, item), FALSE;
 }
@@ -420,7 +420,7 @@ VH_API BOOL pedWornRemove(Ped ped, uint32_t item) {
     if (!callRemoveItem(ecs, item)) return vhLog("%s: the game's removal faulted", what), FALSE;
     for (int frame = 0; frame < 60; frame++) {  // a second at most: the look is rebuilt in a frame or two
         if (wears() == 0) return TRUE;
-        scriptWait(0);
+        scriptWaitHeld();
     }
     return vhLog("%s: the game did not take 0x%08X off the ped", what, item), FALSE;
 }
@@ -447,7 +447,7 @@ VH_API BOOL pedWornRemoveCategories(Ped ped, const uint32_t* categories, int cou
     if (!callRemoveCategories(obj, &slice)) return vhLog("%s: the game's removal faulted", what), FALSE;
     for (int frame = 0; frame < 60; frame++) {
         if (wornIn() == 0) return TRUE;
-        scriptWait(0);
+        scriptWaitHeld();
     }
     return vhLog("%s: the game did not take those categories off the ped", what), FALSE;
 }

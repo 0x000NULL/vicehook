@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -211,11 +212,22 @@ bool memReadable(const void* p, size_t n);  // memRead's own check: N bytes at P
 void memPagesCheck(uintptr_t first, uint8_t* wanted, size_t n, bool quick = true);
 bool memCopyGuarded(void* to, const void* from, size_t n);  // false when it faulted. Check the pages first: it would clear a guard page
 
+// core.cpp: scriptWait(0) inside a call that waits for the game: what the script drew last stays on the screen
+void scriptWaitHeld();
 // overlay.cpp
 void overlayStart();
 void overlaySnapshot();    // the next overlay frame drawn is saved as ViceOverlay.png
 void overlayPreloadStop(); // ends preloadTextures' worker and waits for it (a plugin reload); a preload starts it again
 void overlayBeginFrame();  // script thread, before scripts run
+// A script's part of the draw list. Before it runs: where its items start. After: HELD means it stands in a wait inside one of
+// ViceHook's own calls (scriptWaitHeld), so its frame isn't whole, and its last whole frame goes back in the list.
+struct ScriptDraws {
+    size_t from = 0, to = 0;  // its items in the last list built
+    std::shared_ptr<void> early;  // what it drew in this frame before the wait (overlay.cpp's items)
+};
+size_t overlayScriptStart();
+void overlayScriptDone(ScriptDraws& d, size_t from, bool held);
+size_t overlayPublishedForTest();
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
 void overlayNotifyHeld(const char* utf8);  // any thread: one line below the notifications for 8 s, also while the pause menu holds the scripts; null or empty takes it away

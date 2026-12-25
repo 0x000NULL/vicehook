@@ -216,7 +216,7 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
             memcpy(out, &q[5], sizeof(Entity));
             return out->valid();
         }
-        scriptWait(0);
+        scriptWaitHeld();
     }
     // shortcut: a task still running after kMaxFrames stays pinned for good (a small leak), as releasing a running
     // task corrupts the heap; a real fix would hand it to a per-frame sweeper.
@@ -530,7 +530,7 @@ VH_API BOOL outfitApply(Ped ped, uint32_t outfit) {
         if (nativeCall()[0] & 0xFF) break;
         if (frame > (asked ? 300 : 60))
             return vhLog("%s: outfit 0x%08X %s", what, outfit, asked ? "did not load in 5 s" : "would not load"), FALSE;
-        scriptWait(0);
+        scriptWaitHeld();
     }
     nativeInit(kApplyItemToPed);
     for (uint64_t v : {ped.a, ped.b, req[0], req[1], uint64_t{0}}) nativePush64(v);
@@ -551,7 +551,7 @@ VH_API BOOL timecycleSet(uint32_t modifier, float strength) {
     nativeInit(kTimecycleStrength), nativePush64(f32(strength)), nativeCall();
     if (!scriptCanWait()) return TRUE;  // can't see yet: the game takes it on in a frame or two
     for (int frame = 0; frame < 10; frame++) {
-        scriptWait(0);
+        scriptWaitHeld();
         nativeInit(kTimecycleIndex);
         if (static_cast<int32_t>(nativeCall()[0]) >= 0) return TRUE;
     }
@@ -1882,7 +1882,7 @@ bool wheelTake(Ped ped, uint32_t key) {
     nativeCall();
     if (!scriptCanWait()) return true;  // can't see yet: the game takes it out a frame or two later (seen on larp)
     for (int frame = 0; frame < 10; frame++) {
-        scriptWait(0);
+        scriptWaitHeld();
         if (!wheelGuid(ped, key)) return true;
     }
     return false;

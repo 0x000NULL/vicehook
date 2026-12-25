@@ -589,6 +589,52 @@ int wmain(int argc, wchar_t** argv) {
         expect(both && runsA == 2 && runsB == 2 && g_scripts.empty(),
                "scriptRegisterAdditionalThread: two scripts of one module both run; scriptUnregister ends both");
     }
+    // B99: a call that waits for the game (a spawn) keeps the script's last whole frame on the screen, and the frame it ends in
+    // has all of its drawing. Another script goes on as before; a plain scriptWait shows nothing, as it always has.
+    {
+        static int step;
+        step = 0;
+        HMODULE mod = reinterpret_cast<HMODULE>(static_cast<uintptr_t>(0x51000));
+        scriptRegister(mod, [] {
+            for (;; scriptWait(0)) {
+                step++;
+                drawRect(0.1f, 0.1f, 0.1f, 0.1f, 0xFF0000FF);  // one mod's
+                if (step == 2) scriptWaitHeld(), scriptWaitHeld();
+                if (step == 4) scriptWait(0);
+                drawRect(0.2f, 0.2f, 0.1f, 0.1f, 0x00FF00FF), drawRect(0.3f, 0.3f, 0.1f, 0.1f, 0x0000FFFF);  // the next mod's
+            }
+        });
+        scriptRegisterAdditionalThread(mod, [] { for (;; scriptWait(0)) drawRect(0.5f, 0.5f, 0.1f, 0.1f, 0xFFFFFFFF); });
+        std::string seen;
+        for (int frame = 0; frame < 8; frame++) overlayBeginFrame(), runScripts(), overlayEndFrame(), seen += std::to_string(overlayPublishedForTest()) + " ";
+        scriptUnregister(mod);
+        overlayBeginFrame(), runScripts(), overlayEndFrame();
+        seen += std::to_string(overlayPublishedForTest());
+        printf("  items a frame: %s\n", seen.c_str());
+        // whole, held, held, whole (the wait ends), whole, the plain wait's two halves, whole; none once the scripts are gone
+        expect(seen == "4 4 4 4 4 2 3 4 0", "a wait inside a ViceHook call keeps the script's last whole frame on the screen");
+    }
+    // A script that slept has nothing on the screen to keep: a held wait right after must not take the other script's items.
+    {
+        HMODULE mod = reinterpret_cast<HMODULE>(static_cast<uintptr_t>(0x52000));
+        scriptRegister(mod, [] {
+            drawRect(0.1f, 0.1f, 0.1f, 0.1f, 0xFF0000FF);
+            scriptWait(60);
+            scriptWaitHeld();
+            for (;; scriptWait(0)) drawRect(0.1f, 0.1f, 0.1f, 0.1f, 0xFF0000FF);
+        });
+        scriptRegisterAdditionalThread(mod, [] { for (;; scriptWait(0)) drawRect(0.5f, 0.5f, 0.1f, 0.1f, 0xFFFFFFFF), drawRect(0.6f, 0.6f, 0.1f, 0.1f, 0xFFFFFFFF); });
+        std::string seen;
+        for (int frame = 0; frame < 4; frame++) {
+            overlayBeginFrame(), runScripts(), overlayEndFrame(), seen += std::to_string(overlayPublishedForTest()) + " ";
+            if (frame == 1) Sleep(100);
+        }
+        scriptUnregister(mod);
+        overlayBeginFrame(), runScripts(), overlayEndFrame();
+        printf("  items a frame after a sleep: %s\n", seen.c_str());
+        // its one and the other's two, asleep, awake and held, whole
+        expect(seen == "3 2 2 3 ", "a held wait right after a sleep takes nothing of another script's drawing");
+    }
     // One registered by a script that runs already starts the next frame. When one of a module's scripts faults, the
     // other goes on.
     {

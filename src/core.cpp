@@ -540,6 +540,8 @@ struct Script {
     ULONGLONG wakeAt = 0;
     bool dead = false;
     int inNative = 0;  // natives it is inside of: a hook or a watcher that runs there can be another plugin's
+    bool held = false;  // in scriptWaitHeld
+    ScriptDraws draws;
 };
 
 std::mutex g_scriptsLock;
@@ -1003,15 +1005,20 @@ void runScripts() {
     if (!g_tickFiber) return;
     ULONGLONG now = GetTickCount64();
     for (auto s : g_scripts) {
-        if (s->dead || now < s->wakeAt) continue;
+        if (s->dead || now < s->wakeAt) {
+            s->draws.from = s->draws.to = 0;  // it has nothing in this frame's list, and the places it had are other scripts' now
+            continue;
+        }
         if (!s->fiber) s->fiber = CreateFiber(1 << 20, scriptEntry, s);
         if (!s->fiber) { s->dead = true; continue; }
         g_current = s;
         const double t0 = perfMs();
         g_scriptRunModule = s->module;
         g_scriptRunSince = GetTickCount64();
+        const size_t drawn = overlayScriptStart();
         SwitchToFiber(s->fiber);
         overlayLayerStop();  // a layer left recording over a wait would take the next script's drawing
+        overlayScriptDone(s->draws, drawn, s->held && !s->dead);
         g_scriptRunSince = 0;
         pluginTime(s->module, perfMs() - t0);
         g_current = nullptr;
@@ -2109,6 +2116,14 @@ VH_API void unloadHandlerRegister(HMODULE module, void (*handler)()) {
     if (!handler) return;
     std::lock_guard<std::mutex> lock(g_unloadLock);
     g_unload.push_back({module, handler});
+}
+
+void scriptWaitHeld() {
+    Script* s = g_current;
+    if (!s) return;
+    s->held = true;
+    scriptWait(0);
+    s->held = false;
 }
 
 VH_API void scriptWait(DWORD ms) {

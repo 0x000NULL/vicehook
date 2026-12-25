@@ -2943,6 +2943,36 @@ void overlayBlurRects(std::vector<OverlayBlur>* out) {
     *out = g_blurs;
 }
 
+size_t overlayScriptStart() {
+    std::lock_guard<std::mutex> building(g_buildLock);
+    return g_building.size();
+}
+void overlayScriptDone(ScriptDraws& d, size_t from, bool held) {
+    std::lock_guard<std::mutex> lock(g_lock);  // the order overlayEndFrame takes them in
+    std::lock_guard<std::mutex> building(g_buildLock);
+    from = std::min(from, g_building.size());
+    const auto at = g_building.begin() + static_cast<ptrdiff_t>(from);
+    if (held) {
+        if (!d.early) d.early = std::make_shared<std::vector<Item>>();
+        auto& early = *static_cast<std::vector<Item>*>(d.early.get());
+        early.insert(early.end(), std::make_move_iterator(at), std::make_move_iterator(g_building.end()));
+        g_building.erase(at, g_building.end());
+        // the last frame's list as it was drawn: with layers and blurs in it, the one before they were put in place
+        const std::vector<Item>& last = g_lastRaw.empty() ? g_published : g_lastRaw;
+        const size_t a = std::min(d.from, last.size()), b = std::min(d.to, last.size());
+        g_building.insert(g_building.end(), last.begin() + static_cast<ptrdiff_t>(a), last.begin() + static_cast<ptrdiff_t>(b));
+    } else if (d.early) {
+        auto& early = *static_cast<std::vector<Item>*>(d.early.get());
+        g_building.insert(at, std::make_move_iterator(early.begin()), std::make_move_iterator(early.end()));
+        d.early.reset();
+    }
+    d.from = from, d.to = g_building.size();
+}
+size_t overlayPublishedForTest() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    return g_published.size();
+}
+
 void overlayEndFrame() {
     std::lock_guard<std::mutex> lock(g_lock);
     std::lock_guard<std::mutex> building(g_buildLock);
