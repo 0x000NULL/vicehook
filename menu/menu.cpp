@@ -4564,6 +4564,27 @@ bool standsOnGround(char* why, size_t n, void (*each)() = nullptr) {
     return ok;
 }
 
+// What is under the player, for the log: five rays straight down from the player's middle, one at the centre and four
+// 0.3 m to the sides, each with the height it hit and the model when that is a vehicle, ped or object.
+void logUnderPlayer(const char* what) {
+    static auto ray = hookProc<decltype(::raycast)>("raycast");
+    const Entity e = mover();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+    char d[600];
+    int used = snprintf(d, sizeof(d), "player at %.2f %.2f %.2f, attached %d; hits below:", at.x, at.y, at.z, ENTITY::IS_ENTITY_ATTACHED(e) != FALSE);
+    const float side[5][2] = {{0, 0}, {0.3f, 0}, {-0.3f, 0}, {0, 0.3f}, {0, -0.3f}};
+    for (const auto& o : side) {
+        const Vector3 from = vec(at.x + o[0], at.y + o[1], at.z), to = vec(from.x, from.y, at.z - 30.f);
+        VhRayHit hit{};
+        const int got = ray ? ray(&from, &to, VH_RAY_ALL, e, VH_RAY_THROUGH_GLASS, &hit) : -2;
+        const size_t left = sizeof(d) - used;
+        if (got != 1) used += snprintf(d + used, left, " none (%d)", got);
+        else if (hit.entity.valid()) used += snprintf(d + used, left, " z %.2f model %016llx", hit.pos.z, static_cast<unsigned long long>(modelKey(hit.entity)));
+        else used += snprintf(d + used, left, " z %.2f map", hit.pos.z);
+    }
+    stInfo(what, d);
+}
+
 // For tools/placelist.py: every land place, visited in turn, logged when the game has no ground and no water there, or
 // its ground is under water ("noworld: <hash> <name>"). Word "noworld" visits the regions (about an hour), "noworldall"
 // the activity spots too; it checks nothing.
@@ -5945,6 +5966,7 @@ void selftest() {
     float dx = to.x - g_tp.dest.x, dy = to.y - g_tp.dest.y;
     snprintf(d, sizeof(d), "at %.1f %.1f %.1f, toward %.1f %.1f", to.x, to.y, to.z, g_tp.dest.x, g_tp.dest.y);
     check("waypoint teleport", g_tp.phase == 0 && dx * dx + dy * dy < 9.f, d);
+    logUnderPlayer("waypoint teleport: under the player after the landing");
     char stand[320] = "";
     const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand), keepVehiclesAway);
     if (!stands) {
@@ -5955,6 +5977,10 @@ void selftest() {
                  at.y, PED::IS_PED_ON_VEHICLE(me(), FALSE), v.valid() ? gt::dist(at, ENTITY::GET_ENTITY_COORDS(v, FALSE)) : -1.f);
     }
     check("waypoint teleport found the ground", stands, stand);
+    if (!stands) {  // 0.34.0's release check: 1 run of 4 ended 4.4 m above the ground, and nothing said on what
+        logUnderPlayer("waypoint teleport: under the player after the failed check");
+        shot("waypoint-ground");
+    }
     // back where the step started: the point 300 m off can be a gap against a wall, where the game's camera draws black
     teleport(m, from);
     for (ULONGLONG end = GetTickCount64() + 5000; !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(m) && GetTickCount64() < end; WAIT(100))
