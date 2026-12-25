@@ -46,6 +46,7 @@
 // "enginefixes" flowRun's answer, holdPauseSave's hook and the pause rows of an unloaded plugin (run it twice in one game),
 // "textcard" the game's card for a text message, and a page of ours on the phone (B41; without ViceMenu.asi and ViceLua.asi),
 // "nearcar" the nearest vehicle for "Into the nearest vehicle", where the game's own command faults (B100),
+// "spawndraw" what a mod drew stays on the screen while a spawn waits (B99), "luakeys" entities as table keys in Lua (B98),
 // "hold" no checks (for the console and the pipe).
 // With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
 #include <array>
@@ -1438,6 +1439,8 @@ void selftestDressed();
 void selftestThumbs();
 void selftestHandling();
 void selftestPadHold();
+void selftestSpawnDraw();
+void selftestLuaKeys();
 void selftestNearCar();
 void selftestPipeSpawn();
 void selftestPadHoldLua();
@@ -2269,7 +2272,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"limits", selftestLimits}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"spriteswap", selftestSpriteSwap}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"nativetypes", selftestNativeTypes}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"itemreloadafter", selftestItemReloadAfter}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"nearcar", selftestNearCar}, {"padhold", selftestPadHold}, {"padholdlua", selftestPadHoldLua}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"storewatch", selftestStoreWatch}};
+                                  {"keys", selftestKeys}, {"nearcar", selftestNearCar}, {"spawndraw", selftestSpawnDraw}, {"luakeys", selftestLuaKeys}, {"padhold", selftestPadHold}, {"padholdlua", selftestPadHoldLua}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"storewatch", selftestStoreWatch}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -16958,5 +16961,72 @@ void selftestNearCar() {
     const bool inCar = in.valid() && in.a == car.a && in.b == car.b;
     snprintf(d, sizeof(d), "it stood %.1f m away", away);
     check("nearcar: the player sits in the nearest car with a free driver's seat", inCar, d);
+}
+// ---- part "spawndraw" (B99): what a mod drew last stays on the screen while its spawn call waits. This script draws a red box for
+// ten frames, then spawns one car after another without drawing or waiting itself, so every frame from then on is inside a wait. A
+// second script draws a blue box, but only in a frame in which the first one stands in a spawn: the control. The pictures are
+// ViceHook's own drawing. Red and blue is a pass; blue without red is the old fault; no blue is a picture from outside a wait.
+namespace spawndraw {
+const SpawnModel kCars[] = {
+    {"animus", 0xDA58F0E6EFC40711ull}, {"asterope2", 0x3E06C57806FDECD2ull}, {"bogan", 0xF2AE22B4FF884488ull},
+    {"buffalo", 0x4A107770FE63D53Aull}, {"buffalo6", 0x006FB8715D528CAEull}, {"chavosxs", 0x08B52B6B0C6D8F2Cull},
+    {"emperor", 0x8DB3B5E206EACA67ull}, {"feroci", 0x096412BE222F408Bull}, {"greta", 0x1A57DBC37E9F7092ull},
+    {"grouse", 0xD9B8ECE077B55D68ull}, {"impaler5", 0xA8F68CE7E46E0D83ull}, {"intruder", 0xF859BABFBA9680C7ull},
+    {"aleutian", 0x96CED66C211414EDull}, {"allander", 0xF6A2671DB763F034ull}, {"astron", 0x233129AD7F008CCFull},
+    {"baller2", 0xAC66DA55BED1EB5Full}, {"baller8", 0x40992EE4E6B8203Dull}, {"cavalcade3", 0xE10EC77986103679ull},
+    {"dorado", 0x109C27150483CB0Full}, {"dubsta", 0x2E0B7176D1978A5Cull}, {"granger", 0x1226EFAFEE3CCE80ull},
+    {"granger3600lx", 0xEAA63C6E490A96D5ull}, {"gresleyxt", 0x879E06ECBD2569E2ull}, {"hellion", 0xFDF0D712CD97F52Cull}};
+bool g_inside, g_done, g_taken;
+int g_heldTicks;
+void second() {
+    auto frame = [] {
+        if (g_inside) g_heldTicks++, drawRect(0.60f, 0.40f, 0.15f, 0.15f, 0x0000FFFF);
+        WAIT(0);
+    };
+    while (!g_inside && !g_done) WAIT(0);
+    g_taken = !g_done;
+    for (const char* name : {"spawndraw-01", "spawndraw-02", "spawndraw-03"})
+        if (!g_done) g_taken = shot(name, "overlay", frame) && g_taken;
+    g_done = true;
+}
+}  // namespace spawndraw
+void selftestSpawnDraw() {
+    using namespace spawndraw;
+    char d[200];
+    if (!me().valid()) return setupMiss("spawndraw", "no player");
+    pump(3000);
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    scriptRegisterAdditionalThread(g_module, second);
+    for (int i = 0; i < 10; i++) {
+        drawRect(0.25f, 0.40f, 0.15f, 0.15f, 0xFF0000FF);
+        WAIT(0);
+    }
+    int cars = 0, refused = 0;
+    g_inside = true;
+    for (const ULONGLONG t0 = GetTickCount64(); !g_done && refused < 24 && GetTickCount64() - t0 < 60000;) {
+        Vehicle car{};
+        if (spawnVehicle(kCars[(cars + refused) % 24].key, vec(p.x + 8, p.y + 8, p.z + 3), 0.f, &car)) cars++;
+        else refused++;
+        if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    }
+    const bool finished = g_done;
+    g_inside = false, g_done = true;
+    snprintf(d, sizeof(d), "%d cars spawned, %d refused, %d frames inside a spawn", cars, refused, g_heldTicks);
+    if (!finished || !g_taken || cars < 3 || g_heldTicks < 10) return setupMiss("spawndraw: three pictures during the spawns", d);
+    check("spawndraw: three pictures were taken while spawns waited", true, d);
+}
+
+// ---- part "luakeys" (B98): two looks at the same entity give one table key in Lua. Each line runs in the Lua host (ViceLua.asi).
+void selftestLuaKeys() {
+    if (!GetModuleHandleW(L"ViceLua.asi")) return setupMiss("luakeys", "ViceLua.asi is not loaded");
+    const std::string r = pipeAsk("luakeys", "lua local p = vh.native('ENTITY::GET_ENTITY_COORDS', vh.native('PLAYER::PLAYER_PED_ID'), true) local a, b = vh.nearby('ped', p, 60), vh.nearby('ped', p, 60) "
+                                  "local t, n = {}, 0 for i, e in ipairs(a) do t[e] = i end for _, e in ipairs(b) do if t[e] then n = n + 1 end end "
+                                  "return #a .. ' ' .. #b .. ' ' .. n");
+    int first = 0, again = 0, found = 0;
+    const size_t q = r.find("\"lines\"");
+    const size_t at = q == std::string::npos ? q : r.find_first_of("0123456789", q);
+    const bool read = at != std::string::npos && sscanf_s(r.c_str() + at, "%d %d %d", &first, &again, &found) == 3;
+    if (!read || !first || !again) return setupMiss("luakeys: the peds near the player, looked up twice", r.substr(0, 250).c_str());
+    check("luakeys: an entity from a second look finds what was kept for it", found == (std::min)(first, again), r.substr(0, 250).c_str());
 }
 }  // namespace
