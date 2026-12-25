@@ -1,7 +1,9 @@
 - **43 natives had a wrong argument type.** The game reads all 64 bits of these arguments, but the headers and Lua cut
   them to 32 bits, or took two of them as one entity. Where the argument is an address, the game would read from a
-  wrong place and could crash. They are plain values (`Any`) now, so a Lua mod can pass a buffer. This comes from the
-  game's code, and the new types were not tried in a game yet.
+  wrong place and could crash. They are plain values (`Any`) now, so a Lua mod can pass a buffer. We tried 7 of them
+  in the game and they work: `GET_POSIX_TIME`, `_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD`, `GET_CLOSEST_ROAD`,
+  `GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION`, `_SET_ENTITY_CARRYING_FLAG`, `_GET_ENTITY_CARRYING_FLAG` and
+  `REMOVE_VEG_MODIFIER_SPHERE`. The other 36 come from the game's code only.
   **15 of those natives take one more argument now**, so a mod that calls one has to change the call:
   `GET_CLOSEST_ROAD`, `GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION`, `GET_POSIX_TIME`, `VI_CREATE_PED_ASYNC`,
   `_0x0B88DA9E042A8057`, `_0x1CCE7A09C5E0E660`, `_0x1DB7C07A600EA75A`, `_0x2021112D62335EEF`, `_0x76517B4F83CD27C4`,

@@ -1468,6 +1468,7 @@ void selftestWeather();
 void selftestWeather2();
 void selftestWeather3();
 void selftestRelationship();
+void selftestNativeTypes();
 void selftestWornKey();
 void selftestCarry();
 void selftestBody();
@@ -2267,7 +2268,7 @@ void selftest() {
                                   {"saverestore", selftestSaveRestore}, {"saverestored", selftestSaveRestored},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"limits", selftestLimits}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"spriteswap", selftestSpriteSwap}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"itemreloadafter", selftestItemReloadAfter}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"nativetypes", selftestNativeTypes}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"itemreloadafter", selftestItemReloadAfter}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"nearcar", selftestNearCar}, {"padhold", selftestPadHold}, {"padholdlua", selftestPadHoldLua}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"storewatch", selftestStoreWatch}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -14108,6 +14109,123 @@ void selftestWeather3() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod read and wrote the four more weather fields under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
+}
+
+// ---- part "nativetypes": natives whose arguments were typed too narrow. The game takes 64 bits there: an address, or a
+// flag above bit 31. Four of the natives that take one more argument now (clock, road, ground, road node) and four of
+// the others (the entity flags and the plant spheres), each with an answer that can be checked by number. It changes two
+// flags of the player for a moment and puts them back, and makes no save. It moves the player to the drive part's road first
+// (the onfoot fixture of tools/live.py), and waits until the road native the other parts use answers there.
+void selftestNativeTypes() {
+    char d[600];
+    const Ped player = me();
+    if (!player.valid()) return setupMiss("nativetypes", "no player");
+    auto flat = [](Vector3 a, Vector3 b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); };
+    const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);
+    std::string why;
+    pump(5000);  // right after a load the penthouse stool doesn't let go
+    const bool ready = drive::fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    pump(2000);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(player, FALSE);
+    snprintf(d, sizeof(d), "fixture onfoot %s; the player is at %.1f %.1f %.1f, %.1f m from the road spot", ready ? "took" : why.c_str(), at.x, at.y,
+             at.z, flat(at, spot));
+    if (!ready || flat(at, spot) >= 50) return setupMiss("nativetypes: the player at the road spot", d);
+    stInfo("nativetypes: the start", d);
+
+    // the PC's clock, read before and after, so a second or an hour that turns between the reads is no failure
+    alignas(16) int t[6][4];
+    // a cut address would still be right for a stack below 4 GB, so nothing here would prove a thing
+    if ((Any)t[0] <= 0xFFFFFFFFull) return setupMiss("nativetypes", "the script's stack is below 4 GB");
+    for (auto& cell : t) cell[0] = cell[1] = cell[2] = cell[3] = -7;
+    SYSTEMTIME before{}, after{}, local{};
+    GetSystemTime(&before);
+    CLOCK::GET_POSIX_TIME((Any)t[0], (Any)t[1], (Any)t[2], (Any)t[3], (Any)t[4], (Any)t[5]);
+    GetSystemTime(&after);
+    GetLocalTime(&local);
+    auto same = [&](const SYSTEMTIME& pc) {
+        return t[0][0] == pc.wYear && t[1][0] == pc.wMonth && t[2][0] == pc.wDay && t[3][0] == pc.wHour && t[4][0] == pc.wMinute &&
+               abs(t[5][0] - pc.wSecond) <= 1;
+    };
+    snprintf(d, sizeof(d), "the game: %d-%d-%d %d:%d:%d; the PC in UTC: %d-%d-%d %d:%d:%d, its local hour %d", t[0][0], t[1][0], t[2][0],
+             t[3][0], t[4][0], t[5][0], after.wYear, after.wMonth, after.wDay, after.wHour, after.wMinute, after.wSecond, local.wHour);
+    check("nativetypes: GET_POSIX_TIME writes the PC's date and time to six addresses", same(before) || same(after) || same(local), d);
+
+    // the ground under the player, against the native that was typed right all along
+    alignas(16) float z[4] = {-999, -999, -999, -999}, z0[4] = {-999, -999, -999, -999};
+    alignas(16) Vector3 normal{};
+    alignas(16) uint32_t g1[4] = {}, g2[4] = {};
+    const BOOL known = MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(at, (Any)z0, (Any)&normal);
+    const BOOL ground = MISC::_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD(at, 1, 6, (Any)z, (Any)g1, (Any)g2);
+    snprintf(d, sizeof(d), "player z %.2f; answer %d, z %.2f, then %08x %08x; the other ground native: answer %d, z %.2f", at.z, ground, z[0],
+             g1[0], g2[0], known, z0[0]);
+    if (!known) setupMiss("nativetypes: the ground", d);
+    else
+        check("nativetypes: _GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD gives the ground under the player",
+              ground && std::fabs(z[0] - z0[0]) < 0.5f && std::fabs(z[0] - at.z) < 3, d);
+
+    // the road nearest to the player: its two ends, and a node. Roads load a while after a move, so the native the other
+    // parts use has to answer first. From then on a "no" from one of these two is a failure.
+    alignas(16) Vector3 roadAt{};
+    alignas(16) float heading[4] = {};
+    const ULONGLONG asked = GetTickCount64();
+    const bool roads = waitUntil([&] { return PATHFIND::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(at, (Any)&roadAt, (Any)heading, 1, 3.0f, FALSE) && flat(roadAt, at) < 200; }, 30000);
+    snprintf(d, sizeof(d), "after %.1f s the known road native gives %.1f %.1f %.1f, %.1f m from the player", (GetTickCount64() - asked) / 1000.0,
+             roadAt.x, roadAt.y, roadAt.z, flat(roadAt, at));
+    if (!roads) setupMiss("nativetypes: the roads near the player", d);
+    else {
+        stInfo("nativetypes: the roads near the player", d);
+        // the three ways the game's scripts ask: any road, any road with the last value off, and 5.0 with the third one on
+        const struct { float least; BOOL third, last; } ways[] = {{0, FALSE, TRUE}, {0, FALSE, FALSE}, {5, TRUE, TRUE}};
+        bool right = false;
+        int n = 0;
+        for (const auto& w : ways) {
+            alignas(16) Vector3 a{}, b{};
+            alignas(16) int lanes[2][4] = {{-7}, {-7}};
+            alignas(16) float width[4] = {-7};
+            const BOOL road = PATHFIND::GET_CLOSEST_ROAD(at, w.least, w.third, (Any)&a, (Any)&b, (Any)lanes[0], (Any)lanes[1], (Any)width, w.last);
+            n += snprintf(d + n, sizeof(d) - n, "%sway %.0f %d %d: answer %d, ends %.1f %.1f %.1f and %.1f %.1f %.1f, then %d %d %.2f", n ? "; " : "",
+                          w.least, w.third, w.last, road, a.x, a.y, a.z, b.x, b.y, b.z, lanes[0][0], lanes[1][0], width[0]);
+            if (n > (int)sizeof(d) - 1) n = sizeof(d) - 1;  // a wrong type can write numbers of 40 digits
+            right = right || (road && flat(a, at) < 500 && flat(b, at) < 500 && flat(a, b) > 1 && lanes[0][0] >= 0 && lanes[0][0] < 32 &&
+                              lanes[1][0] >= 0 && lanes[1][0] < 32 && width[0] != -7);
+        }
+        check("nativetypes: GET_CLOSEST_ROAD writes two ends of a road near the player and three numbers", right, d);
+        alignas(16) Vector3 node{};
+        // the second value is a point to look towards, not a rotation. The third address is one the game reads its search
+        // wishes from, and 0 means none
+        alignas(16) float nodeHeading[4] = {-999, -999, -999, -999};
+        const Vector3 ahead = ENTITY::GET_ENTITY_FORWARD_VECTOR(player);
+        const Vector3 towards = vec(at.x + ahead.x, at.y + ahead.y, at.z + ahead.z);
+        const BOOL found = PATHFIND::GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION(at, towards, 0, (Any)&node, (Any)nodeHeading, 0, 1);
+        snprintf(d, sizeof(d), "answer %d, node %.1f %.1f %.1f, %.1f m from the player and %.1f m from the known native's, heading %.2f", found,
+                 node.x, node.y, node.z, flat(node, at), flat(node, roadAt), nodeHeading[0]);
+        check("nativetypes: GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION writes a node near the player and its heading",
+              found && flat(node, at) < 500 && nodeHeading[0] != -999, d);
+    }
+
+    // two flags above bit 31. Cut to 32 bits both are 0: then a set does nothing and the read always says yes
+    for (Any flag : {1ull << 32, 1ull << 33}) {
+        const BOOL was = ENTITY::_GET_ENTITY_CARRYING_FLAG(player, flag);
+        // a ped without a flag record gets one a little later, so the first set asks for the value it has and waits
+        ENTITY::_SET_ENTITY_CARRYING_FLAG(player, flag, was);
+        pump(300);
+        ENTITY::_SET_ENTITY_CARRYING_FLAG(player, flag, !was);
+        const BOOL now = ENTITY::_GET_ENTITY_CARRYING_FLAG(player, flag);
+        ENTITY::_SET_ENTITY_CARRYING_FLAG(player, flag, was);
+        const BOOL back = ENTITY::_GET_ENTITY_CARRYING_FLAG(player, flag);
+        snprintf(d, sizeof(d), "flag 0x%llx: was %d, set to %d reads %d, put back reads %d", (unsigned long long)flag, was, !was, now, back);
+        check("nativetypes: an entity flag above bit 31 can be set, read and put back", !now == !!was && !back == !was, d);
+    }
+
+    // a plant sphere's id is taken by its address: the game writes -1 there once the sphere is gone
+    alignas(16) int id[4] = {-7, -7, -7, -7};
+    id[0] = GRAPHICS::ADD_VEG_MODIFIER_SPHERE(at, 2.0f, 1, 4, Entity{});
+    const int made = id[0];
+    if (made < 0) return setupMiss("nativetypes: the plant sphere", "the game made none");
+    pump(300);
+    GRAPHICS::REMOVE_VEG_MODIFIER_SPHERE((Any)id, TRUE);
+    snprintf(d, sizeof(d), "made %d; after the remove the id reads %d", made, id[0]);
+    check("nativetypes: REMOVE_VEG_MODIFIER_SPHERE takes the address of the id", id[0] == -1, d);
 }
 
 // ---- part "relationship": B38, the relationship fields (Jason and Lucia's value and the range the story allows): the
