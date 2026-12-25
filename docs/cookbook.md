@@ -1342,7 +1342,7 @@ end)
 `vh.nearby` lists the peds, vehicles or objects within a radius of a point, nearest first. This one names the nearest car, and clears the
 cars within 15 m, but not one another mod has tagged. It leaves out what the game has given no script handle, so some traffic can be missed.
 Objects have the most to go through, up to 27,500: call it once a frame and keep the list, not in a loop. Since 0.32.0.
-To remember something about one of them, use it as a table key: `seen[car] = true`. Since next. Before that only `seen[tostring(car)]` works.
+To remember something about one of them, use it as a table key: `seen[car] = true`. Since 0.34.0. Before that only `seen[tostring(car)]` works.
 
 ```lua
 local function here()

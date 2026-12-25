@@ -33,7 +33,7 @@ Every name has a word with it: on the natives page, in the console's `info`, and
 | `guide-order-conflict` | Same, and the game's own order says it's probably wrong. |
 | `unnamed` | No name yet. It's listed as `_0x` and its id. |
 
-So test a `guide` native in the console before you build a mod on it. About 7 in 10 natives have no name.
+So test a `guide` native in the console before you build a mod on it. About half of the natives have no name.
 
 The names come from the GTA VI NativeDB of ScriptHook VI (CC BY 4.0), plus the ones ViceHook added or checked. If you share a program that contains the table, keep [NOTICE.md](../../NOTICE.md) with it. [How native names are checked](../NATIVE-NAMES.md) says what counts as proof and how to add a name.
 

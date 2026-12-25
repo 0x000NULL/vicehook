@@ -32,7 +32,7 @@ page:action("Spawn an ambulance", function() spawn("ambulance") end)
 
 `model` is the 64-bit key [`vh.find_model`](#find-a-models-name) gives, not a name. You get nil for a place or a heading that is nan or infinite, and when the game refused the model, and `ViceHook.log` says why.
 
-While a spawn waits, no mod's `vh.on_frame` runs. In our test a person took about 0.4 seconds. Since next, what the mods and the menu drew stays on the screen as it was until the spawn is done. Before that it went away for that time, so a HUD blinked.
+While a spawn waits, no mod's `vh.on_frame` runs. In our test a person took about 0.4 seconds. Since 0.34.0, what the mods and the menu drew stays on the screen as it was until the spawn is done. Before that it went away for that time, so a HUD blinked.
 
 What you spawn stays in the world when your mod closes or reloads. To take it away again, [delete it](#delete-what-you-spawned).
 

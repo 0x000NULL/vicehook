@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.34.0 (2026-12-25)
+
+- **"Into the nearest vehicle" no longer misses a car that is right there.** The game's own command for the nearest
+  vehicle fails when one of the cars around you has no seats loaded, and then ViceMenu said there was no vehicle.
+  ViceMenu now looks through the vehicles itself and takes the nearest one with a free driver's seat. We haven't seen
+  the fix at work beside a car that causes the fault. Getting into the nearest free car works.
+
+- **1,194 more natives have names.** They cover peds, players, vehicles, tasks, the camera, weapons, sound, video and
+  more. The names come from the game's code and scripts, not from tests in the game. 91 have the name GTA V gave the
+  same native. The other 1,103 are new names that start with `VI_`, because the real name isn't known, and they are
+  marked `inferred-descriptive`. The natives page has a line on what each one does. The old `_0x` names still work.
+  `docs/NATIVE-NAMES.md` says how a name is checked.
+- **Six natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
+  JavaScript, C# and the console. We tried `VI_IS_CLOCK_PAUSED` in the game and it works. What the other five do comes
+  from the game's code, not from a test.
+  - `SET_WIND_DIRECTION` is now `VI_SET_WETNESS_OVERRIDE`. It fixes how wet the ground is.
+  - `GET_TV_VOLUME` is now `VI_GET_SUNSET_TIME`. It gives the hour of sunset.
+  - `SET_SPECIAL_FLIGHT_MODE_RATIO` is now `VI_SET_VEHICLE_DRIVING_SPEED_LIMIT`. It limits how fast the driver of one
+    vehicle may go.
+  - `IS_CINEMATIC_IDLE_CAM_RENDERING` is now `VI_IS_CLOCK_PAUSED`. It tells if the game clock is paused, not if the idle
+    camera is on.
+  - `SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON_SYNCED` is now `VI_SET_VEHICLE_ALL_INDICATOR_LIGHTS`. It switches both
+    indicator lights of a vehicle.
+  - `GET_CITY_DENSITY` is now `VI_GET_CAMERA_ZOOM_AMOUNT`. It gives how far the player's view is zoomed in, from 0.0 to 1.0.
+- **Three natives give a vector.** The headers said they give an entity. They are `VI_GET_WORLD_BLIP_COORDS`,
+  `GET_COLLISION_NORMAL_OF_LAST_HIT_FOR_ENTITY` and `VI_GET_LOCAL_ROTATION_OF_ENTITY_BONE`, and had only a `_0x` name before.
+- **Four natives take one more argument than the headers said.** Two pointers were down as one entity. They are
+  `GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL` and three `VI_` natives that take a stored game time apart. Code that calls
+  them by the old `_0x` name has to pass the two pointers now.
+
+- **An entity works as a table key in Lua.** `vh.nearby`, `vh.world` and the other calls give the same key for the same
+  entity each time, so `seen[ped]` finds what you kept under it before. A new entity never finds an old one's entry. The
+  entry of an entity that is gone stays in your table until you take it out.
+
+- **A mod's drawing no longer blinks while a spawn waits.** `vh.spawn_ped`, `vh.spawn_vehicle` and ViceHook's other calls
+  that wait for the game took everything the mod drew off the screen until they were done. Now the mod's last whole picture
+  stays up. It stands still for that time.
+
+- **An update no longer calls ViceHook's own files unofficial.** The installer said that about `ViceModSdk.asi`,
+  `ViceLuau.asi`, `ViceJS.asi` and `ViceLua.asi`. It now says they came from an earlier install, when that
+  install wrote a list of its files (0.12.0 and newer).
+
+- **43 natives had a wrong argument type.** The game reads all 64 bits of these arguments, but the headers and Lua cut
+  them to 32 bits, or took two of them as one entity. Where the argument is an address, the game would read from a
+  wrong place and could crash. They are plain values (`Any`) now, so a Lua mod can pass a buffer. We tried 7 of them
+  in the game and they work: `GET_POSIX_TIME`, `_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD`, `GET_CLOSEST_ROAD`,
+  `GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION`, `_SET_ENTITY_CARRYING_FLAG`, `_GET_ENTITY_CARRYING_FLAG` and
+  `REMOVE_VEG_MODIFIER_SPHERE`. The other 36 come from the game's code only.
+  **15 of those natives take one more argument now**, so a mod that calls one has to change the call:
+  `GET_CLOSEST_ROAD`, `GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION`, `GET_POSIX_TIME`, `VI_CREATE_PED_ASYNC`,
+  `_0x0B88DA9E042A8057`, `_0x1CCE7A09C5E0E660`, `_0x1DB7C07A600EA75A`, `_0x2021112D62335EEF`, `_0x76517B4F83CD27C4`,
+  `_0x8B0CFD21E25B51C4`, `_0xA811ABDA63DACBFC`, `_0xC3A8018F37C83A00`, `_0xEC2A81094EF254A1`, `_0xEE2CB9F59BC22092`
+  and `_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD`.
+  The other 28 keep the same number of arguments: `ATTACH_ENTITY_TO_ENTITY_PHYSICALLY`, `CLEAR_AREA`,
+  `GET_PED_WEAPON_GUID_AT_ATTACH_POINT`, `GIVE_PLAYER_RAGDOLL_CONTROL`, `HAS_VEHICLE_ASSET_LOADED`,
+  `NETWORK_HANDLE_FROM_MEMBER_ID`, `NETWORK_HANDLE_FROM_USER_ID`, `REMOVE_VEG_MODIFIER_SPHERE`,
+  `REMOVE_VEHICLE_ASSET`, `REPORT_CRIME`, `REQUEST_IPL_HASH`, `SET_AMMO_IN_CLIP`, `STAT_ID_SET_BOOL`, `TASK_CONFRONT`,
+  `TASK_ENTER_ANIM_SCENE`, `TASK_FLEE_COORD`, `TASK_FLEE_PED`, `TASK_FOLLOW_NAV_MESH_TO_COORD`, `TASK_GRAPPLE`,
+  `TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE`, `TASK_PUT_PED_DIRECTLY_INTO_MELEE`, `_CLEAR_VOLUME_AREA`,
+  `_GET_ENTITY_CARRYING_FLAG`, `_INVENTORY_GET_FULL_INVENTORY_ITEM_DATA`, `_INVENTORY_USE_MISSION_INVENTORY`,
+  `_ITEMDATABASE_GET_BUNDLE_ITEM_INFO`, `_SET_ENTITY_CARRYING_FLAG` and `_SET_FISHING_BAIT`.
+
 ## 0.33.2 (2026-12-25)
 
 0.33.1 was tagged but not released: its release build stopped because the installer didn't know 0.33.0's files. Its changes

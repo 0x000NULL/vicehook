@@ -70,7 +70,7 @@ repo = you/my-mod
 
 | Lua | What it is |
 |---|---|
-| entity | A ped, vehicle or object, as the game gives it. Compare two with `==`. `tostring` shows one. [As a table key](#keep-something-for-each-entity) it works since next. There is no "none" entity: you get `nil`, and you pass `nil` for none. |
+| entity | A ped, vehicle or object, as the game gives it. Compare two with `==`. `tostring` shows one. [As a table key](#keep-something-for-each-entity) it works since 0.34.0. There is no "none" entity: you get `nil`, and you pass `nil` for none. |
 | vector | A table `{x = 1.0, y = 2.0, z = 3.0}`, in metres. All three have to be there. |
 | model key | A whole number of 64 bits, as `vh.model_key` and `vh.find_model` give it. Some are negative in Lua. Write one as text with `string.format("0x%X", key)` and read it back with `math.tointeger(tonumber(text))`. |
 | angle | The heading and rotation of an entity are in radians, not degrees. `math.rad(90)` turns degrees into radians. The camera's rotation from `CAM::GET_GAMEPLAY_CAM_ROT` is in radians too. Its field of view, from `CAM::GET_GAMEPLAY_CAM_FOV`, is in degrees. |
@@ -79,7 +79,7 @@ repo = you/my-mod
 
 ### Keep something for each entity
 
-Since next, an entity works as a table key. The same person or car finds its entry again, whichever call gave it to you:
+Since 0.34.0, an entity works as a table key. The same person or car finds its entry again, whichever call gave it to you:
 
 ```lua
 local seen = {}
