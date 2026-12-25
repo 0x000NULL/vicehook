@@ -22362,7 +22362,7 @@
    "name": "VI_GET_ENTRY_POINT_POSITION_FOR_SEAT",
    "confidence": "inferred-descriptive",
    "takes": "eei",
-   "gives": "e",
+   "gives": "v",
    "about": "(ped, vehicle, seat number from -1) -> position. Gives the place where the ped has to stand to get in for that seat, zeros when there is none.",
    "evidence": [
     {
@@ -23445,7 +23445,7 @@
    "name": "VI_GET_VEHICLE_FRONT_OR_REAR_POSITION",
    "confidence": "inferred-descriptive",
    "takes": "eb",
-   "gives": "e",
+   "gives": "v",
    "about": "Gives the position at the front or at the rear end of a vehicle. Arguments are the vehicle and a switch: false for the front, true for the rear. Gives (0, 0, 0) when there is no vehicle.",
    "evidence": [
     {
@@ -23748,19 +23748,19 @@
   },
   {
    "id": "0x8292BC7DDD7DFB5C",
-   "name": "VI_GET_WORLD_BLIP_GROUP_ENTITY",
+   "name": "VI_GET_WORLD_BLIP_GROUP_BLIP",
    "confidence": "inferred-descriptive",
    "takes": "ii",
    "gives": "i",
-   "about": "(group hash, index)->entity. Gives an entity that belongs to a world blip group. Index -1 gives the first one that is there, any other number gives that entry. Returns 0 when the group does not exist or is held back.",
+   "about": "(group hash, index) -> blip. Gives a blip that belongs to a world blip group. Index -1 gives the first one that is there, any other number gives that entry. Returns 0 when the group does not exist or is held back.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the group by its hash, follows its parent group, stops when the group is held back, and returns an entry of its entity list."
+     "text": "Finds the group by its hash, follows its parent group, stops when the group is held back, and gives a 32-bit number for an entry of its list. The number comes from the object the entry points to, or from the entry itself when there is no such object."
     },
     {
      "kind": "scripts",
-     "text": "The index is -1 or 0 in nearly every call, and scripts use the result as an entity, for example to read bones and positions."
+     "text": "The index is -1 or 0 in nearly every call. One script puts the result in the same variable as the blip from BLIP_ADD_FOR_STYLE, and others only test if it is above 0."
     }
    ]
   },
@@ -24292,7 +24292,7 @@
    "confidence": "inferred-descriptive",
    "takes": "h",
    "gives": "e",
-   "about": "Gives the list of names in a named script array without making a copy: where the names are and how many there are. It is empty when there is no such array. Argument: hash of the array's name.",
+   "about": "Gives the list of names in a named script array without making a copy: where the names are and how many there are. It is empty when there is no such array. The headers and Lua show the result as an entity, which it is not. Argument: hash of the array's name.",
    "evidence": [
     {
      "kind": "code",
@@ -26902,7 +26902,7 @@
    "confidence": "inferred-descriptive",
    "takes": "eei",
    "gives": "",
-   "about": "(entity, item, bool). Puts an item that can be carried in the invisible storage of an entity, for example of a vehicle. Scripts pass false as the last argument, and what it changes is not settled.",
+   "about": "(entity, item, number). Puts an item that can be carried in the invisible storage of an entity, for example of a vehicle. Scripts pass 0 or 1 as the last argument, and what it changes is not settled.",
    "evidence": [
     {
      "kind": "code",
@@ -27530,7 +27530,7 @@
    "confidence": "inferred-descriptive",
    "takes": "e",
    "gives": "h",
-   "about": "(world event id) -> number. Gives the flag bits of a world event, or 0 when the event is not found.",
+   "about": "(world event) -> number. Gives the flag bits of a world event, or 0 when the event is not found.",
    "evidence": [
     {
      "kind": "code",
@@ -28914,11 +28914,11 @@
    "confidence": "inferred-medium",
    "takes": "ef",
    "gives": "",
-   "about": "Holds the level of detail of a ped's AI for a number of seconds. A longer time that is already running stays. Arguments: ped, seconds.",
+   "about": "Holds the level of detail of a ped's AI for a number of seconds. A new call replaces the time that is left, also when it is shorter. Arguments: ped, seconds.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Writes the seconds to a timer in the ped's AI detail data when they are above 0 and longer than what is left. It takes no angles."
+     "text": "Writes the seconds to a timer in the ped's AI detail data. When the timer was not running, it sets a second value there back to 0 first. It takes no angles."
     },
     {
      "kind": "scripts",

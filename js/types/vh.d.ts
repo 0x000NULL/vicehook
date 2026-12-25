@@ -4255,7 +4255,7 @@ interface VhNatives {
   "VEHICLE::VI_GET_VEHICLE_BODY_HEALTH_FRACTION": (p0: Entity) => number;
   "VEHICLE::VI_GET_VEHICLE_CONDITION": (p0: Entity, p1: boolean) => number;
   "VEHICLE::VI_GET_VEHICLE_CUSTOM_NAME_LABEL": (p0: Entity) => number;
-  "VEHICLE::VI_GET_VEHICLE_FRONT_OR_REAR_POSITION": (p0: Entity, p1: boolean) => Entity;
+  "VEHICLE::VI_GET_VEHICLE_FRONT_OR_REAR_POSITION": (p0: Entity, p1: boolean) => Vector3;
   "VEHICLE::VI_GET_VEHICLE_FUEL_CAPACITY_AND_LEVEL": (p0: Entity, p1: number | bigint, p2: number | bigint) => void;
   "VEHICLE::VI_GET_VEHICLE_MAKE_LABEL": (p0: Entity) => number;
   "VEHICLE::VI_GET_VEHICLE_MODEL_FOR_VARIANT": (p0: number) => bigint;
@@ -4433,7 +4433,7 @@ interface VhNatives {
   "VEHICLE::_0x7B82813A5F4CB43F": (p0: Entity, p1: boolean) => void;
   "VEHICLE::_0x7DC679BC88D6D0F1": (p0: Entity, p1: boolean) => void;
   "VEHICLE::_0x80FEFC7717285E68": (p0: Entity) => Vector3;
-  "VEHICLE::_0x81289C2011ED8A5D": (p0: Entity, p1: boolean) => Entity;
+  "VEHICLE::_0x81289C2011ED8A5D": (p0: Entity, p1: boolean) => Vector3;
   "VEHICLE::_0x815106AA134B48C1": (p0: Entity, p1: boolean) => void;
   "VEHICLE::_0x82C5FC3BCF4C3D2F": (p0: number, p1: boolean) => void;
   "VEHICLE::_0x8534B36C6846E0EF": (p0: number, p1: number) => boolean;
@@ -5026,7 +5026,7 @@ interface VhNatives {
   "_UNNAMED::VI_GET_ENTITY_DAMAGE_BY_WEAPON": (p0: Entity, p1: number | string, p2: number) => number;
   "_UNNAMED::VI_GET_ENTITY_LOOT_MONEY": (p0: Entity) => number;
   "_UNNAMED::VI_GET_ENTITY_RADIO_STATION": (p0: Entity) => number;
-  "_UNNAMED::VI_GET_ENTRY_POINT_POSITION_FOR_SEAT": (p0: Entity, p1: Entity, p2: number) => Entity;
+  "_UNNAMED::VI_GET_ENTRY_POINT_POSITION_FOR_SEAT": (p0: Entity, p1: Entity, p2: number) => Vector3;
   "_UNNAMED::VI_GET_EVENT_DATA": (p0: number, p1: number, p2: number | bigint, p3: number) => number;
   "_UNNAMED::VI_GET_EVENT_TYPES": (p0: number, p1: number | bigint, p2: Entity) => boolean;
   "_UNNAMED::VI_GET_GPS_ROUTE_ENABLED": (p0: number) => boolean;
@@ -5188,8 +5188,8 @@ interface VhNatives {
   "_UNNAMED::VI_GET_WEAPON_HASH_FROM_GUID": (p0: Entity, p1: number | bigint) => number;
   "_UNNAMED::VI_GET_WORLD_BLIP_COORDS": (p0: number, p1: number) => Vector3;
   "_UNNAMED::VI_GET_WORLD_BLIP_GROUP_ATTRIBUTE": (p0: number, p1: number) => number;
+  "_UNNAMED::VI_GET_WORLD_BLIP_GROUP_BLIP": (p0: number, p1: number) => number;
   "_UNNAMED::VI_GET_WORLD_BLIP_GROUP_COORDS": (p0: number) => Vector3;
-  "_UNNAMED::VI_GET_WORLD_BLIP_GROUP_ENTITY": (p0: number, p1: number) => number;
   "_UNNAMED::VI_GET_WORLD_BLIP_GROUP_TAG": (p0: number, p1: number) => number;
   "_UNNAMED::VI_GET_WORLD_BLIP_INDEX": (p0: number, p1: number) => number;
   "_UNNAMED::VI_GET_WORLD_EVENT_FLAGS": (p0: Entity) => number;
@@ -7626,7 +7626,7 @@ interface VhNatives {
   "_UNNAMED::_0xBB1B5FAE4489DB07": (p0: number | string) => number;
   "_UNNAMED::_0xBB220F6518A9D70E": (p0: Entity, p1: number, p2: Entity, p3: number, p4: boolean, p5: boolean, p6: number, p7: boolean) => void;
   "_UNNAMED::_0xBB2B5BD41887D70D": (p0: number | bigint) => number;
-  "_UNNAMED::_0xBB2C8FCDBC316DF1": (p0: Entity, p1: Entity, p2: number) => Entity;
+  "_UNNAMED::_0xBB2C8FCDBC316DF1": (p0: Entity, p1: Entity, p2: number) => Vector3;
   "_UNNAMED::_0xBB479BFA6AEB504A": (p0: number) => void;
   "_UNNAMED::_0xBB4A9EAB2204A5D7": (p0: number, p1: Vector3) => void;
   "_UNNAMED::_0xBB645630B481D399": (p0: number, p1: boolean) => void;
