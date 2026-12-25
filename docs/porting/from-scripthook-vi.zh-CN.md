@@ -2,7 +2,7 @@
 
 如何把 ScriptHook VI 插件改用 ViceHook 自己的 API，附带一个完整的移植示例。[English](from-scripthook-vi.md)
 
-> 本文对应 **0.32.0** 版的[英文页面](from-scripthook-vi.md)。这是机器翻译，如两者不一致，请以英文版为准。
+> 本文对应 **0.33.0** 版的[英文页面](from-scripthook-vi.md)。这是机器翻译，如两者不一致，请以英文版为准。
 > 除 `.zh-CN.md` 文件外，本文链接的文档都是英文的。
 
 你可能不需要迁移。从 0.13.0 起，ViceHook 可以原样运行 ScriptHook VI 插件：导出 `shvi_plugin_load` 的 `.asi`

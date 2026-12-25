@@ -160,7 +160,7 @@ eski hâli çalışmaya devam eder.
 Mod yazmak için [ilk Lua modunuz](docs/wiki/first-lua-mod.md) sayfasını izleyin, sonra [template-lua/](template-lua/)
 ile başlayın. Bu şablon GitHub'da [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template) olarak da
 bulunur. Sahte bir oyuna karşı çalışan çevrimdışı testleri vardır. API [docs/lua-api.md](docs/lua-api.md) belgesindedir.
-[docs/cookbook.md](docs/cookbook.md) içinde kopyalayabileceğiniz 73 kısa mod vardır. Sürüm zip'indeki `.\vh.bat`,
+[docs/cookbook.md](docs/cookbook.md) içinde kopyalayabileceğiniz 75 kısa mod vardır. Sürüm zip'indeki `.\vh.bat`,
 komut satırından mod oluşturur, test eder, paketler ve dağıtır ([docs/vh.md](docs/vh.md)). Lua modu için başka bir
 indirme gerekmez. 0.31.0 sürümünden beri. VS Code'da ViceHook uzantısı (her sürümdeki `vicehook-<version>.vsix`,
 [vscode/README.md](vscode/README.md)) native adlarını tamamlar, oyunun günlüğünü kodunuzun yanında gösterir ve oyunda

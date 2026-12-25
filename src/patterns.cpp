@@ -356,7 +356,7 @@ const Pattern kPatterns[P_COUNT] = {
     // is game+0xA94B7A8.
     {"relationship", "41 56 56 57 53 48 81 EC D8 00 00 00 89 C8 48 8B 0D ? ? ? ? 48 85 C9 0F 84 ? ? ? ? 80 B9 90 01 00 00 00 0F 85 ? ? ? ? 80 B9 91 01 00 00 00 75 ? 44 8B 81 8C 01 00 00 85 D2 BE A5 B1 01 C4 BF 64 00 00 00 0F 45 F2 8B 91 88 01 00 00 44 39 C0 44 0F 4F C0 41 39 D0 44 0F 4D C2 41 83 F8 64 41 0F 4C F8 89 B9 7C 01 00 00", 17,
      "game fields relationship.*"},
-    // metaped: the ped's look object from its entity id (a u32, the ped object's +0x9C), uint64_t(uint32_t): mov eax, ecx; and eax,
+    // metaped: the ped's appearance component (0x7, what it wears) from its entity id (a u32, the ped object's +0x9C), uint64_t(uint32_t): mov eax, ecx; and eax,
     // 0x3E0000; cmp eax, 0x60000; jne; and ecx, 0x1FFFF; imul ecx, [..]; mov rax, [..]; add ecx, 7; movzx eax, word [rax+rcx*2]; cmp rax,
     // 0xFFFF; je; mov rcx, [..]; imul rax, [rcx+0x78]; add rax, [rcx+0x70]; ret; xor eax, eax; ret. The same code stands for
     // other kinds of id with another constant, so the int3 padding and the next function's first byte are in the bytes too.
@@ -492,7 +492,7 @@ const Pattern kPatterns[P_COUNT] = {
     {"ammo_vt", "56 57 48 83 EC 28 48 89 CE E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 8D 8E 50 01 00 00 C5 F8 57 C0 48 89 06 C5 F8 29 86 30 01 00 00 C7 86 40 01 00 00 01 00 00 00 E8 ? ? ? ?", 17, "pedAmmo, pedAmmoSet"},
     // mover: the ped's locomotion object from its entity id (B38, ped.locomotion.* fields): mov eax, ecx; and eax, 0x3E0000; cmp eax, 0x60000 (a ped's id); jne; and ecx, 0x1FFFF;
     // imul ecx, [rip+..]; mov rax, [rip+..]; add ecx, 0x2C; movzx eax, word [rax+rcx*2]; cmp rax, 0xFFFF; je; mov rcx, [rip+..]; imul rax, [rcx+0x2C8]; add rax, [rcx+0x2C0]; ret;
-    // xor eax, eax; ret. Build 1.0.2.1 game+0x4D9F7C0.
+    // xor eax, eax; ret. Build 1.0.2.1 game+0x4D9F7C0. It gives the ped's motion component (0x2C).
     {"mover", "89 C8 25 00 00 3E 00 3D 00 00 06 00 75 3A 81 E1 FF FF 01 00 0F AF 0D ? ? ? ? 48 8B 05 ? ? ? ? 83 C1 2C 0F B7 04 48 48 3D FF FF 00 00 74 17 48 8B 0D ? ? ? ? 48 0F AF 81 C8 02 00 00 48 03 81 C0 02 00 00 C3 31 C0 C3", -1, "ped.locomotion.* game fields"},
     // veh_control: a vehicle's control component (its driver inputs) from its entity id (B38, vehiclePedal), the same shape of typed getter as veh_trans and veh_drive: a type check
     // of 0x40000, the table lookups, add ecx, 0xC and the component at the table's base + index * stride + 0xC0 (stride at +0xC8). Build 1.0.2.1 game+0x4EC2D10.
@@ -506,8 +506,9 @@ const Pattern kPatterns[P_COUNT] = {
     // item_info_mgr: the global the item factory reads the item info manager from (B54), found at its call of the lookup: mov edx, [rsi + 0x38]; mov rcx, [rip + global]; call; test rax, rax; je.
     // Build 1.0.2.1 game+0xABB75A0.
     {"item_info_mgr", "8B 56 38 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 85 C0 0F 84 65 01 00 00 8B 50 08 44 8B 40 10", 6, "itemInfoAdd, itemInfoRemove, itemInfoHas, shopItemAdd, shopItemRemove"},
-    // heat_comp: the ECS component getter for the player's police heat records (B38): u8*(u32 entity id): mov eax, 0x511; lea rdx, [table]; bextr eax, ecx, eax; imul r8, rax, 0x238; ... its +0x58 is the outer
-    // map of the heat records. Build 1.0.2.1 game+0xC7FF90.
+    // heat_comp: the getter of the component that holds the player's police heat records (B38): u8*(u32 entity id): mov eax, 0x511; lea rdx, [table]; bextr eax, ecx, eax; imul r8, rax, 0x238; ... its +0x58 is the outer
+    // map of the heat records. Build 1.0.2.1 game+0xC7FF90. The component is the relationship one
+    // (0x35) and the heat map is one part of it: write single records only, never the whole component.
     {"heat_comp", "B8 11 05 00 00 48 8D 15 ? ? ? ? C4 E2 78 F7 C1 4C 69 C0 38 02 00 00 41 8B 44 10 14 85 C0 74 2E 4C 01 C2 44 0F B6 42 6D 41 81 F8 FF 00 00 00", -1, "the police heat fields"},
     // heat_clear: the game's own clear of one heat record (B38): void(owner object, owner object, u32 key, u8* record): saves the tier at +0xD0, writes 0 there and sends the status event. Build 1.0.2.1 game+0x2AED210.
     {"heat_clear", "48 83 EC 38 41 8B 81 D0 00 00 00 41 C7 81 D0 00 00 00 00 00 00 00 C6 44 24 28 00 89 44 24 20 E8 ? ? ? ? 90 48 83 C4 38 C3", -1, "the police heat fields"},

@@ -15,7 +15,7 @@
 
 [English](README.md) | [Türkçe](README.tr.md) | **中文说明**
 
-> 本文对应 **0.32.0** 版的[英文 README](README.md)。这是机器翻译，欢迎母语者指正。如两者不一致，请以英文版为准。
+> 本文对应 **0.33.0** 版的[英文 README](README.md)。这是机器翻译，欢迎母语者指正。如两者不一致，请以英文版为准。
 > 除 `.zh-CN.md` 文件外，本文链接的文档都是英文的。
 
 ViceHook 是 GTA VI 的脚本钩子，作用相当于 GTA V 的 Script Hook V。它把 `.asi` 插件和 Lua 模组加载到游戏里，并让插件作者
@@ -155,7 +155,7 @@ ViceMenu > Lua 模组会列出它们。
 要写一个模组，先跟着[你的第一个 Lua 模组](docs/wiki/first-lua-mod.md)做一遍，再从 [template-lua/](template-lua/) 开始。它在
 GitHub 上也有：[vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template)。它带有离线测试，针对一个模拟的
 游戏运行。API 在 [docs/lua-api.md](docs/lua-api.md)。
-[docs/cookbook.md](docs/cookbook.md) 有 73 个可以照抄的小模组。发布 zip 里的 `.\vh.bat` 可以从命令行新建、测试、打包和部署
+[docs/cookbook.md](docs/cookbook.md) 有 75 个可以照抄的小模组。发布 zip 里的 `.\vh.bat` 可以从命令行新建、测试、打包和部署
 模组（[docs/vh.md](docs/vh.md)）。写 Lua 模组不需要再下载别的东西。0.31.0 起。在 VS Code 里，ViceHook 扩展（每个版本里的
 `vicehook-<版本>.vsix`，见 [vscode/README.md](vscode/README.md)）可以补全原生函数名，在代码旁边显示游戏日志，并在游戏里
 运行 Lua。

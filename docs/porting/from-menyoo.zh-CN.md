@@ -2,7 +2,7 @@
 
 如何把 Menyoo DX12 插件（SDK v6）或 `.ms` 宏迁移到 ViceHook，附带一个完整的移植示例。[English](from-menyoo.md)
 
-> 本文对应 **0.32.0** 版的[英文页面](from-menyoo.md)。这是机器翻译，如两者不一致，请以英文版为准。
+> 本文对应 **0.33.0** 版的[英文页面](from-menyoo.md)。这是机器翻译，如两者不一致，请以英文版为准。
 > 除 `.zh-CN.md` 文件外，本文链接的文档都是英文的。
 
 ViceHook 不加载 Menyoo 插件，所以这是真正的移植。ViceHook 和 Menyoo DX12 可以同时安装
