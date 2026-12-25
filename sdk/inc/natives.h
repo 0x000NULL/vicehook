@@ -712,11 +712,11 @@ namespace CAM {
 	static inline Vector3 GET_CAM_ROT(int p0, int p1) { return vh::invoke<Vector3>(0xDAB18776640694A8ull, p0, p1); }
 	// corroborated, not checked in game
 	static inline Vector3 GET_FINAL_RENDERED_CAM_COORD() { return vh::invoke<Vector3>(0x13D4BE90ACAD1FDAull); }
-	// inferred-medium, not checked in game
+	// inferred-high
 	static inline float GET_FINAL_RENDERED_CAM_FAR_CLIP() { return vh::invoke<float>(0x8F2AF5909D142522ull); }
 	// corroborated, not checked in game
 	static inline float GET_FINAL_RENDERED_CAM_FOV() { return vh::invoke<float>(0xE1AF7095FB508868ull); }
-	// inferred-medium, not checked in game
+	// inferred-high
 	static inline float GET_FINAL_RENDERED_CAM_NEAR_CLIP() { return vh::invoke<float>(0x5C1AA3DF0CD60C71ull); }
 	// corroborated, not checked in game
 	static inline Vector3 GET_FINAL_RENDERED_CAM_ROT(int p0) { return vh::invoke<Vector3>(0x7A22D9359FD97A42ull, p0); }
@@ -832,11 +832,11 @@ namespace CAM {
 	static inline Entity VI_GET_DOOR_ENTITY(int p0) { return vh::invoke<Entity>(0x99F2649F4A35382Eull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline Entity VI_GET_DOOR_INTERACT_ENTITY(Any p0) { return vh::invoke<Entity>(0xCE5A199ACE0F5739ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_SECOND_FROM_EPOCH_SECONDS(int p0) { return vh::invoke<int>(0xC47DF8E8CE79AF1Cull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline Hash VI_GET_WORLD_BLIP_GROUP_FLAGS(int p0) { return vh::invoke<Hash>(0x9F423A432B425A7Full, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_YEAR_FROM_EPOCH_SECONDS(int p0) { return vh::invoke<int>(0x4EEA37250E2A1346ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_CAM_DATA_DICT_LOADING(int p0) { return vh::invoke<BOOL>(0xD6B5E3B63D7A02DEull, p0); }
@@ -844,9 +844,9 @@ namespace CAM {
 	static inline BOOL VI_IS_CLOCK_PAUSED() { return vh::invoke<BOOL>(0xE140157F368C1995ull); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_DOOR_ID_VALID(Any p0) { return vh::invoke<BOOL>(0xFE4F0AC3A113154Bull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_FIRST_PERSON_VIEW_MODE() { return vh::invoke<BOOL>(0x6BA55EF6A2A154F5ull); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_THIRD_PERSON_VIEW_MODE(int p0) { return vh::invoke<BOOL>(0xBCEC04005EA61048ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_PUSH_DOOR_FROM_COORDS(Any p0, float p1, BOOL p2, Vector3 p3) { vh::invoke<void>(0x560B2C8F98982057ull, p0, p1, p2, p3); }
@@ -1456,7 +1456,7 @@ namespace ENTITY {
 	static inline BOOL VI_ARE_ALL_COMPOUND_OBJECTIVES_COMPLETE(int p0) { return vh::invoke<BOOL>(0xB55A9FF9567B7181ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_ATTACH_BINK_AUDIO_TO_ENTITY(int p0, Entity p1, int p2) { vh::invoke<void>(0x48A2E72C85A0662Aull, p0, p1, p2); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_DOES_ENTITY_HAVE_TAG(Entity p0, int p1) { return vh::invoke<BOOL>(0x2E3C18BC20C353DBull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_DOES_GPS_ROUTE_HAVE_POINTS(int p0) { return vh::invoke<BOOL>(0xA62271C0366ECBA9ull, p0); }
@@ -1478,7 +1478,7 @@ namespace ENTITY {
 	static inline float VI_GET_DAMAGE_DONE_TO_ENTITY_BY_ENTITY(Entity p0, Entity p1, Any p2) { return vh::invoke<float>(0x0B9CD4714F596CF2ull, p0, p1, p2); }
 	// verified-descriptive
 	static inline Vector3 VI_GET_ENTITY_BONE_POSITION_PACKED(Entity p0, int p1) { return vh::invoke<Vector3>(0x27306B56B7FA2D4Eull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_GET_ENTITY_BOUNDING_BOX(Entity p0, Any p1, Any p2) { vh::invoke<void>(0x5BEB396E809C3855ull, p0, p1, p2); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_ENTITY_COLLIDED_WITH(Entity p0, Any p1, Any p2) { return vh::invoke<BOOL>(0xB3F771DE11164B26ull, p0, p1, p2); }
@@ -1500,11 +1500,11 @@ namespace ENTITY {
 	static inline Entity VI_GET_ENTITY_IN_RIGHT_HAND(Entity p0) { return vh::invoke<Entity>(0x562E4C2A72A20A2Full, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_ENTITY_ITEM_ID(Entity p0) { return vh::invoke<int>(0x2DAD857725B788D7ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Entity VI_GET_ENTITY_LAST_DAMAGE_ENTITY(Entity p0) { return vh::invoke<Entity>(0xE956E86716429496ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_ENTITY_LIGHT_PARENT(Entity p0) { return vh::invoke<int>(0x191D55E268D66BAEull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_ENTITY_MASS(Entity p0) { return vh::invoke<float>(0xA558E927B96DD88Cull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_ENTITY_PART_BONE_INDEX(Entity p0, int p1) { return vh::invoke<int>(0x3585EE0796705488ull, p0, p1); }
@@ -1516,11 +1516,11 @@ namespace ENTITY {
 	static inline Hash VI_GET_FACTION_HOSTILE_START_TIME(int p0) { return vh::invoke<Hash>(0x9DE59DC1E06795F6ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline Entity VI_GET_GALLERY_PHOTO_TEXTURE(int p0, BOOL p1) { return vh::invoke<Entity>(0x0DD94444C5DCA0B1ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_GET_IS_CAT(Entity p0) { return vh::invoke<BOOL>(0x386EFFA38B75F0DEull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_GET_IS_DOG(Entity p0) { return vh::invoke<BOOL>(0x78CFC908AAEA8DE0ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_GET_IS_DOMESTIC_ANIMAL(Entity p0) { return vh::invoke<BOOL>(0xCE42637BF7010096ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_IS_PED_CARRYING_ANOTHER_PED(Entity p0) { return vh::invoke<BOOL>(0xDBA0C219686F9FE8ull, p0); }
@@ -1528,13 +1528,13 @@ namespace ENTITY {
 	static inline BOOL VI_GET_IS_PED_CARRYING_ANY_ENTITY(Entity p0) { return vh::invoke<BOOL>(0xC422CF44DBFC497Full, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_LIGHT_GRID_CONTROLLER_STATE(int p0) { return vh::invoke<int>(0xC15ACC90F5FD6D94ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Vector3 VI_GET_LOCAL_POSITION_OF_ENTITY_BONE(Entity p0, int p1) { return vh::invoke<Vector3>(0x7F9A6E15A1DEBEEDull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline Vector3 VI_GET_LOCAL_ROTATION_OF_ENTITY_BONE(Entity p0, int p1, BOOL p2, int p3) { return vh::invoke<Vector3>(0xE3EDB5DDBDE4CB12ull, p0, p1, p2, p3); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_GET_POINT_ALONG_GPS_ROUTE(int p0, Any p1, Any p2, Any p3, int p4) { vh::invoke<void>(0x249A764B1F4692DBull, p0, p1, p2, p3, p4); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_HAS_ENTITY_BEEN_DAMAGED_BY_ANY_ENTITY(Entity p0) { return vh::invoke<BOOL>(0x5D24D958058FF276ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_HAS_ENTITY_BEEN_DAMAGED_BY_DAMAGE_TYPE(Entity p0, Entity p1, int p2, int p3, BOOL p4, BOOL p5) { return vh::invoke<BOOL>(0x887F389DDD2CD743ull, p0, p1, p2, p3, p4, p5); }
@@ -1552,9 +1552,9 @@ namespace ENTITY {
 	static inline BOOL VI_IS_ENTITY_IN_SCRIPT_AREA(Entity p0, int p1, int p2) { return vh::invoke<BOOL>(0xAEB48D53CC973E22ull, p0, p1, p2); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_ENTITY_IN_VOLUME(Entity p0, int p1, int p2) { return vh::invoke<BOOL>(0x935E617EC43B0E02ull, p0, p1, p2); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_ENTITY_ITSELF_IN_WATER(Entity p0) { return vh::invoke<BOOL>(0xB7CABC5805CB43F8ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_ENTITY_LAST_DAMAGED_BY_ENTITY(Entity p0, Entity p1, BOOL p2, BOOL p3) { return vh::invoke<BOOL>(0x00536222C13D725Eull, p0, p1, p2, p3); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_ENTITY_POSITION_IN_SCRIPT_AREA(Entity p0, int p1, int p2) { return vh::invoke<BOOL>(0x07A22330A969A4B0ull, p0, p1, p2); }
@@ -1594,7 +1594,7 @@ namespace ENTITY {
 	static inline void VI_SET_ENTITY_INTERACTION_SLOT_DATA(Entity p0, int p1, Hash p2) { vh::invoke<void>(0xB814DD7D7D67D47Dull, p0, p1, p2); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_ENTITY_INTERACTION_TARGET_NAME(Entity p0, int p1, BOOL p2) { vh::invoke<void>(0xF96D675C5F6AC723ull, p0, p1, p2); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_ENTITY_LIGHT_PARENT(Entity p0, int p1) { vh::invoke<void>(0x03281C279D719709ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_ENTITY_LOOTING_FLAGS(Entity p0, int p1) { vh::invoke<void>(0x112DDA7969E67998ull, p0, p1); }
@@ -2176,7 +2176,7 @@ namespace GRAPHICS {
 	static inline void VI_ADD_COMPOUND_OBJECTIVE_PROGRESS(int p0, int p1, int p2) { vh::invoke<void>(0x2193BF6A96393F03ull, p0, p1, p2); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_ADD_SHOCKING_EVENT_WITH_RANGES(int p0, Vector3 p1, float p2, float p3, float p4, float p5, float p6, float p7, float p8, Vector3 p9, float p10, int p11, int p12) { return vh::invoke<int>(0xF64ADA162607BAABull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_CLEAR_GPS_SETTING_OVERRIDE(int p0) { vh::invoke<void>(0xB6FE1171701C7161ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_CREATE_TIMED_VIEW_VOLUME(Vector3 p0, Vector3 p1, float p2, float p3, float p4, float p5) { vh::invoke<void>(0x56DA22EEE710CD38ull, p0, p1, p2, p3, p4, p5); }
@@ -2194,7 +2194,7 @@ namespace GRAPHICS {
 	static inline Entity VI_GET_COMPOUND_OBJECTIVES(int p0) { return vh::invoke<Entity>(0xEA6B439C08E995B1ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_COMPOUND_POINT(int p0, int p1, Any p2) { return vh::invoke<BOOL>(0x6D8EA72D59D06D57ull, p0, p1, p2); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_SUNRISE_TIME() { return vh::invoke<float>(0x60C3ABAF41CD75E1ull); }
 	// inferred-descriptive, not checked in game
 	static inline float VI_GET_SUNSET_TIME() { return vh::invoke<float>(0xCEA3CA9CBC0E6009ull); }
@@ -3666,7 +3666,7 @@ namespace OBJECT {
 	static inline int VI_GET_NUM_PARTNER_SELFIE_EXPRESSIONS(Entity p0) { return vh::invoke<int>(0x82ED7FBC8826B3C3ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_NUM_PARTNER_SELFIE_POSES(Entity p0) { return vh::invoke<int>(0xED5232186B69FB6Cull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Vector3 VI_GET_OFFSET_FROM_COORD_AND_ROTATION_IN_WORLD_COORDS(Vector3 p0, Vector3 p1, Vector3 p2) { return vh::invoke<Vector3>(0xFD99EB6F2171EFEAull, p0, p1, p2); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_PARTNER_SELFIE_EXPRESSION_INDEX(Entity p0) { return vh::invoke<int>(0x19A0C5033BDC7EBEull, p0); }
@@ -4631,13 +4631,13 @@ namespace PED {
 	static inline Hash VI_GET_PED_COMBAT_GOAL(Entity p0) { return vh::invoke<Hash>(0xBF2AA3CD5056E70Cull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline float VI_GET_PED_DEFAULT_VITAL_MAX(Entity p0, int p1) { return vh::invoke<float>(0x5F561C8939A0B416ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_PED_DESIRED_HEADING(Entity p0) { return vh::invoke<float>(0x14F8F79AA4FE3262ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline float VI_GET_PED_DIRTINESS(Entity p0) { return vh::invoke<float>(0xE9FD50E9639E69CCull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_PED_DRUNK_LEVEL(Entity p0) { return vh::invoke<int>(0xBC408BA01CA9B0AAull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Entity VI_GET_PED_GROUP_LEADER(Entity p0) { return vh::invoke<Entity>(0x73E621B80D6D9247ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_PED_HAD_ROBBERY_MEMORY_RECENTLY(Entity p0, int p1, int p2) { return vh::invoke<BOOL>(0x8576510E08CD8533ull, p0, p1, p2); }
@@ -4655,17 +4655,17 @@ namespace PED {
 	static inline float VI_GET_PED_NOISE_RANGE(Entity p0) { return vh::invoke<float>(0x239BA7AE13BF1BFBull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline Hash VI_GET_PED_PERSONALITY(Entity p0) { return vh::invoke<Hash>(0xD7A983AE08CAD2D6ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_PED_SWEAT(Entity p0) { return vh::invoke<float>(0x3EBFABE9D5A7677Eull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline float VI_GET_PED_UNDERWATER_TIME(Entity p0) { return vh::invoke<float>(0x086F818A033CB95Full, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_PED_UNDERWATER_TIME_REMAINING(Entity p0) { return vh::invoke<float>(0x25E96F6F9C85BA19ull, p0); }
 	// verified-descriptive
 	static inline float VI_GET_PED_VITAL(Entity p0, int p1) { return vh::invoke<float>(0x8A0D044446E8FB87ull, p0, p1); }
 	// verified-descriptive
 	static inline float VI_GET_PED_VITAL_MAX(Entity p0, int p1) { return vh::invoke<float>(0x9B2B5774602469A3ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_PED_WETNESS_AMOUNT(Entity p0) { return vh::invoke<float>(0x4C68AA237855126Aull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_PERSCHAR_NAME_LABEL(int p0) { return vh::invoke<int>(0x45651669594B90BAull, p0); }
@@ -4699,9 +4699,9 @@ namespace PED {
 	static inline BOOL VI_IS_CONTROL_CONTEXT_ACTIVE(int p0) { return vh::invoke<BOOL>(0xCAFD8DEBD7A755B7ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_DYED(Entity p0) { return vh::invoke<BOOL>(0x97604F3347D5F23Aull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_PED_AIMING(Entity p0) { return vh::invoke<BOOL>(0x4A3021953243129Dull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_PED_AIMING_WEAPON(Entity p0) { return vh::invoke<BOOL>(0xFD2A24DE2B008690ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_PED_AI_BEHAVIOUR_BLOCKED(Entity p0, int p1) { return vh::invoke<BOOL>(0xA5A0127C4208D043ull, p0, p1); }
@@ -4715,7 +4715,7 @@ namespace PED {
 	static inline BOOL VI_IS_PED_HOTWIRING_VEHICLE(Entity p0, Entity p1) { return vh::invoke<BOOL>(0xEC62D94C3159124Cull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_PED_IN_A_PLANNING_GROUP(Entity p0) { return vh::invoke<BOOL>(0xBF558117C8A3D062ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_PED_IN_TRANSPORT_TYPE(Entity p0, int p1) { return vh::invoke<BOOL>(0x24A8C3D71998EF09ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_PED_RESPONDING_TO_ANY_EVENT(Entity p0) { return vh::invoke<BOOL>(0x0743EC0CBF36EAA5ull, p0); }
@@ -4845,7 +4845,7 @@ namespace PED {
 	static inline void VI_SET_PED_NAV_SETTINGS(Entity p0, Hash p1) { vh::invoke<void>(0xEE6A12B8EBB94842ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_PED_PERCEPTION_SET(Entity p0, Hash p1) { vh::invoke<void>(0x6B61356A2F44E035ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_PED_ROBBER_ENABLED(Entity p0, BOOL p1) { vh::invoke<void>(0x0309AB028BDB9FDCull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_PED_SIGHT_PERCEPTION(Entity p0, Hash p1) { vh::invoke<void>(0x98BD55FC51470162ull, p0, p1); }
@@ -6030,13 +6030,13 @@ namespace PLAYER {
 	static inline float VI_GET_LEADS_RELATIONSHIP_VALUE() { return vh::invoke<float>(0x90E741FD01D39097ull); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_GET_PED_WITNESSED_CRIME(Entity p0, Any p1) { vh::invoke<void>(0xC10B2518DEDEC47Cull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_X(int p0) { return vh::invoke<float>(0xEF7E0783BE5A240Bull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_X(int p0) { return vh::invoke<float>(0x4A845CCF34305926ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_PHOTO_MODE_LIGHT_CONE_INNER_ANGLE(int p0) { return vh::invoke<float>(0x31E7474CF5A25DACull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_PHOTO_MODE_LIGHT_CONE_OUTER_ANGLE(int p0) { return vh::invoke<float>(0xFCF65A8A1F781AF0ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_PHOTO_MODE_LIGHT_PRESET(int p0) { return vh::invoke<int>(0x4433B5071F5FDAB2ull, p0); }
@@ -6174,29 +6174,29 @@ namespace PLAYER {
 	static inline void VI_SET_PARKING_LOT_SECTION_ENABLED(int p0, int p1, BOOL p2) { vh::invoke<void>(0x9A558B3E4F762C70ull, p0, p1, p2); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_PED_POPULATION_SCALE(float p0) { vh::invoke<void>(0x78EDA3613BACC1C1ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_X(int p0, float p1) { vh::invoke<void>(0x68AB1A770D784686ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_Y(int p0, float p1) { vh::invoke<void>(0xBC6DD5B70B37AD93ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_X(int p0, float p1) { vh::invoke<void>(0x83F2E001054E1B01ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_Y(int p0, float p1) { vh::invoke<void>(0xDCB62106D19F9F6Eull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_PHOTO_MODE_LIGHT_CHARACTERS_ONLY(int p0, BOOL p1) { vh::invoke<void>(0x8472E3D7B337BF50ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_PHOTO_MODE_LIGHT_COLOR(int p0, Vector3 p1) { vh::invoke<void>(0x35C71FAC24C9D519ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_PHOTO_MODE_LIGHT_CONE_INNER_ANGLE(int p0, float p1) { vh::invoke<void>(0x58ED5B3D7759DB80ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_PHOTO_MODE_LIGHT_CONE_OUTER_ANGLE(int p0, float p1) { vh::invoke<void>(0x7F915646B0FA53CAull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_PHOTO_MODE_LIGHT_DIRECTION(int p0, Vector3 p1) { vh::invoke<void>(0xC0BACCE30B51C3D2ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_PHOTO_MODE_LIGHT_ENABLED(int p0, BOOL p1) { vh::invoke<void>(0xE998671F8936516Full, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_PHOTO_MODE_LIGHT_ENVIRONMENT_ONLY(int p0, BOOL p1) { vh::invoke<void>(0xFD87F42BFDE69021ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_PHOTO_MODE_LIGHT_HEIGHT(int p0, float p1) { vh::invoke<void>(0xF01696A418381024ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_PHOTO_MODE_LIGHT_INTENSITY(int p0, float p1) { vh::invoke<void>(0x30C8ED8D2018A988ull, p0, p1); }
@@ -6210,9 +6210,9 @@ namespace PLAYER {
 	static inline void VI_SET_PHOTO_MODE_LIGHT_RANGE(int p0, float p1) { vh::invoke<void>(0x7EB0DE33FDE2E64Eull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_PHOTO_MODE_LIGHT_RIGHT_VECTOR(int p0, Vector3 p1) { vh::invoke<void>(0x36689205015F57C6ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_PHOTO_MODE_LIGHT_TYPE(int p0, int p1) { vh::invoke<void>(0x878AF648126F5AA0ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_PHOTO_MODE_LIGHT_WIDTH(int p0, float p1) { vh::invoke<void>(0x96E1A749575028DDull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_PHOTO_MODE_SELECTED_LIGHT(int p0) { vh::invoke<void>(0x52D6F505B13A14A4ull, p0); }
@@ -7386,7 +7386,7 @@ namespace STREAMING {
 	static inline BOOL VI_HAS_ANIM_REQUEST_FOR_ENTITY_LOADED(Entity p0) { return vh::invoke<BOOL>(0x40685E48ED5D7DE5ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_HAS_ROBBER_FLAG_SET(Entity p0, Hash p1, int p2) { return vh::invoke<BOOL>(0x3666A6F0D1E16AE4ull, p0, p1, p2); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_FOCUS_SET() { return vh::invoke<BOOL>(0x81BF65AC657CD72Eull); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_ROBBERY_LOCATION_ALARM_ACTIVE(Hash p0) { return vh::invoke<BOOL>(0xBB37C9E0E033A2A5ull, p0); }
@@ -7900,7 +7900,7 @@ namespace TASK {
 	static inline Entity VI_GET_PED_ITEM_INTERACTION_OBJECT(Entity p0, BOOL p1) { return vh::invoke<Entity>(0xF7643302E64BE4F1ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline Entity VI_GET_PED_PUSHED_ENTITY(Entity p0, BOOL p1) { return vh::invoke<Entity>(0xBE6D5ABED21E81D5ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_SEQUENCE_LENGTH(int p0) { return vh::invoke<int>(0xC76D69C0D24A8814ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_PED_PUSHING_ENTITY(Entity p0) { return vh::invoke<BOOL>(0x715BFA1C508041A0ull, p0); }
@@ -8586,11 +8586,11 @@ namespace VEHICLE {
 	static inline BOOL IS_TURRET_SEAT(Entity p0, int p1) { return vh::invoke<BOOL>(0x8E42F445123DFA25ull, p0, p1); }
 	// inferred-medium, not checked in game
 	static inline BOOL IS_VEHICLE_ALARM_ACTIVATED(Entity p0) { return vh::invoke<BOOL>(0xBADBA0A62170658Bull, p0); }
-	// inferred-medium, not checked in game
+	// inferred-high
 	static inline BOOL IS_VEHICLE_ATTACHED_TO_TRAILER(Entity p0) { return vh::invoke<BOOL>(0xC427798F0A4DD78Dull, p0); }
 	// inferred-high, not checked in game
 	static inline BOOL IS_VEHICLE_A_CONVERTIBLE(Entity p0, BOOL p1) { return vh::invoke<BOOL>(0x4393C2F18484220Cull, p0, p1); }
-	// inferred-medium, not checked in game
+	// inferred-high
 	static inline BOOL IS_VEHICLE_DOOR_DAMAGED(Entity p0, int p1) { return vh::invoke<BOOL>(0x1CCF9BB8A9653CFAull, p0, p1); }
 	// corroborated, not checked in game
 	static inline BOOL IS_VEHICLE_DOOR_FULLY_OPEN(Entity p0, int p1) { return vh::invoke<BOOL>(0xC3856EF8851E6EEBull, p0, p1); }
@@ -8914,27 +8914,29 @@ namespace VEHICLE {
 	static inline Any VI_CREATE_VEHICLE_ASYNC(Any p0, Any p1, Any p2, Any p3, Any p4, Any p5, Any p6, Any p7, Any p8, Any p9, Any p10, Any p11, Any p12, int p13) { return vh::invoke<Any>(0xE964952958DEF7B3ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_FORCE_VEHICLE_LIGHT(Entity p0, int p1, BOOL p2, int p3, int p4) { vh::invoke<void>(0x322DBCF7D628E999ull, p0, p1, p2, p3, p4); }
-	// inferred-descriptive, not checked in game
+	// old name, now VEHICLE::VI_GET_VEHICLE_DEFORMATION_LEVEL
 	static inline float VI_GET_VEHICLE_BODY_HEALTH_FRACTION(Entity p0) { return vh::invoke<float>(0x67DBA2EBEC606795ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline float VI_GET_VEHICLE_CONDITION(Entity p0, BOOL p1) { return vh::invoke<float>(0x1721E2C44D50D142ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_VEHICLE_CUSTOM_NAME_LABEL(Entity p0) { return vh::invoke<int>(0xC5FDA9F7CD48D9FFull, p0); }
 	// inferred-descriptive, not checked in game
+	static inline float VI_GET_VEHICLE_DEFORMATION_LEVEL(Entity p0) { return vh::invoke<float>(0x67DBA2EBEC606795ull, p0); }
+	// inferred-descriptive, not checked in game
 	static inline Vector3 VI_GET_VEHICLE_FRONT_OR_REAR_POSITION(Entity p0, BOOL p1) { return vh::invoke<Vector3>(0x81289C2011ED8A5Dull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_GET_VEHICLE_FUEL_CAPACITY_AND_LEVEL(Entity p0, Any p1, Any p2) { vh::invoke<void>(0x9D3825FF88C2ACF0ull, p0, p1, p2); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Hash VI_GET_VEHICLE_MAKE_LABEL(Entity p0) { return vh::invoke<Hash>(0xB64AF11F02C23FA3ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline Any VI_GET_VEHICLE_MODEL_FOR_VARIANT(int p0) { return vh::invoke<Any>(0x745232A5EAF4CDBFull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Hash VI_GET_VEHICLE_MODEL_MAKE_LABEL(Any p0) { return vh::invoke<Hash>(0xC25D404CF77FA2CDull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_VEHICLE_MODEL_MAKE_TEXTURE(Any p0, Any p1, Any p2) { return vh::invoke<BOOL>(0x71BAF6DA5F71A88Full, p0, p1, p2); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_VEHICLE_NAMED_PART_LIST(int p0, int p1, Any p2) { return vh::invoke<BOOL>(0xC08ADF8833F50C7Full, p0, p1, p2); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Hash VI_GET_VEHICLE_NAME_LABEL(Entity p0) { return vh::invoke<Hash>(0x987CB4E695EEC1BFull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline Hash VI_GET_VEHICLE_NAME_LABEL_FOR_VARIANT(int p0) { return vh::invoke<Hash>(0xA81D93C14400F82Aull, p0); }
@@ -8958,17 +8960,17 @@ namespace VEHICLE {
 	static inline BOOL VI_IS_ANY_PLANE_WING_TIP_BROKEN(Entity p0) { return vh::invoke<BOOL>(0x7B709051A1569264ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_ANY_VEHICLE_ON_TRAILER(Entity p0) { return vh::invoke<BOOL>(0x6740619AD7787698ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_BIG_VEHICLE(Entity p0) { return vh::invoke<BOOL>(0x3B8DE6D73078E050ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_BOAT_IGNORING_LAND_PROBES(Entity p0) { return vh::invoke<BOOL>(0x4F69C0F97CCD0A35ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_CURRENT_PED_WEAPON_IN_GROUP(Entity p0, Hash p1) { return vh::invoke<BOOL>(0xC981A23D29869D65ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_VALID_WORLD_EVENT_ID(Entity p0) { return vh::invoke<BOOL>(0x0FD8AD026B6D9320ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_VEHICLE_ANY_TYRE_MISSING(Entity p0) { return vh::invoke<BOOL>(0xF6EEA69D3C3FC26Aull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_VEHICLE_ATTACHED_AS_TRAILER(Entity p0) { return vh::invoke<BOOL>(0x1595C752D7F33290ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_VEHICLE_ATTACHED_TO_VEHICLE(Entity p0, Entity p1) { return vh::invoke<BOOL>(0xCF8C9C9D77880E7Aull, p0, p1); }
@@ -8978,11 +8980,11 @@ namespace VEHICLE {
 	static inline BOOL VI_IS_VEHICLE_INDICATOR_LIGHT_ON(Entity p0, BOOL p1) { return vh::invoke<BOOL>(0x72108D977846C5D0ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_VEHICLE_NICE(Entity p0) { return vh::invoke<BOOL>(0x9C80E5122448EE26ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_VEHICLE_REVERSING(Entity p0) { return vh::invoke<BOOL>(0x065EEE33E7F82B83ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_VEHICLE_SETUP_FOR_MODEL(Any p0, int p1) { return vh::invoke<BOOL>(0x68495DFA15517D68ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_VEHICLE_UNDRIVEABLE(Entity p0, Any p1) { return vh::invoke<BOOL>(0xD1B461FC37233075ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_WORLD_EVENT_ALLOWED(Entity p0) { return vh::invoke<BOOL>(0x4CA90C91B5999C20ull, p0); }
@@ -9260,7 +9262,7 @@ namespace VEHICLE {
 	static inline void _0x67096786675FFCB9(Entity p0, float p1) { vh::invoke<void>(0x67096786675FFCB9ull, p0, p1); }
 	// old name, now VEHICLE::VI_IS_ANY_VEHICLE_ON_TRAILER
 	static inline BOOL _0x6740619AD7787698(Entity p0) { return vh::invoke<BOOL>(0x6740619AD7787698ull, p0); }
-	// old name, now VEHICLE::VI_GET_VEHICLE_BODY_HEALTH_FRACTION
+	// old name, now VEHICLE::VI_GET_VEHICLE_DEFORMATION_LEVEL
 	static inline float _0x67DBA2EBEC606795(Entity p0) { return vh::invoke<float>(0x67DBA2EBEC606795ull, p0); }
 	// old name, now VEHICLE::VI_IS_VEHICLE_SETUP_FOR_MODEL
 	static inline BOOL _0x68495DFA15517D68(Any p0, int p1) { return vh::invoke<BOOL>(0x68495DFA15517D68ull, p0, p1); }
@@ -9717,7 +9719,7 @@ namespace WEAPON {
 	static inline void SET_PED_INFINITE_AMMO(Entity p0, BOOL p1, Hash p2) { vh::invoke<void>(0x293DE5FCF74F740Bull, p0, p1, p2); }
 	// corroborated, not checked in game
 	static inline void SET_PED_INFINITE_AMMO_CLIP(Entity p0, BOOL p1) { vh::invoke<void>(0x494358BE0455E1F9ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_ARE_PED_WEAPONS_DISABLED(Entity p0, int p1) { return vh::invoke<BOOL>(0x1DCC2C16FEAFF6BFull, p0, p1); }
 	// inferred-medium, not checked in game
 	static inline Any VI_CREATE_WORLD_ITEM_ASYNC(Any p0, Any p1, Any p2, Any p3, Any p4, Any p5, Any p6, Any p7, Any p8, Any p9, Any p10, Any p11, Any p12, Any p13, Any p14, Any p15, Any p16, Any p17, Any p18, int p19) { return vh::invoke<Any>(0x369B62E9F091CA37ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p19); }
@@ -9727,25 +9729,23 @@ namespace WEAPON {
 	static inline BOOL VI_GET_CURRENT_PED_WEAPON_GUID(Entity p0, Any p1) { return vh::invoke<BOOL>(0xC498B5E24B6DE1D7ull, p0, p1); }
 	// inferred-medium, not checked in game
 	static inline Any VI_GIVE_ITEM_TO_PED_ASYNC(Entity p0, Any p1, Any p2, Any p3, Any p4, Any p5, Any p6, Any p7, int p8) { return vh::invoke<Any>(0xF6B90B9A3B4F8493ull, p0, p1, p2, p3, p4, p5, p6, p7, p8); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_PED_IN_OR_ON_BOAT(Entity p0) { return vh::invoke<BOOL>(0xF73BB8B4588F1292ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_PED_WEAPON_VISIBLE(Entity p0, int p1) { return vh::invoke<BOOL>(0xF7B925104D03C73Full, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_WEAPON_A_TOOL(int p0) { return vh::invoke<BOOL>(0xB83C8C83636098C5ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_WEAPON_CAMERA(int p0) { return vh::invoke<BOOL>(0x23E46AC6F4B2895Full, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_WEAPON_LAUNCHER(int p0) { return vh::invoke<BOOL>(0xC6F47CEF4B193234ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_WEAPON_SMG(int p0) { return vh::invoke<BOOL>(0xA3A19F618E10F58Dull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_WEAPON_SPEARGUN(int p0) { return vh::invoke<BOOL>(0x265C17461535BA26ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_WEAPON_SPORTS(int p0) { return vh::invoke<BOOL>(0xC76FC0DF746C020Cull, p0); }
-	// inferred-descriptive, not checked in game
-	static inline BOOL VI_IS_WEAPON_STUN_GUN(int p0) { return vh::invoke<BOOL>(0xDC355DE13BB7DFB8ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_WEAPON_THROWN_NOT_SPORTS(int p0) { return vh::invoke<BOOL>(0xD1DAA875D0BA4118ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline Entity VI_MAKE_PED_DROP_WEAPON_BY_GUID(Entity p0, Any p1, BOOL p2, BOOL p3) { return vh::invoke<Entity>(0x857FC6ADF8EBF50Cull, p0, p1, p2, p3); }
@@ -9799,7 +9799,7 @@ namespace WEAPON {
 	static inline BOOL _0xC76FC0DF746C020C(int p0) { return vh::invoke<BOOL>(0xC76FC0DF746C020Cull, p0); }
 	// old name, now WEAPON::VI_IS_WEAPON_THROWN_NOT_SPORTS
 	static inline BOOL _0xD1DAA875D0BA4118(int p0) { return vh::invoke<BOOL>(0xD1DAA875D0BA4118ull, p0); }
-	// old name, now WEAPON::VI_IS_WEAPON_STUN_GUN
+	// unnamed
 	static inline BOOL _0xDC355DE13BB7DFB8(int p0) { return vh::invoke<BOOL>(0xDC355DE13BB7DFB8ull, p0); }
 	// unnamed
 	static inline BOOL _0xDCA728E5A6798C28(int p0) { return vh::invoke<BOOL>(0xDCA728E5A6798C28ull, p0); }
@@ -9868,7 +9868,7 @@ namespace _UNNAMED {
 	static inline void ADD_VEHICLE_STUCK_CHECK_WITH_WARP(Entity p0, float p1, int p2, BOOL p3, BOOL p4, BOOL p5, int p6) { vh::invoke<void>(0xF68C07BB40B1A8E9ull, p0, p1, p2, p3, p4, p5, p6); }
 	// inferred-medium, not checked in game
 	static inline void ADD_VEHICLE_UPSIDEDOWN_CHECK(Entity p0) { vh::invoke<void>(0x3A60943E38F056FCull, p0); }
-	// inferred-medium, not checked in game
+	// inferred-high
 	static inline BOOL ARE_ALL_VEHICLE_WINDOWS_INTACT(Entity p0) { return vh::invoke<BOOL>(0x21198AC5880B28ACull, p0); }
 	// inferred-medium, not checked in game
 	static inline void ATTACH_VEHICLE_TO_TOW_TRUCK(Entity p0, Entity p1, Any p2, Vector3 p3) { vh::invoke<void>(0x0E6ECF1C245613A7ull, p0, p1, p2, p3); }
@@ -9884,13 +9884,13 @@ namespace _UNNAMED {
 	static inline void DETACH_ROPE_FROM_ENTITY(Entity p0, Entity p1) { vh::invoke<void>(0x1DB5772CAD83C547ull, p0, p1); }
 	// inferred-medium, not checked in game
 	static inline void DETACH_VEHICLE_FROM_TRAILER(Entity p0) { vh::invoke<void>(0xC2AA01AE86445C34ull, p0); }
-	// inferred-medium, not checked in game
+	// inferred-high
 	static inline BOOL DOES_TEXT_LABEL_EXIST(int p0) { return vh::invoke<BOOL>(0x8BA6C1B45C849525ull, p0); }
 	// inferred-medium, not checked in game
 	static inline BOOL DOES_VEHICLE_HAVE_ROOF(Entity p0) { return vh::invoke<BOOL>(0x1D786AA96BCE2FAFull, p0); }
 	// inferred-medium, not checked in game
 	static inline BOOL DOES_VEHICLE_HAVE_SEARCHLIGHT(Entity p0) { return vh::invoke<BOOL>(0xE92BFD6718D9FDC2ull, p0); }
-	// inferred-medium, not checked in game
+	// inferred-high
 	static inline BOOL DOES_VEHICLE_HAVE_STUCK_VEHICLE_CHECK(Entity p0) { return vh::invoke<BOOL>(0x8D195A833E7B9681ull, p0); }
 	// inferred-medium, not checked in game
 	static inline void EXPLODE_PROJECTILES(Entity p0, Hash p1) { vh::invoke<void>(0x2A22DD533106013Eull, p0, p1); }
@@ -9904,13 +9904,13 @@ namespace _UNNAMED {
 	static inline float GET_CURRENT_TRACK_PLAY_TIME(int p0) { return vh::invoke<float>(0xC5B48E0FBDE625BFull, p0); }
 	// inferred-medium, not checked in game
 	static inline int GET_DEFAULT_SCRIPT_RENDERTARGET_RENDER_ID() { return vh::invoke<int>(0x92C93F43E72CA7D7ull); }
-	// inferred-medium, not checked in game
+	// inferred-high
 	static inline int GET_DISPLAY_NAME_FROM_VEHICLE_MODEL(Any p0) { return vh::invoke<int>(0x18E48FD30685E9FAull, p0); }
 	// inferred-medium, not checked in game
 	static inline float GET_HELI_TAIL_ROTOR_HEALTH(Entity p0) { return vh::invoke<float>(0xD47F7ED518D78418ull, p0); }
-	// inferred-medium, not checked in game
+	// inferred-high
 	static inline Hash GET_IDEAL_PLAYER_SWITCH_TYPE(Vector3 p0, Vector3 p1) { return vh::invoke<Hash>(0xD301044DAD16B74Dull, p0, p1); }
-	// inferred-medium, not checked in game
+	// inferred-high
 	static inline BOOL GET_IS_VEHICLE_ENGINE_RUNNING(Entity p0) { return vh::invoke<BOOL>(0xD33613CFE552CF8Aull, p0); }
 	// inferred-medium, not checked in game
 	static inline float GET_LODSCALE() { return vh::invoke<float>(0xA2BA141A894AAF2Eull); }
@@ -9934,9 +9934,9 @@ namespace _UNNAMED {
 	static inline BOOL IS_STUNT_JUMP_IN_PROGRESS() { return vh::invoke<BOOL>(0xDF426314DCD4B02Aull); }
 	// inferred-medium, not checked in game
 	static inline BOOL IS_SWITCH_READY_FOR_DESCENT() { return vh::invoke<BOOL>(0x7E8A1661E70C1641ull); }
-	// inferred-medium, not checked in game
+	// inferred-high
 	static inline BOOL IS_THIS_MODEL_A_BICYCLE(Any p0) { return vh::invoke<BOOL>(0xD7CA5AE9D45F5198ull, p0); }
-	// inferred-medium, not checked in game
+	// inferred-high
 	static inline BOOL IS_THIS_MODEL_A_BIKE(Any p0) { return vh::invoke<BOOL>(0xDEDA33888CCE42E0ull, p0); }
 	// inferred-medium, not checked in game
 	static inline void LOCK_RADIO_STATION_TRACK_LIST(int p0, int p1) { vh::invoke<void>(0x22D9B7EEC3D13712ull, p0, p1); }
@@ -10142,7 +10142,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_CAN_PED_USE_MOBILE_PHONE(Entity p0, int p1, BOOL p2) { return vh::invoke<BOOL>(0x6F1311684178A291ull, p0, p1, p2); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_CAN_PED_USE_WEAPON_GUID(Entity p0, Any p1) { return vh::invoke<BOOL>(0x080ED752EDC9FB6Eull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_CAN_WEAPON_BE_HOLSTERED(int p0) { return vh::invoke<BOOL>(0xA8D6909BDF987ECDull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_CHANGE_PARTNER_SELFIE_EXPRESSION(Entity p0, BOOL p1) { return vh::invoke<BOOL>(0x53FA6326711A0183ull, p0, p1); }
@@ -10310,7 +10310,7 @@ namespace _UNNAMED {
 	static inline Any VI_CREATE_OBJECT_FROM_SETTINGS_ASYNC(Any p0, Any p1, Any p2, Any p3, Any p4, Any p5, Any p6, Any p7, Any p8, Any p9, Any p10, Any p11, Any p12, Any p13, Any p14, int p15) { return vh::invoke<Any>(0x5E25DF8A99A4AFA9ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15); }
 	// inferred-descriptive, not checked in game
 	static inline Any VI_CREATE_OBJECT_NO_OFFSET_ASYNC(Any p0, Vector3 p1, BOOL p2, BOOL p3, Any p4, BOOL p5, int p6, Any p7, int p8) { return vh::invoke<Any>(0x62D7F2A8EC299D67ull, p0, p1, p2, p3, p4, p5, p6, p7, p8); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Hash VI_CREATE_PHOTO_MODE_LIGHT() { return vh::invoke<Hash>(0x11368BCD95E31E73ull); }
 	// inferred-descriptive, not checked in game
 	static inline Entity VI_CREATE_PICKUP_WITH_ROTATION(Hash p0, Vector3 p1, Vector3 p2, Hash p3, int p4, int p5, BOOL p6, Any p7, int p8, float p9, Entity p10, int p11) { return vh::invoke<Entity>(0x81F5674876E7FB8Dull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11); }
@@ -10424,7 +10424,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_DOES_OUTFIT_EXIST(int p0, int p1) { return vh::invoke<BOOL>(0x28E82D6395957260ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_DOES_OUTFIT_PIECE_EXIST(int p0, int p1) { return vh::invoke<BOOL>(0xE1E167B6AC1CD34Eull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_DOES_PED_HAVE_ROBBER_COMPONENT(Entity p0) { return vh::invoke<BOOL>(0x6048892F1BEB51B4ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_DOES_SCRIPT_ENTITY_HAVE_TAG(int p0, int p1, Hash p2) { return vh::invoke<BOOL>(0xE5E82BF5CFC982B5ull, p0, p1, p2); }
@@ -10440,9 +10440,9 @@ namespace _UNNAMED {
 	static inline BOOL VI_DOES_VEHICLE_HAVE_ALL_TAGS(Entity p0, Any p1) { return vh::invoke<BOOL>(0x3FAFC54A40461B2Eull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_DOES_VEHICLE_HAVE_ANY_TAG(Entity p0, Any p1) { return vh::invoke<BOOL>(0x1A15286F2D390FFAull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_DOES_VEHICLE_HAVE_DOOR(Entity p0, int p1) { return vh::invoke<BOOL>(0x668E1BDBC2DA5019ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_DOES_VEHICLE_HAVE_LIGHT(Entity p0, int p1) { return vh::invoke<BOOL>(0xFC9D0AD97D30A03Cull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_DOES_VEHICLE_HAVE_TOWING_COMPONENT(Entity p0) { return vh::invoke<BOOL>(0xF6534AAD44D4B5D5ull, p0); }
@@ -10552,7 +10552,7 @@ namespace _UNNAMED {
 	static inline int VI_GET_COMPOUND_VALUE(int p0, int p1) { return vh::invoke<int>(0xE7175C2A1C48FDFEull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_CONTROL_CONTEXT_SLOT(Hash p0) { return vh::invoke<int>(0xBB1B5FAE4489DB07ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Vector3 VI_GET_CROSS_PRODUCT(Vector3 p0, Vector3 p1) { return vh::invoke<Vector3>(0x06F98A13115019C0ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline Hash VI_GET_CURRENT_MAP_STATE_CONFIG(int p0) { return vh::invoke<Hash>(0xD27A19DCD53DA5DBull, p0); }
@@ -10562,9 +10562,9 @@ namespace _UNNAMED {
 	static inline int VI_GET_CURRENT_SEASON_PART() { return vh::invoke<int>(0x3F3ACBCC0677FAF4ull); }
 	// inferred-descriptive, not checked in game
 	static inline float VI_GET_CURRENT_TRACK_DURATION(int p0) { return vh::invoke<float>(0xBD161DCEA2827A85ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_DAY_FROM_EPOCH_SECONDS(int p0) { return vh::invoke<int>(0x8D85DF810E9C5634ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_DEFAULT_GAME_MODE() { return vh::invoke<int>(0x97A994169AF43049ull); }
 	// inferred-descriptive, not checked in game
 	static inline Hash VI_GET_DESIRED_MAP_STATE_CONFIG(int p0) { return vh::invoke<Hash>(0x13280013DA93A704ull, p0); }
@@ -10592,9 +10592,9 @@ namespace _UNNAMED {
 	static inline int VI_GET_DRIVER_SEAT_OF_VEHICLE(Entity p0) { return vh::invoke<int>(0x6CAB093019D8AB2Full, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_DYNAMIC_MAP_SCENE_BOOL(Hash p0, int p1) { return vh::invoke<BOOL>(0x421665A2B8669A5Full, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_EASED_VALUE(int p0, float p1) { return vh::invoke<float>(0x9A87E367ADB62BA4ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_EASED_VALUE_IN_RANGE(int p0, float p1, float p2, float p3) { return vh::invoke<float>(0x1D77FD96640D7676ull, p0, p1, p2, p3); }
 	// inferred-descriptive, not checked in game
 	static inline float VI_GET_ELEVATOR_DOOR_OPEN_RATIO(int p0) { return vh::invoke<float>(0x94EEF9AB986182A1ull, p0); }
@@ -10616,7 +10616,7 @@ namespace _UNNAMED {
 	static inline float VI_GET_ENTITY_DAMAGE_BY_WEAPON(Entity p0, Hash p1, int p2) { return vh::invoke<float>(0x0576C0D444F18393ull, p0, p1, p2); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_ENTITY_LOOT_MONEY(Entity p0) { return vh::invoke<int>(0xFAEE8DE190FD4A1Aull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_ENTITY_RADIO_STATION(Entity p0) { return vh::invoke<int>(0x383462BD52AD0E50ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_ENTITY_RADIO_TRACK_ARTIST(Entity p0) { return vh::invoke<int>(0x4561E0BA4D1CE9CAull, p0); }
@@ -10644,7 +10644,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_GET_GPS_ROUTE_POINT(int p0, Any p1, Any p2) { return vh::invoke<BOOL>(0xD60E129B40A3CD50ull, p0, p1, p2); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_GPS_ROUTE_POINT_COUNT(int p0) { return vh::invoke<int>(0x5A9D873E78161EBAull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_GPS_SETTING(int p0) { return vh::invoke<int>(0x8DF6C5F2C685DE34ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_HELD_ITEM_IN_ATTACH_SLOT(Entity p0, Hash p1, Any p2) { return vh::invoke<BOOL>(0xD53C9847DDA58665ull, p0, p1, p2); }
@@ -10652,7 +10652,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_GET_HELD_ITEM_IN_LEFT_HAND(Entity p0, Any p1) { return vh::invoke<BOOL>(0x2479A6CCC3FDE36Cull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_HELD_ITEM_IN_RIGHT_HAND(Entity p0, Any p1) { return vh::invoke<BOOL>(0xE50CC3D9642FC865ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_HOUR_FROM_EPOCH_SECONDS(int p0) { return vh::invoke<int>(0xBF3452B158BC08F6ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_INTERACT_OPTION(int p0, Hash p1) { return vh::invoke<int>(0xE6BEECFBD2FD1986ull, p0, p1); }
@@ -10692,9 +10692,9 @@ namespace _UNNAMED {
 	static inline Hash VI_GET_JOINT_TYPE(Entity p0, int p1) { return vh::invoke<Hash>(0x1E2C169EA3892D5Aull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_JUNCTION_AT_COORDS(Vector3 p0, Any p1) { return vh::invoke<BOOL>(0x59B3347D71B7FBF2ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Hash VI_GET_LAW_AREA_AT_COORDS(Vector3 p0) { return vh::invoke<Hash>(0x59419E5A4F5129FBull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Hash VI_GET_LAW_AREA_OF_PED(Entity p0) { return vh::invoke<Hash>(0xDF23DD34C99FFEF8ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_LAW_FACTION_IN_FORCE(Entity p0) { return vh::invoke<int>(0x9AB9EA8A6F0865ECull, p0); }
@@ -10712,9 +10712,9 @@ namespace _UNNAMED {
 	static inline int VI_GET_MAX_AMMO_IN_CLIP_BY_INVENTORY_UID(int p0, Any p1) { return vh::invoke<int>(0x8110F5FB7875F2D7ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline Any VI_GET_MESSAGE_THREAD(int p0, Any p1) { return vh::invoke<Any>(0x83680C18D6BD6BBFull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_MINUTE_FROM_EPOCH_SECONDS(int p0) { return vh::invoke<int>(0x07AE058BDDD392ECull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_MONTH_FROM_EPOCH_SECONDS(int p0) { return vh::invoke<int>(0x352E720374F7BCBCull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_NAMED_COOLDOWN_END_TIME(int p0, Any p1) { return vh::invoke<BOOL>(0xF26BBB12D65832CFull, p0, p1); }
@@ -10770,7 +10770,7 @@ namespace _UNNAMED {
 	static inline int VI_GET_PED_ACTIVE_AI_BEHAVIOUR_NODE(Entity p0) { return vh::invoke<int>(0x2242CB248FB41555ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline Any VI_GET_PED_AMMO_TYPES(Entity p0) { return vh::invoke<Any>(0x71442C4A7E303719ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_PED_DAMAGE_DEALT_FOR_TYPE(Entity p0, int p1) { return vh::invoke<float>(0xF5F81D30CBD8EC18ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_PED_DAMAGE_TYPE_TAKEN_NEVER_LETHAL(Entity p0, int p1) { return vh::invoke<BOOL>(0xF2068B9D18FB0D3Dull, p0, p1); }
@@ -10806,13 +10806,13 @@ namespace _UNNAMED {
 	static inline int VI_GET_PERSCHAR_SCHEDULE_ENTRY(Entity p0) { return vh::invoke<int>(0x36D5CFBB96879B6Aull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline Vector3 VI_GET_PERSCHAR_SCHEDULE_ENTRY_COORDS(Entity p0, int p1) { return vh::invoke<Vector3>(0x55F1D23C9ED49CB5ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Vector3 VI_GET_PHOTO_MODE_LIGHT_COLOR(int p0) { return vh::invoke<Vector3>(0xE8F471CCECC1DDA3ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Hash VI_GET_PHOTO_MODE_LIGHT_COUNT() { return vh::invoke<Hash>(0x5C24185C34EB3087ull); }
 	// inferred-descriptive, not checked in game
 	static inline float VI_GET_PHOTO_MODE_LIGHT_HEIGHT(int p0) { return vh::invoke<float>(0xB2CAE6886EA68034ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Vector3 VI_GET_PHOTO_MODE_LIGHT_POSITION(int p0) { return vh::invoke<Vector3>(0x37BAD22ED3EDE178ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline Hash VI_GET_PHOTO_MODE_LIGHT_PRESET_COUNT() { return vh::invoke<Hash>(0x93E605BB2CA1AE3Full); }
@@ -10826,15 +10826,15 @@ namespace _UNNAMED {
 	static inline float VI_GET_PHOTO_MODE_LIGHT_PRESET_MAX_INTENSITY(int p0) { return vh::invoke<float>(0xF4B208C4B724634Bull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_PHOTO_MODE_LIGHT_PRESET_TOOLTIP(int p0) { return vh::invoke<int>(0x8869149D210074DDull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_PHOTO_MODE_LIGHT_RANGE(int p0) { return vh::invoke<float>(0x67EC1C807B7699DBull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_PHOTO_MODE_LIGHT_TYPE(int p0) { return vh::invoke<int>(0x56FE0B2B53CD3EE7ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline float VI_GET_PHOTO_MODE_LIGHT_WIDTH(int p0) { return vh::invoke<float>(0x0C1B0CE52D9F9DE1ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_PLAYER_FREE_AIM_BONE(int p0, Any p1) { return vh::invoke<BOOL>(0x71A21D7AE3FF7F6Cull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Hash VI_GET_PLAYER_PROTAGONIST_HASH() { return vh::invoke<Hash>(0x726FFB7950D1EB82ull); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_PLAYER_SCRIPTED_SWITCH_STATE() { return vh::invoke<int>(0xCED1E23992A1AA21ull); }
@@ -10842,8 +10842,10 @@ namespace _UNNAMED {
 	static inline BOOL VI_GET_POINT_ON_WAYPOINT_RECORDING(int p0, float p1, Any p2, Any p3) { return vh::invoke<BOOL>(0x996762451A138FFAull, p0, p1, p2, p3); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_POINT_SEARCH_RESULTS(int p0, Any p1) { return vh::invoke<BOOL>(0xC4E5FA0D5FF2E6A0ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// old name, now _UNNAMED::VI_GET_POSIX_TIME_SECONDS
 	static inline Hash VI_GET_POSIX_TIME_MS() { return vh::invoke<Hash>(0x0067EE82A39D21CFull); }
+	// inferred-descriptive, not checked in game
+	static inline Hash VI_GET_POSIX_TIME_SECONDS() { return vh::invoke<Hash>(0x0067EE82A39D21CFull); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_GET_PROPERTY_COMMS_DATA(int p0, int p1, Any p2, Any p3) { return vh::invoke<BOOL>(0xED88418E78E0E0C3ull, p0, p1, p2, p3); }
 	// inferred-descriptive, not checked in game
@@ -10862,11 +10864,11 @@ namespace _UNNAMED {
 	static inline BOOL VI_GET_PROPERTY_META_DATA(int p0, Any p1) { return vh::invoke<BOOL>(0x0BBFCA70F8D303A0ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline Any VI_GET_PROP_CONTAINER_ENTITIES(Entity p0) { return vh::invoke<Any>(0x4CE7928F8528FBC5ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_PROTAGONIST_HASH_FROM_PED(Entity p0) { return vh::invoke<int>(0x2169896E21509C68ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_RADIO_STATION_CURRENT_TRACK(int p0) { return vh::invoke<int>(0x82C12348BE8EF532ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_RANDOM_FLOAT() { return vh::invoke<float>(0xB6FFECAB2549FE11ull); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_GET_RANDOM_VEHICLE_FROM_POPULATION_SET(int p0, Any p1, Any p2) { vh::invoke<void>(0x132937CB80C520A3ull, p0, p1, p2); }
@@ -10892,7 +10894,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_GET_SCENARIO_POINT_COLLECTABLE_ROTATION(Entity p0, Any p1) { return vh::invoke<BOOL>(0x19D25903B1E4B747ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_SCENARIO_POINT_POPULATION_SET(Entity p0) { return vh::invoke<int>(0xDA0E3E5D29E9B856ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_SCENARIO_POINT_USE_DURATION(Entity p0) { return vh::invoke<float>(0x4A471F8B5A8B1353ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_SCHEDULE_FOR_PED(Entity p0) { return vh::invoke<int>(0x5026F2526045E63Eull, p0); }
@@ -10972,7 +10974,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_GET_SCRIPT_SECTION_POSITION_BY_NAME(int p0, int p1, Any p2, Any p3) { return vh::invoke<BOOL>(0x530F84B8F3334ACCull, p0, p1, p2, p3); }
 	// inferred-descriptive, not checked in game
 	static inline Entity VI_GET_SCRIPT_THREAD_HANDLE(int p0) { return vh::invoke<Entity>(0x6FBAC3921B05138Full, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_SCRIPT_TIME_SCALE() { return vh::invoke<float>(0xAC6FA54338A21472ull); }
 	// inferred-descriptive, not checked in game
 	static inline Entity VI_GET_SCRIPT_TRAIN_BY_NAME(Hash p0) { return vh::invoke<Entity>(0x5A9ADD7EA74AAD19ull, p0); }
@@ -11006,11 +11008,11 @@ namespace _UNNAMED {
 	static inline Entity VI_GET_VEHICLE_IN_TRAILER_SLOT(Entity p0, int p1) { return vh::invoke<Entity>(0x46BF6C6691559A1Dull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline Hash VI_GET_VEHICLE_LIGHT_MODE(Entity p0) { return vh::invoke<Hash>(0x869C1F4818C690F1ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_VEHICLE_MODEL_YEAR(Any p0) { return vh::invoke<int>(0xE88BDD93351703EBull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline float VI_GET_VEHICLE_MUD_LEVEL(Entity p0) { return vh::invoke<float>(0x0A701377E82B5CF3ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_VEHICLE_NUMBER_OF_GEARS(Entity p0) { return vh::invoke<int>(0x5480F51BCA4DD119ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_VEHICLE_PART(Entity p0, int p1) { return vh::invoke<int>(0x5F92584040AFFA8Bull, p0, p1); }
@@ -11040,7 +11042,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_GET_VEHICLE_PART_SET_REQUIRED_PARTS(int p0, Any p1) { return vh::invoke<BOOL>(0x505F442D9B201ACEull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_GET_VEHICLE_PART_SLOTS(Entity p0, Any p1) { vh::invoke<void>(0x2E5604C482904422ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_VEHICLE_RADIO_STATION_INDEX(Entity p0) { return vh::invoke<int>(0x33D8038EC5429B60ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline Hash VI_GET_VEHICLE_SCRIPT_TASK_STATUS(Entity p0, int p1, BOOL p2) { return vh::invoke<Hash>(0x4A9663B789EF56CAull, p0, p1, p2); }
@@ -11060,7 +11062,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_GET_VEHICLE_WHEELS_CAN_BREAK(Entity p0) { return vh::invoke<BOOL>(0xB2A7B40FB307E3DDull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_VEHICLE_WHEEL_COUNT(Entity p0) { return vh::invoke<int>(0x3FFEBA819F9FD60Aull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline int VI_GET_VOLUME_TYPE(int p0) { return vh::invoke<int>(0x842F0FB46148CDC9ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline int VI_GET_WANTED_INCIDENT_BY_PLAYER(Entity p0, int p1, BOOL p2) { return vh::invoke<int>(0xC6083B9EAAA46238ull, p0, p1, p2); }
@@ -11124,7 +11126,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_HAS_PED_EVENT_HAPPENED_WITHIN_TIME(Entity p0, int p1, float p2, int p3) { return vh::invoke<BOOL>(0x220A0FCDC8825C4Cull, p0, p1, p2, p3); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_HAS_PED_ROOM_FOR_WEAPON(Entity p0, int p1) { return vh::invoke<BOOL>(0xD682BA28A7788719ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_HAS_PED_SCRIPT_TASK(Entity p0) { return vh::invoke<BOOL>(0xB178F8B7600A064Dull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_HAS_PLANNING_GROUP_OBJECTIVE_FINISHED(Entity p0, int p1) { return vh::invoke<BOOL>(0x5CA5CEF4405ADB37ull, p0, p1); }
@@ -11224,7 +11226,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_IS_ITEM_INTERACTION_LOADED(Entity p0, int p1) { return vh::invoke<BOOL>(0xB9F2DF547214DCD0ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_LANDING_GEAR_INTACT(Entity p0) { return vh::invoke<BOOL>(0xB3E191FB51F0E95Full, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_LAW_VEHICLE(Entity p0) { return vh::invoke<BOOL>(0x1A222320871FDED3ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_LEAD_PED_WAITING(Entity p0) { return vh::invoke<BOOL>(0x7CB0E71ADB135764ull, p0); }
@@ -11236,7 +11238,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_IS_MUDDY(Entity p0) { return vh::invoke<BOOL>(0x20FE5344A5BD5052ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_NAMED_FLAG_SET(Hash p0) { return vh::invoke<BOOL>(0xD0D3FDB70A5FEE95ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_NIGHT_TIME() { return vh::invoke<BOOL>(0xB7F7404E9EBEE732ull); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_OBJECT_BEING_CARRIED(Entity p0) { return vh::invoke<BOOL>(0xF8BC94CEA4A8CD35ull, p0); }
@@ -11250,7 +11252,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_IS_PARTNER_SELFIE_POSE_AVAILABLE(Entity p0) { return vh::invoke<BOOL>(0x954E99E9B5AD21ECull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_PART_USABLE_ON_VEHICLE(Entity p0, int p1) { return vh::invoke<BOOL>(0x2A3EF9B7C56C783Aull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_PAST_CLOCK_EPOCH_SECONDS(int p0) { return vh::invoke<BOOL>(0xC2141194B0CD85A4ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_PED_AWARE_OF_ENTITY(Entity p0, Entity p1) { return vh::invoke<BOOL>(0xEB9DFBFC193F747Eull, p0, p1); }
@@ -11264,7 +11266,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_IS_PED_IN_ITEM_INTERACTION(Entity p0) { return vh::invoke<BOOL>(0x7030AF245D52AA90ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_PED_IN_STEALTH(Entity p0, BOOL p1) { return vh::invoke<BOOL>(0x62F1DE37E51C3AF3ull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_PED_PAIN_AUDIO_DISABLED(Entity p0) { return vh::invoke<BOOL>(0xC02AB9DC172DC0E7ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_PED_RUNNING_TASK_BUDDY_INTERACTION(Entity p0) { return vh::invoke<BOOL>(0x28F0B909D4C23165ull, p0); }
@@ -11282,11 +11284,11 @@ namespace _UNNAMED {
 	static inline BOOL VI_IS_PERSISTENT_CHARACTER_ENABLED(int p0) { return vh::invoke<BOOL>(0x948B09AA2AC2853Cull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_PERSISTENT_CHARACTER_PERMANENTLY_DEAD(Entity p0) { return vh::invoke<BOOL>(0x39740738427EBD93ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_PHOTO_MODE_LIGHT_CHARACTERS_ONLY(int p0) { return vh::invoke<BOOL>(0xC9FF06A12F33D1D1ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_PHOTO_MODE_LIGHT_ENABLED(int p0) { return vh::invoke<BOOL>(0x9C19A5E2E977D6C3ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_PHOTO_MODE_LIGHT_ENVIRONMENT_ONLY(int p0) { return vh::invoke<BOOL>(0xA5D62948F380AB65ull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_PHOTO_MODE_LIGHT_PRESET_INTENSITY_SCALED_BY_SIZE(int p0) { return vh::invoke<BOOL>(0xE3CE3A8A20411C7Bull, p0); }
@@ -11304,7 +11306,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_IS_POINT_SEARCH_DONE(int p0) { return vh::invoke<BOOL>(0xC64DAA4BCC4151FAull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_PROP_CONTAINER_LOADING(Entity p0) { return vh::invoke<BOOL>(0xFEF0D2BC94A9ADF9ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_PUBLIC_TRANSPORT_VEHICLE(Entity p0) { return vh::invoke<BOOL>(0x5410392A22E7E34Dull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_ROPE_ATTACHED_TO_ENTITY(Entity p0, Entity p1) { return vh::invoke<BOOL>(0x735F65F2E91F7748ull, p0, p1); }
@@ -11328,7 +11330,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_IS_TRACKED_ENTITY_PERCENT_VISIBLE(Entity p0, float p1) { return vh::invoke<BOOL>(0xDD4B49BEFF1901C9ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_TRACKED_POINT_READY(int p0) { return vh::invoke<BOOL>(0xA998F96C4C70F6A3ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_TRANSPORT_EMPTY(Entity p0) { return vh::invoke<BOOL>(0x22214561CB1D710Eull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_VEHICLE_BUDDY_DRIVE_FINISHED(Entity p0) { return vh::invoke<BOOL>(0xB3B4C0C5D125F2C1ull, p0); }
@@ -11346,11 +11348,11 @@ namespace _UNNAMED {
 	static inline BOOL VI_IS_WANTED_INCIDENT_IN_AFTERMATH(Entity p0, int p1) { return vh::invoke<BOOL>(0xF0A0B942B6F71A39ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_WANTED_INCIDENT_PLAYER_SEEN(int p0, BOOL p1) { return vh::invoke<BOOL>(0x6FD10A05F266475Dull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_WANTED_LEVEL_BLOCKED(Entity p0) { return vh::invoke<BOOL>(0x607BEC74A4846816ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_WEAPON_A_FISHING_ROD(int p0) { return vh::invoke<BOOL>(0x1BBEF7CF5A536B85ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline BOOL VI_IS_WEATHER_FROZEN() { return vh::invoke<BOOL>(0x538F38AD956F1774ull); }
 	// inferred-descriptive, not checked in game
 	static inline BOOL VI_IS_WEATHER_OVERRIDDEN() { return vh::invoke<BOOL>(0x9E97248D209BAC99ull); }
@@ -11376,7 +11378,7 @@ namespace _UNNAMED {
 	static inline BOOL VI_MOVE_CHARACTER_CLOTHING_SLOT(int p0, int p1, int p2) { return vh::invoke<BOOL>(0xD6D2DC0371BFC197ull, p0, p1, p2); }
 	// inferred-descriptive, not checked in game
 	static inline Any VI_MULTIPLY_TRANSFORMS(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3) { return vh::invoke<Any>(0xD48FDE10275D4C71ull, p0, p1, p2, p3); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Any VI_MULTIPLY_TRANSFORMS_WITH_SCALE(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 p4, Vector3 p5) { return vh::invoke<Any>(0xB58652BD3DB0AEAEull, p0, p1, p2, p3, p4, p5); }
 	// inferred-descriptive, not checked in game
 	static inline Vector3 VI_NORMALIZE_VECTOR(Vector3 p0) { return vh::invoke<Vector3>(0x25FF7C675A285834ull, p0); }
@@ -11426,9 +11428,9 @@ namespace _UNNAMED {
 	static inline Vector3 VI_QUATERNION_FROM_ROTATION_XYZ(Vector3 p0) { return vh::invoke<Vector3>(0x5E0BCBEB228DF00Bull, p0); }
 	// inferred-descriptive, not checked in game
 	static inline Vector3 VI_QUATERNION_INVERSE(Vector3 p0) { return vh::invoke<Vector3>(0xD428C97CC219B340ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Vector3 VI_QUATERNION_LOOK_AT(Vector3 p0, Vector3 p1, int p2, int p3, Vector3 p4) { return vh::invoke<Vector3>(0x61E0D6465AD78AFBull, p0, p1, p2, p3, p4); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Vector3 VI_QUATERNION_LOOK_AT_KEEP_UP(Vector3 p0, Vector3 p1, Vector3 p2, int p3, int p4, int p5) { return vh::invoke<Vector3>(0x7640533B8ABF1655ull, p0, p1, p2, p3, p4, p5); }
 	// inferred-descriptive, not checked in game
 	static inline Vector3 VI_QUATERNION_MULTIPLY(Vector3 p0, Vector3 p1) { return vh::invoke<Vector3>(0xE3C343F66DED7D96ull, p0, p1); }
@@ -11728,7 +11730,7 @@ namespace _UNNAMED {
 	static inline void VI_SET_GLOBAL_AUDIO_VARIABLE(int p0, float p1) { vh::invoke<void>(0x449EEE1BC16C2223ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_GLOBAL_COMPOUND_FLAGS(int p0) { vh::invoke<void>(0x052867662CC3A791ull, p0); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_GPS_SETTING_OVERRIDE(int p0, int p1) { vh::invoke<void>(0x54F8BB06CCFEB1E8ull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_HOUR_IN_EPOCH_SECONDS(Any p0, int p1) { vh::invoke<void>(0xCE7502732F028AF2ull, p0, p1); }
@@ -11846,7 +11848,7 @@ namespace _UNNAMED {
 	static inline Hash VI_SET_ROAD_NODE_FLAG_IN_VOLUME(int p0, int p1, BOOL p2, BOOL p3) { return vh::invoke<Hash>(0x8028CA454FC6BBFAull, p0, p1, p2, p3); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_ROBBERY_LOCATION_FLAGS(Hash p0, Any p1) { vh::invoke<void>(0xABADDE9E489FCD2Aull, p0, p1); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline void VI_SET_SCENARIO_POINT_USE_DURATION(Entity p0, float p1) { vh::invoke<void>(0xA8D808BA0CA20D9Cull, p0, p1); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_SET_SCORE_TIMER_HAS_LEFT_ELEMENTS(BOOL p0) { vh::invoke<void>(0xA863083947C9A379ull, p0); }
@@ -12062,7 +12064,7 @@ namespace _UNNAMED {
 	static inline void VI_TASK_WANDER_WITH_MOVE_SETTINGS(Entity p0, Any p1, float p2, int p3) { vh::invoke<void>(0x4ADD532BD741B248ull, p0, p1, p2, p3); }
 	// inferred-descriptive, not checked in game
 	static inline Vector3 VI_TRANSFORM_POINT_BY_QUATERNION(Vector3 p0, Vector3 p1, Vector3 p2) { return vh::invoke<Vector3>(0x16DA34BADFD445EBull, p0, p1, p2); }
-	// inferred-descriptive, not checked in game
+	// verified-descriptive
 	static inline Vector3 VI_TRANSFORM_POINT_WITH_SCALE(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3) { return vh::invoke<Vector3>(0x28BFE725421EEFC9ull, p0, p1, p2, p3); }
 	// inferred-descriptive, not checked in game
 	static inline void VI_TRIGGER_ROBBERY_LOCATION_ALARM(Hash p0, Entity p1) { vh::invoke<void>(0x458EBEB961382E0Aull, p0, p1); }
@@ -12184,7 +12186,7 @@ namespace _UNNAMED {
 	static inline void _0x002A59EEA87021CF(Hash p0) { vh::invoke<void>(0x002A59EEA87021CFull, p0); }
 	// unnamed
 	static inline Entity _0x004F03956E95666E(int p0) { return vh::invoke<Entity>(0x004F03956E95666Eull, p0); }
-	// old name, now _UNNAMED::VI_GET_POSIX_TIME_MS
+	// old name, now _UNNAMED::VI_GET_POSIX_TIME_SECONDS
 	static inline Hash _0x0067EE82A39D21CF() { return vh::invoke<Hash>(0x0067EE82A39D21CFull); }
 	// unnamed
 	static inline BOOL _0x00C44276B5567FED(Hash p0, Hash p1) { return vh::invoke<BOOL>(0x00C44276B5567FEDull, p0, p1); }

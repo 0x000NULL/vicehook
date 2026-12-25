@@ -1,12 +1,13 @@
-- **756 more natives have names.** They cover peds, players, vehicles, tasks, the camera, weapons, sound, video and more. The
-  names come from the game's code and scripts, and none of them was run in the game yet. 23 have the name GTA V gave the
-  same native. The other 733 are new names that start with `VI_`, because the real name isn't known, and they are marked
-  `inferred-descriptive`. The natives page has a line on what each one does. The old `_0x` names still work.
+- **755 more natives have names.** They cover peds, players, vehicles, tasks, the camera, weapons, sound, video and more. The
+  names come from the game's code and scripts. We tried 65 of them in the game, and those did what the name says. 23 have the
+  name GTA V gave the same native. The other 732 are new names that start with `VI_`, because the real name isn't known, and they are marked
+  `inferred-descriptive`, or `verified-descriptive` when the game showed it. The natives page has a line on what each one does. The old `_0x` names still work.
   `docs/NATIVE-NAMES.md` says how a name is checked.
 - **A native's name now says when nobody has checked it in the game.** The console's `info` and `find`, the comments in `natives.h`,
   the VS Code extension and the natives page show "not checked in game" next to it.
-- **13 natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
-  JavaScript, C# and the console. What they do comes from the game's code, not from a test.
+- **15 natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
+  JavaScript, C# and the console. What they do comes from the game's code. A test in the game showed that the last
+  two names were wrong.
   - `SET_AI_WEAPON_DAMAGE_MODIFIER` is now `VI_RESET_PED_AI_WEAPON_DAMAGE_MODIFIER`. It sets the weapon damage of one AI
     ped back to normal.
   - `RESET_AI_WEAPON_DAMAGE_MODIFIER` is now `VI_RESET_TOTAL_PED_DAMAGE_FROM_AI`. It sets the damage one ped takes from AI
@@ -28,6 +29,9 @@
     something that burns. It gives no wanted level.
   - `VI_FORCE_LAW_ON_PED` is now `VI_CREATE_MEDICAL_INCIDENT_FOR_PED`. It calls an ambulance for a ped.
   - `VI_CLEAR_PROMPT_LIST_FOR_ENTITY` is now `VI_CLEAR_PROMPT_TEXT_FOR_ENTITY`. It takes off a plain text, not a list.
+  - `VI_GET_POSIX_TIME_MS` is now `VI_GET_POSIX_TIME_SECONDS`. It gives seconds, not milliseconds.
+  - `VI_GET_VEHICLE_BODY_HEALTH_FRACTION` is now `VI_GET_VEHICLE_DEFORMATION_LEVEL`. It tells how dented a vehicle is. A
+    whole car gives 0.
 - **11 more names are probably wrong, and the natives page says so.** There is no better name for them yet. The page
   says what the game's code does for each one, for example `TASK_POLICE` takes a piece of clothing off a ped.
 - **Four natives give a vector.** The headers said they give an entity. They are `VI_GET_ENTRY_POINT_POSITION_FOR_SEAT`,

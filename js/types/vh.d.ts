@@ -4407,6 +4407,7 @@ interface VhNatives {
   "VEHICLE::VI_GET_VEHICLE_BODY_HEALTH_FRACTION": (p0: Entity) => number;
   "VEHICLE::VI_GET_VEHICLE_CONDITION": (p0: Entity, p1: boolean) => number;
   "VEHICLE::VI_GET_VEHICLE_CUSTOM_NAME_LABEL": (p0: Entity) => number;
+  "VEHICLE::VI_GET_VEHICLE_DEFORMATION_LEVEL": (p0: Entity) => number;
   "VEHICLE::VI_GET_VEHICLE_FRONT_OR_REAR_POSITION": (p0: Entity, p1: boolean) => Vector3;
   "VEHICLE::VI_GET_VEHICLE_FUEL_CAPACITY_AND_LEVEL": (p0: Entity, p1: number | bigint, p2: number | bigint) => void;
   "VEHICLE::VI_GET_VEHICLE_MAKE_LABEL": (p0: Entity) => number;
@@ -4814,7 +4815,6 @@ interface VhNatives {
   "WEAPON::VI_IS_WEAPON_SMG": (p0: number) => boolean;
   "WEAPON::VI_IS_WEAPON_SPEARGUN": (p0: number) => boolean;
   "WEAPON::VI_IS_WEAPON_SPORTS": (p0: number) => boolean;
-  "WEAPON::VI_IS_WEAPON_STUN_GUN": (p0: number) => boolean;
   "WEAPON::VI_IS_WEAPON_THROWN_NOT_SPORTS": (p0: number) => boolean;
   "WEAPON::VI_MAKE_PED_DROP_WEAPON_BY_GUID": (p0: Entity, p1: number | bigint, p2: boolean, p3: boolean) => Entity;
   "WEAPON::VI_SET_PED_FIRES_BLANKS": (p0: Entity, p1: boolean) => void;
@@ -5363,6 +5363,7 @@ interface VhNatives {
   "_UNNAMED::VI_GET_POINT_ON_WAYPOINT_RECORDING": (p0: number, p1: number, p2: number | bigint, p3: number | bigint) => boolean;
   "_UNNAMED::VI_GET_POINT_SEARCH_RESULTS": (p0: number, p1: number | bigint) => boolean;
   "_UNNAMED::VI_GET_POSIX_TIME_MS": () => number;
+  "_UNNAMED::VI_GET_POSIX_TIME_SECONDS": () => number;
   "_UNNAMED::VI_GET_PROPERTY_COMMS_DATA": (p0: number, p1: number, p2: number | bigint, p3: number | bigint) => boolean;
   "_UNNAMED::VI_GET_PROPERTY_CONTENT_TAGS": (p0: number) => Entity;
   "_UNNAMED::VI_GET_PROPERTY_DATA": (p0: number, p1: number | bigint) => boolean;

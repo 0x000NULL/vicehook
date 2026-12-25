@@ -190,7 +190,7 @@ bool probeAndInsert(void* element, int wanted) {
         for (int i = 0; i < 6; i++)
             if (!firstChild(kids[i])) return false;
         // The parsed nodes don't carry the row's name, so the file says it: the layout is in a read of an RBF0 buffer that holds the row's name and its
-        // text key (the pause menu's own file; read once, at the first pause open of a session; probe on 2026-12-19).
+        // text key (the pause menu's own file; read again at every pause open).
         if (g_fileHolds != 3) return false;
         g_labelled++;
         void* prev = kids[5];

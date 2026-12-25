@@ -1,0 +1,587 @@
+Names check: 159 native names called in the game with a known answer, ViceHookTest part names, larp on the second game PC (homePC), 2026-12-25, ViceHook dev build ef2c33af, game build 1794606036.
+A CAUGHT line is a wrong name we put in on purpose. A FAIL is a wrong name, a wrong text or a wrong step of the test; the names and texts were fixed after this run.
+
+namecheck FAIL: 129 right, 16 wrong, 10 no change, 0 in one state only, 4 not set up, wrong names caught 5 of 5, 0 calls failed, 0 parts stopped, wrong: 295D8B 0ED48A DC355D 0067EE E6F5EF F2EDD7 A1522E 55043C D47F7E 1D786A D59279 67DBA2 2FB102 72108D 6C8703 BA8D5A, no change: D0D3FD A26E87 27E7B3 98D2B1 2BDACD 67AB7A AB7822 338BA5 0EDAF2 918923
+PASS	D7CA5A	IS_THIS_MODEL_A_BICYCLE
+	right	the game runs	bmx	want true	got true
+	right	the game runs	sanchez	want false	got false
+	right	the game runs	banshee	want false	got false
+PASS	DEDA33	IS_THIS_MODEL_A_BIKE
+	right	the game runs	bmx	want true	got true
+	right	the game runs	sanchez	want true	got true
+	right	the game runs	banshee	want false	got false
+CAUGHT	D7CA5A asked as DEDA33	a wrong name on purpose
+	right	the game runs	bmx	want true	got true
+	WRONG	the game runs	sanchez	want true	got false
+	right	the game runs	banshee	want false	got false
+FAIL	295D8B	GET_VEHICLE_CLASS_FROM_NAME
+	WRONG	the game runs	a model that doesn't exist	want 0xFFFFFFFF	got 0
+	right	a banshee held in the air	banshee: the same as GET_VEHICLE_CLASS	want 0x00000006	got 6
+PASS	C25D40	VI_GET_VEHICLE_MODEL_MAKE_LABEL
+	right	the game runs	banshee: the hash of bravado	want 0xC33EC64C	got 3275671116 (0xC33EC64C)
+	right	the game runs	sanchez: the maker in its data	want 0x64A6746F	got 1688630383 (0x64A6746F)
+PASS	E88BDD	VI_GET_VEHICLE_MODEL_YEAR
+	right	the game runs	banshee	want 2002	got 2002
+	right	the game runs	duster	want 1934	got 1934
+PASS	18E48F	GET_DISPLAY_NAME_FROM_VEHICLE_MODEL
+	right	the game runs	banshee: the hash of banshee	want 0xC1E908D2	got -1041692462 (0xC1E908D2)
+	right	the game runs	duster: the hash of duster	want 0x39D6779E	got 970356638 (0x39D6779E)
+CAUGHT	E88BDD asked as 18E48F	a wrong name on purpose
+	WRONG	the game runs	banshee: the hash of banshee	want 0xC1E908D2	got 2002
+	WRONG	the game runs	duster: the hash of duster	want 0x39D6779E	got 1934
+FAIL	0ED48A	VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL
+	WRONG	the game runs	banshee	want text with "banshee"	got bytes that are no text (a text object of the game)
+	WRONG	the game runs	duster	want text with "duster"	got bytes that are no text (a text object of the game)
+PASS	1BBEF7	VI_IS_WEAPON_A_FISHING_ROD
+	right	the game runs	rod	want true	got true
+	right	the game runs	racket	want false	got false
+	right	the game runs	bat	want false	got false
+	right	the game runs	pistol	want false	got false
+	right	the game runs	camera	want false	got false
+PASS	B83C8C	VI_IS_WEAPON_A_TOOL
+	right	the game runs	binoculars	want true	got true
+	right	the game runs	camera	want true	got true
+	right	the game runs	detector	want true	got true
+	right	the game runs	flashlight	want true	got true
+	right	the game runs	can	want true	got true
+	right	the game runs	pistol	want false	got false
+	right	the game runs	bat	want false	got false
+	right	the game runs	basketball	want false	got false
+	right	the game runs	rod	want false	got false
+PASS	23E46A	VI_IS_WEAPON_CAMERA
+	right	the game runs	camera	want true	got true
+	right	the game runs	binoculars	want false	got false
+	right	the game runs	detector	want false	got false
+	right	the game runs	flashlight	want false	got false
+	right	the game runs	pistol	want false	got false
+PASS	C6F47C	VI_IS_WEAPON_LAUNCHER
+	right	the game runs	launcher	want true	got true
+	right	the game runs	launcher2	want true	got true
+	right	the game runs	smg	want false	got false
+	right	the game runs	rifle	want false	got false
+	right	the game runs	frag	want false	got false
+	right	the game runs	pistol	want false	got false
+CAUGHT	A3A19F asked as C6F47C	a wrong name on purpose
+	WRONG	the game runs	launcher	want true	got false
+	WRONG	the game runs	launcher2	want true	got false
+	WRONG	the game runs	smg	want false	got true
+	right	the game runs	rifle	want false	got false
+	right	the game runs	frag	want false	got false
+	right	the game runs	pistol	want false	got false
+PASS	A3A19F	VI_IS_WEAPON_SMG
+	right	the game runs	smg	want true	got true
+	right	the game runs	smg2	want true	got true
+	right	the game runs	launcher	want false	got false
+	right	the game runs	launcher2	want false	got false
+	right	the game runs	rifle	want false	got false
+	right	the game runs	pistol	want false	got false
+PASS	C76FC0	VI_IS_WEAPON_SPORTS
+	right	the game runs	football	want true	got true
+	right	the game runs	basketball	want true	got true
+	right	the game runs	volleyball	want true	got true
+	right	the game runs	disc	want true	got true
+	right	the game runs	racket	want true	got true
+	right	the game runs	rod	want false	got false
+	right	the game runs	pistol	want false	got false
+	right	the game runs	bat	want false	got false
+	right	the game runs	camera	want false	got false
+FAIL	DC355D	VI_IS_WEAPON_STUN_GUN
+	WRONG	the game runs	stun	want true	got false
+	right	the game runs	pistol	want false	got false
+	right	the game runs	smg	want false	got false
+	right	the game runs	rifle	want false	got false
+	right	the game runs	bat	want false	got false
+PASS	D1DAA8	VI_IS_WEAPON_THROWN_NOT_SPORTS
+	right	the game runs	frag	want true	got true
+	right	the game runs	molotov	want true	got true
+	right	the game runs	pistol	want false	got false
+	right	the game runs	rifle	want false	got false
+	right	the game runs	basketball	want false	got false
+	right	the game runs	disc	want false	got false
+PASS	A8D690	VI_CAN_WEAPON_BE_HOLSTERED
+	right	the game runs	pistol	want true	got true
+	right	the game runs	rifle	want true	got true
+	right	the game runs	knife	want true	got true
+	right	the game runs	frag	want true	got true
+	right	the game runs	bat	want false	got false
+	right	the game runs	crowbar	want false	got false
+	right	the game runs	hammer	want false	got false
+	right	the game runs	racket	want false	got false
+	right	the game runs	basketball	want false	got false
+	right	the game runs	can	want false	got false
+PASS	9A87E3	VI_GET_EASED_VALUE
+	right	the game runs	curve 0 at 0.25	want 0.25, give or take 0.001	got 0.25
+	right	the game runs	curve 0 past the end	want 1, give or take 0.001	got 1
+PASS	1D77FD	VI_GET_EASED_VALUE_IN_RANGE
+	right	the game runs	curve 0, a quarter of the way from 10 to 30	want 15, give or take 0.01	got 15
+	right	the game runs	curve 0, all of the way from 10 to 30	want 30, give or take 0.01	got 30
+PASS	06F98A	VI_GET_CROSS_PRODUCT
+	right	the game runs	(1, 0, 0) and (0, 1, 0)	want (0, 0, 1)	got (0.000, 0.000, 1.000)
+	right	the game runs	(2, 3, 4) and (5, 6, 7)	want (-3, 6, -3)	got (-3.000, 6.000, -3.000)
+PASS	FD99EB	VI_GET_OFFSET_FROM_COORD_AND_ROTATION_IN_WORLD_COORDS
+	right	the game runs	turned 0.0: the same as the heading command	want (104, 207, 32)	got (104.000, 207.000, 32.000)
+	right	the game runs	turned 1.0: the same as the heading command	want (96.3, 207, 32)	got (96.271, 207.148, 32.000)
+	right	the game runs	turned 2.5: the same as the heading command	want (92.6, 197, 32)	got (92.606, 196.786, 32.000)
+PASS	D30104	GET_IDEAL_PLAYER_SWITCH_TYPE
+	right	the game runs	two points 5 m apart	want 3	got 3
+	right	the game runs	two points 5 km apart	want 1	got 1
+PASS	4EEA37	VI_GET_YEAR_FROM_EPOCH_SECONDS
+	right	the game runs	2030-03-04 05:06:07	want 2030	got 2030
+	right	the game runs	2031-11-15 20:34:56	want 2031	got 2031
+PASS	352E72	VI_GET_MONTH_FROM_EPOCH_SECONDS
+	right	the game runs	months from March to November	want 8	got 8
+	right	the game runs	March, counted from 0 or 1	want 2 or 3	got 2
+PASS	8D85DF	VI_GET_DAY_FROM_EPOCH_SECONDS
+	right	the game runs	2030-03-04 05:06:07	want 4	got 4
+	right	the game runs	2031-11-15 20:34:56	want 15	got 15
+PASS	BF3452	VI_GET_HOUR_FROM_EPOCH_SECONDS
+	right	the game runs	2030-03-04 05:06:07	want 5	got 5
+	right	the game runs	2031-11-15 20:34:56	want 20	got 20
+PASS	07AE05	VI_GET_MINUTE_FROM_EPOCH_SECONDS
+	right	the game runs	2030-03-04 05:06:07	want 6	got 6
+	right	the game runs	2031-11-15 20:34:56	want 34	got 34
+PASS	C47DF8	VI_GET_SECOND_FROM_EPOCH_SECONDS
+	right	the game runs	2030-03-04 05:06:07	want 7	got 7
+	right	the game runs	2031-11-15 20:34:56	want 56	got 56
+FAIL	0067EE	VI_GET_POSIX_TIME_MS
+	WRONG	the game runs	ms between two calls a second apart, less the ms that really passed	want 0, give or take 300	got -1030
+PASS	28BFE7	VI_TRANSFORM_POINT_WITH_SCALE
+	right	the game runs	half a turn round z	want (8, 14, 42)	got (8.000, 14.000, 42.000)
+	right	the game runs	half a turn round x	want (12, 14, 18)	got (12.000, 14.000, 18.000)
+PASS	61E0D6	VI_QUATERNION_LOOK_AT
+	right	the game runs	from 0 to a point on x, y is forward	want the turn (0, 0, -0.707) or its opposite	got (0.000, 0.000, -0.707)
+	right	the game runs	from 0 to a point on y, x is above	want the turn (0, 0.707, 0) or its opposite	got (0.000, 0.707, 0.000)
+PASS	764053	VI_QUATERNION_LOOK_AT_KEEP_UP
+	right	the game runs	to a point on x, z stays up	want the turn (0, 0, -0.707) or its opposite	got (0.000, 0.000, -0.707)
+	right	the game runs	to a point on y, up goes to x	want the turn (0, 0.707, 0) or its opposite	got (0.000, 0.707, 0.000)
+PASS	B58652	VI_MULTIPLY_TRANSFORMS_WITH_SCALE
+	right	the game runs	two half turns	want a first cell with -0.8 and 0.6	got 4546834188720721101 (0xBF4CCCCD)
+	right	the game runs	the same two the other way round	want a first cell with 0.8 and -0.6	got -4676537850281538355 (0x3F4CCCCD)
+PASS	B6FFEC	VI_GET_RANDOM_FLOAT
+	right	the game runs	asked ten times	want ten numbers from 0 to 1, not all the same	got true
+PASS	97A994	VI_GET_DEFAULT_GAME_MODE
+	right	the game runs		want 0x31B22B23	got 833760035 (0x31B22B23)
+FAIL	E6F5EF	VI_GET_ARCHETYPE_NAME_HASH
+	WRONG	the game runs	banshee	want 0x4892BE1F9E76DE37	got 8484042864958667732 (0x090C7BD4)
+	WRONG	the game runs	maverick	want 0x7261F9EAA39B720E	got 8484042864958667732 (0x090C7BD4)
+	WRONG	the game runs	duster	want 0xA44599A225B944EE	got -6306211725078612483 (0x084935FD)
+	WRONG	the game runs	sanchez	want 0x10D323D555AC74DB	got 5167825226087180806 (0xAE3AAA06)
+PASS	54F8BB	VI_SET_GPS_SETTING_OVERRIDE
+	right	route setting 1 before it is changed	setting 1 gets 2	want 2	got 2
+	right	route setting 1 before it is changed	setting 1 gets 4	want 4	got 4
+PASS	8DF6C5	VI_GET_GPS_SETTING
+	right	route setting 1 before it is changed	after 0x54F8BB with 2	want 2	got 2
+	right	route setting 1 before it is changed	after 0x54F8BB with 4	want 4	got 4
+PASS	B6FE11	VI_CLEAR_GPS_SETTING_OVERRIDE
+	right	route setting 1 before it is changed	setting 1 after it	want the number from before 0x54F8BB	got 3
+PASS	11368B	VI_CREATE_PHOTO_MODE_LIGHT
+	right	no light of our own yet	the lights counted before and after	want one more light	got true
+PASS	5C2418	VI_GET_PHOTO_MODE_LIGHT_COUNT
+	right	a photo mode light of our own		want 1	got 1
+	right	our own light deleted		want 0	got 0
+PASS	878AF6	VI_SET_PHOTO_MODE_LIGHT_TYPE
+	right	a photo mode light of our own	set to 2, read with 0x56FE0B	want 2	got 2
+	right	a photo mode light of our own	set to 3, read with 0x56FE0B	want 3	got 3
+PASS	58ED5B	VI_SET_PHOTO_MODE_LIGHT_CONE_INNER_ANGLE
+	right	a photo mode light of our own	set to 0.3, read with 0x31E747	want 0.3, give or take 0.001	got 0.3
+	right	a photo mode light of our own	set to 0.35, read with 0x31E747	want 0.35, give or take 0.001	got 0.35
+PASS	7F9156	VI_SET_PHOTO_MODE_LIGHT_CONE_OUTER_ANGLE
+	right	a photo mode light of our own	set to 0.6, read with 0xFCF65A	want 0.6, give or take 0.001	got 0.6
+	right	a photo mode light of our own	set to 0.65, read with 0xFCF65A	want 0.65, give or take 0.001	got 0.65
+PASS	68AB1A	VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_X
+	right	a photo mode light of our own	set to 0.4, read with 0xEF7E07	want 0.4, give or take 0.001	got 0.4
+	right	a photo mode light of our own	set to 0.45, read with 0xEF7E07	want 0.45, give or take 0.001	got 0.45
+PASS	83F2E0	VI_SET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_X
+	right	a photo mode light of our own	set to 0.2, read with 0x4A845C	want 0.2, give or take 0.001	got 0.2
+	right	a photo mode light of our own	set to 0.25, read with 0x4A845C	want 0.25, give or take 0.001	got 0.25
+PASS	8472E3	VI_SET_PHOTO_MODE_LIGHT_CHARACTERS_ONLY
+	right	a photo mode light of our own	set to true, read with 0xC9FF06	want true	got true
+	right	a photo mode light of our own	set to false, read with 0xC9FF06	want false	got false
+PASS	FD87F4	VI_SET_PHOTO_MODE_LIGHT_ENVIRONMENT_ONLY
+	right	a photo mode light of our own	set to false, read with 0xA5D629	want false	got false
+	right	a photo mode light of our own	set to true, read with 0xA5D629	want true	got true
+PASS	35C71F	VI_SET_PHOTO_MODE_LIGHT_COLOR
+	right	a photo mode light of our own	set to (1, 0.4, 0.2), read with 0xE8F471	want (1, 0.4, 0.2)	got (1.000, 0.400, 0.200)
+	right	a photo mode light of our own	set to (0.2, 0.8, 0.6), read with 0xE8F471	want (0.2, 0.8, 0.6)	got (0.200, 0.800, 0.600)
+PASS	56FE0B	VI_GET_PHOTO_MODE_LIGHT_TYPE
+	right	a photo mode light of our own	after 0x878AF6 with 2	want 2	got 2
+	right	a photo mode light of our own	after 0x878AF6 with 3	want 3	got 3
+PASS	31E747	VI_GET_PHOTO_MODE_LIGHT_CONE_INNER_ANGLE
+	right	a photo mode light of our own	after 0x58ED5B with 0.3	want 0.3, give or take 0.001	got 0.3
+	right	a photo mode light of our own	after 0x58ED5B with 0.35	want 0.35, give or take 0.001	got 0.35
+PASS	FCF65A	VI_GET_PHOTO_MODE_LIGHT_CONE_OUTER_ANGLE
+	right	a photo mode light of our own	after 0x7F9156 with 0.6	want 0.6, give or take 0.001	got 0.6
+	right	a photo mode light of our own	after 0x7F9156 with 0.65	want 0.65, give or take 0.001	got 0.65
+PASS	EF7E07	VI_GET_PHOTO_MODE_LIGHT_BARNDOOR_ANGLE_X
+	right	a photo mode light of our own	after 0x68AB1A with 0.4	want 0.4, give or take 0.001	got 0.4
+	right	a photo mode light of our own	after 0x68AB1A with 0.45	want 0.45, give or take 0.001	got 0.45
+PASS	4A845C	VI_GET_PHOTO_MODE_LIGHT_BARNDOOR_INNER_ANGLE_X
+	right	a photo mode light of our own	after 0x83F2E0 with 0.2	want 0.2, give or take 0.001	got 0.2
+	right	a photo mode light of our own	after 0x83F2E0 with 0.25	want 0.25, give or take 0.001	got 0.25
+PASS	C9FF06	VI_IS_PHOTO_MODE_LIGHT_CHARACTERS_ONLY
+	right	a photo mode light of our own	after 0x8472E3 with true	want true	got true
+	right	a photo mode light of our own	after 0x8472E3 with false	want false	got false
+PASS	A5D629	VI_IS_PHOTO_MODE_LIGHT_ENVIRONMENT_ONLY
+	right	a photo mode light of our own	after 0xFD87F4 with false	want false	got false
+	right	a photo mode light of our own	after 0xFD87F4 with true	want true	got true
+PASS	E8F471	VI_GET_PHOTO_MODE_LIGHT_COLOR
+	right	a photo mode light of our own	after 0x35C71F with (1, 0.4, 0.2)	want (1, 0.4, 0.2)	got (1.000, 0.400, 0.200)
+	right	a photo mode light of our own	after 0x35C71F with (0.2, 0.8, 0.6)	want (0.2, 0.8, 0.6)	got (0.200, 0.800, 0.600)
+PASS	37BAD2	VI_GET_PHOTO_MODE_LIGHT_POSITION
+	right	a photo mode light of our own	place 1	want (100, 200, 30)	got (100.000, 200.000, 30.000)
+	right	a photo mode light of our own	place 2	want (-40, 60, 80)	got (-40.000, 60.000, 80.000)
+PASS	67EC1C	VI_GET_PHOTO_MODE_LIGHT_RANGE
+	right	a photo mode light of our own	range set to 7.5	want 7.5, give or take 0.001	got 7.5
+	right	a photo mode light of our own	range set to 9.5	want 9.5, give or take 0.001	got 9.5
+PASS	9C19A5	VI_IS_PHOTO_MODE_LIGHT_ENABLED
+	right	a photo mode light of our own	switched on	want true	got true
+	right	a photo mode light of our own	switched off	want false	got false
+PASS	96E1A7	VI_SET_PHOTO_MODE_LIGHT_WIDTH
+	right	a photo mode light of our own	width set to 1.25	want 1.25, give or take 0.001	got 1.25
+	right	a photo mode light of our own	width after the height was set	want 1.25, give or take 0.001	got 1.25
+	right	a photo mode light of our own	width set to 3.25	want 3.25, give or take 0.001	got 3.25
+	right	a photo mode light of our own	width after the height was set	want 3.25, give or take 0.001	got 3.25
+PASS	F01696	VI_SET_PHOTO_MODE_LIGHT_HEIGHT
+	right	a photo mode light of our own	height set to 2.5	want 2.5, give or take 0.001	got 2.5
+	right	a photo mode light of our own	height set to 1.75	want 1.75, give or take 0.001	got 1.75
+PASS	58257E	VI_GET_COMPOUND_USED_ELEMENTS
+	right	the game runs	0x56E1500E, a hash the game's files use	want a whole number from 0 to 255; a 0 can also mean that the hash wasn't found	got 0
+	right	the game runs	0xAB25EE93, a hash the game's files use	want a whole number from 0 to 255; a 0 can also mean that the hash wasn't found	got 0
+	right	the game runs	a hash nobody made	want 0	got 0
+PASS	6FE0A6	VI_GET_FACTION_HOSTILE_CHARACTERS
+	right	the game runs	0x11CA4541, a hash the game's files use	want a whole number from 0 to 255; a 0 can also mean that the hash wasn't found	got 0
+	right	the game runs	a hash nobody made	want 0	got 0
+PASS	8BA6C1	DOES_TEXT_LABEL_EXIST
+	right	the game runs	the label bravado	want true	got true
+	right	the game runs	a label nobody made	want false	got false
+NO CHANGE	D0D3FD	VI_IS_NAMED_FLAG_SET
+	right	the game runs	before the flag is added	want false	got false
+	same	the game runs	after the flag is added	want true	got false
+	right	the game runs	after the flag is taken away	want false	got false
+PASS	842F0F	VI_GET_VOLUME_TYPE
+	right	a volume of our own	the kind it was made with	want 0x9FDE1AC6	got -1612834106 (0x9FDE1AC6)
+	right	a volume of our own	the kind it was made with	want 0xE63A0D71	got -432403087 (0xE63A0D71)
+PASS	C76D69	VI_GET_SEQUENCE_LENGTH
+	right	a sequence of 1	1 tasks	want 1	got 1
+	right	a sequence of 2	2 tasks	want 2	got 2
+	right	a sequence of 3	3 tasks	want 3	got 3
+FAIL	F2EDD7	GET_ROOM_KEY_FOR_GAME_VIEWPORT
+	right	indoors	the room the player is in	want 0x8747BB64	got -2025342108 (0x8747BB64)
+	WRONG	outdoors		want 0	got -1
+PASS	B7F740	VI_IS_NIGHT_TIME
+	right	the clock at 0:05		want true	got true
+	right	the clock at 12:00		want false	got false
+FAIL	A1522E	VI_GET_SUN_TIME_OF_DAY
+	right	the clock at 0:05	as far from midnight, either way	want 0, give or take 0.03	got 0.0091858
+	WRONG	the clock at 12:00	noon	want 0.5, give or take 0.03	got 0.4377
+	right	the clock at 7:00	the hour 0x60C3AB gives	want 0.25, give or take 0.02	got 0.25
+PASS	60C3AB	VI_GET_SUNRISE_TIME
+	right	the clock at 12:00	an hour of the morning	want 2 to 11	got 7
+	right	the clock around sunrise	night 45 minutes before it and day 45 minutes after it: its hour	want the hour the night ends	got 7
+FAIL	55043C	VI_GET_CLOCK_TIME_FROM_SUN_TIME
+	WRONG	the clock has a sunrise hour	sun time 0.5, in hours	want 12, give or take 0.05	got 13.3
+	right	the clock has a sunrise hour	sun time 0.25: the sunrise hour	want 7, give or take 0.05	got 7
+PASS	C21411	VI_IS_PAST_CLOCK_EPOCH_SECONDS
+	right	the game clock in seconds	an hour ago	want true	got true
+	right	the game clock in seconds	in an hour	want false	got false
+PASS	AC6FA5	VI_GET_SCRIPT_TIME_SCALE
+	right	the time scale	as it is	want 1, give or take 0.001	got 1
+	right	the time scale	after SET_TIME_SCALE(0.7)	want 0.7, give or take 0.001	got 0.7
+PASS	538F38	VI_IS_WEATHER_FROZEN
+	right	the weather frozen		want true	got true
+	right	the weather free		want false	got false
+PASS	4A471F	VI_GET_SCENARIO_POINT_USE_DURATION
+	right	a scenario point of our own	made with 7.5 seconds	want 7.5, give or take 0.001	got 7.5
+	right	a scenario point of our own	after it was set to 12.5 seconds	want 12.5, give or take 0.001	got 12.5
+	right	a scenario point of our own	after it was set to 7.5 seconds	want 7.5, give or take 0.001	got 7.5
+PASS	A8D808	VI_SET_SCENARIO_POINT_USE_DURATION
+	right	a scenario point of our own	set to 12.5 seconds, read a moment later	want 12.5, give or take 0.001	got 12.5
+	right	a scenario point of our own	set to 7.5 seconds, read a moment later	want 7.5, give or take 0.001	got 7.5
+NO CHANGE	A26E87	GET_CAM_FAR_CLIP
+	right	a camera of our own	far clip 654	want 654, give or take 0.1	got 654
+	same	a camera of our own	far clip 321	want 321, give or take 0.1	got 654
+PASS	8F2AF5	GET_FINAL_RENDERED_CAM_FAR_CLIP
+	right	our camera drawn	far clip 321	want 321, give or take 0.5	got 321
+	right	the game's own camera	another number than ours	want not 321	got 800
+PASS	5C1AA3	GET_FINAL_RENDERED_CAM_NEAR_CLIP
+	right	our camera drawn	near clip 0.37	want 0.37, give or take 0.01	got 0.37
+	right	the game's own camera	another number than ours	want not 0.37	got 0.05
+PASS	81BF65	VI_IS_FOCUS_SET
+	right	no focus set		want false	got false
+	right	the focus set to a place 20 m away		want true	got true
+PASS	BCEC04	VI_IS_THIRD_PERSON_VIEW_MODE
+	right	view 0 forced	view 0	want true	got true
+	right	view 0 forced	view 1	want false	got false
+	right	view 0 forced	view 2	want false	got false
+	right	view 1 forced	view 0	want false	got false
+	right	view 1 forced	view 1	want true	got true
+	right	view 1 forced	view 2	want false	got false
+	right	view 2 forced	view 0	want false	got false
+	right	view 2 forced	view 1	want false	got false
+	right	view 2 forced	view 2	want true	got true
+PASS	6BA55E	VI_IS_FIRST_PERSON_VIEW_MODE
+	right	third person		want false	got false
+	right	first person		want true	got true
+PASS	987CB4	VI_GET_VEHICLE_NAME_LABEL
+	right	a banshee held in the air	the hash of banshee	want 0xC1E908D2	got 3253274834 (0xC1E908D2)
+	right	a duster held in the air	the hash of duster	want 0x39D6779E	got 970356638 (0x39D6779E)
+PASS	B64AF1	VI_GET_VEHICLE_MAKE_LABEL
+	right	a banshee held in the air	the hash of bravado	want 0xC33EC64C	got 3275671116 (0xC33EC64C)
+	right	a duster held in the air	the maker in its data	want 0xF3D837F5	got 4091033589 (0xF3D837F5)
+PASS	3B8DE6	VI_IS_BIG_VEHICLE
+	right	a banshee held in the air	no BIG tag in its data	want false	got false
+	right	a duster held in the air	the BIG tag is in its data	want true	got true
+	right	a bus held in the air	the BIG tag is in its data	want true	got true
+PASS	541039	VI_IS_PUBLIC_TRANSPORT_VEHICLE
+	right	a banshee held in the air		want false	got false
+	right	a duster held in the air	big, but no bus or train	want false	got false
+	right	a bus held in the air		want true	got true
+PASS	1A2223	VI_IS_LAW_VEHICLE
+	right	a banshee held in the air		want false	got false
+	right	a police car held in the air		want true	got true
+PASS	222145	VI_IS_TRANSPORT_EMPTY
+	right	a banshee held in the air	nobody in it	want true	got true
+	right	the player at the wheel of a banshee		want false	got false
+CAUGHT	D33613 asked as 222145	a wrong name on purpose
+	WRONG	a banshee held in the air	nobody in it	want true	got false
+	right	the player at the wheel of a banshee		want false	got false
+FAIL	D47F7E	GET_HELI_TAIL_ROTOR_HEALTH
+	right	a banshee held in the air	not a helicopter	want -1, give or take 0.001	got -1
+	WRONG	a helicopter held in the air	whole	want more than 0	got -1
+PASS	668E1B	VI_DOES_VEHICLE_HAVE_DOOR
+	right	a banshee held in the air	door 0	want true	got true
+	right	a banshee held in the air	door 3	want false	got false
+NO CHANGE	27E7B3	VI_IS_VEHICLE_ON_GROUND
+	right	a banshee held in the air		want false	got false
+	same	a banshee on the ground		want true	got false
+PASS	5BEB39	VI_GET_ENTITY_BOUNDING_BOX
+	right	a banshee held in the air	the box goes round the middle of the car	want true	got true
+	right	a banshee held in the air	banshee: length in m	want 3.5 to 5.5	got 4.8459
+	right	a bus held in the air	longer than the banshee by, in m	want more than 3	got 7.9196
+PASS	7F9A6E	VI_GET_LOCAL_POSITION_OF_ENTITY_BONE
+	right	a banshee held in the air	wheel_lf: the same place as GET_WORLD_POSITION_OF_ENTITY_BONE	want (-0.816, 1.32, -0.207)	got (-0.816, 1.320, -0.207)
+	right	a banshee held in the air	wheel_rr: the same place as GET_WORLD_POSITION_OF_ENTITY_BONE	want (0.879, -1.31, -0.207)	got (0.879, -1.313, -0.207)
+PASS	2E3C18	VI_DOES_ENTITY_HAVE_TAG
+	right	a banshee held in the air	before the tag	want false	got false
+	right	a banshee held in the air	after VI_ADD_ENTITY_TAG	want true	got true
+	right	a banshee held in the air	after VI_REMOVE_ENTITY_TAG	want false	got false
+FAIL	1D786A	DOES_VEHICLE_HAVE_ROOF
+	right	a bus held in the air		want true	got true
+	WRONG	a sanchez held in the air		want false	got true
+	right	a police car held in the air		want true	got true
+PASS	A558E9	VI_GET_ENTITY_MASS
+	right	a bus and a banshee held in the air	banshee, in kg	want 700 to 2500	got 1565
+	right	a bus and a banshee held in the air	the bus is this many times as heavy	want more than 2	got 6.3898
+FAIL	D59279	VI_GET_VEHICLE_SEAT_COUNT
+	WRONG	a bus and a banshee held in the air	banshee: seats, the driver's too	want 6	got 2
+	WRONG	a bus and a banshee held in the air	more seats in the bus by	want more than 2	got -1
+PASS	5480F5	VI_GET_VEHICLE_NUMBER_OF_GEARS
+	right	a banshee and a bmx held in the air	banshee	want 4 to 10	got 7
+	right	a banshee and a bmx held in the air	bmx	want not more than 3	got 1
+PASS	21198A	ARE_ALL_VEHICLE_WINDOWS_INTACT
+	right	a banshee held in the air	whole	want true	got true
+	right	a banshee with window 0 smashed		want false	got false
+PASS	1CCF9B	IS_VEHICLE_DOOR_DAMAGED
+	right	a banshee held in the air	door 0, whole	want false	got false
+	right	a banshee without door 0	door 0	want true	got true
+	right	a banshee without door 0	door 1	want false	got false
+FAIL	67DBA2	VI_GET_VEHICLE_BODY_HEALTH_FRACTION
+	WRONG	a banshee held in the air	whole	want 1, give or take 0.02	got 0
+	same	a banshee held in the air	after SET_VEHICLE_BODY_HEALTH(500)	want 0.5, give or take 0.05	got 0
+PASS	0A7013	VI_GET_VEHICLE_MUD_LEVEL
+	right	a banshee held in the air	after _SET_VEHICLE_MUD_LEVEL(0.6)	want 0.6, give or take 0.05	got 0.6
+	right	a banshee held in the air	after _SET_VEHICLE_MUD_LEVEL(0)	want 0, give or take 0.02	got 0
+PASS	C42779	IS_VEHICLE_ATTACHED_TO_TRAILER
+	right	a truck and a trailer apart	the truck	want false	got false
+	right	a trailer on its truck	the truck	want true	got true
+PASS	1595C7	VI_IS_VEHICLE_ATTACHED_AS_TRAILER
+	right	a truck and a trailer apart	the trailer	want false	got false
+	right	a trailer on its truck	the trailer	want true	got true
+	right	a trailer on its truck	the truck	want false	got false
+PASS	8D195A	DOES_VEHICLE_HAVE_STUCK_VEHICLE_CHECK
+	right	a banshee on the ground	no stuck check	want false	got false
+	right	a banshee on the ground	after ADD_VEHICLE_UPSIDEDOWN_CHECK	want true	got true
+	right	a banshee on the ground	after REMOVE_VEHICLE_UPSIDEDOWN_CHECK	want false	got false
+NO CHANGE	98D2B1	VI_IS_PED_DRIVING_VEHICLE
+	right	a banshee on the ground	the player outside	want false	got false
+	same	the player at the wheel of a banshee		want true	got false
+PASS	D33613	GET_IS_VEHICLE_ENGINE_RUNNING
+	right	the player at the wheel of a banshee	after SET_VEHICLE_ENGINE_ON(true)	want true	got true
+	right	a banshee with its engine off	after SET_VEHICLE_ENGINE_ON(false)	want false	got false
+NO CHANGE	2BDACD	VI_IS_VEHICLE_HANDBRAKE_ON
+	same	the player at the wheel of a banshee	handbrake on	want true	got false
+	right	the player at the wheel of a banshee	handbrake off	want false	got false
+FAIL	2FB102	VI_GET_VEHICLE_CONTROL_INPUT
+	same	the player at the wheel of a banshee	the input handbrake, on	want more than 0	got 0
+	right	the player at the wheel of a banshee	the input handbrake, off	want 0, give or take 0.001	got 0
+	WRONG	the player at the wheel of a banshee	an input that doesn't exist	want false	got true
+PASS	065EEE	VI_IS_VEHICLE_REVERSING
+	right	the car rolling back		want true	got true
+	right	the car rolling forward		want false	got false
+FAIL	72108D	VI_IS_VEHICLE_INDICATOR_LIGHT_ON
+	right	the player at the wheel of a banshee	indicators off, side 1	want false	got false
+	right	the player at the wheel of a banshee	indicators off, side 0	want false	got false
+	same	the player at the wheel of a banshee	switch 1 on: one side and not the other	want true	got false
+	right	the player at the wheel of a banshee	switch 2 on: one side and not the other	want true	got true
+	WRONG	the player at the wheel of a banshee	the two switches light different sides	want true	got false
+NO CHANGE	67AB7A	VI_IS_VEHICLE_LIGHT_ON
+	right	the player at the wheel of a banshee	indicators off, one side's light	want false	got false
+	same	the player at the wheel of a banshee	switch 1 on: the same side's light	want true	got false
+	right	the player at the wheel of a banshee	switch 2 on: the same side's light	want true	got true
+PASS	FC9D0A	VI_DOES_VEHICLE_HAVE_LIGHT
+	right	the player at the wheel of a banshee	one side's indicator	want true	got true
+	right	the player at the wheel of a banshee	a light that doesn't exist	want false	got false
+PASS	D1B461	VI_IS_VEHICLE_UNDRIVEABLE
+	right	the player at the wheel of a banshee	drives	want false	got false
+	right	the player at the wheel of a banshee	after SET_VEHICLE_UNDRIVEABLE(true)	want true	got true
+	right	the player at the wheel of a banshee	after SET_VEHICLE_UNDRIVEABLE(false)	want false	got false
+PASS	9D3825	VI_GET_VEHICLE_FUEL_CAPACITY_AND_LEVEL
+	right	the player at the wheel of a banshee	level by size after VI_SET_VEHICLE_FUEL_FRACTION(0.5)	want 0.5, give or take 0.03	got 0.5
+	right	the player at the wheel of a banshee	level by size after VI_SET_VEHICLE_FUEL_FRACTION(0.9)	want 0.9, give or take 0.03	got 0.9
+PASS	33D803	VI_GET_VEHICLE_RADIO_STATION_INDEX
+	right	the car's radio on station 2		want 2	got 2
+	setup	the car's radio on station 5		want 5	got the station didn't come on
+	setup	the car's radio off		want 255	got the radio didn't go off
+SETUP	2D6C7D	VI_IS_ENTITY_RADIO_ON
+	right	the car's radio on station 2		want true	got true
+	setup	the car's radio on station 5		want true	got the station didn't come on
+	setup	the car's radio off		want false	got the radio didn't go off
+PASS	383462	VI_GET_ENTITY_RADIO_STATION
+	right	the car's radio on station 2	the station's name hash	want a hash, another one for each station	got 1483340601 (0x5869FB39)
+	setup	the car's radio on station 5	the station's name hash	want a hash, another one for each station	got the station didn't come on
+	setup	the car's radio off		want 0	got the radio didn't go off
+PASS	386EFF	VI_GET_IS_CAT
+	right	a cat		want true	got true
+	right	a dog		want false	got false
+	right	an alligator		want false	got false
+PASS	78CFC9	VI_GET_IS_DOG
+	right	a cat		want false	got false
+	right	a dog		want true	got true
+PASS	CE4263	VI_GET_IS_DOMESTIC_ANIMAL
+	right	a cat		want true	got true
+	right	a dog		want true	got true
+	right	an alligator		want false	got false
+PASS	726FFB	VI_GET_PLAYER_PROTAGONIST_HASH
+	right	the player is one of the two leads		want the hash of jason or lucia	got 629037996 (0x257E5BAC)
+PASS	216989	VI_GET_PROTAGONIST_HASH_FROM_PED
+	right	the player is one of the two leads	the player: the same as 0x726FFB	want true	got true
+	right	the player is one of the two leads	the player	want the hash of jason or lucia	got 629037996 (0x257E5BAC)
+	right	a ped of our own		want 0	got 0
+PASS	73E621	VI_GET_PED_GROUP_LEADER
+	right	a ped of our own	in no group	want no entity	got nil
+	right	two peds of our own in a group	the member: its leader	want the first ped	got entity 1DF486ABE5492524:000201916B2EE0E1
+PASS	4C68AA	VI_GET_PED_WETNESS_AMOUNT
+	right	a ped of our own	dry	want 0, give or take 0.05	got 0
+	right	a ped of our own	after _SET_PED_WETNESS_AMOUNT(0.8)	want 0.8, give or take 0.1	got 0.8
+PASS	3EBFAB	VI_GET_PED_SWEAT
+	right	a ped of our own	after VI_CLEAR_PED_SWEAT	want 0, give or take 0.05	got 0
+	right	a ped of our own	after SET_PED_SWEAT(0.7)	want 0.7, give or take 0.1	got 0.7
+CAUGHT	4C68AA asked as 3EBFAB	a wrong name on purpose
+	WRONG	a ped of our own	after VI_CLEAR_PED_SWEAT	want 0, give or take 0.05	got 0.8
+	WRONG	a ped of our own	after SET_PED_SWEAT(0.7)	want 0.7, give or take 0.1	got 0.8
+PASS	25E96F	VI_GET_PED_UNDERWATER_TIME_REMAINING
+	right	a ped of our own	on land, after SET_PED_MAX_TIME_UNDERWATER(33.0)	want 33, give or take 1	got 33
+	right	a ped of our own	on land, after SET_PED_MAX_TIME_UNDERWATER(77.0)	want 77, give or take 1	got 77
+PASS	C02AB9	VI_IS_PED_PAIN_AUDIO_DISABLED
+	right	a ped of our own		want false	got false
+	right	a ped of our own	after DISABLE_PED_PAIN_AUDIO(true)	want true	got true
+	right	a ped of our own	after DISABLE_PED_PAIN_AUDIO(false)	want false	got false
+PASS	14F8F7	VI_GET_PED_DESIRED_HEADING
+	right	a ped of our own	after SET_PED_DESIRED_HEADING(1.0)	want 1, give or take 0.05	got 1
+	right	a ped of our own	after SET_PED_DESIRED_HEADING(2.0)	want 2, give or take 0.05	got 2
+PASS	B178F8	VI_HAS_PED_SCRIPT_TASK
+	right	a ped of our own	no script task	want false	got false
+	right	a ped of our own	after TASK_STAND_STILL	want true	got true
+PASS	C981A2	VI_IS_CURRENT_PED_WEAPON_IN_GROUP
+	right	a ped of our own with a pistol out	the pistol's group	want true	got true
+	right	a ped of our own with a pistol out	the submachine gun's group	want false	got false
+PASS	F7B925	VI_IS_PED_WEAPON_VISIBLE
+	right	a ped of our own with a pistol out	slot 0	want true	got true
+	right	a ped of our own with a pistol out	after SET_PED_CURRENT_WEAPON_VISIBLE(false)	want false	got false
+FAIL	6C8703	VI_GET_PED_INFINITE_AMMO
+	WRONG	a ped of our own with a pistol out	ammo as it is	want false	got true
+	right	a ped of our own with a pistol out	after SET_PED_INFINITE_AMMO(true)	want true	got true
+	same	a ped of our own with a pistol out	after SET_PED_INFINITE_AMMO(false)	want false	got true
+FAIL	BA8D5A	VI_GET_PED_INFINITE_AMMO_ALL_WEAPONS
+	WRONG	a ped of our own with a pistol out	ammo as it is	want false	got true
+	right	a ped of our own with a pistol out	after VI_SET_PED_INFINITE_AMMO_ALL_WEAPONS(true)	want true	got true
+	right	a ped of our own with a pistol out	after VI_SET_PED_INFINITE_AMMO_ALL_WEAPONS(false)	want false	got false
+PASS	1DCC2C	VI_ARE_PED_WEAPONS_DISABLED
+	right	a ped of our own with a pistol out	weapons as they are	want false	got false
+	right	a ped of our own with a pistol out	after VI_DISABLE_PED_WEAPONS	want true	got true
+	right	a ped of our own with a pistol out	after VI_ENABLE_PED_WEAPONS	want false	got false
+PASS	607BEC	VI_IS_WANTED_LEVEL_BLOCKED
+	right	the player on foot	as it is	want false	got false
+	right	the player on foot	after _SET_DISABLE_PLAYER_WANTED_LEVEL(true)	want true	got true
+	right	the player on foot	after _SET_DISABLE_PLAYER_WANTED_LEVEL(false)	want false	got false
+NO CHANGE	AB7822	VI_ARE_PEDS_BUDDIES
+	right	two peds of our own	no buddy group	want false	got false
+	same	two peds of our own	after VI_ADD_PED_TO_GROUP_OF_PED	want true	got false
+	right	two peds of our own	after VI_REMOVE_PED_FROM_GROUP_OF_PED	want false	got false
+PASS	5D24D9	VI_HAS_ENTITY_BEEN_DAMAGED_BY_ANY_ENTITY
+	right	a ped nobody has hurt		want false	got false
+	right	a ped the player hurt		want true	got true
+PASS	E956E8	VI_GET_ENTITY_LAST_DAMAGE_ENTITY
+	right	a ped nobody has hurt		want no entity	got nil
+	right	a ped the player hurt		want the player	got entity 1DF486ABE5492524:000200036B2EE0A5
+PASS	005362	VI_IS_ENTITY_LAST_DAMAGED_BY_ENTITY
+	right	a ped nobody has hurt	by the player	want false	got false
+	right	a ped the player hurt	by the player	want true	got true
+	right	a ped the player hurt	by the other ped	want false	got false
+PASS	03281C	VI_SET_ENTITY_LIGHT_PARENT
+	right	a parked car	set, read with 0x191D55 a moment later	want 0x689A5F0A	got 1754947338 (0x689A5F0A)
+	right	a parked car	set, read with 0x191D55 a moment later	want 0x767DFAD1	got 1987967697 (0x767DFAD1)
+PASS	191D55	VI_GET_ENTITY_LIGHT_PARENT
+	right	a parked car	after 0x03281C	want 0x689A5F0A	got 1754947338 (0x689A5F0A)
+	right	a parked car	after 0x03281C	want 0x767DFAD1	got 1987967697 (0x767DFAD1)
+PASS	604889	VI_DOES_PED_HAVE_ROBBER_COMPONENT
+	right	a ped of our own	a new ped	want false	got false
+	right	a ped of our own	after 0x0309AB with true	want true	got true
+PASS	0309AB	VI_SET_PED_ROBBER_ENABLED
+	right	a ped of our own	with true	want 0x604889 goes from false to true	got true
+PASS	F5F81D	VI_GET_PED_DAMAGE_DEALT_FOR_TYPE
+	right	a ped of our own	kind 4, a new ped	want 1, give or take 0.001	got 1
+	right	a ped of our own	kind 4, set to 2.5	want 2.5, give or take 0.001	got 2.5
+	right	a ped of our own	kind 3, not set	want 1, give or take 0.001	got 1
+PASS	59419E	VI_GET_LAW_AREA_AT_COORDS
+	right	the player in a law area	the player's place, against 0xDF23DD	want the same area from both, not 0	got true
+PASS	DF23DD	VI_GET_LAW_AREA_OF_PED
+	right	the player in a law area	the player, against 0x59419E	want the same area from both, not 0	got true
+PASS	4A3021	VI_IS_PED_AIMING
+	right	the player with a pistol, not aiming		want false	got false
+	right	the player made to aim		want true	got true
+PASS	FD2A24	VI_IS_PED_AIMING_WEAPON
+	right	the player with a pistol, not aiming		want false	got false
+	right	the player made to aim		want true	got true
+NO CHANGE	338BA5	IS_FLASH_LIGHT_ON
+	right	the player with a flashlight, switched on	the player	want true	got true
+	same	the player with a flashlight, switched off	the player	want false	got true
+NO CHANGE	0EDAF2	VI_IS_FLASHLIGHT_ON
+	right	the player with a flashlight, switched on	the flashlight itself	want true	got true
+	same	the player with a flashlight, switched off	the flashlight itself	want false	got true
+SETUP	A62271	VI_DOES_GPS_ROUTE_HAVE_POINTS
+	right	no waypoint	the blip route	want false	got false
+	setup	a waypoint 1.1 km away, its route found	the blip route	want true	got no route after 8 seconds
+SETUP	8831E3	VI_GET_GPS_ROUTE_LENGTH
+	setup	a waypoint 1.1 km away, its route found	the same as GET_GPS_BLIP_ROUTE_LENGTH	want 0, give or take 30	got the route has no length
+SETUP	5A9D87	VI_GET_GPS_ROUTE_POINT_COUNT
+	setup	a waypoint 1.1 km away, its route found	the route's points stop at this count	want a point at count - 1, none at count	got VI_GET_GPS_ROUTE_POINT gives no first point
+PASS	24A8C3	VI_IS_PED_IN_TRANSPORT_TYPE
+	right	the player on foot		want false	got false
+	right	the player in a helicopter		want true	got true
+PASS	F73BB8	VI_IS_PED_IN_OR_ON_BOAT
+	right	the player on foot		want false	got false
+	right	the player in a boat on the water		want true	got true
+PASS	B7CABC	VI_IS_ENTITY_ITSELF_IN_WATER
+	right	the player on foot		want false	got false
+	right	the player swimming		want true	got true
+NO CHANGE	918923	IS_BOAT_ANCHORED
+	same	a boat on the water	after SET_BOAT_ANCHOR(true)	want true	got false
+	right	a boat on the water	after SET_BOAT_ANCHOR(false)	want false	got false
+note	SETUP: the car's radio on station 5: the station didn't come on
+note	SETUP: the car's radio off: the radio didn't go off
+note	SETUP: a waypoint 1.1 km away, its route found: no route after 8 seconds
+note	SETUP: a waypoint 1.1 km away, its route found: the route has no length
+note	SETUP: a waypoint 1.1 km away, its route found: VI_GET_GPS_ROUTE_POINT gives no first point
+note	open water at 542.3, 256.8, 0.32
+note	SETUP: never reached: the part stopped before this question
