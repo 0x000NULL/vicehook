@@ -2561,7 +2561,7 @@
    "confidence": "inferred-descriptive",
    "takes": "",
    "gives": "f",
-   "about": "Gives the time of day by the sun: 0 midnight, 0.25 sunrise, 0.5 the middle between sunrise and sunset, 0.75 sunset.",
+   "about": "Gives the time of day by the sun: 0 midnight, 0.25 sunrise, 0.5 when the sun is highest (13:18 in our test), 0.75 sunset.",
    "evidence": [
     {
      "kind": "code",
@@ -2601,7 +2601,7 @@
    "confidence": "inferred-descriptive",
    "takes": "faaa",
    "gives": "",
-   "about": "Turns a sun time (0 to 1) into clock hours, minutes and seconds. 0.5 is the middle between sunrise and sunset.",
+   "about": "Turns a sun time (0 to 1) into clock hours, minutes and seconds. 0.5 is when the sun is highest (13:18 in our test).",
    "evidence": [
     {
      "kind": "code",
