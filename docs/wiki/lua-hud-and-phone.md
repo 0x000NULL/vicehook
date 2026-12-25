@@ -138,7 +138,7 @@ end)
 |---|---|
 | `vh.phone_app_add(id, icon) -> bool` | Since 0.12.0. Adds a tile. `id` is a number no app of the game has. `icon` is the 64-bit key of a picture of the game's UI. |
 | `vh.phone_app_remove(id) -> bool` | Since 0.12.0. Takes your tile away. Since 0.31.0, false for one that isn't your mod's. |
-| `vh.phone_app_badge(id, on) -> bool` | Since next. Turns the red dot on your own tile on or off, without adding the tile again. false for a tile that isn't your mod's. For your own, nil and `"needs a newer ViceHook"` without it. |
+| `vh.phone_app_badge(id, on) -> bool` | Since 0.33.0. Turns the red dot on your own tile on or off, without adding the tile again. false for a tile that isn't your mod's. For your own, nil and `"needs a newer ViceHook"` without it. |
 | `vh.phone_app_shown(id) -> number or nil` | Since 0.12.0. How often the home screen has shown the tile. |
 | `vh.phone.show(layer) -> true, or nil and a reason` | Since 0.24.0. Puts one of your [layers](lua-drawing.md#keep-a-panel-in-a-layer) on the phone's screen. |
 | `vh.phone.hide() -> bool` | Since 0.24.0. Gives the game's own screen back. false when your layer isn't on it. |
@@ -235,7 +235,7 @@ Messages and contacts:
 | `vh.phone.contacts() -> {{contact, sims, sim_count}, ...}` | Since 0.29.2. The contacts. `contact` is the joaat of a name, like `vh.joaat("brian")`. `sims` has the first 4 SIMs they are on. |
 | `vh.phone.sims() -> {{sim, lead, newest}, ...}` | Since 0.29.2. The SIMs, one for each character's phone. `lead` is the joaat of `"player_jason"` or `"player_lucia"`, or nil. |
 | `vh.phone.sim_threads(sim) -> {thread, ...}` | Since 0.29.2. The threads on that SIM's phone, newest first. |
-| `vh.phone.text(sender, text, options) -> id, or nil and a reason` | Since next. The small card the game shows for a text message, with `sender` and `text` (1 to 255 bytes each). It is shown only: nothing goes in the game's messages, and nothing in the save. `options` may have `picture` (the name or key of a UI picture; a contact's own is what `PED::_0xDA5A36CE85898F68` returns for the character's hash), `seconds` (8 by default, up to 60) and `layer`. `layer` is a layer of the mod's own: when the player opens the phone while the card is up, it becomes the phone's screen, as with `vh.phone.show`. It comes off when the phone closes, when an item of the phone is chosen, and with `vh.hud.clear(id, "card")`. `vh.phone.hide()` is `false` for it. The event `phone_card` says the phone was opened on a card. The game shows its cards one after another and can hold one back, so an id is no promise that it was seen. Not run in the game yet. |
+| `vh.phone.text(sender, text, options) -> id, or nil and a reason` | Since 0.33.0. The small card the game shows for a text message, with `sender` and `text` (1 to 255 bytes each). It is shown only: nothing goes in the game's messages, and nothing in the save. `options` may have `picture` (the name or key of a UI picture; a contact's own is what `PED::_0xDA5A36CE85898F68` returns for the character's hash), `seconds` (8 by default, up to 60) and `layer`. `layer` is a layer of the mod's own: when the player opens the phone while the card is up, it becomes the phone's screen, as with `vh.phone.show`. It comes off when the phone closes, when an item of the phone is chosen, and with `vh.hud.clear(id, "card")`. `vh.phone.hide()` is `false` for it. The event `phone_card` says the phone was opened on a card. The game shows its cards one after another and can hold one back, so an id is no promise that it was seen. |
 
 - They only read. No function writes a message or adds a contact.
 - They work on game build 1.0.2.1 only, and once the story is loaded. Before that, or on another build, the lists are empty.
@@ -276,6 +276,8 @@ vh.hotkey("F13", function()
   end)
 end)
 ```
+
+- A script's phone press may do nothing when nobody has touched the pad for a while. `vh.phone.is_open()` starts looking at its first call and is false until the phone was drawn. Call it once before the press and look again about a second later. If it's still false, ask the player to press a button on the pad and try again.
 
 ## Add a row to the pause menu
 

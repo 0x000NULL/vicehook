@@ -1,5 +1,80 @@
 # Changelog
 
+## 0.33.0 (2026-12-24)
+
+- **The red dot on your own phone tile: `phoneAppBadge(id, on)`, and `vh.phone_app_badge(id, on)` in Lua.** It turns the dot on or off without
+  adding the tile again, also while the phone is open. The dot stays until the mod changes it, takes the tile off or reloads. A new
+  tile starts without one. Until now it copied the dot of the game's Settings tile.
+
+- **Show a text message on the game's own card: `hudTextCard`, and `vh.phone.text(sender, text)` in Lua.** With a layer of yours, the
+  phone shows your page when the player opens it while the card is up, and the event `phone_card` says so. Nothing goes in the game's
+  messages or the save.
+
+- **A phone tile whose id a game app has is added too.** `phoneAppAdd` took the game's own tile for the mod's, so the mod's tile never came,
+  and `phoneHomeApps` left the game's tile out. ViceHook now looks for its tiles only after the Settings tile, where it puts them.
+
+- **Bones in every part of a ped's skeleton are looked up.** ViceHook looked at the first 8 parts only, the game has up to 48. This is
+  for `pedBonesSet`, `pedBoneRotationSet`, `pedBoneTransformSet` and the Lua calls. When a bone `pedBonesSet` was given is still
+  refused, `ViceHook.log` names it, once for each reason, for the first 16 until the plugins reload. Checked in the game: a call that did 18 of 20 bones
+  before now does all 20.
+
+- **The installer updates ViceHook next to a Leonida Undead that runs on it.** It looks for `getTextWidthFont` in
+  `ZombieMode.asi`. With it, the old `ViceHook.dll` there is backed up and replaced. Without it, that copy stays as it is.
+
+- **The wiki has the last commands and menu lines that were missing.** `vh help` and `vh doctor`, the lines on the Save
+  backups page, and what C#, Rust and Luau each had left out.
+
+- **The Luau page lists every function.** `docs/luau.md` has each `vise.*` call that does something here, what it takes and
+  what it gives back.
+- **The Chinese README and porting guides match the English ones again.**
+
+- **ViceHook's menus can now show in Florida Driving Sim on a Mac.** It draws the game with Metal, where ViceHook's window
+  and `in_frame=1` don't show. ViceHook now gives its picture to Florida Driving Sim, which draws it over the game. We
+  haven't tested this on a Mac. [Linux and Mac](docs/wiki/linux-mac.md#florida-driving-sim) has the steps.
+- **The log says which step failed when ViceHook can't draw in the game's frame.** The line "could not hook the swap chain's
+  Present" now has the step and the error code.
+
+- **`flowRun` and the console's `flow` say so when they don't know a command.** `flowRun` returned 1 before, as if it
+  had worked, and nothing ran. Now it returns 0 with the list of commands.
+
+- **The wiki has a page on bringing a GTA V mod over.** It says which kinds convert today, and links to vicerpf's guide for each.
+  A car's handling is on the page itself, step by step, with which values come over and what stays behind.
+
+- **The wiki page on GTA V mods shows the easy way first.** That's vicerpf's window, from vicerpf 0.12.0 on.
+
+- **The log shows the size of the game's image.** ViceHook.log's `game image at` line ends with it now, so a bug report
+  tells a build with another image size apart.
+
+- `tools/live.py` and `tools/mcp.py` stop waiting when a frozen game doesn't answer on the pipe. They waited until the game ended.
+
+- `tools/live.py` finds the pause map when BACK opens another tab, such as JASON & LUCIA in a new game. It used to leave that tab open, so the part never went on.
+
+- **A pause menu row without a function goes when its plugin is unloaded.** Each reload left the old row in before, so
+  after four reloads `pauseRowAdd` had no room left. Rows, Settings tabs and alert pages added in the last statement of
+  `ViceHookOnLoad` belong to their plugin now too. That last part is checked offline, not in the game yet.
+
+- **`holdPauseSave` works after another plugin has let go of the same function.** Before, a hook that a plugin had taken
+  out again still kept ViceHook from holding the pause menu's Save until the game was restarted.
+  Not checked in the game yet.
+
+- **The phone's home screen scrolls.** It shows four rows of apps and moves to the rest, so the lowest rows are no longer cut
+  off. ViceHook edits the screen's layout in memory as the game reads it, and no game file is replaced. `[phone] scroll=0`
+  in `ViceHook.ini` keeps the game's own.
+- **For plugins:** each phone app (`phoneAppAdd`) takes the next free place, and taking one off keeps the others in order.
+
+- **Two phone apps no longer wipe each other's screen.** `phoneScreenShow(0)` takes away only the calling plugin's own layer.
+  Before, an app that gave the phone back could clear the one opened after it. A plugin's layer also comes off when it is
+  freed or the plugin is unloaded. `phone hide` in the console takes off any layer.
+
+- **Running out of memory while ViceHook looks for the game's natives no longer ends the game.** ViceHook now stays off for
+  that run and `ViceHook.log` says so. Checked offline, not in the game.
+
+- **The first text a mod sets no longer stops the picture for a moment.** ViceHook's hook on the game's text now goes in at the start, while the game loads.
+  Before, it went in with the first text a mod set, which could be a radio station added in the middle of play. `[text] labels=0` still keeps it out.
+
+- **Turkish.** Fixed wording and context errors in the Turkish menu texts (lang/tr.txt), and added a
+  Turkish README (README.tr.md).
+
 ## 0.32.0 (2026-12-24)
 
 - **The other anim scene calls are refused off the script thread too.** `animSceneStart`, `animSceneEnter`,

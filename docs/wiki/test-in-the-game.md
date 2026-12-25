@@ -144,7 +144,7 @@ The results folder gets the log of that part (`log.txt`), the check lines (`line
 - `reload` doesn't change `ViceHook.dll`. A new one needs a restart of the game.
 - The pause menu stops the game's scripts, so a part waits while it's open.
 - A test that starts missions or spends money changes your save. Use a copy.
-- When the game is frozen, `tools/live.py pipe` stops waiting for the answer after 120 s and says `pipe: no answer within 120 s`. The next call can't open the pipe, as the frozen game still has it taken. It tries for 10 s and gives Windows' error after `pipe:`. Since next.
+- When the game is frozen, `tools/live.py pipe` stops waiting for the answer after 120 s and says `pipe: no answer within 120 s`. The next call can't open the pipe, as the frozen game still has it taken. It tries for 10 s and gives Windows' error after `pipe:`. Since 0.33.0.
 
 ## Ask for a picture, a key or a ready state
 
@@ -181,7 +181,7 @@ while (GetFileAttributesW(L"C:\\path\\to\\mods\\shots\\my-page.done") == INVALID
 
 The key and pad presses go to the game only, through the pipe. They aren't Windows key presses.
 
-`pausemappic` and `pausemap` have changed since next. The pause menu may open on another tab, such as JASON & LUCIA in a new game. The script then presses RB until MAP is lit.
+`pausemappic` and `pausemap` changed in 0.33.0. The pause menu may open on another tab, such as JASON & LUCIA in a new game. The script then presses RB until MAP is lit.
 
 - It looks for the names where the English game has them at 16:9, so in another language it may not find the map.
 - At the end it presses B until the scripts run again, up to 4 times, and says so when they don't.

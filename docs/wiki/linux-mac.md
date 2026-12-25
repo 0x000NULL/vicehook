@@ -106,7 +106,7 @@ We haven't tested this on a Mac. These steps come from Florida Driving Sim's own
 1. In the app, open **Mods**, then **Add mod**, and pick the ViceHook release zip. You don't need to unzip it.
 2. Start the game. Mods only load on game version 1.0.2.1.
 
-Florida Driving Sim draws the game with Metal, so ViceHook can't put its window or `in_frame=1` over it like on Windows. ViceHook gives its picture to Florida Driving Sim instead, which draws it over the game. Since next. Older versions show no menu there.
+Florida Driving Sim draws the game with Metal, so ViceHook can't put its window or `in_frame=1` over it like on Windows. ViceHook gives its picture to Florida Driving Sim instead, which draws it over the game. Since 0.33.0. Older versions show no menu there.
 
 If there's no menu, look in `ViceHook.log` for the lines that start with `Florida Driving Sim:`. They say if it took ViceHook's picture. If there are none, ViceHook didn't find Florida Driving Sim's calls for mods. Please send us the log.
 

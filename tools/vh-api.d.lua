@@ -406,7 +406,7 @@ function vh.phone_app_add(id, icon) end
 function vh.phone_app_remove(id) end
 ---@return integer?
 function vh.phone_app_shown(id) end
----Turns the red dot on this mod's own tile on or off, also while the phone is open. false for a tile this mod didn't add. Since next.
+---Turns the red dot on this mod's own tile on or off, also while the phone is open. false for a tile this mod didn't add. Since 0.33.0.
 ---@return boolean?, string?
 function vh.phone_app_badge(id, on) end
 ---@return {running: boolean, ticking: boolean, busy: boolean, active: integer}?
@@ -733,7 +733,7 @@ function vh.bone_transform_clear(ped, bone) end
 ---`vh.bone_rotation`), a transform (`pos` and `scale`, as `vh.bone_transform`; one left out is 0 or 1) or both. `clear = true` gives back
 ---what this mod set on that bone. Each bone is in the list once, and the list has at most 1024. Returns how many were done and the bones
 ---that were refused, as the list names them: no such bone, a number that is not allowed, or 512 bones changed already. A bone
----the game has an index for can be refused too. Since next, ViceHook.log says why for the first 16. nil and a reason without that in this
+---the game has an index for can be refused too. Since 0.33.0, ViceHook.log says why for the first 16. nil and a reason without that in this
 ---ViceHook. Since 0.32.0.
 ---@param ped userdata
 ---@param list {bone: string|integer, rot?: number[], pos?: number[], scale?: number[], clear?: boolean}[]

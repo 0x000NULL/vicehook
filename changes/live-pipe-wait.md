@@ -1,1 +1,0 @@
-- `tools/live.py` and `tools/mcp.py` stop waiting when a frozen game doesn't answer on the pipe. They waited until the game ended.

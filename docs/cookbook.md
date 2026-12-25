@@ -1463,7 +1463,7 @@ end)
 ## 74. A red dot on your phone tile
 
 `vh.phone_app_badge` puts the red dot on the mod's own tile, as the game does for a new text. The tile gets it 30 seconds
-after the mod loads and loses it when the player selects the tile. Since next.
+after the mod loads and loses it when the player selects the tile. Since 0.33.0.
 
 ```lua
 local APP = vh.joaat("cookbookapp")
@@ -1480,7 +1480,7 @@ end)
 ## 75. Send the player a text message
 
 `vh.phone.text` shows the game's own card for a text message. When the player opens the phone while the card is up, the mod's
-page is on its screen. Nothing goes in the game's messages. F17 sends it. Since next.
+page is on its screen. Nothing goes in the game's messages. F17 sends it. Since 0.33.0.
 
 ```lua
 local page = vh.layer_begin()

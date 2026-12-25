@@ -325,13 +325,13 @@ extern "C" {
     pub fn hudNotice(kind: i32, text: *const c_char, seconds: f32) -> i32;
     /// Since ViceHook 0.14.0.
     pub fn hudNoticeClear(kind: i32, id: i32);
-    /// Since ViceHook next.
+    /// Since ViceHook 0.33.0.
     pub fn hudTextCard(sender: *const c_char, text: *const c_char, picture: u64, seconds: f32, layer: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.33.0.
     pub fn hudTextCardStatus(id: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.33.0.
     pub fn hudTextCardOpened(id: i32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.33.0.
     pub fn hudTextCardClear(id: i32);
     /// Since ViceHook 0.14.0.
     pub fn hudPrompt(text: *const c_char) -> i32;
@@ -509,7 +509,7 @@ extern "C" {
     pub fn phoneAppAdd(id: u32, icon: u64) -> BOOL;
     /// Since ViceHook 0.10.0.
     pub fn phoneAppRemove(id: u32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.33.0.
     pub fn phoneAppBadge(id: u32, on: BOOL) -> BOOL;
     /// Since ViceHook 0.10.0.
     pub fn phoneAppShown(id: u32) -> i32;

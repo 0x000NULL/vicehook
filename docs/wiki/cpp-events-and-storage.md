@@ -103,7 +103,7 @@ These come from ViceHook and ViceMenu. The text is `{}` where the table doesn't 
 | `save_started`, `save_done` | The game writes its autosave. A save from the pause menu isn't seen | |
 | `ped_dressed` | The game dressed people itself in the last frame. Only after a plugin called `pedsDressed` | `{"count":3}` |
 | `phone_select` | The player chooses something on the phone. Since 0.26.0. Only after [a call that reads the phone](cpp-phone-and-hud.md#read-the-phone) | `{"focused":ID,"item":N,"home":true}` |
-| `phone_card` | The player opens the phone while a card of `hudTextCard` is up. Since next | `{"id":N}` |
+| `phone_card` | The player opens the phone while a card of `hudTextCard` is up. Since 0.33.0 | `{"id":N}` |
 | `wheel_item_chosen` | The player takes an item of `wheelItemAdd` in hand. Since 0.29.2 | `{"key":N}` |
 | `menu_opened`, `menu_closed` | ViceMenu opens or closes | |
 | `mod_loaded` | ViceMenu loaded a Lua mod | `{"mod":"<folder>"}` |

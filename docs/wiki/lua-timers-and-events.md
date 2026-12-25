@@ -101,7 +101,7 @@ These come from the game, ViceHook and ViceMenu:
 | `mod_loaded` | A Lua mod has loaded | `{mod = "<folder>"}` |
 | `mods_reloading` | Reload Lua mods starts. Only mods that load after it and plugins get it | `{}` |
 | `phone_select` | Since 0.26.0: the player picks something on the phone | `{focused = id, item = n, home = true}` |
-| `phone_card` | Since next: the player opens the phone while a card of `vh.phone.text` is up. The newest one counts | `{id = n}` |
+| `phone_card` | Since 0.33.0: the player opens the phone while a card of `vh.phone.text` is up. The newest one counts | `{id = n}` |
 | `wheel_item_chosen` | Since 0.29.2: the player takes an item in hand that a mod added with `vh.wheel_item_add` | `{key = n}` |
 | `ped_dressed` | Since 0.23.0: the game dressed people itself in the last frame | `{count = n}` |
 

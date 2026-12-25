@@ -502,7 +502,7 @@ VH_API void pedBoneTransformClear(Ped ped, int boneTag);
 // pedBoneTransformSet, with the same limits), or both. VH_BONE_CLEAR takes those parts off that one bone, both when it is the only
 // flag; here TAG 0 is the root bone and not "all". RESULT is written into each entry: 1 done, 0 no such bone, a number that is not
 // allowed, no flag, or no room (512 changed bones in all). A bone GET_PED_BONE_INDEX has an index for can be refused too, when the
-// ped's skeleton has no entry for it: look at RESULT. Since next, ViceHook.log names a bone it can't find, once for each reason (the first 16).
+// ped's skeleton has no entry for it: look at RESULT. Since 0.33.0, ViceHook.log names a bone it can't find, once for each reason (the first 16).
 // Every number is looked at before the first bone changes, and a refused entry does not stop the others. A clear always counts as
 // done, and the room it gives back is there from the next call. Returns how many were done, 0 also for a bad argument (N over 1,024
 // too: then no RESULT is written), or -1 off the script thread, on a build ViceHook can't bend bones in (getHookFeature
@@ -1337,13 +1337,13 @@ VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* a
 // A tile of the plugin's own on the phone's home screen, after the game's, each time the phone is opened from now
 // on (a phone that is open shows it the next time). ID is the app id the tile carries: the game sends it on the
 // CELLPHONE script event channel when the tile gets focus (ITEM_FOCUSED), so pick one no game app has (theirs are the
-// joaat of names such as "camera"). When a game app does have it, your tile is still added (since next), but
+// joaat of names such as "camera"). When a game app does have it, your tile is still added (since 0.33.0), but
 // phoneFocusedApp and phone_select can't tell the two apart. ICON is the name64 of a tiled texture's name (APP_ICON_CAMERA's is
 // 0xC25D6A6B7CA1E49F). The game knows nothing else about the app: it shows no name for it, and selecting it opens
 // nothing unless the plugin (or a UI mod) reacts to the focus and select events itself. Adding an id again changes
 // its icon. Each new id gets the next place after the ones added before it, whichever plugin added them, so two plugins only
 // meet when they use the same id: make yours the joaat of your mod's name. Up to 14 tiles. The home screen holds 24 with the
-// game's own (10 or more) and scrolls (since next, unless ViceHook.ini has [phone] scroll=0); a tile after the 24th is
+// game's own (10 or more) and scrolls (since 0.33.0, unless ViceHook.ini has [phone] scroll=0); a tile after the 24th is
 // left out, because more can crash the game, and phoneAppShown stays 0. FALSE when ID is 0, 14 are added, the player turned
 // tiles off (ViceHook.ini [phone] tiles=0; getHookFeature is 0 then), or this game build lacks what it needs. A reload
 // removes every tile: add again from ScriptMain. This
@@ -1356,7 +1356,7 @@ VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon);
 VH_API BOOL phoneAppRemove(uint32_t id);
 // Turns the red dot (the notification badge) of your own tile ID on or off, without adding the tile again. It is kept until you
 // change it, take the tile off, or a reload: each phone open shows it. A phone that is open gets it within a moment, or now
-// and then only when it opens next. FALSE when ID was not added; a game app's tile is not yours to change. The dot has no number. Any thread. Since next (GetProcAddress for older ones).
+// and then only when it opens next. FALSE when ID was not added; a game app's tile is not yours to change. The dot has no number. Any thread. Since 0.33.0 (GetProcAddress for older ones).
 VH_API BOOL phoneAppBadge(uint32_t id, BOOL on);
 // How many times ViceHook has put the tile ID in the phone's list since it was added (once per phone open), -1 when
 // ID is not added. 0 after the phone was opened means the list was not as expected: the tile is not there.
@@ -1481,7 +1481,7 @@ VH_API int phoneCall(VhPhoneCall* out);
 // Colours blend as anywhere else, so a box that isn't opaque lets the game's screen show through. Record the layer again
 // and the screen changes (a few ms later). LAYER 0 takes your layer off, so the game's own screen is back. FALSE for a
 // layer that isn't there, or when the game's phone can't be drawn on here (the first call puts the hooks in, and
-// ViceHook.log says what it found). One layer at a time: the last one shown wins. Since next, 0 leaves another plugin's
+// ViceHook.log says what it found). One layer at a time: the last one shown wins. Since 0.33.0, 0 leaves another plugin's
 // layer on (TRUE too), and your layer comes off when you free it or your plugin is unloaded. Any thread, but not as the last statement
 // of a thread's main function, a present callback, a native watcher or a function put in with hookInstall: the compiler can
 // make that a jump, which hides whose layer it is. Since 0.24.0.
