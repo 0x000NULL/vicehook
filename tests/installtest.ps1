@@ -1250,6 +1250,12 @@ try {
 Assert-Run 'the list: an update never writes over the old one, and leaves no second file' 0 '^  ViceLuau\.asi +' `
     ([IO.File]::ReadAllText("$r\link.json") -eq $text -and (& $pairs) -ne $was -and (& $pairs).Contains((& $pair 'new' 'ViceHook.dll')) -and -not (Test-Path "$r\$rec.new"))
 
+Assert-Run 'an update: a file from the last install is not called unofficial' 0 '^  ViceLuau\.asi +replaced: it came from an earlier install; backup: ' `
+    (-not ($out -match '^  ViceLuau\.asi +replaced: it was not an official build'))
+[IO.File]::AppendAllText("$r\$mods\ViceLuau.asi", ' edited')
+try { $bin = "$both\new\bin"; Invoke-Install $r } finally { $bin = $mainBin }
+Assert-Run 'an update: a file changed since the last install is' 0 '^  ViceLuau\.asi +replaced: it was not an official build; backup: '
+
 # What a write that stopped halfway leaves: nothing goes, and the list stays
 $whole = [IO.File]::ReadAllText("$r\$rec")
 foreach ($c in @(@('no bytes', ''), @('{}', '{}'), @('no files', '{ "version": "0.30.0", "files": [] }'), @('half a list', $whole.Substring(0, [int]($whole.Length / 2))))) {

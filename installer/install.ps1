@@ -2185,7 +2185,8 @@ foreach ($dir in @($targets.Keys)) {
             catch { Write-Host ($row -f $f.Name, 'NOT copied (in use? close the game and run this again)'); $failed++; $noHook = $isHook; $broke = $true; continue }
             if ($official[$h]) { $state = "replaced (was $(($official[$h] -split ' ')[1]))" }
             else {
-                $state = 'replaced: it was not an official build'
+                # The table has only ViceHook.dll and ViceMenu.asi: the list says which other files an earlier install put here
+                $state = if (@($was.files | Where-Object { $_.file -eq $f.Name -and $_.sha256 -eq $h })) { 'replaced: it came from an earlier install' } else { 'replaced: it was not an official build' }
                 if ($f.Name -eq 'ViceHook.dll') {
                     $state = "replaced: it was $kind$(if ($guess) { ", $guess" })"
                     if ($guess) { $note = "If $who installer or updater puts its own copy back, ViceMenu says so in game: run install.bat again." }
