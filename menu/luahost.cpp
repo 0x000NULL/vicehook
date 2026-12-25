@@ -1987,6 +1987,17 @@ int vhPauseRowPass(lua_State* L) {
     if (!got) return lua_pushnil(L), lua_pushstring(L, "no such row"), 2;
     return lua_pushboolean(L, 1), 1;
 }
+// A pick of the mod's row closes the pause menu, from the next pick on. The mod's fn runs on the host's tick, so by then the menu is gone.
+int vhPauseRowClose(lua_State* L) {
+    const Mod& m = modOf(L);
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    luaL_checkany(L, 2);
+    const bool on = lua_toboolean(L, 2) != 0;
+    if (std::none_of(m.pauseRows.begin(), m.pauseRows.end(), [&](const Mod::PauseRow& r) { return r.id == id; }))
+        return lua_pushnil(L), lua_pushstring(L, "no such row"), 2;
+    if (!gameOf(L).pauseRowClose(id, on)) return lua_pushboolean(L, 0), lua_pushstring(L, "needs a newer ViceHook"), 2;
+    return lua_pushboolean(L, 1), 1;
+}
 // W8: anim scenes (the game's .zas state machines) for a mod: made by name, held until the mod releases them or closes, with
 // variables set and read by hash. A mod reaches only its own scenes.
 constexpr size_t kMaxScenes = 4;  // per mod (the engine holds 16 from every plugin)
@@ -4382,7 +4393,7 @@ void openApi(lua_State* L, Mod& m) {
     static const luaL_Reg radio[] = {{"add", vhRadioAdd}, {"remove", vhRadioRemove}, {"icon", vhRadioIcon}, {"tune", vhRadioTune}, {"now", vhRadioNow}, {nullptr, nullptr}};
     luaL_newlib(L, radio);
     lua_setfield(L, -2, "radio");
-    static const luaL_Reg pause[] = {{"row_add", vhPauseRowAdd}, {"row_remove", vhPauseRowRemove}, {"row_state", vhPauseRowState}, {"row_pass", vhPauseRowPass}, {nullptr, nullptr}};
+    static const luaL_Reg pause[] = {{"row_add", vhPauseRowAdd}, {"row_remove", vhPauseRowRemove}, {"row_state", vhPauseRowState}, {"row_pass", vhPauseRowPass}, {"row_close", vhPauseRowClose}, {nullptr, nullptr}};
     luaL_newlib(L, pause);
     lua_setfield(L, -2, "pause");
     static const luaL_Reg alert[] = {{"open", vhAlertOpen}, {"update", vhAlertUpdate}, {"poll", vhAlertPoll}, {"state", vhAlertState}, {"close", vhAlertClose}, {nullptr, nullptr}};

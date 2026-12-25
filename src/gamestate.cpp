@@ -25,7 +25,7 @@ GameRead g_read;         // the last frame's
 ULONGLONG g_readAt = 0;  // 0: none yet
 
 // One of the game's own screens, by its name's hash: 1 open, 0 not, -1 without the pattern or when the check faults. It
-// searches the game's list of screens with no lock, so it is for the tick only.
+// searches the game's list of screens with no lock, so it is for the tick only (gameScreenOpen, below, has one more caller).
 constexpr uint32_t kScreenPause = 0x01C46AD2, kScreenMap = 0x8646B488;  // "pause_menu", "map"
 int screenOpen(uint32_t name) {  // no C++ objects here (__try)
     uint8_t* const fn = pattern(P_UI_APP_OPEN).at;
@@ -89,6 +89,10 @@ bool freshRead(GameRead* out) {
 }
 
 }  // namespace
+
+int gameScreenOpen(uint32_t name) { return screenOpen(name); }
+int gamePausedNow() { return pausedNow(); }
+int gameLoadingNow() { return loadingNow(); }
 
 uint32_t gameStateBits(const GameRead& r, uint32_t* known) {
     uint32_t on = 0, told = 0;

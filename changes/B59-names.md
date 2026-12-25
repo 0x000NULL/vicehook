@@ -1,6 +1,6 @@
-- **525 more natives have names.** They cover peds, players, vehicles, tasks, the camera, weapons, sound, video and more. The
-  names come from the game's code and scripts, and none of them was run in the game yet. 19 have the name GTA V gave the
-  same native. The other 506 are new names that start with `VI_`, because the real name isn't known, and they are marked
+- **756 more natives have names.** They cover peds, players, vehicles, tasks, the camera, weapons, sound, video and more. The
+  names come from the game's code and scripts, and none of them was run in the game yet. 23 have the name GTA V gave the
+  same native. The other 733 are new names that start with `VI_`, because the real name isn't known, and they are marked
   `inferred-descriptive`. The natives page has a line on what each one does. The old `_0x` names still work.
   `docs/NATIVE-NAMES.md` says how a name is checked.
 - **Ten natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
@@ -24,11 +24,14 @@
     not of the maker.
 - **11 more names are probably wrong, and the natives page says so.** There is no better name for them yet. The page
   says what the game's code does for each one, for example `TASK_POLICE` takes a piece of clothing off a ped.
-- **Two natives give a vector.** The headers said they give an entity. They are `VI_GET_ENTRY_POINT_POSITION_FOR_SEAT` and
-  `VI_GET_VEHICLE_FRONT_OR_REAR_POSITION`. The second value `VI_INVERSE_TRANSFORM` takes is a vector too.
+- **Four natives give a vector.** The headers said they give an entity. They are `VI_GET_ENTRY_POINT_POSITION_FOR_SEAT`,
+  `VI_GET_VEHICLE_FRONT_OR_REAR_POSITION`, `VI_GET_PHOTO_MODE_LIGHT_POSITION` and `VI_QUATERNION_LOOK_AT`.
+- **Five natives take vectors where the headers had entities or single numbers.** They are `VI_INVERSE_TRANSFORM` (its
+  second value), `VI_QUATERNION_LOOK_AT`, `VI_QUATERNION_LOOK_AT_KEEP_UP`, `VI_MULTIPLY_TRANSFORMS_WITH_SCALE` and
+  `VI_TRANSFORM_POINT_WITH_SCALE`. Code that calls them by the old `_0x` name has to pass vectors now.
 - **Two natives take a scenario point as one value.** `VI_SET_SCENARIO_POINT_USE_DURATION` and
   `VI_GET_SCENARIO_POINT_USE_DURATION` had it as two numbers. Code that calls them by the old `_0x` name has to pass the
   scenario point now.
-- **Three natives give a number, not true or false.** They are `VI_GET_PHOTO_MODE_LIGHT_PRESET`,
-  `VI_GET_COMPOUND_USED_ELEMENTS` and `VI_GET_FACTION_HOSTILE_CHARACTERS`. In Lua, compare them with 0,
-  also under the old `_0x` name.
+- **Four natives give a number, not true or false.** They are `VI_GET_PHOTO_MODE_LIGHT_PRESET`,
+  `VI_GET_PHOTO_MODE_LIGHT_TYPE`, `VI_GET_COMPOUND_USED_ELEMENTS` and `VI_GET_FACTION_HOSTILE_CHARACTERS`. In Lua,
+  compare them with 0, also under the old `_0x` name.
