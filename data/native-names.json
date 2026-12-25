@@ -9293,7 +9293,7 @@
    "confidence": "inferred-descriptive",
    "takes": "eia",
    "gives": "e",
-   "about": "Runs a script function each time a named animation event happens on an entity. Arguments: entity, event hash, script function. It gives a handle back.",
+   "about": "Runs a script function each time a named animation event happens on an entity. Arguments: entity, event hash, script function. It gives a callback handle back. The header types it as an entity, but it isn't one.",
    "evidence": [
     {
      "kind": "code",
@@ -9311,7 +9311,7 @@
    "confidence": "inferred-descriptive",
    "takes": "eia",
    "gives": "e",
-   "about": "Runs a script function when a named animation event starts and again when it ends. Arguments: entity, event hash, script function. The function gets true at the start and false at the end.",
+   "about": "Runs a script function when a named animation event starts and again when it ends. Arguments: entity, event hash, script function. The function gets true at the start and false at the end. The header types the handle it gives as an entity, but it isn't one.",
    "evidence": [
     {
      "kind": "code",
@@ -9329,7 +9329,7 @@
    "confidence": "inferred-descriptive",
    "takes": "eie",
    "gives": "",
-   "about": "Takes away what VI_ADD_ANIM_EVENT_CALLBACK added. Arguments: entity, event hash, callback handle, often an empty one.",
+   "about": "Takes away what VI_ADD_ANIM_EVENT_CALLBACK added. Arguments: entity, event hash, callback handle, often an empty one. The header types that handle as an entity, but it isn't one.",
    "evidence": [
     {
      "kind": "code",
@@ -9347,7 +9347,7 @@
    "confidence": "inferred-descriptive",
    "takes": "eie",
    "gives": "",
-   "about": "Takes away what VI_ADD_ANIM_EVENT_SPAN_CALLBACK added. Arguments: entity, event hash, callback handle, often an empty one.",
+   "about": "Takes away what VI_ADD_ANIM_EVENT_SPAN_CALLBACK added. Arguments: entity, event hash, callback handle, often an empty one. The header types that handle as an entity, but it isn't one.",
    "evidence": [
     {
      "kind": "code",
@@ -9743,7 +9743,7 @@
    "confidence": "inferred-descriptive",
    "takes": "e",
    "gives": "b",
-   "about": "True when the handle belongs to a scripted conversation that has not been deleted. Argument: conversation.",
+   "about": "True when the handle belongs to a scripted conversation that has not been deleted. Argument: conversation. The header types it as an entity, but it isn't one.",
    "evidence": [
     {
      "kind": "code",
@@ -11083,7 +11083,7 @@
    "confidence": "inferred-descriptive",
    "takes": "ii",
    "gives": "e",
-   "about": "Gives the list of tags of a named entry in a map script section. Takes the name hash and the section hash. The list is empty when the entry is not there.",
+   "about": "Gives the list of tags of a named entry in a map script section. Takes the name hash and the section hash. The list is empty when the entry is not there. The header types the list as an entity, but it isn't one.",
    "evidence": [
     {
      "kind": "code",
@@ -11509,7 +11509,7 @@
     },
     {
      "kind": "scripts",
-     "text": "Given vehicle models. Its place in the game's list fits (after IS_POINT_IN_VOLUME, before IS_THIS_MODEL_A_BOAT)."
+     "text": "Given vehicle models."
     },
     {
      "kind": "layout",
@@ -11531,7 +11531,7 @@
     },
     {
      "kind": "scripts",
-     "text": "Given vehicle models. Its place in the game's list fits (after IS_POINT_IN_VOLUME, before IS_THIS_MODEL_A_BIKE)."
+     "text": "Given vehicle models."
     },
     {
      "kind": "layout",
