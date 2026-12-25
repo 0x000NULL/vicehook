@@ -20493,11 +20493,11 @@
    "confidence": "inferred-descriptive",
    "takes": "",
    "gives": "h",
-   "about": "Gives the date and time as milliseconds since 1 January 1970, as a 64 bit number.",
+   "about": "Gives the lower 32 bits of the milliseconds since 1 January 1970. The number starts over about every 50 days, so use it for the time between two calls, not for the date.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Reads the system time of the PC, counts it from 1970 and divides down to milliseconds. It never goes back between two calls close together."
+     "text": "Reads the system time of the PC, counts it from 1970 and divides down to milliseconds. Only the lower 32 bits are given back."
     },
     {
      "kind": "scripts",
