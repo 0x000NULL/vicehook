@@ -3,12 +3,16 @@
   same native. The other 1,103 are new names that start with `VI_`, because the real name isn't known, and they are marked
   `inferred-descriptive`. The natives page has a line on what each one does. The old `_0x` names still work.
   `docs/NATIVE-NAMES.md` says how a name is checked.
-- **Three natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
-  JavaScript, C# and the console. None of the three was run in the game yet.
+- **Five natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
+  JavaScript, C# and the console. What they do comes from the game's code, not from a test.
   - `SET_WIND_DIRECTION` is now `VI_SET_WETNESS_OVERRIDE`. It fixes how wet the ground is.
   - `GET_TV_VOLUME` is now `VI_GET_SUNSET_TIME`. It gives the hour of sunset.
   - `SET_SPECIAL_FLIGHT_MODE_RATIO` is now `VI_SET_VEHICLE_DRIVING_SPEED_LIMIT`. It limits how fast the driver of one
     vehicle may go.
+  - `IS_CINEMATIC_IDLE_CAM_RENDERING` is now `VI_IS_CLOCK_PAUSED`. It tells if the game clock is paused, not if the idle
+    camera is on.
+  - `SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON_SYNCED` is now `VI_SET_VEHICLE_ALL_INDICATOR_LIGHTS`. It switches both
+    indicator lights of a vehicle.
 - **Three natives give a vector.** The headers said they give an entity. They are `VI_GET_WORLD_BLIP_COORDS`,
   `GET_COLLISION_NORMAL_OF_LAST_HIT_FOR_ENTITY` and `VI_GET_LOCAL_ROTATION_OF_ENTITY_BONE`, and had only a `_0x` name before.
 - **Four natives take one more argument than the headers said.** Two pointers were down as one entity. They are

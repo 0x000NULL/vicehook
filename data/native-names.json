@@ -20107,15 +20107,15 @@
   },
   {
    "id": "0xEB91589DF2AD15B8",
-   "name": "VI_SET_PED_AI_BEHAVIOUR_FLAG",
+   "name": "VI_BLOCK_PED_AI_BEHAVIOUR",
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "",
-   "about": "Turns on the switch of one AI behaviour type for a ped. Arguments: ped, behaviour type number (0 to 113). It is not known if a switch that is on blocks the behaviour or allows it.",
+   "about": "Blocks one AI behaviour type for a ped. While the switch is on, the game does not start that behaviour for the ped. Arguments: ped, behaviour type number (0 to 113).",
    "evidence": [
     {
      "kind": "code",
-     "text": "Sets one bit in a list of 128 in the ped's AI behaviour component. The game's data numbers the behaviour types the same way, from 0 to 113."
+     "text": "Sets one bit in a list of 128 in the ped's AI behaviour component. The game's data numbers the behaviour types the same way, from 0 to 113. The check that comes before a behaviour starts gives no when the bit of its type is set."
     },
     {
      "kind": "scripts",
@@ -20125,15 +20125,15 @@
   },
   {
    "id": "0x14D76F7A8AFEFF04",
-   "name": "VI_CLEAR_PED_AI_BEHAVIOUR_FLAG",
+   "name": "VI_UNBLOCK_PED_AI_BEHAVIOUR",
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "",
-   "about": "Turns off the switch of one AI behaviour type for a ped. Arguments: ped, behaviour type number (0 to 113).",
+   "about": "Allows one AI behaviour type for a ped again. Arguments: ped, behaviour type number (0 to 113).",
    "evidence": [
     {
      "kind": "code",
-     "text": "Clears one bit in the list where VI_SET_PED_AI_BEHAVIOUR_FLAG sets one."
+     "text": "Clears one bit in the list where VI_BLOCK_PED_AI_BEHAVIOUR sets one."
     },
     {
      "kind": "scripts",
@@ -20143,15 +20143,15 @@
   },
   {
    "id": "0x485DD97F8E207DDE",
-   "name": "VI_SET_PED_AI_BEHAVIOUR_FLAGS_BY_CATEGORY",
+   "name": "VI_BLOCK_PED_AI_BEHAVIOURS_BY_CATEGORY",
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "",
-   "about": "Turns on the switches of all AI behaviour types of some categories for a ped. Arguments: ped, category bits added together. It is not known if a switch that is on blocks the behaviour or allows it.",
+   "about": "Blocks all AI behaviour types of some categories for a ped. Arguments: ped, category bits added together.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Goes through all behaviour types of the game's data and sets the bit of each type whose category bits match. The bits are in the list that VI_SET_PED_AI_BEHAVIOUR_FLAG uses."
+     "text": "Goes through all behaviour types of the game's data and sets the bit of each type whose category bits match. The bits are in the list that VI_BLOCK_PED_AI_BEHAVIOUR uses."
     },
     {
      "kind": "scripts",
@@ -20161,15 +20161,15 @@
   },
   {
    "id": "0x79532B92071E7FE2",
-   "name": "VI_CLEAR_PED_AI_BEHAVIOUR_FLAGS_BY_CATEGORY",
+   "name": "VI_UNBLOCK_PED_AI_BEHAVIOURS_BY_CATEGORY",
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "",
-   "about": "Turns off the switches of all AI behaviour types of some categories for a ped. Arguments: ped, category bits added together.",
+   "about": "Allows all AI behaviour types of some categories for a ped again. Arguments: ped, category bits added together.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Goes through the behaviour types like VI_SET_PED_AI_BEHAVIOUR_FLAGS_BY_CATEGORY and clears the bits in the same list."
+     "text": "Goes through the behaviour types like VI_BLOCK_PED_AI_BEHAVIOURS_BY_CATEGORY and clears the bits in the same list."
     },
     {
      "kind": "scripts",
@@ -21177,15 +21177,15 @@
   },
   {
    "id": "0xA5A0127C4208D043",
-   "name": "VI_IS_PED_AI_BEHAVIOUR_FLAG_SET",
+   "name": "VI_IS_PED_AI_BEHAVIOUR_BLOCKED",
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "b",
-   "about": "Tells if an AI behaviour flag is on for a ped. Takes the ped and the number of the flag.",
+   "about": "Tells if an AI behaviour type is blocked for a ped. Arguments: ped, behaviour type number (0 to 113).",
    "evidence": [
     {
      "kind": "code",
-     "text": "Reads one bit from the same list of 128 that VI_SET_PED_AI_BEHAVIOUR_FLAG sets and VI_CLEAR_PED_AI_BEHAVIOUR_FLAG clears."
+     "text": "Reads a copy of the list that VI_BLOCK_PED_AI_BEHAVIOUR sets. The copy can also hold blocks from other parts of the game."
     },
     {
      "kind": "scripts",
@@ -22624,6 +22624,44 @@
     {
      "kind": "scripts",
      "text": "14 calls in 9 programs. They wait for the result and take an object from it, one hands it to DELETE_OBJECT. In the game's list it stands two places after VI_CREATE_OBJECT_ASYNC."
+    }
+   ]
+  },
+  {
+   "id": "0x330984446DA4D737",
+   "was": "SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON_SYNCED",
+   "name": "VI_SET_VEHICLE_ALL_INDICATOR_LIGHTS",
+   "confidence": "inferred-descriptive",
+   "takes": "eb",
+   "gives": "",
+   "about": "Switches both indicator lights of a vehicle on or off. Arguments: vehicle, on or off.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Switches the same two lights of the vehicle's light component that SET_VEHICLE_INDICATOR_LIGHTS switches one at a time. It touches nothing that has to do with missiles."
+    },
+    {
+     "kind": "scripts",
+     "text": "Scripts mostly pass 0."
+    }
+   ]
+  },
+  {
+   "id": "0xE140157F368C1995",
+   "was": "IS_CINEMATIC_IDLE_CAM_RENDERING",
+   "name": "VI_IS_CLOCK_PAUSED",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "b",
+   "about": "Tells if the game clock is paused.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Returns the switch PAUSE_CLOCK sets."
+    },
+    {
+     "kind": "scripts",
+     "text": "35 calls. Scripts check it right before PAUSE_CLOCK, to pause the clock only when it is running and to start it only when it is paused."
     }
    ]
   }

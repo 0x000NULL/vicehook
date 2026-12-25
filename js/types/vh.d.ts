@@ -404,6 +404,7 @@ interface VhNatives {
   "CAM::VI_GET_WORLD_BLIP_GROUP_FLAGS": (p0: number) => number;
   "CAM::VI_GET_YEAR_FROM_EPOCH_SECONDS": (p0: number) => number;
   "CAM::VI_IS_CAM_DATA_DICT_LOADING": (p0: number) => boolean;
+  "CAM::VI_IS_CLOCK_PAUSED": () => boolean;
   "CAM::VI_IS_DOOR_ID_VALID": (p0: number | bigint) => boolean;
   "CAM::VI_IS_THIRD_PERSON_VIEW_MODE": (p0: number) => boolean;
   "CAM::VI_RESET_GAMEPLAY_CAM_RELATIVE_HEADING": () => void;
@@ -2155,7 +2156,7 @@ interface VhNatives {
   "PED::VI_IS_CONTROL_CONTEXT_ACTIVE": (p0: number) => boolean;
   "PED::VI_IS_PED_AIMING": (p0: Entity) => boolean;
   "PED::VI_IS_PED_AIMING_WEAPON": (p0: Entity) => boolean;
-  "PED::VI_IS_PED_AI_BEHAVIOUR_FLAG_SET": (p0: Entity, p1: number) => boolean;
+  "PED::VI_IS_PED_AI_BEHAVIOUR_BLOCKED": (p0: Entity, p1: number) => boolean;
   "PED::VI_IS_PED_BRAWLING_FLAG_SET": (p0: Entity, p1: number) => boolean;
   "PED::VI_IS_PED_DOWNED": (p0: Entity) => boolean;
   "PED::VI_IS_PED_GESTURING": (p0: Entity) => boolean;
@@ -4135,6 +4136,7 @@ interface VhNatives {
   "VEHICLE::VI_SET_FLASHLIGHT_ON": (p0: Entity, p1: boolean) => void;
   "VEHICLE::VI_SET_GLOBAL_WATER_LEVEL_OFFSET": (p0: number) => void;
   "VEHICLE::VI_SET_PARKED_VEHICLE_DENSITY_LIMIT": (p0: number) => void;
+  "VEHICLE::VI_SET_VEHICLE_ALL_INDICATOR_LIGHTS": (p0: Entity, p1: boolean) => void;
   "VEHICLE::VI_SET_VEHICLE_ARM_JOINT_POSITION": (p0: Entity, p1: number, p2: number) => void;
   "VEHICLE::VI_SET_VEHICLE_BRAKE_AMOUNT": (p0: Entity, p1: number) => void;
   "VEHICLE::VI_SET_VEHICLE_DENSITY_LIMIT": (p0: number) => void;
@@ -4631,6 +4633,8 @@ interface VhNatives {
   "_UNNAMED::VI_ATTACH_ENTITY_TO_TOWING_VEHICLE": (p0: Entity, p1: Entity, p2: boolean, p3: number, p4: number) => void;
   "_UNNAMED::VI_ATTACH_VEHICLE_TO_TOWING_VEHICLE": (p0: Entity, p1: Entity, p2: number) => void;
   "_UNNAMED::VI_BLIP_SET_ENTITY": (p0: number, p1: Entity, p2: number, p3: number, p4: boolean) => number;
+  "_UNNAMED::VI_BLOCK_PED_AI_BEHAVIOUR": (p0: Entity, p1: number) => void;
+  "_UNNAMED::VI_BLOCK_PED_AI_BEHAVIOURS_BY_CATEGORY": (p0: Entity, p1: number) => void;
   "_UNNAMED::VI_BLOCK_PERSCHAR_SPAWN": (p0: Entity) => void;
   "_UNNAMED::VI_BREAK_OFF_ENTITY_PART": (p0: Entity, p1: number, p2: boolean) => void;
   "_UNNAMED::VI_BRING_VEHICLE_TO_HALT_MS": (p0: Entity, p1: number, p2: number, p3: boolean, p4: boolean) => void;
@@ -4660,8 +4664,6 @@ interface VhNatives {
   "_UNNAMED::VI_CLEAR_PARKING_LOT_FULLNESS_OVERRIDE": (p0: number) => void;
   "_UNNAMED::VI_CLEAR_PARKING_LOT_SECTION": (p0: number, p1: number) => void;
   "_UNNAMED::VI_CLEAR_PARKING_SPACE": (p0: number, p1: number, p2: number) => void;
-  "_UNNAMED::VI_CLEAR_PED_AI_BEHAVIOUR_FLAG": (p0: Entity, p1: number) => void;
-  "_UNNAMED::VI_CLEAR_PED_AI_BEHAVIOUR_FLAGS_BY_CATEGORY": (p0: Entity, p1: number) => void;
   "_UNNAMED::VI_CLEAR_PED_INTERACTION": (p0: Entity) => void;
   "_UNNAMED::VI_CLEAR_PLAYER_FORCED_AIM_TARGET": (p0: number, p1: boolean) => void;
   "_UNNAMED::VI_CLEAR_PROMPT_LIST_FOR_ENTITY": (p0: Entity) => void;
@@ -5142,8 +5144,6 @@ interface VhNatives {
   "_UNNAMED::VI_SET_OCEAN_STATE_OVERRIDE": (p0: number, p1: boolean) => void;
   "_UNNAMED::VI_SET_PARTICLE_FX_NON_LOOPED_EVOLUTION": (p0: number, p1: number) => void;
   "_UNNAMED::VI_SET_PED_ACCURACY_PROFILE": (p0: Entity, p1: number | string) => void;
-  "_UNNAMED::VI_SET_PED_AI_BEHAVIOUR_FLAG": (p0: Entity, p1: number) => void;
-  "_UNNAMED::VI_SET_PED_AI_BEHAVIOUR_FLAGS_BY_CATEGORY": (p0: Entity, p1: number) => void;
   "_UNNAMED::VI_SET_PED_AI_WEAPON_DAMAGE_MODIFIER": (p0: Entity, p1: number) => void;
   "_UNNAMED::VI_SET_PED_HEALTH_RECHARGE_LIMIT": (p0: Entity, p1: number) => void;
   "_UNNAMED::VI_SET_PED_ITEM_INTERACTION_STATE": (p0: Entity, p1: number, p2: boolean) => void;
@@ -5237,6 +5237,8 @@ interface VhNatives {
   "_UNNAMED::VI_UI_NOTIFY_LIST_ITEM_REMOVED": (p0: number | bigint, p1: number) => void;
   "_UNNAMED::VI_UI_NOTIFY_LIST_ITEM_REMOVED_WITH_ID": (p0: number, p1: number | bigint, p2: number) => void;
   "_UNNAMED::VI_UI_PROMPT_SET_HOLD_MODE": (p0: number, p1: number) => void;
+  "_UNNAMED::VI_UNBLOCK_PED_AI_BEHAVIOUR": (p0: Entity, p1: number) => void;
+  "_UNNAMED::VI_UNBLOCK_PED_AI_BEHAVIOURS_BY_CATEGORY": (p0: Entity, p1: number) => void;
   "_UNNAMED::VI_UNLOAD_ITEM_INTERACTION": (p0: Entity, p1: number) => void;
   "_UNNAMED::VI_UNLOCK_RADIO_STATION": (p0: number) => void;
   "_UNNAMED::VI_UNLOCK_SET_NEW": (p0: number, p1: boolean, p2: number) => void;
