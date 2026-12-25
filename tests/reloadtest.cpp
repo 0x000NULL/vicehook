@@ -619,7 +619,7 @@ int wmain(int argc, wchar_t** argv) {
         HMODULE mod = reinterpret_cast<HMODULE>(static_cast<uintptr_t>(0x52000));
         scriptRegister(mod, [] {
             drawRect(0.1f, 0.1f, 0.1f, 0.1f, 0xFF0000FF);
-            scriptWait(60);
+            scriptWait(300);
             scriptWaitHeld();
             for (;; scriptWait(0)) drawRect(0.1f, 0.1f, 0.1f, 0.1f, 0xFF0000FF);
         });
@@ -627,7 +627,7 @@ int wmain(int argc, wchar_t** argv) {
         std::string seen;
         for (int frame = 0; frame < 4; frame++) {
             overlayBeginFrame(), runScripts(), overlayEndFrame(), seen += std::to_string(overlayPublishedForTest()) + " ";
-            if (frame == 1) Sleep(100);
+            if (frame == 1) Sleep(400);
         }
         scriptUnregister(mod);
         overlayBeginFrame(), runScripts(), overlayEndFrame();

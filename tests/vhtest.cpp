@@ -16953,7 +16953,14 @@ void selftestNearCar() {
 
     // the row's own way, for the nearest car with a free driver's seat
     const Vehicle car = nearestVehicle(ENTITY::GET_ENTITY_COORDS(player, FALSE), 400.f, vehicleSeatOpen);
-    if (!car.valid()) return setupMiss("nearcar: a car with a free driver's seat", "none within 400 m");
+    if (!car.valid()) {
+        int all = 0, seats = 0;
+        nearestVehicle(ENTITY::GET_ENTITY_COORDS(player, FALSE), 400.f, [&](Vehicle v) { return all++, seats += vehicleHasSeats(v), false; });
+        snprintf(d, sizeof(d), "%d vehicles within 400 m, %d of them with seats", all, seats);
+        // five cars and not one with seats: then vehicleHasSeats is wrong, not the traffic
+        if (all >= 5 && !seats) return check("nearcar: cars near the player have seats", false, d);
+        return setupMiss("nearcar: a car with a free driver's seat", d);
+    }
     const float away = flat(ENTITY::GET_ENTITY_COORDS(player, FALSE), ENTITY::GET_ENTITY_COORDS(car, FALSE));
     PED::SET_PED_INTO_VEHICLE(player, car, -1);
     pump(1500);
@@ -17005,9 +17012,13 @@ void selftestSpawnDraw() {
     g_inside = true;
     for (const ULONGLONG t0 = GetTickCount64(); !g_done && refused < 24 && GetTickCount64() - t0 < 60000;) {
         Vehicle car{};
+        const int before = g_heldTicks;
         if (spawnVehicle(kCars[(cars + refused) % 24].key, vec(p.x + 8, p.y + 8, p.z + 3), 0.f, &car)) cars++;
         else refused++;
         if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+        // a spawn that ended without a wait: give the game its frame, with no blue box in it. The red one is drawn again, because
+        // the spawns after it keep what this frame showed
+        if (g_heldTicks == before) g_inside = false, drawRect(0.25f, 0.40f, 0.15f, 0.15f, 0xFF0000FF), WAIT(0), g_inside = true;
     }
     const bool finished = g_done;
     g_inside = false, g_done = true;
