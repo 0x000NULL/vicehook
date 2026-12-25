@@ -65,6 +65,7 @@ The rest of the zip is the docs, the SDK and the installers.
 | GIMZZY's | `mods` beside `larp.exe`. It loads no mods, so it needs the ViceHook loader beside `larp.exe` |
 | VODKA | `%LARP_MODS_DIR%`, `%LOCALAPPDATA%\VODKA\mods`, the launcher's extra mods folder, or `mods` beside `vodka.exe` |
 | Kelvaroq | any folder the player picks, through ViceHook's adapter (below) |
+| Coroq | any folder the player picks, `ViceHook.dll` added as a script hook (below) |
 
 ### Kelvaroq
 
@@ -74,6 +75,14 @@ main zip or the bundle. Put it in the folder that holds `ViceHook.dll`. The play
 **Add a script hook…** and chooses that file. `install.bat` can't add it for you.
 Since 0.31.0 it finds Kelvaroq and says what to do.
 [Kelvaroq](wiki/launchers.md#kelvaroq) has the steps and what its refusal numbers mean.
+
+### Coroq
+
+Coroq maps the game itself too and calls the script hook the player adds. Since 0.33.1 `ViceHook.dll` has the export it
+calls, `coroq_on_title_mapped`, so there is no adapter. The player puts `ViceHook.dll` and the plugins in one folder, opens
+Coroq's Mods tab, picks **Add a mod…** and chooses `ViceHook.dll`. `install.bat` can't add it, and doesn't look for Coroq.
+In Coroq's plain mods folder ViceHook isn't told where the game is.
+[Coroq](wiki/launchers.md#coroq) has the steps and what the refusal numbers mean.
 
 ## Rules
 

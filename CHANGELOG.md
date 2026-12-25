@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.33.1 (2026-12-25)
+
+- **ViceHook runs on the Coroq launcher.** Put `ViceHook.dll` and your plugins in one folder and pick `ViceHook.dll` with **Add a mod…** on
+  Coroq's Mods tab. `ViceHook.dll` has the export Coroq calls, `coroq_on_title_mapped`, so it needs no adapter. When it can't
+  take the game, it gives Coroq a number that says why, and `ViceHook.log` has the reason. Tested in the game with Coroq 1.5.1, built from its source.
+
+- **Keys in use knows Coroq's keys, F9, F10 and F12.**
+
+- **`gameImageSet` can be called twice with the same image.** The second call gives TRUE too. It also no longer refuses the launcher's image
+  when ViceHook is still looking at the launcher's own program.
+
 ## 0.33.0 (2026-12-24)
 
 - **The red dot on your own phone tile: `phoneAppBadge(id, on)`, and `vh.phone_app_badge(id, on)` in Lua.** It turns the dot on or off without

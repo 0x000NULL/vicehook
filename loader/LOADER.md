@@ -39,6 +39,11 @@ It loads that `ViceHook.dll` and tells it where Kelvaroq mapped the game (`gameI
 refused, the number is why: 1 a launcher structure it doesn't know, 2 no `ViceHook.dll` beside it, 3 `ViceHook.dll`
 would not load, 4 that `ViceHook.dll` is too old, 5 ViceHook refused the image (`ViceHook.log` says why).
 
+## Coroq
+
+Coroq needs neither the proxy nor an adapter. Since 0.33.1 `ViceHook.dll` has the `coroq_on_title_mapped` export itself.
+Pick `ViceHook.dll` with **Add a mod…** on Coroq's Mods tab. The steps are in [Launchers](../docs/wiki/launchers.md#coroq).
+
 ## Who needs it
 
 Only a layer that imports `xinput1_4.dll` and has no mods loader of its own. Today that is GIMZZY's larp build.

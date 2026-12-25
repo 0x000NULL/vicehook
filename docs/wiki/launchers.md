@@ -13,6 +13,7 @@ In most of them there's nothing to turn on. [Install ViceHook](install.md), then
 | [GIMZZY's larp build](#gimzzys-larp-build) | `mods` next to `larp.exe` or its `bin` folder | Yes, the ViceHook loader |
 | [darner](#darner) | `%LOCALAPPDATA%\darner\mods` | No |
 | [Kelvaroq](#kelvaroq) | Any folder you pick | Yes, add a script hook |
+| [Coroq](#coroq) | Any folder you pick | Yes, add `ViceHook.dll` as a script hook |
 | [ReVIctory](#more-launchers-that-load-mods) | `mods` in the game's folder, or `%LOCALAPPDATA%\revictory\mods` | Yes, `VICTORY_MODS=1` |
 | WinMac (Mac) | See [Linux and Mac](linux-mac.md#winmac) | Yes |
 | Florida Driving Sim (Mac) | See [Linux and Mac](linux-mac.md#florida-driving-sim) | Yes, **Mods**, then **Add mod** |
@@ -155,6 +156,37 @@ If Kelvaroq says it refused the file, the number says why:
 `ViceHookKelvaroq.log` in the same folder says what it did.
 
 **Tested:** Kelvaroq 0.3.1-test.46 with a build of ViceHook from 2026-12-18. ViceHook started, found the game and loaded a plugin.
+
+## Coroq
+
+Since 0.33.1. Coroq loads one file that you pick, like Kelvaroq. Here that file is `ViceHook.dll` itself, so you don't need the loader zip. The installer can't do this for you.
+
+1. Make a folder for your mods. Copy `ViceHook.dll` and the `.asi` files from the ViceHook zip's `bin` folder into it.
+2. In Coroq, open the **Mods** tab, click **Add a mod…** and pick that `ViceHook.dll`. Coroq marks it as a script hook. Don't add the `.asi` files there, ViceHook loads them itself.
+3. Start the game. `ViceHook.log` in the same folder says that it runs on Coroq.
+
+Coroq uses F9, F10 and F12 itself. Pick other keys for your mods.
+
+ViceHook makes no [copy of your saves](files-and-logs.md#copies-of-your-saves) on Coroq unless you name the save folder. Add these lines to `ViceHook.ini` with your own Windows user name, then start the game again:
+
+```ini
+[saves]
+folder=C:\Users\<your name>\AppData\Local\Coroq\data
+```
+
+It has to be the full path, `%LOCALAPPDATA%` doesn't work there. If you picked another folder in Coroq under **Settings > Shaders and storage**, use that one. `ViceHook.log` says `save backup: complete` when it worked.
+
+If Coroq says ViceHook refused, the number says why:
+
+| Number | What's wrong |
+|---|---|
+| 1 | This Coroq version is one ViceHook doesn't know |
+| 2 | This copy of ViceHook is off. It was renamed, or another ViceHook runs already |
+| 3 | ViceHook refused the game. `ViceHook.log` says why |
+
+Coroq's own log is `%APPDATA%\Coroq\session.log`.
+
+**Tested:** Coroq 1.5.1, built from its source. ViceHook started, found the game and loaded its plugins. ViceMenu opened, a Lua mod ran, and both came back after a reload. The pause menu opened and the game closed normally. Coroq's own launcher and its Mods tab were not tested. In the test, Coroq's engine was started directly with `ViceHook.dll` set as its script hook. The reload was not done with the Insert key.
 
 ## Other launchers
 

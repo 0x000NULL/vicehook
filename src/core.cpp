@@ -57,7 +57,7 @@ void pluginTimesTick();
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x002100;  // 0.33.0
+constexpr uint32_t kHookVersion = 0x002101;  // 0.33.1
 // The game builds ViceHook knows, by PE timestamp. story: the script programs' layout that flow, cash and tasktypes
 // read is known for that build. A new build (an Xbox update or a PC release) gets a row here: docs/NEW-BUILD.md.
 const BuildInfo kBuilds[] = {
@@ -274,10 +274,39 @@ VH_API BOOL gameImageSet(void* base, uint64_t size) {
     auto b = static_cast<uint8_t*>(base);
     if (!b || size < (64u << 20) || !looksLikeImage(b, size))
         return vhLog("gameImageSet: %p (%llu bytes) is not a mapped image of 64 MB or more", base, size), FALSE;
-    if (g_base) return vhLog("gameImageSet: the game image is already found"), FALSE;
+    // The start thread may be looking at the launcher's own exe at this moment (kMainRule): that one is dropped when it
+    // has no native handlers, and the next look takes this image
+    if (g_base == b) return TRUE;
+    if (g_base && g_imageRule != kMainRule) return vhLog("gameImageSet: the game image is already found"), FALSE;
     g_givenBase = b;
     vhLog("gameImageSet: the game image given at %p (%llu bytes)", base, size);
     return TRUE;
+}
+
+// The Coroq launcher maps the game itself and calls this export of the "script hook" a player adds on its Mods tab, once,
+// on its start-up thread before the game's first code (its docs, coroq.app/docs/mods: the structure is version 1, 32
+// bytes, and may grow at its end). So it only notes where the game is: ViceHook's own thread, started when this DLL was
+// loaded, does the rest. Not 0 back is logged by Coroq as a refusal, and this DLL stays loaded:
+//   1 a structure this ViceHook doesn't know   2 this copy of ViceHook is off (renamed, or a second one)
+//   3 the image is not the game (gameImageSet logs why)
+struct CoroqTitle {
+    uint32_t structSize;
+    uint32_t version;
+    void* imageBase;
+    uint64_t imageSize;
+    const wchar_t* exePath;
+};
+static_assert(sizeof(CoroqTitle) == 32);
+extern "C" __declspec(dllexport) int32_t coroq_on_title_mapped(const CoroqTitle* title) {
+    if (!title || title->structSize < sizeof(CoroqTitle) || title->version != 1) {
+        vhLog("Coroq: its title structure is not one this ViceHook knows (size %u, version %u; needs 32 or more and version 1): "
+              "ViceHook stays off", title ? title->structSize : 0, title && title->structSize >= 8 ? title->version : 0);
+        return 1;
+    }
+    if (g_off) return vhLog("Coroq: this copy of ViceHook is off, so it does not take the game"), 2;
+    if (!gameImageSet(title->imageBase, title->imageSize)) return 3;
+    vhLog("running on Coroq: it loaded ViceHook as a script hook");
+    return 0;
 }
 
 uint8_t* findGameImage() {
@@ -2535,6 +2564,7 @@ VH_API int getLayerName(char* out, int cap) {
     const wchar_t* layer = L"unknown layer";
     if (_wcsnicmp(base, L"vodka", 5) == 0) layer = L"VODKA";
     else if (_wcsnicmp(base, L"kelvaroq", 8) == 0) layer = L"Kelvaroq";
+    else if (_wcsnicmp(base, L"coroq", 5) == 0) layer = L"Coroq";
     else if (_wcsnicmp(base, L"larp", 4) == 0 || _wcsnicmp(g_imageName, L"larp-image-", 11) == 0) layer = L"larp";
     else if (_wcsnicmp(g_imageName, L"darner-image-", 13) == 0) layer = L"darner";
     else if (_wcsnicmp(g_imageName, L"victory-image-", 14) == 0) layer = L"VIctory (or a fork)";

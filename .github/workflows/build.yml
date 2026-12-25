@@ -91,6 +91,8 @@ jobs:
         run: build\Release\reloadtest.exe build\Release\testplugin.asi
       - name: moduletest
         run: build\Release\moduletest.exe build\extra-modules\ViceHookModuleTest
+      - name: coroqtest
+        run: build\Release\coroqtest.exe build\Release\ViceHook.dll
       - name: kelvaroqtest
         run: build\Release\kelvaroqtest.exe build\Release\ViceHookKelvaroq.dll build\Release\ViceHook.dll
       - name: visetest
