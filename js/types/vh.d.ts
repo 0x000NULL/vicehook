@@ -732,7 +732,7 @@ interface VhNatives {
   "ENTITY::VI_GET_BINK_MOVIE_BY_NAME": (p0: number) => number;
   "ENTITY::VI_GET_BINK_MOVIE_STATE": (p0: number) => number;
   "ENTITY::VI_GET_CARRIABLE_ENTITY_TYPE": (p0: Entity) => number;
-  "ENTITY::VI_GET_COMPOUND_USED_ELEMENTS": (p0: number) => boolean;
+  "ENTITY::VI_GET_COMPOUND_USED_ELEMENTS": (p0: number) => number;
   "ENTITY::VI_GET_DAMAGE_DONE_TO_ENTITY_BY_ENTITY": (p0: Entity, p1: Entity, p2: number | bigint) => number;
   "ENTITY::VI_GET_ENTITY_BONE_POSITION_PACKED": (p0: Entity, p1: number) => Vector3;
   "ENTITY::VI_GET_ENTITY_BOUNDING_BOX": (p0: Entity, p1: number | bigint, p2: number | bigint) => void;
@@ -749,7 +749,7 @@ interface VhNatives {
   "ENTITY::VI_GET_ENTITY_MASS": (p0: Entity) => number;
   "ENTITY::VI_GET_ENTITY_PART_BONE_INDEX": (p0: Entity, p1: number) => number;
   "ENTITY::VI_GET_FACTION_COMPOUNDS": (p0: number) => Entity;
-  "ENTITY::VI_GET_FACTION_HOSTILE_CHARACTERS": (p0: number) => boolean;
+  "ENTITY::VI_GET_FACTION_HOSTILE_CHARACTERS": (p0: number) => number;
   "ENTITY::VI_GET_FACTION_HOSTILE_START_TIME": (p0: number) => number;
   "ENTITY::VI_GET_IS_CAT": (p0: Entity) => boolean;
   "ENTITY::VI_GET_IS_DOG": (p0: Entity) => boolean;
@@ -850,7 +850,7 @@ interface VhNatives {
   "ENTITY::_0x547E6D1C1BBD6D88": (p0: number, p1: number, p2: number) => void;
   "ENTITY::_0x562E4C2A72A20A2F": (p0: Entity) => Entity;
   "ENTITY::_0x57979A4864FDF531": (p0: Entity) => boolean;
-  "ENTITY::_0x58257ED08C62A66A": (p0: number) => boolean;
+  "ENTITY::_0x58257ED08C62A66A": (p0: number) => number;
   "ENTITY::_0x58B21C715DBFC527": (p0: Entity, p1: number | bigint) => void;
   "ENTITY::_0x5A45C32091206DB5": (p0: Entity, p1: boolean) => void;
   "ENTITY::_0x5BCEDE49ECAADB25": (p0: number) => boolean;
@@ -863,7 +863,7 @@ interface VhNatives {
   "ENTITY::_0x68E60CFD8037E898": (p0: number, p1: number) => void;
   "ENTITY::_0x69BBC28AFCC0AD86": (p0: Entity, p1: number, p2: number | string) => bigint;
   "ENTITY::_0x6A19993CF58EAD74": (p0: number, p1: number, p2: number | bigint) => boolean;
-  "ENTITY::_0x6FE0A6811EB17395": (p0: number) => boolean;
+  "ENTITY::_0x6FE0A6811EB17395": (p0: number) => number;
   "ENTITY::_0x6FE4EF4D0BD57244": (p0: Entity, p1: Entity) => void;
   "ENTITY::_0x723168B594433AC4": (p0: Entity, p1: number, p2: boolean) => boolean;
   "ENTITY::_0x78CFC908AAEA8DE0": (p0: Entity) => boolean;
@@ -2935,7 +2935,7 @@ interface VhNatives {
   "PLAYER::VI_GET_LEADS_RELATIONSHIP_LEVEL": () => number;
   "PLAYER::VI_GET_LEADS_RELATIONSHIP_VALUE": () => number;
   "PLAYER::VI_GET_PED_WITNESSED_CRIME": (p0: Entity, p1: number | bigint) => void;
-  "PLAYER::VI_GET_PHOTO_MODE_LIGHT_PRESET": (p0: number) => boolean;
+  "PLAYER::VI_GET_PHOTO_MODE_LIGHT_PRESET": (p0: number) => number;
   "PLAYER::VI_GET_PLAYERS_LAST_VEHICLE_B": () => Entity;
   "PLAYER::VI_GET_PLAYER_CHARACTER_HASH": (p0: number) => number;
   "PLAYER::VI_GET_PLAYER_SPECIAL_ABILITY_AMOUNT": (p0: Entity, p1: number) => number;
@@ -3008,8 +3008,8 @@ interface VhNatives {
   "PLAYER::VI_SET_PLAYER_SWITCH_PED": (p0: Entity) => void;
   "PLAYER::VI_SET_PLAYER_UNDERWATER_BREATH_PERCENT": (p0: number, p1: number) => void;
   "PLAYER::VI_SET_PLAYER_USING_ACTION_MODE": (p0: boolean) => void;
+  "PLAYER::VI_SET_PLAYER_WAYPOINT_TO_BLIP": (p0: number, p1: number) => void;
   "PLAYER::VI_SET_PLAYER_WAYPOINT_TO_COORD": (p0: number, p1: Vector3) => void;
-  "PLAYER::VI_SET_PLAYER_WAYPOINT_TO_ENTITY": (p0: number, p1: number) => void;
   "PLAYER::VI_SET_RELATIONSHIP_STAGE": (p0: number) => void;
   "PLAYER::VI_SET_SPECIAL_ABILITY_CHARGE_FRACTION": (p0: Entity, p1: number, p2: number) => void;
   "PLAYER::VI_SET_VEHICLE_PARKED": (p0: Entity, p1: boolean) => void;
@@ -3117,7 +3117,7 @@ interface VhNatives {
   "PLAYER::_0x4120447EF3E09F9E": (p0: number, p1: number | bigint) => boolean;
   "PLAYER::_0x43248C3614268FBD": (p0: number | bigint, p1: number | bigint) => number;
   "PLAYER::_0x43DE909335093488": (p0: number) => void;
-  "PLAYER::_0x4433B5071F5FDAB2": (p0: number) => boolean;
+  "PLAYER::_0x4433B5071F5FDAB2": (p0: number) => number;
   "PLAYER::_0x452DF102B925F743": (p0: number, p1: number, p2: number | bigint) => boolean;
   "PLAYER::_0x4541F51EECC19AE1": (p0: number) => void;
   "PLAYER::_0x45CF7A3B32D3D988": (p0: number, p1: Entity) => boolean;
@@ -5229,7 +5229,7 @@ interface VhNatives {
   "_UNNAMED::VI_GET_SCENARIO_POINT_COLLECTABLE": (p0: Entity) => number;
   "_UNNAMED::VI_GET_SCENARIO_POINT_COLLECTABLE_ROTATION": (p0: Entity, p1: number | bigint) => boolean;
   "_UNNAMED::VI_GET_SCENARIO_POINT_POPULATION_SET": (p0: Entity) => number;
-  "_UNNAMED::VI_GET_SCENARIO_POINT_USE_DURATION": (p0: number | bigint, p1: number | bigint) => number;
+  "_UNNAMED::VI_GET_SCENARIO_POINT_USE_DURATION": (p0: Entity) => number;
   "_UNNAMED::VI_GET_SCHEDULE_FOR_PED": (p0: Entity) => number;
   "_UNNAMED::VI_GET_SCRIPTED_AMBIENT_SPEECH_RESULT": (p0: number) => number;
   "_UNNAMED::VI_GET_SCRIPTED_AMBIENT_SPEECH_STATE": (p0: number) => number;
@@ -5647,7 +5647,7 @@ interface VhNatives {
   "_UNNAMED::VI_SET_ROAD_NODE_FLAG_IN_AREA": (p0: number, p1: number, p2: boolean, p3: boolean) => number;
   "_UNNAMED::VI_SET_ROAD_NODE_FLAG_IN_VOLUME": (p0: number, p1: number, p2: boolean, p3: boolean) => number;
   "_UNNAMED::VI_SET_ROBBERY_LOCATION_FLAGS": (p0: number | string, p1: number | bigint) => void;
-  "_UNNAMED::VI_SET_SCENARIO_POINT_USE_DURATION": (p0: number | bigint, p1: number | bigint, p2: number) => void;
+  "_UNNAMED::VI_SET_SCENARIO_POINT_USE_DURATION": (p0: Entity, p1: number) => void;
   "_UNNAMED::VI_SET_SCORE_TIMER_HAS_LEFT_ELEMENTS": (p0: boolean) => void;
   "_UNNAMED::VI_SET_SCORE_TIMER_HAS_RIGHT_ELEMENTS": (p0: boolean) => void;
   "_UNNAMED::VI_SET_SCORE_TIMER_PRIMARY_SCORE": (p0: number) => void;
@@ -6614,7 +6614,7 @@ interface VhNatives {
   "_UNNAMED::_0x4A08B8D89855593D": (p0: number, p1: Entity) => void;
   "_UNNAMED::_0x4A35BECC7F043BEC": (p0: boolean) => void;
   "_UNNAMED::_0x4A38EC146ADCB8B0": (p0: number | bigint, p1: number | bigint, p2: number | bigint, p3: number | bigint, p4: number | bigint, p5: number | bigint, p6: number | bigint) => void;
-  "_UNNAMED::_0x4A471F8B5A8B1353": (p0: number | bigint, p1: number | bigint) => number;
+  "_UNNAMED::_0x4A471F8B5A8B1353": (p0: Entity) => number;
   "_UNNAMED::_0x4A65139BDC9381C0": (p0: Entity, p1: Vector3, p2: number) => void;
   "_UNNAMED::_0x4A67294CC5D220DF": (p0: number, p1: Entity, p2: Vector3, p3: boolean, p4: boolean, p5: number) => boolean;
   "_UNNAMED::_0x4A6B5CCCEFA7811A": (p0: boolean) => void;
@@ -7603,7 +7603,7 @@ interface VhNatives {
   "_UNNAMED::_0xA8A34E5AC8A36D95": (p0: number | bigint, p1: boolean) => void;
   "_UNNAMED::_0xA8BD90BA1AD47A73": (p0: Entity) => void;
   "_UNNAMED::_0xA8D6909BDF987ECD": (p0: number) => boolean;
-  "_UNNAMED::_0xA8D808BA0CA20D9C": (p0: number | bigint, p1: number | bigint, p2: number) => void;
+  "_UNNAMED::_0xA8D808BA0CA20D9C": (p0: Entity, p1: number) => void;
   "_UNNAMED::_0xA8DEA12430B4DBDA": () => number;
   "_UNNAMED::_0xA927CEBDEDC50CFB": () => boolean;
   "_UNNAMED::_0xA94B764BC661FD57": (p0: Entity, p1: number | bigint) => void;

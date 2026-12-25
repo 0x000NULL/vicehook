@@ -1472,7 +1472,7 @@ pub mod ENTITY {
     /// inferred-descriptive
     #[inline] pub fn VI_GET_CARRIABLE_ENTITY_TYPE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xB40DF5812D83D419, &[&p0]) } }
     /// inferred-descriptive
-    #[inline] pub fn VI_GET_COMPOUND_USED_ELEMENTS(p0: i32) -> bool { unsafe { invoke::<bool>(0x58257ED08C62A66A, &[&p0]) } }
+    #[inline] pub fn VI_GET_COMPOUND_USED_ELEMENTS(p0: i32) -> i32 { unsafe { invoke::<i32>(0x58257ED08C62A66A, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_GET_DAMAGE_DONE_TO_ENTITY_BY_ENTITY(p0: Entity, p1: Entity, p2: u64) -> f32 { unsafe { invoke::<f32>(0x0B9CD4714F596CF2, &[&p0, &p1, &p2]) } }
     /// verified-descriptive
@@ -1506,7 +1506,7 @@ pub mod ENTITY {
     /// inferred-descriptive
     #[inline] pub fn VI_GET_FACTION_COMPOUNDS(p0: i32) -> Entity { unsafe { invoke::<Entity>(0x01A9E2B2E1441547, &[&p0]) } }
     /// inferred-descriptive
-    #[inline] pub fn VI_GET_FACTION_HOSTILE_CHARACTERS(p0: i32) -> bool { unsafe { invoke::<bool>(0x6FE0A6811EB17395, &[&p0]) } }
+    #[inline] pub fn VI_GET_FACTION_HOSTILE_CHARACTERS(p0: i32) -> i32 { unsafe { invoke::<i32>(0x6FE0A6811EB17395, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_GET_FACTION_HOSTILE_START_TIME(p0: i32) -> u32 { unsafe { invoke::<u32>(0x9DE59DC1E06795F6, &[&p0]) } }
     /// inferred-descriptive
@@ -1708,7 +1708,7 @@ pub mod ENTITY {
     /// unnamed
     #[inline] pub fn _0x57979A4864FDF531(p0: Entity) -> bool { unsafe { invoke::<bool>(0x57979A4864FDF531, &[&p0]) } }
     /// old name, now ENTITY::VI_GET_COMPOUND_USED_ELEMENTS
-    #[inline] pub fn _0x58257ED08C62A66A(p0: i32) -> bool { unsafe { invoke::<bool>(0x58257ED08C62A66A, &[&p0]) } }
+    #[inline] pub fn _0x58257ED08C62A66A(p0: i32) -> i32 { unsafe { invoke::<i32>(0x58257ED08C62A66A, &[&p0]) } }
     /// old name, now ENTITY::VI_SET_ALL_ENTITY_INTERACTION_FLAGS
     #[inline] pub fn _0x58B21C715DBFC527(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x58B21C715DBFC527, &[&p0, &p1]) } }
     /// unnamed
@@ -1734,7 +1734,7 @@ pub mod ENTITY {
     /// unnamed
     #[inline] pub fn _0x6A19993CF58EAD74(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x6A19993CF58EAD74, &[&p0, &p1, &p2]) } }
     /// old name, now ENTITY::VI_GET_FACTION_HOSTILE_CHARACTERS
-    #[inline] pub fn _0x6FE0A6811EB17395(p0: i32) -> bool { unsafe { invoke::<bool>(0x6FE0A6811EB17395, &[&p0]) } }
+    #[inline] pub fn _0x6FE0A6811EB17395(p0: i32) -> i32 { unsafe { invoke::<i32>(0x6FE0A6811EB17395, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x6FE4EF4D0BD57244(p0: Entity, p1: Entity) { unsafe { invoke::<()>(0x6FE4EF4D0BD57244, &[&p0, &p1]) } }
     /// old name, now ENTITY::VI_HAS_ENTITY_HEAT
@@ -5966,7 +5966,7 @@ pub mod PLAYER {
     /// inferred-descriptive
     #[inline] pub fn VI_GET_PED_WITNESSED_CRIME(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xC10B2518DEDEC47C, &[&p0, &p1]) } }
     /// inferred-descriptive
-    #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_PRESET(p0: i32) -> bool { unsafe { invoke::<bool>(0x4433B5071F5FDAB2, &[&p0]) } }
+    #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_PRESET(p0: i32) -> i32 { unsafe { invoke::<i32>(0x4433B5071F5FDAB2, &[&p0]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_PLAYERS_LAST_VEHICLE_B() -> Entity { unsafe { invoke::<Entity>(0x4696A1E656B0C1F5, &[]) } }
     /// verified-descriptive
@@ -6112,9 +6112,9 @@ pub mod PLAYER {
     /// inferred-descriptive
     #[inline] pub fn VI_SET_PLAYER_USING_ACTION_MODE(p0: bool) { unsafe { invoke::<()>(0x34F56E76DC3AA7C8, &[&p0]) } }
     /// inferred-descriptive
-    #[inline] pub fn VI_SET_PLAYER_WAYPOINT_TO_COORD(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0x6D028598F91FEBEC, &[&p0, &p1]) } }
+    #[inline] pub fn VI_SET_PLAYER_WAYPOINT_TO_BLIP(p0: i32, p1: i32) { unsafe { invoke::<()>(0x0CC0B6F6B3F609C7, &[&p0, &p1]) } }
     /// inferred-descriptive
-    #[inline] pub fn VI_SET_PLAYER_WAYPOINT_TO_ENTITY(p0: i32, p1: i32) { unsafe { invoke::<()>(0x0CC0B6F6B3F609C7, &[&p0, &p1]) } }
+    #[inline] pub fn VI_SET_PLAYER_WAYPOINT_TO_COORD(p0: i32, p1: Vector3) { unsafe { invoke::<()>(0x6D028598F91FEBEC, &[&p0, &p1]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_SET_RELATIONSHIP_STAGE(p0: i32) { unsafe { invoke::<()>(0x3F29BC097139E9E0, &[&p0]) } }
     /// inferred-descriptive
@@ -6157,7 +6157,7 @@ pub mod PLAYER {
     #[inline] pub fn _0x0BEF45D465F8523F(p0: Vector3, p1: f32) { unsafe { invoke::<()>(0x0BEF45D465F8523F, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x0C6D702E1CFE82CE(p0: u64) -> bool { unsafe { invoke::<bool>(0x0C6D702E1CFE82CE, &[&p0]) } }
-    /// old name, now PLAYER::VI_SET_PLAYER_WAYPOINT_TO_ENTITY
+    /// old name, now PLAYER::VI_SET_PLAYER_WAYPOINT_TO_BLIP
     #[inline] pub fn _0x0CC0B6F6B3F609C7(p0: i32, p1: i32) { unsafe { invoke::<()>(0x0CC0B6F6B3F609C7, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0x0CF3C62C507E765A(p0: bool, p1: i32) { unsafe { invoke::<()>(0x0CF3C62C507E765A, &[&p0, &p1]) } }
@@ -6330,7 +6330,7 @@ pub mod PLAYER {
     /// unnamed
     #[inline] pub fn _0x43DE909335093488(p0: i32) { unsafe { invoke::<()>(0x43DE909335093488, &[&p0]) } }
     /// old name, now PLAYER::VI_GET_PHOTO_MODE_LIGHT_PRESET
-    #[inline] pub fn _0x4433B5071F5FDAB2(p0: i32) -> bool { unsafe { invoke::<bool>(0x4433B5071F5FDAB2, &[&p0]) } }
+    #[inline] pub fn _0x4433B5071F5FDAB2(p0: i32) -> i32 { unsafe { invoke::<i32>(0x4433B5071F5FDAB2, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x452DF102B925F743(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x452DF102B925F743, &[&p0, &p1, &p2]) } }
     /// unnamed
@@ -10626,7 +10626,7 @@ pub mod _UNNAMED {
     /// inferred-descriptive
     #[inline] pub fn VI_GET_SCENARIO_POINT_POPULATION_SET(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xDA0E3E5D29E9B856, &[&p0]) } }
     /// inferred-descriptive
-    #[inline] pub fn VI_GET_SCENARIO_POINT_USE_DURATION(p0: u64, p1: u64) -> f32 { unsafe { invoke::<f32>(0x4A471F8B5A8B1353, &[&p0, &p1]) } }
+    #[inline] pub fn VI_GET_SCENARIO_POINT_USE_DURATION(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x4A471F8B5A8B1353, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_GET_SCHEDULE_FOR_PED(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x5026F2526045E63E, &[&p0]) } }
     /// inferred-descriptive
@@ -11462,7 +11462,7 @@ pub mod _UNNAMED {
     /// inferred-descriptive
     #[inline] pub fn VI_SET_ROBBERY_LOCATION_FLAGS(p0: u32, p1: u64) { unsafe { invoke::<()>(0xABADDE9E489FCD2A, &[&p0, &p1]) } }
     /// inferred-descriptive
-    #[inline] pub fn VI_SET_SCENARIO_POINT_USE_DURATION(p0: u64, p1: u64, p2: f32) { unsafe { invoke::<()>(0xA8D808BA0CA20D9C, &[&p0, &p1, &p2]) } }
+    #[inline] pub fn VI_SET_SCENARIO_POINT_USE_DURATION(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xA8D808BA0CA20D9C, &[&p0, &p1]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_SET_SCORE_TIMER_HAS_LEFT_ELEMENTS(p0: bool) { unsafe { invoke::<()>(0xA863083947C9A379, &[&p0]) } }
     /// inferred-descriptive
@@ -13396,7 +13396,7 @@ pub mod _UNNAMED {
     /// unnamed
     #[inline] pub fn _0x4A38EC146ADCB8B0(p0: u64, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64) { unsafe { invoke::<()>(0x4A38EC146ADCB8B0, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
     /// old name, now _UNNAMED::VI_GET_SCENARIO_POINT_USE_DURATION
-    #[inline] pub fn _0x4A471F8B5A8B1353(p0: u64, p1: u64) -> f32 { unsafe { invoke::<f32>(0x4A471F8B5A8B1353, &[&p0, &p1]) } }
+    #[inline] pub fn _0x4A471F8B5A8B1353(p0: Entity) -> f32 { unsafe { invoke::<f32>(0x4A471F8B5A8B1353, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0x4A65139BDC9381C0(p0: Entity, p1: Vector3, p2: i32) { unsafe { invoke::<()>(0x4A65139BDC9381C0, &[&p0, &p1, &p2]) } }
     /// old name, now _UNNAMED::VI_ATTACH_AREA_TO_ENTITY
@@ -15374,7 +15374,7 @@ pub mod _UNNAMED {
     /// old name, now _UNNAMED::VI_CAN_WEAPON_BE_HOLSTERED
     #[inline] pub fn _0xA8D6909BDF987ECD(p0: i32) -> bool { unsafe { invoke::<bool>(0xA8D6909BDF987ECD, &[&p0]) } }
     /// old name, now _UNNAMED::VI_SET_SCENARIO_POINT_USE_DURATION
-    #[inline] pub fn _0xA8D808BA0CA20D9C(p0: u64, p1: u64, p2: f32) { unsafe { invoke::<()>(0xA8D808BA0CA20D9C, &[&p0, &p1, &p2]) } }
+    #[inline] pub fn _0xA8D808BA0CA20D9C(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xA8D808BA0CA20D9C, &[&p0, &p1]) } }
     /// old name, now _UNNAMED::VI_GET_CURRENT_SEASON
     #[inline] pub fn _0xA8DEA12430B4DBDA() -> i32 { unsafe { invoke::<i32>(0xA8DEA12430B4DBDA, &[]) } }
     /// unnamed

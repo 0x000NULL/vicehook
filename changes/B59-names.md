@@ -40,3 +40,8 @@
 - **Four natives take one more argument than the headers said.** Two pointers were down as one entity. They are
   `GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL` and three `VI_` natives that take a stored game time apart. Code that calls
   them by the old `_0x` name has to pass the two pointers now.
+- **Two natives take a scenario point as one value.** `VI_SET_SCENARIO_POINT_USE_DURATION` and
+  `VI_GET_SCENARIO_POINT_USE_DURATION` had it as two numbers. Code that calls them by the old `_0x` name has to pass the
+  scenario point now.
+- **Three natives give a number, not true or false.** They are `VI_GET_PHOTO_MODE_LIGHT_PRESET`,
+  `VI_GET_COMPOUND_USED_ELEMENTS` and `VI_GET_FACTION_HOSTILE_CHARACTERS`.

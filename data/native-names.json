@@ -30153,25 +30153,25 @@
     },
     {
      "kind": "scripts",
-     "text": "9 calls in 3 programs, always with 0. Scripts use it when they have a position and no entity. With an entity they call VI_SET_PLAYER_WAYPOINT_TO_ENTITY."
+     "text": "9 calls in 3 programs, always with 0. Scripts use it when they have a position and no blip. With a blip they call VI_SET_PLAYER_WAYPOINT_TO_BLIP."
     }
    ]
   },
   {
    "id": "0x0CC0B6F6B3F609C7",
-   "name": "VI_SET_PLAYER_WAYPOINT_TO_ENTITY",
+   "name": "VI_SET_PLAYER_WAYPOINT_TO_BLIP",
    "confidence": "inferred-descriptive",
    "takes": "ii",
    "gives": "",
-   "about": "(number, entity). Sets the player's map waypoint on this entity. With number 0 it is the normal waypoint. Number 1 gives the marker another style.",
+   "about": "(number, blip). Sets the player's map waypoint at the place of this blip. With number 0 it is the normal waypoint. Number 1 gives the marker another style.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Reads the position from the entity. With 0 it places the waypoint with the same function that SET_NEW_WAYPOINT uses, with 1 it calls another function that places a marker with one fixed style. Any other number does nothing."
+     "text": "Finds the blip by its number and reads its position. With 0 it places the waypoint with the same function that SET_NEW_WAYPOINT uses, with 1 it calls another function that places a marker with one fixed style. Any other number does nothing."
     },
     {
      "kind": "scripts",
-     "text": "6 calls in 2 programs, always with 0. The entity comes from VI_GET_WORLD_BLIP_GROUP_BLIP. When there is none, the scripts call VI_SET_PLAYER_WAYPOINT_TO_COORD with a position."
+     "text": "6 calls in 2 programs, always with 0. The blip comes from VI_GET_WORLD_BLIP_GROUP_BLIP. When there is none, the scripts call VI_SET_PLAYER_WAYPOINT_TO_COORD with a position."
     }
    ]
   },
@@ -30746,7 +30746,7 @@
    "name": "VI_GET_PHOTO_MODE_LIGHT_PRESET",
    "confidence": "inferred-descriptive",
    "takes": "i",
-   "gives": "b",
+   "gives": "i",
    "about": "Gives the number of the light preset that one photo mode light uses. The argument is the number of the light.",
    "evidence": [
     {
@@ -30943,7 +30943,7 @@
    "id": "0xA8D808BA0CA20D9C",
    "name": "VI_SET_SCENARIO_POINT_USE_DURATION",
    "confidence": "inferred-descriptive",
-   "takes": "aaf",
+   "takes": "ef",
    "gives": "",
    "about": "Sets how long a ped uses a scenario point. Arguments: the scenario point, the time in seconds. 0 or less means no time limit.",
    "evidence": [
@@ -30961,7 +30961,7 @@
    "id": "0x4A471F8B5A8B1353",
    "name": "VI_GET_SCENARIO_POINT_USE_DURATION",
    "confidence": "inferred-descriptive",
-   "takes": "aa",
+   "takes": "e",
    "gives": "f",
    "about": "Gives how long a ped uses a scenario point, in seconds. The argument is the scenario point. 0 or less means no time limit.",
    "evidence": [
@@ -31272,8 +31272,8 @@
    "name": "VI_GET_COMPOUND_USED_ELEMENTS",
    "confidence": "inferred-descriptive",
    "takes": "i",
-   "gives": "b",
-   "about": "Tells which elements of a compound are used up, one bit for each element. Takes the compound's name hash.",
+   "gives": "i",
+   "about": "Gives which elements of a compound are used up, one bit for each element. Takes the compound's name hash.",
    "evidence": [
     {
      "kind": "code",
@@ -31632,7 +31632,7 @@
    "name": "VI_GET_FACTION_HOSTILE_CHARACTERS",
    "confidence": "inferred-descriptive",
    "takes": "i",
-   "gives": "b",
+   "gives": "i",
    "about": "Gives which player characters a faction is hostile to. Takes the faction's name hash. The result is a sum: 1 for one main character, 2 for the other.",
    "evidence": [
     {
