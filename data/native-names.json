@@ -14955,19 +14955,19 @@
   },
   {
    "id": "0xFA5A25197421F11B",
-   "name": "VI_SET_CITY_DENSITY",
+   "name": "VI_SET_CAMERA_ZOOM_AMOUNT",
    "confidence": "inferred-descriptive",
    "takes": "f",
    "gives": "",
-   "about": "Sets how busy the city is with people and traffic. Takes a number up to 1.0, anything higher counts as 1.0. GET_CITY_DENSITY gives it back.",
+   "about": "Sets how far the player's view is zoomed in, from 0.0 (not at all) to 1.0 (fully). Anything above 1.0 counts as 1.0.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the same setting under the same key as GET_CITY_DENSITY and writes the number that GET_CITY_DENSITY returns."
+     "text": "Writes the number of the camera system that VI_GET_CAMERA_ZOOM_AMOUNT gives. Its place in the game's list fits (after SET_CAM_ROT, before SET_CLOCK_DATE)."
     },
     {
      "kind": "scripts",
-     "text": "9 calls in 4 programs, some move the value a little at a time. Its place in the game's list fits (after SET_CAM_ROT, before SET_CLOCK_DATE)."
+     "text": "9 calls in 4 programs. Some move the number to 1.0 a little at a time, over about 2 seconds."
     }
    ]
   },
@@ -22662,6 +22662,25 @@
     {
      "kind": "scripts",
      "text": "35 calls. Scripts check it right before PAUSE_CLOCK, to pause the clock only when it is running and to start it only when it is paused."
+    }
+   ]
+  },
+  {
+   "id": "0x026AE368712401DA",
+   "was": "GET_CITY_DENSITY",
+   "name": "VI_GET_CAMERA_ZOOM_AMOUNT",
+   "confidence": "inferred-descriptive",
+   "takes": "",
+   "gives": "f",
+   "about": "Gives how far the player's view is zoomed in, from 0.0 (not at all) to 1.0 (fully). Takes no arguments.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Reads a number of the camera system, from the same object IS_AIM_CAM_ACTIVE and IS_FIRST_PERSON_CAMERA_ACTIVE read. The game plays one sound when it goes up and another when it goes down. Its place in the game's list fits (after GET_CAM_ROT, before GET_CLOCK_DAY_OF_MONTH)."
+    },
+    {
+     "kind": "scripts",
+     "text": "Most calls test if it is above 0, as the other choice to IS_FIRST_PERSON_AIM_CAM_ACTIVE."
     }
    ]
   }

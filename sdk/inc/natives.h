@@ -2790,7 +2790,7 @@ namespace MISC {
 	static inline void FORCE_LIGHTNING_FLASH() { vh::invoke<void>(0xAEF05F7FC9624A4Dull); }
 	// corroborated
 	static inline float GET_ANGLE_BETWEEN_2D_VECTORS(float p0, float p1, float p2, float p3) { return vh::invoke<float>(0x79F684442F201E3Bull, p0, p1, p2, p3); }
-	// inferred-medium
+	// old name, now MISC::VI_GET_CAMERA_ZOOM_AMOUNT
 	static inline float GET_CITY_DENSITY() { return vh::invoke<float>(0x026AE368712401DAull); }
 	// corroborated
 	static inline Vector3 GET_CLOSEST_POINT_ON_LINE(Vector3 p0, Vector3 p1, Vector3 p2, BOOL p3) { return vh::invoke<Vector3>(0x65313A107C5339A2ull, p0, p1, p2, p3); }
@@ -2892,6 +2892,8 @@ namespace MISC {
 	static inline void VI_CLEAR_WETNESS_OVERRIDE() { vh::invoke<void>(0xA117AF47CF2C2E11ull); }
 	// inferred-descriptive
 	static inline Hash VI_GET_BALLS_HIT_FIRST_BY_POOL_BALL(int p0, int p1, Any p2) { return vh::invoke<Hash>(0x8456A4A63BF91AF7ull, p0, p1, p2); }
+	// inferred-descriptive
+	static inline float VI_GET_CAMERA_ZOOM_AMOUNT() { return vh::invoke<float>(0x026AE368712401DAull); }
 	// inferred-descriptive
 	static inline int VI_GET_COORDS_OF_POOL_BALL_FIRST_CONTACT(int p0, int p1, Any p2) { return vh::invoke<int>(0x06453B8AE7AE3E39ull, p0, p1, p2); }
 	// inferred-descriptive
@@ -10349,9 +10351,9 @@ namespace _UNNAMED {
 	// inferred-descriptive
 	static inline void VI_SET_CACHED_OBJECTIVE(Any p0) { vh::invoke<void>(0xBB8C275AF34A2E1Eull, p0); }
 	// inferred-descriptive
-	static inline BOOL VI_SET_CHARACTER_OUTFIT_SLOT(Hash p0, int p1, Hash p2) { return vh::invoke<BOOL>(0xBCDD1890C94DD6E5ull, p0, p1, p2); }
+	static inline void VI_SET_CAMERA_ZOOM_AMOUNT(float p0) { vh::invoke<void>(0xFA5A25197421F11Bull, p0); }
 	// inferred-descriptive
-	static inline void VI_SET_CITY_DENSITY(float p0) { vh::invoke<void>(0xFA5A25197421F11Bull, p0); }
+	static inline BOOL VI_SET_CHARACTER_OUTFIT_SLOT(Hash p0, int p1, Hash p2) { return vh::invoke<BOOL>(0xBCDD1890C94DD6E5ull, p0, p1, p2); }
 	// inferred-descriptive
 	static inline void VI_SET_DAY_IN_EPOCH_SECONDS(Any p0, int p1) { vh::invoke<void>(0xC3A458699A45079Dull, p0, p1); }
 	// inferred-descriptive
@@ -16178,7 +16180,7 @@ namespace _UNNAMED {
 	static inline BOOL _0xFA1DBFBD03C82A74(Entity p0, int p1) { return vh::invoke<BOOL>(0xFA1DBFBD03C82A74ull, p0, p1); }
 	// unnamed
 	static inline void _0xFA503D9259C7B876(Entity p0) { vh::invoke<void>(0xFA503D9259C7B876ull, p0); }
-	// old name, now _UNNAMED::VI_SET_CITY_DENSITY
+	// old name, now _UNNAMED::VI_SET_CAMERA_ZOOM_AMOUNT
 	static inline void _0xFA5A25197421F11B(float p0) { vh::invoke<void>(0xFA5A25197421F11Bull, p0); }
 	// unnamed
 	static inline BOOL _0xFA8A33A686CE9E58(Entity p0) { return vh::invoke<BOOL>(0xFA8A33A686CE9E58ull, p0); }

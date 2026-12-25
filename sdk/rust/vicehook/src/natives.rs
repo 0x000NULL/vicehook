@@ -2813,7 +2813,7 @@ pub mod MISC {
     #[inline] pub fn FORCE_LIGHTNING_FLASH() { unsafe { invoke::<()>(0xAEF05F7FC9624A4D, &[]) } }
     /// corroborated
     #[inline] pub fn GET_ANGLE_BETWEEN_2D_VECTORS(p0: f32, p1: f32, p2: f32, p3: f32) -> f32 { unsafe { invoke::<f32>(0x79F684442F201E3B, &[&p0, &p1, &p2, &p3]) } }
-    /// inferred-medium
+    /// old name, now MISC::VI_GET_CAMERA_ZOOM_AMOUNT
     #[inline] pub fn GET_CITY_DENSITY() -> f32 { unsafe { invoke::<f32>(0x026AE368712401DA, &[]) } }
     /// corroborated
     #[inline] pub fn GET_CLOSEST_POINT_ON_LINE(p0: Vector3, p1: Vector3, p2: Vector3, p3: bool) -> Vector3 { unsafe { invoke::<Vector3>(0x65313A107C5339A2, &[&p0, &p1, &p2, &p3]) } }
@@ -2915,6 +2915,8 @@ pub mod MISC {
     #[inline] pub fn VI_CLEAR_WETNESS_OVERRIDE() { unsafe { invoke::<()>(0xA117AF47CF2C2E11, &[]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_GET_BALLS_HIT_FIRST_BY_POOL_BALL(p0: i32, p1: i32, p2: u64) -> u32 { unsafe { invoke::<u32>(0x8456A4A63BF91AF7, &[&p0, &p1, &p2]) } }
+    /// inferred-descriptive
+    #[inline] pub fn VI_GET_CAMERA_ZOOM_AMOUNT() -> f32 { unsafe { invoke::<f32>(0x026AE368712401DA, &[]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_GET_COORDS_OF_POOL_BALL_FIRST_CONTACT(p0: i32, p1: i32, p2: u64) -> i32 { unsafe { invoke::<i32>(0x06453B8AE7AE3E39, &[&p0, &p1, &p2]) } }
     /// inferred-descriptive
@@ -10398,9 +10400,9 @@ pub mod _UNNAMED {
     /// inferred-descriptive
     #[inline] pub fn VI_SET_CACHED_OBJECTIVE(p0: u64) { unsafe { invoke::<()>(0xBB8C275AF34A2E1E, &[&p0]) } }
     /// inferred-descriptive
-    #[inline] pub fn VI_SET_CHARACTER_OUTFIT_SLOT(p0: u32, p1: i32, p2: u32) -> bool { unsafe { invoke::<bool>(0xBCDD1890C94DD6E5, &[&p0, &p1, &p2]) } }
+    #[inline] pub fn VI_SET_CAMERA_ZOOM_AMOUNT(p0: f32) { unsafe { invoke::<()>(0xFA5A25197421F11B, &[&p0]) } }
     /// inferred-descriptive
-    #[inline] pub fn VI_SET_CITY_DENSITY(p0: f32) { unsafe { invoke::<()>(0xFA5A25197421F11B, &[&p0]) } }
+    #[inline] pub fn VI_SET_CHARACTER_OUTFIT_SLOT(p0: u32, p1: i32, p2: u32) -> bool { unsafe { invoke::<bool>(0xBCDD1890C94DD6E5, &[&p0, &p1, &p2]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_SET_DAY_IN_EPOCH_SECONDS(p0: u64, p1: i32) { unsafe { invoke::<()>(0xC3A458699A45079D, &[&p0, &p1]) } }
     /// inferred-descriptive
@@ -16227,7 +16229,7 @@ pub mod _UNNAMED {
     #[inline] pub fn _0xFA1DBFBD03C82A74(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xFA1DBFBD03C82A74, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0xFA503D9259C7B876(p0: Entity) { unsafe { invoke::<()>(0xFA503D9259C7B876, &[&p0]) } }
-    /// old name, now _UNNAMED::VI_SET_CITY_DENSITY
+    /// old name, now _UNNAMED::VI_SET_CAMERA_ZOOM_AMOUNT
     #[inline] pub fn _0xFA5A25197421F11B(p0: f32) { unsafe { invoke::<()>(0xFA5A25197421F11B, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0xFA8A33A686CE9E58(p0: Entity) -> bool { unsafe { invoke::<bool>(0xFA8A33A686CE9E58, &[&p0]) } }

@@ -1426,6 +1426,7 @@ interface VhNatives {
   "MISC::VI_ADD_PIECE_TO_OUTFIT": (p0: number, p1: number | bigint) => boolean;
   "MISC::VI_CLEAR_WETNESS_OVERRIDE": () => void;
   "MISC::VI_GET_BALLS_HIT_FIRST_BY_POOL_BALL": (p0: number, p1: number, p2: number | bigint) => number;
+  "MISC::VI_GET_CAMERA_ZOOM_AMOUNT": () => number;
   "MISC::VI_GET_COORDS_OF_POOL_BALL_FIRST_CONTACT": (p0: number, p1: number, p2: number | bigint) => number;
   "MISC::VI_GET_INTERIOR_ENTITY_SET_ENTITIES": (p0: number, p1: number) => bigint;
   "MISC::VI_GET_NUMBER_OF_POOL_BALL_CUSHION_HITS_BEFORE": (p0: number, p1: number, p2: number) => number;
@@ -5115,8 +5116,8 @@ interface VhNatives {
   "_UNNAMED::VI_SET_BLIP_NAME": (p0: number, p1: number | bigint) => void;
   "_UNNAMED::VI_SET_BLOCKING_TAG_OWNER_TO_THIS_SCRIPT": (p0: number) => void;
   "_UNNAMED::VI_SET_CACHED_OBJECTIVE": (p0: number | bigint) => void;
+  "_UNNAMED::VI_SET_CAMERA_ZOOM_AMOUNT": (p0: number) => void;
   "_UNNAMED::VI_SET_CHARACTER_OUTFIT_SLOT": (p0: number | string, p1: number, p2: number | string) => boolean;
-  "_UNNAMED::VI_SET_CITY_DENSITY": (p0: number) => void;
   "_UNNAMED::VI_SET_DAY_IN_EPOCH_SECONDS": (p0: number | bigint, p1: number) => void;
   "_UNNAMED::VI_SET_DECISION_MAKER_MODIFIER": (p0: Entity, p1: number | string) => void;
   "_UNNAMED::VI_SET_DOOR_ENTITY_FLAG": (p0: Entity, p1: number) => boolean;
