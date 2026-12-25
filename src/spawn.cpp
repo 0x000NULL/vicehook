@@ -65,16 +65,21 @@ bool inGame(uint64_t p) {
     return p < reinterpret_cast<uint64_t>(base) + nt->OptionalHeader.SizeOfImage;
 }
 
+// The block in slot `slot` now. Plain read: the list is this thread's own, and this runs before every native call, where one
+// VirtualQuery took longer than most natives do.
 uint8_t* blockAt(int slot) {
-    uint64_t b = 0;
-    return rd(__readgsqword(0x58) + uint64_t(slot) * 8, &b, 8) ? reinterpret_cast<uint8_t*>(b) : nullptr;
+    __try {
+        return *reinterpret_cast<uint8_t**>(__readgsqword(0x58) + uint64_t(slot) * 8);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
 }
 
 // The script program the task builder would use, through slot `slot`; 0 if that slot isn't the game's.
 uint64_t programVia(int slot) {
-    uint8_t* blk = blockAt(slot);
-    uint64_t ctx = 0, vt = 0, f4 = 0;
-    if (!blk || !rd(reinterpret_cast<uint64_t>(blk) + 0x1478, &ctx, 8) || !ctx || !rd(ctx, &vt, 8) || !inGame(vt) ||
+    // the search asks for slots past the end of a short list, so this read is checked first
+    uint64_t blk = 0, ctx = 0, vt = 0, f4 = 0;
+    if (!rd(__readgsqword(0x58) + uint64_t(slot) * 8, &blk, 8) || !blk || !rd(blk + 0x1478, &ctx, 8) || !ctx || !rd(ctx, &vt, 8) || !inGame(vt) ||
         !rd(vt + 0x20, &f4, 8) || !inGame(f4))
         return 0;
     uint64_t prog = 0;

@@ -294,23 +294,29 @@ const NativeLock& nativeLock() {
     }();
     return l;
 }
-uint32_t myGameId(const NativeLock& l) {
-    uint8_t* block = vhThreadBlock();  // it needs no script context: a lock is given back after a fault too
-    return block ? *reinterpret_cast<uint32_t*>(block + l.ownerOff) : 0xFFFFFFFFu;
-}
 }  // namespace
+
+// This thread's id in the game, at OWNEROFF of its block; 0xFFFFFFFF when it can't be read.
+uint32_t gameIdAt(uint32_t ownerOff) {
+    uint8_t* block = vhThreadBlock();  // it needs no script context: a lock is given back after a fault too
+    __try {  // nativeLockHeld runs before the native call's own guard
+        return block ? *reinterpret_cast<uint32_t*>(block + ownerOff) : 0xFFFFFFFFu;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0xFFFFFFFFu;
+    }
+}
 
 uint32_t nativeLockHeld() {
     const NativeLock& l = nativeLock();
     if (!l.lock) return 0;
-    const uint32_t me = myGameId(l);
+    const uint32_t me = gameIdAt(l.ownerOff);
     return me != 0xFFFFFFFFu && static_cast<uint32_t>(*reinterpret_cast<volatile uint64_t*>(l.lock) >> 32) == me
                ? *reinterpret_cast<volatile uint32_t*>(l.lock + l.countOff) : 0;
 }
 
 int nativeLockReleaseTo(uint32_t held) {
     const NativeLock& l = nativeLock();
-    const uint32_t me = l.lock ? myGameId(l) : 0xFFFFFFFFu;
+    const uint32_t me = l.lock ? gameIdAt(l.ownerOff) : 0xFFFFFFFFu;
     return me == 0xFFFFFFFFu ? 0 : nativeLockReleaseWith(l.lock, l.countOff, me, held, l.unlock);
 }
 

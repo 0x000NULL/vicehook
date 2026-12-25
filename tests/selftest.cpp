@@ -5132,6 +5132,8 @@ void fakeMakeScene(NativeContext* c) { c->ret[0] = c->args[0] == 0x1234 ? reinte
 extern "C" unsigned long _tls_index;     // this program's own TLS slot
 thread_local uint8_t t_gameBlock[0x3000];  // zero but while animSceneTests runs
 
+uint32_t gameIdAt(uint32_t ownerOff);  // src/vehparts.cpp
+
 void gameBlockTests(uint8_t* block) {
     const int own = static_cast<int>(_tls_index), before = gameSlotForTest(-1);
     // The lookup reads 128 slots, more than this program has, and what lies past the end of the list can look like a game block.
@@ -5170,8 +5172,9 @@ void gameBlockTests(uint8_t* block) {
         }
         return same ? static_cast<double>(g_regionQueries.load() - from) / (20.0 * n) : -1.0;
     };
-    double hit = 0, miss = 0, bare = 0;
+    double hit = 0, miss = 0, bare = 0, thread = 0;
     const double bareAsks = cost(query, 500, &bare), hitAsks = cost(lookup, 500, &hit);
+    const double threadAsks = cost([](void*) { return vhThreadBlock(); }, 500, &thread);  // what each native call does
     uint64_t context = 0;
     memcpy(&context, block + 0x1478, 8), memset(block + 0x1478, 0, 8);
     expect(!vhGameBlock(), "vhGameBlock: null while no block has a script context");
@@ -5179,8 +5182,29 @@ void gameBlockTests(uint8_t* block) {
     const double missAsks = cost(lookup, 5, &miss);  // in the second after that search
     memcpy(block + 0x1478, &context, 8);
     char what[260];
-    snprintf(what, sizeof(what), "vhGameBlock: one memory query a call, and one search a second when no block has a context (%.2f, %.2f us; without the check %.2f us; with no context %.2f, %.2f us)", hitAsks, hit, bare, missAsks, miss);
-    expect(bareAsks == 1 && hitAsks == 1 && missAsks < 10 && vhGameBlock() == block, what);
+    snprintf(what, sizeof(what), "vhGameBlock: no memory query a call, and one search a second when no block has a context (%.2f, %.3f us; one query takes %.2f us; with no context %.2f, %.2f us)", hitAsks, hit, bare, missAsks, miss);
+    expect(bareAsks == 1 && hitAsks == 0 && missAsks < 10 && vhGameBlock() == block, what);
+    snprintf(what, sizeof(what), "vhThreadBlock: no memory query a call (%.2f, %.3f us)", threadAsks, thread);
+    expect(threadAsks == 0, what);
+    // a slot whose entry in the list can't be read: a reserved page above the list
+    void* page = nullptr;
+    const uint64_t above = (reinterpret_cast<uint64_t>(only) + 0x1FFFF) & ~0xFFFFull;
+    for (uint64_t at = above; !page && at < above + (1ull << 33); at += 0x10000) page = VirtualAlloc(reinterpret_cast<void*>(at), 0x1000, MEM_RESERVE, PAGE_NOACCESS);
+    if (page) gameSlotForTest(static_cast<int>((reinterpret_cast<uint64_t>(page) - reinterpret_cast<uint64_t>(only)) / 8));
+    const bool refused = page && !vhThreadBlock();
+    expect(refused && vhGameBlock() == block && gameSlotForTest(own) == own, "vhThreadBlock: null for a slot that can't be read, and vhGameBlock finds the right one again");
+    const int spare = own ? 0 : 1;  // a slot whose block itself can't be read, then one that has no block
+    only[spare] = page, gameSlotForTest(spare);
+    const bool noId = page && gameIdAt(0x10) == 0xFFFFFFFF;
+    only[spare] = nullptr;
+    const bool noBlock = gameIdAt(0x10) == 0xFFFFFFFF;
+    const uint32_t id = 0x1234;
+    uint32_t was = 0;
+    memcpy(&was, block + 0x10, 4), memcpy(block + 0x10, &id, 4), gameSlotForTest(own);
+    const bool read = gameIdAt(0x10) == id;
+    memcpy(block + 0x10, &was, 4);
+    expect(noId && noBlock && read, "natives' lock: the thread's id is read from its block, and is -1 when the block can't be read or isn't there");
+    if (page) VirtualFree(page, 0, MEM_RELEASE);
     gameSlotForTest(own ? 0 : 1);  // the wrong slot, and a search that finds none
     memset(block + 0x1478, 0, 8);
     const bool none = !vhGameBlock();
