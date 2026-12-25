@@ -12,7 +12,7 @@ The rules, for each entry:
   - the confidence fits the evidence: verified-descriptive needs a game run and a `VI_` name, inferred-descriptive
     is a `VI_` name with no game run, inferred-high needs a game run and no `VI_`, inferred-medium has no game run
   - no address in the text (0x followed by 5 or more hex digits), and every file it points to is in the repo
-gen_natives.py and nativedb_page.py use apply() and load(), so the generated files and the natives page see the same names.
+gen_natives.py and nativedb_page.py use apply(), load() and shown(), so the generated files and the natives page see the same names.
 """
 import json
 import pathlib
@@ -47,6 +47,12 @@ def apply(natives, overlay, pe_timestamp=None):
         out[e["name"]] = dict(v, confidence=e["confidence"])
         done += 1
     return out, done
+
+
+def shown(confidence):
+    """The confidence word as people see it. One that doesn't stand for a game run says so."""
+    checked = confidence.startswith("verified") or confidence in ("inferred-high", "unnamed")
+    return confidence if checked else confidence + ", not checked in game"
 
 
 def evidence_line(entry):
@@ -149,6 +155,8 @@ def selftest():
     bad({"confidence": "verified-descriptive"}, "starts with VI_")
     bad({"name": "VI_X"}, "a VI_ name is verified-descriptive")
     bad({"confidence": "inferred-descriptive"}, "starts with VI_")
+    assert [shown(c) for c in ("inferred-descriptive", "guide", "verified-high", "inferred-high", "unnamed")] == [
+        "inferred-descriptive, not checked in game", "guide, not checked in game", "verified-high", "inferred-high", "unnamed"]
     code_only = dict(good, name="VI_X", confidence="inferred-descriptive")
     assert problems({"build": {"pe_timestamp": 1}, "names": [code_only]}, natives) == []
     bad(dict(code_only, evidence=[{"kind": "code", "text": "reads a flag."}]), "two kinds")

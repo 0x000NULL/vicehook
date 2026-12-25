@@ -160,7 +160,7 @@ VI_START_FREE_ROAM_AUTOSAVE() -> bool  [verified-descriptive]
 
 ```text
 > info _QUEUE_SAVEGAME_OPERATION
-_QUEUE_SAVEGAME_OPERATION(int) -> bool  [guide]
+_QUEUE_SAVEGAME_OPERATION(int) -> bool  [guide, not checked in game]
 id 0x25B9A814D864F969, handler at game+0x3E8EB30
 ```
 

@@ -18,7 +18,7 @@ These ids are not the hashes from GTA V. A hash from a GTA V list means nothing 
 
 ## How sure is a name
 
-Every name has a word with it: on the natives page, in the console's `info`, and in a comment over each function in `natives.h`.
+Every name has a word with it: on the natives page, in the console's `info`, in the VS Code extension, and in a comment over each function in `natives.h`. A name that nobody tried in a running game also says "not checked in game" there.
 
 | Word | What it means |
 |---|---|
