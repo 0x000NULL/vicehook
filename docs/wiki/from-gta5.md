@@ -35,7 +35,7 @@ vicerpf's window does it with one button, for cars, vans, motorbikes, peds and h
 
 [What converts, what doesn't](https://vicehook.com/vicerpf/wiki/from-gta5.html) says what each kind loses and what we tried in the game.
 
-The guides for cars, vans, bikes, peds and maps need vicerpf 0.11.0 or newer. Props and textures need 0.10.0 or newer. ViceHook 0.32.0 comes with 0.9.9, so [download the newest one](https://github.com/0x000NULL/vicerpf/releases/latest) for those.
+The guides for cars, vans, bikes, peds and maps need vicerpf 0.11.0 or newer. Props and textures need 0.10.0 or newer. ViceHook 0.34.0 and older come with 0.9.9, so update ViceHook or [download the newest vicerpf](https://github.com/0x000NULL/vicerpf/releases/latest) for those.
 
 ## What you need
 

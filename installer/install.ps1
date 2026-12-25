@@ -141,16 +141,16 @@ param(
     [switch]$GetVicerpf,
     [switch]$NoPrompt,
     [string]$VictoryHome = $env:VICTORY_HOME,
-    [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.9.9/vicerpf-v0.9.9-windows-x64.zip',
-    [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.5/vicerpf_mods.dll',
+    [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.14.0/vicerpf-v0.14.0-windows-x64.zip',
+    [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.7/vicerpf_mods.dll',
     [string[]]$GameProcess = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'darner')  # a package waits for these to close
 )
 $ErrorActionPreference = 'Stop'
 # The vicerpf release a package's data\ is installed with when none is on this PC, and its zip's SHA-256. Since 0.4.0
-# its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader (0.2.5, the first signed one). When the loader's pin
+# its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader (signed since 0.2.5). When the loader's pin
 # moves on, add the old one to $oldLoaders.
-$vicerpfPin = @{ Version = '0.9.9'; Sha256 = 'c80cc1e3ef982a024190ef42aaa6580037ecb41e08e478fbe684b5739ba410af' }
-$loaderPin = @{ Version = '0.2.5'; Sha256 = '345c13d16087f68435574a35525fad9b110b6db51bbcfe0513bc300c277df789' }
+$vicerpfPin = @{ Version = '0.14.0'; Sha256 = 'af51c9b788dbab84e83382a44c90f34be401dbc2e900fdcfffdda5ead6fc7829' }
+$loaderPin = @{ Version = '0.2.7'; Sha256 = '16e38cc67bef19b324ff9493ecbf9af4e2be0d38d78164de951ebe27ca143424' }
 if (-not $From) { $From = Join-Path $PSScriptRoot 'bin' }  # Windows PowerShell 5.1 has no $PSScriptRoot in param defaults
 
 # bin\ViceHook.dll and bin\ViceMenu.asi of every official release zip, by SHA-256
@@ -346,6 +346,8 @@ $oldLoaders = @{
     '2726fcc232bed54659b34a2b39702d8ca5a6cbfeb3ddfaee63c2ecf7b0229473' = '0.2.2'
     '525e9577c5acf8c3c684839bbc1cc7c98d0941414545eeddd3ce821baecc4062' = '0.2.3'
     'e4d6ed852ab97eef9cec891f29a19dd342445b5a404b7e5f0015e3ff0d7bd7c5' = '0.2.4'
+    '345c13d16087f68435574a35525fad9b110b6db51bbcfe0513bc300c277df789' = '0.2.5'
+    '39d4168ec53962440be1646e64f3c86f225d43780ff1a9c368ae4d6e8a11580a' = '0.2.6'
 }
 # Puts the zip's vicerpf_mods.dll ($zipped) over an older one of ours in each mods folder. A build it doesn't know
 # stays, and a folder without one gets none. The layers load every .dll in the folder, so the backup goes beside it,
@@ -945,6 +947,10 @@ $ask = -not $NoPrompt -and -not $DryRun -and [Environment]::UserInteractive -and
 $settingsFile = Join-Path $LocalAppData 'ViceHook\installer.json'  # the game folder, once given
 $vicerpfExe = $null
 $vicerpfHome = Join-Path $LocalAppData 'ViceHook\vicerpf'     # the last installed release's vicerpf (see the end)
+function Get-FileVersion([string]$path) {  # 0.0.0 for a file without one
+    $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+    [version]::new($v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart)
+}
 # vicerpf and the game folder, for a package's data\ (installing it, or removing a package that has one).
 # -Update puts the new vicerpf in $vicerpfHome only, so the newer of that one and the one beside this script is used.
 function Get-Vicerpf {
@@ -952,7 +958,7 @@ function Get-Vicerpf {
     $beside = @((Join-Path $PSScriptRoot 'vicerpf\vicerpf.exe'), (Join-Path $PSScriptRoot 'vicerpf.exe')) |
         Where-Object { [IO.File]::Exists($_) } | Select-Object -First 1
     $newest = @($beside, (Join-Path $vicerpfHome 'vicerpf.exe')) | Where-Object { $_ -and [IO.File]::Exists($_) } |
-        Sort-Object { $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($_); [version]::new($v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart) }, { $_ -eq $beside } -Descending |
+        Sort-Object { Get-FileVersion $_ }, { $_ -eq $beside } -Descending |
         Select-Object -First 1
     $found = if ($Vicerpf) { $Vicerpf }
              elseif ($c = Get-Command vicerpf -CommandType Application -ErrorAction SilentlyContinue) { $c[0].Source }
@@ -2300,12 +2306,35 @@ if ($files) {
 
 # vicerpf.exe and its loader, which the release zip carries in vicerpf\: a copy goes to %LOCALAPPDATA%\ViceHook\vicerpf,
 # where ViceHook finds them for the plugins that install vicerpf mods from in game (rpfModInstall). With -Update the
-# zip's vicerpf\ is the downloaded one's. -Uninstall takes the copy out once no mods folder has ViceHook.dll.
+# zip's vicerpf\ is the downloaded one's. A newer vicerpf that is already there stays: only its loader is replaced, and
+# only when it is an older one of ours. -Uninstall takes the copy out once no mods folder has ViceHook.dll.
 $bundled = @((Join-Path (Split-Path $From) 'vicerpf'), (Join-Path $PSScriptRoot 'vicerpf')) |
     Where-Object { [IO.File]::Exists((Join-Path $_ 'vicerpf.exe')) } | Select-Object -First 1
 $installing = $bundled -and $files -and -not ($mods -or $RemoveMod -or $Uninstall -or $Toggle -or $Doctor)
 if ($installing -and -not $failed) {
-    if ($DryRun) { Write-Host "vicerpf would be copied to $vicerpfHome" }
+    $there = Join-Path $vicerpfHome 'vicerpf.exe'
+    $newer = $null
+    if ([IO.File]::Exists($there)) {
+        $newer = Get-FileVersion $there
+        if ($newer -le (Get-FileVersion (Join-Path $bundled 'vicerpf.exe'))) { $newer = $null }
+    }
+    if ($newer) {
+        Write-Host "vicerpf in ${vicerpfHome}: kept, $newer is newer than the one in this zip"
+        $zipLoader = Join-Path $bundled 'vicerpf_mods.dll'
+        $homeLoader = Join-Path $vicerpfHome 'vicerpf_mods.dll'
+        try {
+            if ([IO.File]::Exists($zipLoader) -and [IO.File]::Exists($homeLoader)) {
+                $zipHash = Get-Sha256 (Read-Bytes $zipLoader)
+                $homeHash = Get-Sha256 (Read-Bytes $homeLoader)
+                $was = if ($homeHash -eq $loaderPin.Sha256) { $loaderPin.Version } else { $oldLoaders[$homeHash] }
+                if ($was -and $homeHash -ne $zipHash -and -not $oldLoaders[$zipHash]) {
+                    if (-not $DryRun) { Copy-Item -LiteralPath $zipLoader -Destination $homeLoader -Force }
+                    Write-Host "vicerpf_mods.dll in ${vicerpfHome}: $(if ($DryRun) { 'would be replaced' } else { 'replaced' }) (was $was)"
+                }
+            }
+        } catch { Write-Host "vicerpf_mods.dll in ${vicerpfHome}: NOT replaced: $_ (close the game and run this again)" }
+    }
+    elseif ($DryRun) { Write-Host "vicerpf would be copied to $vicerpfHome" }
     else {
         try {
             New-Item -ItemType Directory -Force -Path (Split-Path $vicerpfHome) | Out-Null

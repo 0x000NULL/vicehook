@@ -194,8 +194,27 @@ function Assert-KnownReleases([string]$text, [string]$where) {
     }
 }
 
+# The zip carries the vicerpf and the mod loader that installer/install.ps1 pins. A pin older than their latest public
+# release puts old versions on people's PCs, so it stops the release. Only a warning when GitHub can't be asked.
+function Assert-NewPins([string]$text, [string]$where) {
+    foreach ($p in @(@{ Name = 'vicerpfPin'; Repo = 'vicerpf' }, @{ Name = 'loaderPin'; Repo = 'vicerpf-modloader' })) {
+        if ($text -notmatch "\`$$($p.Name) = @\{ Version = '([\d.]+)'") { throw "$where has no `$$($p.Name) line" }
+        $pin = [version]$Matches[1]
+        $tag = $null
+        try { $tag = gh api "repos/0x000NULL/$($p.Repo)/releases/latest" --jq .tag_name 2>$null } catch { }
+        if ("$tag" -notmatch '^v(\d+\.\d+\.\d+)$') {
+            Write-Warning "GitHub gave no latest release of $($p.Repo): the pin $pin in $where was not checked"
+            continue
+        }
+        if ($pin -lt [version]$Matches[1]) {
+            throw "$where pins $($p.Repo) $pin, but $tag is out: move `$$($p.Name) and its URL on, and add an old loader to `$oldLoaders"
+        }
+    }
+}
+
 if (-not ($Publish -or $Finish)) {
     Assert-KnownReleases (Get-Content installer/install.ps1 -Raw) 'installer/install.ps1'
+    Assert-NewPins (Get-Content installer/install.ps1 -Raw) 'installer/install.ps1'
 
     # -DVICEHOOK_RELEASE=ON defines VH_RELEASE: this build calls itself a release. The Visual Studio projects keep the
     # define until the next configure, so the finally configures again with it OFF: later dev builds must not claim to
@@ -392,7 +411,9 @@ if ($Publish) {
     if ($ci.status -ne 'completed') { throw "build.yml is still running on ${sha}: wait for it to pass" }
     if ($ci.conclusion -ne 'success') { throw "build.yml ended in $($ci.conclusion) on ${sha}: fix main first" }
     # The release build stops on this too, but by then the tag is out, and a pushed tag can't be moved
-    Assert-KnownReleases ((Run git show "${sha}:installer/install.ps1" 6>$null) -join "`n") "installer/install.ps1 of $sha"
+    $pinned = (Run git show "${sha}:installer/install.ps1" 6>$null) -join "`n"
+    Assert-KnownReleases $pinned "installer/install.ps1 of $sha"
+    Assert-NewPins $pinned "installer/install.ps1 of $sha"
     # On origin already only if an earlier -Publish of this same commit stopped while waiting
     $remote = (Run git ls-remote --tags origin "refs/tags/v$Version" "refs/tags/v$Version^{}" | Select-Object -Last 1) -replace '\s.*'
     if ($remote -and $remote -ne $sha) { throw "origin has v$Version on $remote, not on $(if ($Commit) { '-Commit' } else { 'HEAD' }) ($sha)" }
