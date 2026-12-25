@@ -3,7 +3,7 @@
   same native. The other 733 are new names that start with `VI_`, because the real name isn't known, and they are marked
   `inferred-descriptive`. The natives page has a line on what each one does. The old `_0x` names still work.
   `docs/NATIVE-NAMES.md` says how a name is checked.
-- **A native's name now says when nobody tried it in the game.** The console's `info` and `find`, the comments in `natives.h`,
+- **A native's name now says when nobody has checked it in the game.** The console's `info` and `find`, the comments in `natives.h`,
   the VS Code extension and the natives page show "not checked in game" next to it.
 - **13 natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
   JavaScript, C# and the console. What they do comes from the game's code, not from a test.

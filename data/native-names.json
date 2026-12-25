@@ -10507,7 +10507,7 @@
    "confidence": "inferred-descriptive",
    "takes": "hi",
    "gives": "b",
-   "about": "Makes the named script area of one section from the running script's own data. Takes the name and the section.",
+   "about": "Makes the volume and the area that belong to one name, from the running script's own data. Takes the name and the section. Get them after that with VI_GET_SCRIPT_INDEX_BY_NAME (the volume) and VI_GET_SCRIPT_AREA_BY_NAME.",
    "evidence": [
     {
      "kind": "code",
@@ -13965,11 +13965,11 @@
    "confidence": "inferred-descriptive",
    "takes": "ib",
    "gives": "",
-   "about": "Fixes how rough the sea is, from 0 to 12, whatever the weather is. Arguments are the number, -1 to let the weather decide again, and a bool that is true to keep the number when the game resets its own settings.",
+   "about": "Fixes how rough the sea is, from 0 (flat) to 12 (hurricane), whatever the weather is. Arguments are the number, -1 to let the weather decide again, and a bool. With false the number lasts one frame, so call it every frame. With true it stays until you change it.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Writes a global that replaces the number of the weather when the game picks the two wave shapes of the ocean that it mixes. Numbers outside -1 to 12 do nothing."
+     "text": "Writes a global that replaces the number of the weather when the game picks the two wave shapes of the ocean that it mixes. The drawing side clears the switch after a frame unless the bool is true. Numbers outside -1 to 12 do nothing."
     },
     {
      "kind": "scripts",
