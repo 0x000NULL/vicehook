@@ -2605,7 +2605,7 @@ pub mod INTERIOR {
     #[inline] pub fn IS_INTERIOR_ENTITY_SET_ACTIVE(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0xEDA0A7BDCD7EF35D, &[&p0, &p1]) } }
     /// corroborated
     #[inline] pub fn IS_INTERIOR_READY(p0: i32) -> bool { unsafe { invoke::<bool>(0x2BA240376BEA9F2D, &[&p0]) } }
-    /// inferred-medium
+    /// old name, now INTERIOR::VI_IS_PED_RESPONDING_TO_WITNESSED_CRIME
     #[inline] pub fn IS_INTERIOR_SCENE(p0: Entity) -> bool { unsafe { invoke::<bool>(0xAF04EFE13F20E9E6, &[&p0]) } }
     /// corroborated
     #[inline] pub fn IS_VALID_INTERIOR(p0: i32) -> bool { unsafe { invoke::<bool>(0xA6086093FE83E4CE, &[&p0]) } }
@@ -2619,6 +2619,8 @@ pub mod INTERIOR {
     #[inline] pub fn VI_GET_INTERIOR_BY_MAP_ID(p0: u64) -> i32 { unsafe { invoke::<i32>(0xABBC7BD3B2060572, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_GET_INVENTORY_OWNER_ENTITY(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xB5AD4707FB5E74A2, &[&p0]) } }
+    /// inferred-descriptive
+    #[inline] pub fn VI_IS_PED_RESPONDING_TO_WITNESSED_CRIME(p0: Entity) -> bool { unsafe { invoke::<bool>(0xAF04EFE13F20E9E6, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_SET_OUTFIT_PIECE_VARIANT(p0: i32, p1: u64) -> bool { unsafe { invoke::<bool>(0xE06C2F161AC98A65, &[&p0, &p1]) } }
     /// unnamed
@@ -5821,7 +5823,7 @@ pub mod PLAYER {
     #[inline] pub fn GET_TIME_SINCE_PLAYER_HIT_VEHICLE(p0: i32) -> i32 { unsafe { invoke::<i32>(0x344BA8917949F47F, &[&p0]) } }
     /// corroborated
     #[inline] pub fn GET_WANTED_LEVEL_THRESHOLD(p0: i32) -> i32 { unsafe { invoke::<i32>(0x708270F8E4E5C4CA, &[&p0]) } }
-    /// inferred-medium
+    /// old name, now PLAYER::VI_GET_PED_WITNESSED_CRIME
     #[inline] pub fn GIVE_PLAYER_RAGDOLL_CONTROL(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xC10B2518DEDEC47C, &[&p0, &p1]) } }
     /// guide-order-conflict
     #[inline] pub fn IS_PLAYER_BEING_ARRESTED(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x9C3A7C8B37E7C516, &[&p0, &p1]) } }
@@ -5961,6 +5963,8 @@ pub mod PLAYER {
     #[inline] pub fn VI_GET_LEADS_RELATIONSHIP_LEVEL() -> u32 { unsafe { invoke::<u32>(0x1042FF45EADB37E1, &[]) } }
     /// verified-descriptive
     #[inline] pub fn VI_GET_LEADS_RELATIONSHIP_VALUE() -> f32 { unsafe { invoke::<f32>(0x90E741FD01D39097, &[]) } }
+    /// inferred-descriptive
+    #[inline] pub fn VI_GET_PED_WITNESSED_CRIME(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xC10B2518DEDEC47C, &[&p0, &p1]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_GET_PHOTO_MODE_LIGHT_PRESET(p0: i32) -> bool { unsafe { invoke::<bool>(0x4433B5071F5FDAB2, &[&p0]) } }
     /// verified-descriptive

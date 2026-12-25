@@ -28932,45 +28932,39 @@
   {
    "id": "0xAF04EFE13F20E9E6",
    "was": "IS_INTERIOR_SCENE",
-   "name": "IS_INTERIOR_SCENE",
-   "confidence": "inferred-medium",
+   "name": "VI_IS_PED_RESPONDING_TO_WITNESSED_CRIME",
+   "confidence": "inferred-descriptive",
    "takes": "e",
    "gives": "b",
-   "about": "Reads one yes or no of what a ped keeps as a witness. Argument: ped.",
+   "about": "(ped). True while the game has marked a ped as acting on a crime that they witnessed and the ped has not started to report it. False for a ped who witnessed nothing, and false again once the report starts. A report does not have to follow.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Returns one bit of the ped's witness data. It reads no interior."
+     "text": "Reads one mark in what the ped keeps as a witness, and gives false when the ped keeps nothing as a witness. VI_MAKE_PED_REPORT_CRIME can set the mark, and the game sets it too when the ped goes to look at the crime. The game clears it when the ped starts the report or when the case is dropped."
     },
     {
      "kind": "scripts",
-     "text": "2 calls in 1 program, both with a ped."
+     "text": "2 calls in 1 program. It asks this for two peds and only goes on when it is false for both."
     }
-   ],
-   "notes": [
-    "The name is probably wrong. There is no better one yet."
    ]
   },
   {
    "id": "0xC10B2518DEDEC47C",
    "was": "GIVE_PLAYER_RAGDOLL_CONTROL",
-   "name": "GIVE_PLAYER_RAGDOLL_CONTROL",
-   "confidence": "inferred-medium",
+   "name": "VI_GET_PED_WITNESSED_CRIME",
+   "confidence": "inferred-descriptive",
    "takes": "ea",
    "gives": "",
-   "about": "Copies one entry of what a ped keeps as a witness into a block of the script. Arguments: ped, address of the block.",
+   "about": "(ped, address of a block). Copies the first active crime that a ped knows of as a witness into the block. The block is 160 bytes: 8 bytes that the command leaves alone, then the record. Counted from the start of the record, the position is at byte 16, the name hash of the crime at byte 32 and the number of the crime type at byte 132. Nothing is written when the ped knows of no crime, so set the crime type to -1 first and check it after.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the entry in the ped's witness data, the same data VI_MAKE_PED_REPORT_CRIME works on, and copies it to the block. It changes nothing on the ped."
+     "text": "Goes through the crimes that the ped keeps as a witness, takes the first one that is still active and copies its record to the block, 8 bytes after the start. It writes nothing when there is none. REPORT_CRIME and VI_MAKE_PED_REPORT_CRIME take the same kind of record."
     },
     {
      "kind": "scripts",
-     "text": "15 calls in 2 programs. Most make a new block, pass it with a ped and compare one hash in it."
+     "text": "15 calls in 2 programs. Most make a new 160 byte record, set the crime type to -1, call this and then compare the name hash with fixed ones."
     }
-   ],
-   "notes": [
-    "The name is probably wrong. There is no better one yet."
    ]
   },
   {

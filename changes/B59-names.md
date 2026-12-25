@@ -3,7 +3,7 @@
   same native. The other 1,608 are new names that start with `VI_`, because the real name isn't known, and they are marked
   `inferred-descriptive`. The natives page has a line on what each one does. The old `_0x` names still work.
   `docs/NATIVE-NAMES.md` says how a name is checked.
-- **Fourteen natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
+- **Sixteen natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
   JavaScript, C# and the console. What they do comes from the game's code, not from a test.
   - `SET_WIND_DIRECTION` is now `VI_SET_WETNESS_OVERRIDE`. It fixes how wet the ground is.
   - `GET_TV_VOLUME` is now `VI_GET_SUNSET_TIME`. It gives the hour of sunset.
@@ -23,11 +23,15 @@
   - `REQUEST_STREAMED_TEXTURE_DICT` is now `VI_HIDE_HELD_ITEMS`. It hides the items that peds hold. It loads no textures.
   - `REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA` is now `VI_REMOVE_STORED_VEHICLE`. It takes one vehicle off the game's list of
     stored vehicles.
+  - `IS_INTERIOR_SCENE` is now `VI_IS_PED_RESPONDING_TO_WITNESSED_CRIME`. It tells if a ped is acting on a crime they saw
+    and has not started to report it.
+  - `GIVE_PLAYER_RAGDOLL_CONTROL` is now `VI_GET_PED_WITNESSED_CRIME`. It copies the crime a ped saw into a block of 160
+    bytes.
   - `_IS_ANIMAL_SKINNED` is now `VI_IS_BLOODY`. It tells if a ped has blood on it.
   - `IS_CONVERSATION_PED_DEAD` is now `VI_IS_DYED`. It tells if a ped has dye on it.
   - `GET_MAKE_NAME_FROM_VEHICLE_MODEL` is now `VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL`. It gives the name of the model,
     not of the maker.
-- **14 more names are probably wrong, and the natives page says so.** There is no better name for them yet. The page says what
+- **12 more names are probably wrong, and the natives page says so.** There is no better name for them yet. The page says what
   the game's code does for each one, for example `TASK_POLICE` takes a piece of clothing off a ped.
 - **Five natives give a vector.** The headers said they give an entity. They are `VI_GET_WORLD_BLIP_COORDS`,
   `GET_COLLISION_NORMAL_OF_LAST_HIT_FOR_ENTITY`, `VI_GET_LOCAL_ROTATION_OF_ENTITY_BONE`,

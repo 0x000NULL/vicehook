@@ -2589,7 +2589,7 @@ namespace INTERIOR {
 	static inline BOOL IS_INTERIOR_ENTITY_SET_ACTIVE(int p0, int p1) { return vh::invoke<BOOL>(0xEDA0A7BDCD7EF35Dull, p0, p1); }
 	// corroborated
 	static inline BOOL IS_INTERIOR_READY(int p0) { return vh::invoke<BOOL>(0x2BA240376BEA9F2Dull, p0); }
-	// inferred-medium
+	// old name, now INTERIOR::VI_IS_PED_RESPONDING_TO_WITNESSED_CRIME
 	static inline BOOL IS_INTERIOR_SCENE(Entity p0) { return vh::invoke<BOOL>(0xAF04EFE13F20E9E6ull, p0); }
 	// corroborated
 	static inline BOOL IS_VALID_INTERIOR(int p0) { return vh::invoke<BOOL>(0xA6086093FE83E4CEull, p0); }
@@ -2603,6 +2603,8 @@ namespace INTERIOR {
 	static inline int VI_GET_INTERIOR_BY_MAP_ID(Any p0) { return vh::invoke<int>(0xABBC7BD3B2060572ull, p0); }
 	// inferred-descriptive
 	static inline Entity VI_GET_INVENTORY_OWNER_ENTITY(int p0) { return vh::invoke<Entity>(0xB5AD4707FB5E74A2ull, p0); }
+	// inferred-descriptive
+	static inline BOOL VI_IS_PED_RESPONDING_TO_WITNESSED_CRIME(Entity p0) { return vh::invoke<BOOL>(0xAF04EFE13F20E9E6ull, p0); }
 	// inferred-descriptive
 	static inline BOOL VI_SET_OUTFIT_PIECE_VARIANT(int p0, Any p1) { return vh::invoke<BOOL>(0xE06C2F161AC98A65ull, p0, p1); }
 	// unnamed
@@ -5790,7 +5792,7 @@ namespace PLAYER {
 	static inline int GET_TIME_SINCE_PLAYER_HIT_VEHICLE(int p0) { return vh::invoke<int>(0x344BA8917949F47Full, p0); }
 	// corroborated
 	static inline int GET_WANTED_LEVEL_THRESHOLD(int p0) { return vh::invoke<int>(0x708270F8E4E5C4CAull, p0); }
-	// inferred-medium
+	// old name, now PLAYER::VI_GET_PED_WITNESSED_CRIME
 	static inline void GIVE_PLAYER_RAGDOLL_CONTROL(Entity p0, Any p1) { vh::invoke<void>(0xC10B2518DEDEC47Cull, p0, p1); }
 	// guide-order-conflict
 	static inline BOOL IS_PLAYER_BEING_ARRESTED(Entity p0, BOOL p1) { return vh::invoke<BOOL>(0x9C3A7C8B37E7C516ull, p0, p1); }
@@ -5930,6 +5932,8 @@ namespace PLAYER {
 	static inline Hash VI_GET_LEADS_RELATIONSHIP_LEVEL() { return vh::invoke<Hash>(0x1042FF45EADB37E1ull); }
 	// verified-descriptive
 	static inline float VI_GET_LEADS_RELATIONSHIP_VALUE() { return vh::invoke<float>(0x90E741FD01D39097ull); }
+	// inferred-descriptive
+	static inline void VI_GET_PED_WITNESSED_CRIME(Entity p0, Any p1) { vh::invoke<void>(0xC10B2518DEDEC47Cull, p0, p1); }
 	// inferred-descriptive
 	static inline BOOL VI_GET_PHOTO_MODE_LIGHT_PRESET(int p0) { return vh::invoke<BOOL>(0x4433B5071F5FDAB2ull, p0); }
 	// verified-descriptive

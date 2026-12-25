@@ -1292,6 +1292,7 @@ interface VhNatives {
   "INTERIOR::UNPIN_INTERIOR": (p0: number) => void;
   "INTERIOR::VI_GET_INTERIOR_BY_MAP_ID": (p0: number | bigint) => number;
   "INTERIOR::VI_GET_INVENTORY_OWNER_ENTITY": (p0: number) => Entity;
+  "INTERIOR::VI_IS_PED_RESPONDING_TO_WITNESSED_CRIME": (p0: Entity) => boolean;
   "INTERIOR::VI_SET_OUTFIT_PIECE_VARIANT": (p0: number, p1: number | bigint) => boolean;
   "INTERIOR::_0x6C2584EC05513F56": (p0: number, p1: number | bigint) => Entity;
   "INTERIOR::_0xABBC7BD3B2060572": (p0: number | bigint) => number;
@@ -2933,6 +2934,7 @@ interface VhNatives {
   "PLAYER::VI_GET_DISCOVERABLE_NAME_HASH_FROM_POPULATION_SET": (p0: number | string, p1: number) => number;
   "PLAYER::VI_GET_LEADS_RELATIONSHIP_LEVEL": () => number;
   "PLAYER::VI_GET_LEADS_RELATIONSHIP_VALUE": () => number;
+  "PLAYER::VI_GET_PED_WITNESSED_CRIME": (p0: Entity, p1: number | bigint) => void;
   "PLAYER::VI_GET_PHOTO_MODE_LIGHT_PRESET": (p0: number) => boolean;
   "PLAYER::VI_GET_PLAYERS_LAST_VEHICLE_B": () => Entity;
   "PLAYER::VI_GET_PLAYER_CHARACTER_HASH": (p0: number) => number;
