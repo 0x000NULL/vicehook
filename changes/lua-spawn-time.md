@@ -1,0 +1,1 @@
+- **A Lua mod that spawns something isn't named as slow for it.** The wait for the game was counted as the mod's own time.

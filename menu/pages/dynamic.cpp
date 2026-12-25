@@ -7,6 +7,25 @@
 // ---------------------------------------------------------------------------
 constexpr int kMaxResults = 200;
 
+// The pages of add-on models, each with its row on its shelf while there are any (B73).
+void buildAddonPages() {
+    for (const AddonPage& p : g_addonPages) {
+        std::vector<Item>& rows = g_pages[p.shelf].items;
+        const auto row = rows.begin() + p.row;
+        const bool shown = row != rows.end() && row->page == p.page;
+        const auto models = addonModels(p.kind);
+        if (shown && models.empty()) rows.erase(row);
+        if (models.empty()) continue;  // the page keeps its rows: someone may be on it
+        if (!shown) {
+            Item it = link(p.title, p.page);
+            if (p.id) it.id = p.id;
+            rows.insert(row, std::move(it));
+        }
+        g_pages[p.page].items.clear();
+        for (const SpawnModel* m : models) g_pages[p.page].items.push_back(p.item(m));
+    }
+}
+
 void buildSearch() {
     Page& p = g_pages[SEARCH_P];
     p.title = tr("Search");
@@ -20,6 +39,9 @@ void buildSearch() {
     int options = 0;
     for (size_t pi = 0; pi < g_pages.size(); pi++) {
         if (pi == SEARCH_P || pi == FAV_P || pi == RECENT_P) continue;
+        if (std::any_of(std::begin(g_addonPages), std::end(g_addonPages), [&](const AddonPage& a) {
+                return a.page == static_cast<int>(pi) && addonModels(a.kind).empty();
+            })) continue;  // it still has the rows of models that are gone
         const Page& pg = g_pages[pi];
         for (const Item& it : pg.items) {
             const bool usable = it.flag || it.value || it.action || it.onStep || it.page >= 0;
@@ -32,7 +54,8 @@ void buildSearch() {
     }
     int found = options;
     forEachModel([&](const SpawnModel& m, int kind) {
-        if (vm::matchesQuery(m.name, g_query) && found++ < kMaxResults) p.items.push_back(spawnItem(&m, kind));
+        const bool match = m.shown ? vm::matchesQuery((std::string(m.shown) + " " + m.name).c_str(), g_query) : vm::matchesQuery(m.name, g_query);
+        if (match && found++ < kMaxResults) p.items.push_back(spawnItem(&m, kind));
     });
     if (!found) p.items.push_back(info("Nothing found"));
     else if (found > kMaxResults) p.items.push_back(info(trf("%d more: type more of the name", found - kMaxResults)));
@@ -54,7 +77,7 @@ std::string garageLabel(const GarageCar& c, vm::Preview* preview = nullptr) {
     const SpawnModel* m = findByKey(c.key, &kind);
     if (preview && m && kind == SPAWN_VEHICLE) *preview = {vm::Preview::Vehicle, m->key, m->name};
     for (int l : c.look) looks += l >= 0;
-    return trf("%s (%d looks)", m ? m->name : vm::hex64(c.key).c_str(), looks);
+    return trf("%s (%d looks)", m ? m->label() : vm::hex64(c.key).c_str(), looks);
 }
 
 void buildGarage() {

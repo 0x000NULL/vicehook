@@ -5,10 +5,13 @@
 
 #include <algorithm>
 #include <cstring>
+#include <deque>
 #include <string>
 #include <vector>
 
 #include "../sdk/inc/natives.h"
+#include "../src/minijson.h"
+#include "hash64.h"
 #include "luahost.h"
 #include "spawnlist.h"
 #include "storylist.h"
@@ -43,10 +46,56 @@ inline lh::PauseFires& settingsFires() {  // the same for rows on Settings tabs
 }
 inline void settingsRowPicked(int id, void* ctx) { settingsFires().push(static_cast<int>(reinterpret_cast<intptr_t>(ctx)), id); }
 
+// B73: the add-on models of KIND the game has now, as ViceHook's catalogGet("addon-vehicle") gives the cars; none under a
+// ViceHook.dll that doesn't know the kind. Asked again after a second at the earliest. A model stays good for the whole run,
+// also when its mod's car or ped is gone. A ped whose name ViceHook doesn't know has its key as its name ("0x" and 16 digits),
+// until the name is known. Script thread.
+inline std::vector<const SpawnModel*> addonModels(lh::ModelKind kind) {
+    static struct List {
+        const char* catalog;
+        std::deque<std::string> names;
+        std::deque<SpawnModel> known;
+        std::vector<const SpawnModel*> now;
+        ULONGLONG at = 0;
+    } lists[] = {{"addon-vehicle"}, {"addon-ped"}};  // by lh::ModelKind
+    static_assert(lh::VEHICLE == 0 && lh::PED == 1);
+    if (static_cast<size_t>(kind) >= std::size(lists)) return {};
+    auto& [catalog, names, known, now, at] = lists[kind];
+    static auto fn = hookProc<decltype(::catalogGet)>("catalogGet");
+    if (!fn || (at && GetTickCount64() - at < 1000)) return now;
+    at = GetTickCount64();
+    const int n = fn(catalog, nullptr, 0);
+    std::string text(n > 0 ? n + 1 : 1, '\0');
+    minijson::Json list;
+    if (n > 0 && fn(catalog, text.data(), n + 1) != n) return now;  // it changed in between: next time
+    if (n > 0 && !minijson::Parser(text.data(), n).value(list)) return now;
+    now.clear();
+    for (const minijson::Json& model : list.arr) {
+        const uint64_t key = strtoull(model["key"].str.c_str(), nullptr, 16);
+        std::string name = model["id"].str;
+        if (name.empty()) {
+            char hex[24];
+            snprintf(hex, sizeof(hex), "0x%016llX", static_cast<unsigned long long>(key));
+            name = hex;
+        }
+        std::string shown = model["name"].str;
+        if (shown.empty()) shown = name;
+        auto it = std::find_if(known.begin(), known.end(), [&](const SpawnModel& m) { return m.key == key && name == m.name && shown == m.label(); });
+        if (it == known.end()) {
+            names.push_back(name);
+            known.push_back({names.back().c_str(), key});
+            if (shown != name) names.push_back(shown), known.back().shown = names.back().c_str();
+            it = known.end() - 1;
+        }
+        now.push_back(&*it);
+    }
+    return now;
+}
+
 struct HookGame : lh::Game {
     explicit HookGame(const char* who) : who_(who) {}
 
-    // Every model of the spawn lists (menu/spawnlist.h), with the kind it spawns as.
+    // Every model of the spawn lists (menu/spawnlist.h) and the add-on models, with the kind it spawns as.
     template <typename F> static void eachModel(F f) {
         auto shelf = [&](const SpawnShelf& s, lh::ModelKind kind) {
             for (int g = 0; g < s.count; g++)
@@ -55,6 +104,8 @@ struct HookGame : lh::Game {
         shelf(kVehicles, lh::VEHICLE);
         shelf(kPeds, lh::PED);
         for (auto& s : kProps) shelf(s, lh::OBJECT);
+        for (lh::ModelKind kind : {lh::VEHICLE, lh::PED})
+            for (const SpawnModel* m : addonModels(kind)) f(*m, kind);
     }
 
     bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
@@ -85,8 +136,22 @@ struct HookGame : lh::Game {
         eachModel([&](const SpawnModel& m, lh::ModelKind k) {
             if (!found && name == m.name) found = true, *key = m.key, *kind = k;
         });
-        return found;
+        if (found) return true;
+        // an add-on ped whose name ViceHook doesn't know: the game's key for a name comes from the name alone
+        const uint64_t typed = vm::typedModelKey(name);
+        for (const SpawnModel* m : addonModels(lh::PED))
+            if (m->key == typed) return *key = typed, *kind = lh::PED, true;
+        return false;
     }
+    static std::vector<lh::ListedModel> listed(const SpawnShelf& s, lh::ModelKind kind) {
+        std::vector<lh::ListedModel> v;
+        for (int g = 0; g < s.count; g++)
+            for (int i = 0; i < s.groups[g].count; i++) v.push_back({s.groups[g].models[i].name, s.groups[g].models[i].key, false});
+        for (const SpawnModel* m : addonModels(kind)) v.push_back({m->name, m->key, true, m->label()});
+        return v;
+    }
+    std::vector<lh::VehicleModel> vehicles() override { return listed(kVehicles, lh::VEHICLE); }
+    std::vector<lh::ListedModel> peds() override { return listed(kPeds, lh::PED); }
     bool changeModel(uint64_t) override { return false; }  // ViceMenu's Change model only
     bool backToOwn() override { return false; }
     // Every part the vehicle has, read from the game (getVehicleParts).

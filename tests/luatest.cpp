@@ -28,6 +28,7 @@ void check(const char* what, bool ok, const std::string& detail = "") {
 
 struct FakeGame : lh::Game {
     std::vector<std::string> notes, logs;
+    DWORD spawnMs = 0;
     std::vector<std::pair<uint64_t, std::vector<uint64_t>>> calls;
     std::map<uint64_t, std::vector<uint64_t>> results;  // native id -> result cells
     std::vector<uint64_t> spawned;
@@ -82,6 +83,7 @@ struct FakeGame : lh::Game {
     void notify(const std::string& t) override { notes.push_back(t); }
     void log(const std::string& t) override { logs.push_back(t); }
     bool spawn(lh::ModelKind kind, uint64_t model, Vector3, float, Entity* out) override {
+        Sleep(spawnMs);  // the game makes it over many frames
         if (model != 0xABCDEF0123ull || kind != lh::VEHICLE) return false;  // the one model is a car: no ped comes of it
         spawned.push_back(model);
         out->a = 7, out->b = 9;
@@ -96,6 +98,12 @@ struct FakeGame : lh::Game {
         if (name != "Test car") return false;
         *key = 0xABCDEF0123ull, *kind = lh::VEHICLE;
         return true;
+    }
+    std::vector<lh::VehicleModel> vehicles() override {
+        return {{"Test car", 0xABCDEF0123ull, false}, {"addon_car", 0xF000000000000001ull, true, "Shown Car"}};
+    }
+    std::vector<lh::ListedModel> peds() override {
+        return {{"Test ped", 0xBEEF, false}, {"addon_ped", 0xF000000000000002ull, true}};
     }
     std::vector<uint32_t> parts(Entity, bool* full) override { return *full = true, std::vector<uint32_t>{11, 22}; }
     bool addPart(Entity, uint32_t id) override { return id == 33; }
@@ -221,6 +229,13 @@ page:action("Spawn", function()
   local parts, full = vh.vehicle_parts(car)
   vh.notify(string.format("spawned %s %s %d parts %s %s", name, kind, #parts, tostring(vh.add_part(car, 33)),
     tostring(vh.spawn_vehicle(5, {x = 0, y = 0, z = 0}))))
+  local cars = vh.vehicles()
+  vh.notify("shown " .. cars[1].shown .. ", " .. cars[2].shown .. ", " .. vh.peds()[2].shown)
+  vh.notify(string.format("vehicles %d %s %s %s %X %s", #cars, cars[1].name, tostring(cars[1].addon), cars[2].name, cars[2].key,
+    tostring(cars[2].addon)))
+  local peds = vh.peds()
+  vh.notify(string.format("peds %d %s %s %s %X %s", #peds, peds[1].name, tostring(peds[1].addon), peds[2].name, peds[2].key,
+    tostring(peds[2].addon)))
   vh.notify(string.format("full %s removed %s %s session %X", tostring(full), tostring(vh.remove_part(car, 11)),
     tostring(vh.remove_part(car, 12)), vh.session()))
   vh.notify(string.format("model %s %s back %s", tostring(vh.change_model(0xBEEF)), tostring(vh.change_model(5)),
@@ -370,6 +385,9 @@ vh.notify("sandbox " .. table.concat(r, " "))
           g.calls.size() == 3 && g.calls[1].second == std::vector<uint64_t>{5, 6, 1} &&
               g.calls[2].second.size() == 3 && g.calls[2].second[2] == 0x3FC00000ull);
     h.select(gen, 0, 0, 8);  // Spawn
+    check("vehicles, peds: the shown name, or the model's", g.noted("shown Test car, Shown Car, addon_ped"));
+    check("vehicles: the game's own and the add-on cars", g.noted("vehicles 2 Test car false addon_car F000000000000001 true"));
+    check("peds: the game's own and the add-on peds", g.noted("peds 2 Test ped false addon_ped F000000000000002 true"));
     check("spawn, model and parts reach the game", g.noted("spawned Test car vehicle 2 parts true nil") && g.spawned.size() == 1);
     check("parts: the full list flag, remove_part, the game session",
           g.noted("full true removed true false session 1234567890"));
@@ -6501,6 +6519,19 @@ vh.bone_rotation(ped, 5, V, 0, 0)
         bool said = false;
         for (auto& l : cg.logs) said |= l.find("not enough memory") != std::string::npos;
         check("full: closing it is safe too, and the log says why vh.on_unload didn't run", said && ch.mods().empty());
+    }
+
+    {   // A spawn waits for the game over many frames: that is no Lua time
+        CreateDirectoryW((g_root + L"\\slow").c_str(), nullptr);
+        put(L"slow\\spawner\\main.lua", "vh.after(0, function() vh.spawn_vehicle(0xABCDEF0123, {x = 1, y = 2, z = 3}, 0) end)\n");
+        FakeGame cg;
+        cg.spawnMs = 400;
+        lh::Host ch(cg);
+        ch.loadAll(g_root + L"\\slow");
+        cg.now += 16, ch.frame(), cg.now += 16, ch.frame();
+        const lh::Mod* m = ch.mods().empty() ? nullptr : ch.mods()[0].get();
+        check("slow: a mod that spawns something isn't named as slow", m && cg.spawned.size() == 1 && !m->slowSaid && m->maxMs < 100,
+              m ? std::to_string(cg.spawned.size()) + " spawned, " + std::to_string(m->maxMs) + " ms at most" : "not loaded");
     }
 
     // Tidy up the temp folder.

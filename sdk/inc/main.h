@@ -386,6 +386,13 @@ VH_API void clipEnd();
 // when CAP holds both (call with OUT null to size it); 0 while vicerpf makes the files (the first call starts it, a
 // few seconds); -1 for an unknown kind, or when making them failed: catalogGetError says why (its length, 0 while not
 // failed). Any thread; names are read from the game's text when asked. Since 0.21.0.
+// A mod's add-on cars come after the game's own in "vehicle", with "addon":true and the model's name as ID. NAME is the name
+// the mod shows, from "cars" in its vicerpf-mod.json (docs/PACKAGE.md), or the model's name when it gives none. KIND
+// "addon-vehicle" gives only those, at once and without vicerpf: "[]" while there are none. They are there once the game has
+// registered them. After a game update its new cars show as add-ons until ViceHook knows that build. Since next.
+// Add-on peds do the same in "ped" and "addon-ped", with "peds" in the vicerpf-mod.json. The game keeps no names of its
+// peds: ID and NAME are "" for one that is neither named there nor by a loose file the mod added. Its KEY works all the
+// same. Since next.
 VH_API int catalogGet(const char* kind, char* out, int cap);
 VH_API int catalogGetError(char* out, int cap);
 // From the same catalogues. vehicleModFits: 1 when PART (a part or paint id, as getVehicleParts gives them) suits

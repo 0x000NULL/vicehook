@@ -795,3 +795,5 @@ Asks once more. Yes puts it in at the next start, although your saves are newer.
 Your saves stay as they are. The backup stays in the list.	Kayıtların olduğu gibi kalır. Yedek listede kalır.
 The ground did not load: back where you were	Zemin yüklenmedi: önceki yerine geri konuldu
 The teleport waits for the game to finish loading	Işınlanma, oyunun yüklenmesinin bitmesini bekliyor
+Add-on cars	Eklenen arabalar
+Add-on peds	Eklenen yayalar

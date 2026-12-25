@@ -22,6 +22,8 @@
 #include <xinput.h>
 
 #include "MinHook.h"
+#include "addoncars.h"
+#include "addonpeds.h"
 #include "core.h"
 #include "callpatch.h"
 #include "tickcall.h"
@@ -1269,6 +1271,8 @@ void onTick() {
     asScript(pedDressTick);
     asScript(radioTick);
     updatesTick();
+    addonCarsTick();
+    addonPedsTick();
     overlayToasts();
     inputEndFrame();
     cursorTick();
@@ -2005,6 +2009,8 @@ DWORD WINAPI start(void*) {
           why ? "a hook on its first bytes: " : "the lock call inside it, its first bytes left alone", why ? why : "");
     if (HANDLE w = CreateThread(nullptr, 0, tickWatchdog, nullptr, 0, nullptr)) CloseHandle(w);
 
+    addonCarsStart();
+    addonPedsStart();
     texturesStart();
     textLabelsStart();
     inputStart();

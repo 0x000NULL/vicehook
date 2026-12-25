@@ -795,3 +795,5 @@ Asks once more. Yes puts it in at the next start, although your saves are newer.
 Your saves stay as they are. The backup stays in the list.	セーブは今のまま残ります。バックアップも一覧に残ります。
 The ground did not load: back where you were	地面が読み込まれませんでした：元の場所に戻しました
 The teleport waits for the game to finish loading	ゲームの読み込みが終わるまでテレポートを待ちます
+Add-on cars	追加車両
+Add-on peds	追加通行人

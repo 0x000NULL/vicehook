@@ -795,3 +795,5 @@ Asks once more. Yes puts it in at the next start, although your saves are newer.
 Your saves stay as they are. The backup stays in the list.	Seus jogos salvos ficam como estão. A cópia continua na lista.
 The ground did not load: back where you were	O chão não carregou: de volta aonde você estava
 The teleport waits for the game to finish loading	O teleporte espera o jogo terminar de carregar
+Add-on cars	Carros adicionados
+Add-on peds	Pedestres adicionados

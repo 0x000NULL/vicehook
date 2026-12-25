@@ -16,7 +16,7 @@ The Spawn page of ViceMenu puts any vehicle, person, animal or object from GTA V
 | Vehicles | [325 vehicles in 45 groups](#vehicles). |
 | Peds | [2,715 people and animals in 24 groups](#peds). |
 | Bodyguards | [People who follow and protect you](#bodyguards). |
-| Spawn by name or key (type it) | Type a model's name, or its key, and it spawns. Handy for a model that isn't in the lists. |
+| Spawn by name or key (type it) | Type a model's name, or its key, and it spawns as what it is: a ped, a vehicle or an object. Handy for a model that isn't in the lists. |
 | Props | [26,566 objects](#props). |
 
 Vehicles, peds and props appear 5 m in front of you. Leave some room for a big one. A bodyguard appears beside you. Since 0.31.0, a ped looks at you. Up to 0.30.0 it could look any way.
@@ -55,6 +55,16 @@ Planes and helicopters are in Flyers. Boats and yachts need water, so stand at t
 
 To change its paint or keep it, see [Vehicle](menu-vehicle.md) and [Garage](menu-garage-story.md#garage).
 
+### Cars that mods add
+
+Since next, there is an **Add-on cars** row when a mod adds a car to the game. Search, favourites, the garage and Spawn by name have those cars too. The row is gone when no mod adds one.
+
+- A car shows as the name its mod gives it, or its model's name. It has no picture yet.
+- The game has room for 23 more cars. Any more are left out. A message says how many, and `ViceHook.log` has their names.
+- After a game update, the game's own new cars show there until ViceHook knows that build.
+
+Making a mod like that? [Give your cars and peds a name](package-and-share.md#name-your-cars-and-peds).
+
 ## Peds
 
 A ped is any person or animal in the game.
@@ -74,6 +84,16 @@ A ped is any person or animal in the game.
 | Unnamed (by key) (218) | Models whose name nobody has found yet. They're listed by their key. |
 
 To become one of them, use [Player > Change model](menu-player.md#change-model).
+
+### Peds that mods add
+
+Since next, there is an **Add-on peds** row when a mod adds a ped to the game. Search, favourites and Spawn by name have those peds too. The row is gone when no mod adds one.
+
+- A ped shows as the name its mod gives it, or its model's name.
+- If the mod's files give neither, it shows as its key, like `0x0123456789ABCDEF`. You can still type its name in **Spawn by name or key**.
+- By ViceHook's count the game has room for about 736 more peds. That many at once is not tried in game yet. A ped mod that doesn't fit is left out whole. A message says so, and `ViceHook.log` has the numbers.
+
+Making a mod like that? [Give your cars and peds a name](package-and-share.md#name-your-cars-and-peds).
 
 ## Bodyguards
 

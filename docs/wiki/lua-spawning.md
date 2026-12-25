@@ -157,8 +157,8 @@ The names are the ones in ViceMenu's [spawn lists](menu-spawn.md).
 
 | Function | What it does |
 |---|---|
-| `vh.find_model(name) -> key, kind` | Since 0.9.0. The key of a name like `"banshee"`, and `"vehicle"`, `"ped"` or `"object"`. nil when no list has it. |
-| `vh.model_name(key) -> name, kind` | Since 0.9.0. The other way round. nil when the key is in no list. |
+| `vh.find_model(name) -> key, kind` | Since 0.9.0. The key of a name like `"banshee"`, and `"vehicle"`, `"ped"` or `"object"`. nil when no list has it. Since next, it also knows the cars and peds that mods add. |
+| `vh.model_name(key) -> name, kind` | Since 0.9.0. The other way round. nil when the key is in no list. Since next, it also knows the cars and peds that mods add. |
 | `vh.model_key(entity) -> key` | Since 0.9.0. The model of something that is in the world already. Use this one, not `GET_ENTITY_MODEL`, which gives only half of the key. |
 
 This tells you what you are driving:
@@ -169,6 +169,40 @@ vh.hotkey("F7", function()
   if not car then return vh.notify("You are not in a car") end
   vh.notify("This is a " .. (vh.model_name(vh.model_key(car)) or "car no list has"))
 end)
+```
+
+## List the vehicles and peds
+
+| Function | What it does |
+|---|---|
+| `vh.vehicles() -> list` | Since next. Every vehicle in ViceMenu's spawn lists, then the cars that mods add. `key` goes to `vh.spawn_vehicle`. |
+| `vh.peds() -> list` | Since next. The same for the peds. `key` goes to `vh.spawn_ped` and `vh.change_model`. |
+
+Each entry has four fields:
+
+- `name` is the model's name.
+- `shown` is the name for a list. It's the one the mod gives in its [`vicerpf-mod.json`](package-and-share.md#name-your-cars-and-peds), else the same as `name`.
+- `key` is the model's key.
+- `addon` is true when a mod added it. After a game update, the game's own new models show as add-ons too, until ViceHook knows that build.
+
+The game keeps no names of its peds. A ped that its mod doesn't name anywhere has its key as `name`, such as `"0x0123456789ABCDEF"`. `vh.find_model` finds it by its real name all the same.
+
+Both make the list when you call them, so don't call them each frame. Under an older ViceHook they have no models from mods.
+
+This page has a row for each ped a mod adds. Pick one to become it. **Look again** reads the list again:
+
+```lua
+local page = vh.page("My add-on peds")
+local function fill()
+  page:clear()
+  page:action("Look again", fill)
+  for _, ped in ipairs(vh.peds()) do
+    if ped.addon then
+      page:action(ped.shown, function() vh.change_model(ped.key) end)
+    end
+  end
+end
+fill()
 ```
 
 ## Say which entities are yours
@@ -186,7 +220,7 @@ Since 0.31.0, a tag stays as long as the entity does. In game, two tags were sti
 
 | Function | What it does |
 |---|---|
-| `vh.change_model(key) -> ok` | Since 0.9.1. The player becomes a new ped of that model. It has to be a ped from the spawn lists, and the player has to be on foot. |
+| `vh.change_model(key) -> ok` | Since 0.9.1. The player becomes a new ped of that model. It has to be a ped from the spawn lists or, since next, one that a mod adds. The player has to be on foot. |
 | `vh.back_to_own() -> ok` | Since 0.9.1. The player is their own character again. False when they already are. |
 
 ```lua
@@ -202,7 +236,7 @@ page:action("Back", function()
 end)
 ```
 
-Both need ViceMenu. Without it you get false and no message. With it, a notification says why a change isn't possible, but not when the key isn't a ped from the spawn lists.
+Both need ViceMenu. Without it you get false and no message. With it, a notification says why a change isn't possible, but not when the key isn't a ped it knows.
 
 - **Save your game first.** Missions expect the player's own character.
 - **Don't save from the pause menu until the player is back.** Since 0.32.0, ViceMenu refuses that Save while a model is on. Older versions don't, and then it can load with the other lead as the player. Tell your players too.

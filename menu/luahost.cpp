@@ -22,6 +22,7 @@
 #include "wholefile.h"
 
 namespace lh {
+double nowMs();
 namespace {
 
 constexpr int64_t kBudget = 50'000'000;      // Lua instructions per call into a mod (load, a frame, a callback)
@@ -494,12 +495,20 @@ int vhWriteFile(lua_State* L) {
 
 // ---- spawning, models, vehicle parts ------------------------------------------------------------------------
 
+// CALL waits for the game over many frames, so its time is no Lua time of the mod's: Host::run and Host::resume count it in later.
+template <typename F> bool waitedCall(lua_State* L, F call) {
+    const double t0 = nowMs();
+    const bool ok = call();
+    modOf(L).frameMs -= nowMs() - t0;
+    return ok;
+}
+
 int spawnAs(lua_State* L, ModelKind kind) {
     uint64_t model = static_cast<uint64_t>(luaL_checkinteger(L, 1));
     Vector3 at = checkVector(L, 2);
     float heading = static_cast<float>(luaL_optnumber(L, 3, 0));
     Entity e{};
-    if (!gameOf(L).spawn(kind, model, at, heading, &e)) return lua_pushnil(L), 1;
+    if (!waitedCall(L, [&] { return gameOf(L).spawn(kind, model, at, heading, &e); })) return lua_pushnil(L), 1;
     pushEntity(L, e);
     return 1;
 }
@@ -532,8 +541,23 @@ int vhFindModel(lua_State* L) {
     lua_pushstring(L, kindName(k));
     return 2;
 }
+int pushModels(lua_State* L, const std::vector<ListedModel>& list) {
+    lua_createtable(L, static_cast<int>(list.size()), 0);
+    for (size_t i = 0; i < list.size(); i++) {
+        lua_createtable(L, 0, 4);
+        lua_pushstring(L, list[i].name.c_str()), lua_setfield(L, -2, "name");
+        lua_pushstring(L, (list[i].shown.empty() ? list[i].name : list[i].shown).c_str()), lua_setfield(L, -2, "shown");
+        lua_pushinteger(L, static_cast<lua_Integer>(list[i].key)), lua_setfield(L, -2, "key");
+        lua_pushboolean(L, list[i].addon), lua_setfield(L, -2, "addon");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
+int vhVehicles(lua_State* L) { return pushModels(L, gameOf(L).vehicles()); }
+int vhPeds(lua_State* L) { return pushModels(L, gameOf(L).peds()); }
 int vhChangeModel(lua_State* L) {
-    lua_pushboolean(L, gameOf(L).changeModel(static_cast<uint64_t>(luaL_checkinteger(L, 1))));
+    const uint64_t key = static_cast<uint64_t>(luaL_checkinteger(L, 1));
+    lua_pushboolean(L, waitedCall(L, [&] { return gameOf(L).changeModel(key); }));
     return 1;
 }
 int vhBackToOwn(lua_State* L) {
@@ -4269,7 +4293,8 @@ void openApi(lua_State* L, Mod& m) {
         {"version", vhVersion},       {"read_file", vhReadFile},  {"write_file", vhWriteFile},
         {"spawn_vehicle", vhSpawnVehicle}, {"spawn_ped", vhSpawnPed}, {"spawn_object", vhSpawnObject},
         {"delete_entity", vhDeleteEntity}, {"world", vhWorld}, {"nearby", vhNearby}, {"raycast", vhRaycast}, {"world_to_screen", vhWorldToScreen},
-        {"model_key", vhModelKey},    {"model_name", vhModelName}, {"find_model", vhFindModel},
+        {"model_key", vhModelKey},    {"model_name", vhModelName}, {"find_model", vhFindModel}, {"vehicles", vhVehicles},
+        {"peds", vhPeds},
         {"change_model", vhChangeModel}, {"back_to_own", vhBackToOwn},
         {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {"remove_part", vhRemovePart},
         {"session", vhSession},       {"text_width", vhTextWidth}, {"text_height", vhTextHeight}, {"texture", vhTexture},

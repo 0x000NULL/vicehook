@@ -90,6 +90,7 @@ This turns you into any ped or animal in the game. It's marked EXPERIMENTAL. **S
 | Saved looks | Looks you kept. See below. |
 | Animal abilities | Things to do as an animal. See below. |
 | Ambient women, Ambient men and the rest | One page per group, 24 in all. Pick a model to become it. Animals have a picture. |
+| Add-on peds | Since next. The [peds that mods add](menu-spawn.md#peds-that-mods-add). You only see this row while the game has one. |
 
 The groups are the same as on [Spawn > Peds](menu-spawn.md#peds).
 
@@ -115,7 +116,7 @@ These three cases aren't covered:
 | Your saved looks | Pick one to become it again. |
 | Forget a saved look | Lists your looks. Pick one to delete it. You see this row once you have one. |
 
-You can keep 200.
+You can keep 200. If you take out the mod that a look came from, the look shows as a key. Picking it changes nothing, and a message says the game refused it.
 
 ### Animal abilities
 

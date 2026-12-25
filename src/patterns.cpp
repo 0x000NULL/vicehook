@@ -12,6 +12,7 @@
 #include <cstring>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core.h"
@@ -62,6 +63,17 @@ constexpr char kPauseSave[] =
     "48 83 EC 28 85 C9 74 29 83 3D ? ? ? ? 01 74 3E ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? "
     "83 3D ? ? ? ? 01";
 
+// The function that takes a car out of the game's car list (B73): the list itself (veh_catalog, at +24) and the base its items'
+// offsets count from (veh_items, at +47) both come from this one match.
+constexpr char kVehUnregister[] =
+    "56 57 53 48 83 EC 30 48 8B 51 08 B9 05 00 00 00 E8 ? ? ? ? 48 8B 0D ? ? ? ? 80 79 20 01 75 06 80 79 21 01 75 29 48 8B 49 18 "
+    "48 8B 15 ? ? ? ?";
+
+// The function that puts a car in (B73). It reads the pool of car models (veh_pool) 0x86 bytes in, past these bytes:
+// addonCarsStart looks at that instruction before it trusts the address.
+constexpr char kVehRegister[] =
+    "41 56 56 57 53 48 81 EC 68 03 00 00 48 89 CE B9 50 00 00 00 E8 ? ? ? ? 48 89 C3 48 85 C0 74 0B 48 89 D9 48 89 F2 E8";
+
 struct Pattern {
     const char* name;
     const char* bytes;
@@ -72,7 +84,7 @@ struct Pattern {
                        // end of the instruction
 };
 // Indexed by EnginePattern (core.h).
-const Pattern kPatterns[P_COUNT] = {
+constexpr Pattern kPatterns[P_COUNT] = {
     // pin: the engine's strong-handle helper void(holder, object), keeps a task object alive (docs/SPAWNING.md 2);
     // build 1.0.2.1 game+0x381A110. Starts push r15/r14/r12/rsi/rdi/rbx; sub rsp, 0x38; mov rdi, rdx; mov eax, [rip].
     {"pin", "41 57 41 56 41 54 56 57 53 48 83 EC 38 48 89 D7 8B 05 ? ? ? ?", -1, "spawning, console pin"},
@@ -610,7 +622,38 @@ const Pattern kPatterns[P_COUNT] = {
     // pause_save_job: the save job's state, an int, 1 while it is queued or running. Build 1.0.2.1 game+0x78CB770 (Load's is 0x78CB6E0).
     {"pause_save", kPauseSave, -1, "holdPauseSave"},
     {"pause_save_job", kPauseSave, 0x33, "holdPauseSave (the job's state in the log)", 1},
+    // veh_catalog, veh_items: the globals that hold the pointer to the list of every car the game knows and the base of its
+    // items (B73, src/addoncars.cpp says how they are laid out). Build 1.0.2.1: the function at game+0x32E4E20, the globals
+    // game+0xA922F30 and game+0xAB83EC0.
+    {"veh_catalog", kVehUnregister, 24, "add-on cars in catalogGet"},
+    {"veh_items", kVehUnregister, 47, "add-on cars in catalogGet"},
+    // veh_unregister, veh_register, veh_pool: the two functions, hooked in src/addoncars.cpp, and the global that holds the
+    // pointer to the pool. Build 1.0.2.1: game+0x32E4E20, game+0x32E4A80 and game+0xA4B9C40.
+    {"veh_unregister", kVehUnregister, -1, "leaving out the add-on cars the game has no place for"},
+    {"veh_register", kVehRegister, -1, "leaving out the add-on cars the game has no place for"},
+    {"veh_pool", kVehRegister, 0x89, "leaving out the add-on cars the game has no place for"},
+    // ped_model_pool: the global that holds the pointer to the pool of every ped model the game knows (B73, src/addonpeds.cpp
+    // says how it is laid out), written where the game makes it. Build 1.0.2.1: the code at game+0x5ABBCF4, the global
+    // game+0xA9E90E0.
+    {"ped_model_pool", "41 B8 A0 02 00 00 48 C7 47 20 00 00 00 00 E8 ? ? ? ? 48 8B 4C 24 20 48 89 3D ? ? ? ?", 27, "add-on peds in catalogGet, and leaving out a pack the game has no room for"},
+    // ped_register: the function that takes the peds of a ped list, hooked in src/addonpeds.cpp. Build 1.0.2.1: game+0x1831070.
+    // Pushes; sub rsp, 0x48; vmovaps [rsp+0x30], xmm6; cmp word [rcx+8], 0; je; mov rax, gs:[0x58] (9 bytes, wildcards: a layer can
+    // rewrite it in memory, see script_call); mov rsi, rcx; xor r13d, r13d.
+    {"ped_register",
+     "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 48 C5 F8 29 74 24 30 66 83 79 08 00 0F 84 ? ? ? ? ? ? ? ? ? ? ? ? ? 48 89 CE 45 31 ED", -1,
+     "add-on peds in catalogGet, and leaving out a pack the game has no room for"},
 };
+
+// No pattern has the bytes of a load from gs (65 48 8B or 65 4C 8B): a layer can rewrite those loads in memory, so the pattern would
+// match the file and not the running game. Wildcards go there, all 9 of them.
+constexpr bool noGsLoad() {
+    for (const Pattern& p : kPatterns) {
+        const std::string_view s = p.bytes;
+        if (s.find("65 48 8B") != s.npos || s.find("65 4C 8B") != s.npos) return false;
+    }
+    return true;
+}
+static_assert(noGsLoad(), "a pattern has a fixed gs load: make its 9 bytes wildcards");
 
 PatternResult g_found[P_COUNT];
 

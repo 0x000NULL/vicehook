@@ -19,7 +19,8 @@
 --                                       and why it could not run. opt has flags, options and ignore filled in
 --                                       (nil: nothing is ignored). Without it every ray misses
 --   fake.to_screen = function(pos)      your answer for vh.world_to_screen: x, y, or nil. Without it, nil
---   fake.models[key] = {name=, kind=}   models the game knows (parts=: the ids a spawned one comes with);
+--   fake.models[key] = {name=, kind=}   models the game knows (parts=: the ids a spawned one comes with,
+--                                       addon = true: a mod added it, shown=: the name its mod shows);
 --                                       fake.player, fake.vehicle(...), fake.enter(v)
 --   fake.entities                       what vh.world and vh.nearby list, with fake.player;  fake.world_off = "why": both
 --                                       give nil and that text, as in a game build ViceHook can't read
@@ -351,6 +352,17 @@ local function api()
     if m then return m.name, m.kind end
     return nil
   end
+  -- A vehicle or ped in fake.models with addon = true is a mod's.
+  local function listed(kind)
+    local t = {}
+    for key, m in pairs(fake.models) do
+      if m.kind == kind then t[#t + 1] = {name = m.name, shown = m.shown or m.name, key = key, addon = m.addon == true} end
+    end
+    table.sort(t, function(a, b) return a.name < b.name end)
+    return t
+  end
+  function vh.vehicles() return listed("vehicle") end
+  function vh.peds() return listed("ped") end
   function vh.find_model(name)
     for key, m in pairs(fake.models) do if m.name == name then return key, m.kind end end
     return nil

@@ -1,0 +1,3 @@
+{"kind": "window", "regions": [
+  {"name": "the add-on ped on the left and a stock ped on the right (the scene is drawn)", "box": [0.2, 0.1, 0.6, 0.8], "expect": "drawn",
+   "accepted": "only shows that the scene is drawn: a person looks at both peds"}]}

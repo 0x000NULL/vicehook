@@ -825,11 +825,11 @@ Entity spawnModel(int kind, const SpawnModel& m) {
               : kind == SPAWN_PED   ? spawnPed(m.key, at, h + 180.f * kRad, &e)
                                     : spawnObject(m.key, at, &e);
     if (!ok) {
-        notifyf("The game refused %s (ViceHook.log says why)", m.name);
+        notifyf("The game refused %s (ViceHook.log says why)", m.label());
         return Entity{};
     }
     if (kind == SPAWN_VEHICLE && S.enterSpawned) PED::SET_PED_INTO_VEHICLE(p, e, -1);
-    notifyf("Spawned %s", m.name);
+    notifyf("Spawned %s", m.label());
     if (kind == SPAWN_OBJECT) g_props.push_back({e, m.key, m.name});
     g_recent.erase(std::remove(g_recent.begin(), g_recent.end(), m.key), g_recent.end());
     g_recent.insert(g_recent.begin(), m.key);
@@ -838,7 +838,7 @@ Entity spawnModel(int kind, const SpawnModel& m) {
     return e;
 }
 
-// Every spawn list, with the kind each spawns as.
+// Every spawn list and the add-on models, with the kind each spawns as.
 template <typename F> void forEachModel(F f) {
     auto shelf = [&](const SpawnShelf& s, int kind) {
         for (int g = 0; g < s.count; g++)
@@ -847,6 +847,8 @@ template <typename F> void forEachModel(F f) {
     shelf(kVehicles, SPAWN_VEHICLE);
     shelf(kPeds, SPAWN_PED);
     for (auto& s : kProps) shelf(s, SPAWN_OBJECT);
+    for (const SpawnModel* m : addonModels(lh::VEHICLE)) f(*m, SPAWN_VEHICLE);
+    for (const SpawnModel* m : addonModels(lh::PED)) f(*m, SPAWN_PED);
 }
 
 const SpawnModel* findByKey(uint64_t key, int* kind) {
@@ -855,6 +857,13 @@ const SpawnModel* findByKey(uint64_t key, int* kind) {
         if (!found && m.key == key) found = &m, *kind = k;
     });
     return found;
+}
+
+// What the game says a key is: a ped, a vehicle, or else an object. natives.h types the key as a 32-bit Hash, which cuts it.
+int gameKind(uint64_t key) {
+    if (vh::invoke<BOOL>(0x292E82253C0F6216ull, key)) return SPAWN_PED;      // IS_MODEL_A_PED
+    if (vh::invoke<BOOL>(0xD21824F5CAB09D98ull, key)) return SPAWN_VEHICLE;  // IS_MODEL_A_VEHICLE
+    return SPAWN_OBJECT;
 }
 
 bool isFav(uint64_t key) { return std::find(g_favs.begin(), g_favs.end(), key) != g_favs.end(); }
@@ -870,6 +879,9 @@ const SpawnModel* findModel(const char* name) {
     if (auto m = in(kPeds)) return m;
     for (auto& s : kProps)
         if (auto m = in(s)) return m;
+    for (lh::ModelKind kind : {lh::VEHICLE, lh::PED})
+        for (const SpawnModel* m : addonModels(kind))
+            if (!strcmp(m->name, name)) return m;
     return nullptr;
 }
 
@@ -1008,7 +1020,7 @@ bool changeModel(const SpawnModel& m) {
     Ped e{};
     if (!spawnPed(m.key, at, h, &e)) {
         park(cur, false);
-        return notifyf("The game refused %s (ViceHook.log says why)", m.name), false;
+        return notifyf("The game refused %s (ViceHook.log says why)", m.label()), false;
     }
     // again: a save a game script queued on another thread as the hold went on has shown by now (spawnPed waits frames)
     if (gameSaving()) {
@@ -1019,13 +1031,13 @@ bool changeModel(const SpawnModel& m) {
     if (!switchTo(e)) {
         deletePed(e);
         park(cur, false);
-        return notifyf("The game would not let you be %s", m.name), false;
+        return notifyf("The game would not let you be %s", m.label()), false;
     }
     if (!g_ownPed.valid()) g_ownPed = cur;
     else deletePed(cur);  // the last model's ped (forgetIfReplaced made sure it is)
     g_modelPed = e;
     rememberPeds();
-    notifyf("You are now %s", m.name);
+    notifyf("You are now %s", m.label());
     return true;
 }
 
@@ -1105,7 +1117,7 @@ bool wearLook(Ped t) {
     const uint64_t key = modelKey(t);
     const SpawnModel* m = findByKey(key, &kind);
     static std::string name;
-    name = m ? m->name : vm::hex64(key);
+    name = m ? m->label() : vm::hex64(key);
     return changeModel(SpawnModel{name.c_str(), key});
 }
 
@@ -1225,7 +1237,7 @@ void saveVehicle() {
     if (n > static_cast<int>(c.parts.size())) c.parts.resize(n), n = getVehicleParts(v, c.parts.data(), n);
     c.parts.resize(n > 0 && n <= static_cast<int>(c.parts.size()) ? n : 0);
     g_garage.push_back(c);
-    notifyf("Saved %s with %d parts", m->name, static_cast<int>(c.parts.size()));
+    notifyf("Saved %s with %d parts", m->label(), static_cast<int>(c.parts.size()));
 }
 
 Entity spawnSaved(const GarageCar& c) {
@@ -1789,7 +1801,7 @@ Item stepper(const std::string& l, std::function<void(int)> f) {
 Item link(const std::string& l, int page) { Item i; i.label = tr(l.c_str()); i.id = l + " (page)"; i.en = l; i.page = page; return i; }
 Item info(const std::string& l) { Item i; i.label = tr(l.c_str()); return i; }  // a line to read: select does nothing
 Item spawnItem(const SpawnModel* m, int kind) {
-    Item i; i.label = i.id = m->name; i.model = m->key;
+    Item i; i.label = m->label(); i.id = m->name; i.model = m->key;
     if (kind == SPAWN_VEHICLE) i.preview = {vm::Preview::Vehicle, m->key, m->name};
     if (kind == SPAWN_OBJECT) i.preview = {vm::Preview::Prop, m->key, m->name};
     if (kind == SPAWN_PED) i.preview = vm::native::animal(m->key, m->name);
@@ -1830,6 +1842,35 @@ int shelfPage(const SpawnShelf& s, int kind) {
     return addPage(std::move(shelf));
 }
 
+// A model to become, on Change model. No hotkey id and no favourite: the Spawn items have those.
+Item lookItem(const SpawnModel* m) {
+    Item it;
+    it.label = m->label();
+    it.action = [m] { changeModel(*m); };
+    it.preview = vm::native::animal(m->key, m->name);
+    return it;
+}
+
+// A page of add-on models and its row on SHELF, there while the game has any (B73). buildAddonPages fills it.
+struct AddonPage {
+    const char* title;
+    lh::ModelKind kind;
+    Item (*item)(const SpawnModel*);
+    const char* id = nullptr;                // the row's hotkey id, when another row has the same title
+    int shelf = 0, row = 0, page = 0;        // ROW: the row's place on SHELF
+    std::vector<const SpawnModel*> models;  // as last shown
+};
+AddonPage g_addonPages[] = {
+    {"Add-on cars", lh::VEHICLE, [](const SpawnModel* m) { return spawnItem(m, SPAWN_VEHICLE); }},
+    {"Add-on peds", lh::PED, [](const SpawnModel* m) { return spawnItem(m, SPAWN_PED); }},
+    {"Add-on peds", lh::PED, lookItem, "Change model: Add-on peds (page)"},
+};
+// Gives P its page and its place at ROW of SHELF.
+void addAddonPage(AddonPage& p, int shelf, int row) {
+    // never without a row: the pages may be built again with someone on this one after its models are gone
+    p.shelf = shelf, p.row = row, p.page = addPage({tr(p.title), {info("Nothing found")}});
+}
+
 #include "pages/model.cpp"
 #include "pages/animations.cpp"
 #include "pages/loadouts.cpp"
@@ -1854,6 +1895,7 @@ void buildDynamic() {
     buildHotkeys();
     buildKeysInUse();
     buildUpdates();
+    buildAddonPages();
     buildSearch();
     buildKeyPage(FAV_P, "Favourites", g_favs, "No favourites yet: Num * or Y on an option or a spawn list entry adds one");
     // Favourite options first, each working as the row itself; one whose row is gone (a Lua mod removed) is left out
@@ -2594,6 +2636,9 @@ void refreshPages() {
         buildUpdates();
         clampCursors();
     }
+    // Add-on models: the game's list, looked at each second while the menu is open (B73)
+    for (AddonPage& p : g_addonPages)
+        if (g_open && addonModels(p.kind) != p.models) p.models = addonModels(p.kind), g_dirtyPages = true;
     refreshSaves();
     if (g_dirtyPages) {
         g_dirtyPages = false;
@@ -4847,6 +4892,15 @@ void selftestObjects() {
     const bool byKey = spawnTyped(vm::hex64(vm::name64("prop_am_barrel_biohazard_01a"))) && g_props.size() == before + 2;
     snprintf(d, sizeof(d), "by name %d, by key %d (%zu -> %zu props)", byName, byKey, before, g_props.size());
     check("objects: spawn by a typed name and by a typed key", byName && byKey, d);
+    // a typed key outside the lists goes by what the game says it is
+    int wrong[3] = {}, seen[3] = {};
+    forEachModel([&](const SpawnModel& m, int k) {
+        if (seen[k] < 25) seen[k]++, wrong[k] += gameKind(m.key) != k;
+    });
+    snprintf(d, sizeof(d), "vehicles %d of %d wrong, objects %d of %d, peds %d of %d", wrong[SPAWN_VEHICLE], seen[SPAWN_VEHICLE],
+             wrong[SPAWN_OBJECT], seen[SPAWN_OBJECT], wrong[SPAWN_PED], seen[SPAWN_PED]);
+    check("objects: the game tells a ped's, a vehicle's and an object's key apart",
+          seen[0] && seen[1] && seen[2] && !wrong[0] && !wrong[1] && !wrong[2], d);
     while (g_props.size() > before) {
         Entity e = g_props.back().e;
         if (ENTITY::DOES_ENTITY_EXIST(e)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));

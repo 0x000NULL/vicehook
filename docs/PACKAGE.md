@@ -82,6 +82,26 @@ An update takes out what the last version had and the new one doesn't: plugins, 
 mod saved in it. A file you changed since stays, and a plugin you turned off stays off. A plugin or file another package has too
 stays, with `-RemoveMod` as well, until the last package that has it goes.
 
+### Names for add-on cars and peds
+
+A mod that adds cars or peds can say how lists show them. Add `cars` and `peds` to the `vicerpf-mod.json` that
+`vicerpf mod init` made, beside what is in it:
+
+```json
+{
+  "cars": [{"name": "my_car", "shown": "My Car"}],
+  "peds": [{"name": "my_ped", "shown": "My Ped"}, {"name": "my_other_ped"}]
+}
+```
+
+- `name` is the model's name. Spawning goes by this name.
+- `shown` is the name ViceMenu, `vh.vehicles()`, `vh.peds()` and `catalogGet` show, up to 60 characters. You can leave it out.
+- List a ped even without `shown`. The game keeps no names of its peds, so ViceHook may only know its key otherwise.
+- When two mods name the same model, the later one in the load order wins, also when it gives no `shown`.
+
+This is only read for mods that vicerpf installed. Loose files have no `vicerpf-mod.json`. After you change it, install the
+mod again. `vicerpf mod init` writes the file new, so put `cars` and `peds` back in after you run it again.
+
 ### Loose files
 
 `data/` can also hold plain files instead of a vicerpf mod folder: `data/<mount>/<path>`, with no

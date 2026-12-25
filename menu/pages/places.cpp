@@ -162,8 +162,8 @@ int loadSet(const std::wstring& path, const std::string& label) {
     return made;
 }
 
-// What was typed on Spawn > Spawn by name or key: a model of the lists spawns as its kind; any other key is tried as
-// an object, then a ped, then a vehicle (5 m ahead), and the notice says which took it.
+// What was typed on Spawn > Spawn by name or key: a model of the lists spawns as its kind. Any other key spawns 5 m ahead as
+// what the game says it is. The game makes an object of a ped's key too, so an object is only made of a key that is neither.
 bool spawnTyped(const std::string& typed) {
     const uint64_t key = vm::typedModelKey(typed);
     if (!key) return notify("Type a model name or its 16-digit key"), false;
@@ -171,9 +171,12 @@ bool spawnTyped(const std::string& typed) {
     if (const SpawnModel* m = findByKey(key, &kind)) return spawnModel(kind, *m).valid();
     const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0));
     Entity e{};
-    if (spawnObject(key, at, &e)) return notifyf("Spawned %s as an object", typed.c_str()), true;
-    if (spawnPed(key, at, ENTITY::GET_ENTITY_HEADING(me()) + 180.f * kRad, &e)) return notifyf("Spawned %s as a ped", typed.c_str()), true;
-    if (spawnVehicle(key, at, ENTITY::GET_ENTITY_HEADING(me()), &e)) return notifyf("Spawned %s as a vehicle", typed.c_str()), true;
+    kind = gameKind(key);
+    if (kind == SPAWN_PED && spawnPed(key, at, ENTITY::GET_ENTITY_HEADING(me()) + 180.f * kRad, &e))
+        return notifyf("Spawned %s as a ped", typed.c_str()), true;
+    if (kind == SPAWN_VEHICLE && spawnVehicle(key, at, ENTITY::GET_ENTITY_HEADING(me()), &e))
+        return notifyf("Spawned %s as a vehicle", typed.c_str()), true;
+    if (kind == SPAWN_OBJECT && spawnObject(key, at, &e)) return notifyf("Spawned %s as an object", typed.c_str()), true;
     notifyf("The game has no model %s (ViceHook.log says why)", typed.c_str());
     return false;
 }

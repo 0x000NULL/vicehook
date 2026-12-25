@@ -37,6 +37,7 @@ wl = open('menu/weaponlist.h', encoding='utf-8').read()
 want |= set(re.findall(r'\{%s, kW\d+' % lit, re.search(r'kWeapons\[\] = \{(.*?)\};', wl).group(1)))
 for m in re.finditer(r'kLoadoutPresets\[\] = \{(.*?)\};', src, re.S):  # Weapons > Loadouts' preset names
     want |= set(re.findall(r'\{%s, \{' % lit, m.group(1)))
+want |= set(re.findall(r'\{%s, lh::' % lit, re.search(r'g_addonPages\[\] = \{(.*?)\n\};', src, re.S).group(1)))
 sl = open('menu/scenariolist.h', encoding='utf-8').read()  # Animations' category titles
 want |= set(re.findall(r'\{%s, kScen_' % lit, sl))
 # The Lua mods built into ViceMenu (menu/mods/): their page titles and item labels go through tr too

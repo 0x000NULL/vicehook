@@ -795,3 +795,5 @@ Asks once more. Yes puts it in at the next start, although your saves are newer.
 Your saves stay as they are. The backup stays in the list.	你的存档保持不变。备份仍留在列表中。
 The ground did not load: back where you were	地面未加载：已回到原来的位置
 The teleport waits for the game to finish loading	传送将等待游戏加载完成
+Add-on cars	附加车辆
+Add-on peds	附加人物

@@ -79,7 +79,7 @@ Put `tools = vicerpf.exe` in your plugin's [manifest](asi-mods.md#the-manifest).
 | `catalogGet(kind, out, cap)` | One of the game's lists as JSON text. Returns its length in bytes, 0 while it's being made, or -1 when it failed. Any thread. Since 0.21.0. |
 | `catalogGetError(out, cap)` | Why the last one failed. Returns the length, 0 when nothing failed. Any thread. Since 0.21.0. |
 
-`kind` is `weapon`, `vehicle`, `ped`, `clothing`, `kit`, `part`, `paint` or `shopitem`. You get one JSON array:
+`kind` is `weapon`, `vehicle`, `ped`, `clothing`, `kit`, `part`, `paint` or `shopitem`. Since next, it's also `addon-vehicle` or `addon-ped`. You get one JSON array:
 
 ```json
 [{"kind": "vehicle", "key": "4892be1f9e76de37", "id": "banshee", "label": "...", "name": "..."}]
@@ -90,6 +90,18 @@ Put `tools = vicerpf.exe` in your plugin's [manifest](asi-mods.md#the-manifest).
 - `label` is the text label's hash in hex. It can be empty, and for peds it always is.
 - `name` is the name in the language the game shows now. It's empty when there is none. Peds and paints have none, and most kits, parts and clothing don't either. A few weapons and vehicles have none too, so have something else to show.
 - A `part` and a `paint` also have a `slot`.
+
+Since next, the cars and peds that mods add are in the lists too. They come after the game's own in `vehicle` and `ped`:
+
+```json
+[{"kind": "ped", "key": "0123456789abcdef", "id": "my_ped", "label": "", "name": "My Ped", "addon": true}]
+```
+
+- Only these have `"addon": true`. After a game update, the game's own new cars and peds have it too, until ViceHook knows that build.
+- `name` is the name the mod gives in its [`vicerpf-mod.json`](package-and-share.md#name-your-cars-and-peds), else the model's name.
+- `id` and `name` are empty for a ped that its mod doesn't name anywhere. Its `key` works all the same.
+- `addon-vehicle` and `addon-ped` give only these, at once and without vicerpf. You get `[]` while there are none.
+- The game has room for 23 more cars and, by ViceHook's count, about 736 more peds. That many peds at once is not tried in game yet. The rest is left out, and `ViceHook.log` says so. A ped mod that doesn't fit is left out whole.
 
 The first call starts making the lists. That takes some seconds. ViceHook keeps them in `%LOCALAPPDATA%\ViceHook\cache\catalog` and makes them once per game build.
 
