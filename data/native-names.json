@@ -6099,19 +6099,19 @@
   },
   {
    "id": "0x4E6568CC610F8304",
-   "name": "VI_FORCE_LAW_ON_PED",
+   "name": "VI_CREATE_MEDICAL_INCIDENT_FOR_PED",
    "confidence": "inferred-descriptive",
    "takes": "eii",
    "gives": "i",
-   "about": "Makes a law incident for a ped now and gives its id. Takes the ped, a crime number and a response hash.",
+   "about": "(ped, number, response hash) -> incident id. Makes a medical incident for a hurt or dead ped, so an ambulance is sent. Gives -1 when it makes none. Scripts always pass 0 as the number.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Uses the same crime and response search as _FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY, but for the given ped, and returns the new incident's id."
+     "text": "Calls the function that the game uses to make its own medical incidents, with the ped as the subject, and gives back the id of the new incident. It is the same function that the switch for the game's own medical calls holds back."
     },
     {
      "kind": "scripts",
-     "text": "12 calls in 7 programs, all for script peds. It sits right after _FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY."
+     "text": "12 calls in 7 programs, all for peds of a mission that are hurt or dead. The response hash is 0 or one fixed value. Its place in the game's list fits (before CREATE_ITEMSET)."
     }
    ]
   },
@@ -13551,7 +13551,7 @@
     },
     {
      "kind": "scripts",
-     "text": "2 calls in 1 program. The answer is compared with a number from 0 to 1. Its place in the game's list fits (after GET_CLOSEST_POINT_ON_LINE, before _FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY)."
+     "text": "2 calls in 1 program. The answer is compared with a number from 0 to 1. Its place in the game's list fits (after GET_CLOSEST_POINT_ON_LINE, before VI_CREATE_FIRE_INCIDENT_FOR_ENTITY)."
     }
    ]
   },
@@ -21411,19 +21411,19 @@
   },
   {
    "id": "0x3A650F2D87854D7D",
-   "name": "VI_CLEAR_PROMPT_LIST_FOR_ENTITY",
+   "name": "VI_CLEAR_PROMPT_TEXT_FOR_ENTITY",
    "confidence": "inferred-descriptive",
    "takes": "e",
    "gives": "",
-   "about": "(entity). Empties the list that the entity's prompt data holds.",
+   "about": "(entity) Takes off the plain text that the entity's prompt data can hold beside its name. The name that prompts show for the entity stays.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the entity's prompt component and frees the list in it. Another command writes a value to the same component."
+     "text": "Finds the prompt component of the entity and empties one text field in it. The command that sets the name writes another field of the same component."
     },
     {
      "kind": "scripts",
-     "text": "17 calls in 9 programs. One script function either writes that value or empties the list. Its place in the game's list fits (after CLEAR_OVERRIDE_WEATHER, before CLEAR_ROOM_FOR_ENTITY)."
+     "text": "17 calls in 9 programs. One script function sets the name when it has one and calls this command when it has none. Its place in the game's list fits (after CLEAR_OVERRIDE_WEATHER, before CLEAR_ROOM_FOR_ENTITY)."
     }
    ]
   },
@@ -25968,19 +25968,19 @@
   },
   {
    "id": "0x81EB895A8F9063D0",
-   "name": "VI_GET_AREA_INT_VALUE",
+   "name": "VI_GET_AREA_HASH_VALUE",
    "confidence": "inferred-descriptive",
    "takes": "iia",
    "gives": "b",
-   "about": "(script area, name hash, address for the answer) -> bool. Reads a whole number that a script area keeps under a name. Gives false when the area has no such number.",
+   "about": "(script area, name hash, address for the answer) -> bool. Reads a hash that a script area keeps under a name. Gives false when the area has no such hash.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Finds the area, looks the name up in the area's own list of values, and writes the number to the address."
+     "text": "Finds the area, looks the name up in the area's own list of values, and writes the value to the address. It asks for the hash kind only, so it does not read whole numbers."
     },
     {
      "kind": "scripts",
-     "text": "28 calls in 6 programs. The scripts test the answer and then use the number."
+     "text": "28 calls in 6 programs. The scripts test the answer and then use the value."
     }
    ]
   },
@@ -26376,19 +26376,19 @@
   },
   {
    "id": "0x6BB683296837DCDB",
-   "name": "VI_DISABLE_LAW_INCIDENTS_THIS_FRAME",
+   "name": "VI_DISABLE_FIRE_INCIDENTS_THIS_FRAME",
    "confidence": "inferred-descriptive",
    "takes": "",
    "gives": "",
-   "about": "() Stops law incidents that are not about the player for this frame: running ones pause and new ones are not made. The player's own wanted level is not stopped. Call it every frame.",
+   "about": "() Stops the game's own fire calls for this frame: a fire makes no new fire incident and the running ones are not updated. Call it every frame.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Sets a request that the game picks up and clears once a frame. While it is on, the update of ordinary law incidents and the making of new ones return early. The update of the player's wanted incident does not look at it."
+     "text": "Sets a request that the game picks up and clears once a frame. The function that makes fire incidents and the update of a running one both leave early while it is on. Another command sets a bit that stays on, and the same two tests read it."
     },
     {
      "kind": "scripts",
-     "text": "22 calls in 6 programs, next to _SET_DISABLE_PLAYER_WANTED_LEVEL and SUPPRESS_CRIME_THIS_FRAME."
+     "text": "22 calls in 6 programs, mostly next to _SET_DISABLE_PLAYER_WANTED_LEVEL. Its place in the game's list fits a name that starts with DISABLE."
     }
    ]
   },
@@ -36798,6 +36798,25 @@
     {
      "kind": "scripts",
      "text": "3 calls in 1 program. The script passes the name it keeps for the ped, and only when that isn't 0."
+    }
+   ]
+  },
+  {
+   "id": "0x3C94A39B6A9AEF07",
+   "name": "VI_CREATE_FIRE_INCIDENT_FOR_ENTITY",
+   "was": "_FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY",
+   "confidence": "inferred-descriptive",
+   "takes": "eih",
+   "gives": "i",
+   "about": "(entity, number, response hash) -> incident id. Makes a fire incident for an entity that burns, so a fire truck is sent. Gives -1 when the entity has no fire.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks for the fire of the entity among the game's fires and calls the function that makes the game's own fire incidents. It gives back the id of the new incident."
+    },
+    {
+     "kind": "scripts",
+     "text": "No script in the game calls it. Its place in the game's list fits, right before VI_CREATE_MEDICAL_INCIDENT_FOR_PED."
     }
    ]
   }

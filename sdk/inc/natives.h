@@ -2871,6 +2871,8 @@ namespace LAW {
 	static inline BOOL IS_LAW_INCIDENT_ACTIVE(Entity p0, int p1, BOOL p2) { return vh::invoke<BOOL>(0xEA75345552BFE39Cull, p0, p1, p2); }
 	// corroborated
 	static inline int NUM_CRIMES_SUPPRESSED(Entity p0, Hash p1) { return vh::invoke<int>(0x6E0B837F3F717FB3ull, p0, p1); }
+	// inferred-descriptive
+	static inline int VI_CREATE_FIRE_INCIDENT_FOR_ENTITY(Entity p0, int p1, Hash p2) { return vh::invoke<int>(0x3C94A39B6A9AEF07ull, p0, p1, p2); }
 	// guide
 	static inline void _ARE_ANY_LAW_PEDS_INVESTIGATING(Entity p0, BOOL p1) { vh::invoke<void>(0xD8FBD72A131C3CB4ull, p0, p1); }
 	// guide
@@ -2881,7 +2883,7 @@ namespace LAW {
 	static inline int _CREATE_LAW_DISPATCH_RESPONSE_FOR_COORDS(Entity p0, Vector3 p1, int p2, int p3, Hash p4, int p5, BOOL p6) { return vh::invoke<int>(0x5B81B0768A340DF4ull, p0, p1, p2, p3, p4, p5, p6); }
 	// guide
 	static inline void _ENABLE_DISPATCH_LAW_2(Entity p0, BOOL p1) { vh::invoke<void>(0xB59B3DEC8EFBB72Bull, p0, p1); }
-	// guide
+	// old name, now LAW::VI_CREATE_FIRE_INCIDENT_FOR_ENTITY
 	static inline int _FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY(Entity p0, int p1, Hash p2) { return vh::invoke<int>(0x3C94A39B6A9AEF07ull, p0, p1, p2); }
 	// guide
 	static inline Hash _GET_CRIME_DISPATCH_TYPE_FOR_PLAYER(Entity p0, int p1, BOOL p2) { return vh::invoke<Hash>(0xEBE3619BEB718537ull, p0, p1, p2); }
@@ -10214,8 +10216,10 @@ namespace _UNNAMED {
 	static inline void VI_CLEAR_PHOTO_CAPTURED_CALLBACK() { vh::invoke<void>(0x093061ED44F74207ull); }
 	// inferred-descriptive
 	static inline void VI_CLEAR_PLAYER_FORCED_AIM_TARGET(int p0, BOOL p1) { vh::invoke<void>(0xA029F63007796864ull, p0, p1); }
-	// inferred-descriptive
+	// old name, now _UNNAMED::VI_CLEAR_PROMPT_TEXT_FOR_ENTITY
 	static inline void VI_CLEAR_PROMPT_LIST_FOR_ENTITY(Entity p0) { vh::invoke<void>(0x3A650F2D87854D7Dull, p0); }
+	// inferred-descriptive
+	static inline void VI_CLEAR_PROMPT_TEXT_FOR_ENTITY(Entity p0) { vh::invoke<void>(0x3A650F2D87854D7Dull, p0); }
 	// inferred-descriptive
 	static inline void VI_CLEAR_PROP_CONTAINER(Entity p0) { vh::invoke<void>(0x765B9BD2CFF1E0E3ull, p0); }
 	// inferred-descriptive
@@ -10300,6 +10304,8 @@ namespace _UNNAMED {
 	static inline Any VI_CREATE_ENTITY_CAM_DATA_HANDLER() { return vh::invoke<Any>(0x78F783259F24AAFFull); }
 	// inferred-descriptive
 	static inline Any VI_CREATE_LETTERBOX_HANDLER() { return vh::invoke<Any>(0xC0D92276715AAD62ull); }
+	// inferred-descriptive
+	static inline int VI_CREATE_MEDICAL_INCIDENT_FOR_PED(Entity p0, int p1, int p2) { return vh::invoke<int>(0x4E6568CC610F8304ull, p0, p1, p2); }
 	// inferred-descriptive
 	static inline Any VI_CREATE_OBJECT_FROM_SETTINGS_ASYNC(Any p0, Any p1, Any p2, Any p3, Any p4, Any p5, Any p6, Any p7, Any p8, Any p9, Any p10, Any p11, Any p12, Any p13, Any p14, int p15) { return vh::invoke<Any>(0x5E25DF8A99A4AFA9ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15); }
 	// inferred-descriptive
@@ -10395,7 +10401,7 @@ namespace _UNNAMED {
 	// inferred-descriptive
 	static inline void VI_DETACH_VEHICLE_FROM_VEHICLE(Entity p0, Entity p1) { vh::invoke<void>(0x52217E13FD005437ull, p0, p1); }
 	// inferred-descriptive
-	static inline void VI_DISABLE_LAW_INCIDENTS_THIS_FRAME() { vh::invoke<void>(0x6BB683296837DCDBull); }
+	static inline void VI_DISABLE_FIRE_INCIDENTS_THIS_FRAME() { vh::invoke<void>(0x6BB683296837DCDBull); }
 	// inferred-descriptive
 	static inline void VI_DISABLE_PED_WEAPONS(Entity p0, BOOL p1, int p2) { vh::invoke<void>(0x91C88489A4B3C205ull, p0, p1, p2); }
 	// inferred-descriptive
@@ -10478,7 +10484,7 @@ namespace _UNNAMED {
 	static inline void VI_FORCE_CINEMATIC_CAM(BOOL p0, BOOL p1) { vh::invoke<void>(0xD505EC79F6B13A40ull, p0, p1); }
 	// inferred-descriptive
 	static inline void VI_FORCE_FIRST_PERSON_VIEW(BOOL p0, float p1, float p2) { vh::invoke<void>(0x85DD325BCE8D9E28ull, p0, p1, p2); }
-	// inferred-descriptive
+	// old name, now _UNNAMED::VI_CREATE_MEDICAL_INCIDENT_FOR_PED
 	static inline int VI_FORCE_LAW_ON_PED(Entity p0, int p1, int p2) { return vh::invoke<int>(0x4E6568CC610F8304ull, p0, p1, p2); }
 	// inferred-descriptive
 	static inline void VI_FORCE_RADIO_TRACK(int p0, int p1) { vh::invoke<void>(0x998A94AA11CD5714ull, p0, p1); }
@@ -10507,7 +10513,7 @@ namespace _UNNAMED {
 	// inferred-descriptive
 	static inline int VI_GET_AREA_BY_NAME(int p0) { return vh::invoke<int>(0x07DF407B3A0722FFull, p0); }
 	// inferred-descriptive
-	static inline BOOL VI_GET_AREA_INT_VALUE(int p0, int p1, Any p2) { return vh::invoke<BOOL>(0x81EB895A8F9063D0ull, p0, p1, p2); }
+	static inline BOOL VI_GET_AREA_HASH_VALUE(int p0, int p1, Any p2) { return vh::invoke<BOOL>(0x81EB895A8F9063D0ull, p0, p1, p2); }
 	// inferred-descriptive
 	static inline int VI_GET_AREA_NAME(int p0) { return vh::invoke<int>(0x17FA81CF6B917402ull, p0); }
 	// inferred-descriptive
@@ -13458,7 +13464,7 @@ namespace _UNNAMED {
 	static inline void _0x3A56D3FE817FF82F() { vh::invoke<void>(0x3A56D3FE817FF82Full); }
 	// old name, now _UNNAMED::ADD_VEHICLE_UPSIDEDOWN_CHECK
 	static inline void _0x3A60943E38F056FC(Entity p0) { vh::invoke<void>(0x3A60943E38F056FCull, p0); }
-	// old name, now _UNNAMED::VI_CLEAR_PROMPT_LIST_FOR_ENTITY
+	// old name, now _UNNAMED::VI_CLEAR_PROMPT_TEXT_FOR_ENTITY
 	static inline void _0x3A650F2D87854D7D(Entity p0) { vh::invoke<void>(0x3A650F2D87854D7Dull, p0); }
 	// unnamed
 	static inline BOOL _0x3A69476C51AFF0C9(int p0) { return vh::invoke<BOOL>(0x3A69476C51AFF0C9ull, p0); }
@@ -13876,7 +13882,7 @@ namespace _UNNAMED {
 	static inline void _0x4DF095208267EDC3(int p0) { vh::invoke<void>(0x4DF095208267EDC3ull, p0); }
 	// unnamed
 	static inline Any _0x4E5018D56E5FBB01() { return vh::invoke<Any>(0x4E5018D56E5FBB01ull); }
-	// old name, now _UNNAMED::VI_FORCE_LAW_ON_PED
+	// old name, now _UNNAMED::VI_CREATE_MEDICAL_INCIDENT_FOR_PED
 	static inline int _0x4E6568CC610F8304(Entity p0, int p1, int p2) { return vh::invoke<int>(0x4E6568CC610F8304ull, p0, p1, p2); }
 	// unnamed
 	static inline BOOL _0x4E8B8FB65B80AA74(Entity p0) { return vh::invoke<BOOL>(0x4E8B8FB65B80AA74ull, p0); }
@@ -14494,7 +14500,7 @@ namespace _UNNAMED {
 	static inline int _0x6B577B79D6CBA4DA(Entity p0, Entity p1, int p2) { return vh::invoke<int>(0x6B577B79D6CBA4DAull, p0, p1, p2); }
 	// unnamed
 	static inline BOOL _0x6B68A1623F0CEE1E(int p0, int p1, Any p2) { return vh::invoke<BOOL>(0x6B68A1623F0CEE1Eull, p0, p1, p2); }
-	// old name, now _UNNAMED::VI_DISABLE_LAW_INCIDENTS_THIS_FRAME
+	// old name, now _UNNAMED::VI_DISABLE_FIRE_INCIDENTS_THIS_FRAME
 	static inline void _0x6BB683296837DCDB() { vh::invoke<void>(0x6BB683296837DCDBull); }
 	// unnamed
 	static inline float _0x6BC62C6CCDC75E99(Entity p0) { return vh::invoke<float>(0x6BC62C6CCDC75E99ull, p0); }
@@ -14962,7 +14968,7 @@ namespace _UNNAMED {
 	static inline BOOL _0x81CFD7C096D67A69(int p0) { return vh::invoke<BOOL>(0x81CFD7C096D67A69ull, p0); }
 	// old name, now _UNNAMED::VI_SET_MATERIAL_VECTOR_FOR_ENTITY
 	static inline void _0x81DAE8386FD92B07(Entity p0, int p1, int p2, Vector3 p3) { vh::invoke<void>(0x81DAE8386FD92B07ull, p0, p1, p2, p3); }
-	// old name, now _UNNAMED::VI_GET_AREA_INT_VALUE
+	// old name, now _UNNAMED::VI_GET_AREA_HASH_VALUE
 	static inline BOOL _0x81EB895A8F9063D0(int p0, int p1, Any p2) { return vh::invoke<BOOL>(0x81EB895A8F9063D0ull, p0, p1, p2); }
 	// old name, now _UNNAMED::VI_CREATE_PICKUP_WITH_ROTATION
 	static inline Entity _0x81F5674876E7FB8D(Hash p0, Vector3 p1, Vector3 p2, Hash p3, int p4, int p5, BOOL p6, Any p7, int p8, float p9, Entity p10, int p11) { return vh::invoke<Entity>(0x81F5674876E7FB8Dull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11); }

@@ -3,7 +3,7 @@
   same native. The other 733 are new names that start with `VI_`, because the real name isn't known, and they are marked
   `inferred-descriptive`. The natives page has a line on what each one does. The old `_0x` names still work.
   `docs/NATIVE-NAMES.md` says how a name is checked.
-- **Ten natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
+- **13 natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
   JavaScript, C# and the console. What they do comes from the game's code, not from a test.
   - `SET_AI_WEAPON_DAMAGE_MODIFIER` is now `VI_RESET_PED_AI_WEAPON_DAMAGE_MODIFIER`. It sets the weapon damage of one AI
     ped back to normal.
@@ -22,6 +22,10 @@
   - `IS_CONVERSATION_PED_DEAD` is now `VI_IS_DYED`. It tells if a ped has dye on it.
   - `GET_MAKE_NAME_FROM_VEHICLE_MODEL` is now `VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL`. It gives the name of the model,
     not of the maker.
+  - `_FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY` is now `VI_CREATE_FIRE_INCIDENT_FOR_ENTITY`. It calls the fire service to
+    something that burns. It gives no wanted level.
+  - `VI_FORCE_LAW_ON_PED` is now `VI_CREATE_MEDICAL_INCIDENT_FOR_PED`. It calls an ambulance for a ped.
+  - `VI_CLEAR_PROMPT_LIST_FOR_ENTITY` is now `VI_CLEAR_PROMPT_TEXT_FOR_ENTITY`. It takes off a plain text, not a list.
 - **11 more names are probably wrong, and the natives page says so.** There is no better name for them yet. The page
   says what the game's code does for each one, for example `TASK_POLICE` takes a piece of clothing off a ped.
 - **Four natives give a vector.** The headers said they give an entity. They are `VI_GET_ENTRY_POINT_POSITION_FOR_SEAT`,
