@@ -5250,6 +5250,42 @@ void selftestScriptCounts() {
     check("B27: the count is back after the deletes (the peds this part made are off it)", cf <= c0 && ours == 0 && pf - others <= p0, d);
 }
 
+// Opens the phone with INPUT_PHONE, on pads 0, 1, 2, twice. Returns the pad it opened on, or -1. Each try's line says what the
+// game was doing before it. The idle camera's native decides nothing: it has read false while that camera was on (seen
+// 2026-12-19). Still shut: a picture, one press of LB, which ends the idle camera, and three more tries. A phone that opens
+// only then has a line of its own.
+std::string freeNames(uint32_t on);
+int openPhone(const char* part, std::string* how) {
+    char d[300];
+    auto look = [&](const char* when) {
+        const Vector3 drawn = CAM::GET_FINAL_RENDERED_CAM_COORD(), game = CAM::GET_GAMEPLAY_CAM_COORD();
+        const float off = sqrtf((drawn.x - game.x) * (drawn.x - game.x) + (drawn.y - game.y) * (drawn.y - game.y) + (drawn.z - game.z) * (drawn.z - game.z));
+        const std::string state = lacks("gameState") ? "?" : freeNames(gameState(nullptr));
+        snprintf(d, sizeof(d), "%s: %s; idle camera native %d, gameplay camera %d, drawn from %.2f m off it, phone task %d", when, state.c_str(),
+                 CAM::IS_CINEMATIC_IDLE_CAM_RENDERING(), CAM::IS_GAMEPLAY_CAM_RENDERING(), off, PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(PLAYER::PLAYER_PED_ID(), FALSE));
+        stInfo("B14: opening the phone", d);
+    };
+    auto tries = [&](int from, int to) {
+        for (int n = from; n < to; n++) {
+            look(("try " + std::to_string(n + 1)).c_str());
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(n % 3, joaat("INPUT_PHONE"), 1.0f);
+            for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 4000; WAIT(100))
+                if (phoneScreenOpen()) return *how = "open on try " + std::to_string(n + 1), n % 3;
+        }
+        return -1;
+    };
+    int pad = tries(0, 6);
+    if (pad >= 0) return pad;
+    look("shut after 6 tries");
+    shot((std::string(part) + "-shut").c_str(), "frame");
+    const std::string lb = pipeAsk((std::string(part) + "-wake").c_str(), "pad LB 100");  // without a picture there was no press
+    WAIT(1500);
+    pad = tries(6, 9);
+    if (pad < 0) *how = "not seen open in 9 tries, the last 3 after LB: " + lb;
+    else *how += ", only after LB", stInfo("B14: the phone opened only after a pad press", lb.c_str());
+    return pad;
+}
+
 // ---- part "phonescreen": B14, a screen of the plugin's own on the in-game phone. phoneScreenOpen sees the phone open; a
 // recorded layer (a blue banner with text, a half-clear white box, an opaque red bar) is drawn on the phone's own screen
 // by phoneScreenShow, and a picture of the game's frame shows it (the colours the game's lighting gives them are in the
@@ -5260,12 +5296,9 @@ void selftestPhoneScreen() {
     snprintf(d, sizeof(d), "layer 999: %d, layer 0: %d", nothing, back);
     check("B14: phoneScreenShow is FALSE for a layer that isn't there and TRUE for 0 (the game's own screen)", !nothing && back, d);
     pipeAsk("phonescreen-pad", "pad CONNECT");  // as tools/live.py does: the phone key needs a pad
-    bool open = false;
-    for (int tryN = 0; tryN < 6 && !open; tryN++) {  // pads 0, 1, 2, twice, as the phone part does
-        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(tryN % 3, joaat("INPUT_PHONE"), 1.0f);
-        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
-    }
-    check("B14: phoneScreenOpen sees the phone once it is open", open, open ? "open" : "not seen open in 6 tries");
+    std::string how;
+    const bool open = openPhone("phonescreen", &how) >= 0;
+    check("B14: phoneScreenOpen sees the phone once it is open", open, how.c_str());
     if (!open) return;
     const int layer = layerBegin(0);
     drawRect(0.f, 0.f, 1.f, 0.16f, 0x2040C0FF);  // an opaque blue banner (RRGGBBAA)
@@ -5970,19 +6003,16 @@ void selftestPhoneApp() {
     phoneFocusedApp();  // the first call starts the looking
     phoneScreenOpen();
     pipeAsk("phoneapp-pad", "pad CONNECT");
-    int pad = 0;
+    std::string how;
+    const int pad = openPhone("phoneapp", &how);
+    const bool open = pad >= 0;
     auto press = [&](const char* control) {
         for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
         for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 500;) WAIT(0);
     };
-    bool open = false;
-    for (int tryN = 0; tryN < 6 && !open; tryN++) {  // pads 0, 1, 2, twice, as the phone part does
-        pad = tryN % 3;
-        press("INPUT_PHONE");
-        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
-    }
+    if (open) WAIT(500);  // the list is built as the phone opens
     const int shown = phoneAppShown(app);
-    snprintf(d, sizeof(d), "phone open %d, the example's tile shown %d times (-1: PhoneApp.asi is not loaded)", open, shown);
+    snprintf(d, sizeof(d), "%s; the example's tile shown %d times%s", how.c_str(), shown, shown < 0 ? ": PhoneApp.asi is not loaded" : "");
     check("B14: the phone is open and the example plugin's tile is in its list", open && shown >= 1, d);
     if (!open || shown < 1) return;
     WAIT(2000);
