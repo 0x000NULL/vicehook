@@ -145,6 +145,28 @@ Stops 'an older vicerpf in the installer' @('^gh api repos/0x000NULL/vicerpf/rel
 Stops 'an older mod loader in the installer' @('^gh api repos/0x000NULL/vicerpf-modloader/releases/latest', 'v0.10.0') 'pins vicerpf-modloader 0\.2\.7, but v0\.10\.0 is out'
 Test-Release '-Publish, no answer about the newest tools' @{ Publish = $true } (@(
     '^gh api repos/0x000NULL/vicerpf(-modloader)?/releases/latest', { $global:LASTEXITCODE = 1 }) + $publish) 'the release workflow failed'
+# The plain run reads the installer from the folder. On a PC an old pin stops it before the build. In release.yml the tag is out
+# already, so it only warns and goes on to the build, which the stand-in for cmake stops.
+$plain = @(
+    '^gh api repos/0x000NULL/vicehook/releases\?', $releases
+    '^gh api repos/0x000NULL/vicerpf(-modloader)?/releases/latest', 'v99.0.0'
+    '^cmake ', { $global:LASTEXITCODE = 1 }
+)
+New-Item -ItemType Directory -Force "$root\installer" | Out-Null
+Set-Content "$root\installer\install.ps1" ($table + $pins)
+function global:cmake { Fake cmake @args }
+$actions = $env:GITHUB_ACTIONS
+try {
+    $env:GITHUB_ACTIONS = $null
+    Test-Release 'a build on a PC, an older vicerpf in the installer' @{} $plain 'pins vicerpf [\d.]+, but v99\.0\.0 is out'
+    Check 'a build on a PC, an older vicerpf in the installer: nothing built' (-not ($global:said -match '^cmake'))
+    $env:GITHUB_ACTIONS = 'true'
+    Test-Release 'a build in release.yml, an older vicerpf in the installer' @{} $plain 'cmake failed'
+    Test-Release '-Publish in a workflow, an older vicerpf in the installer' @{ Publish = $true } (@('^gh api repos/0x000NULL/vicerpf/releases/latest', 'v0.14.1') + $publish) 'but v0\.14\.1 is out'
+} finally {
+    $env:GITHUB_ACTIONS = $actions
+    Remove-Item function:global:cmake
+}
 # -Commit: a fix release of an older line, tagged on a commit of main that isn't HEAD
 $fix = 'c' * 40
 $older = @("^git show c{40}:src/core\.cpp$", 'constexpr uint32_t kHookVersion = 0x090909;'

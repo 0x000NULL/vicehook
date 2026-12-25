@@ -195,8 +195,9 @@ function Assert-KnownReleases([string]$text, [string]$where) {
 }
 
 # The zip carries the vicerpf and the mod loader that installer/install.ps1 pins. A pin older than their latest public
-# release puts old versions on people's PCs, so it stops the release. Only a warning when GitHub can't be asked.
-function Assert-NewPins([string]$text, [string]$where) {
+# release puts old versions on people's PCs, so it stops the release. Only a warning when GitHub can't be asked, and with
+# -WarnOnly: release.yml builds after the tag is out, and a pushed tag can't be moved to newer pins.
+function Assert-NewPins([string]$text, [string]$where, [switch]$WarnOnly) {
     foreach ($p in @(@{ Name = 'vicerpfPin'; Repo = 'vicerpf' }, @{ Name = 'loaderPin'; Repo = 'vicerpf-modloader' })) {
         if ($text -notmatch "\`$$($p.Name) = @\{ Version = '([\d.]+)'") { throw "$where has no `$$($p.Name) line" }
         $pin = [version]$Matches[1]
@@ -207,14 +208,15 @@ function Assert-NewPins([string]$text, [string]$where) {
             continue
         }
         if ($pin -lt [version]$Matches[1]) {
-            throw "$where pins $($p.Repo) $pin, but $tag is out: move `$$($p.Name) and its URL on, and add an old loader to `$oldLoaders"
+            $old = "$where pins $($p.Repo) $pin, but $tag is out: move `$$($p.Name) and its URL on, and add an old loader to `$oldLoaders"
+            if ($WarnOnly) { Write-Warning $old } else { throw $old }
         }
     }
 }
 
 if (-not ($Publish -or $Finish)) {
     Assert-KnownReleases (Get-Content installer/install.ps1 -Raw) 'installer/install.ps1'
-    Assert-NewPins (Get-Content installer/install.ps1 -Raw) 'installer/install.ps1'
+    Assert-NewPins (Get-Content installer/install.ps1 -Raw) 'installer/install.ps1' -WarnOnly:($env:GITHUB_ACTIONS -eq 'true')
 
     # -DVICEHOOK_RELEASE=ON defines VH_RELEASE: this build calls itself a release. The Visual Studio projects keep the
     # define until the next configure, so the finally configures again with it OFF: later dev builds must not claim to
