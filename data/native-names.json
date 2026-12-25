@@ -16499,7 +16499,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vf",
    "gives": "v",
-   "about": "Makes a rotation (a quaternion) from an axis and an angle. Takes the axis with length 1 and the angle in radians. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Makes a rotation (a quaternion) from an axis and an angle. Takes the axis with length 1 and the angle in radians. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -16517,7 +16517,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vvv",
    "gives": "v",
-   "about": "Turns a point by a rotation and then moves it. Takes the rotation (a quaternion), the offset and the point, and gives the new point. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Turns a point by a rotation and then moves it. Takes the rotation (a quaternion), the offset and the point, and gives the new point. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -18437,7 +18437,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vv",
    "gives": "v",
-   "about": "(rotation, rotation) -> rotation. Joins two turns into one. Both are quaternions, and the turn that comes second in the call is the one done first. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "(rotation, rotation) -> rotation. Joins two turns into one. Both are quaternions, and the turn that comes second in the call is the one done first. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -18455,7 +18455,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vv",
    "gives": "v",
-   "about": "(rotation as a quaternion, vector) -> vector. Turns a vector by a rotation. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "(rotation as a quaternion, vector) -> vector. Turns a vector by a rotation. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -31777,7 +31777,7 @@
    "confidence": "inferred-descriptive",
    "takes": "v",
    "gives": "v",
-   "about": "Gives the turn that undoes a rotation. Takes a rotation as a quaternion with length 1 and gives a quaternion. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Gives the turn that undoes a rotation. Takes a rotation as a quaternion with length 1 and gives a quaternion. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -31795,7 +31795,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vv",
    "gives": "v",
-   "about": "Turns a vector the opposite way of a rotation, for example from the world's directions into an object's own. Takes the rotation as a quaternion and the vector, and gives the new vector. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Turns a vector the opposite way of a rotation, for example from the world's directions into an object's own. Takes the rotation as a quaternion and the vector, and gives the new vector. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -31813,7 +31813,7 @@
    "confidence": "inferred-descriptive",
    "takes": "fvv",
    "gives": "v",
-   "about": "Gives a rotation between two others. Takes the share (0.0 gives the first, 1.0 the second) and the two rotations as quaternions. It goes the short way round, and the speed of the turn is not quite even. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Gives a rotation between two others. Takes the share (0.0 gives the first, 1.0 the second) and the two rotations as quaternions. It goes the short way round, and the speed of the turn is not quite even. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -31831,7 +31831,7 @@
    "confidence": "inferred-descriptive",
    "takes": "fvv",
    "gives": "v",
-   "about": "Gives a rotation between two others, with an even turning speed. Takes the share (0.0 gives the first, 1.0 the second) and the two rotations as quaternions. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Gives a rotation between two others, with an even turning speed. Takes the share (0.0 gives the first, 1.0 the second) and the two rotations as quaternions. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -31867,7 +31867,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vv",
    "gives": "c4",
-   "about": "Gives the move and turn that undo another one. Takes a rotation as a quaternion and an offset, and gives the opposite rotation and offset as a pair. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust. The answer is 32 bytes, the rotation first and then the offset. The named function gives only the first 8, so call it by its number and ask for a struct of two Vector3.",
+   "about": "Gives the move and turn that undo another one. Takes a rotation as a quaternion and an offset, and gives the opposite rotation and offset as a pair. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++. The answer is 32 bytes, the rotation first and then the offset. The named function gives only the first 8, so call it by its number and ask for a struct of two Vector3.",
    "evidence": [
     {
      "kind": "code",
@@ -31885,7 +31885,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vvv",
    "gives": "v",
-   "about": "Gives a point as seen from an object: takes the offset away and turns the rest the opposite way. Takes the object's rotation (a quaternion), its offset and the point. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Gives a point as seen from an object: takes the offset away and turns the rest the opposite way. Takes the object's rotation (a quaternion), its offset and the point. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -31903,7 +31903,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vvvv",
    "gives": "c4",
-   "about": "Joins two moves with turns into one. Takes a rotation (a quaternion) and an offset, then a second rotation and offset that are seen from the first. Gives the joined rotation and offset. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust. The answer is 32 bytes, the rotation first and then the offset. The named function gives only the first 8, so call it by its number and ask for a struct of two Vector3.",
+   "about": "Joins two moves with turns into one. Takes a rotation (a quaternion) and an offset, then a second rotation and offset that are seen from the first. Gives the joined rotation and offset. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++. The answer is 32 bytes, the rotation first and then the offset. The named function gives only the first 8, so call it by its number and ask for a struct of two Vector3.",
    "evidence": [
     {
      "kind": "code",
@@ -31921,7 +31921,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vvvv",
    "gives": "c4",
-   "about": "Gives where one object is as seen from another. Takes the rotation (a quaternion) and offset of the one that looks, then the rotation and offset of the other. Gives a rotation and an offset. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust. The answer is 32 bytes, the rotation first and then the offset. The named function gives only the first 8, so call it by its number and ask for a struct of two Vector3.",
+   "about": "Gives where one object is as seen from another. Takes the rotation (a quaternion) and offset of the one that looks, then the rotation and offset of the other. Gives a rotation and an offset. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++. The answer is 32 bytes, the rotation first and then the offset. The named function gives only the first 8, so call it by its number and ask for a struct of two Vector3.",
    "evidence": [
     {
      "kind": "code",
@@ -31939,7 +31939,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vv",
    "gives": "v",
-   "about": "Gives the rotation that turns one direction into another by the shortest way. Takes the two directions, of any length, and gives a quaternion. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Gives the rotation that turns one direction into another by the shortest way. Takes the two directions, of any length, and gives a quaternion. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -31957,7 +31957,7 @@
    "confidence": "inferred-descriptive",
    "takes": "v",
    "gives": "v",
-   "about": "Makes a rotation as a quaternion from three angles in radians, about the X, Y and Z axes. The turn about Y is done first, then X, then Z. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Makes a rotation as a quaternion from three angles in radians, about the X, Y and Z axes. The turn about Y is done first, then X, then Z. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -31975,7 +31975,7 @@
    "confidence": "inferred-descriptive",
    "takes": "v",
    "gives": "v",
-   "about": "Makes a rotation as a quaternion from three angles in radians, about the X, Y and Z axes. The turn about X is done first, then Y, then Z. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Makes a rotation as a quaternion from three angles in radians, about the X, Y and Z axes. The turn about X is done first, then Y, then Z. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -31993,7 +31993,7 @@
    "confidence": "inferred-descriptive",
    "takes": "v",
    "gives": "v",
-   "about": "Gives the three angles of a rotation in radians, about the X, Y and Z axes. Takes a quaternion. It is the way back from VI_QUATERNION_FROM_ROTATION. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Gives the three angles of a rotation in radians, about the X, Y and Z axes. Takes a quaternion. It is the way back from VI_QUATERNION_FROM_ROTATION. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -32011,7 +32011,7 @@
    "confidence": "inferred-descriptive",
    "takes": "v",
    "gives": "v",
-   "about": "Gives the three angles of a rotation in radians, about the X, Y and Z axes. Takes a quaternion. It is the way back from VI_QUATERNION_FROM_ROTATION_XYZ. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Gives the three angles of a rotation in radians, about the X, Y and Z axes. Takes a quaternion. It is the way back from VI_QUATERNION_FROM_ROTATION_XYZ. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -32641,7 +32641,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vviiv",
    "gives": "v",
-   "about": "Gives the rotation that looks from one point to another. Takes the point to look at, the point to look from, the axis that has to point forward, the axis that has to point up, and a point that is above. Axis numbers: 0 to 2 are x, y and z, 3 to 5 are the same axes backwards. Gives a quaternion. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Gives the rotation that looks from one point to another. Takes the point to look at, the point to look from, the axis that has to point forward, the axis that has to point up, and a point that is above. Axis numbers: 0 to 2 are x, y and z, 3 to 5 are the same axes backwards. Gives a quaternion. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -32659,7 +32659,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vvviii",
    "gives": "v",
-   "about": "Gives the rotation that looks from one point to another and keeps the up side of a rotation you already have. Takes the point to look at, that rotation (a quaternion), the point to look from, the axis that has to point forward, the axis of the old rotation that is up, and the axis of the new one that has to follow it. Axis numbers: 0 to 2 are x, y and z, 3 to 5 are the same axes backwards. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Gives the rotation that looks from one point to another and keeps the up side of a rotation you already have. Takes the point to look at, that rotation (a quaternion), the point to look from, the axis that has to point forward, the axis of the old rotation that is up, and the axis of the new one that has to follow it. Axis numbers: 0 to 2 are x, y and z, 3 to 5 are the same axes backwards. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
@@ -32695,7 +32695,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vvvvvv",
    "gives": "c6",
-   "about": "Joins two moves with turns and sizes into one. Takes a rotation (a quaternion), an offset and a scale, then the same three for the second one, seen from the first. Gives the joined rotation, offset and scale. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust. The answer is 48 bytes: the rotation, the offset and then the scale. The named function gives only the first 8, so call it by its number and ask for a struct of three Vector3.",
+   "about": "Joins two moves with turns and sizes into one. Takes a rotation (a quaternion), an offset and a scale, then the same three for the second one, seen from the first. Gives the joined rotation, offset and scale. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++. The answer is 48 bytes: the rotation, the offset and then the scale. The named function gives only the first 8, so call it by its number and ask for a struct of three Vector3.",
    "evidence": [
     {
      "kind": "code",
@@ -32713,7 +32713,7 @@
    "confidence": "inferred-descriptive",
    "takes": "vvvv",
    "gives": "v",
-   "about": "Scales a point, turns it and then moves it. Takes a rotation (a quaternion), an offset, a scale and the point, and gives the new point. The rotation has a fourth number (w). Lua, JavaScript and C# vectors don't carry it, so use this from C++ or Rust.",
+   "about": "Scales a point, turns it and then moves it. Takes a rotation (a quaternion), an offset, a scale and the point, and gives the new point. The rotation has a fourth number (w). Lua, JavaScript, C# and Rust vectors don't carry it, so use this from C++.",
    "evidence": [
     {
      "kind": "code",
