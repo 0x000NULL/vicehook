@@ -16932,6 +16932,7 @@ void selftestNearCar() {
             bare = {};
             continue;
         }
+        pump(500);  // the game may list a new vehicle a frame later
         // no WAIT from here to the end of the checks: the traffic stands still
         const Vector3 at = ENTITY::GET_ENTITY_COORDS(bare, FALSE);
         const bool seats = vehicleHasSeats(bare);
