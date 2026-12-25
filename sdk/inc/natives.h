@@ -904,7 +904,7 @@ namespace CLOCK {
 	// corroborated
 	static inline int GET_MILLISECONDS_PER_GAME_MINUTE() { return vh::invoke<int>(0x9AFE13AD1B3472EDull); }
 	// corroborated
-	static inline void GET_POSIX_TIME(Any p0, Any p1, Any p2, Any p3, Entity p4) { vh::invoke<void>(0x587B1BAA6FCC752Bull, p0, p1, p2, p3, p4); }
+	static inline void GET_POSIX_TIME(Any p0, Any p1, Any p2, Any p3, Any p4, Any p5) { vh::invoke<void>(0x587B1BAA6FCC752Bull, p0, p1, p2, p3, p4, p5); }
 	// corroborated
 	static inline void PAUSE_CLOCK(BOOL p0, BOOL p1) { vh::invoke<void>(0x6D40C881B2E5A6F3ull, p0, p1); }
 	// corroborated
@@ -1049,7 +1049,7 @@ namespace ENTITY {
 	// corroborated
 	static inline void ATTACH_ENTITY_TO_ENTITY(Entity p0, Entity p1, int p2, Vector3 p3, Vector3 p4, BOOL p5, BOOL p6, BOOL p7, BOOL p8, int p9) { vh::invoke<void>(0x54F86920946442C7ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9); }
 	// corroborated
-	static inline void ATTACH_ENTITY_TO_ENTITY_PHYSICALLY(Entity p0, int p1) { vh::invoke<void>(0x5E9BCB7E49D65BC3ull, p0, p1); }
+	static inline void ATTACH_ENTITY_TO_ENTITY_PHYSICALLY(Entity p0, Any p1) { vh::invoke<void>(0x5E9BCB7E49D65BC3ull, p0, p1); }
 	// corroborated
 	static inline void CLEAR_ENTITY_LAST_DAMAGE_ENTITY(Entity p0) { vh::invoke<void>(0xB23102F044E65382ull, p0); }
 	// corroborated
@@ -1665,7 +1665,7 @@ namespace ENTITY {
 	// guide
 	static inline int _GET_ENTITIES_NEAR_POINT(Vector3 p0, float p1, int p2, int p3) { return vh::invoke<int>(0xF9ACE1E1A64A83B4ull, p0, p1, p2, p3); }
 	// guide
-	static inline BOOL _GET_ENTITY_CARRYING_FLAG(Entity p0, int p1) { return vh::invoke<BOOL>(0x87A9219D7F7F889Bull, p0, p1); }
+	static inline BOOL _GET_ENTITY_CARRYING_FLAG(Entity p0, Any p1) { return vh::invoke<BOOL>(0x87A9219D7F7F889Bull, p0, p1); }
 	// guide
 	static inline Vector3 _GET_ENTITY_FORWARD_VECTOR_YX(Vector3 p0) { return vh::invoke<Vector3>(0x7704EFEB6CA5CF55ull, p0); }
 	// guide
@@ -1693,7 +1693,7 @@ namespace ENTITY {
 	// guide
 	static inline void _SET_CARRIABLE_PICKUP_LIGHT(Entity p0, BOOL p1) { vh::invoke<void>(0x2142081B5B71B7FEull, p0, p1); }
 	// guide
-	static inline void _SET_ENTITY_CARRYING_FLAG(Entity p0, int p1, BOOL p2) { vh::invoke<void>(0x30B8EEA2E700CEEFull, p0, p1, p2); }
+	static inline void _SET_ENTITY_CARRYING_FLAG(Entity p0, Any p1, BOOL p2) { vh::invoke<void>(0x30B8EEA2E700CEEFull, p0, p1, p2); }
 	// guide
 	static inline void _SET_ENTITY_COORDS_AND_HEADING(Entity p0, Vector3 p1, float p2, BOOL p3, BOOL p4, float p5) { vh::invoke<void>(0x41ED1695DFC41002ull, p0, p1, p2, p3, p4, p5); }
 	// guide
@@ -1877,7 +1877,7 @@ namespace GRAPHICS {
 	// corroborated
 	static inline void REMOVE_PARTICLE_FX_IN_RANGE(Vector3 p0, float p1) { vh::invoke<void>(0x359DC497784A6FA1ull, p0, p1); }
 	// corroborated
-	static inline void REMOVE_VEG_MODIFIER_SPHERE(int p0, BOOL p1) { vh::invoke<void>(0xFC04985D630E7C93ull, p0, p1); }
+	static inline void REMOVE_VEG_MODIFIER_SPHERE(Any p0, BOOL p1) { vh::invoke<void>(0xFC04985D630E7C93ull, p0, p1); }
 	// inferred-medium
 	static inline void REMOVE_VEHICLE_CREW_EMBLEM(Entity p0, int p1) { vh::invoke<void>(0x80843699C4B400F2ull, p0, p1); }
 	// inferred-medium
@@ -2367,7 +2367,7 @@ namespace INVENTORY {
 	// guide
 	static inline int _INVENTORY_EQUIP_ITEM_WITH_GUID(int p0, Any p1, BOOL p2, Hash p3) { return vh::invoke<int>(0x7AD89F2F8CBCEE1Dull, p0, p1, p2, p3); }
 	// guide
-	static inline Any _INVENTORY_GET_FULL_INVENTORY_ITEM_DATA(int p0, int p1) { return vh::invoke<Any>(0x4FC0409EFDA5E4E0ull, p0, p1); }
+	static inline Any _INVENTORY_GET_FULL_INVENTORY_ITEM_DATA(int p0, Any p1) { return vh::invoke<Any>(0x4FC0409EFDA5E4E0ull, p0, p1); }
 	// guide
 	static inline int _INVENTORY_GET_INVENTORY_ID_FROM_PED(Entity p0) { return vh::invoke<int>(0x5C09919CEC2DCB5Dull, p0); }
 	// guide
@@ -2389,7 +2389,7 @@ namespace INVENTORY {
 	// guide
 	static inline int _INVENTORY_SWAP_INVENTORY_ITEM(int p0, Any p1) { return vh::invoke<int>(0xE4325CEB0D8AC296ull, p0, p1); }
 	// guide
-	static inline BOOL _INVENTORY_USE_MISSION_INVENTORY(BOOL p0, Any p1, BOOL p2) { return vh::invoke<BOOL>(0x439300A7595560A9ull, p0, p1, p2); }
+	static inline BOOL _INVENTORY_USE_MISSION_INVENTORY(BOOL p0, Any p1, Any p2) { return vh::invoke<BOOL>(0x439300A7595560A9ull, p0, p1, p2); }
 	// guide
 	static inline void _SET_ITEM_PROMPT_INFO_REQUEST(Entity p0, Any p1) { vh::invoke<void>(0xCAF09BEC02BE2E2Bull, p0, p1); }
 }
@@ -2480,7 +2480,7 @@ namespace ITEMDATABASE {
 	// guide
 	static inline int _ITEMDATABASE_GET_BUNDLE_ITEM_COUNT(int p0, Any p1, int p2) { return vh::invoke<int>(0xFEFEA206CCCD96A4ull, p0, p1, p2); }
 	// guide
-	static inline BOOL _ITEMDATABASE_GET_BUNDLE_ITEM_INFO(int p0, Any p1, int p2, int p3) { return vh::invoke<BOOL>(0xB49974A8A2B75881ull, p0, p1, p2, p3); }
+	static inline BOOL _ITEMDATABASE_GET_BUNDLE_ITEM_INFO(int p0, Any p1, Any p2, int p3) { return vh::invoke<BOOL>(0xB49974A8A2B75881ull, p0, p1, p2, p3); }
 	// guide
 	static inline BOOL _ITEMDATABASE_GET_COMPONENT_ITEM(int p0, int p1, Any p2) { return vh::invoke<BOOL>(0x8DF3D1BE78AF0965ull, p0, p1, p2); }
 	// guide
@@ -2629,7 +2629,7 @@ namespace MAP {
 
 namespace MISC {
 	// corroborated
-	static inline void CLEAR_AREA(Vector3 p0, float p1, int p2) { vh::invoke<void>(0x15882A4EC477D569ull, p0, p1, p2); }
+	static inline void CLEAR_AREA(Vector3 p0, float p1, Any p2) { vh::invoke<void>(0x15882A4EC477D569ull, p0, p1, p2); }
 	// corroborated
 	static inline void CLEAR_OVERRIDE_WEATHER() { vh::invoke<void>(0x9001C33C7F5C670Eull); }
 	// inferred-medium
@@ -2785,7 +2785,7 @@ namespace MISC {
 	// unnamed
 	static inline void _0x1B2FD25990E7ED74(Any p0, Any p1, BOOL p2) { vh::invoke<void>(0x1B2FD25990E7ED74ull, p0, p1, p2); }
 	// unnamed
-	static inline void _0x1DB7C07A600EA75A(float p0, Any p1, Any p2, Any p3, Entity p4, BOOL p5) { vh::invoke<void>(0x1DB7C07A600EA75Aull, p0, p1, p2, p3, p4, p5); }
+	static inline void _0x1DB7C07A600EA75A(float p0, Any p1, Any p2, Any p3, Any p4, Any p5, BOOL p6) { vh::invoke<void>(0x1DB7C07A600EA75Aull, p0, p1, p2, p3, p4, p5, p6); }
 	// unnamed
 	static inline Any _0x21657BA953693A3B(Entity p0) { return vh::invoke<Any>(0x21657BA953693A3Bull, p0); }
 	// unnamed
@@ -2975,7 +2975,7 @@ namespace MISC {
 	// guide
 	static inline int _ADD_DISPATCH_SPAWN_BLOCKING_AREA(int p0) { return vh::invoke<int>(0xF7BDEBD95D2A5D9Dull, p0); }
 	// guide
-	static inline void _CLEAR_VOLUME_AREA(int p0, int p1) { vh::invoke<void>(0xC681A377D032AD75ull, p0, p1); }
+	static inline void _CLEAR_VOLUME_AREA(int p0, Any p1) { vh::invoke<void>(0xC681A377D032AD75ull, p0, p1); }
 	// guide
 	static inline BOOL _DOES_ITEM_HAVE_VALID_BASE(int p0) { return vh::invoke<BOOL>(0x36387E8742391C9Bull, p0); }
 	// guide
@@ -2987,7 +2987,7 @@ namespace MISC {
 	// guide
 	static inline int _GET_GAME_TIMER_NON_SCALED_CLIPPED() { return vh::invoke<int>(0xDEFC528DB7C473ABull); }
 	// guide
-	static inline BOOL _GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD(Vector3 p0, int p1, int p2, Any p3, Entity p4) { return vh::invoke<BOOL>(0x004F7197441A49C1ull, p0, p1, p2, p3, p4); }
+	static inline BOOL _GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD(Vector3 p0, int p1, int p2, Any p3, Any p4, Any p5) { return vh::invoke<BOOL>(0x004F7197441A49C1ull, p0, p1, p2, p3, p4, p5); }
 	// guide
 	static inline Hash _GET_ITEM_TYPE(int p0) { return vh::invoke<Hash>(0x87206AAC2372D00Bull, p0); }
 	// guide
@@ -3040,11 +3040,11 @@ namespace NETWORK {
 	// corroborated
 	static inline void NETWORK_HANDLE_FROM_FRIEND(int p0, Any p1) { vh::invoke<void>(0x281E882D2BA347E8ull, p0, p1); }
 	// corroborated
-	static inline void NETWORK_HANDLE_FROM_MEMBER_ID(Any p0, int p1) { vh::invoke<void>(0x29E1A3B35F02DE41ull, p0, p1); }
+	static inline void NETWORK_HANDLE_FROM_MEMBER_ID(Any p0, Any p1) { vh::invoke<void>(0x29E1A3B35F02DE41ull, p0, p1); }
 	// corroborated
 	static inline void NETWORK_HANDLE_FROM_PLAYER(Any p0, Any p1) { vh::invoke<void>(0x938C494CC7714D47ull, p0, p1); }
 	// corroborated
-	static inline void NETWORK_HANDLE_FROM_USER_ID(Any p0, int p1) { vh::invoke<void>(0x078513A3232AE227ull, p0, p1); }
+	static inline void NETWORK_HANDLE_FROM_USER_ID(Any p0, Any p1) { vh::invoke<void>(0x078513A3232AE227ull, p0, p1); }
 	// corroborated
 	static inline Hash NETWORK_HASH_FROM_GAMER_HANDLE(Any p0) { return vh::invoke<Hash>(0x30D35713A7A8A53Cull, p0); }
 	// corroborated
@@ -3437,7 +3437,7 @@ namespace PATHFIND {
 	// corroborated
 	static inline float GET_APPROX_HEIGHT_FOR_POINT(float p0, float p1) { return vh::invoke<float>(0x12754704D63DB404ull, p0, p1); }
 	// corroborated
-	static inline BOOL GET_CLOSEST_ROAD(Vector3 p0, float p1, BOOL p2, Any p3, Any p4, Any p5, Entity p6, BOOL p7) { return vh::invoke<BOOL>(0x5A8F016DECD0AD44ull, p0, p1, p2, p3, p4, p5, p6, p7); }
+	static inline BOOL GET_CLOSEST_ROAD(Vector3 p0, float p1, BOOL p2, Any p3, Any p4, Any p5, Any p6, Any p7, BOOL p8) { return vh::invoke<BOOL>(0x5A8F016DECD0AD44ull, p0, p1, p2, p3, p4, p5, p6, p7, p8); }
 	// corroborated
 	static inline BOOL GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(Vector3 p0, Any p1, Any p2, int p3, float p4, BOOL p5) { return vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, p0, p1, p2, p3, p4, p5); }
 	// corroborated
@@ -3445,7 +3445,7 @@ namespace PATHFIND {
 	// corroborated
 	static inline int GET_GPS_BLIP_ROUTE_LENGTH() { return vh::invoke<int>(0x0A37557A444BA3C3ull); }
 	// corroborated
-	static inline BOOL GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION(Vector3 p0, Vector3 p1, int p2, int p3, Entity p4, int p5) { return vh::invoke<BOOL>(0x9F9D0EB5D053DCA5ull, p0, p1, p2, p3, p4, p5); }
+	static inline BOOL GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION(Vector3 p0, Vector3 p1, int p2, Any p3, Any p4, Any p5, int p6) { return vh::invoke<BOOL>(0x9F9D0EB5D053DCA5ull, p0, p1, p2, p3, p4, p5, p6); }
 	// corroborated
 	static inline int GET_NTH_CLOSEST_VEHICLE_NODE_ID_WITH_HEADING(Vector3 p0, int p1, Any p2, Any p3, int p4, float p5, BOOL p6) { return vh::invoke<int>(0x58088992BEEB1557ull, p0, p1, p2, p3, p4, p5, p6); }
 	// corroborated
@@ -4106,7 +4106,7 @@ namespace PED {
 	// inferred-descriptive
 	static inline Entity VI_CREATE_GROUP_WITH_PARAMS(Any p0, int p1) { return vh::invoke<Entity>(0xA43BF4BA172830DAull, p0, p1); }
 	// inferred-medium
-	static inline Any VI_CREATE_PED_ASYNC(Any p0, Vector3 p1, float p2, BOOL p3, BOOL p4, BOOL p5, Any p6, Any p7, int p8, BOOL p9, Entity p10, int p11) { return vh::invoke<Any>(0x84FAC91ED5FE7B56ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11); }
+	static inline Any VI_CREATE_PED_ASYNC(Any p0, Vector3 p1, float p2, BOOL p3, BOOL p4, BOOL p5, Any p6, Any p7, int p8, BOOL p9, Any p10, Any p11, int p12) { return vh::invoke<Any>(0x84FAC91ED5FE7B56ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12); }
 	// inferred-descriptive
 	static inline BOOL VI_DEACTIVATE_CONTROL_CONTEXT(int p0) { return vh::invoke<BOOL>(0xB02B860C01D73770ull, p0); }
 	// inferred-descriptive
@@ -4766,7 +4766,7 @@ namespace PED {
 	// old name, now PED::VI_SET_PED_DAMAGE_CONFIG
 	static inline void _0xC1ADE66288E969C9(Entity p0, Hash p1) { vh::invoke<void>(0xC1ADE66288E969C9ull, p0, p1); }
 	// unnamed
-	static inline Any _0xC3A8018F37C83A00(Any p0, Vector3 p1, float p2, BOOL p3, BOOL p4, Any p5, Any p6, int p7, BOOL p8, Entity p9, int p10) { return vh::invoke<Any>(0xC3A8018F37C83A00ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10); }
+	static inline Any _0xC3A8018F37C83A00(Any p0, Vector3 p1, float p2, BOOL p3, BOOL p4, Any p5, Any p6, int p7, BOOL p8, Any p9, Any p10, int p11) { return vh::invoke<Any>(0xC3A8018F37C83A00ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11); }
 	// unnamed
 	static inline BOOL _0xC50B713D7C403882(Entity p0, Any p1, Any p2) { return vh::invoke<BOOL>(0xC50B713D7C403882ull, p0, p1, p2); }
 	// unnamed
@@ -5235,7 +5235,7 @@ namespace PLAYER {
 	// corroborated
 	static inline int GET_WANTED_LEVEL_THRESHOLD(int p0) { return vh::invoke<int>(0x708270F8E4E5C4CAull, p0); }
 	// inferred-medium
-	static inline void GIVE_PLAYER_RAGDOLL_CONTROL(Entity p0, BOOL p1) { vh::invoke<void>(0xC10B2518DEDEC47Cull, p0, p1); }
+	static inline void GIVE_PLAYER_RAGDOLL_CONTROL(Entity p0, Any p1) { vh::invoke<void>(0xC10B2518DEDEC47Cull, p0, p1); }
 	// guide-order-conflict
 	static inline BOOL IS_PLAYER_BEING_ARRESTED(Entity p0, BOOL p1) { return vh::invoke<BOOL>(0x9C3A7C8B37E7C516ull, p0, p1); }
 	// inferred-medium
@@ -5267,7 +5267,7 @@ namespace PLAYER {
 	// inferred-medium
 	static inline void REMOVE_SCRIPT_FIRE_POSITION() { vh::invoke<void>(0x35DECF1A3B15507Bull); }
 	// corroborated
-	static inline void REPORT_CRIME(int p0) { vh::invoke<void>(0xF787567009FC7988ull, p0); }
+	static inline void REPORT_CRIME(Any p0) { vh::invoke<void>(0xF787567009FC7988ull, p0); }
 	// corroborated
 	static inline void REPORT_POLICE_SPOTTED_PLAYER(Entity p0, int p1) { vh::invoke<void>(0x05963394343308C0ull, p0, p1); }
 	// corroborated
@@ -6424,7 +6424,7 @@ namespace STATS {
 	// corroborated
 	static inline BOOL STAT_ID_IS_VALID(Any p0) { return vh::invoke<BOOL>(0xE368BC003B701E68ull, p0); }
 	// corroborated
-	static inline BOOL STAT_ID_SET_BOOL(BOOL p0, BOOL p1) { return vh::invoke<BOOL>(0xCD98285EC4AEF8CAull, p0, p1); }
+	static inline BOOL STAT_ID_SET_BOOL(Any p0, BOOL p1) { return vh::invoke<BOOL>(0xCD98285EC4AEF8CAull, p0, p1); }
 	// corroborated
 	static inline BOOL STAT_ID_SET_FLOAT(Any p0, float p1) { return vh::invoke<BOOL>(0xEF3A1097B7E42095ull, p0, p1); }
 	// corroborated
@@ -6507,7 +6507,7 @@ namespace STREAMING {
 	// inferred-medium
 	static inline void REQUEST_COLLISION_FOR_MODEL(Hash p0) { vh::invoke<void>(0x8C866061FC2240D2ull, p0); }
 	// guide-order-conflict
-	static inline void REQUEST_IPL_HASH(Hash p0) { vh::invoke<void>(0x85651925A68983A5ull, p0); }
+	static inline void REQUEST_IPL_HASH(Any p0) { vh::invoke<void>(0x85651925A68983A5ull, p0); }
 	// corroborated
 	static inline void REQUEST_MODEL(Hash p0, BOOL p1) { vh::invoke<void>(0x9DB903CF05D701C5ull, p0, p1); }
 	// corroborated
@@ -6771,7 +6771,7 @@ namespace TASK {
 	// corroborated
 	static inline void TASK_COMBAT_PED(Entity p0, Entity p1, Hash p2, int p3, int p4, int p5) { vh::invoke<void>(0xF8453B7B0E991B7Bull, p0, p1, p2, p3, p4, p5); }
 	// corroborated
-	static inline BOOL TASK_CONFRONT(Entity p0, int p1) { return vh::invoke<BOOL>(0x20A33A96C5D5DF8Eull, p0, p1); }
+	static inline BOOL TASK_CONFRONT(Entity p0, Any p1) { return vh::invoke<BOOL>(0x20A33A96C5D5DF8Eull, p0, p1); }
 	// corroborated
 	static inline void TASK_COWER(Entity p0, int p1, Entity p2, int p3) { vh::invoke<void>(0x716F71EAC14E0161ull, p0, p1, p2, p3); }
 	// corroborated
@@ -6779,7 +6779,7 @@ namespace TASK {
 	// corroborated
 	static inline void TASK_DUCK(Entity p0, int p1) { vh::invoke<void>(0x679453DC5EB4A040ull, p0, p1); }
 	// corroborated
-	static inline Any TASK_ENTER_ANIM_SCENE(Entity p0, int p1) { return vh::invoke<Any>(0xF9BD99BB3DCD64FDull, p0, p1); }
+	static inline Any TASK_ENTER_ANIM_SCENE(Entity p0, Any p1) { return vh::invoke<Any>(0xF9BD99BB3DCD64FDull, p0, p1); }
 	// corroborated
 	static inline void TASK_ENTER_VEHICLE(Entity p0, Entity p1, int p2, int p3, float p4, int p5) { vh::invoke<void>(0xB92F63573DF1AF55ull, p0, p1, p2, p3, p4, p5); }
 	// guide-order-conflict
@@ -6787,11 +6787,11 @@ namespace TASK {
 	// corroborated
 	static inline void TASK_EVERYONE_LEAVE_VEHICLE(Entity p0, BOOL p1) { vh::invoke<void>(0x4B46DD8D806C96E5ull, p0, p1); }
 	// corroborated
-	static inline void TASK_FLEE_COORD(Entity p0, Vector3 p1, int p2, int p3) { vh::invoke<void>(0x40B49B1BA7BD7DB7ull, p0, p1, p2, p3); }
+	static inline void TASK_FLEE_COORD(Entity p0, Vector3 p1, int p2, Any p3) { vh::invoke<void>(0x40B49B1BA7BD7DB7ull, p0, p1, p2, p3); }
 	// corroborated
 	static inline void TASK_FLEE_COORD_VIA(Entity p0, Vector3 p1, Vector3 p2, int p3, Any p4) { vh::invoke<void>(0x82DA150AC6F1F496ull, p0, p1, p2, p3, p4); }
 	// corroborated
-	static inline void TASK_FLEE_PED(Entity p0, Entity p1, int p2, int p3) { vh::invoke<void>(0x9202831602BAE8A5ull, p0, p1, p2, p3); }
+	static inline void TASK_FLEE_PED(Entity p0, Entity p1, int p2, Any p3) { vh::invoke<void>(0x9202831602BAE8A5ull, p0, p1, p2, p3); }
 	// corroborated
 	static inline void TASK_FLEE_PED_VIA(Entity p0, Entity p1, Vector3 p2, int p3, Any p4) { vh::invoke<void>(0xEF1B30E2A7FD1F06ull, p0, p1, p2, p3, p4); }
 	// corroborated
@@ -6801,7 +6801,7 @@ namespace TASK {
 	// corroborated
 	static inline void TASK_FLY_TO_COORD(Entity p0, float p1, Vector3 p2, BOOL p3, BOOL p4) { vh::invoke<void>(0x6258DFBD29303D2Aull, p0, p1, p2, p3, p4); }
 	// corroborated
-	static inline void TASK_FOLLOW_NAV_MESH_TO_COORD(Entity p0, float p1) { vh::invoke<void>(0xB1BB46ECEA2C5862ull, p0, p1); }
+	static inline void TASK_FOLLOW_NAV_MESH_TO_COORD(Entity p0, Any p1) { vh::invoke<void>(0xB1BB46ECEA2C5862ull, p0, p1); }
 	// corroborated
 	static inline void TASK_FOLLOW_PAVEMENT_TO_COORD(Entity p0, Any p1, Any p2, Any p3, Any p4) { vh::invoke<void>(0xB18F2271E4EB8ABEull, p0, p1, p2, p3, p4); }
 	// inferred-medium
@@ -6839,7 +6839,7 @@ namespace TASK {
 	// inferred-medium
 	static inline void TASK_GO_TO_ENTITY_WHILE_AIMING_AT_ENTITY(Entity p0, Entity p1, Entity p2, float p3, float p4, int p5, int p6, Hash p7) { vh::invoke<void>(0x2CADEF1668B9A779ull, p0, p1, p2, p3, p4, p5, p6, p7); }
 	// corroborated
-	static inline int TASK_GRAPPLE(int p0) { return vh::invoke<int>(0x310515848865D005ull, p0); }
+	static inline int TASK_GRAPPLE(Any p0) { return vh::invoke<int>(0x310515848865D005ull, p0); }
 	// corroborated
 	static inline void TASK_GUARD_ASSIGNED_DEFENSIVE_AREA(Entity p0, Vector3 p1, float p2, float p3, int p4) { vh::invoke<void>(0x420677642D5DF811ull, p0, p1, p2, p3, p4); }
 	// corroborated
@@ -6885,9 +6885,9 @@ namespace TASK {
 	// corroborated
 	static inline void TASK_PUT_PED_DIRECTLY_INTO_COVER(Entity p0, Vector3 p1, int p2, BOOL p3, float p4, BOOL p5, BOOL p6, int p7, BOOL p8, BOOL p9, BOOL p10) { vh::invoke<void>(0x941E0131BE8DC6C1ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10); }
 	// corroborated
-	static inline void TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE(int p0) { vh::invoke<void>(0x776285A45FA0C0DFull, p0); }
+	static inline void TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE(Any p0) { vh::invoke<void>(0x776285A45FA0C0DFull, p0); }
 	// corroborated
-	static inline void TASK_PUT_PED_DIRECTLY_INTO_MELEE(int p0) { vh::invoke<void>(0x789001C6E3932EB5ull, p0); }
+	static inline void TASK_PUT_PED_DIRECTLY_INTO_MELEE(Any p0) { vh::invoke<void>(0x789001C6E3932EB5ull, p0); }
 	// corroborated
 	static inline void TASK_RAPPEL_FROM_HELI(Entity p0, float p1) { vh::invoke<void>(0xED06E9B6F696C4FCull, p0, p1); }
 	// corroborated
@@ -7439,7 +7439,7 @@ namespace TASK {
 	// guide
 	static inline void _REQUEST_CARRIABLE_CONFIG(Hash p0, Entity p1) { vh::invoke<void>(0xB91E61D3008BA4FCull, p0, p1); }
 	// guide
-	static inline BOOL _SET_FISHING_BAIT(Entity p0, int p1, BOOL p2) { return vh::invoke<BOOL>(0x9C1989D664F3805Full, p0, p1, p2); }
+	static inline BOOL _SET_FISHING_BAIT(Entity p0, int p1, Any p2) { return vh::invoke<BOOL>(0x9C1989D664F3805Full, p0, p1, p2); }
 	// guide
 	static inline void _SET_ITEM_INTERACTION_STATE(Entity p0, Hash p1, float p2) { vh::invoke<void>(0xCAC66A344CAC8F2Aull, p0, p1, p2); }
 	// guide
@@ -7623,7 +7623,7 @@ namespace VEHICLE {
 	// corroborated
 	static inline BOOL HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED() { return vh::invoke<BOOL>(0xA1E703CED8FE2FE2ull); }
 	// corroborated
-	static inline BOOL HAS_VEHICLE_ASSET_LOADED(int p0) { return vh::invoke<BOOL>(0xB436EC3746CA0CEAull, p0); }
+	static inline BOOL HAS_VEHICLE_ASSET_LOADED(Any p0) { return vh::invoke<BOOL>(0xB436EC3746CA0CEAull, p0); }
 	// corroborated
 	static inline void INSTANTLY_FILL_VEHICLE_POPULATION() { vh::invoke<void>(0xCFD94ED0E00FF24Bull); }
 	// inferred-medium
@@ -7701,7 +7701,7 @@ namespace VEHICLE {
 	// corroborated
 	static inline void MODIFY_VEHICLE_TOP_SPEED(Entity p0, float p1) { vh::invoke<void>(0x8B353295CA526C73ull, p0, p1); }
 	// corroborated
-	static inline void REMOVE_VEHICLE_ASSET(int p0) { vh::invoke<void>(0xA4C70A527775B198ull, p0); }
+	static inline void REMOVE_VEHICLE_ASSET(Any p0) { vh::invoke<void>(0xA4C70A527775B198ull, p0); }
 	// inferred-medium
 	static inline void REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA(int p0) { vh::invoke<void>(0xBCFFB9AACDAD9EAEull, p0); }
 	// inferred-medium
@@ -8580,7 +8580,7 @@ namespace WEAPON {
 	// corroborated
 	static inline Hash GET_PED_AMMO_TYPE_FROM_WEAPON(Entity p0, Hash p1) { return vh::invoke<Hash>(0xCD94608B80152C74ull, p0, p1); }
 	// corroborated
-	static inline BOOL GET_PED_WEAPON_GUID_AT_ATTACH_POINT(Entity p0, int p1, int p2, BOOL p3) { return vh::invoke<BOOL>(0xA71ADD9A96D61DDEull, p0, p1, p2, p3); }
+	static inline BOOL GET_PED_WEAPON_GUID_AT_ATTACH_POINT(Entity p0, Any p1, int p2, BOOL p3) { return vh::invoke<BOOL>(0xA71ADD9A96D61DDEull, p0, p1, p2, p3); }
 	// corroborated
 	static inline Hash GET_WEAPONTYPE_GROUP(Hash p0) { return vh::invoke<Hash>(0xAE6600DA1235EB35ull, p0); }
 	// corroborated
@@ -8624,7 +8624,7 @@ namespace WEAPON {
 	// corroborated
 	static inline void SET_ALLOW_ANY_WEAPON_DROP(Entity p0, BOOL p1) { vh::invoke<void>(0x9827464987FCF387ull, p0, p1); }
 	// corroborated
-	static inline BOOL SET_AMMO_IN_CLIP(Entity p0, Hash p1, int p2) { return vh::invoke<BOOL>(0x29A34B68232D56CBull, p0, p1, p2); }
+	static inline BOOL SET_AMMO_IN_CLIP(Entity p0, Any p1, int p2) { return vh::invoke<BOOL>(0x29A34B68232D56CBull, p0, p1, p2); }
 	// corroborated
 	static inline BOOL SET_CURRENT_PED_VEHICLE_WEAPON(Entity p0, Hash p1) { return vh::invoke<BOOL>(0x3D3C62558A3AA67Cull, p0, p1); }
 	// corroborated
@@ -9713,7 +9713,7 @@ namespace _UNNAMED {
 	// old name, now _UNNAMED::VI_ADD_ENTITY_ILO_MODIFIER
 	static inline BOOL _0x0B4FE790A3F92FF0(Entity p0, Hash p1) { return vh::invoke<BOOL>(0x0B4FE790A3F92FF0ull, p0, p1); }
 	// unnamed
-	static inline BOOL _0x0B88DA9E042A8057(int p0, int p1, int p2, Any p3, Entity p4) { return vh::invoke<BOOL>(0x0B88DA9E042A8057ull, p0, p1, p2, p3, p4); }
+	static inline BOOL _0x0B88DA9E042A8057(int p0, int p1, int p2, Any p3, Any p4, Any p5) { return vh::invoke<BOOL>(0x0B88DA9E042A8057ull, p0, p1, p2, p3, p4, p5); }
 	// old name, now _UNNAMED::VI_SET_AUDIO_FLAG_BY_ID
 	static inline void _0x0B980F3A6C922340(int p0, BOOL p1) { vh::invoke<void>(0x0B980F3A6C922340ull, p0, p1); }
 	// unnamed
@@ -10111,7 +10111,7 @@ namespace _UNNAMED {
 	// unnamed
 	static inline BOOL _0x1CBF7518D855D957(int p0, int p1, Any p2) { return vh::invoke<BOOL>(0x1CBF7518D855D957ull, p0, p1, p2); }
 	// unnamed
-	static inline BOOL _0x1CCE7A09C5E0E660(Vector3 p0, Vector3 p1, float p2, float p3, Vector3 p4, Vector3 p5, Entity p6, Any p7, BOOL p8, int p9) { return vh::invoke<BOOL>(0x1CCE7A09C5E0E660ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9); }
+	static inline BOOL _0x1CCE7A09C5E0E660(Vector3 p0, Vector3 p1, float p2, float p3, Vector3 p4, Vector3 p5, Any p6, Any p7, Any p8, BOOL p9, int p10) { return vh::invoke<BOOL>(0x1CCE7A09C5E0E660ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10); }
 	// unnamed
 	static inline BOOL _0x1D0555307B605F8A(Vector3 p0, Vector3 p1, float p2) { return vh::invoke<BOOL>(0x1D0555307B605F8Aull, p0, p1, p2); }
 	// unnamed
@@ -10195,7 +10195,7 @@ namespace _UNNAMED {
 	// unnamed
 	static inline void _0x201C89D2F95C87FB(Any p0) { vh::invoke<void>(0x201C89D2F95C87FBull, p0); }
 	// unnamed
-	static inline BOOL _0x2021112D62335EEF(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 p4, Entity p5, BOOL p6, BOOL p7) { return vh::invoke<BOOL>(0x2021112D62335EEFull, p0, p1, p2, p3, p4, p5, p6, p7); }
+	static inline BOOL _0x2021112D62335EEF(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 p4, Any p5, Any p6, BOOL p7, BOOL p8) { return vh::invoke<BOOL>(0x2021112D62335EEFull, p0, p1, p2, p3, p4, p5, p6, p7, p8); }
 	// unnamed
 	static inline void _0x2028E822EB5D2B44(Entity p0, BOOL p1) { vh::invoke<void>(0x2028E822EB5D2B44ull, p0, p1); }
 	// unnamed
@@ -12031,7 +12031,7 @@ namespace _UNNAMED {
 	// unnamed
 	static inline Vector3 _0x7640533B8ABF1655(Entity p0, Vector3 p1, Entity p2, int p3, int p4, int p5) { return vh::invoke<Vector3>(0x7640533B8ABF1655ull, p0, p1, p2, p3, p4, p5); }
 	// unnamed
-	static inline BOOL _0x76517B4F83CD27C4(Vector3 p0, Vector3 p1, Vector3 p2, float p3, Entity p4, Any p5) { return vh::invoke<BOOL>(0x76517B4F83CD27C4ull, p0, p1, p2, p3, p4, p5); }
+	static inline BOOL _0x76517B4F83CD27C4(Vector3 p0, Vector3 p1, Vector3 p2, float p3, Any p4, Any p5, Any p6) { return vh::invoke<BOOL>(0x76517B4F83CD27C4ull, p0, p1, p2, p3, p4, p5, p6); }
 	// unnamed
 	static inline void _0x76570C38C86DF1F3(Entity p0, int p1) { vh::invoke<void>(0x76570C38C86DF1F3ull, p0, p1); }
 	// unnamed
@@ -12467,7 +12467,7 @@ namespace _UNNAMED {
 	// unnamed
 	static inline void _0x8AFBFE47C719B4D7(Entity p0) { vh::invoke<void>(0x8AFBFE47C719B4D7ull, p0); }
 	// unnamed
-	static inline BOOL _0x8B0CFD21E25B51C4(Any p0, Any p1, Any p2, int p3, int p4, Entity p5, BOOL p6) { return vh::invoke<BOOL>(0x8B0CFD21E25B51C4ull, p0, p1, p2, p3, p4, p5, p6); }
+	static inline BOOL _0x8B0CFD21E25B51C4(Any p0, Any p1, Any p2, int p3, int p4, Any p5, Any p6, BOOL p7) { return vh::invoke<BOOL>(0x8B0CFD21E25B51C4ull, p0, p1, p2, p3, p4, p5, p6, p7); }
 	// unnamed
 	static inline void _0x8B6E7A69382F1CE0(Any p0, int p1) { vh::invoke<void>(0x8B6E7A69382F1CE0ull, p0, p1); }
 	// unnamed
@@ -13081,7 +13081,7 @@ namespace _UNNAMED {
 	// unnamed
 	static inline void _0xA7FDE5C56C8ECF4A(int p0, Any p1) { vh::invoke<void>(0xA7FDE5C56C8ECF4Aull, p0, p1); }
 	// unnamed
-	static inline BOOL _0xA811ABDA63DACBFC(int p0, Any p1, Any p2, Any p3, Entity p4, Any p5) { return vh::invoke<BOOL>(0xA811ABDA63DACBFCull, p0, p1, p2, p3, p4, p5); }
+	static inline BOOL _0xA811ABDA63DACBFC(int p0, Any p1, Any p2, Any p3, Any p4, Any p5, Any p6) { return vh::invoke<BOOL>(0xA811ABDA63DACBFCull, p0, p1, p2, p3, p4, p5, p6); }
 	// old name, now _UNNAMED::VI_GET_SCRIPT_POSITION_BY_NAME
 	static inline BOOL _0xA84D8DCE8C50DBB3(int p0, int p1, Any p2) { return vh::invoke<BOOL>(0xA84D8DCE8C50DBB3ull, p0, p1, p2); }
 	// unnamed
@@ -14729,7 +14729,7 @@ namespace _UNNAMED {
 	// unnamed
 	static inline BOOL _0xEC17F3A2877D9F8F() { return vh::invoke<BOOL>(0xEC17F3A2877D9F8Full); }
 	// unnamed
-	static inline BOOL _0xEC2A81094EF254A1(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 p4, Entity p5, Any p6, BOOL p7, int p8) { return vh::invoke<BOOL>(0xEC2A81094EF254A1ull, p0, p1, p2, p3, p4, p5, p6, p7, p8); }
+	static inline BOOL _0xEC2A81094EF254A1(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 p4, Any p5, Any p6, Any p7, BOOL p8, int p9) { return vh::invoke<BOOL>(0xEC2A81094EF254A1ull, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9); }
 	// unnamed
 	static inline BOOL _0xEC53DB2D723600CC(int p0) { return vh::invoke<BOOL>(0xEC53DB2D723600CCull, p0); }
 	// unnamed
@@ -14787,7 +14787,7 @@ namespace _UNNAMED {
 	// unnamed
 	static inline int _0xEE08AEB317290C94(Entity p0) { return vh::invoke<int>(0xEE08AEB317290C94ull, p0); }
 	// unnamed
-	static inline BOOL _0xEE2CB9F59BC22092(Entity p0, BOOL p1, BOOL p2, Any p3, Entity p4, Any p5) { return vh::invoke<BOOL>(0xEE2CB9F59BC22092ull, p0, p1, p2, p3, p4, p5); }
+	static inline BOOL _0xEE2CB9F59BC22092(Entity p0, BOOL p1, BOOL p2, Any p3, Any p4, Any p5, Any p6) { return vh::invoke<BOOL>(0xEE2CB9F59BC22092ull, p0, p1, p2, p3, p4, p5, p6); }
 	// unnamed
 	static inline void _0xEE3CB3E2D33ED8E3(int p0) { vh::invoke<void>(0xEE3CB3E2D33ED8E3ull, p0); }
 	// unnamed

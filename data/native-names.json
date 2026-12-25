@@ -5149,7 +5149,7 @@
    "confidence": "inferred-descriptive",
    "takes": "eie",
    "gives": "",
-   "about": "Makes a ped a speaker of a scripted conversation. Takes: conversation, speaker number or -1, ped.",
+   "about": "Makes a ped a speaker of a scripted conversation. Takes: conversation, speaker number or -1, ped. The header types the conversation as an entity, but it isn't one.",
    "evidence": [
     {
      "kind": "code",
@@ -6823,7 +6823,7 @@
    "confidence": "inferred-descriptive",
    "takes": "",
    "gives": "e",
-   "about": "Makes a new scripted conversation without a hash and gives its handle. Takes nothing.",
+   "about": "Makes a new scripted conversation without a hash and gives its handle. Takes nothing. The header types the handle it gives as an entity, but it isn't one.",
    "evidence": [
     {
      "kind": "code",
@@ -6841,7 +6841,7 @@
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "",
-   "about": "Empties one speaker place of a scripted conversation. Takes: conversation, place number (nearly always 0).",
+   "about": "Empties one speaker place of a scripted conversation. Takes: conversation, place number (nearly always 0). The header types the conversation as an entity, but it isn't one.",
    "evidence": [
     {
      "kind": "code",
@@ -9761,7 +9761,7 @@
    "confidence": "inferred-descriptive",
    "takes": "eiaiii",
    "gives": "",
-   "about": "Starts a prepared piece of behaviour on a scripted conversation, in one of its four places. Arguments: conversation, id of the behaviour, its settings, place from 0 to 3 (mostly 0), number (mostly -1), number (mostly 0).",
+   "about": "Starts a prepared piece of behaviour on a scripted conversation, in one of its four places. Arguments: conversation, id of the behaviour, its settings, place from 0 to 3 (mostly 0), number (mostly -1), number (mostly 0). The header types the conversation as an entity, but it isn't one.",
    "evidence": [
     {
      "kind": "code",
@@ -9779,7 +9779,7 @@
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "b",
-   "about": "True while a piece of behaviour started with VI_START_CONVERSATION_TASK runs on a scripted conversation. Arguments: conversation, place from 0 to 3 (mostly 0).",
+   "about": "True while a piece of behaviour started with VI_START_CONVERSATION_TASK runs on a scripted conversation. Arguments: conversation, place from 0 to 3 (mostly 0). The header types the conversation as an entity, but it isn't one.",
    "evidence": [
     {
      "kind": "code",
@@ -9797,7 +9797,7 @@
    "confidence": "inferred-descriptive",
    "takes": "ei",
    "gives": "b",
-   "about": "True when a piece of behaviour started with VI_START_CONVERSATION_TASK on a scripted conversation is done. Arguments: conversation, place from 0 to 3 (nearly always 0).",
+   "about": "True when a piece of behaviour started with VI_START_CONVERSATION_TASK on a scripted conversation is done. Arguments: conversation, place from 0 to 3 (nearly always 0). The header types the conversation as an entity, but it isn't one.",
    "evidence": [
     {
      "kind": "code",

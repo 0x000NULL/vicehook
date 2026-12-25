@@ -463,7 +463,7 @@ interface VhNatives {
   "CLOCK::GET_CLOCK_SECONDS": () => number;
   "CLOCK::GET_CLOCK_YEAR": () => number;
   "CLOCK::GET_MILLISECONDS_PER_GAME_MINUTE": () => number;
-  "CLOCK::GET_POSIX_TIME": (p0: number | bigint, p1: number | bigint, p2: number | bigint, p3: number | bigint, p4: Entity) => void;
+  "CLOCK::GET_POSIX_TIME": (p0: number | bigint, p1: number | bigint, p2: number | bigint, p3: number | bigint, p4: number | bigint, p5: number | bigint) => void;
   "CLOCK::PAUSE_CLOCK": (p0: boolean, p1: boolean) => void;
   "CLOCK::SET_CLOCK_DATE": (p0: number, p1: number, p2: number) => void;
   "CLOCK::SET_CLOCK_TIME": (p0: number, p1: number, p2: number, p3: boolean) => void;
@@ -525,7 +525,7 @@ interface VhNatives {
   "ENTITY::APPLY_FORCE_TO_ENTITY": (p0: Entity, p1: number, p2: Vector3, p3: Vector3, p4: number, p5: boolean, p6: boolean, p7: boolean, p8: boolean, p9: boolean) => void;
   "ENTITY::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS": (p0: Entity, p1: number, p2: Vector3, p3: boolean, p4: boolean, p5: boolean, p6: boolean) => void;
   "ENTITY::ATTACH_ENTITY_TO_ENTITY": (p0: Entity, p1: Entity, p2: number, p3: Vector3, p4: Vector3, p5: boolean, p6: boolean, p7: boolean, p8: boolean, p9: number) => void;
-  "ENTITY::ATTACH_ENTITY_TO_ENTITY_PHYSICALLY": (p0: Entity, p1: number) => void;
+  "ENTITY::ATTACH_ENTITY_TO_ENTITY_PHYSICALLY": (p0: Entity, p1: number | bigint) => void;
   "ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY": (p0: Entity) => void;
   "ENTITY::CREATE_MODEL_HIDE": (p0: Vector3, p1: number, p2: number | string, p3: boolean, p4: boolean) => void;
   "ENTITY::CREATE_MODEL_HIDE_EXCLUDING_SCRIPT_OBJECTS": (p0: Vector3, p1: number, p2: number | string, p3: boolean) => void;
@@ -833,7 +833,7 @@ interface VhNatives {
   "ENTITY::_GET_COLLISION_INTENSITY": (p0: Entity) => number;
   "ENTITY::_GET_ENTITIES_IN_VOLUME": (p0: number, p1: number, p2: number) => number;
   "ENTITY::_GET_ENTITIES_NEAR_POINT": (p0: Vector3, p1: number, p2: number, p3: number) => number;
-  "ENTITY::_GET_ENTITY_CARRYING_FLAG": (p0: Entity, p1: number) => boolean;
+  "ENTITY::_GET_ENTITY_CARRYING_FLAG": (p0: Entity, p1: number | bigint) => boolean;
   "ENTITY::_GET_ENTITY_FORWARD_VECTOR_YX": (p0: Vector3) => Vector3;
   "ENTITY::_GET_ENTITY_WORLD_POSITION_OF_DIMENSIONS": (p0: Vector3, p1: number | bigint, p2: number | bigint) => void;
   "ENTITY::_GET_HEADING_OF_ENTITY_BONE": (p0: Entity, p1: number, p2: boolean, p3: number) => Vector3;
@@ -847,7 +847,7 @@ interface VhNatives {
   "ENTITY::_PIN_MAP_ENTITY": (p0: Entity) => number;
   "ENTITY::_REQUEST_ENTITY_VISIBILITY_TRACKING": (p0: Entity) => void;
   "ENTITY::_SET_CARRIABLE_PICKUP_LIGHT": (p0: Entity, p1: boolean) => void;
-  "ENTITY::_SET_ENTITY_CARRYING_FLAG": (p0: Entity, p1: number, p2: boolean) => void;
+  "ENTITY::_SET_ENTITY_CARRYING_FLAG": (p0: Entity, p1: number | bigint, p2: boolean) => void;
   "ENTITY::_SET_ENTITY_COORDS_AND_HEADING": (p0: Entity, p1: Vector3, p2: number, p3: boolean, p4: boolean, p5: number) => void;
   "ENTITY::_SET_ENTITY_COORDS_AND_HEADING_NO_OFFSET": (p0: Entity, p1: Vector3, p2: number, p3: boolean, p4: boolean, p5: number) => void;
   "ENTITY::_SET_ENTITY_DISABLE_FIRE": (p0: Entity, p1: boolean) => void;
@@ -933,7 +933,7 @@ interface VhNatives {
   "GRAPHICS::REMOVE_DECALS_IN_RANGE": (p0: Vector3, p1: number) => void;
   "GRAPHICS::REMOVE_PARTICLE_FX": (p0: number, p1: boolean) => void;
   "GRAPHICS::REMOVE_PARTICLE_FX_IN_RANGE": (p0: Vector3, p1: number) => void;
-  "GRAPHICS::REMOVE_VEG_MODIFIER_SPHERE": (p0: number, p1: boolean) => void;
+  "GRAPHICS::REMOVE_VEG_MODIFIER_SPHERE": (p0: number | bigint, p1: boolean) => void;
   "GRAPHICS::REMOVE_VEHICLE_CREW_EMBLEM": (p0: Entity, p1: number) => void;
   "GRAPHICS::REQUEST_STREAMED_TEXTURE_DICT": (p0: number | bigint, p1: boolean) => void;
   "GRAPHICS::RESET_PARTICLE_FX_OVERRIDE": (p0: number) => void;
@@ -1172,7 +1172,7 @@ interface VhNatives {
   "INVENTORY::_GET_ITEM_SLOT_MAX_COUNT": (p0: number, p1: number | string, p2: number | string) => number;
   "INVENTORY::_INVENTORY_CREATE_ITEM_COLLECTION_WITH_FILTER": (p0: number, p1: number | bigint, p2: number | bigint) => number;
   "INVENTORY::_INVENTORY_EQUIP_ITEM_WITH_GUID": (p0: number, p1: number | bigint, p2: boolean, p3: number | string) => number;
-  "INVENTORY::_INVENTORY_GET_FULL_INVENTORY_ITEM_DATA": (p0: number, p1: number) => bigint;
+  "INVENTORY::_INVENTORY_GET_FULL_INVENTORY_ITEM_DATA": (p0: number, p1: number | bigint) => bigint;
   "INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED": (p0: Entity) => number;
   "INVENTORY::_INVENTORY_GET_INVENTORY_ITEM_CHILD": (p0: number, p1: number | bigint, p2: number, p3: number | bigint) => boolean;
   "INVENTORY::_INVENTORY_GET_INVENTORY_ITEM_COMPATIBLE_SLOTS": (p0: number | string, p1: number | bigint, p2: number) => boolean;
@@ -1183,7 +1183,7 @@ interface VhNatives {
   "INVENTORY::_INVENTORY_GET_ITEM_FROM_COLLECTION_INDEX": (p0: number, p1: number, p2: number | bigint) => boolean;
   "INVENTORY::_INVENTORY_RELEASE_ITEM_COLLECTION": (p0: number) => boolean;
   "INVENTORY::_INVENTORY_SWAP_INVENTORY_ITEM": (p0: number, p1: number | bigint) => number;
-  "INVENTORY::_INVENTORY_USE_MISSION_INVENTORY": (p0: boolean, p1: number | bigint, p2: boolean) => boolean;
+  "INVENTORY::_INVENTORY_USE_MISSION_INVENTORY": (p0: boolean, p1: number | bigint, p2: number | bigint) => boolean;
   "INVENTORY::_SET_ITEM_PROMPT_INFO_REQUEST": (p0: Entity, p1: number | bigint) => void;
   "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_BY_NAME": (p0: number | string, p1: number | bigint, p2: number) => boolean;
   "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_EFFECT_ID_INFO": (p0: number | string, p1: number | bigint, p2: number) => boolean;
@@ -1227,7 +1227,7 @@ interface VhNatives {
   "ITEMDATABASE::_ITEMDATABASE_GET_BUNDLE_ACQUIRE_COSTS_COUNT": (p0: number, p1: number | string) => number;
   "ITEMDATABASE::_ITEMDATABASE_GET_BUNDLE_ID": (p0: number, p1: number | string) => number;
   "ITEMDATABASE::_ITEMDATABASE_GET_BUNDLE_ITEM_COUNT": (p0: number, p1: number | bigint, p2: number) => number;
-  "ITEMDATABASE::_ITEMDATABASE_GET_BUNDLE_ITEM_INFO": (p0: number, p1: number | bigint, p2: number, p3: number) => boolean;
+  "ITEMDATABASE::_ITEMDATABASE_GET_BUNDLE_ITEM_INFO": (p0: number, p1: number | bigint, p2: number | bigint, p3: number) => boolean;
   "ITEMDATABASE::_ITEMDATABASE_GET_COMPONENT_ITEM": (p0: number, p1: number, p2: number | bigint) => boolean;
   "ITEMDATABASE::_ITEMDATABASE_GET_FITS_SLOT_COUNT": (p0: number, p1: number | string) => number;
   "ITEMDATABASE::_ITEMDATABASE_GET_FITS_SLOT_INFO": (p0: number | string, p1: number, p2: number | bigint, p3: number) => boolean;
@@ -1294,7 +1294,7 @@ interface VhNatives {
   "MAP::_SET_MINIMAP_ZONE": (p0: number | string) => void;
   "MAP::_SET_PAUSEMAP_COORDS_WITH_RADIUS": (p0: Vector3, p1: number, p2: boolean) => void;
   "MAP::_TRIGGER_SONAR_BLIP_ON_ENTITY": (p0: number | string, p1: Entity, p2: number) => void;
-  "MISC::CLEAR_AREA": (p0: Vector3, p1: number, p2: number) => void;
+  "MISC::CLEAR_AREA": (p0: Vector3, p1: number, p2: number | bigint) => void;
   "MISC::CLEAR_OVERRIDE_WEATHER": () => void;
   "MISC::CLEAR_SCENARIO_SPAWN_HISTORY": () => void;
   "MISC::CLEAR_WEATHER_TYPE_PERSIST": () => void;
@@ -1372,7 +1372,7 @@ interface VhNatives {
   "MISC::_0x128B4AF1E366DE4D": () => number;
   "MISC::_0x1911CB718B03970E": (p0: number) => void;
   "MISC::_0x1B2FD25990E7ED74": (p0: number | bigint, p1: number | bigint, p2: boolean) => void;
-  "MISC::_0x1DB7C07A600EA75A": (p0: number, p1: number | bigint, p2: number | bigint, p3: number | bigint, p4: Entity, p5: boolean) => void;
+  "MISC::_0x1DB7C07A600EA75A": (p0: number, p1: number | bigint, p2: number | bigint, p3: number | bigint, p4: number | bigint, p5: number | bigint, p6: boolean) => void;
   "MISC::_0x21657BA953693A3B": (p0: Entity) => bigint;
   "MISC::_0x21BDB85D84375015": (p0: number, p1: boolean) => void;
   "MISC::_0x2241C9B6F0DCF21F": (p0: Entity, p1: number, p2: boolean) => boolean;
@@ -1467,13 +1467,13 @@ interface VhNatives {
   "MISC::_0xFE58E801D3E689E1": (p0: number) => bigint;
   "MISC::_0xFF6F18C5F9E9CDA0": (p0: number) => void;
   "MISC::_ADD_DISPATCH_SPAWN_BLOCKING_AREA": (p0: number) => number;
-  "MISC::_CLEAR_VOLUME_AREA": (p0: number, p1: number) => void;
+  "MISC::_CLEAR_VOLUME_AREA": (p0: number, p1: number | bigint) => void;
   "MISC::_DOES_ITEM_HAVE_VALID_BASE": (p0: number) => boolean;
   "MISC::_FORCE_LIGHTNING_FLASH_AT_COORDS": (p0: Vector3) => void;
   "MISC::_GET_ENTITY_FROM_ITEM": (p0: number) => Entity;
   "MISC::_GET_FORCED_WEATHER": (p0: number | bigint, p1: number | bigint) => void;
   "MISC::_GET_GAME_TIMER_NON_SCALED_CLIPPED": () => number;
-  "MISC::_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD": (p0: Vector3, p1: number, p2: number, p3: number | bigint, p4: Entity) => boolean;
+  "MISC::_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD": (p0: Vector3, p1: number, p2: number, p3: number | bigint, p4: number | bigint, p5: number | bigint) => boolean;
   "MISC::_GET_ITEM_TYPE": (p0: number) => number;
   "MISC::_GET_NUMBER_OF_BULLETS_IMPACTED_ENTITY": (p0: Entity, p1: boolean, p2: boolean) => number;
   "MISC::_GET_OBJECT_FROM_INDEXED_ITEM": (p0: number) => Entity;
@@ -1498,9 +1498,9 @@ interface VhNatives {
   "NETWORK::NETWORK_GET_PLAYER_INDEX_FROM_PED": (p0: Entity) => boolean;
   "NETWORK::NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT": () => number;
   "NETWORK::NETWORK_HANDLE_FROM_FRIEND": (p0: number, p1: number | bigint) => void;
-  "NETWORK::NETWORK_HANDLE_FROM_MEMBER_ID": (p0: number | bigint, p1: number) => void;
+  "NETWORK::NETWORK_HANDLE_FROM_MEMBER_ID": (p0: number | bigint, p1: number | bigint) => void;
   "NETWORK::NETWORK_HANDLE_FROM_PLAYER": (p0: number | bigint, p1: number | bigint) => void;
-  "NETWORK::NETWORK_HANDLE_FROM_USER_ID": (p0: number | bigint, p1: number) => void;
+  "NETWORK::NETWORK_HANDLE_FROM_USER_ID": (p0: number | bigint, p1: number | bigint) => void;
   "NETWORK::NETWORK_HASH_FROM_GAMER_HANDLE": (p0: number | bigint) => number;
   "NETWORK::NETWORK_HAS_AGE_RESTRICTIONS": () => boolean;
   "NETWORK::NETWORK_HAS_CONTROL_OF_NETWORK_ID": (p0: Entity) => number;
@@ -1692,11 +1692,11 @@ interface VhNatives {
   "PATHFIND::DOES_NAVMESH_BLOCKING_OBJECT_EXIST": (p0: number) => boolean;
   "PATHFIND::GET_APPROX_FLOOR_FOR_POINT": (p0: number, p1: number) => number;
   "PATHFIND::GET_APPROX_HEIGHT_FOR_POINT": (p0: number, p1: number) => number;
-  "PATHFIND::GET_CLOSEST_ROAD": (p0: Vector3, p1: number, p2: boolean, p3: number | bigint, p4: number | bigint, p5: number | bigint, p6: Entity, p7: boolean) => boolean;
+  "PATHFIND::GET_CLOSEST_ROAD": (p0: Vector3, p1: number, p2: boolean, p3: number | bigint, p4: number | bigint, p5: number | bigint, p6: number | bigint, p7: number | bigint, p8: boolean) => boolean;
   "PATHFIND::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING": (p0: Vector3, p1: number | bigint, p2: number | bigint, p3: number, p4: number, p5: boolean) => boolean;
   "PATHFIND::GET_GPS_BLIP_ROUTE_FOUND": () => boolean;
   "PATHFIND::GET_GPS_BLIP_ROUTE_LENGTH": () => number;
-  "PATHFIND::GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION": (p0: Vector3, p1: Vector3, p2: number, p3: number, p4: Entity, p5: number) => boolean;
+  "PATHFIND::GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION": (p0: Vector3, p1: Vector3, p2: number, p3: number | bigint, p4: number | bigint, p5: number | bigint, p6: number) => boolean;
   "PATHFIND::GET_NTH_CLOSEST_VEHICLE_NODE_ID_WITH_HEADING": (p0: Vector3, p1: number, p2: number | bigint, p3: number | bigint, p4: number, p5: number, p6: boolean) => number;
   "PATHFIND::GET_POSITION_BY_SIDE_OF_ROAD": (p0: Vector3, p1: number, p2: number | bigint) => boolean;
   "PATHFIND::GET_RANDOM_VEHICLE_NODE": (p0: Vector3, p1: number, p2: boolean, p3: boolean, p4: boolean, p5: number | bigint, p6: number | bigint) => boolean;
@@ -2025,7 +2025,7 @@ interface VhNatives {
   "PED::VI_CLEAR_POP_CONTROL_SPHERE": () => void;
   "PED::VI_CLEAR_REGISTERED_TARGETS": (p0: Entity) => void;
   "PED::VI_CREATE_GROUP_WITH_PARAMS": (p0: number | bigint, p1: number) => Entity;
-  "PED::VI_CREATE_PED_ASYNC": (p0: number | bigint, p1: Vector3, p2: number, p3: boolean, p4: boolean, p5: boolean, p6: number | bigint, p7: number | bigint, p8: number, p9: boolean, p10: Entity, p11: number) => bigint;
+  "PED::VI_CREATE_PED_ASYNC": (p0: number | bigint, p1: Vector3, p2: number, p3: boolean, p4: boolean, p5: boolean, p6: number | bigint, p7: number | bigint, p8: number, p9: boolean, p10: number | bigint, p11: number | bigint, p12: number) => bigint;
   "PED::VI_DEACTIVATE_CONTROL_CONTEXT": (p0: number) => boolean;
   "PED::VI_DISABLE_PERSISTENT_CHARACTER": (p0: number | string) => void;
   "PED::VI_GET_GUARD_PED_STATE": (p0: Entity) => number;
@@ -2355,7 +2355,7 @@ interface VhNatives {
   "PED::_0xBF558117C8A3D062": (p0: Entity) => boolean;
   "PED::_0xBFAF3D9680FAF84A": (p0: Entity, p1: boolean) => void;
   "PED::_0xC1ADE66288E969C9": (p0: Entity, p1: number | string) => void;
-  "PED::_0xC3A8018F37C83A00": (p0: number | bigint, p1: Vector3, p2: number, p3: boolean, p4: boolean, p5: number | bigint, p6: number | bigint, p7: number, p8: boolean, p9: Entity, p10: number) => bigint;
+  "PED::_0xC3A8018F37C83A00": (p0: number | bigint, p1: Vector3, p2: number, p3: boolean, p4: boolean, p5: number | bigint, p6: number | bigint, p7: number, p8: boolean, p9: number | bigint, p10: number | bigint, p11: number) => bigint;
   "PED::_0xC50B713D7C403882": (p0: Entity, p1: number | bigint, p2: number | bigint) => boolean;
   "PED::_0xC5F52DB2A1AC9E26": () => void;
   "PED::_0xC70D608404473FE8": (p0: Entity) => number;
@@ -2585,7 +2585,7 @@ interface VhNatives {
   "PLAYER::GET_PLAYER_TARGET_ENTITY": (p0: number, p1: number | bigint) => boolean;
   "PLAYER::GET_PLAYER_WANTED_LEVEL": (p0: Entity) => number;
   "PLAYER::GET_WANTED_LEVEL_THRESHOLD": (p0: number) => number;
-  "PLAYER::GIVE_PLAYER_RAGDOLL_CONTROL": (p0: Entity, p1: boolean) => void;
+  "PLAYER::GIVE_PLAYER_RAGDOLL_CONTROL": (p0: Entity, p1: number | bigint) => void;
   "PLAYER::IS_PLAYER_BEING_ARRESTED": (p0: Entity, p1: boolean) => boolean;
   "PLAYER::IS_PLAYER_BEING_ARRESTED_C7F3": () => boolean;
   "PLAYER::IS_PLAYER_DEAD": (p0: number) => boolean;
@@ -2601,7 +2601,7 @@ interface VhNatives {
   "PLAYER::IS_SPECIAL_ABILITY_ENABLED": (p0: Entity, p1: number) => boolean;
   "PLAYER::PLAYER_PED_ID": () => Entity;
   "PLAYER::REMOVE_SCRIPT_FIRE_POSITION": () => void;
-  "PLAYER::REPORT_CRIME": (p0: number) => void;
+  "PLAYER::REPORT_CRIME": (p0: number | bigint) => void;
   "PLAYER::REPORT_POLICE_SPOTTED_PLAYER": (p0: Entity, p1: number) => void;
   "PLAYER::RESET_PLAYER_ARREST_STATE": (p0: Entity) => void;
   "PLAYER::RESET_PLAYER_INPUT_GAIT": (p0: number) => void;
@@ -3172,7 +3172,7 @@ interface VhNatives {
   "STATS::STAT_ID_GET_FLOAT": (p0: number | bigint, p1: number | bigint) => boolean;
   "STATS::STAT_ID_GET_INT": (p0: number | bigint, p1: number | bigint) => boolean;
   "STATS::STAT_ID_IS_VALID": (p0: number | bigint) => boolean;
-  "STATS::STAT_ID_SET_BOOL": (p0: boolean, p1: boolean) => boolean;
+  "STATS::STAT_ID_SET_BOOL": (p0: number | bigint, p1: boolean) => boolean;
   "STATS::STAT_ID_SET_FLOAT": (p0: number | bigint, p1: number) => boolean;
   "STATS::STAT_ID_SET_INT": (p0: number | bigint, p1: number) => boolean;
   "STATS::STAT_IS_PLAYER_VEHICLE_ABOVE_OCEAN": () => boolean;
@@ -3212,7 +3212,7 @@ interface VhNatives {
   "STREAMING::REQUEST_CLIP_SET": (p0: number) => void;
   "STREAMING::REQUEST_COLLISION_AT_COORD": (p0: Vector3) => void;
   "STREAMING::REQUEST_COLLISION_FOR_MODEL": (p0: number | string) => void;
-  "STREAMING::REQUEST_IPL_HASH": (p0: number | string) => void;
+  "STREAMING::REQUEST_IPL_HASH": (p0: number | bigint) => void;
   "STREAMING::REQUEST_MODEL": (p0: number | string, p1: boolean) => void;
   "STREAMING::REQUEST_NAMED_PTFX_ASSET": (p0: number | string) => void;
   "STREAMING::SET_FOCUS_ENTITY": (p0: Entity) => void;
@@ -3341,22 +3341,22 @@ interface VhNatives {
   "TASK::TASK_COMBAT_HATED_TARGETS": (p0: Entity, p1: Vector3, p2: number, p3: number, p4: number, p5: number, p6: number, p7: number) => void;
   "TASK::TASK_COMBAT_HATED_TARGETS_AROUND_PED": (p0: Entity, p1: number) => void;
   "TASK::TASK_COMBAT_PED": (p0: Entity, p1: Entity, p2: number | string, p3: number, p4: number, p5: number) => void;
-  "TASK::TASK_CONFRONT": (p0: Entity, p1: number) => boolean;
+  "TASK::TASK_CONFRONT": (p0: Entity, p1: number | bigint) => boolean;
   "TASK::TASK_COWER": (p0: Entity, p1: number, p2: Entity, p3: number) => void;
   "TASK::TASK_DRIVE_BY": (p0: Entity, p1: Entity, p2: Entity, p3: Vector3, p4: number, p5: number, p6: boolean, p7: number | string) => void;
   "TASK::TASK_DUCK": (p0: Entity, p1: number) => void;
-  "TASK::TASK_ENTER_ANIM_SCENE": (p0: Entity, p1: number) => bigint;
+  "TASK::TASK_ENTER_ANIM_SCENE": (p0: Entity, p1: number | bigint) => bigint;
   "TASK::TASK_ENTER_VEHICLE": (p0: Entity, p1: Entity, p2: number, p3: number, p4: number, p5: number) => void;
   "TASK::TASK_EVASIVE_ANIM": (p0: Entity, p1: Entity, p2: number) => void;
   "TASK::TASK_EVERYONE_LEAVE_VEHICLE": (p0: Entity, p1: boolean) => void;
-  "TASK::TASK_FLEE_COORD": (p0: Entity, p1: Vector3, p2: number, p3: number) => void;
+  "TASK::TASK_FLEE_COORD": (p0: Entity, p1: Vector3, p2: number, p3: number | bigint) => void;
   "TASK::TASK_FLEE_COORD_VIA": (p0: Entity, p1: Vector3, p2: Vector3, p3: number, p4: number | bigint) => void;
-  "TASK::TASK_FLEE_PED": (p0: Entity, p1: Entity, p2: number, p3: number) => void;
+  "TASK::TASK_FLEE_PED": (p0: Entity, p1: Entity, p2: number, p3: number | bigint) => void;
   "TASK::TASK_FLEE_PED_VIA": (p0: Entity, p1: Entity, p2: Vector3, p3: number, p4: number | bigint) => void;
   "TASK::TASK_FLYING_CIRCLE": (p0: Entity, p1: number, p2: Vector3, p3: number, p4: number) => void;
   "TASK::TASK_FLY_AWAY": (p0: Entity, p1: Entity) => void;
   "TASK::TASK_FLY_TO_COORD": (p0: Entity, p1: number, p2: Vector3, p3: boolean, p4: boolean) => void;
-  "TASK::TASK_FOLLOW_NAV_MESH_TO_COORD": (p0: Entity, p1: number) => void;
+  "TASK::TASK_FOLLOW_NAV_MESH_TO_COORD": (p0: Entity, p1: number | bigint) => void;
   "TASK::TASK_FOLLOW_PAVEMENT_TO_COORD": (p0: Entity, p1: number | bigint, p2: number | bigint, p3: number | bigint, p4: number | bigint) => void;
   "TASK::TASK_FOLLOW_POINT_ROUTE": (p0: Entity, p1: Entity, p2: number | bigint, p3: number | bigint, p4: number | bigint, p5: number | bigint, p6: number | bigint, p7: number | bigint) => void;
   "TASK::TASK_FOLLOW_TO_OFFSET_OF_ENTITY": (p0: Entity, p1: Entity, p2: Vector3, p3: number, p4: number, p5: number, p6: boolean, p7: boolean, p8: boolean, p9: boolean, p10: boolean) => void;
@@ -3375,7 +3375,7 @@ interface VhNatives {
   "TASK::TASK_GO_TO_ENTITY": (p0: Entity, p1: Entity, p2: number, p3: number, p4: number) => void;
   "TASK::TASK_GO_TO_ENTITY_WHILE_AIMING_AT_COORD": (p0: Entity, p1: Entity, p2: Vector3, p3: number, p4: number, p5: number, p6: number, p7: number | string) => void;
   "TASK::TASK_GO_TO_ENTITY_WHILE_AIMING_AT_ENTITY": (p0: Entity, p1: Entity, p2: Entity, p3: number, p4: number, p5: number, p6: number, p7: number | string) => void;
-  "TASK::TASK_GRAPPLE": (p0: number) => number;
+  "TASK::TASK_GRAPPLE": (p0: number | bigint) => number;
   "TASK::TASK_GUARD_ASSIGNED_DEFENSIVE_AREA": (p0: Entity, p1: Vector3, p2: number, p3: number, p4: number) => void;
   "TASK::TASK_GUARD_CURRENT_POSITION": (p0: Entity, p1: number, p2: number, p3: boolean) => void;
   "TASK::TASK_HANDS_UP": (p0: Entity, p1: number, p2: Entity, p3: number, p4: number) => void;
@@ -3398,8 +3398,8 @@ interface VhNatives {
   "TASK::TASK_PLANT_BOMB": (p0: Entity, p1: Vector3, p2: number) => void;
   "TASK::TASK_POLICE": (p0: Entity, p1: boolean) => boolean;
   "TASK::TASK_PUT_PED_DIRECTLY_INTO_COVER": (p0: Entity, p1: Vector3, p2: number, p3: boolean, p4: number, p5: boolean, p6: boolean, p7: number, p8: boolean, p9: boolean, p10: boolean) => void;
-  "TASK::TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE": (p0: number) => void;
-  "TASK::TASK_PUT_PED_DIRECTLY_INTO_MELEE": (p0: number) => void;
+  "TASK::TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE": (p0: number | bigint) => void;
+  "TASK::TASK_PUT_PED_DIRECTLY_INTO_MELEE": (p0: number | bigint) => void;
   "TASK::TASK_RAPPEL_FROM_HELI": (p0: Entity, p1: number) => void;
   "TASK::TASK_REACT": (p0: Entity, p1: Entity, p2: Vector3, p3: number | string, p4: number, p5: number, p6: number) => void;
   "TASK::TASK_RELOAD_WEAPON": (p0: Entity, p1: boolean) => void;
@@ -3675,7 +3675,7 @@ interface VhNatives {
   "TASK::_IS_SCENARIO_POINT_FLAG_SET": (p0: number | bigint, p1: number, p2: number) => boolean;
   "TASK::_PED_IS_IN_SCENARIO_BASE": (p0: Entity) => boolean;
   "TASK::_REQUEST_CARRIABLE_CONFIG": (p0: number | string, p1: Entity) => void;
-  "TASK::_SET_FISHING_BAIT": (p0: Entity, p1: number, p2: boolean) => boolean;
+  "TASK::_SET_FISHING_BAIT": (p0: Entity, p1: number, p2: number | bigint) => boolean;
   "TASK::_SET_ITEM_INTERACTION_STATE": (p0: Entity, p1: number | string, p2: number) => void;
   "TASK::_SET_SCENARIO_GROUP_ENABLED_HASH": (p0: number | string, p1: boolean) => void;
   "TASK::_SET_SCENARIO_POINT_ACTIVE": (p0: Entity, p1: boolean) => void;
@@ -3758,7 +3758,7 @@ interface VhNatives {
   "VEHICLE::GET_VEHICLE_TRAILER_VEHICLE": (p0: Entity, p1: number | bigint) => boolean;
   "VEHICLE::GET_VEHICLE_TYRES_CAN_BURST": (p0: Entity) => boolean;
   "VEHICLE::HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED": () => boolean;
-  "VEHICLE::HAS_VEHICLE_ASSET_LOADED": (p0: number) => boolean;
+  "VEHICLE::HAS_VEHICLE_ASSET_LOADED": (p0: number | bigint) => boolean;
   "VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION": () => void;
   "VEHICLE::IS_BOAT_ANCHORED": (p0: Entity) => boolean;
   "VEHICLE::IS_ENTITY_ATTACHED_TO_HANDLER_FRAME": (p0: Entity, p1: Entity) => boolean;
@@ -3797,7 +3797,7 @@ interface VhNatives {
   "VEHICLE::IS_VEHICLE_WRECKED": (p0: Entity) => boolean;
   "VEHICLE::LOWER_FORKLIFT_FORKS": (p0: Entity) => void;
   "VEHICLE::MODIFY_VEHICLE_TOP_SPEED": (p0: Entity, p1: number) => void;
-  "VEHICLE::REMOVE_VEHICLE_ASSET": (p0: number) => void;
+  "VEHICLE::REMOVE_VEHICLE_ASSET": (p0: number | bigint) => void;
   "VEHICLE::REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA": (p0: number) => void;
   "VEHICLE::REMOVE_VEHICLE_STUCK_CHECK": (p0: Entity) => void;
   "VEHICLE::REMOVE_VEHICLE_UPSIDEDOWN_CHECK": (p0: Entity) => void;
@@ -4232,7 +4232,7 @@ interface VhNatives {
   "WEAPON::GET_MAX_AMMO_IN_CLIP": (p0: Entity, p1: number | string) => number;
   "WEAPON::GET_PED_AMMO_BY_TYPE": (p0: Entity, p1: number | string) => number;
   "WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON": (p0: Entity, p1: number | string) => number;
-  "WEAPON::GET_PED_WEAPON_GUID_AT_ATTACH_POINT": (p0: Entity, p1: number, p2: number, p3: boolean) => boolean;
+  "WEAPON::GET_PED_WEAPON_GUID_AT_ATTACH_POINT": (p0: Entity, p1: number | bigint, p2: number, p3: boolean) => boolean;
   "WEAPON::GET_WEAPONTYPE_GROUP": (p0: number | string) => number;
   "WEAPON::GET_WEAPON_OBJECT_FROM_PED": (p0: Entity) => Entity;
   "WEAPON::GET_WEAPON_OBJECT_TINT_INDEX": (p0: Entity) => number;
@@ -4254,7 +4254,7 @@ interface VhNatives {
   "WEAPON::MAKE_PED_DROP_WEAPON": (p0: Entity, p1: boolean, p2: number, p3: boolean, p4: boolean) => Entity;
   "WEAPON::MAKE_PED_RELOAD": (p0: Entity) => boolean;
   "WEAPON::SET_ALLOW_ANY_WEAPON_DROP": (p0: Entity, p1: boolean) => void;
-  "WEAPON::SET_AMMO_IN_CLIP": (p0: Entity, p1: number | string, p2: number) => boolean;
+  "WEAPON::SET_AMMO_IN_CLIP": (p0: Entity, p1: number | bigint, p2: number) => boolean;
   "WEAPON::SET_CURRENT_PED_VEHICLE_WEAPON": (p0: Entity, p1: number | string) => boolean;
   "WEAPON::SET_CURRENT_PED_WEAPON": (p0: Entity, p1: number | string, p2: boolean, p3: number, p4: boolean, p5: boolean, p6: number) => void;
   "WEAPON::SET_CURRENT_PED_WEAPON_BY_GUID": (p0: Entity, p1: number | bigint, p2: boolean, p3: number, p4: boolean, p5: boolean, p6: number) => void;
@@ -4797,7 +4797,7 @@ interface VhNatives {
   "_UNNAMED::_0x0AD4C346F4CD486B": (p0: number, p1: number) => void;
   "_UNNAMED::_0x0AEFBBF666EBA88C": (p0: number) => boolean;
   "_UNNAMED::_0x0B4FE790A3F92FF0": (p0: Entity, p1: number | string) => boolean;
-  "_UNNAMED::_0x0B88DA9E042A8057": (p0: number, p1: number, p2: number, p3: number | bigint, p4: Entity) => boolean;
+  "_UNNAMED::_0x0B88DA9E042A8057": (p0: number, p1: number, p2: number, p3: number | bigint, p4: number | bigint, p5: number | bigint) => boolean;
   "_UNNAMED::_0x0B980F3A6C922340": (p0: number, p1: boolean) => void;
   "_UNNAMED::_0x0BA017E7BE1AA375": (p0: Entity, p1: number, p2: number, p3: number | bigint) => boolean;
   "_UNNAMED::_0x0BA06E2224DE73DF": (p0: number, p1: number) => boolean;
@@ -4996,7 +4996,7 @@ interface VhNatives {
   "_UNNAMED::_0x1C97BB4B57671734": (p0: number, p1: number, p2: number, p3: boolean) => number;
   "_UNNAMED::_0x1CBAF3CD83359F0E": () => void;
   "_UNNAMED::_0x1CBF7518D855D957": (p0: number, p1: number, p2: number | bigint) => boolean;
-  "_UNNAMED::_0x1CCE7A09C5E0E660": (p0: Vector3, p1: Vector3, p2: number, p3: number, p4: Vector3, p5: Vector3, p6: Entity, p7: number | bigint, p8: boolean, p9: number) => boolean;
+  "_UNNAMED::_0x1CCE7A09C5E0E660": (p0: Vector3, p1: Vector3, p2: number, p3: number, p4: Vector3, p5: Vector3, p6: number | bigint, p7: number | bigint, p8: number | bigint, p9: boolean, p10: number) => boolean;
   "_UNNAMED::_0x1D0555307B605F8A": (p0: Vector3, p1: Vector3, p2: number) => boolean;
   "_UNNAMED::_0x1D08D64CD52A2376": (p0: Vector3, p1: number, p2: number, p3: number, p4: number, p5: number, p6: number | bigint) => boolean;
   "_UNNAMED::_0x1D4245553D40C914": (p0: Entity, p1: number | bigint) => boolean;
@@ -5038,7 +5038,7 @@ interface VhNatives {
   "_UNNAMED::_0x1FC70F329BB6F5B9": (p0: number | string, p1: number, p2: number, p3: Entity, p4: number | string) => void;
   "_UNNAMED::_0x20040CD6E8318D64": (p0: Entity, p1: number) => void;
   "_UNNAMED::_0x201C89D2F95C87FB": (p0: number | bigint) => void;
-  "_UNNAMED::_0x2021112D62335EEF": (p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3, p5: Entity, p6: boolean, p7: boolean) => boolean;
+  "_UNNAMED::_0x2021112D62335EEF": (p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3, p5: number | bigint, p6: number | bigint, p7: boolean, p8: boolean) => boolean;
   "_UNNAMED::_0x2028E822EB5D2B44": (p0: Entity, p1: boolean) => void;
   "_UNNAMED::_0x203C27638DCA7EED": (p0: Entity) => boolean;
   "_UNNAMED::_0x2041CB14F92D92CD": (p0: number, p1: number, p2: number, p3: number | bigint) => boolean;
@@ -5956,7 +5956,7 @@ interface VhNatives {
   "_UNNAMED::_0x7615D0A185F4B2AC": (p0: Entity, p1: number | bigint) => void;
   "_UNNAMED::_0x763A381E2860FF6B": (p0: Entity, p1: boolean) => void;
   "_UNNAMED::_0x7640533B8ABF1655": (p0: Entity, p1: Vector3, p2: Entity, p3: number, p4: number, p5: number) => Vector3;
-  "_UNNAMED::_0x76517B4F83CD27C4": (p0: Vector3, p1: Vector3, p2: Vector3, p3: number, p4: Entity, p5: number | bigint) => boolean;
+  "_UNNAMED::_0x76517B4F83CD27C4": (p0: Vector3, p1: Vector3, p2: Vector3, p3: number, p4: number | bigint, p5: number | bigint, p6: number | bigint) => boolean;
   "_UNNAMED::_0x76570C38C86DF1F3": (p0: Entity, p1: number) => void;
   "_UNNAMED::_0x765B9BD2CFF1E0E3": (p0: Entity) => void;
   "_UNNAMED::_0x765EEACC6CBCDD50": (p0: Entity, p1: number, p2: Entity) => void;
@@ -6174,7 +6174,7 @@ interface VhNatives {
   "_UNNAMED::_0x8AE0D845F1506E70": (p0: Entity) => boolean;
   "_UNNAMED::_0x8AF34C79C135154E": (p0: number) => number;
   "_UNNAMED::_0x8AFBFE47C719B4D7": (p0: Entity) => void;
-  "_UNNAMED::_0x8B0CFD21E25B51C4": (p0: number | bigint, p1: number | bigint, p2: number | bigint, p3: number, p4: number, p5: Entity, p6: boolean) => boolean;
+  "_UNNAMED::_0x8B0CFD21E25B51C4": (p0: number | bigint, p1: number | bigint, p2: number | bigint, p3: number, p4: number, p5: number | bigint, p6: number | bigint, p7: boolean) => boolean;
   "_UNNAMED::_0x8B6E7A69382F1CE0": (p0: number | bigint, p1: number) => void;
   "_UNNAMED::_0x8B892584415E06FD": (p0: number) => void;
   "_UNNAMED::_0x8B8AE2175CD2651A": (p0: number) => number;
@@ -6481,7 +6481,7 @@ interface VhNatives {
   "_UNNAMED::_0xA7C8BB82E66EA20D": () => Entity;
   "_UNNAMED::_0xA7EBF496566D6210": (p0: Entity, p1: number, p2: number | string, p3: number, p4: number, p5: Entity, p6: Entity, p7: number | string, p8: number, p9: boolean) => void;
   "_UNNAMED::_0xA7FDE5C56C8ECF4A": (p0: number, p1: number | bigint) => void;
-  "_UNNAMED::_0xA811ABDA63DACBFC": (p0: number, p1: number | bigint, p2: number | bigint, p3: number | bigint, p4: Entity, p5: number | bigint) => boolean;
+  "_UNNAMED::_0xA811ABDA63DACBFC": (p0: number, p1: number | bigint, p2: number | bigint, p3: number | bigint, p4: number | bigint, p5: number | bigint, p6: number | bigint) => boolean;
   "_UNNAMED::_0xA84D8DCE8C50DBB3": (p0: number, p1: number, p2: number | bigint) => boolean;
   "_UNNAMED::_0xA863083947C9A379": (p0: boolean) => void;
   "_UNNAMED::_0xA87140F904F2F433": (p0: boolean, p1: number, p2: number) => void;
@@ -7305,7 +7305,7 @@ interface VhNatives {
   "_UNNAMED::_0xEBE966D91E204ECA": (p0: Entity, p1: number) => boolean;
   "_UNNAMED::_0xEC0416C84F509BFF": () => void;
   "_UNNAMED::_0xEC17F3A2877D9F8F": () => boolean;
-  "_UNNAMED::_0xEC2A81094EF254A1": (p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3, p5: Entity, p6: number | bigint, p7: boolean, p8: number) => boolean;
+  "_UNNAMED::_0xEC2A81094EF254A1": (p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3, p5: number | bigint, p6: number | bigint, p7: number | bigint, p8: boolean, p9: number) => boolean;
   "_UNNAMED::_0xEC53DB2D723600CC": (p0: number) => boolean;
   "_UNNAMED::_0xEC73002D7CE1E4F7": (p0: number, p1: number, p2: number | bigint) => boolean;
   "_UNNAMED::_0xEC7A2C2F79854901": (p0: number) => void;
@@ -7334,7 +7334,7 @@ interface VhNatives {
   "_UNNAMED::_0xEDF5173E2EC6C616": (p0: Entity) => void;
   "_UNNAMED::_0xEDFA1696DFAA29EF": (p0: Entity, p1: number, p2: number) => void;
   "_UNNAMED::_0xEE08AEB317290C94": (p0: Entity) => number;
-  "_UNNAMED::_0xEE2CB9F59BC22092": (p0: Entity, p1: boolean, p2: boolean, p3: number | bigint, p4: Entity, p5: number | bigint) => boolean;
+  "_UNNAMED::_0xEE2CB9F59BC22092": (p0: Entity, p1: boolean, p2: boolean, p3: number | bigint, p4: number | bigint, p5: number | bigint, p6: number | bigint) => boolean;
   "_UNNAMED::_0xEE3CB3E2D33ED8E3": (p0: number) => void;
   "_UNNAMED::_0xEE4205B1CDCE0A87": (p0: Entity) => boolean;
   "_UNNAMED::_0xEE562930C77C6B6D": () => void;

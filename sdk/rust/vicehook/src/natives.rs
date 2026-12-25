@@ -906,7 +906,7 @@ pub mod CLOCK {
     /// corroborated
     #[inline] pub fn GET_MILLISECONDS_PER_GAME_MINUTE() -> i32 { unsafe { invoke::<i32>(0x9AFE13AD1B3472ED, &[]) } }
     /// corroborated
-    #[inline] pub fn GET_POSIX_TIME(p0: u64, p1: u64, p2: u64, p3: u64, p4: Entity) { unsafe { invoke::<()>(0x587B1BAA6FCC752B, &[&p0, &p1, &p2, &p3, &p4]) } }
+    #[inline] pub fn GET_POSIX_TIME(p0: u64, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64) { unsafe { invoke::<()>(0x587B1BAA6FCC752B, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// corroborated
     #[inline] pub fn PAUSE_CLOCK(p0: bool, p1: bool) { unsafe { invoke::<()>(0x6D40C881B2E5A6F3, &[&p0, &p1]) } }
     /// corroborated
@@ -1058,7 +1058,7 @@ pub mod ENTITY {
     /// corroborated
     #[inline] pub fn ATTACH_ENTITY_TO_ENTITY(p0: Entity, p1: Entity, p2: i32, p3: Vector3, p4: Vector3, p5: bool, p6: bool, p7: bool, p8: bool, p9: i32) { unsafe { invoke::<()>(0x54F86920946442C7, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
     /// corroborated
-    #[inline] pub fn ATTACH_ENTITY_TO_ENTITY_PHYSICALLY(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x5E9BCB7E49D65BC3, &[&p0, &p1]) } }
+    #[inline] pub fn ATTACH_ENTITY_TO_ENTITY_PHYSICALLY(p0: Entity, p1: u64) { unsafe { invoke::<()>(0x5E9BCB7E49D65BC3, &[&p0, &p1]) } }
     /// corroborated
     #[inline] pub fn CLEAR_ENTITY_LAST_DAMAGE_ENTITY(p0: Entity) { unsafe { invoke::<()>(0xB23102F044E65382, &[&p0]) } }
     /// corroborated
@@ -1674,7 +1674,7 @@ pub mod ENTITY {
     /// guide
     #[inline] pub fn _GET_ENTITIES_NEAR_POINT(p0: Vector3, p1: f32, p2: i32, p3: i32) -> i32 { unsafe { invoke::<i32>(0xF9ACE1E1A64A83B4, &[&p0, &p1, &p2, &p3]) } }
     /// guide
-    #[inline] pub fn _GET_ENTITY_CARRYING_FLAG(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x87A9219D7F7F889B, &[&p0, &p1]) } }
+    #[inline] pub fn _GET_ENTITY_CARRYING_FLAG(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x87A9219D7F7F889B, &[&p0, &p1]) } }
     /// guide
     #[inline] pub fn _GET_ENTITY_FORWARD_VECTOR_YX(p0: Vector3) -> Vector3 { unsafe { invoke::<Vector3>(0x7704EFEB6CA5CF55, &[&p0]) } }
     /// guide
@@ -1702,7 +1702,7 @@ pub mod ENTITY {
     /// guide
     #[inline] pub fn _SET_CARRIABLE_PICKUP_LIGHT(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x2142081B5B71B7FE, &[&p0, &p1]) } }
     /// guide
-    #[inline] pub fn _SET_ENTITY_CARRYING_FLAG(p0: Entity, p1: i32, p2: bool) { unsafe { invoke::<()>(0x30B8EEA2E700CEEF, &[&p0, &p1, &p2]) } }
+    #[inline] pub fn _SET_ENTITY_CARRYING_FLAG(p0: Entity, p1: u64, p2: bool) { unsafe { invoke::<()>(0x30B8EEA2E700CEEF, &[&p0, &p1, &p2]) } }
     /// guide
     #[inline] pub fn _SET_ENTITY_COORDS_AND_HEADING(p0: Entity, p1: Vector3, p2: f32, p3: bool, p4: bool, p5: f32) { unsafe { invoke::<()>(0x41ED1695DFC41002, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// guide
@@ -1890,7 +1890,7 @@ pub mod GRAPHICS {
     /// corroborated
     #[inline] pub fn REMOVE_PARTICLE_FX_IN_RANGE(p0: Vector3, p1: f32) { unsafe { invoke::<()>(0x359DC497784A6FA1, &[&p0, &p1]) } }
     /// corroborated
-    #[inline] pub fn REMOVE_VEG_MODIFIER_SPHERE(p0: i32, p1: bool) { unsafe { invoke::<()>(0xFC04985D630E7C93, &[&p0, &p1]) } }
+    #[inline] pub fn REMOVE_VEG_MODIFIER_SPHERE(p0: u64, p1: bool) { unsafe { invoke::<()>(0xFC04985D630E7C93, &[&p0, &p1]) } }
     /// inferred-medium
     #[inline] pub fn REMOVE_VEHICLE_CREW_EMBLEM(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x80843699C4B400F2, &[&p0, &p1]) } }
     /// inferred-medium
@@ -2384,7 +2384,7 @@ pub mod INVENTORY {
     /// guide
     #[inline] pub fn _INVENTORY_EQUIP_ITEM_WITH_GUID(p0: i32, p1: u64, p2: bool, p3: u32) -> i32 { unsafe { invoke::<i32>(0x7AD89F2F8CBCEE1D, &[&p0, &p1, &p2, &p3]) } }
     /// guide
-    #[inline] pub fn _INVENTORY_GET_FULL_INVENTORY_ITEM_DATA(p0: i32, p1: i32) -> u64 { unsafe { invoke::<u64>(0x4FC0409EFDA5E4E0, &[&p0, &p1]) } }
+    #[inline] pub fn _INVENTORY_GET_FULL_INVENTORY_ITEM_DATA(p0: i32, p1: u64) -> u64 { unsafe { invoke::<u64>(0x4FC0409EFDA5E4E0, &[&p0, &p1]) } }
     /// guide
     #[inline] pub fn _INVENTORY_GET_INVENTORY_ID_FROM_PED(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x5C09919CEC2DCB5D, &[&p0]) } }
     /// guide
@@ -2406,7 +2406,7 @@ pub mod INVENTORY {
     /// guide
     #[inline] pub fn _INVENTORY_SWAP_INVENTORY_ITEM(p0: i32, p1: u64) -> i32 { unsafe { invoke::<i32>(0xE4325CEB0D8AC296, &[&p0, &p1]) } }
     /// guide
-    #[inline] pub fn _INVENTORY_USE_MISSION_INVENTORY(p0: bool, p1: u64, p2: bool) -> bool { unsafe { invoke::<bool>(0x439300A7595560A9, &[&p0, &p1, &p2]) } }
+    #[inline] pub fn _INVENTORY_USE_MISSION_INVENTORY(p0: bool, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0x439300A7595560A9, &[&p0, &p1, &p2]) } }
     /// guide
     #[inline] pub fn _SET_ITEM_PROMPT_INFO_REQUEST(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xCAF09BEC02BE2E2B, &[&p0, &p1]) } }
 }
@@ -2498,7 +2498,7 @@ pub mod ITEMDATABASE {
     /// guide
     #[inline] pub fn _ITEMDATABASE_GET_BUNDLE_ITEM_COUNT(p0: i32, p1: u64, p2: i32) -> i32 { unsafe { invoke::<i32>(0xFEFEA206CCCD96A4, &[&p0, &p1, &p2]) } }
     /// guide
-    #[inline] pub fn _ITEMDATABASE_GET_BUNDLE_ITEM_INFO(p0: i32, p1: u64, p2: i32, p3: i32) -> bool { unsafe { invoke::<bool>(0xB49974A8A2B75881, &[&p0, &p1, &p2, &p3]) } }
+    #[inline] pub fn _ITEMDATABASE_GET_BUNDLE_ITEM_INFO(p0: i32, p1: u64, p2: u64, p3: i32) -> bool { unsafe { invoke::<bool>(0xB49974A8A2B75881, &[&p0, &p1, &p2, &p3]) } }
     /// guide
     #[inline] pub fn _ITEMDATABASE_GET_COMPONENT_ITEM(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x8DF3D1BE78AF0965, &[&p0, &p1, &p2]) } }
     /// guide
@@ -2652,7 +2652,7 @@ pub mod MAP {
 pub mod MISC {
     use super::*;
     /// corroborated
-    #[inline] pub fn CLEAR_AREA(p0: Vector3, p1: f32, p2: i32) { unsafe { invoke::<()>(0x15882A4EC477D569, &[&p0, &p1, &p2]) } }
+    #[inline] pub fn CLEAR_AREA(p0: Vector3, p1: f32, p2: u64) { unsafe { invoke::<()>(0x15882A4EC477D569, &[&p0, &p1, &p2]) } }
     /// corroborated
     #[inline] pub fn CLEAR_OVERRIDE_WEATHER() { unsafe { invoke::<()>(0x9001C33C7F5C670E, &[]) } }
     /// inferred-medium
@@ -2808,7 +2808,7 @@ pub mod MISC {
     /// unnamed
     #[inline] pub fn _0x1B2FD25990E7ED74(p0: u64, p1: u64, p2: bool) { unsafe { invoke::<()>(0x1B2FD25990E7ED74, &[&p0, &p1, &p2]) } }
     /// unnamed
-    #[inline] pub fn _0x1DB7C07A600EA75A(p0: f32, p1: u64, p2: u64, p3: u64, p4: Entity, p5: bool) { unsafe { invoke::<()>(0x1DB7C07A600EA75A, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
+    #[inline] pub fn _0x1DB7C07A600EA75A(p0: f32, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: bool) { unsafe { invoke::<()>(0x1DB7C07A600EA75A, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
     /// unnamed
     #[inline] pub fn _0x21657BA953693A3B(p0: Entity) -> u64 { unsafe { invoke::<u64>(0x21657BA953693A3B, &[&p0]) } }
     /// unnamed
@@ -2998,7 +2998,7 @@ pub mod MISC {
     /// guide
     #[inline] pub fn _ADD_DISPATCH_SPAWN_BLOCKING_AREA(p0: i32) -> i32 { unsafe { invoke::<i32>(0xF7BDEBD95D2A5D9D, &[&p0]) } }
     /// guide
-    #[inline] pub fn _CLEAR_VOLUME_AREA(p0: i32, p1: i32) { unsafe { invoke::<()>(0xC681A377D032AD75, &[&p0, &p1]) } }
+    #[inline] pub fn _CLEAR_VOLUME_AREA(p0: i32, p1: u64) { unsafe { invoke::<()>(0xC681A377D032AD75, &[&p0, &p1]) } }
     /// guide
     #[inline] pub fn _DOES_ITEM_HAVE_VALID_BASE(p0: i32) -> bool { unsafe { invoke::<bool>(0x36387E8742391C9B, &[&p0]) } }
     /// guide
@@ -3010,7 +3010,7 @@ pub mod MISC {
     /// guide
     #[inline] pub fn _GET_GAME_TIMER_NON_SCALED_CLIPPED() -> i32 { unsafe { invoke::<i32>(0xDEFC528DB7C473AB, &[]) } }
     /// guide
-    #[inline] pub fn _GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD(p0: Vector3, p1: i32, p2: i32, p3: u64, p4: Entity) -> bool { unsafe { invoke::<bool>(0x004F7197441A49C1, &[&p0, &p1, &p2, &p3, &p4]) } }
+    #[inline] pub fn _GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD(p0: Vector3, p1: i32, p2: i32, p3: u64, p4: u64, p5: u64) -> bool { unsafe { invoke::<bool>(0x004F7197441A49C1, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// guide
     #[inline] pub fn _GET_ITEM_TYPE(p0: i32) -> u32 { unsafe { invoke::<u32>(0x87206AAC2372D00B, &[&p0]) } }
     /// guide
@@ -3064,11 +3064,11 @@ pub mod NETWORK {
     /// corroborated
     #[inline] pub fn NETWORK_HANDLE_FROM_FRIEND(p0: i32, p1: u64) { unsafe { invoke::<()>(0x281E882D2BA347E8, &[&p0, &p1]) } }
     /// corroborated
-    #[inline] pub fn NETWORK_HANDLE_FROM_MEMBER_ID(p0: u64, p1: i32) { unsafe { invoke::<()>(0x29E1A3B35F02DE41, &[&p0, &p1]) } }
+    #[inline] pub fn NETWORK_HANDLE_FROM_MEMBER_ID(p0: u64, p1: u64) { unsafe { invoke::<()>(0x29E1A3B35F02DE41, &[&p0, &p1]) } }
     /// corroborated
     #[inline] pub fn NETWORK_HANDLE_FROM_PLAYER(p0: u64, p1: u64) { unsafe { invoke::<()>(0x938C494CC7714D47, &[&p0, &p1]) } }
     /// corroborated
-    #[inline] pub fn NETWORK_HANDLE_FROM_USER_ID(p0: u64, p1: i32) { unsafe { invoke::<()>(0x078513A3232AE227, &[&p0, &p1]) } }
+    #[inline] pub fn NETWORK_HANDLE_FROM_USER_ID(p0: u64, p1: u64) { unsafe { invoke::<()>(0x078513A3232AE227, &[&p0, &p1]) } }
     /// corroborated
     #[inline] pub fn NETWORK_HASH_FROM_GAMER_HANDLE(p0: u64) -> u32 { unsafe { invoke::<u32>(0x30D35713A7A8A53C, &[&p0]) } }
     /// corroborated
@@ -3464,7 +3464,7 @@ pub mod PATHFIND {
     /// corroborated
     #[inline] pub fn GET_APPROX_HEIGHT_FOR_POINT(p0: f32, p1: f32) -> f32 { unsafe { invoke::<f32>(0x12754704D63DB404, &[&p0, &p1]) } }
     /// corroborated
-    #[inline] pub fn GET_CLOSEST_ROAD(p0: Vector3, p1: f32, p2: bool, p3: u64, p4: u64, p5: u64, p6: Entity, p7: bool) -> bool { unsafe { invoke::<bool>(0x5A8F016DECD0AD44, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
+    #[inline] pub fn GET_CLOSEST_ROAD(p0: Vector3, p1: f32, p2: bool, p3: u64, p4: u64, p5: u64, p6: u64, p7: u64, p8: bool) -> bool { unsafe { invoke::<bool>(0x5A8F016DECD0AD44, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
     /// corroborated
     #[inline] pub fn GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(p0: Vector3, p1: u64, p2: u64, p3: i32, p4: f32, p5: bool) -> bool { unsafe { invoke::<bool>(0x34DBCCABDC3002B3, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// corroborated
@@ -3472,7 +3472,7 @@ pub mod PATHFIND {
     /// corroborated
     #[inline] pub fn GET_GPS_BLIP_ROUTE_LENGTH() -> i32 { unsafe { invoke::<i32>(0x0A37557A444BA3C3, &[]) } }
     /// corroborated
-    #[inline] pub fn GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION(p0: Vector3, p1: Vector3, p2: i32, p3: i32, p4: Entity, p5: i32) -> bool { unsafe { invoke::<bool>(0x9F9D0EB5D053DCA5, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
+    #[inline] pub fn GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION(p0: Vector3, p1: Vector3, p2: i32, p3: u64, p4: u64, p5: u64, p6: i32) -> bool { unsafe { invoke::<bool>(0x9F9D0EB5D053DCA5, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
     /// corroborated
     #[inline] pub fn GET_NTH_CLOSEST_VEHICLE_NODE_ID_WITH_HEADING(p0: Vector3, p1: i32, p2: u64, p3: u64, p4: i32, p5: f32, p6: bool) -> i32 { unsafe { invoke::<i32>(0x58088992BEEB1557, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
     /// corroborated
@@ -4134,7 +4134,7 @@ pub mod PED {
     /// inferred-descriptive
     #[inline] pub fn VI_CREATE_GROUP_WITH_PARAMS(p0: u64, p1: i32) -> Entity { unsafe { invoke::<Entity>(0xA43BF4BA172830DA, &[&p0, &p1]) } }
     /// inferred-medium
-    #[inline] pub fn VI_CREATE_PED_ASYNC(p0: u64, p1: Vector3, p2: f32, p3: bool, p4: bool, p5: bool, p6: u64, p7: u64, p8: i32, p9: bool, p10: Entity, p11: i32) -> u64 { unsafe { invoke::<u64>(0x84FAC91ED5FE7B56, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11]) } }
+    #[inline] pub fn VI_CREATE_PED_ASYNC(p0: u64, p1: Vector3, p2: f32, p3: bool, p4: bool, p5: bool, p6: u64, p7: u64, p8: i32, p9: bool, p10: u64, p11: u64, p12: i32) -> u64 { unsafe { invoke::<u64>(0x84FAC91ED5FE7B56, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11, &p12]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_DEACTIVATE_CONTROL_CONTEXT(p0: i32) -> bool { unsafe { invoke::<bool>(0xB02B860C01D73770, &[&p0]) } }
     /// inferred-descriptive
@@ -4794,7 +4794,7 @@ pub mod PED {
     /// old name, now PED::VI_SET_PED_DAMAGE_CONFIG
     #[inline] pub fn _0xC1ADE66288E969C9(p0: Entity, p1: u32) { unsafe { invoke::<()>(0xC1ADE66288E969C9, &[&p0, &p1]) } }
     /// unnamed
-    #[inline] pub fn _0xC3A8018F37C83A00(p0: u64, p1: Vector3, p2: f32, p3: bool, p4: bool, p5: u64, p6: u64, p7: i32, p8: bool, p9: Entity, p10: i32) -> u64 { unsafe { invoke::<u64>(0xC3A8018F37C83A00, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
+    #[inline] pub fn _0xC3A8018F37C83A00(p0: u64, p1: Vector3, p2: f32, p3: bool, p4: bool, p5: u64, p6: u64, p7: i32, p8: bool, p9: u64, p10: u64, p11: i32) -> u64 { unsafe { invoke::<u64>(0xC3A8018F37C83A00, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10, &p11]) } }
     /// unnamed
     #[inline] pub fn _0xC50B713D7C403882(p0: Entity, p1: u64, p2: u64) -> bool { unsafe { invoke::<bool>(0xC50B713D7C403882, &[&p0, &p1, &p2]) } }
     /// unnamed
@@ -5266,7 +5266,7 @@ pub mod PLAYER {
     /// corroborated
     #[inline] pub fn GET_WANTED_LEVEL_THRESHOLD(p0: i32) -> i32 { unsafe { invoke::<i32>(0x708270F8E4E5C4CA, &[&p0]) } }
     /// inferred-medium
-    #[inline] pub fn GIVE_PLAYER_RAGDOLL_CONTROL(p0: Entity, p1: bool) { unsafe { invoke::<()>(0xC10B2518DEDEC47C, &[&p0, &p1]) } }
+    #[inline] pub fn GIVE_PLAYER_RAGDOLL_CONTROL(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xC10B2518DEDEC47C, &[&p0, &p1]) } }
     /// guide-order-conflict
     #[inline] pub fn IS_PLAYER_BEING_ARRESTED(p0: Entity, p1: bool) -> bool { unsafe { invoke::<bool>(0x9C3A7C8B37E7C516, &[&p0, &p1]) } }
     /// inferred-medium
@@ -5298,7 +5298,7 @@ pub mod PLAYER {
     /// inferred-medium
     #[inline] pub fn REMOVE_SCRIPT_FIRE_POSITION() { unsafe { invoke::<()>(0x35DECF1A3B15507B, &[]) } }
     /// corroborated
-    #[inline] pub fn REPORT_CRIME(p0: i32) { unsafe { invoke::<()>(0xF787567009FC7988, &[&p0]) } }
+    #[inline] pub fn REPORT_CRIME(p0: u64) { unsafe { invoke::<()>(0xF787567009FC7988, &[&p0]) } }
     /// corroborated
     #[inline] pub fn REPORT_POLICE_SPOTTED_PLAYER(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x05963394343308C0, &[&p0, &p1]) } }
     /// corroborated
@@ -6460,7 +6460,7 @@ pub mod STATS {
     /// corroborated
     #[inline] pub fn STAT_ID_IS_VALID(p0: u64) -> bool { unsafe { invoke::<bool>(0xE368BC003B701E68, &[&p0]) } }
     /// corroborated
-    #[inline] pub fn STAT_ID_SET_BOOL(p0: bool, p1: bool) -> bool { unsafe { invoke::<bool>(0xCD98285EC4AEF8CA, &[&p0, &p1]) } }
+    #[inline] pub fn STAT_ID_SET_BOOL(p0: u64, p1: bool) -> bool { unsafe { invoke::<bool>(0xCD98285EC4AEF8CA, &[&p0, &p1]) } }
     /// corroborated
     #[inline] pub fn STAT_ID_SET_FLOAT(p0: u64, p1: f32) -> bool { unsafe { invoke::<bool>(0xEF3A1097B7E42095, &[&p0, &p1]) } }
     /// corroborated
@@ -6544,7 +6544,7 @@ pub mod STREAMING {
     /// inferred-medium
     #[inline] pub fn REQUEST_COLLISION_FOR_MODEL(p0: u32) { unsafe { invoke::<()>(0x8C866061FC2240D2, &[&p0]) } }
     /// guide-order-conflict
-    #[inline] pub fn REQUEST_IPL_HASH(p0: u32) { unsafe { invoke::<()>(0x85651925A68983A5, &[&p0]) } }
+    #[inline] pub fn REQUEST_IPL_HASH(p0: u64) { unsafe { invoke::<()>(0x85651925A68983A5, &[&p0]) } }
     /// corroborated
     #[inline] pub fn REQUEST_MODEL(p0: u32, p1: bool) { unsafe { invoke::<()>(0x9DB903CF05D701C5, &[&p0, &p1]) } }
     /// corroborated
@@ -6810,7 +6810,7 @@ pub mod TASK {
     /// corroborated
     #[inline] pub fn TASK_COMBAT_PED(p0: Entity, p1: Entity, p2: u32, p3: i32, p4: i32, p5: i32) { unsafe { invoke::<()>(0xF8453B7B0E991B7B, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// corroborated
-    #[inline] pub fn TASK_CONFRONT(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0x20A33A96C5D5DF8E, &[&p0, &p1]) } }
+    #[inline] pub fn TASK_CONFRONT(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0x20A33A96C5D5DF8E, &[&p0, &p1]) } }
     /// corroborated
     #[inline] pub fn TASK_COWER(p0: Entity, p1: i32, p2: Entity, p3: i32) { unsafe { invoke::<()>(0x716F71EAC14E0161, &[&p0, &p1, &p2, &p3]) } }
     /// corroborated
@@ -6818,7 +6818,7 @@ pub mod TASK {
     /// corroborated
     #[inline] pub fn TASK_DUCK(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x679453DC5EB4A040, &[&p0, &p1]) } }
     /// corroborated
-    #[inline] pub fn TASK_ENTER_ANIM_SCENE(p0: Entity, p1: i32) -> u64 { unsafe { invoke::<u64>(0xF9BD99BB3DCD64FD, &[&p0, &p1]) } }
+    #[inline] pub fn TASK_ENTER_ANIM_SCENE(p0: Entity, p1: u64) -> u64 { unsafe { invoke::<u64>(0xF9BD99BB3DCD64FD, &[&p0, &p1]) } }
     /// corroborated
     #[inline] pub fn TASK_ENTER_VEHICLE(p0: Entity, p1: Entity, p2: i32, p3: i32, p4: f32, p5: i32) { unsafe { invoke::<()>(0xB92F63573DF1AF55, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// guide-order-conflict
@@ -6826,11 +6826,11 @@ pub mod TASK {
     /// corroborated
     #[inline] pub fn TASK_EVERYONE_LEAVE_VEHICLE(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x4B46DD8D806C96E5, &[&p0, &p1]) } }
     /// corroborated
-    #[inline] pub fn TASK_FLEE_COORD(p0: Entity, p1: Vector3, p2: i32, p3: i32) { unsafe { invoke::<()>(0x40B49B1BA7BD7DB7, &[&p0, &p1, &p2, &p3]) } }
+    #[inline] pub fn TASK_FLEE_COORD(p0: Entity, p1: Vector3, p2: i32, p3: u64) { unsafe { invoke::<()>(0x40B49B1BA7BD7DB7, &[&p0, &p1, &p2, &p3]) } }
     /// corroborated
     #[inline] pub fn TASK_FLEE_COORD_VIA(p0: Entity, p1: Vector3, p2: Vector3, p3: i32, p4: u64) { unsafe { invoke::<()>(0x82DA150AC6F1F496, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// corroborated
-    #[inline] pub fn TASK_FLEE_PED(p0: Entity, p1: Entity, p2: i32, p3: i32) { unsafe { invoke::<()>(0x9202831602BAE8A5, &[&p0, &p1, &p2, &p3]) } }
+    #[inline] pub fn TASK_FLEE_PED(p0: Entity, p1: Entity, p2: i32, p3: u64) { unsafe { invoke::<()>(0x9202831602BAE8A5, &[&p0, &p1, &p2, &p3]) } }
     /// corroborated
     #[inline] pub fn TASK_FLEE_PED_VIA(p0: Entity, p1: Entity, p2: Vector3, p3: i32, p4: u64) { unsafe { invoke::<()>(0xEF1B30E2A7FD1F06, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// corroborated
@@ -6840,7 +6840,7 @@ pub mod TASK {
     /// corroborated
     #[inline] pub fn TASK_FLY_TO_COORD(p0: Entity, p1: f32, p2: Vector3, p3: bool, p4: bool) { unsafe { invoke::<()>(0x6258DFBD29303D2A, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// corroborated
-    #[inline] pub fn TASK_FOLLOW_NAV_MESH_TO_COORD(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xB1BB46ECEA2C5862, &[&p0, &p1]) } }
+    #[inline] pub fn TASK_FOLLOW_NAV_MESH_TO_COORD(p0: Entity, p1: u64) { unsafe { invoke::<()>(0xB1BB46ECEA2C5862, &[&p0, &p1]) } }
     /// corroborated
     #[inline] pub fn TASK_FOLLOW_PAVEMENT_TO_COORD(p0: Entity, p1: u64, p2: u64, p3: u64, p4: u64) { unsafe { invoke::<()>(0xB18F2271E4EB8ABE, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// inferred-medium
@@ -6878,7 +6878,7 @@ pub mod TASK {
     /// inferred-medium
     #[inline] pub fn TASK_GO_TO_ENTITY_WHILE_AIMING_AT_ENTITY(p0: Entity, p1: Entity, p2: Entity, p3: f32, p4: f32, p5: i32, p6: i32, p7: u32) { unsafe { invoke::<()>(0x2CADEF1668B9A779, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
     /// corroborated
-    #[inline] pub fn TASK_GRAPPLE(p0: i32) -> i32 { unsafe { invoke::<i32>(0x310515848865D005, &[&p0]) } }
+    #[inline] pub fn TASK_GRAPPLE(p0: u64) -> i32 { unsafe { invoke::<i32>(0x310515848865D005, &[&p0]) } }
     /// corroborated
     #[inline] pub fn TASK_GUARD_ASSIGNED_DEFENSIVE_AREA(p0: Entity, p1: Vector3, p2: f32, p3: f32, p4: i32) { unsafe { invoke::<()>(0x420677642D5DF811, &[&p0, &p1, &p2, &p3, &p4]) } }
     /// corroborated
@@ -6924,9 +6924,9 @@ pub mod TASK {
     /// corroborated
     #[inline] pub fn TASK_PUT_PED_DIRECTLY_INTO_COVER(p0: Entity, p1: Vector3, p2: i32, p3: bool, p4: f32, p5: bool, p6: bool, p7: i32, p8: bool, p9: bool, p10: bool) { unsafe { invoke::<()>(0x941E0131BE8DC6C1, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
     /// corroborated
-    #[inline] pub fn TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE(p0: i32) { unsafe { invoke::<()>(0x776285A45FA0C0DF, &[&p0]) } }
+    #[inline] pub fn TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE(p0: u64) { unsafe { invoke::<()>(0x776285A45FA0C0DF, &[&p0]) } }
     /// corroborated
-    #[inline] pub fn TASK_PUT_PED_DIRECTLY_INTO_MELEE(p0: i32) { unsafe { invoke::<()>(0x789001C6E3932EB5, &[&p0]) } }
+    #[inline] pub fn TASK_PUT_PED_DIRECTLY_INTO_MELEE(p0: u64) { unsafe { invoke::<()>(0x789001C6E3932EB5, &[&p0]) } }
     /// corroborated
     #[inline] pub fn TASK_RAPPEL_FROM_HELI(p0: Entity, p1: f32) { unsafe { invoke::<()>(0xED06E9B6F696C4FC, &[&p0, &p1]) } }
     /// corroborated
@@ -7478,7 +7478,7 @@ pub mod TASK {
     /// guide
     #[inline] pub fn _REQUEST_CARRIABLE_CONFIG(p0: u32, p1: Entity) { unsafe { invoke::<()>(0xB91E61D3008BA4FC, &[&p0, &p1]) } }
     /// guide
-    #[inline] pub fn _SET_FISHING_BAIT(p0: Entity, p1: i32, p2: bool) -> bool { unsafe { invoke::<bool>(0x9C1989D664F3805F, &[&p0, &p1, &p2]) } }
+    #[inline] pub fn _SET_FISHING_BAIT(p0: Entity, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x9C1989D664F3805F, &[&p0, &p1, &p2]) } }
     /// guide
     #[inline] pub fn _SET_ITEM_INTERACTION_STATE(p0: Entity, p1: u32, p2: f32) { unsafe { invoke::<()>(0xCAC66A344CAC8F2A, &[&p0, &p1, &p2]) } }
     /// guide
@@ -7668,7 +7668,7 @@ pub mod VEHICLE {
     /// corroborated
     #[inline] pub fn HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED() -> bool { unsafe { invoke::<bool>(0xA1E703CED8FE2FE2, &[]) } }
     /// corroborated
-    #[inline] pub fn HAS_VEHICLE_ASSET_LOADED(p0: i32) -> bool { unsafe { invoke::<bool>(0xB436EC3746CA0CEA, &[&p0]) } }
+    #[inline] pub fn HAS_VEHICLE_ASSET_LOADED(p0: u64) -> bool { unsafe { invoke::<bool>(0xB436EC3746CA0CEA, &[&p0]) } }
     /// corroborated
     #[inline] pub fn INSTANTLY_FILL_VEHICLE_POPULATION() { unsafe { invoke::<()>(0xCFD94ED0E00FF24B, &[]) } }
     /// inferred-medium
@@ -7746,7 +7746,7 @@ pub mod VEHICLE {
     /// corroborated
     #[inline] pub fn MODIFY_VEHICLE_TOP_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x8B353295CA526C73, &[&p0, &p1]) } }
     /// corroborated
-    #[inline] pub fn REMOVE_VEHICLE_ASSET(p0: i32) { unsafe { invoke::<()>(0xA4C70A527775B198, &[&p0]) } }
+    #[inline] pub fn REMOVE_VEHICLE_ASSET(p0: u64) { unsafe { invoke::<()>(0xA4C70A527775B198, &[&p0]) } }
     /// inferred-medium
     #[inline] pub fn REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA(p0: i32) { unsafe { invoke::<()>(0xBCFFB9AACDAD9EAE, &[&p0]) } }
     /// inferred-medium
@@ -8628,7 +8628,7 @@ pub mod WEAPON {
     /// corroborated
     #[inline] pub fn GET_PED_AMMO_TYPE_FROM_WEAPON(p0: Entity, p1: u32) -> u32 { unsafe { invoke::<u32>(0xCD94608B80152C74, &[&p0, &p1]) } }
     /// corroborated
-    #[inline] pub fn GET_PED_WEAPON_GUID_AT_ATTACH_POINT(p0: Entity, p1: i32, p2: i32, p3: bool) -> bool { unsafe { invoke::<bool>(0xA71ADD9A96D61DDE, &[&p0, &p1, &p2, &p3]) } }
+    #[inline] pub fn GET_PED_WEAPON_GUID_AT_ATTACH_POINT(p0: Entity, p1: u64, p2: i32, p3: bool) -> bool { unsafe { invoke::<bool>(0xA71ADD9A96D61DDE, &[&p0, &p1, &p2, &p3]) } }
     /// corroborated
     #[inline] pub fn GET_WEAPONTYPE_GROUP(p0: u32) -> u32 { unsafe { invoke::<u32>(0xAE6600DA1235EB35, &[&p0]) } }
     /// corroborated
@@ -8672,7 +8672,7 @@ pub mod WEAPON {
     /// corroborated
     #[inline] pub fn SET_ALLOW_ANY_WEAPON_DROP(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x9827464987FCF387, &[&p0, &p1]) } }
     /// corroborated
-    #[inline] pub fn SET_AMMO_IN_CLIP(p0: Entity, p1: u32, p2: i32) -> bool { unsafe { invoke::<bool>(0x29A34B68232D56CB, &[&p0, &p1, &p2]) } }
+    #[inline] pub fn SET_AMMO_IN_CLIP(p0: Entity, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x29A34B68232D56CB, &[&p0, &p1, &p2]) } }
     /// corroborated
     #[inline] pub fn SET_CURRENT_PED_VEHICLE_WEAPON(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x3D3C62558A3AA67C, &[&p0, &p1]) } }
     /// corroborated
@@ -9762,7 +9762,7 @@ pub mod _UNNAMED {
     /// old name, now _UNNAMED::VI_ADD_ENTITY_ILO_MODIFIER
     #[inline] pub fn _0x0B4FE790A3F92FF0(p0: Entity, p1: u32) -> bool { unsafe { invoke::<bool>(0x0B4FE790A3F92FF0, &[&p0, &p1]) } }
     /// unnamed
-    #[inline] pub fn _0x0B88DA9E042A8057(p0: i32, p1: i32, p2: i32, p3: u64, p4: Entity) -> bool { unsafe { invoke::<bool>(0x0B88DA9E042A8057, &[&p0, &p1, &p2, &p3, &p4]) } }
+    #[inline] pub fn _0x0B88DA9E042A8057(p0: i32, p1: i32, p2: i32, p3: u64, p4: u64, p5: u64) -> bool { unsafe { invoke::<bool>(0x0B88DA9E042A8057, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// old name, now _UNNAMED::VI_SET_AUDIO_FLAG_BY_ID
     #[inline] pub fn _0x0B980F3A6C922340(p0: i32, p1: bool) { unsafe { invoke::<()>(0x0B980F3A6C922340, &[&p0, &p1]) } }
     /// unnamed
@@ -10160,7 +10160,7 @@ pub mod _UNNAMED {
     /// unnamed
     #[inline] pub fn _0x1CBF7518D855D957(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0x1CBF7518D855D957, &[&p0, &p1, &p2]) } }
     /// unnamed
-    #[inline] pub fn _0x1CCE7A09C5E0E660(p0: Vector3, p1: Vector3, p2: f32, p3: f32, p4: Vector3, p5: Vector3, p6: Entity, p7: u64, p8: bool, p9: i32) -> bool { unsafe { invoke::<bool>(0x1CCE7A09C5E0E660, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
+    #[inline] pub fn _0x1CCE7A09C5E0E660(p0: Vector3, p1: Vector3, p2: f32, p3: f32, p4: Vector3, p5: Vector3, p6: u64, p7: u64, p8: u64, p9: bool, p10: i32) -> bool { unsafe { invoke::<bool>(0x1CCE7A09C5E0E660, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9, &p10]) } }
     /// unnamed
     #[inline] pub fn _0x1D0555307B605F8A(p0: Vector3, p1: Vector3, p2: f32) -> bool { unsafe { invoke::<bool>(0x1D0555307B605F8A, &[&p0, &p1, &p2]) } }
     /// unnamed
@@ -10244,7 +10244,7 @@ pub mod _UNNAMED {
     /// unnamed
     #[inline] pub fn _0x201C89D2F95C87FB(p0: u64) { unsafe { invoke::<()>(0x201C89D2F95C87FB, &[&p0]) } }
     /// unnamed
-    #[inline] pub fn _0x2021112D62335EEF(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3, p5: Entity, p6: bool, p7: bool) -> bool { unsafe { invoke::<bool>(0x2021112D62335EEF, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
+    #[inline] pub fn _0x2021112D62335EEF(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3, p5: u64, p6: u64, p7: bool, p8: bool) -> bool { unsafe { invoke::<bool>(0x2021112D62335EEF, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
     /// unnamed
     #[inline] pub fn _0x2028E822EB5D2B44(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x2028E822EB5D2B44, &[&p0, &p1]) } }
     /// unnamed
@@ -12080,7 +12080,7 @@ pub mod _UNNAMED {
     /// unnamed
     #[inline] pub fn _0x7640533B8ABF1655(p0: Entity, p1: Vector3, p2: Entity, p3: i32, p4: i32, p5: i32) -> Vector3 { unsafe { invoke::<Vector3>(0x7640533B8ABF1655, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// unnamed
-    #[inline] pub fn _0x76517B4F83CD27C4(p0: Vector3, p1: Vector3, p2: Vector3, p3: f32, p4: Entity, p5: u64) -> bool { unsafe { invoke::<bool>(0x76517B4F83CD27C4, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
+    #[inline] pub fn _0x76517B4F83CD27C4(p0: Vector3, p1: Vector3, p2: Vector3, p3: f32, p4: u64, p5: u64, p6: u64) -> bool { unsafe { invoke::<bool>(0x76517B4F83CD27C4, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
     /// unnamed
     #[inline] pub fn _0x76570C38C86DF1F3(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x76570C38C86DF1F3, &[&p0, &p1]) } }
     /// unnamed
@@ -12516,7 +12516,7 @@ pub mod _UNNAMED {
     /// unnamed
     #[inline] pub fn _0x8AFBFE47C719B4D7(p0: Entity) { unsafe { invoke::<()>(0x8AFBFE47C719B4D7, &[&p0]) } }
     /// unnamed
-    #[inline] pub fn _0x8B0CFD21E25B51C4(p0: u64, p1: u64, p2: u64, p3: i32, p4: i32, p5: Entity, p6: bool) -> bool { unsafe { invoke::<bool>(0x8B0CFD21E25B51C4, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
+    #[inline] pub fn _0x8B0CFD21E25B51C4(p0: u64, p1: u64, p2: u64, p3: i32, p4: i32, p5: u64, p6: u64, p7: bool) -> bool { unsafe { invoke::<bool>(0x8B0CFD21E25B51C4, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7]) } }
     /// unnamed
     #[inline] pub fn _0x8B6E7A69382F1CE0(p0: u64, p1: i32) { unsafe { invoke::<()>(0x8B6E7A69382F1CE0, &[&p0, &p1]) } }
     /// unnamed
@@ -13130,7 +13130,7 @@ pub mod _UNNAMED {
     /// unnamed
     #[inline] pub fn _0xA7FDE5C56C8ECF4A(p0: i32, p1: u64) { unsafe { invoke::<()>(0xA7FDE5C56C8ECF4A, &[&p0, &p1]) } }
     /// unnamed
-    #[inline] pub fn _0xA811ABDA63DACBFC(p0: i32, p1: u64, p2: u64, p3: u64, p4: Entity, p5: u64) -> bool { unsafe { invoke::<bool>(0xA811ABDA63DACBFC, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
+    #[inline] pub fn _0xA811ABDA63DACBFC(p0: i32, p1: u64, p2: u64, p3: u64, p4: u64, p5: u64, p6: u64) -> bool { unsafe { invoke::<bool>(0xA811ABDA63DACBFC, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
     /// old name, now _UNNAMED::VI_GET_SCRIPT_POSITION_BY_NAME
     #[inline] pub fn _0xA84D8DCE8C50DBB3(p0: i32, p1: i32, p2: u64) -> bool { unsafe { invoke::<bool>(0xA84D8DCE8C50DBB3, &[&p0, &p1, &p2]) } }
     /// unnamed
@@ -14778,7 +14778,7 @@ pub mod _UNNAMED {
     /// unnamed
     #[inline] pub fn _0xEC17F3A2877D9F8F() -> bool { unsafe { invoke::<bool>(0xEC17F3A2877D9F8F, &[]) } }
     /// unnamed
-    #[inline] pub fn _0xEC2A81094EF254A1(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3, p5: Entity, p6: u64, p7: bool, p8: i32) -> bool { unsafe { invoke::<bool>(0xEC2A81094EF254A1, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8]) } }
+    #[inline] pub fn _0xEC2A81094EF254A1(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3, p5: u64, p6: u64, p7: u64, p8: bool, p9: i32) -> bool { unsafe { invoke::<bool>(0xEC2A81094EF254A1, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6, &p7, &p8, &p9]) } }
     /// unnamed
     #[inline] pub fn _0xEC53DB2D723600CC(p0: i32) -> bool { unsafe { invoke::<bool>(0xEC53DB2D723600CC, &[&p0]) } }
     /// unnamed
@@ -14836,7 +14836,7 @@ pub mod _UNNAMED {
     /// unnamed
     #[inline] pub fn _0xEE08AEB317290C94(p0: Entity) -> i32 { unsafe { invoke::<i32>(0xEE08AEB317290C94, &[&p0]) } }
     /// unnamed
-    #[inline] pub fn _0xEE2CB9F59BC22092(p0: Entity, p1: bool, p2: bool, p3: u64, p4: Entity, p5: u64) -> bool { unsafe { invoke::<bool>(0xEE2CB9F59BC22092, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
+    #[inline] pub fn _0xEE2CB9F59BC22092(p0: Entity, p1: bool, p2: bool, p3: u64, p4: u64, p5: u64, p6: u64) -> bool { unsafe { invoke::<bool>(0xEE2CB9F59BC22092, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
     /// unnamed
     #[inline] pub fn _0xEE3CB3E2D33ED8E3(p0: i32) { unsafe { invoke::<()>(0xEE3CB3E2D33ED8E3, &[&p0]) } }
     /// unnamed

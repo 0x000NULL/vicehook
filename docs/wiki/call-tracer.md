@@ -55,7 +55,7 @@ In the log:
 
 ```text
 [08:19:25.149] trace on: VI_CREATE_*
-[08:28:46.434] thread 6  VI_CREATE_PED_ASYNC(0xFBF1DAE41545B75D, (-3251.50, -6554.24, 4.60), 0, true, false, true, 0, 0x89945FA43D00FBCE, -15793149, true, entity 0:fab8216a0, 36845) -> 0xD30C40A08  task type 0x50C400F33D4A0D55
+[08:28:46.434] thread 6  VI_CREATE_PED_ASYNC(0xFBF1DAE41545B75D, (-3251.50, -6554.24, 4.60), 0, true, false, true, 0, 0x89945FA43D00FBCE, -15793149, true, 0, 0xFAB8216A0, 36845) -> 0xD30C40A08  task type 0x50C400F33D4A0D55
 [07:02:46.524] trace off: TASK_COWER called 0 times, 0 distinct calls logged
 ```
 
