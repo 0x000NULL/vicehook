@@ -26,6 +26,7 @@ Every name has a word with it: on the natives page, in the console's `info`, and
 | `verified-descriptive` | Checked in the game. The real name isn't known, so ViceHook gave it one that starts with `VI_`. |
 | `verified-deny` | Checked, and it crashes the game on purpose. There are two: `VI_CRASH_NOW_INT` and `VI_CRASH_NOW_STRING`. |
 | `corroborated` | A name from other people's work, and it sits where the game's own order says it should. What it does isn't checked. |
+| `inferred-descriptive` | Named from the code or the scripts, not run in the game. The real name isn't known, so ViceHook gave it one that starts with `VI_`. |
 | `inferred-high` | Named from the code or the scripts, and a run in the game agrees. |
 | `inferred-medium` | Named from the code or the scripts. Not run in the game. |
 | `guide` | A name from other people's work that nobody checked. |

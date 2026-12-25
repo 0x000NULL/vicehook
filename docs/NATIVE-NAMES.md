@@ -18,6 +18,7 @@ Layout alone is never enough.
 ## Confidence
 
 - `verified-descriptive`: we ran it in the game and checked what it does. The name is ours, and it starts with `VI_`.
+- `inferred-descriptive`: the name is ours and starts with `VI_`, but it comes from the game's code or scripts. Nobody ran it in the game yet.
 - `inferred-high`: the evidence agrees and part of it is a game run. The name doesn't start with `VI_`.
 - `inferred-medium`: the evidence agrees but nothing was run in the game.
 

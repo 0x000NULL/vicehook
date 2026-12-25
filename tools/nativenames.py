@@ -7,8 +7,8 @@ The rules, for each entry:
   - the id is a native the NativeDB has no name for (its name is _0x<id>), and the name is new
   - the evidence has two kinds out of layout, code, scripts and game, and one of them is code, scripts or game;
     a `VI_` name can rest on a game run alone
-  - the confidence fits the evidence: verified-descriptive needs a game run and a `VI_` name, inferred-high needs a
-    game run and no `VI_`, inferred-medium has no game run
+  - the confidence fits the evidence: verified-descriptive needs a game run and a `VI_` name, inferred-descriptive
+    is a `VI_` name with no game run, inferred-high needs a game run and no `VI_`, inferred-medium has no game run
   - no address in the text (0x followed by 5 or more hex digits), and every file it points to is in the repo
 gen_natives.py and nativedb_page.py use apply() and load(), so the generated files and the natives page see the same names.
 """
@@ -21,7 +21,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FILE = ROOT / "data" / "native-names.json"
 KINDS = ("layout", "code", "scripts", "game")
-CONFIDENCE = ("verified-descriptive", "inferred-high", "inferred-medium")
+CONFIDENCE = ("verified-descriptive", "inferred-descriptive", "inferred-high", "inferred-medium")
 ADDRESS = re.compile(r"0x[0-9A-Fa-f]{5,}")
 NAME = re.compile(r"^[A-Z][A-Z0-9_]*$|^_[A-Z][A-Z0-9_]*$")
 
@@ -81,8 +81,8 @@ def problems(overlay, natives, root=ROOT):
         if not kinds <= set(KINDS):
             out.append("%s: the evidence kinds are %s" % (where, ", ".join(KINDS)))
         vi = n.startswith("VI_")
-        if (c == "verified-descriptive") != vi:
-            out.append("%s: a VI_ name is verified-descriptive, and a name that is verified-descriptive starts with VI_" % where)
+        if (c in ("verified-descriptive", "inferred-descriptive")) != vi:
+            out.append("%s: a VI_ name is verified-descriptive or inferred-descriptive, and a name with one of those starts with VI_" % where)
         if c == "verified-descriptive":
             if "game" not in kinds:
                 out.append("%s: verified-descriptive needs a game run" % where)
@@ -91,8 +91,8 @@ def problems(overlay, natives, root=ROOT):
                 out.append("%s: a name needs two kinds of evidence, one of them code, scripts or a game run" % where)
             if c == "inferred-high" and "game" not in kinds:
                 out.append("%s: inferred-high needs a game run" % where)
-            if c == "inferred-medium" and "game" in kinds:
-                out.append("%s: inferred-medium is for a name nothing ran in the game" % where)
+            if c in ("inferred-medium", "inferred-descriptive") and "game" in kinds:
+                out.append("%s: %s is for a name nothing ran in the game" % (where, c))
         texts = [i["text"] for i in e.get("evidence", [])] + list(e.get("notes", []))
         for t in texts:
             if ADDRESS.search(t):
@@ -141,6 +141,11 @@ def selftest():
     bad({"confidence": "inferred-high"}, "inferred-high needs a game run")
     bad({"confidence": "verified-descriptive"}, "starts with VI_")
     bad({"name": "VI_X"}, "a VI_ name is verified-descriptive")
+    bad({"confidence": "inferred-descriptive"}, "starts with VI_")
+    code_only = dict(good, name="VI_X", confidence="inferred-descriptive")
+    assert problems({"build": {"pe_timestamp": 1}, "names": [code_only]}, natives) == []
+    bad(dict(code_only, evidence=[{"kind": "code", "text": "reads a flag."}]), "two kinds")
+    bad(dict(code_only, evidence=[{"kind": "code", "text": "reads a flag."}, {"kind": "game", "text": "ran."}]), "inferred-descriptive is for a name nothing ran")
     bad({"id": "0x0000000000000003"}, "names it already")
     bad({"id": "0x00000000000000FF"}, "no native has that id")
     bad({"name": "KNOWN"}, "the name is taken")
