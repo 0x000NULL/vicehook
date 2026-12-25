@@ -1,9 +1,9 @@
 - **1,521 more natives have names.** They cover peds, players, vehicles, tasks, the camera, weapons, sound, video and more. The
-  names come from the game's code and scripts, and none of them was run in the game yet. 104 have the name GTA V gave the
-  same native. The other 1,417 are new names that start with `VI_`, because the real name isn't known, and they are marked
+  names come from the game's code and scripts, and none of them was run in the game yet. 103 have the name GTA V gave the
+  same native. The other 1,418 are new names that start with `VI_`, because the real name isn't known, and they are marked
   `inferred-descriptive`. The natives page has a line on what each one does. The old `_0x` names still work.
   `docs/NATIVE-NAMES.md` says how a name is checked.
-- **Thirteen natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
+- **Fourteen natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
   JavaScript, C# and the console. What they do comes from the game's code, not from a test.
   - `SET_WIND_DIRECTION` is now `VI_SET_WETNESS_OVERRIDE`. It fixes how wet the ground is.
   - `GET_TV_VOLUME` is now `VI_GET_SUNSET_TIME`. It gives the hour of sunset.
@@ -25,6 +25,8 @@
     stored vehicles.
   - `_IS_ANIMAL_SKINNED` is now `VI_IS_BLOODY`. It tells if a ped has blood on it.
   - `IS_CONVERSATION_PED_DEAD` is now `VI_IS_DYED`. It tells if a ped has dye on it.
+  - `GET_MAKE_NAME_FROM_VEHICLE_MODEL` is now `VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL`. It gives the name of the model,
+    not of the maker.
 - **14 more names are probably wrong, and the natives page says so.** There is no better name for them yet. The page says what
   the game's code does for each one, for example `TASK_POLICE` takes a piece of clothing off a ped.
 - **Three natives give a vector.** The headers said they give an entity. They are `VI_GET_WORLD_BLIP_COORDS`,

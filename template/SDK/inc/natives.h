@@ -9568,7 +9568,7 @@ namespace _UNNAMED {
 	static inline Hash GET_IDEAL_PLAYER_SWITCH_TYPE(Vector3 p0, Vector3 p1) { return vh::invoke<Hash>(0xD301044DAD16B74Dull, p0, p1); }
 	// inferred-medium
 	static inline BOOL GET_IS_VEHICLE_ENGINE_RUNNING(Entity p0) { return vh::invoke<BOOL>(0xD33613CFE552CF8Aull, p0); }
-	// inferred-medium
+	// old name, now _UNNAMED::VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL
 	static inline Any GET_MAKE_NAME_FROM_VEHICLE_MODEL(Any p0) { return vh::invoke<Any>(0x0ED48AFE8A2DE9E3ull, p0); }
 	// inferred-medium
 	static inline BOOL GET_MAX_AMMO_BY_TYPE(Entity p0, Any p1, int p2) { return vh::invoke<BOOL>(0x8CB2BC12796D1755ull, p0, p1, p2); }
@@ -10228,6 +10228,8 @@ namespace _UNNAMED {
 	static inline int VI_GET_LAW_FACTION_IN_FORCE(Entity p0) { return vh::invoke<int>(0x9AB9EA8A6F0865ECull, p0); }
 	// inferred-descriptive
 	static inline Entity VI_GET_LISTENER_FOR_SCRIPTED_CONVERSATION_LINE(int p0, int p1) { return vh::invoke<Entity>(0x9170E0AFEAD12E4Aull, p0, p1); }
+	// inferred-descriptive
+	static inline Any VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL(Any p0) { return vh::invoke<Any>(0x0ED48AFE8A2DE9E3ull, p0); }
 	// inferred-descriptive
 	static inline BOOL VI_GET_MAP_ENTITY_BY_ID(Any p0, Any p1) { return vh::invoke<BOOL>(0x6E175F50E7EE34E6ull, p0, p1); }
 	// inferred-descriptive
@@ -11618,7 +11620,7 @@ namespace _UNNAMED {
 	static inline void _0x0E6ECF1C245613A7(Entity p0, Entity p1, Any p2, Vector3 p3) { vh::invoke<void>(0x0E6ECF1C245613A7ull, p0, p1, p2, p3); }
 	// unnamed
 	static inline void _0x0EC0B5A6047BD465(BOOL p0, BOOL p1) { vh::invoke<void>(0x0EC0B5A6047BD465ull, p0, p1); }
-	// old name, now _UNNAMED::GET_MAKE_NAME_FROM_VEHICLE_MODEL
+	// old name, now _UNNAMED::VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL
 	static inline Any _0x0ED48AFE8A2DE9E3(Any p0) { return vh::invoke<Any>(0x0ED48AFE8A2DE9E3ull, p0); }
 	// old name, now _UNNAMED::VI_IS_FLASHLIGHT_ON
 	static inline BOOL _0x0EDAF24C4F42011D(Entity p0) { return vh::invoke<BOOL>(0x0EDAF24C4F42011Dull, p0); }

@@ -9617,7 +9617,7 @@ pub mod _UNNAMED {
     #[inline] pub fn GET_IDEAL_PLAYER_SWITCH_TYPE(p0: Vector3, p1: Vector3) -> u32 { unsafe { invoke::<u32>(0xD301044DAD16B74D, &[&p0, &p1]) } }
     /// inferred-medium
     #[inline] pub fn GET_IS_VEHICLE_ENGINE_RUNNING(p0: Entity) -> bool { unsafe { invoke::<bool>(0xD33613CFE552CF8A, &[&p0]) } }
-    /// inferred-medium
+    /// old name, now _UNNAMED::VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL
     #[inline] pub fn GET_MAKE_NAME_FROM_VEHICLE_MODEL(p0: u64) -> u64 { unsafe { invoke::<u64>(0x0ED48AFE8A2DE9E3, &[&p0]) } }
     /// inferred-medium
     #[inline] pub fn GET_MAX_AMMO_BY_TYPE(p0: Entity, p1: u64, p2: i32) -> bool { unsafe { invoke::<bool>(0x8CB2BC12796D1755, &[&p0, &p1, &p2]) } }
@@ -10277,6 +10277,8 @@ pub mod _UNNAMED {
     #[inline] pub fn VI_GET_LAW_FACTION_IN_FORCE(p0: Entity) -> i32 { unsafe { invoke::<i32>(0x9AB9EA8A6F0865EC, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_GET_LISTENER_FOR_SCRIPTED_CONVERSATION_LINE(p0: i32, p1: i32) -> Entity { unsafe { invoke::<Entity>(0x9170E0AFEAD12E4A, &[&p0, &p1]) } }
+    /// inferred-descriptive
+    #[inline] pub fn VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL(p0: u64) -> u64 { unsafe { invoke::<u64>(0x0ED48AFE8A2DE9E3, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_GET_MAP_ENTITY_BY_ID(p0: u64, p1: u64) -> bool { unsafe { invoke::<bool>(0x6E175F50E7EE34E6, &[&p0, &p1]) } }
     /// inferred-descriptive
@@ -11667,7 +11669,7 @@ pub mod _UNNAMED {
     #[inline] pub fn _0x0E6ECF1C245613A7(p0: Entity, p1: Entity, p2: u64, p3: Vector3) { unsafe { invoke::<()>(0x0E6ECF1C245613A7, &[&p0, &p1, &p2, &p3]) } }
     /// unnamed
     #[inline] pub fn _0x0EC0B5A6047BD465(p0: bool, p1: bool) { unsafe { invoke::<()>(0x0EC0B5A6047BD465, &[&p0, &p1]) } }
-    /// old name, now _UNNAMED::GET_MAKE_NAME_FROM_VEHICLE_MODEL
+    /// old name, now _UNNAMED::VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL
     #[inline] pub fn _0x0ED48AFE8A2DE9E3(p0: u64) -> u64 { unsafe { invoke::<u64>(0x0ED48AFE8A2DE9E3, &[&p0]) } }
     /// old name, now _UNNAMED::VI_IS_FLASHLIGHT_ON
     #[inline] pub fn _0x0EDAF24C4F42011D(p0: Entity) -> bool { unsafe { invoke::<bool>(0x0EDAF24C4F42011D, &[&p0]) } }

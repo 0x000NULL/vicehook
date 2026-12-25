@@ -5055,6 +5055,7 @@ interface VhNatives {
   "_UNNAMED::VI_GET_JUNCTION_AT_COORDS": (p0: Vector3, p1: number | bigint) => boolean;
   "_UNNAMED::VI_GET_LAW_FACTION_IN_FORCE": (p0: Entity) => number;
   "_UNNAMED::VI_GET_LISTENER_FOR_SCRIPTED_CONVERSATION_LINE": (p0: number, p1: number) => Entity;
+  "_UNNAMED::VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL": (p0: number | bigint) => bigint;
   "_UNNAMED::VI_GET_MAP_ENTITY_BY_ID": (p0: number | bigint, p1: number | bigint) => boolean;
   "_UNNAMED::VI_GET_MAP_ENTITY_BY_NAME_HASH": (p0: number | string) => Entity;
   "_UNNAMED::VI_GET_MAX_AMMO_IN_CLIP_BY_INVENTORY_UID": (p0: number, p1: number | bigint) => number;

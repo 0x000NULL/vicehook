@@ -21155,15 +21155,15 @@
   },
   {
    "id": "0x0ED48AFE8A2DE9E3",
-   "name": "GET_MAKE_NAME_FROM_VEHICLE_MODEL",
-   "confidence": "inferred-medium",
+   "name": "VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL",
+   "confidence": "inferred-descriptive",
    "takes": "a",
    "gives": "a",
-   "about": "Gives the text name of the maker of a vehicle model. Takes the model hash.",
+   "about": "Gives the name of a vehicle model as text in the player's language. It is the model's own name, not its maker. Takes the model hash.",
    "evidence": [
     {
      "kind": "code",
-     "text": "Makes a text from a hash in the vehicle model's record. Gives an empty text when the model is not a vehicle."
+     "text": "Makes a text from the label in the model's record that the game fills from the gameName field of the vehicle data. The maker's label is the next one in the record and is not used. The text is empty when the model is not a vehicle."
     },
     {
      "kind": "scripts",
