@@ -81,7 +81,7 @@ function Test-NewestRelease([string]$version, [string[]]$tags) {
 function Get-KnownFault([string[]]$record, [string[]]$known, [string]$notes, [string[]]$notRun) {
     if ($record -notcontains 'crash files: 0' -or ($record -match '^  crash file: ')) { return 'has a crash file' }
     $names = @()
-    foreach ($setup in 'nomenu', 'kerosene', 'menu', 'parts', 'vodka') {
+    foreach ($setup in 'nomenu', 'kerosene', 'menu', 'parts', 'pause', 'vodka') {
         if ($setup -in $notRun) { continue }
         $at = @(0..($record.Count - 1) | Where-Object { $record[$_] -match "^setup ${setup}: " })
         if ($at.Count -ne 1) { return "has no '$setup' setup" }
@@ -467,7 +467,7 @@ if ($Finish) {
     foreach ($line in "release pass: ViceHook $Version", "ViceHook.dll sha256: $dll", 'crash files: 0', $result) {
         if ($record -notcontains $line) { throw "the pass file $Pass lacks '$line': -Finish publishes only files whose release pass was clean" }
     }
-    foreach ($setup in 'nomenu', 'kerosene', 'menu', 'parts', 'vodka') {
+    foreach ($setup in 'nomenu', 'kerosene', 'menu', 'parts', 'pause', 'vodka') {
         if ($setup -in $notRun) { continue }
         if (-not $known -and -not ($record -match "^setup ${setup}: clean; runs 2,")) { throw "the pass file $Pass has no clean '$setup' setup with 2 runs" }
     }

@@ -97,8 +97,9 @@ note's line for the fix names the check.
 
 ## Known issues in a release
 
-The release pass boots the game twice in each of its five setups: ViceHook alone, with Kerosene, with ViceMenu, a list
-of ViceHookTest parts, and VODKA. A release with failed checks can still go out, if each one is a known issue:
+The release pass boots the game twice in each of its six setups: ViceHook alone, with Kerosene, with ViceMenu, a list
+of ViceHookTest parts, the pause menu part, and VODKA. A release with failed checks can still go out, if each one is a
+known issue:
 
 1. Put the exact name of every failed check under a `## Known issues` heading in the draft's text on GitHub. A name
    anywhere else in the text doesn't count. A failed part is `part <name>`.

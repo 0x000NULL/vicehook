@@ -37,7 +37,7 @@ $dllHash = (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::U
 # Release pass records (layers' releasepass.ps1 writes them): a clean one, and ones -Finish must refuse
 function Pass([string]$name, [string[]]$drop, [hashtable]$swap) {
     $lines = @('release pass: ViceHook 9.9.9', "ViceHook.dll sha256: $dllHash", 'bin: x')
-    foreach ($s in 'nomenu', 'kerosene', 'menu', 'parts', 'vodka') {
+    foreach ($s in 'nomenu', 'kerosene', 'menu', 'parts', 'pause', 'vodka') {
         $lines += "setup ${s}: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0"
         $lines += '  load at the start: CPU 34%, commit free 51.2 GB', '  reached the end: 2 of 2'
         if ($s -eq 'parts') { $lines += '  parts run: shop, ammo', '  parts left out: none' }
@@ -224,7 +224,7 @@ Tries 'a real home changed in the VODKA warm-up' (Known 'k-warm' -swap @{ $menuW
 foreach ($def in $ast.FindAll({ param($n) ($n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-KnownFault') -or
         ($n -is [Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$olderParts') }, $false)) { . ([scriptblock]::Create($def.Extent.Text)) }
 function Record([string]$partsLine, [string[]]$failed, [string]$end = '2 of 2') {
-    foreach ($s in 'nomenu', 'kerosene', 'menu', 'parts', 'vodka') {
+    foreach ($s in 'nomenu', 'kerosene', 'menu', 'parts', 'pause', 'vodka') {
         if ($s -eq 'vodka') { 'setup vodka warm-up (not counted): frames; x' }
         "part second: pass-9.9.9-second.txt; bin x; finished now"
         if ($s -eq 'parts') { $partsLine } else { "setup ${s}: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0" }
@@ -279,6 +279,7 @@ Check 'templates: all three pushes are behind that rule' ($pushes.Count -eq 3 -a
 Check 'the templates come from the tag' ((Get-Content $release -Raw) -match 'git archive -o "\$tmp\.tar" "refs/tags/v\$\{Version\}:\$dir"')
 Test-Release '-Finish, a pass not clean' @{ Finish = $true; Pass = (Pass 'notclean' -swap @{ 'result: CLEAN' = 'result: NOT CLEAN' }) } $finish "lacks 'result: CLEAN'"
 Test-Release '-Finish, a crash file in the pass' @{ Finish = $true; Pass = (Pass 'crash' -swap @{ 'crash files: 0' = 'crash files: 1' }) } $finish "lacks 'crash files: 0'"
+Test-Release '-Finish, no pause boots' @{ Finish = $true; Pass = (Pass 'nopause' -drop 'setup pause') } $finish "no clean 'pause' setup"
 Test-Release '-Finish, no VODKA boots' @{ Finish = $true; Pass = (Pass 'novodka' -drop 'setup vodka') } $finish "no clean 'vodka' setup"
 Check '-Finish refused before any gh call' (-not ($global:said -match '^gh '))
 Test-Release '-Finish, no digest' @{ Finish = $true; Pass = $good } ($noDigest + $download + $finish) 'stopped at the release before'
