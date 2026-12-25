@@ -3829,7 +3829,7 @@
     "_0x7DD4B79896E5E480": {"rva": "0x4464470", "id": "0x7DD4B79896E5E480", "args": 2, "ret": null, "params": ["uint", "any"], "namespace": "_UNNAMED", "confidence": "unnamed"},
     "_0x7DE5578A4424564E": {"rva": "0x4469950", "id": "0x7DE5578A4424564E", "args": 4, "ret": "bool", "params": ["entity", "int", "bool"], "namespace": "STREAMING", "confidence": "unnamed"},
     "_0x7DFC3475D2052D4E": {"rva": "0x3C165D0", "id": "0x7DFC3475D2052D4E", "args": 3, "ret": null, "params": ["int", "int", "int"], "namespace": "GRAPHICS", "confidence": "unnamed"},
-    "_0x7E150FA21ADC5E1F": {"rva": "0x4D027B0", "id": "0x7E150FA21ADC5E1F", "args": 4, "ret": "cells4", "params": ["vector3", "entity"], "namespace": "_UNNAMED", "confidence": "unnamed"},
+    "_0x7E150FA21ADC5E1F": {"rva": "0x4D027B0", "id": "0x7E150FA21ADC5E1F", "args": 4, "ret": "cells4", "params": ["vector3", "vector3"], "namespace": "_UNNAMED", "confidence": "unnamed"},
     "_0x7E4128590A47CC92": {"rva": "0x2B78A20", "id": "0x7E4128590A47CC92", "args": 2, "ret": "bool", "params": ["entity"], "namespace": "_UNNAMED", "confidence": "unnamed"},
     "_0x7E522A2A9192BA71": {"rva": "0x4BF91D0", "id": "0x7E522A2A9192BA71", "args": 2, "ret": null, "params": ["int", "int"], "namespace": "_UNNAMED", "confidence": "unnamed"},
     "_0x7E61DEB7D20A1709": {"rva": "0x3C12CC0", "id": "0x7E61DEB7D20A1709", "args": 3, "ret": null, "params": ["entity", "uint"], "namespace": "_UNNAMED", "confidence": "unnamed"},
