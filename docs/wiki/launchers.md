@@ -13,6 +13,7 @@ In most of them there's nothing to turn on. [Install ViceHook](install.md), then
 | [GIMZZY's larp build](#gimzzys-larp-build) | `mods` next to `larp.exe` or its `bin` folder | Yes, the ViceHook loader |
 | [darner](#darner) | `%LOCALAPPDATA%\darner\mods` | No |
 | [Kelvaroq](#kelvaroq) | Any folder you pick | Yes, add a script hook |
+| [Coroq](#coroq) | Any folder you pick | Yes, add `ViceHook.dll` as a script hook |
 | [ReVIctory](#more-launchers-that-load-mods) | `mods` in the game's folder, or `%LOCALAPPDATA%\revictory\mods` | Yes, `VICTORY_MODS=1` |
 | WinMac (Mac) | See [Linux and Mac](linux-mac.md#winmac) | Yes |
 | Florida Driving Sim (Mac) | See [Linux and Mac](linux-mac.md#florida-driving-sim) | Yes, **Mods**, then **Add mod** |
@@ -155,6 +156,28 @@ If Kelvaroq says it refused the file, the number says why:
 `ViceHookKelvaroq.log` in the same folder says what it did.
 
 **Tested:** Kelvaroq 0.3.1-test.46 with a build of ViceHook from 2026-12-18. ViceHook started, found the game and loaded a plugin.
+
+## Coroq
+
+Since 0.33.1. Coroq loads one file that you pick, like Kelvaroq. Here that file is `ViceHook.dll` itself, so you don't need the loader zip. The installer can't do this for you.
+
+1. Make a folder for your mods. Copy `ViceHook.dll` and the `.asi` files from the ViceHook zip's `bin` folder into it.
+2. In Coroq, open the **Mods** tab, click **Add a mod…** and pick that `ViceHook.dll`. Coroq marks it as a script hook. Don't add the `.asi` files there, ViceHook loads them itself.
+3. Start the game. `ViceHook.log` in the same folder says that it runs on Coroq.
+
+Coroq uses F9, F10 and F12 itself. Pick other keys for your mods.
+
+If Coroq says ViceHook refused, the number says why:
+
+| Number | What's wrong |
+|---|---|
+| 1 | This Coroq version is one ViceHook doesn't know |
+| 2 | This copy of ViceHook is off. It was renamed, or another ViceHook runs already |
+| 3 | ViceHook refused the game. `ViceHook.log` says why |
+
+Coroq's own log is `%APPDATA%\Coroq\session.log`.
+
+**Tested:** not in the game yet. This was written from Coroq's public page, and tested with a small program that calls ViceHook the way that page says.
 
 ## Other launchers
 

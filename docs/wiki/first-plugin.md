@@ -170,6 +170,7 @@ If F12 does nothing but the box is there, another program may take the key. Chan
 | F1 to F3, F7 to F9 | VIctory |
 | F5, F6, F8, F10 | larp, VODKA and darner. darner also has F1 and F9 |
 | F3, F8 | FoxHound |
+| F9, F10, F12 | Coroq |
 | F4 | ViceMenu. While it's open it also takes the arrows, Enter, Backspace, Home, End and the numpad |
 | F11 | the Garage mod |
 | Insert | plugin reload |

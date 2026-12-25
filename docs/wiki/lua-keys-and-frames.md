@@ -76,6 +76,7 @@ The names are the ones in `ViceMenu.ini`. Capitals don't matter. An unknown name
 |---|---|
 | F1 to F3, F7 to F9 | VIctory |
 | F5 to F10 | larp and VODKA |
+| F9, F10, F12 | Coroq |
 | F4 | ViceMenu |
 | F11 | the Garage mod |
 | F12 | the mod templates |

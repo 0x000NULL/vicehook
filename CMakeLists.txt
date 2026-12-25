@@ -183,6 +183,7 @@ target_compile_options(ViceHookLoader PRIVATE /W4)
 add_library(ViceHookKelvaroq SHARED loader/kelvaroq.cpp)
 target_compile_options(ViceHookKelvaroq PRIVATE /W4)
 add_executable(kelvaroqtest tests/kelvaroqtest.cpp)
+add_executable(coroqtest tests/coroqtest.cpp)  # ViceHook.dll's own export for the Coroq launcher (src/core.cpp)
 # The proxy loaders (loader/proxy.cpp): the same, under the names other programs import. loader/gen is written by
 # tools/loadergen.py.
 foreach(proxy version winmm dinput8 dxgi)
