@@ -839,7 +839,7 @@
     },
     {
      "kind": "layout",
-     "text": "it stands between REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA and REMOVE_VEHICLE_WINDOW in the game's list, where the name sorts."
+     "text": "Its place in the game's list fits (after REMOVE_VEHICLE_ASSET, before REMOVE_VEHICLE_WINDOW)."
     }
    ]
   },
@@ -5019,7 +5019,7 @@
     },
     {
      "kind": "layout",
-     "text": "it stands between REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA and REMOVE_VEHICLE_WINDOW in the game's list, where the name sorts."
+     "text": "Its place in the game's list fits (after REMOVE_VEHICLE_ASSET, before REMOVE_VEHICLE_WINDOW)."
     }
    ]
   },
@@ -28620,6 +28620,445 @@
      "kind": "scripts",
      "text": "1 call, for the player, right after a check of the wanted level. Its place in the game's list fits (after IS_PED_GETTING_INTO_A_VEHICLE, before _IS_PED_IN_ANY_CONVERSATION)."
     }
+   ]
+  },
+  {
+   "id": "0x102CF7460E47B459",
+   "was": "SET_AI_WEAPON_DAMAGE_MODIFIER",
+   "name": "VI_RESET_PED_AI_WEAPON_DAMAGE_MODIFIER",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "",
+   "about": "Sets the weapon damage of one AI ped back to normal, after VI_SET_PED_AI_WEAPON_DAMAGE_MODIFIER. Argument: ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes 1.0 to the number VI_SET_PED_AI_WEAPON_DAMAGE_MODIFIER sets and clears the mark that turns that number on."
+    },
+    {
+     "kind": "scripts",
+     "text": "12 calls in 2 programs. Scripts call either this or VI_SET_PED_AI_WEAPON_DAMAGE_MODIFIER for the same ped."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after REQUEST_NAMED_PTFX_ASSET, before SET_FOCUS_ENTITY)."
+    }
+   ]
+  },
+  {
+   "id": "0xE6FAEF125DAE0161",
+   "was": "RESET_AI_WEAPON_DAMAGE_MODIFIER",
+   "name": "VI_RESET_TOTAL_PED_DAMAGE_FROM_AI",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "",
+   "about": "Sets the damage a ped takes from AI peds back to normal, after _SET_TOTAL_PED_DAMAGE_FROM_AI. Argument: ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes 1.0 to the number _SET_TOTAL_PED_DAMAGE_FROM_AI writes and _GET_TOTAL_PED_DAMAGE_FROM_AI reads."
+    },
+    {
+     "kind": "scripts",
+     "text": "Used in 24 programs, most often for the player."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER, before SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER)."
+    }
+   ]
+  },
+  {
+   "id": "0x9A14672A29C1B934",
+   "was": "DOES_LATEST_BRIEF_STRING_EXIST",
+   "name": "VI_DOES_NAVMESH_BLOCKING_AREA_EXIST",
+   "confidence": "inferred-descriptive",
+   "takes": "a",
+   "gives": "b",
+   "about": "Tells if a script area blocks the navigation mesh, so AI peds walk around it. Argument: area.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the shape of the area and returns one mark of it."
+    },
+    {
+     "kind": "scripts",
+     "text": "One call. When it is true, the script calls VI_REMOVE_NAVMESH_BLOCKING_FROM_AREA for the same area."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after DOES_GROUP_EXIST, before DOES_NAVMESH_BLOCKING_OBJECT_EXIST)."
+    }
+   ]
+  },
+  {
+   "id": "0x7564A64B94C1FF5E",
+   "was": "REQUEST_STREAMED_TEXTURE_DICT",
+   "name": "VI_HIDE_HELD_ITEMS",
+   "confidence": "inferred-descriptive",
+   "takes": "ab",
+   "gives": "",
+   "about": "Hides the held items in an array, without taking them away. Arguments: address of an array of entities, bool. Scripts always pass false as the last argument, and what it changes is not settled.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Goes through the array and, for each object a ped holds, makes it invisible and marks it as hidden by a script. An item in use by a running item interaction is not hidden there, and the ped gets a mark instead."
+    },
+    {
+     "kind": "scripts",
+     "text": "10 calls in 5 programs, each with an array of entities, for example objects taken from an item set."
+    }
+   ]
+  },
+  {
+   "id": "0xBCFFB9AACDAD9EAE",
+   "was": "REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA",
+   "name": "VI_REMOVE_STORED_VEHICLE",
+   "confidence": "inferred-descriptive",
+   "takes": "i",
+   "gives": "",
+   "about": "Removes one vehicle from the list of stored vehicles. Argument: id of the stored vehicle.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks the id up in the list VI_ADD_STORED_VEHICLE fills, takes that record out and frees it. It touches no area and no combat data."
+    },
+    {
+     "kind": "scripts",
+     "text": "16 calls in 2 programs. One script goes through VI_GET_ALL_STORED_VEHICLES and calls this for each id that is not in its own list."
+    }
+   ]
+  },
+  {
+   "id": "0xE63EAC6E775AA9B4",
+   "was": "_IS_ANIMAL_SKINNED",
+   "name": "VI_IS_BLOODY",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "b",
+   "about": "Tells if a ped has blood on it. Argument: ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Compares how bloody the ped is with a limit from the game's settings. The game's own AI condition IsBloody calls the same function, with the setting BloodyThreshold."
+    },
+    {
+     "kind": "scripts",
+     "text": "28 calls in 16 programs, most of them for the player."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after IS_ANY_HOSTILE_PED_NEAR_POINT, before IS_CONTROL_JUST_PRESSED)."
+    }
+   ]
+  },
+  {
+   "id": "0x97604F3347D5F23A",
+   "was": "IS_CONVERSATION_PED_DEAD",
+   "name": "VI_IS_DYED",
+   "confidence": "inferred-descriptive",
+   "takes": "e",
+   "gives": "b",
+   "about": "Tells if a ped has dye on it. Argument: ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Compares how much dye is on the ped with a limit from the game's settings. The game's own AI condition IsDyed calls the same function, with the setting DyeThreshold."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 2 programs. One script asks this, VI_IS_MUDDY and VI_IS_BLOODY about the player in the same line."
+    },
+    {
+     "kind": "layout",
+     "text": "Its place in the game's list fits (after IS_CONTROL_RELEASED, before IS_INSTANTLY_FILL_PED_POPULATION_FINISHED)."
+    }
+   ]
+  },
+  {
+   "id": "0xDF8B1477D845EC92",
+   "was": "DISABLE_CINEMATIC_SLOW_MO_THIS_UPDATE",
+   "name": "DISABLE_CINEMATIC_SLOW_MO_THIS_UPDATE",
+   "confidence": "inferred-medium",
+   "takes": "e",
+   "gives": "b",
+   "about": "Reads one yes or no of the ped's combat data. Argument: ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Returns one byte of the ped's combat data. It changes nothing and does not use the camera."
+    },
+    {
+     "kind": "scripts",
+     "text": "4 calls in 2 programs, each time as a yes or no about a ped."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
+   ]
+  },
+  {
+   "id": "0xAAE34B2F8AF34C8E",
+   "was": "DOES_SCRIPTED_COVER_POINT_EXIST_AT_COORDS",
+   "name": "DOES_SCRIPTED_COVER_POINT_EXIST_AT_COORDS",
+   "confidence": "inferred-medium",
+   "takes": "eebb",
+   "gives": "b",
+   "about": "Tests up to two rules about how a ped can use a vehicle, and is true when every rule that was asked for holds. Arguments: ped, vehicle or none, two bools that each turn one rule on.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Hands the ped, the vehicle and the two bools to a check on vehicles. It takes no position and looks for no cover."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program, both with a ped, false and true. One passes the vehicle the ped is using."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
+   ]
+  },
+  {
+   "id": "0xA9D50FC8EDC2D109",
+   "was": "STAT_IS_PLAYER_VEHICLE_ABOVE_OCEAN",
+   "name": "STAT_IS_PLAYER_VEHICLE_ABOVE_OCEAN",
+   "confidence": "inferred-medium",
+   "takes": "",
+   "gives": "b",
+   "about": "True when one of the game's own objects exists. It does not test a vehicle. Takes no arguments.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Returns whether one address in the game is set. It reads no vehicle and no water."
+    },
+    {
+     "kind": "scripts",
+     "text": "8 calls in 1 program. All use it as a yes or no before the next step."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
+   ]
+  },
+  {
+   "id": "0x72311B09CC69CACF",
+   "was": "SET_CALMED_WAVE_HEIGHT_SCALER",
+   "name": "SET_CALMED_WAVE_HEIGHT_SCALER",
+   "confidence": "inferred-medium",
+   "takes": "f",
+   "gives": "",
+   "about": "Sets a factor for how fast a set of points moves along. 1.0 is normal, and only numbers above 0 count. What the points are is not known.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Stores the number when it is above 0. The code that reads it moves a set of points along."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program. One sets a number the script keeps, the other sets 1.0 again."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
+   ]
+  },
+  {
+   "id": "0xF8608BD96BB7A1E7",
+   "was": "SET_NEXT_DESIRED_MOVE_STATE",
+   "name": "SET_NEXT_DESIRED_MOVE_STATE",
+   "confidence": "inferred-medium",
+   "takes": "ef",
+   "gives": "",
+   "about": "Sets one value of a vehicle's drive data to a share of its maximum. Arguments: vehicle, share. Scripts always pass 1.0.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Multiplies the share by a maximum in the vehicle's drive data and writes the result next to it. It works on a vehicle, not on how a ped moves."
+    },
+    {
+     "kind": "scripts",
+     "text": "5 calls in 4 programs, always with a vehicle and 1.0."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
+   ]
+  },
+  {
+   "id": "0xAE2EBD5AE0226149",
+   "was": "USE_FOOTSTEP_SCRIPT_SWEETENERS",
+   "name": "USE_FOOTSTEP_SCRIPT_SWEETENERS",
+   "confidence": "inferred-medium",
+   "takes": "eih",
+   "gives": "",
+   "about": "Sets a value in how an entity is drawn, turns it on and refreshes the entity. A number of -1 turns it off again. Arguments: entity, number, name hash. Scripts always pass 0 and 0.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes the number to the entity's draw data, with a mark that is off for -1, then refreshes the entity. It plays no sound."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 1 program, always with an entity, 0 and 0."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
+   ]
+  },
+  {
+   "id": "0xF7BC525D02CEA2CF",
+   "was": "SET_PED_BOUNDS_ORIENTATION",
+   "name": "SET_PED_BOUNDS_ORIENTATION",
+   "confidence": "inferred-medium",
+   "takes": "ef",
+   "gives": "",
+   "about": "Holds the level of detail of a ped's AI for a number of seconds. A longer time that is already running stays. Arguments: ped, seconds.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes the seconds to a timer in the ped's AI detail data when they are above 0 and longer than what is left. It takes no angles."
+    },
+    {
+     "kind": "scripts",
+     "text": "7 calls in 6 programs, with 5.0 up to 100000.0. One comes right after SET_ENTITY_LOD_DIST for the same ped."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
+   ]
+  },
+  {
+   "id": "0xAF04EFE13F20E9E6",
+   "was": "IS_INTERIOR_SCENE",
+   "name": "IS_INTERIOR_SCENE",
+   "confidence": "inferred-medium",
+   "takes": "e",
+   "gives": "b",
+   "about": "Reads one yes or no of what a ped keeps as a witness. Argument: ped.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Returns one bit of the ped's witness data. It reads no interior."
+    },
+    {
+     "kind": "scripts",
+     "text": "2 calls in 1 program, both with a ped."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
+   ]
+  },
+  {
+   "id": "0xC10B2518DEDEC47C",
+   "was": "GIVE_PLAYER_RAGDOLL_CONTROL",
+   "name": "GIVE_PLAYER_RAGDOLL_CONTROL",
+   "confidence": "inferred-medium",
+   "takes": "ea",
+   "gives": "",
+   "about": "Copies one entry of what a ped keeps as a witness into a block of the script. Arguments: ped, address of the block.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Finds the entry in the ped's witness data, the same data VI_MAKE_PED_REPORT_CRIME works on, and copies it to the block. It changes nothing on the ped."
+    },
+    {
+     "kind": "scripts",
+     "text": "15 calls in 2 programs. Most make a new block, pass it with a ped and compare one hash in it."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
+   ]
+  },
+  {
+   "id": "0x9CD391093154AB0B",
+   "was": "SET_OBJECT_GLOW_IN_SAME_TEAM",
+   "name": "SET_OBJECT_GLOW_IN_SAME_TEAM",
+   "confidence": "inferred-medium",
+   "takes": "ef",
+   "gives": "",
+   "about": "Sets one number of how an object breaks. Arguments: object, number. Scripts pass 100.0 or 3.0.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Writes a third of the number to the object's breaking data, which _SET_OBJECT_BREAK_SCALE also works on. It draws no glow."
+    },
+    {
+     "kind": "scripts",
+     "text": "6 calls in 2 programs, each right after _SET_OBJECT_BREAK_SCALE for the same object."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
+   ]
+  },
+  {
+   "id": "0xA3F46D34A1C2DB17",
+   "was": "TASK_POLICE",
+   "name": "TASK_POLICE",
+   "confidence": "inferred-medium",
+   "takes": "eb",
+   "gives": "b",
+   "about": "Takes one certain piece of clothing off a ped if the ped wears it. Arguments: ped, bool. Gives a bool.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Looks for one piece in what the ped wears and takes it off. It gives the ped no task."
+    },
+    {
+     "kind": "scripts",
+     "text": "21 calls in 14 programs. Some clean the same ped right after with CLEAR_PED_WETNESS, CLEAR_PED_BLOOD_DAMAGE and CLEAR_PED_ENV_DIRT."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
+   ]
+  },
+  {
+   "id": "0x8153E3B13D5ED0D2",
+   "was": "IS_VEHICLE_WEAPON_DISABLED",
+   "name": "IS_VEHICLE_WEAPON_DISABLED",
+   "confidence": "inferred-medium",
+   "takes": "e",
+   "gives": "b",
+   "about": "Reads one yes or no of a vehicle's physics data. Argument: vehicle.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Returns one bit of the vehicle's physics data. It takes no weapon and reads none."
+    },
+    {
+     "kind": "scripts",
+     "text": "14 calls in 8 programs, always with a vehicle and no weapon."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
+   ]
+  },
+  {
+   "id": "0x9C50EA5369F459D8",
+   "was": "REMOVE_OBJECT_HIGH_DETAIL_MODEL",
+   "name": "REMOVE_OBJECT_HIGH_DETAIL_MODEL",
+   "confidence": "inferred-medium",
+   "takes": "a",
+   "gives": "",
+   "about": "Does nothing in this build of the game. Scripts pass the player number.",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "Has no code of its own and returns at once."
+    },
+    {
+     "kind": "scripts",
+     "text": "17 calls in 1 program, all with GET_PLAYER_INDEX. None passes an object."
+    }
+   ],
+   "notes": [
+    "The name is probably wrong. There is no better one yet."
    ]
   }
  ]

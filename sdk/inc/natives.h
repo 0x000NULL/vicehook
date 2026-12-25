@@ -1998,7 +1998,7 @@ namespace GRAPHICS {
 	static inline void DESTROY_TRACKED_POINT(int p0) { vh::invoke<void>(0xEF6070E3C85A66DDull, p0); }
 	// corroborated
 	static inline void DISABLE_ENTITYMASK() { vh::invoke<void>(0x5C23C2F2A366875Dull); }
-	// inferred-medium
+	// old name, now GRAPHICS::VI_DOES_NAVMESH_BLOCKING_AREA_EXIST
 	static inline BOOL DOES_LATEST_BRIEF_STRING_EXIST(int p0) { return vh::invoke<BOOL>(0x9A14672A29C1B934ull, p0); }
 	// corroborated
 	static inline BOOL DOES_PARTICLE_FX_LOOPED_EXIST(int p0) { return vh::invoke<BOOL>(0x9E1770D5622A500Aull, p0); }
@@ -2056,7 +2056,7 @@ namespace GRAPHICS {
 	static inline void REMOVE_VEG_MODIFIER_SPHERE(Any p0, BOOL p1) { vh::invoke<void>(0xFC04985D630E7C93ull, p0, p1); }
 	// inferred-medium
 	static inline void REMOVE_VEHICLE_CREW_EMBLEM(Entity p0, int p1) { vh::invoke<void>(0x80843699C4B400F2ull, p0, p1); }
-	// inferred-medium
+	// old name, now GRAPHICS::VI_HIDE_HELD_ITEMS
 	static inline void REQUEST_STREAMED_TEXTURE_DICT(Any p0, BOOL p1) { vh::invoke<void>(0x7564A64B94C1FF5Eull, p0, p1); }
 	// corroborated
 	static inline void RESET_PARTICLE_FX_OVERRIDE(int p0) { vh::invoke<void>(0x0818D210D8B4C254ull, p0); }
@@ -2117,6 +2117,8 @@ namespace GRAPHICS {
 	// inferred-descriptive
 	static inline BOOL VI_DOES_ENTITY_COVER_SCREEN_SHARE(Entity p0, float p1) { return vh::invoke<BOOL>(0x918BC0E7BB2C0EA6ull, p0, p1); }
 	// inferred-descriptive
+	static inline BOOL VI_DOES_NAVMESH_BLOCKING_AREA_EXIST(int p0) { return vh::invoke<BOOL>(0x9A14672A29C1B934ull, p0); }
+	// inferred-descriptive
 	static inline BOOL VI_DOES_SHOCKING_EVENT_EXIST(int p0) { return vh::invoke<BOOL>(0xAC2DB18EE255D205ull, p0); }
 	// inferred-descriptive
 	static inline Entity VI_GET_COMPOUND_OBJECTIVES(int p0) { return vh::invoke<Entity>(0xEA6B439C08E995B1ull, p0); }
@@ -2128,6 +2130,8 @@ namespace GRAPHICS {
 	static inline float VI_GET_SUNSET_TIME() { return vh::invoke<float>(0xCEA3CA9CBC0E6009ull); }
 	// inferred-descriptive
 	static inline float VI_GET_SUN_TIME_OF_DAY() { return vh::invoke<float>(0xA1522E40CA1C2973ull); }
+	// inferred-descriptive
+	static inline void VI_HIDE_HELD_ITEMS(Any p0, BOOL p1) { vh::invoke<void>(0x7564A64B94C1FF5Eull, p0, p1); }
 	// inferred-descriptive
 	static inline BOOL VI_RESTORE_COMPOUND_SNAPSHOT(int p0, int p1) { return vh::invoke<BOOL>(0x45A95ACAA3489E76ull, p0, p1); }
 	// inferred-descriptive
@@ -4023,7 +4027,7 @@ namespace PED {
 	static inline void INSTANTLY_FILL_PED_POPULATION() { vh::invoke<void>(0xF06B837EB8A6338Cull); }
 	// corroborated
 	static inline BOOL IS_ANY_HOSTILE_PED_NEAR_POINT(Entity p0, Vector3 p1, float p2) { return vh::invoke<BOOL>(0x4DAD90609788D24Dull, p0, p1, p2); }
-	// inferred-medium
+	// old name, now PED::VI_IS_DYED
 	static inline BOOL IS_CONVERSATION_PED_DEAD(Entity p0) { return vh::invoke<BOOL>(0x97604F3347D5F23Aull, p0); }
 	// corroborated
 	static inline BOOL IS_INSTANTLY_FILL_PED_POPULATION_FINISHED() { return vh::invoke<BOOL>(0x01333AB0F11C0F28ull); }
@@ -4179,7 +4183,7 @@ namespace PED {
 	static inline void REMOVE_SCENARIO_BLOCKING_AREAS() { vh::invoke<void>(0x756D65B62C8BFE28ull); }
 	// corroborated
 	static inline void RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER() { vh::invoke<void>(0x2E29C3C0B91A9583ull); }
-	// inferred-medium
+	// old name, now PED::VI_RESET_TOTAL_PED_DAMAGE_FROM_AI
 	static inline void RESET_AI_WEAPON_DAMAGE_MODIFIER(Entity p0) { vh::invoke<void>(0xE6FAEF125DAE0161ull, p0); }
 	// corroborated
 	static inline void RESET_PED_LAST_VEHICLE(Entity p0) { vh::invoke<void>(0x9572274444721730ull, p0); }
@@ -4189,7 +4193,7 @@ namespace PED {
 	static inline void REVIVE_INJURED_PED(Entity p0) { vh::invoke<void>(0x773266317275327Cull, p0); }
 	// corroborated
 	static inline void SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER(float p0) { vh::invoke<void>(0x22BE8DAB99B9F212ull, p0); }
-	// inferred-medium
+	// old name, now PED::VI_RESET_PED_AI_WEAPON_DAMAGE_MODIFIER
 	static inline void SET_AI_WEAPON_DAMAGE_MODIFIER(Entity p0) { vh::invoke<void>(0x102CF7460E47B459ull, p0); }
 	// corroborated
 	static inline void SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(Entity p0, BOOL p1) { vh::invoke<void>(0x9268240B607556B2ull, p0, p1); }
@@ -4508,7 +4512,11 @@ namespace PED {
 	// inferred-descriptive
 	static inline void VI_IGNORE_CONTROL_UNTIL_RELEASED(int p0, Hash p1) { vh::invoke<void>(0xDD8467BEF78551EAull, p0, p1); }
 	// inferred-descriptive
+	static inline BOOL VI_IS_BLOODY(Entity p0) { return vh::invoke<BOOL>(0xE63EAC6E775AA9B4ull, p0); }
+	// inferred-descriptive
 	static inline BOOL VI_IS_CONTROL_CONTEXT_ACTIVE(int p0) { return vh::invoke<BOOL>(0xCAFD8DEBD7A755B7ull, p0); }
+	// inferred-descriptive
+	static inline BOOL VI_IS_DYED(Entity p0) { return vh::invoke<BOOL>(0x97604F3347D5F23Aull, p0); }
 	// inferred-descriptive
 	static inline BOOL VI_IS_PED_AIMING(Entity p0) { return vh::invoke<BOOL>(0x4A3021953243129Dull, p0); }
 	// inferred-descriptive
@@ -4564,6 +4572,8 @@ namespace PED {
 	// inferred-descriptive
 	static inline BOOL VI_REMOVE_WORLD_BLIP_GROUP_TAG(int p0, int p1) { return vh::invoke<BOOL>(0x35AA1A4E49E43CEAull, p0, p1); }
 	// inferred-descriptive
+	static inline void VI_RESET_PED_AI_WEAPON_DAMAGE_MODIFIER(Entity p0) { vh::invoke<void>(0x102CF7460E47B459ull, p0); }
+	// inferred-descriptive
 	static inline void VI_RESET_PED_BRAWLING_STYLE(Entity p0) { vh::invoke<void>(0x1634B203627201D2ull, p0); }
 	// inferred-descriptive
 	static inline void VI_RESET_PED_DAMAGE_TYPE_TAKEN_NEVER_LETHAL(Entity p0, int p1) { vh::invoke<void>(0x93FD186DEF384C9Dull, p0, p1); }
@@ -4581,6 +4591,8 @@ namespace PED {
 	static inline void VI_RESET_PED_PERCEPTION_SET(Entity p0) { vh::invoke<void>(0xF83F8C7E731618B1ull, p0); }
 	// inferred-descriptive
 	static inline void VI_RESET_PED_SIGHT_PERCEPTION(Entity p0) { vh::invoke<void>(0x48726646BBCF10ACull, p0); }
+	// inferred-descriptive
+	static inline void VI_RESET_TOTAL_PED_DAMAGE_FROM_AI(Entity p0) { vh::invoke<void>(0xE6FAEF125DAE0161ull, p0); }
 	// inferred-descriptive
 	static inline void VI_REVIVE_DOWNED_PED(Entity p0) { vh::invoke<void>(0x645D354421E46E97ull, p0); }
 	// inferred-descriptive
@@ -5445,7 +5457,7 @@ namespace PED {
 	static inline BOOL _HAS_PED_EMOTIONAL_PRESET_LOADED(Entity p0, int p1) { return vh::invoke<BOOL>(0xD96A260621C6FB4Dull, p0, p1); }
 	// guide
 	static inline BOOL _HAS_PED_SHOT_RECENTLY(Entity p0, float p1) { return vh::invoke<BOOL>(0x94781DCF48244D67ull, p0, p1); }
-	// guide
+	// old name, now PED::VI_IS_BLOODY
 	static inline BOOL _IS_ANIMAL_SKINNED(Entity p0) { return vh::invoke<BOOL>(0xE63EAC6E775AA9B4ull, p0); }
 	// guide
 	static inline BOOL _IS_PED_CLIMBING_LADDER(Entity p0) { return vh::invoke<BOOL>(0x4972AD4AA69BCBDBull, p0); }
@@ -8322,7 +8334,7 @@ namespace VEHICLE {
 	static inline void MODIFY_VEHICLE_TOP_SPEED(Entity p0, float p1) { vh::invoke<void>(0x8B353295CA526C73ull, p0, p1); }
 	// corroborated
 	static inline void REMOVE_VEHICLE_ASSET(Any p0) { vh::invoke<void>(0xA4C70A527775B198ull, p0); }
-	// inferred-medium
+	// old name, now VEHICLE::VI_REMOVE_STORED_VEHICLE
 	static inline void REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA(int p0) { vh::invoke<void>(0xBCFFB9AACDAD9EAEull, p0); }
 	// inferred-medium
 	static inline void REMOVE_VEHICLE_STUCK_CHECK(Entity p0) { vh::invoke<void>(0x52D51748927C61DDull, p0); }
@@ -8660,6 +8672,8 @@ namespace VEHICLE {
 	static inline BOOL VI_IS_VEHICLE_SETUP_FOR_MODEL(Any p0, int p1) { return vh::invoke<BOOL>(0x68495DFA15517D68ull, p0, p1); }
 	// inferred-descriptive
 	static inline BOOL VI_IS_VEHICLE_UNDRIVEABLE(Entity p0, Any p1) { return vh::invoke<BOOL>(0xD1B461FC37233075ull, p0, p1); }
+	// inferred-descriptive
+	static inline void VI_REMOVE_STORED_VEHICLE(int p0) { vh::invoke<void>(0xBCFFB9AACDAD9EAEull, p0); }
 	// inferred-descriptive
 	static inline BOOL VI_RESTORE_VEHICLE_CONDITION(Entity p0, int p1, int p2) { return vh::invoke<BOOL>(0x14E5F2782BB15189ull, p0, p1, p2); }
 	// inferred-descriptive

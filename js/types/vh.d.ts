@@ -1053,12 +1053,14 @@ interface VhNatives {
   "GRAPHICS::VI_CREATE_TIMED_VIEW_VOLUME": (p0: Vector3, p1: Vector3, p2: number, p3: number, p4: number, p5: number) => void;
   "GRAPHICS::VI_CREATE_VIEW_VOLUME": (p0: Vector3, p1: Vector3, p2: number, p3: number, p4: number) => bigint;
   "GRAPHICS::VI_DOES_ENTITY_COVER_SCREEN_SHARE": (p0: Entity, p1: number) => boolean;
+  "GRAPHICS::VI_DOES_NAVMESH_BLOCKING_AREA_EXIST": (p0: number) => boolean;
   "GRAPHICS::VI_DOES_SHOCKING_EVENT_EXIST": (p0: number) => boolean;
   "GRAPHICS::VI_GET_COMPOUND_OBJECTIVES": (p0: number) => Entity;
   "GRAPHICS::VI_GET_COMPOUND_POINT": (p0: number, p1: number, p2: number | bigint) => boolean;
   "GRAPHICS::VI_GET_SUNRISE_TIME": () => number;
   "GRAPHICS::VI_GET_SUNSET_TIME": () => number;
   "GRAPHICS::VI_GET_SUN_TIME_OF_DAY": () => number;
+  "GRAPHICS::VI_HIDE_HELD_ITEMS": (p0: number | bigint, p1: boolean) => void;
   "GRAPHICS::VI_RESTORE_COMPOUND_SNAPSHOT": (p0: number, p1: number) => boolean;
   "GRAPHICS::VI_REVERT_COMPOUND_OBJECTIVE_PROGRESS": (p0: number, p1: number) => void;
   "GRAPHICS::VI_SET_COMPOUND_EXTRA_FLAG": (p0: number, p1: number, p2: boolean) => void;
@@ -2226,7 +2228,9 @@ interface VhNatives {
   "PED::VI_HAS_PED_RECEIVED_EVENT_RECENTLY": (p0: Entity, p1: number, p2: number) => boolean;
   "PED::VI_HAS_PED_ROBBERY_MEMORY": (p0: Entity, p1: number) => boolean;
   "PED::VI_IGNORE_CONTROL_UNTIL_RELEASED": (p0: number, p1: number | string) => void;
+  "PED::VI_IS_BLOODY": (p0: Entity) => boolean;
   "PED::VI_IS_CONTROL_CONTEXT_ACTIVE": (p0: number) => boolean;
+  "PED::VI_IS_DYED": (p0: Entity) => boolean;
   "PED::VI_IS_PED_AIMING": (p0: Entity) => boolean;
   "PED::VI_IS_PED_AIMING_WEAPON": (p0: Entity) => boolean;
   "PED::VI_IS_PED_AI_BEHAVIOUR_BLOCKED": (p0: Entity, p1: number) => boolean;
@@ -2254,6 +2258,7 @@ interface VhNatives {
   "PED::VI_REMOVE_PED_FROM_GROUP_OF_PED": (p0: Entity, p1: Entity, p2: boolean, p3: boolean) => void;
   "PED::VI_REMOVE_PED_STAY_OUT_AREA": (p0: Entity, p1: number) => boolean;
   "PED::VI_REMOVE_WORLD_BLIP_GROUP_TAG": (p0: number, p1: number) => boolean;
+  "PED::VI_RESET_PED_AI_WEAPON_DAMAGE_MODIFIER": (p0: Entity) => void;
   "PED::VI_RESET_PED_BRAWLING_STYLE": (p0: Entity) => void;
   "PED::VI_RESET_PED_DAMAGE_TYPE_TAKEN_NEVER_LETHAL": (p0: Entity, p1: number) => void;
   "PED::VI_RESET_PED_DRUNKNESS": (p0: Entity) => void;
@@ -2263,6 +2268,7 @@ interface VhNatives {
   "PED::VI_RESET_PED_MIN_HEALTH_STATE": (p0: Entity) => void;
   "PED::VI_RESET_PED_PERCEPTION_SET": (p0: Entity) => void;
   "PED::VI_RESET_PED_SIGHT_PERCEPTION": (p0: Entity) => void;
+  "PED::VI_RESET_TOTAL_PED_DAMAGE_FROM_AI": (p0: Entity) => void;
   "PED::VI_REVIVE_DOWNED_PED": (p0: Entity) => void;
   "PED::VI_SET_GUARD_PED_STATE": (p0: Entity, p1: number, p2: number) => void;
   "PED::VI_SET_PED_BLACKBOARD_SCRIPT_TIME": (p0: Entity, p1: number, p2: number, p3: boolean) => void;
@@ -4277,6 +4283,7 @@ interface VhNatives {
   "VEHICLE::VI_IS_VEHICLE_REVERSING": (p0: Entity) => boolean;
   "VEHICLE::VI_IS_VEHICLE_SETUP_FOR_MODEL": (p0: number | bigint, p1: number) => boolean;
   "VEHICLE::VI_IS_VEHICLE_UNDRIVEABLE": (p0: Entity, p1: number | bigint) => boolean;
+  "VEHICLE::VI_REMOVE_STORED_VEHICLE": (p0: number) => void;
   "VEHICLE::VI_RESTORE_VEHICLE_CONDITION": (p0: Entity, p1: number, p2: number) => boolean;
   "VEHICLE::VI_SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_SCRIPT_AREA": (p0: number, p1: boolean, p2: boolean, p3: boolean) => void;
   "VEHICLE::VI_SET_BOAT_ANCHOR_FORCED": (p0: Entity, p1: boolean) => void;

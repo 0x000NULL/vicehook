@@ -2011,7 +2011,7 @@ pub mod GRAPHICS {
     #[inline] pub fn DESTROY_TRACKED_POINT(p0: i32) { unsafe { invoke::<()>(0xEF6070E3C85A66DD, &[&p0]) } }
     /// corroborated
     #[inline] pub fn DISABLE_ENTITYMASK() { unsafe { invoke::<()>(0x5C23C2F2A366875D, &[]) } }
-    /// inferred-medium
+    /// old name, now GRAPHICS::VI_DOES_NAVMESH_BLOCKING_AREA_EXIST
     #[inline] pub fn DOES_LATEST_BRIEF_STRING_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x9A14672A29C1B934, &[&p0]) } }
     /// corroborated
     #[inline] pub fn DOES_PARTICLE_FX_LOOPED_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x9E1770D5622A500A, &[&p0]) } }
@@ -2069,7 +2069,7 @@ pub mod GRAPHICS {
     #[inline] pub fn REMOVE_VEG_MODIFIER_SPHERE(p0: u64, p1: bool) { unsafe { invoke::<()>(0xFC04985D630E7C93, &[&p0, &p1]) } }
     /// inferred-medium
     #[inline] pub fn REMOVE_VEHICLE_CREW_EMBLEM(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x80843699C4B400F2, &[&p0, &p1]) } }
-    /// inferred-medium
+    /// old name, now GRAPHICS::VI_HIDE_HELD_ITEMS
     #[inline] pub fn REQUEST_STREAMED_TEXTURE_DICT(p0: u64, p1: bool) { unsafe { invoke::<()>(0x7564A64B94C1FF5E, &[&p0, &p1]) } }
     /// corroborated
     #[inline] pub fn RESET_PARTICLE_FX_OVERRIDE(p0: i32) { unsafe { invoke::<()>(0x0818D210D8B4C254, &[&p0]) } }
@@ -2130,6 +2130,8 @@ pub mod GRAPHICS {
     /// inferred-descriptive
     #[inline] pub fn VI_DOES_ENTITY_COVER_SCREEN_SHARE(p0: Entity, p1: f32) -> bool { unsafe { invoke::<bool>(0x918BC0E7BB2C0EA6, &[&p0, &p1]) } }
     /// inferred-descriptive
+    #[inline] pub fn VI_DOES_NAVMESH_BLOCKING_AREA_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0x9A14672A29C1B934, &[&p0]) } }
+    /// inferred-descriptive
     #[inline] pub fn VI_DOES_SHOCKING_EVENT_EXIST(p0: i32) -> bool { unsafe { invoke::<bool>(0xAC2DB18EE255D205, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_GET_COMPOUND_OBJECTIVES(p0: i32) -> Entity { unsafe { invoke::<Entity>(0xEA6B439C08E995B1, &[&p0]) } }
@@ -2141,6 +2143,8 @@ pub mod GRAPHICS {
     #[inline] pub fn VI_GET_SUNSET_TIME() -> f32 { unsafe { invoke::<f32>(0xCEA3CA9CBC0E6009, &[]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_GET_SUN_TIME_OF_DAY() -> f32 { unsafe { invoke::<f32>(0xA1522E40CA1C2973, &[]) } }
+    /// inferred-descriptive
+    #[inline] pub fn VI_HIDE_HELD_ITEMS(p0: u64, p1: bool) { unsafe { invoke::<()>(0x7564A64B94C1FF5E, &[&p0, &p1]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_RESTORE_COMPOUND_SNAPSHOT(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x45A95ACAA3489E76, &[&p0, &p1]) } }
     /// inferred-descriptive
@@ -4051,7 +4055,7 @@ pub mod PED {
     #[inline] pub fn INSTANTLY_FILL_PED_POPULATION() { unsafe { invoke::<()>(0xF06B837EB8A6338C, &[]) } }
     /// corroborated
     #[inline] pub fn IS_ANY_HOSTILE_PED_NEAR_POINT(p0: Entity, p1: Vector3, p2: f32) -> bool { unsafe { invoke::<bool>(0x4DAD90609788D24D, &[&p0, &p1, &p2]) } }
-    /// inferred-medium
+    /// old name, now PED::VI_IS_DYED
     #[inline] pub fn IS_CONVERSATION_PED_DEAD(p0: Entity) -> bool { unsafe { invoke::<bool>(0x97604F3347D5F23A, &[&p0]) } }
     /// corroborated
     #[inline] pub fn IS_INSTANTLY_FILL_PED_POPULATION_FINISHED() -> bool { unsafe { invoke::<bool>(0x01333AB0F11C0F28, &[]) } }
@@ -4207,7 +4211,7 @@ pub mod PED {
     #[inline] pub fn REMOVE_SCENARIO_BLOCKING_AREAS() { unsafe { invoke::<()>(0x756D65B62C8BFE28, &[]) } }
     /// corroborated
     #[inline] pub fn RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER() { unsafe { invoke::<()>(0x2E29C3C0B91A9583, &[]) } }
-    /// inferred-medium
+    /// old name, now PED::VI_RESET_TOTAL_PED_DAMAGE_FROM_AI
     #[inline] pub fn RESET_AI_WEAPON_DAMAGE_MODIFIER(p0: Entity) { unsafe { invoke::<()>(0xE6FAEF125DAE0161, &[&p0]) } }
     /// corroborated
     #[inline] pub fn RESET_PED_LAST_VEHICLE(p0: Entity) { unsafe { invoke::<()>(0x9572274444721730, &[&p0]) } }
@@ -4217,7 +4221,7 @@ pub mod PED {
     #[inline] pub fn REVIVE_INJURED_PED(p0: Entity) { unsafe { invoke::<()>(0x773266317275327C, &[&p0]) } }
     /// corroborated
     #[inline] pub fn SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER(p0: f32) { unsafe { invoke::<()>(0x22BE8DAB99B9F212, &[&p0]) } }
-    /// inferred-medium
+    /// old name, now PED::VI_RESET_PED_AI_WEAPON_DAMAGE_MODIFIER
     #[inline] pub fn SET_AI_WEAPON_DAMAGE_MODIFIER(p0: Entity) { unsafe { invoke::<()>(0x102CF7460E47B459, &[&p0]) } }
     /// corroborated
     #[inline] pub fn SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p0: Entity, p1: bool) { unsafe { invoke::<()>(0x9268240B607556B2, &[&p0, &p1]) } }
@@ -4536,7 +4540,11 @@ pub mod PED {
     /// inferred-descriptive
     #[inline] pub fn VI_IGNORE_CONTROL_UNTIL_RELEASED(p0: i32, p1: u32) { unsafe { invoke::<()>(0xDD8467BEF78551EA, &[&p0, &p1]) } }
     /// inferred-descriptive
+    #[inline] pub fn VI_IS_BLOODY(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE63EAC6E775AA9B4, &[&p0]) } }
+    /// inferred-descriptive
     #[inline] pub fn VI_IS_CONTROL_CONTEXT_ACTIVE(p0: i32) -> bool { unsafe { invoke::<bool>(0xCAFD8DEBD7A755B7, &[&p0]) } }
+    /// inferred-descriptive
+    #[inline] pub fn VI_IS_DYED(p0: Entity) -> bool { unsafe { invoke::<bool>(0x97604F3347D5F23A, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_IS_PED_AIMING(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4A3021953243129D, &[&p0]) } }
     /// inferred-descriptive
@@ -4592,6 +4600,8 @@ pub mod PED {
     /// inferred-descriptive
     #[inline] pub fn VI_REMOVE_WORLD_BLIP_GROUP_TAG(p0: i32, p1: i32) -> bool { unsafe { invoke::<bool>(0x35AA1A4E49E43CEA, &[&p0, &p1]) } }
     /// inferred-descriptive
+    #[inline] pub fn VI_RESET_PED_AI_WEAPON_DAMAGE_MODIFIER(p0: Entity) { unsafe { invoke::<()>(0x102CF7460E47B459, &[&p0]) } }
+    /// inferred-descriptive
     #[inline] pub fn VI_RESET_PED_BRAWLING_STYLE(p0: Entity) { unsafe { invoke::<()>(0x1634B203627201D2, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_RESET_PED_DAMAGE_TYPE_TAKEN_NEVER_LETHAL(p0: Entity, p1: i32) { unsafe { invoke::<()>(0x93FD186DEF384C9D, &[&p0, &p1]) } }
@@ -4609,6 +4619,8 @@ pub mod PED {
     #[inline] pub fn VI_RESET_PED_PERCEPTION_SET(p0: Entity) { unsafe { invoke::<()>(0xF83F8C7E731618B1, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_RESET_PED_SIGHT_PERCEPTION(p0: Entity) { unsafe { invoke::<()>(0x48726646BBCF10AC, &[&p0]) } }
+    /// inferred-descriptive
+    #[inline] pub fn VI_RESET_TOTAL_PED_DAMAGE_FROM_AI(p0: Entity) { unsafe { invoke::<()>(0xE6FAEF125DAE0161, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_REVIVE_DOWNED_PED(p0: Entity) { unsafe { invoke::<()>(0x645D354421E46E97, &[&p0]) } }
     /// inferred-descriptive
@@ -5473,7 +5485,7 @@ pub mod PED {
     #[inline] pub fn _HAS_PED_EMOTIONAL_PRESET_LOADED(p0: Entity, p1: i32) -> bool { unsafe { invoke::<bool>(0xD96A260621C6FB4D, &[&p0, &p1]) } }
     /// guide
     #[inline] pub fn _HAS_PED_SHOT_RECENTLY(p0: Entity, p1: f32) -> bool { unsafe { invoke::<bool>(0x94781DCF48244D67, &[&p0, &p1]) } }
-    /// guide
+    /// old name, now PED::VI_IS_BLOODY
     #[inline] pub fn _IS_ANIMAL_SKINNED(p0: Entity) -> bool { unsafe { invoke::<bool>(0xE63EAC6E775AA9B4, &[&p0]) } }
     /// guide
     #[inline] pub fn _IS_PED_CLIMBING_LADDER(p0: Entity) -> bool { unsafe { invoke::<bool>(0x4972AD4AA69BCBDB, &[&p0]) } }
@@ -8367,7 +8379,7 @@ pub mod VEHICLE {
     #[inline] pub fn MODIFY_VEHICLE_TOP_SPEED(p0: Entity, p1: f32) { unsafe { invoke::<()>(0x8B353295CA526C73, &[&p0, &p1]) } }
     /// corroborated
     #[inline] pub fn REMOVE_VEHICLE_ASSET(p0: u64) { unsafe { invoke::<()>(0xA4C70A527775B198, &[&p0]) } }
-    /// inferred-medium
+    /// old name, now VEHICLE::VI_REMOVE_STORED_VEHICLE
     #[inline] pub fn REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA(p0: i32) { unsafe { invoke::<()>(0xBCFFB9AACDAD9EAE, &[&p0]) } }
     /// inferred-medium
     #[inline] pub fn REMOVE_VEHICLE_STUCK_CHECK(p0: Entity) { unsafe { invoke::<()>(0x52D51748927C61DD, &[&p0]) } }
@@ -8705,6 +8717,8 @@ pub mod VEHICLE {
     #[inline] pub fn VI_IS_VEHICLE_SETUP_FOR_MODEL(p0: u64, p1: i32) -> bool { unsafe { invoke::<bool>(0x68495DFA15517D68, &[&p0, &p1]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_IS_VEHICLE_UNDRIVEABLE(p0: Entity, p1: u64) -> bool { unsafe { invoke::<bool>(0xD1B461FC37233075, &[&p0, &p1]) } }
+    /// inferred-descriptive
+    #[inline] pub fn VI_REMOVE_STORED_VEHICLE(p0: i32) { unsafe { invoke::<()>(0xBCFFB9AACDAD9EAE, &[&p0]) } }
     /// inferred-descriptive
     #[inline] pub fn VI_RESTORE_VEHICLE_CONDITION(p0: Entity, p1: i32, p2: i32) -> bool { unsafe { invoke::<bool>(0x14E5F2782BB15189, &[&p0, &p1, &p2]) } }
     /// inferred-descriptive

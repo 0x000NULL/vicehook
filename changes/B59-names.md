@@ -3,7 +3,7 @@
   same native. The other 1,417 are new names that start with `VI_`, because the real name isn't known, and they are marked
   `inferred-descriptive`. The natives page has a line on what each one does. The old `_0x` names still work.
   `docs/NATIVE-NAMES.md` says how a name is checked.
-- **Six natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
+- **Thirteen natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
   JavaScript, C# and the console. What they do comes from the game's code, not from a test.
   - `SET_WIND_DIRECTION` is now `VI_SET_WETNESS_OVERRIDE`. It fixes how wet the ground is.
   - `GET_TV_VOLUME` is now `VI_GET_SUNSET_TIME`. It gives the hour of sunset.
@@ -14,6 +14,19 @@
   - `SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON_SYNCED` is now `VI_SET_VEHICLE_ALL_INDICATOR_LIGHTS`. It switches both
     indicator lights of a vehicle.
   - `GET_CITY_DENSITY` is now `VI_GET_CAMERA_ZOOM_AMOUNT`. It gives how far the player's view is zoomed in, from 0.0 to 1.0.
+  - `SET_AI_WEAPON_DAMAGE_MODIFIER` is now `VI_RESET_PED_AI_WEAPON_DAMAGE_MODIFIER`. It sets the weapon damage of one AI
+    ped back to normal.
+  - `RESET_AI_WEAPON_DAMAGE_MODIFIER` is now `VI_RESET_TOTAL_PED_DAMAGE_FROM_AI`. It sets the damage one ped takes from AI
+    peds back to normal.
+  - `DOES_LATEST_BRIEF_STRING_EXIST` is now `VI_DOES_NAVMESH_BLOCKING_AREA_EXIST`. It tells if a script area makes AI peds
+    walk around it.
+  - `REQUEST_STREAMED_TEXTURE_DICT` is now `VI_HIDE_HELD_ITEMS`. It hides the items that peds hold. It loads no textures.
+  - `REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA` is now `VI_REMOVE_STORED_VEHICLE`. It takes one vehicle off the game's list of
+    stored vehicles.
+  - `_IS_ANIMAL_SKINNED` is now `VI_IS_BLOODY`. It tells if a ped has blood on it.
+  - `IS_CONVERSATION_PED_DEAD` is now `VI_IS_DYED`. It tells if a ped has dye on it.
+- **14 more names are probably wrong, and the natives page says so.** There is no better name for them yet. The page says what
+  the game's code does for each one, for example `TASK_POLICE` takes a piece of clothing off a ped.
 - **Three natives give a vector.** The headers said they give an entity. They are `VI_GET_WORLD_BLIP_COORDS`,
   `GET_COLLISION_NORMAL_OF_LAST_HIT_FOR_ENTITY` and `VI_GET_LOCAL_ROTATION_OF_ENTITY_BONE`, and had only a `_0x` name before.
 - **Four natives take one more argument than the headers said.** Two pointers were down as one entity. They are
