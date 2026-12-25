@@ -97,9 +97,13 @@ $other = 'b' * 40
 $page = "- bin/ViceHook.dll: ``$('d' * 64)```n- bin/ViceMenu.asi: ``$('e' * 64)``"
 $releases = ConvertTo-Json -Compress @(@{ tag_name = 'v9.9.10'; draft = $true; body = '' }, @{ tag_name = 'v9.9.8'; draft = $false; body = $page }, @{ tag_name = 'v0.1.0'; draft = $false; body = $null })
 $table = "    '$('1' * 64)' = 'ViceHook.dll 0.1.0'", "    '$('2' * 64)' = 'ViceMenu.asi 0.1.0'", "    '$('d' * 64)' = 'ViceHook.dll 9.9.8'", "    '$('e' * 64)' = 'ViceMenu.asi 9.9.8'"
+# The tools it puts in, as new as GitHub's
+$pins = "`$vicerpfPin = @{ Version = '0.14.0'; Sha256 = '$('3' * 64)' }", "`$loaderPin = @{ Version = '0.2.7'; Sha256 = '$('4' * 64)' }"
 $publish = @(
     '^gh api repos/0x000NULL/vicehook/releases\?per_page=100$', $releases
-    '^git show (a{40}|c{40}):installer/install\.ps1$', $table
+    '^git show (a{40}|c{40}):installer/install\.ps1$', ($table + $pins)
+    '^gh api repos/0x000NULL/vicerpf/releases/latest --jq \.tag_name$', 'v0.14.0'
+    '^gh api repos/0x000NULL/vicerpf-modloader/releases/latest --jq \.tag_name$', 'v0.2.7'
     '^git rev-parse --abbrev-ref HEAD$', 'main'
     '^git rev-parse (HEAD|origin/main)$', $head
     '^gh run list --workflow build\.yml --commit a{40} --limit 10 --json status,conclusion$', '[{"conclusion":"success","status":"completed"}]'
@@ -136,6 +140,11 @@ Stops 'an installer without its ViceMenu.asi' @($installer, $table[0..2]) "of a{
 Stops 'an installer with another hash for it' @($installer, ($table -replace 'd{64}', ('f' * 64))) "lacks v9\.9\.8's ViceHook\.dll \('d{64}'"
 Stops 'an installer without an old release' @($installer, $table[2..3]) "lacks v0\.1\.0's ViceHook\.dll"
 Stops 'no list of releases' @('^gh api repos/0x000NULL/vicehook/releases\?', '[]') 'GitHub gave no releases'
+Stops 'an installer without a pin' @($installer, ($table + $pins[0])) 'of a{40} has no \$loaderPin line'
+Stops 'an older vicerpf in the installer' @('^gh api repos/0x000NULL/vicerpf/releases/latest', 'v0.14.1') 'of a{40} pins vicerpf 0\.14\.0, but v0\.14\.1 is out'
+Stops 'an older mod loader in the installer' @('^gh api repos/0x000NULL/vicerpf-modloader/releases/latest', 'v0.10.0') 'pins vicerpf-modloader 0\.2\.7, but v0\.10\.0 is out'
+Test-Release '-Publish, no answer about the newest tools' @{ Publish = $true } (@(
+    '^gh api repos/0x000NULL/vicerpf(-modloader)?/releases/latest', { $global:LASTEXITCODE = 1 }) + $publish) 'the release workflow failed'
 # -Commit: a fix release of an older line, tagged on a commit of main that isn't HEAD
 $fix = 'c' * 40
 $older = @("^git show c{40}:src/core\.cpp$", 'constexpr uint32_t kHookVersion = 0x090909;'
