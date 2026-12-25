@@ -41,7 +41,7 @@ would not load, 4 that `ViceHook.dll` is too old, 5 ViceHook refused the image (
 
 ## Coroq
 
-Coroq needs neither the proxy nor an adapter. Since 0.33.1 `ViceHook.dll` has the `coroq_on_title_mapped` export itself.
+Coroq needs neither the proxy nor an adapter. Since 0.33.2 `ViceHook.dll` has the `coroq_on_title_mapped` export itself.
 Pick `ViceHook.dll` with **Add a mod…** on Coroq's Mods tab. The steps are in [Launchers](../docs/wiki/launchers.md#coroq).
 
 ## Who needs it

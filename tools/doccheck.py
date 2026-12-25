@@ -268,6 +268,7 @@ NOT_RELEASED = {
     "v0.28.0": "tagged, never released: a test was out of date; its changes came out with 0.28.1",
     "v0.29.0": "tagged, never released: the shipped ViceLua.asi wasn't signed; its changes come out with 0.29.2",
     "v0.29.1": "tagged, never released: ViceMenu's self-test failed in its release pass; its changes come out with 0.29.2",
+    "v0.33.1": "tagged, never released: the installer didn't know 0.33.0's files; its changes come out with 0.33.2",
 }
 
 

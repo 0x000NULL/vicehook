@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.33.1 (2026-12-25)
+## 0.33.2 (2026-12-25)
+
+0.33.1 was tagged but not released: its release build stopped because the installer didn't know 0.33.0's files. Its changes
+come out with 0.33.2.
 
 - **ViceHook runs on the Coroq launcher.** Put `ViceHook.dll` and your plugins in one folder and pick `ViceHook.dll` with **Add a mod…** on
   Coroq's Mods tab. `ViceHook.dll` has the export Coroq calls, `coroq_on_title_mapped`, so it needs no adapter. When it can't

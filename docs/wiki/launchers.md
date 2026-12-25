@@ -159,7 +159,7 @@ If Kelvaroq says it refused the file, the number says why:
 
 ## Coroq
 
-Since 0.33.1. Coroq loads one file that you pick, like Kelvaroq. Here that file is `ViceHook.dll` itself, so you don't need the loader zip. The installer can't do this for you.
+Since 0.33.2. Coroq loads one file that you pick, like Kelvaroq. Here that file is `ViceHook.dll` itself, so you don't need the loader zip. The installer can't do this for you.
 
 1. Make a folder for your mods. Copy `ViceHook.dll` and the `.asi` files from the ViceHook zip's `bin` folder into it.
 2. In Coroq, open the **Mods** tab, click **Add a mod…** and pick that `ViceHook.dll`. Coroq marks it as a script hook. Don't add the `.asi` files there, ViceHook loads them itself.

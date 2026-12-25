@@ -78,7 +78,7 @@ Since 0.31.0 it finds Kelvaroq and says what to do.
 
 ### Coroq
 
-Coroq maps the game itself too and calls the script hook the player adds. Since 0.33.1 `ViceHook.dll` has the export it
+Coroq maps the game itself too and calls the script hook the player adds. Since 0.33.2 `ViceHook.dll` has the export it
 calls, `coroq_on_title_mapped`, so there is no adapter. The player puts `ViceHook.dll` and the plugins in one folder, opens
 Coroq's Mods tab, picks **Add a mod…** and chooses `ViceHook.dll`. `install.bat` can't add it, and doesn't look for Coroq.
 In Coroq's plain mods folder ViceHook isn't told where the game is.
