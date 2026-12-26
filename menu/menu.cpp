@@ -4630,6 +4630,24 @@ void logUnderPlayer(const char* what) {
     stInfo(what, d);
 }
 
+// How E stands, for the log: its speed, if it is in the air, on its wheels or frozen, and the nearest other vehicle.
+void logStanding(const char* what, Entity e) {
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+    const bool car = ENTITY::IS_ENTITY_A_VEHICLE(e) != FALSE;
+    const Vehicle v = nearestVehicle(at, 50.f, [e](Vehicle c) { return !sameEntity(c, e); });
+    const Vector3 o = v.valid() ? ENTITY::GET_ENTITY_COORDS(v, FALSE) : Vector3{};
+    char d[400];
+    int used = snprintf(d, sizeof(d), "%s at %.2f %.2f %.2f, speed %.2f m/s, %.2f m above ground, in air %d, on all wheels %d (-1: no vehicle), frozen %d, "
+                        "collision loaded %d; ", car ? "vehicle" : "player", at.x, at.y, at.z, ENTITY::GET_ENTITY_SPEED(e),
+                        ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(e, FALSE), ENTITY::IS_ENTITY_IN_AIR(e) != FALSE,
+                        car ? VEHICLE::IS_VEHICLE_ON_ALL_WHEELS(e) != FALSE : -1, ENTITY::_IS_ENTITY_FROZEN(e) != FALSE,
+                        ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) != FALSE);
+    if (v.valid()) snprintf(d + used, sizeof(d) - used, "nearest other vehicle: model %016llx at %.2f %.2f %.2f, %.2f m away",
+                            static_cast<unsigned long long>(modelKey(v)), o.x, o.y, o.z, gt::dist(at, o));
+    else snprintf(d + used, sizeof(d) - used, "no other vehicle in 50 m");
+    stInfo(what, d);
+}
+
 // For tools/placelist.py: every land place, visited in turn, logged when the game has no ground and no water there, or
 // its ground is under water ("noworld: <hash> <name>"). Word "noworld" visits the regions (about an hour), "noworldall"
 // the activity spots too; it checks nothing.
@@ -6308,6 +6326,8 @@ void selftest() {
         Vector3 here = ENTITY::GET_ENTITY_COORDS(mv, FALSE);
         size_t places = g_places.size();
         savePlaceHere("Selftest spot");
+        logStanding("saved position: where it was saved", mv);  // no wait: the check has to see a car as a player can save it
+        logUnderPlayer("saved position: under the player where it was saved");
         step(0, 5);
         WAIT(50);
         goToPlace(g_places.size() - 1);
@@ -6324,8 +6344,14 @@ void selftest() {
         snprintf(d, sizeof(d), "%zu -> %zu positions, back at %.1f %.1f %.1f after %llu ms (saved %.1f %.1f %.1f), ini reads %zu, %d bad", places,
                  g_places.size(), there.x, there.y, there.z, settled, here.x, here.y, here.z, reread.size(), bad);
         // 1.5 m: a car that has just been spawned is still settling (1.1 m off under VIctory, 2026-12-12)
-        check("saved position: named, gone to, in the ini", g_places.size() == places + 1 && std::fabs(there.z - here.z) < 1.5f &&
+        const bool level = std::fabs(there.z - here.z) < 1.5f;
+        check("saved position: named, gone to, in the ini", g_places.size() == places + 1 && level &&
                   reread.size() == g_places.size() && reread.back().name == "Selftest spot", d);
+        if (!level) {  // 0.35.0's release check: 1 run of 4 ended 2.1 m too high in a car, and nothing said on what
+            logStanding("saved position: after the failed check", mv);
+            logUnderPlayer("saved position: under the player after the failed check");
+            shot("saved-position");
+        }
         g_places.resize(places);
         const Landmark& lm = kLandmarks[0];
         teleportToward(vec(lm.x, lm.y, lm.z), lm.name);
@@ -6494,7 +6520,7 @@ void selftest() {
             s.resize(static_cast<size_t>(std::max(0, WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, &s[0], static_cast<int>(s.size()), nullptr, nullptr) - 1)));
             return s;
         };
-        // Another program can hold the clipboard open (homePC's M29 boots, 2026-12-18): then it is tried for 3 s, and
+        // Another program can hold the clipboard open (the second test PC's M29 boots, 2026-12-18): then it is tried for 3 s, and
         // still held it is accepted, naming that program, as nothing ViceMenu does can open it
         auto holder = [] {
             DWORD pid = 0;
