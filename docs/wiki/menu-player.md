@@ -90,7 +90,7 @@ This turns you into any ped or animal in the game. It's marked EXPERIMENTAL. **S
 | Saved looks | Looks you kept. See below. |
 | Animal abilities | Things to do as an animal. See below. |
 | Ambient women, Ambient men and the rest | One page per group, 24 in all. Pick a model to become it. Animals have a picture. |
-| Add-on peds | Since next. The [peds that mods add](menu-spawn.md#peds-that-mods-add). You only see this row while the game has one. |
+| Add-on peds | Since 0.35.0. The [peds that mods add](menu-spawn.md#peds-that-mods-add). You only see this row while the game has one. |
 
 The groups are the same as on [Spawn > Peds](menu-spawn.md#peds).
 

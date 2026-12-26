@@ -1,1 +1,0 @@
-- **Spawn by name or key makes an add-on ped a ped.** Typing the name of a ped that isn't in the lists made an object.

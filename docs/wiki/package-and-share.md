@@ -79,7 +79,7 @@ Changed game files go in `data`, as a vicerpf mod folder or as loose files. Loos
 
 ## Name your cars and peds
 
-Since next. A mod that adds cars or peds can say how lists show them. Add `cars` and `peds` to the `vicerpf-mod.json` that `vicerpf mod init` made, beside what is in it:
+Since 0.35.0. A mod that adds cars or peds can say how lists show them. Add `cars` and `peds` to the `vicerpf-mod.json` that `vicerpf mod init` made, beside what is in it:
 
 ```json
 {

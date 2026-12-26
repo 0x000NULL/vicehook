@@ -57,7 +57,7 @@ To change its paint or keep it, see [Vehicle](menu-vehicle.md) and [Garage](menu
 
 ### Cars that mods add
 
-Since next, there is an **Add-on cars** row when a mod adds a car to the game. Search, favourites, the garage and Spawn by name have those cars too. The row is gone when no mod adds one.
+Since 0.35.0, there is an **Add-on cars** row when a mod adds a car to the game. Search, favourites, the garage and Spawn by name have those cars too. The row is gone when no mod adds one.
 
 - A car shows as the name its mod gives it, or its model's name. It has no picture yet.
 - The game has room for 23 more cars. Any more are left out. A message says how many, and `ViceHook.log` has their names.
@@ -87,7 +87,7 @@ To become one of them, use [Player > Change model](menu-player.md#change-model).
 
 ### Peds that mods add
 
-Since next, there is an **Add-on peds** row when a mod adds a ped to the game. Search, favourites and Spawn by name have those peds too. The row is gone when no mod adds one.
+Since 0.35.0, there is an **Add-on peds** row when a mod adds a ped to the game. Search, favourites and Spawn by name have those peds too. The row is gone when no mod adds one.
 
 - A ped shows as the name its mod gives it, or its model's name.
 - If the mod's files give neither, it shows as its key, like `0x0123456789ABCDEF`. You can still type its name in **Spawn by name or key**.

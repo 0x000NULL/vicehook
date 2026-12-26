@@ -167,7 +167,7 @@ Since 0.33.2. Coroq loads one file that you pick, like Kelvaroq. Here that file 
 
 Coroq uses F9, F10 and F12 itself. Pick other keys for your mods.
 
-Since next, ViceHook finds Coroq's save folder by itself and makes a [copy of your saves](files-and-logs.md#copies-of-your-saves) at each start. It also finds a folder you picked in Coroq under **Settings > Shaders and storage**. This was tested with made-up folders, not in the game. `ViceHook.log` says `save backup: complete` when it worked. ViceHook can't put a copy back on Coroq, so [do that by hand](files-and-logs.md#put-a-copy-back-by-hand).
+Since 0.35.0, ViceHook finds Coroq's save folder by itself and makes a [copy of your saves](files-and-logs.md#copies-of-your-saves) at each start. It also finds a folder you picked in Coroq under **Settings > Shaders and storage**. This was tested with made-up folders, not in the game. `ViceHook.log` says `save backup: complete` when it worked. ViceHook can't put a copy back on Coroq, so [do that by hand](files-and-logs.md#put-a-copy-back-by-hand).
 
 Older versions make no copy unless you name the save folder. Add these lines to `ViceHook.ini` with your own Windows user name, then start the game again:
 

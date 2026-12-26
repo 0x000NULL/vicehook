@@ -157,8 +157,8 @@ The names are the ones in ViceMenu's [spawn lists](menu-spawn.md).
 
 | Function | What it does |
 |---|---|
-| `vh.find_model(name) -> key, kind` | Since 0.9.0. The key of a name like `"banshee"`, and `"vehicle"`, `"ped"` or `"object"`. nil when no list has it. Since next, it also knows the cars and peds that mods add. |
-| `vh.model_name(key) -> name, kind` | Since 0.9.0. The other way round. nil when the key is in no list. Since next, it also knows the cars and peds that mods add. |
+| `vh.find_model(name) -> key, kind` | Since 0.9.0. The key of a name like `"banshee"`, and `"vehicle"`, `"ped"` or `"object"`. nil when no list has it. Since 0.35.0, it also knows the cars and peds that mods add. |
+| `vh.model_name(key) -> name, kind` | Since 0.9.0. The other way round. nil when the key is in no list. Since 0.35.0, it also knows the cars and peds that mods add. |
 | `vh.model_key(entity) -> key` | Since 0.9.0. The model of something that is in the world already. Use this one, not `GET_ENTITY_MODEL`, which gives only half of the key. |
 
 This tells you what you are driving:
@@ -175,8 +175,8 @@ end)
 
 | Function | What it does |
 |---|---|
-| `vh.vehicles() -> list` | Since next. Every vehicle in ViceMenu's spawn lists, then the cars that mods add. `key` goes to `vh.spawn_vehicle`. |
-| `vh.peds() -> list` | Since next. The same for the peds. `key` goes to `vh.spawn_ped` and `vh.change_model`. |
+| `vh.vehicles() -> list` | Since 0.35.0. Every vehicle in ViceMenu's spawn lists, then the cars that mods add. `key` goes to `vh.spawn_vehicle`. |
+| `vh.peds() -> list` | Since 0.35.0. The same for the peds. `key` goes to `vh.spawn_ped` and `vh.change_model`. |
 
 Each entry has four fields:
 
@@ -220,7 +220,7 @@ Since 0.31.0, a tag stays as long as the entity does. In game, two tags were sti
 
 | Function | What it does |
 |---|---|
-| `vh.change_model(key) -> ok` | Since 0.9.1. The player becomes a new ped of that model. It has to be a ped from the spawn lists or, since next, one that a mod adds. The player has to be on foot. |
+| `vh.change_model(key) -> ok` | Since 0.9.1. The player becomes a new ped of that model. It has to be a ped from the spawn lists or, since 0.35.0, one that a mod adds. The player has to be on foot. |
 | `vh.back_to_own() -> ok` | Since 0.9.1. The player is their own character again. False when they already are. |
 
 ```lua

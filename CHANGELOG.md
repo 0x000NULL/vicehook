@@ -1,5 +1,105 @@
 # Changelog
 
+## 0.35.0 (2026-12-26)
+
+- **Native calls are faster.** ViceHook asked Windows about a piece of memory before every native, and that took longer than
+  most natives do. It now reads it directly, and a bad address is still caught. A mod that calls many natives a frame gains
+  the most (#99).
+
+- **ViceHook copies your saves on Coroq by itself.** You don't need a `folder=` line in `ViceHook.ini` for it any more. It
+  finds Coroq's own data folder, or the one you picked in Coroq's settings. It only reads that folder. If there are no saves
+  in it, ViceHook makes no copy and says so in `ViceHook.log`. Tested with made-up folders, not tried in the game.
+
+- **755 more natives have names.** They cover peds, players, vehicles, tasks, the camera, weapons, sound, video and more. The
+  names come from the game's code and scripts. We tried 65 of them in the game, and those did what the name says. 23 have the
+  name GTA V gave the same native. The other 732 are new names that start with `VI_`, because the real name isn't known, and they are marked
+  `inferred-descriptive`, or `verified-descriptive` when the game showed it. The natives page has a line on what each one does. The old `_0x` names still work.
+  `docs/NATIVE-NAMES.md` says how a name is checked.
+- **A native's name now says when nobody has checked it in the game.** The console's `info` and `find`, the comments in `natives.h`,
+  the VS Code extension and the natives page show "not checked in game" next to it.
+- **15 natives had a name for the wrong thing, so they have a new one.** The old names still work in C++, Lua, Rust,
+  JavaScript, C# and the console. What they do comes from the game's code. A test in the game showed that the last
+  two names were wrong.
+  - `SET_AI_WEAPON_DAMAGE_MODIFIER` is now `VI_RESET_PED_AI_WEAPON_DAMAGE_MODIFIER`. It sets the weapon damage of one AI
+    ped back to normal.
+  - `RESET_AI_WEAPON_DAMAGE_MODIFIER` is now `VI_RESET_TOTAL_PED_DAMAGE_FROM_AI`. It sets the damage one ped takes from AI
+    peds back to normal.
+  - `DOES_LATEST_BRIEF_STRING_EXIST` is now `VI_DOES_NAVMESH_BLOCKING_AREA_EXIST`. It tells if a script area makes AI peds
+    walk around it.
+  - `REQUEST_STREAMED_TEXTURE_DICT` is now `VI_HIDE_HELD_ITEMS`. It hides the items that peds hold. It loads no textures.
+  - `REMOVE_VEHICLE_COMBAT_AVOIDANCE_AREA` is now `VI_REMOVE_STORED_VEHICLE`. It takes one vehicle off the game's list of
+    stored vehicles.
+  - `IS_INTERIOR_SCENE` is now `VI_IS_PED_RESPONDING_TO_WITNESSED_CRIME`. It tells if a ped is acting on a crime they saw
+    and has not started to report it.
+  - `GIVE_PLAYER_RAGDOLL_CONTROL` is now `VI_GET_PED_WITNESSED_CRIME`. It copies the crime a ped saw into a block of 160
+    bytes.
+  - `_IS_ANIMAL_SKINNED` is now `VI_IS_BLOODY`. It tells if a ped has blood on it.
+  - `IS_CONVERSATION_PED_DEAD` is now `VI_IS_DYED`. It tells if a ped has dye on it.
+  - `GET_MAKE_NAME_FROM_VEHICLE_MODEL` is now `VI_GET_LOCALIZED_NAME_FROM_VEHICLE_MODEL`. It gives the name of the model,
+    not of the maker.
+  - `_FORCE_LAW_ON_LOCAL_PLAYER_IMMEDIATELY` is now `VI_CREATE_FIRE_INCIDENT_FOR_ENTITY`. It calls the fire service to
+    something that burns. It gives no wanted level.
+  - `VI_FORCE_LAW_ON_PED` is now `VI_CREATE_MEDICAL_INCIDENT_FOR_PED`. It calls an ambulance for a ped.
+  - `VI_CLEAR_PROMPT_LIST_FOR_ENTITY` is now `VI_CLEAR_PROMPT_TEXT_FOR_ENTITY`. It takes off a plain text, not a list.
+  - `VI_GET_POSIX_TIME_MS` is now `VI_GET_POSIX_TIME_SECONDS`. It gives seconds, not milliseconds.
+  - `VI_GET_VEHICLE_BODY_HEALTH_FRACTION` is now `VI_GET_VEHICLE_DEFORMATION_LEVEL`. It tells how dented a vehicle is. A
+    whole car gives 0.
+- **11 more names are probably wrong, and the natives page says so.** There is no better name for them yet. The page
+  says what the game's code does for each one, for example `TASK_POLICE` takes a piece of clothing off a ped.
+- **Four natives give a vector.** The headers said they give an entity. They are `VI_GET_ENTRY_POINT_POSITION_FOR_SEAT`,
+  `VI_GET_VEHICLE_FRONT_OR_REAR_POSITION`, `VI_GET_PHOTO_MODE_LIGHT_POSITION` and `VI_QUATERNION_LOOK_AT`.
+- **Five natives take vectors where the headers had entities or single numbers.** They are `VI_INVERSE_TRANSFORM` (its
+  second value), `VI_QUATERNION_LOOK_AT`, `VI_QUATERNION_LOOK_AT_KEEP_UP`, `VI_MULTIPLY_TRANSFORMS_WITH_SCALE` and
+  `VI_TRANSFORM_POINT_WITH_SCALE`. Code that calls them by the old `_0x` name has to pass vectors now.
+- **Two natives take a scenario point as one value.** `VI_SET_SCENARIO_POINT_USE_DURATION` and
+  `VI_GET_SCENARIO_POINT_USE_DURATION` had it as two numbers. Code that calls them by the old `_0x` name has to pass the
+  scenario point now.
+- **Four natives give a number, not true or false.** They are `VI_GET_PHOTO_MODE_LIGHT_PRESET`,
+  `VI_GET_PHOTO_MODE_LIGHT_TYPE`, `VI_GET_COMPOUND_USED_ELEMENTS` and `VI_GET_FACTION_HOSTILE_CHARACTERS`. In Lua,
+  compare them with 0, also under the old `_0x` name.
+
+- **`catalogGet` lists the add-on cars of the mods you have on.** They come after the game's own cars in `"vehicle"`, and the
+  new kind `"addon-vehicle"` gives only those. It reads the game's own list of cars, so it needs no vicerpf and no list from the
+  mod. After a game update, the game's new cars show as add-ons until ViceHook knows that build.
+- **ViceMenu lists the add-on cars too.** They are on Spawn, Vehicles, Add-on cars, and in search, favourites and the garage.
+  The row is only there while the game has one.
+- **Lua mods can list the vehicles with `vh.vehicles()`.** It gives each one's name, key and whether a mod added it.
+  `vh.find_model` and `vh.model_name` know the add-on cars too.
+- **Too many add-on cars no longer stop the game.** The game has room for 23. ViceHook leaves the rest out, says how many on
+  screen and writes their names to `ViceHook.log`.
+
+- **Mods can give their add-on cars and peds a name to show.** Put `"cars": [{"name": "my_car", "shown": "My Car"}]` or the same
+  in `"peds"` in the mod's `vicerpf-mod.json`. ViceMenu's lists and search, `catalogGet` and the new `shown` field of
+  `vh.vehicles()` and `vh.peds()` use it. Spawning goes by the model's name as before. A ped listed there also has its model's
+  name instead of only its key.
+
+- **`catalogGet` lists the add-on peds of the mods you have on.** They come after the game's own peds in `"ped"`, and the new
+  kind `"addon-ped"` gives only those. The game keeps no names of its peds. So a ped has its name when a loose file of the mod
+  has the same name, and only its key when none has. After a game update, the game's new peds show as add-ons until ViceHook
+  knows that build.
+- **Too many add-on peds no longer stop the game.** By ViceHook's count about 736 fit, and it keeps 50 more places free
+  for the game. That many peds at once is not tried in game yet. A ped pack that doesn't fit is left out whole, and so is
+  one ViceHook can't count the room for. A message says so, and `ViceHook.log` says how many peds it has, and how many fit
+  when that is known. A mod's list that also brings in the game's own peds is never left out. You get a warning when it
+  has too many.
+
+- **ViceMenu lists the add-on peds of the mods you have on.** They are on Spawn, Peds, Add-on peds, and in search and
+  favourites. Change model has an Add-on peds row too, so you can become one. The rows are only there while the game has one.
+- **Lua mods can list the peds with `vh.peds()`.** It gives each one's name, key and whether a mod added it.
+  `vh.find_model`, `vh.model_name` and `vh.change_model` know the add-on peds too.
+
+- **The installer brings vicerpf 0.15.0 and mod loader 0.2.7.** It had stayed on vicerpf 0.9.9 and mod loader 0.2.5.
+  An update replaces our mod loaders 0.2.5 and 0.2.6 in your mods folders too.
+- **An update leaves a newer vicerpf alone.** If you put a newer one in `%LOCALAPPDATA%\ViceHook\vicerpf` yourself, the
+  installer keeps it and says so. Before, it put its own older one over it.
+
+- **A Lua mod that spawns something isn't named as slow for it.** The wait for the game was counted as the mod's own time.
+
+- **Spawn by name or key makes an add-on ped a ped.** Typing the name of a ped that isn't in the lists made an object.
+
+- **Known issue: a pad can't get to the second mod row in the pause menu.** When two mods each add a row there, only the
+  first one can be picked with a pad. This isn't new in this version.
+
 ## 0.34.0 (2026-12-25)
 
 - **"Into the nearest vehicle" no longer misses a car that is right there.** The game's own command for the nearest
@@ -61,6 +161,12 @@
   `TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE`, `TASK_PUT_PED_DIRECTLY_INTO_MELEE`, `_CLEAR_VOLUME_AREA`,
   `_GET_ENTITY_CARRYING_FLAG`, `_INVENTORY_GET_FULL_INVENTORY_ITEM_DATA`, `_INVENTORY_USE_MISSION_INVENTORY`,
   `_ITEMDATABASE_GET_BUNDLE_ITEM_INFO`, `_SET_ENTITY_CARRYING_FLAG` and `_SET_FISHING_BAIT`.
+
+- **`ADD_SHOCKING_EVENT_FOR_ENTITY` takes an entity as its second value.** Up to 0.33.2 it was a vector. The
+  notes of 0.34.0 left this line out.
+
+- **Known issue: a waypoint teleport can leave the player too high.** After a waypoint teleport in ViceMenu the player can
+  stand a few meters above the ground. We saw it in 1 of 4 test runs of 0.34.0 and don't know the cause yet.
 
 ## 0.33.2 (2026-12-25)
 

@@ -79,7 +79,7 @@ Put `tools = vicerpf.exe` in your plugin's [manifest](asi-mods.md#the-manifest).
 | `catalogGet(kind, out, cap)` | One of the game's lists as JSON text. Returns its length in bytes, 0 while it's being made, or -1 when it failed. Any thread. Since 0.21.0. |
 | `catalogGetError(out, cap)` | Why the last one failed. Returns the length, 0 when nothing failed. Any thread. Since 0.21.0. |
 
-`kind` is `weapon`, `vehicle`, `ped`, `clothing`, `kit`, `part`, `paint` or `shopitem`. Since next, it's also `addon-vehicle` or `addon-ped`. You get one JSON array:
+`kind` is `weapon`, `vehicle`, `ped`, `clothing`, `kit`, `part`, `paint` or `shopitem`. Since 0.35.0, it's also `addon-vehicle` or `addon-ped`. You get one JSON array:
 
 ```json
 [{"kind": "vehicle", "key": "4892be1f9e76de37", "id": "banshee", "label": "...", "name": "..."}]
@@ -91,7 +91,7 @@ Put `tools = vicerpf.exe` in your plugin's [manifest](asi-mods.md#the-manifest).
 - `name` is the name in the language the game shows now. It's empty when there is none. Peds and paints have none, and most kits, parts and clothing don't either. A few weapons and vehicles have none too, so have something else to show.
 - A `part` and a `paint` also have a `slot`.
 
-Since next, the cars and peds that mods add are in the lists too. They come after the game's own in `vehicle` and `ped`:
+Since 0.35.0, the cars and peds that mods add are in the lists too. They come after the game's own in `vehicle` and `ped`:
 
 ```json
 [{"kind": "ped", "key": "0123456789abcdef", "id": "my_ped", "label": "", "name": "My Ped", "addon": true}]
