@@ -44,8 +44,9 @@ std::map<const void*, Owner> g_owners;
 std::vector<int> g_free;  // textures of 1 pixel, for the next picture
 uint32_t g_nextId = 1;
 
+bool sizeOk(uint32_t w, uint32_t h) { return w && h && w <= kMaxSide && h <= kMaxSide; }
 bool sizeOk(const void* pixels, uint32_t w, uint32_t h, uint32_t stride) {
-    return pixels && w && h && w <= kMaxSide && h <= kMaxSide && (!stride || stride >= w * 4);
+    return pixels && sizeOk(w, h) && (!stride || stride >= w * 4);
 }
 size_t bytesOf(uint32_t w, uint32_t h) { return size_t(w) * h * 4; }
 
@@ -123,16 +124,14 @@ Result canAdd(const void* owner, size_t bytes) {
     return it->second.canvases.size() < kMaxCanvases && makeRoom(it->second, bytes) ? Result::Ok : Result::NoRoom;
 }
 
-}  // namespace
-
-Result canvasCreate(const void* owner, const void* pixels, uint32_t w, uint32_t h, uint32_t stride, uint32_t* id) {
-    if (!owner || !id || !sizeOk(pixels, w, h, stride)) return Result::BadArg;
+// A new canvas. PIXELS null: see-through. Takes g_lock itself.
+Result create(const void* owner, const void* pixels, uint32_t w, uint32_t h, uint32_t stride, uint32_t* id) {
     const size_t bytes = bytesOf(w, h);
     {
         std::lock_guard<std::mutex> lock(g_lock);
         if (const Result r = canAdd(owner, bytes); r != Result::Ok) return r;
     }
-    std::vector<uint32_t> px = premultiplied(pixels, w, h, stride);
+    std::vector<uint32_t> px = pixels ? premultiplied(pixels, w, h, stride) : std::vector<uint32_t>(size_t(w) * h);
     std::lock_guard<std::mutex> lock(g_lock);
     if (const Result r = canAdd(owner, bytes); r != Result::Ok) return r;  // another thread of the plugin's meanwhile
     const int texture = newTexture(px, w, h);
@@ -142,6 +141,15 @@ Result canvasCreate(const void* owner, const void* pixels, uint32_t w, uint32_t 
     Canvas& c = o.canvases[*id = g_nextId++];
     c.w = w, c.h = h, c.px = std::move(px), c.pic = {texture, bytes, 0};
     return Result::Ok;
+}
+
+}  // namespace
+
+Result canvasCreate(const void* owner, const void* pixels, uint32_t w, uint32_t h, uint32_t stride, uint32_t* id) {
+    return owner && id && sizeOk(pixels, w, h, stride) ? create(owner, pixels, w, h, stride, id) : Result::BadArg;
+}
+Result canvasCreate(const void* owner, uint32_t w, uint32_t h, uint32_t* id) {
+    return owner && id && sizeOk(w, h) ? create(owner, nullptr, w, h, 0, id) : Result::BadArg;
 }
 
 Result canvasUpdate(const void* owner, uint32_t id, const void* pixels, uint32_t w, uint32_t h, uint32_t stride) {
@@ -172,6 +180,20 @@ Result canvasUpdate(const void* owner, uint32_t id, const void* pixels, uint32_t
     retireTints(*o, *c);
     c->w = w, c->h = h, c->px = std::move(px);
     return Result::Ok;
+}
+
+Result canvasUpdate(const void* owner, uint32_t id, const void* pixels, size_t bytes, uint32_t stride) {
+    uint32_t w = 0, h = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_lock);
+        Owner* o = nullptr;
+        const Canvas* c = find(owner, id, &o);
+        if (!c) return Result::NotFound;
+        w = c->w, h = c->h;
+    }
+    const size_t row = size_t(w) * 4, step = stride ? stride : row;
+    if (bytes < step * (h - 1) + row) return Result::BadArg;  // the last row needs no gap after it
+    return canvasUpdate(owner, id, pixels, w, h, stride);
 }
 
 Result canvasDraw(const void* owner, uint32_t id, float x, float y, float w, float h, uint32_t tint) {

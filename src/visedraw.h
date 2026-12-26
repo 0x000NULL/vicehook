@@ -2,6 +2,7 @@
 // gradients, on the overlay's own functions. visehost.cpp calls it; no VISE type is used here.
 // Positions and sizes are the overlay's: 0..1 of the window. Colours are 0xRRGGBBAA.
 #pragma once
+#include <cstddef>
 #include <cstdint>
 
 namespace visedraw {
@@ -17,6 +18,10 @@ constexpr size_t kMaxCanvases = 64, kMaxBytes = size_t(128) << 20;
 // A canvas belongs to OWNER. Another owner's, an old or a made-up id is NotFound. An id is never used twice.
 Result canvasCreate(const void* owner, const void* pixels, uint32_t w, uint32_t h, uint32_t stride, uint32_t* id);
 Result canvasUpdate(const void* owner, uint32_t id, const void* pixels, uint32_t w, uint32_t h, uint32_t stride);
+// The same for a plugin that makes a canvas first and sends its pixels later: the new one is see-through. An update keeps
+// the canvas' size, and BYTES is how many the plugin says are at PIXELS: too few for that size is a BadArg.
+Result canvasCreate(const void* owner, uint32_t w, uint32_t h, uint32_t* id);
+Result canvasUpdate(const void* owner, uint32_t id, const void* pixels, size_t bytes, uint32_t stride);
 Result canvasDraw(const void* owner, uint32_t id, float x, float y, float w, float h, uint32_t tint);
 Result canvasDestroy(const void* owner, uint32_t id);
 void canvasDropAll(const void* owner);  // the plugin goes

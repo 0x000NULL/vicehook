@@ -704,6 +704,26 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
             both(list, {{{4, 16}, 0xFFFF0000}, {{28, 16}, 0xFF0000FF}, {{48, 16}, 0xFF00FF00}}, "canvas: each draw shows the pixels it had then");
             both(draw(id, 0xFFFFFFFF), {{l, 0xFF00FF00}, {r, 0xFF00FF00}}, "canvas: the new pixels stay");
         }
+        {  // made without pixels, which come later, with how many bytes there are
+            uint32_t blank = 0, no = 77;
+            expect(visedraw::canvasCreate(&me, w, h, &blank) == Result::Ok && blank && visedraw::canvasCreate(&me, 0, h, &no) == Result::BadArg &&
+                       visedraw::canvasCreate(&me, w, 4097, &no) == Result::BadArg && visedraw::canvasCreate(&me, 4096, 4096, &no) == Result::Ok &&
+                       visedraw::canvasDestroy(&me, no) == Result::Ok,
+                   "canvas: made with only a size, up to 4096 a side");
+            both(draw(blank, 0xFFFFFFFF), {{l, 0}, {r, 0}}, "canvas: without pixels it is see-through");
+            const size_t row = w * 4, gap = 12, all = (row + gap) * (h - 1) + row;
+            expect(visedraw::canvasUpdate(&me, blank, halves.data(), all - 1, row + gap) == Result::BadArg &&
+                       visedraw::canvasUpdate(&me, blank, redBlue.data(), row * h - 1, 0) == Result::BadArg &&
+                       visedraw::canvasUpdate(&me, blank, redBlue.data(), row * h, row - 1) == Result::BadArg &&
+                       visedraw::canvasUpdate(&me, blank, nullptr, row * h, 0) == Result::BadArg &&
+                       visedraw::canvasUpdate(&you, blank, redBlue.data(), row * h, 0) == Result::NotFound,
+                   "canvas: one byte too few, a short row, no pixels or another plugin's: refused");
+            expect(visedraw::canvasUpdate(&me, blank, redBlue.data(), row * h, 0) == Result::Ok, "canvas: its pixels come later");
+            both(draw(blank, 0xFFFFFFFF), {{l, 0xFFFF0000}, {r, 0xFF0000FF}}, "canvas: then it shows them");
+            expect(visedraw::canvasUpdate(&me, blank, halves.data(), all, row + gap) == Result::Ok, "canvas: a gap after each row but the last");
+            both(draw(blank, 0xFFFFFFFF), {{l, 0x80808080}, {r, 0}, {{8, 31}, 0x80808080}}, "canvas: the gap isn't drawn there either");
+            visedraw::canvasDestroy(&me, blank);
+        }
         {  // new pixels each frame, and another size every second one: the textures let go are used again
             size_t textures = 0;
             bool ok = true, right = true;
