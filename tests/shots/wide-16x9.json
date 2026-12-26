@@ -1,0 +1,18 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the menu's header line and row, in the accent colour",
+   "box": [
+    0.025,
+    0.1,
+    0.21,
+    0.3
+   ],
+   "expect": "colour",
+   "colour": "#FF3E9A",
+   "tol": 40,
+   "min": 0.05
+  }
+ ]
+}
