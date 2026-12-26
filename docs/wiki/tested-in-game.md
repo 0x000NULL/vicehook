@@ -6,7 +6,7 @@ Most of it runs under larp, because that's the launcher our tests start by thems
 
 ## Every release
 
-Since 0.15.0, the finished files go through this under larp for each release. It's before the release, except for 0.29.2 and most of 0.27.1, which we ran right after. Each setup starts the game twice:
+Since 0.15.0, the finished files go through this under larp for each release. It's before the release, except for 0.29.2 and most of 0.27.1, which we ran right after. Most setups start the game twice:
 
 1. ViceHook with only its own test plugin.
 2. The same, with Kerosene as the menu.
@@ -82,7 +82,7 @@ These ran one at a time, most of them once and in a build from before the releas
 | The same with DLSS frame generation, 2x | The overlay was in every picture we took and didn't flicker | VIctory-NVIDIA | Dec 19 |
 | [Text, shapes, layers and blur](cpp-drawing.md) | Drawn, and compared with pictures | larp | Dec 19 |
 | The game's own fonts, at any size | Drawn | larp | Dec 18 to 20 |
-| The game's own pictures and map icons | Drawn | larp | Dec 18 to 20 |
+| The game's own pictures and button icons | Drawn | larp | Dec 18 to 20 |
 | Markers on the map | Added and shown | larp | Dec 18 |
 | Taking a picture of the screen from a mod | A picture came back | larp | Dec 18 |
 
@@ -146,7 +146,7 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 
 ## What failed
 
-- **Waypoint teleport:** you can end up about 4 m above the ground. It's in 0.34.0 and in older versions, and we don't know the cause yet.
+- **Waypoint teleport:** you can end up about 1 to 4 m above the ground. It's in 0.34.0 and in older versions, and we don't know the cause yet.
 - **The game can lose the graphics device and close.** It has happened without ViceHook too. We haven't found the cause, and we don't know yet if ViceHook makes it more likely. We saw it with the map or another pause menu page open, during the menu's self-test and while playing. If it happens to you, please send us `ViceHook.log`, your graphics card and your driver version.
 - **A crash at startup in 0.25.0 to 0.27.0,** under larp on Wine and on some VODKA setups. Our test had no VODKA in it then. It's fixed in 0.27.1.
 - **A black screen at the start:** in one start of 0.29.2 it took about 34 seconds. It's usually 3 to 7.
