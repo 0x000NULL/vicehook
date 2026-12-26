@@ -4604,13 +4604,27 @@ void feetStay(const char* what, float stands) {
 }
 
 void goToTestStart();  // below
+void logUnderPlayer(const char* what);  // below
 void selftestFeet() {
     char d[120];
     leaveVehicleForTest();
     goToTestStart();  // open ground: room for a car, and nothing over the player
+    // The teleport can leave the player too high (0.46 m on 2026-12-26, for 50 s). Both heights go in the log, then the
+    // own body is put with its feet on the ground, as standsAt does, and its height after that is the one to compare with.
+    logUnderPlayer("feet: under the player after the teleport");
+    const float over = heightOverGround(me(), 50.f);
+    snprintf(d, sizeof(d), "its middle over the ground: %.2f m", over);
+    stInfo("feet: the own body after the teleport", d);
+    if (over >= 0) {
+        Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+        at.z -= over;
+        teleport(me(), at);
+        WAIT(2000);
+    }
     const float own = heightOverGround(me(), 50.f), asked = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
     snprintf(d, sizeof(d), "its middle over the ground: %.2f m", own);
-    stInfo("feet: the own body before", d);
+    stInfo("feet: the own body put on the ground", d);
+    logUnderPlayer("feet: under the player on the ground");
     // What the menu makes 5 m in front of the player (the guard behind): does it fall to the ground by itself?
     const std::vector<uint64_t> recent = g_recent;
     const bool enter = S.enterSpawned;
