@@ -1,0 +1,18 @@
+{
+  "edits": [
+    {
+      "file": "data.rpf/data/dispatch.zmt",
+      "what": "units that come at 2 to 5 stars also come at 6",
+      "find": "(<(\\w+) type=\"_0x8CA0F496\">(?:(?!</\\2>)[\\s\\S])*?<_0x8613B62E>[2-5]</_0x8613B62E>\\s*<_0x8D3293C9>)5(?=</_0x8D3293C9>)",
+      "replace": "${1}6",
+      "count": 192
+    },
+    {
+      "file": "data.rpf/data/ai/referencedconditions.zmt",
+      "what": "shared conditions for 2 to 5 stars also hold at 6",
+      "find": "(<(\\w+) type=\"_0x8CA0F496\">(?:(?!</\\2>)[\\s\\S])*?<_0x8613B62E>[2-5]</_0x8613B62E>\\s*<_0x8D3293C9>)5(?=</_0x8D3293C9>)",
+      "replace": "${1}6",
+      "count": 6
+    }
+  ]
+}
