@@ -1,0 +1,165 @@
+# Tested in the game
+
+What we ran in GTA VI itself, on Xbox build 1.0.2.1 and in story mode. If something isn't on this page, don't count on it having been seen in the game.
+
+Most of it runs under larp, because that's the launcher our tests start by themselves. The dates are when we ran it, all in December 2026.
+
+## Every release
+
+Since 0.20.0, the finished files go through this under larp before a release. Each setup starts the game twice:
+
+1. ViceHook with only its own test plugin.
+2. The same, with Kerosene as the menu.
+3. ViceMenu with its whole self-test. It goes through the menu's pages and switches, and asks the game each time if the change is really there. It takes pictures of the menu too, and those get compared.
+
+Later releases have more setups. VODKA 0.8.1 is in from 0.28.1 on, a set of plugin functions from 0.29.2 on, and the pause map from 0.33.2 on.
+
+| Version | Date | Starts | Result |
+|---|---|---|---|
+| 0.34.0 | Dec 25 | 15 | 14 with no failed check. In one, the waypoint teleport left the player 4.4 m above the ground. The same start passed when we ran it again |
+| 0.33.2 | Dec 25 | 15 | No failed check |
+| 0.33.0 | Dec 24 | 13 | No failed check |
+| 0.32.0 | Dec 24 | 12 | One check failed each time ViceMenu ran: 2 of its 158 help texts weren't found. They belong to buttons that only show while a save restore is waiting. Nothing else failed |
+| 0.31.0 | Dec 22 | 10 | In one of the two starts with ViceMenu, 14 checks on the garage and car parts failed. They passed when we ran it again |
+| 0.30.0 | Dec 22 | 10 | The same as 0.31.0 |
+| 0.29.2 | Dec 21 | 8 | No failed check. Larp only |
+| 0.28.1 | Dec 20 | 8 | No failed check. Three more starts of VODKA froze before the first picture. [That happens without ViceHook too](#what-failed) |
+| 0.27.1 | Dec 19 | 6 | No failed check. Larp only |
+| 0.22.0 to 0.27.0 | Dec 19 | 6 each | No failed check. Larp only |
+| 0.21.1 | Dec 19 | 8 | One check on saved places failed in one start. Two more starts passed. Larp only |
+| 0.21.0 | Dec 19 | 6 | No failed check. Larp only |
+| 0.20.0 | Dec 18 and 19 | 8 | No failed check, on larp, VODKA and VIctory-NVIDIA |
+
+The older ones had a smaller test:
+
+| Version | Date | Launcher | Result |
+|---|---|---|---|
+| 0.15.0 to 0.19.0 | | | We found no record of a full test |
+| 0.14.0, 0.14.2 | Dec 17 | larp, VIctory-NVIDIA | No failed check, two starts on each. One more start of 0.14.2 on larp hung |
+| 0.13.0 | Dec 17 | larp, VIctory-NVIDIA | No failed check, two starts on each. This was the last build before the release |
+| 0.12.0 | Dec 16 | larp, VIctory-NVIDIA | No failed check |
+| 0.11.0 | Dec 16 | larp, VIctory-NVIDIA | No failed check |
+| 0.10.1 | | | We found no record of a full test |
+| 0.10.0 | Dec 15 | larp, VIctory-NVIDIA | No failed check |
+| 0.9.1 | Dec 13 | larp, VIctory-NVIDIA | No failed check. The run on VODKA didn't finish |
+| 0.9.0 | Dec 12 | larp, VIctory-NVIDIA | Only the problems we already knew |
+| 0.8.0, came out in 0.9.0 | Dec 11 | larp, VIctory-NVIDIA | Passed on VIctory-NVIDIA. On larp the cash cheat failed, because that save already had the most cash the game allows |
+| 0.7.0, came out in 0.9.0 | Dec 11 | larp, VIctory-NVIDIA | Passed |
+| 0.6.1 | | | We found no record of a full test |
+| 0.6.0 | Dec 10 and 11 | larp, VIctory-NVIDIA, VODKA | Passed |
+
+## Launchers
+
+[Launchers](launchers.md) has the setup for each one.
+
+| Launcher | What we ran | Date |
+|---|---|---|
+| larp (LarpCity) | Every release since 0.20.0, and nearly everything below | |
+| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu | Dec 20 to 25 |
+| VODKA, an older build | 0.20.0 with ViceMenu's whole self-test, passed | Dec 19 |
+| VIctory-NVIDIA | 0.20.0 with ViceMenu's whole self-test, passed. Nothing newer than Dec 19 | Dec 19 |
+| Coroq 1.5.1 | 0.33.2, with Coroq's engine started directly. ViceMenu opened, a Lua mod ran, and both came back after a reload. We didn't test Coroq's own launcher or its Mods tab | Dec 25 |
+| Kelvaroq 0.3.1-test.46 | A development build of 0.16.0. ViceHook started, found the game and loaded a plugin | Dec 18 |
+| GIMZZY's larp build | 0.20.0 started and found the game. Then the build ran out of memory, which it also does here without ViceHook. We haven't seen it play | Dec 19 |
+
+Plain VIctory, Larp's own build, CNF-Larp, LARPSLOP, ReVIctory and Vesper have had no run here. Nerr, darner and foxhound have none we can count. If you use one of them, [tell us how it went](report-a-bug.md#tell-us-it-works).
+
+## Each feature
+
+These ran one at a time, most of them once and in a build from before the release that has them. Where it says larp, it's larp only.
+
+### Drawing
+
+| What | Seen in the game | Launcher | Date |
+|---|---|---|---|
+| [Drawing in the game's own picture](vicehook-ini.md#overlay) (`in_frame=1`) | The overlay is part of the game's frame | larp | Dec 18 |
+| The same with DLSS frame generation, 2x | The overlay was in every picture we took and didn't flicker | VIctory-NVIDIA | Dec 19 |
+| [Text, shapes, layers and blur](cpp-drawing.md) | Drawn, and compared with pictures | larp | Dec 19 |
+| The game's own fonts, at any size | Drawn | larp | Dec 18 to 20 |
+| The game's own pictures and map icons | Drawn | larp | Dec 18 to 20 |
+| Markers on the map | Added and shown | larp | Dec 18 |
+| Taking a picture of the screen from a mod | A picture came back | larp | Dec 18 |
+
+### Phone and radio
+
+| What | Seen in the game | Launcher | Date |
+|---|---|---|---|
+| [Your own apps on the phone](cpp-phone-and-hud.md) | 14 tiles added, and a 15th was refused like it should be | larp | Dec 20 |
+| Text messages and contacts | 16 threads with 229 messages read, in the order the phone shows them | larp | Dec 20 and 21 |
+| Reminders on the home screen | Passed | larp | Dec 21 |
+| Your own radio station | It plays while the car radio is on, and stops when you turn it off. After tuning back to it, it played only a moment and then the game went back to its own station | larp | Dec 20 |
+| [Sound from a mod](lua-animation-and-sound.md) | A sound file played through the sound device, and its volume went down with distance | larp, VIctory-NVIDIA | Dec 17 |
+
+### Cars
+
+| What | Seen in the game | Launcher | Date |
+|---|---|---|---|
+| [License plates](cpp-vehicles.md) | A new car got our text. Once the game has drawn the plate, it can't be changed again | larp | Dec 19 |
+| Parts | A siren was added to a car's list of parts and taken off again. Parts that don't fit are named | larp | Dec 19 |
+| Handling of one car | Weight, top speed, grip, gears and shifting changed on one car. A second car of the same model kept its own | larp | Dec 18 to 20 |
+| A short press on the gas or brake | The game takes both | larp | Dec 20 |
+
+### Player, weapons and items
+
+| What | Seen in the game | Launcher | Date |
+|---|---|---|---|
+| Money | Put into the stash and taken out. Checking and savings had $0 in our save, so those two weren't really tried | larp | Dec 18 |
+| Giving weapons and items | They arrive. When one can't, the mod is told so | larp | Dec 18 and 20 |
+| An item of your own in the weapon wheel | A bat was added, came back after the game took it out, and was gone after a reload. The first try failed, and this is after the fix | larp | Dec 20 |
+| Clothing that stays with the save | A locked piece was unlocked, and was still there after a save and a load | larp | Dec 18 |
+| Items a mod makes itself | They can be put in the wardrobe. They don't survive a save and a load, so the mod has to give them again each time you start | larp | Dec 20 and 21 |
+| Turning one bone | The left forearm turned 80 degrees on top of the animation | larp | Dec 18 |
+| [Anim scenes](cpp-world.md) | The player walked to a squat rack and did the game's own squat scene, from a C++ plugin and from Lua | larp | Dec 21 |
+| Wanted level | It goes up with the game's own natives, but every number we asked for gave 5 stars. At the place where larp starts, nothing happened | larp | Dec 21 |
+
+### Game files, without changing the archives
+
+These use [`vicerpf_mods.dll`](cpp-game-files.md).
+
+| What | Seen in the game | Launcher | Date |
+|---|---|---|---|
+| A changed picture | A map filter icon changed in the pause menu | larp | Dec 18 |
+| A changed prop, and a new one | A sign three times as big, and a second sign under a new name | larp | Dec 18 |
+| A new prop made from a plain cube | It stands there and is solid. It uses the sign's collision | larp | Dec 18 |
+| A changed animation | A walk with one arm turned was played. An animation file under a new name was found but never played | larp | Dec 18 |
+| A changed map file | A billboard's frame stood 30 m higher. Its picture stayed where it was, because that's a separate object | larp | Dec 18 |
+| Shop lists | The game says the shop has the new item and no longer has the removed one. We didn't open the shop | larp | Dec 18 |
+
+### Languages and tools
+
+| What | Seen in the game | Launcher | Date |
+|---|---|---|---|
+| [C#](../csharp.md), [JavaScript](../javascript.md), [Rust](../rust.md), C and Zig | A mod in each one loaded and ran | larp | Dec 18 |
+| [Lua](lua-basics.md) without ViceMenu | Mods load and run | larp | Dec 18 |
+| [The VS Code extension](vscode.md) | It made a new Lua mod, ran Lua in the game and showed the log | larp | Dec 18 |
+| [The MCP server](mcp.md) | A client used it on the running game | larp | Dec 18 |
+| Skipping the start screen and hiding the cursor | Both work | larp, VODKA 0.8.1 | Dec 20 |
+| [Putting a save copy back](files-and-logs.md#copies-of-your-saves) | The copy came back at the next start. One run, on copied saves | larp | Dec 22 |
+| Starting when another mod has patched the same natives | 10 of 10 starts. ViceHook made the patches itself for the test | larp | Dec 19 |
+| A game version ViceHook doesn't know | It keeps the parts off that need the right version. We made it believe that, there's no other version to try | larp, VIctory-NVIDIA | Dec 16 |
+
+## What failed
+
+- **Waypoint teleport:** you can end up about 4 m above the ground. It's in 0.34.0 too, and we don't know the cause yet.
+- **A black screen at the start:** in one start of 0.29.2 it took about 34 seconds. It's usually 3 to 7.
+- **VODKA 0.8.1 can freeze when you start it right after another larp game.** On Dec 20 that was 6 of 8 starts, and one of those had no ViceHook at all. After another VODKA start, or 10 minutes of nothing, it was 0 of 9. Close it and start it again.
+- **Teleport places:** in a test of all 50 on Dec 16, 49 landed right on larp and 47 on VIctory-NVIDIA.
+
+[Limits](limits.md#known-problems) has the known problems with what you can do about them.
+
+## Not tried in the game yet
+
+- FSR frame generation, and any frame generation on larp.
+- A real DualShock 4 over Bluetooth. We only used made-up reports from one.
+- The installer on the launchers added in 0.31.0. We used made-up folders.
+- Putting a save copy back on any launcher but larp.
+- Turning safe mode on with F8. The setting for it was tested.
+- Finding the mod behind a problem with `culprit`, and the messages about a plugin that crashed or a mod that didn't load.
+- The pause menu's Save being refused while you're another model.
+- Phone calls that ring or come in.
+- Playing on a Mac, with WinMac or Florida Driving Sim.
+- Most natives. The names on the [natives page](natives.md) come mostly from the game's code, and a name isn't a test. Of the 43 we fixed in 0.34.0, we tried 7, and they work.
+
+If you tried one of these, [tell us how it went](report-a-bug.md#tell-us-it-works).
+
+The [compatibility page](../COMPAT.md) has the single runs with their builds.

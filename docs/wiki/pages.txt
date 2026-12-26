@@ -30,6 +30,7 @@ menu-settings.md | Settings
 vicehook-ini.md | ViceHook.ini
 files-and-logs.md | Files and logs
 limits.md | Limits
+tested-in-game.md | Tested in the game
 glossary.md | Glossary
 
 ## Make a mod
