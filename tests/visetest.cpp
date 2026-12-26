@@ -4,6 +4,7 @@
 // arguments.
 //   visetest.exe <visestub.asi>
 #include "../src/core.cpp"
+#include "../src/visedraw.h"
 
 namespace {
 int g_failed;
@@ -131,7 +132,13 @@ int wmain(int argc, wchar_t** argv) {
                "the plugin's submenu is one ViceHook menu page with its two items; set_toggle_state shows; using the "
                "items calls the plugin's action and toggle");
     }
+    const HMODULE before = g_plugins[0].module;
+    const uint8_t pixel[4] = {255, 255, 255, 255};
+    uint32_t canvas = 0;
+    const bool drawn = visedraw::canvasCreate(before, pixel, 1, 1, 0, &canvas) == visedraw::Result::Ok;
     reloadPlugins();
+    expect(drawn && visedraw::canvasUpdate(before, canvas, pixel, 1, 1, 0) == visedraw::Result::NotFound,
+           "a reload lets go of the plugin's canvases");
     char shviDown[4] = "";
     GetEnvironmentVariableA("VISE_STUB_SHVI_UNLOAD", shviDown, sizeof(shviDown));
     expect(!shviDown[0], "a reload doesn't call shvi_plugin_unload on a plugin the VISE host started");
