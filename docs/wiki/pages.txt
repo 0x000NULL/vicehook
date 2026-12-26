@@ -73,6 +73,16 @@ made all-lua-functions | All Lua functions
 ../../examples/neon-night/GUIDE.md = neon-night-guide | Make Neon Night
 ../../examples/year-in-vice-city/README.md = year-in-vice-city | A Year in Vice City
 ../../examples/year-in-vice-city/GUIDE.md = year-in-vice-city-guide | Make A Year in Vice City
+../../examples/bad-hurricane/README.md = bad-hurricane | Bad Hurricane
+../../examples/bad-hurricane/GUIDE.md = bad-hurricane-guide | Make Bad Hurricane
+../../examples/packed-city/README.md = packed-city | Packed City
+../../examples/packed-city/GUIDE.md = packed-city-guide | Make Packed City
+../../examples/explosion-lab/README.md = explosion-lab | Explosion Lab
+../../examples/explosion-lab/GUIDE.md = explosion-lab-guide | Make Explosion Lab
+../../examples/six-stars/README.md = six-stars | Six Stars
+../../examples/six-stars/GUIDE.md = six-stars-guide | Make Six Stars
+../../examples/worst-day/README.md = worst-day | Worst Day in Vice City
+../../examples/worst-day/GUIDE.md = worst-day-guide | Make Worst Day in Vice City
 
 ## C++ plugins
 asi-mods.md | How an .asi loads
