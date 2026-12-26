@@ -55,6 +55,16 @@ struct Game {
     virtual ~Game() = default;
     // Calls native ID with CELLS; the first 4 result cells go to RET. False, with WHY, when the game hasn't it.
     virtual bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) = 0;
+    // The path of the running ViceHook.dll when it's another project's, else "".
+    virtual std::string otherHook() { return ""; }
+    // Why a function can't work when the running ViceHook.dll doesn't have what it needs.
+    const char* lacking() {
+        if (lacking_.empty()) {
+            const std::string other = otherHook();
+            lacking_ = other.empty() ? "needs a newer ViceHook" : "another ViceHook is running (" + other + "), and it doesn't have this";
+        }
+        return lacking_.c_str();
+    }
     virtual void notify(const std::string& text) = 0;
     virtual void log(const std::string& text) = 0;
     virtual bool spawn(ModelKind kind, uint64_t model, Vector3 at, float heading, Entity* out) = 0;
@@ -406,6 +416,9 @@ struct Game {
     virtual int modLog(const std::string& /*path*/, const std::string& /*text*/) { return -1; }
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
+
+private:
+    std::string lacking_;  // lacking()'s text
 };
 
 struct Item {
@@ -452,6 +465,7 @@ struct Mod : NamedThings {  // the named things are given back when the mod clos
     bool switchedOff = false;  // switched off on the Mods page: listed, not run
     bool aside = false;        // left out by ViceHook (set aside, safe mode, the culprit search): switchedOff too
     bool needsUpdate = false;  // not run: it asks for a newer ViceHook or Lua API
+    bool otherHook = false;    // with needsUpdate: the running ViceHook.dll is another project's
     int minApi = 0;  // manifest.ini min_api: the vh.api level the mod needs
     uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
     std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off
