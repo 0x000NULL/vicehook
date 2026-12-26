@@ -6,46 +6,52 @@ Most of it runs under larp, because that's the launcher our tests start by thems
 
 ## Every release
 
-Since 0.20.0, the finished files go through this under larp before a release. Each setup starts the game twice:
+Since 0.15.0, the finished files go through this under larp for each release. It's before the release, except for 0.29.2 and most of 0.27.1, which we ran right after. Each setup starts the game twice:
 
 1. ViceHook with only its own test plugin.
 2. The same, with Kerosene as the menu.
 3. ViceMenu with its whole self-test. It goes through the menu's pages and switches, and asks the game each time if the change is really there. It takes pictures of the menu too, and those get compared.
 
-Later releases have more setups. VODKA 0.8.1 is in from 0.28.1 on, a set of plugin functions from 0.29.2 on, and the pause map from 0.33.2 on.
+Later releases have more setups. VODKA 0.8.1 is in from 0.28.1 on, a set of plugin functions from 0.29.2 on, and the pause map from 0.33.0 on. VODKA gets one start first that we don't count, because [the first one can freeze](#what-failed).
 
 | Version | Date | Starts | Result |
 |---|---|---|---|
-| 0.34.0 | Dec 25 | 15 | 14 with no failed check. In one, the waypoint teleport left the player 4.4 m above the ground. The same start passed when we ran it again |
+| 0.34.0 | Dec 25 | 15 | 14 with no failed check. In one, the waypoint teleport left the player 4.4 m above the ground. The other three starts with ViceMenu passed |
 | 0.33.2 | Dec 25 | 15 | No failed check |
 | 0.33.0 | Dec 24 | 13 | No failed check |
-| 0.32.0 | Dec 24 | 12 | One check failed each time ViceMenu ran: 2 of its 158 help texts weren't found. They belong to buttons that only show while a save restore is waiting. Nothing else failed |
-| 0.31.0 | Dec 22 | 10 | In one of the two starts with ViceMenu, 14 checks on the garage and car parts failed. They passed when we ran it again |
+| 0.32.0 | Dec 24 | 12 | One check failed each time ViceMenu ran: 2 of its 158 help texts weren't found. They belong to buttons that only show while a save restore is waiting. Nothing else failed. On Dec 22, an earlier build of it [lost the graphics device](#what-failed) in this test |
+| 0.31.0 | Dec 22 | 10 | In one of the two starts with ViceMenu, 14 checks on the garage and car parts failed. They passed in the other one |
 | 0.30.0 | Dec 22 | 10 | The same as 0.31.0 |
-| 0.29.2 | Dec 21 | 8 | No failed check. Larp only |
+| 0.29.2 | Dec 21 | 9 | No failed check in the 8 starts on larp. The one on VODKA 0.8.1 froze before the first picture, and then the game crashed, so it has no finished test there |
 | 0.28.1 | Dec 20 | 8 | No failed check. Three more starts of VODKA froze before the first picture. [That happens without ViceHook too](#what-failed) |
-| 0.27.1 | Dec 19 | 6 | No failed check. Larp only |
+| 0.27.1 | Dec 19 and 20 | 10 | No failed check in the 6 starts on larp. On VODKA 0.8.1, two starts on Dec 19 crashed before the test was done. 0.23.0 did that too that night. Two more the next morning passed |
 | 0.22.0 to 0.27.0 | Dec 19 | 6 each | No failed check. Larp only |
 | 0.21.1 | Dec 19 | 8 | One check on saved places failed in one start. Two more starts passed. Larp only |
 | 0.21.0 | Dec 19 | 6 | No failed check. Larp only |
 | 0.20.0 | Dec 18 and 19 | 8 | No failed check, on larp, VODKA and VIctory-NVIDIA |
+| 0.19.0 | Dec 18 | 6 | No failed check. Larp only |
+| 0.18.0 | Dec 18 | 6 | No failed check. Larp only |
+| 0.17.0 | Dec 18 | 6 | The waypoint teleport check failed in one start with ViceMenu. It passed in the other. Larp only |
+| 0.16.0 | Dec 18 | 6 | No failed check. Larp only |
+| 0.15.0 | Dec 18 | 7 | One check on saved places failed in one start. It passed in the other one and when we ran it again. Larp only |
+
+0.28.0, 0.29.0, 0.29.1 and 0.33.1 never came out.
 
 The older ones had a smaller test:
 
 | Version | Date | Launcher | Result |
 |---|---|---|---|
-| 0.15.0 to 0.19.0 | | | We found no record of a full test |
 | 0.14.0, 0.14.2 | Dec 17 | larp, VIctory-NVIDIA | No failed check, two starts on each. One more start of 0.14.2 on larp hung |
-| 0.13.0 | Dec 17 | larp, VIctory-NVIDIA | No failed check, two starts on each. This was the last build before the release |
+| 0.13.0 | Dec 16 | larp, VIctory-NVIDIA | The ped list and Change model were tried and worked. The full test ran the next day on a newer build, two starts on each, no failed check |
 | 0.12.0 | Dec 16 | larp, VIctory-NVIDIA | No failed check |
 | 0.11.0 | Dec 16 | larp, VIctory-NVIDIA | No failed check |
 | 0.10.1 | | | We found no record of a full test |
-| 0.10.0 | Dec 15 | larp, VIctory-NVIDIA | No failed check |
-| 0.9.1 | Dec 13 | larp, VIctory-NVIDIA | No failed check. The run on VODKA didn't finish |
+| 0.10.0 | Dec 15 | larp, VIctory-NVIDIA | No failed check. This was the code just before the version number changed |
+| 0.9.1 | Dec 13 | larp, VIctory-NVIDIA | No failed check. Neither of the two runs on VODKA finished |
 | 0.9.0 | Dec 12 | larp, VIctory-NVIDIA | Only the problems we already knew |
 | 0.8.0, came out in 0.9.0 | Dec 11 | larp, VIctory-NVIDIA | Passed on VIctory-NVIDIA. On larp the cash cheat failed, because that save already had the most cash the game allows |
 | 0.7.0, came out in 0.9.0 | Dec 11 | larp, VIctory-NVIDIA | Passed |
-| 0.6.1 | | | We found no record of a full test |
+| 0.6.1 | Dec 11 | larp, VIctory-NVIDIA | The weapon groups and three rims were tried and worked. No full test |
 | 0.6.0 | Dec 10 and 11 | larp, VIctory-NVIDIA, VODKA | Passed |
 
 ## Launchers
@@ -54,11 +60,11 @@ The older ones had a smaller test:
 
 | Launcher | What we ran | Date |
 |---|---|---|
-| larp (LarpCity) | Every release since 0.20.0, and nearly everything below | |
-| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu | Dec 20 to 25 |
+| larp (LarpCity) | Every release since 0.15.0, and nearly everything below | |
+| VODKA 0.8.1 | Two counted starts for each release since 0.30.0, and for 0.28.1. Without a menu. For 0.27.1 and 0.29.2, see [the first table](#every-release) | Dec 19 to 25 |
 | VODKA, an older build | 0.20.0 with ViceMenu's whole self-test, passed | Dec 19 |
 | VIctory-NVIDIA | 0.20.0 with ViceMenu's whole self-test, passed. Nothing newer than Dec 19 | Dec 19 |
-| Coroq 1.5.1 | 0.33.2, with Coroq's engine started directly. ViceMenu opened, a Lua mod ran, and both came back after a reload. We didn't test Coroq's own launcher or its Mods tab | Dec 25 |
+| Coroq 1.5.1 | The code of 0.33.2, with Coroq's engine started directly. ViceMenu opened, a Lua mod ran, and both came back after a reload. We didn't test Coroq's own launcher or its Mods tab | Dec 25 |
 | Kelvaroq 0.3.1-test.46 | A development build of 0.16.0. ViceHook started, found the game and loaded a plugin | Dec 18 |
 | GIMZZY's larp build | 0.20.0 started and found the game. Then the build ran out of memory, which it also does here without ViceHook. We haven't seen it play | Dec 19 |
 
@@ -131,7 +137,7 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 |---|---|---|---|
 | [C#](../csharp.md), [JavaScript](../javascript.md), [Rust](../rust.md), C and Zig | A mod in each one loaded and ran | larp | Dec 18 |
 | [Lua](lua-basics.md) without ViceMenu | Mods load and run | larp | Dec 18 |
-| [The VS Code extension](vscode.md) | It made a new Lua mod, ran Lua in the game and showed the log | larp | Dec 18 |
+| [The VS Code extension](vscode.md) | Its own code made a new Lua mod, ran Lua in the game and showed the log. We ran that code by itself, not inside VS Code yet | larp | Dec 18 |
 | [The MCP server](mcp.md) | A client used it on the running game | larp | Dec 18 |
 | Skipping the start screen and hiding the cursor | Both work | larp, VODKA 0.8.1 | Dec 20 |
 | [Putting a save copy back](files-and-logs.md#copies-of-your-saves) | The copy came back at the next start. One run, on copied saves | larp | Dec 22 |
@@ -140,10 +146,12 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 
 ## What failed
 
-- **Waypoint teleport:** you can end up about 4 m above the ground. It's in 0.34.0 too, and we don't know the cause yet.
+- **Waypoint teleport:** you can end up about 4 m above the ground. It's in 0.34.0 and in older versions, and we don't know the cause yet.
+- **The game can lose the graphics device and close.** It has happened without ViceHook too. We haven't found the cause, and we don't know yet if ViceHook makes it more likely. We saw it with the map or another pause menu page open, during the menu's self-test and while playing. If it happens to you, please send us `ViceHook.log`, your graphics card and your driver version.
+- **A crash at startup in 0.25.0 to 0.27.0,** under larp on Wine and on some VODKA setups. Our test had no VODKA in it then. It's fixed in 0.27.1.
 - **A black screen at the start:** in one start of 0.29.2 it took about 34 seconds. It's usually 3 to 7.
-- **VODKA 0.8.1 can freeze when you start it right after another larp game.** On Dec 20 that was 6 of 8 starts, and one of those had no ViceHook at all. After another VODKA start, or 10 minutes of nothing, it was 0 of 9. Close it and start it again.
-- **Teleport places:** in a test of all 50 on Dec 16, 49 landed right on larp and 47 on VIctory-NVIDIA.
+- **VODKA 0.8.1 can freeze when you start it right after another larp game.** On Dec 20 that was 6 of 8 starts, and one of those had no ViceHook at all. After another VODKA start, or 10 minutes of nothing, it was 0 of 9. On Dec 21 one froze after another VODKA start too, so waiting doesn't always help. Close it and start it again.
+- **Teleport places:** in a test with 50 of the 1144 places on Dec 16, 49 found the ground on larp and 47 on VIctory-NVIDIA.
 
 [Limits](limits.md#known-problems) has the known problems with what you can do about them.
 
@@ -153,6 +161,7 @@ These use [`vicerpf_mods.dll`](cpp-game-files.md).
 - A real DualShock 4 over Bluetooth. We only used made-up reports from one.
 - The installer on the launchers added in 0.31.0. We used made-up folders.
 - Putting a save copy back on any launcher but larp.
+- The VS Code extension inside VS Code itself. We ran its code on its own.
 - Turning safe mode on with F8. The setting for it was tested.
 - Finding the mod behind a problem with `culprit`, and the messages about a plugin that crashed or a mod that didn't load.
 - The pause menu's Save being refused while you're another model.
