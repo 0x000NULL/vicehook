@@ -6,9 +6,11 @@
 // seen, and that early ones wait their turn.
 //   overlaytest.exe <image file> <out.png>
 #include "../src/overlay.cpp"
+#include "../src/visedraw.cpp"
 #include "../menu/settings.h"
 #include "../menu/theme.h"
 
+#include <array>
 #include <functional>
 #include <thread>
 
@@ -657,6 +659,189 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
              endMask();
          }),
          {{{32, 16}, 0xFF000000}}, "drawImageAdd inside a mask draws nothing");
+
+    // visedraw: the canvases and clips of a VISE plugin. ME and YOU stand for two plugins.
+    {
+        using visedraw::Result;
+        const int me = 0, you = 0;
+        // 64 x 32 RGBA bytes: LEFT on the left half, RIGHT on the right one. GAP bytes of rubbish after each row
+        auto rgbaOf = [&](std::array<uint8_t, 4> left, std::array<uint8_t, 4> right, size_t gap) {
+            std::vector<uint8_t> px;
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) px.insert(px.end(), (x < w / 2 ? left : right).begin(), (x < w / 2 ? left : right).end());
+                px.insert(px.end(), gap, 0xCD);
+            }
+            return px;
+        };
+        auto draw = [&](uint32_t id, uint32_t tint) {
+            return listOf([&] {
+                if (visedraw::canvasDraw(&me, id, 0, 0, 1, 1, tint) != Result::Ok) expect(false, "canvas: a draw was refused");
+            });
+        };
+        const POINT l{8, 16}, r{56, 16};
+        const auto redBlue = rgbaOf({255, 0, 0, 255}, {0, 0, 255, 255}, 0);
+        uint32_t id = 0;
+        expect(visedraw::canvasCreate(&me, redBlue.data(), w, h, 0, &id) == Result::Ok && id, "canvas: made from RGBA pixels");
+        both(draw(id, 0xFFFFFFFF), {{l, 0xFFFF0000}, {r, 0xFF0000FF}}, "canvas: red stays red and blue stays blue");
+        both(draw(id, 0xFFFFFF80), {{l, 0x80800000}, {r, 0x80000080}}, "canvas: the tint's alpha is its strength");
+        both(draw(id, 0x800000FF), {{l, 0xFF800000}, {r, 0xFF000000}}, "canvas: a dark red tint halves red and takes blue out");
+        const auto halves = rgbaOf({255, 255, 255, 128}, {255, 255, 255, 0}, 12);
+        uint32_t half = 0;
+        expect(visedraw::canvasCreate(&me, halves.data(), w, h, w * 4 + 12, &half) == Result::Ok && half != id,
+               "canvas: a second one, with a gap after each row, has another id");
+        both(draw(half, 0xFFFFFFFF), {{l, 0x80808080}, {r, 0}, {{8, 31}, 0x80808080}}, "canvas: half see-through, and the gap isn't drawn");
+        both(draw(half, 0xFF0000FF), {{l, 0x80800000}, {r, 0}}, "canvas: a tint keeps the picture's own alpha");
+        {  // drawn, changed and drawn again in one frame: the overlay paints the list only afterwards
+            const auto green = rgbaOf({0, 255, 0, 255}, {0, 255, 0, 255}, 0);
+            bool ok = true;
+            const auto list = listOf([&] {
+                ok = visedraw::canvasDraw(&me, id, 0, 0, 0.5f, 1, 0xFFFFFFFF) == Result::Ok &&
+                     visedraw::canvasUpdate(&me, id, green.data(), w, h, 0) == Result::Ok &&
+                     visedraw::canvasDraw(&me, id, 0.5f, 0, 0.5f, 1, 0xFFFFFFFF) == Result::Ok;
+            });
+            expect(ok, "canvas: drawn, updated and drawn again in one frame");
+            both(list, {{{4, 16}, 0xFFFF0000}, {{28, 16}, 0xFF0000FF}, {{48, 16}, 0xFF00FF00}}, "canvas: each draw shows the pixels it had then");
+            both(draw(id, 0xFFFFFFFF), {{l, 0xFF00FF00}, {r, 0xFF00FF00}}, "canvas: the new pixels stay");
+        }
+        {  // new pixels each frame, and another size every second one: the textures let go are used again
+            size_t textures = 0;
+            bool ok = true, right = true;
+            for (int i = 0; i < 40; i++) {
+                if (i == 10) textures = g_textures.size();
+                visedraw::canvasFrame(&me);
+                const uint8_t v = uint8_t(i * 6);
+                const uint8_t one[] = {v, 0, 0, 255, v, 0, 0, 255};
+                ok = ok && visedraw::canvasUpdate(&me, id, one, 1 + i % 2, 1, 0) == Result::Ok;
+                const auto list = draw(id, 0xFFFFFFFF);
+                const uint32_t want = 0xFF000000 | uint32_t(v) << 16;
+                right = right && near8(at(d2dPaint(list), 32, 16), want) && near8(at(softPaintList(list), 32, 16), want);
+                tendTextures(&sw);
+            }
+            expect(ok && right, "canvas: 40 frames with new pixels, each painted with its own");
+            expect(textures && g_textures.size() == textures, "canvas: no new texture after the first frames");
+        }
+        {  // the bad ones
+            uint32_t no = 77;
+            const uint8_t one[4] = {1, 2, 3, 4};
+            expect(visedraw::canvasCreate(&me, nullptr, 1, 1, 0, &no) == Result::BadArg && visedraw::canvasCreate(&me, one, 0, 1, 0, &no) == Result::BadArg &&
+                       visedraw::canvasCreate(&me, one, 1, 0, 0, &no) == Result::BadArg && visedraw::canvasCreate(&me, one, 4097, 1, 0, &no) == Result::BadArg &&
+                       visedraw::canvasCreate(&me, one, 1, 0xFFFFFFFF, 0, &no) == Result::BadArg && visedraw::canvasCreate(&me, one, 1, 1, 3, &no) == Result::BadArg &&
+                       visedraw::canvasCreate(&me, one, 1, 1, 0, nullptr) == Result::BadArg && no == 77,
+                   "canvas: no pixels, no size, too big, or a row that is too short: refused, and the id isn't written");
+            const size_t before = listOf([] {}).size();
+            Result bad[6];
+            const size_t after = listOf([&] {
+                bad[0] = visedraw::canvasDraw(&me, 0, 0, 0, 1, 1, 0xFFFFFFFF), bad[1] = visedraw::canvasDraw(&me, 0xFFFFFFFF, 0, 0, 1, 1, 0xFFFFFFFF);
+                bad[2] = visedraw::canvasDraw(&you, id, 0, 0, 1, 1, 0xFFFFFFFF), bad[3] = visedraw::canvasDraw(&me, id, nan, 0, 1, 1, 0xFFFFFFFF);
+                bad[4] = visedraw::canvasDraw(&me, id, 0, 0, 0, 1, 0xFFFFFFFF), bad[5] = visedraw::canvasDraw(&me, id, 0, 0, 1, INFINITY, 0xFFFFFFFF);
+            }).size();
+            expect(before == after && bad[0] == Result::NotFound && bad[1] == Result::NotFound && bad[2] == Result::NotFound && bad[3] == Result::BadArg &&
+                       bad[4] == Result::BadArg && bad[5] == Result::BadArg,
+                   "canvas: a made-up id, another plugin's and a bad place draw nothing");
+            expect(visedraw::canvasUpdate(&you, id, one, 1, 1, 0) == Result::NotFound && visedraw::canvasDestroy(&you, id) == Result::NotFound &&
+                       visedraw::canvasUpdate(&me, id, nullptr, 1, 1, 0) == Result::BadArg,
+                   "canvas: another plugin can't change or destroy it");
+            expect(visedraw::canvasDestroy(&me, half) == Result::Ok && visedraw::canvasDestroy(&me, half) == Result::NotFound &&
+                       visedraw::canvasDraw(&me, half, 0, 0, 1, 1, 0xFFFFFFFF) == Result::NotFound,
+                   "canvas: after destroy its id is not found");
+            uint32_t next = 0;
+            visedraw::canvasCreate(&me, one, 1, 1, 0, &next);
+            expect(next && next != half && next != id, "canvas: an old id is not given out again");
+        }
+        {  // destroyed in the frame it was drawn in: the list is painted later and still shows it
+            uint32_t gone = 0;
+            visedraw::canvasCreate(&me, redBlue.data(), w, h, 0, &gone);
+            both(listOf([&] { visedraw::canvasDraw(&me, gone, 0, 0, 1, 1, 0xFFFFFFFF), visedraw::canvasDestroy(&me, gone); }),
+                 {{l, 0xFFFF0000}, {r, 0xFF0000FF}}, "canvas: destroyed right after its draw, that frame still shows it");
+        }
+        {  // the limits, for a plugin of their own
+            const std::vector<uint8_t> big(size_t(4096) * 2048 * 4, 255);  // 32 MiB
+            const uint8_t one[4] = {255, 255, 255, 255};
+            uint32_t ids[64], no = 0;
+            int made = 0;
+            for (uint32_t& i : ids) made += visedraw::canvasCreate(&you, one, 1, 1, 0, &i) == Result::Ok;
+            expect(made == 64 && visedraw::canvasCreate(&you, one, 1, 1, 0, &no) == Result::NoRoom, "canvas: 64 for one plugin, not 65");
+            expect(visedraw::canvasDestroy(&you, ids[0]) == Result::Ok && visedraw::canvasCreate(&you, one, 1, 1, 0, &ids[0]) == Result::Ok,
+                   "canvas: destroying one makes room for another");
+            visedraw::canvasDropAll(&you);
+            made = 0;
+            for (int i = 0; i < 5; i++) made += visedraw::canvasCreate(&you, big.data(), 4096, 2048, 0, &ids[i]) == Result::Ok;
+            expect(made == 4, "canvas: 128 MiB for one plugin");
+            Result tint = Result::Ok, white = Result::BadArg;
+            listOf([&] { white = visedraw::canvasDraw(&you, ids[0], 0, 0, 1, 1, 0xFFFFFFFF), tint = visedraw::canvasDraw(&you, ids[0], 0, 0, 1, 1, 0xFF0000FF); });
+            expect(white == Result::Ok && tint == Result::NoRoom, "canvas: a tinted copy counts too");
+            expect(visedraw::canvasUpdate(&you, ids[1], big.data(), 4096, 2048, 0) == Result::Ok && visedraw::canvasUpdate(&you, ids[0], one, 1, 1, 0) == Result::NoRoom,
+                   "canvas: at the limit one that isn't on screen can change, one on screen can't");
+            for (int i = 0; i < 3; i++) visedraw::canvasFrame(&you);
+            expect(visedraw::canvasUpdate(&you, ids[0], one, 1, 1, 0) == Result::Ok, "canvas: three frames later it can");
+            visedraw::canvasDropAll(&you);
+            size_t held = 0;
+            for (const Texture& t : g_textures) held += t.pixels ? t.pixels->size() : 0;
+            expect(held < 1000000 && visedraw::canvasDraw(&you, ids[1], 0, 0, 1, 1, 0xFFFFFFFF) == Result::NotFound,
+                   "canvas: when the plugin goes, its ids and its pixels go");
+            both(draw(id, 0xFFFFFFFF), {{l, 0xFFEA0000}, {r, 0xFFEA0000}}, "canvas: the other plugin's still draws");
+        }
+        visedraw::canvasDropAll(&me);
+
+        // Clips: how many are open at the end shows in the list, and what is cut in the picture
+        auto openAtEnd = [&](const std::vector<Item>& items) {
+            int open = 0;
+            for (const Item& i : items) open += i.kind == CLIP_ON_, open -= i.kind == CLIP_OFF_;
+            return open;
+        };
+        both(listOf([] {
+                 visedraw::Clips c;
+                 c.push(0, 0, 0.5f, 1), c.push(0.25f, 0, 0.75f, 1);
+                 drawRect(0, 0, 1, 1, 0xFF0000FF);
+                 c.pop();
+                 drawRect(0, 0, 1, 0.25f, 0x00FF00FF);
+                 c.closeAll();
+                 drawRect(0.9f, 0, 0.1f, 1, 0x0000FFFF);
+             }),
+             {{{24, 16}, 0xFFFF0000}, {{8, 16}, 0}, {{40, 16}, 0}, {{8, 4}, 0xFF00FF00}, {{40, 4}, 0}, {{62, 16}, 0xFF0000FF}},
+             "clips: one inside another cuts to both, pop goes back, closeAll ends the rest");
+        {
+            bool ok = true;
+            const auto items = listOf([&] {
+                visedraw::Clips c;
+                ok = !c.pop() && c.push(0, 0, 1, 1) && c.pop() && !c.pop();
+                c.closeAll();
+            });
+            expect(ok && items.size() == 2, "clips: a pop too many does nothing");
+        }
+        {
+            bool ok = true;
+            int in = 0;
+            const auto items = listOf([&] {
+                visedraw::Clips c;
+                for (int i = 0; i < 16; i++) ok = ok && c.push(0, 0, 1, 1);
+                ok = ok && !c.push(0, 0, 0, 0) && !c.push(0, 0, 0, 0);
+                drawRect(0, 0, 1, 1, 0xFF0000FF);
+                ok = ok && c.pop() && c.pop();
+                in = openAtEnd(g_building);
+                for (int i = 0; i < 16; i++) ok = ok && c.pop();
+                ok = ok && !c.pop();
+            });
+            expect(ok && in == 16 && openAtEnd(items) == 0, "clips: 16 at once, one more is refused and takes its own pop");
+            both(items, {{{32, 16}, 0xFFFF0000}}, "clips: a refused one cuts nothing");
+        }
+        {
+            const auto items = listOf([&] {
+                visedraw::Clips c;
+                c.push(nan, 0, 1, 1), c.push(0, 0, 0.1f, 1);
+                drawRect(0, 0, 1, 1, 0xFF0000FF);
+                c.closeAll();
+            });
+            both(items, {{{32, 16}, 0xFFFF0000}}, "clips: a bad number is refused, and so is what is inside it");
+        }
+        both(listOf([] {
+                 visedraw::Clips c;
+                 c.push(0.5f, 0, -1, 1);
+                 drawRect(0, 0, 1, 1, 0xFF0000FF);
+                 c.closeAll();
+             }),
+             {{{16, 16}, 0}, {{48, 16}, 0}}, "clips: a negative size cuts everything away");
+    }
 
     // Text in other fonts (Direct2D): 0 and an unknown font are drawText's pixels; 1 and 4 differ, each drawn.
     const auto plain = d2dPaint(listOf([] { drawText("Hamburg", 0, 0, 0.6f, 0xFFFFFFFF, 0); }));

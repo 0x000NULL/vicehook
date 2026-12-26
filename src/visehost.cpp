@@ -7,6 +7,7 @@
 #include "../sdk/inc/main.h"
 #include "../sdk/compat/vise/vise.h"
 #include "core.h"
+#include "visedraw.h"
 
 #include <algorithm>
 #include <array>
@@ -89,6 +90,7 @@ bool callbackGone(std::vector<Callback>& list, uint32_t id) {
 // ---- The draw table: VISE's pixels and 0..1 floats, onto the overlay's 0..1 of the window and 0xRRGGBBAA ----
 struct Draw {
     float w, h;
+    visedraw::Clips clips{};
 };
 void VISE_CALL dRect(void* ctx, float x, float y, float w, float h, float r, float g, float b, float a, float) {
     const Draw* d = static_cast<Draw*>(ctx);
@@ -188,6 +190,7 @@ void runPlugin(int slot) {
         const ULONGLONG now = GetTickCount64();
         const double dt = p.last ? (now - p.last) / 1000.0 : 0.0;
         p.last = now;
+        visedraw::canvasFrame(p.module);
         for (const Callback& c : ticks)
             if (!guardTick(reinterpret_cast<vise_tick_fn>(c.fn), c.user, dt)) {
                 vhLog("VISE plugin %s: a tick faulted: it is dropped", p.name.c_str());
@@ -200,13 +203,16 @@ void runPlugin(int slot) {
             if (overlayClientSize(&w, &h)) {
                 Draw d{w, h};
                 vise_draw_api_v1 api{sizeof(api), &d, w, h, dRect, dOutline, dLine, dText, dMeasure, dTextPx, dMeasurePx};
-                for (const Callback& c : huds)
-                    if (!guardHud(reinterpret_cast<vise_hud_fn>(c.fn), c.user, &api)) {
+                for (const Callback& c : huds) {
+                    const bool ran = guardHud(reinterpret_cast<vise_hud_fn>(c.fn), c.user, &api);
+                    d.clips.closeAll();  // left open, they would cut what others draw too
+                    if (!ran) {
                         vhLog("VISE plugin %s: a HUD faulted: it is dropped", p.name.c_str());
                         std::lock_guard<std::recursive_mutex> lock(g_lock);
                         callbackGone(p.huds, c.id);
                         pluginFault(p.module, "a VISE HUD");
                     }
+                }
             }
         }
         scriptWait(0);
@@ -748,6 +754,7 @@ bool viseLoad(HMODULE module, const char* name) {
         g_pluginModules[slot].store(nullptr);
         p.module = nullptr, p.failed = module;
         p.ticks.clear(), p.huds.clear();
+        visedraw::canvasDropAll(module);
         return false;
     }
     vhLog("VISE plugin %s: %.*s %.*s by %.*s, ABI %u.%u, on ViceHook's VISE host (ABI %d.%d)", name,
@@ -777,6 +784,7 @@ void viseUnload(HMODULE module) {
         p.module = nullptr, p.failed = module;
         p.ticks.clear(), p.huds.clear();
     }
+    visedraw::canvasDropAll(module);
     for (auto it = g_menuPages.begin(); it != g_menuPages.end();)  // menuDrop takes the pages themselves
         it = it->first.first == module ? g_menuPages.erase(it) : std::next(it);
     for (Script& s : g_scripts)
