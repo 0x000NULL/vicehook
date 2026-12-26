@@ -209,7 +209,7 @@ Each state is a bit. The lowest bit that is set is the best one to show as the r
 
 - `known` gets the bits that can be told now. A bit that is missing from it means "can't tell". Pass null if you don't need it.
 - With the pause menu up no script runs. A thread of your own gets `VH_STATE_PAUSED` and `VH_STATE_NOT_READY` there once the last frame is 250 ms old. It can't tell the map or the pause menu then.
-- The map, pause menu, paused, switching, cutscene and shop menu bits come from reading the game's code. No test run has seen them on yet.
+- The switching, cutscene and shop menu bits come from reading the game's code. We haven't checked them in a test run yet.
 - It can't say that a mission took the controls away, or that the player stands in a shop with no menu open.
 - The first call starts the reading, once a frame.
 

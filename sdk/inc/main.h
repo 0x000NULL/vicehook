@@ -1804,9 +1804,9 @@ VH_API BOOL gameInView();
 //   NOT_READY   nothing says yet that the player is in the world: early in the start, or no frame for 250 ms
 // Leave out what your mod doesn't mind: (gameState(nullptr) & ~VH_STATE_PHONE) == 0. No script runs with the pause menu
 // up: there a thread of your own gets PAUSED and NOT_READY, and MAP and PAUSE_MENU can't be told. Call
-// phoneScreenOpen once first: PHONE is told from the first time the phone is opened after that. MAP, PAUSE_MENU, PAUSED,
-// SWITCHING, CUTSCENE and SHOP_MENU come from reading the game's code: no test run has seen them on yet. Among the
-// things it never says: that a mission took the controls away, and that the player stands in a shop with no menu open.
+// phoneScreenOpen once first: PHONE is told from the first time the phone is opened after that.
+// SWITCHING, CUTSCENE and SHOP_MENU come from reading the game's code. We haven't checked them in a test run yet. Among
+// the things it never says: that a mission took the controls away, and that the player stands in a shop with no menu open.
 // The states are read once a frame, from the first call on. Any thread. Since 0.32.0.
 #define VH_STATE_LOADING 1u
 #define VH_STATE_FADED_OUT 2u
