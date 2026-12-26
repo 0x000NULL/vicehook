@@ -45,7 +45,8 @@ inline std::string otherHookPath() {
     return path;
 }
 
-// The size of the game's window: this process's biggest visible top-level window (the layer's).
+// The size of the game's window: this process's biggest visible top-level window (the layer's), ViceHook's overlay and a
+// console left out.
 inline bool gameWindowSize(int* w, int* h) {
     struct Best { HWND hwnd = nullptr; long area = 0; } best;
     EnumWindows([](HWND hw, LPARAM p) -> BOOL {
@@ -54,6 +55,9 @@ inline bool gameWindowSize(int* w, int* h) {
         RECT r;
         if (pid != GetCurrentProcessId() || !IsWindowVisible(hw) || GetWindow(hw, GW_OWNER) || !GetClientRect(hw, &r))
             return TRUE;
+        char cls[64] = "";
+        GetClassNameA(hw, cls, sizeof(cls));
+        if (!strcmp(cls, "ConsoleWindowClass") || !strcmp(cls, "ViceHookOverlay")) return TRUE;
         auto& b = *reinterpret_cast<Best*>(p);
         if (r.right * r.bottom > b.area) b.area = r.right * r.bottom, b.hwnd = hw;
         return TRUE;
