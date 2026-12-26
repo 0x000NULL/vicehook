@@ -154,7 +154,7 @@ Pass `Entity{}`.
 | `inventory.weapon_carry_limit.third` | 0.28.1 | The same for a third limited kind |
 
 - The relationship fields don't exist until the story has started. A write doesn't check the range or the block.
-- `police.heat_tier` only takes 0. That clears the heat, and it can't be given back.
+- `police.heat_tier` only takes 0. That clears the heat, and it can't be given back. The game can bring the heat and the stars back within seconds. We saw that in a test with ViceHook 0.32.0 and don't know why yet.
 - A 0 in a `known_look` field hides that icon. A 1 gives it back, and so does a plugin reload. Once the heat is cleared they read 0. While the heat is up the game shows and hides a gun icon and the ammo beside them by itself. These fields don't change that.
 - The carry limits take 0 to 50, and need a player in the world. The game's own are 2 long guns, 2 handguns and 1 of the third kind. A lower number takes no weapon away. Raising them did not let the player carry more in our test. Each weapon has a fixed place on the body.
 

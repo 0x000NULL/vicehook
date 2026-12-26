@@ -50,6 +50,9 @@ Worked example: make ViceMenu's Paint 1 "Pink" (#b31b37) pure green.
    vicerpf convert "packs.rpf/packs/base/data/vehicles/vehicle_metadata.rpf/_common/albedopalettes.zmt" -o mymod
    ```
 
+   If the file comes out as `c150aacd7fb921e9.zmt.xml`, vicerpf has no name list yet. Run
+   `vicerpf names build "D:\Games\GTA VI"` with your own game folder, delete `mymod` and convert again.
+
    Keep the folders it makes (`mymod/packs.rpf/packs/base/data/vehicles/vehicle_metadata.rpf/_common/`), with
    `albedopalettes.zmt.xml` in it.
 
