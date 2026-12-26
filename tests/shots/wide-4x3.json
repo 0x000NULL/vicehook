@@ -1,0 +1,31 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the menu's header line and row, in the accent colour",
+   "box": [
+    0.025,
+    0.1,
+    0.28,
+    0.3
+   ],
+   "expect": "colour",
+   "colour": "#FF3E9A",
+   "tol": 40,
+   "min": 0.05
+  },
+  {
+   "name": "the menu's right part, which a menu drawn for 16:9 doesn't reach",
+   "box": [
+    0.24,
+    0.1,
+    0.06,
+    0.3
+   ],
+   "expect": "colour",
+   "colour": "#FF3E9A",
+   "tol": 40,
+   "min": 0.05
+  }
+ ]
+}

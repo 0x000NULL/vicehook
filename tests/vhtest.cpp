@@ -47,6 +47,8 @@
 // "textcard" the game's card for a text message, and a page of ours on the phone (B41; without ViceMenu.asi and ViceLua.asi),
 // "nearcar" the nearest vehicle for "Into the nearest vehicle", where the game's own command faults (B100),
 // "spawndraw" what a mod drew stays on the screen while a spawn waits (B99), "luakeys" entities as table keys in Lua (B98),
+// "wide" the menu in windows of 21:9, 32:9 and 4:3 (N23; needs ViceMenu.asi, ViceHook.ini [overlay] in_frame=1 and the run
+// script),
 // "hold" no checks (for the console and the pipe).
 // With no word: natives, spawning, the overlay, nativeWatch, the test plugins (B3, B6, B9) and the story flow.
 #include <array>
@@ -1443,6 +1445,7 @@ void selftestHandling();
 void selftestPadHold();
 void selftestSpawnDraw();
 void selftestLuaKeys();
+void selftestWide();
 void selftestNearCar();
 void selftestPipeSpawn();
 void selftestPadHoldLua();
@@ -2281,7 +2284,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"boneperf", selftestBonePerf}, {"limits", selftestLimits}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"luakept", selftestLuaKept}, {"sprite", selftestSprite}, {"spriteswap", selftestSpriteSwap}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"weaponlist", selftestWeaponList}, {"addonpeds", selftestAddonPeds}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"nativetypes", selftestNativeTypes}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"itemreload", selftestItemReload}, {"itemreloadafter", selftestItemReloadAfter}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"luaradio", selftestLuaRadio}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
-                                  {"keys", selftestKeys}, {"nearcar", selftestNearCar}, {"spawndraw", selftestSpawnDraw}, {"luakeys", selftestLuaKeys}, {"padhold", selftestPadHold}, {"padholdlua", selftestPadHoldLua}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"storewatch", selftestStoreWatch}};
+                                  {"keys", selftestKeys}, {"nearcar", selftestNearCar}, {"spawndraw", selftestSpawnDraw}, {"luakeys", selftestLuaKeys}, {"wide", selftestWide}, {"padhold", selftestPadHold}, {"padholdlua", selftestPadHoldLua}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"luadelete", selftestLuaDelete}, {"near", selftestNear}, {"raycast", selftestRaycast}, {"manifest", selftestManifest}, {"mission", selftestMission}, {"debugdraw", selftestDebugDraw}, {"nav", selftestNav}, {"hudkit", selftestHudKit}, {"npc", selftestNpc}, {"textinput", selftestTextInput}, {"storewatch", selftestStoreWatch}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -17173,6 +17176,151 @@ void selftestSpawnDraw() {
     snprintf(d, sizeof(d), "%d cars spawned, %d refused, %d frames inside a spawn", cars, refused, g_heldTicks);
     if (!finished || !g_taken || cars < 3 || g_heldTicks < 10) return setupMiss("spawndraw: three pictures during the spawns", d);
     check("spawndraw: three pictures were taken while spawns waited", true, d);
+}
+
+// ---- part "wide" (N23): ViceMenu in windows that aren't 16:9, with ViceMenu.asi beside this plugin and ViceHook.ini
+// [overlay] in_frame=1. The game's own window is made 16:9 inside, then 21:9, 32:9 and 4:3, and put back after. In each
+// one the menu is measured in the game's frame (its header's line, the longest run of the accent colour): as wide against
+// the window's height as at 16:9, at the same left margin, and Down moves its row. ViceHook.log says the picture's and the
+// window's size. The picture can follow the window or be stretched over it: each check says which, and the menu has to look
+// the same in both. The mouse isn't tried: that needs a real mouse move.
+namespace wide {
+HWND gameWindow() {
+    struct Best { HWND h = nullptr; long area = 0; } best;
+    EnumWindows([](HWND h, LPARAM p) -> BOOL {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(h, &pid);
+        char cls[64] = "";
+        GetClassNameA(h, cls, sizeof(cls));
+        RECT r{};
+        if (pid != GetCurrentProcessId() || !IsWindowVisible(h) || GetWindow(h, GW_OWNER) || !strcmp(cls, "ConsoleWindowClass") ||
+            !strcmp(cls, "ViceHookOverlay") || !GetClientRect(h, &r))
+            return TRUE;
+        auto& b = *reinterpret_cast<Best*>(p);
+        if (r.right * r.bottom > b.area) b.area = r.right * r.bottom, b.h = h;
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&best));
+    return best.h;
+}
+struct Run { int x = 0, y = 0, len = 0, w = 0, h = 0; };
+// The longest run of RGB (each channel within 12) along a row of the PNG, and the picture's size
+bool pngRun(const std::wstring& path, uint32_t rgb, Run* out) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);  // a different mode already set is fine
+    IWICImagingFactory* f = nullptr;
+    IWICBitmapDecoder* dec = nullptr;
+    IWICBitmapFrameDecode* fr = nullptr;
+    IWICFormatConverter* conv = nullptr;
+    UINT w = 0, h = 0;
+    std::vector<uint32_t> px;
+    const bool ok = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) &&
+        SUCCEEDED(f->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) &&
+        SUCCEEDED(dec->GetFrame(0, &fr)) && SUCCEEDED(fr->GetSize(&w, &h)) && w && h && SUCCEEDED(f->CreateFormatConverter(&conv)) &&
+        SUCCEEDED(conv->Initialize(fr, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) &&
+        (px.resize(size_t(w) * h), SUCCEEDED(conv->CopyPixels(nullptr, w * 4, w * h * 4, reinterpret_cast<BYTE*>(px.data()))));
+    for (IUnknown* u : {static_cast<IUnknown*>(conv), static_cast<IUnknown*>(fr), static_cast<IUnknown*>(dec), static_cast<IUnknown*>(f)})
+        if (u) u->Release();
+    if (!ok) return false;
+    *out = Run{0, 0, 0, static_cast<int>(w), static_cast<int>(h)};
+    const auto near8 = [](uint32_t a, uint32_t b, int shift) { return std::abs(int(a >> shift & 255) - int(b >> shift & 255)) <= 12; };
+    for (int y = 0; y < out->h; y++)
+        for (int x = 0, n = 0; x < out->w; x++) {
+            const uint32_t p = px[size_t(y) * w + x];
+            n = near8(p, rgb, 16) && near8(p, rgb, 8) && near8(p, rgb, 0) ? n + 1 : 0;
+            if (n > out->len) out->len = n, out->x = x - n + 1, out->y = y;
+        }
+    return true;
+}
+// The window's inside made W x H, there for 2.5 s without a change: the game had time for its picture, the log for its line
+bool resize(HWND h, int w, int hh) {
+    RECT o{}, c{};
+    if (!GetWindowRect(h, &o) || !GetClientRect(h, &c)) return false;
+    if (c.right != w || c.bottom != hh)
+        SetWindowPos(h, nullptr, 0, 0, w + (o.right - o.left) - c.right, hh + (o.bottom - o.top) - c.bottom,
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    ULONGLONG since = 0;
+    for (const ULONGLONG end = GetTickCount64() + 12000; GetTickCount64() < end; WAIT(50)) {
+        if (!GetClientRect(h, &c) || c.right != w || c.bottom != hh) since = 0;
+        else if (!since) since = GetTickCount64();
+        else if (GetTickCount64() - since > 2500) return true;
+    }
+    return false;
+}
+// A picture of the game's frame with the overlay in it, and the menu's accent line in that
+bool measure(const char* name, Run* run) {
+    const std::wstring path = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L"-measure.png";
+    CreateDirectoryW(besideMe(L"shots").c_str(), nullptr);
+    DeleteFileW(path.c_str());
+    const int id = captureScreen(narrow(path).c_str(), TRUE);
+    int state = 0;
+    for (const ULONGLONG end = GetTickCount64() + 8000; id > 0 && !state && GetTickCount64() < end; WAIT(0)) state = captureScreenState(id);
+    return state == 1 && pngRun(path, 0xFF3E9A, run);
+}
+// The log's last line about the picture's shape, without its time
+std::string shapeLine() {
+    const std::string log = logSinceLoad(true);
+    const size_t at = log.rfind("frame: the game's picture is ");
+    return at == std::string::npos ? "" : log.substr(at, log.find_first_of("\r\n", at) - at);
+}
+}  // namespace wide
+void selftestWide() {
+    using namespace wide;
+    const char* part = "wide";
+    char d[700], name[40], says[120];
+    if (!GetModuleHandleW(L"ViceMenu.asi")) return setupMiss(part, "no ViceMenu.asi beside this plugin");
+    if (!GetPrivateProfileIntW(L"overlay", L"in_frame", 0, besideMe(L"ViceHook.ini").c_str())) return setupMiss(part, "ViceHook.ini [overlay] in_frame is 0");
+    const HWND h = gameWindow();
+    RECT was{};
+    if (!h || !GetClientRect(h, &was) || !was.right || !was.bottom) return setupMiss(part, "no game window");
+    if (!treeOpen(menuTree()).empty()) return setupMiss(part, "ViceMenu is already open");
+    if (!press("F4") || treeOpen(menuTree()).empty()) return setupMiss(part, "F4 did not open ViceMenu");
+    Run base;
+    RECT now{};
+    const bool sized = resize(h, 1280, 720), known = sized && measure("wide-16x9", &base) && base.len > 20;
+    GetClientRect(h, &now);
+    snprintf(d, sizeof(d), "window %ldx%ld, then %ldx%ld (1280x720 asked for), picture %dx%d, the menu's line %d px from %d", was.right, was.bottom,
+             now.right, now.bottom, base.w, base.h, base.len, base.x);
+    if (!known) setupMiss("wide: the menu at 16:9 to measure against", d);
+    else {
+        const double wide = double(base.len) * 1280 / base.w;
+        check("wide: at 16:9 the menu is as wide as its layout says (Left: 268.8 px in a 1280x720 window)", std::abs(wide - 268.8) < 3, d);
+        shot("wide-16x9", "frame");
+    }
+    const struct { const char* name; int w, h; } kShapes[] = {{"21x9", 1280, 536}, {"32x9", 1280, 360}, {"4x3", 960, 720}};
+    for (const auto& s : kShapes) {
+        if (!known) break;
+        snprintf(name, sizeof(name), "wide-%s", s.name);
+        if (!resize(h, s.w, s.h)) {
+            RECT c{};
+            GetClientRect(h, &c);
+            snprintf(d, sizeof(d), "asked for %dx%d, the window is %ldx%ld", s.w, s.h, c.right, c.bottom);
+            setupMiss((std::string(name) + ": the window's size").c_str(), d);
+            continue;
+        }
+        Run r;
+        if (!measure(name, &r)) {
+            setupMiss((std::string(name) + ": a picture of the frame").c_str(), "none came");
+            continue;
+        }
+        const bool follows = std::abs(double(r.w) / r.h * s.h / s.w - 1) < 0.01;
+        const double wide = double(r.len) * s.w / r.w, want = double(base.len) * 1280 / base.w * s.h / 720;
+        const double left = double(r.x) * s.w / r.w, wantLeft = double(base.x) / base.w * s.w;
+        snprintf(d, sizeof(d), "window %dx%d, picture %dx%d (%s); the menu %.1f px wide, %.1f expected, from %.1f, %.1f expected", s.w, s.h, r.w, r.h,
+                 follows ? "the window's shape" : "stretched over it", wide, want, left, wantLeft);
+        check((std::string(name) + ": the menu keeps its shape and its left margin").c_str(), std::abs(wide - want) < 4 && std::abs(left - wantLeft) < 3, d);
+        const std::string line = shapeLine();
+        snprintf(says, sizeof(says), "frame: the game's picture is %dx%d, its window %dx%d (", r.w, r.h, s.w, s.h);
+        check((std::string(name) + ": ViceHook.log says the picture's and the window's size").c_str(), line.rfind(says, 0) == 0, line.empty() ? "no such line" : line.c_str());
+        shot(name, "frame");
+        const int row = treeRow(menuTree());
+        const bool sent = press("DOWN");
+        const int then = treeRow(menuTree());
+        snprintf(d, sizeof(d), "row %d, then %d", row, then);
+        if (!sent) setupMiss((std::string(name) + ": Down").c_str(), "the run script did not send it");
+        else check((std::string(name) + ": Down moves the menu's row").c_str(), row >= 0 && then >= 0 && then != row, d);
+    }
+    if (!resize(h, was.right, was.bottom)) setupMiss("wide: the window's own size after", "it did not come back");
+    press("F4");
+    check("wide: F4 closes the menu", treeOpen(menuTree()).empty(), "");
 }
 
 // ---- part "luakeys" (B98): two looks at the same entity give one table key in Lua. Each line runs in the Lua host (ViceLua.asi).
