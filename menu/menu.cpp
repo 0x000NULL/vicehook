@@ -4491,6 +4491,17 @@ void dropLog(const char* what, Entity e, float asked) {
     snprintf(d, sizeof(d), "its middle over the ground: %.2f m at the start, %.2f m 5 s later; z asked %.2f, first %.2f, then %.2f, lowest %.2f; first moved after %d ms; at the start: %s; 5 s later: %s",
              h0, h1, asked, z0, z1, low, moved, first.c_str(), says().c_str());
     stInfo(name, d);
+    // Then as the game's own scripts do: wait for the ground around it, then wake it. Does it come down after that?
+    bool loaded = false;
+    for (const ULONGLONG end = GetTickCount64() + 5000; !loaded && GetTickCount64() < end && ENTITY::DOES_ENTITY_EXIST(e); WAIT(0))
+        loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) != FALSE;
+    PHYSICS::ACTIVATE_PHYSICS(e);
+    WAIT(3000);
+    snprintf(name, sizeof(name), "drop, woken: %s", what);
+    if (!ENTITY::DOES_ENTITY_EXIST(e)) return stInfo(name, "gone within 3 s");
+    snprintf(d, sizeof(d), "its middle over the ground: %.2f m before the call, %.2f m 3 s later; z %.2f, then %.2f; the ground around it was loaded %d; 3 s later: %s",
+             h1, heightOverGround(e, 50.f), z1, ENTITY::GET_ENTITY_COORDS(e, FALSE).z, loaded, says().c_str());
+    stInfo(name, d);
 }
 
 // How high the middle of M is over the ground when it stands: an ordinary ped of that model, made as the menu makes one,
