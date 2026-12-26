@@ -329,6 +329,10 @@ jobs:
       - name: vh from the unzipped release
         shell: pwsh
         run: ./tests/vhzip.ps1
+      # The script that makes an example's game files, on a stand-in PC with vicerpf where the installer puts it
+      - name: make-files.ps1 for a new player
+        shell: pwsh
+        run: ./tests/makefiles.ps1
       - name: jstest
         run: build\Release\jstest.exe
       - name: TypeScript types and example
