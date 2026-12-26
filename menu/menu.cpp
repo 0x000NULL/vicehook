@@ -4527,6 +4527,8 @@ bool stBack(const char* what) {
     return back;
 }
 
+void logUnder(const char* what, Entity e, const char* who);  // below
+
 // Whether E, just made, falls to the ground by itself: its height over the ground now and 5 s later, with what the game
 // says about its physics. ASKED is the z it was asked for: it can be down before the first reading. A log line, not
 // a check: the run is there to find out.
@@ -4554,6 +4556,8 @@ void dropLog(const char* what, Entity e, float asked) {
     snprintf(d, sizeof(d), "its middle over the ground: %.2f m at the start, %.2f m 5 s later; z asked %.2f, first %.2f, then %.2f, lowest %.2f; first moved after %d ms; at the start: %s; 5 s later: %s",
              h0, h1, asked, z0, z1, low, moved, first.c_str(), says().c_str());
     stInfo(name, d);
+    snprintf(name, sizeof(name), "feet: under %s after its fall", what);
+    logUnder(name, e, "it is");
     // Then as the game's own scripts do: wait for the ground around it, then wake it. Does it come down after that?
     bool loaded = false;
     for (const ULONGLONG end = GetTickCount64() + 5000; !loaded && GetTickCount64() < end && ENTITY::DOES_ENTITY_EXIST(e); WAIT(0))
@@ -4583,6 +4587,9 @@ float standsAt(const SpawnModel& m) {
         teleport(p, at);
         WAIT(2000);
         stands = heightOverGround(p, 50.f);
+        char name[120];
+        snprintf(name, sizeof(name), "feet: under %s where it was put down", m.name);
+        logUnder(name, p, "it is");
     }
     deletePed(p);
     return stands;
@@ -4594,51 +4601,136 @@ float standsAt(const SpawnModel& m) {
 void feetStay(const char* what, float stands) {
     char d[300], name[120];
     const float h0 = heightOverGround(me(), 50.f), z0 = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;  // far down: heights add up when nothing falls
+    snprintf(name, sizeof(name), "feet: under %s right after the change", what);
+    logUnder(name, me(), "it is");
     float top = z0;
     for (ULONGLONG end = GetTickCount64() + 2000; GetTickCount64() < end; WAIT(0)) top = std::max(top, ENTITY::GET_ENTITY_COORDS(me(), FALSE).z);
     const float h1 = heightOverGround(me(), 50.f), z1 = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
     snprintf(d, sizeof(d), "its middle over the ground: %.2f m right after, %.2f m 2 s later; z %.2f, then %.2f, highest %.2f; standing it is %.2f m", h0, h1, z0, z1, top, stands);
+    snprintf(name, sizeof(name), "feet: under %s 2 s later", what);
+    logUnder(name, me(), "it is");
     snprintf(name, sizeof(name), "feet: %s stands where it was put", what);
     if (stands < 0) return check((std::string("SETUP ") + name).c_str(), false, d);  // nothing to compare with
     check(name, std::fabs(h0 - stands) < 0.2f && std::fabs(h1 - stands) < 0.2f && std::fabs(z1 - z0) < 0.2f && top - z0 < 0.2f, d);
 }
 
+// Five rays straight down at AT, the centre and 0.3 m to each side, from FROMZ. TRUE when all five hit the map (no car,
+// ped or object) within 0.1 m of each other. LOW and HIGH: what they hit. TEXT gets every hit.
+bool flatMap(Vector3 at, float fromZ, Entity ignore, float* low, float* high, std::string* text = nullptr) {
+    static auto ray = hookProc<decltype(::raycast)>("raycast");
+    const float side[5][2] = {{0, 0}, {0.3f, 0}, {-0.3f, 0}, {0, 0.3f}, {0, -0.3f}};
+    bool map = true;
+    *low = 1e9f, *high = -1e9f;
+    for (const auto& o : side) {
+        const Vector3 from = vec(at.x + o[0], at.y + o[1], fromZ), to = vec(from.x, from.y, fromZ - 50.f);
+        VhRayHit hit{};
+        const bool got = ray && ray(&from, &to, VH_RAY_ALL, ignore, VH_RAY_THROUGH_GLASS, &hit) == 1;
+        map = map && got && !hit.entity.valid();
+        if (got) *low = std::min(*low, hit.pos.z), *high = std::max(*high, hit.pos.z);
+        if (!map && !text) return false;
+        char s[60];
+        if (!got) snprintf(s, sizeof(s), " none");
+        else if (hit.entity.valid()) snprintf(s, sizeof(s), " z %.2f model %016llx", hit.pos.z, static_cast<unsigned long long>(modelKey(hit.entity)));
+        else snprintf(s, sizeof(s), " z %.2f map", hit.pos.z);
+        if (text) *text += s;
+    }
+    return map && *high - *low <= 0.1f;
+}
+
+// Where the part's bodies stand, from the player's feet: X to the right, Y ahead. As spawnModel and spawnGuard make them.
+struct FeetPlace { const char* name; float x, y; };
+constexpr FeetPlace kFeetPlaces[] = {{"the player", 0, 0}, {"5 m ahead", 0, 5}, {"the bodyguard's place", 1.5f, -2}};
+
+// A flat, clear spot within 60 m of the test start, whose own spot has a chair on it (2026-12-26): the three places flat,
+// and nothing but map, no step over 0.3 m, from 4 m behind to 7 m ahead and 2.5 m to each side. The one where the three
+// places differ least in height, off the road if there is one. The rays start 30 m up, so nothing is over it either.
+bool clearSpot(Vector3* spot, float* heading, char* why, size_t n) {
+    const Vector3 c = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    float best = 1e9f, ground = 0, low, high;
+    int looked = 0, flats = 0, clear = 0, rays = 0;
+    // A few rays a frame: the game's scripts share the ray results.
+    auto rest = [&](int used) { if ((rays += used) >= 150) rays = 0, WAIT(0); };
+    auto from = [](Vector3 at, float h, float x, float y) {
+        return vec(at.x + std::cos(h) * x - std::sin(h) * y, at.y + std::sin(h) * x + std::cos(h) * y, at.z);
+    };
+    for (int gx = -12; gx <= 12; gx++)
+        for (int gy = -12; gy <= 12; gy++) {
+            const Vector3 at = vec(c.x + gx * 5.f, c.y + gy * 5.f, c.z);
+            looked++, rest(5);
+            if (!flatMap(at, c.z + 30.f, me(), &low, &high)) continue;
+            if (low < c.z - 2.5f || high > c.z + 2.f) continue;  // the sea's floor, a roof
+            const float z = (low + high) / 2;
+            flats++;
+            for (int turn = 0; turn < 4; turn++) {
+                const float h = turn * 90.f * kRad;
+                float bottom = z, top = z;
+                bool ok = true;
+                for (const FeetPlace& p : kFeetPlaces) {
+                    rest(5);
+                    ok = ok && flatMap(from(at, h, p.x, p.y), c.z + 30.f, me(), &low, &high);
+                    if (!ok) break;
+                    bottom = std::min(bottom, low), top = std::max(top, high);
+                }
+                float score = top - bottom;
+                if (!ok || score > 0.3f) continue;
+                if (PATHFIND::IS_POINT_ON_ROAD(vec(at.x, at.y, z), Vehicle{})) score += 1.f;
+                if (score >= best) continue;
+                static auto ray = hookProc<decltype(::raycast)>("raycast");
+                for (float y = -4.f; ok && y <= 7.f; y += 0.5f)
+                    for (float x = -2.5f; ok && x <= 2.5f; x += 0.5f) {
+                        Vector3 a = from(at, h, x, y), b = a;
+                        a.z = c.z + 30.f, b.z = c.z - 20.f;
+                        VhRayHit hit{};
+                        ok = ray(&a, &b, VH_RAY_ALL, me(), VH_RAY_THROUGH_GLASS, &hit) == 1 && !hit.entity.valid() && std::fabs(hit.pos.z - z) <= 0.3f;
+                        rest(1);
+                    }
+                if (ok) clear++, best = score, *spot = at, *heading = h, ground = z;
+            }
+        }
+    spot->z = ground;
+    snprintf(why, n, "%d spots looked at, %d flat, %d times a better clear one; taken: %.2f %.2f %.2f, heading %.2f, score %.2f", looked, flats, clear,
+             clear ? spot->x : 0.f, clear ? spot->y : 0.f, ground, clear ? *heading : 0.f, clear ? best : -1.f);
+    return clear > 0;
+}
+
 void goToTestStart();  // below
 void logUnderPlayer(const char* what);  // below
 void selftestFeet() {
-    char d[120];
+    char d[300];
     leaveVehicleForTest();
-    goToTestStart();  // open ground: room for a car, and nothing over the player
-    // The teleport can leave the player too high (0.46 m on 2026-12-26, for 50 s). Both heights go in the log, then the
-    // own body is put with its feet on the ground, as standsAt does, and its height after that is the one to compare with.
+    goToTestStart();
     logUnderPlayer("feet: under the player after the teleport");
     const float over = heightOverGround(me(), 50.f);
     snprintf(d, sizeof(d), "its middle over the ground: %.2f m", over);
     stInfo("feet: the own body after the teleport", d);
-    if (over >= 0) {
-        Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
-        at.z -= over;
-        teleport(me(), at);
-        WAIT(2000);
+    // Then the own body goes with its feet on the ground of a clear spot, and its height there is the one to compare with.
+    Vector3 spot{};
+    float heading = 0;
+    const bool found = clearSpot(&spot, &heading, d, sizeof(d));
+    if (!found) return check("SETUP feet: a flat, clear spot", false, d);
+    stInfo("feet: a flat, clear spot", d);
+    teleport(me(), spot);
+    ENTITY::SET_ENTITY_HEADING(me(), heading);
+    WAIT(3000);
+    // Looked at again from where the player really stands, before anything is made.
+    bool clear = true;
+    for (const FeetPlace& p : kFeetPlaces) {
+        const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(p.x, p.y, 0.f));
+        float low, high;
+        std::string hits;
+        clear = flatMap(at, at.z + 3.f, me(), &low, &high, &hits) && clear;
+        stInfo((std::string("feet: the ground before anything is made, ") + p.name).c_str(), ("hits below:" + hits).c_str());
     }
+    if (!clear) return check("SETUP feet: every place is flat map", false, "not all of it, see the three lines before");
     const float own = heightOverGround(me(), 50.f), asked = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
     snprintf(d, sizeof(d), "its middle over the ground: %.2f m", own);
     stInfo("feet: the own body put on the ground", d);
     logUnderPlayer("feet: under the player on the ground");
-    // What the menu makes 5 m in front of the player (the guard behind): does it fall to the ground by itself?
+    // What the menu makes 5 m in front of the player (the guard behind): does it fall to the ground by itself? No car: one
+    // changed what stood around it (2026-12-26).
     const std::vector<uint64_t> recent = g_recent;
-    const bool enter = S.enterSpawned;
-    S.enterSpawned = false;  // the car stays empty: a driver would wake it
     if (const Ped g = spawnGuard(); g.valid()) dropLog("a bodyguard", g, asked), dismissGuards(), deletePed(g);
     else check("SETUP drop: a bodyguard", false, "not made");
-    const SpawnModel* carModel = kVehicles.count && kVehicles.groups[0].count ? &kVehicles.groups[0].models[0] : nullptr;
-    if (Entity car = carModel ? spawnModel(SPAWN_VEHICLE, *carModel) : Entity{}; car.valid()) {
-        dropLog(carModel->name, car, asked);
-        if (ENTITY::DOES_ENTITY_EXIST(car)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
-    } else {
-        check("SETUP drop: a car", false, carModel ? carModel->name : "no vehicle in the list");
-    }
-    S.enterSpawned = enter;
     const char* starts[] = {"a_f_m_aa_corporate_formal_mixed_high_00", "crm_dog_", "crr_alligator_american_m_00"};
     const SpawnModel* models[std::size(starts)] = {};
     float stands[std::size(starts)] = {};
@@ -4814,14 +4906,13 @@ bool standsOnGround(char* why, size_t n, void (*each)() = nullptr) {
     return ok;
 }
 
-// What is under the player, for the log: five rays straight down from the player's middle, one at the centre and four
+// What is under E, for the log, called WHO there: five rays straight down from its middle, one at the centre and four
 // 0.3 m to the sides, each with the height it hit and the model when that is a vehicle, ped or object.
-void logUnderPlayer(const char* what) {
+void logUnder(const char* what, Entity e, const char* who) {
     static auto ray = hookProc<decltype(::raycast)>("raycast");
-    const Entity e = mover();
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
     char d[600];
-    int used = snprintf(d, sizeof(d), "player at %.2f %.2f %.2f, attached %d; hits below:", at.x, at.y, at.z, ENTITY::IS_ENTITY_ATTACHED(e) != FALSE);
+    int used = snprintf(d, sizeof(d), "%s at %.2f %.2f %.2f, attached %d; hits below:", who, at.x, at.y, at.z, ENTITY::IS_ENTITY_ATTACHED(e) != FALSE);
     const float side[5][2] = {{0, 0}, {0.3f, 0}, {-0.3f, 0}, {0, 0.3f}, {0, -0.3f}};
     for (const auto& o : side) {
         const Vector3 from = vec(at.x + o[0], at.y + o[1], at.z), to = vec(from.x, from.y, at.z - 30.f);
@@ -4834,6 +4925,7 @@ void logUnderPlayer(const char* what) {
     }
     stInfo(what, d);
 }
+void logUnderPlayer(const char* what) { logUnder(what, mover(), "player"); }
 
 // For tools/placelist.py: every land place, visited in turn, logged when the game has no ground and no water there, or
 // its ground is under water ("noworld: <hash> <name>"). Word "noworld" visits the regions (about an hour), "noworldall"
